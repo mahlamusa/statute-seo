@@ -1,0 +1,355 @@
+<?php
+namespace SeoMaestro\Meta;
+
+/**
+ * Registration and sanitization for SEO post, term, and user meta keys.
+ */
+class MetaFields {
+
+    /**
+     * Register all SEO meta keys with WordPress (post, term, user).
+     */
+    public static function register(): void {
+        $post_types = \SeoMaestro\Settings::get( 'optimization', 'post_types', array( 'post', 'page' ) );
+        if ( ! is_array( $post_types ) || empty( $post_types ) ) {
+            $post_types = array( 'post', 'page' );
+        }
+
+        $string_sanitize   = function ( $value ) {
+            return is_string( $value ) ? sanitize_text_field( $value ) : '';
+        };
+        $textarea_sanitize = function ( $value ) {
+            return is_string( $value ) ? sanitize_textarea_field( $value ) : '';
+        };
+        $url_sanitize      = function ( $value ) {
+            return is_string( $value ) ? esc_url_raw( $value ) : '';
+        };
+        $array_sanitize    = function ( $value ) {
+            if ( ! is_array( $value ) ) {
+                return array();
+            }
+            return array_map( 'sanitize_text_field', array_values( $value ) );
+        };
+
+        $post_meta_keys = array(
+            '_seo_maestro_title'                => array(
+                'type'     => 'string',
+                'sanitize' => $string_sanitize,
+                'auth'     => 'edit_post',
+            ),
+            '_seo_maestro_meta_description'     => array(
+                'type'     => 'string',
+                'sanitize' => $textarea_sanitize,
+                'auth'     => 'edit_post',
+            ),
+            '_seo_maestro_focus_keywords'       => array(
+                'type'     => 'array',
+                'sanitize' => array( __CLASS__, 'sanitize_keywords' ),
+                'auth'     => 'edit_post',
+            ),
+            '_seo_maestro_h1_tag'               => array(
+                'type'     => 'string',
+                'sanitize' => $string_sanitize,
+                'auth'     => 'edit_post',
+            ),
+            '_seo_maestro_internal_links'       => array(
+                'type'     => 'array',
+                'sanitize' => array( __CLASS__, 'sanitize_links' ),
+                'auth'     => 'edit_post',
+            ),
+            '_seo_maestro_geo_target'           => array(
+                'type'     => 'string',
+                'sanitize' => $string_sanitize,
+                'auth'     => 'edit_post',
+            ),
+            '_seo_maestro_pillar_content'       => array(
+                'type'     => 'boolean',
+                'sanitize' => function ( $v ) {
+                    return (bool) $v;
+                },
+                'auth'     => 'edit_post',
+            ),
+            '_seo_maestro_score'                => array(
+                'type'     => 'integer',
+                'sanitize' => 'absint',
+                'auth'     => 'edit_post',
+            ),
+            '_seo_maestro_last_audit'           => array(
+                'type'     => 'string',
+                'sanitize' => $string_sanitize,
+                'auth'     => 'edit_post',
+            ),
+            '_seo_maestro_audit_data'           => array(
+                'type'     => 'string',
+                'sanitize' => 'wp_kses_post',
+                'auth'     => 'edit_post',
+            ),
+            '_seo_maestro_optimization_log'     => array(
+                'type'     => 'string',
+                'sanitize' => 'wp_kses_post',
+                'auth'     => 'edit_post',
+            ),
+            '_seo_maestro_last_optimization'    => array(
+                'type'     => 'string',
+                'sanitize' => $string_sanitize,
+                'auth'     => 'edit_post',
+            ),
+            '_seo_maestro_migrated_from'        => array(
+                'type'     => 'string',
+                'sanitize' => $string_sanitize,
+                'auth'     => 'edit_post',
+            ),
+            '_seo_maestro_original_title'       => array(
+                'type'     => 'string',
+                'sanitize' => $string_sanitize,
+                'auth'     => 'edit_post',
+            ),
+            '_seo_maestro_original_description' => array(
+                'type'     => 'string',
+                'sanitize' => $textarea_sanitize,
+                'auth'     => 'edit_post',
+            ),
+            '_seo_maestro_canonical_url'        => array(
+                'type'     => 'string',
+                'sanitize' => $url_sanitize,
+                'auth'     => 'edit_post',
+            ),
+            '_seo_maestro_robots'               => array(
+                'type'     => 'array',
+                'sanitize' => $array_sanitize,
+                'auth'     => 'edit_post',
+            ),
+            '_seo_maestro_advanced_robots'      => array(
+                'type'     => 'array',
+                'sanitize' => $array_sanitize,
+                'auth'     => 'edit_post',
+            ),
+            '_seo_maestro_facebook_title'       => array(
+                'type'     => 'string',
+                'sanitize' => $string_sanitize,
+                'auth'     => 'edit_post',
+            ),
+            '_seo_maestro_facebook_description' => array(
+                'type'     => 'string',
+                'sanitize' => $textarea_sanitize,
+                'auth'     => 'edit_post',
+            ),
+            '_seo_maestro_facebook_image'       => array(
+                'type'     => 'string',
+                'sanitize' => $url_sanitize,
+                'auth'     => 'edit_post',
+            ),
+            '_seo_maestro_facebook_image_id'    => array(
+                'type'     => 'integer',
+                'sanitize' => 'absint',
+                'auth'     => 'edit_post',
+            ),
+            '_seo_maestro_twitter_title'        => array(
+                'type'     => 'string',
+                'sanitize' => $string_sanitize,
+                'auth'     => 'edit_post',
+            ),
+            '_seo_maestro_twitter_description'  => array(
+                'type'     => 'string',
+                'sanitize' => $textarea_sanitize,
+                'auth'     => 'edit_post',
+            ),
+            '_seo_maestro_twitter_image'        => array(
+                'type'     => 'string',
+                'sanitize' => $url_sanitize,
+                'auth'     => 'edit_post',
+            ),
+            '_seo_maestro_twitter_image_id'     => array(
+                'type'     => 'integer',
+                'sanitize' => 'absint',
+                'auth'     => 'edit_post',
+            ),
+            '_seo_maestro_twitter_use_facebook' => array(
+                'type'     => 'string',
+                'sanitize' => $string_sanitize,
+                'auth'     => 'edit_post',
+            ),
+            '_seo_maestro_breadcrumb_title'     => array(
+                'type'     => 'string',
+                'sanitize' => $string_sanitize,
+                'auth'     => 'edit_post',
+            ),
+        );
+
+        $editable_in_rest = array(
+            '_seo_maestro_title',
+            '_seo_maestro_meta_description',
+            '_seo_maestro_focus_keywords',
+            '_seo_maestro_h1_tag',
+            '_seo_maestro_geo_target',
+            '_seo_maestro_pillar_content',
+        );
+
+        foreach ( $post_meta_keys as $key => $args ) {
+            register_post_meta(
+                '',
+                $key,
+                array(
+                    'type'              => $args['type'],
+                    'single'            => true,
+                    'sanitize_callback' => $args['sanitize'],
+                    'auth_callback'     => function ( $allowed, $meta_key, $post_id ) use ( $args ) {
+                        return current_user_can( $args['auth'], $post_id );
+                    },
+                    'show_in_rest'      => in_array( $key, $editable_in_rest, true ),
+                )
+            );
+        }
+
+        self::register_term_meta( $string_sanitize, $textarea_sanitize, $url_sanitize, $array_sanitize );
+        self::register_user_meta( $string_sanitize, $textarea_sanitize, $array_sanitize );
+    }
+
+    /**
+     * Register term meta keys (title, description, focus_keywords, canonical, robots, social, breadcrumb_title).
+     *
+     * @param callable $string_sanitize   String sanitizer.
+     * @param callable $textarea_sanitize Textarea sanitizer.
+     * @param callable $url_sanitize      URL sanitizer.
+     * @param callable $array_sanitize    Array sanitizer.
+     */
+    private static function register_term_meta( $string_sanitize, $textarea_sanitize, $url_sanitize, $array_sanitize ): void {
+        $term_keys  = array(
+            '_seo_maestro_title'                => array(
+                'type'     => 'string',
+                'sanitize' => $string_sanitize,
+            ),
+            '_seo_maestro_meta_description'     => array(
+                'type'     => 'string',
+                'sanitize' => $textarea_sanitize,
+            ),
+            '_seo_maestro_focus_keywords'       => array(
+                'type'     => 'array',
+                'sanitize' => array( __CLASS__, 'sanitize_keywords' ),
+            ),
+            '_seo_maestro_canonical_url'        => array(
+                'type'     => 'string',
+                'sanitize' => $url_sanitize,
+            ),
+            '_seo_maestro_robots'               => array(
+                'type'     => 'array',
+                'sanitize' => $array_sanitize,
+            ),
+            '_seo_maestro_advanced_robots'      => array(
+                'type'     => 'array',
+                'sanitize' => $array_sanitize,
+            ),
+            '_seo_maestro_facebook_title'       => array(
+                'type'     => 'string',
+                'sanitize' => $string_sanitize,
+            ),
+            '_seo_maestro_facebook_description' => array(
+                'type'     => 'string',
+                'sanitize' => $textarea_sanitize,
+            ),
+            '_seo_maestro_facebook_image'       => array(
+                'type'     => 'string',
+                'sanitize' => $url_sanitize,
+            ),
+            '_seo_maestro_twitter_title'        => array(
+                'type'     => 'string',
+                'sanitize' => $string_sanitize,
+            ),
+            '_seo_maestro_twitter_description'  => array(
+                'type'     => 'string',
+                'sanitize' => $textarea_sanitize,
+            ),
+            '_seo_maestro_twitter_image'        => array(
+                'type'     => 'string',
+                'sanitize' => $url_sanitize,
+            ),
+            '_seo_maestro_breadcrumb_title'     => array(
+                'type'     => 'string',
+                'sanitize' => $string_sanitize,
+            ),
+        );
+        $taxonomies = get_taxonomies( array( 'public' => true ), 'names' );
+        foreach ( $term_keys as $key => $args ) {
+            foreach ( $taxonomies as $taxonomy ) {
+                register_term_meta(
+                    $taxonomy,
+                    $key,
+                    array(
+                        'type'              => $args['type'],
+                        'single'            => true,
+                        'sanitize_callback' => $args['sanitize'],
+                        'auth_callback'     => function ( $allowed, $meta_key, $term_id ) {
+                            return current_user_can( 'edit_term', $term_id );
+                        },
+                        'show_in_rest'      => true,
+                    )
+                );
+            }
+        }
+    }
+
+    /**
+     * Register user meta keys (title, meta_description, robots) for author archives.
+     *
+     * @param callable $string_sanitize   String sanitizer.
+     * @param callable $textarea_sanitize Textarea sanitizer.
+     * @param callable $array_sanitize   Array sanitizer.
+     */
+    private static function register_user_meta( $string_sanitize, $textarea_sanitize, $array_sanitize ): void {
+        $user_keys = array(
+            '_seo_maestro_title'            => array(
+                'type'     => 'string',
+                'sanitize' => $string_sanitize,
+            ),
+            '_seo_maestro_meta_description' => array(
+                'type'     => 'string',
+                'sanitize' => $textarea_sanitize,
+            ),
+            '_seo_maestro_robots'           => array(
+                'type'     => 'array',
+                'sanitize' => $array_sanitize,
+            ),
+        );
+        foreach ( $user_keys as $key => $args ) {
+            register_meta(
+                'user',
+                $key,
+                array(
+                    'type'              => $args['type'],
+                    'single'            => true,
+                    'sanitize_callback' => $args['sanitize'],
+                    'auth_callback'     => function ( $allowed, $meta_key, $user_id ) {
+                        return current_user_can( 'edit_user', $user_id );
+                    },
+                    'show_in_rest'      => false,
+                )
+            );
+        }
+    }
+
+    /**
+     * Sanitize focus keywords meta (max 5, comma or array).
+     *
+     * @param mixed $value Comma-separated string or array.
+     * @return array<int, string>
+     */
+    public static function sanitize_keywords( $value ) {
+        if ( ! is_array( $value ) ) {
+            $value = is_string( $value ) ? array_map( 'trim', explode( ',', $value ) ) : array();
+        }
+        return array_slice( array_map( 'sanitize_text_field', array_filter( $value ) ), 0, 5 );
+    }
+
+    /**
+     * Sanitize internal links meta (max 10 URLs).
+     *
+     * @param mixed $value Array of URLs.
+     * @return array<int, string>
+     */
+    public static function sanitize_links( $value ) {
+        if ( ! is_array( $value ) ) {
+            return array();
+        }
+        return array_slice( array_map( 'esc_url_raw', array_filter( $value ) ), 0, 10 );
+    }
+}

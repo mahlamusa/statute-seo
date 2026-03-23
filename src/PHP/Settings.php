@@ -1,0 +1,568 @@
+<?php
+namespace SeoMaestro;
+
+/**
+ * Nested settings schema and get/set. Single storage model: option[group_id][field_key] = value.
+ * No flat keys; no backward compatibility.
+ */
+class Settings {
+
+    const OPTION_KEY = 'seo_maestro_settings';
+
+    const MASK_PLACEHOLDER = '********';
+
+    /**
+     * Nested schema: group_id => [ 'label', 'description'?, 'fields' => [ field_key => [ 'label', 'type', 'default', 'options'? ] ] ].
+     *
+     * @return array<string, array{label: string, description?: string, fields: array}>
+     */
+    public static function get_schema() {
+        return array(
+            'api'              => array(
+                'label'       => __( 'API Keys', 'seo-maestro' ),
+                'description' => __( 'Configure API keys for AI and external audit services.', 'seo-maestro' ),
+                'fields'      => array(
+                    'openai_api_key' => array(
+                        'label'   => __( 'OpenAI API key', 'seo-maestro' ),
+                        'type'    => 'password',
+                        'default' => '',
+                    ),
+                ),
+            ),
+            'audit'            => array(
+                'label'       => __( 'Audit', 'seo-maestro' ),
+                'description' => __( 'Choose how content is audited before optimization.', 'seo-maestro' ),
+                'fields'      => array(
+                    'audit_service' => array(
+                        'label'   => __( 'Audit service', 'seo-maestro' ),
+                        'type'    => 'select',
+                        'default' => 'builtin',
+                        'options' => array(
+                            array(
+                                'value' => 'builtin',
+                                'label' => __( 'Built-in', 'seo-maestro' ),
+                            ),
+                            array(
+                                'value' => 'ahrefs',
+                                'label' => 'Ahrefs',
+                            ),
+                            array(
+                                'value' => 'semrush',
+                                'label' => 'SEMrush',
+                            ),
+                            array(
+                                'value' => 'moz',
+                                'label' => 'Moz',
+                            ),
+                        ),
+                    ),
+                ),
+            ),
+            'optimization'     => array(
+                'label'       => __( 'Optimization', 'seo-maestro' ),
+                'description' => __( 'Control how and where optimizations are applied.', 'seo-maestro' ),
+                'fields'      => array(
+                    'auto_apply'    => array(
+                        'label'   => __( 'Auto-apply optimizations', 'seo-maestro' ),
+                        'type'    => 'boolean',
+                        'default' => false,
+                    ),
+                    'post_types'    => array(
+                        'label'   => __( 'Post types', 'seo-maestro' ),
+                        'type'    => 'multiselect',
+                        'default' => array( 'post', 'page' ),
+                        'options' => array(),
+                    ),
+                    'geo_targeting' => array(
+                        'label'   => __( 'Geo-targeting', 'seo-maestro' ),
+                        'type'    => 'boolean',
+                        'default' => true,
+                    ),
+                ),
+            ),
+            'titles'           => self::get_titles_schema(),
+            'general'          => self::get_general_schema(),
+            'sitemap'          => self::get_sitemap_schema(),
+            'instant_indexing' => self::get_instant_indexing_schema(),
+            'modules'          => array(
+                'label'       => __( 'Modules', 'seo-maestro' ),
+                'description' => __( 'Enabled Rank Math–style modules (array of slugs).', 'seo-maestro' ),
+                'fields'      => array(
+                    'enabled' => array(
+                        'label'   => __( 'Enabled modules', 'seo-maestro' ),
+                        'type'    => 'array',
+                        'default' => array(),
+                    ),
+                ),
+            ),
+        );
+    }
+
+    /**
+     * Titles group schema (Rank Math field ids). Dynamic pt_* / tax_* keys are preserved on save.
+     *
+     * @return array{label: string, fields: array}
+     */
+    private static function get_titles_schema() {
+        $default_str = '';
+        $default_arr = array();
+        return array(
+            'label'  => __( 'Titles & Meta', 'seo-maestro' ),
+            'fields' => array(
+                'robots_global'              => array(
+                    'label'   => 'Robots global',
+                    'type'    => 'string',
+                    'default' => $default_str,
+                ),
+                'advanced_robots_global'     => array(
+                    'label'   => 'Advanced robots global',
+                    'type'    => 'array',
+                    'default' => $default_arr,
+                ),
+                'noindex_empty_taxonomies'   => array(
+                    'label'   => 'Noindex empty taxonomies',
+                    'type'    => 'boolean',
+                    'default' => false,
+                ),
+                'title_separator'            => array(
+                    'label'   => 'Title separator',
+                    'type'    => 'string',
+                    'default' => '-',
+                ),
+                'rewrite_title'              => array(
+                    'label'   => 'Rewrite title',
+                    'type'    => 'boolean',
+                    'default' => true,
+                ),
+                'capitalize_titles'          => array(
+                    'label'   => 'Capitalize titles',
+                    'type'    => 'boolean',
+                    'default' => false,
+                ),
+                'homepage_title'             => array(
+                    'label'   => 'Homepage title',
+                    'type'    => 'string',
+                    'default' => $default_str,
+                ),
+                'homepage_description'       => array(
+                    'label'   => 'Homepage description',
+                    'type'    => 'string',
+                    'default' => $default_str,
+                ),
+                'homepage_custom_robots'     => array(
+                    'label'   => 'Homepage custom robots',
+                    'type'    => 'string',
+                    'default' => $default_str,
+                ),
+                'homepage_robots'            => array(
+                    'label'   => 'Homepage robots',
+                    'type'    => 'array',
+                    'default' => $default_arr,
+                ),
+                'homepage_advanced_robots'   => array(
+                    'label'   => 'Homepage advanced robots',
+                    'type'    => 'array',
+                    'default' => $default_arr,
+                ),
+                'disable_author_archives'    => array(
+                    'label'   => 'Disable author archives',
+                    'type'    => 'boolean',
+                    'default' => false,
+                ),
+                'url_author_base'            => array(
+                    'label'   => 'Author base',
+                    'type'    => 'string',
+                    'default' => 'author',
+                ),
+                'author_archive_title'       => array(
+                    'label'   => 'Author archive title',
+                    'type'    => 'string',
+                    'default' => $default_str,
+                ),
+                'author_archive_description' => array(
+                    'label'   => 'Author archive description',
+                    'type'    => 'string',
+                    'default' => $default_str,
+                ),
+                'disable_date_archives'      => array(
+                    'label'   => 'Disable date archives',
+                    'type'    => 'boolean',
+                    'default' => false,
+                ),
+                'date_archive_title'         => array(
+                    'label'   => 'Date archive title',
+                    'type'    => 'string',
+                    'default' => $default_str,
+                ),
+                '404_title'                  => array(
+                    'label'   => '404 title',
+                    'type'    => 'string',
+                    'default' => $default_str,
+                ),
+                'search_title'               => array(
+                    'label'   => 'Search title',
+                    'type'    => 'string',
+                    'default' => $default_str,
+                ),
+                'noindex_search'             => array(
+                    'label'   => 'Noindex search',
+                    'type'    => 'boolean',
+                    'default' => true,
+                ),
+                'noindex_paginated_pages'    => array(
+                    'label'   => 'Noindex paginated pages',
+                    'type'    => 'boolean',
+                    'default' => false,
+                ),
+                'knowledgegraph_type'        => array(
+                    'label'   => 'Knowledge graph type',
+                    'type'    => 'string',
+                    'default' => $default_str,
+                ),
+                'website_name'               => array(
+                    'label'   => 'Website name',
+                    'type'    => 'string',
+                    'default' => $default_str,
+                ),
+                'twitter_card_type'          => array(
+                    'label'   => 'Twitter card type',
+                    'type'    => 'string',
+                    'default' => 'summary_large_image',
+                ),
+            ),
+        );
+    }
+
+    /**
+     * General group schema (Rank Math field ids).
+     *
+     * @return array{label: string, fields: array}
+     */
+    private static function get_general_schema() {
+        $default_str = '';
+        $default_arr = array();
+        return array(
+            'label'  => __( 'General', 'seo-maestro' ),
+            'fields' => array(
+                'strip_category_base'       => array(
+                    'label'   => 'Strip category base',
+                    'type'    => 'boolean',
+                    'default' => false,
+                ),
+                'nofollow_external_links'   => array(
+                    'label'   => 'Nofollow external links',
+                    'type'    => 'boolean',
+                    'default' => false,
+                ),
+                'nofollow_image_links'      => array(
+                    'label'   => 'Nofollow image links',
+                    'type'    => 'boolean',
+                    'default' => false,
+                ),
+                'new_window_external_links' => array(
+                    'label'   => 'Open external links in new window',
+                    'type'    => 'boolean',
+                    'default' => false,
+                ),
+                'breadcrumbs'               => array(
+                    'label'   => 'Breadcrumbs',
+                    'type'    => 'boolean',
+                    'default' => true,
+                ),
+                'breadcrumbs_separator'     => array(
+                    'label'   => 'Breadcrumbs separator',
+                    'type'    => 'string',
+                    'default' => '-',
+                ),
+                'breadcrumbs_home'          => array(
+                    'label'   => 'Breadcrumbs home',
+                    'type'    => 'string',
+                    'default' => $default_str,
+                ),
+                'breadcrumbs_home_label'    => array(
+                    'label'   => 'Breadcrumbs home label',
+                    'type'    => 'string',
+                    'default' => $default_str,
+                ),
+                'google_verify'             => array(
+                    'label'   => 'Google verification',
+                    'type'    => 'string',
+                    'default' => $default_str,
+                ),
+                'bing_verify'               => array(
+                    'label'   => 'Bing verification',
+                    'type'    => 'string',
+                    'default' => $default_str,
+                ),
+                'frontend_seo_score'        => array(
+                    'label'   => 'Frontend SEO score',
+                    'type'    => 'boolean',
+                    'default' => false,
+                ),
+                'rss_before_content'        => array(
+                    'label'   => 'RSS before content',
+                    'type'    => 'string',
+                    'default' => $default_str,
+                ),
+                'rss_after_content'         => array(
+                    'label'   => 'RSS after content',
+                    'type'    => 'string',
+                    'default' => $default_str,
+                ),
+            ),
+        );
+    }
+
+    /**
+     * Sitemap group schema (Rank Math field ids).
+     *
+     * @return array{label: string, fields: array}
+     */
+    private static function get_sitemap_schema() {
+        $default_arr = array();
+        return array(
+            'label'  => __( 'Sitemap', 'seo-maestro' ),
+            'fields' => array(
+                'items_per_page'         => array(
+                    'label'   => 'Items per page',
+                    'type'    => 'integer',
+                    'default' => 200,
+                ),
+                'include_images'         => array(
+                    'label'   => 'Include images',
+                    'type'    => 'boolean',
+                    'default' => false,
+                ),
+                'include_featured_image' => array(
+                    'label'   => 'Include featured image',
+                    'type'    => 'boolean',
+                    'default' => true,
+                ),
+                'exclude_posts'          => array(
+                    'label'   => 'Exclude posts',
+                    'type'    => 'string',
+                    'default' => '',
+                ),
+                'exclude_terms'          => array(
+                    'label'   => 'Exclude terms',
+                    'type'    => 'string',
+                    'default' => '',
+                ),
+                'html_sitemap'           => array(
+                    'label'   => 'HTML sitemap',
+                    'type'    => 'boolean',
+                    'default' => false,
+                ),
+                'html_sitemap_display'   => array(
+                    'label'   => 'HTML sitemap display',
+                    'type'    => 'string',
+                    'default' => '',
+                ),
+                'authors_sitemap'        => array(
+                    'label'   => 'Authors sitemap',
+                    'type'    => 'boolean',
+                    'default' => false,
+                ),
+            ),
+        );
+    }
+
+    /**
+     * Instant indexing group schema (small set; extra keys preserved).
+     *
+     * @return array{label: string, fields: array}
+     */
+    private static function get_instant_indexing_schema() {
+        return array(
+            'label'  => __( 'Instant Indexing', 'seo-maestro' ),
+            'fields' => array(
+                'api_key' => array(
+                    'label'   => 'API key',
+                    'type'    => 'password',
+                    'default' => '',
+                ),
+            ),
+        );
+    }
+
+    /**
+     * Default values as nested structure: group_id => [ field_key => default ].
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public static function get_defaults() {
+        $nested = array();
+        foreach ( self::get_schema() as $group_id => $config ) {
+            $nested[ $group_id ] = array();
+            if ( ! isset( $config['fields'] ) || ! is_array( $config['fields'] ) ) {
+                continue;
+            }
+            foreach ( $config['fields'] as $key => $field ) {
+                $nested[ $group_id ][ $key ] = isset( $field['default'] ) ? $field['default'] : '';
+            }
+        }
+        return $nested;
+    }
+
+    /**
+     * Deep merge two arrays (one level of nesting: group => key => value).
+     *
+     * @param array<string, array<string, mixed>> $defaults Nested defaults.
+     * @param array<string, array<string, mixed>> $stored   Nested stored.
+     * @return array<string, array<string, mixed>>
+     */
+    private static function deep_merge_nested( array $defaults, array $stored ) {
+        $out = array();
+        foreach ( array_keys( $defaults ) as $group_id ) {
+            $def              = isset( $defaults[ $group_id ] ) && is_array( $defaults[ $group_id ] ) ? $defaults[ $group_id ] : array();
+            $cur              = isset( $stored[ $group_id ] ) && is_array( $stored[ $group_id ] ) ? $stored[ $group_id ] : array();
+            $out[ $group_id ] = array_merge( $def, $cur );
+        }
+        return $out;
+    }
+
+    /**
+     * Get stored option merged with defaults. Returns fully nested structure.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public static function get_all() {
+        $stored = get_option( self::OPTION_KEY, array() );
+        if ( ! is_array( $stored ) ) {
+            $stored = array();
+        }
+        $defaults = self::get_defaults();
+        return self::deep_merge_nested( $defaults, $stored );
+    }
+
+    /**
+     * Get values organized by group for REST/Vue. Masks password fields.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public static function get_nested_values() {
+        $all    = self::get_all();
+        $schema = self::get_schema();
+        foreach ( array_keys( $all ) as $group_id ) {
+            if ( ! isset( $schema[ $group_id ]['fields'] ) ) {
+                continue;
+            }
+            foreach ( $schema[ $group_id ]['fields'] as $key => $field ) {
+                if ( isset( $field['type'] ) && 'password' === $field['type'] && isset( $all[ $group_id ][ $key ] ) && '' !== $all[ $group_id ][ $key ] ) {
+                    $all[ $group_id ][ $key ] = self::MASK_PLACEHOLDER;
+                }
+            }
+        }
+        return $all;
+    }
+
+    /**
+     * Get a single group's values.
+     *
+     * @param string $group_id Group id (e.g. 'api', 'optimization').
+     * @return array<string, mixed>
+     */
+    public static function get_group( $group_id ) {
+        $all = self::get_all();
+        return isset( $all[ $group_id ] ) && is_array( $all[ $group_id ] ) ? $all[ $group_id ] : array();
+    }
+
+    /**
+     * Get a single field value by group and key.
+     *
+     * @param string $group_id Group id.
+     * @param string $field_key Field key.
+     * @param mixed  $default_value Default if missing.
+     * @return mixed
+     */
+    public static function get( $group_id, $field_key, $default_value = null ) {
+        $group = self::get_group( $group_id );
+        return array_key_exists( $field_key, $group ) ? $group[ $field_key ] : $default_value;
+    }
+
+    /**
+     * Get schema + values for the Vue app. Optionally inject dynamic options (e.g. post types).
+     *
+     * @return array{schema: array, values: array, post_type_options?: array}
+     */
+    public static function get_for_app() {
+        $schema            = self::get_schema();
+        $post_type_options = array();
+        foreach ( get_post_types( array( 'public' => true ), 'objects' ) as $pt ) {
+            $post_type_options[] = array(
+                'value' => $pt->name,
+                'label' => $pt->label,
+            );
+        }
+        if ( isset( $schema['optimization']['fields']['post_types'] ) ) {
+            $schema['optimization']['fields']['post_types']['options'] = $post_type_options;
+        }
+
+        return array(
+            'schema'            => $schema,
+            'values'            => self::get_nested_values(),
+            'post_type_options' => $post_type_options,
+        );
+    }
+
+    /**
+     * Update settings from nested payload (group => [ key => value ]). Preserves masked secrets and extra keys per group.
+     *
+     * @param array<string, array<string, mixed>> $nested Nested settings by group key.
+     * @return void
+     */
+    public static function update_from_nested( array $nested ) {
+        $current = self::get_all();
+        $schema  = self::get_schema();
+
+        foreach ( $nested as $group_id => $group_values ) {
+            if ( ! is_array( $group_values ) ) {
+                continue;
+            }
+            if ( ! isset( $current[ $group_id ] ) ) {
+                $current[ $group_id ] = array();
+            }
+            $group_schema = isset( $schema[ $group_id ]['fields'] ) ? $schema[ $group_id ]['fields'] : array();
+            foreach ( $group_values as $key => $value ) {
+                if ( isset( $group_schema[ $key ] ) && 'password' === ( $group_schema[ $key ]['type'] ?? '' ) && self::MASK_PLACEHOLDER === $value ) {
+                    continue;
+                }
+                if ( array_key_exists( $key, $group_schema ) ) {
+                    $current[ $group_id ][ $key ] = self::sanitize_field( $key, $value, $group_schema[ $key ] );
+                } else {
+                    $current[ $group_id ][ $key ] = is_array( $value ) ? array_map( 'sanitize_text_field', $value ) : sanitize_text_field( (string) $value );
+                }
+            }
+        }
+
+        update_option( self::OPTION_KEY, $current );
+    }
+
+    /**
+     * Sanitize a single field value by type.
+     *
+     * @param string $key   Field key.
+     * @param mixed  $value Raw value from request.
+     * @param array  $field Schema field config (type, default, options).
+     * @return mixed Sanitized value.
+     */
+    public static function sanitize_field( $key, $value, array $field ) {
+        $type = isset( $field['type'] ) ? $field['type'] : 'string';
+        switch ( $type ) {
+            case 'boolean':
+                return (bool) $value;
+            case 'integer':
+                return (int) $value;
+            case 'multiselect':
+            case 'array':
+                if ( ! is_array( $value ) ) {
+                    return is_string( $value ) ? array_map( 'sanitize_text_field', array_filter( explode( ',', $value ) ) ) : array();
+                }
+                return array_map( 'sanitize_text_field', array_values( $value ) );
+            case 'select':
+            case 'password':
+            default:
+                return sanitize_text_field( is_string( $value ) ? $value : '' );
+        }
+    }
+}

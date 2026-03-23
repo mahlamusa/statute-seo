@@ -1,0 +1,102 @@
+<?php
+namespace SeoMaestro\REST;
+
+use SeoMaestro\RoleManager\CapabilityManager;
+use SeoMaestro\RoleManager\RoleManagerHelper;
+use WP_REST_Request;
+use WP_REST_Response;
+use WP_REST_Server;
+
+/**
+ * REST endpoint for Role Manager: get/update role capabilities.
+ */
+class RoleManagerController {
+
+    /**
+     * Register GET and POST /role-manager routes.
+     */
+    public function register_routes(): void {
+        register_rest_route(
+            'seo-maestro/v1',
+            '/role-manager',
+            array(
+                'methods'             => WP_REST_Server::READABLE,
+                'callback'            => array( $this, 'get_data' ),
+                'permission_callback' => array( $this, 'check_permission' ),
+            )
+        );
+        register_rest_route(
+            'seo-maestro/v1',
+            '/role-manager',
+            array(
+                'methods'             => WP_REST_Server::CREATABLE,
+                'callback'            => array( $this, 'update_data' ),
+                'permission_callback' => array( $this, 'check_permission' ),
+                'args'                => array(
+                    'settings' => array(
+                        'type'        => 'object',
+                        'description' => 'Role slug => array of cap slugs.',
+                    ),
+                    'isReset'  => array(
+                        'type'        => 'boolean',
+                        'description' => 'If true, reset to default capabilities.',
+                        'default'     => false,
+                    ),
+                ),
+            )
+        );
+    }
+
+    /**
+     * Return roles, capabilities, and current role capabilities.
+     *
+     * @param WP_REST_Request $_request Unused.
+     * @return WP_REST_Response
+     */
+    public function get_data( WP_REST_Request $_request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found
+        return new WP_REST_Response(
+            array(
+                'roles'        => RoleManagerHelper::get_roles(),
+                'capabilities' => CapabilityManager::get()->get_capabilities(),
+                'data'         => RoleManagerHelper::get_roles_capabilities(),
+            ),
+            200
+        );
+    }
+
+    /**
+     * Update role capabilities or reset to defaults.
+     *
+     * @param WP_REST_Request $request Request with settings and optional isReset.
+     * @return WP_REST_Response
+     */
+    public function update_data( WP_REST_Request $request ): WP_REST_Response {
+        $is_reset = (bool) $request->get_param( 'isReset' );
+        if ( $is_reset ) {
+            CapabilityManager::get()->reset_capabilities();
+        } else {
+            $settings = $request->get_param( 'settings' );
+            if ( is_array( $settings ) ) {
+                RoleManagerHelper::set_capabilities( $settings );
+            }
+        }
+        return new WP_REST_Response(
+            array(
+                'roles'        => RoleManagerHelper::get_roles(),
+                'capabilities' => CapabilityManager::get()->get_capabilities(),
+                'data'         => RoleManagerHelper::get_roles_capabilities(),
+            ),
+            200
+        );
+    }
+
+    /**
+     * Permission callback: manage_options.
+     *
+     * @param WP_REST_Request $_request Unused.
+     * @return bool
+     */
+    public function check_permission( WP_REST_Request $_request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found
+        return current_user_can( 'manage_options' );
+    }
+}

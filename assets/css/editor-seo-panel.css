@@ -1,0 +1,187 @@
+/* SEO Maestro Block Editor: header score + sidebar */
+.seo-maestro-header-score {
+	white-space: nowrap;
+}
+
+/* Collapsible audit sections: stacked in column, blue left accent, pill badge, chevron */
+.seo-maestro-sidebar-panel .seo-maestro-audit-section {
+	display: block;
+	margin-bottom: 8px;
+	border: 1px solid #ddd;
+	border-radius: 2px;
+	overflow: hidden;
+	border-left: 3px solid #007cba;
+}
+.seo-maestro-sidebar-panel .seo-maestro-audit-section-header {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+	padding: 10px 12px;
+	cursor: pointer;
+	background: #f6f7f7;
+	font-size: 13px;
+	min-height: 20px;
+}
+.seo-maestro-sidebar-panel .seo-maestro-audit-section-header:hover {
+	background: #eee;
+}
+.seo-maestro-sidebar-panel .seo-maestro-audit-section-title {
+	flex: 1;
+	font-weight: 500;
+	color: #1e1e1e;
+}
+.seo-maestro-sidebar-panel .seo-maestro-audit-section-badge {
+	display: inline-flex;
+	align-items: center;
+	padding: 2px 8px;
+	border-radius: 12px;
+	background: #f8e0e0;
+	color: #b32d2e;
+	font-size: 12px;
+	font-weight: 500;
+	white-space: nowrap;
+}
+.seo-maestro-sidebar-panel .seo-maestro-audit-section-chevron {
+	flex-shrink: 0;
+	font-size: 18px;
+	width: 18px;
+	height: 18px;
+	color: #757575;
+	transition: transform 0.15s ease;
+}
+.seo-maestro-sidebar-panel .seo-maestro-audit-section-content {
+	padding: 12px;
+	background: #fff;
+	border-top: 1px solid #ddd;
+}
+
+/* Preview block */
+.seo-maestro-sidebar-panel .seo-maestro-preview-block {
+	margin-bottom: 20px;
+}
+.seo-maestro-sidebar-panel .seo-maestro-preview-label {
+	font-size: 12px;
+	font-weight: 600;
+	color: #1e1e1e;
+	margin-bottom: 8px;
+}
+.seo-maestro-sidebar-panel .seo-maestro-snippet {
+	margin-bottom: 12px;
+	margin-left: 12px;
+	margin-right: 12px;
+	padding: 8px 0;
+	border-bottom: 1px solid #ddd;
+}
+.seo-maestro-sidebar-panel .seo-maestro-snippet-url {
+	color: #21759b;
+	font-size: 12px;
+	margin-bottom: 2px;
+	word-break: break-all;
+}
+.seo-maestro-sidebar-panel .seo-maestro-snippet-title {
+	font-size: 18px;
+	color: #1a0dab;
+	margin-bottom: 2px;
+}
+.seo-maestro-sidebar-panel .seo-maestro-snippet-desc {
+	font-size: 13px;
+	color: #545454;
+	line-height: 1.4;
+}
+.seo-maestro-sidebar-panel .seo-maestro-edit-snippet {
+	margin-bottom: 16px;
+	margin-left: 12px;
+	margin-right: 12px;
+}
+.seo-maestro-sidebar-panel .seo-maestro-snippet-edit-fields {
+	margin-top: 16px;
+	margin-left: 12px;
+	margin-right: 12px;
+}
+.seo-maestro-sidebar-panel .seo-maestro-snippet-edit-fields .components-base-control {
+	margin-bottom: 16px;
+}
+.seo-maestro-sidebar-panel .seo-maestro-snippet-edit-fields .components-base-control:last-child {
+	margin-bottom: 0;
+}
+
+/* Focus keyword block */
+.seo-maestro-sidebar-panel .seo-maestro-focus-keyword-block {
+	margin-bottom: 20px;
+	margin-top: 16px;
+	margin-left: 12px;
+	margin-right: 12px;
+}
+.seo-maestro-sidebar-panel .seo-maestro-focus-label {
+	font-size: 12px;
+	font-weight: 600;
+	color: #1e1e1e;
+	margin-bottom: 6px;
+	display: flex;
+	align-items: center;
+}
+.seo-maestro-sidebar-panel .seo-maestro-focus-input .components-base-control__field {
+	margin-bottom: 8px;
+}
+.seo-maestro-sidebar-panel .seo-maestro-pillar-wrap {
+	margin-top: 8px;
+}
+
+.seo-maestro-sidebar-panel .seo-maestro-score-row {
+	display: flex;
+	align-items: center;
+	gap: 12px;
+	flex-wrap: wrap;
+}
+.seo-maestro-sidebar-panel .seo-maestro-score-actions {
+	display: flex;
+	align-items: center;
+	gap: 8px;
+}
+.seo-maestro-sidebar-panel .seo-maestro-last-audit {
+	font-size: 11px;
+	color: #757575;
+}
+.seo-maestro-sidebar-panel .seo-maestro-score-loading {
+	padding: 8px 0;
+}
+
+.seo-maestro-sidebar-panel .seo-maestro-audit-empty {
+	margin: 0;
+	font-size: 12px;
+	color: #757575;
+}
+
+.seo-maestro-sidebar-panel .seo-maestro-criterion-row {
+	display: flex;
+	align-items: flex-start;
+	gap: 6px;
+	margin-bottom: 6px;
+}
+.seo-maestro-sidebar-panel .seo-maestro-criterion-row:last-child {
+	margin-bottom: 0;
+}
+.seo-maestro-sidebar-panel .seo-maestro-criterion-message {
+	font-size: 12px;
+	line-height: 1.4;
+	color: #1e1e1e;
+}
+.seo-maestro-sidebar-panel .seo-maestro-criterion-icon.dashicons {
+	font-size: 18px;
+	width: 20px;
+	height: 20px;
+	flex-shrink: 0;
+}
+
+/* Advanced (H1, Geo) meta fields */
+.seo-maestro-sidebar-panel .seo-maestro-advanced-fields .components-base-control {
+	margin-bottom: 16px;
+}
+.seo-maestro-sidebar-panel .seo-maestro-advanced-fields .components-base-control:first-child {
+	margin-top: 0;
+}
+.seo-maestro-sidebar-panel .seo-maestro-advanced-fields {
+	margin-top: 16px;
+	margin-left: 12px;
+	margin-right: 12px;
+}

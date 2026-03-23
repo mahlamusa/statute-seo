@@ -1,0 +1,311 @@
+<?php
+namespace SeoMaestro\Sitemap;
+
+use SeoMaestro\Settings;
+
+/**
+ * Generates the sitemap index XML listing all child sitemaps.
+ */
+class SitemapIndex {
+
+	/**
+	 * XML namespace for sitemap index.
+	 *
+	 * @var string
+	 */
+	const XMLNS = 'http://www.sitemaps.org/schemas/sitemap/0.9';
+
+	/**
+	 * Generate the sitemap index XML.
+	 *
+	 * @return string XML string.
+	 */
+	public function generate(): string {
+		$per_page = (int) Settings::get( 'sitemap', 'items_per_page', 200 );
+		$sitemaps = array();
+
+		// Post type sitemaps.
+		$post_types = $this->get_enabled_post_types();
+		foreach ( $post_types as $post_type ) {
+			$total = $this->get_post_type_count( $post_type );
+			if ( 0 === $total ) {
+				continue;
+			}
+			$pages  = (int) ceil( $total / $per_page );
+			$lastmod = $this->get_post_type_lastmod( $post_type );
+			for ( $page = 1; $page <= $pages; $page++ ) {
+				$sitemaps[] = array(
+					'loc'     => home_url( "/sitemap-{$post_type}-{$page}.xml" ),
+					'lastmod' => $lastmod,
+				);
+			}
+		}
+
+		// Taxonomy sitemaps.
+		$taxonomies = get_taxonomies( array( 'public' => true ), 'names' );
+		foreach ( $taxonomies as $taxonomy ) {
+			$total = $this->get_taxonomy_count( $taxonomy );
+			if ( 0 === $total ) {
+				continue;
+			}
+			$pages  = (int) ceil( $total / $per_page );
+			$lastmod = $this->get_taxonomy_term_lastmod( $taxonomy );
+			for ( $page = 1; $page <= $pages; $page++ ) {
+				$sitemaps[] = array(
+					'loc'     => home_url( "/sitemap-{$taxonomy}-{$page}.xml" ),
+					'lastmod' => $lastmod,
+				);
+			}
+		}
+
+		// Author sitemap.
+		if ( $this->is_author_sitemap_enabled() ) {
+			$total = $this->get_author_count();
+			if ( $total > 0 ) {
+				$pages = (int) ceil( $total / $per_page );
+				for ( $page = 1; $page <= $pages; $page++ ) {
+					$sitemaps[] = array(
+						'loc'     => home_url( "/sitemap-author-{$page}.xml" ),
+						'lastmod' => $this->get_author_lastmod_global(),
+					);
+				}
+			}
+		}
+
+		return $this->build_index_xml( $sitemaps );
+	}
+
+	/**
+	 * Get enabled post types for sitemaps.
+	 *
+	 * @return array<string> Post type slugs.
+	 */
+	private function get_enabled_post_types(): array {
+		$types = Settings::get( 'optimization', 'post_types', array( 'post', 'page' ) );
+		if ( ! is_array( $types ) || empty( $types ) ) {
+			$types = array( 'post', 'page' );
+		}
+		return $types;
+	}
+
+	/**
+	 * Get published post count for a post type (excluding noindex).
+	 *
+	 * @param string $post_type Post type slug.
+	 * @return int Count.
+	 */
+	private function get_post_type_count( string $post_type ): int {
+		$args = array(
+			'post_type'      => $post_type,
+			'post_status'    => 'publish',
+			'posts_per_page' => 1,
+			'fields'         => 'ids',
+			'no_found_rows'  => false,
+			'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+				'relation' => 'OR',
+				array(
+					'key'     => '_seo_maestro_robots',
+					'compare' => 'NOT EXISTS',
+				),
+				array(
+					'key'     => '_seo_maestro_robots',
+					'value'   => 'noindex',
+					'compare' => 'NOT LIKE',
+				),
+			),
+		);
+
+		$exclude_posts = $this->get_excluded_post_ids();
+		if ( ! empty( $exclude_posts ) ) {
+			$args['post__not_in'] = $exclude_posts;
+		}
+
+		$query = new \WP_Query( $args );
+		return (int) $query->found_posts;
+	}
+
+	/**
+	 * Get the last modified date for a post type.
+	 *
+	 * @param string $post_type Post type slug.
+	 * @return string ISO 8601 date.
+	 */
+	private function get_post_type_lastmod( string $post_type ): string {
+		$latest = get_posts(
+			array(
+				'post_type'      => $post_type,
+				'post_status'    => 'publish',
+				'posts_per_page' => 1,
+				'orderby'        => 'modified',
+				'order'          => 'DESC',
+				'no_found_rows'  => true,
+			)
+		);
+
+		if ( ! empty( $latest ) && $latest[0] instanceof \WP_Post ) {
+			return gmdate( 'c', strtotime( $latest[0]->post_modified_gmt ) );
+		}
+
+		return gmdate( 'c' );
+	}
+
+	/**
+	 * Get public term count for a taxonomy.
+	 *
+	 * @param string $taxonomy Taxonomy slug.
+	 * @return int Count.
+	 */
+	private function get_taxonomy_count( string $taxonomy ): int {
+		$noindex_empty = (bool) Settings::get( 'titles', 'noindex_empty_taxonomies', false );
+		$exclude_terms = $this->get_excluded_term_ids();
+
+		$args = array(
+			'taxonomy'   => $taxonomy,
+			'hide_empty' => $noindex_empty,
+			'fields'     => 'ids',
+		);
+
+		if ( ! empty( $exclude_terms ) ) {
+			$args['exclude'] = $exclude_terms;
+		}
+
+		$terms = get_terms( $args );
+
+		if ( is_wp_error( $terms ) ) {
+			return 0;
+		}
+
+		// Filter out noindex terms.
+		$terms = array_filter(
+			$terms,
+			function ( $term_id ) {
+				$robots = get_term_meta( $term_id, '_seo_maestro_robots', true );
+				return ! ( is_array( $robots ) && in_array( 'noindex', $robots, true ) );
+			}
+		);
+
+		return count( $terms );
+	}
+
+	/**
+	 * Get the last modified date across all terms in a taxonomy.
+	 *
+	 * @param string $taxonomy Taxonomy slug.
+	 * @return string ISO 8601 date.
+	 */
+	private function get_taxonomy_term_lastmod( string $taxonomy ): string {
+		$latest = get_posts(
+			array(
+				'post_type'      => 'any',
+				'post_status'    => 'publish',
+				'posts_per_page' => 1,
+				'tax_query'      => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_tax_query
+					array(
+						'taxonomy' => $taxonomy,
+						'operator' => 'EXISTS',
+					),
+				),
+				'orderby'        => 'modified',
+				'order'          => 'DESC',
+				'no_found_rows'  => true,
+			)
+		);
+
+		if ( ! empty( $latest ) && $latest[0] instanceof \WP_Post ) {
+			return gmdate( 'c', strtotime( $latest[0]->post_modified_gmt ) );
+		}
+
+		return gmdate( 'c' );
+	}
+
+	/**
+	 * Check if the author sitemap is enabled.
+	 *
+	 * @return bool True if enabled.
+	 */
+	private function is_author_sitemap_enabled(): bool {
+		$authors_enabled   = (bool) Settings::get( 'sitemap', 'authors_sitemap', false );
+		$archives_disabled = (bool) Settings::get( 'titles', 'disable_author_archives', false );
+
+		return $authors_enabled && ! $archives_disabled;
+	}
+
+	/**
+	 * Get count of published authors.
+	 *
+	 * @return int Count.
+	 */
+	private function get_author_count(): int {
+		$users = get_users(
+			array(
+				'has_published_posts' => true,
+				'fields'             => 'ID',
+			)
+		);
+		return count( $users );
+	}
+
+	/**
+	 * Get the most recent post modified date across all authors.
+	 *
+	 * @return string ISO 8601 date.
+	 */
+	private function get_author_lastmod_global(): string {
+		$latest = get_posts(
+			array(
+				'post_type'      => 'any',
+				'post_status'    => 'publish',
+				'posts_per_page' => 1,
+				'orderby'        => 'modified',
+				'order'          => 'DESC',
+				'no_found_rows'  => true,
+			)
+		);
+
+		if ( ! empty( $latest ) && $latest[0] instanceof \WP_Post ) {
+			return gmdate( 'c', strtotime( $latest[0]->post_modified_gmt ) );
+		}
+
+		return gmdate( 'c' );
+	}
+
+	/**
+	 * Get excluded post IDs from settings (delegates to SitemapCache).
+	 *
+	 * @return array<int>
+	 */
+	private function get_excluded_post_ids(): array {
+		return SitemapCache::get_excluded_post_ids();
+	}
+
+	/**
+	 * Get excluded term IDs from settings (delegates to SitemapCache).
+	 *
+	 * @return array<int>
+	 */
+	private function get_excluded_term_ids(): array {
+		return SitemapCache::get_excluded_term_ids();
+	}
+
+	/**
+	 * Build the sitemap index XML document.
+	 *
+	 * @param array<int, array{loc: string, lastmod: string}> $sitemaps Array of child sitemap entries.
+	 * @return string XML string.
+	 */
+	private function build_index_xml( array $sitemaps ): string {
+		$xml = '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
+		$xml .= '<sitemapindex xmlns="' . self::XMLNS . '">' . "\n";
+
+		foreach ( $sitemaps as $sitemap ) {
+			$xml .= "\t<sitemap>\n";
+			$xml .= "\t\t<loc>" . esc_url( $sitemap['loc'] ) . "</loc>\n";
+			$xml .= "\t\t<lastmod>" . htmlspecialchars( $sitemap['lastmod'], ENT_XML1, 'UTF-8' ) . "</lastmod>\n";
+			$xml .= "\t</sitemap>\n";
+		}
+
+		$xml .= '</sitemapindex>';
+
+		return $xml;
+	}
+}

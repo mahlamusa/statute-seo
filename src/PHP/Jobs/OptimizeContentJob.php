@@ -1,0 +1,111 @@
+<?php
+namespace SeoMaestro\Jobs;
+
+use SeoMaestro\Services\OpenAIService;
+use SeoMaestro\Services\AuditService;
+use SeoMaestro\Utils\Logger;
+
+/**
+ * Background job: run audit, call OpenAI, store and optionally apply optimizations.
+ */
+class OptimizeContentJob {
+
+    /**
+     * Run optimization for a single post (audit, OpenAI, store, optional apply).
+     *
+     * @param int $post_id Post ID.
+     */
+    public static function execute( $post_id ): void {
+        $post = get_post( $post_id );
+        if ( ! $post ) {
+            return;
+        }
+
+        try {
+            $audit_service = new AuditService();
+            $audit_data    = get_post_meta( $post_id, '_seo_maestro_audit_data', true );
+            if ( empty( $audit_data ) || ! is_array( $audit_data ) ) {
+                $audit_data = $audit_service->run_quick_audit( $post_id );
+                update_post_meta( $post_id, '_seo_maestro_audit_data', $audit_data );
+                update_post_meta( $post_id, '_seo_maestro_last_audit', current_time( 'mysql' ) );
+                if ( isset( $audit_data['score'] ) ) {
+                    update_post_meta( $post_id, '_seo_maestro_score', (int) $audit_data['score'] );
+                }
+            }
+
+            $open_ai       = new OpenAIService();
+            $optimizations = $open_ai->optimize_content( $post_id, $audit_data );
+
+            if ( ! $optimizations ) {
+                Logger::log(
+                    'optimize',
+                    'error',
+                    array(
+                        'post_id' => $post_id,
+                        'message' => 'No optimizations returned',
+                    )
+                );
+                return;
+            }
+
+            self::store_optimizations( $post_id, $optimizations );
+
+            if ( \SeoMaestro\Settings::get( 'optimization', 'auto_apply', false ) ) {
+                self::apply_optimizations( $post_id, $optimizations );
+            }
+
+            Logger::log(
+                'optimize',
+                'success',
+                array(
+                    'post_id' => $post_id,
+                    'title'   => $optimizations['title'],
+                )
+            );
+        } catch ( \Exception $e ) {
+            Logger::log(
+                'optimize',
+                'error',
+                array(
+                    'post_id' => $post_id,
+                    'message' => $e->getMessage(),
+                )
+            );
+        }
+    }
+
+    /**
+     * Save optimization results to post meta.
+     *
+     * @param int   $post_id       Post ID.
+     * @param array $optimizations Optimized title, meta_description, h1, focus_keywords, internal_links.
+     */
+    private static function store_optimizations( $post_id, $optimizations ): void {
+        update_post_meta( $post_id, '_seo_maestro_title', $optimizations['title'] );
+        update_post_meta( $post_id, '_seo_maestro_meta_description', $optimizations['meta_description'] );
+        update_post_meta( $post_id, '_seo_maestro_h1_tag', $optimizations['h1'] );
+        update_post_meta( $post_id, '_seo_maestro_focus_keywords', $optimizations['focus_keywords'] );
+        update_post_meta( $post_id, '_seo_maestro_internal_links', $optimizations['internal_links'] );
+        update_post_meta( $post_id, '_seo_maestro_last_optimization', current_time( 'mysql' ) );
+
+        $audit = get_post_meta( $post_id, '_seo_maestro_audit_data', true );
+        $score = is_array( $audit ) && isset( $audit['score'] ) ? (int) $audit['score'] : 85;
+        update_post_meta( $post_id, '_seo_maestro_score', $score );
+    }
+
+    /**
+     * Apply optimizations to post title and excerpt.
+     *
+     * @param int   $post_id       Post ID.
+     * @param array $optimizations Must include title and meta_description.
+     */
+    private static function apply_optimizations( $post_id, $optimizations ): void {
+        wp_update_post(
+            array(
+                'ID'           => $post_id,
+                'post_title'   => $optimizations['title'],
+                'post_excerpt' => $optimizations['meta_description'],
+            )
+        );
+    }
+}

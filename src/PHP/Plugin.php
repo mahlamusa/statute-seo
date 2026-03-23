@@ -1,0 +1,268 @@
+<?php
+namespace SeoMaestro;
+
+use SeoMaestro\Admin\PostListTableColumns;
+use SeoMaestro\Admin\PostMetaBox;
+use SeoMaestro\Meta\MetaFields;
+use SeoMaestro\REST\ContentController;
+use SeoMaestro\REST\DashboardController;
+use SeoMaestro\REST\LogsController;
+use SeoMaestro\REST\MigrationController;
+use SeoMaestro\REST\RoleManagerController;
+use SeoMaestro\REST\SettingsController;
+use SeoMaestro\Services\AuditService;
+use SeoMaestro\Services\MigrationService;
+use SeoMaestro\Services\OpenAIService;
+use SeoMaestro\Jobs\MigratePluginDataJob;
+use SeoMaestro\Jobs\OptimizeContentJob;
+use SeoMaestro\Jobs\RunAuditJob;
+use SeoMaestro\Frontend\MetaOutput;
+use SeoMaestro\Frontend\RobotsOutput;
+use SeoMaestro\Frontend\RssOutput;
+use SeoMaestro\Sitemap\SitemapRouter;
+use SeoMaestro\Utils\Logger;
+
+/**
+ * Main plugin orchestrator.
+ */
+class Plugin {
+
+    /**
+     * Singleton instance.
+     *
+     * @var Plugin|null
+     */
+    private static $instance = null;
+
+    /**
+     * Post IDs to queue for audit after response is sent (shutdown).
+     *
+     * @var array<int>
+     */
+    private static $pending_audit_post_ids = array();
+
+    /**
+     * Post IDs to queue for optimization after response is sent (shutdown).
+     *
+     * @var array<int>
+     */
+    private static $pending_optimize_post_ids = array();
+
+    /**
+     * OpenAI API service.
+     *
+     * @var OpenAIService
+     */
+    private $open_ai_service;
+
+    /**
+     * Built-in and external audit service.
+     *
+     * @var AuditService
+     */
+    private $audit_service;
+
+    /**
+     * Migration from other SEO plugins.
+     *
+     * @var MigrationService
+     */
+    private $migration_service;
+
+    /**
+     * Get the plugin singleton.
+     *
+     * @return Plugin
+     */
+    public static function get_instance() {
+        if ( null === self::$instance ) {
+            self::$instance = new self();
+        }
+        return self::$instance;
+    }
+
+    /**
+     * Bootstrap services and meta registration.
+     */
+    public function boot(): void {
+        $this->initialize_services();
+        MetaFields::register();
+    }
+
+    /**
+     * Register action and filter hooks.
+     */
+    public function register_hooks(): void {
+        if ( is_admin() ) {
+            $admin = new Admin();
+            $admin->register_hooks();
+            $post_meta_box = new PostMetaBox();
+            $post_meta_box->register_hooks();
+            $list_table_columns = new PostListTableColumns();
+            $list_table_columns->register_hooks();
+        }
+
+        // Frontend meta output (runs on frontend, not just admin).
+        $meta_output = new MetaOutput();
+        $meta_output->register_hooks();
+
+        $robots_output = new RobotsOutput();
+        $robots_output->register_hooks();
+
+        $rss_output = new RssOutput();
+        $rss_output->register_hooks();
+
+        // XML Sitemap (runs on frontend, not just admin).
+        $sitemap_router = new SitemapRouter();
+        $sitemap_router->register_hooks();
+
+        add_action( 'rest_api_init', array( $this, 'register_rest_routes' ) );
+        add_action( 'save_post', array( $this, 'on_post_save' ), 20, 2 );
+        add_action( 'seo_maestro_hourly_maintenance', array( $this, 'run_maintenance' ) );
+
+        // Job handlers.
+        add_action( 'seo_maestro_optimize_post', array( OptimizeContentJob::class, 'execute' ) );
+        add_action( 'seo_maestro_run_audit_post', array( RunAuditJob::class, 'execute' ) );
+        add_action( 'seo_maestro_migrate_plugin', array( MigratePluginDataJob::class, 'execute' ) );
+    }
+
+    /**
+     * Register REST API controllers.
+     */
+    public function register_rest_routes(): void {
+        $controllers = array(
+            new SettingsController(),
+            new ContentController(),
+            new MigrationController(),
+            new DashboardController(),
+            new LogsController(),
+            new RoleManagerController(),
+        );
+        foreach ( $controllers as $controller ) {
+            if ( method_exists( $controller, 'register_routes' ) ) {
+                $controller->register_routes();
+            }
+        }
+    }
+
+    /**
+     * Instantiate service classes.
+     */
+    private function initialize_services(): void {
+        $this->open_ai_service   = new OpenAIService();
+        $this->audit_service     = new AuditService();
+        $this->migration_service = new MigrationService();
+    }
+
+    /**
+     * Get OpenAI service instance.
+     *
+     * @return OpenAIService
+     */
+    public function get_open_ai_service() {
+        return $this->open_ai_service;
+    }
+
+    /**
+     * Get audit service instance.
+     *
+     * @return AuditService
+     */
+    public function get_audit_service() {
+        return $this->audit_service;
+    }
+
+    /**
+     * Get migration service instance.
+     *
+     * @return MigrationService
+     */
+    public function get_migration_service() {
+        return $this->migration_service;
+    }
+
+    /**
+     * Optionally queue optimization on post save when auto_apply is on.
+     *
+     * @param int           $post_id Post ID.
+     * @param \WP_Post|null $post Post object (null if deleted).
+     */
+    public function on_post_save( $post_id, $post ): void {
+        if ( wp_is_post_revision( $post_id ) || wp_is_post_autosave( $post_id ) || ! $post ) {
+            return;
+        }
+        $types = Settings::get( 'optimization', 'post_types', array( 'post', 'page' ) );
+        if ( ! is_array( $types ) ) {
+            $types = array( 'post', 'page' );
+        }
+        if ( ! in_array( $post->post_type, $types, true ) ) {
+            return;
+        }
+
+        // Defer audit and optional optimize to shutdown so the save response is sent first.
+        self::$pending_audit_post_ids[] = $post_id;
+        if ( Settings::get( 'optimization', 'auto_apply', false ) ) {
+            self::$pending_optimize_post_ids[] = $post_id;
+        }
+        if ( ! has_action( 'shutdown', array( self::class, 'flush_pending_post_actions' ) ) ) {
+            add_action( 'shutdown', array( self::class, 'flush_pending_post_actions' ), 0 );
+        }
+    }
+
+    /**
+     * Run at shutdown: queue pending audits and optimizations so save response is already sent.
+     */
+    public static function flush_pending_post_actions(): void {
+        $audit_ids = array_unique( array_map( 'intval', self::$pending_audit_post_ids ) );
+        self::$pending_audit_post_ids = array();
+        $audit_queued_key = 'seo_maestro_audit_queued_';
+        $audit_queued_ttl = 30;
+        foreach ( $audit_ids as $post_id ) {
+            if ( ! $post_id ) {
+                continue;
+            }
+            if ( get_transient( $audit_queued_key . $post_id ) ) {
+                continue;
+            }
+            try {
+                if ( function_exists( 'as_enqueue_async_action' ) ) {
+                    as_enqueue_async_action( 'seo_maestro_run_audit_post', array( $post_id ) );
+                } else {
+                    wp_schedule_single_event( time(), 'seo_maestro_run_audit_post', array( $post_id ) );
+                }
+                set_transient( $audit_queued_key . $post_id, 1, $audit_queued_ttl );
+                Logger::log( 'audit_request', 'save_post', array( 'post_id' => $post_id ) );
+            } catch ( \Throwable $e ) {
+                Logger::log( 'audit_request', 'error', array( 'post_id' => $post_id, 'message' => $e->getMessage() ) );
+            }
+        }
+
+        $optimize_ids = array_unique( array_map( 'intval', self::$pending_optimize_post_ids ) );
+        self::$pending_optimize_post_ids = array();
+        foreach ( $optimize_ids as $post_id ) {
+            if ( ! $post_id ) {
+                continue;
+            }
+            try {
+                if ( function_exists( 'as_enqueue_async_action' ) ) {
+                    as_enqueue_async_action( 'seo_maestro_optimize_post', array( $post_id ) );
+                } else {
+                    wp_schedule_single_event( time(), 'seo_maestro_optimize_post', array( $post_id ) );
+                }
+            } catch ( \Throwable $e ) {
+                Logger::log( 'optimize', 'error', array( 'post_id' => $post_id, 'message' => $e->getMessage() ) );
+            }
+        }
+    }
+
+    /**
+     * Run hourly maintenance (trim logs).
+     */
+    public function run_maintenance(): void {
+        $logs = get_option( 'seo_maestro_logs', array() );
+        if ( ! is_array( $logs ) || count( $logs ) <= 500 ) {
+            return;
+        }
+        update_option( 'seo_maestro_logs', array_slice( $logs, -300 ) );
+    }
+}
