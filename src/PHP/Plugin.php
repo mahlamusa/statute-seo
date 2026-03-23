@@ -27,6 +27,7 @@ use SeoMaestro\Frontend\RssOutput;
 use SeoMaestro\Frontend\Breadcrumbs;
 use SeoMaestro\Frontend\LinkModifier;
 use SeoMaestro\Frontend\CategoryBase;
+use SeoMaestro\Frontend\LlmsTxtOutput;
 use SeoMaestro\Sitemap\SitemapRouter;
 use SeoMaestro\Utils\Logger;
 
@@ -137,6 +138,10 @@ class Plugin {
 
         $category_base = new CategoryBase();
         $category_base->register_hooks();
+
+        // LLM txt output (runs on frontend, not just admin).
+        $llms_txt_output = new LlmsTxtOutput();
+        $llms_txt_output->register_hooks();
 
         // XML Sitemap (runs on frontend, not just admin).
         $sitemap_router = new SitemapRouter();

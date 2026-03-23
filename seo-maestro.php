@@ -74,12 +74,21 @@ function seo_maestro_activate() {
 		\SeoMaestro\RoleManager\CapabilityManager::get()->create_capabilities();
 	}
 
-	// Flush rewrite rules so sitemap URLs resolve immediately.
+	// Set onboarding flag if not already completed (fresh install).
+	if ( false === get_option( 'seo_maestro_onboarding_complete' ) ) {
+		add_option( 'seo_maestro_onboarding_complete', false );
+	}
+
+	// Flush rewrite rules so sitemap and llms.txt URLs resolve immediately.
 	if ( class_exists( 'SeoMaestro\Sitemap\SitemapRouter' ) ) {
 		$sitemap_router = new \SeoMaestro\Sitemap\SitemapRouter();
 		$sitemap_router->add_rewrite_rules();
-		flush_rewrite_rules();
 	}
+	if ( class_exists( 'SeoMaestro\Frontend\LlmsTxtOutput' ) ) {
+		$llms_txt = new \SeoMaestro\Frontend\LlmsTxtOutput();
+		$llms_txt->add_rewrite_rules();
+	}
+	flush_rewrite_rules();
 }
 
 function seo_maestro_deactivate() {

@@ -55,6 +55,21 @@ class Settings {
                         'type'    => 'integer',
                         'default' => 10,
                     ),
+                    'ahrefs_api_key'  => array(
+                        'label'   => __( 'Ahrefs API key', 'seo-maestro' ),
+                        'type'    => 'password',
+                        'default' => '',
+                    ),
+                    'semrush_api_key' => array(
+                        'label'   => __( 'SEMrush API key', 'seo-maestro' ),
+                        'type'    => 'password',
+                        'default' => '',
+                    ),
+                    'moz_api_key'     => array(
+                        'label'   => __( 'Moz API key', 'seo-maestro' ),
+                        'type'    => 'password',
+                        'default' => '',
+                    ),
                 ),
             ),
             'audit'            => array(
@@ -112,6 +127,7 @@ class Settings {
             'general'          => self::get_general_schema(),
             'sitemap'          => self::get_sitemap_schema(),
             'instant_indexing' => self::get_instant_indexing_schema(),
+            'llms_txt'         => self::get_llms_txt_schema(),
             'modules'          => array(
                 'label'       => __( 'Modules', 'seo-maestro' ),
                 'description' => __( 'Enabled Rank Math–style modules (array of slugs).', 'seo-maestro' ),
@@ -419,6 +435,56 @@ class Settings {
     }
 
     /**
+     * LLM txt output schema.
+     *
+     * @return array{label: string, description: string, fields: array}
+     */
+    private static function get_llms_txt_schema() {
+        return array(
+            'label'       => __( 'LLM txt', 'seo-maestro' ),
+            'description' => __( 'Configure llms.txt and llms-full.txt output for AI discoverability.', 'seo-maestro' ),
+            'fields'      => array(
+                'enabled'            => array(
+                    'label'   => __( 'Enable llms.txt', 'seo-maestro' ),
+                    'type'    => 'boolean',
+                    'default' => true,
+                ),
+                'post_types'         => array(
+                    'label'   => __( 'Post types', 'seo-maestro' ),
+                    'type'    => 'multiselect',
+                    'default' => array( 'post', 'page' ),
+                    'options' => array(),
+                ),
+                'max_posts_per_type' => array(
+                    'label'   => __( 'Max posts per type', 'seo-maestro' ),
+                    'type'    => 'integer',
+                    'default' => 20,
+                ),
+                'include_full_txt'   => array(
+                    'label'   => __( 'Enable llms-full.txt', 'seo-maestro' ),
+                    'type'    => 'boolean',
+                    'default' => true,
+                ),
+                'max_words_per_entry' => array(
+                    'label'   => __( 'Max words per entry (full)', 'seo-maestro' ),
+                    'type'    => 'integer',
+                    'default' => 2000,
+                ),
+                'custom_about'       => array(
+                    'label'   => __( 'Custom about text', 'seo-maestro' ),
+                    'type'    => 'string',
+                    'default' => '',
+                ),
+                'excluded_posts'     => array(
+                    'label'   => __( 'Excluded post IDs', 'seo-maestro' ),
+                    'type'    => 'string',
+                    'default' => '',
+                ),
+            ),
+        );
+    }
+
+    /**
      * Default values as nested structure: group_id => [ field_key => default ].
      *
      * @return array<string, array<string, mixed>>
@@ -529,6 +595,9 @@ class Settings {
         }
         if ( isset( $schema['optimization']['fields']['post_types'] ) ) {
             $schema['optimization']['fields']['post_types']['options'] = $post_type_options;
+        }
+        if ( isset( $schema['llms_txt']['fields']['post_types'] ) ) {
+            $schema['llms_txt']['fields']['post_types']['options'] = $post_type_options;
         }
 
         return array(

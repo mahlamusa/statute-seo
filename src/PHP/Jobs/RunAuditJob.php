@@ -2,6 +2,7 @@
 namespace SeoMaestro\Jobs;
 
 use SeoMaestro\Plugin;
+use SeoMaestro\Services\Audit\AuditServiceFactory;
 use SeoMaestro\Utils\Logger;
 
 /**
@@ -43,6 +44,30 @@ class RunAuditJob {
         }
         Logger::log( 'audit', 'success', array( 'post_id' => $post_id, 'score' => isset( $audit['score'] ) ? $audit['score'] : null ) );
         delete_transient( $lock_key );
+
+        // Dispatch external audit if configured.
+        $external_client = AuditServiceFactory::get_client();
+        if ( null !== $external_client ) {
+            $url_to_audit = get_permalink( $post_id );
+            $callback_url = rest_url( 'seo-maestro/v1/posts/' . $post_id . '/ai-audit' );
+            $result       = $external_client->start_audit(
+                $url_to_audit ? $url_to_audit : home_url(),
+                $callback_url
+            );
+            if ( ! empty( $result['error'] ) ) {
+                Logger::log( 'external_audit', 'fallback', array(
+                    'post_id' => $post_id,
+                    'service' => AuditServiceFactory::get_service_name(),
+                    'reason'  => $result['error'],
+                ) );
+            } else {
+                Logger::log( 'external_audit', 'dispatched', array(
+                    'post_id'  => $post_id,
+                    'service'  => AuditServiceFactory::get_service_name(),
+                    'audit_id' => isset( $result['audit_id'] ) ? $result['audit_id'] : '',
+                ) );
+            }
+        }
 
         $webhook_url = apply_filters( 'seo_maestro_content_ai_webhook_url', 'http://localhost:5678/webhook/seo-audit' );
         if ( is_string( $webhook_url ) && '' !== $webhook_url ) {

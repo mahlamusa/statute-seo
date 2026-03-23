@@ -15,6 +15,9 @@ class AuditServiceTest extends TestCase {
 
     protected function setUp(): void {
         parent::setUp();
+        if ( ! getenv( 'WP_TESTS_DIR' ) ) {
+            $this->markTestSkipped( 'WordPress not loaded (set WP_TESTS_DIR).' );
+        }
         $this->service = new AuditService();
     }
 

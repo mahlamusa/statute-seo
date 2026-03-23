@@ -17,6 +17,11 @@ class Admin {
             'handle'   => 'seo-maestro-dashboard',
             'file'     => 'dashboard.min.js',
         ),
+        'seo-maestro-onboarding'   => array(
+            'mount_id' => 'seo-maestro-onboarding',
+            'handle'   => 'seo-maestro-onboarding',
+            'file'     => 'onboarding.min.js',
+        ),
         'seo-maestro-optimizer'    => array(
             'mount_id' => 'seo-maestro-optimizer',
             'handle'   => 'seo-maestro-optimizer',
@@ -52,6 +57,7 @@ class Admin {
         add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_assets' ), 10 );
         add_action( 'enqueue_block_editor_assets', array( $this, 'enqueue_editor_panel' ) );
         add_filter( 'script_loader_tag', array( $this, 'script_module_type' ), 10, 3 );
+        add_action( 'admin_init', array( $this, 'maybe_redirect_to_onboarding' ) );
     }
 
     /**
@@ -121,6 +127,16 @@ class Admin {
             'seo-maestro-settings',
             array( $this, 'render_app' )
         );
+
+        // Hidden onboarding page (no parent = not in sidebar menu).
+        add_submenu_page(
+            null,
+            __( 'SEO Maestro Setup', 'seo-maestro' ),
+            '',
+            'manage_options',
+            'seo-maestro-onboarding',
+            array( $this, 'render_app' )
+        );
     }
 
     /**
@@ -182,18 +198,28 @@ class Admin {
             );
         }
 
-        wp_localize_script(
-            $handle,
-            'seoMaestroConfig',
-            array(
-                'nonce'    => wp_create_nonce( 'wp_rest' ),
-                'restUrl'  => rest_url( 'seo-maestro/v1/' ),
-                'homeUrl'  => home_url(),
-                'ajaxUrl'  => admin_url( 'admin-ajax.php' ),
-                'version'  => SEO_MAESTRO_VERSION,
-                'settings' => \SeoMaestro\Settings::get_all(),
-            )
+        $config_data = array(
+            'nonce'    => wp_create_nonce( 'wp_rest' ),
+            'restUrl'  => rest_url( 'seo-maestro/v1/' ),
+            'homeUrl'  => home_url(),
+            'ajaxUrl'  => admin_url( 'admin-ajax.php' ),
+            'adminUrl' => admin_url(),
+            'version'  => SEO_MAESTRO_VERSION,
+            'settings' => \SeoMaestro\Settings::get_all(),
         );
+
+        if ( 'seo-maestro-onboarding' === $page ) {
+            $post_type_options = array();
+            foreach ( get_post_types( array( 'public' => true ), 'objects' ) as $pt ) {
+                $post_type_options[] = array(
+                    'value' => $pt->name,
+                    'label' => $pt->label,
+                );
+            }
+            $config_data['postTypeOptions'] = $post_type_options;
+        }
+
+        wp_localize_script( $handle, 'seoMaestroConfig', $config_data );
     }
 
     /**
@@ -244,6 +270,38 @@ class Admin {
                 'homeUrl'   => home_url( '/' ),
             )
         );
+    }
+
+    /**
+     * Redirect first-time admins to the onboarding wizard.
+     */
+    public function maybe_redirect_to_onboarding(): void {
+        if ( ! current_user_can( 'manage_options' ) ) {
+            return;
+        }
+
+        if ( get_option( 'seo_maestro_onboarding_complete' ) ) {
+            return;
+        }
+
+        if ( wp_doing_ajax() ) {
+            return;
+        }
+
+        $page = isset( $_GET['page'] ) ? sanitize_key( $_GET['page'] ) : '';
+
+        // Already on onboarding page.
+        if ( 'seo-maestro-onboarding' === $page ) {
+            return;
+        }
+
+        // Only redirect when visiting an SEO Maestro page.
+        if ( empty( $page ) || strpos( $page, 'seo-maestro' ) !== 0 ) {
+            return;
+        }
+
+        wp_safe_redirect( admin_url( 'admin.php?page=seo-maestro-onboarding' ) );
+        exit;
     }
 
     /**
