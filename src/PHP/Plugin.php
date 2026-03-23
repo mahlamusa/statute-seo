@@ -1,6 +1,7 @@
 <?php
 namespace SeoMaestro;
 
+use SeoMaestro\Admin\BulkActions;
 use SeoMaestro\Admin\PostListTableColumns;
 use SeoMaestro\Admin\PostMetaBox;
 use SeoMaestro\Meta\MetaFields;
@@ -109,6 +110,8 @@ class Plugin {
             $post_meta_box->register_hooks();
             $list_table_columns = new PostListTableColumns();
             $list_table_columns->register_hooks();
+            $bulk_actions = new BulkActions();
+            $bulk_actions->register_hooks();
         }
 
         // Frontend meta output (runs on frontend, not just admin).

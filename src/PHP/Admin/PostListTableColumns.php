@@ -36,7 +36,36 @@ class PostListTableColumns {
         foreach ( $post_types as $post_type ) {
             add_filter( "manage_{$post_type}_posts_columns", array( $this, 'add_columns' ) );
             add_action( "manage_{$post_type}_posts_custom_column", array( $this, 'render_column' ), 10, 2 );
+            add_filter( "manage_edit-{$post_type}_sortable_columns", array( $this, 'add_sortable_columns' ) );
         }
+        add_action( 'pre_get_posts', array( $this, 'handle_sort_by_score' ) );
+    }
+
+    /**
+     * Make the SEO Score column sortable.
+     *
+     * @param array<string, string|array> $columns Sortable columns.
+     * @return array<string, string|array>
+     */
+    public function add_sortable_columns( array $columns ): array {
+        $columns[ self::COL_SCORE ] = array( self::COL_SCORE, false );
+        return $columns;
+    }
+
+    /**
+     * Handle sorting by SEO score meta value.
+     *
+     * @param \WP_Query $query Main query.
+     */
+    public function handle_sort_by_score( \WP_Query $query ): void {
+        if ( ! is_admin() || ! $query->is_main_query() ) {
+            return;
+        }
+        if ( self::COL_SCORE !== $query->get( 'orderby' ) ) {
+            return;
+        }
+        $query->set( 'meta_key', '_seo_maestro_score' );
+        $query->set( 'orderby', 'meta_value_num' );
     }
 
     /**

@@ -180,6 +180,66 @@
 	}
 
 	/**
+	 * Sparkle SVG icon for optimize buttons.
+	 */
+	function SparkleIcon( props ) {
+		var size = props && props.size || 18;
+		return el( 'svg', {
+			xmlns: 'http://www.w3.org/2000/svg',
+			viewBox: '0 0 24 24',
+			width: size,
+			height: size,
+			fill: 'currentColor',
+			style: { verticalAlign: 'middle' },
+		},
+			el( 'path', { d: 'M12 2L14.09 8.26L20 9.27L15.55 13.97L16.91 20L12 16.9L7.09 20L8.45 13.97L4 9.27L9.91 8.26L12 2Z' } )
+		);
+	}
+
+	/**
+	 * OptimizeButton component: icon-only or labeled, with spinner during loading.
+	 * Props: label (string|null), iconOnly (bool), onClick (fn), disabled (bool), loading (bool).
+	 */
+	function OptimizeButton( props ) {
+		var label = props.label;
+		var iconOnly = props.iconOnly;
+		var onClick = props.onClick;
+		var disabled = props.disabled || false;
+		var loading = props.loading || false;
+
+		if ( loading ) {
+			return el( 'span', {
+				className: 'seo-maestro-optimize-btn seo-maestro-optimize-btn--loading',
+				style: { display: 'inline-flex', alignItems: 'center', gap: '4px' },
+			}, el( Spinner ) );
+		}
+
+		if ( iconOnly ) {
+			return el( Button, {
+				className: 'seo-maestro-optimize-btn seo-maestro-optimize-btn--icon',
+				onClick: onClick,
+				disabled: disabled,
+				isSmall: true,
+				variant: 'tertiary',
+				label: label || __( 'Optimize', 'seo-maestro' ),
+				showTooltip: true,
+				style: { minWidth: 'auto', padding: '0 4px' },
+			}, el( SparkleIcon, { size: 16 } ) );
+		}
+
+		return el( Button, {
+			className: 'seo-maestro-optimize-btn seo-maestro-optimize-btn--labeled',
+			onClick: onClick,
+			disabled: disabled,
+			isSmall: true,
+			variant: 'secondary',
+		}, [
+			el( SparkleIcon, { size: 14 } ),
+			el( 'span', { style: { marginLeft: '4px' } }, label || __( 'Optimize', 'seo-maestro' ) ),
+		] );
+	}
+
+	/**
 	 * Injects SEO score badge into the editor header, to the right of the Save button.
 	 */
 	function HeaderScoreBadge() {
@@ -738,6 +798,70 @@
 			setMeta( Object.assign( {}, meta, { [ key ]: value } ) );
 		}
 
+		// Optimize button states.
+		var optimizeTitleState = useState( false );
+		var optimizingTitle = optimizeTitleState[ 0 ];
+		var setOptimizingTitle = optimizeTitleState[ 1 ];
+
+		var optimizeDescState = useState( false );
+		var optimizingDesc = optimizeDescState[ 0 ];
+		var setOptimizingDesc = optimizeDescState[ 1 ];
+
+		var optimizeContentState = useState( false );
+		var optimizingContent = optimizeContentState[ 0 ];
+		var setOptimizingContent = optimizeContentState[ 1 ];
+
+		var optimizeNoticeState = useState( null );
+		var optimizeNotice = optimizeNoticeState[ 0 ];
+		var setOptimizeNotice = optimizeNoticeState[ 1 ];
+
+		function optimizeField( field, setLoading ) {
+			if ( ! postId ) return;
+			setLoading( true );
+			setOptimizeNotice( null );
+			apiFetch( {
+				path: REST_BASE + '/posts/' + postId + '/optimize-field',
+				method: 'POST',
+				data: { field: field },
+			} ).then( function ( res ) {
+				if ( res.optimized ) {
+					if ( field === 'title' ) {
+						updateMeta( '_seo_maestro_title', res.optimized );
+					} else if ( field === 'meta_description' ) {
+						updateMeta( '_seo_maestro_meta_description', res.optimized );
+					}
+				}
+				setLoading( false );
+			} ).catch( function ( err ) {
+				setOptimizeNotice( { status: 'error', message: ( err && err.message ) || __( 'Optimization failed.', 'seo-maestro' ) } );
+				setLoading( false );
+			} );
+		}
+
+		function optimizeContent() {
+			if ( ! postId ) return;
+			setOptimizingContent( true );
+			setOptimizeNotice( null );
+			apiFetch( {
+				path: REST_BASE + '/posts/' + postId + '/optimize',
+				method: 'POST',
+			} ).then( function ( res ) {
+				if ( res.after ) {
+					var newMeta = {};
+					if ( res.after.title ) newMeta._seo_maestro_title = res.after.title;
+					if ( res.after.meta_description ) newMeta._seo_maestro_meta_description = res.after.meta_description;
+					if ( res.after.focus_keywords ) newMeta._seo_maestro_focus_keywords = res.after.focus_keywords;
+					setMeta( Object.assign( {}, meta, newMeta ) );
+				}
+				setOptimizingContent( false );
+				setOptimizeNotice( { status: 'success', message: __( 'Content optimized successfully.', 'seo-maestro' ) } );
+				fetchScore();
+			} ).catch( function ( err ) {
+				setOptimizeNotice( { status: 'error', message: ( err && err.message ) || __( 'Optimization failed.', 'seo-maestro' ) } );
+				setOptimizingContent( false );
+			} );
+		}
+
 		var criteria = scoreData.criteria || {};
 		var basicSeo = criteria.basic_seo || [];
 		var additional = criteria.additional || [];
@@ -766,18 +890,42 @@
 						},
 					}, isSnippetEditOpen ? __( 'Close snippet', 'seo-maestro' ) : __( 'Edit Snippet', 'seo-maestro' ) ),
 					isSnippetEditOpen ? el( 'div', { className: 'seo-maestro-snippet-edit-fields' }, [
-						el( TextControl, {
-							label: __( 'SEO Title', 'seo-maestro' ),
-							value: title,
-							onChange: function ( v ) { updateMeta( '_seo_maestro_title', v ); },
-						} ),
+						el( 'div', { className: 'seo-maestro-field-with-optimize', style: { display: 'flex', alignItems: 'flex-start', gap: '4px' } }, [
+							el( 'div', { style: { flex: 1 } },
+								el( TextControl, {
+									label: __( 'SEO Title', 'seo-maestro' ),
+									value: title,
+									onChange: function ( v ) { updateMeta( '_seo_maestro_title', v ); },
+								} )
+							),
+							el( 'div', { style: { paddingTop: '24px' } },
+								el( OptimizeButton, {
+									iconOnly: true,
+									label: __( 'Optimize Title', 'seo-maestro' ),
+									loading: optimizingTitle,
+									onClick: function () { optimizeField( 'title', setOptimizingTitle ); },
+								} )
+							),
+						] ),
 						el( CharacterCount, { value: title, min: 30, max: 60 } ),
-						el( TextareaControl, {
-							label: __( 'Meta Description', 'seo-maestro' ),
-							value: metaDescription,
-							onChange: function ( v ) { updateMeta( '_seo_maestro_meta_description', v ); },
-							rows: 3,
-						} ),
+						el( 'div', { className: 'seo-maestro-field-with-optimize', style: { display: 'flex', alignItems: 'flex-start', gap: '4px' } }, [
+							el( 'div', { style: { flex: 1 } },
+								el( TextareaControl, {
+									label: __( 'Meta Description', 'seo-maestro' ),
+									value: metaDescription,
+									onChange: function ( v ) { updateMeta( '_seo_maestro_meta_description', v ); },
+									rows: 3,
+								} )
+							),
+							el( 'div', { style: { paddingTop: '24px' } },
+								el( OptimizeButton, {
+									iconOnly: true,
+									label: __( 'Optimize Meta Description', 'seo-maestro' ),
+									loading: optimizingDesc,
+									onClick: function () { optimizeField( 'meta_description', setOptimizingDesc ); },
+								} )
+							),
+						] ),
 						el( CharacterCount, { value: metaDescription, min: 120, max: 160, warnMax: 180 } ),
 					] ) : null,
 				] ),
@@ -803,6 +951,12 @@
 						} )
 					),
 				] ),
+				optimizeNotice ? el( Notice, {
+					status: optimizeNotice.status,
+					isDismissible: true,
+					onRemove: function () { setOptimizeNotice( null ); },
+					className: 'seo-maestro-optimize-notice',
+				}, optimizeNotice.message ) : null,
 				el(
 					PanelBody,
 					{ title: __( 'SEO Score', 'seo-maestro' ), initialOpen: true },
@@ -835,6 +989,14 @@
 									scoreData.lastUpdated ? el( 'span', { className: 'seo-maestro-last-audit' }, ' ' + scoreData.lastUpdated ) : null
 								)
 							),
+						el( 'div', { className: 'seo-maestro-optimize-content-wrap', style: { marginTop: '12px' } },
+							el( OptimizeButton, {
+								label: __( 'Optimize Content', 'seo-maestro' ),
+								loading: optimizingContent,
+								onClick: optimizeContent,
+								disabled: optimizingContent,
+							} )
+						),
 					]
 				),
 				el( CollapsibleAuditSection, {

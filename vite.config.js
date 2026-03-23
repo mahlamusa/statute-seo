@@ -16,7 +16,6 @@ export default defineConfig({
     rollupOptions: {
       input: {
         dashboard: path.resolve(__dirname, 'assets/js/entries/dashboard.js'),
-        optimizer: path.resolve(__dirname, 'assets/js/entries/optimizer.js'),
         'site-auditor': path.resolve(__dirname, 'assets/js/entries/site-auditor.js'),
         'status-tools': path.resolve(__dirname, 'assets/js/entries/status-tools.js'),
         'role-manager': path.resolve(__dirname, 'assets/js/entries/role-manager.js'),
