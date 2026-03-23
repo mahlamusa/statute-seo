@@ -7,7 +7,7 @@ namespace SeoMaestro\REST;
 class DashboardController {
 
     /**
-     * Register dashboard/stats route.
+     * Register dashboard routes.
      */
     public function register_routes(): void {
         register_rest_route(
@@ -16,6 +16,26 @@ class DashboardController {
             array(
                 'methods'             => \WP_REST_Server::READABLE,
                 'callback'            => array( $this, 'get_stats' ),
+                'permission_callback' => array( $this, 'check_permission' ),
+            )
+        );
+
+        register_rest_route(
+            'seo-maestro/v1',
+            '/dashboard/score-distribution',
+            array(
+                'methods'             => \WP_REST_Server::READABLE,
+                'callback'            => array( $this, 'get_score_distribution' ),
+                'permission_callback' => array( $this, 'check_permission' ),
+            )
+        );
+
+        register_rest_route(
+            'seo-maestro/v1',
+            '/dashboard/content-health',
+            array(
+                'methods'             => \WP_REST_Server::READABLE,
+                'callback'            => array( $this, 'get_content_health' ),
                 'permission_callback' => array( $this, 'check_permission' ),
             )
         );
@@ -28,15 +48,7 @@ class DashboardController {
      * @return \WP_REST_Response
      */
     public function get_stats( \WP_REST_Request $_request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
-        $post_types = \SeoMaestro\Settings::get( 'optimization', 'post_types', array( 'post', 'page' ) );
-        if ( ! is_array( $post_types ) ) {
-            $post_types = array( 'post', 'page' );
-        }
-        $allowed    = array_keys( get_post_types( array( 'public' => true ), 'names' ) );
-        $post_types = array_intersect( array_map( 'sanitize_key', $post_types ), $allowed );
-        if ( empty( $post_types ) ) {
-            $post_types = array( 'post', 'page' );
-        }
+        $post_types = $this->get_post_types();
 
         global $wpdb;
         $in_clause       = implode( ',', array_fill( 0, count( $post_types ), '%s' ) );
@@ -57,7 +69,7 @@ class DashboardController {
         $avg_score = $total_with_score > 0 ? (int) round( $sum_score / $total_with_score ) : 0;
 
         $logs             = get_option( 'seo_maestro_logs', array() );
-        $recent           = array_slice( array_reverse( $logs ), 0, 10 );
+        $recent           = array_slice( array_reverse( $logs ), 0, 20 );
         $recent_formatted = array();
         foreach ( $recent as $entry ) {
             $recent_formatted[] = array(
@@ -80,6 +92,164 @@ class DashboardController {
             ),
             200
         );
+    }
+
+    /**
+     * Return score distribution grouped into 5 ranges.
+     *
+     * @param \WP_REST_Request $_request Request object (unused).
+     * @return \WP_REST_Response
+     */
+    public function get_score_distribution( \WP_REST_Request $_request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
+        $post_types = $this->get_post_types();
+
+        global $wpdb;
+        $in_clause = implode( ',', array_fill( 0, count( $post_types ), '%s' ) );
+
+        $query = "SELECT
+            SUM(CASE WHEN CAST(pm.meta_value AS UNSIGNED) BETWEEN 0 AND 20 THEN 1 ELSE 0 END) AS critical,
+            SUM(CASE WHEN CAST(pm.meta_value AS UNSIGNED) BETWEEN 21 AND 40 THEN 1 ELSE 0 END) AS poor,
+            SUM(CASE WHEN CAST(pm.meta_value AS UNSIGNED) BETWEEN 41 AND 60 THEN 1 ELSE 0 END) AS needs_work,
+            SUM(CASE WHEN CAST(pm.meta_value AS UNSIGNED) BETWEEN 61 AND 80 THEN 1 ELSE 0 END) AS good,
+            SUM(CASE WHEN CAST(pm.meta_value AS UNSIGNED) BETWEEN 81 AND 100 THEN 1 ELSE 0 END) AS excellent
+            FROM {$wpdb->postmeta} pm
+            INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id
+                AND p.post_status = 'publish'
+                AND p.post_type IN ({$in_clause})
+            WHERE pm.meta_key = '_seo_maestro_score'
+                AND pm.meta_value != ''";
+
+        $row = $wpdb->get_row( $wpdb->prepare( $query, ...$post_types ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Dynamic IN.
+
+        $ranges = array(
+            array(
+                'label' => 'Critical (0-20)',
+                'min'   => 0,
+                'max'   => 20,
+                'count' => (int) ( $row['critical'] ?? 0 ),
+                'color' => '#d63638',
+            ),
+            array(
+                'label' => 'Poor (21-40)',
+                'min'   => 21,
+                'max'   => 40,
+                'count' => (int) ( $row['poor'] ?? 0 ),
+                'color' => '#e65100',
+            ),
+            array(
+                'label' => 'Needs Work (41-60)',
+                'min'   => 41,
+                'max'   => 60,
+                'count' => (int) ( $row['needs_work'] ?? 0 ),
+                'color' => '#dba617',
+            ),
+            array(
+                'label' => 'Good (61-80)',
+                'min'   => 61,
+                'max'   => 80,
+                'count' => (int) ( $row['good'] ?? 0 ),
+                'color' => '#00a32a',
+            ),
+            array(
+                'label' => 'Excellent (81-100)',
+                'min'   => 81,
+                'max'   => 100,
+                'count' => (int) ( $row['excellent'] ?? 0 ),
+                'color' => '#006b1f',
+            ),
+        );
+
+        return new \WP_REST_Response( array( 'ranges' => $ranges ), 200 );
+    }
+
+    /**
+     * Return content health stats (optimized, missing meta, low score counts).
+     *
+     * @param \WP_REST_Request $_request Request object (unused).
+     * @return \WP_REST_Response
+     */
+    public function get_content_health( \WP_REST_Request $_request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
+        $post_types = $this->get_post_types();
+
+        global $wpdb;
+        $in_clause = implode( ',', array_fill( 0, count( $post_types ), '%s' ) );
+
+        // Total published posts of configured types.
+        $query_total = "SELECT COUNT(DISTINCT p.ID) FROM {$wpdb->posts} p
+            WHERE p.post_type IN ({$in_clause}) AND p.post_status = 'publish'";
+        $total       = (int) $wpdb->get_var( $wpdb->prepare( $query_total, ...$post_types ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Dynamic IN.
+
+        // Posts that have been optimized (have _seo_maestro_title set).
+        $query_optimized = "SELECT COUNT(DISTINCT p.ID) FROM {$wpdb->posts} p
+            INNER JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id
+                AND pm.meta_key = '_seo_maestro_title' AND pm.meta_value != ''
+            WHERE p.post_type IN ({$in_clause}) AND p.post_status = 'publish'";
+        $optimized       = (int) $wpdb->get_var( $wpdb->prepare( $query_optimized, ...$post_types ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Dynamic IN.
+
+        // Posts missing meta description.
+        $query_missing = "SELECT COUNT(DISTINCT p.ID) FROM {$wpdb->posts} p
+            WHERE p.post_type IN ({$in_clause}) AND p.post_status = 'publish'
+            AND p.ID NOT IN (
+                SELECT pm.post_id FROM {$wpdb->postmeta} pm
+                WHERE pm.meta_key = '_seo_maestro_meta_description' AND pm.meta_value != ''
+            )";
+        $missing_meta  = (int) $wpdb->get_var( $wpdb->prepare( $query_missing, ...$post_types ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Dynamic IN.
+
+        // Posts with low SEO score (below 40).
+        $query_low = "SELECT COUNT(DISTINCT p.ID) FROM {$wpdb->posts} p
+            INNER JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id
+                AND pm.meta_key = '_seo_maestro_score'
+            WHERE p.post_type IN ({$in_clause}) AND p.post_status = 'publish'
+                AND CAST(pm.meta_value AS UNSIGNED) < 40";
+        $low_score = (int) $wpdb->get_var( $wpdb->prepare( $query_low, ...$post_types ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Dynamic IN.
+
+        // Posts with no focus keyword.
+        $query_no_kw   = "SELECT COUNT(DISTINCT p.ID) FROM {$wpdb->posts} p
+            WHERE p.post_type IN ({$in_clause}) AND p.post_status = 'publish'
+            AND p.ID NOT IN (
+                SELECT pm.post_id FROM {$wpdb->postmeta} pm
+                WHERE pm.meta_key = '_seo_maestro_focus_keywords' AND pm.meta_value != ''
+            )";
+        $no_focus_keyword = (int) $wpdb->get_var( $wpdb->prepare( $query_no_kw, ...$post_types ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Dynamic IN.
+
+        $pct = function ( $count ) use ( $total ) {
+            return $total > 0 ? round( ( $count / $total ) * 100, 1 ) : 0;
+        };
+
+        return new \WP_REST_Response(
+            array(
+                'total'          => $total,
+                'optimized'      => $optimized,
+                'missingMeta'    => $missing_meta,
+                'lowScore'       => $low_score,
+                'noFocusKeyword' => $no_focus_keyword,
+                'percentages'    => array(
+                    'optimized'      => $pct( $optimized ),
+                    'missingMeta'    => $pct( $missing_meta ),
+                    'lowScore'       => $pct( $low_score ),
+                    'noFocusKeyword' => $pct( $no_focus_keyword ),
+                ),
+            ),
+            200
+        );
+    }
+
+    /**
+     * Get configured post types, sanitised and validated.
+     *
+     * @return string[]
+     */
+    private function get_post_types(): array {
+        $post_types = \SeoMaestro\Settings::get( 'optimization', 'post_types', array( 'post', 'page' ) );
+        if ( ! is_array( $post_types ) ) {
+            $post_types = array( 'post', 'page' );
+        }
+        $allowed    = array_keys( get_post_types( array( 'public' => true ), 'names' ) );
+        $post_types = array_intersect( array_map( 'sanitize_key', $post_types ), $allowed );
+        if ( empty( $post_types ) ) {
+            $post_types = array( 'post', 'page' );
+        }
+        return $post_types;
     }
 
     /**

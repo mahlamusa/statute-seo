@@ -43,6 +43,20 @@ function seo_maestro_init() {
 	);
 }
 
+/**
+ * Template function for outputting breadcrumbs in theme templates.
+ *
+ * @param bool $echo Whether to echo or return. Default true.
+ * @return string Breadcrumb HTML.
+ */
+function seo_maestro_breadcrumbs( $echo = true ) {
+	if ( ! class_exists( 'SeoMaestro\Frontend\Breadcrumbs' ) ) {
+		return '';
+	}
+	$breadcrumbs = new \SeoMaestro\Frontend\Breadcrumbs();
+	return $breadcrumbs->render( $echo );
+}
+
 register_activation_hook( __FILE__, 'seo_maestro_activate' );
 register_deactivation_hook( __FILE__, 'seo_maestro_deactivate' );
 

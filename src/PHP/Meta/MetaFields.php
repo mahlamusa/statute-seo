@@ -174,6 +174,25 @@ class MetaFields {
                 'sanitize' => $string_sanitize,
                 'auth'     => 'edit_post',
             ),
+            '_seo_maestro_robots_noindex'       => array(
+                'type'     => 'boolean',
+                'sanitize' => function ( $v ) {
+                    return (bool) $v;
+                },
+                'auth'     => 'edit_post',
+            ),
+            '_seo_maestro_robots_nofollow'      => array(
+                'type'     => 'boolean',
+                'sanitize' => function ( $v ) {
+                    return (bool) $v;
+                },
+                'auth'     => 'edit_post',
+            ),
+            '_seo_maestro_schema_type'          => array(
+                'type'     => 'string',
+                'sanitize' => $string_sanitize,
+                'auth'     => 'edit_post',
+            ),
         );
 
         $editable_in_rest = array(
@@ -183,6 +202,16 @@ class MetaFields {
             '_seo_maestro_h1_tag',
             '_seo_maestro_geo_target',
             '_seo_maestro_pillar_content',
+            '_seo_maestro_canonical_url',
+            '_seo_maestro_robots_noindex',
+            '_seo_maestro_robots_nofollow',
+            '_seo_maestro_schema_type',
+            '_seo_maestro_facebook_title',
+            '_seo_maestro_facebook_description',
+            '_seo_maestro_facebook_image',
+            '_seo_maestro_twitter_title',
+            '_seo_maestro_twitter_description',
+            '_seo_maestro_twitter_image',
         );
 
         foreach ( $post_meta_keys as $key => $args ) {

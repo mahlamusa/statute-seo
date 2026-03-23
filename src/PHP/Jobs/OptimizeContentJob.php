@@ -21,6 +21,9 @@ class OptimizeContentJob {
             return;
         }
 
+        // Snapshot current meta before optimization for before/after comparison.
+        self::snapshot_pre_optimization( $post_id );
+
         try {
             $audit_service = new AuditService();
             $audit_data    = get_post_meta( $post_id, '_seo_maestro_audit_data', true );
@@ -107,5 +110,30 @@ class OptimizeContentJob {
                 'post_excerpt' => $optimizations['meta_description'],
             )
         );
+    }
+
+    /**
+     * Snapshot current SEO meta into a transient before optimization.
+     *
+     * @param int $post_id Post ID.
+     */
+    private static function snapshot_pre_optimization( $post_id ): void {
+        $snapshot = array(
+            'title'            => get_post_meta( $post_id, '_seo_maestro_title', true ),
+            'meta_description' => get_post_meta( $post_id, '_seo_maestro_meta_description', true ),
+            'focus_keywords'   => get_post_meta( $post_id, '_seo_maestro_focus_keywords', true ),
+            'score'            => (int) get_post_meta( $post_id, '_seo_maestro_score', true ),
+        );
+        set_transient( 'seo_maestro_pre_optimize_' . $post_id, $snapshot, DAY_IN_SECONDS );
+    }
+
+    /**
+     * Get pre-optimization snapshot for a post.
+     *
+     * @param int $post_id Post ID.
+     * @return array|false Snapshot data or false if not found.
+     */
+    public static function get_pre_optimization_snapshot( $post_id ) {
+        return get_transient( 'seo_maestro_pre_optimize_' . $post_id );
     }
 }

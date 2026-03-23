@@ -265,12 +265,12 @@ class SchemaOutput {
 	}
 
 	/**
-	 * Get BreadcrumbList schema.
+	 * Get BreadcrumbList schema. Delegates trail building to Breadcrumbs class.
 	 *
 	 * @return array
 	 */
 	private function get_breadcrumb_schema() {
-		$items = $this->build_breadcrumb_items();
+		$items = Breadcrumbs::build_items();
 
 		if ( count( $items ) < 2 ) {
 			return array();
@@ -291,90 +291,6 @@ class SchemaOutput {
 			'@id'             => $this->get_current_url() . '#breadcrumb',
 			'itemListElement' => $list_items,
 		);
-	}
-
-	/**
-	 * Build breadcrumb trail items: Home > Category > Post/Page.
-	 *
-	 * @return array<int, array{name: string, url: string}>
-	 */
-	private function build_breadcrumb_items() {
-		$items = array();
-
-		// Home.
-		$items[] = array(
-			'name' => __( 'Home', 'seo-maestro' ),
-			'url'  => home_url( '/' ),
-		);
-
-		if ( is_singular() ) {
-			$post_id = get_queried_object_id();
-			$post    = get_queried_object();
-
-			// Primary category for posts.
-			if ( $post instanceof \WP_Post && 'post' === $post->post_type ) {
-				$categories = get_the_category( $post_id );
-				if ( ! empty( $categories ) ) {
-					$primary = $categories[0];
-					$breadcrumb_name = get_term_meta( $primary->term_id, '_seo_maestro_breadcrumb_title', true );
-					if ( ! is_string( $breadcrumb_name ) || '' === $breadcrumb_name ) {
-						$breadcrumb_name = $primary->name;
-					}
-					$items[] = array(
-						'name' => $breadcrumb_name,
-						'url'  => get_term_link( $primary ),
-					);
-				}
-			}
-
-			// Page parent hierarchy.
-			if ( $post instanceof \WP_Post && 'page' === $post->post_type && $post->post_parent ) {
-				$ancestors = array_reverse( get_post_ancestors( $post_id ) );
-				foreach ( $ancestors as $ancestor_id ) {
-					$breadcrumb_name = get_post_meta( $ancestor_id, '_seo_maestro_breadcrumb_title', true );
-					if ( ! is_string( $breadcrumb_name ) || '' === $breadcrumb_name ) {
-						$breadcrumb_name = get_the_title( $ancestor_id );
-					}
-					$items[] = array(
-						'name' => $breadcrumb_name,
-						'url'  => get_permalink( $ancestor_id ),
-					);
-				}
-			}
-
-			// Current post/page.
-			$breadcrumb_name = get_post_meta( $post_id, '_seo_maestro_breadcrumb_title', true );
-			if ( ! is_string( $breadcrumb_name ) || '' === $breadcrumb_name ) {
-				$breadcrumb_name = get_the_title( $post_id );
-			}
-			$items[] = array(
-				'name' => $breadcrumb_name,
-				'url'  => get_permalink( $post_id ),
-			);
-		} elseif ( is_category() || is_tag() || is_tax() ) {
-			$term = get_queried_object();
-			if ( $term instanceof \WP_Term ) {
-				$breadcrumb_name = get_term_meta( $term->term_id, '_seo_maestro_breadcrumb_title', true );
-				if ( ! is_string( $breadcrumb_name ) || '' === $breadcrumb_name ) {
-					$breadcrumb_name = $term->name;
-				}
-				$url = get_term_link( $term );
-				$items[] = array(
-					'name' => $breadcrumb_name,
-					'url'  => is_string( $url ) ? $url : '',
-				);
-			}
-		} elseif ( is_author() ) {
-			$author = get_queried_object();
-			if ( $author instanceof \WP_User ) {
-				$items[] = array(
-					'name' => $author->display_name,
-					'url'  => get_author_posts_url( $author->ID ),
-				);
-			}
-		}
-
-		return $items;
 	}
 
 	/**

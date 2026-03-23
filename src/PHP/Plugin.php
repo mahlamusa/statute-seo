@@ -24,6 +24,9 @@ use SeoMaestro\Frontend\TwitterCardOutput;
 use SeoMaestro\Frontend\SchemaOutput;
 use SeoMaestro\Frontend\RobotsOutput;
 use SeoMaestro\Frontend\RssOutput;
+use SeoMaestro\Frontend\Breadcrumbs;
+use SeoMaestro\Frontend\LinkModifier;
+use SeoMaestro\Frontend\CategoryBase;
 use SeoMaestro\Sitemap\SitemapRouter;
 use SeoMaestro\Utils\Logger;
 
@@ -125,6 +128,15 @@ class Plugin {
 
         $rss_output = new RssOutput();
         $rss_output->register_hooks();
+
+        $breadcrumbs = new Breadcrumbs();
+        $breadcrumbs->register_hooks();
+
+        $link_modifier = new LinkModifier();
+        $link_modifier->register_hooks();
+
+        $category_base = new CategoryBase();
+        $category_base->register_hooks();
 
         // XML Sitemap (runs on frontend, not just admin).
         $sitemap_router = new SitemapRouter();
