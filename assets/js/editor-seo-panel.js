@@ -50,28 +50,30 @@
 	var REST_BASE = 'seo-maestro/v1';
 
 	function getScoreColor( score ) {
-		if ( score >= 70 ) return '#00a32a';
-		if ( score >= 40 ) return '#dba617';
-		return '#d63638';
+		if ( score >= 90 ) return 'var(--seo-score-excellent, #00a32a)';
+		if ( score >= 70 ) return 'var(--seo-score-good, #4ab866)';
+		if ( score >= 50 ) return 'var(--seo-score-average, #dba617)';
+		if ( score >= 30 ) return 'var(--seo-score-poor, #e65100)';
+		return 'var(--seo-score-critical, #d63638)';
 	}
 
 	function criterionIcon( status ) {
 		var className = 'seo-maestro-criterion-icon ';
-		var color = '#757575';
+		var color = 'var(--seo-gray-500, #8c8c8c)';
 		if ( status === 'pass' ) {
 			className += 'dashicons dashicons-yes-alt';
-			color = '#00a32a';
+			color = 'var(--seo-success, #00a32a)';
 		} else if ( status === 'warning' ) {
 			className += 'dashicons dashicons-info';
-			color = '#dba617';
+			color = 'var(--seo-warning, #dba617)';
 		} else if ( status === 'info' ) {
 			className += 'dashicons dashicons-info';
-			color = '#757575';
+			color = 'var(--seo-gray-500, #8c8c8c)';
 		} else {
 			className += 'dashicons dashicons-no-alt';
-			color = '#d63638';
+			color = 'var(--seo-error, #d63638)';
 		}
-		return el( 'span', { className: className, style: { color: color, fontSize: '18px', width: '20px', height: '20px', display: 'inline-block', marginRight: '6px', verticalAlign: 'middle' } } );
+		return el( 'span', { className: className, style: { color: color, fontSize: '20px', width: '20px', height: '20px', display: 'inline-block', verticalAlign: 'middle' } } );
 	}
 
 	var DEFAULT_CRITERIA = {
@@ -136,7 +138,15 @@
 		var openState = useState( defaultOpen );
 		var isOpen = openState[ 0 ];
 		var setOpen = openState[ 1 ];
-		var errorLabel = errorCount + ' ' + ( errorCount === 1 ? __( 'Error', 'seo-maestro' ) : __( 'Errors', 'seo-maestro' ) );
+		var badgeClass = 'seo-maestro-audit-section-badge';
+		var badgeText;
+		if ( errorCount === 0 ) {
+			badgeClass += ' seo-maestro-audit-section-badge--success';
+			badgeText = __( 'All Good', 'seo-maestro' );
+		} else {
+			badgeClass += ' seo-maestro-audit-section-badge--error';
+			badgeText = errorCount + ' ' + ( errorCount === 1 ? __( 'Error', 'seo-maestro' ) : __( 'Errors', 'seo-maestro' ) );
+		}
 		return el(
 			'div',
 			{ className: 'seo-maestro-audit-section' },
@@ -145,14 +155,17 @@
 					className: 'seo-maestro-audit-section-header',
 					role: 'button',
 					tabIndex: 0,
+					'aria-expanded': isOpen,
 					onClick: function () { setOpen( ! isOpen ); },
 					onKeyDown: function ( e ) { if ( e.key === 'Enter' || e.key === ' ' ) { e.preventDefault(); setOpen( ! isOpen ); } },
 				}, [
 					el( 'span', { className: 'seo-maestro-audit-section-title' }, title ),
-					el( 'span', { className: 'seo-maestro-audit-section-badge' }, '\u00d7 ' + errorLabel ),
+					el( 'span', { className: badgeClass }, badgeText ),
 					el( 'span', { className: 'seo-maestro-audit-section-chevron dashicons dashicons-arrow-down-alt2', style: { transform: isOpen ? 'rotate(180deg)' : 'none' } } ),
 				] ),
-				isOpen ? el( 'div', { className: 'seo-maestro-audit-section-content' }, children ) : null,
+				el( 'div', { className: 'seo-maestro-audit-section-content-wrap' + ( isOpen ? ' is-open' : '' ) },
+					el( 'div', { className: 'seo-maestro-audit-section-content' }, children )
+				),
 			]
 		);
 	}
@@ -168,11 +181,11 @@
 		var warnMax = props.warnMax || ( max + 10 );
 		var color;
 		if ( length >= min && length <= max ) {
-			color = '#00a32a'; // green - optimal
+			color = 'var(--seo-success, #00a32a)';
 		} else if ( length > max && length <= warnMax ) {
-			color = '#dba617'; // yellow - slightly over
+			color = 'var(--seo-warning, #dba617)';
 		} else {
-			color = '#d63638'; // red - too short or significantly over
+			color = 'var(--seo-error, #d63638)';
 		}
 		return el( 'div', { className: 'seo-maestro-char-count', style: { color: color } },
 			length + '/' + max + ' ' + __( 'characters', 'seo-maestro' )
@@ -815,6 +828,10 @@
 		var optimizeNotice = optimizeNoticeState[ 0 ];
 		var setOptimizeNotice = optimizeNoticeState[ 1 ];
 
+		var successFieldState = useState( '' );
+		var successField = successFieldState[ 0 ];
+		var setSuccessField = successFieldState[ 1 ];
+
 		function optimizeField( field, setLoading ) {
 			if ( ! postId ) return;
 			setLoading( true );
@@ -832,6 +849,8 @@
 					}
 				}
 				setLoading( false );
+				setSuccessField( field );
+				setTimeout( function () { setSuccessField( '' ); }, 1200 );
 			} ).catch( function ( err ) {
 				setOptimizeNotice( { status: 'error', message: ( err && err.message ) || __( 'Optimization failed.', 'seo-maestro' ) } );
 				setLoading( false );
@@ -891,7 +910,7 @@
 					}, isSnippetEditOpen ? __( 'Close snippet', 'seo-maestro' ) : __( 'Edit Snippet', 'seo-maestro' ) ),
 					isSnippetEditOpen ? el( 'div', { className: 'seo-maestro-snippet-edit-fields' }, [
 						el( 'div', { className: 'seo-maestro-field-with-optimize', style: { display: 'flex', alignItems: 'flex-start', gap: '4px' } }, [
-							el( 'div', { style: { flex: 1 } },
+							el( 'div', { style: { flex: 1 }, className: ( optimizingTitle ? 'seo-maestro-field-optimizing' : '' ) + ( successField === 'title' ? ' seo-maestro-field-success' : '' ) },
 								el( TextControl, {
 									label: __( 'SEO Title', 'seo-maestro' ),
 									value: title,
@@ -909,7 +928,7 @@
 						] ),
 						el( CharacterCount, { value: title, min: 30, max: 60 } ),
 						el( 'div', { className: 'seo-maestro-field-with-optimize', style: { display: 'flex', alignItems: 'flex-start', gap: '4px' } }, [
-							el( 'div', { style: { flex: 1 } },
+							el( 'div', { style: { flex: 1 }, className: ( optimizingDesc ? 'seo-maestro-field-optimizing' : '' ) + ( successField === 'meta_description' ? ' seo-maestro-field-success' : '' ) },
 								el( TextareaControl, {
 									label: __( 'Meta Description', 'seo-maestro' ),
 									value: metaDescription,
@@ -964,21 +983,19 @@
 						scoreData.loading
 							? el( 'div', { className: 'seo-maestro-score-loading' }, el( Spinner ) )
 							: el( 'div', { className: 'seo-maestro-score-row' },
-								el( 'div', {
-									className: 'seo-maestro-score-circle',
-									style: {
-										width: '48px',
-										height: '48px',
-										borderRadius: '50%',
-										backgroundColor: getScoreColor( scoreData.score ),
-										color: '#fff',
-										display: 'flex',
-										alignItems: 'center',
-										justifyContent: 'center',
-										fontWeight: 'bold',
-										fontSize: '16px',
-									},
-								}, scoreData.score + '/100' ),
+								( function () {
+									var s = scoreData.score || 0;
+									var circumference = 2 * Math.PI * 22;
+									var filled = ( s / 100 ) * circumference;
+									var scoreColor = getScoreColor( s );
+									return el( 'div', { className: 'seo-maestro-score-circle' },
+										el( 'svg', { viewBox: '0 0 56 56' },
+											el( 'circle', { className: 'seo-maestro-score-circle-bg', cx: '28', cy: '28', r: '22' } ),
+											el( 'circle', { className: 'seo-maestro-score-circle-fill', cx: '28', cy: '28', r: '22', style: { stroke: scoreColor, strokeDasharray: filled + ' ' + circumference } } )
+										),
+										el( 'span', { className: 'seo-maestro-score-circle-text', style: { color: scoreColor } }, s )
+									);
+								} )(),
 								el( 'div', { className: 'seo-maestro-score-actions' },
 									el( Button, {
 										variant: 'secondary',

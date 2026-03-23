@@ -1,18 +1,23 @@
 <template>
   <div class="migration-step">
-    <h2>Migration</h2>
-    <p class="step-description">
+    <h2 class="step-heading">Migration</h2>
+    <p class="seo-description seo-mb-6">
       We can detect and import settings from other SEO plugins you may have installed.
     </p>
 
     <a-spin :spinning="detecting">
       <div v-if="detected && plugins.length > 0" class="plugin-list">
         <div v-for="plugin in plugins" :key="plugin.key" class="plugin-item">
-          <div class="plugin-info">
-            <strong>{{ plugin.name }}</strong>
-            <span v-if="plugin.post_count" class="post-count">
-              ({{ plugin.post_count }} posts)
-            </span>
+          <div class="seo-flex-center seo-gap-3">
+            <div class="plugin-icon-box">
+              <AppstoreOutlined />
+            </div>
+            <div>
+              <strong>{{ plugin.name }}</strong>
+              <span v-if="plugin.post_count" class="seo-text-sm seo-text-muted" style="margin-left: 8px">
+                ({{ plugin.post_count }} posts)
+              </span>
+            </div>
           </div>
           <a-button
             v-if="!migrated[plugin.key]"
@@ -23,15 +28,19 @@
           >
             Migrate
           </a-button>
-          <a-tag v-else color="success">
-            <CheckCircleOutlined /> Migrated
-          </a-tag>
+          <span v-else class="migrated-badge seo-flex-center seo-gap-1">
+            <CheckCircleOutlined class="migrated-icon" />
+            Migrated
+          </span>
         </div>
       </div>
 
-      <div v-else-if="detected" class="no-plugins">
-        <InfoCircleOutlined :style="{ fontSize: '24px', color: '#1890ff' }" />
-        <p>No SEO plugins detected. You can skip this step.</p>
+      <div v-else-if="detected" class="seo-empty-state">
+        <div class="seo-empty-state-icon">
+          <InfoCircleOutlined />
+        </div>
+        <div class="seo-empty-state-title">No SEO plugins detected</div>
+        <div class="seo-empty-state-text">You can skip this step and proceed.</div>
       </div>
     </a-spin>
   </div>
@@ -40,7 +49,7 @@
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
 import { message } from 'ant-design-vue'
-import { CheckCircleOutlined, InfoCircleOutlined } from '@ant-design/icons-vue'
+import { CheckCircleOutlined, InfoCircleOutlined, AppstoreOutlined } from '@ant-design/icons-vue'
 import api from '@/js/api'
 
 const detecting = ref(true)
@@ -76,51 +85,60 @@ async function migratePlugin(pluginKey) {
 </script>
 
 <style scoped>
-.migration-step h2 {
-  font-size: 20px;
-  font-weight: 600;
-  margin-bottom: 8px;
-}
-
-.step-description {
-  color: rgba(0, 0, 0, 0.65);
-  margin-bottom: 24px;
-  line-height: 1.6;
+.step-heading {
+  font-size: var(--seo-font-size-xl);
+  font-weight: var(--seo-font-weight-semibold);
+  color: var(--seo-gray-800);
+  margin-bottom: var(--seo-space-2);
 }
 
 .plugin-list {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--seo-space-3);
 }
 
 .plugin-item {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  padding: 12px 16px;
-  border: 1px solid #f0f0f0;
-  border-radius: 4px;
+  padding: var(--seo-space-3) var(--seo-space-4);
+  border: 1px solid var(--seo-gray-200);
+  border-radius: var(--seo-radius-md);
+  transition: border-color var(--seo-transition-fast);
 }
 
-.plugin-info {
+.plugin-item:hover {
+  border-color: var(--seo-gray-300);
+}
+
+.plugin-icon-box {
+  width: 36px;
+  height: 36px;
+  border-radius: var(--seo-radius-md);
+  background: var(--seo-primary-light);
+  color: var(--seo-primary);
   display: flex;
   align-items: center;
-  gap: 8px;
+  justify-content: center;
+  font-size: 16px;
+  flex-shrink: 0;
 }
 
-.post-count {
-  color: rgba(0, 0, 0, 0.45);
-  font-size: 13px;
+.migrated-badge {
+  color: var(--seo-success);
+  font-weight: var(--seo-font-weight-medium);
+  font-size: var(--seo-font-size-md);
 }
 
-.no-plugins {
-  text-align: center;
-  padding: 24px;
-  color: rgba(0, 0, 0, 0.65);
+.migrated-icon {
+  font-size: 18px;
+  animation: check-pop 0.3s ease;
 }
 
-.no-plugins p {
-  margin-top: 8px;
+@keyframes check-pop {
+  0% { transform: scale(0); }
+  50% { transform: scale(1.3); }
+  100% { transform: scale(1); }
 }
 </style>

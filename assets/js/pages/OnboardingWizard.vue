@@ -1,37 +1,71 @@
 <template>
-  <div class="onboarding-wizard">
-    <div class="wizard-container">
-      <div class="wizard-header">
-        <h1>SEO Maestro</h1>
+  <div class="seo-wizard-shell">
+    <div class="seo-wizard-card">
+      <div class="wizard-header seo-flex-between seo-mb-8">
+        <div class="seo-flex-center seo-gap-3">
+          <div class="wizard-logo">
+            <ThunderboltOutlined />
+          </div>
+          <h1 class="wizard-title">SEO Maestro</h1>
+        </div>
         <a-button type="link" @click="skipSetup" class="skip-btn">
           {{ __('Skip Setup') }}
         </a-button>
       </div>
 
-      <a-steps :current="currentStep" class="wizard-steps">
-        <a-step :title="__('Welcome')" />
-        <a-step :title="__('API Key')" />
-        <a-step :title="__('Post Types')" />
-        <a-step :title="__('Migration')" />
-        <a-step :title="__('Complete')" />
-      </a-steps>
+      <!-- Progress dots -->
+      <div class="wizard-progress seo-flex-center seo-gap-2 seo-mb-8">
+        <template v-for="(step, i) in stepLabels" :key="i">
+          <div
+            class="progress-dot"
+            :class="{
+              'progress-dot--active': i === currentStep,
+              'progress-dot--done': i < currentStep,
+            }"
+            @click="i < currentStep ? goToStep(i) : null"
+          >
+            <CheckOutlined v-if="i < currentStep" class="dot-check" />
+            <span v-else class="dot-number">{{ i + 1 }}</span>
+          </div>
+          <div
+            v-if="i < stepLabels.length - 1"
+            class="progress-connector"
+            :class="{ 'progress-connector--done': i < currentStep }"
+          />
+        </template>
+      </div>
+      <div class="wizard-step-labels seo-flex-between seo-mb-6">
+        <span
+          v-for="(step, i) in stepLabels"
+          :key="i"
+          class="step-label"
+          :class="{ 'step-label--active': i === currentStep }"
+        >
+          {{ step }}
+        </span>
+      </div>
 
       <div class="wizard-content">
-        <WelcomeStep v-if="currentStep === 0" />
-        <ApiKeyStep
-          v-else-if="currentStep === 1"
-          v-model:apiKey="settings.api.openai_api_key"
-        />
-        <PostTypesStep
-          v-else-if="currentStep === 2"
-          v-model:postTypes="settings.optimization.post_types"
-          :options="postTypeOptions"
-        />
-        <MigrationStep
-          v-else-if="currentStep === 3"
-          ref="migrationStepRef"
-        />
-        <DoneStep v-else-if="currentStep === 4" />
+        <Transition name="slide" mode="out-in">
+          <WelcomeStep v-if="currentStep === 0" key="welcome" />
+          <ApiKeyStep
+            v-else-if="currentStep === 1"
+            key="apikey"
+            v-model:apiKey="settings.api.openai_api_key"
+          />
+          <PostTypesStep
+            v-else-if="currentStep === 2"
+            key="posttypes"
+            v-model:postTypes="settings.optimization.post_types"
+            :options="postTypeOptions"
+          />
+          <MigrationStep
+            v-else-if="currentStep === 3"
+            key="migration"
+            ref="migrationStepRef"
+          />
+          <DoneStep v-else-if="currentStep === 4" key="done" :settings="settings" />
+        </Transition>
       </div>
 
       <div class="wizard-footer">
@@ -45,6 +79,7 @@
         <a-button
           v-if="currentStep === 0"
           type="primary"
+          size="large"
           @click="next"
         >
           {{ __('Get Started') }}
@@ -67,6 +102,7 @@
         <a-button
           v-else-if="currentStep === 4"
           type="primary"
+          size="large"
           :loading="completing"
           @click="completeWizard"
         >
@@ -80,6 +116,7 @@
 <script setup>
 import { ref, reactive } from 'vue'
 import { message } from 'ant-design-vue'
+import { ThunderboltOutlined, CheckOutlined } from '@ant-design/icons-vue'
 import api from '@/js/api'
 import WelcomeStep from './onboarding/WelcomeStep.vue'
 import ApiKeyStep from './onboarding/ApiKeyStep.vue'
@@ -93,6 +130,8 @@ const currentStep = ref(0)
 const saving = ref(false)
 const completing = ref(false)
 const migrationStepRef = ref(null)
+
+const stepLabels = ['Welcome', 'API Key', 'Post Types', 'Migration', 'Complete']
 
 const config = window.seoMaestroConfig || {}
 const existingSettings = config.settings || {}
@@ -110,6 +149,10 @@ const settings = reactive({
     post_types: existingSettings.optimization?.post_types || ['post', 'page'],
   },
 })
+
+function goToStep(i) {
+  currentStep.value = i
+}
 
 function prev() {
   if (currentStep.value > 0) {
@@ -168,68 +211,149 @@ function goToDashboard() {
 </script>
 
 <style scoped>
-.onboarding-wizard {
-  display: flex;
-  justify-content: center;
-  padding: 40px 20px;
-  min-height: 100vh;
-  background: #f0f2f5;
-}
-
-.wizard-container {
-  width: 100%;
-  max-width: 720px;
-  background: #fff;
-  border-radius: 8px;
-  padding: 32px;
-  box-shadow: 0 2px 8px rgba(0, 0, 0, 0.08);
-}
-
 .wizard-header {
+  border-bottom: 1px solid var(--seo-gray-200);
+  padding-bottom: var(--seo-space-6);
+}
+
+.wizard-logo {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--seo-radius-lg);
+  background: var(--seo-primary);
+  color: #fff;
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  margin-bottom: 32px;
+  justify-content: center;
+  font-size: 20px;
 }
 
-.wizard-header h1 {
+.wizard-title {
   margin: 0;
-  font-size: 24px;
-  font-weight: 600;
+  font-size: var(--seo-font-size-2xl);
+  font-weight: var(--seo-font-weight-bold);
+  color: var(--seo-gray-800);
 }
 
-.wizard-steps {
-  margin-bottom: 32px;
+/* Progress dots */
+.progress-dot {
+  width: 32px;
+  height: 32px;
+  border-radius: 50%;
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: var(--seo-font-size-sm);
+  font-weight: var(--seo-font-weight-semibold);
+  background: var(--seo-gray-100);
+  color: var(--seo-gray-500);
+  border: 2px solid var(--seo-gray-300);
+  transition: all var(--seo-transition-normal);
+  flex-shrink: 0;
 }
 
+.progress-dot--active {
+  background: var(--seo-primary-light);
+  color: var(--seo-primary);
+  border-color: var(--seo-primary);
+  box-shadow: 0 0 0 4px rgba(34, 113, 177, 0.12);
+}
+
+.progress-dot--done {
+  background: var(--seo-primary);
+  color: #fff;
+  border-color: var(--seo-primary);
+  cursor: pointer;
+}
+
+.dot-check {
+  font-size: 14px;
+}
+
+.dot-number {
+  line-height: 1;
+}
+
+.progress-connector {
+  flex: 1;
+  height: 2px;
+  background: var(--seo-gray-300);
+  transition: background var(--seo-transition-normal);
+}
+
+.progress-connector--done {
+  background: var(--seo-primary);
+}
+
+.step-label {
+  font-size: var(--seo-font-size-xs);
+  color: var(--seo-gray-400);
+  text-align: center;
+  width: 32px;
+  transition: color var(--seo-transition-normal);
+}
+
+.step-label--active {
+  color: var(--seo-primary);
+  font-weight: var(--seo-font-weight-medium);
+}
+
+.wizard-step-labels {
+  padding: 0 0;
+}
+
+/* Content area */
 .wizard-content {
-  min-height: 200px;
-  margin-bottom: 32px;
+  min-height: 240px;
+  margin-bottom: var(--seo-space-8);
 }
 
+/* Footer */
 .wizard-footer {
   display: flex;
   justify-content: space-between;
   align-items: center;
-  border-top: 1px solid #f0f0f0;
-  padding-top: 16px;
+  border-top: 1px solid var(--seo-gray-200);
+  padding-top: var(--seo-space-4);
 }
 
 .footer-spacer {
   flex: 1;
 }
 
+/* Step transition */
+.slide-enter-active,
+.slide-leave-active {
+  transition: opacity 0.2s ease, transform 0.2s ease;
+}
+
+.slide-enter-from {
+  opacity: 0;
+  transform: translateX(20px);
+}
+
+.slide-leave-to {
+  opacity: 0;
+  transform: translateX(-20px);
+}
+
 @media (max-width: 600px) {
-  .wizard-container {
-    padding: 16px;
+  .seo-wizard-card {
+    padding: var(--seo-space-4);
   }
 
-  .wizard-steps :deep(.ant-steps-item-title) {
-    font-size: 12px;
-  }
-
-  .wizard-header h1 {
+  .wizard-title {
     font-size: 18px;
+  }
+
+  .step-label {
+    display: none;
+  }
+
+  .progress-dot {
+    width: 28px;
+    height: 28px;
+    font-size: 11px;
   }
 }
 </style>

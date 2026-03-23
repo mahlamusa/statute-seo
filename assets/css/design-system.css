@@ -1,0 +1,412 @@
+/**
+ * SEO Maestro Design System
+ * =========================
+ * CSS custom properties and utility classes for consistent UI across
+ * admin pages and the block editor panel.
+ *
+ * Palette is designed to sit naturally inside WP Admin (#f0f0f1 chrome,
+ * #1d2327 sidebar) without fighting it.  Score colours follow a
+ * five-tier scale that remains distinguishable for deuteranopia.
+ */
+
+/* ------------------------------------------------------------------ */
+/*  1. CUSTOM PROPERTIES                                               */
+/* ------------------------------------------------------------------ */
+
+:root {
+  /* --- Brand / Primary -------------------------------------------- */
+  --seo-primary:        #2271b1;   /* WP-native link blue            */
+  --seo-primary-hover:  #135e96;
+  --seo-primary-light:  #e8f0fe;   /* tinted background              */
+  --seo-primary-muted:  #72aee6;   /* disabled / secondary accent    */
+
+  /* --- Semantic Status -------------------------------------------- */
+  --seo-success:        #00a32a;
+  --seo-success-light:  #edfaef;
+  --seo-warning:        #dba617;
+  --seo-warning-light:  #fef8e7;
+  --seo-error:          #d63638;
+  --seo-error-light:    #fcf0f1;
+  --seo-info:           #72aee6;
+  --seo-info-light:     #e8f0fe;
+
+  /* --- Neutral Scale ---------------------------------------------- */
+  --seo-gray-50:        #fafafa;
+  --seo-gray-100:       #f5f5f5;
+  --seo-gray-200:       #f0f0f0;
+  --seo-gray-300:       #d9d9d9;
+  --seo-gray-400:       #bfbfbf;
+  --seo-gray-500:       #8c8c8c;
+  --seo-gray-600:       #595959;
+  --seo-gray-700:       #434343;
+  --seo-gray-800:       #262626;
+  --seo-gray-900:       #1a1a1a;
+
+  /* --- Typography ------------------------------------------------- */
+  --seo-font-family:       -apple-system, BlinkMacSystemFont, "Segoe UI",
+                           Roboto, Oxygen-Sans, Ubuntu, Cantarell,
+                           "Helvetica Neue", sans-serif;
+  --seo-font-size-xs:      11px;
+  --seo-font-size-sm:      12px;
+  --seo-font-size-base:    13px;   /* WP admin default               */
+  --seo-font-size-md:      14px;
+  --seo-font-size-lg:      16px;
+  --seo-font-size-xl:      20px;
+  --seo-font-size-2xl:     24px;
+
+  --seo-font-weight-normal:   400;
+  --seo-font-weight-medium:   500;
+  --seo-font-weight-semibold: 600;
+  --seo-font-weight-bold:     700;
+
+  --seo-line-height-tight:    1.25;
+  --seo-line-height-normal:   1.5;
+  --seo-line-height-relaxed:  1.65;
+
+  /* --- Spacing (8 px grid) ---------------------------------------- */
+  --seo-space-1:   4px;
+  --seo-space-2:   8px;
+  --seo-space-3:   12px;
+  --seo-space-4:   16px;
+  --seo-space-5:   20px;
+  --seo-space-6:   24px;
+  --seo-space-8:   32px;
+  --seo-space-10:  40px;
+  --seo-space-12:  48px;
+
+  /* --- Border Radius ---------------------------------------------- */
+  --seo-radius-sm:  2px;
+  --seo-radius-md:  4px;
+  --seo-radius-lg:  8px;
+
+  /* --- Shadows ----------------------------------------------------- */
+  --seo-shadow-sm:  0 1px 2px rgba(0, 0, 0, 0.06);
+  --seo-shadow-md:  0 2px 8px rgba(0, 0, 0, 0.08);
+  --seo-shadow-lg:  0 4px 16px rgba(0, 0, 0, 0.12);
+
+  /* --- Transitions ------------------------------------------------ */
+  --seo-transition-fast:    150ms ease;
+  --seo-transition-normal:  250ms ease;
+
+  /* --- Score Tier Colours ----------------------------------------- */
+  /* Five tiers: 90-100 / 70-89 / 50-69 / 30-49 / 0-29              */
+  --seo-score-excellent:  #00a32a;  /* green  */
+  --seo-score-good:       #4ab866;  /* light green */
+  --seo-score-average:    #dba617;  /* amber  */
+  --seo-score-poor:       #e65100;  /* orange */
+  --seo-score-critical:   #d63638;  /* red    */
+
+  /* --- Content widths --------------------------------------------- */
+  --seo-content-max-width: 1200px;
+  --seo-sidebar-width:     240px;
+}
+
+
+/* ------------------------------------------------------------------ */
+/*  2. BASE RESETS (scoped to plugin wrapper)                          */
+/* ------------------------------------------------------------------ */
+
+.seo-maestro-wrap {
+  font-family: var(--seo-font-family);
+  font-size: var(--seo-font-size-base);
+  line-height: var(--seo-line-height-normal);
+  color: var(--seo-gray-800);
+}
+
+.seo-maestro-wrap *,
+.seo-maestro-wrap *::before,
+.seo-maestro-wrap *::after {
+  box-sizing: border-box;
+}
+
+
+/* ------------------------------------------------------------------ */
+/*  3. UTILITY CLASSES                                                 */
+/* ------------------------------------------------------------------ */
+
+/* --- Spacing helpers --------------------------------------------- */
+.seo-mb-0  { margin-bottom: 0 !important; }
+.seo-mb-2  { margin-bottom: var(--seo-space-2) !important; }
+.seo-mb-4  { margin-bottom: var(--seo-space-4) !important; }
+.seo-mb-6  { margin-bottom: var(--seo-space-6) !important; }
+.seo-mb-8  { margin-bottom: var(--seo-space-8) !important; }
+.seo-mt-4  { margin-top: var(--seo-space-4) !important; }
+.seo-mt-6  { margin-top: var(--seo-space-6) !important; }
+.seo-p-4   { padding: var(--seo-space-4) !important; }
+.seo-p-6   { padding: var(--seo-space-6) !important; }
+.seo-gap-2 { gap: var(--seo-space-2); }
+.seo-gap-3 { gap: var(--seo-space-3); }
+.seo-gap-4 { gap: var(--seo-space-4); }
+.seo-gap-6 { gap: var(--seo-space-6); }
+
+/* --- Flex helpers ------------------------------------------------ */
+.seo-flex         { display: flex; }
+.seo-flex-col     { display: flex; flex-direction: column; }
+.seo-flex-center  { display: flex; align-items: center; }
+.seo-flex-between { display: flex; justify-content: space-between; align-items: center; }
+.seo-flex-wrap    { flex-wrap: wrap; }
+.seo-flex-1       { flex: 1; min-width: 0; }
+
+/* --- Text helpers ------------------------------------------------ */
+.seo-text-xs       { font-size: var(--seo-font-size-xs); }
+.seo-text-sm       { font-size: var(--seo-font-size-sm); }
+.seo-text-base     { font-size: var(--seo-font-size-base); }
+.seo-text-md       { font-size: var(--seo-font-size-md); }
+.seo-text-lg       { font-size: var(--seo-font-size-lg); }
+.seo-text-xl       { font-size: var(--seo-font-size-xl); }
+.seo-text-2xl      { font-size: var(--seo-font-size-2xl); }
+.seo-text-muted    { color: var(--seo-gray-500); }
+.seo-text-subtle   { color: var(--seo-gray-600); }
+.seo-text-center   { text-align: center; }
+.seo-font-medium   { font-weight: var(--seo-font-weight-medium); }
+.seo-font-semibold { font-weight: var(--seo-font-weight-semibold); }
+.seo-font-bold     { font-weight: var(--seo-font-weight-bold); }
+.seo-truncate {
+  overflow: hidden;
+  text-overflow: ellipsis;
+  white-space: nowrap;
+}
+
+/* --- Card pattern ------------------------------------------------ */
+.seo-card {
+  background: #fff;
+  border: 1px solid var(--seo-gray-200);
+  border-radius: var(--seo-radius-lg);
+  box-shadow: var(--seo-shadow-sm);
+}
+
+.seo-card-header {
+  padding: var(--seo-space-4) var(--seo-space-6);
+  border-bottom: 1px solid var(--seo-gray-200);
+  font-weight: var(--seo-font-weight-semibold);
+  font-size: var(--seo-font-size-md);
+}
+
+.seo-card-body {
+  padding: var(--seo-space-6);
+}
+
+/* --- Empty state pattern ----------------------------------------- */
+.seo-empty-state {
+  text-align: center;
+  padding: var(--seo-space-10) var(--seo-space-6);
+}
+
+.seo-empty-state-icon {
+  font-size: 40px;
+  color: var(--seo-gray-300);
+  margin-bottom: var(--seo-space-4);
+}
+
+.seo-empty-state-title {
+  font-size: var(--seo-font-size-lg);
+  font-weight: var(--seo-font-weight-semibold);
+  color: var(--seo-gray-700);
+  margin-bottom: var(--seo-space-2);
+}
+
+.seo-empty-state-text {
+  font-size: var(--seo-font-size-md);
+  color: var(--seo-gray-500);
+  max-width: 400px;
+  margin: 0 auto var(--seo-space-6);
+  line-height: var(--seo-line-height-relaxed);
+}
+
+/* --- Score badge ------------------------------------------------- */
+.seo-score-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  min-width: 36px;
+  height: 24px;
+  padding: 0 var(--seo-space-2);
+  border-radius: var(--seo-radius-md);
+  font-size: var(--seo-font-size-sm);
+  font-weight: var(--seo-font-weight-semibold);
+  color: #fff;
+}
+
+.seo-score-badge--excellent { background-color: var(--seo-score-excellent); }
+.seo-score-badge--good      { background-color: var(--seo-score-good); }
+.seo-score-badge--average   { background-color: var(--seo-score-average); color: var(--seo-gray-900); }
+.seo-score-badge--poor      { background-color: var(--seo-score-poor); }
+.seo-score-badge--critical  { background-color: var(--seo-score-critical); }
+
+/* --- Status dot -------------------------------------------------- */
+.seo-status-dot {
+  display: inline-block;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  flex-shrink: 0;
+}
+
+.seo-status-dot--success { background-color: var(--seo-success); }
+.seo-status-dot--warning { background-color: var(--seo-warning); }
+.seo-status-dot--error   { background-color: var(--seo-error); }
+.seo-status-dot--info    { background-color: var(--seo-info); }
+
+/* --- Section heading --------------------------------------------- */
+.seo-section-title {
+  font-size: var(--seo-font-size-lg);
+  font-weight: var(--seo-font-weight-semibold);
+  color: var(--seo-gray-800);
+  margin-bottom: var(--seo-space-4);
+  padding-bottom: var(--seo-space-3);
+  border-bottom: 1px solid var(--seo-gray-200);
+}
+
+/* --- Description / helper text ----------------------------------- */
+.seo-description {
+  color: var(--seo-gray-500);
+  font-size: var(--seo-font-size-base);
+  line-height: var(--seo-line-height-relaxed);
+}
+
+/* --- Bar chart row (Dashboard score distribution) ---------------- */
+.seo-bar-row {
+  display: flex;
+  align-items: center;
+  gap: var(--seo-space-3);
+}
+
+.seo-bar-label {
+  width: 130px;
+  flex-shrink: 0;
+  text-align: right;
+  font-size: var(--seo-font-size-base);
+  color: var(--seo-gray-600);
+}
+
+.seo-bar-track {
+  flex: 1;
+  height: 22px;
+  background: var(--seo-gray-100);
+  border-radius: var(--seo-radius-md);
+  overflow: hidden;
+}
+
+.seo-bar-fill {
+  height: 100%;
+  border-radius: var(--seo-radius-md);
+  transition: width 0.5s ease;
+  min-width: 2px;
+}
+
+.seo-bar-count {
+  width: 36px;
+  flex-shrink: 0;
+  text-align: right;
+  font-size: var(--seo-font-size-base);
+  font-weight: var(--seo-font-weight-semibold);
+}
+
+/* --- Ring chart (Dashboard content health) ----------------------- */
+.seo-ring {
+  width: 72px;
+  height: 72px;
+}
+
+.seo-ring-bg {
+  fill: none;
+  stroke: var(--seo-gray-200);
+  stroke-width: 3;
+}
+
+.seo-ring-fill {
+  fill: none;
+  stroke-width: 3;
+  stroke-linecap: round;
+  stroke-dashoffset: 25;
+  transition: stroke-dasharray 0.5s ease;
+}
+
+.seo-ring-text {
+  fill: var(--seo-gray-800);
+  font-size: 8px;
+  font-weight: var(--seo-font-weight-semibold);
+  text-anchor: middle;
+}
+
+/* --- Diff comparison (ContentOptimizer drawer) ------------------- */
+.seo-diff-removed {
+  background-color: var(--seo-error-light);
+  color: var(--seo-error);
+  padding: 2px 4px;
+  border-radius: var(--seo-radius-sm);
+}
+
+.seo-diff-added {
+  background-color: var(--seo-success-light);
+  color: var(--seo-success);
+  padding: 2px 4px;
+  border-radius: var(--seo-radius-sm);
+}
+
+/* --- Table overrides --------------------------------------------- */
+.seo-maestro-wrap .ant-table-thead > tr > th {
+  font-weight: var(--seo-font-weight-semibold);
+  font-size: var(--seo-font-size-base);
+  background: var(--seo-gray-50);
+}
+
+/* --- Wizard layout (OnboardingWizard) ---------------------------- */
+.seo-wizard-shell {
+  display: flex;
+  justify-content: center;
+  padding: var(--seo-space-10) var(--seo-space-5);
+  min-height: 100vh;
+  background: var(--seo-gray-100);
+}
+
+.seo-wizard-card {
+  width: 100%;
+  max-width: 720px;
+  background: #fff;
+  border-radius: var(--seo-radius-lg);
+  padding: var(--seo-space-8);
+  box-shadow: var(--seo-shadow-md);
+}
+
+/* --- Settings sidebar layout ------------------------------------- */
+.seo-settings-layout {
+  display: flex;
+  min-height: 400px;
+}
+
+.seo-settings-sidebar {
+  width: var(--seo-sidebar-width);
+  flex-shrink: 0;
+  background: #fff;
+  padding: var(--seo-space-4) 0;
+  margin-right: var(--seo-space-6);
+}
+
+.seo-settings-content {
+  flex: 1;
+  min-width: 0;
+}
+
+/* --- Responsive -------------------------------------------------- */
+@media (max-width: 782px) {
+  .seo-settings-layout {
+    flex-direction: column;
+  }
+
+  .seo-settings-sidebar {
+    width: 100%;
+    margin-right: 0;
+    margin-bottom: var(--seo-space-4);
+  }
+
+  .seo-bar-label {
+    width: 90px;
+    font-size: var(--seo-font-size-sm);
+  }
+
+  .seo-ring {
+    width: 60px;
+    height: 60px;
+  }
+}

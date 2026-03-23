@@ -1,88 +1,152 @@
 <template>
   <div class="settings-page">
-    <a-spin :spinning="loading">
-      <div class="settings-layout">
-        <aside class="settings-sidebar">
+    <!-- Unsaved changes banner -->
+    <transition name="slide-down">
+      <div v-if="isDirty" class="unsaved-banner">
+        <span>You have unsaved changes</span>
+        <div class="unsaved-banner-actions">
+          <a-button size="small" @click="discardChanges">Discard</a-button>
+          <a-button size="small" type="primary" :loading="saving" @click="save">Save Changes</a-button>
+        </div>
+      </div>
+    </transition>
+
+    <a-skeleton :loading="loading" active :paragraph="{ rows: 12 }">
+      <div class="seo-settings-layout">
+        <!-- Sidebar (desktop) -->
+        <aside class="seo-settings-sidebar settings-sidebar-desktop">
           <a-menu
             v-model:selectedKeys="selectedKeys"
             mode="inline"
             :style="{ borderRight: 0 }"
             @click="onMenuClick"
           >
-            <a-menu-item
-              v-for="(section, groupId) in schema"
-              :key="groupId"
-            >
-              <template #icon>
-                <component :is="iconForGroup(groupId)" />
-              </template>
-              <span>{{ section.label }}</span>
-            </a-menu-item>
+            <template v-for="(section, groupId) in schema" :key="groupId">
+              <a-menu-item :key="groupId">
+                <template #icon>
+                  <component :is="iconForGroup(groupId)" />
+                </template>
+                <span>{{ section.label }}</span>
+              </a-menu-item>
+            </template>
           </a-menu>
         </aside>
-        <main class="settings-content">
+
+        <!-- Tabs (mobile) -->
+        <div class="settings-tabs-mobile">
+          <a-tabs
+            v-model:activeKey="mobileActiveKey"
+            type="card"
+            size="small"
+            @change="onTabChange"
+          >
+            <a-tab-pane
+              v-for="(section, groupId) in schema"
+              :key="groupId"
+              :tab="section.label"
+            />
+          </a-tabs>
+        </div>
+
+        <main class="seo-settings-content">
           <template v-if="activeGroup && schema[activeGroup]">
-            <a-card
-              :title="schema[activeGroup].label"
-              class="settings-card"
-            >
+            <a-card :title="schema[activeGroup].label" class="settings-card">
               <template v-if="schema[activeGroup].description">
                 <p class="section-description">{{ schema[activeGroup].description }}</p>
               </template>
               <a-form
-                :label-col="{ span: 6 }"
-                :wrapper-col="{ span: 14 }"
+                :label-col="{ xs: { span: 24 }, sm: { span: 6 } }"
+                :wrapper-col="{ xs: { span: 24 }, sm: { span: 14 } }"
                 @submit.prevent="save"
               >
                 <a-form-item
                   v-for="(field, fieldKey) in schema[activeGroup].fields"
                   :key="fieldKey"
                   :label="field.label"
+                  :help="fieldErrors[activeGroup + '.' + fieldKey] || field.help || undefined"
+                  :validate-status="fieldErrors[activeGroup + '.' + fieldKey] ? 'error' : ''"
                 >
-                  <a-input-password
-                    v-if="field.type === 'password'"
-                    v-model:value="values[activeGroup][fieldKey]"
-                    :placeholder="field.placeholder || ''"
-                  />
+                  <!-- Password with strength indicator -->
+                  <template v-if="field.type === 'password'">
+                    <a-input-password
+                      v-model:value="values[activeGroup][fieldKey]"
+                      :placeholder="field.placeholder || ''"
+                      @change="onFieldChange(activeGroup, fieldKey, field)"
+                    />
+                    <div
+                      v-if="values[activeGroup][fieldKey]"
+                      class="password-strength"
+                    >
+                      <div class="password-strength-bar">
+                        <div
+                          class="password-strength-fill"
+                          :style="{
+                            width: passwordStrength(values[activeGroup][fieldKey]).width,
+                            backgroundColor: passwordStrength(values[activeGroup][fieldKey]).color,
+                          }"
+                        ></div>
+                      </div>
+                      <span class="password-strength-label" :style="{ color: passwordStrength(values[activeGroup][fieldKey]).color }">
+                        {{ passwordStrength(values[activeGroup][fieldKey]).label }}
+                      </span>
+                    </div>
+                  </template>
+
+                  <!-- Select -->
                   <a-select
                     v-else-if="field.type === 'select'"
                     v-model:value="values[activeGroup][fieldKey]"
                     :options="field.options || []"
                     :placeholder="field.placeholder"
                     style="width: 100%"
+                    @change="onFieldChange(activeGroup, fieldKey, field)"
                   />
+
+                  <!-- Multiselect with tag mode -->
                   <a-select
                     v-else-if="field.type === 'multiselect'"
                     v-model:value="values[activeGroup][fieldKey]"
                     mode="multiple"
                     :options="field.options || []"
                     :placeholder="field.placeholder"
+                    :max-tag-count="3"
+                    :max-tag-text-length="16"
                     style="width: 100%"
+                    @change="onFieldChange(activeGroup, fieldKey, field)"
                   />
+
+                  <!-- Boolean toggle -->
                   <a-switch
                     v-else-if="field.type === 'boolean'"
                     v-model:checked="values[activeGroup][fieldKey]"
+                    @change="onFieldChange(activeGroup, fieldKey, field)"
                   />
+
+                  <!-- Text input -->
                   <a-input
                     v-else
                     v-model:value="values[activeGroup][fieldKey]"
                     :placeholder="field.placeholder"
+                    @change="onFieldChange(activeGroup, fieldKey, field)"
                   />
                 </a-form-item>
-                <a-form-item :wrapper-col="{ offset: 6 }">
-                  <a-button type="primary" html-type="submit" :loading="saving">Save</a-button>
+
+                <a-form-item :wrapper-col="{ xs: { offset: 0 }, sm: { offset: 6 } }">
+                  <a-button type="primary" html-type="submit" :loading="saving">
+                    Save Settings
+                  </a-button>
                 </a-form-item>
               </a-form>
             </a-card>
           </template>
         </main>
       </div>
-    </a-spin>
+    </a-skeleton>
   </div>
 </template>
 
 <script setup>
-import { ref, reactive, onMounted, computed } from 'vue'
+import { ref, reactive, onMounted, computed, watch } from 'vue'
 import {
   SettingOutlined,
   ApiOutlined,
@@ -98,9 +162,12 @@ import { message } from 'ant-design-vue'
 
 const schema = ref({})
 const values = reactive({})
+const originalValues = ref({})
 const loading = ref(true)
 const saving = ref(false)
 const selectedKeys = ref([])
+const mobileActiveKey = ref('')
+const fieldErrors = reactive({})
 
 const iconMap = {
   api: ApiOutlined,
@@ -115,12 +182,62 @@ const iconMap = {
 
 const activeGroup = computed(() => selectedKeys.value[0] || null)
 
+const isDirty = computed(() => {
+  return JSON.stringify(values) !== JSON.stringify(originalValues.value)
+})
+
 function iconForGroup(groupId) {
   return iconMap[groupId] || SettingOutlined
 }
 
 function onMenuClick({ key }) {
   selectedKeys.value = [key]
+}
+
+function onTabChange(key) {
+  selectedKeys.value = [key]
+}
+
+watch(selectedKeys, (keys) => {
+  if (keys[0]) mobileActiveKey.value = keys[0]
+})
+
+function onFieldChange(groupId, fieldKey, field) {
+  const errorKey = groupId + '.' + fieldKey
+  if (field.required && !values[groupId][fieldKey]) {
+    fieldErrors[errorKey] = field.label + ' is required'
+  } else {
+    delete fieldErrors[errorKey]
+  }
+}
+
+function passwordStrength(val) {
+  if (!val) return { width: '0%', color: 'var(--seo-gray-300)', label: '' }
+  const len = val.length
+  if (len < 6) return { width: '25%', color: 'var(--seo-error)', label: 'Weak' }
+  const hasUpper = /[A-Z]/.test(val)
+  const hasLower = /[a-z]/.test(val)
+  const hasNum = /[0-9]/.test(val)
+  const hasSpecial = /[^A-Za-z0-9]/.test(val)
+  const score = [len >= 8, hasUpper, hasLower, hasNum, hasSpecial].filter(Boolean).length
+  if (score <= 2) return { width: '40%', color: 'var(--seo-score-poor)', label: 'Fair' }
+  if (score <= 3) return { width: '65%', color: 'var(--seo-warning)', label: 'Good' }
+  return { width: '100%', color: 'var(--seo-success)', label: 'Strong' }
+}
+
+function discardChanges() {
+  Object.keys(originalValues.value).forEach((groupId) => {
+    values[groupId] = { ...originalValues.value[groupId] }
+  })
+  Object.keys(fieldErrors).forEach((k) => delete fieldErrors[k])
+}
+
+function snapshotValues() {
+  const snap = {}
+  Object.keys(values).forEach((groupId) => {
+    snap[groupId] = { ...values[groupId] }
+  })
+  originalValues.value = snap
 }
 
 onMounted(async () => {
@@ -137,9 +254,11 @@ onMounted(async () => {
         values[groupId][fieldKey] = groupValues[fieldKey] ?? section.fields[fieldKey].default
       })
     })
+    snapshotValues()
     const firstGroup = Object.keys(schema.value)[0]
     if (firstGroup && !selectedKeys.value.length) {
       selectedKeys.value = [firstGroup]
+      mobileActiveKey.value = firstGroup
     }
   } catch (e) {
     console.error(e)
@@ -159,7 +278,14 @@ async function save() {
         values[groupId] = { ...data.settings.values[groupId] }
       })
     }
+    snapshotValues()
   } catch (e) {
+    const errors = e.response?.data?.errors
+    if (errors && typeof errors === 'object') {
+      Object.entries(errors).forEach(([key, msg]) => {
+        fieldErrors[key] = Array.isArray(msg) ? msg[0] : msg
+      })
+    }
     message.error(e.response?.data?.message || 'Failed to save')
   } finally {
     saving.value = false
@@ -171,30 +297,136 @@ async function save() {
 .settings-page {
   min-height: 100%;
 }
-.settings-layout {
+
+/* Unsaved changes banner */
+.unsaved-banner {
   display: flex;
-  min-height: 400px;
+  align-items: center;
+  justify-content: space-between;
+  padding: var(--seo-space-3) var(--seo-space-4);
+  margin-bottom: var(--seo-space-4);
+  background: var(--seo-warning-light);
+  border: 1px solid var(--seo-warning);
+  border-radius: var(--seo-radius-md);
+  font-size: var(--seo-font-size-base);
+  font-weight: var(--seo-font-weight-medium);
+  color: var(--seo-gray-800);
 }
-.settings-sidebar {
-  width: 240px;
-  flex-shrink: 0;
-  background: #fff;
-  padding: 16px 0;
-  margin-right: 24px;
+
+.unsaved-banner-actions {
+  display: flex;
+  gap: var(--seo-space-2);
 }
-.settings-sidebar :deep(.ant-menu-inline) {
+
+.slide-down-enter-active,
+.slide-down-leave-active {
+  transition: opacity 0.25s cubic-bezier(0.16, 1, 0.3, 1),
+              transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+}
+.slide-down-enter-from,
+.slide-down-leave-to {
+  opacity: 0;
+  transform: translateY(-8px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .slide-down-enter-active,
+  .slide-down-leave-active {
+    transition: none;
+  }
+}
+
+/* Settings sidebar overrides */
+.seo-settings-sidebar :deep(.ant-menu-inline) {
   border: none;
 }
-.settings-content {
-  flex: 1;
-  min-width: 0;
-  padding: 0 24px 24px 0;
+
+.seo-settings-sidebar :deep(.ant-menu-item) {
+  margin: var(--seo-space-1) 0;
+  border-radius: var(--seo-radius-md);
 }
+
+.seo-settings-sidebar :deep(.ant-menu-item-selected) {
+  font-weight: var(--seo-font-weight-medium);
+}
+
+/* Mobile tabs */
+.settings-tabs-mobile {
+  display: none;
+  margin-bottom: var(--seo-space-4);
+}
+
+/* Desktop sidebar */
+.settings-sidebar-desktop {
+  display: block;
+}
+
 .settings-card {
   margin-bottom: 0;
 }
+
 .section-description {
-  color: rgba(0, 0, 0, 0.45);
-  margin-bottom: 24px;
+  color: var(--seo-gray-500);
+  margin-bottom: var(--seo-space-6);
+  line-height: var(--seo-line-height-relaxed);
+}
+
+/* Password strength indicator */
+.password-strength {
+  display: flex;
+  align-items: center;
+  gap: var(--seo-space-2);
+  margin-top: var(--seo-space-2);
+}
+
+.password-strength-bar {
+  flex: 1;
+  height: 4px;
+  background: var(--seo-gray-200);
+  border-radius: var(--seo-radius-sm);
+  overflow: hidden;
+}
+
+.password-strength-fill {
+  height: 100%;
+  border-radius: var(--seo-radius-sm);
+  transition: width var(--seo-transition-normal), background-color var(--seo-transition-normal);
+}
+
+.password-strength-label {
+  font-size: var(--seo-font-size-xs);
+  font-weight: var(--seo-font-weight-medium);
+  flex-shrink: 0;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .password-strength-fill {
+    transition: none;
+  }
+}
+
+/* Responsive */
+@media (max-width: 782px) {
+  .unsaved-banner {
+    flex-direction: column;
+    gap: var(--seo-space-3);
+    text-align: center;
+  }
+
+  .settings-sidebar-desktop {
+    display: none;
+  }
+
+  .settings-tabs-mobile {
+    display: block;
+  }
+
+  .seo-settings-layout {
+    flex-direction: column;
+  }
+
+  .seo-settings-content {
+    padding: 0;
+  }
 }
 </style>

@@ -1,7 +1,7 @@
 <template>
   <div class="api-key-step">
-    <h2>OpenAI API Key</h2>
-    <p class="step-description">
+    <h2 class="step-heading">OpenAI API Key</h2>
+    <p class="seo-description seo-mb-6">
       Enter your OpenAI API key to enable AI-powered content optimization.
       You can get a key from your
       <a href="https://platform.openai.com/api-keys" target="_blank" rel="noopener">OpenAI dashboard</a>.
@@ -17,20 +17,26 @@
         />
       </a-form-item>
       <a-form-item>
-        <a-button
-          :loading="testing"
-          :disabled="!localKey"
-          @click="testConnection"
-        >
-          <template #icon><ApiOutlined /></template>
-          Test Connection
-        </a-button>
-        <span v-if="testResult === 'success'" class="test-result success">
-          <CheckCircleOutlined /> Connection successful
-        </span>
-        <span v-else-if="testResult === 'error'" class="test-result error">
-          <CloseCircleOutlined /> {{ testError }}
-        </span>
+        <div class="seo-flex-center seo-gap-3">
+          <a-button
+            :loading="testing"
+            :disabled="!localKey"
+            @click="testConnection"
+          >
+            <template #icon><ApiOutlined /></template>
+            Test Connection
+          </a-button>
+          <Transition name="fade">
+            <span v-if="testResult === 'success'" class="test-result test-result--success seo-flex-center seo-gap-1">
+              <CheckCircleOutlined class="test-icon test-icon--success" />
+              Connection successful
+            </span>
+            <span v-else-if="testResult === 'error'" class="test-result test-result--error seo-flex-center seo-gap-1">
+              <CloseCircleOutlined class="test-icon test-icon--error" />
+              {{ testError }}
+            </span>
+          </Transition>
+        </div>
       </a-form-item>
     </a-form>
   </div>
@@ -87,28 +93,48 @@ async function testConnection() {
 </script>
 
 <style scoped>
-.api-key-step h2 {
-  font-size: 20px;
-  font-weight: 600;
-  margin-bottom: 8px;
-}
-
-.step-description {
-  color: rgba(0, 0, 0, 0.65);
-  margin-bottom: 24px;
-  line-height: 1.6;
+.step-heading {
+  font-size: var(--seo-font-size-xl);
+  font-weight: var(--seo-font-weight-semibold);
+  color: var(--seo-gray-800);
+  margin-bottom: var(--seo-space-2);
 }
 
 .test-result {
-  margin-left: 12px;
-  font-size: 14px;
+  font-size: var(--seo-font-size-md);
+  transition: opacity 0.3s ease;
 }
 
-.test-result.success {
-  color: #52c41a;
+.test-result--success {
+  color: var(--seo-success);
 }
 
-.test-result.error {
-  color: #ff4d4f;
+.test-result--error {
+  color: var(--seo-error);
+}
+
+.test-icon--success {
+  font-size: 18px;
+  animation: check-pop 0.3s ease;
+}
+
+.test-icon--error {
+  font-size: 18px;
+}
+
+@keyframes check-pop {
+  0% { transform: scale(0); }
+  50% { transform: scale(1.3); }
+  100% { transform: scale(1); }
+}
+
+.fade-enter-active,
+.fade-leave-active {
+  transition: opacity 0.3s ease;
+}
+
+.fade-enter-from,
+.fade-leave-to {
+  opacity: 0;
 }
 </style>

@@ -1,7 +1,7 @@
 <template>
   <div class="post-types-step">
-    <h2>Post Types</h2>
-    <p class="step-description">
+    <h2 class="step-heading">Post Types</h2>
+    <p class="seo-description seo-mb-6">
       Select which post types you want SEO Maestro to optimize.
       The SEO panel will appear in the editor for selected types.
     </p>
@@ -13,18 +13,28 @@
     >
       <div v-for="opt in options" :key="opt.value" class="post-type-item">
         <a-checkbox :value="opt.value">
-          {{ opt.label }}
+          <span class="seo-flex-center seo-gap-2">
+            <component :is="postTypeIcon(opt.value)" class="pt-icon" />
+            {{ opt.label }}
+          </span>
         </a-checkbox>
       </div>
     </a-checkbox-group>
 
-    <p v-if="!options.length" class="no-options">
+    <p v-if="!options.length" class="seo-text-muted" style="font-style: italic">
       No public post types found.
     </p>
   </div>
 </template>
 
 <script setup>
+import {
+  FileTextOutlined,
+  FileOutlined,
+  ShoppingOutlined,
+  AppstoreOutlined,
+} from '@ant-design/icons-vue'
+
 const props = defineProps({
   postTypes: { type: Array, default: () => ['post', 'page'] },
   options: { type: Array, default: () => [] },
@@ -32,42 +42,49 @@ const props = defineProps({
 
 const emit = defineEmits(['update:postTypes'])
 
+const iconMap = {
+  post: FileTextOutlined,
+  page: FileOutlined,
+  product: ShoppingOutlined,
+}
+
+function postTypeIcon(value) {
+  return iconMap[value] || AppstoreOutlined
+}
+
 function onChange(checkedValues) {
   emit('update:postTypes', checkedValues)
 }
 </script>
 
 <style scoped>
-.post-types-step h2 {
-  font-size: 20px;
-  font-weight: 600;
-  margin-bottom: 8px;
-}
-
-.step-description {
-  color: rgba(0, 0, 0, 0.65);
-  margin-bottom: 24px;
-  line-height: 1.6;
+.step-heading {
+  font-size: var(--seo-font-size-xl);
+  font-weight: var(--seo-font-weight-semibold);
+  color: var(--seo-gray-800);
+  margin-bottom: var(--seo-space-2);
 }
 
 .post-type-list {
   display: flex;
   flex-direction: column;
-  gap: 12px;
+  gap: var(--seo-space-3);
 }
 
 .post-type-item {
-  padding: 8px 12px;
-  border: 1px solid #f0f0f0;
-  border-radius: 4px;
+  padding: var(--seo-space-3) var(--seo-space-4);
+  border: 1px solid var(--seo-gray-200);
+  border-radius: var(--seo-radius-md);
+  transition: all var(--seo-transition-fast);
 }
 
 .post-type-item:hover {
-  background: #fafafa;
+  border-color: var(--seo-primary-muted);
+  background: var(--seo-primary-light);
 }
 
-.no-options {
-  color: rgba(0, 0, 0, 0.45);
-  font-style: italic;
+.pt-icon {
+  color: var(--seo-primary);
+  font-size: 16px;
 }
 </style>

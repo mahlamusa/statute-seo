@@ -1,23 +1,110 @@
 <template>
   <div class="migrations">
-    <a-card title="Migrations">
-      <a-button type="primary" :loading="detecting" @click="detect" style="margin-bottom: 16px">Detect SEO plugins</a-button>
-      <a-table :columns="columns" :data-source="plugins" :loading="detecting" :pagination="false" row-key="key">
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.key === 'active'">
-            <a-tag :color="record.active ? 'green' : 'default'">{{ record.active ? 'Active' : 'Inactive' }}</a-tag>
+    <!-- Detection -->
+    <div class="seo-card seo-mb-6">
+      <div class="seo-card-header seo-flex-between">
+        <span>Detected SEO Plugins</span>
+        <a-button size="small" :loading="detecting" @click="detect">
+          <template #icon><SyncOutlined /></template>
+          Rescan
+        </a-button>
+      </div>
+      <div class="seo-card-body">
+        <a-spin :spinning="detecting">
+          <template v-if="plugins.length">
+            <div class="plugin-grid">
+              <div v-for="plugin in plugins" :key="plugin.key" class="plugin-card seo-card">
+                <div class="seo-card-body seo-flex-between" style="padding: var(--seo-space-4) var(--seo-space-5)">
+                  <div class="seo-flex-center seo-gap-3">
+                    <div class="plugin-icon">
+                      <component :is="pluginIcon(plugin.key)" />
+                    </div>
+                    <div>
+                      <div class="seo-font-medium">{{ plugin.name }}</div>
+                      <a-tag :color="plugin.active ? 'green' : 'default'" style="margin-top: 4px">
+                        {{ plugin.active ? 'Active' : 'Inactive' }}
+                      </a-tag>
+                    </div>
+                  </div>
+                  <a-button
+                    type="primary"
+                    :loading="migrating === plugin.key"
+                    @click="confirmMigration(plugin)"
+                  >
+                    Migrate
+                  </a-button>
+                </div>
+                <!-- Progress bar during migration -->
+                <div v-if="migrating === plugin.key" class="migration-progress">
+                  <a-progress
+                    :percent="migrationProgress"
+                    :status="migrationProgress < 100 ? 'active' : 'success'"
+                    :stroke-color="'var(--seo-primary)'"
+                    size="small"
+                  />
+                  <span class="seo-text-xs seo-text-muted">Migrating data...</span>
+                </div>
+              </div>
+            </div>
           </template>
-          <template v-if="column.key === 'actions'">
-            <a-button size="small" type="primary" :loading="migrating === record.key" @click="startMigration(record.key)">
-              Migrate
-            </a-button>
-          </template>
+          <div v-else-if="!detecting" class="seo-empty-state">
+            <div class="seo-empty-state-icon">
+              <SwapOutlined />
+            </div>
+            <div class="seo-empty-state-title">No SEO plugins detected</div>
+            <div class="seo-empty-state-text">
+              No other SEO plugins were found on this site. If you recently installed one, click Rescan above.
+            </div>
+          </div>
+        </a-spin>
+      </div>
+    </div>
+
+    <!-- Migration History -->
+    <div class="seo-card">
+      <div class="seo-card-header">Migration History</div>
+      <div class="seo-card-body">
+        <template v-if="history.length">
+          <a-timeline>
+            <a-timeline-item
+              v-for="entry in history"
+              :key="entry.date"
+              :color="'green'"
+            >
+              <div class="seo-font-medium">{{ entry.plugin_key }}</div>
+              <div class="seo-text-sm seo-text-muted">{{ entry.date }}</div>
+              <div class="seo-text-sm">{{ entry.count }} posts migrated</div>
+            </a-timeline-item>
+          </a-timeline>
         </template>
-      </a-table>
-    </a-card>
-    <a-card title="Migration history" style="margin-top: 24px">
-      <a-table :columns="historyColumns" :data-source="history" :pagination="false" row-key="date" />
-    </a-card>
+        <div v-else class="seo-empty-state">
+          <div class="seo-empty-state-icon">
+            <HistoryOutlined />
+          </div>
+          <div class="seo-empty-state-title">No migration history</div>
+          <div class="seo-empty-state-text">Completed migrations will appear here.</div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Confirmation Modal -->
+    <a-modal
+      v-model:open="confirmVisible"
+      title="Confirm Migration"
+      ok-text="Start Migration"
+      ok-type="primary"
+      :confirm-loading="migrating != null"
+      @ok="executeMigration"
+      @cancel="confirmVisible = false"
+    >
+      <p>
+        Are you sure you want to migrate data from
+        <strong>{{ confirmPlugin?.name }}</strong>?
+      </p>
+      <p class="seo-text-sm seo-text-muted">
+        This will import SEO metadata into SEO Maestro. Existing SEO Maestro data for affected posts will be overwritten.
+      </p>
+    </a-modal>
   </div>
 </template>
 
@@ -25,22 +112,24 @@
 import { ref, onMounted } from 'vue'
 import api from '@/js/api'
 import { message } from 'ant-design-vue'
+import {
+  SwapOutlined,
+  SyncOutlined,
+  HistoryOutlined,
+  AppstoreOutlined,
+} from '@ant-design/icons-vue'
 
 const plugins = ref([])
 const history = ref([])
 const detecting = ref(false)
 const migrating = ref(null)
+const migrationProgress = ref(0)
+const confirmVisible = ref(false)
+const confirmPlugin = ref(null)
 
-const columns = [
-  { title: 'Plugin', dataIndex: 'name', key: 'name' },
-  { title: 'Status', dataIndex: 'active', key: 'active' },
-  { title: 'Actions', key: 'actions' },
-]
-const historyColumns = [
-  { title: 'Plugin', dataIndex: 'plugin_key', key: 'plugin_key' },
-  { title: 'Date', dataIndex: 'date', key: 'date' },
-  { title: 'Posts migrated', dataIndex: 'count', key: 'count' },
-]
+function pluginIcon() {
+  return AppstoreOutlined
+}
 
 async function detect() {
   detecting.value = true
@@ -54,16 +143,38 @@ async function detect() {
   }
 }
 
-async function startMigration(pluginKey) {
+function confirmMigration(plugin) {
+  confirmPlugin.value = plugin
+  confirmVisible.value = true
+}
+
+async function executeMigration() {
+  const pluginKey = confirmPlugin.value?.key
+  if (!pluginKey) return
+  confirmVisible.value = false
   migrating.value = pluginKey
+  migrationProgress.value = 0
+
+  // Simulate progress animation
+  const progressInterval = setInterval(() => {
+    if (migrationProgress.value < 90) {
+      migrationProgress.value += Math.random() * 15
+    }
+  }, 500)
+
   try {
     await api.post('/migrations/start', { plugin_key: pluginKey })
-    message.success('Migration started')
+    migrationProgress.value = 100
+    message.success('Migration completed')
     loadStatus()
   } catch (e) {
     message.error(e.response?.data?.message || 'Migration failed')
   } finally {
-    migrating.value = null
+    clearInterval(progressInterval)
+    setTimeout(() => {
+      migrating.value = null
+      migrationProgress.value = 0
+    }, 1000)
   }
 }
 
@@ -81,3 +192,35 @@ onMounted(() => {
   loadStatus()
 })
 </script>
+
+<style scoped>
+.migrations {
+  padding: 0;
+}
+
+.plugin-grid {
+  display: flex;
+  flex-direction: column;
+  gap: var(--seo-space-3);
+}
+
+.plugin-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--seo-radius-md);
+  background: var(--seo-primary-light);
+  color: var(--seo-primary);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+.migration-progress {
+  padding: var(--seo-space-2) var(--seo-space-5) var(--seo-space-4);
+  display: flex;
+  flex-direction: column;
+  gap: var(--seo-space-1);
+}
+</style>

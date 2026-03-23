@@ -1,128 +1,117 @@
 <template>
-  <div class="dashboard">
+  <div class="dashboard" :class="{ 'dashboard--visible': mounted }">
     <!-- Top Stats Row -->
-    <a-row :gutter="[24, 24]" class="mb-24">
+    <a-row :gutter="[24, 24]" class="seo-mb-6">
       <a-col :xs="24" :md="12" :lg="8">
-        <a-card>
-          <a-statistic title="Posts optimized" :value="stats.optimized" :value-style="{ color: '#08979c' }">
-            <template #prefix><CheckCircleOutlined /></template>
-          </a-statistic>
-        </a-card>
+        <a-skeleton :loading="loading" active :paragraph="{ rows: 1 }">
+          <a-card class="stat-card">
+            <a-statistic
+              title="Posts Optimized"
+              :value="stats.optimized"
+              :value-style="{ color: 'var(--seo-success)', fontWeight: 'var(--seo-font-weight-bold)' }"
+            >
+              <template #prefix><CheckCircleOutlined /></template>
+            </a-statistic>
+          </a-card>
+        </a-skeleton>
       </a-col>
       <a-col :xs="24" :md="12" :lg="8">
-        <a-card>
-          <a-statistic title="Average SEO score" :value="stats.avgScore" suffix="/ 100" />
-        </a-card>
+        <a-skeleton :loading="loading" active :paragraph="{ rows: 1 }">
+          <a-card class="stat-card">
+            <a-statistic
+              title="Average SEO Score"
+              :value="stats.avgScore"
+              suffix="/ 100"
+              :value-style="{ color: scoreColor(stats.avgScore), fontWeight: 'var(--seo-font-weight-bold)' }"
+            />
+          </a-card>
+        </a-skeleton>
       </a-col>
       <a-col :xs="24" :md="12" :lg="8">
-        <a-card>
-          <a-statistic title="Total posts tracked" :value="contentHealth.total" />
-        </a-card>
+        <a-skeleton :loading="loading" active :paragraph="{ rows: 1 }">
+          <a-card class="stat-card">
+            <a-statistic
+              title="Total Posts Tracked"
+              :value="contentHealth.total"
+              :value-style="{ fontWeight: 'var(--seo-font-weight-bold)' }"
+            />
+          </a-card>
+        </a-skeleton>
       </a-col>
     </a-row>
 
     <!-- Score Distribution + Content Health -->
-    <a-row :gutter="[24, 24]" class="mb-24">
+    <a-row :gutter="[24, 24]" class="seo-mb-6">
       <a-col :xs="24" :lg="14">
-        <a-card title="SEO Score Distribution" :loading="loadingScores">
-          <div v-if="scoreTotalCount === 0" class="empty-state">
-            <BarChartOutlined style="font-size: 48px; color: #d9d9d9" />
-            <p>No scored posts yet. Optimize some content to see the distribution.</p>
-          </div>
-          <div v-else class="score-chart">
-            <div v-for="range in scoreDistribution" :key="range.label" class="score-bar-row">
-              <span class="score-bar-label">{{ range.label }}</span>
-              <div class="score-bar-track">
-                <div
-                  class="score-bar-fill"
-                  :style="{ width: barWidth(range.count) + '%', backgroundColor: range.color }"
-                ></div>
+        <a-card title="SEO Score Distribution">
+          <a-skeleton :loading="loadingScores" active :paragraph="{ rows: 5 }">
+            <div v-if="scoreTotalCount === 0" class="seo-empty-state">
+              <div class="seo-empty-state-icon"><BarChartOutlined /></div>
+              <div class="seo-empty-state-title">No scored posts yet</div>
+              <div class="seo-empty-state-text">
+                Optimize some content to see the score distribution chart here.
               </div>
-              <span class="score-bar-count">{{ range.count }}</span>
+              <a-button type="primary" @click="navigateToOptimizer">
+                <template #icon><ThunderboltOutlined /></template>
+                Start Optimizing
+              </a-button>
             </div>
-          </div>
+            <div v-else class="score-chart">
+              <div
+                v-for="range in scoreDistribution"
+                :key="range.label"
+                class="seo-bar-row"
+              >
+                <span class="seo-bar-label">{{ range.label }}</span>
+                <a-tooltip :title="range.count + ' posts (' + barPercent(range.count) + '%)'">
+                  <div class="seo-bar-track">
+                    <div
+                      class="seo-bar-fill"
+                      :style="{ width: barWidth(range.count) + '%', backgroundColor: range.color }"
+                    ></div>
+                  </div>
+                </a-tooltip>
+                <span class="seo-bar-count">{{ range.count }}</span>
+              </div>
+            </div>
+          </a-skeleton>
         </a-card>
       </a-col>
       <a-col :xs="24" :lg="10">
-        <a-card title="Content Health" :loading="loadingHealth">
-          <div class="health-grid">
-            <div class="health-item">
-              <svg viewBox="0 0 36 36" class="health-ring">
-                <path
-                  class="health-ring-bg"
-                  d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                />
-                <path
-                  class="health-ring-fill"
-                  :stroke="'#00a32a'"
-                  :stroke-dasharray="contentHealth.percentages.optimized + ', 100'"
-                  d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                />
-                <text x="18" y="20.35" class="health-ring-text">{{ contentHealth.percentages.optimized }}%</text>
-              </svg>
-              <span class="health-label">Optimized</span>
-              <span class="health-count">{{ contentHealth.optimized }} posts</span>
+        <a-card title="Content Health">
+          <a-skeleton :loading="loadingHealth" active :paragraph="{ rows: 4 }">
+            <div class="health-grid">
+              <div
+                v-for="item in healthItems"
+                :key="item.key"
+                class="health-item"
+              >
+                <svg viewBox="0 0 36 36" class="seo-ring" role="img" :aria-label="item.label + ': ' + item.percent + '%'">
+                  <path
+                    class="seo-ring-bg"
+                    d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                  />
+                  <path
+                    class="seo-ring-fill"
+                    :stroke="item.color"
+                    :stroke-dasharray="item.percent + ', 100'"
+                    d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                  />
+                  <text x="18" y="20.35" class="seo-ring-text">{{ item.percent }}%</text>
+                </svg>
+                <span class="health-label">{{ item.label }}</span>
+                <span class="health-count">{{ item.count }} posts</span>
+              </div>
             </div>
-            <div class="health-item">
-              <svg viewBox="0 0 36 36" class="health-ring">
-                <path
-                  class="health-ring-bg"
-                  d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                />
-                <path
-                  class="health-ring-fill"
-                  :stroke="'#d63638'"
-                  :stroke-dasharray="contentHealth.percentages.missingMeta + ', 100'"
-                  d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                />
-                <text x="18" y="20.35" class="health-ring-text">{{ contentHealth.percentages.missingMeta }}%</text>
-              </svg>
-              <span class="health-label">Missing Meta</span>
-              <span class="health-count">{{ contentHealth.missingMeta }} posts</span>
-            </div>
-            <div class="health-item">
-              <svg viewBox="0 0 36 36" class="health-ring">
-                <path
-                  class="health-ring-bg"
-                  d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                />
-                <path
-                  class="health-ring-fill"
-                  :stroke="'#e65100'"
-                  :stroke-dasharray="contentHealth.percentages.lowScore + ', 100'"
-                  d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                />
-                <text x="18" y="20.35" class="health-ring-text">{{ contentHealth.percentages.lowScore }}%</text>
-              </svg>
-              <span class="health-label">Low Score (&lt;40)</span>
-              <span class="health-count">{{ contentHealth.lowScore }} posts</span>
-            </div>
-            <div class="health-item">
-              <svg viewBox="0 0 36 36" class="health-ring">
-                <path
-                  class="health-ring-bg"
-                  d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                />
-                <path
-                  class="health-ring-fill"
-                  :stroke="'#dba617'"
-                  :stroke-dasharray="contentHealth.percentages.noFocusKeyword + ', 100'"
-                  d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                />
-                <text x="18" y="20.35" class="health-ring-text">{{ contentHealth.percentages.noFocusKeyword }}%</text>
-              </svg>
-              <span class="health-label">No Focus Keyword</span>
-              <span class="health-count">{{ contentHealth.noFocusKeyword }} posts</span>
-            </div>
-          </div>
+          </a-skeleton>
         </a-card>
       </a-col>
     </a-row>
 
     <!-- Site Audit Summary + Quick Actions -->
-    <a-row :gutter="[24, 24]" class="mb-24">
+    <a-row :gutter="[24, 24]" class="seo-mb-6">
       <a-col :xs="24" :lg="14">
-        <a-card title="Site Audit Summary" :loading="loadingAudit">
+        <a-card title="Site Audit Summary">
           <template #extra>
             <a-button
               type="link"
@@ -130,29 +119,54 @@
               size="small"
             >View Full Report</a-button>
           </template>
-          <div v-if="!auditResults || !auditResults.completed_at" class="empty-state">
-            <AuditOutlined style="font-size: 48px; color: #d9d9d9" />
-            <p>No audit has been run yet. Run a site audit to see results here.</p>
-          </div>
-          <div v-else>
-            <a-row :gutter="16">
-              <a-col :span="6">
-                <a-statistic title="Total Issues" :value="auditResults.total_issues || 0" :value-style="{ fontSize: '24px' }" />
-              </a-col>
-              <a-col :span="6">
-                <a-statistic title="Critical" :value="auditResults.critical || 0" :value-style="{ fontSize: '24px', color: '#d63638' }" />
-              </a-col>
-              <a-col :span="6">
-                <a-statistic title="Warnings" :value="auditResults.warnings || 0" :value-style="{ fontSize: '24px', color: '#dba617' }" />
-              </a-col>
-              <a-col :span="6">
-                <a-statistic title="Passed" :value="auditResults.passed || 0" :value-style="{ fontSize: '24px', color: '#00a32a' }" />
-              </a-col>
-            </a-row>
-            <div style="margin-top: 12px; color: rgba(0,0,0,0.45); font-size: 13px">
-              Last audit: {{ auditResults.completed_at }}
+          <a-skeleton :loading="loadingAudit" active :paragraph="{ rows: 2 }">
+            <div v-if="!auditResults || !auditResults.completed_at" class="seo-empty-state">
+              <div class="seo-empty-state-icon"><AuditOutlined /></div>
+              <div class="seo-empty-state-title">No audit run yet</div>
+              <div class="seo-empty-state-text">
+                Run a site audit to check for SEO issues across all your content.
+              </div>
+              <a-button type="primary" :loading="actions.audit" @click="confirmAction('audit')">
+                <template #icon><SearchOutlined /></template>
+                Run First Audit
+              </a-button>
             </div>
-          </div>
+            <div v-else>
+              <a-row :gutter="16">
+                <a-col :xs="12" :sm="6">
+                  <a-statistic
+                    title="Total Issues"
+                    :value="auditResults.total_issues || 0"
+                    :value-style="{ fontSize: 'var(--seo-font-size-2xl)', fontWeight: 'var(--seo-font-weight-bold)' }"
+                  />
+                </a-col>
+                <a-col :xs="12" :sm="6">
+                  <a-statistic
+                    title="Critical"
+                    :value="auditResults.critical || 0"
+                    :value-style="{ fontSize: 'var(--seo-font-size-2xl)', fontWeight: 'var(--seo-font-weight-bold)', color: 'var(--seo-error)' }"
+                  />
+                </a-col>
+                <a-col :xs="12" :sm="6">
+                  <a-statistic
+                    title="Warnings"
+                    :value="auditResults.warnings || 0"
+                    :value-style="{ fontSize: 'var(--seo-font-size-2xl)', fontWeight: 'var(--seo-font-weight-bold)', color: 'var(--seo-warning)' }"
+                  />
+                </a-col>
+                <a-col :xs="12" :sm="6">
+                  <a-statistic
+                    title="Passed"
+                    :value="auditResults.passed || 0"
+                    :value-style="{ fontSize: 'var(--seo-font-size-2xl)', fontWeight: 'var(--seo-font-weight-bold)', color: 'var(--seo-success)' }"
+                  />
+                </a-col>
+              </a-row>
+              <div class="audit-meta">
+                Last audit: {{ relativeTime(auditResults.completed_at) }}
+              </div>
+            </div>
+          </a-skeleton>
         </a-card>
       </a-col>
       <a-col :xs="24" :lg="10">
@@ -161,6 +175,7 @@
             <a-button
               type="primary"
               block
+              size="large"
               :loading="actions.audit"
               @click="confirmAction('audit')"
             >
@@ -169,6 +184,7 @@
             </a-button>
             <a-button
               block
+              size="large"
               :loading="actions.bulkOptimize"
               @click="confirmAction('bulkOptimize')"
             >
@@ -177,6 +193,7 @@
             </a-button>
             <a-button
               block
+              size="large"
               @click="navigateToWarnings"
             >
               <template #icon><WarningOutlined /></template>
@@ -188,37 +205,44 @@
     </a-row>
 
     <!-- Activity Timeline -->
-    <a-card title="Recent Activity" :loading="loading" class="mb-24">
-      <div v-if="recentActivity.length === 0" class="empty-state">
-        <ClockCircleOutlined style="font-size: 48px; color: #d9d9d9" />
-        <p>No recent activity to display.</p>
-      </div>
-      <a-timeline v-else>
-        <a-timeline-item
-          v-for="(entry, idx) in recentActivity"
-          :key="idx"
-          :color="entry.status === 'success' ? 'green' : 'red'"
-        >
-          <template #dot>
-            <CheckCircleOutlined v-if="entry.status === 'success'" style="font-size: 16px" />
-            <CloseCircleOutlined v-else style="font-size: 16px" />
-          </template>
-          <div class="timeline-entry">
-            <div class="timeline-header">
-              <span class="timeline-title">{{ entry.title }}</span>
-              <a-tag :color="actionTagColor(entry.action)" size="small">{{ entry.action }}</a-tag>
-            </div>
-            <div class="timeline-meta">
-              <a-tooltip :title="entry.date">
-                <span class="timeline-time">{{ relativeTime(entry.date) }}</span>
-              </a-tooltip>
-              <a-tag :color="entry.status === 'success' ? 'green' : 'red'" size="small">
-                {{ entry.status }}
-              </a-tag>
-            </div>
+    <a-card title="Recent Activity">
+      <a-skeleton :loading="loading" active :paragraph="{ rows: 4 }">
+        <div v-if="recentActivity.length === 0" class="seo-empty-state">
+          <div class="seo-empty-state-icon"><ClockCircleOutlined /></div>
+          <div class="seo-empty-state-title">No recent activity</div>
+          <div class="seo-empty-state-text">
+            Optimization and audit activity will appear here as you use the plugin.
           </div>
-        </a-timeline-item>
-      </a-timeline>
+        </div>
+        <a-timeline v-else>
+          <a-timeline-item
+            v-for="(entry, idx) in recentActivity"
+            :key="idx"
+            :color="entry.status === 'success' ? 'green' : 'red'"
+          >
+            <template #dot>
+              <CheckCircleOutlined v-if="entry.status === 'success'" class="timeline-dot timeline-dot--success" />
+              <CloseCircleOutlined v-else class="timeline-dot timeline-dot--error" />
+            </template>
+            <div class="timeline-entry">
+              <div class="timeline-header">
+                <span class="timeline-title">{{ entry.title }}</span>
+                <a-tag :color="actionTagColor(entry.action)" size="small">{{ entry.action }}</a-tag>
+              </div>
+              <div class="timeline-meta">
+                <a-tooltip :title="entry.date">
+                  <span class="timeline-time">{{ relativeTime(entry.date) }}</span>
+                </a-tooltip>
+                <span
+                  class="seo-status-dot"
+                  :class="entry.status === 'success' ? 'seo-status-dot--success' : 'seo-status-dot--error'"
+                ></span>
+                <span class="timeline-status">{{ entry.status }}</span>
+              </div>
+            </div>
+          </a-timeline-item>
+        </a-timeline>
+      </a-skeleton>
     </a-card>
   </div>
 </template>
@@ -238,6 +262,7 @@ import {
 } from '@ant-design/icons-vue'
 import api from '@/js/api'
 
+const mounted = ref(false)
 const stats = ref({ optimized: 0, avgScore: 0, activeJobs: 0 })
 const recentActivity = ref([])
 const loading = ref(false)
@@ -267,9 +292,53 @@ const scoreTotalCount = computed(() => {
   return scoreDistribution.value.reduce((sum, r) => sum + r.count, 0)
 })
 
+const healthItems = computed(() => [
+  {
+    key: 'optimized',
+    label: 'Optimized',
+    count: contentHealth.value.optimized,
+    percent: contentHealth.value.percentages.optimized,
+    color: 'var(--seo-success)',
+  },
+  {
+    key: 'missingMeta',
+    label: 'Missing Meta',
+    count: contentHealth.value.missingMeta,
+    percent: contentHealth.value.percentages.missingMeta,
+    color: 'var(--seo-error)',
+  },
+  {
+    key: 'lowScore',
+    label: 'Low Score (<40)',
+    count: contentHealth.value.lowScore,
+    percent: contentHealth.value.percentages.lowScore,
+    color: 'var(--seo-score-poor)',
+  },
+  {
+    key: 'noFocusKeyword',
+    label: 'No Focus Keyword',
+    count: contentHealth.value.noFocusKeyword,
+    percent: contentHealth.value.percentages.noFocusKeyword,
+    color: 'var(--seo-warning)',
+  },
+])
+
 function barWidth(count) {
   if (scoreTotalCount.value === 0) return 0
   return Math.max(2, (count / scoreTotalCount.value) * 100)
+}
+
+function barPercent(count) {
+  if (scoreTotalCount.value === 0) return 0
+  return Math.round((count / scoreTotalCount.value) * 100)
+}
+
+function scoreColor(score) {
+  if (score >= 90) return 'var(--seo-score-excellent)'
+  if (score >= 70) return 'var(--seo-score-good)'
+  if (score >= 50) return 'var(--seo-score-average)'
+  if (score >= 30) return 'var(--seo-score-poor)'
+  return 'var(--seo-score-critical)'
 }
 
 function relativeTime(dateStr) {
@@ -353,6 +422,13 @@ function navigateToWarnings() {
   }
 }
 
+function navigateToOptimizer() {
+  const config = typeof window !== 'undefined' ? window.seoMaestroConfig : {}
+  if (config?.adminUrl) {
+    window.location.href = config.adminUrl + 'admin.php?page=seo-maestro#/optimizer'
+  }
+}
+
 async function fetchStats() {
   loading.value = true
   try {
@@ -414,67 +490,142 @@ onMounted(() => {
   fetchScoreDistribution()
   fetchContentHealth()
   fetchAuditResults()
+  requestAnimationFrame(() => { mounted.value = true })
 })
 </script>
 
 <style scoped>
-.dashboard { padding: 0; }
-.mb-24 { margin-bottom: 24px; }
+.dashboard {
+  opacity: 0;
+  transform: translateY(8px);
+  transition: opacity 0.4s cubic-bezier(0.16, 1, 0.3, 1),
+              transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+}
 
-/* Score Distribution Bar Chart */
-.score-chart { display: flex; flex-direction: column; gap: 12px; }
-.score-bar-row { display: flex; align-items: center; gap: 12px; }
-.score-bar-label { width: 140px; font-size: 13px; color: rgba(0, 0, 0, 0.65); flex-shrink: 0; text-align: right; }
-.score-bar-track { flex: 1; height: 24px; background: #f5f5f5; border-radius: 4px; overflow: hidden; }
-.score-bar-fill { height: 100%; border-radius: 4px; transition: width 0.6s ease; min-width: 2px; }
-.score-bar-count { width: 36px; font-size: 13px; font-weight: 600; text-align: right; flex-shrink: 0; }
+.dashboard--visible {
+  opacity: 1;
+  transform: translateY(0);
+}
 
-/* Content Health Ring Charts */
-.health-grid { display: grid; grid-template-columns: repeat(2, 1fr); gap: 24px; }
-.health-item { display: flex; flex-direction: column; align-items: center; text-align: center; }
-.health-ring { width: 80px; height: 80px; }
-.health-ring-bg {
-  fill: none;
-  stroke: #f0f0f0;
-  stroke-width: 3;
+@media (prefers-reduced-motion: reduce) {
+  .dashboard {
+    opacity: 1;
+    transform: none;
+    transition: none;
+  }
 }
-.health-ring-fill {
-  fill: none;
-  stroke-width: 3;
-  stroke-linecap: round;
-  stroke-dashoffset: 25;
-  transition: stroke-dasharray 0.6s ease;
+
+/* Stat cards */
+.stat-card {
+  transition: box-shadow var(--seo-transition-normal), transform var(--seo-transition-normal);
 }
-.health-ring-text {
-  fill: rgba(0, 0, 0, 0.85);
-  font-size: 8px;
-  font-weight: 600;
-  text-anchor: middle;
+.stat-card:hover {
+  box-shadow: var(--seo-shadow-md);
+  transform: translateY(-1px);
 }
-.health-label { margin-top: 8px; font-size: 13px; color: rgba(0, 0, 0, 0.65); }
-.health-count { font-size: 12px; color: rgba(0, 0, 0, 0.45); }
+
+@media (prefers-reduced-motion: reduce) {
+  .stat-card {
+    transition: none;
+  }
+}
+
+/* Score Distribution */
+.score-chart {
+  display: flex;
+  flex-direction: column;
+  gap: var(--seo-space-3);
+}
+
+.score-chart :deep(.seo-bar-track) {
+  cursor: default;
+}
+
+/* Content Health Grid */
+.health-grid {
+  display: grid;
+  grid-template-columns: repeat(2, 1fr);
+  gap: var(--seo-space-6);
+}
+
+.health-item {
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  text-align: center;
+}
+
+.health-label {
+  margin-top: var(--seo-space-2);
+  font-size: var(--seo-font-size-base);
+  color: var(--seo-gray-600);
+  font-weight: var(--seo-font-weight-medium);
+}
+
+.health-count {
+  font-size: var(--seo-font-size-sm);
+  color: var(--seo-gray-500);
+}
 
 /* Quick Actions */
-.quick-actions { display: flex; flex-direction: column; gap: 12px; }
+.quick-actions {
+  display: flex;
+  flex-direction: column;
+  gap: var(--seo-space-3);
+}
+
+/* Audit meta */
+.audit-meta {
+  margin-top: var(--seo-space-3);
+  color: var(--seo-gray-500);
+  font-size: var(--seo-font-size-base);
+}
 
 /* Activity Timeline */
-.timeline-entry { display: flex; flex-direction: column; gap: 4px; }
-.timeline-header { display: flex; align-items: center; gap: 8px; flex-wrap: wrap; }
-.timeline-title { font-weight: 500; }
-.timeline-meta { display: flex; align-items: center; gap: 8px; }
-.timeline-time { font-size: 12px; color: rgba(0, 0, 0, 0.45); }
+.timeline-dot {
+  font-size: 16px;
+}
+.timeline-dot--success { color: var(--seo-success); }
+.timeline-dot--error { color: var(--seo-error); }
 
-/* Empty State */
-.empty-state { text-align: center; padding: 32px 0; }
-.empty-state p { margin-top: 12px; color: rgba(0, 0, 0, 0.45); }
+.timeline-entry {
+  display: flex;
+  flex-direction: column;
+  gap: var(--seo-space-1);
+}
+
+.timeline-header {
+  display: flex;
+  align-items: center;
+  gap: var(--seo-space-2);
+  flex-wrap: wrap;
+}
+
+.timeline-title {
+  font-weight: var(--seo-font-weight-medium);
+}
+
+.timeline-meta {
+  display: flex;
+  align-items: center;
+  gap: var(--seo-space-2);
+}
+
+.timeline-time {
+  font-size: var(--seo-font-size-sm);
+  color: var(--seo-gray-500);
+}
+
+.timeline-status {
+  font-size: var(--seo-font-size-sm);
+  color: var(--seo-gray-500);
+  text-transform: capitalize;
+}
 
 /* Responsive */
 @media (max-width: 768px) {
-  .score-bar-label { width: 100px; font-size: 12px; }
-  .health-grid { grid-template-columns: repeat(2, 1fr); gap: 16px; }
-  .health-ring { width: 64px; height: 64px; }
-}
-@media (max-width: 480px) {
-  .score-bar-label { width: 80px; font-size: 11px; }
+  .health-grid {
+    gap: var(--seo-space-4);
+  }
 }
 </style>

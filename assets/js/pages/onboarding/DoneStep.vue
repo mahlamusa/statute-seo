@@ -1,10 +1,12 @@
 <template>
   <div class="done-step">
-    <div class="done-icon">
-      <CheckCircleOutlined :style="{ fontSize: '48px', color: '#52c41a' }" />
+    <div class="done-icon-wrap">
+      <div class="done-icon-ring">
+        <CheckCircleOutlined class="done-icon" />
+      </div>
     </div>
-    <h2>Setup Complete</h2>
-    <p class="step-description">
+    <h2 class="done-heading">Setup Complete</h2>
+    <p class="seo-description seo-text-center seo-mb-6">
       SEO Maestro is ready to go. You can adjust these settings anytime
       from the Settings page.
     </p>
@@ -18,6 +20,11 @@
         <span>{{ postTypesDisplay }}</span>
       </div>
     </div>
+    <div class="quick-links seo-flex-center seo-gap-3 seo-mt-6">
+      <a-tag color="blue">Dashboard</a-tag>
+      <a-tag color="blue">Settings</a-tag>
+      <a-tag color="blue">Site Auditor</a-tag>
+    </div>
   </div>
 </template>
 
@@ -25,15 +32,16 @@
 import { computed } from 'vue'
 import { CheckCircleOutlined } from '@ant-design/icons-vue'
 
-const config = window.seoMaestroConfig || {}
-const settings = config.settings || {}
+const props = defineProps({
+  settings: { type: Object, default: () => ({}) },
+})
 
 const apiKeyStatus = computed(() => {
-  return settings.api?.openai_api_key ? 'Configured' : 'Not set'
+  return props.settings.api?.openai_api_key ? 'Configured' : 'Not set'
 })
 
 const postTypesDisplay = computed(() => {
-  const types = settings.optimization?.post_types
+  const types = props.settings.optimization?.post_types
   if (Array.isArray(types) && types.length) {
     return types.join(', ')
   }
@@ -44,42 +52,67 @@ const postTypesDisplay = computed(() => {
 <style scoped>
 .done-step {
   text-align: center;
-  padding: 16px 0;
+  padding: var(--seo-space-4) 0;
+}
+
+.done-icon-wrap {
+  display: flex;
+  justify-content: center;
+  margin-bottom: var(--seo-space-4);
+}
+
+.done-icon-ring {
+  width: 72px;
+  height: 72px;
+  border-radius: 50%;
+  background: var(--seo-success-light);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  animation: success-pop 0.5s ease;
 }
 
 .done-icon {
-  margin-bottom: 16px;
+  font-size: 36px;
+  color: var(--seo-success);
 }
 
-.done-step h2 {
-  font-size: 22px;
-  font-weight: 600;
-  margin-bottom: 8px;
+@keyframes success-pop {
+  0% { transform: scale(0); opacity: 0; }
+  60% { transform: scale(1.15); }
+  100% { transform: scale(1); opacity: 1; }
 }
 
-.step-description {
-  color: rgba(0, 0, 0, 0.65);
-  margin-bottom: 24px;
-  line-height: 1.6;
+.done-heading {
+  font-size: var(--seo-font-size-xl);
+  font-weight: var(--seo-font-weight-bold);
+  color: var(--seo-gray-800);
+  margin-bottom: var(--seo-space-2);
 }
 
 .summary {
   display: inline-flex;
   flex-direction: column;
-  gap: 8px;
+  gap: var(--seo-space-2);
   text-align: left;
-  padding: 16px 24px;
-  background: #fafafa;
-  border-radius: 4px;
+  padding: var(--seo-space-4) var(--seo-space-6);
+  background: var(--seo-gray-50);
+  border: 1px solid var(--seo-gray-200);
+  border-radius: var(--seo-radius-md);
 }
 
 .summary-item {
   display: flex;
-  gap: 8px;
+  gap: var(--seo-space-2);
+  font-size: var(--seo-font-size-md);
 }
 
 .summary-label {
-  font-weight: 500;
-  color: rgba(0, 0, 0, 0.85);
+  font-weight: var(--seo-font-weight-medium);
+  color: var(--seo-gray-800);
+}
+
+.quick-links {
+  justify-content: center;
 }
 </style>

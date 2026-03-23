@@ -1,39 +1,166 @@
 <template>
   <div class="logs">
-    <a-card title="Logs">
-      <a-table
-        :columns="columns"
-        :data-source="logs"
-        :loading="loading"
-        :pagination="{ pageSize: 20 }"
-        row-key="timestamp"
-      >
-        <template #bodyCell="{ column, record }">
-          <template v-if="column.key === 'status'">
-            <a-tag :color="statusColor(record.status)">{{ record.status }}</a-tag>
-          </template>
-          <template v-else-if="column.key === 'data'">
-            <span style="font-size: 12px">{{ formatData(record.data) }}</span>
-          </template>
-        </template>
-      </a-table>
-    </a-card>
+    <div class="seo-card">
+      <div class="seo-card-header seo-flex-between">
+        <span>Logs</span>
+        <div class="seo-flex seo-gap-3" style="align-items: center">
+          <a-switch v-model:checked="autoRefresh" size="small" />
+          <span class="seo-text-sm seo-text-muted">Auto-refresh</span>
+        </div>
+      </div>
+      <div class="seo-card-body">
+        <div class="logs-filters seo-flex seo-gap-3 seo-flex-wrap seo-mb-4">
+          <a-select
+            v-model:value="filterAction"
+            placeholder="All actions"
+            allow-clear
+            style="width: 160px"
+          >
+            <a-select-option v-for="a in actionOptions" :key="a" :value="a">{{ a }}</a-select-option>
+          </a-select>
+          <a-select
+            v-model:value="filterStatus"
+            placeholder="All statuses"
+            allow-clear
+            style="width: 140px"
+          >
+            <a-select-option v-for="s in statusOptions" :key="s" :value="s">{{ s }}</a-select-option>
+          </a-select>
+          <a-range-picker
+            v-model:value="filterDateRange"
+            style="width: 260px"
+            :placeholder="['Start date', 'End date']"
+          />
+        </div>
+
+        <!-- Desktop table -->
+        <div class="logs-table-view">
+          <a-table
+            :columns="columns"
+            :data-source="filteredLogs"
+            :loading="loading"
+            :pagination="{ pageSize: 20, showSizeChanger: false }"
+            row-key="timestamp"
+            size="middle"
+          >
+            <template #bodyCell="{ column, record }">
+              <template v-if="column.key === 'action'">
+                <span class="seo-flex-center seo-gap-2">
+                  <component :is="actionIcon(record.action)" :style="{ color: actionColor(record.action) }" />
+                  {{ record.action }}
+                </span>
+              </template>
+              <template v-else-if="column.key === 'status'">
+                <a-tag :color="statusColor(record.status)">{{ record.status }}</a-tag>
+              </template>
+              <template v-else-if="column.key === 'data'">
+                <span class="seo-text-sm">{{ formatData(record.data) }}</span>
+              </template>
+            </template>
+          </a-table>
+        </div>
+
+        <!-- Mobile card view -->
+        <div class="logs-card-view">
+          <a-spin :spinning="loading">
+            <template v-if="filteredLogs.length">
+              <div v-for="log in paginatedMobileLogs" :key="log.timestamp" class="log-card seo-card seo-mb-3">
+                <div class="seo-card-body" style="padding: var(--seo-space-4)">
+                  <div class="seo-flex-between seo-mb-2">
+                    <span class="seo-flex-center seo-gap-2 seo-font-medium">
+                      <component :is="actionIcon(log.action)" :style="{ color: actionColor(log.action) }" />
+                      {{ log.action }}
+                    </span>
+                    <a-tag :color="statusColor(log.status)" style="margin: 0">{{ log.status }}</a-tag>
+                  </div>
+                  <div class="seo-text-sm seo-text-muted seo-mb-2">{{ log.timestamp }}</div>
+                  <div class="seo-text-sm">{{ formatData(log.data) }}</div>
+                </div>
+              </div>
+              <a-pagination
+                v-if="filteredLogs.length > mobilePageSize"
+                v-model:current="mobilePage"
+                :total="filteredLogs.length"
+                :page-size="mobilePageSize"
+                size="small"
+                simple
+                style="text-align: center; margin-top: var(--seo-space-4)"
+              />
+            </template>
+            <div v-else-if="!loading" class="seo-empty-state">
+              <div class="seo-empty-state-icon">
+                <FileTextOutlined />
+              </div>
+              <div class="seo-empty-state-title">No activity logged yet</div>
+              <div class="seo-empty-state-text">Log entries will appear here as SEO Maestro processes your content.</div>
+            </div>
+          </a-spin>
+        </div>
+
+      </div>
+    </div>
   </div>
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import api from '@/js/api'
+import {
+  FileTextOutlined,
+  SendOutlined,
+  SaveOutlined,
+  SyncOutlined,
+  WarningOutlined,
+  ThunderboltOutlined,
+  SwapOutlined,
+  SettingOutlined,
+  CheckCircleOutlined,
+} from '@ant-design/icons-vue'
 
 const logs = ref([])
 const loading = ref(false)
+const autoRefresh = ref(false)
+const filterAction = ref(undefined)
+const filterStatus = ref(undefined)
+const filterDateRange = ref(null)
+const mobilePage = ref(1)
+const mobilePageSize = 10
+let refreshTimer = null
 
 const columns = [
-  { title: 'Action', dataIndex: 'action', key: 'action', width: 120 },
+  { title: 'Action', dataIndex: 'action', key: 'action', width: 160 },
   { title: 'Status', dataIndex: 'status', key: 'status', width: 100 },
   { title: 'Time', dataIndex: 'timestamp', key: 'timestamp', width: 180 },
   { title: 'Data', key: 'data', ellipsis: true },
 ]
+
+const actionIconMap = {
+  optimize: ThunderboltOutlined,
+  send_webhook: SendOutlined,
+  save_post: SaveOutlined,
+  migration: SwapOutlined,
+  settings: SettingOutlined,
+  sync: SyncOutlined,
+}
+
+function actionIcon(action) {
+  if (!action) return FileTextOutlined
+  const key = String(action).toLowerCase()
+  return actionIconMap[key] || FileTextOutlined
+}
+
+function actionColor(action) {
+  if (!action) return 'var(--seo-gray-500)'
+  const key = String(action).toLowerCase()
+  const colorMap = {
+    optimize: 'var(--seo-primary)',
+    send_webhook: 'var(--seo-info)',
+    save_post: 'var(--seo-success)',
+    migration: 'var(--seo-warning)',
+    settings: 'var(--seo-gray-600)',
+  }
+  return colorMap[key] || 'var(--seo-gray-500)'
+}
 
 function statusColor(status) {
   if (!status) return 'orange'
@@ -46,7 +173,7 @@ function statusColor(status) {
 }
 
 function formatData(data) {
-  if (!data || typeof data !== 'object') return '—'
+  if (!data || typeof data !== 'object') return '\u2014'
   const parts = []
   if (data.post_id != null) parts.push(`Post #${data.post_id}`)
   if (data.message) parts.push(data.message)
@@ -61,14 +188,48 @@ function formatData(data) {
   if (data.posts) parts.push(`posts: ${data.posts}`)
   if (data.terms) parts.push(`terms: ${data.terms}`)
   if (data.users) parts.push(`users: ${data.users}`)
-  // Include any other keys so all $data is visible.
   const known = ['post_id', 'message', 'plugin_key', 'count', 'async', 'score', 'webhook_url', 'reason', 'title', 'settings', 'posts', 'terms', 'users']
   const rest = Object.keys(data).filter(k => !known.includes(k))
   if (rest.length) parts.push(JSON.stringify(Object.fromEntries(rest.map(k => [k, data[k]]))))
-  return parts.length ? parts.join(' · ') : '—'
+  return parts.length ? parts.join(' \u00b7 ') : '\u2014'
 }
 
-onMounted(async () => {
+const actionOptions = computed(() => {
+  const set = new Set(logs.value.map((l) => l.action).filter(Boolean))
+  return [...set].sort()
+})
+
+const statusOptions = computed(() => {
+  const set = new Set(logs.value.map((l) => l.status).filter(Boolean))
+  return [...set].sort()
+})
+
+const filteredLogs = computed(() => {
+  let result = logs.value
+  if (filterAction.value) {
+    result = result.filter((l) => l.action === filterAction.value)
+  }
+  if (filterStatus.value) {
+    result = result.filter((l) => l.status === filterStatus.value)
+  }
+  if (filterDateRange.value && filterDateRange.value[0] && filterDateRange.value[1]) {
+    const start = filterDateRange.value[0].startOf('day')
+    const end = filterDateRange.value[1].endOf('day')
+    result = result.filter((l) => {
+      if (!l.timestamp) return false
+      const ts = new Date(l.timestamp).getTime()
+      return ts >= start.valueOf() && ts <= end.valueOf()
+    })
+  }
+  return result
+})
+
+const paginatedMobileLogs = computed(() => {
+  const start = (mobilePage.value - 1) * mobilePageSize
+  return filteredLogs.value.slice(start, start + mobilePageSize)
+})
+
+async function fetchLogs() {
   loading.value = true
   try {
     const { data } = await api.get('/logs', { params: { limit: 100 } })
@@ -78,5 +239,46 @@ onMounted(async () => {
   } finally {
     loading.value = false
   }
+}
+
+watch(autoRefresh, (val) => {
+  if (val) {
+    refreshTimer = setInterval(fetchLogs, 15000)
+  } else {
+    clearInterval(refreshTimer)
+    refreshTimer = null
+  }
+})
+
+onMounted(fetchLogs)
+
+onUnmounted(() => {
+  if (refreshTimer) clearInterval(refreshTimer)
 })
 </script>
+
+<style scoped>
+.logs {
+  padding: 0;
+}
+
+.logs-card-view {
+  display: none;
+}
+
+@media (max-width: 782px) {
+  .logs-table-view {
+    display: none;
+  }
+  .logs-card-view {
+    display: block;
+  }
+  .logs-filters {
+    flex-direction: column;
+  }
+  .logs-filters .ant-select,
+  .logs-filters .ant-picker {
+    width: 100% !important;
+  }
+}
+</style>
