@@ -1,0 +1,32 @@
+<?php
+namespace SeoMaestro\Jobs;
+
+use SeoMaestro\Services\SiteAuditService;
+use SeoMaestro\Utils\Logger;
+
+/**
+ * Background batch job for site-wide SEO audit.
+ * Registered on the seo_maestro_site_audit_batch hook.
+ */
+class SiteAuditBatchJob {
+
+    /**
+     * Execute a batch of the site audit.
+     *
+     * @param int $offset     Offset into the post list.
+     * @param int $batch_size Number of posts to process.
+     */
+    public static function execute( $offset, $batch_size ) {
+        $offset     = (int) $offset;
+        $batch_size = (int) $batch_size;
+
+        Logger::log( 'site_audit_batch', 'start', array( 'offset' => $offset, 'batch_size' => $batch_size ) );
+
+        try {
+            $service = new SiteAuditService();
+            $service->process_batch( $offset, $batch_size );
+        } catch ( \Throwable $e ) {
+            Logger::log( 'site_audit_batch', 'error', array( 'offset' => $offset, 'message' => $e->getMessage() ) );
+        }
+    }
+}

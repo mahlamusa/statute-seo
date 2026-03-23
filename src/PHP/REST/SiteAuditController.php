@@ -1,0 +1,121 @@
+<?php
+namespace SeoMaestro\REST;
+
+use SeoMaestro\Services\SiteAuditService;
+use WP_REST_Request;
+use WP_REST_Response;
+use WP_REST_Server;
+
+/**
+ * REST endpoints for site-wide SEO audit.
+ */
+class SiteAuditController {
+
+    /**
+     * @var SiteAuditService
+     */
+    private $service;
+
+    public function __construct() {
+        $this->service = new SiteAuditService();
+    }
+
+    /**
+     * Register routes.
+     */
+    public function register_routes(): void {
+        register_rest_route(
+            'seo-maestro/v1',
+            '/site-audit/run',
+            array(
+                'methods'             => WP_REST_Server::CREATABLE,
+                'callback'            => array( $this, 'run_audit' ),
+                'permission_callback' => array( $this, 'check_permission' ),
+            )
+        );
+
+        register_rest_route(
+            'seo-maestro/v1',
+            '/site-audit/results',
+            array(
+                'methods'             => WP_REST_Server::READABLE,
+                'callback'            => array( $this, 'get_results' ),
+                'permission_callback' => array( $this, 'check_permission' ),
+            )
+        );
+
+        register_rest_route(
+            'seo-maestro/v1',
+            '/site-audit/status',
+            array(
+                'methods'             => WP_REST_Server::READABLE,
+                'callback'            => array( $this, 'get_status' ),
+                'permission_callback' => array( $this, 'check_permission' ),
+            )
+        );
+
+        register_rest_route(
+            'seo-maestro/v1',
+            '/site-audit/cancel',
+            array(
+                'methods'             => WP_REST_Server::CREATABLE,
+                'callback'            => array( $this, 'cancel_audit' ),
+                'permission_callback' => array( $this, 'check_permission' ),
+            )
+        );
+    }
+
+    /**
+     * Start a site-wide audit.
+     *
+     * @param WP_REST_Request $request Request object.
+     * @return WP_REST_Response
+     */
+    public function run_audit( WP_REST_Request $request ) {
+        $result = $this->service->start_audit();
+        $code   = $result['success'] ? 202 : 409;
+        return new WP_REST_Response( $result, $code );
+    }
+
+    /**
+     * Get latest audit results.
+     *
+     * @param WP_REST_Request $request Request object.
+     * @return WP_REST_Response
+     */
+    public function get_results( WP_REST_Request $request ) {
+        return new WP_REST_Response( $this->service->get_results(), 200 );
+    }
+
+    /**
+     * Get current audit status / progress.
+     *
+     * @param WP_REST_Request $request Request object.
+     * @return WP_REST_Response
+     */
+    public function get_status( WP_REST_Request $request ) {
+        return new WP_REST_Response( $this->service->get_status(), 200 );
+    }
+
+    /**
+     * Cancel a running audit.
+     *
+     * @param WP_REST_Request $request Request object.
+     * @return WP_REST_Response
+     */
+    public function cancel_audit( WP_REST_Request $request ) {
+        $result = $this->service->cancel_audit();
+        $code   = $result['success'] ? 200 : 409;
+        return new WP_REST_Response( $result, $code );
+    }
+
+    /**
+     * Permission callback: manage_options.
+     *
+     * @param WP_REST_Request $_request Request object.
+     * @return bool
+     */
+    public function check_permission( WP_REST_Request $_request ) {
+        return current_user_can( 'manage_options' );
+    }
+}

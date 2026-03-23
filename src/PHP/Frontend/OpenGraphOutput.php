@@ -1,0 +1,324 @@
+<?php
+namespace SeoMaestro\Frontend;
+
+use SeoMaestro\Settings;
+
+/**
+ * Open Graph meta tag output in wp_head.
+ */
+class OpenGraphOutput {
+
+	/**
+	 * Register WordPress hooks.
+	 *
+	 * @return void
+	 */
+	public function register_hooks() {
+		add_action( 'wp_head', array( $this, 'output_og_tags' ), 5 );
+		add_filter( 'language_attributes', array( $this, 'add_og_namespace' ) );
+	}
+
+	/**
+	 * Add OG namespace to the html tag.
+	 *
+	 * @param string $attributes Existing language attributes.
+	 * @return string
+	 */
+	public function add_og_namespace( $attributes ) {
+		if ( false === strpos( $attributes, 'xmlns:og' ) ) {
+			$attributes .= ' xmlns:og="http://ogp.me/ns#"';
+		}
+		return $attributes;
+	}
+
+	/**
+	 * Output Open Graph meta tags.
+	 *
+	 * @return void
+	 */
+	public function output_og_tags() {
+		$tags = $this->build_og_tags();
+
+		if ( empty( $tags ) ) {
+			return;
+		}
+
+		echo "\n<!-- SEO Maestro: Open Graph -->\n";
+		foreach ( $tags as $property => $content ) {
+			if ( '' === $content || null === $content ) {
+				continue;
+			}
+			printf(
+				'<meta property="%s" content="%s" />' . "\n",
+				esc_attr( $property ),
+				esc_attr( $content )
+			);
+		}
+	}
+
+	/**
+	 * Build the array of OG tags for the current page context.
+	 *
+	 * @return array<string, string>
+	 */
+	private function build_og_tags() {
+		$tags = array();
+
+		$tags['og:locale']    = get_locale();
+		$tags['og:site_name'] = $this->get_site_name();
+
+		if ( is_front_page() ) {
+			$tags['og:type']        = 'website';
+			$tags['og:title']       = $this->get_site_name();
+			$tags['og:description'] = Settings::get( 'titles', 'homepage_description', '' );
+			$tags['og:url']         = home_url( '/' );
+
+			if ( empty( $tags['og:description'] ) ) {
+				$tags['og:description'] = get_bloginfo( 'description' );
+			}
+
+			// Front page image: fall back to site icon.
+			$site_icon_url = get_site_icon_url();
+			if ( $site_icon_url ) {
+				$tags['og:image'] = $site_icon_url;
+			}
+		} elseif ( is_singular() ) {
+			$post_id = get_queried_object_id();
+			$post    = get_queried_object();
+
+			$tags['og:type']  = ( 'post' === $post->post_type ) ? 'article' : 'website';
+			$tags['og:title'] = $this->get_og_title( $post_id );
+			$tags['og:description'] = $this->get_og_description( $post_id );
+			$tags['og:url']   = $this->get_canonical_url( $post_id );
+
+			// Image with dimensions.
+			$image_data = $this->get_og_image( $post_id );
+			if ( ! empty( $image_data['url'] ) ) {
+				$tags['og:image'] = $image_data['url'];
+				if ( ! empty( $image_data['width'] ) ) {
+					$tags['og:image:width'] = $image_data['width'];
+				}
+				if ( ! empty( $image_data['height'] ) ) {
+					$tags['og:image:height'] = $image_data['height'];
+				}
+			}
+
+			// Article-specific tags.
+			if ( 'article' === $tags['og:type'] ) {
+				$tags['article:published_time'] = get_the_date( 'c', $post_id );
+				$tags['article:modified_time']  = get_the_modified_date( 'c', $post_id );
+				$tags['article:author']         = get_the_author_meta( 'display_name', $post->post_author );
+			}
+		} elseif ( is_category() || is_tag() || is_tax() ) {
+			$term = get_queried_object();
+
+			if ( $term instanceof \WP_Term ) {
+				$tags['og:type']        = 'website';
+				$tags['og:title']       = $this->get_term_og_title( $term );
+				$tags['og:description'] = $this->get_term_og_description( $term );
+				$tags['og:url']         = get_term_link( $term );
+
+				$image_url = get_term_meta( $term->term_id, '_seo_maestro_facebook_image', true );
+				if ( ! empty( $image_url ) ) {
+					$tags['og:image'] = $image_url;
+				}
+			}
+		} elseif ( is_author() ) {
+			$author = get_queried_object();
+
+			if ( $author instanceof \WP_User ) {
+				$tags['og:type']        = 'profile';
+				$tags['og:title']       = $author->display_name;
+				$tags['og:description'] = get_user_meta( $author->ID, '_seo_maestro_meta_description', true );
+				$tags['og:url']         = get_author_posts_url( $author->ID );
+
+				if ( empty( $tags['og:description'] ) ) {
+					$tags['og:description'] = $author->description;
+				}
+			}
+		}
+
+		// Ensure og:url is a string.
+		if ( isset( $tags['og:url'] ) && ! is_string( $tags['og:url'] ) ) {
+			$tags['og:url'] = '';
+		}
+
+		return $tags;
+	}
+
+	/**
+	 * Get the site name from settings or WordPress.
+	 *
+	 * @return string
+	 */
+	private function get_site_name() {
+		$name = Settings::get( 'titles', 'website_name', '' );
+		if ( is_string( $name ) && '' !== $name ) {
+			return $name;
+		}
+		return get_bloginfo( 'name' );
+	}
+
+	/**
+	 * Get OG title for a singular post. Fallback: facebook_title -> SEO title -> post title.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return string
+	 */
+	private function get_og_title( $post_id ) {
+		$fb_title = get_post_meta( $post_id, '_seo_maestro_facebook_title', true );
+		if ( is_string( $fb_title ) && '' !== $fb_title ) {
+			return $fb_title;
+		}
+
+		$seo_title = get_post_meta( $post_id, '_seo_maestro_title', true );
+		if ( is_string( $seo_title ) && '' !== $seo_title ) {
+			return $seo_title;
+		}
+
+		return get_the_title( $post_id );
+	}
+
+	/**
+	 * Get OG description for a singular post. Fallback: facebook_description -> SEO desc -> excerpt.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return string
+	 */
+	private function get_og_description( $post_id ) {
+		$fb_desc = get_post_meta( $post_id, '_seo_maestro_facebook_description', true );
+		if ( is_string( $fb_desc ) && '' !== $fb_desc ) {
+			return $fb_desc;
+		}
+
+		$seo_desc = get_post_meta( $post_id, '_seo_maestro_meta_description', true );
+		if ( is_string( $seo_desc ) && '' !== $seo_desc ) {
+			return $seo_desc;
+		}
+
+		$post = get_post( $post_id );
+		if ( $post && ! empty( $post->post_excerpt ) ) {
+			return wp_strip_all_tags( $post->post_excerpt );
+		}
+
+		return '';
+	}
+
+	/**
+	 * Get OG image for a singular post with dimensions.
+	 * Fallback: facebook_image -> featured image -> site icon.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return array{url: string, width: string, height: string}
+	 */
+	private function get_og_image( $post_id ) {
+		$result = array( 'url' => '', 'width' => '', 'height' => '' );
+
+		// 1. Facebook-specific image.
+		$fb_image    = get_post_meta( $post_id, '_seo_maestro_facebook_image', true );
+		$fb_image_id = get_post_meta( $post_id, '_seo_maestro_facebook_image_id', true );
+
+		if ( is_string( $fb_image ) && '' !== $fb_image ) {
+			$result['url'] = $fb_image;
+			if ( $fb_image_id ) {
+				$this->set_image_dimensions( $result, (int) $fb_image_id );
+			}
+			return $result;
+		}
+
+		// 2. Featured image.
+		$thumbnail_id = get_post_thumbnail_id( $post_id );
+		if ( $thumbnail_id ) {
+			$image_url = wp_get_attachment_url( $thumbnail_id );
+			if ( $image_url ) {
+				$result['url'] = $image_url;
+				$this->set_image_dimensions( $result, (int) $thumbnail_id );
+				return $result;
+			}
+		}
+
+		// 3. Site icon.
+		$site_icon_id = get_option( 'site_icon' );
+		if ( $site_icon_id ) {
+			$icon_url = wp_get_attachment_url( $site_icon_id );
+			if ( $icon_url ) {
+				$result['url'] = $icon_url;
+				$this->set_image_dimensions( $result, (int) $site_icon_id );
+				return $result;
+			}
+		}
+
+		return $result;
+	}
+
+	/**
+	 * Set image dimensions from attachment metadata.
+	 *
+	 * @param array $result Result array passed by reference.
+	 * @param int   $attachment_id Attachment ID.
+	 * @return void
+	 */
+	private function set_image_dimensions( &$result, $attachment_id ) {
+		$meta = wp_get_attachment_metadata( $attachment_id );
+		if ( is_array( $meta ) && ! empty( $meta['width'] ) && ! empty( $meta['height'] ) ) {
+			$result['width']  = (string) $meta['width'];
+			$result['height'] = (string) $meta['height'];
+		}
+	}
+
+	/**
+	 * Get canonical URL for a post.
+	 *
+	 * @param int $post_id Post ID.
+	 * @return string
+	 */
+	private function get_canonical_url( $post_id ) {
+		$canonical = get_post_meta( $post_id, '_seo_maestro_canonical_url', true );
+		if ( is_string( $canonical ) && '' !== $canonical ) {
+			return $canonical;
+		}
+
+		$url = wp_get_canonical_url( $post_id );
+		return is_string( $url ) ? $url : get_permalink( $post_id );
+	}
+
+	/**
+	 * Get OG title for a term. Fallback: facebook_title -> SEO title -> term name.
+	 *
+	 * @param \WP_Term $term Term object.
+	 * @return string
+	 */
+	private function get_term_og_title( $term ) {
+		$fb_title = get_term_meta( $term->term_id, '_seo_maestro_facebook_title', true );
+		if ( is_string( $fb_title ) && '' !== $fb_title ) {
+			return $fb_title;
+		}
+
+		$seo_title = get_term_meta( $term->term_id, '_seo_maestro_title', true );
+		if ( is_string( $seo_title ) && '' !== $seo_title ) {
+			return $seo_title;
+		}
+
+		return $term->name;
+	}
+
+	/**
+	 * Get OG description for a term. Fallback: facebook_description -> SEO desc -> term description.
+	 *
+	 * @param \WP_Term $term Term object.
+	 * @return string
+	 */
+	private function get_term_og_description( $term ) {
+		$fb_desc = get_term_meta( $term->term_id, '_seo_maestro_facebook_description', true );
+		if ( is_string( $fb_desc ) && '' !== $fb_desc ) {
+			return $fb_desc;
+		}
+
+		$seo_desc = get_term_meta( $term->term_id, '_seo_maestro_meta_description', true );
+		if ( is_string( $seo_desc ) && '' !== $seo_desc ) {
+			return $seo_desc;
+		}
+
+		return wp_strip_all_tags( $term->description );
+	}
+}

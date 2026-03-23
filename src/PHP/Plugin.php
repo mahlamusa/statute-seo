@@ -10,13 +10,18 @@ use SeoMaestro\REST\LogsController;
 use SeoMaestro\REST\MigrationController;
 use SeoMaestro\REST\RoleManagerController;
 use SeoMaestro\REST\SettingsController;
+use SeoMaestro\REST\SiteAuditController;
 use SeoMaestro\Services\AuditService;
 use SeoMaestro\Services\MigrationService;
 use SeoMaestro\Services\OpenAIService;
 use SeoMaestro\Jobs\MigratePluginDataJob;
 use SeoMaestro\Jobs\OptimizeContentJob;
 use SeoMaestro\Jobs\RunAuditJob;
+use SeoMaestro\Jobs\SiteAuditBatchJob;
 use SeoMaestro\Frontend\MetaOutput;
+use SeoMaestro\Frontend\OpenGraphOutput;
+use SeoMaestro\Frontend\TwitterCardOutput;
+use SeoMaestro\Frontend\SchemaOutput;
 use SeoMaestro\Frontend\RobotsOutput;
 use SeoMaestro\Frontend\RssOutput;
 use SeoMaestro\Sitemap\SitemapRouter;
@@ -106,6 +111,15 @@ class Plugin {
         $meta_output = new MetaOutput();
         $meta_output->register_hooks();
 
+        $og_output = new OpenGraphOutput();
+        $og_output->register_hooks();
+
+        $twitter_output = new TwitterCardOutput();
+        $twitter_output->register_hooks();
+
+        $schema_output = new SchemaOutput();
+        $schema_output->register_hooks();
+
         $robots_output = new RobotsOutput();
         $robots_output->register_hooks();
 
@@ -124,6 +138,7 @@ class Plugin {
         add_action( 'seo_maestro_optimize_post', array( OptimizeContentJob::class, 'execute' ) );
         add_action( 'seo_maestro_run_audit_post', array( RunAuditJob::class, 'execute' ) );
         add_action( 'seo_maestro_migrate_plugin', array( MigratePluginDataJob::class, 'execute' ) );
+        add_action( 'seo_maestro_site_audit_batch', array( SiteAuditBatchJob::class, 'execute' ), 10, 2 );
     }
 
     /**
@@ -137,6 +152,7 @@ class Plugin {
             new DashboardController(),
             new LogsController(),
             new RoleManagerController(),
+            new SiteAuditController(),
         );
         foreach ( $controllers as $controller ) {
             if ( method_exists( $controller, 'register_routes' ) ) {

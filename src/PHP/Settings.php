@@ -27,6 +27,34 @@ class Settings {
                         'type'    => 'password',
                         'default' => '',
                     ),
+                    'openai_model'   => array(
+                        'label'   => __( 'OpenAI Model', 'seo-maestro' ),
+                        'type'    => 'select',
+                        'default' => 'gpt-4o',
+                        'options' => array(
+                            array(
+                                'value' => 'gpt-4o',
+                                'label' => 'GPT-4o',
+                            ),
+                            array(
+                                'value' => 'gpt-4o-mini',
+                                'label' => 'GPT-4o Mini',
+                            ),
+                            array(
+                                'value' => 'gpt-4-turbo',
+                                'label' => 'GPT-4 Turbo',
+                            ),
+                            array(
+                                'value' => 'gpt-3.5-turbo',
+                                'label' => 'GPT-3.5 Turbo',
+                            ),
+                        ),
+                    ),
+                    'rate_limit'     => array(
+                        'label'   => __( 'API calls per user per hour', 'seo-maestro' ),
+                        'type'    => 'integer',
+                        'default' => 10,
+                    ),
                 ),
             ),
             'audit'            => array(
@@ -308,6 +336,11 @@ class Settings {
                     'label'   => 'RSS after content',
                     'type'    => 'string',
                     'default' => $default_str,
+                ),
+                'delete_data_on_uninstall'  => array(
+                    'label'   => __( 'Delete all data on uninstall', 'seo-maestro' ),
+                    'type'    => 'boolean',
+                    'default' => false,
                 ),
             ),
         );

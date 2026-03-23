@@ -42,7 +42,15 @@ class OpenAIService {
         }
         $encrypted = get_option( 'seo_maestro_openai_key_encrypted', '' );
         if ( $encrypted ) {
-            return $this->decrypt( $encrypted );
+            // Migrate legacy base64-encoded keys to proper encryption.
+            if ( \SeoMaestro\Utils\Encryption::is_base64_legacy( $encrypted ) ) {
+                $migrated = \SeoMaestro\Utils\Encryption::migrate_legacy_key( $encrypted );
+                if ( $migrated ) {
+                    update_option( 'seo_maestro_openai_key_encrypted', $migrated );
+                    $encrypted = $migrated;
+                }
+            }
+            return \SeoMaestro\Utils\Encryption::decrypt( $encrypted );
         }
         return \SeoMaestro\Settings::get( 'api', 'openai_api_key', '' );
     }
@@ -111,6 +119,37 @@ class OpenAIService {
             return false;
         }
 
+        // Per-user rate limiting.
+        $user_id       = get_current_user_id();
+        $transient_key = 'seo_maestro_rate_' . $user_id;
+        $count         = (int) get_transient( $transient_key );
+        $limit         = (int) \SeoMaestro\Settings::get( 'api', 'rate_limit', 10 );
+
+        if ( $count >= $limit ) {
+            $ttl     = self::get_transient_ttl( $transient_key );
+            $minutes = max( 1, (int) ceil( $ttl / 60 ) );
+            \SeoMaestro\Utils\Logger::log( 'rate_limit', 'exceeded', array(
+                'user_id' => $user_id,
+                'count'   => $count,
+                'limit'   => $limit,
+            ) );
+            throw new \Exception(
+                sprintf(
+                    /* translators: %d: minutes until rate limit reset */
+                    __( 'Rate limit exceeded. Please try again in %d minutes.', 'seo-maestro' ),
+                    $minutes
+                )
+            );
+        }
+
+        set_transient( $transient_key, $count + 1, HOUR_IN_SECONDS );
+
+        $allowed_models = array( 'gpt-4o', 'gpt-4o-mini', 'gpt-4-turbo', 'gpt-3.5-turbo' );
+        $model          = \SeoMaestro\Settings::get( 'api', 'openai_model', 'gpt-4o' );
+        if ( ! in_array( $model, $allowed_models, true ) ) {
+            $model = 'gpt-4o';
+        }
+
         $response = wp_remote_post(
             $this->base_url . '/chat/completions',
             array(
@@ -120,7 +159,7 @@ class OpenAIService {
                 ),
                 'body'    => wp_json_encode(
                     array(
-                        'model'       => 'gpt-4-turbo-preview',
+                        'model'       => $model,
                         'messages'    => array(
                             array(
                                 'role'    => 'system',
@@ -150,6 +189,23 @@ class OpenAIService {
         }
 
         return $body['choices'][0]['message']['content'];
+    }
+
+    /**
+     * Get remaining TTL for a transient in seconds.
+     *
+     * @param string $transient_key Transient key (without prefix).
+     * @return int Seconds remaining, or HOUR_IN_SECONDS as fallback.
+     */
+    private static function get_transient_ttl( $transient_key ) {
+        $timeout = get_option( '_transient_timeout_' . $transient_key );
+        if ( false !== $timeout ) {
+            $remaining = (int) $timeout - time();
+            if ( $remaining > 0 ) {
+                return $remaining;
+            }
+        }
+        return HOUR_IN_SECONDS;
     }
 
     /**
@@ -191,25 +247,4 @@ class OpenAIService {
         );
     }
 
-    /**
-     * Simple obfuscation for API key in options (not cryptographic).
-     *
-     * @param string $data Raw string.
-     * @return string
-     */
-    private function encrypt( $data ) {
-        // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Used only to obscure API key in DB, not for security.
-        return base64_encode( $data );
-    }
-
-    /**
-     * Reverse obfuscation for API key.
-     *
-     * @param string $encrypted Base64 string.
-     * @return string|false
-     */
-    private function decrypt( $encrypted ) {
-        // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- Paired with encrypt for API key storage.
-        return base64_decode( $encrypted, true );
-    }
 }
