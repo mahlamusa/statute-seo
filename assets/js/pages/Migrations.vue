@@ -11,42 +11,55 @@
       </div>
       <div class="seo-card-body">
         <a-spin :spinning="detecting">
-          <template v-if="plugins.length">
-            <div class="plugin-grid">
-              <div v-for="plugin in plugins" :key="plugin.key" class="plugin-card seo-card">
-                <div class="seo-card-body seo-flex-between plugin-card-body">
-                  <div class="seo-flex-center seo-gap-3">
-                    <div class="plugin-icon" aria-hidden="true">
-                      <component :is="pluginIcon(plugin.key)" />
-                    </div>
-                    <div>
-                      <h3 class="plugin-name seo-font-medium">{{ plugin.name }}</h3>
-                      <a-tag :color="plugin.active ? 'green' : 'default'" style="margin-top: 4px">
-                        {{ plugin.active ? 'Active' : 'Inactive' }}
-                      </a-tag>
-                    </div>
+          <template v-if="activePlugins.length">
+            <a-list
+              :data-source="activePlugins"
+              item-layout="horizontal"
+              :bordered="false"
+            >
+              <template #renderItem="{ item: plugin }">
+                <a-list-item>
+                  <a-list-item-meta>
+                    <template #avatar>
+                      <img
+                        :src="pluginLogo(plugin.key)"
+                        :alt="plugin.name + ' logo'"
+                        class="plugin-logo"
+                      />
+                    </template>
+                    <template #title>
+                      <span class="plugin-name seo-font-medium">{{ plugin.name }}</span>
+                      <a-tag color="green" class="plugin-status-tag">Active</a-tag>
+                    </template>
+                    <template #description>
+                      <span class="seo-text-sm seo-text-muted">
+                        Import SEO metadata (titles, descriptions, keywords, redirects) into SEO Maestro.
+                      </span>
+                    </template>
+                  </a-list-item-meta>
+                  <template #actions>
+                    <a-button
+                      type="primary"
+                      :loading="migrating === plugin.key"
+                      @click="confirmMigration(plugin)"
+                    >
+                      Migrate
+                    </a-button>
+                  </template>
+                  <!-- Progress bar during migration -->
+                  <div v-if="migrating === plugin.key" class="migration-progress seo-mt-2">
+                    <a-progress
+                      :percent="migrationProgress"
+                      :status="migrationProgress < 100 ? 'active' : 'success'"
+                      :stroke-color="'var(--seo-primary)'"
+                      size="small"
+                      aria-label="Migration progress"
+                    />
+                    <span class="seo-text-xs seo-text-muted">Migrating data...</span>
                   </div>
-                  <a-button
-                    type="primary"
-                    :loading="migrating === plugin.key"
-                    @click="confirmMigration(plugin)"
-                  >
-                    Migrate
-                  </a-button>
-                </div>
-                <!-- Progress bar during migration -->
-                <div v-if="migrating === plugin.key" class="migration-progress">
-                  <a-progress
-                    :percent="migrationProgress"
-                    :status="migrationProgress < 100 ? 'active' : 'success'"
-                    :stroke-color="'var(--seo-primary)'"
-                    size="small"
-                    aria-label="Migration progress"
-                  />
-                  <span class="seo-text-xs seo-text-muted">Migrating data...</span>
-                </div>
-              </div>
-            </div>
+                </a-list-item>
+              </template>
+            </a-list>
           </template>
           <div v-else-if="detectError && !detecting" class="seo-error-state">
             <div class="seo-error-state-icon"><WarningOutlined /></div>
@@ -116,14 +129,13 @@
 </template>
 
 <script setup>
-import { ref, onMounted } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import api from '@/js/api'
 import { message } from 'ant-design-vue'
 import {
   SwapOutlined,
   SyncOutlined,
   HistoryOutlined,
-  AppstoreOutlined,
   WarningOutlined,
 } from '@ant-design/icons-vue'
 
@@ -136,8 +148,20 @@ const migrationProgress = ref(0)
 const confirmVisible = ref(false)
 const confirmPlugin = ref(null)
 
-function pluginIcon() {
-  return AppstoreOutlined
+// Only show active plugins (migration only makes sense for active ones).
+const activePlugins = computed(() => plugins.value.filter(p => p.active))
+
+const pluginsUrl = (window.seoMaestroConfig?.pluginsUrl || '/wp-content/plugins/')
+
+// Map plugin keys to their logo paths.
+const logoMap = {
+  'rank-math-seo': pluginsUrl + 'seo-by-rank-math/assets/admin/img/logo.svg',
+  'wordpress-seo': pluginsUrl + 'wordpress-seo/packages/yoast-seo-integration/assets/logo.svg',
+  'all-in-one-seo-pack': pluginsUrl + 'all-in-one-seo-pack/app/Common/Assets/images/aioseo-logo.svg',
+}
+
+function pluginLogo(key) {
+  return logoMap[key] || ''
 }
 
 async function detect() {
@@ -209,14 +233,11 @@ onMounted(() => {
   padding: 0;
 }
 
-.plugin-grid {
-  display: flex;
-  flex-direction: column;
-  gap: var(--seo-space-3);
-}
-
-.plugin-card-body {
-  padding: var(--seo-space-4) var(--seo-space-5);
+.plugin-logo {
+  width: 40px;
+  height: 40px;
+  object-fit: contain;
+  border-radius: var(--seo-radius-md);
 }
 
 .plugin-name {
@@ -224,15 +245,8 @@ onMounted(() => {
   font-size: inherit;
 }
 
-.plugin-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: var(--seo-radius-md);
-  background: var(--seo-primary-light);
-  color: var(--seo-primary);
-  display: flex;
-  align-items: center;
-  justify-content: center;
+.plugin-status-tag {
+  margin-left: var(--seo-space-2);
   font-size: 18px;
   flex-shrink: 0;
 }

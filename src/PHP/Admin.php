@@ -196,8 +196,9 @@ class Admin {
             'homeUrl'  => home_url(),
             'ajaxUrl'  => admin_url( 'admin-ajax.php' ),
             'adminUrl' => admin_url(),
-            'version'  => SEO_MAESTRO_VERSION,
-            'settings' => \SeoMaestro\Settings::get_all(),
+            'version'    => SEO_MAESTRO_VERSION,
+            'settings'   => \SeoMaestro\Settings::get_all(),
+            'pluginsUrl' => plugins_url() . '/',
         );
 
         if ( 'seo-maestro-onboarding' === $page ) {
