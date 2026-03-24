@@ -11,6 +11,7 @@ use SeoMaestro\REST\LogsController;
 use SeoMaestro\REST\MigrationController;
 use SeoMaestro\REST\RoleManagerController;
 use SeoMaestro\REST\SettingsController;
+use SeoMaestro\REST\ScheduledActionsController;
 use SeoMaestro\REST\SiteAuditController;
 use SeoMaestro\Services\AuditService;
 use SeoMaestro\Services\MigrationService;
@@ -173,6 +174,7 @@ class Plugin {
             new LogsController(),
             new RoleManagerController(),
             new SiteAuditController(),
+            new ScheduledActionsController(),
         );
         foreach ( $controllers as $controller ) {
             if ( method_exists( $controller, 'register_routes' ) ) {
