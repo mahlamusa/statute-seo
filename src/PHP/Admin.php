@@ -22,11 +22,6 @@ class Admin {
             'handle'   => 'seo-maestro-onboarding',
             'file'     => 'onboarding.min.js',
         ),
-        'seo-maestro-site-auditor' => array(
-            'mount_id' => 'seo-maestro-site-auditor',
-            'handle'   => 'seo-maestro-site-auditor',
-            'file'     => 'site-auditor.min.js',
-        ),
         'seo-maestro-status-tools' => array(
             'mount_id' => 'seo-maestro-status-tools',
             'handle'   => 'seo-maestro-status-tools',
@@ -80,15 +75,6 @@ class Admin {
             __( 'Dashboard', 'seo-maestro' ),
             'manage_options',
             'seo-maestro',
-            array( $this, 'render_app' )
-        );
-
-        add_submenu_page(
-            'seo-maestro',
-            __( 'Site Auditor', 'seo-maestro' ),
-            __( 'Site Auditor', 'seo-maestro' ),
-            'manage_options',
-            'seo-maestro-site-auditor',
             array( $this, 'render_app' )
         );
 

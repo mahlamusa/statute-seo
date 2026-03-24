@@ -377,9 +377,9 @@
 
 /* --- Global app container ---------------------------------------- */
 .seo-maestro-app-container {
-  max-width: 1200px;
-  margin: var(--seo-space-6) var(--seo-space-6) var(--seo-space-6) 0;
-  padding: 0 var(--seo-space-4);
+  max-width: 1400px;
+  margin: var(--seo-space-6) auto;
+  padding: 0 var(--seo-space-6);
 }
 
 /* --- Two-column sidebar layout ----------------------------------- */

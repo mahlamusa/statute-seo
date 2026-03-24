@@ -9,6 +9,10 @@
           class="seo-menu-no-border"
           @click="onMenuClick"
         >
+          <a-menu-item key="site-auditor">
+            <template #icon><AuditOutlined /></template>
+            <span>Site Auditor</span>
+          </a-menu-item>
           <a-menu-item key="migrations">
             <template #icon><SwapOutlined /></template>
             <span>Migrations</span>
@@ -27,6 +31,7 @@
       <!-- Mobile Tabs -->
       <div class="tabs-mobile">
         <a-tabs v-model:activeKey="activeTab" type="card" size="small">
+          <a-tab-pane key="site-auditor" tab="Site Auditor" />
           <a-tab-pane key="migrations" tab="Migrations" />
           <a-tab-pane key="logs" tab="Logs" />
           <a-tab-pane key="scheduled" tab="Scheduled Actions" />
@@ -35,7 +40,8 @@
 
       <!-- Content Area -->
       <main class="seo-settings-content">
-        <Migrations v-if="activeTab === 'migrations'" />
+        <SiteAuditor v-if="activeTab === 'site-auditor'" />
+        <Migrations v-else-if="activeTab === 'migrations'" />
         <Logs v-else-if="activeTab === 'logs'" />
         <ScheduledActions v-else-if="activeTab === 'scheduled'" />
       </main>
@@ -45,15 +51,16 @@
 
 <script setup>
 import { ref, computed } from 'vue'
-import { SwapOutlined, FileTextOutlined, ClockCircleOutlined } from '@ant-design/icons-vue'
+import { AuditOutlined, SwapOutlined, FileTextOutlined, ClockCircleOutlined } from '@ant-design/icons-vue'
+import SiteAuditor from './SiteAuditor.vue'
 import Migrations from './Migrations.vue'
 import Logs from './Logs.vue'
 import ScheduledActions from './ScheduledActions.vue'
 
-const activeTab = ref('migrations')
+const activeTab = ref('site-auditor')
 const selectedKeys = computed({
   get: () => [activeTab.value],
-  set: (val) => { activeTab.value = val[0] || 'migrations' }
+  set: (val) => { activeTab.value = val[0] || 'site-auditor' }
 })
 
 function onMenuClick({ key }) {

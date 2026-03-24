@@ -31,16 +31,15 @@
         v-for="mod in modules"
         :key="mod.slug"
         class="module-card seo-card"
-        :class="{ 'module-card--featured': mod.is_featured }"
       >
         <div class="module-card__header">
           <div
             class="module-card__icon"
-            :style="{ backgroundColor: mod.is_featured ? iconBgFeatured(mod.slug) : iconBg(mod.slug) }"
+            :style="{ backgroundColor: iconBg(mod.slug) }"
           >
             <component
               :is="iconComponent(mod.slug)"
-              :style="{ color: mod.is_featured ? '#fff' : iconColor(mod.slug) }"
+              :style="{ color: iconColor(mod.slug) }"
             />
           </div>
           <div class="module-card__title-wrap">
@@ -159,11 +158,6 @@ function iconBg(slug) {
   return color + '18'
 }
 
-function iconBgFeatured(slug) {
-  const color = colorMap[slug] || '#6366f1'
-  return color + '40'
-}
-
 async function toggleModule(slug, enabled) {
   toggling[slug] = true
   const previous = modules.value.find(m => m.slug === slug)
@@ -215,29 +209,6 @@ onMounted(async () => {
   box-shadow: var(--seo-shadow-md);
 }
 
-/* --- Featured (dark) card --- */
-.module-card--featured {
-  background: #1e293b;
-  border-color: #334155;
-  color: #e2e8f0;
-}
-
-.module-card--featured .module-card__title {
-  color: #fff;
-}
-
-.module-card--featured .module-card__desc {
-  color: #94a3b8;
-}
-
-.module-card--featured .module-card__settings-link {
-  color: #93c5fd;
-}
-
-.module-card--featured .module-card__settings-link:hover {
-  color: #bfdbfe;
-}
-
 /* --- Header row --- */
 .module-card__header {
   display: flex;
@@ -287,10 +258,7 @@ onMounted(async () => {
   color: #1e40af;
 }
 
-.module-card--featured .module-card__badge--free {
-  background: rgba(59, 130, 246, 0.25);
-  color: #93c5fd;
-}
+
 
 .module-card__badge--pro {
   background: #fef3c7;

@@ -55,50 +55,6 @@ class Settings {
                         'type'    => 'integer',
                         'default' => 10,
                     ),
-                    'ahrefs_api_key'  => array(
-                        'label'   => __( 'Ahrefs API key', 'seo-maestro' ),
-                        'type'    => 'password',
-                        'default' => '',
-                    ),
-                    'semrush_api_key' => array(
-                        'label'   => __( 'SEMrush API key', 'seo-maestro' ),
-                        'type'    => 'password',
-                        'default' => '',
-                    ),
-                    'moz_api_key'     => array(
-                        'label'   => __( 'Moz API key', 'seo-maestro' ),
-                        'type'    => 'password',
-                        'default' => '',
-                    ),
-                ),
-            ),
-            'audit'            => array(
-                'label'       => __( 'Audit', 'seo-maestro' ),
-                'description' => __( 'Choose how content is audited before optimization.', 'seo-maestro' ),
-                'fields'      => array(
-                    'audit_service' => array(
-                        'label'   => __( 'Audit service', 'seo-maestro' ),
-                        'type'    => 'select',
-                        'default' => 'builtin',
-                        'options' => array(
-                            array(
-                                'value' => 'builtin',
-                                'label' => __( 'Built-in', 'seo-maestro' ),
-                            ),
-                            array(
-                                'value' => 'ahrefs',
-                                'label' => 'Ahrefs',
-                            ),
-                            array(
-                                'value' => 'semrush',
-                                'label' => 'SEMrush',
-                            ),
-                            array(
-                                'value' => 'moz',
-                                'label' => 'Moz',
-                            ),
-                        ),
-                    ),
                 ),
             ),
             'optimization'     => array(
@@ -126,7 +82,6 @@ class Settings {
             'titles'           => self::get_titles_schema(),
             'general'          => self::get_general_schema(),
             'sitemap'          => self::get_sitemap_schema(),
-            'instant_indexing' => self::get_instant_indexing_schema(),
             'llms_txt'         => self::get_llms_txt_schema(),
             'modules'          => array(
                 'label'       => __( 'Modules', 'seo-maestro' ),
