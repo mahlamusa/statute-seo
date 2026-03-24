@@ -163,23 +163,25 @@ class Admin {
             true
         );
 
-        $css_file     = str_replace( '.min.js', '.min.css', $info['file'] );
-        $css_path     = SEO_MAESTRO_DIR . '/assets/dist/css/' . $css_file;
-        $css_enqueued = false;
+        // Always load the shared chunk CSS (contains design system + Ant Design base styles).
+        $shared_css = SEO_MAESTRO_DIR . '/assets/dist/css/_plugin-vue_export-helper.min.css';
+        if ( file_exists( $shared_css ) ) {
+            wp_enqueue_style(
+                'seo-maestro-shared',
+                SEO_MAESTRO_URL . 'assets/dist/css/_plugin-vue_export-helper.min.css',
+                array(),
+                SEO_MAESTRO_VERSION
+            );
+        }
+
+        // Load page-specific CSS.
+        $css_file = str_replace( '.min.js', '.min.css', $info['file'] );
+        $css_path = SEO_MAESTRO_DIR . '/assets/dist/css/' . $css_file;
         if ( file_exists( $css_path ) ) {
             wp_enqueue_style(
                 $handle . '-styles',
                 SEO_MAESTRO_URL . 'assets/dist/css/' . $css_file,
-                array(),
-                SEO_MAESTRO_VERSION
-            );
-            $css_enqueued = true;
-        }
-        if ( ! $css_enqueued && file_exists( SEO_MAESTRO_DIR . '/assets/dist/css/pinia.min.css' ) ) {
-            wp_enqueue_style(
-                $handle . '-styles',
-                SEO_MAESTRO_URL . 'assets/dist/css/pinia.min.css',
-                array(),
+                array( 'seo-maestro-shared' ),
                 SEO_MAESTRO_VERSION
             );
         }
