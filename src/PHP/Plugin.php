@@ -32,6 +32,7 @@ use SeoMaestro\Frontend\CategoryBase;
 use SeoMaestro\Frontend\LlmsTxtOutput;
 use SeoMaestro\Frontend\IndexNowKeyFile;
 use SeoMaestro\REST\InstantIndexingController;
+use SeoMaestro\REST\ModulesController;
 use SeoMaestro\Services\IndexNowService;
 use SeoMaestro\Sitemap\SitemapRouter;
 use SeoMaestro\Utils\Logger;
@@ -187,6 +188,7 @@ class Plugin {
             new SiteAuditController(),
             new ScheduledActionsController(),
             new InstantIndexingController(),
+            new ModulesController(),
         );
         foreach ( $controllers as $controller ) {
             if ( method_exists( $controller, 'register_routes' ) ) {

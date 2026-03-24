@@ -101,23 +101,27 @@ class Admin {
             array( $this, 'render_app' )
         );
 
-        add_submenu_page(
-            'seo-maestro',
-            __( 'Role Manager', 'seo-maestro' ),
-            __( 'Role Manager', 'seo-maestro' ),
-            'seo_maestro_role_manager',
-            'seo-maestro-role-manager',
-            array( $this, 'render_app' )
-        );
+        if ( \SeoMaestro\Services\ModuleRegistry::is_enabled( 'role-manager' ) ) {
+            add_submenu_page(
+                'seo-maestro',
+                __( 'Role Manager', 'seo-maestro' ),
+                __( 'Role Manager', 'seo-maestro' ),
+                'seo_maestro_role_manager',
+                'seo-maestro-role-manager',
+                array( $this, 'render_app' )
+            );
+        }
 
-        add_submenu_page(
-            'seo-maestro',
-            __( 'Instant Indexing', 'seo-maestro' ),
-            __( 'Instant Indexing', 'seo-maestro' ),
-            'manage_options',
-            'seo-maestro-instant-indexing',
-            array( $this, 'render_app' )
-        );
+        if ( \SeoMaestro\Services\ModuleRegistry::is_enabled( 'instant-indexing' ) ) {
+            add_submenu_page(
+                'seo-maestro',
+                __( 'Instant Indexing', 'seo-maestro' ),
+                __( 'Instant Indexing', 'seo-maestro' ),
+                'manage_options',
+                'seo-maestro-instant-indexing',
+                array( $this, 'render_app' )
+            );
+        }
 
         add_submenu_page(
             'seo-maestro',

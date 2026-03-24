@@ -618,6 +618,7 @@ class Settings {
             'schema'            => $schema,
             'values'            => self::get_nested_values(),
             'post_type_options' => $post_type_options,
+            'module_registry'   => array_values( \SeoMaestro\Services\ModuleRegistry::get_all() ),
         );
     }
 

@@ -49,7 +49,12 @@
         </div>
 
         <main class="seo-settings-content">
-          <template v-if="activeGroup && schema[activeGroup]">
+          <!-- Module cards view -->
+          <template v-if="activeGroup === 'modules'">
+            <ModuleCards />
+          </template>
+
+          <template v-else-if="activeGroup && schema[activeGroup]">
             <a-card :title="schema[activeGroup].label" class="settings-card" :class="{ 'settings-card--saved': saveSuccess }">
               <template v-if="schema[activeGroup].description">
                 <p class="section-description">{{ schema[activeGroup].description }}</p>
@@ -160,6 +165,7 @@ import {
   WarningOutlined,
   SwapRightOutlined,
 } from '@ant-design/icons-vue'
+import ModuleCards from '@/js/components/ModuleCards.vue'
 import api from '@/js/api'
 import { message } from 'ant-design-vue'
 
