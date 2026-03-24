@@ -9,7 +9,7 @@
             v-model:value="search"
             placeholder="Filter roles..."
             allow-clear
-            style="width: 220px"
+            class="seo-filter-input"
           >
             <template #prefix><SearchOutlined /></template>
           </a-input>
@@ -34,20 +34,21 @@
               row-key="slug"
               :scroll="{ x: 'max-content' }"
               size="middle"
+              aria-label="Role capabilities matrix"
             >
               <template #bodyCell="{ column, record }">
                 <template v-if="column.key === 'role'">
                   <span class="seo-font-medium">{{ record.name }}</span>
                 </template>
                 <template v-else>
-                  <span class="seo-flex-center seo-gap-1" style="justify-content: center">
+                  <span class="seo-flex-center seo-gap-1 seo-justify-center">
                     <a-checkbox
                       :checked="hasCap(record.slug, column.key)"
                       :disabled="isRoleManagerCapForAdministrator(record.slug, column.key)"
                       @change="(e) => toggleCap(record.slug, column.key, e.target.checked)"
                     />
-                    <a-tooltip v-if="isRoleManagerCapForAdministrator(record.slug, column.key)" title="Administrators always have Role Manager access">
-                      <LockOutlined class="locked-icon" />
+                    <a-tooltip v-if="isRoleManagerCapForAdministrator(record.slug, column.key)" title="Administrators always have Role Manager access (locked)">
+                      <LockOutlined class="locked-icon" aria-label="Locked: Administrators always have Role Manager access" />
                     </a-tooltip>
                   </span>
                 </template>

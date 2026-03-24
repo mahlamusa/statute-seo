@@ -14,7 +14,7 @@
       <div v-for="opt in options" :key="opt.value" class="post-type-item">
         <a-checkbox :value="opt.value">
           <span class="seo-flex-center seo-gap-2">
-            <component :is="postTypeIcon(opt.value)" class="pt-icon" />
+            <component :is="postTypeIcon(opt.value)" class="pt-icon" aria-hidden="true" />
             {{ opt.label }}
           </span>
         </a-checkbox>

@@ -3,8 +3,8 @@
     <div class="seo-card">
       <div class="seo-card-header seo-flex-between">
         <span>Logs</span>
-        <div class="seo-flex seo-gap-3" style="align-items: center">
-          <a-switch v-model:checked="autoRefresh" size="small" />
+        <div class="seo-flex seo-gap-3 seo-items-center">
+          <a-switch v-model:checked="autoRefresh" size="small" aria-label="Toggle auto-refresh" />
           <span class="seo-text-sm seo-text-muted">Auto-refresh</span>
         </div>
       </div>
@@ -33,8 +33,16 @@
           />
         </div>
 
+        <!-- Error state -->
+        <div v-if="fetchError && !loading" class="seo-error-state">
+          <div class="seo-error-state-icon"><WarningOutlined /></div>
+          <div class="seo-error-state-title">Failed to load logs</div>
+          <div class="seo-error-state-text">Something went wrong while fetching log data.</div>
+          <a-button type="primary" @click="fetchLogs">Retry</a-button>
+        </div>
+
         <!-- Desktop table -->
-        <div class="logs-table-view">
+        <div v-if="!fetchError" class="logs-table-view">
           <a-table
             :columns="columns"
             :data-source="filteredLogs"
@@ -61,11 +69,11 @@
         </div>
 
         <!-- Mobile card view -->
-        <div class="logs-card-view">
+        <div v-if="!fetchError" class="logs-card-view">
           <a-spin :spinning="loading">
             <template v-if="filteredLogs.length">
               <div v-for="log in paginatedMobileLogs" :key="log.timestamp" class="log-card seo-card seo-mb-3">
-                <div class="seo-card-body" style="padding: var(--seo-space-4)">
+                <div class="seo-card-body seo-p-4">
                   <div class="seo-flex-between seo-mb-2">
                     <span class="seo-flex-center seo-gap-2 seo-font-medium">
                       <component :is="actionIcon(log.action)" :style="{ color: actionColor(log.action) }" />
@@ -84,7 +92,7 @@
                 :page-size="mobilePageSize"
                 size="small"
                 simple
-                style="text-align: center; margin-top: var(--seo-space-4)"
+                class="seo-text-center seo-mt-4"
               />
             </template>
             <div v-else-if="!loading" class="seo-empty-state">
@@ -119,6 +127,7 @@ import {
 
 const logs = ref([])
 const loading = ref(false)
+const fetchError = ref(false)
 const autoRefresh = ref(false)
 const filterAction = ref(undefined)
 const filterStatus = ref(undefined)
@@ -231,11 +240,13 @@ const paginatedMobileLogs = computed(() => {
 
 async function fetchLogs() {
   loading.value = true
+  fetchError.value = false
   try {
     const { data } = await api.get('/logs', { params: { limit: 100 } })
     logs.value = data.logs || []
   } catch (e) {
     console.error(e)
+    fetchError.value = true
   } finally {
     loading.value = false
   }

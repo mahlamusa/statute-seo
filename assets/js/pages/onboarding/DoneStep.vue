@@ -2,7 +2,7 @@
   <div class="done-step">
     <div class="done-icon-wrap">
       <div class="done-icon-ring">
-        <CheckCircleOutlined class="done-icon" />
+        <CheckCircleOutlined class="done-icon" aria-hidden="true" />
       </div>
     </div>
     <h2 class="done-heading">Setup Complete</h2>
@@ -69,18 +69,12 @@ const postTypesDisplay = computed(() => {
   display: flex;
   align-items: center;
   justify-content: center;
-  animation: success-pop 0.5s ease;
+  animation: seo-success-pop 0.5s ease;
 }
 
 .done-icon {
   font-size: 36px;
   color: var(--seo-success);
-}
-
-@keyframes success-pop {
-  0% { transform: scale(0); opacity: 0; }
-  60% { transform: scale(1.15); }
-  100% { transform: scale(1); opacity: 1; }
 }
 
 .done-heading {

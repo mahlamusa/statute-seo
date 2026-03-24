@@ -18,7 +18,7 @@
           <a-menu
             v-model:selectedKeys="selectedKeys"
             mode="inline"
-            :style="{ borderRight: 0 }"
+            class="seo-menu-no-border"
             @click="onMenuClick"
           >
             <template v-for="(section, groupId) in schema" :key="groupId">
@@ -50,7 +50,7 @@
 
         <main class="seo-settings-content">
           <template v-if="activeGroup && schema[activeGroup]">
-            <a-card :title="schema[activeGroup].label" class="settings-card">
+            <a-card :title="schema[activeGroup].label" class="settings-card" :class="{ 'settings-card--saved': saveSuccess }">
               <template v-if="schema[activeGroup].description">
                 <p class="section-description">{{ schema[activeGroup].description }}</p>
               </template>
@@ -65,12 +65,15 @@
                   :label="field.label"
                   :help="fieldErrors[activeGroup + '.' + fieldKey] || field.help || undefined"
                   :validate-status="fieldErrors[activeGroup + '.' + fieldKey] ? 'error' : ''"
+                  :id="'field-' + activeGroup + '-' + fieldKey"
                 >
                   <!-- Password with strength indicator -->
                   <template v-if="field.type === 'password'">
                     <a-input-password
                       v-model:value="values[activeGroup][fieldKey]"
                       :placeholder="field.placeholder || ''"
+                      :aria-invalid="!!fieldErrors[activeGroup + '.' + fieldKey]"
+                      :aria-describedby="field.help ? 'field-' + activeGroup + '-' + fieldKey + '-help' : undefined"
                       @change="onFieldChange(activeGroup, fieldKey, field)"
                     />
                     <div
@@ -80,13 +83,11 @@
                       <div class="password-strength-bar">
                         <div
                           class="password-strength-fill"
-                          :style="{
-                            width: passwordStrength(values[activeGroup][fieldKey]).width,
-                            backgroundColor: passwordStrength(values[activeGroup][fieldKey]).color,
-                          }"
+                          :class="passwordStrength(values[activeGroup][fieldKey]).bgClass"
+                          :style="{ width: passwordStrength(values[activeGroup][fieldKey]).width }"
                         ></div>
                       </div>
-                      <span class="password-strength-label" :style="{ color: passwordStrength(values[activeGroup][fieldKey]).color }">
+                      <span class="password-strength-label" :class="passwordStrength(values[activeGroup][fieldKey]).textClass">
                         {{ passwordStrength(values[activeGroup][fieldKey]).label }}
                       </span>
                     </div>
@@ -98,7 +99,7 @@
                     v-model:value="values[activeGroup][fieldKey]"
                     :options="field.options || []"
                     :placeholder="field.placeholder"
-                    style="width: 100%"
+                    class="seo-select-full-width"
                     @change="onFieldChange(activeGroup, fieldKey, field)"
                   />
 
@@ -111,7 +112,7 @@
                     :placeholder="field.placeholder"
                     :max-tag-count="3"
                     :max-tag-text-length="16"
-                    style="width: 100%"
+                    class="seo-select-full-width"
                     @change="onFieldChange(activeGroup, fieldKey, field)"
                   />
 
@@ -127,6 +128,8 @@
                     v-else
                     v-model:value="values[activeGroup][fieldKey]"
                     :placeholder="field.placeholder"
+                    :aria-invalid="!!fieldErrors[activeGroup + '.' + fieldKey]"
+                    :aria-describedby="field.help ? 'field-' + activeGroup + '-' + fieldKey + '-help' : undefined"
                     @change="onFieldChange(activeGroup, fieldKey, field)"
                   />
                 </a-form-item>
@@ -168,6 +171,7 @@ const saving = ref(false)
 const selectedKeys = ref([])
 const mobileActiveKey = ref('')
 const fieldErrors = reactive({})
+const saveSuccess = ref(false)
 
 const iconMap = {
   api: ApiOutlined,
@@ -212,17 +216,17 @@ function onFieldChange(groupId, fieldKey, field) {
 }
 
 function passwordStrength(val) {
-  if (!val) return { width: '0%', color: 'var(--seo-gray-300)', label: '' }
+  if (!val) return { width: '0%', textClass: '', bgClass: '', label: '' }
   const len = val.length
-  if (len < 6) return { width: '25%', color: 'var(--seo-error)', label: 'Weak' }
+  if (len < 6) return { width: '25%', textClass: 'seo-strength-weak', bgClass: 'seo-strength-weak-bg', label: 'Weak' }
   const hasUpper = /[A-Z]/.test(val)
   const hasLower = /[a-z]/.test(val)
   const hasNum = /[0-9]/.test(val)
   const hasSpecial = /[^A-Za-z0-9]/.test(val)
   const score = [len >= 8, hasUpper, hasLower, hasNum, hasSpecial].filter(Boolean).length
-  if (score <= 2) return { width: '40%', color: 'var(--seo-score-poor)', label: 'Fair' }
-  if (score <= 3) return { width: '65%', color: 'var(--seo-warning)', label: 'Good' }
-  return { width: '100%', color: 'var(--seo-success)', label: 'Strong' }
+  if (score <= 2) return { width: '40%', textClass: 'seo-strength-fair', bgClass: 'seo-strength-fair-bg', label: 'Fair' }
+  if (score <= 3) return { width: '65%', textClass: 'seo-strength-good', bgClass: 'seo-strength-good-bg', label: 'Good' }
+  return { width: '100%', textClass: 'seo-strength-strong', bgClass: 'seo-strength-strong-bg', label: 'Strong' }
 }
 
 function discardChanges() {
@@ -273,6 +277,8 @@ async function save() {
   try {
     const { data } = await api.post('/settings', { settings: values })
     message.success('Settings saved')
+    saveSuccess.value = true
+    setTimeout(() => { saveSuccess.value = false }, 1500)
     if (data.settings && data.settings.values) {
       Object.keys(data.settings.values).forEach((groupId) => {
         values[groupId] = { ...data.settings.values[groupId] }
@@ -363,6 +369,17 @@ async function save() {
 
 .settings-card {
   margin-bottom: 0;
+  transition: box-shadow 0.3s ease;
+}
+
+.settings-card--saved {
+  box-shadow: 0 0 0 2px var(--seo-success);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .settings-card {
+    transition: none;
+  }
 }
 
 .section-description {

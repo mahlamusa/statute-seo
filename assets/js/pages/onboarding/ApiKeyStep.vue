@@ -28,11 +28,11 @@
           </a-button>
           <Transition name="fade">
             <span v-if="testResult === 'success'" class="test-result test-result--success seo-flex-center seo-gap-1">
-              <CheckCircleOutlined class="test-icon test-icon--success" />
+              <CheckCircleOutlined class="test-icon test-icon--success" aria-hidden="true" />
               Connection successful
             </span>
             <span v-else-if="testResult === 'error'" class="test-result test-result--error seo-flex-center seo-gap-1">
-              <CloseCircleOutlined class="test-icon test-icon--error" />
+              <CloseCircleOutlined class="test-icon test-icon--error" aria-hidden="true" />
               {{ testError }}
             </span>
           </Transition>
@@ -115,17 +115,11 @@ async function testConnection() {
 
 .test-icon--success {
   font-size: 18px;
-  animation: check-pop 0.3s ease;
+  animation: seo-check-pop 0.3s ease;
 }
 
 .test-icon--error {
   font-size: 18px;
-}
-
-@keyframes check-pop {
-  0% { transform: scale(0); }
-  50% { transform: scale(1.3); }
-  100% { transform: scale(1); }
 }
 
 .fade-enter-active,

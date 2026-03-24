@@ -9,7 +9,7 @@
       <div v-if="detected && plugins.length > 0" class="plugin-list">
         <div v-for="plugin in plugins" :key="plugin.key" class="plugin-item">
           <div class="seo-flex-center seo-gap-3">
-            <div class="plugin-icon-box">
+            <div class="plugin-icon-box" aria-hidden="true">
               <AppstoreOutlined />
             </div>
             <div>
@@ -133,12 +133,6 @@ async function migratePlugin(pluginKey) {
 
 .migrated-icon {
   font-size: 18px;
-  animation: check-pop 0.3s ease;
-}
-
-@keyframes check-pop {
-  0% { transform: scale(0); }
-  50% { transform: scale(1.3); }
-  100% { transform: scale(1); }
+  animation: seo-check-pop 0.3s ease;
 }
 </style>

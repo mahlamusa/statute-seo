@@ -14,13 +14,13 @@
           <template v-if="plugins.length">
             <div class="plugin-grid">
               <div v-for="plugin in plugins" :key="plugin.key" class="plugin-card seo-card">
-                <div class="seo-card-body seo-flex-between" style="padding: var(--seo-space-4) var(--seo-space-5)">
+                <div class="seo-card-body seo-flex-between plugin-card-body">
                   <div class="seo-flex-center seo-gap-3">
-                    <div class="plugin-icon">
+                    <div class="plugin-icon" aria-hidden="true">
                       <component :is="pluginIcon(plugin.key)" />
                     </div>
                     <div>
-                      <div class="seo-font-medium">{{ plugin.name }}</div>
+                      <h3 class="plugin-name seo-font-medium">{{ plugin.name }}</h3>
                       <a-tag :color="plugin.active ? 'green' : 'default'" style="margin-top: 4px">
                         {{ plugin.active ? 'Active' : 'Inactive' }}
                       </a-tag>
@@ -41,12 +41,19 @@
                     :status="migrationProgress < 100 ? 'active' : 'success'"
                     :stroke-color="'var(--seo-primary)'"
                     size="small"
+                    aria-label="Migration progress"
                   />
                   <span class="seo-text-xs seo-text-muted">Migrating data...</span>
                 </div>
               </div>
             </div>
           </template>
+          <div v-else-if="detectError && !detecting" class="seo-error-state">
+            <div class="seo-error-state-icon"><WarningOutlined /></div>
+            <div class="seo-error-state-title">Detection failed</div>
+            <div class="seo-error-state-text">Could not scan for installed SEO plugins.</div>
+            <a-button type="primary" @click="detect">Retry</a-button>
+          </div>
           <div v-else-if="!detecting" class="seo-empty-state">
             <div class="seo-empty-state-icon">
               <SwapOutlined />
@@ -117,11 +124,13 @@ import {
   SyncOutlined,
   HistoryOutlined,
   AppstoreOutlined,
+  WarningOutlined,
 } from '@ant-design/icons-vue'
 
 const plugins = ref([])
 const history = ref([])
 const detecting = ref(false)
+const detectError = ref(false)
 const migrating = ref(null)
 const migrationProgress = ref(0)
 const confirmVisible = ref(false)
@@ -133,10 +142,12 @@ function pluginIcon() {
 
 async function detect() {
   detecting.value = true
+  detectError.value = false
   try {
     const { data } = await api.post('/migrations/detect')
     plugins.value = data.plugins || []
   } catch (e) {
+    detectError.value = true
     message.error('Failed to detect plugins')
   } finally {
     detecting.value = false
@@ -202,6 +213,15 @@ onMounted(() => {
   display: flex;
   flex-direction: column;
   gap: var(--seo-space-3);
+}
+
+.plugin-card-body {
+  padding: var(--seo-space-4) var(--seo-space-5);
+}
+
+.plugin-name {
+  margin: 0;
+  font-size: inherit;
 }
 
 .plugin-icon {

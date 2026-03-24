@@ -4,13 +4,13 @@
     <a-card v-if="status.state === 'running'" class="seo-mb-6">
       <template #title><span>Audit in Progress</span></template>
       <template #extra>
-        <a-button danger :loading="cancelling" @click="cancelAudit">Cancel</a-button>
+        <a-button danger :loading="cancelling" @click="confirmCancelAudit">Cancel</a-button>
       </template>
       <div class="progress-section">
         <a-progress
           :percent="progressPercent"
           status="active"
-          :stroke-color="{ from: '#2271b1', to: '#00a32a' }"
+          :stroke-color="{ from: 'var(--seo-primary)', to: 'var(--seo-success)' }"
           :stroke-width="12"
         />
         <div class="progress-details">
@@ -22,6 +22,21 @@
         <p v-if="status.current" class="progress-current">
           Currently auditing: <strong>{{ status.current }}</strong>
         </p>
+      </div>
+    </a-card>
+
+    <!-- Error state -->
+    <a-card v-else-if="auditError" class="seo-mb-6">
+      <div class="seo-error-state">
+        <div class="seo-error-state-icon"><ExclamationCircleOutlined /></div>
+        <div class="seo-error-state-title">Failed to load audit data</div>
+        <div class="seo-error-state-text">
+          Something went wrong while fetching audit results. Please try again.
+        </div>
+        <a-button type="primary" @click="retryAudit">
+          <template #icon><ReloadOutlined /></template>
+          Retry
+        </a-button>
       </div>
     </a-card>
 
@@ -100,6 +115,7 @@
                 <text x="60" y="74" text-anchor="middle" font-size="11" fill="var(--seo-gray-500)">/ 100</text>
               </svg>
               <div class="score-gauge-label">Site Health Score</div>
+              <div class="score-gauge-tier" :style="{ color: healthScoreColor }">{{ healthScoreLabel }}</div>
             </div>
           </a-card>
         </a-col>
@@ -276,12 +292,14 @@ import {
   WarningOutlined,
   InfoCircleOutlined,
 } from '@ant-design/icons-vue'
+import { Modal, message } from 'ant-design-vue'
 import api from '@/js/api'
 
 const status = ref({ state: 'idle', total: 0, completed: 0, current: '' })
 const results = ref({})
 const starting = ref(false)
 const cancelling = ref(false)
+const auditError = ref(false)
 let pollTimer = null
 let pollStartTime = null
 let pollStartCompleted = 0
@@ -326,22 +344,31 @@ const healthScoreColor = computed(() => {
   return 'var(--seo-score-critical)'
 })
 
+const healthScoreLabel = computed(() => {
+  const s = results.value.health_score
+  if (s >= 90) return 'Excellent'
+  if (s >= 70) return 'Good'
+  if (s >= 50) return 'Average'
+  if (s >= 30) return 'Poor'
+  return 'Critical'
+})
+
 const healthArc = computed(() => {
   return ((results.value.health_score || 0) / 100) * 314.16
 })
 
 const gaugeGradientStart = computed(() => {
   const s = results.value.health_score
-  if (s >= 70) return '#4ab866'
-  if (s >= 40) return '#dba617'
-  return '#d63638'
+  if (s >= 70) return 'var(--seo-score-good)'
+  if (s >= 40) return 'var(--seo-score-average)'
+  return 'var(--seo-score-critical)'
 })
 
 const gaugeGradientEnd = computed(() => {
   const s = results.value.health_score
-  if (s >= 70) return '#00a32a'
-  if (s >= 40) return '#e65100'
-  return '#d63638'
+  if (s >= 70) return 'var(--seo-score-excellent)'
+  if (s >= 40) return 'var(--seo-score-poor)'
+  return 'var(--seo-score-critical)'
 })
 
 const postColumns = [
@@ -378,9 +405,11 @@ async function fetchResults() {
     const { data } = await api.get('/site-audit/results')
     if (data && data.health_score !== undefined) {
       results.value = data
+      auditError.value = false
     }
   } catch (e) {
     console.error('Failed to fetch audit results', e)
+    auditError.value = true
   }
 }
 
@@ -407,6 +436,7 @@ function stopPolling() {
 
 async function runAudit() {
   starting.value = true
+  auditError.value = false
   try {
     await api.post('/site-audit/run')
     await fetchStatus()
@@ -415,9 +445,21 @@ async function runAudit() {
     }
   } catch (e) {
     console.error('Failed to start audit', e)
+    auditError.value = true
+    message.error(e.response?.data?.message || 'Failed to start audit')
   } finally {
     starting.value = false
   }
+}
+
+function confirmCancelAudit() {
+  Modal.confirm({
+    title: 'Cancel Audit?',
+    content: 'This will stop the current audit. Any progress will be lost.',
+    okText: 'Yes, Cancel',
+    okType: 'danger',
+    onOk: cancelAudit,
+  })
 }
 
 async function cancelAudit() {
@@ -428,9 +470,15 @@ async function cancelAudit() {
     await fetchStatus()
   } catch (e) {
     console.error('Failed to cancel audit', e)
+    message.error('Failed to cancel audit')
   } finally {
     cancelling.value = false
   }
+}
+
+function retryAudit() {
+  auditError.value = false
+  runAudit()
 }
 
 onMounted(async () => {
@@ -528,6 +576,12 @@ onBeforeUnmount(() => {
   color: var(--seo-gray-600);
 }
 
+.score-gauge-tier {
+  font-size: var(--seo-font-size-sm);
+  font-weight: var(--seo-font-weight-semibold);
+  margin-top: var(--seo-space-1);
+}
+
 /* Distribution items */
 .dist-item {
   text-align: center;
@@ -584,7 +638,7 @@ onBeforeUnmount(() => {
 }
 
 /* Responsive */
-@media (max-width: 768px) {
+@media (max-width: 782px) {
   .results-header {
     flex-direction: column;
     gap: var(--seo-space-3);

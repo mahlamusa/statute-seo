@@ -85,8 +85,8 @@
 	height: 16px;
 }
 .seo-maestro-serp-preview {
-	background: #fff;
-	border: 1px solid #dadce0;
+	background: var(--seo-white, #fff);
+	border: 1px solid var(--seo-gray-300, #dadce0);
 	border-radius: var(--seo-radius-lg, 8px);
 	padding: var(--seo-space-3, 12px) var(--seo-space-4, 16px);
 	font-family: Arial, sans-serif;
@@ -109,18 +109,18 @@
 	width: 26px;
 	height: 26px;
 	border-radius: 50%;
-	background: #f1f3f4;
-	border: 1px solid #dadce0;
+	background: var(--seo-gray-100, #f1f3f4);
+	border: 1px solid var(--seo-gray-300, #dadce0);
 	flex-shrink: 0;
 }
 .seo-maestro-serp-site-name {
 	font-size: var(--seo-font-size-md, 14px);
-	color: #202124;
+	color: var(--seo-gray-900, #202124);
 	line-height: var(--seo-line-height-tight, 1.25);
 }
 .seo-maestro-serp-breadcrumb {
 	font-size: var(--seo-font-size-sm, 12px);
-	color: #4d5156;
+	color: var(--seo-gray-600, #4d5156);
 	margin-bottom: 2px;
 	white-space: nowrap;
 	overflow: hidden;
@@ -129,7 +129,7 @@
 .seo-maestro-serp-title {
 	font-size: var(--seo-font-size-xl, 20px);
 	line-height: var(--seo-line-height-tight, 1.25);
-	color: #1a0dab;
+	color: var(--seo-serp-link, #1a0dab);
 	margin-bottom: var(--seo-space-1, 4px);
 	overflow: hidden;
 	text-overflow: ellipsis;
@@ -145,7 +145,7 @@
 .seo-maestro-serp-desc {
 	font-size: var(--seo-font-size-md, 14px);
 	line-height: 1.58;
-	color: #4d5156;
+	color: var(--seo-gray-600, #4d5156);
 	word-wrap: break-word;
 }
 .seo-maestro-serp-mobile .seo-maestro-serp-desc {
@@ -230,7 +230,7 @@
 }
 .seo-maestro-sidebar-panel .seo-maestro-audit-section-content {
 	padding: var(--seo-space-3, 12px);
-	background: #fff;
+	background: var(--seo-white, #fff);
 	border-top: 1px solid var(--seo-gray-200, #f0f0f0);
 }
 
@@ -399,17 +399,17 @@
 
 /* Facebook OG Preview Card */
 .seo-maestro-og-preview-card {
-	border: 1px solid #dadde1;
+	border: 1px solid var(--seo-gray-300, #dadde1);
 	border-radius: var(--seo-radius-md, 4px);
 	overflow: hidden;
 	margin-bottom: var(--seo-space-4, 16px);
-	background: #fff;
+	background: var(--seo-white, #fff);
 }
 .seo-maestro-og-preview-image {
 	width: 100%;
 	/* 1.91:1 ratio for Facebook OG images */
 	aspect-ratio: 1.91 / 1;
-	background-color: #f0f2f5;
+	background-color: var(--seo-gray-100, #f0f2f5);
 	background-size: cover;
 	background-position: center;
 	display: flex;
@@ -420,16 +420,16 @@
 	font-size: 32px;
 	width: 32px;
 	height: 32px;
-	color: #bec3c9;
+	color: var(--seo-gray-400, #bec3c9);
 }
 .seo-maestro-og-preview-text {
 	padding: var(--seo-space-3, 12px);
-	border-top: 1px solid #dadde1;
-	background: #f2f3f5;
+	border-top: 1px solid var(--seo-gray-300, #dadde1);
+	background: var(--seo-gray-100, #f2f3f5);
 }
 .seo-maestro-og-preview-site {
 	font-size: var(--seo-font-size-xs, 11px);
-	color: #606770;
+	color: var(--seo-gray-500, #606770);
 	text-transform: uppercase;
 	margin-bottom: 2px;
 	letter-spacing: 0.02em;
@@ -437,29 +437,29 @@
 .seo-maestro-og-preview-title {
 	font-size: var(--seo-font-size-md, 14px);
 	font-weight: var(--seo-font-weight-semibold, 600);
-	color: #1d2129;
+	color: var(--seo-gray-900, #1d2129);
 	line-height: var(--seo-line-height-tight, 1.25);
 	margin-bottom: 2px;
 }
 .seo-maestro-og-preview-desc {
 	font-size: var(--seo-font-size-base, 13px);
-	color: #606770;
+	color: var(--seo-gray-500, #606770);
 	line-height: var(--seo-line-height-normal, 1.5);
 }
 
 /* Twitter Preview Card */
 .seo-maestro-twitter-preview-card {
-	border: 1px solid #cfd9de;
+	border: 1px solid var(--seo-gray-300, #cfd9de);
 	border-radius: var(--seo-radius-lg, 8px);
 	overflow: hidden;
 	margin-bottom: var(--seo-space-4, 16px);
-	background: #fff;
+	background: var(--seo-white, #fff);
 }
 .seo-maestro-twitter-preview-image {
 	width: 100%;
 	/* Twitter summary large image: ~2:1 ratio */
 	aspect-ratio: 2 / 1;
-	background-color: #e1e8ed;
+	background-color: var(--seo-gray-200, #e1e8ed);
 	background-size: cover;
 	background-position: center;
 	display: flex;
@@ -470,7 +470,7 @@
 	font-size: 32px;
 	width: 32px;
 	height: 32px;
-	color: #ccd6dd;
+	color: var(--seo-gray-400, #ccd6dd);
 }
 .seo-maestro-twitter-preview-text {
 	padding: var(--seo-space-3, 12px);
@@ -478,18 +478,18 @@
 .seo-maestro-twitter-preview-title {
 	font-size: var(--seo-font-size-md, 14px);
 	font-weight: var(--seo-font-weight-bold, 700);
-	color: #0f1419;
+	color: var(--seo-gray-900, #0f1419);
 	line-height: var(--seo-line-height-tight, 1.25);
 	margin-bottom: 2px;
 }
 .seo-maestro-twitter-preview-desc {
 	font-size: var(--seo-font-size-base, 13px);
-	color: #536471;
+	color: var(--seo-gray-500, #536471);
 	line-height: var(--seo-line-height-normal, 1.5);
 }
 .seo-maestro-twitter-preview-domain {
 	font-size: var(--seo-font-size-sm, 12px);
-	color: #536471;
+	color: var(--seo-gray-500, #536471);
 	margin-top: var(--seo-space-1, 4px);
 	display: flex;
 	align-items: center;
@@ -575,4 +575,74 @@
 	font-size: var(--seo-font-size-sm, 12px);
 	color: var(--seo-gray-500, #8c8c8c);
 	margin: 0;
+}
+
+/* ===== Focus Ring ===== */
+.seo-maestro-focus-ring {
+	outline: 2px solid var(--seo-primary, #2271b1);
+	outline-offset: 2px;
+}
+
+/* Focus states on interactive elements */
+.seo-maestro-sidebar-panel button:focus-visible,
+.seo-maestro-sidebar-panel input:focus-visible,
+.seo-maestro-sidebar-panel textarea:focus-visible,
+.seo-maestro-sidebar-panel select:focus-visible,
+.seo-maestro-sidebar-panel .seo-maestro-audit-section-header:focus-visible {
+	outline: 2px solid var(--seo-primary, #2271b1);
+	outline-offset: 2px;
+}
+
+/* ===== Score Color Classes ===== */
+.seo-maestro-score--excellent { color: var(--seo-score-excellent, #00a32a); }
+.seo-maestro-score--good { color: var(--seo-score-good, #4ab866); }
+.seo-maestro-score--average { color: var(--seo-score-average, #dba617); }
+.seo-maestro-score--poor { color: var(--seo-score-poor, #e65100); }
+.seo-maestro-score--critical { color: var(--seo-score-critical, #d63638); }
+
+/* Score circle stroke colors */
+.seo-maestro-score-circle-fill.seo-maestro-score--excellent { stroke: var(--seo-score-excellent, #00a32a); }
+.seo-maestro-score-circle-fill.seo-maestro-score--good { stroke: var(--seo-score-good, #4ab866); }
+.seo-maestro-score-circle-fill.seo-maestro-score--average { stroke: var(--seo-score-average, #dba617); }
+.seo-maestro-score-circle-fill.seo-maestro-score--poor { stroke: var(--seo-score-poor, #e65100); }
+.seo-maestro-score-circle-fill.seo-maestro-score--critical { stroke: var(--seo-score-critical, #d63638); }
+
+/* ===== Character Count Color Classes ===== */
+.seo-maestro-char-count--good { color: var(--seo-success, #00a32a); }
+.seo-maestro-char-count--warn { color: var(--seo-warning, #dba617); }
+.seo-maestro-char-count--over { color: var(--seo-error, #d63638); }
+
+/* ===== Criterion Icon Color Classes ===== */
+.seo-maestro-criterion-icon--pass { color: var(--seo-success, #00a32a); }
+.seo-maestro-criterion-icon--warning { color: var(--seo-warning, #dba617); }
+.seo-maestro-criterion-icon--info { color: var(--seo-gray-500, #8c8c8c); }
+.seo-maestro-criterion-icon--fail { color: var(--seo-error, #d63638); }
+
+/* ===== Field Loading State ===== */
+.seo-maestro-field-loading {
+	opacity: 0.5;
+	pointer-events: none;
+}
+
+/* ===== Success Flash Animation ===== */
+@keyframes seo-maestro-flash {
+	0%   { background-color: transparent; }
+	25%  { background-color: var(--seo-success-light, #edfaef); }
+	100% { background-color: transparent; }
+}
+.seo-maestro-field-flash {
+	animation: seo-maestro-flash 800ms ease;
+}
+
+/* ===== Score Circle Transition ===== */
+.seo-maestro-score-circle-text {
+	transition: color 300ms ease;
+}
+
+/* ===== Reduced Motion ===== */
+@media (prefers-reduced-motion: reduce) {
+	* {
+		animation: none !important;
+		transition: none !important;
+	}
 }

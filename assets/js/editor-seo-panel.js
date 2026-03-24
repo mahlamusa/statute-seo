@@ -49,31 +49,31 @@
 
 	var REST_BASE = 'seo-maestro/v1';
 
-	function getScoreColor( score ) {
-		if ( score >= 90 ) return 'var(--seo-score-excellent, #00a32a)';
-		if ( score >= 70 ) return 'var(--seo-score-good, #4ab866)';
-		if ( score >= 50 ) return 'var(--seo-score-average, #dba617)';
-		if ( score >= 30 ) return 'var(--seo-score-poor, #e65100)';
-		return 'var(--seo-score-critical, #d63638)';
+	function getScoreClass( score ) {
+		if ( score >= 90 ) return 'seo-maestro-score--excellent';
+		if ( score >= 70 ) return 'seo-maestro-score--good';
+		if ( score >= 50 ) return 'seo-maestro-score--average';
+		if ( score >= 30 ) return 'seo-maestro-score--poor';
+		return 'seo-maestro-score--critical';
 	}
 
 	function criterionIcon( status ) {
 		var className = 'seo-maestro-criterion-icon ';
-		var color = 'var(--seo-gray-500, #8c8c8c)';
+		var colorClass = 'seo-maestro-criterion-icon--info';
 		if ( status === 'pass' ) {
 			className += 'dashicons dashicons-yes-alt';
-			color = 'var(--seo-success, #00a32a)';
+			colorClass = 'seo-maestro-criterion-icon--pass';
 		} else if ( status === 'warning' ) {
 			className += 'dashicons dashicons-info';
-			color = 'var(--seo-warning, #dba617)';
+			colorClass = 'seo-maestro-criterion-icon--warning';
 		} else if ( status === 'info' ) {
 			className += 'dashicons dashicons-info';
-			color = 'var(--seo-gray-500, #8c8c8c)';
+			colorClass = 'seo-maestro-criterion-icon--info';
 		} else {
 			className += 'dashicons dashicons-no-alt';
-			color = 'var(--seo-error, #d63638)';
+			colorClass = 'seo-maestro-criterion-icon--fail';
 		}
-		return el( 'span', { className: className, style: { color: color, fontSize: '20px', width: '20px', height: '20px', display: 'inline-block', verticalAlign: 'middle' } } );
+		return el( 'span', { className: className + ' ' + colorClass } );
 	}
 
 	var DEFAULT_CRITERIA = {
@@ -179,15 +179,15 @@
 		var min = props.min || 0;
 		var max = props.max || 60;
 		var warnMax = props.warnMax || ( max + 10 );
-		var color;
+		var colorClass;
 		if ( length >= min && length <= max ) {
-			color = 'var(--seo-success, #00a32a)';
+			colorClass = 'seo-maestro-char-count--good';
 		} else if ( length > max && length <= warnMax ) {
-			color = 'var(--seo-warning, #dba617)';
+			colorClass = 'seo-maestro-char-count--warn';
 		} else {
-			color = 'var(--seo-error, #d63638)';
+			colorClass = 'seo-maestro-char-count--over';
 		}
-		return el( 'div', { className: 'seo-maestro-char-count', style: { color: color } },
+		return el( 'div', { className: 'seo-maestro-char-count ' + colorClass },
 			length + '/' + max + ' ' + __( 'characters', 'seo-maestro' )
 		);
 	}
@@ -229,6 +229,7 @@
 
 		if ( iconOnly ) {
 			return el( Button, {
+				type: 'button',
 				className: 'seo-maestro-optimize-btn seo-maestro-optimize-btn--icon',
 				onClick: onClick,
 				disabled: disabled,
@@ -241,6 +242,7 @@
 		}
 
 		return el( Button, {
+			type: 'button',
 			className: 'seo-maestro-optimize-btn seo-maestro-optimize-btn--labeled',
 			onClick: onClick,
 			disabled: disabled,
@@ -308,7 +310,9 @@
 				var existing = root.querySelector( '.seo-maestro-header-score' );
 				if ( existing ) {
 					existing.textContent = scoreData.loading ? '\u2014' : ( scoreData.score != null ? scoreData.score : 0 ) + '/100';
-					if ( ! scoreData.loading ) existing.style.color = getScoreColor( scoreData.score != null ? scoreData.score : 0 );
+					if ( ! scoreData.loading ) {
+						existing.className = 'seo-maestro-header-score ' + getScoreClass( scoreData.score != null ? scoreData.score : 0 );
+					}
 					return true;
 				}
 
@@ -329,11 +333,11 @@
 				badge.style.cssText = 'display:inline-flex;align-items:center;margin-left:12px;margin-right:8px;font-size:13px;font-weight:600;';
 				if ( scoreData.loading ) {
 					badge.textContent = '\u2014';
-					badge.style.color = '#757575';
+					badge.className = 'seo-maestro-header-score seo-maestro-score--critical';
 				} else {
 					var score = scoreData.score != null ? scoreData.score : 0;
 					badge.textContent = score + '/100';
-					badge.style.color = getScoreColor( score );
+					badge.className = 'seo-maestro-header-score ' + getScoreClass( score );
 				}
 				if ( insertBefore ) {
 					actions.insertBefore( badge, insertBefore );
@@ -398,12 +402,14 @@
 				el( 'span', { className: 'seo-maestro-preview-label' }, __( 'Preview', 'seo-maestro' ) ),
 				el( 'div', { className: 'seo-maestro-serp-toggle' }, [
 					el( Button, {
+						type: 'button',
 						variant: isMobile ? 'tertiary' : 'secondary',
 						isSmall: true,
 						onClick: function () { setMobile( false ); },
 						'aria-label': __( 'Desktop preview', 'seo-maestro' ),
 					}, el( 'span', { className: 'dashicons dashicons-desktop' } ) ),
 					el( Button, {
+						type: 'button',
 						variant: isMobile ? 'secondary' : 'tertiary',
 						isSmall: true,
 						onClick: function () { setMobile( true ); },
@@ -896,6 +902,7 @@
 				} ),
 				el( 'div', { className: 'seo-maestro-snippet-edit-wrap' }, [
 					el( Button, {
+						type: 'button',
 						variant: 'primary',
 						className: 'seo-maestro-edit-snippet',
 						onClick: function () {
@@ -910,7 +917,7 @@
 					}, isSnippetEditOpen ? __( 'Close snippet', 'seo-maestro' ) : __( 'Edit Snippet', 'seo-maestro' ) ),
 					isSnippetEditOpen ? el( 'div', { className: 'seo-maestro-snippet-edit-fields' }, [
 						el( 'div', { className: 'seo-maestro-field-with-optimize', style: { display: 'flex', alignItems: 'flex-start', gap: '4px' } }, [
-							el( 'div', { style: { flex: 1 }, className: ( optimizingTitle ? 'seo-maestro-field-optimizing' : '' ) + ( successField === 'title' ? ' seo-maestro-field-success' : '' ) },
+							el( 'div', { style: { flex: 1 }, className: ( optimizingTitle ? 'seo-maestro-field-optimizing' : '' ) + ( successField === 'title' ? ' seo-maestro-field-success seo-maestro-field-flash' : '' ) },
 								el( TextControl, {
 									label: __( 'SEO Title', 'seo-maestro' ),
 									value: title,
@@ -928,7 +935,7 @@
 						] ),
 						el( CharacterCount, { value: title, min: 30, max: 60 } ),
 						el( 'div', { className: 'seo-maestro-field-with-optimize', style: { display: 'flex', alignItems: 'flex-start', gap: '4px' } }, [
-							el( 'div', { style: { flex: 1 }, className: ( optimizingDesc ? 'seo-maestro-field-optimizing' : '' ) + ( successField === 'meta_description' ? ' seo-maestro-field-success' : '' ) },
+							el( 'div', { style: { flex: 1 }, className: ( optimizingDesc ? 'seo-maestro-field-optimizing' : '' ) + ( successField === 'meta_description' ? ' seo-maestro-field-success seo-maestro-field-flash' : '' ) },
 								el( TextareaControl, {
 									label: __( 'Meta Description', 'seo-maestro' ),
 									value: metaDescription,
@@ -951,7 +958,7 @@
 				el( 'div', { className: 'seo-maestro-focus-keyword-block' }, [
 					el( 'div', { className: 'seo-maestro-focus-label' },
 						el( 'span', null, __( 'Focus Keyword', 'seo-maestro' ) ),
-						el( 'span', { className: 'dashicons dashicons-editor-help', style: { marginLeft: '4px', color: '#757575', fontSize: '16px', cursor: 'help' }, title: __( 'Comma-separated, max 5', 'seo-maestro' ) } )
+						el( 'span', { className: 'dashicons dashicons-editor-help', className: 'seo-maestro-criterion-icon--info', style: { marginLeft: '4px', fontSize: '16px', cursor: 'help' }, title: __( 'Comma-separated, max 5', 'seo-maestro' ) } )
 					),
 					el( TextControl, {
 						value: focusKeywordsStr,
@@ -970,12 +977,14 @@
 						} )
 					),
 				] ),
+				el( 'div', { 'aria-live': 'polite' },
 				optimizeNotice ? el( Notice, {
 					status: optimizeNotice.status,
 					isDismissible: true,
 					onRemove: function () { setOptimizeNotice( null ); },
 					className: 'seo-maestro-optimize-notice',
-				}, optimizeNotice.message ) : null,
+				}, optimizeNotice.message ) : null
+			),
 				el(
 					PanelBody,
 					{ title: __( 'SEO Score', 'seo-maestro' ), initialOpen: true },
@@ -987,17 +996,18 @@
 									var s = scoreData.score || 0;
 									var circumference = 2 * Math.PI * 22;
 									var filled = ( s / 100 ) * circumference;
-									var scoreColor = getScoreColor( s );
-									return el( 'div', { className: 'seo-maestro-score-circle' },
+									var scoreClass = getScoreClass( s );
+									return el( 'div', { className: 'seo-maestro-score-circle', 'aria-label': __( 'SEO score:', 'seo-maestro' ) + ' ' + s + ' ' + __( 'out of 100', 'seo-maestro' ) },
 										el( 'svg', { viewBox: '0 0 56 56' },
 											el( 'circle', { className: 'seo-maestro-score-circle-bg', cx: '28', cy: '28', r: '22' } ),
-											el( 'circle', { className: 'seo-maestro-score-circle-fill', cx: '28', cy: '28', r: '22', style: { stroke: scoreColor, strokeDasharray: filled + ' ' + circumference } } )
+											el( 'circle', { className: 'seo-maestro-score-circle-fill ' + scoreClass, cx: '28', cy: '28', r: '22', style: { strokeDasharray: filled + ' ' + circumference } } )
 										),
-										el( 'span', { className: 'seo-maestro-score-circle-text', style: { color: scoreColor } }, s )
+										el( 'span', { className: 'seo-maestro-score-circle-text ' + scoreClass }, s )
 									);
 								} )(),
 								el( 'div', { className: 'seo-maestro-score-actions' },
 									el( Button, {
+										type: 'button',
 										variant: 'secondary',
 										isSmall: true,
 										onClick: runAudit,

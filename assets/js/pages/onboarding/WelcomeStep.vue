@@ -2,7 +2,7 @@
   <div class="welcome-step">
     <div class="welcome-hero seo-mb-6">
       <div class="hero-icon-ring">
-        <RocketOutlined class="hero-icon" />
+        <RocketOutlined class="hero-icon" aria-hidden="true" />
       </div>
     </div>
     <h2 class="welcome-heading">Welcome to SEO Maestro</h2>
@@ -11,26 +11,26 @@
       your content's search engine visibility. This quick setup wizard will help you
       configure the essentials in just a few steps.
     </p>
-    <div class="welcome-features">
-      <div class="feature-item">
-        <div class="feature-icon">
+    <ul class="welcome-features" role="list">
+      <li class="feature-item">
+        <div class="feature-icon" aria-hidden="true">
           <ThunderboltOutlined />
         </div>
         <span>AI-powered content optimization</span>
-      </div>
-      <div class="feature-item">
-        <div class="feature-icon">
+      </li>
+      <li class="feature-item">
+        <div class="feature-icon" aria-hidden="true">
           <AuditOutlined />
         </div>
         <span>Comprehensive site auditing</span>
-      </div>
-      <div class="feature-item">
-        <div class="feature-icon">
+      </li>
+      <li class="feature-item">
+        <div class="feature-icon" aria-hidden="true">
           <SwapOutlined />
         </div>
         <span>Easy migration from other SEO plugins</span>
-      </div>
-    </div>
+      </li>
+    </ul>
   </div>
 </template>
 
@@ -62,17 +62,12 @@ import {
   display: flex;
   align-items: center;
   justify-content: center;
-  animation: pulse-ring 2s ease-in-out infinite;
+  animation: seo-pulse-ring 2s ease-in-out infinite;
 }
 
 .hero-icon {
   font-size: 36px;
   color: var(--seo-primary);
-}
-
-@keyframes pulse-ring {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(34, 113, 177, 0.2); }
-  50% { box-shadow: 0 0 0 12px rgba(34, 113, 177, 0); }
 }
 
 .welcome-heading {
@@ -95,6 +90,9 @@ import {
   flex-direction: column;
   align-items: center;
   gap: var(--seo-space-3);
+  list-style: none;
+  padding: 0;
+  margin: 0;
 }
 
 .feature-item {

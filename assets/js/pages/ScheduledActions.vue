@@ -3,8 +3,8 @@
     <div class="seo-card">
       <div class="seo-card-header seo-flex-between">
         <span>Scheduled Actions</span>
-        <div class="seo-flex seo-gap-3" style="align-items: center">
-          <a-switch v-model:checked="autoRefresh" size="small" />
+        <div class="seo-flex seo-gap-3 seo-items-center">
+          <a-switch v-model:checked="autoRefresh" size="small" aria-label="Toggle auto-refresh" />
           <span class="seo-text-sm seo-text-muted">Auto-refresh</span>
           <a-button size="small" :loading="loading" @click="fetchJobs">
             <template #icon><SyncOutlined /></template>
@@ -19,6 +19,7 @@
           :pagination="{ pageSize: 15, showSizeChanger: false }"
           row-key="id"
           size="middle"
+          aria-label="Scheduled background actions"
         >
           <template #bodyCell="{ column, record }">
             <template v-if="column.key === 'name'">
@@ -27,7 +28,7 @@
             <template v-else-if="column.key === 'status'">
               <a-tag :color="jobStatusColor(record.status)">
                 <span class="seo-flex-center seo-gap-1">
-                  <SyncOutlined v-if="record.status === 'running'" spin />
+                    <SyncOutlined v-if="record.status === 'running'" spin aria-label="Job is running" />
                   <ClockCircleOutlined v-else-if="record.status === 'pending'" />
                   <CheckCircleOutlined v-else-if="record.status === 'complete'" />
                   <CloseCircleOutlined v-else-if="record.status === 'failed'" />

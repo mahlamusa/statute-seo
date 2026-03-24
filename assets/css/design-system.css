@@ -96,6 +96,10 @@
   --seo-score-poor:       #e65100;  /* orange */
   --seo-score-critical:   #d63638;  /* red    */
 
+  /* --- Breakpoints ------------------------------------------------ */
+  --seo-breakpoint-mobile:  480px;
+  --seo-breakpoint-tablet:  782px;
+
   /* --- Content widths --------------------------------------------- */
   --seo-content-max-width: 1200px;
   --seo-sidebar-width:     240px;
@@ -146,6 +150,8 @@
 .seo-flex-between { display: flex; justify-content: space-between; align-items: center; }
 .seo-flex-wrap    { flex-wrap: wrap; }
 .seo-flex-1       { flex: 1; min-width: 0; }
+.seo-items-center { align-items: center; }
+.seo-justify-center { justify-content: center; }
 
 /* --- Text helpers ------------------------------------------------ */
 .seo-text-xs       { font-size: var(--seo-font-size-xs); }
@@ -388,6 +394,154 @@
   min-width: 0;
 }
 
+/* --- Semantic text colour helpers -------------------------------- */
+.seo-text-success  { color: var(--seo-success); }
+.seo-text-warning  { color: var(--seo-warning); }
+.seo-text-error    { color: var(--seo-error); }
+.seo-text-info     { color: var(--seo-info); }
+
+/* --- Score colour classes ---------------------------------------- */
+.seo-score-excellent { color: var(--seo-score-excellent); }
+.seo-score-good      { color: var(--seo-score-good); }
+.seo-score-average   { color: var(--seo-score-average); }
+.seo-score-poor      { color: var(--seo-score-poor); }
+.seo-score-critical  { color: var(--seo-score-critical); }
+
+/* --- Password strength colour classes ---------------------------- */
+.seo-strength-weak   { color: var(--seo-error); }
+.seo-strength-fair   { color: var(--seo-score-poor); }
+.seo-strength-good   { color: var(--seo-warning); }
+.seo-strength-strong { color: var(--seo-success); }
+
+.seo-strength-weak-bg   { background-color: var(--seo-error); }
+.seo-strength-fair-bg   { background-color: var(--seo-score-poor); }
+.seo-strength-good-bg   { background-color: var(--seo-warning); }
+.seo-strength-strong-bg { background-color: var(--seo-success); }
+
+/* --- Focus ring -------------------------------------------------- */
+.seo-focus-ring:focus-visible {
+  outline: 2px solid var(--seo-primary);
+  outline-offset: 2px;
+  border-radius: var(--seo-radius-sm);
+}
+
+/* --- Form validation feedback ------------------------------------ */
+.seo-form-error {
+  color: var(--seo-error);
+  font-size: var(--seo-font-size-sm);
+  margin-top: var(--seo-space-1);
+}
+
+.seo-form-success {
+  color: var(--seo-success);
+  font-size: var(--seo-font-size-sm);
+  margin-top: var(--seo-space-1);
+}
+
+/* --- Error state pattern ----------------------------------------- */
+.seo-error-state {
+  text-align: center;
+  padding: var(--seo-space-10) var(--seo-space-6);
+}
+
+.seo-error-state-icon {
+  font-size: 40px;
+  color: var(--seo-error);
+  margin-bottom: var(--seo-space-4);
+}
+
+.seo-error-state-title {
+  font-size: var(--seo-font-size-lg);
+  font-weight: var(--seo-font-weight-semibold);
+  color: var(--seo-gray-700);
+  margin-bottom: var(--seo-space-2);
+}
+
+.seo-error-state-text {
+  font-size: var(--seo-font-size-md);
+  color: var(--seo-gray-500);
+  max-width: 400px;
+  margin: 0 auto var(--seo-space-6);
+  line-height: var(--seo-line-height-relaxed);
+}
+
+/* ------------------------------------------------------------------ */
+/*  ANIMATION KEYFRAMES                                                */
+/* ------------------------------------------------------------------ */
+
+@keyframes seo-fade-in {
+  from { opacity: 0; }
+  to   { opacity: 1; }
+}
+
+@keyframes seo-slide-up {
+  from { opacity: 0; transform: translateY(8px); }
+  to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes seo-pulse {
+  0%, 100% { opacity: 1; }
+  50%      { opacity: 0.5; }
+}
+
+@keyframes seo-shimmer {
+  0%   { background-position: -200% 0; }
+  100% { background-position: 200% 0; }
+}
+
+@keyframes seo-check-pop {
+  0%   { transform: scale(0); opacity: 0; }
+  60%  { transform: scale(1.15); }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+@keyframes seo-pulse-ring {
+  0%, 100% { box-shadow: 0 0 0 0 rgba(34, 113, 177, 0.2); }
+  50%      { box-shadow: 0 0 0 12px rgba(34, 113, 177, 0); }
+}
+
+@keyframes seo-success-pop {
+  0%   { transform: scale(0); opacity: 0; }
+  60%  { transform: scale(1.15); }
+  100% { transform: scale(1); opacity: 1; }
+}
+
+.seo-fade-in {
+  animation: seo-fade-in 0.3s ease both;
+}
+
+.seo-slide-up {
+  animation: seo-slide-up 0.35s ease both;
+}
+
+/* --- Skeleton shimmer -------------------------------------------- */
+.seo-skeleton-shimmer {
+  background: linear-gradient(
+    90deg,
+    var(--seo-gray-100) 25%,
+    var(--seo-gray-200) 50%,
+    var(--seo-gray-100) 75%
+  );
+  background-size: 200% 100%;
+  animation: seo-shimmer 1.5s ease-in-out infinite;
+  border-radius: var(--seo-radius-md);
+}
+
+/* --- Filter input width helper ----------------------------------- */
+.seo-filter-input {
+  width: 220px;
+}
+
+/* --- Select full width helper ------------------------------------ */
+.seo-select-full-width {
+  width: 100%;
+}
+
+/* --- Menu no border helper --------------------------------------- */
+.seo-menu-no-border {
+  border-right: 0;
+}
+
 /* --- Responsive -------------------------------------------------- */
 @media (max-width: 782px) {
   .seo-settings-layout {
@@ -408,5 +562,32 @@
   .seo-ring {
     width: 60px;
     height: 60px;
+  }
+}
+
+/* --- Reduced motion ---------------------------------------------- */
+@media (prefers-reduced-motion: reduce) {
+  .seo-fade-in,
+  .seo-slide-up {
+    animation: none;
+    opacity: 1;
+    transform: none;
+  }
+
+  .seo-skeleton-shimmer {
+    animation: none;
+  }
+
+  .seo-bar-fill,
+  .seo-ring-fill {
+    transition: none;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
   }
 }

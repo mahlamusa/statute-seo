@@ -1,14 +1,28 @@
 <template>
   <div class="dashboard" :class="{ 'dashboard--visible': mounted }">
+    <!-- Error state -->
+    <div v-if="fetchError" class="seo-error-state">
+      <div class="seo-error-state-icon"><ExclamationCircleOutlined /></div>
+      <div class="seo-error-state-title">Failed to load dashboard</div>
+      <div class="seo-error-state-text">
+        Something went wrong while fetching dashboard data. Please try again.
+      </div>
+      <a-button type="primary" @click="retryFetch">
+        <template #icon><ReloadOutlined /></template>
+        Retry
+      </a-button>
+    </div>
+
+    <template v-else>
     <!-- Top Stats Row -->
     <a-row :gutter="[24, 24]" class="seo-mb-6">
       <a-col :xs="24" :md="12" :lg="8">
         <a-skeleton :loading="loading" active :paragraph="{ rows: 1 }">
-          <a-card class="stat-card">
+          <a-card class="stat-card seo-fade-in">
             <a-statistic
               title="Posts Optimized"
               :value="stats.optimized"
-              :value-style="{ color: 'var(--seo-success)', fontWeight: 'var(--seo-font-weight-bold)' }"
+              class="stat-value-success"
             >
               <template #prefix><CheckCircleOutlined /></template>
             </a-statistic>
@@ -17,23 +31,24 @@
       </a-col>
       <a-col :xs="24" :md="12" :lg="8">
         <a-skeleton :loading="loading" active :paragraph="{ rows: 1 }">
-          <a-card class="stat-card">
+          <a-card class="stat-card seo-fade-in">
             <a-statistic
               title="Average SEO Score"
               :value="stats.avgScore"
               suffix="/ 100"
-              :value-style="{ color: scoreColor(stats.avgScore), fontWeight: 'var(--seo-font-weight-bold)' }"
+              :class="'stat-value-score ' + scoreColorClass(stats.avgScore)"
             />
+            <span class="score-text-label">{{ stats.avgScore >= 70 ? 'Good' : stats.avgScore >= 50 ? 'Average' : 'Needs work' }}</span>
           </a-card>
         </a-skeleton>
       </a-col>
       <a-col :xs="24" :md="12" :lg="8">
         <a-skeleton :loading="loading" active :paragraph="{ rows: 1 }">
-          <a-card class="stat-card">
+          <a-card class="stat-card seo-fade-in">
             <a-statistic
               title="Total Posts Tracked"
               :value="contentHealth.total"
-              :value-style="{ fontWeight: 'var(--seo-font-weight-bold)' }"
+              class="stat-value-default"
             />
           </a-card>
         </a-skeleton>
@@ -137,28 +152,28 @@
                   <a-statistic
                     title="Total Issues"
                     :value="auditResults.total_issues || 0"
-                    :value-style="{ fontSize: 'var(--seo-font-size-2xl)', fontWeight: 'var(--seo-font-weight-bold)' }"
+                    class="audit-stat"
                   />
                 </a-col>
                 <a-col :xs="12" :sm="6">
                   <a-statistic
                     title="Critical"
                     :value="auditResults.critical || 0"
-                    :value-style="{ fontSize: 'var(--seo-font-size-2xl)', fontWeight: 'var(--seo-font-weight-bold)', color: 'var(--seo-error)' }"
+                    class="audit-stat audit-stat--error"
                   />
                 </a-col>
                 <a-col :xs="12" :sm="6">
                   <a-statistic
                     title="Warnings"
                     :value="auditResults.warnings || 0"
-                    :value-style="{ fontSize: 'var(--seo-font-size-2xl)', fontWeight: 'var(--seo-font-weight-bold)', color: 'var(--seo-warning)' }"
+                    class="audit-stat audit-stat--warning"
                   />
                 </a-col>
                 <a-col :xs="12" :sm="6">
                   <a-statistic
                     title="Passed"
                     :value="auditResults.passed || 0"
-                    :value-style="{ fontSize: 'var(--seo-font-size-2xl)', fontWeight: 'var(--seo-font-weight-bold)', color: 'var(--seo-success)' }"
+                    class="audit-stat audit-stat--success"
                   />
                 </a-col>
               </a-row>
@@ -218,7 +233,7 @@
           <a-timeline-item
             v-for="(entry, idx) in recentActivity"
             :key="idx"
-            :color="entry.status === 'success' ? 'green' : 'red'"
+            :color="entry.status === 'success' ? 'var(--seo-success)' : 'var(--seo-error)'"
           >
             <template #dot>
               <CheckCircleOutlined v-if="entry.status === 'success'" class="timeline-dot timeline-dot--success" />
@@ -244,6 +259,7 @@
         </a-timeline>
       </a-skeleton>
     </a-card>
+    </template>
   </div>
 </template>
 
@@ -259,6 +275,8 @@ import {
   WarningOutlined,
   ClockCircleOutlined,
   AuditOutlined,
+  ExclamationCircleOutlined,
+  ReloadOutlined,
 } from '@ant-design/icons-vue'
 import api from '@/js/api'
 
@@ -269,6 +287,7 @@ const loading = ref(false)
 const loadingScores = ref(false)
 const loadingHealth = ref(false)
 const loadingAudit = ref(false)
+const fetchError = ref(false)
 
 const scoreDistribution = ref([])
 const contentHealth = ref({
@@ -339,6 +358,14 @@ function scoreColor(score) {
   if (score >= 50) return 'var(--seo-score-average)'
   if (score >= 30) return 'var(--seo-score-poor)'
   return 'var(--seo-score-critical)'
+}
+
+function scoreColorClass(score) {
+  if (score >= 90) return 'seo-score-excellent'
+  if (score >= 70) return 'seo-score-good'
+  if (score >= 50) return 'seo-score-average'
+  if (score >= 30) return 'seo-score-poor'
+  return 'seo-score-critical'
 }
 
 function relativeTime(dateStr) {
@@ -435,11 +462,21 @@ async function fetchStats() {
     const { data } = await api.get('/dashboard/stats')
     stats.value = data.stats || {}
     recentActivity.value = data.recent || []
+    fetchError.value = false
   } catch (e) {
     console.error('Failed to load dashboard stats', e)
+    fetchError.value = true
   } finally {
     loading.value = false
   }
+}
+
+function retryFetch() {
+  fetchError.value = false
+  fetchStats()
+  fetchScoreDistribution()
+  fetchContentHealth()
+  fetchAuditResults()
 }
 
 async function fetchScoreDistribution() {
@@ -622,9 +659,44 @@ onMounted(() => {
   text-transform: capitalize;
 }
 
+/* Audit stat classes */
+.audit-stat :deep(.ant-statistic-content-value) {
+  font-size: var(--seo-font-size-2xl);
+  font-weight: var(--seo-font-weight-bold);
+}
+.audit-stat--error :deep(.ant-statistic-content-value) { color: var(--seo-error); }
+.audit-stat--warning :deep(.ant-statistic-content-value) { color: var(--seo-warning); }
+.audit-stat--success :deep(.ant-statistic-content-value) { color: var(--seo-success); }
+
+/* Stat value classes */
+.stat-value-success :deep(.ant-statistic-content-value) {
+  color: var(--seo-success);
+  font-weight: var(--seo-font-weight-bold);
+}
+.stat-value-default :deep(.ant-statistic-content-value) {
+  font-weight: var(--seo-font-weight-bold);
+}
+.stat-value-score :deep(.ant-statistic-content-value) {
+  font-weight: var(--seo-font-weight-bold);
+}
+.seo-score-excellent :deep(.ant-statistic-content-value) { color: var(--seo-score-excellent); }
+.seo-score-good :deep(.ant-statistic-content-value) { color: var(--seo-score-good); }
+.seo-score-average :deep(.ant-statistic-content-value) { color: var(--seo-score-average); }
+.seo-score-poor :deep(.ant-statistic-content-value) { color: var(--seo-score-poor); }
+.seo-score-critical :deep(.ant-statistic-content-value) { color: var(--seo-score-critical); }
+
+/* Score text label alongside color */
+.score-text-label {
+  font-size: var(--seo-font-size-sm);
+  color: var(--seo-gray-500);
+  margin-top: var(--seo-space-1);
+  display: block;
+}
+
 /* Responsive */
-@media (max-width: 768px) {
+@media (max-width: 782px) {
   .health-grid {
+    grid-template-columns: 1fr;
     gap: var(--seo-space-4);
   }
 }

@@ -14,7 +14,7 @@
       </div>
 
       <!-- Progress dots -->
-      <div class="wizard-progress seo-flex-center seo-gap-2 seo-mb-8">
+      <div class="wizard-progress seo-flex-center seo-gap-2 seo-mb-8" role="tablist" aria-label="Setup wizard steps" @keydown="handleProgressKeydown">
         <template v-for="(step, i) in stepLabels" :key="i">
           <div
             class="progress-dot"
@@ -22,10 +22,15 @@
               'progress-dot--active': i === currentStep,
               'progress-dot--done': i < currentStep,
             }"
+            role="tab"
+            :aria-selected="i === currentStep"
+            :aria-current="i === currentStep ? 'step' : undefined"
+            :aria-label="`Step ${i + 1}: ${step}`"
+            :tabindex="i === currentStep ? 0 : -1"
             @click="i < currentStep ? goToStep(i) : null"
           >
-            <CheckOutlined v-if="i < currentStep" class="dot-check" />
-            <span v-else class="dot-number">{{ i + 1 }}</span>
+            <CheckOutlined v-if="i < currentStep" class="dot-check" aria-hidden="true" />
+            <span v-else class="dot-number" aria-hidden="true">{{ i + 1 }}</span>
           </div>
           <div
             v-if="i < stepLabels.length - 1"
@@ -152,6 +157,21 @@ const settings = reactive({
 
 function goToStep(i) {
   currentStep.value = i
+}
+
+function handleProgressKeydown(e) {
+  const last = stepLabels.length - 1
+  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
+    e.preventDefault()
+    const next = Math.min(currentStep.value + 1, last)
+    if (next < currentStep.value || next <= currentStep.value) {
+      goToStep(next)
+    }
+  } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
+    e.preventDefault()
+    const prev = Math.max(currentStep.value - 1, 0)
+    goToStep(prev)
+  }
 }
 
 function prev() {
@@ -324,7 +344,7 @@ function goToDashboard() {
 /* Step transition */
 .slide-enter-active,
 .slide-leave-active {
-  transition: opacity 0.2s ease, transform 0.2s ease;
+  transition: opacity var(--seo-transition-normal), transform var(--seo-transition-normal);
 }
 
 .slide-enter-from {
@@ -337,7 +357,14 @@ function goToDashboard() {
   transform: translateX(-20px);
 }
 
-@media (max-width: 600px) {
+@media (prefers-reduced-motion: reduce) {
+  .slide-enter-active,
+  .slide-leave-active {
+    transition: none;
+  }
+}
+
+@media (max-width: 782px) {
   .seo-wizard-card {
     padding: var(--seo-space-4);
   }
