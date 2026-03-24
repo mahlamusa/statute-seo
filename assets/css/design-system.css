@@ -375,7 +375,14 @@
   box-shadow: var(--seo-shadow-md);
 }
 
-/* --- Settings sidebar layout ------------------------------------- */
+/* --- Global app container ---------------------------------------- */
+.seo-maestro-app-container {
+  max-width: 1200px;
+  margin: var(--seo-space-6) var(--seo-space-6) var(--seo-space-6) 0;
+  padding: 0 var(--seo-space-4);
+}
+
+/* --- Two-column sidebar layout ----------------------------------- */
 .seo-settings-layout {
   display: flex;
   min-height: 400px;
@@ -544,6 +551,11 @@
 
 /* --- Responsive -------------------------------------------------- */
 @media (max-width: 782px) {
+  .seo-maestro-app-container {
+    margin: var(--seo-space-4) var(--seo-space-2) var(--seo-space-4) 0;
+    padding: 0 var(--seo-space-2);
+  }
+
   .seo-settings-layout {
     flex-direction: column;
   }
