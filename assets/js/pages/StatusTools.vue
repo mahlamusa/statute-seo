@@ -1,5 +1,30 @@
 <template>
   <div class="status-tools">
+    <!-- Audit Progress Banner (above tabs when audit is running) -->
+    <div v-if="auditRunning" class="audit-progress-banner seo-card seo-mb-6">
+      <div class="seo-card-header seo-flex-between">
+        <span class="seo-font-semibold">Audit in Progress</span>
+        <a-button size="small" danger :loading="cancelling" @click="cancelAudit">Cancel</a-button>
+      </div>
+      <div class="seo-card-body">
+        <a-progress
+          :percent="auditProgress.percent"
+          status="active"
+          :stroke-color="{ from: 'var(--seo-primary)', to: 'var(--seo-success)' }"
+          :stroke-width="10"
+        />
+        <div class="progress-info seo-flex-between seo-mt-2">
+          <span class="seo-text-sm seo-text-muted">
+            {{ auditProgress.completed }} / {{ auditProgress.total }} posts processed
+          </span>
+          <span v-if="auditProgress.current" class="seo-text-sm seo-text-muted">
+            Auditing: <strong>{{ auditProgress.current }}</strong>
+          </span>
+        </div>
+      </div>
+    </div>
+
+    <!-- Two-column layout -->
     <div class="seo-settings-layout">
       <!-- Desktop Sidebar -->
       <aside class="seo-settings-sidebar sidebar-desktop">
@@ -40,7 +65,12 @@
 
       <!-- Content Area -->
       <main class="seo-settings-content">
-        <SiteAuditor v-if="activeTab === 'site-auditor'" />
+        <SiteAuditor
+          v-if="activeTab === 'site-auditor'"
+          @audit-started="onAuditStarted"
+          @audit-progress="onAuditProgress"
+          @audit-finished="onAuditFinished"
+        />
         <Migrations v-else-if="activeTab === 'migrations'" />
         <Logs v-else-if="activeTab === 'logs'" />
         <ScheduledActions v-else-if="activeTab === 'scheduled'" />
@@ -52,6 +82,8 @@
 <script setup>
 import { ref, computed } from 'vue'
 import { AuditOutlined, SwapOutlined, FileTextOutlined, ClockCircleOutlined } from '@ant-design/icons-vue'
+import api from '@/js/api'
+import { message } from 'ant-design-vue'
 import SiteAuditor from './SiteAuditor.vue'
 import Migrations from './Migrations.vue'
 import Logs from './Logs.vue'
@@ -66,11 +98,58 @@ const selectedKeys = computed({
 function onMenuClick({ key }) {
   activeTab.value = key
 }
+
+// Audit progress state (managed here, above the tabs)
+const auditRunning = ref(false)
+const cancelling = ref(false)
+const auditProgress = ref({ percent: 0, completed: 0, total: 0, current: '' })
+
+function onAuditStarted() {
+  auditRunning.value = true
+  auditProgress.value = { percent: 0, completed: 0, total: 0, current: '' }
+}
+
+function onAuditProgress(data) {
+  auditRunning.value = true
+  auditProgress.value = {
+    percent: data.total > 0 ? Math.round((data.completed / data.total) * 100) : 0,
+    completed: data.completed,
+    total: data.total,
+    current: data.current || '',
+  }
+}
+
+function onAuditFinished() {
+  auditRunning.value = false
+  auditProgress.value = { percent: 0, completed: 0, total: 0, current: '' }
+}
+
+async function cancelAudit() {
+  cancelling.value = true
+  try {
+    await api.post('/site-audit/cancel')
+    message.success('Audit cancelled')
+    auditRunning.value = false
+  } catch (e) {
+    message.error('Failed to cancel audit')
+  } finally {
+    cancelling.value = false
+  }
+}
 </script>
 
 <style scoped>
 .status-tools {
   padding: 0;
+}
+
+.audit-progress-banner {
+  animation: seo-fade-in 0.3s ease;
+}
+
+.progress-info {
+  flex-wrap: wrap;
+  gap: var(--seo-space-2);
 }
 
 /* Desktop: show sidebar, hide mobile tabs */

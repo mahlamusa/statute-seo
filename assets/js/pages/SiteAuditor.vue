@@ -1,32 +1,7 @@
 <template>
   <div class="site-auditor">
-    <!-- Audit Running - Progress -->
-    <a-card v-if="status.state === 'running'" class="seo-mb-6">
-      <template #title><span>Audit in Progress</span></template>
-      <template #extra>
-        <a-button danger :loading="cancelling" @click="confirmCancelAudit">Cancel</a-button>
-      </template>
-      <div class="progress-section">
-        <a-progress
-          :percent="progressPercent"
-          status="active"
-          :stroke-color="{ from: 'var(--seo-primary)', to: 'var(--seo-success)' }"
-          :stroke-width="12"
-        />
-        <div class="progress-details">
-          <span class="progress-count">{{ status.completed }} / {{ status.total }} posts processed</span>
-          <span v-if="estimatedTimeLeft" class="progress-eta">
-            ~{{ estimatedTimeLeft }} remaining
-          </span>
-        </div>
-        <p v-if="status.current" class="progress-current">
-          Currently auditing: <strong>{{ status.current }}</strong>
-        </p>
-      </div>
-    </a-card>
-
     <!-- Error state -->
-    <a-card v-else-if="auditError" class="seo-mb-6">
+    <a-card v-if="auditError" class="seo-mb-6">
       <div class="seo-error-state">
         <div class="seo-error-state-icon"><ExclamationCircleOutlined /></div>
         <div class="seo-error-state-title">Failed to load audit data</div>
@@ -295,6 +270,8 @@ import {
 import { Modal, message } from 'ant-design-vue'
 import api from '@/js/api'
 
+const emit = defineEmits(['audit-started', 'audit-progress', 'audit-finished'])
+
 const status = ref({ state: 'idle', total: 0, completed: 0, current: '' })
 const results = ref({})
 const starting = ref(false)
@@ -419,8 +396,15 @@ function startPolling() {
   pollStartCompleted = status.value.completed || 0
   pollTimer = setInterval(async () => {
     await fetchStatus()
-    if (status.value.state !== 'running') {
+    if (status.value.state === 'running') {
+      emit('audit-progress', {
+        completed: status.value.completed,
+        total: status.value.total,
+        current: status.value.current,
+      })
+    } else {
       stopPolling()
+      emit('audit-finished')
       await fetchResults()
     }
   }, 3000)
@@ -441,6 +425,7 @@ async function runAudit() {
     await api.post('/site-audit/run')
     await fetchStatus()
     if (status.value.state === 'running') {
+      emit('audit-started')
       startPolling()
     }
   } catch (e) {
@@ -467,6 +452,7 @@ async function cancelAudit() {
   try {
     await api.post('/site-audit/cancel')
     stopPolling()
+    emit('audit-finished')
     await fetchStatus()
   } catch (e) {
     console.error('Failed to cancel audit', e)
@@ -484,6 +470,12 @@ function retryAudit() {
 onMounted(async () => {
   await Promise.all([fetchStatus(), fetchResults()])
   if (status.value.state === 'running') {
+    emit('audit-started')
+    emit('audit-progress', {
+      completed: status.value.completed,
+      total: status.value.total,
+      current: status.value.current,
+    })
     startPolling()
   }
 })
