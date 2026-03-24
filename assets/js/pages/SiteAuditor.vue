@@ -395,7 +395,13 @@ function startPolling() {
   pollStartTime = Date.now()
   pollStartCompleted = status.value.completed || 0
   pollTimer = setInterval(async () => {
-    await fetchStatus()
+    try {
+      // Call process-next to advance the audit synchronously (doesn't rely on wp-cron).
+      const { data } = await api.post('/site-audit/process-next')
+      status.value = { ...status.value, ...data }
+    } catch (e) {
+      await fetchStatus()
+    }
     if (status.value.state === 'running') {
       emit('audit-progress', {
         completed: status.value.completed,
@@ -407,7 +413,7 @@ function startPolling() {
       emit('audit-finished')
       await fetchResults()
     }
-  }, 3000)
+  }, 2000)
 }
 
 function stopPolling() {

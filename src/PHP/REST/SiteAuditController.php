@@ -56,6 +56,16 @@ class SiteAuditController {
 
         register_rest_route(
             'seo-maestro/v1',
+            '/site-audit/process-next',
+            array(
+                'methods'             => WP_REST_Server::CREATABLE,
+                'callback'            => array( $this, 'process_next_batch' ),
+                'permission_callback' => array( $this, 'check_permission' ),
+            )
+        );
+
+        register_rest_route(
+            'seo-maestro/v1',
             '/site-audit/cancel',
             array(
                 'methods'             => WP_REST_Server::CREATABLE,
@@ -94,6 +104,30 @@ class SiteAuditController {
      * @return WP_REST_Response
      */
     public function get_status( WP_REST_Request $request ) {
+        return new WP_REST_Response( $this->service->get_status(), 200 );
+    }
+
+    /**
+     * Process the next batch synchronously and return updated status.
+     * Called by the frontend polling loop to advance the audit without relying on wp-cron.
+     *
+     * @param WP_REST_Request $request Request object.
+     * @return WP_REST_Response
+     */
+    public function process_next_batch( WP_REST_Request $request ) {
+        $status = $this->service->get_status();
+
+        if ( 'running' !== ( $status['state'] ?? '' ) ) {
+            return new WP_REST_Response( $status, 200 );
+        }
+
+        $completed = (int) ( $status['completed'] ?? 0 );
+        $total     = (int) ( $status['total'] ?? 0 );
+
+        if ( $completed < $total ) {
+            $this->service->process_batch( $completed, 5 );
+        }
+
         return new WP_REST_Response( $this->service->get_status(), 200 );
     }
 
