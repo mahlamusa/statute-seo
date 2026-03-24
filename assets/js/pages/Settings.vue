@@ -22,7 +22,7 @@
             @click="onMenuClick"
           >
             <template v-for="(section, groupId) in schema" :key="groupId">
-              <a-menu-item :key="groupId">
+              <a-menu-item>
                 <template #icon>
                   <component :is="iconForGroup(groupId)" />
                 </template>
