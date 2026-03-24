@@ -124,8 +124,21 @@ class SiteAuditController {
         $completed = (int) ( $status['completed'] ?? 0 );
         $total     = (int) ( $status['total'] ?? 0 );
 
-        if ( $completed < $total ) {
-            $this->service->process_batch( $completed, 5 );
+        try {
+            if ( $completed < $total ) {
+                $this->service->process_batch( $completed, 5 );
+            } else {
+                // All posts processed but state still running - force finalize.
+                $this->service->process_batch( $completed, 5 );
+            }
+        } catch ( \Throwable $e ) {
+            return new WP_REST_Response(
+                array(
+                    'state'   => 'error',
+                    'message' => $e->getMessage(),
+                ),
+                200
+            );
         }
 
         return new WP_REST_Response( $this->service->get_status(), 200 );
