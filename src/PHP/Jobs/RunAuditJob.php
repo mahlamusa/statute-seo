@@ -37,7 +37,7 @@ class RunAuditJob {
             return;
         }
 
-        update_post_meta( $post_id, '_seo_maestro_audit_data', $audit );
+        update_post_meta( $post_id, '_seo_maestro_audit_data', wp_json_encode( $audit ) );
         update_post_meta( $post_id, '_seo_maestro_last_audit', current_time( 'mysql' ) );
         if ( isset( $audit['score'] ) ) {
             update_post_meta( $post_id, '_seo_maestro_score', (int) $audit['score'] );

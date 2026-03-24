@@ -116,8 +116,8 @@ class SiteAuditService {
                 continue;
             }
 
-            // Store per-post audit data.
-            update_post_meta( $post_id, '_seo_maestro_audit_data', $result );
+            // Store per-post audit data (JSON-encoded since meta type is string).
+            update_post_meta( $post_id, '_seo_maestro_audit_data', wp_json_encode( $result ) );
             update_post_meta( $post_id, '_seo_maestro_last_audit', current_time( 'mysql' ) );
             if ( isset( $result['score'] ) ) {
                 update_post_meta( $post_id, '_seo_maestro_score', (int) $result['score'] );

@@ -267,7 +267,8 @@ class ContentController {
     public function get_seo_score( WP_REST_Request $request ) {
         $post_id    = (int) $request->get_param( 'id' );
         $score      = (int) get_post_meta( $post_id, '_seo_maestro_score', true );
-        $audit_data = get_post_meta( $post_id, '_seo_maestro_audit_data', true );
+        $raw_audit  = get_post_meta( $post_id, '_seo_maestro_audit_data', true );
+        $audit_data = is_string( $raw_audit ) ? json_decode( $raw_audit, true ) : $raw_audit;
         $findings   = array();
         $criteria   = array(
             'basic_seo'           => array(),
@@ -306,7 +307,8 @@ class ContentController {
             return new WP_REST_Response( array( 'error' => 'Post not found' ), 404 );
         }
 
-        $audit_data = get_post_meta( $post_id, '_seo_maestro_audit_data', true );
+        $raw_audit  = get_post_meta( $post_id, '_seo_maestro_audit_data', true );
+        $audit_data = is_string( $raw_audit ) ? json_decode( $raw_audit, true ) : null;
         $criteria   = array(
             'basic_seo'           => array(),
             'additional'          => array(),
@@ -384,7 +386,8 @@ class ContentController {
         }
 
         RunAuditJob::execute( $post_id );
-        $audit = get_post_meta( $post_id, '_seo_maestro_audit_data', true );
+        $raw   = get_post_meta( $post_id, '_seo_maestro_audit_data', true );
+        $audit = is_string( $raw ) ? json_decode( $raw, true ) : array();
 
         return new WP_REST_Response(
             array(
@@ -427,7 +430,8 @@ class ContentController {
             return new WP_REST_Response( array( 'error' => 'No seo_checklist in technical_audit or content_audit' ), 400 );
         }
 
-        $audit_data   = get_post_meta( $post_id, '_seo_maestro_audit_data', true );
+        $raw_audit    = get_post_meta( $post_id, '_seo_maestro_audit_data', true );
+        $audit_data   = is_string( $raw_audit ) ? json_decode( $raw_audit, true ) : null;
         $existing     = is_array( $audit_data ) && ! empty( $audit_data['criteria'] ) ? $audit_data['criteria'] : array();
         $base_sections = array(
             'basic_seo'          => array(),
@@ -480,7 +484,7 @@ class ContentController {
             );
         }
 
-        update_post_meta( $post_id, '_seo_maestro_audit_data', $audit );
+        update_post_meta( $post_id, '_seo_maestro_audit_data', wp_json_encode( $audit ) );
         update_post_meta( $post_id, '_seo_maestro_score', (int) $score );
         update_post_meta( $post_id, '_seo_maestro_last_audit', current_time( 'mysql' ) );
 

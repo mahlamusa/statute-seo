@@ -26,10 +26,11 @@ class OptimizeContentJob {
 
         try {
             $audit_service = new AuditService();
-            $audit_data    = get_post_meta( $post_id, '_seo_maestro_audit_data', true );
+            $raw_audit     = get_post_meta( $post_id, '_seo_maestro_audit_data', true );
+            $audit_data    = is_string( $raw_audit ) ? json_decode( $raw_audit, true ) : $raw_audit;
             if ( empty( $audit_data ) || ! is_array( $audit_data ) ) {
                 $audit_data = $audit_service->run_quick_audit( $post_id );
-                update_post_meta( $post_id, '_seo_maestro_audit_data', $audit_data );
+                update_post_meta( $post_id, '_seo_maestro_audit_data', wp_json_encode( $audit_data ) );
                 update_post_meta( $post_id, '_seo_maestro_last_audit', current_time( 'mysql' ) );
                 if ( isset( $audit_data['score'] ) ) {
                     update_post_meta( $post_id, '_seo_maestro_score', (int) $audit_data['score'] );
@@ -91,7 +92,8 @@ class OptimizeContentJob {
         update_post_meta( $post_id, '_seo_maestro_internal_links', $optimizations['internal_links'] );
         update_post_meta( $post_id, '_seo_maestro_last_optimization', current_time( 'mysql' ) );
 
-        $audit = get_post_meta( $post_id, '_seo_maestro_audit_data', true );
+        $raw   = get_post_meta( $post_id, '_seo_maestro_audit_data', true );
+        $audit = is_string( $raw ) ? json_decode( $raw, true ) : null;
         $score = is_array( $audit ) && isset( $audit['score'] ) ? (int) $audit['score'] : 85;
         update_post_meta( $post_id, '_seo_maestro_score', $score );
     }
