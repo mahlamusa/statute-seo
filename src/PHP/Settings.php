@@ -425,10 +425,21 @@ class Settings {
         return array(
             'label'  => __( 'Instant Indexing', 'seo-maestro' ),
             'fields' => array(
-                'api_key' => array(
+                'enabled'              => array(
+                    'label'   => __( 'Enable Instant Indexing', 'seo-maestro' ),
+                    'type'    => 'boolean',
+                    'default' => true,
+                ),
+                'api_key'              => array(
                     'label'   => 'API key',
                     'type'    => 'password',
                     'default' => '',
+                ),
+                'auto_submit_post_types' => array(
+                    'label'   => __( 'Auto-submit post types', 'seo-maestro' ),
+                    'type'    => 'multiselect',
+                    'default' => array( 'post', 'page' ),
+                    'options' => array(),
                 ),
             ),
         );
@@ -598,6 +609,9 @@ class Settings {
         }
         if ( isset( $schema['llms_txt']['fields']['post_types'] ) ) {
             $schema['llms_txt']['fields']['post_types']['options'] = $post_type_options;
+        }
+        if ( isset( $schema['instant_indexing']['fields']['auto_submit_post_types'] ) ) {
+            $schema['instant_indexing']['fields']['auto_submit_post_types']['options'] = $post_type_options;
         }
 
         return array(

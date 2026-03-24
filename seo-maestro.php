@@ -79,7 +79,13 @@ function seo_maestro_activate() {
 		add_option( 'seo_maestro_onboarding_complete', false );
 	}
 
-	// Flush rewrite rules so sitemap and llms.txt URLs resolve immediately.
+	// Auto-generate IndexNow API key on activation if not set.
+	if ( class_exists( 'SeoMaestro\Services\IndexNowService' ) ) {
+		$indexnow_service = new \SeoMaestro\Services\IndexNowService();
+		$indexnow_service->get_api_key(); // Auto-generates if empty.
+	}
+
+	// Flush rewrite rules so sitemap, llms.txt, and IndexNow key file URLs resolve immediately.
 	if ( class_exists( 'SeoMaestro\Sitemap\SitemapRouter' ) ) {
 		$sitemap_router = new \SeoMaestro\Sitemap\SitemapRouter();
 		$sitemap_router->add_rewrite_rules();
@@ -87,6 +93,10 @@ function seo_maestro_activate() {
 	if ( class_exists( 'SeoMaestro\Frontend\LlmsTxtOutput' ) ) {
 		$llms_txt = new \SeoMaestro\Frontend\LlmsTxtOutput();
 		$llms_txt->add_rewrite_rules();
+	}
+	if ( class_exists( 'SeoMaestro\Frontend\IndexNowKeyFile' ) ) {
+		$indexnow_key_file = new \SeoMaestro\Frontend\IndexNowKeyFile();
+		$indexnow_key_file->add_rewrite_rules();
 	}
 	flush_rewrite_rules();
 }

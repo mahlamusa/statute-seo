@@ -37,10 +37,15 @@ class Admin {
             'handle'   => 'seo-maestro-role-manager',
             'file'     => 'role-manager.min.js',
         ),
-        'seo-maestro-settings'     => array(
+        'seo-maestro-settings'          => array(
             'mount_id' => 'seo-maestro-settings',
             'handle'   => 'seo-maestro-settings',
             'file'     => 'settings.min.js',
+        ),
+        'seo-maestro-instant-indexing'  => array(
+            'mount_id' => 'seo-maestro-instant-indexing',
+            'handle'   => 'seo-maestro-instant-indexing',
+            'file'     => 'instant-indexing.min.js',
         ),
     );
 
@@ -102,6 +107,15 @@ class Admin {
             __( 'Role Manager', 'seo-maestro' ),
             'seo_maestro_role_manager',
             'seo-maestro-role-manager',
+            array( $this, 'render_app' )
+        );
+
+        add_submenu_page(
+            'seo-maestro',
+            __( 'Instant Indexing', 'seo-maestro' ),
+            __( 'Instant Indexing', 'seo-maestro' ),
+            'manage_options',
+            'seo-maestro-instant-indexing',
             array( $this, 'render_app' )
         );
 

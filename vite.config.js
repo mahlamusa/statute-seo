@@ -21,6 +21,7 @@ export default defineConfig({
         'role-manager': path.resolve(__dirname, 'assets/js/entries/role-manager.js'),
         settings: path.resolve(__dirname, 'assets/js/entries/settings.js'),
         onboarding: path.resolve(__dirname, 'assets/js/entries/onboarding.js'),
+        'instant-indexing': path.resolve(__dirname, 'assets/js/entries/instant-indexing.js'),
         'editor-seo-panel': path.resolve(__dirname, 'assets/js/editor-seo-panel.js'),
       },
       output: {
