@@ -220,6 +220,18 @@ class MetaFields {
         );
 
         foreach ( $post_meta_keys as $key => $args ) {
+            $show_in_rest = in_array( $key, $editable_in_rest, true );
+
+            // When showing array types in REST, we must supply schema.items to avoid WP notices.
+            if ( $show_in_rest && 'array' === $args['type'] ) {
+                $show_in_rest = array(
+                    'schema' => array(
+                        'type'  => 'array',
+                        'items' => array( 'type' => 'string' ),
+                    ),
+                );
+            }
+
             register_post_meta(
                 '',
                 $key,
@@ -230,9 +242,10 @@ class MetaFields {
                     'auth_callback'     => function ( $allowed, $meta_key, $post_id ) use ( $args ) {
                         return current_user_can( $args['auth'], $post_id );
                     },
-                    'show_in_rest'      => in_array( $key, $editable_in_rest, true ),
+                    'show_in_rest'      => $show_in_rest,
                 )
             );
+
         }
 
         self::register_term_meta( $string_sanitize, $textarea_sanitize, $url_sanitize, $array_sanitize );
