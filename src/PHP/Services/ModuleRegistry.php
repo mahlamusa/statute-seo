@@ -77,9 +77,9 @@ class ModuleRegistry {
                 'icon'         => 'picture',
                 'is_featured'  => false,
                 'has_settings' => true,
-                'settings_url' => 'admin.php?page=seo-maestro-settings#image-seo',
+                'settings_url' => 'admin.php?page=seo-maestro-settings#image_seo',
             ),
-            'instant-indexing'  => array(
+            'instant-indexing' => array(
                 'title'        => __( 'Instant Indexing', 'seo-maestro' ),
                 'description'  => __( 'Notify search engines via IndexNow API instantly.', 'seo-maestro' ),
                 'icon'         => 'rocket',
@@ -231,11 +231,13 @@ class ModuleRegistry {
             $current = array_values( array_diff( $current, array( $slug ) ) );
         }
 
-        Settings::update_from_nested( array(
-            'modules' => array(
-                'enabled' => $current,
-            ),
-        ) );
+        Settings::update_from_nested(
+            array(
+                'modules' => array(
+                    'enabled' => $current,
+                ),
+            )
+        );
 
         return true;
     }
