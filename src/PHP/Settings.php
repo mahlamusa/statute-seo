@@ -95,6 +95,18 @@ class Settings {
                     ),
                 ),
             ),
+            'acf'          => array(
+                'label'       => __( 'ACF Integration', 'seo-maestro' ),
+                'description' => __( 'Control which ACF fields are included in SEO content analysis.', 'seo-maestro' ),
+                'fields'      => array(
+                    'analyze_fields' => array(
+                        'label'   => __( 'Fields to analyze', 'seo-maestro' ),
+                        'type'    => 'multiselect',
+                        'default' => array( 'all' ),
+                        'options' => array(),
+                    ),
+                ),
+            ),
         );
     }
 

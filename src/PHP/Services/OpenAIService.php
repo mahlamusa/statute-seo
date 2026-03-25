@@ -93,7 +93,8 @@ class OpenAIService {
 
         $prompt  = "You are an expert SEO specialist. Analyze this WordPress post and provide optimized metadata.\n\n";
         $prompt .= 'POST TITLE: ' . $post->post_title . "\n";
-        $prompt .= 'POST CONTENT: ' . wp_strip_all_tags( $post->post_content ) . "\n";
+        $raw_content = apply_filters( 'seo_maestro_post_content', $post->post_content, $post->ID );
+        $prompt .= 'POST CONTENT: ' . wp_strip_all_tags( $raw_content ) . "\n";
         $prompt .= 'POST EXCERPT: ' . $post->post_excerpt . "\n";
         if ( $geo ) {
             $prompt .= 'GEOGRAPHIC TARGET: ' . $geo . "\n";

@@ -29,6 +29,7 @@ use SeoMaestro\Frontend\RssOutput;
 use SeoMaestro\Frontend\Breadcrumbs;
 use SeoMaestro\Frontend\LinkModifier;
 use SeoMaestro\Frontend\LinkCounter;
+use SeoMaestro\Frontend\AcfIntegration;
 use SeoMaestro\Frontend\ImageSeo;
 use SeoMaestro\Frontend\CategoryBase;
 use SeoMaestro\Frontend\LlmsTxtOutput;
@@ -154,6 +155,9 @@ class Plugin {
 
         $link_counter = new LinkCounter();
         $link_counter->register_hooks();
+
+        $acf_integration = new AcfIntegration();
+        $acf_integration->register_hooks();
 
         // LLM txt output (runs on frontend, not just admin).
         $llms_txt_output = new LlmsTxtOutput();

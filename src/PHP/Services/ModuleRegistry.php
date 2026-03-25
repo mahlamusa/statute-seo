@@ -36,8 +36,8 @@ class ModuleRegistry {
                 'description'  => __( 'Read and analyze content written in Advanced Custom Fields.', 'seo-maestro' ),
                 'icon'         => 'appstore',
                 'is_featured'  => true,
-                'has_settings' => false,
-                'settings_url' => '',
+                'has_settings' => true,
+                'settings_url' => 'admin.php?page=seo-maestro-settings#acf',
             ),
             'amp'              => array(
                 'title'        => __( 'AMP', 'seo-maestro' ),
