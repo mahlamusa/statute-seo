@@ -28,6 +28,7 @@ use SeoMaestro\Frontend\RobotsOutput;
 use SeoMaestro\Frontend\RssOutput;
 use SeoMaestro\Frontend\Breadcrumbs;
 use SeoMaestro\Frontend\LinkModifier;
+use SeoMaestro\Frontend\ImageSeo;
 use SeoMaestro\Frontend\CategoryBase;
 use SeoMaestro\Frontend\LlmsTxtOutput;
 use SeoMaestro\Frontend\IndexNowKeyFile;
@@ -146,6 +147,9 @@ class Plugin {
 
         $category_base = new CategoryBase();
         $category_base->register_hooks();
+
+        $image_seo = new ImageSeo();
+        $image_seo->register_hooks();
 
         // LLM txt output (runs on frontend, not just admin).
         $llms_txt_output = new LlmsTxtOutput();

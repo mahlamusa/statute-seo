@@ -76,8 +76,8 @@ class ModuleRegistry {
                 'description'  => __( 'Advanced Image SEO to add alt text and title automatically.', 'seo-maestro' ),
                 'icon'         => 'picture',
                 'is_featured'  => false,
-                'has_settings' => false,
-                'settings_url' => '',
+                'has_settings' => true,
+                'settings_url' => 'admin.php?page=seo-maestro-settings#image-seo',
             ),
             'instant-indexing'  => array(
                 'title'        => __( 'Instant Indexing', 'seo-maestro' ),

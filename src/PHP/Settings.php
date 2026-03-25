@@ -83,6 +83,7 @@ class Settings {
             'general'          => self::get_general_schema(),
             'sitemap'          => self::get_sitemap_schema(),
             'llms_txt'         => self::get_llms_txt_schema(),
+            'image_seo'        => self::get_image_seo_schema(),
             'modules'          => array(
                 'label'       => __( 'Modules', 'seo-maestro' ),
                 'description' => __( 'Enabled Rank Math–style modules (array of slugs).', 'seo-maestro' ),
@@ -395,6 +396,43 @@ class Settings {
                     'type'    => 'multiselect',
                     'default' => array( 'post', 'page' ),
                     'options' => array(),
+                ),
+            ),
+        );
+    }
+
+    /**
+     * Image SEO group schema.
+     *
+     * Fields control automatic alt text and title attribute generation.
+     * Supported format variables: %title%, %filename%, %category%, %sitename%.
+     *
+     * @return array{label: string, description: string, fields: array}
+     */
+    private static function get_image_seo_schema() {
+        return array(
+            'label'       => __( 'Image SEO', 'seo-maestro' ),
+            'description' => __( 'Automatically add missing alt text and title attributes. Use %title%, %filename%, %category%, %sitename% as variables.', 'seo-maestro' ),
+            'fields'      => array(
+                'add_alt'      => array(
+                    'label'   => __( 'Add missing alt text', 'seo-maestro' ),
+                    'type'    => 'boolean',
+                    'default' => true,
+                ),
+                'alt_format'   => array(
+                    'label'   => __( 'Alt text format', 'seo-maestro' ),
+                    'type'    => 'string',
+                    'default' => '%title%',
+                ),
+                'add_title'    => array(
+                    'label'   => __( 'Add missing title attributes', 'seo-maestro' ),
+                    'type'    => 'boolean',
+                    'default' => false,
+                ),
+                'title_format' => array(
+                    'label'   => __( 'Title format', 'seo-maestro' ),
+                    'type'    => 'string',
+                    'default' => '%title%',
                 ),
             ),
         );
