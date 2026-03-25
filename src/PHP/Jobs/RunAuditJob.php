@@ -17,13 +17,27 @@ class RunAuditJob {
      */
     public static function execute( $post_id ): void {
         if ( ! get_post( $post_id ) ) {
-            Logger::log( 'audit', 'error', array( 'post_id' => $post_id, 'message' => 'Post not found' ) );
+            Logger::log(
+                'audit',
+                'error',
+                array(
+                    'post_id' => $post_id,
+                    'message' => 'Post not found',
+                )
+            );
             return;
         }
 
         $lock_key = 'seo_maestro_audit_lock_' . $post_id;
         if ( get_transient( $lock_key ) ) {
-            Logger::log( 'audit', 'skipped', array( 'post_id' => $post_id, 'message' => 'Audit already running' ) );
+            Logger::log(
+                'audit',
+                'skipped',
+                array(
+                    'post_id' => $post_id,
+                    'message' => 'Audit already running',
+                )
+            );
             return;
         }
         set_transient( $lock_key, 1, 120 );
@@ -33,7 +47,14 @@ class RunAuditJob {
         $audit = Plugin::get_instance()->get_audit_service()->run_quick_audit( $post_id );
         if ( ! empty( $audit['error'] ) ) {
             delete_transient( $lock_key );
-            Logger::log( 'audit', 'error', array( 'post_id' => $post_id, 'message' => $audit['error'] ) );
+            Logger::log(
+                'audit',
+                'error',
+                array(
+                    'post_id' => $post_id,
+                    'message' => $audit['error'],
+                )
+            );
             return;
         }
 
@@ -42,7 +63,14 @@ class RunAuditJob {
         if ( isset( $audit['score'] ) ) {
             update_post_meta( $post_id, '_seo_maestro_score', (int) $audit['score'] );
         }
-        Logger::log( 'audit', 'success', array( 'post_id' => $post_id, 'score' => isset( $audit['score'] ) ? $audit['score'] : null ) );
+        Logger::log(
+            'audit',
+            'success',
+            array(
+                'post_id' => $post_id,
+                'score'   => isset( $audit['score'] ) ? $audit['score'] : null,
+            )
+        );
         delete_transient( $lock_key );
 
         // Dispatch external audit if configured.
@@ -55,24 +83,39 @@ class RunAuditJob {
                 $callback_url
             );
             if ( ! empty( $result['error'] ) ) {
-                Logger::log( 'external_audit', 'fallback', array(
-                    'post_id' => $post_id,
-                    'service' => AuditServiceFactory::get_service_name(),
-                    'reason'  => $result['error'],
-                ) );
+                Logger::log(
+                    'external_audit',
+                    'fallback',
+                    array(
+                        'post_id' => $post_id,
+                        'service' => AuditServiceFactory::get_service_name(),
+                        'reason'  => $result['error'],
+                    )
+                );
             } else {
-                Logger::log( 'external_audit', 'dispatched', array(
-                    'post_id'  => $post_id,
-                    'service'  => AuditServiceFactory::get_service_name(),
-                    'audit_id' => isset( $result['audit_id'] ) ? $result['audit_id'] : '',
-                ) );
+                Logger::log(
+                    'external_audit',
+                    'dispatched',
+                    array(
+                        'post_id'  => $post_id,
+                        'service'  => AuditServiceFactory::get_service_name(),
+                        'audit_id' => isset( $result['audit_id'] ) ? $result['audit_id'] : '',
+                    )
+                );
             }
         }
 
         $webhook_url = apply_filters( 'seo_maestro_content_ai_webhook_url', 'http://localhost:5678/webhook/seo-audit' );
         if ( is_string( $webhook_url ) && '' !== $webhook_url ) {
             $callback_url = rest_url( 'seo-maestro/v1/posts/' . $post_id . '/ai-audit' );
-            Logger::log( 'audit_webhook', 'sent', array( 'post_id' => $post_id, 'webhook_url' => $webhook_url ) );
+            Logger::log(
+                'audit_webhook',
+                'sent',
+                array(
+                    'post_id'     => $post_id,
+                    'webhook_url' => $webhook_url,
+                )
+            );
             $url_to_audit = get_permalink( $post_id );
             wp_remote_post(
                 $webhook_url,
@@ -90,7 +133,14 @@ class RunAuditJob {
                 )
             );
         } else {
-            Logger::log( 'audit_webhook', 'skipped', array( 'post_id' => $post_id, 'reason' => 'No webhook URL configured' ) );
+            Logger::log(
+                'audit_webhook',
+                'skipped',
+                array(
+                    'post_id' => $post_id,
+                    'reason'  => 'No webhook URL configured',
+                )
+            );
         }
     }
 }

@@ -8,302 +8,302 @@ use SeoMaestro\Settings;
  */
 class SchemaOutput {
 
-	/**
-	 * Register WordPress hooks.
-	 *
-	 * @return void
-	 */
-	public function register_hooks() {
-		add_action( 'wp_head', array( $this, 'output_schema' ), 10 );
-	}
+    /**
+     * Register WordPress hooks.
+     *
+     * @return void
+     */
+    public function register_hooks() {
+        add_action( 'wp_head', array( $this, 'output_schema' ), 10 );
+    }
 
-	/**
-	 * Output JSON-LD structured data.
-	 *
-	 * @return void
-	 */
-	public function output_schema() {
-		$graph = $this->build_graph();
+    /**
+     * Output JSON-LD structured data.
+     *
+     * @return void
+     */
+    public function output_schema() {
+        $graph = $this->build_graph();
 
-		if ( empty( $graph ) ) {
-			return;
-		}
+        if ( empty( $graph ) ) {
+            return;
+        }
 
-		$schema = array(
-			'@context' => 'https://schema.org',
-			'@graph'   => $graph,
-		);
+        $schema = array(
+            '@context' => 'https://schema.org',
+            '@graph'   => $graph,
+        );
 
-		$json = wp_json_encode( $schema, JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT | JSON_HEX_TAG | JSON_HEX_AMP );
+        $json = wp_json_encode( $schema, JSON_UNESCAPED_SLASHES | JSON_PRETTY_PRINT | JSON_HEX_TAG | JSON_HEX_AMP );
 
-		if ( ! $json ) {
-			return;
-		}
+        if ( ! $json ) {
+            return;
+        }
 
-		echo "\n<!-- SEO Maestro: JSON-LD Schema -->\n";
-		printf(
-			'<script type="application/ld+json">%s</script>' . "\n",
-			$json
-		);
-	}
+        echo "\n<!-- SEO Maestro: JSON-LD Schema -->\n";
+        printf(
+            '<script type="application/ld+json">%s</script>' . "\n",
+            $json
+        );
+    }
 
-	/**
-	 * Build the @graph array of schema entities.
-	 *
-	 * @return array
-	 */
-	private function build_graph() {
-		$graph = array();
+    /**
+     * Build the @graph array of schema entities.
+     *
+     * @return array
+     */
+    private function build_graph() {
+        $graph = array();
 
-		// WebSite schema on all pages.
-		$graph[] = $this->get_website_schema();
+        // WebSite schema on all pages.
+        $graph[] = $this->get_website_schema();
 
-		// Organization or Person.
-		$entity = $this->get_publisher_schema();
-		if ( ! empty( $entity ) ) {
-			$graph[] = $entity;
-		}
+        // Organization or Person.
+        $entity = $this->get_publisher_schema();
+        if ( ! empty( $entity ) ) {
+            $graph[] = $entity;
+        }
 
-		if ( is_singular() ) {
-			$graph[] = $this->get_webpage_schema();
+        if ( is_singular() ) {
+            $graph[] = $this->get_webpage_schema();
 
-			$post = get_queried_object();
-			if ( $post instanceof \WP_Post && 'post' === $post->post_type ) {
-				$graph[] = $this->get_article_schema( $post );
-			}
-		}
+            $post = get_queried_object();
+            if ( $post instanceof \WP_Post && 'post' === $post->post_type ) {
+                $graph[] = $this->get_article_schema( $post );
+            }
+        }
 
-		// BreadcrumbList on all pages.
-		$breadcrumbs = $this->get_breadcrumb_schema();
-		if ( ! empty( $breadcrumbs ) ) {
-			$graph[] = $breadcrumbs;
-		}
+        // BreadcrumbList on all pages.
+        $breadcrumbs = $this->get_breadcrumb_schema();
+        if ( ! empty( $breadcrumbs ) ) {
+            $graph[] = $breadcrumbs;
+        }
 
-		return $graph;
-	}
+        return $graph;
+    }
 
-	/**
-	 * Get WebSite schema.
-	 *
-	 * @return array
-	 */
-	private function get_website_schema() {
-		$name = Settings::get( 'titles', 'website_name', '' );
-		if ( ! is_string( $name ) || '' === $name ) {
-			$name = get_bloginfo( 'name' );
-		}
+    /**
+     * Get WebSite schema.
+     *
+     * @return array
+     */
+    private function get_website_schema() {
+        $name = Settings::get( 'titles', 'website_name', '' );
+        if ( ! is_string( $name ) || '' === $name ) {
+            $name = get_bloginfo( 'name' );
+        }
 
-		return array(
-			'@type'           => 'WebSite',
-			'@id'             => home_url( '/#website' ),
-			'name'            => $name,
-			'url'             => home_url( '/' ),
-			'potentialAction' => array(
-				array(
-					'@type'       => 'SearchAction',
-					'target'      => array(
-						'@type'       => 'EntryPoint',
-						'urlTemplate' => home_url( '/?s={search_term_string}' ),
-					),
-					'query-input' => 'required name=search_term_string',
-				),
-			),
-		);
-	}
+        return array(
+            '@type'           => 'WebSite',
+            '@id'             => home_url( '/#website' ),
+            'name'            => $name,
+            'url'             => home_url( '/' ),
+            'potentialAction' => array(
+                array(
+                    '@type'       => 'SearchAction',
+                    'target'      => array(
+                        '@type'       => 'EntryPoint',
+                        'urlTemplate' => home_url( '/?s={search_term_string}' ),
+                    ),
+                    'query-input' => 'required name=search_term_string',
+                ),
+            ),
+        );
+    }
 
-	/**
-	 * Get Organization or Person schema based on settings.
-	 *
-	 * @return array
-	 */
-	private function get_publisher_schema() {
-		$type = Settings::get( 'titles', 'knowledgegraph_type', '' );
+    /**
+     * Get Organization or Person schema based on settings.
+     *
+     * @return array
+     */
+    private function get_publisher_schema() {
+        $type = Settings::get( 'titles', 'knowledgegraph_type', '' );
 
-		if ( ! is_string( $type ) || '' === $type ) {
-			return array();
-		}
+        if ( ! is_string( $type ) || '' === $type ) {
+            return array();
+        }
 
-		$name = Settings::get( 'titles', 'website_name', '' );
-		if ( ! is_string( $name ) || '' === $name ) {
-			$name = get_bloginfo( 'name' );
-		}
+        $name = Settings::get( 'titles', 'website_name', '' );
+        if ( ! is_string( $name ) || '' === $name ) {
+            $name = get_bloginfo( 'name' );
+        }
 
-		$schema = array(
-			'@type' => ucfirst( $type ),
-			'@id'   => home_url( '/#' . strtolower( $type ) ),
-			'name'  => $name,
-			'url'   => home_url( '/' ),
-		);
+        $schema = array(
+            '@type' => ucfirst( $type ),
+            '@id'   => home_url( '/#' . strtolower( $type ) ),
+            'name'  => $name,
+            'url'   => home_url( '/' ),
+        );
 
-		// Add site icon as logo for Organization.
-		if ( 'organization' === strtolower( $type ) ) {
-			$site_icon_id = get_option( 'site_icon' );
-			if ( $site_icon_id ) {
-				$icon_url = wp_get_attachment_url( $site_icon_id );
-				if ( $icon_url ) {
-					$schema['logo'] = array(
-						'@type' => 'ImageObject',
-						'url'   => $icon_url,
-					);
-				}
-			}
-		}
+        // Add site icon as logo for Organization.
+        if ( 'organization' === strtolower( $type ) ) {
+            $site_icon_id = get_option( 'site_icon' );
+            if ( $site_icon_id ) {
+                $icon_url = wp_get_attachment_url( $site_icon_id );
+                if ( $icon_url ) {
+                    $schema['logo'] = array(
+                        '@type' => 'ImageObject',
+                        'url'   => $icon_url,
+                    );
+                }
+            }
+        }
 
-		return $schema;
-	}
+        return $schema;
+    }
 
-	/**
-	 * Get WebPage schema for singular pages.
-	 *
-	 * @return array
-	 */
-	private function get_webpage_schema() {
-		$post_id = get_queried_object_id();
+    /**
+     * Get WebPage schema for singular pages.
+     *
+     * @return array
+     */
+    private function get_webpage_schema() {
+        $post_id = get_queried_object_id();
 
-		$name = get_post_meta( $post_id, '_seo_maestro_title', true );
-		if ( ! is_string( $name ) || '' === $name ) {
-			$name = get_the_title( $post_id );
-		}
+        $name = get_post_meta( $post_id, '_seo_maestro_title', true );
+        if ( ! is_string( $name ) || '' === $name ) {
+            $name = get_the_title( $post_id );
+        }
 
-		$description = get_post_meta( $post_id, '_seo_maestro_meta_description', true );
-		if ( ! is_string( $description ) || '' === $description ) {
-			$post = get_post( $post_id );
-			$description = $post ? wp_strip_all_tags( $post->post_excerpt ) : '';
-		}
+        $description = get_post_meta( $post_id, '_seo_maestro_meta_description', true );
+        if ( ! is_string( $description ) || '' === $description ) {
+            $post        = get_post( $post_id );
+            $description = $post ? wp_strip_all_tags( $post->post_excerpt ) : '';
+        }
 
-		$canonical = get_post_meta( $post_id, '_seo_maestro_canonical_url', true );
-		if ( ! is_string( $canonical ) || '' === $canonical ) {
-			$canonical = wp_get_canonical_url( $post_id );
-			if ( ! is_string( $canonical ) ) {
-				$canonical = get_permalink( $post_id );
-			}
-		}
+        $canonical = get_post_meta( $post_id, '_seo_maestro_canonical_url', true );
+        if ( ! is_string( $canonical ) || '' === $canonical ) {
+            $canonical = wp_get_canonical_url( $post_id );
+            if ( ! is_string( $canonical ) ) {
+                $canonical = get_permalink( $post_id );
+            }
+        }
 
-		return array(
-			'@type'         => 'WebPage',
-			'@id'           => $canonical . '#webpage',
-			'name'          => $name,
-			'description'   => $description,
-			'url'           => $canonical,
-			'datePublished' => get_the_date( 'c', $post_id ),
-			'dateModified'  => get_the_modified_date( 'c', $post_id ),
-			'isPartOf'      => array(
-				'@id' => home_url( '/#website' ),
-			),
-		);
-	}
+        return array(
+            '@type'         => 'WebPage',
+            '@id'           => $canonical . '#webpage',
+            'name'          => $name,
+            'description'   => $description,
+            'url'           => $canonical,
+            'datePublished' => get_the_date( 'c', $post_id ),
+            'dateModified'  => get_the_modified_date( 'c', $post_id ),
+            'isPartOf'      => array(
+                '@id' => home_url( '/#website' ),
+            ),
+        );
+    }
 
-	/**
-	 * Get Article/BlogPosting schema for single posts.
-	 *
-	 * @param \WP_Post $post Post object.
-	 * @return array
-	 */
-	private function get_article_schema( $post ) {
-		$headline = get_post_meta( $post->ID, '_seo_maestro_title', true );
-		if ( ! is_string( $headline ) || '' === $headline ) {
-			$headline = get_the_title( $post->ID );
-		}
+    /**
+     * Get Article/BlogPosting schema for single posts.
+     *
+     * @param \WP_Post $post Post object.
+     * @return array
+     */
+    private function get_article_schema( $post ) {
+        $headline = get_post_meta( $post->ID, '_seo_maestro_title', true );
+        if ( ! is_string( $headline ) || '' === $headline ) {
+            $headline = get_the_title( $post->ID );
+        }
 
-		$description = get_post_meta( $post->ID, '_seo_maestro_meta_description', true );
-		if ( ! is_string( $description ) || '' === $description ) {
-			$description = wp_strip_all_tags( $post->post_excerpt );
-		}
+        $description = get_post_meta( $post->ID, '_seo_maestro_meta_description', true );
+        if ( ! is_string( $description ) || '' === $description ) {
+            $description = wp_strip_all_tags( $post->post_excerpt );
+        }
 
-		$canonical = get_post_meta( $post->ID, '_seo_maestro_canonical_url', true );
-		if ( ! is_string( $canonical ) || '' === $canonical ) {
-			$canonical = wp_get_canonical_url( $post->ID );
-			if ( ! is_string( $canonical ) ) {
-				$canonical = get_permalink( $post->ID );
-			}
-		}
+        $canonical = get_post_meta( $post->ID, '_seo_maestro_canonical_url', true );
+        if ( ! is_string( $canonical ) || '' === $canonical ) {
+            $canonical = wp_get_canonical_url( $post->ID );
+            if ( ! is_string( $canonical ) ) {
+                $canonical = get_permalink( $post->ID );
+            }
+        }
 
-		$schema = array(
-			'@type'         => 'Article',
-			'@id'           => $canonical . '#article',
-			'headline'      => $headline,
-			'description'   => $description,
-			'datePublished' => get_the_date( 'c', $post->ID ),
-			'dateModified'  => get_the_modified_date( 'c', $post->ID ),
-			'isPartOf'      => array(
-				'@id' => $canonical . '#webpage',
-			),
-			'author'        => array(
-				'@type' => 'Person',
-				'name'  => get_the_author_meta( 'display_name', $post->post_author ),
-				'url'   => get_author_posts_url( $post->post_author ),
-			),
-		);
+        $schema = array(
+            '@type'         => 'Article',
+            '@id'           => $canonical . '#article',
+            'headline'      => $headline,
+            'description'   => $description,
+            'datePublished' => get_the_date( 'c', $post->ID ),
+            'dateModified'  => get_the_modified_date( 'c', $post->ID ),
+            'isPartOf'      => array(
+                '@id' => $canonical . '#webpage',
+            ),
+            'author'        => array(
+                '@type' => 'Person',
+                'name'  => get_the_author_meta( 'display_name', $post->post_author ),
+                'url'   => get_author_posts_url( $post->post_author ),
+            ),
+        );
 
-		// Image.
-		$thumbnail_id = get_post_thumbnail_id( $post->ID );
-		if ( $thumbnail_id ) {
-			$image_url = wp_get_attachment_url( $thumbnail_id );
-			if ( $image_url ) {
-				$image_schema = array(
-					'@type' => 'ImageObject',
-					'url'   => $image_url,
-				);
-				$meta = wp_get_attachment_metadata( $thumbnail_id );
-				if ( is_array( $meta ) && ! empty( $meta['width'] ) && ! empty( $meta['height'] ) ) {
-					$image_schema['width']  = $meta['width'];
-					$image_schema['height'] = $meta['height'];
-				}
-				$schema['image'] = $image_schema;
-			}
-		}
+        // Image.
+        $thumbnail_id = get_post_thumbnail_id( $post->ID );
+        if ( $thumbnail_id ) {
+            $image_url = wp_get_attachment_url( $thumbnail_id );
+            if ( $image_url ) {
+                $image_schema = array(
+                    '@type' => 'ImageObject',
+                    'url'   => $image_url,
+                );
+                $meta         = wp_get_attachment_metadata( $thumbnail_id );
+                if ( is_array( $meta ) && ! empty( $meta['width'] ) && ! empty( $meta['height'] ) ) {
+                    $image_schema['width']  = $meta['width'];
+                    $image_schema['height'] = $meta['height'];
+                }
+                $schema['image'] = $image_schema;
+            }
+        }
 
-		// Publisher.
-		$kg_type = Settings::get( 'titles', 'knowledgegraph_type', '' );
-		if ( is_string( $kg_type ) && '' !== $kg_type ) {
-			$schema['publisher'] = array(
-				'@id' => home_url( '/#' . strtolower( $kg_type ) ),
-			);
-		}
+        // Publisher.
+        $kg_type = Settings::get( 'titles', 'knowledgegraph_type', '' );
+        if ( is_string( $kg_type ) && '' !== $kg_type ) {
+            $schema['publisher'] = array(
+                '@id' => home_url( '/#' . strtolower( $kg_type ) ),
+            );
+        }
 
-		return $schema;
-	}
+        return $schema;
+    }
 
-	/**
-	 * Get BreadcrumbList schema. Delegates trail building to Breadcrumbs class.
-	 *
-	 * @return array
-	 */
-	private function get_breadcrumb_schema() {
-		$items = Breadcrumbs::build_items();
+    /**
+     * Get BreadcrumbList schema. Delegates trail building to Breadcrumbs class.
+     *
+     * @return array
+     */
+    private function get_breadcrumb_schema() {
+        $items = Breadcrumbs::build_items();
 
-		if ( count( $items ) < 2 ) {
-			return array();
-		}
+        if ( count( $items ) < 2 ) {
+            return array();
+        }
 
-		$list_items = array();
-		foreach ( $items as $position => $item ) {
-			$list_items[] = array(
-				'@type'    => 'ListItem',
-				'position' => $position + 1,
-				'name'     => $item['name'],
-				'item'     => $item['url'],
-			);
-		}
+        $list_items = array();
+        foreach ( $items as $position => $item ) {
+            $list_items[] = array(
+                '@type'    => 'ListItem',
+                'position' => $position + 1,
+                'name'     => $item['name'],
+                'item'     => $item['url'],
+            );
+        }
 
-		return array(
-			'@type'           => 'BreadcrumbList',
-			'@id'             => $this->get_current_url() . '#breadcrumb',
-			'itemListElement' => $list_items,
-		);
-	}
+        return array(
+            '@type'           => 'BreadcrumbList',
+            '@id'             => $this->get_current_url() . '#breadcrumb',
+            'itemListElement' => $list_items,
+        );
+    }
 
-	/**
-	 * Get the current page URL.
-	 *
-	 * @return string
-	 */
-	private function get_current_url() {
-		if ( is_singular() ) {
-			return get_permalink( get_queried_object_id() );
-		}
+    /**
+     * Get the current page URL.
+     *
+     * @return string
+     */
+    private function get_current_url() {
+        if ( is_singular() ) {
+            return get_permalink( get_queried_object_id() );
+        }
 
-		global $wp;
-		return home_url( $wp->request ? trailingslashit( $wp->request ) : '/' );
-	}
+        global $wp;
+        return home_url( $wp->request ? trailingslashit( $wp->request ) : '/' );
+    }
 }

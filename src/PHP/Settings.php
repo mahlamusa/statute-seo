@@ -18,7 +18,7 @@ class Settings {
      */
     public static function get_schema() {
         return array(
-            'api'              => array(
+            'api'          => array(
                 'label'       => __( 'API Keys', 'seo-maestro' ),
                 'description' => __( 'Configure API keys for AI and external audit services.', 'seo-maestro' ),
                 'fields'      => array(
@@ -57,7 +57,7 @@ class Settings {
                     ),
                 ),
             ),
-            'optimization'     => array(
+            'optimization' => array(
                 'label'       => __( 'Optimization', 'seo-maestro' ),
                 'description' => __( 'Control how and where optimizations are applied.', 'seo-maestro' ),
                 'fields'      => array(
@@ -79,12 +79,12 @@ class Settings {
                     ),
                 ),
             ),
-            'titles'           => self::get_titles_schema(),
-            'general'          => self::get_general_schema(),
-            'sitemap'          => self::get_sitemap_schema(),
-            'llms_txt'         => self::get_llms_txt_schema(),
-            'image_seo'        => self::get_image_seo_schema(),
-            'modules'          => array(
+            'titles'       => self::get_titles_schema(),
+            'general'      => self::get_general_schema(),
+            'sitemap'      => self::get_sitemap_schema(),
+            'llms_txt'     => self::get_llms_txt_schema(),
+            'image_seo'    => self::get_image_seo_schema(),
+            'modules'      => array(
                 'label'       => __( 'Modules', 'seo-maestro' ),
                 'description' => __( 'Enabled Rank Math–style modules (array of slugs).', 'seo-maestro' ),
                 'fields'      => array(
@@ -381,12 +381,12 @@ class Settings {
         return array(
             'label'  => __( 'Instant Indexing', 'seo-maestro' ),
             'fields' => array(
-                'enabled'              => array(
+                'enabled'                => array(
                     'label'   => __( 'Enable Instant Indexing', 'seo-maestro' ),
                     'type'    => 'boolean',
                     'default' => true,
                 ),
-                'api_key'              => array(
+                'api_key'                => array(
                     'label'   => 'API key',
                     'type'    => 'password',
                     'default' => '',
@@ -412,7 +412,7 @@ class Settings {
     private static function get_image_seo_schema() {
         return array(
             'label'       => __( 'Image SEO', 'seo-maestro' ),
-            'description' => __( 'Automatically add missing alt text and title attributes. Use %title%, %filename%, %category%, %sitename% as variables.', 'seo-maestro' ),
+            'description' => __( 'Automatically add missing alt text and title attributes. Use %title%, %1$filename%, %2$category%, %3$sitename% as variables.', 'seo-maestro' ),
             'fields'      => array(
                 'add_alt'      => array(
                     'label'   => __( 'Add missing alt text', 'seo-maestro' ),
@@ -448,23 +448,23 @@ class Settings {
             'label'       => __( 'LLM txt', 'seo-maestro' ),
             'description' => __( 'Configure llms.txt and llms-full.txt output for AI discoverability.', 'seo-maestro' ),
             'fields'      => array(
-                'enabled'            => array(
+                'enabled'             => array(
                     'label'   => __( 'Enable llms.txt', 'seo-maestro' ),
                     'type'    => 'boolean',
                     'default' => true,
                 ),
-                'post_types'         => array(
+                'post_types'          => array(
                     'label'   => __( 'Post types', 'seo-maestro' ),
                     'type'    => 'multiselect',
                     'default' => array( 'post', 'page' ),
                     'options' => array(),
                 ),
-                'max_posts_per_type' => array(
+                'max_posts_per_type'  => array(
                     'label'   => __( 'Max posts per type', 'seo-maestro' ),
                     'type'    => 'integer',
                     'default' => 20,
                 ),
-                'include_full_txt'   => array(
+                'include_full_txt'    => array(
                     'label'   => __( 'Enable llms-full.txt', 'seo-maestro' ),
                     'type'    => 'boolean',
                     'default' => true,
@@ -474,12 +474,12 @@ class Settings {
                     'type'    => 'integer',
                     'default' => 2000,
                 ),
-                'custom_about'       => array(
+                'custom_about'        => array(
                     'label'   => __( 'Custom about text', 'seo-maestro' ),
                     'type'    => 'string',
                     'default' => '',
                 ),
-                'excluded_posts'     => array(
+                'excluded_posts'      => array(
                     'label'   => __( 'Excluded post IDs', 'seo-maestro' ),
                     'type'    => 'string',
                     'default' => '',

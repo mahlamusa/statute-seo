@@ -146,6 +146,15 @@ class ContentController {
         );
         register_rest_route(
             'seo-maestro/v1',
+            '/posts/(?P<id>\d+)/links',
+            array(
+                'methods'             => WP_REST_Server::READABLE,
+                'callback'            => array( $this, 'get_post_links' ),
+                'permission_callback' => array( $this, 'check_permission' ),
+            )
+        );
+        register_rest_route(
+            'seo-maestro/v1',
             '/posts/bulk-optimize',
             array(
                 'methods'             => WP_REST_Server::CREATABLE,
@@ -222,7 +231,7 @@ class ContentController {
     public function get_posts( WP_REST_Request $request ) {
         $page = max( 1, (int) $request->get_param( 'page' ) );
 
-        $query_args = $this->build_query_args( $request );
+        $query_args                   = $this->build_query_args( $request );
         $query_args['posts_per_page'] = 50;
         $query_args['paged']          = $page;
 
@@ -256,6 +265,65 @@ class ContentController {
             return new WP_REST_Response( array( 'error' => 'Post not found' ), 404 );
         }
         return new WP_REST_Response( $this->format_post( $post ), 200 );
+    }
+
+    /**
+     * Get detailed link counts and lists for a post.
+     *
+     * @param WP_REST_Request $request Request with id param.
+     * @return WP_REST_Response
+     */
+    public function get_post_links( WP_REST_Request $request ) {
+        $post_id = (int) $request->get_param( 'id' );
+        $post    = get_post( $post_id );
+        if ( ! $post ) {
+            return new WP_REST_Response( array( 'error' => 'Post not found' ), 404 );
+        }
+
+        if ( ! \SeoMaestro\Services\ModuleRegistry::is_enabled( 'link-counter' ) ) {
+            return new WP_REST_Response(
+                array(
+                    'internal' => array(
+                        'count' => 0,
+                        'urls'  => array(),
+                    ),
+                    'external' => array(
+                        'count' => 0,
+                        'urls'  => array(),
+                    ),
+                    'total'    => 0,
+                ),
+                200
+            );
+        }
+
+        $link_data = \SeoMaestro\Services\LinkExtractor::extract( $post->post_content );
+
+        $internal_urls = array();
+        $external_urls = array();
+
+        foreach ( $link_data['links'] as $link ) {
+            if ( 'internal' === $link['type'] ) {
+                $internal_urls[] = $link;
+            } elseif ( 'external' === $link['type'] ) {
+                $external_urls[] = $link;
+            }
+        }
+
+        return new WP_REST_Response(
+            array(
+                'internal' => array(
+                    'count' => $link_data['internal_count'],
+                    'urls'  => $internal_urls,
+                ),
+                'external' => array(
+                    'count' => $link_data['external_count'],
+                    'urls'  => $external_urls,
+                ),
+                'total'    => $link_data['internal_count'] + $link_data['external_count'],
+            ),
+            200
+        );
     }
 
     /**
@@ -315,8 +383,8 @@ class ContentController {
             'title_readability'   => array(),
             'content_readability' => array(),
         );
-        $findings = array();
-        $score    = (int) get_post_meta( $post_id, '_seo_maestro_score', true );
+        $findings   = array();
+        $score      = (int) get_post_meta( $post_id, '_seo_maestro_score', true );
 
         if ( is_array( $audit_data ) ) {
             if ( ! empty( $audit_data['criteria'] ) && is_array( $audit_data['criteria'] ) ) {
@@ -329,13 +397,13 @@ class ContentController {
 
         return new WP_REST_Response(
             array(
-                'score'       => $score > 0 ? $score : 0,
-                'criteria'    => $criteria,
-                'findings'    => $findings,
-                'lastAudit'   => get_post_meta( $post_id, '_seo_maestro_last_audit', true ),
-                'seoTitle'    => get_post_meta( $post_id, '_seo_maestro_title', true ),
-                'metaDesc'    => get_post_meta( $post_id, '_seo_maestro_meta_description', true ),
-                'keywords'    => get_post_meta( $post_id, '_seo_maestro_focus_keywords', true ),
+                'score'     => $score > 0 ? $score : 0,
+                'criteria'  => $criteria,
+                'findings'  => $findings,
+                'lastAudit' => get_post_meta( $post_id, '_seo_maestro_last_audit', true ),
+                'seoTitle'  => get_post_meta( $post_id, '_seo_maestro_title', true ),
+                'metaDesc'  => get_post_meta( $post_id, '_seo_maestro_meta_description', true ),
+                'keywords'  => get_post_meta( $post_id, '_seo_maestro_focus_keywords', true ),
             ),
             200
         );
@@ -352,7 +420,14 @@ class ContentController {
         $async   = (bool) $request->get_param( 'async' );
 
         if ( ! get_post( $post_id ) ) {
-            Logger::log( 'audit_request', 'error', array( 'post_id' => $post_id, 'message' => 'Post not found' ) );
+            Logger::log(
+                'audit_request',
+                'error',
+                array(
+                    'post_id' => $post_id,
+                    'message' => 'Post not found',
+                )
+            );
             return new WP_REST_Response( array( 'error' => 'Post not found' ), 404 );
         }
 
@@ -407,18 +482,39 @@ class ContentController {
     public function receive_ai_audit( WP_REST_Request $request ) {
         $post_id = (int) $request->get_param( 'id' );
         if ( ! get_post( $post_id ) ) {
-            Logger::log( 'audit_ai_callback', 'error', array( 'post_id' => $post_id, 'message' => 'Post not found' ) );
+            Logger::log(
+                'audit_ai_callback',
+                'error',
+                array(
+                    'post_id' => $post_id,
+                    'message' => 'Post not found',
+                )
+            );
             return new WP_REST_Response( array( 'error' => 'Post not found' ), 404 );
         }
 
         $body = $request->get_body();
         if ( $body === '' ) {
-            Logger::log( 'audit_ai_callback', 'error', array( 'post_id' => $post_id, 'message' => 'Empty body' ) );
+            Logger::log(
+                'audit_ai_callback',
+                'error',
+                array(
+                    'post_id' => $post_id,
+                    'message' => 'Empty body',
+                )
+            );
             return new WP_REST_Response( array( 'error' => 'Empty body' ), 400 );
         }
         $payload = json_decode( $body, true );
         if ( ! is_array( $payload ) ) {
-            Logger::log( 'audit_ai_callback', 'error', array( 'post_id' => $post_id, 'message' => 'Invalid JSON' ) );
+            Logger::log(
+                'audit_ai_callback',
+                'error',
+                array(
+                    'post_id' => $post_id,
+                    'message' => 'Invalid JSON',
+                )
+            );
             return new WP_REST_Response( array( 'error' => 'Invalid JSON' ), 400 );
         }
 
@@ -426,20 +522,27 @@ class ContentController {
 
         $ai_criteria = AiAuditMapper::map_webhook_to_criteria( $payload );
         if ( empty( $ai_criteria ) ) {
-            Logger::log( 'audit_ai_callback', 'error', array( 'post_id' => $post_id, 'message' => 'No seo_checklist in payload' ) );
+            Logger::log(
+                'audit_ai_callback',
+                'error',
+                array(
+                    'post_id' => $post_id,
+                    'message' => 'No seo_checklist in payload',
+                )
+            );
             return new WP_REST_Response( array( 'error' => 'No seo_checklist in technical_audit or content_audit' ), 400 );
         }
 
-        $raw_audit    = get_post_meta( $post_id, '_seo_maestro_audit_data', true );
-        $audit_data   = is_string( $raw_audit ) ? json_decode( $raw_audit, true ) : null;
-        $existing     = is_array( $audit_data ) && ! empty( $audit_data['criteria'] ) ? $audit_data['criteria'] : array();
-        $base_sections = array(
-            'basic_seo'          => array(),
-            'additional'         => array(),
-            'title_readability'  => array(),
+        $raw_audit       = get_post_meta( $post_id, '_seo_maestro_audit_data', true );
+        $audit_data      = is_string( $raw_audit ) ? json_decode( $raw_audit, true ) : null;
+        $existing        = is_array( $audit_data ) && ! empty( $audit_data['criteria'] ) ? $audit_data['criteria'] : array();
+        $base_sections   = array(
+            'basic_seo'           => array(),
+            'additional'          => array(),
+            'title_readability'   => array(),
             'content_readability' => array(),
         );
-        $existing = array_merge( $base_sections, $existing );
+        $existing        = array_merge( $base_sections, $existing );
         $merged_criteria = AiAuditMapper::merge_criteria( $existing, $ai_criteria );
 
         $ai_score = AiAuditMapper::get_score_from_payload( $payload );
@@ -453,9 +556,9 @@ class ContentController {
                     if ( isset( $c['status'] ) && $c['status'] === 'info' ) {
                         continue;
                     }
-                    $total++;
+                    ++$total;
                     if ( isset( $c['status'] ) && $c['status'] === 'pass' ) {
-                        $passed++;
+                        ++$passed;
                     }
                 }
             }
@@ -463,7 +566,7 @@ class ContentController {
             $score = max( 0, min( 100, $score ) );
         }
 
-        $audit = is_array( $audit_data ) ? $audit_data : array();
+        $audit             = is_array( $audit_data ) ? $audit_data : array();
         $audit['score']    = $score;
         $audit['criteria'] = $merged_criteria;
         $audit['date']     = current_time( 'mysql' );
@@ -488,9 +591,22 @@ class ContentController {
         update_post_meta( $post_id, '_seo_maestro_score', (int) $score );
         update_post_meta( $post_id, '_seo_maestro_last_audit', current_time( 'mysql' ) );
 
-        Logger::log( 'audit_ai_callback', 'success', array( 'post_id' => $post_id, 'score' => $score ) );
+        Logger::log(
+            'audit_ai_callback',
+            'success',
+            array(
+                'post_id' => $post_id,
+                'score'   => $score,
+            )
+        );
 
-        return new WP_REST_Response( array( 'success' => true, 'score' => $score ), 200 );
+        return new WP_REST_Response(
+            array(
+                'success' => true,
+                'score'   => $score,
+            ),
+            200
+        );
     }
 
     /**
@@ -582,7 +698,13 @@ class ContentController {
 
         delete_transient( 'seo_maestro_pre_optimize_' . $post_id );
 
-        return new WP_REST_Response( array( 'success' => true, 'message' => 'Optimization reverted' ), 200 );
+        return new WP_REST_Response(
+            array(
+                'success' => true,
+                'message' => 'Optimization reverted',
+            ),
+            200
+        );
     }
 
     /**
@@ -637,10 +759,10 @@ class ContentController {
                 try {
                     OptimizeContentJob::execute( $id );
                     $current['post_statuses'][ $id ] = 'completed';
-                    $current['completed']++;
+                    ++$current['completed'];
                 } catch ( \Exception $e ) {
                     $current['post_statuses'][ $id ] = 'failed';
-                    $current['failed']++;
+                    ++$current['failed'];
                 }
                 set_transient( 'seo_maestro_bulk_' . $user_id, $current, HOUR_IN_SECONDS );
             }
@@ -682,7 +804,7 @@ class ContentController {
                 $last_opt = get_post_meta( $id, '_seo_maestro_last_optimization', true );
                 if ( $last_opt && $last_opt > $started ) {
                     $bulk_data['post_statuses'][ $id ] = 'completed';
-                    $completed++;
+                    ++$completed;
                 }
             }
             $bulk_data['completed'] = $completed;
@@ -720,7 +842,13 @@ class ContentController {
         $bulk_data['cancelled'] = true;
         set_transient( 'seo_maestro_bulk_' . $user_id, $bulk_data, HOUR_IN_SECONDS );
 
-        return new WP_REST_Response( array( 'success' => true, 'message' => 'Bulk operation cancelled' ), 200 );
+        return new WP_REST_Response(
+            array(
+                'success' => true,
+                'message' => 'Bulk operation cancelled',
+            ),
+            200
+        );
     }
 
     /**
@@ -738,11 +866,11 @@ class ContentController {
         $rows  = array();
 
         foreach ( $query->posts as $post ) {
-            $score     = (int) get_post_meta( $post->ID, '_seo_maestro_score', true );
-            $seo_title = get_post_meta( $post->ID, '_seo_maestro_title', true );
-            $meta_desc = get_post_meta( $post->ID, '_seo_maestro_meta_description', true );
-            $keywords  = get_post_meta( $post->ID, '_seo_maestro_focus_keywords', true );
-            $optimized = (bool) $seo_title;
+            $score      = (int) get_post_meta( $post->ID, '_seo_maestro_score', true );
+            $seo_title  = get_post_meta( $post->ID, '_seo_maestro_title', true );
+            $meta_desc  = get_post_meta( $post->ID, '_seo_maestro_meta_description', true );
+            $keywords   = get_post_meta( $post->ID, '_seo_maestro_focus_keywords', true );
+            $optimized  = (bool) $seo_title;
             $last_audit = get_post_meta( $post->ID, '_seo_maestro_last_audit', true );
 
             $rows[] = array(
@@ -803,7 +931,7 @@ class ContentController {
                 'compare' => '>=',
                 'type'    => 'NUMERIC',
             );
-            $has_meta = true;
+            $has_meta     = true;
         }
         if ( $score_max >= 0 ) {
             $meta_query[] = array(
@@ -812,7 +940,7 @@ class ContentController {
                 'compare' => '<=',
                 'type'    => 'NUMERIC',
             );
-            $has_meta = true;
+            $has_meta     = true;
         }
 
         // Optimization status filtering via meta_query.
@@ -823,13 +951,13 @@ class ContentController {
                 'compare' => '!=',
                 'value'   => '',
             );
-            $has_meta = true;
+            $has_meta     = true;
         } elseif ( 'not_optimized' === $opt_status ) {
             $meta_query[] = array(
                 'key'     => '_seo_maestro_title',
                 'compare' => 'NOT EXISTS',
             );
-            $has_meta = true;
+            $has_meta     = true;
         }
 
         if ( $has_meta ) {
@@ -878,6 +1006,10 @@ class ContentController {
             'seoTitle'  => get_post_meta( $post->ID, '_seo_maestro_title', true ) ?: '',
             'metaDesc'  => get_post_meta( $post->ID, '_seo_maestro_meta_description', true ) ?: '',
             'keywords'  => get_post_meta( $post->ID, '_seo_maestro_focus_keywords', true ) ?: '',
+            'link_data' => array(
+                'internal' => (int) get_post_meta( $post->ID, '_seo_maestro_internal_links', true ),
+                'external' => (int) get_post_meta( $post->ID, '_seo_maestro_external_links', true ),
+            ),
         );
     }
 

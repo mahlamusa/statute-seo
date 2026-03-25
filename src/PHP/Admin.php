@@ -12,32 +12,32 @@ class Admin {
      * @var array<string, array{mount_id: string, handle: string, file: string}>
      */
     private $page_apps = array(
-        'seo-maestro'              => array(
+        'seo-maestro'                  => array(
             'mount_id' => 'seo-maestro-dashboard',
             'handle'   => 'seo-maestro-dashboard',
             'file'     => 'dashboard.min.js',
         ),
-        'seo-maestro-onboarding'   => array(
+        'seo-maestro-onboarding'       => array(
             'mount_id' => 'seo-maestro-onboarding',
             'handle'   => 'seo-maestro-onboarding',
             'file'     => 'onboarding.min.js',
         ),
-        'seo-maestro-status-tools' => array(
+        'seo-maestro-status-tools'     => array(
             'mount_id' => 'seo-maestro-status-tools',
             'handle'   => 'seo-maestro-status-tools',
             'file'     => 'status-tools.min.js',
         ),
-        'seo-maestro-role-manager' => array(
+        'seo-maestro-role-manager'     => array(
             'mount_id' => 'seo-maestro-role-manager',
             'handle'   => 'seo-maestro-role-manager',
             'file'     => 'role-manager.min.js',
         ),
-        'seo-maestro-settings'          => array(
+        'seo-maestro-settings'         => array(
             'mount_id' => 'seo-maestro-settings',
             'handle'   => 'seo-maestro-settings',
             'file'     => 'settings.min.js',
         ),
-        'seo-maestro-instant-indexing'  => array(
+        'seo-maestro-instant-indexing' => array(
             'mount_id' => 'seo-maestro-instant-indexing',
             'handle'   => 'seo-maestro-instant-indexing',
             'file'     => 'instant-indexing.min.js',
@@ -191,11 +191,11 @@ class Admin {
         }
 
         $config_data = array(
-            'nonce'    => wp_create_nonce( 'wp_rest' ),
-            'restUrl'  => rest_url( 'seo-maestro/v1/' ),
-            'homeUrl'  => home_url(),
-            'ajaxUrl'  => admin_url( 'admin-ajax.php' ),
-            'adminUrl' => admin_url(),
+            'nonce'      => wp_create_nonce( 'wp_rest' ),
+            'restUrl'    => rest_url( 'seo-maestro/v1/' ),
+            'homeUrl'    => home_url(),
+            'ajaxUrl'    => admin_url( 'admin-ajax.php' ),
+            'adminUrl'   => admin_url(),
             'version'    => SEO_MAESTRO_VERSION,
             'settings'   => \SeoMaestro\Settings::get_all(),
             'pluginsUrl' => plugins_url() . '/',

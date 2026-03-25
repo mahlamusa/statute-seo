@@ -20,13 +20,27 @@ class SiteAuditBatchJob {
         $offset     = (int) $offset;
         $batch_size = (int) $batch_size;
 
-        Logger::log( 'site_audit_batch', 'start', array( 'offset' => $offset, 'batch_size' => $batch_size ) );
+        Logger::log(
+            'site_audit_batch',
+            'start',
+            array(
+                'offset'     => $offset,
+                'batch_size' => $batch_size,
+            )
+        );
 
         try {
             $service = new SiteAuditService();
             $service->process_batch( $offset, $batch_size );
         } catch ( \Throwable $e ) {
-            Logger::log( 'site_audit_batch', 'error', array( 'offset' => $offset, 'message' => $e->getMessage() ) );
+            Logger::log(
+                'site_audit_batch',
+                'error',
+                array(
+                    'offset'  => $offset,
+                    'message' => $e->getMessage(),
+                )
+            );
         }
     }
 }

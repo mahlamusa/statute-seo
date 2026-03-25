@@ -28,6 +28,7 @@ use SeoMaestro\Frontend\RobotsOutput;
 use SeoMaestro\Frontend\RssOutput;
 use SeoMaestro\Frontend\Breadcrumbs;
 use SeoMaestro\Frontend\LinkModifier;
+use SeoMaestro\Frontend\LinkCounter;
 use SeoMaestro\Frontend\ImageSeo;
 use SeoMaestro\Frontend\CategoryBase;
 use SeoMaestro\Frontend\LlmsTxtOutput;
@@ -151,6 +152,9 @@ class Plugin {
         $image_seo = new ImageSeo();
         $image_seo->register_hooks();
 
+        $link_counter = new LinkCounter();
+        $link_counter->register_hooks();
+
         // LLM txt output (runs on frontend, not just admin).
         $llms_txt_output = new LlmsTxtOutput();
         $llms_txt_output->register_hooks();
@@ -269,10 +273,10 @@ class Plugin {
      * Run at shutdown: queue pending audits and optimizations so save response is already sent.
      */
     public static function flush_pending_post_actions(): void {
-        $audit_ids = array_unique( array_map( 'intval', self::$pending_audit_post_ids ) );
+        $audit_ids                    = array_unique( array_map( 'intval', self::$pending_audit_post_ids ) );
         self::$pending_audit_post_ids = array();
-        $audit_queued_key = 'seo_maestro_audit_queued_';
-        $audit_queued_ttl = 30;
+        $audit_queued_key             = 'seo_maestro_audit_queued_';
+        $audit_queued_ttl             = 30;
         foreach ( $audit_ids as $post_id ) {
             if ( ! $post_id ) {
                 continue;
@@ -289,11 +293,18 @@ class Plugin {
                 set_transient( $audit_queued_key . $post_id, 1, $audit_queued_ttl );
                 Logger::log( 'audit_request', 'save_post', array( 'post_id' => $post_id ) );
             } catch ( \Throwable $e ) {
-                Logger::log( 'audit_request', 'error', array( 'post_id' => $post_id, 'message' => $e->getMessage() ) );
+                Logger::log(
+                    'audit_request',
+                    'error',
+                    array(
+                        'post_id' => $post_id,
+                        'message' => $e->getMessage(),
+                    )
+                );
             }
         }
 
-        $optimize_ids = array_unique( array_map( 'intval', self::$pending_optimize_post_ids ) );
+        $optimize_ids                    = array_unique( array_map( 'intval', self::$pending_optimize_post_ids ) );
         self::$pending_optimize_post_ids = array();
         foreach ( $optimize_ids as $post_id ) {
             if ( ! $post_id ) {
@@ -306,7 +317,14 @@ class Plugin {
                     wp_schedule_single_event( time(), 'seo_maestro_optimize_post', array( $post_id ) );
                 }
             } catch ( \Throwable $e ) {
-                Logger::log( 'optimize', 'error', array( 'post_id' => $post_id, 'message' => $e->getMessage() ) );
+                Logger::log(
+                    'optimize',
+                    'error',
+                    array(
+                        'post_id' => $post_id,
+                        'message' => $e->getMessage(),
+                    )
+                );
             }
         }
     }

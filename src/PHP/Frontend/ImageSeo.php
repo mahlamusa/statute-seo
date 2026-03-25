@@ -10,281 +10,281 @@ use SeoMaestro\Settings;
  */
 class ImageSeo {
 
-	/**
-	 * Lazy-load attributes to check for image URLs (in priority order).
-	 */
-	private const LAZY_ATTRS = array(
-		'data-src',
-		'data-layzr',
-		'data-ct-lazy',
-		'nitro-lazy-srcset',
-	);
+    /**
+     * Lazy-load attributes to check for image URLs (in priority order).
+     */
+    private const LAZY_ATTRS = array(
+        'data-src',
+        'data-layzr',
+        'data-ct-lazy',
+        'nitro-lazy-srcset',
+    );
 
-	/**
-	 * Placeholder format for temporarily replacing script/style blocks.
-	 */
-	private const BLOCK_PLACEHOLDER = '__SEO_MAESTRO_BLOCK_%d__';
+    /**
+     * Placeholder format for temporarily replacing script/style blocks.
+     */
+    private const BLOCK_PLACEHOLDER = '__SEO_MAESTRO_BLOCK_%d__';
 
-	/**
-	 * Cached settings for the current request.
-	 *
-	 * @var array|null
-	 */
-	private $settings;
+    /**
+     * Cached settings for the current request.
+     *
+     * @var array|null
+     */
+    private $settings;
 
-	/**
-	 * Cached post data for variable replacement.
-	 *
-	 * @var array<int, array{title: string, category: string}>
-	 */
-	private $post_data_cache = array();
+    /**
+     * Cached post data for variable replacement.
+     *
+     * @var array<int, array{title: string, category: string}>
+     */
+    private $post_data_cache = array();
 
-	/**
-	 * Register WordPress hooks.
-	 */
-	public function register_hooks(): void {
-		add_action( 'wp', array( $this, 'maybe_add_filters' ) );
-	}
+    /**
+     * Register WordPress hooks.
+     */
+    public function register_hooks(): void {
+        add_action( 'wp', array( $this, 'maybe_add_filters' ) );
+    }
 
-	/**
-	 * Add content filters when the module is enabled.
-	 */
-	public function maybe_add_filters(): void {
-		if ( ModuleRegistry::is_enabled( 'image-seo' ) ) {
-			$this->add_filters();
-		}
-	}
+    /**
+     * Add content filters when the module is enabled.
+     */
+    public function maybe_add_filters(): void {
+        if ( ModuleRegistry::is_enabled( 'image-seo' ) ) {
+            $this->add_filters();
+        }
+    }
 
-	/**
-	 * Register all content filters.
-	 */
-	private function add_filters(): void {
-		// Priority 11 runs after WordPress's autoembed (priority 10).
-		add_filter( 'the_content', array( $this, 'filter_content' ), 11 );
-		add_filter( 'post_thumbnail_html', array( $this, 'filter_thumbnail' ), 11, 2 );
+    /**
+     * Register all content filters.
+     */
+    private function add_filters(): void {
+        // Priority 11 runs after WordPress's autoembed (priority 10).
+        add_filter( 'the_content', array( $this, 'filter_content' ), 11 );
+        add_filter( 'post_thumbnail_html', array( $this, 'filter_thumbnail' ), 11, 2 );
 
-		if ( class_exists( 'WooCommerce' ) ) {
-			add_filter( 'woocommerce_single_product_image_thumbnail_html', array( $this, 'filter_woocommerce_image' ), 11 );
-		}
-	}
+        if ( class_exists( 'WooCommerce' ) ) {
+            add_filter( 'woocommerce_single_product_image_thumbnail_html', array( $this, 'filter_woocommerce_image' ), 11 );
+        }
+    }
 
-	/**
-	 * Process the_content filter.
-	 */
-	public function filter_content( string $content ): string {
-		$post_id = get_the_ID();
-		return $post_id ? $this->process_html( $content, (int) $post_id ) : $content;
-	}
+    /**
+     * Process the_content filter.
+     */
+    public function filter_content( string $content ): string {
+        $post_id = get_the_ID();
+        return $post_id ? $this->process_html( $content, (int) $post_id ) : $content;
+    }
 
-	/**
-	 * Process post_thumbnail_html filter.
-	 */
-	public function filter_thumbnail( string $html, int $post_id ): string {
-		return $post_id ? $this->add_missing_attributes( $html, $post_id ) : $html;
-	}
+    /**
+     * Process post_thumbnail_html filter.
+     */
+    public function filter_thumbnail( string $html, int $post_id ): string {
+        return $post_id ? $this->add_missing_attributes( $html, $post_id ) : $html;
+    }
 
-	/**
-	 * Process woocommerce_single_product_image_thumbnail_html filter.
-	 */
-	public function filter_woocommerce_image( string $html ): string {
-		$post_id = get_the_ID();
-		return $post_id ? $this->add_missing_attributes( $html, (int) $post_id ) : $html;
-	}
+    /**
+     * Process woocommerce_single_product_image_thumbnail_html filter.
+     */
+    public function filter_woocommerce_image( string $html ): string {
+        $post_id = get_the_ID();
+        return $post_id ? $this->add_missing_attributes( $html, (int) $post_id ) : $html;
+    }
 
-	/**
-	 * Process all <img> tags in HTML, excluding those inside script/style blocks.
-	 *
-	 * Uses placeholder replacement to safely skip script/style content,
-	 * then restores it unchanged after processing images.
-	 */
-	private function process_html( string $content, int $post_id ): string {
-		if ( '' === $content ) {
-			return $content;
-		}
+    /**
+     * Process all <img> tags in HTML, excluding those inside script/style blocks.
+     *
+     * Uses placeholder replacement to safely skip script/style content,
+     * then restores it unchanged after processing images.
+     */
+    private function process_html( string $content, int $post_id ): string {
+        if ( '' === $content ) {
+            return $content;
+        }
 
-		$blocks   = array();
-		$block_id = 0;
+        $blocks   = array();
+        $block_id = 0;
 
-		// Replace script/style blocks with placeholders to avoid processing images inside them.
-		$prepared = preg_replace_callback(
-			'/<(script|style)[^>]*>.*?<\/\1>/is',
-			function ( $matches ) use ( &$blocks, &$block_id ) {
-				$blocks[ $block_id ] = $matches[0];
-				return sprintf( self::BLOCK_PLACEHOLDER, $block_id++ );
-			},
-			$content
-		);
+        // Replace script/style blocks with placeholders to avoid processing images inside them.
+        $prepared = preg_replace_callback(
+            '/<(script|style)[^>]*>.*?<\/\1>/is',
+            function ( $matches ) use ( &$blocks, &$block_id ) {
+                $blocks[ $block_id ] = $matches[0];
+                return sprintf( self::BLOCK_PLACEHOLDER, $block_id++ );
+            },
+            $content
+        );
 
-		if ( null === $prepared ) {
-			return $content;
-		}
+        if ( null === $prepared ) {
+            return $content;
+        }
 
-		// Process images in the remaining content.
-		$processed = preg_replace_callback(
-			'/<img\s+([^>]*)\/?>/iU',
-			function ( $matches ) use ( $post_id ) {
-				return $this->add_missing_attributes( $matches[0], $post_id );
-			},
-			$prepared
-		);
+        // Process images in the remaining content.
+        $processed = preg_replace_callback(
+            '/<img\s+([^>]*)\/?>/iU',
+            function ( $matches ) use ( $post_id ) {
+                return $this->add_missing_attributes( $matches[0], $post_id );
+            },
+            $prepared
+        );
 
-		if ( null === $processed ) {
-			return $content;
-		}
+        if ( null === $processed ) {
+            return $content;
+        }
 
-		// Restore script/style blocks.
-		foreach ( $blocks as $id => $block ) {
-			$processed = str_replace( sprintf( self::BLOCK_PLACEHOLDER, $id ), $block, $processed );
-		}
+        // Restore script/style blocks.
+        foreach ( $blocks as $id => $block ) {
+            $processed = str_replace( sprintf( self::BLOCK_PLACEHOLDER, $id ), $block, $processed );
+        }
 
-		return $processed;
-	}
+        return $processed;
+    }
 
-	/**
-	 * Add missing alt and/or title attributes to a single <img> tag.
-	 *
-	 * Only adds attributes if completely missing. Empty attributes like alt=""
-	 * are preserved to respect intentional markup for decorative images.
-	 */
-	private function add_missing_attributes( string $html, int $post_id ): string {
-		$settings = $this->get_settings();
+    /**
+     * Add missing alt and/or title attributes to a single <img> tag.
+     *
+     * Only adds attributes if completely missing. Empty attributes like alt=""
+     * are preserved to respect intentional markup for decorative images.
+     */
+    private function add_missing_attributes( string $html, int $post_id ): string {
+        $settings = $this->get_settings();
 
-		if ( ! $settings['add_alt'] && ! $settings['add_title'] ) {
-			return $html;
-		}
+        if ( ! $settings['add_alt'] && ! $settings['add_title'] ) {
+            return $html;
+        }
 
-		$post_data = $this->get_post_data( $post_id );
-		$filename  = $this->extract_filename( $html );
+        $post_data = $this->get_post_data( $post_id );
+        $filename  = $this->extract_filename( $html );
 
-		if ( $settings['add_alt'] && ! $this->has_attribute( $html, 'alt' ) ) {
-			$value = $this->replace_variables( $settings['alt_format'], $post_data, $filename );
-			$html  = $this->inject_attribute( $html, 'alt', $value );
-		}
+        if ( $settings['add_alt'] && ! $this->has_attribute( $html, 'alt' ) ) {
+            $value = $this->replace_variables( $settings['alt_format'], $post_data, $filename );
+            $html  = $this->inject_attribute( $html, 'alt', $value );
+        }
 
-		if ( $settings['add_title'] && ! $this->has_attribute( $html, 'title' ) ) {
-			$value = $this->replace_variables( $settings['title_format'], $post_data, $filename );
-			$html  = $this->inject_attribute( $html, 'title', $value );
-		}
+        if ( $settings['add_title'] && ! $this->has_attribute( $html, 'title' ) ) {
+            $value = $this->replace_variables( $settings['title_format'], $post_data, $filename );
+            $html  = $this->inject_attribute( $html, 'title', $value );
+        }
 
-		return $html;
-	}
+        return $html;
+    }
 
-	/**
-	 * Check if an attribute exists on an <img> tag.
-	 */
-	private function has_attribute( string $html, string $attr ): bool {
-		return (bool) preg_match( '/\s' . preg_quote( $attr, '/' ) . '\s*=\s*["\'][^"\']*["\']/', $html );
-	}
+    /**
+     * Check if an attribute exists on an <img> tag.
+     */
+    private function has_attribute( string $html, string $attr ): bool {
+        return (bool) preg_match( '/\s' . preg_quote( $attr, '/' ) . '\s*=\s*["\'][^"\']*["\']/', $html );
+    }
 
-	/**
-	 * Inject an attribute into an <img> tag.
-	 */
-	private function inject_attribute( string $img_tag, string $attr_name, string $value ): string {
-		$escaped = esc_attr( $value );
-		return preg_replace(
-			'/(<img\s)/i',
-			'$1' . $attr_name . '="' . $escaped . '" ',
-			$img_tag,
-			1
-		) ?? $img_tag;
-	}
+    /**
+     * Inject an attribute into an <img> tag.
+     */
+    private function inject_attribute( string $img_tag, string $attr_name, string $value ): string {
+        $escaped = esc_attr( $value );
+        return preg_replace(
+            '/(<img\s)/i',
+            '$1' . $attr_name . '="' . $escaped . '" ',
+            $img_tag,
+            1
+        ) ?? $img_tag;
+    }
 
-	/**
-	 * Get cached settings for image SEO.
-	 */
-	private function get_settings(): array {
-		if ( null === $this->settings ) {
-			$this->settings = array(
-				'add_alt'      => (bool) Settings::get( 'image_seo', 'add_alt', true ),
-				'alt_format'   => (string) Settings::get( 'image_seo', 'alt_format', '%title%' ),
-				'add_title'    => (bool) Settings::get( 'image_seo', 'add_title', false ),
-				'title_format' => (string) Settings::get( 'image_seo', 'title_format', '%title%' ),
-			);
-		}
-		return $this->settings;
-	}
+    /**
+     * Get cached settings for image SEO.
+     */
+    private function get_settings(): array {
+        if ( null === $this->settings ) {
+            $this->settings = array(
+                'add_alt'      => (bool) Settings::get( 'image_seo', 'add_alt', true ),
+                'alt_format'   => (string) Settings::get( 'image_seo', 'alt_format', '%title%' ),
+                'add_title'    => (bool) Settings::get( 'image_seo', 'add_title', false ),
+                'title_format' => (string) Settings::get( 'image_seo', 'title_format', '%title%' ),
+            );
+        }
+        return $this->settings;
+    }
 
-	/**
-	 * Get cached post data for variable replacement.
-	 */
-	private function get_post_data( int $post_id ): array {
-		if ( ! isset( $this->post_data_cache[ $post_id ] ) ) {
-			$this->post_data_cache[ $post_id ] = array(
-				'title'    => get_the_title( $post_id ),
-				'category' => $this->get_first_category( $post_id ),
-				'sitename' => get_bloginfo( 'name' ),
-			);
-		}
-		return $this->post_data_cache[ $post_id ];
-	}
+    /**
+     * Get cached post data for variable replacement.
+     */
+    private function get_post_data( int $post_id ): array {
+        if ( ! isset( $this->post_data_cache[ $post_id ] ) ) {
+            $this->post_data_cache[ $post_id ] = array(
+                'title'    => get_the_title( $post_id ),
+                'category' => $this->get_first_category( $post_id ),
+                'sitename' => get_bloginfo( 'name' ),
+            );
+        }
+        return $this->post_data_cache[ $post_id ];
+    }
 
-	/**
-	 * Replace %variables% in format strings.
-	 */
-	private function replace_variables( string $format, array $post_data, string $filename ): string {
-		$replacements = array(
-			'%title%'    => $post_data['title'],
-			'%filename%' => $filename,
-			'%category%' => $post_data['category'],
-			'%sitename%' => $post_data['sitename'],
-		);
+    /**
+     * Replace %variables% in format strings.
+     */
+    private function replace_variables( string $format, array $post_data, string $filename ): string {
+        $replacements = array(
+            '%title%'    => $post_data['title'],
+            '%filename%' => $filename,
+            '%category%' => $post_data['category'],
+            '%sitename%' => $post_data['sitename'],
+        );
 
-		return str_replace( array_keys( $replacements ), array_values( $replacements ), $format );
-	}
+        return str_replace( array_keys( $replacements ), array_values( $replacements ), $format );
+    }
 
-	/**
-	 * Extract the image filename (without extension) from an <img> tag.
-	 *
-	 * Checks lazy-load attributes first, then falls back to src.
-	 */
-	private function extract_filename( string $img_tag ): string {
-		foreach ( self::LAZY_ATTRS as $attr ) {
-			if ( preg_match( '/' . preg_quote( $attr, '/' ) . '\s*=\s*["\']([^"\']+)["\']/', $img_tag, $m ) ) {
-				$url = $m[1];
-				// nitro-lazy-srcset may contain a srcset list; take the first URL.
-				if ( 'nitro-lazy-srcset' === $attr ) {
-					$parts = preg_split( '/[\s,]+/', trim( $url ) );
-					$url   = $parts[0] ?? '';
-				}
-				$name = $this->filename_from_url( $url );
-				if ( '' !== $name ) {
-					return $name;
-				}
-			}
-		}
+    /**
+     * Extract the image filename (without extension) from an <img> tag.
+     *
+     * Checks lazy-load attributes first, then falls back to src.
+     */
+    private function extract_filename( string $img_tag ): string {
+        foreach ( self::LAZY_ATTRS as $attr ) {
+            if ( preg_match( '/' . preg_quote( $attr, '/' ) . '\s*=\s*["\']([^"\']+)["\']/', $img_tag, $m ) ) {
+                $url = $m[1];
+                // nitro-lazy-srcset may contain a srcset list; take the first URL.
+                if ( 'nitro-lazy-srcset' === $attr ) {
+                    $parts = preg_split( '/[\s,]+/', trim( $url ) );
+                    $url   = $parts[0] ?? '';
+                }
+                $name = $this->filename_from_url( $url );
+                if ( '' !== $name ) {
+                    return $name;
+                }
+            }
+        }
 
-		// Fall back to src.
-		if ( preg_match( '/\bsrc\s*=\s*["\']([^"\']+)["\']/', $img_tag, $m ) ) {
-			return $this->filename_from_url( $m[1] );
-		}
+        // Fall back to src.
+        if ( preg_match( '/\bsrc\s*=\s*["\']([^"\']+)["\']/', $img_tag, $m ) ) {
+            return $this->filename_from_url( $m[1] );
+        }
 
-		return '';
-	}
+        return '';
+    }
 
-	/**
-	 * Extract filename without path or extension from a URL.
-	 *
-	 * Converts hyphens/underscores to spaces for readable alt text.
-	 */
-	private function filename_from_url( string $url ): string {
-		$path = wp_parse_url( $url, PHP_URL_PATH );
-		if ( ! $path ) {
-			$path = $url;
-		}
-		$basename = basename( $path );
-		$no_ext   = preg_replace( '/\.[^.]+$/', '', $basename );
-		$readable = str_replace( array( '-', '_' ), ' ', (string) $no_ext );
-		return trim( $readable );
-	}
+    /**
+     * Extract filename without path or extension from a URL.
+     *
+     * Converts hyphens/underscores to spaces for readable alt text.
+     */
+    private function filename_from_url( string $url ): string {
+        $path = wp_parse_url( $url, PHP_URL_PATH );
+        if ( ! $path ) {
+            $path = $url;
+        }
+        $basename = basename( $path );
+        $no_ext   = preg_replace( '/\.[^.]+$/', '', $basename );
+        $readable = str_replace( array( '-', '_' ), ' ', (string) $no_ext );
+        return trim( $readable );
+    }
 
-	/**
-	 * Get the name of the first category assigned to a post.
-	 */
-	private function get_first_category( int $post_id ): string {
-		$categories = get_the_category( $post_id );
-		if ( ! empty( $categories ) && isset( $categories[0]->name ) ) {
-			return $categories[0]->name;
-		}
-		return '';
-	}
+    /**
+     * Get the name of the first category assigned to a post.
+     */
+    private function get_first_category( int $post_id ): string {
+        $categories = get_the_category( $post_id );
+        if ( ! empty( $categories ) && isset( $categories[0]->name ) ) {
+            return $categories[0]->name;
+        }
+        return '';
+    }
 }

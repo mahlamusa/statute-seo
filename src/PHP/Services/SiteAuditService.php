@@ -23,7 +23,10 @@ class SiteAuditService {
     public function start_audit() {
         $current = $this->get_status();
         if ( $current['state'] === 'running' ) {
-            return array( 'success' => false, 'message' => __( 'An audit is already running.', 'seo-maestro' ) );
+            return array(
+                'success' => false,
+                'message' => __( 'An audit is already running.', 'seo-maestro' ),
+            );
         }
 
         $post_types = Settings::get( 'optimization', 'post_types', array( 'post', 'page' ) );
@@ -42,16 +45,19 @@ class SiteAuditService {
         );
 
         if ( $total === 0 ) {
-            return array( 'success' => false, 'message' => __( 'No published posts found.', 'seo-maestro' ) );
+            return array(
+                'success' => false,
+                'message' => __( 'No published posts found.', 'seo-maestro' ),
+            );
         }
 
         $status = array(
-            'state'       => 'running',
-            'total'       => $total,
-            'completed'   => 0,
-            'current'     => '',
-            'started_at'  => current_time( 'mysql' ),
-            'post_types'  => $post_types,
+            'state'      => 'running',
+            'total'      => $total,
+            'completed'  => 0,
+            'current'    => '',
+            'started_at' => current_time( 'mysql' ),
+            'post_types' => $post_types,
         );
         update_option( self::STATUS_OPTION, $status, false );
 
@@ -59,7 +65,10 @@ class SiteAuditService {
 
         $this->schedule_batch( 0 );
 
-        return array( 'success' => true, 'message' => sprintf( __( 'Audit started for %d posts.', 'seo-maestro' ), $total ) );
+        return array(
+            'success' => true,
+            'message' => sprintf( __( 'Audit started for %d posts.', 'seo-maestro' ), $total ),
+        );
     }
 
     /**
@@ -148,7 +157,10 @@ class SiteAuditService {
     public function cancel_audit() {
         $status = get_option( self::STATUS_OPTION, array() );
         if ( ! is_array( $status ) || ( $status['state'] ?? '' ) !== 'running' ) {
-            return array( 'success' => false, 'message' => __( 'No audit is running.', 'seo-maestro' ) );
+            return array(
+                'success' => false,
+                'message' => __( 'No audit is running.', 'seo-maestro' ),
+            );
         }
 
         $status['state'] = 'cancelled';
@@ -160,7 +172,10 @@ class SiteAuditService {
 
         Logger::log( 'site_audit', 'cancelled', array() );
 
-        return array( 'success' => true, 'message' => __( 'Audit cancelled.', 'seo-maestro' ) );
+        return array(
+            'success' => true,
+            'message' => __( 'Audit cancelled.', 'seo-maestro' ),
+        );
     }
 
     /**
@@ -222,7 +237,13 @@ class SiteAuditService {
 
         // Sitemap check.
         $sitemap_url  = home_url( '/sitemap_index.xml' );
-        $sitemap_resp = wp_remote_get( $sitemap_url, array( 'timeout' => 5, 'sslverify' => false ) );
+        $sitemap_resp = wp_remote_get(
+            $sitemap_url,
+            array(
+                'timeout'   => 5,
+                'sslverify' => false,
+            )
+        );
         $sitemap_code = wp_remote_retrieve_response_code( $sitemap_resp );
         if ( is_wp_error( $sitemap_resp ) || $sitemap_code === 404 || $sitemap_code === 0 ) {
             $issues['warning'][] = array(
@@ -257,9 +278,9 @@ class SiteAuditService {
                 $ids = array_map( 'intval', explode( ',', $row->post_ids ) );
                 foreach ( $ids as $id ) {
                     $dup_posts[] = array(
-                        'id'    => $id,
-                        'title' => get_the_title( $id ),
-                        'edit'  => get_edit_post_link( $id, 'raw' ),
+                        'id'     => $id,
+                        'title'  => get_the_title( $id ),
+                        'edit'   => get_edit_post_link( $id, 'raw' ),
                         'detail' => sprintf( __( 'Shares SEO title: "%s"', 'seo-maestro' ), $row->title ),
                     );
                 }
@@ -345,7 +366,7 @@ class SiteAuditService {
                 ...$post_types
             )
         );
-        $thin_list = array();
+        $thin_list       = array();
         foreach ( $thin_candidates as $row ) {
             $content    = get_post_field( 'post_content', (int) $row->ID );
             $word_count = str_word_count( wp_strip_all_tags( $content ) );
@@ -369,7 +390,7 @@ class SiteAuditService {
 
         // Missing alt text -- only load posts that contain <img tags.
         // phpcs:ignore WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
-        $img_posts = $wpdb->get_results(
+        $img_posts        = $wpdb->get_results(
             $wpdb->prepare(
                 "SELECT ID, post_title, post_content
                  FROM {$wpdb->posts}
@@ -505,7 +526,7 @@ class SiteAuditService {
         $post_types = $status['post_types'] ?? array( 'post', 'page' );
 
         // Gather per-post scores.
-        $posts = get_posts(
+        $posts           = get_posts(
             array(
                 'post_type'      => $post_types,
                 'post_status'    => 'publish',
@@ -526,25 +547,29 @@ class SiteAuditService {
         $health_score = $this->calculate_health_score( $per_post_scores, $site_issues );
 
         // Score distribution.
-        $distribution = array( 'good' => 0, 'ok' => 0, 'poor' => 0 );
+        $distribution = array(
+            'good' => 0,
+            'ok'   => 0,
+            'poor' => 0,
+        );
         foreach ( $per_post_scores as $s ) {
             if ( $s >= 70 ) {
-                $distribution['good']++;
+                ++$distribution['good'];
             } elseif ( $s >= 40 ) {
-                $distribution['ok']++;
+                ++$distribution['ok'];
             } else {
-                $distribution['poor']++;
+                ++$distribution['poor'];
             }
         }
 
         $results = array(
-            'health_score'    => $health_score,
-            'avg_post_score'  => (int) $avg_score,
-            'total_posts'     => count( $posts ),
-            'issues'          => $site_issues,
-            'distribution'    => $distribution,
-            'completed_at'    => current_time( 'mysql' ),
-            'started_at'      => $status['started_at'] ?? '',
+            'health_score'   => $health_score,
+            'avg_post_score' => (int) $avg_score,
+            'total_posts'    => count( $posts ),
+            'issues'         => $site_issues,
+            'distribution'   => $distribution,
+            'completed_at'   => current_time( 'mysql' ),
+            'started_at'     => $status['started_at'] ?? '',
         );
 
         update_option( self::RESULTS_OPTION, $results, false );
@@ -554,7 +579,14 @@ class SiteAuditService {
         $status['completed'] = $status['total'];
         update_option( self::STATUS_OPTION, $status, false );
 
-        Logger::log( 'site_audit', 'complete', array( 'health_score' => $health_score, 'total' => count( $posts ) ) );
+        Logger::log(
+            'site_audit',
+            'complete',
+            array(
+                'health_score' => $health_score,
+                'total'        => count( $posts ),
+            )
+        );
     }
 
     /**

@@ -128,11 +128,15 @@ class OpenAIService {
         if ( $count >= $limit ) {
             $ttl     = self::get_transient_ttl( $transient_key );
             $minutes = max( 1, (int) ceil( $ttl / 60 ) );
-            \SeoMaestro\Utils\Logger::log( 'rate_limit', 'exceeded', array(
-                'user_id' => $user_id,
-                'count'   => $count,
-                'limit'   => $limit,
-            ) );
+            \SeoMaestro\Utils\Logger::log(
+                'rate_limit',
+                'exceeded',
+                array(
+                    'user_id' => $user_id,
+                    'count'   => $count,
+                    'limit'   => $limit,
+                )
+            );
             throw new \Exception(
                 sprintf(
                     /* translators: %d: minutes until rate limit reset */
@@ -246,5 +250,4 @@ class OpenAIService {
             'focus_keywords'   => get_post_meta( $post_id, '_seo_maestro_focus_keywords', true ),
         );
     }
-
 }

@@ -204,7 +204,7 @@ class DashboardController {
         $low_score = (int) $wpdb->get_var( $wpdb->prepare( $query_low, ...$post_types ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Dynamic IN.
 
         // Posts with no focus keyword.
-        $query_no_kw   = "SELECT COUNT(DISTINCT p.ID) FROM {$wpdb->posts} p
+        $query_no_kw      = "SELECT COUNT(DISTINCT p.ID) FROM {$wpdb->posts} p
             WHERE p.post_type IN ({$in_clause}) AND p.post_status = 'publish'
             AND p.ID NOT IN (
                 SELECT pm.post_id FROM {$wpdb->postmeta} pm

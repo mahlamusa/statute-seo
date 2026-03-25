@@ -53,8 +53,13 @@ class MetaFields {
                 'auth'     => 'edit_post',
             ),
             '_seo_maestro_internal_links'       => array(
-                'type'     => 'array',
-                'sanitize' => array( __CLASS__, 'sanitize_links' ),
+                'type'     => 'integer',
+                'sanitize' => 'absint',
+                'auth'     => 'edit_post',
+            ),
+            '_seo_maestro_external_links'       => array(
+                'type'     => 'integer',
+                'sanitize' => 'absint',
                 'auth'     => 'edit_post',
             ),
             '_seo_maestro_geo_target'           => array(
@@ -367,18 +372,5 @@ class MetaFields {
             $value = is_string( $value ) ? array_map( 'trim', explode( ',', $value ) ) : array();
         }
         return array_slice( array_map( 'sanitize_text_field', array_filter( $value ) ), 0, 5 );
-    }
-
-    /**
-     * Sanitize internal links meta (max 10 URLs).
-     *
-     * @param mixed $value Array of URLs.
-     * @return array<int, string>
-     */
-    public static function sanitize_links( $value ) {
-        if ( ! is_array( $value ) ) {
-            return array();
-        }
-        return array_slice( array_map( 'esc_url_raw', array_filter( $value ) ), 0, 10 );
     }
 }

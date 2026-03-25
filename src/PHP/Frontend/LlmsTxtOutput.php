@@ -8,337 +8,337 @@ use SeoMaestro\Settings;
  */
 class LlmsTxtOutput {
 
-	/**
-	 * Transient key for llms.txt cache.
-	 *
-	 * @var string
-	 */
-	const CACHE_KEY = 'seo_maestro_llms_txt';
+    /**
+     * Transient key for llms.txt cache.
+     *
+     * @var string
+     */
+    const CACHE_KEY = 'seo_maestro_llms_txt';
 
-	/**
-	 * Transient key for llms-full.txt cache.
-	 *
-	 * @var string
-	 */
-	const CACHE_KEY_FULL = 'seo_maestro_llms_full_txt';
+    /**
+     * Transient key for llms-full.txt cache.
+     *
+     * @var string
+     */
+    const CACHE_KEY_FULL = 'seo_maestro_llms_full_txt';
 
-	/**
-	 * Cache TTL in seconds (12 hours).
-	 *
-	 * @var int
-	 */
-	const CACHE_TTL = 43200;
+    /**
+     * Cache TTL in seconds (12 hours).
+     *
+     * @var int
+     */
+    const CACHE_TTL = 43200;
 
-	/**
-	 * Whether cache has already been invalidated in this request.
-	 *
-	 * @var bool
-	 */
-	private static $invalidated = false;
+    /**
+     * Whether cache has already been invalidated in this request.
+     *
+     * @var bool
+     */
+    private static $invalidated = false;
 
-	/**
-	 * Register all hooks.
-	 */
-	public function register_hooks(): void {
-		add_action( 'init', array( $this, 'add_rewrite_rules' ) );
-		add_filter( 'query_vars', array( $this, 'register_query_vars' ) );
-		add_action( 'template_redirect', array( $this, 'handle_request' ) );
-		add_filter( 'robots_txt', array( $this, 'add_llms_txt_to_robots' ), 11, 2 );
+    /**
+     * Register all hooks.
+     */
+    public function register_hooks(): void {
+        add_action( 'init', array( $this, 'add_rewrite_rules' ) );
+        add_filter( 'query_vars', array( $this, 'register_query_vars' ) );
+        add_action( 'template_redirect', array( $this, 'handle_request' ) );
+        add_filter( 'robots_txt', array( $this, 'add_llms_txt_to_robots' ), 11, 2 );
 
-		// Cache invalidation.
-		add_action( 'save_post', array( $this, 'invalidate_cache' ) );
-		add_action( 'delete_post', array( $this, 'invalidate_cache' ) );
-		add_action( 'transition_post_status', array( $this, 'invalidate_cache' ) );
-	}
+        // Cache invalidation.
+        add_action( 'save_post', array( $this, 'invalidate_cache' ) );
+        add_action( 'delete_post', array( $this, 'invalidate_cache' ) );
+        add_action( 'transition_post_status', array( $this, 'invalidate_cache' ) );
+    }
 
-	/**
-	 * Add rewrite rules for llms.txt endpoints.
-	 */
-	public function add_rewrite_rules(): void {
-		add_rewrite_rule( '^llms\.txt$', 'index.php?seo_maestro_llms=1', 'top' );
-		add_rewrite_rule( '^llms-full\.txt$', 'index.php?seo_maestro_llms=full', 'top' );
-	}
+    /**
+     * Add rewrite rules for llms.txt endpoints.
+     */
+    public function add_rewrite_rules(): void {
+        add_rewrite_rule( '^llms\.txt$', 'index.php?seo_maestro_llms=1', 'top' );
+        add_rewrite_rule( '^llms-full\.txt$', 'index.php?seo_maestro_llms=full', 'top' );
+    }
 
-	/**
-	 * Register the custom query variable.
-	 *
-	 * @param array<string> $vars Existing query vars.
-	 * @return array<string> Modified query vars.
-	 */
-	public function register_query_vars( array $vars ): array {
-		$vars[] = 'seo_maestro_llms';
-		return $vars;
-	}
+    /**
+     * Register the custom query variable.
+     *
+     * @param array<string> $vars Existing query vars.
+     * @return array<string> Modified query vars.
+     */
+    public function register_query_vars( array $vars ): array {
+        $vars[] = 'seo_maestro_llms';
+        return $vars;
+    }
 
-	/**
-	 * Handle llms.txt requests on template_redirect.
-	 */
-	public function handle_request(): void {
-		$llms_var = get_query_var( 'seo_maestro_llms' );
-		if ( ! $llms_var ) {
-			return;
-		}
+    /**
+     * Handle llms.txt requests on template_redirect.
+     */
+    public function handle_request(): void {
+        $llms_var = get_query_var( 'seo_maestro_llms' );
+        if ( ! $llms_var ) {
+            return;
+        }
 
-		$enabled = (bool) Settings::get( 'llms_txt', 'enabled', true );
-		if ( ! $enabled ) {
-			global $wp_query;
-			$wp_query->set_404();
-			status_header( 404 );
-			return;
-		}
+        $enabled = (bool) Settings::get( 'llms_txt', 'enabled', true );
+        if ( ! $enabled ) {
+            global $wp_query;
+            $wp_query->set_404();
+            status_header( 404 );
+            return;
+        }
 
-		$is_full = ( 'full' === $llms_var );
+        $is_full = ( 'full' === $llms_var );
 
-		// Check if full version is enabled.
-		if ( $is_full && ! (bool) Settings::get( 'llms_txt', 'include_full_txt', true ) ) {
-			global $wp_query;
-			$wp_query->set_404();
-			status_header( 404 );
-			return;
-		}
+        // Check if full version is enabled.
+        if ( $is_full && ! (bool) Settings::get( 'llms_txt', 'include_full_txt', true ) ) {
+            global $wp_query;
+            $wp_query->set_404();
+            status_header( 404 );
+            return;
+        }
 
-		$cache_key = $is_full ? self::CACHE_KEY_FULL : self::CACHE_KEY;
-		$content   = get_transient( $cache_key );
+        $cache_key = $is_full ? self::CACHE_KEY_FULL : self::CACHE_KEY;
+        $content   = get_transient( $cache_key );
 
-		if ( false === $content ) {
-			$content = $this->generate_llms_txt( $is_full );
-			set_transient( $cache_key, $content, self::CACHE_TTL );
-		}
+        if ( false === $content ) {
+            $content = $this->generate_llms_txt( $is_full );
+            set_transient( $cache_key, $content, self::CACHE_TTL );
+        }
 
-		header( 'Content-Type: text/plain; charset=utf-8' );
-		header( 'Cache-Control: public, max-age=43200' );
-		echo $content; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- plain text output
-		exit;
-	}
+        header( 'Content-Type: text/plain; charset=utf-8' );
+        header( 'Cache-Control: public, max-age=43200' );
+        echo $content; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- plain text output
+        exit;
+    }
 
-	/**
-	 * Generate llms.txt content.
-	 *
-	 * @param bool $full Whether to generate the full version with content.
-	 * @return string The generated llms.txt content.
-	 */
-	public function generate_llms_txt( bool $full = false ): string {
-		$lines = array();
+    /**
+     * Generate llms.txt content.
+     *
+     * @param bool $full Whether to generate the full version with content.
+     * @return string The generated llms.txt content.
+     */
+    public function generate_llms_txt( bool $full = false ): string {
+        $lines = array();
 
-		// H1: Site name.
-		$lines[] = '# ' . get_bloginfo( 'name' );
-		$lines[] = '';
+        // H1: Site name.
+        $lines[] = '# ' . get_bloginfo( 'name' );
+        $lines[] = '';
 
-		// Blockquote: custom about or site description.
-		$custom_about = Settings::get( 'llms_txt', 'custom_about', '' );
-		$about_text   = ! empty( $custom_about ) ? $custom_about : get_bloginfo( 'description' );
-		if ( ! empty( $about_text ) ) {
-			$lines[] = '> ' . $about_text;
-			$lines[] = '';
-		}
+        // Blockquote: custom about or site description.
+        $custom_about = Settings::get( 'llms_txt', 'custom_about', '' );
+        $about_text   = ! empty( $custom_about ) ? $custom_about : get_bloginfo( 'description' );
+        if ( ! empty( $about_text ) ) {
+            $lines[] = '> ' . $about_text;
+            $lines[] = '';
+        }
 
-		// Build sections per post type.
-		$sections = $this->get_sections( $full );
-		foreach ( $sections as $section ) {
-			$lines[] = '## ' . $section['heading'];
-			$lines[] = '';
-			foreach ( $section['entries'] as $entry ) {
-				$lines[] = $entry;
-			}
-			$lines[] = '';
-		}
+        // Build sections per post type.
+        $sections = $this->get_sections( $full );
+        foreach ( $sections as $section ) {
+            $lines[] = '## ' . $section['heading'];
+            $lines[] = '';
+            foreach ( $section['entries'] as $entry ) {
+                $lines[] = $entry;
+            }
+            $lines[] = '';
+        }
 
-		return implode( "\n", $lines );
-	}
+        return implode( "\n", $lines );
+    }
 
-	/**
-	 * Get content sections organized by post type.
-	 *
-	 * @param bool $full Whether to include full content.
-	 * @return array<array{heading: string, entries: array<string>}> Sections with headings and entries.
-	 */
-	private function get_sections( bool $full ): array {
-		$post_types        = Settings::get( 'llms_txt', 'post_types', array( 'post', 'page' ) );
-		$max_posts_per_type = (int) Settings::get( 'llms_txt', 'max_posts_per_type', 20 );
-		$excluded_posts    = $this->get_excluded_post_ids();
+    /**
+     * Get content sections organized by post type.
+     *
+     * @param bool $full Whether to include full content.
+     * @return array<array{heading: string, entries: array<string>}> Sections with headings and entries.
+     */
+    private function get_sections( bool $full ): array {
+        $post_types         = Settings::get( 'llms_txt', 'post_types', array( 'post', 'page' ) );
+        $max_posts_per_type = (int) Settings::get( 'llms_txt', 'max_posts_per_type', 20 );
+        $excluded_posts     = $this->get_excluded_post_ids();
 
-		if ( ! is_array( $post_types ) ) {
-			$post_types = array( 'post', 'page' );
-		}
+        if ( ! is_array( $post_types ) ) {
+            $post_types = array( 'post', 'page' );
+        }
 
-		$sections = array();
+        $sections = array();
 
-		foreach ( $post_types as $post_type ) {
-			if ( ! post_type_exists( $post_type ) ) {
-				continue;
-			}
+        foreach ( $post_types as $post_type ) {
+            if ( ! post_type_exists( $post_type ) ) {
+                continue;
+            }
 
-			$heading = $this->get_section_heading( $post_type );
-			$entries = $this->get_entries_for_post_type( $post_type, $max_posts_per_type, $excluded_posts, $full );
+            $heading = $this->get_section_heading( $post_type );
+            $entries = $this->get_entries_for_post_type( $post_type, $max_posts_per_type, $excluded_posts, $full );
 
-			if ( empty( $entries ) ) {
-				continue;
-			}
+            if ( empty( $entries ) ) {
+                continue;
+            }
 
-			$sections[] = array(
-				'heading' => $heading,
-				'entries' => $entries,
-			);
-		}
+            $sections[] = array(
+                'heading' => $heading,
+                'entries' => $entries,
+            );
+        }
 
-		return $sections;
-	}
+        return $sections;
+    }
 
-	/**
-	 * Get the section heading for a post type.
-	 *
-	 * @param string $post_type Post type slug.
-	 * @return string Section heading.
-	 */
-	private function get_section_heading( string $post_type ): string {
-		// WooCommerce product gets "Products" label.
-		if ( 'product' === $post_type && class_exists( 'WooCommerce' ) ) {
-			return 'Products';
-		}
+    /**
+     * Get the section heading for a post type.
+     *
+     * @param string $post_type Post type slug.
+     * @return string Section heading.
+     */
+    private function get_section_heading( string $post_type ): string {
+        // WooCommerce product gets "Products" label.
+        if ( 'product' === $post_type && class_exists( 'WooCommerce' ) ) {
+            return 'Products';
+        }
 
-		if ( 'post' === $post_type ) {
-			return 'Blog Posts';
-		}
+        if ( 'post' === $post_type ) {
+            return 'Blog Posts';
+        }
 
-		if ( 'page' === $post_type ) {
-			return 'Pages';
-		}
+        if ( 'page' === $post_type ) {
+            return 'Pages';
+        }
 
-		$pt_object = get_post_type_object( $post_type );
-		return $pt_object ? $pt_object->label : ucfirst( $post_type );
-	}
+        $pt_object = get_post_type_object( $post_type );
+        return $pt_object ? $pt_object->label : ucfirst( $post_type );
+    }
 
-	/**
-	 * Get formatted entries for a post type.
-	 *
-	 * @param string    $post_type Post type slug.
-	 * @param int       $max_posts Maximum number of posts.
-	 * @param array<int> $excluded_posts Post IDs to exclude.
-	 * @param bool      $full Whether to include full content.
-	 * @return array<string> Formatted entry strings.
-	 */
-	private function get_entries_for_post_type( string $post_type, int $max_posts, array $excluded_posts, bool $full ): array {
-		$query_args = array(
-			'post_type'      => $post_type,
-			'post_status'    => 'publish',
-			'posts_per_page' => $max_posts,
-			'orderby'        => 'date',
-			'order'          => 'DESC',
-			'no_found_rows'  => true,
-			'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
-				'relation' => 'OR',
-				array(
-					'key'     => '_seo_maestro_robots',
-					'compare' => 'NOT EXISTS',
-				),
-				array(
-					'key'     => '_seo_maestro_robots',
-					'value'   => 'noindex',
-					'compare' => 'NOT LIKE',
-				),
-			),
-		);
+    /**
+     * Get formatted entries for a post type.
+     *
+     * @param string     $post_type Post type slug.
+     * @param int        $max_posts Maximum number of posts.
+     * @param array<int> $excluded_posts Post IDs to exclude.
+     * @param bool       $full Whether to include full content.
+     * @return array<string> Formatted entry strings.
+     */
+    private function get_entries_for_post_type( string $post_type, int $max_posts, array $excluded_posts, bool $full ): array {
+        $query_args = array(
+            'post_type'      => $post_type,
+            'post_status'    => 'publish',
+            'posts_per_page' => $max_posts,
+            'orderby'        => 'date',
+            'order'          => 'DESC',
+            'no_found_rows'  => true,
+            'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+                'relation' => 'OR',
+                array(
+                    'key'     => '_seo_maestro_robots',
+                    'compare' => 'NOT EXISTS',
+                ),
+                array(
+                    'key'     => '_seo_maestro_robots',
+                    'value'   => 'noindex',
+                    'compare' => 'NOT LIKE',
+                ),
+            ),
+        );
 
-		if ( ! empty( $excluded_posts ) ) {
-			$query_args['post__not_in'] = $excluded_posts; // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_post__not_in
-		}
+        if ( ! empty( $excluded_posts ) ) {
+            $query_args['post__not_in'] = $excluded_posts; // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_post__not_in
+        }
 
-		$query   = new \WP_Query( $query_args );
-		$entries = array();
+        $query   = new \WP_Query( $query_args );
+        $entries = array();
 
-		foreach ( $query->posts as $post ) {
-			$entries[] = $this->format_entry( $post, $full );
-		}
+        foreach ( $query->posts as $post ) {
+            $entries[] = $this->format_entry( $post, $full );
+        }
 
-		wp_reset_postdata();
+        wp_reset_postdata();
 
-		return $entries;
-	}
+        return $entries;
+    }
 
-	/**
-	 * Format a single post entry as a markdown link with optional full content.
-	 *
-	 * @param \WP_Post $post The post object.
-	 * @param bool     $full Whether to include full content.
-	 * @return string Formatted entry.
-	 */
-	private function format_entry( \WP_Post $post, bool $full ): string {
-		// Title: prefer SEO title, fall back to post_title.
-		$title = get_post_meta( $post->ID, '_seo_maestro_title', true );
-		if ( empty( $title ) ) {
-			$title = $post->post_title;
-		}
+    /**
+     * Format a single post entry as a markdown link with optional full content.
+     *
+     * @param \WP_Post $post The post object.
+     * @param bool     $full Whether to include full content.
+     * @return string Formatted entry.
+     */
+    private function format_entry( \WP_Post $post, bool $full ): string {
+        // Title: prefer SEO title, fall back to post_title.
+        $title = get_post_meta( $post->ID, '_seo_maestro_title', true );
+        if ( empty( $title ) ) {
+            $title = $post->post_title;
+        }
 
-		// Description: prefer SEO meta description, fall back to excerpt.
-		$description = get_post_meta( $post->ID, '_seo_maestro_meta_description', true );
-		if ( empty( $description ) ) {
-			$description = $post->post_excerpt;
-		}
+        // Description: prefer SEO meta description, fall back to excerpt.
+        $description = get_post_meta( $post->ID, '_seo_maestro_meta_description', true );
+        if ( empty( $description ) ) {
+            $description = $post->post_excerpt;
+        }
 
-		$url   = get_permalink( $post->ID );
-		$entry = '- [' . $title . '](' . $url . ')';
+        $url   = get_permalink( $post->ID );
+        $entry = '- [' . $title . '](' . $url . ')';
 
-		if ( ! empty( $description ) ) {
-			$entry .= ': ' . $description;
-		}
+        if ( ! empty( $description ) ) {
+            $entry .= ': ' . $description;
+        }
 
-		if ( $full ) {
-			$max_words = (int) Settings::get( 'llms_txt', 'max_words_per_entry', 2000 );
-			$content   = wp_strip_all_tags( $post->post_content );
-			$content   = wp_trim_words( $content, $max_words, '' );
-			if ( ! empty( $content ) ) {
-				$entry .= "\n\n" . $content;
-			}
-		}
+        if ( $full ) {
+            $max_words = (int) Settings::get( 'llms_txt', 'max_words_per_entry', 2000 );
+            $content   = wp_strip_all_tags( $post->post_content );
+            $content   = wp_trim_words( $content, $max_words, '' );
+            if ( ! empty( $content ) ) {
+                $entry .= "\n\n" . $content;
+            }
+        }
 
-		return $entry;
-	}
+        return $entry;
+    }
 
-	/**
-	 * Append Llms-Txt directive to robots.txt when enabled.
-	 *
-	 * @param string $output Existing robots.txt content.
-	 * @param bool   $public Whether the site is public.
-	 * @return string Modified robots.txt content.
-	 */
-	public function add_llms_txt_to_robots( string $output, $public ): string {
-		if ( ! $public ) {
-			return $output;
-		}
+    /**
+     * Append Llms-Txt directive to robots.txt when enabled.
+     *
+     * @param string $output Existing robots.txt content.
+     * @param bool   $public Whether the site is public.
+     * @return string Modified robots.txt content.
+     */
+    public function add_llms_txt_to_robots( string $output, $public ): string {
+        if ( ! $public ) {
+            return $output;
+        }
 
-		$enabled = (bool) Settings::get( 'llms_txt', 'enabled', true );
-		if ( ! $enabled ) {
-			return $output;
-		}
+        $enabled = (bool) Settings::get( 'llms_txt', 'enabled', true );
+        if ( ! $enabled ) {
+            return $output;
+        }
 
-		$output .= "\n# LLM\nLlms-Txt: " . esc_url( home_url( '/llms.txt' ) ) . "\n";
+        $output .= "\n# LLM\nLlms-Txt: " . esc_url( home_url( '/llms.txt' ) ) . "\n";
 
-		return $output;
-	}
+        return $output;
+    }
 
-	/**
-	 * Invalidate both llms.txt transient caches. Runs once per request.
-	 */
-	public function invalidate_cache(): void {
-		if ( self::$invalidated ) {
-			return;
-		}
-		self::$invalidated = true;
+    /**
+     * Invalidate both llms.txt transient caches. Runs once per request.
+     */
+    public function invalidate_cache(): void {
+        if ( self::$invalidated ) {
+            return;
+        }
+        self::$invalidated = true;
 
-		delete_transient( self::CACHE_KEY );
-		delete_transient( self::CACHE_KEY_FULL );
-	}
+        delete_transient( self::CACHE_KEY );
+        delete_transient( self::CACHE_KEY_FULL );
+    }
 
-	/**
-	 * Parse comma-separated post IDs from excluded_posts setting.
-	 *
-	 * @return array<int>
-	 */
-	private function get_excluded_post_ids(): array {
-		$exclude = Settings::get( 'llms_txt', 'excluded_posts', '' );
-		if ( ! is_string( $exclude ) || '' === $exclude ) {
-			return array();
-		}
-		return array_filter( array_map( 'absint', explode( ',', $exclude ) ) );
-	}
+    /**
+     * Parse comma-separated post IDs from excluded_posts setting.
+     *
+     * @return array<int>
+     */
+    private function get_excluded_post_ids(): array {
+        $exclude = Settings::get( 'llms_txt', 'excluded_posts', '' );
+        if ( ! is_string( $exclude ) || '' === $exclude ) {
+            return array();
+        }
+        return array_filter( array_map( 'absint', explode( ',', $exclude ) ) );
+    }
 }
