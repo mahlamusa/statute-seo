@@ -317,6 +317,18 @@ class MetaFields {
         );
         $taxonomies = get_taxonomies( array( 'public' => true ), 'names' );
         foreach ( $term_keys as $key => $args ) {
+            $show_in_rest = true;
+
+            // When showing array types in REST, we must supply schema.items to avoid WP notices.
+            if ( 'array' === $args['type'] ) {
+                $show_in_rest = array(
+                    'schema' => array(
+                        'type'  => 'array',
+                        'items' => array( 'type' => 'string' ),
+                    ),
+                );
+            }
+
             foreach ( $taxonomies as $taxonomy ) {
                 register_term_meta(
                     $taxonomy,
@@ -328,7 +340,7 @@ class MetaFields {
                         'auth_callback'     => function ( $allowed, $meta_key, $term_id ) {
                             return current_user_can( 'edit_term', $term_id );
                         },
-                        'show_in_rest'      => true,
+                        'show_in_rest'      => $show_in_rest,
                     )
                 );
             }
