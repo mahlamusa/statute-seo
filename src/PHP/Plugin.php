@@ -34,6 +34,7 @@ use SeoMaestro\Frontend\Amp;
 use SeoMaestro\Frontend\BbPress;
 use SeoMaestro\Frontend\BuddyPress;
 use SeoMaestro\Frontend\WebStories;
+use SeoMaestro\Frontend\WooCommerce;
 use SeoMaestro\Frontend\ImageSeo;
 use SeoMaestro\Frontend\CategoryBase;
 use SeoMaestro\Frontend\LlmsTxtOutput;
@@ -184,6 +185,11 @@ class Plugin {
         if ( ModuleRegistry::is_enabled( 'web-stories' ) ) {
             $web_stories = new WebStories();
             $web_stories->register_hooks();
+        }
+
+        if ( ModuleRegistry::is_enabled( 'woocommerce' ) && class_exists( 'WooCommerce' ) ) {
+            $woocommerce = new WooCommerce();
+            $woocommerce->register_hooks();
         }
 
         // LLM txt output (runs on frontend, not just admin).

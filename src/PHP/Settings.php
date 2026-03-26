@@ -86,6 +86,7 @@ class Settings {
             'sitemap'      => self::get_sitemap_schema(),
             'llms_txt'     => self::get_llms_txt_schema(),
             'image_seo'    => self::get_image_seo_schema(),
+            'woocommerce'  => self::get_woocommerce_schema(),
             'web_stories'  => self::get_web_stories_schema(),
             'modules'      => array(
                 'label'       => __( 'Modules', 'seo-maestro' ),
@@ -516,6 +517,50 @@ class Settings {
                     'label'   => __( 'Title format', 'seo-maestro' ),
                     'type'    => 'string',
                     'default' => '%title%',
+                ),
+            ),
+        );
+    }
+
+    /**
+     * WooCommerce group schema.
+     *
+     * @return array{label: string, description: string, fields: array}
+     */
+    private static function get_woocommerce_schema() {
+        return array(
+            'label'       => __( 'WooCommerce SEO', 'seo-maestro' ),
+            'description' => __( 'Control SEO settings for WooCommerce products, categories, and shop pages.', 'seo-maestro' ),
+            'fields'      => array(
+                'product_title_format'  => array(
+                    'label'   => __( 'Product title format', 'seo-maestro' ),
+                    'type'    => 'string',
+                    'default' => '%product_name% - %sitename%',
+                ),
+                'product_desc_format'  => array(
+                    'label'   => __( 'Product description format', 'seo-maestro' ),
+                    'type'    => 'string',
+                    'default' => '%product_shortdesc%',
+                ),
+                'category_title_format' => array(
+                    'label'   => __( 'Category title format', 'seo-maestro' ),
+                    'type'    => 'string',
+                    'default' => '%term_title% Products - %sitename%',
+                ),
+                'shop_title_format'    => array(
+                    'label'   => __( 'Shop page title', 'seo-maestro' ),
+                    'type'    => 'string',
+                    'default' => 'Shop - %sitename%',
+                ),
+                'enable_product_schema' => array(
+                    'label'   => __( 'Enable Product schema', 'seo-maestro' ),
+                    'type'    => 'boolean',
+                    'default' => true,
+                ),
+                'enable_og_product'    => array(
+                    'label'   => __( 'Enable Product OG tags', 'seo-maestro' ),
+                    'type'    => 'boolean',
+                    'default' => true,
                 ),
             ),
         );

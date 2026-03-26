@@ -4,6 +4,7 @@ namespace SeoMaestro\Admin;
 use SeoMaestro\Meta\MetaFields;
 use SeoMaestro\Settings;
 use SeoMaestro\Services\ModuleRegistry;
+use SeoMaestro\Frontend\WooCommerce;
 use WP_Post;
 
 /**
@@ -36,6 +37,10 @@ class PostMetaBox {
 
         if ( ModuleRegistry::is_enabled( 'web-stories' ) ) {
             $post_types[] = 'web-story';
+        }
+
+        if ( WooCommerce::is_module_enabled() ) {
+            $post_types[] = 'product';
         }
 
         return array_filter( array_map( 'sanitize_key', $post_types ) );
@@ -77,6 +82,16 @@ class PostMetaBox {
         $geo_target       = get_post_meta( $post->ID, '_seo_maestro_geo_target', true );
         $pillar_content   = (bool) get_post_meta( $post->ID, '_seo_maestro_pillar_content', true );
 
+        // WooCommerce product-specific fields.
+        $wc_brand = '';
+        $wc_gtin  = '';
+        $wc_mpn   = '';
+        if ( 'product' === $post->post_type ) {
+            $wc_brand = get_post_meta( $post->ID, '_seo_maestro_brand', true );
+            $wc_gtin  = get_post_meta( $post->ID, '_seo_maestro_gtin', true );
+            $wc_mpn   = get_post_meta( $post->ID, '_seo_maestro_mpn', true );
+        }
+
         if ( is_array( $focus_keywords ) ) {
             $focus_keywords = implode( ', ', $focus_keywords );
         }
@@ -110,6 +125,24 @@ class PostMetaBox {
                 <label for="seo_maestro_geo_target"><strong><?php esc_html_e( 'Geo Target', 'seo-maestro' ); ?></strong></label>
                 <input type="text" id="seo_maestro_geo_target" name="seo_maestro_geo_target" value="<?php echo esc_attr( $geo_target ); ?>" class="widefat" />
             </p>
+            <?php if ( 'product' === $post->post_type ) : ?>
+            <hr />
+            <p>
+                <strong><?php esc_html_e( 'WooCommerce Product Data', 'seo-maestro' ); ?></strong>
+            </p>
+            <p>
+                <label for="seo_maestro_brand"><strong><?php esc_html_e( 'Brand', 'seo-maestro' ); ?></strong></label>
+                <input type="text" id="seo_maestro_brand" name="seo_maestro_brand" value="<?php echo esc_attr( is_string( $wc_brand ) ? $wc_brand : '' ); ?>" class="widefat" />
+            </p>
+            <p>
+                <label for="seo_maestro_gtin"><strong><?php esc_html_e( 'GTIN (Global Trade Item Number)', 'seo-maestro' ); ?></strong></label>
+                <input type="text" id="seo_maestro_gtin" name="seo_maestro_gtin" value="<?php echo esc_attr( is_string( $wc_gtin ) ? $wc_gtin : '' ); ?>" class="widefat" />
+            </p>
+            <p>
+                <label for="seo_maestro_mpn"><strong><?php esc_html_e( 'MPN (Manufacturer Part Number)', 'seo-maestro' ); ?></strong></label>
+                <input type="text" id="seo_maestro_mpn" name="seo_maestro_mpn" value="<?php echo esc_attr( is_string( $wc_mpn ) ? $wc_mpn : '' ); ?>" class="widefat" />
+            </p>
+            <?php endif; ?>
         </div>
         <?php
     }
@@ -151,5 +184,18 @@ class PostMetaBox {
             update_post_meta( $post_id, '_seo_maestro_geo_target', sanitize_text_field( wp_unslash( $_POST['seo_maestro_geo_target'] ) ) );
         }
         update_post_meta( $post_id, '_seo_maestro_pillar_content', ! empty( $_POST['seo_maestro_pillar_content'] ) ? '1' : '0' );
+
+        // WooCommerce product-specific fields.
+        if ( 'product' === $post->post_type ) {
+            if ( isset( $_POST['seo_maestro_brand'] ) ) {
+                update_post_meta( $post_id, '_seo_maestro_brand', sanitize_text_field( wp_unslash( $_POST['seo_maestro_brand'] ) ) );
+            }
+            if ( isset( $_POST['seo_maestro_gtin'] ) ) {
+                update_post_meta( $post_id, '_seo_maestro_gtin', sanitize_text_field( wp_unslash( $_POST['seo_maestro_gtin'] ) ) );
+            }
+            if ( isset( $_POST['seo_maestro_mpn'] ) ) {
+                update_post_meta( $post_id, '_seo_maestro_mpn', sanitize_text_field( wp_unslash( $_POST['seo_maestro_mpn'] ) ) );
+            }
+        }
     }
 }

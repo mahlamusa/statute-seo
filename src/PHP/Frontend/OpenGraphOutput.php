@@ -3,6 +3,7 @@ namespace SeoMaestro\Frontend;
 
 use SeoMaestro\Settings;
 use SeoMaestro\Frontend\WebStories;
+use SeoMaestro\Frontend\WooCommerce;
 use WP_Term;
 use WP_User;
 
@@ -30,6 +31,9 @@ class OpenGraphOutput {
     public function add_og_namespace( $attributes ) {
         if ( false === strpos( $attributes, 'xmlns:og' ) ) {
             $attributes .= ' xmlns:og="http://ogp.me/ns#"';
+        }
+        if ( is_singular() && WooCommerce::is_product_page( get_queried_object_id() ) && false === strpos( $attributes, 'xmlns:product' ) ) {
+            $attributes .= ' xmlns:product="http://ogp.me/ns/product#"';
         }
         return $attributes;
     }
@@ -110,10 +114,41 @@ class OpenGraphOutput {
             $post_id = get_queried_object_id();
             $post    = get_queried_object();
 
-            $tags['og:type']        = ( 'post' === $post->post_type || WebStories::is_web_story_post( $post_id ) ) ? 'article' : 'website';
-            $tags['og:title']       = $this->get_og_title( $post_id );
-            $tags['og:description'] = $this->get_og_description( $post_id );
-            $tags['og:url']         = $this->get_canonical_url( $post_id );
+            // WooCommerce product OG tags.
+            if ( WooCommerce::is_product_page( $post_id ) && Settings::get( 'woocommerce', 'enable_og_product', true ) ) {
+                $product = WooCommerce::get_product( $post_id );
+
+                $tags['og:type']        = 'product';
+                $tags['og:title']       = $this->get_og_title( $post_id );
+                $tags['og:description'] = $this->get_og_description( $post_id );
+                $tags['og:url']         = $this->get_canonical_url( $post_id );
+
+                // Product-specific OG tags.
+                if ( $product && ! $product->is_type( 'variable' ) ) {
+                    $tags['product:price:amount']   = (string) $product->get_price();
+                    $tags['product:price:currency'] = function_exists( 'get_woocommerce_currency' ) ? get_woocommerce_currency() : 'USD';
+                }
+
+                $stock_status = $product ? $product->get_stock_status() : '';
+                $tags['product:availability'] = 'instock' === $stock_status ? 'instock' : ( 'outofstock' === $stock_status ? 'oos' : 'pending' );
+
+                $brand = get_post_meta( $post_id, '_seo_maestro_brand', true );
+                if ( is_string( $brand ) && '' !== $brand ) {
+                    $tags['product:brand'] = $brand;
+                }
+            } else {
+                $tags['og:type']        = ( 'post' === $post->post_type || WebStories::is_web_story_post( $post_id ) ) ? 'article' : 'website';
+                $tags['og:title']       = $this->get_og_title( $post_id );
+                $tags['og:description'] = $this->get_og_description( $post_id );
+                $tags['og:url']         = $this->get_canonical_url( $post_id );
+
+                // Article-specific tags.
+                if ( 'article' === $tags['og:type'] ) {
+                    $tags['article:published_time'] = get_the_date( 'c', $post_id );
+                    $tags['article:modified_time']  = get_the_modified_date( 'c', $post_id );
+                    $tags['article:author']         = get_the_author_meta( 'display_name', $post->post_author );
+                }
+            }
 
             // Image with dimensions.
             $image_data = $this->get_og_image( $post_id );
@@ -125,13 +160,6 @@ class OpenGraphOutput {
                 if ( ! empty( $image_data['height'] ) ) {
                     $tags['og:image:height'] = $image_data['height'];
                 }
-            }
-
-            // Article-specific tags.
-            if ( 'article' === $tags['og:type'] ) {
-                $tags['article:published_time'] = get_the_date( 'c', $post_id );
-                $tags['article:modified_time']  = get_the_modified_date( 'c', $post_id );
-                $tags['article:author']         = get_the_author_meta( 'display_name', $post->post_author );
             }
         } elseif ( is_category() || is_tag() || is_tax() ) {
             $term = get_queried_object();

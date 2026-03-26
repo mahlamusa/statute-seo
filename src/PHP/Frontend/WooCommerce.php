@@ -1,0 +1,368 @@
+<?php
+namespace SeoMaestro\Frontend;
+
+use SeoMaestro\Settings;
+use SeoMaestro\Services\ModuleRegistry;
+use WP_Comment;
+use WP_Post;
+
+/**
+ * WooCommerce SEO integration.
+ */
+class WooCommerce {
+
+    /**
+     * Cached module enabled state.
+     *
+     * @var bool|null
+     */
+    private static $enabled = null;
+
+    /**
+     * Register hooks.
+     */
+    public function register_hooks(): void {
+        // Suppress WooCommerce's built-in structured data output to avoid duplicates.
+        remove_action( 'wp_footer', array( WC()->structured_data, 'output_structured_data' ), 10 );
+        remove_action( 'woocommerce_email_order_details', array( WC()->structured_data, 'output_structured_data' ), 30 );
+
+        add_filter( 'seo_maestro_schema_graph', array( $this, 'add_schema_graph' ) );
+        add_filter( 'seo_maestro_robots_directives', array( $this, 'filter_robots_directives' ) );
+    }
+
+    /**
+     * Check if the WooCommerce SEO module is enabled.
+     *
+     * @return bool
+     */
+    public static function is_module_enabled(): bool {
+        if ( null === self::$enabled ) {
+            self::$enabled = ModuleRegistry::is_enabled( 'woocommerce' ) && class_exists( 'WooCommerce' );
+        }
+        return self::$enabled;
+    }
+
+    /**
+     * Check if the current page is a single product page.
+     *
+     * @param int $post_id Post ID.
+     * @return bool
+     */
+    public static function is_product_page( $post_id ): bool {
+        return self::is_module_enabled() && 'product' === get_post_type( $post_id );
+    }
+
+    /**
+     * Check if the current page is the shop page.
+     *
+     * @return bool
+     */
+    public static function is_shop_page(): bool {
+        return self::is_module_enabled() && function_exists( 'is_shop' ) && is_shop();
+    }
+
+    /**
+     * Check if the current page is a product taxonomy (category or tag).
+     *
+     * @return bool
+     */
+    public static function is_product_taxonomy(): bool {
+        return self::is_module_enabled() && function_exists( 'is_product_category' ) && ( is_product_category() || is_product_tag() );
+    }
+
+    /**
+     * Get a WooCommerce product object by post ID.
+     *
+     * @param int $post_id Post ID.
+     * @return \WC_Product|null
+     */
+    public static function get_product( $post_id ) {
+        if ( ! class_exists( 'WooCommerce' ) || ! function_exists( 'wc_get_product' ) ) {
+            return null;
+        }
+
+        $product = wc_get_product( $post_id );
+        return $product ? $product : null;
+    }
+
+    /**
+     * Add Product or ItemList schema to the graph.
+     *
+     * @param array $graph Schema graph items.
+     * @return array
+     */
+    public function add_schema_graph( array $graph ): array {
+        // Single product page.
+        if ( is_singular( 'product' ) && Settings::get( 'woocommerce', 'enable_product_schema', true ) ) {
+            $post = get_queried_object();
+            if ( $post instanceof WP_Post ) {
+                $product_schema = $this->build_product_schema( $post );
+                if ( ! empty( $product_schema ) ) {
+                    $graph[] = $product_schema;
+                }
+            }
+        }
+
+        // Shop page or product category/tag archive.
+        if ( self::is_shop_page() || self::is_product_taxonomy() ) {
+            $list_schema = $this->build_product_list_schema();
+            if ( ! empty( $list_schema ) ) {
+                $graph[] = $list_schema;
+            }
+        }
+
+        return $graph;
+    }
+
+    /**
+     * Filter robots directives for WooCommerce pages.
+     *
+     * @param array $directives Robots directives.
+     * @return array
+     */
+    public function filter_robots_directives( array $directives ): array {
+        if ( ! self::is_module_enabled() ) {
+            return $directives;
+        }
+
+        // Noindex cart, checkout, and account pages.
+        if ( function_exists( 'is_cart' ) && is_cart() ) {
+            $directives['index'] = 'noindex';
+        } elseif ( function_exists( 'is_checkout' ) && is_checkout() ) {
+            $directives['index'] = 'noindex';
+        } elseif ( function_exists( 'is_account_page' ) && is_account_page() ) {
+            $directives['index'] = 'noindex';
+        }
+
+        return $directives;
+    }
+
+    /**
+     * Build Product schema for a single product.
+     *
+     * @param WP_Post $post Product post object.
+     * @return array
+     */
+    private function build_product_schema( WP_Post $post ): array {
+        $product = self::get_product( $post->ID );
+        if ( ! $product ) {
+            return array();
+        }
+
+        $permalink = get_permalink( $post->ID );
+
+        $schema = array(
+            '@type' => 'Product',
+            '@id'   => $permalink . '#product',
+            'name'  => $product->get_name(),
+            'url'   => $permalink,
+        );
+
+        $seo_description = get_post_meta( $post->ID, '_seo_maestro_meta_description', true );
+        if ( is_string( $seo_description ) && '' !== $seo_description ) {
+            $schema['description'] = $seo_description;
+        } else {
+            $short_desc = $product->get_short_description();
+            $schema['description'] = ! empty( $short_desc ) ? $short_desc : wp_strip_all_tags( $post->post_excerpt );
+        }
+
+        $image_ids = $product->get_gallery_image_ids();
+        $featured_id = $product->get_image_id();
+        if ( $featured_id ) {
+            array_unshift( $image_ids, $featured_id );
+        }
+        $image_ids = array_unique( array_filter( $image_ids ) );
+        if ( ! empty( $image_ids ) ) {
+            $images = array();
+            foreach ( array_slice( $image_ids, 0, 10 ) as $attachment_id ) {
+                $url = wp_get_attachment_url( $attachment_id );
+                if ( $url ) {
+                    $images[] = $url;
+                }
+            }
+            if ( ! empty( $images ) ) {
+                $schema['image'] = $images;
+            }
+        }
+
+        $sku = $product->get_sku();
+        if ( ! empty( $sku ) ) {
+            $schema['sku'] = $sku;
+        }
+
+        $brand = get_post_meta( $post->ID, '_seo_maestro_brand', true );
+        if ( is_string( $brand ) && '' !== $brand ) {
+            $schema['brand'] = array(
+                '@type' => 'Brand',
+                'name'  => $brand,
+            );
+        }
+
+        $gtin = get_post_meta( $post->ID, '_seo_maestro_gtin', true );
+        if ( is_string( $gtin ) && '' !== $gtin ) {
+            $schema['gtin'] = $gtin;
+        }
+
+        $mpn = get_post_meta( $post->ID, '_seo_maestro_mpn', true );
+        if ( is_string( $mpn ) && '' !== $mpn ) {
+            $schema['mpn'] = $mpn;
+        }
+
+        $schema['offers'] = $this->build_offers_schema( $product, $permalink );
+
+        $review_count = $product->get_review_count();
+        $average_rating = $product->get_average_rating();
+        if ( $review_count > 0 && $average_rating > 0 ) {
+            $schema['aggregateRating'] = array(
+                '@type'       => 'AggregateRating',
+                'ratingValue' => (float) $average_rating,
+                'reviewCount' => (int) $review_count,
+            );
+
+            $reviews = $this->get_product_reviews( $post->ID, 10 );
+            if ( ! empty( $reviews ) ) {
+                $schema['review'] = $reviews;
+            }
+        }
+
+        return $schema;
+    }
+
+    /**
+     * Build offers schema for a product.
+     *
+     * @param \WC_Product $product   WooCommerce product.
+     * @param string      $permalink Product permalink URL.
+     * @return array
+     */
+    private function build_offers_schema( $product, $permalink ): array {
+        $price    = (float) $product->get_price();
+        $currency = function_exists( 'get_woocommerce_currency' ) ? get_woocommerce_currency() : 'USD';
+
+        $stock_status = $product->get_stock_status();
+        $availability_map = array(
+            'instock'     => 'https://schema.org/InStock',
+            'outofstock'  => 'https://schema.org/OutOfStock',
+            'onbackorder' => 'https://schema.org/PreOrder',
+        );
+        $availability = isset( $availability_map[ $stock_status ] ) ? $availability_map[ $stock_status ] : 'https://schema.org/InStock';
+
+        if ( $product->is_type( 'variable' ) ) {
+            $prices = $product->get_variation_prices( false );
+            if ( ! empty( $prices['price'] ) ) {
+                return array(
+                    '@type'         => 'AggregateOffer',
+                    'lowPrice'      => (float) min( $prices['price'] ),
+                    'highPrice'     => (float) max( $prices['price'] ),
+                    'priceCurrency' => $currency,
+                    'availability'  => $availability,
+                    'url'           => $permalink,
+                );
+            }
+        }
+
+        return array(
+            '@type'         => 'Offer',
+            'price'         => $price,
+            'priceCurrency' => $currency,
+            'availability'  => $availability,
+            'url'           => $permalink,
+        );
+    }
+
+    /**
+     * Get product reviews as schema Review objects.
+     *
+     * @param int $post_id Product post ID.
+     * @param int $limit   Max reviews to return.
+     * @return array
+     */
+    private function get_product_reviews( int $post_id, int $limit = 10 ): array {
+        $reviews = array();
+
+        $args = array(
+            'post_id'    => $post_id,
+            'status'     => 'approve',
+            'type'       => 'review',
+            'number'     => $limit,
+            'meta_key'   => 'rating',
+            'meta_value' => 0,
+            'meta_compare' => '>',
+        );
+
+        /** @var WP_Comment[] $comments */
+        $comments = get_comments( $args );
+
+        foreach ( $comments as $comment ) {
+            $rating = get_comment_meta( $comment->comment_ID, 'rating', true );
+            $reviews[] = array(
+                '@type'         => 'Review',
+                'reviewRating'  => array(
+                    '@type'       => 'Rating',
+                    'ratingValue' => (float) $rating,
+                ),
+                'author'        => array(
+                    '@type' => 'Person',
+                    'name'  => $comment->comment_author,
+                ),
+                'datePublished' => get_comment_date( 'c', $comment ),
+                'reviewBody'    => wp_strip_all_tags( $comment->comment_content ),
+            );
+        }
+
+        return $reviews;
+    }
+
+    /**
+     * Build ItemList schema for shop/category pages.
+     *
+     * @return array
+     */
+    private function build_product_list_schema(): array {
+        global $wp_query;
+
+        $products = isset( $wp_query->posts ) ? $wp_query->posts : array();
+        if ( empty( $products ) ) {
+            return array();
+        }
+
+        $list_items = array();
+        $position   = 1;
+
+        foreach ( $products as $product_post ) {
+            if ( ! is_a( $product_post, WP_Post::class ) || 'product' !== $product_post->post_type ) {
+                continue;
+            }
+
+            $list_items[] = array(
+                '@type'    => 'ListItem',
+                'position' => $position,
+                'item'     => array(
+                    '@type' => 'Product',
+                    'name'  => $product_post->post_title,
+                    'url'   => get_permalink( $product_post->ID ),
+                ),
+            );
+
+            $position++;
+
+            if ( $position > 10 ) {
+                break;
+            }
+        }
+
+        if ( empty( $list_items ) ) {
+            return array();
+        }
+
+        $page_url = self::is_shop_page()
+            ? ( function_exists( 'wc_get_page_permalink' ) ? wc_get_page_permalink( 'shop' ) : home_url( '/shop/' ) )
+            : get_term_link( get_queried_object() );
+
+        return array(
+            '@type'           => 'ItemList',
+            '@id'             => ( is_string( $page_url ) ? $page_url : '' ) . '#productlist',
+            'itemListElement' => $list_items,
+        );
+    }
+}

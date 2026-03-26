@@ -3,6 +3,7 @@ namespace SeoMaestro\Frontend;
 
 use SeoMaestro\Settings;
 use SeoMaestro\Frontend\WebStories;
+use SeoMaestro\Frontend\WooCommerce;
 use WP_Term;
 use WP_User;
 
@@ -144,6 +145,14 @@ class MetaOutput {
                     return $this->replace_title_vars( $template, $post_id );
                 }
             }
+
+            // WooCommerce product title format.
+            if ( WooCommerce::is_product_page( $post_id ) ) {
+                $template = Settings::get( 'woocommerce', 'product_title_format', '' );
+                if ( ! empty( $template ) ) {
+                    return $this->replace_title_vars( $template, $post_id );
+                }
+            }
             return '';
         }
 
@@ -155,6 +164,24 @@ class MetaOutput {
                 if ( is_string( $seo_title ) && '' !== $seo_title ) {
                     return $seo_title;
                 }
+            }
+
+            // WooCommerce product category title format.
+            if ( WooCommerce::is_product_taxonomy() ) {
+                $template = Settings::get( 'woocommerce', 'category_title_format', '' );
+                if ( ! empty( $template ) ) {
+                    return $this->replace_title_vars( $template );
+                }
+            }
+
+            return '';
+        }
+
+        // WooCommerce shop page.
+        if ( WooCommerce::is_shop_page() ) {
+            $template = Settings::get( 'woocommerce', 'shop_title_format', '' );
+            if ( ! empty( $template ) ) {
+                return $this->replace_title_vars( $template );
             }
             return '';
         }
@@ -259,6 +286,30 @@ class MetaOutput {
             }
         }
 
+        // WooCommerce product variables.
+        if ( WooCommerce::is_product_page( $post_id ) ) {
+            $product = WooCommerce::get_product( $post_id );
+            if ( $product ) {
+                $replacements['%product_name%']     = $product->get_name();
+                $replacements['%product_price%']    = $product->get_price_html();
+                $replacements['%product_sku%']      = $product->get_sku();
+                $replacements['%product_shortdesc%'] = wp_strip_all_tags( $product->get_short_description() );
+
+                if ( function_exists( 'wc_get_product_category_list' ) ) {
+                    $category_list = wc_get_product_category_list( $post_id, ', ' );
+                    $replacements['%product_category%'] = $category_list ? wp_strip_all_tags( $category_list ) : '';
+                }
+            }
+        }
+
+        // WooCommerce product category variables.
+        if ( WooCommerce::is_product_taxonomy() ) {
+            $term = get_queried_object();
+            if ( $term instanceof WP_Term ) {
+                $replacements['%term_title%'] = $term->name;
+            }
+        }
+
         return str_replace( array_keys( $replacements ), array_values( $replacements ), $pattern );
     }
 
@@ -314,6 +365,26 @@ class MetaOutput {
                 $template = Settings::get( 'web_stories', 'description_format', '' );
                 if ( ! empty( $template ) ) {
                     $description = $this->replace_title_vars( $template, get_queried_object_id() );
+                }
+            }
+
+            // WooCommerce product description fallback.
+            if ( is_singular() && WooCommerce::is_product_page( get_queried_object_id() ) ) {
+                $template = Settings::get( 'woocommerce', 'product_desc_format', '' );
+                if ( ! empty( $template ) ) {
+                    $description = $this->replace_title_vars( $template, get_queried_object_id() );
+                }
+                if ( empty( $description ) ) {
+                    $product = WooCommerce::get_product( get_queried_object_id() );
+                    if ( $product ) {
+                        $short_desc = wp_strip_all_tags( $product->get_short_description() );
+                        if ( ! empty( $short_desc ) ) {
+                            $description = $short_desc;
+                        } else {
+                            $long_desc = wp_strip_all_tags( $product->get_description() );
+                            $description = mb_substr( $long_desc, 0, 156 );
+                        }
+                    }
                 }
             }
         }

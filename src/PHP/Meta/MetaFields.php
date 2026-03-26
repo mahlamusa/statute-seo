@@ -200,6 +200,21 @@ class MetaFields {
                 'sanitize' => $string_sanitize,
                 'auth'     => 'edit_post',
             ),
+            '_seo_maestro_brand'                => array(
+                'type'     => 'string',
+                'sanitize' => $string_sanitize,
+                'auth'     => 'edit_post',
+            ),
+            '_seo_maestro_gtin'                 => array(
+                'type'     => 'string',
+                'sanitize' => $string_sanitize,
+                'auth'     => 'edit_post',
+            ),
+            '_seo_maestro_mpn'                  => array(
+                'type'     => 'string',
+                'sanitize' => $string_sanitize,
+                'auth'     => 'edit_post',
+            ),
         );
 
         $editable_in_rest = array(

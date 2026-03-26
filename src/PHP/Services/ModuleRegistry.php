@@ -148,8 +148,8 @@ class ModuleRegistry {
                 'description'  => __( 'WooCommerce product SEO optimization.', 'seo-maestro' ),
                 'icon'         => 'shopping-cart',
                 'is_featured'  => false,
-                'has_settings' => false,
-                'settings_url' => '',
+                'has_settings' => true,
+                'settings_url' => 'admin.php?page=seo-maestro-settings#woocommerce',
             ),
             'web-stories'      => array(
                 'title'        => __( 'Web Stories', 'seo-maestro' ),
