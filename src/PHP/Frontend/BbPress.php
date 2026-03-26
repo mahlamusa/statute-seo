@@ -1,0 +1,182 @@
+<?php
+namespace SeoMaestro\Frontend;
+
+use SeoMaestro\Settings;
+use WP_Post;
+
+/**
+ * bbPress SEO integration.
+ */
+class BbPress {
+
+    /**
+     * Register hooks.
+     */
+    public function register_hooks(): void {
+        add_filter( 'seo_maestro_title_parts', array( $this, 'filter_title_parts' ) );
+        add_filter( 'seo_maestro_robots_directives', array( $this, 'filter_robots_directives' ) );
+        add_filter( 'seo_maestro_schema_graph', array( $this, 'add_qa_page_schema' ) );
+    }
+
+    /**
+     * Filter title parts for bbPress pages.
+     *
+     * @param array $parts Title parts.
+     * @return array
+     */
+    public function filter_title_parts( array $parts ): array {
+        if ( ! $this->is_bbpress() ) {
+            return $parts;
+        }
+
+        if ( bbp_is_forum_archive() ) {
+            $parts['title'] = __( 'Forums', 'seo-maestro' );
+        } elseif ( bbp_is_single_forum() ) {
+            $parts['title'] = bbp_get_forum_title();
+        } elseif ( bbp_is_single_topic() ) {
+            $parts['title'] = bbp_get_topic_title();
+            $parts['forum'] = bbp_get_forum_title( bbp_get_topic_forum_id() );
+        } elseif ( bbp_is_single_user() ) {
+            $parts['title'] = bbp_get_user_display_name( bbp_get_user_id() );
+        } elseif ( bbp_is_topic_tag() ) {
+            $parts['title'] = sprintf( __( 'Topic Tag: %s', 'seo-maestro' ), bbp_get_topic_tag_name() );
+        }
+
+        return $parts;
+    }
+
+    /**
+     * Filter robots directives for bbPress pages.
+     *
+     * @param array $directives Robots directives.
+     * @return array
+     */
+    public function filter_robots_directives( array $directives ): array {
+        if ( ! $this->is_bbpress() ) {
+            return $directives;
+        }
+
+        $noindex_forums = Settings::get( 'bbpress', 'noindex_forums', array() );
+
+        if ( bbp_is_single_forum() && in_array( (string) bbp_get_forum_id(), $noindex_forums, true ) ) {
+            $directives['index'] = 'noindex';
+        } elseif ( bbp_is_single_user() ) {
+            $directives['index'] = 'noindex';
+        } elseif ( bbp_is_topic_tag() ) {
+            $directives['index'] = 'noindex';
+        }
+
+        return $directives;
+    }
+
+    /**
+     * Add QAPage schema for bbPress topics.
+     *
+     * @param array $graph Schema graph items.
+     * @return array
+     */
+    public function add_qa_page_schema( array $graph ): array {
+        if ( ! $this->is_bbpress() || ! bbp_is_single_topic() ) {
+            return $graph;
+        }
+
+        if ( ! Settings::get( 'bbpress', 'enable_schema', true ) ) {
+            return $graph;
+        }
+
+        $post = get_queried_object();
+        if ( ! $post instanceof WP_Post ) {
+            return $graph;
+        }
+
+        $graph[] = $this->get_qa_page_schema( $post );
+
+        return $graph;
+    }
+
+    /**
+     * Get QAPage schema for a bbPress topic.
+     *
+     * @param WP_Post $post Topic post object.
+     * @return array
+     */
+    private function get_qa_page_schema( WP_Post $post ): array {
+        $replies = $this->get_reply_schemas( $post );
+
+        return array(
+            '@type'      => 'QAPage',
+            'mainEntity' => array(
+                '@type'           => 'Question',
+                'name'            => bbp_get_topic_title( $post->ID ),
+                'text'            => bbp_get_topic_content( $post->ID ),
+                'answerCount'     => (int) bbp_get_topic_reply_count( $post->ID, false ),
+                'dateCreated'     => get_the_date( 'c', $post->ID ),
+                'author'          => array(
+                    '@type' => 'Person',
+                    'name'  => bbp_get_topic_author_display_name( $post->ID ),
+                ),
+                'suggestedAnswer' => $replies,
+            ),
+        );
+    }
+
+    /**
+     * Get reply schemas for a topic.
+     *
+     * @param WP_Post $post Topic post object.
+     * @return array
+     */
+    private function get_reply_schemas( WP_Post $post ): array {
+        $replies = array();
+
+        if ( ! function_exists( 'bbp_has_replies' ) ) {
+            return $replies;
+        }
+
+        // Limit to 50 replies to prevent memory issues on large topics.
+        $args = array(
+            'post_parent'    => $post->ID,
+            'posts_per_page' => 50,
+            'orderby'        => 'date',
+            'order'          => 'ASC',
+        );
+
+        if ( ! bbp_has_replies( $args ) ) {
+            return $replies;
+        }
+
+        while ( bbp_replies() ) {
+            bbp_the_reply();
+            $reply_id = bbp_get_reply_id();
+
+            // Skip the topic post itself (first item in loop).
+            if ( $reply_id === $post->ID ) {
+                continue;
+            }
+
+            $replies[] = array(
+                '@type'       => 'Answer',
+                'text'        => bbp_get_reply_content( $reply_id ),
+                'dateCreated' => get_the_date( 'c', $reply_id ),
+                'author'      => array(
+                    '@type' => 'Person',
+                    'name'  => bbp_get_reply_author_display_name( $reply_id ),
+                ),
+                'url'         => bbp_get_reply_url( $reply_id ),
+            );
+        }
+
+        wp_reset_postdata();
+
+        return $replies;
+    }
+
+    /**
+     * Check if the current page is a bbPress page.
+     *
+     * @return bool
+     */
+    private function is_bbpress(): bool {
+        return function_exists( 'is_bbpress' ) && is_bbpress();
+    }
+}

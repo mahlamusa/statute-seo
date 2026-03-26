@@ -194,6 +194,19 @@ class MetaOutput {
             '%searchquery%' => is_search() ? get_search_query() : '',
         );
 
+        if ( function_exists( 'is_bbpress' ) && is_bbpress() ) {
+            if ( bbp_is_single_forum() ) {
+                $replacements['%forum_title%'] = bbp_get_forum_title();
+            }
+            if ( bbp_is_single_topic() ) {
+                $replacements['%topic_title%'] = bbp_get_topic_title();
+                $replacements['%forum_title%'] = bbp_get_forum_title( bbp_get_topic_forum_id() );
+            }
+            if ( bbp_is_single_user() ) {
+                $replacements['%user_name%'] = bbp_get_user_display_name( bbp_get_user_id() );
+            }
+        }
+
         return str_replace( array_keys( $replacements ), array_values( $replacements ), $pattern );
     }
 

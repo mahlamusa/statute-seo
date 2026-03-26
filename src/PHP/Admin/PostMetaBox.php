@@ -28,6 +28,11 @@ class PostMetaBox {
         if ( ! is_array( $post_types ) ) {
             $post_types = array( 'post', 'page' );
         }
+
+        if ( function_exists( 'is_bbpress' ) ) {
+            $post_types = array_unique( array_merge( $post_types, array( 'forum', 'topic', 'reply' ) ) );
+        }
+
         return array_filter( array_map( 'sanitize_key', $post_types ) );
     }
 

@@ -109,6 +109,33 @@ class Settings {
                     ),
                 ),
             ),
+            'bbpress'      => array(
+                'label'       => __( 'bbPress SEO', 'seo-maestro' ),
+                'description' => __( 'Control SEO settings for bbPress forums, topics, and replies.', 'seo-maestro' ),
+                'fields'      => array(
+                    'forum_title'    => array(
+                        'label'   => __( 'Forum title format', 'seo-maestro' ),
+                        'type'    => 'string',
+                        'default' => '%forum_title% - %sitename%',
+                    ),
+                    'topic_title'    => array(
+                        'label'   => __( 'Topic title format', 'seo-maestro' ),
+                        'type'    => 'string',
+                        'default' => '%topic_title% | %forum_title%',
+                    ),
+                    'noindex_forums' => array(
+                        'label'   => __( 'Noindex forums', 'seo-maestro' ),
+                        'type'    => 'multiselect',
+                        'default' => array(),
+                        'options' => array(),
+                    ),
+                    'enable_schema'  => array(
+                        'label'   => __( 'Enable QAPage schema', 'seo-maestro' ),
+                        'type'    => 'boolean',
+                        'default' => true,
+                    ),
+                ),
+            ),
         );
     }
 
@@ -637,6 +664,19 @@ class Settings {
         }
         if ( isset( $schema['instant_indexing']['fields']['auto_submit_post_types'] ) ) {
             $schema['instant_indexing']['fields']['auto_submit_post_types']['options'] = $post_type_options;
+        }
+
+        $forum_options = array();
+        if ( post_type_exists( 'forum' ) ) {
+            foreach ( get_posts( array( 'post_type' => 'forum', 'posts_per_page' => 100, 'orderby' => 'title', 'order' => 'ASC' ) ) as $forum ) {
+                $forum_options[] = array(
+                    'value' => (string) $forum->ID,
+                    'label' => $forum->post_title,
+                );
+            }
+        }
+        if ( isset( $schema['bbpress']['fields']['noindex_forums'] ) ) {
+            $schema['bbpress']['fields']['noindex_forums']['options'] = $forum_options;
         }
 
         return array(
