@@ -18,7 +18,7 @@ class BulkActions {
      * @return array<int, string>
      */
     private function get_post_types(): array {
-        $post_types = Settings::get( 'optimization', 'post_types', array( 'post', 'page' ) );
+        $post_types = Settings::get_raw( 'optimization', 'post_types', array( 'post', 'page' ) );
         if ( ! is_array( $post_types ) ) {
             $post_types = array( 'post', 'page' );
         }

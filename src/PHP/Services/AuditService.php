@@ -1,6 +1,8 @@
 <?php
 namespace SeoMaestro\Services;
 
+use WP_Post;
+
 /**
  * SEO audit with criteria: Basic SEO, Additional, Title Readability, Content Readability.
  * Each criterion returns status: pass, warning, or fail.
@@ -161,7 +163,7 @@ class AuditService {
     /**
      * Additional criteria.
      *
-     * @param \WP_Post $post         Post object.
+     * @param WP_Post $post         Post object.
      * @param string   $content_text Plain text content.
      * @param string   $focus       Primary focus keyword.
      * @param int      $url_length  Slug length.

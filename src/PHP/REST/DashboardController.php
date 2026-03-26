@@ -1,5 +1,10 @@
 <?php
 namespace SeoMaestro\REST;
+ 
+use SeoMaestro\Settings;
+use WP_REST_Request;
+use WP_REST_Response;
+use WP_REST_Server;
 
 /**
  * REST endpoint for dashboard stats and recent activity.
@@ -14,7 +19,7 @@ class DashboardController {
             'seo-maestro/v1',
             '/dashboard/stats',
             array(
-                'methods'             => \WP_REST_Server::READABLE,
+                'methods'             => WP_REST_Server::READABLE,
                 'callback'            => array( $this, 'get_stats' ),
                 'permission_callback' => array( $this, 'check_permission' ),
             )
@@ -24,7 +29,7 @@ class DashboardController {
             'seo-maestro/v1',
             '/dashboard/score-distribution',
             array(
-                'methods'             => \WP_REST_Server::READABLE,
+                'methods'             => WP_REST_Server::READABLE,
                 'callback'            => array( $this, 'get_score_distribution' ),
                 'permission_callback' => array( $this, 'check_permission' ),
             )
@@ -34,7 +39,7 @@ class DashboardController {
             'seo-maestro/v1',
             '/dashboard/content-health',
             array(
-                'methods'             => \WP_REST_Server::READABLE,
+                'methods'             => WP_REST_Server::READABLE,
                 'callback'            => array( $this, 'get_content_health' ),
                 'permission_callback' => array( $this, 'check_permission' ),
             )
@@ -44,10 +49,10 @@ class DashboardController {
     /**
      * Return stats and recent optimizations for the dashboard.
      *
-     * @param \WP_REST_Request $_request Request object (unused).
-     * @return \WP_REST_Response
+     * @param WP_REST_Request $_request Request object (unused).
+     * @return WP_REST_Response
      */
-    public function get_stats( \WP_REST_Request $_request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
+    public function get_stats( WP_REST_Request $_request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
         $post_types = $this->get_post_types();
 
         global $wpdb;
@@ -81,7 +86,7 @@ class DashboardController {
             );
         }
 
-        return new \WP_REST_Response(
+        return new WP_REST_Response(
             array(
                 'stats'  => array(
                     'optimized'  => $optimized,
@@ -97,10 +102,10 @@ class DashboardController {
     /**
      * Return score distribution grouped into 5 ranges.
      *
-     * @param \WP_REST_Request $_request Request object (unused).
-     * @return \WP_REST_Response
+     * @param WP_REST_Request $_request Request object (unused).
+     * @return WP_REST_Response
      */
-    public function get_score_distribution( \WP_REST_Request $_request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
+    public function get_score_distribution( WP_REST_Request $_request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
         $post_types = $this->get_post_types();
 
         global $wpdb;
@@ -159,16 +164,16 @@ class DashboardController {
             ),
         );
 
-        return new \WP_REST_Response( array( 'ranges' => $ranges ), 200 );
+        return new WP_REST_Response( array( 'ranges' => $ranges ), 200 );
     }
 
     /**
      * Return content health stats (optimized, missing meta, low score counts).
      *
-     * @param \WP_REST_Request $_request Request object (unused).
-     * @return \WP_REST_Response
+     * @param WP_REST_Request $_request Request object (unused).
+     * @return WP_REST_Response
      */
-    public function get_content_health( \WP_REST_Request $_request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
+    public function get_content_health( WP_REST_Request $_request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
         $post_types = $this->get_post_types();
 
         global $wpdb;
@@ -216,7 +221,7 @@ class DashboardController {
             return $total > 0 ? round( ( $count / $total ) * 100, 1 ) : 0;
         };
 
-        return new \WP_REST_Response(
+        return new WP_REST_Response(
             array(
                 'total'          => $total,
                 'optimized'      => $optimized,
@@ -240,7 +245,7 @@ class DashboardController {
      * @return string[]
      */
     private function get_post_types(): array {
-        $post_types = \SeoMaestro\Settings::get( 'optimization', 'post_types', array( 'post', 'page' ) );
+        $post_types = Settings::get( 'optimization', 'post_types', array( 'post', 'page' ) );
         if ( ! is_array( $post_types ) ) {
             $post_types = array( 'post', 'page' );
         }
@@ -255,10 +260,10 @@ class DashboardController {
     /**
      * Permission callback for dashboard routes.
      *
-     * @param \WP_REST_Request $_request Request object (unused).
+     * @param WP_REST_Request $_request Request object (unused).
      * @return bool
      */
-    public function check_permission( \WP_REST_Request $_request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
+    public function check_permission( WP_REST_Request $_request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
         return current_user_can( 'manage_options' );
     }
 }

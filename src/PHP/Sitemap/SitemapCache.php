@@ -1,6 +1,8 @@
 <?php
 namespace SeoMaestro\Sitemap;
 
+use SeoMaestro\Settings;
+
 /**
  * Transient-based cache for generated sitemap XML.
  */
@@ -88,7 +90,7 @@ class SitemapCache {
      * @return array<int>
      */
     public static function get_excluded_post_ids(): array {
-        $exclude = \SeoMaestro\Settings::get( 'sitemap', 'exclude_posts', '' );
+        $exclude = Settings::get( 'sitemap', 'exclude_posts', '' );
         if ( ! is_string( $exclude ) || '' === $exclude ) {
             return array();
         }
@@ -101,7 +103,7 @@ class SitemapCache {
      * @return array<int>
      */
     public static function get_excluded_term_ids(): array {
-        $exclude = \SeoMaestro\Settings::get( 'sitemap', 'exclude_terms', '' );
+        $exclude = Settings::get( 'sitemap', 'exclude_terms', '' );
         if ( ! is_string( $exclude ) || '' === $exclude ) {
             return array();
         }

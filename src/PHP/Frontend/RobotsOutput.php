@@ -2,6 +2,8 @@
 namespace SeoMaestro\Frontend;
 
 use SeoMaestro\Settings;
+use WP_Term;
+use WP_User;
 
 /**
  * Robots meta tag output via the wp_robots filter (WP 5.7+).
@@ -18,7 +20,7 @@ class RobotsOutput {
             add_filter( 'wp_robots', array( $this, 'filter_wp_robots' ), 10 );
         } else {
             // Fallback for WP < 5.7.
-            add_action( 'wp_head', array( $this, 'output_robots_fallback' ), 1 );
+            add_action( 'seo_maestro_head', array( $this, 'output_robots_fallback' ), 1 );
         }
     }
 
@@ -106,7 +108,7 @@ class RobotsOutput {
         // Term archive robots.
         if ( is_category() || is_tag() || is_tax() ) {
             $term = get_queried_object();
-            if ( $term instanceof \WP_Term ) {
+            if ( $term instanceof WP_Term ) {
                 $term_robots = get_term_meta( $term->term_id, '_seo_maestro_robots', true );
                 if ( is_array( $term_robots ) && ! empty( $term_robots ) ) {
                     $directives = array_merge( $directives, $term_robots );
@@ -126,7 +128,7 @@ class RobotsOutput {
         // Author archive robots.
         if ( is_author() ) {
             $author = get_queried_object();
-            if ( $author instanceof \WP_User ) {
+            if ( $author instanceof WP_User ) {
                 $user_robots = get_user_meta( $author->ID, '_seo_maestro_robots', true );
                 if ( is_array( $user_robots ) && ! empty( $user_robots ) ) {
                     $directives = array_merge( $directives, $user_robots );

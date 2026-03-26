@@ -1,5 +1,7 @@
 <?php
 namespace SeoMaestro;
+ 
+use SeoMaestro\Services\ModuleRegistry;
 
 /**
  * Nested settings schema and get/set. Single storage model: option[group_id][field_key] = value.
@@ -596,6 +598,24 @@ class Settings {
     }
 
     /**
+     * Get a single field value directly from the stored option without merging defaults.
+     * Use this for internal checks before 'init' to avoid early translation calls.
+     *
+     * @param string $group_id  Group id.
+     * @param string $field_key Field key.
+     * @param mixed  $default   Fallback if not in stored option.
+     * @return mixed
+     */
+    public static function get_raw( $group_id, $field_key, $default = null ) {
+        $stored = get_option( self::OPTION_KEY, array() );
+        if ( ! is_array( $stored ) ) {
+            return $default;
+        }
+
+        return isset( $stored[ $group_id ][ $field_key ] ) ? $stored[ $group_id ][ $field_key ] : $default;
+    }
+
+    /**
      * Get schema + values for the Vue app. Optionally inject dynamic options (e.g. post types).
      *
      * @return array{schema: array, values: array, post_type_options?: array}
@@ -623,7 +643,7 @@ class Settings {
             'schema'            => $schema,
             'values'            => self::get_nested_values(),
             'post_type_options' => $post_type_options,
-            'module_registry'   => array_values( \SeoMaestro\Services\ModuleRegistry::get_all() ),
+            'module_registry'   => array_values( ModuleRegistry::get_all() ),
         );
     }
 

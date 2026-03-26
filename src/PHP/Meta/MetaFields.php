@@ -1,6 +1,8 @@
 <?php
 namespace SeoMaestro\Meta;
 
+use SeoMaestro\Settings;
+
 /**
  * Registration and sanitization for SEO post, term, and user meta keys.
  */
@@ -10,7 +12,7 @@ class MetaFields {
      * Register all SEO meta keys with WordPress (post, term, user).
      */
     public static function register(): void {
-        $post_types = \SeoMaestro\Settings::get( 'optimization', 'post_types', array( 'post', 'page' ) );
+        $post_types = Settings::get( 'optimization', 'post_types', array( 'post', 'page' ) );
         if ( ! is_array( $post_types ) || empty( $post_types ) ) {
             $post_types = array( 'post', 'page' );
         }

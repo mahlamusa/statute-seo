@@ -2,6 +2,10 @@
 namespace SeoMaestro\Frontend;
 
 use SeoMaestro\Settings;
+use WP_Post;
+use WP_Post_Type;
+use WP_Term;
+use WP_User;
 
 /**
  * Breadcrumb trail generator: shortcode, template function, and structured data coordination.
@@ -109,7 +113,7 @@ class Breadcrumbs {
             $post_id = get_queried_object_id();
             $post    = get_queried_object();
 
-            if ( $post instanceof \WP_Post ) {
+            if ( $post instanceof WP_Post ) {
                 $post_type = $post->post_type;
 
                 if ( 'post' === $post_type ) {
@@ -122,7 +126,7 @@ class Breadcrumbs {
                         $ancestors = array_reverse( $ancestors );
                         foreach ( $ancestors as $ancestor_id ) {
                             $ancestor = get_term( $ancestor_id, 'category' );
-                            if ( $ancestor instanceof \WP_Term ) {
+                            if ( $ancestor instanceof WP_Term ) {
                                 $items[] = array(
                                     'name' => self::get_term_breadcrumb_name( $ancestor ),
                                     'url'  => get_term_link( $ancestor ),
@@ -168,7 +172,7 @@ class Breadcrumbs {
                             $ancestors = array_reverse( $ancestors );
                             foreach ( $ancestors as $ancestor_id ) {
                                 $ancestor = get_term( $ancestor_id, $tax->name );
-                                if ( $ancestor instanceof \WP_Term ) {
+                                if ( $ancestor instanceof WP_Term ) {
                                     $items[] = array(
                                         'name' => self::get_term_breadcrumb_name( $ancestor ),
                                         'url'  => get_term_link( $ancestor ),
@@ -192,13 +196,13 @@ class Breadcrumbs {
             }
         } elseif ( is_category() || is_tag() || is_tax() ) {
             $term = get_queried_object();
-            if ( $term instanceof \WP_Term ) {
+            if ( $term instanceof WP_Term ) {
                 // Parent terms.
                 $ancestors = get_ancestors( $term->term_id, $term->taxonomy, 'taxonomy' );
                 $ancestors = array_reverse( $ancestors );
                 foreach ( $ancestors as $ancestor_id ) {
                     $ancestor = get_term( $ancestor_id, $term->taxonomy );
-                    if ( $ancestor instanceof \WP_Term ) {
+                    if ( $ancestor instanceof WP_Term ) {
                         $url     = get_term_link( $ancestor );
                         $items[] = array(
                             'name' => self::get_term_breadcrumb_name( $ancestor ),
@@ -215,7 +219,7 @@ class Breadcrumbs {
             }
         } elseif ( is_post_type_archive() ) {
             $post_type_obj = get_queried_object();
-            if ( $post_type_obj instanceof \WP_Post_Type ) {
+            if ( $post_type_obj instanceof WP_Post_Type ) {
                 $items[] = array(
                     'name' => $post_type_obj->labels->name,
                     'url'  => get_post_type_archive_link( $post_type_obj->name ),
@@ -223,7 +227,7 @@ class Breadcrumbs {
             }
         } elseif ( is_author() ) {
             $author = get_queried_object();
-            if ( $author instanceof \WP_User ) {
+            if ( $author instanceof WP_User ) {
                 $items[] = array(
                     'name' => $author->display_name,
                     'url'  => get_author_posts_url( $author->ID ),
@@ -277,7 +281,7 @@ class Breadcrumbs {
     /**
      * Get the breadcrumb display name for a term, using custom meta if set.
      *
-     * @param \WP_Term $term Term object.
+     * @param WP_Term $term Term object.
      * @return string
      */
     private static function get_term_breadcrumb_name( $term ) {

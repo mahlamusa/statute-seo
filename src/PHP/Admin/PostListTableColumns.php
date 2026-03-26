@@ -2,6 +2,8 @@
 namespace SeoMaestro\Admin;
 
 use SeoMaestro\Settings;
+use WP_Post;
+use WP_Query;
 
 /**
  * Adds SEO columns to post list tables for all supported post types.
@@ -21,7 +23,7 @@ class PostListTableColumns {
      * @return array<int, string>
      */
     private function get_post_types(): array {
-        $post_types = Settings::get( 'optimization', 'post_types', array( 'post', 'page' ) );
+        $post_types = Settings::get_raw( 'optimization', 'post_types', array( 'post', 'page' ) );
         if ( ! is_array( $post_types ) ) {
             $post_types = array( 'post', 'page' );
         }
@@ -55,9 +57,9 @@ class PostListTableColumns {
     /**
      * Handle sorting by SEO score meta value.
      *
-     * @param \WP_Query $query Main query.
+     * @param WP_Query $query Main query.
      */
-    public function handle_sort_by_score( \WP_Query $query ): void {
+    public function handle_sort_by_score( WP_Query $query ): void {
         if ( ! is_admin() || ! $query->is_main_query() ) {
             return;
         }
@@ -115,10 +117,10 @@ class PostListTableColumns {
      * Replace title template placeholders with values from post and settings.
      *
      * @param string   $template Template string (e.g. %title% %sep% %sitename%).
-     * @param \WP_Post $post     Post object.
+     * @param WP_Post $post     Post object.
      * @return string Formatted title.
      */
-    private function format_title_from_template( string $template, \WP_Post $post ): string {
+    private function format_title_from_template( string $template, WP_Post $post ): string {
         $sep      = Settings::get( 'titles', 'title_separator', '-' );
         $sitename = Settings::get( 'titles', 'website_name', '' );
         if ( $sitename === '' ) {
@@ -137,10 +139,10 @@ class PostListTableColumns {
      * Replace description template placeholders with values from post and settings.
      *
      * @param string   $template Template string (e.g. %excerpt%).
-     * @param \WP_Post $post     Post object.
+     * @param WP_Post $post     Post object.
      * @return string Formatted description.
      */
-    private function format_description_from_template( string $template, \WP_Post $post ): string {
+    private function format_description_from_template( string $template, WP_Post $post ): string {
         if ( $post->post_excerpt && trim( $post->post_excerpt ) !== '' ) {
             $excerpt = wp_strip_all_tags( strip_shortcodes( $post->post_excerpt ) );
         } else {

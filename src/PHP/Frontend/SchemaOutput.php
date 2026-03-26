@@ -2,6 +2,7 @@
 namespace SeoMaestro\Frontend;
 
 use SeoMaestro\Settings;
+use WP_Post;
 
 /**
  * JSON-LD structured data output in wp_head.
@@ -14,7 +15,7 @@ class SchemaOutput {
      * @return void
      */
     public function register_hooks() {
-        add_action( 'wp_head', array( $this, 'output_schema' ), 10 );
+        add_action( 'seo_maestro_head', array( $this, 'output_schema' ), 10 );
     }
 
     /**
@@ -68,7 +69,7 @@ class SchemaOutput {
             $graph[] = $this->get_webpage_schema();
 
             $post = get_queried_object();
-            if ( $post instanceof \WP_Post && 'post' === $post->post_type ) {
+            if ( $post instanceof WP_Post && 'post' === $post->post_type ) {
                 $graph[] = $this->get_article_schema( $post );
             }
         }
@@ -196,7 +197,7 @@ class SchemaOutput {
     /**
      * Get Article/BlogPosting schema for single posts.
      *
-     * @param \WP_Post $post Post object.
+     * @param WP_Post $post Post object.
      * @return array
      */
     private function get_article_schema( $post ) {

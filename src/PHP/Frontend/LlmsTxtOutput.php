@@ -2,6 +2,8 @@
 namespace SeoMaestro\Frontend;
 
 use SeoMaestro\Settings;
+use WP_Post;
+use WP_Query;
 
 /**
  * Generates and serves /llms.txt and /llms-full.txt per the llms.txt specification.
@@ -242,8 +244,7 @@ class LlmsTxtOutput {
         if ( ! empty( $excluded_posts ) ) {
             $query_args['post__not_in'] = $excluded_posts; // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_post__not_in
         }
-
-        $query   = new \WP_Query( $query_args );
+        $query   = new WP_Query( $query_args );
         $entries = array();
 
         foreach ( $query->posts as $post ) {
@@ -258,11 +259,11 @@ class LlmsTxtOutput {
     /**
      * Format a single post entry as a markdown link with optional full content.
      *
-     * @param \WP_Post $post The post object.
+     * @param WP_Post $post The post object.
      * @param bool     $full Whether to include full content.
      * @return string Formatted entry.
      */
-    private function format_entry( \WP_Post $post, bool $full ): string {
+    private function format_entry( WP_Post $post, bool $full ): string {
         // Title: prefer SEO title, fall back to post_title.
         $title = get_post_meta( $post->ID, '_seo_maestro_title', true );
         if ( empty( $title ) ) {

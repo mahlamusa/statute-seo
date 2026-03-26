@@ -1,5 +1,12 @@
 <?php
 namespace SeoMaestro\REST;
+ 
+use ActionScheduler_Store;
+use Exception;
+use Throwable;
+use WP_REST_Request;
+use WP_REST_Response;
+use WP_REST_Server;
 
 /**
  * REST endpoint for SEO Maestro scheduled actions (Action Scheduler jobs).
@@ -14,7 +21,7 @@ class ScheduledActionsController {
             'seo-maestro/v1',
             '/scheduled-actions',
             array(
-                'methods'             => \WP_REST_Server::READABLE,
+                'methods'             => WP_REST_Server::READABLE,
                 'callback'            => array( $this, 'get_actions' ),
                 'permission_callback' => array( $this, 'check_permission' ),
             )
@@ -24,7 +31,7 @@ class ScheduledActionsController {
             'seo-maestro/v1',
             '/scheduled-actions/run',
             array(
-                'methods'             => \WP_REST_Server::CREATABLE,
+                'methods'             => WP_REST_Server::CREATABLE,
                 'callback'            => array( $this, 'run_action' ),
                 'permission_callback' => array( $this, 'check_permission' ),
                 'args'                => array(
@@ -43,14 +50,14 @@ class ScheduledActionsController {
     /**
      * Return SEO Maestro scheduled actions from Action Scheduler.
      *
-     * @param \WP_REST_Request $_request Request object.
-     * @return \WP_REST_Response
+     * @param WP_REST_Request $_request Request object.
+     * @return WP_REST_Response
      */
-    public function get_actions( \WP_REST_Request $_request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found
+    public function get_actions( WP_REST_Request $_request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found
         $jobs = array();
 
         if ( ! function_exists( 'as_get_scheduled_actions' ) ) {
-            return new \WP_REST_Response( array( 'jobs' => $jobs ), 200 );
+            return new WP_REST_Response( array( 'jobs' => $jobs ), 200 );
         }
 
         $hooks = array(
@@ -101,37 +108,37 @@ class ScheduledActionsController {
             }
         );
 
-        return new \WP_REST_Response( array( 'jobs' => array_slice( $jobs, 0, 100 ) ), 200 );
+        return new WP_REST_Response( array( 'jobs' => array_slice( $jobs, 0, 100 ) ), 200 );
     }
 
     /**
      * Run a scheduled action immediately.
      *
-     * @param \WP_REST_Request $request Request with id param.
-     * @return \WP_REST_Response
+     * @param WP_REST_Request $request Request with id param.
+     * @return WP_REST_Response
      */
-    public function run_action( \WP_REST_Request $request ) {
+    public function run_action( WP_REST_Request $request ) {
         $action_id = (int) $request->get_param( 'id' );
 
         if ( ! function_exists( 'as_get_scheduled_actions' ) ) {
-            return new \WP_REST_Response(
+            return new WP_REST_Response(
                 array( 'error' => __( 'Action Scheduler is not available.', 'seo-maestro' ) ),
                 400
             );
         }
 
-        $store = \ActionScheduler_Store::instance();
+        $store = ActionScheduler_Store::instance();
         try {
             $action = $store->fetch_action( $action_id );
-        } catch ( \Exception $e ) {
-            return new \WP_REST_Response(
+        } catch ( Exception $e ) {
+            return new WP_REST_Response(
                 array( 'error' => __( 'Action not found.', 'seo-maestro' ) ),
                 404
             );
         }
 
         if ( ! $action || ! $action->get_hook() ) {
-            return new \WP_REST_Response(
+            return new WP_REST_Response(
                 array( 'error' => __( 'Action not found.', 'seo-maestro' ) ),
                 404
             );
@@ -141,9 +148,9 @@ class ScheduledActionsController {
         try {
             do_action_ref_array( $action->get_hook(), $action->get_args() );
             $store->mark_complete( $action_id );
-        } catch ( \Throwable $e ) {
+        } catch ( Throwable $e ) {
             $store->mark_failure( $action_id );
-            return new \WP_REST_Response(
+            return new WP_REST_Response(
                 array(
                     'error'   => __( 'Action failed to execute.', 'seo-maestro' ),
                     'message' => $e->getMessage(),
@@ -152,7 +159,7 @@ class ScheduledActionsController {
             );
         }
 
-        return new \WP_REST_Response(
+        return new WP_REST_Response(
             array(
                 'success' => true,
                 'message' => __( 'Action executed successfully.', 'seo-maestro' ),
@@ -164,10 +171,10 @@ class ScheduledActionsController {
     /**
      * Permission callback; requires manage_options.
      *
-     * @param \WP_REST_Request $_request Request object.
+     * @param WP_REST_Request $_request Request object.
      * @return bool
      */
-    public function check_permission( \WP_REST_Request $_request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found
+    public function check_permission( WP_REST_Request $_request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found
         return current_user_can( 'manage_options' );
     }
 }

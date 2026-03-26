@@ -185,7 +185,7 @@ class ModuleRegistry {
      * @return array<string>
      */
     private static function get_enabled_slugs() {
-        $enabled = Settings::get( 'modules', 'enabled', array() );
+        $enabled = Settings::get_raw( 'modules', 'enabled', array() );
         return is_array( $enabled ) ? $enabled : array();
     }
 

@@ -2,6 +2,8 @@
 namespace SeoMaestro\Frontend;
 
 use SeoMaestro\Settings;
+use WP_Term;
+use WP_User;
 
 /**
  * Twitter Card meta tag output in wp_head.
@@ -14,7 +16,7 @@ class TwitterCardOutput {
      * @return void
      */
     public function register_hooks() {
-        add_action( 'wp_head', array( $this, 'output_twitter_tags' ), 6 );
+        add_action( 'seo_maestro_head', array( $this, 'output_twitter_tags' ), 6 );
     }
 
     /**
@@ -85,7 +87,7 @@ class TwitterCardOutput {
         } elseif ( is_category() || is_tag() || is_tax() ) {
             $term = get_queried_object();
 
-            if ( $term instanceof \WP_Term ) {
+            if ( $term instanceof WP_Term ) {
                 $tags['twitter:title']       = $this->get_term_twitter_title( $term );
                 $tags['twitter:description'] = $this->get_term_twitter_description( $term );
 
@@ -97,7 +99,7 @@ class TwitterCardOutput {
             }
         } elseif ( is_author() ) {
             $author = get_queried_object();
-            if ( $author instanceof \WP_User ) {
+            if ( $author instanceof WP_User ) {
                 $tags['twitter:title'] = $author->display_name;
                 $desc                  = get_user_meta( $author->ID, '_seo_maestro_meta_description', true );
                 if ( empty( $desc ) ) {
@@ -226,7 +228,7 @@ class TwitterCardOutput {
     /**
      * Get Twitter title for a term. Fallback: twitter_title -> facebook_title -> SEO title -> term name.
      *
-     * @param \WP_Term $term Term object.
+     * @param WP_Term $term Term object.
      * @return string
      */
     private function get_term_twitter_title( $term ) {
@@ -251,7 +253,7 @@ class TwitterCardOutput {
     /**
      * Get Twitter description for a term. Fallback: twitter_description -> facebook_description -> SEO desc -> term desc.
      *
-     * @param \WP_Term $term Term object.
+     * @param WP_Term $term Term object.
      * @return string
      */
     private function get_term_twitter_description( $term ) {

@@ -1,5 +1,7 @@
 <?php
 namespace SeoMaestro;
+ 
+use SeoMaestro\Services\ModuleRegistry;
 
 /**
  * Admin menu and asset registration for SEO Maestro.
@@ -87,7 +89,7 @@ class Admin {
             array( $this, 'render_app' )
         );
 
-        if ( \SeoMaestro\Services\ModuleRegistry::is_enabled( 'role-manager' ) ) {
+        if ( ModuleRegistry::is_enabled( 'role-manager' ) ) {
             add_submenu_page(
                 'seo-maestro',
                 __( 'Role Manager', 'seo-maestro' ),
@@ -98,7 +100,7 @@ class Admin {
             );
         }
 
-        if ( \SeoMaestro\Services\ModuleRegistry::is_enabled( 'instant-indexing' ) ) {
+        if ( ModuleRegistry::is_enabled( 'instant-indexing' ) ) {
             add_submenu_page(
                 'seo-maestro',
                 __( 'Instant Indexing', 'seo-maestro' ),
@@ -197,7 +199,7 @@ class Admin {
             'ajaxUrl'    => admin_url( 'admin-ajax.php' ),
             'adminUrl'   => admin_url(),
             'version'    => SEO_MAESTRO_VERSION,
-            'settings'   => \SeoMaestro\Settings::get_all(),
+            'settings'   => Settings::get_all(),
             'pluginsUrl' => plugins_url() . '/',
         );
 
@@ -248,7 +250,7 @@ class Admin {
             true
         );
 
-        $post_types = \SeoMaestro\Settings::get( 'optimization', 'post_types', array( 'post', 'page' ) );
+        $post_types = Settings::get( 'optimization', 'post_types', array( 'post', 'page' ) );
         if ( ! is_array( $post_types ) ) {
             $post_types = array( 'post', 'page' );
         }

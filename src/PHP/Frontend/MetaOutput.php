@@ -2,6 +2,8 @@
 namespace SeoMaestro\Frontend;
 
 use SeoMaestro\Settings;
+use WP_Term;
+use WP_User;
 
 /**
  * Frontend meta output: SEO title, meta description, canonical URL, verification tags.
@@ -14,7 +16,7 @@ class MetaOutput {
      * @return void
      */
     public function register_hooks() {
-        add_action( 'wp_head', array( $this, 'output_meta_tags' ), 1 );
+        add_action( 'seo_maestro_head', array( $this, 'output_meta_tags' ), 1 );
         add_filter( 'pre_get_document_title', array( $this, 'filter_pre_get_document_title' ), 15 );
         add_filter( 'document_title_parts', array( $this, 'filter_document_title_parts' ), 15 );
         add_filter( 'document_title_separator', array( $this, 'filter_document_title_separator' ), 15 );
@@ -122,7 +124,7 @@ class MetaOutput {
         // Taxonomy term archives.
         if ( is_category() || is_tag() || is_tax() ) {
             $term = get_queried_object();
-            if ( $term instanceof \WP_Term ) {
+            if ( $term instanceof WP_Term ) {
                 $seo_title = get_term_meta( $term->term_id, '_seo_maestro_title', true );
                 if ( is_string( $seo_title ) && '' !== $seo_title ) {
                     return $seo_title;
@@ -134,7 +136,7 @@ class MetaOutput {
         // Author archives.
         if ( is_author() ) {
             $author = get_queried_object();
-            if ( $author instanceof \WP_User ) {
+            if ( $author instanceof WP_User ) {
                 $seo_title = get_user_meta( $author->ID, '_seo_maestro_title', true );
                 if ( is_string( $seo_title ) && '' !== $seo_title ) {
                     return $seo_title;
@@ -210,12 +212,12 @@ class MetaOutput {
             $description = get_post_meta( $post_id, '_seo_maestro_meta_description', true );
         } elseif ( is_category() || is_tag() || is_tax() ) {
             $term = get_queried_object();
-            if ( $term instanceof \WP_Term ) {
+            if ( $term instanceof WP_Term ) {
                 $description = get_term_meta( $term->term_id, '_seo_maestro_meta_description', true );
             }
         } elseif ( is_author() ) {
             $author = get_queried_object();
-            if ( $author instanceof \WP_User ) {
+            if ( $author instanceof WP_User ) {
                 $description = get_user_meta( $author->ID, '_seo_maestro_meta_description', true );
             }
             if ( empty( $description ) ) {
@@ -249,9 +251,13 @@ class MetaOutput {
             if ( ! is_string( $canonical ) || '' === $canonical ) {
                 $canonical = wp_get_canonical_url( $post_id );
             }
+            // If in AMP, ensure the canonical doesn't accidentally point to the AMP version.
+            if ( Amp::is_amp() && is_string( $canonical ) ) {
+                $canonical = remove_query_arg( array( 'amp', 'amp-content' ), $canonical );
+            }
         } elseif ( is_category() || is_tag() || is_tax() ) {
             $term = get_queried_object();
-            if ( $term instanceof \WP_Term ) {
+            if ( $term instanceof WP_Term ) {
                 $custom = get_term_meta( $term->term_id, '_seo_maestro_canonical_url', true );
                 if ( is_string( $custom ) && '' !== $custom ) {
                     $canonical = $custom;

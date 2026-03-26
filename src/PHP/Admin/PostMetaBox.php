@@ -2,6 +2,8 @@
 namespace SeoMaestro\Admin;
 
 use SeoMaestro\Meta\MetaFields;
+use SeoMaestro\Settings;
+use WP_Post;
 
 /**
  * SEO meta box on post edit screen for enabled post types.
@@ -22,7 +24,7 @@ class PostMetaBox {
      * @return string[]
      */
     private function get_post_types(): array {
-        $post_types = \SeoMaestro\Settings::get( 'optimization', 'post_types', array( 'post', 'page' ) );
+        $post_types = Settings::get_raw( 'optimization', 'post_types', array( 'post', 'page' ) ) ;
         if ( ! is_array( $post_types ) ) {
             $post_types = array( 'post', 'page' );
         }
@@ -53,9 +55,9 @@ class PostMetaBox {
     /**
      * Render meta box content.
      *
-     * @param \WP_Post $post Post object.
+     * @param WP_Post $post Post object.
      */
-    public function render_meta_box( \WP_Post $post ): void {
+    public function render_meta_box( WP_Post $post ): void {
         wp_nonce_field( 'seo_maestro_meta_box', 'seo_maestro_meta_box_nonce' );
 
         $title            = get_post_meta( $post->ID, '_seo_maestro_title', true );
@@ -106,9 +108,9 @@ class PostMetaBox {
      * Save meta box fields.
      *
      * @param int      $post_id Post ID.
-     * @param \WP_Post $post    Post object.
+     * @param WP_Post $post    Post object.
      */
-    public function save_meta( int $post_id, \WP_Post $post ): void {
+    public function save_meta( int $post_id, WP_Post $post ): void {
         if ( ! isset( $_POST['seo_maestro_meta_box_nonce'] ) ||
             ! wp_verify_nonce( sanitize_text_field( wp_unslash( $_POST['seo_maestro_meta_box_nonce'] ) ), 'seo_maestro_meta_box' ) ) {
             return;

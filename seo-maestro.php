@@ -23,24 +23,21 @@ define( 'SEO_MAESTRO_BASENAME', plugin_basename( __FILE__ ) );
 
 $autoload = SEO_MAESTRO_DIR . '/vendor/autoload.php';
 if ( file_exists( $autoload ) ) {
-	require_once $autoload;
+require_once $autoload;
 }
+
+use SeoMaestro\Plugin;
+use SeoMaestro\Activate;
 
 add_action( 'plugins_loaded', 'seo_maestro_init', 10 );
 
 function seo_maestro_init() {
-	if ( ! class_exists( 'SeoMaestro\Plugin' ) ) {
+	if ( ! class_exists( Plugin::class ) ) {
 		return;
 	}
-	$plugin = \SeoMaestro\Plugin::get_instance();
+	$plugin = Plugin::get_instance();
 	$plugin->boot();
 	$plugin->register_hooks();
-
-	load_plugin_textdomain(
-		'seo-maestro',
-		false,
-		dirname( SEO_MAESTRO_BASENAME ) . '/languages'
-	);
 }
 
 /**
@@ -61,44 +58,9 @@ register_activation_hook( __FILE__, 'seo_maestro_activate' );
 register_deactivation_hook( __FILE__, 'seo_maestro_deactivate' );
 
 function seo_maestro_activate() {
-	if ( class_exists( 'SeoMaestro\Database' ) && method_exists( 'SeoMaestro\Database', 'install' ) ) {
-		\SeoMaestro\Database::install();
+	if ( class_exists( Activate::class ) ) {
+		Activate::run();
 	}
-	if ( false === get_option( 'seo_maestro_settings', false ) && class_exists( 'SeoMaestro\Settings' ) ) {
-		add_option( 'seo_maestro_settings', \SeoMaestro\Settings::get_defaults() );
-	}
-	if ( ! wp_next_scheduled( 'seo_maestro_hourly_maintenance' ) ) {
-		wp_schedule_event( time(), 'hourly', 'seo_maestro_hourly_maintenance' );
-	}
-	if ( class_exists( 'SeoMaestro\RoleManager\CapabilityManager' ) ) {
-		\SeoMaestro\RoleManager\CapabilityManager::get()->create_capabilities();
-	}
-
-	// Set onboarding flag if not already completed (fresh install).
-	if ( false === get_option( 'seo_maestro_onboarding_complete' ) ) {
-		add_option( 'seo_maestro_onboarding_complete', false );
-	}
-
-	// Auto-generate IndexNow API key on activation if not set.
-	if ( class_exists( 'SeoMaestro\Services\IndexNowService' ) ) {
-		$indexnow_service = new \SeoMaestro\Services\IndexNowService();
-		$indexnow_service->get_api_key(); // Auto-generates if empty.
-	}
-
-	// Flush rewrite rules so sitemap, llms.txt, and IndexNow key file URLs resolve immediately.
-	if ( class_exists( 'SeoMaestro\Sitemap\SitemapRouter' ) ) {
-		$sitemap_router = new \SeoMaestro\Sitemap\SitemapRouter();
-		$sitemap_router->add_rewrite_rules();
-	}
-	if ( class_exists( 'SeoMaestro\Frontend\LlmsTxtOutput' ) ) {
-		$llms_txt = new \SeoMaestro\Frontend\LlmsTxtOutput();
-		$llms_txt->add_rewrite_rules();
-	}
-	if ( class_exists( 'SeoMaestro\Frontend\IndexNowKeyFile' ) ) {
-		$indexnow_key_file = new \SeoMaestro\Frontend\IndexNowKeyFile();
-		$indexnow_key_file->add_rewrite_rules();
-	}
-	flush_rewrite_rules();
 }
 
 function seo_maestro_deactivate() {

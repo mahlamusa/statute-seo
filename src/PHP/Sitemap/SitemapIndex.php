@@ -2,6 +2,8 @@
 namespace SeoMaestro\Sitemap;
 
 use SeoMaestro\Settings;
+use WP_Post;
+use WP_Query;
 
 /**
  * Generates the sitemap index XML listing all child sitemaps.
@@ -120,7 +122,7 @@ class SitemapIndex {
             $args['post__not_in'] = $exclude_posts;
         }
 
-        $query = new \WP_Query( $args );
+        $query = new WP_Query( $args );
         return (int) $query->found_posts;
     }
 
@@ -142,7 +144,7 @@ class SitemapIndex {
             )
         );
 
-        if ( ! empty( $latest ) && $latest[0] instanceof \WP_Post ) {
+        if ( ! empty( $latest ) && $latest[0] instanceof WP_Post ) {
             return gmdate( 'c', strtotime( $latest[0]->post_modified_gmt ) );
         }
 
@@ -211,7 +213,7 @@ class SitemapIndex {
             )
         );
 
-        if ( ! empty( $latest ) && $latest[0] instanceof \WP_Post ) {
+        if ( ! empty( $latest ) && $latest[0] instanceof WP_Post ) {
             return gmdate( 'c', strtotime( $latest[0]->post_modified_gmt ) );
         }
 
@@ -262,7 +264,7 @@ class SitemapIndex {
             )
         );
 
-        if ( ! empty( $latest ) && $latest[0] instanceof \WP_Post ) {
+        if ( ! empty( $latest ) && $latest[0] instanceof WP_Post ) {
             return gmdate( 'c', strtotime( $latest[0]->post_modified_gmt ) );
         }
 

@@ -1,6 +1,14 @@
 <?php
 namespace SeoMaestro\Services;
 
+use Exception;
+use SeoMaestro\Meta\MetaFields;
+use SeoMaestro\Settings;
+use SeoMaestro\Utils\Encryption;
+use SeoMaestro\Utils\Logger;
+use SeoMaestro\Utils\Sanitizer;
+use WP_Post;
+
 /**
  * OpenAI API integration for SEO optimization prompts.
  */
@@ -43,16 +51,16 @@ class OpenAIService {
         $encrypted = get_option( 'seo_maestro_openai_key_encrypted', '' );
         if ( $encrypted ) {
             // Migrate legacy base64-encoded keys to proper encryption.
-            if ( \SeoMaestro\Utils\Encryption::is_base64_legacy( $encrypted ) ) {
-                $migrated = \SeoMaestro\Utils\Encryption::migrate_legacy_key( $encrypted );
+            if ( Encryption::is_base64_legacy( $encrypted ) ) {
+                $migrated = Encryption::migrate_legacy_key( $encrypted );
                 if ( $migrated ) {
                     update_option( 'seo_maestro_openai_key_encrypted', $migrated );
                     $encrypted = $migrated;
                 }
             }
-            return \SeoMaestro\Utils\Encryption::decrypt( $encrypted );
+            return Encryption::decrypt( $encrypted );
         }
-        return \SeoMaestro\Settings::get( 'api', 'openai_api_key', '' );
+        return Settings::get( 'api', 'openai_api_key', '' );
     }
 
     /**
@@ -61,12 +69,12 @@ class OpenAIService {
      * @param int   $post_id    Post ID.
      * @param array $audit_data Optional audit findings.
      * @return array{title: string, meta_description: string, h1: string, focus_keywords: array, internal_links: array}|null
-     * @throws \Exception When post not found or API error.
+     * @throws Exception When post not found or API error.
      */
     public function optimize_content( $post_id, $audit_data = array() ) {
         $post = get_post( $post_id );
         if ( ! $post ) {
-            throw new \Exception( 'Post not found' );
+            throw new Exception( 'Post not found' );
         }
 
         $current_meta = $this->get_current_seo_meta( $post_id );
@@ -74,7 +82,7 @@ class OpenAIService {
         $response     = $this->call_chat( $prompt );
 
         if ( ! $response ) {
-            throw new \Exception( 'OpenAI API error' );
+            throw new Exception( 'OpenAI API error' );
         }
 
         return $this->parse_response( $response );
@@ -124,12 +132,12 @@ class OpenAIService {
         $user_id       = get_current_user_id();
         $transient_key = 'seo_maestro_rate_' . $user_id;
         $count         = (int) get_transient( $transient_key );
-        $limit         = (int) \SeoMaestro\Settings::get( 'api', 'rate_limit', 10 );
+        $limit         = (int) Settings::get( 'api', 'rate_limit', 10 );
 
         if ( $count >= $limit ) {
             $ttl     = self::get_transient_ttl( $transient_key );
             $minutes = max( 1, (int) ceil( $ttl / 60 ) );
-            \SeoMaestro\Utils\Logger::log(
+            Logger::log(
                 'rate_limit',
                 'exceeded',
                 array(
@@ -138,7 +146,7 @@ class OpenAIService {
                     'limit'   => $limit,
                 )
             );
-            throw new \Exception(
+            throw new Exception(
                 sprintf(
                     /* translators: %d: minutes until rate limit reset */
                     __( 'Rate limit exceeded. Please try again in %d minutes.', 'seo-maestro' ),
@@ -150,7 +158,7 @@ class OpenAIService {
         set_transient( $transient_key, $count + 1, HOUR_IN_SECONDS );
 
         $allowed_models = array( 'gpt-4o', 'gpt-4o-mini', 'gpt-4-turbo', 'gpt-3.5-turbo' );
-        $model          = \SeoMaestro\Settings::get( 'api', 'openai_model', 'gpt-4o' );
+        $model          = Settings::get( 'api', 'openai_model', 'gpt-4o' );
         if ( ! in_array( $model, $allowed_models, true ) ) {
             $model = 'gpt-4o';
         }
@@ -229,10 +237,10 @@ class OpenAIService {
             return null;
         }
         return array(
-            'title'            => \SeoMaestro\Utils\Sanitizer::title( $data['title'] ?? '' ),
-            'meta_description' => \SeoMaestro\Utils\Sanitizer::meta_description( $data['meta_description'] ?? '' ),
+            'title'            => Sanitizer::title( $data['title'] ?? '' ),
+            'meta_description' => Sanitizer::meta_description( $data['meta_description'] ?? '' ),
             'h1'               => sanitize_text_field( $data['h1'] ?? '' ),
-            'focus_keywords'   => \SeoMaestro\Meta\MetaFields::sanitize_keywords( $data['focus_keywords'] ?? array() ),
+            'focus_keywords'   => MetaFields::sanitize_keywords( $data['focus_keywords'] ?? array() ),
             'internal_links'   => array_slice( array_map( 'esc_url_raw', $data['internal_links'] ?? array() ), 0, 5 ),
         );
     }

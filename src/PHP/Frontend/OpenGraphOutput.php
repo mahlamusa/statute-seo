@@ -2,6 +2,8 @@
 namespace SeoMaestro\Frontend;
 
 use SeoMaestro\Settings;
+use WP_Term;
+use WP_User;
 
 /**
  * Open Graph meta tag output in wp_head.
@@ -14,7 +16,7 @@ class OpenGraphOutput {
      * @return void
      */
     public function register_hooks() {
-        add_action( 'wp_head', array( $this, 'output_og_tags' ), 5 );
+        add_action( 'seo_maestro_head', array( $this, 'output_og_tags' ), 5 );
         add_filter( 'language_attributes', array( $this, 'add_og_namespace' ) );
     }
 
@@ -112,7 +114,7 @@ class OpenGraphOutput {
         } elseif ( is_category() || is_tag() || is_tax() ) {
             $term = get_queried_object();
 
-            if ( $term instanceof \WP_Term ) {
+            if ( $term instanceof WP_Term ) {
                 $tags['og:type']        = 'website';
                 $tags['og:title']       = $this->get_term_og_title( $term );
                 $tags['og:description'] = $this->get_term_og_description( $term );
@@ -126,7 +128,7 @@ class OpenGraphOutput {
         } elseif ( is_author() ) {
             $author = get_queried_object();
 
-            if ( $author instanceof \WP_User ) {
+            if ( $author instanceof WP_User ) {
                 $tags['og:type']        = 'profile';
                 $tags['og:title']       = $author->display_name;
                 $tags['og:description'] = get_user_meta( $author->ID, '_seo_maestro_meta_description', true );
@@ -289,7 +291,7 @@ class OpenGraphOutput {
     /**
      * Get OG title for a term. Fallback: facebook_title -> SEO title -> term name.
      *
-     * @param \WP_Term $term Term object.
+     * @param WP_Term $term Term object.
      * @return string
      */
     private function get_term_og_title( $term ) {
@@ -309,7 +311,7 @@ class OpenGraphOutput {
     /**
      * Get OG description for a term. Fallback: facebook_description -> SEO desc -> term description.
      *
-     * @param \WP_Term $term Term object.
+     * @param WP_Term $term Term object.
      * @return string
      */
     private function get_term_og_description( $term ) {

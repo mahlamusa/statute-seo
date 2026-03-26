@@ -4,6 +4,7 @@ namespace SeoMaestro\Frontend;
 use SeoMaestro\Services\LinkExtractor;
 use SeoMaestro\Services\ModuleRegistry;
 use SeoMaestro\Settings;
+use WP_Post;
 
 /**
  * Link Counter module: records the number of internal and external links
@@ -41,9 +42,9 @@ class LinkCounter {
      * Extract and store link counts when a post is saved.
      *
      * @param int      $post_id Post ID.
-     * @param \WP_Post $post    Post object.
+     * @param WP_Post $post    Post object.
      */
-    public function on_save_post( int $post_id, \WP_Post $post ): void {
+    public function on_save_post( int $post_id, WP_Post $post ): void {
         if ( wp_is_post_revision( $post_id ) || wp_is_post_autosave( $post_id ) ) {
             return;
         }
@@ -74,10 +75,10 @@ class LinkCounter {
      * Get post content, preferring unsaved editor content when user can edit.
      *
      * @param int      $post_id Post ID.
-     * @param \WP_Post $post    Post object.
+     * @param WP_Post $post    Post object.
      * @return string Post content.
      */
-    private function get_post_content( int $post_id, \WP_Post $post ): string {
+    private function get_post_content( int $post_id, WP_Post $post ): string {
         if ( current_user_can( 'edit_post', $post_id ) && isset( $_POST['post_content'] ) ) { // phpcs:ignore WordPress.Security.NonceVerification
             return sanitize_textarea_field( wp_unslash( $_POST['post_content'] ) ); // phpcs:ignore WordPress.Security.NonceVerification
         }

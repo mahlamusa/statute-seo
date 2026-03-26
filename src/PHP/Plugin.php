@@ -30,6 +30,7 @@ use SeoMaestro\Frontend\Breadcrumbs;
 use SeoMaestro\Frontend\LinkModifier;
 use SeoMaestro\Frontend\LinkCounter;
 use SeoMaestro\Frontend\AcfIntegration;
+use SeoMaestro\Frontend\Amp;
 use SeoMaestro\Frontend\ImageSeo;
 use SeoMaestro\Frontend\CategoryBase;
 use SeoMaestro\Frontend\LlmsTxtOutput;
@@ -38,7 +39,10 @@ use SeoMaestro\REST\InstantIndexingController;
 use SeoMaestro\REST\ModulesController;
 use SeoMaestro\Services\IndexNowService;
 use SeoMaestro\Sitemap\SitemapRouter;
+use SeoMaestro\Services\ModuleRegistry;
 use SeoMaestro\Utils\Logger;
+use Throwable;
+use WP_Post;
 
 /**
  * Main plugin orchestrator.
@@ -159,6 +163,11 @@ class Plugin {
         $acf_integration = new AcfIntegration();
         $acf_integration->register_hooks();
 
+        if ( ModuleRegistry::is_enabled( 'amp' ) ) {
+            $amp = new Amp();
+            $amp->register_hooks();
+        }
+
         // LLM txt output (runs on frontend, not just admin).
         $llms_txt_output = new LlmsTxtOutput();
         $llms_txt_output->register_hooks();
@@ -249,7 +258,7 @@ class Plugin {
      * Optionally queue optimization on post save when auto_apply is on.
      *
      * @param int           $post_id Post ID.
-     * @param \WP_Post|null $post Post object (null if deleted).
+     * @param WP_Post|null $post Post object (null if deleted).
      */
     public function on_post_save( $post_id, $post ): void {
         if ( wp_is_post_revision( $post_id ) || wp_is_post_autosave( $post_id ) || ! $post ) {
@@ -296,7 +305,7 @@ class Plugin {
                 }
                 set_transient( $audit_queued_key . $post_id, 1, $audit_queued_ttl );
                 Logger::log( 'audit_request', 'save_post', array( 'post_id' => $post_id ) );
-            } catch ( \Throwable $e ) {
+            } catch ( Throwable $e ) {
                 Logger::log(
                     'audit_request',
                     'error',
@@ -320,7 +329,7 @@ class Plugin {
                 } else {
                     wp_schedule_single_event( time(), 'seo_maestro_optimize_post', array( $post_id ) );
                 }
-            } catch ( \Throwable $e ) {
+            } catch ( Throwable $e ) {
                 Logger::log(
                     'optimize',
                     'error',
@@ -338,9 +347,9 @@ class Plugin {
      *
      * @param string   $new_status New post status.
      * @param string   $old_status Old post status.
-     * @param \WP_Post $post       Post object.
+     * @param WP_Post $post       Post object.
      */
-    public function on_post_status_transition( string $new_status, string $old_status, \WP_Post $post ): void {
+    public function on_post_status_transition( string $new_status, string $old_status, WP_Post $post ): void {
         if ( ! Settings::get( 'instant_indexing', 'enabled', true ) ) {
             return;
         }

@@ -1,6 +1,8 @@
 <?php
 namespace SeoMaestro\Jobs;
 
+use Exception;
+
 use SeoMaestro\Services\MigrationService;
 use SeoMaestro\Services\RankMathMigrationService;
 use SeoMaestro\Utils\Logger;
@@ -33,7 +35,7 @@ class MigratePluginDataJob {
                     'count'      => $count,
                 )
             );
-        } catch ( \Exception $e ) {
+        } catch ( Exception $e ) {
             Logger::log(
                 'migrate',
                 'error',

@@ -4,6 +4,7 @@ namespace SeoMaestro\Services;
 use SeoMaestro\RoleManager\CapabilityManager;
 use SeoMaestro\RoleManager\RoleManagerHelper;
 use SeoMaestro\Settings;
+use RankMath\Helper;
 
 /**
  * Two-phase migration from Rank Math: settings first, then content meta.
@@ -110,7 +111,7 @@ class RankMathMigrationService {
         if ( ! class_exists( 'RankMath\Helper' ) || ! method_exists( 'RankMath\Helper', 'get_roles_capabilities' ) ) {
             return false;
         }
-        $rm_data = \RankMath\Helper::get_roles_capabilities();
+        $rm_data = Helper::get_roles_capabilities();
         if ( ! is_array( $rm_data ) ) {
             return false;
         }

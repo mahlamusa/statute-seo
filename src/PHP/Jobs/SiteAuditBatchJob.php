@@ -3,6 +3,7 @@ namespace SeoMaestro\Jobs;
 
 use SeoMaestro\Services\SiteAuditService;
 use SeoMaestro\Utils\Logger;
+use Throwable;
 
 /**
  * Background batch job for site-wide SEO audit.
@@ -32,7 +33,7 @@ class SiteAuditBatchJob {
         try {
             $service = new SiteAuditService();
             $service->process_batch( $offset, $batch_size );
-        } catch ( \Throwable $e ) {
+        } catch ( Throwable $e ) {
             Logger::log(
                 'site_audit_batch',
                 'error',

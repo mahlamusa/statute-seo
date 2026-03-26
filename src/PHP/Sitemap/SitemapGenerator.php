@@ -2,6 +2,8 @@
 namespace SeoMaestro\Sitemap;
 
 use SeoMaestro\Settings;
+use WP_Post;
+use WP_Query;
 
 /**
  * Generates XML sitemaps for post types, taxonomies, and authors.
@@ -62,7 +64,7 @@ class SitemapGenerator {
             ),
         );
 
-        $query = new \WP_Query( $args );
+        $query = new WP_Query( $args );
         $posts = $query->posts;
 
         $urls = array();
@@ -177,10 +179,10 @@ class SitemapGenerator {
     /**
      * Extract images from a post (content and featured image).
      *
-     * @param \WP_Post $post Post object.
+     * @param WP_Post $post Post object.
      * @return array<int, array{loc: string, title?: string}> Array of image data.
      */
-    public function get_images_for_post( \WP_Post $post ): array {
+    public function get_images_for_post( WP_Post $post ): array {
         $images = array();
         $seen   = array();
 
@@ -254,7 +256,7 @@ class SitemapGenerator {
             )
         );
 
-        if ( ! empty( $latest ) && $latest[0] instanceof \WP_Post ) {
+        if ( ! empty( $latest ) && $latest[0] instanceof WP_Post ) {
             return gmdate( 'c', strtotime( $latest[0]->post_modified_gmt ) );
         }
 
@@ -280,7 +282,7 @@ class SitemapGenerator {
             )
         );
 
-        if ( ! empty( $latest ) && $latest[0] instanceof \WP_Post ) {
+        if ( ! empty( $latest ) && $latest[0] instanceof WP_Post ) {
             return gmdate( 'c', strtotime( $latest[0]->post_modified_gmt ) );
         }
 

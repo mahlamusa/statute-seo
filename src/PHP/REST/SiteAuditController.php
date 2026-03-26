@@ -2,6 +2,7 @@
 namespace SeoMaestro\REST;
 
 use SeoMaestro\Services\SiteAuditService;
+use Throwable;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
@@ -131,7 +132,7 @@ class SiteAuditController {
                 // All posts processed but state still running - force finalize.
                 $this->service->process_batch( $completed, 5 );
             }
-        } catch ( \Throwable $e ) {
+        } catch ( Throwable $e ) {
             return new WP_REST_Response(
                 array(
                     'state'   => 'error',

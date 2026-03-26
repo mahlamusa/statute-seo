@@ -4,6 +4,8 @@ namespace SeoMaestro\Jobs;
 use SeoMaestro\Services\OpenAIService;
 use SeoMaestro\Services\AuditService;
 use SeoMaestro\Utils\Logger;
+use SeoMaestro\Settings;
+use Exception;
 
 /**
  * Background job: run audit, call OpenAI, store and optionally apply optimizations.
@@ -54,7 +56,7 @@ class OptimizeContentJob {
 
             self::store_optimizations( $post_id, $optimizations );
 
-            if ( \SeoMaestro\Settings::get( 'optimization', 'auto_apply', false ) ) {
+            if ( Settings::get( 'optimization', 'auto_apply', false ) ) {
                 self::apply_optimizations( $post_id, $optimizations );
             }
 
@@ -66,7 +68,7 @@ class OptimizeContentJob {
                     'title'   => $optimizations['title'],
                 )
             );
-        } catch ( \Exception $e ) {
+        } catch ( Exception $e ) {
             Logger::log(
                 'optimize',
                 'error',

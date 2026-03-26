@@ -4,8 +4,12 @@ namespace SeoMaestro\REST;
 use SeoMaestro\Jobs\OptimizeContentJob;
 use SeoMaestro\Jobs\RunAuditJob;
 use SeoMaestro\Plugin;
+use Exception;
 use SeoMaestro\Services\AiAuditMapper;
 use SeoMaestro\Utils\Logger;
+use SeoMaestro\Settings;
+use SeoMaestro\Services\LinkExtractor;
+use SeoMaestro\Services\ModuleRegistry;
 use WP_Post;
 use WP_Query;
 use WP_REST_Request;
@@ -280,7 +284,7 @@ class ContentController {
             return new WP_REST_Response( array( 'error' => 'Post not found' ), 404 );
         }
 
-        if ( ! \SeoMaestro\Services\ModuleRegistry::is_enabled( 'link-counter' ) ) {
+        if ( ! ModuleRegistry::is_enabled( 'link-counter' ) ) {
             return new WP_REST_Response(
                 array(
                     'internal' => array(
@@ -297,7 +301,7 @@ class ContentController {
             );
         }
 
-        $link_data = \SeoMaestro\Services\LinkExtractor::extract( $post->post_content );
+        $link_data = LinkExtractor::extract( $post->post_content );
 
         $internal_urls = array();
         $external_urls = array();
@@ -760,7 +764,7 @@ class ContentController {
                     OptimizeContentJob::execute( $id );
                     $current['post_statuses'][ $id ] = 'completed';
                     ++$current['completed'];
-                } catch ( \Exception $e ) {
+                } catch ( Exception $e ) {
                     $current['post_statuses'][ $id ] = 'failed';
                     ++$current['failed'];
                 }
@@ -896,7 +900,7 @@ class ContentController {
      * @return array WP_Query arguments.
      */
     private function build_query_args( WP_REST_Request $request ): array {
-        $post_types = \SeoMaestro\Settings::get( 'optimization', 'post_types', array( 'post', 'page' ) );
+        $post_types = Settings::get( 'optimization', 'post_types', array( 'post', 'page' ) );
         if ( ! is_array( $post_types ) ) {
             $post_types = array( 'post', 'page' );
         }
