@@ -33,6 +33,7 @@ use SeoMaestro\Frontend\AcfIntegration;
 use SeoMaestro\Frontend\Amp;
 use SeoMaestro\Frontend\BbPress;
 use SeoMaestro\Frontend\BuddyPress;
+use SeoMaestro\Frontend\WebStories;
 use SeoMaestro\Frontend\ImageSeo;
 use SeoMaestro\Frontend\CategoryBase;
 use SeoMaestro\Frontend\LlmsTxtOutput;
@@ -178,6 +179,11 @@ class Plugin {
         if ( ModuleRegistry::is_enabled( 'buddypress' ) ) {
             $buddypress = new BuddyPress();
             $buddypress->register_hooks();
+        }
+
+        if ( ModuleRegistry::is_enabled( 'web-stories' ) ) {
+            $web_stories = new WebStories();
+            $web_stories->register_hooks();
         }
 
         // LLM txt output (runs on frontend, not just admin).

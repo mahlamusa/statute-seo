@@ -156,8 +156,8 @@ class ModuleRegistry {
                 'description'  => __( 'Google Web Stories SEO support and optimization.', 'seo-maestro' ),
                 'icon'         => 'play-circle',
                 'is_featured'  => false,
-                'has_settings' => false,
-                'settings_url' => '',
+                'has_settings' => true,
+                'settings_url' => 'admin.php?page=seo-maestro-settings#web_stories',
             ),
         );
     }

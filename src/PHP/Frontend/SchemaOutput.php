@@ -2,6 +2,7 @@
 namespace SeoMaestro\Frontend;
 
 use SeoMaestro\Settings;
+use SeoMaestro\Frontend\WebStories;
 use WP_Post;
 
 /**
@@ -70,6 +71,8 @@ class SchemaOutput {
 
             $post = get_queried_object();
             if ( $post instanceof WP_Post && 'post' === $post->post_type ) {
+                $graph[] = $this->get_article_schema( $post );
+            } elseif ( $post instanceof WP_Post && WebStories::is_web_story_post( $post->ID ) && Settings::get( 'web_stories', 'enable_schema', true ) ) {
                 $graph[] = $this->get_article_schema( $post );
             }
         }
@@ -255,20 +258,26 @@ class SchemaOutput {
 
         // Image.
         $thumbnail_id = get_post_thumbnail_id( $post->ID );
+        $image_url    = '';
         if ( $thumbnail_id ) {
             $image_url = wp_get_attachment_url( $thumbnail_id );
-            if ( $image_url ) {
-                $image_schema = array(
-                    '@type' => 'ImageObject',
-                    'url'   => $image_url,
-                );
-                $meta         = wp_get_attachment_metadata( $thumbnail_id );
+        } elseif ( WebStories::is_web_story_post( $post->ID ) ) {
+            $image_url = WebStories::get_poster_url( $post->ID );
+        }
+
+        if ( $image_url ) {
+            $image_schema = array(
+                '@type' => 'ImageObject',
+                'url'   => $image_url,
+            );
+            if ( $thumbnail_id ) {
+                $meta = wp_get_attachment_metadata( $thumbnail_id );
                 if ( is_array( $meta ) && ! empty( $meta['width'] ) && ! empty( $meta['height'] ) ) {
                     $image_schema['width']  = $meta['width'];
                     $image_schema['height'] = $meta['height'];
                 }
-                $schema['image'] = $image_schema;
             }
+            $schema['image'] = $image_schema;
         }
 
         // Publisher.

@@ -2,6 +2,7 @@
 namespace SeoMaestro\Frontend;
 
 use SeoMaestro\Settings;
+use SeoMaestro\Frontend\WebStories;
 use WP_Term;
 use WP_User;
 
@@ -109,7 +110,7 @@ class OpenGraphOutput {
             $post_id = get_queried_object_id();
             $post    = get_queried_object();
 
-            $tags['og:type']        = ( 'post' === $post->post_type ) ? 'article' : 'website';
+            $tags['og:type']        = ( 'post' === $post->post_type || WebStories::is_web_story_post( $post_id ) ) ? 'article' : 'website';
             $tags['og:title']       = $this->get_og_title( $post_id );
             $tags['og:description'] = $this->get_og_description( $post_id );
             $tags['og:url']         = $this->get_canonical_url( $post_id );
@@ -260,6 +261,15 @@ class OpenGraphOutput {
             if ( $image_url ) {
                 $result['url'] = $image_url;
                 $this->set_image_dimensions( $result, (int) $thumbnail_id );
+                return $result;
+            }
+        }
+
+        // Web Story poster image.
+        if ( WebStories::is_web_story_post( $post_id ) ) {
+            $image_url = WebStories::get_poster_url( $post_id );
+            if ( $image_url ) {
+                $result['url'] = $image_url;
                 return $result;
             }
         }

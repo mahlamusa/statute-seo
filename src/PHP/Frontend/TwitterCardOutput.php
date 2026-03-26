@@ -2,6 +2,7 @@
 namespace SeoMaestro\Frontend;
 
 use SeoMaestro\Settings;
+use SeoMaestro\Frontend\WebStories;
 use WP_Term;
 use WP_User;
 
@@ -53,6 +54,11 @@ class TwitterCardOutput {
         $tags = array();
 
         $card_type = Settings::get( 'titles', 'twitter_card_type', 'summary_large_image' );
+
+        if ( is_singular() && WebStories::is_web_story_post( get_queried_object_id() ) ) {
+            $card_type = 'summary_large_image';
+        }
+
         if ( ! is_string( $card_type ) || '' === $card_type ) {
             $card_type = 'summary_large_image';
         }
@@ -231,15 +237,18 @@ class TwitterCardOutput {
             return $fb_image;
         }
 
-        $thumbnail_id = get_post_thumbnail_id( $post_id );
-        if ( $thumbnail_id ) {
-            $url = wp_get_attachment_url( $thumbnail_id );
-            if ( $url ) {
-                return $url;
+        $image_url = '';
+        if ( is_singular() ) {
+            $post_id   = get_queried_object_id();
+            $thumbnail = get_post_thumbnail_id( $post_id );
+            if ( $thumbnail ) {
+                $image_url = wp_get_attachment_url( $thumbnail );
+            } elseif ( WebStories::is_web_story_post( $post_id ) ) {
+                $image_url = WebStories::get_poster_url( $post_id );
             }
         }
 
-        return '';
+        return $image_url;
     }
 
     /**

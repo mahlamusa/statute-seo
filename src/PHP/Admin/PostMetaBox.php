@@ -3,6 +3,7 @@ namespace SeoMaestro\Admin;
 
 use SeoMaestro\Meta\MetaFields;
 use SeoMaestro\Settings;
+use SeoMaestro\Services\ModuleRegistry;
 use WP_Post;
 
 /**
@@ -31,6 +32,10 @@ class PostMetaBox {
 
         if ( function_exists( 'is_bbpress' ) ) {
             $post_types = array_unique( array_merge( $post_types, array( 'forum', 'topic', 'reply' ) ) );
+        }
+
+        if ( ModuleRegistry::is_enabled( 'web-stories' ) ) {
+            $post_types[] = 'web-story';
         }
 
         return array_filter( array_map( 'sanitize_key', $post_types ) );

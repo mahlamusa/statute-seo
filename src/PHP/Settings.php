@@ -86,6 +86,7 @@ class Settings {
             'sitemap'      => self::get_sitemap_schema(),
             'llms_txt'     => self::get_llms_txt_schema(),
             'image_seo'    => self::get_image_seo_schema(),
+            'web_stories'  => self::get_web_stories_schema(),
             'modules'      => array(
                 'label'       => __( 'Modules', 'seo-maestro' ),
                 'description' => __( 'Enabled Rank Math–style modules (array of slugs).', 'seo-maestro' ),
@@ -515,6 +516,35 @@ class Settings {
                     'label'   => __( 'Title format', 'seo-maestro' ),
                     'type'    => 'string',
                     'default' => '%title%',
+                ),
+            ),
+        );
+    }
+
+    /**
+     * Web Stories group schema.
+     *
+     * @return array{label: string, description: string, fields: array}
+     */
+    private static function get_web_stories_schema() {
+        return array(
+            'label'       => __( 'Web Stories SEO', 'seo-maestro' ),
+            'description' => __( 'Control SEO settings for Google Web Stories.', 'seo-maestro' ),
+            'fields'      => array(
+                'title_format'       => array(
+                    'label'   => __( 'Story title format', 'seo-maestro' ),
+                    'type'    => 'string',
+                    'default' => '%title% - %sitename%',
+                ),
+                'description_format' => array(
+                    'label'   => __( 'Story description format', 'seo-maestro' ),
+                    'type'    => 'string',
+                    'default' => '%excerpt%',
+                ),
+                'enable_schema'      => array(
+                    'label'   => __( 'Enable WebStory schema', 'seo-maestro' ),
+                    'type'    => 'boolean',
+                    'default' => true,
                 ),
             ),
         );

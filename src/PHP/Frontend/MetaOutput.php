@@ -2,6 +2,7 @@
 namespace SeoMaestro\Frontend;
 
 use SeoMaestro\Settings;
+use SeoMaestro\Frontend\WebStories;
 use WP_Term;
 use WP_User;
 
@@ -130,10 +131,18 @@ class MetaOutput {
 
         // Singular posts/pages.
         if ( is_singular() ) {
-            $post_id   = get_queried_object_id();
+            $post_id = get_queried_object_id();
+
             $seo_title = get_post_meta( $post_id, '_seo_maestro_title', true );
             if ( is_string( $seo_title ) && '' !== $seo_title ) {
                 return $seo_title;
+            }
+
+            if ( WebStories::is_web_story_post( $post_id ) ) {
+                $template = Settings::get( 'web_stories', 'title_format', '' );
+                if ( ! empty( $template ) ) {
+                    return $this->replace_title_vars( $template, $post_id );
+                }
             }
             return '';
         }
@@ -200,16 +209,27 @@ class MetaOutput {
      * Replace common title pattern variables.
      *
      * @param string $pattern Title pattern with variables.
+     * @param int    $post_id Optional post ID for context.
      * @return string
      */
-    private function replace_title_vars( $pattern ) {
+    private function replace_title_vars( $pattern, $post_id = 0 ) {
+        if ( ! $post_id ) {
+            $post_id = get_queried_object_id();
+        }
+
         $replacements = array(
             '%sitename%'    => get_bloginfo( 'name' ),
             '%sitedesc%'    => get_bloginfo( 'description' ),
             '%sep%'         => Settings::get( 'titles', 'title_separator', '-' ),
             '%page%'        => is_paged() ? sprintf( __( 'Page %d', 'seo-maestro' ), get_query_var( 'paged' ) ) : '',
             '%searchquery%' => is_search() ? get_search_query() : '',
+            '%title%'       => get_the_title( $post_id ),
+            '%excerpt%'     => $post_id ? get_the_excerpt( $post_id ) : '',
         );
+
+        if ( WebStories::is_web_story_post( $post_id ) ) {
+            $replacements['%poster_url%'] = WebStories::get_poster_url( $post_id );
+        }
 
         if ( function_exists( 'is_bbpress' ) && is_bbpress() ) {
             if ( bbp_is_single_forum() ) {
@@ -287,6 +307,13 @@ class MetaOutput {
                 }
                 if ( empty( $description ) ) {
                     $description = Settings::get( 'titles', 'author_archive_description', '' );
+                }
+            }
+
+            if ( is_singular() && WebStories::is_web_story_post( get_queried_object_id() ) ) {
+                $template = Settings::get( 'web_stories', 'description_format', '' );
+                if ( ! empty( $template ) ) {
+                    $description = $this->replace_title_vars( $template, get_queried_object_id() );
                 }
             }
         }

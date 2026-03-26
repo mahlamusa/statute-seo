@@ -17,6 +17,9 @@ class Amp {
 
         // Support for AMP plugin's "Reader" mode (Legacy).
         add_action( 'amp_post_template_head', array( $this, 'trigger_head_output' ), 10 );
+
+        // Web Stories uses its own head action instead of wp_head.
+        add_action( 'web_stories_story_head', array( $this, 'trigger_head_output' ), 99 );
     }
 
     /**
