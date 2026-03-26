@@ -32,6 +32,7 @@ use SeoMaestro\Frontend\LinkCounter;
 use SeoMaestro\Frontend\AcfIntegration;
 use SeoMaestro\Frontend\Amp;
 use SeoMaestro\Frontend\BbPress;
+use SeoMaestro\Frontend\BuddyPress;
 use SeoMaestro\Frontend\ImageSeo;
 use SeoMaestro\Frontend\CategoryBase;
 use SeoMaestro\Frontend\LlmsTxtOutput;
@@ -172,6 +173,11 @@ class Plugin {
         if ( ModuleRegistry::is_enabled( 'bbpress' ) ) {
             $bbpress = new BbPress();
             $bbpress->register_hooks();
+        }
+
+        if ( ModuleRegistry::is_enabled( 'buddypress' ) ) {
+            $buddypress = new BuddyPress();
+            $buddypress->register_hooks();
         }
 
         // LLM txt output (runs on frontend, not just admin).

@@ -37,6 +37,15 @@ class RobotsOutput {
             $robots[ $directive ] = true;
         }
 
+        // BuddyPress override to ensure we can remove noindex if it was added by WP or BuddyPress core.
+        if ( function_exists( 'is_buddypress' ) && is_buddypress() ) {
+            if ( bp_is_user() && ! Settings::get( 'buddypress', 'noindex_members', false ) ) {
+                unset( $robots['noindex'] );
+            } elseif ( ( bp_is_group() || bp_is_group_home() ) && ! bp_is_groups_directory() && ! Settings::get( 'buddypress', 'noindex_groups', false ) ) {
+                unset( $robots['noindex'] );
+            }
+        }
+
         return $robots;
     }
 
@@ -66,6 +75,27 @@ class RobotsOutput {
     private function get_robots_directives() {
         $directives = array();
 
+        // BuddyPress.
+        $is_bp_virtual_page = false;
+        if ( function_exists( 'is_buddypress' ) && is_buddypress() ) {
+            if ( bp_is_user() ) {
+                $is_bp_virtual_page = true;
+                if ( Settings::get( 'buddypress', 'noindex_members', false ) ) {
+                    $directives[] = 'noindex';
+                }
+            } elseif ( ( bp_is_group() || bp_is_group_home() ) && ! bp_is_groups_directory() ) {
+                $is_bp_virtual_page = true;
+                if ( Settings::get( 'buddypress', 'noindex_groups', false ) ) {
+                    $directives[] = 'noindex';
+                }
+            } elseif ( bp_is_activity_component() ) {
+                $is_bp_virtual_page = true;
+                if ( Settings::get( 'buddypress', 'noindex_activity', true ) ) {
+                    $directives[] = 'noindex';
+                }
+            }
+        }
+
         // Global robots directives.
         $global = Settings::get( 'titles', 'robots_global', '' );
         if ( is_string( $global ) && '' !== $global ) {
@@ -78,8 +108,10 @@ class RobotsOutput {
             $directives = array_merge( $directives, $advanced_global );
         }
 
-        // Front page robots.
-        if ( is_front_page() ) {
+        // Skip standard page detection for BuddyPress virtual pages to avoid conflicts.
+        if ( $is_bp_virtual_page ) {
+            // Do nothing, we already handled it.
+        } elseif ( is_front_page() ) {
             $homepage_robots = Settings::get( 'titles', 'homepage_robots', array() );
             if ( is_array( $homepage_robots ) && ! empty( $homepage_robots ) ) {
                 $directives = array_merge( $directives, $homepage_robots );
@@ -89,10 +121,7 @@ class RobotsOutput {
             if ( is_array( $homepage_advanced ) && ! empty( $homepage_advanced ) ) {
                 $directives = array_merge( $directives, $homepage_advanced );
             }
-        }
-
-        // Per-post robots.
-        if ( is_singular() ) {
+        } elseif ( is_singular() ) {
             $post_id     = get_queried_object_id();
             $post_robots = get_post_meta( $post_id, '_seo_maestro_robots', true );
             if ( is_array( $post_robots ) && ! empty( $post_robots ) ) {
@@ -103,10 +132,7 @@ class RobotsOutput {
             if ( is_array( $post_advanced ) && ! empty( $post_advanced ) ) {
                 $directives = array_merge( $directives, $post_advanced );
             }
-        }
-
-        // Term archive robots.
-        if ( is_category() || is_tag() || is_tax() ) {
+        } elseif ( is_category() || is_tag() || is_tax() ) {
             $term = get_queried_object();
             if ( $term instanceof WP_Term ) {
                 $term_robots = get_term_meta( $term->term_id, '_seo_maestro_robots', true );
@@ -123,10 +149,7 @@ class RobotsOutput {
                     $directives[] = 'noindex';
                 }
             }
-        }
-
-        // Author archive robots.
-        if ( is_author() ) {
+        } elseif ( is_author() ) {
             $author = get_queried_object();
             if ( $author instanceof WP_User ) {
                 $user_robots = get_user_meta( $author->ID, '_seo_maestro_robots', true );
@@ -137,17 +160,19 @@ class RobotsOutput {
         }
 
         // Conditional noindex rules.
-        if ( is_search() && Settings::get( 'titles', 'noindex_search', true ) ) {
-            $directives[] = 'noindex';
-        }
+        if ( ! $is_bp_virtual_page ) {
+            if ( is_search() && Settings::get( 'titles', 'noindex_search', true ) ) {
+                $directives[] = 'noindex';
+            }
 
-        if ( is_paged() && Settings::get( 'titles', 'noindex_paginated_pages', false ) ) {
-            $directives[] = 'noindex';
+            if ( is_paged() && Settings::get( 'titles', 'noindex_paginated_pages', false ) ) {
+                $directives[] = 'noindex';
+            }
         }
 
         // Clean up: remove empty values and duplicates.
         $directives = array_unique( array_filter( array_map( 'trim', $directives ) ) );
 
-        return array_values( $directives );
+        return (array) apply_filters( 'seo_maestro_robots_directives', array_values( $directives ) );
     }
 }

@@ -16,7 +16,7 @@ class TwitterCardOutput {
      * @return void
      */
     public function register_hooks() {
-        add_action( 'seo_maestro_head', array( $this, 'output_twitter_tags' ), 6 );
+        add_action( 'seo_maestro_head', array( $this, 'output_twitter_tags' ), 30 );
     }
 
     /**
@@ -57,6 +57,23 @@ class TwitterCardOutput {
             $card_type = 'summary_large_image';
         }
         $tags['twitter:card'] = $card_type;
+
+        // BuddyPress.
+        if ( function_exists( 'is_buddypress' ) && is_buddypress() ) {
+            if ( ( bp_is_user() || bp_displayed_user_id() ) && bp_displayed_user_id() ) {
+                $user_name = bp_get_displayed_user_fullname();
+                $tags['twitter:title']       = $user_name;
+                $tags['twitter:description'] = sprintf( __( 'View %s profile on %s.', 'seo-maestro' ), $user_name, get_bloginfo( 'name' ) );
+                return $tags;
+            } elseif ( ( bp_is_group() || bp_is_group_home() || groups_get_current_group() ) && ! bp_is_groups_directory() ) {
+                $group = groups_get_current_group();
+                if ( ! empty( $group ) ) {
+                    $tags['twitter:title']       = $group->name;
+                    $tags['twitter:description'] = $group->description;
+                    return $tags;
+                }
+            }
+        }
 
         if ( is_front_page() ) {
             $site_name = Settings::get( 'titles', 'website_name', '' );

@@ -16,10 +16,10 @@ class MetaOutput {
      * @return void
      */
     public function register_hooks() {
-        add_action( 'seo_maestro_head', array( $this, 'output_meta_tags' ), 1 );
-        add_filter( 'pre_get_document_title', array( $this, 'filter_pre_get_document_title' ), 15 );
-        add_filter( 'document_title_parts', array( $this, 'filter_document_title_parts' ), 15 );
-        add_filter( 'document_title_separator', array( $this, 'filter_document_title_separator' ), 15 );
+        add_action( 'seo_maestro_head', array( $this, 'output_meta_tags' ), 20 );
+        add_filter( 'pre_get_document_title', array( $this, 'filter_pre_get_document_title' ), 999 );
+        add_filter( 'document_title_parts', array( $this, 'filter_document_title_parts' ), 999 );
+        add_filter( 'document_title_separator', array( $this, 'filter_document_title_separator' ), 999 );
 
         // Remove default WordPress canonical to prevent duplicates.
         remove_action( 'wp_head', 'rel_canonical' );
@@ -64,6 +64,7 @@ class MetaOutput {
      * @return array
      */
     public function filter_document_title_parts( $title_parts ) {
+        $title_parts = apply_filters( 'seo_maestro_title_parts', $title_parts );
         $seo_title = $this->get_seo_title();
 
         if ( '' !== $seo_title ) {
@@ -100,6 +101,22 @@ class MetaOutput {
     private function get_seo_title() {
         if ( ! Settings::get( 'titles', 'rewrite_title', true ) ) {
             return '';
+        }
+
+        // BuddyPress.
+        if ( function_exists( 'is_buddypress' ) && is_buddypress() ) {
+            if ( bp_is_user() || bp_displayed_user_id() ) {
+                $template = Settings::get( 'buddypress', 'member_title', '' );
+                if ( ! empty( $template ) ) {
+                    return $this->replace_title_vars( $template );
+                }
+            }
+            if ( ( bp_is_group() || bp_is_group_home() || groups_get_current_group() ) && ! bp_is_groups_directory() ) {
+                $template = Settings::get( 'buddypress', 'group_title', '' );
+                if ( ! empty( $template ) ) {
+                    return $this->replace_title_vars( $template );
+                }
+            }
         }
 
         // Front page.
@@ -207,6 +224,21 @@ class MetaOutput {
             }
         }
 
+        if ( function_exists( 'is_buddypress' ) && is_buddypress() ) {
+            if ( bp_is_user() ) {
+                $replacements['%user_name%']  = bp_get_displayed_user_fullname();
+                $replacements['%user_login%'] = bp_get_displayed_user_username();
+            }
+            if ( bp_is_group() ) {
+                $group = groups_get_current_group();
+                if ( $group ) {
+                    $replacements['%group_name%']        = $group->name;
+                    $replacements['%group_description%'] = $group->description;
+                    $replacements['%member_count%']      = bp_get_group_member_count( $group );
+                }
+            }
+        }
+
         return str_replace( array_keys( $replacements ), array_values( $replacements ), $pattern );
     }
 
@@ -218,25 +250,47 @@ class MetaOutput {
     private function output_meta_description() {
         $description = '';
 
-        if ( is_front_page() ) {
-            $description = Settings::get( 'titles', 'homepage_description', '' );
-        } elseif ( is_singular() ) {
-            $post_id     = get_queried_object_id();
-            $description = get_post_meta( $post_id, '_seo_maestro_meta_description', true );
-        } elseif ( is_category() || is_tag() || is_tax() ) {
-            $term = get_queried_object();
-            if ( $term instanceof WP_Term ) {
-                $description = get_term_meta( $term->term_id, '_seo_maestro_meta_description', true );
+        // BuddyPress.
+        if ( function_exists( 'is_buddypress' ) && is_buddypress() ) {
+            if ( bp_is_user() || bp_displayed_user_id() ) {
+                $description = Settings::get( 'buddypress', 'member_description', '' );
+                if ( empty( $description ) ) {
+                    $description = sprintf( __( 'View %s profile on %s.', 'seo-maestro' ), bp_get_displayed_user_fullname(), get_bloginfo( 'name' ) );
+                }
+            } elseif ( ( bp_is_group() || bp_is_group_home() || groups_get_current_group() ) && ! bp_is_groups_directory() ) {
+                $description = Settings::get( 'buddypress', 'group_description', '' );
+                if ( empty( $description ) ) {
+                    $group = groups_get_current_group();
+                    $description = $group ? $group->description : '';
+                }
             }
-        } elseif ( is_author() ) {
-            $author = get_queried_object();
-            if ( $author instanceof WP_User ) {
-                $description = get_user_meta( $author->ID, '_seo_maestro_meta_description', true );
-            }
-            if ( empty( $description ) ) {
-                $description = Settings::get( 'titles', 'author_archive_description', '' );
+            if ( ! empty( $description ) ) {
+                $description = $this->replace_title_vars( $description );
             }
         }
+
+        if ( empty( $description ) ) {
+            if ( is_front_page() ) {
+                $description = Settings::get( 'titles', 'homepage_description', '' );
+            } elseif ( is_singular() ) {
+                $post_id     = get_queried_object_id();
+                $description = get_post_meta( $post_id, '_seo_maestro_meta_description', true );
+            } elseif ( is_category() || is_tag() || is_tax() ) {
+                $term = get_queried_object();
+                if ( $term instanceof WP_Term ) {
+                    $description = get_term_meta( $term->term_id, '_seo_maestro_meta_description', true );
+                }
+            } elseif ( is_author() ) {
+                $author = get_queried_object();
+                if ( $author instanceof WP_User ) {
+                    $description = get_user_meta( $author->ID, '_seo_maestro_meta_description', true );
+                }
+                if ( empty( $description ) ) {
+                    $description = Settings::get( 'titles', 'author_archive_description', '' );
+                }
+            }
+        }
+
 
         if ( ! is_string( $description ) || '' === $description ) {
             return;
@@ -256,7 +310,21 @@ class MetaOutput {
     private function output_canonical_url() {
         $canonical = '';
 
-        if ( is_front_page() ) {
+        // BuddyPress.
+        if ( function_exists( 'is_buddypress' ) && is_buddypress() ) {
+            if ( bp_is_user() && bp_displayed_user_id() ) {
+                $canonical = bp_core_get_user_domain( bp_displayed_user_id() );
+            } elseif ( ( bp_is_group() || bp_is_group_home() ) && ! bp_is_groups_directory() ) {
+                $group = groups_get_current_group();
+                if ( ! empty( $group ) ) {
+                    $canonical = bp_get_group_permalink( $group );
+                }
+            }
+        }
+
+        if ( ! empty( $canonical ) ) {
+            // BuddyPress already set the canonical.
+        } elseif ( is_front_page() ) {
             $canonical = home_url( '/' );
         } elseif ( is_singular() ) {
             $post_id   = get_queried_object_id();

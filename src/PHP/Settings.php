@@ -136,6 +136,47 @@ class Settings {
                     ),
                 ),
             ),
+            'buddypress'   => array(
+                'label'       => __( 'BuddyPress SEO', 'seo-maestro' ),
+                'description' => __( 'Control SEO settings for BuddyPress members, groups, and activity.', 'seo-maestro' ),
+                'fields'      => array(
+                    'member_title'       => array(
+                        'label'   => __( 'Member profile title', 'seo-maestro' ),
+                        'type'    => 'string',
+                        'default' => '%user_name% - %sitename%',
+                    ),
+                    'member_description' => array(
+                        'label'   => __( 'Member profile description', 'seo-maestro' ),
+                        'type'    => 'string',
+                        'default' => 'View %user_name% profile on %sitename%.',
+                    ),
+                    'group_title'        => array(
+                        'label'   => __( 'Group title', 'seo-maestro' ),
+                        'type'    => 'string',
+                        'default' => '%group_name% - %sitename%',
+                    ),
+                    'group_description'  => array(
+                        'label'   => __( 'Group description', 'seo-maestro' ),
+                        'type'    => 'string',
+                        'default' => '%group_description%',
+                    ),
+                    'noindex_members'    => array(
+                        'label'   => __( 'Noindex member profiles', 'seo-maestro' ),
+                        'type'    => 'boolean',
+                        'default' => false,
+                    ),
+                    'noindex_groups'     => array(
+                        'label'   => __( 'Noindex groups', 'seo-maestro' ),
+                        'type'    => 'boolean',
+                        'default' => false,
+                    ),
+                    'noindex_activity'   => array(
+                        'label'   => __( 'Noindex activity streams', 'seo-maestro' ),
+                        'type'    => 'boolean',
+                        'default' => true,
+                    ),
+                ),
+            ),
         );
     }
 

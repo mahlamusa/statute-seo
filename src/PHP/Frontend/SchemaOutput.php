@@ -80,7 +80,7 @@ class SchemaOutput {
             $graph[] = $breadcrumbs;
         }
 
-        return $graph;
+        return (array) apply_filters( 'seo_maestro_schema_graph', $graph );
     }
 
     /**
@@ -177,6 +177,23 @@ class SchemaOutput {
             $canonical = wp_get_canonical_url( $post_id );
             if ( ! is_string( $canonical ) ) {
                 $canonical = get_permalink( $post_id );
+            }
+        }
+
+        // BuddyPress overrides.
+        if ( function_exists( 'is_buddypress' ) && is_buddypress() ) {
+            if ( bp_is_user() ) {
+                $user_id     = bp_displayed_user_id();
+                $name        = bp_get_displayed_user_fullname();
+                $canonical  = bp_core_get_user_domain( $user_id );
+                $description = sprintf( __( 'View %s profile on %s.', 'seo-maestro' ), $name, get_bloginfo( 'name' ) );
+            } elseif ( bp_is_group() && ! bp_is_groups_directory() ) {
+                $group = groups_get_current_group();
+                if ( $group ) {
+                    $name        = $group->name;
+                    $description = $group->description;
+                    $canonical  = bp_get_group_permalink( $group );
+                }
             }
         }
 

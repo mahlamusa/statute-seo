@@ -16,7 +16,7 @@ class OpenGraphOutput {
      * @return void
      */
     public function register_hooks() {
-        add_action( 'seo_maestro_head', array( $this, 'output_og_tags' ), 5 );
+        add_action( 'seo_maestro_head', array( $this, 'output_og_tags' ), 25 );
         add_filter( 'language_attributes', array( $this, 'add_og_namespace' ) );
     }
 
@@ -68,6 +68,27 @@ class OpenGraphOutput {
 
         $tags['og:locale']    = get_locale();
         $tags['og:site_name'] = $this->get_site_name();
+
+        // BuddyPress.
+        if ( function_exists( 'is_buddypress' ) && is_buddypress() ) {
+            if ( ( bp_is_user() || bp_displayed_user_id() ) && bp_displayed_user_id() ) {
+                $user_name = bp_get_displayed_user_fullname();
+                $tags['og:type']        = 'profile';
+                $tags['og:title']       = $user_name;
+                $tags['og:description'] = sprintf( __( 'View %s profile on %s.', 'seo-maestro' ), $user_name, $tags['og:site_name'] );
+                $tags['og:url']         = bp_core_get_user_domain( bp_displayed_user_id() );
+                return $tags;
+            } elseif ( ( bp_is_group() || bp_is_group_home() || groups_get_current_group() ) && ! bp_is_groups_directory() ) {
+                $group = groups_get_current_group();
+                if ( ! empty( $group ) ) {
+                    $tags['og:type']        = 'website';
+                    $tags['og:title']       = $group->name;
+                    $tags['og:description'] = $group->description;
+                    $tags['og:url']         = bp_get_group_permalink( $group );
+                    return $tags;
+                }
+            }
+        }
 
         if ( is_front_page() ) {
             $tags['og:type']        = 'website';
