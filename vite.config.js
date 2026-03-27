@@ -22,6 +22,7 @@ export default defineConfig({
         settings: path.resolve(__dirname, 'assets/js/entries/settings.js'),
         onboarding: path.resolve(__dirname, 'assets/js/entries/onboarding.js'),
         'instant-indexing': path.resolve(__dirname, 'assets/js/entries/instant-indexing.js'),
+        'monitor-404': path.resolve(__dirname, 'assets/js/entries/monitor-404.js'),
         'editor-seo-panel': path.resolve(__dirname, 'assets/js/editor-seo-panel.js'),
       },
       output: {

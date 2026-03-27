@@ -75,6 +75,15 @@ $wpdb->query(
 	)
 );
 
+// Drop custom tables.
+$tables = array(
+	$wpdb->prefix . 'seo_maestro_404_logs',
+);
+foreach ( $tables as $table ) {
+	// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+	$wpdb->query( "DROP TABLE IF EXISTS $table" );
+}
+
 // Clear Action Scheduler hooks for the seo-maestro group.
 if ( function_exists( 'as_unschedule_all_actions' ) ) {
 	as_unschedule_all_actions( '', array(), 'seo-maestro' );

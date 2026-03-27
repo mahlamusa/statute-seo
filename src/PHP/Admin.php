@@ -44,6 +44,11 @@ class Admin {
             'handle'   => 'seo-maestro-instant-indexing',
             'file'     => 'instant-indexing.min.js',
         ),
+        'seo-maestro-404-monitor'     => array(
+            'mount_id' => 'seo-maestro-404-monitor',
+            'handle'   => 'seo-maestro-404-monitor',
+            'file'     => 'monitor-404.min.js',
+        ),
     );
 
     /**
@@ -107,6 +112,17 @@ class Admin {
                 __( 'Instant Indexing', 'seo-maestro' ),
                 'manage_options',
                 'seo-maestro-instant-indexing',
+                array( $this, 'render_app' )
+            );
+        }
+
+        if ( ModuleRegistry::is_enabled( '404-monitor' ) ) {
+            add_submenu_page(
+                'seo-maestro',
+                __( '404 Monitor', 'seo-maestro' ),
+                __( '404 Monitor', 'seo-maestro' ),
+                'manage_options',
+                'seo-maestro-404-monitor',
                 array( $this, 'render_app' )
             );
         }

@@ -89,6 +89,7 @@ class Settings {
             'woocommerce'  => self::get_woocommerce_schema(),
             'rich_snippet'  => self::get_rich_snippet_schema(),
             'local_seo'     => self::get_local_seo_schema(),
+            '404_monitor'   => self::get_404_monitor_schema(),
             'web_stories'  => self::get_web_stories_schema(),
             'modules'      => array(
                 'label'       => __( 'Modules', 'seo-maestro' ),
@@ -742,6 +743,50 @@ class Settings {
                     'label'   => __( 'Enable Product OG tags', 'seo-maestro' ),
                     'type'    => 'boolean',
                     'default' => true,
+                ),
+            ),
+        );
+    }
+
+    /**
+     * 404 Monitor group schema.
+     *
+     * @return array{label: string, description: string, fields: array}
+     */
+    private static function get_404_monitor_schema() {
+        return array(
+            'label'       => __( '404 Monitor', 'seo-maestro' ),
+            'description' => __( 'Configure 404 error logging and redirect settings.', 'seo-maestro' ),
+            'fields'      => array(
+                'mode'               => array(
+                    'label'   => __( 'Log mode', 'seo-maestro' ),
+                    'type'    => 'select',
+                    'default' => 'simple',
+                    'options' => array(
+                        array(
+                            'value' => 'simple',
+                            'label' => __( 'Simple (URI only)', 'seo-maestro' ),
+                        ),
+                        array(
+                            'value' => 'advanced',
+                            'label' => __( 'Advanced (full details)', 'seo-maestro' ),
+                        ),
+                    ),
+                ),
+                'ignore_query_params' => array(
+                    'label'   => __( 'Ignore query parameters', 'seo-maestro' ),
+                    'type'    => 'boolean',
+                    'default' => true,
+                ),
+                'exclude_patterns'    => array(
+                    'label'   => __( 'Exclude patterns', 'seo-maestro' ),
+                    'type'    => 'string',
+                    'default' => "/wp-admin/\n/wp-includes/\n/favicon.ico",
+                ),
+                'log_limit'           => array(
+                    'label'   => __( 'Maximum log entries', 'seo-maestro' ),
+                    'type'    => 'integer',
+                    'default' => 1000,
                 ),
             ),
         );

@@ -38,11 +38,13 @@ use SeoMaestro\Frontend\WebStories;
 use SeoMaestro\Frontend\WooCommerce;
 use SeoMaestro\Frontend\RichSnippet;
 use SeoMaestro\Frontend\LocalSeo;
+use SeoMaestro\Frontend\Monitor404;
 use SeoMaestro\Frontend\ImageSeo;
 use SeoMaestro\Frontend\CategoryBase;
 use SeoMaestro\Frontend\LlmsTxtOutput;
 use SeoMaestro\Frontend\IndexNowKeyFile;
 use SeoMaestro\REST\InstantIndexingController;
+use SeoMaestro\REST\Monitor404Controller;
 use SeoMaestro\REST\ModulesController;
 use SeoMaestro\Services\IndexNowService;
 use SeoMaestro\Sitemap\SitemapRouter;
@@ -211,6 +213,11 @@ class Plugin {
             $local_seo->register_hooks();
         }
 
+        if ( ModuleRegistry::is_enabled( '404-monitor' ) ) {
+            $monitor_404 = new Monitor404();
+            $monitor_404->register_hooks();
+        }
+
         // LLM txt output (runs on frontend, not just admin).
         $llms_txt_output = new LlmsTxtOutput();
         $llms_txt_output->register_hooks();
@@ -252,6 +259,7 @@ class Plugin {
             new SiteAuditController(),
             new ScheduledActionsController(),
             new InstantIndexingController(),
+            new Monitor404Controller(),
             new ModulesController(),
         );
         foreach ( $controllers as $controller ) {

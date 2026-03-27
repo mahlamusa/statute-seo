@@ -1,0 +1,244 @@
+<?php
+namespace SeoMaestro\Frontend;
+
+use SeoMaestro\Database;
+use SeoMaestro\Settings;
+
+/**
+ * 404 Monitor module: captures, logs, and redirects 404 errors.
+ */
+class Monitor404 {
+
+    /**
+     * Cached settings for the current request.
+     *
+     * @var array|null
+     */
+    private static $settings = null;
+
+    /**
+     * Register hooks for 404 monitoring and redirect execution.
+     */
+    public function register_hooks(): void {
+        add_action( 'wp', array( $this, 'capture_404' ) );
+        add_action( 'template_redirect', array( $this, 'execute_redirects' ), 1 );
+    }
+
+    /**
+     * Get cached 404 monitor settings for this request.
+     *
+     * @return array
+     */
+    private static function get_settings(): array {
+        if ( null === self::$settings ) {
+            self::$settings = Settings::get_group( '404_monitor' );
+        }
+        return self::$settings;
+    }
+
+    /**
+     * Capture 404 errors and log them.
+     */
+    public function capture_404(): void {
+        if ( ! is_404() ) {
+            return;
+        }
+
+        $uri = $this->get_request_uri();
+        if ( '' === $uri || '/' === $uri ) {
+            return;
+        }
+
+        if ( $this->is_excluded( $uri ) ) {
+            return;
+        }
+
+        $this->log_hit( $uri );
+    }
+
+    /**
+     * Execute redirects for URIs that have been configured to redirect.
+     */
+    public function execute_redirects(): void {
+        if ( is_admin() ) {
+            return;
+        }
+
+        $uri = $this->get_request_uri();
+        if ( '' === $uri ) {
+            return;
+        }
+
+        $redirect = $this->get_redirect_for_uri( $uri );
+        if ( ! $redirect ) {
+            return;
+        }
+
+        $status = ! empty( $redirect['redirect_type'] ) ? (int) $redirect['redirect_type'] : 301;
+        if ( ! in_array( $status, array( 301, 302, 303, 307, 308 ), true ) ) {
+            $status = 301;
+        }
+
+        wp_redirect( $redirect['redirect_to'], $status, 'SEO Maestro 404 Redirect' );
+        exit;
+    }
+
+    /**
+     * Get the current request URI (normalized).
+     *
+     * @return string
+     */
+    private function get_request_uri(): string {
+        if ( empty( $_SERVER['REQUEST_URI'] ) ) {
+            return '';
+        }
+
+        $uri = wp_unslash( $_SERVER['REQUEST_URI'] );
+        $uri = parse_url( $uri, PHP_URL_PATH );
+        $uri = untrailingslashit( $uri );
+
+        $settings = self::get_settings();
+        if ( ! empty( $settings['ignore_query_params'] ) ) {
+            return $uri;
+        }
+
+        $query = parse_url( wp_unslash( $_SERVER['REQUEST_URI'] ), PHP_URL_QUERY );
+        if ( $query ) {
+            $uri .= '?' . $query;
+        }
+
+        return $uri;
+    }
+
+    /**
+     * Check if a URI matches any exclude patterns.
+     *
+     * @param string $uri Request URI.
+     * @return bool
+     */
+    private function is_excluded( string $uri ): bool {
+        $settings     = self::get_settings();
+        $patterns_raw = $settings['exclude_patterns'] ?? "/wp-admin/\n/wp-includes/\n/favicon.ico";
+        $patterns     = array_filter( array_map( 'trim', explode( "\n", $patterns_raw ) ) );
+
+        $built_in = array( '/wp-admin/', '/wp-includes/', '/wp-content/', '/favicon.ico', '/robots.txt' );
+        $patterns = array_merge( $built_in, $patterns );
+
+        $uri_lower = strtolower( $uri );
+
+        foreach ( $patterns as $pattern ) {
+            $pattern = trim( $pattern );
+            if ( '' === $pattern ) {
+                continue;
+            }
+            if ( strpos( $uri_lower, strtolower( $pattern ) ) !== false ) {
+                return true;
+            }
+        }
+
+        $ext = strtolower( pathinfo( $uri, PATHINFO_EXTENSION ) );
+        if ( in_array( $ext, array( 'php', 'css', 'js', 'png', 'jpg', 'jpeg', 'gif', 'svg', 'ico', 'woff', 'woff2', 'ttf', 'eot' ), true ) ) {
+            return true;
+        }
+
+        return false;
+    }
+
+    /**
+     * Log a 404 hit. Upserts the URI row (increments hit count if exists).
+     *
+     * @param string $uri Request URI.
+     */
+    private function log_hit( string $uri ): void {
+        global $wpdb;
+
+        $settings  = self::get_settings();
+        $table     = Database::get_404_logs_table();
+        $mode      = $settings['mode'] ?? 'simple';
+        $log_limit = (int) ( $settings['log_limit'] ?? 1000 );
+
+        $existing = $wpdb->get_row(
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+            $wpdb->prepare( "SELECT id, hits FROM {$table} WHERE uri = %s", $uri ),
+            ARRAY_A
+        );
+
+        if ( $existing ) {
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+            $wpdb->query(
+                $wpdb->prepare(
+                    "UPDATE {$table} SET hits = hits + 1, status = IF(status = 'redirected', 'redirected', 'active') WHERE id = %d",
+                    (int) $existing['id']
+                )
+            );
+            return;
+        }
+
+        $data = array(
+            'uri'        => $uri,
+            'hits'       => 1,
+            'created_at' => current_time( 'mysql' ),
+        );
+
+        if ( 'advanced' === $mode ) {
+            $data['referer']    = isset( $_SERVER['HTTP_REFERER'] ) ? esc_url_raw( wp_unslash( $_SERVER['HTTP_REFERER'] ) ) : null;
+            $data['user_agent'] = isset( $_SERVER['HTTP_USER_AGENT'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_USER_AGENT'] ) ) : null;
+        }
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        $wpdb->insert( $table, $data );
+
+        // Enforce log limit: delete oldest entries when exceeded.
+        if ( $log_limit > 0 ) {
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+            $count = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table}" );
+            if ( $count > $log_limit ) {
+                $excess = $count - $log_limit;
+                // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+                $wpdb->query(
+                    $wpdb->prepare(
+                        "DELETE FROM {$table} WHERE status = 'active' ORDER BY created_at ASC LIMIT %d",
+                        $excess
+                    )
+                );
+            }
+        }
+    }
+
+    /**
+     * Get redirect configuration for a URI.
+     *
+     * @param string $uri Request URI.
+     * @return array|null Redirect data or null.
+     */
+    private function get_redirect_for_uri( string $uri ): ?array {
+        $redirects = get_transient( 'seo_maestro_404_redirects' );
+
+        if ( false === $redirects ) {
+            global $wpdb;
+            $table = Database::get_404_logs_table();
+
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+            $rows = $wpdb->get_results(
+                "SELECT uri, redirect_to, redirect_type FROM {$table} WHERE status = 'redirected' AND redirect_to IS NOT NULL AND redirect_to != ''",
+                ARRAY_A
+            );
+
+            $redirects = array();
+            foreach ( $rows as $row ) {
+                $redirects[ $row['uri'] ] = $row;
+            }
+
+            set_transient( 'seo_maestro_404_redirects', $redirects, HOUR_IN_SECONDS );
+        }
+
+        return $redirects[ $uri ] ?? null;
+    }
+
+    /**
+     * Clear the redirect cache. Called when redirect is added/modified/deleted.
+     */
+    public static function clear_redirect_cache(): void {
+        delete_transient( 'seo_maestro_404_redirects' );
+    }
+}

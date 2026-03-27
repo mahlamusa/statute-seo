@@ -28,8 +28,8 @@ class ModuleRegistry {
                 'description'  => __( 'Monitor 404 errors on your site. Redirect visitors to working pages.', 'seo-maestro' ),
                 'icon'         => 'warning',
                 'is_featured'  => true,
-                'has_settings' => false,
-                'settings_url' => '',
+                'has_settings' => true,
+                'settings_url' => 'admin.php?page=seo-maestro-settings#404_monitor',
             ),
             'acf'              => array(
                 'title'        => __( 'ACF', 'seo-maestro' ),
