@@ -87,6 +87,7 @@ class Settings {
             'llms_txt'     => self::get_llms_txt_schema(),
             'image_seo'    => self::get_image_seo_schema(),
             'woocommerce'  => self::get_woocommerce_schema(),
+            'rich_snippet'  => self::get_rich_snippet_schema(),
             'web_stories'  => self::get_web_stories_schema(),
             'modules'      => array(
                 'label'       => __( 'Modules', 'seo-maestro' ),
@@ -517,6 +518,48 @@ class Settings {
                     'label'   => __( 'Title format', 'seo-maestro' ),
                     'type'    => 'string',
                     'default' => '%title%',
+                ),
+            ),
+        );
+    }
+
+    /**
+     * Rich Snippet group schema.
+     *
+     * @return array{label: string, description: string, fields: array}
+     */
+    private static function get_rich_snippet_schema() {
+        return array(
+            'label'       => __( 'Rich Snippet', 'seo-maestro' ),
+            'description' => __( 'Control schema markup and rich snippet settings.', 'seo-maestro' ),
+            'fields'      => array(
+                'default_article_type' => array(
+                    'label'   => __( 'Default article type', 'seo-maestro' ),
+                    'type'    => 'select',
+                    'default' => 'Article',
+                    'options' => array(
+                        array(
+                            'value' => 'Article',
+                            'label' => 'Article',
+                        ),
+                        array(
+                            'value' => 'BlogPosting',
+                            'label' => 'BlogPosting',
+                        ),
+                        array(
+                            'value' => 'NewsArticle',
+                            'label' => 'NewsArticle',
+                        ),
+                        array(
+                            'value' => 'TechArticle',
+                            'label' => 'TechArticle',
+                        ),
+                    ),
+                ),
+                'enable_product_schema' => array(
+                    'label'   => __( 'Enable Product schema for WooCommerce', 'seo-maestro' ),
+                    'type'    => 'boolean',
+                    'default' => true,
                 ),
             ),
         );

@@ -3,6 +3,7 @@ namespace SeoMaestro\Frontend;
 
 use SeoMaestro\Settings;
 use SeoMaestro\Frontend\WebStories;
+use SeoMaestro\Frontend\RichSnippet;
 use WP_Post;
 
 /**
@@ -69,11 +70,24 @@ class SchemaOutput {
         if ( is_singular() ) {
             $graph[] = $this->get_webpage_schema();
 
-            $post = get_queried_object();
-            if ( $post instanceof WP_Post && 'post' === $post->post_type ) {
-                $graph[] = $this->get_article_schema( $post );
-            } elseif ( $post instanceof WP_Post && WebStories::is_web_story_post( $post->ID ) && Settings::get( 'web_stories', 'enable_schema', true ) ) {
-                $graph[] = $this->get_article_schema( $post );
+            $post    = get_queried_object();
+            $post_id = $post instanceof WP_Post ? $post->ID : 0;
+
+            if ( $post instanceof WP_Post && $post_id && RichSnippet::is_module_enabled() ) {
+                $schema_type = RichSnippet::get_schema_type( $post_id );
+
+                // Complex types (Recipe, HowTo, FAQ, etc.) are handled by RichSnippet via filter.
+                // Article variants override the default Article @type.
+                // 'none' skips Article schema entirely.
+                if ( RichSnippet::is_article_type( $schema_type ) ) {
+                    $graph[] = $this->get_article_schema( $post, $schema_type );
+                } elseif ( 'post' === $post->post_type && 'none' === $schema_type ) {
+                    // Default: no Article schema when user explicitly chose "none".
+                } elseif ( 'post' === $post->post_type ) {
+                    $graph[] = $this->get_article_schema( $post );
+                } elseif ( WebStories::is_web_story_post( $post_id ) && Settings::get( 'web_stories', 'enable_schema', true ) ) {
+                    $graph[] = $this->get_article_schema( $post );
+                }
             }
         }
 
@@ -220,7 +234,7 @@ class SchemaOutput {
      * @param WP_Post $post Post object.
      * @return array
      */
-    private function get_article_schema( $post ) {
+    private function get_article_schema( $post, $type = '' ) {
         $headline = get_post_meta( $post->ID, '_seo_maestro_title', true );
         if ( ! is_string( $headline ) || '' === $headline ) {
             $headline = get_the_title( $post->ID );
@@ -240,7 +254,7 @@ class SchemaOutput {
         }
 
         $schema = array(
-            '@type'         => 'Article',
+            '@type'         => '' !== $type ? $type : 'Article',
             '@id'           => $canonical . '#article',
             'headline'      => $headline,
             'description'   => $description,

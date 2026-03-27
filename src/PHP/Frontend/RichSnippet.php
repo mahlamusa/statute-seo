@@ -1,0 +1,721 @@
+<?php
+namespace SeoMaestro\Frontend;
+
+use SeoMaestro\Settings;
+use SeoMaestro\Services\ModuleRegistry;
+use WP_Post;
+
+/**
+ * Rich Snippet schema integration: per-post schema type selection and custom schema builders.
+ */
+class RichSnippet {
+
+    /**
+     * Schema types that are built by this module (not Article variants).
+     *
+     * @var array<string>
+     */
+    public static $complex_types = array(
+        'Recipe',
+        'HowTo',
+        'FAQ',
+        'Course',
+        'Event',
+        'Review',
+        'Person',
+        'LocalBusiness',
+        'SoftwareApplication',
+    );
+
+    /**
+     * Article type variants that override the default Article @type.
+     *
+     * @var array<string>
+     */
+    private static $article_types = array(
+        'Article',
+        'BlogPosting',
+        'NewsArticle',
+        'TechArticle',
+    );
+
+    /**
+     * Register hooks.
+     */
+    public function register_hooks(): void {
+        add_filter( 'seo_maestro_schema_graph', array( $this, 'add_schema_graph' ) );
+    }
+
+    /**
+     * Check if the Rich Snippet module is enabled.
+     *
+     * @return bool
+     */
+    public static function is_module_enabled(): bool {
+        return ModuleRegistry::is_enabled( 'rich-snippet' );
+    }
+
+    /**
+     * Get all supported schema types.
+     *
+     * @return array<string, string>
+     */
+    public static function get_schema_types(): array {
+        return array(
+            'none'              => __( 'None', 'seo-maestro' ),
+            'Article'           => __( 'Article', 'seo-maestro' ),
+            'BlogPosting'       => __( 'BlogPosting', 'seo-maestro' ),
+            'NewsArticle'       => __( 'NewsArticle', 'seo-maestro' ),
+            'TechArticle'       => __( 'TechArticle', 'seo-maestro' ),
+            'Recipe'            => __( 'Recipe', 'seo-maestro' ),
+            'HowTo'             => __( 'HowTo', 'seo-maestro' ),
+            'FAQ'               => __( 'FAQ', 'seo-maestro' ),
+            'Course'            => __( 'Course', 'seo-maestro' ),
+            'Event'             => __( 'Event', 'seo-maestro' ),
+            'Review'            => __( 'Review', 'seo-maestro' ),
+            'Person'            => __( 'Person', 'seo-maestro' ),
+            'LocalBusiness'     => __( 'LocalBusiness', 'seo-maestro' ),
+            'SoftwareApplication' => __( 'SoftwareApplication', 'seo-maestro' ),
+        );
+    }
+
+    /**
+     * Get field definitions for a schema type.
+     *
+     * @param string $type Schema type.
+     * @return array
+     */
+    public static function get_schema_type_fields( $type ): array {
+        $fields = array(
+            'Recipe' => array(
+                'name'              => array( 'type' => 'text', 'required' => true, 'label' => __( 'Recipe Name', 'seo-maestro' ) ),
+                'description'       => array( 'type' => 'textarea', 'label' => __( 'Description', 'seo-maestro' ) ),
+                'prepTime'          => array( 'type' => 'duration', 'label' => __( 'Prep Time', 'seo-maestro' ) ),
+                'cookTime'          => array( 'type' => 'duration', 'label' => __( 'Cook Time', 'seo-maestro' ) ),
+                'totalTime'         => array( 'type' => 'duration', 'label' => __( 'Total Time', 'seo-maestro' ) ),
+                'recipeYield'       => array( 'type' => 'text', 'label' => __( 'Yield', 'seo-maestro' ) ),
+                'recipeCategory'    => array( 'type' => 'text', 'label' => __( 'Category', 'seo-maestro' ) ),
+                'recipeCuisine'     => array( 'type' => 'text', 'label' => __( 'Cuisine', 'seo-maestro' ) ),
+                'recipeIngredient'  => array( 'type' => 'repeater_text', 'label' => __( 'Ingredients', 'seo-maestro' ) ),
+                'recipeInstructions' => array( 'type' => 'repeater_step', 'label' => __( 'Instructions', 'seo-maestro' ) ),
+                'nutrition'         => array( 'type' => 'nutrition', 'label' => __( 'Nutrition', 'seo-maestro' ) ),
+                'image'             => array( 'type' => 'image', 'label' => __( 'Image', 'seo-maestro' ) ),
+            ),
+            'HowTo' => array(
+                'name'          => array( 'type' => 'text', 'required' => true, 'label' => __( 'Name', 'seo-maestro' ) ),
+                'description'    => array( 'type' => 'textarea', 'label' => __( 'Description', 'seo-maestro' ) ),
+                'estimatedCost'  => array( 'type' => 'text', 'label' => __( 'Estimated Cost', 'seo-maestro' ) ),
+                'totalTime'      => array( 'type' => 'duration', 'label' => __( 'Total Time', 'seo-maestro' ) ),
+                'supply'         => array( 'type' => 'repeater_text', 'label' => __( 'Supplies', 'seo-maestro' ) ),
+                'tool'           => array( 'type' => 'repeater_text', 'label' => __( 'Tools', 'seo-maestro' ) ),
+                'step'           => array( 'type' => 'repeater_step', 'label' => __( 'Steps', 'seo-maestro' ) ),
+                'image'          => array( 'type' => 'image', 'label' => __( 'Image', 'seo-maestro' ) ),
+            ),
+            'FAQ' => array(
+                'mainEntity' => array( 'type' => 'repeater_faq', 'label' => __( 'Questions', 'seo-maestro' ) ),
+            ),
+            'Course' => array(
+                'name'             => array( 'type' => 'text', 'required' => true, 'label' => __( 'Course Name', 'seo-maestro' ) ),
+                'description'      => array( 'type' => 'textarea', 'label' => __( 'Description', 'seo-maestro' ) ),
+                'provider'         => array( 'type' => 'text', 'label' => __( 'Provider', 'seo-maestro' ) ),
+                'educationalLevel' => array( 'type' => 'select', 'label' => __( 'Level', 'seo-maestro' ), 'options' => array( 'Beginner', 'Intermediate', 'Advanced' ) ),
+                'timeRequired'     => array( 'type' => 'duration', 'label' => __( 'Time Required', 'seo-maestro' ) ),
+                'image'            => array( 'type' => 'image', 'label' => __( 'Image', 'seo-maestro' ) ),
+            ),
+            'Event' => array(
+                'name'        => array( 'type' => 'text', 'required' => true, 'label' => __( 'Event Name', 'seo-maestro' ) ),
+                'description' => array( 'type' => 'textarea', 'label' => __( 'Description', 'seo-maestro' ) ),
+                'startDate'   => array( 'type' => 'datetime', 'label' => __( 'Start Date', 'seo-maestro' ) ),
+                'endDate'     => array( 'type' => 'datetime', 'label' => __( 'End Date', 'seo-maestro' ) ),
+                'location'    => array( 'type' => 'text', 'label' => __( 'Location', 'seo-maestro' ) ),
+                'organizer'   => array( 'type' => 'text', 'label' => __( 'Organizer', 'seo-maestro' ) ),
+                'offers'      => array( 'type' => 'offer', 'label' => __( 'Offers', 'seo-maestro' ) ),
+                'image'       => array( 'type' => 'image', 'label' => __( 'Image', 'seo-maestro' ) ),
+            ),
+            'Review' => array(
+                'itemReviewed'  => array( 'type' => 'text', 'required' => true, 'label' => __( 'Item Reviewed', 'seo-maestro' ) ),
+                'reviewRating'  => array( 'type' => 'number', 'label' => __( 'Rating', 'seo-maestro' ), 'min' => 1, 'max' => 5 ),
+                'author'        => array( 'type' => 'text', 'label' => __( 'Author', 'seo-maestro' ) ),
+                'reviewBody'    => array( 'type' => 'textarea', 'label' => __( 'Review Body', 'seo-maestro' ) ),
+                'datePublished' => array( 'type' => 'date', 'label' => __( 'Date Published', 'seo-maestro' ) ),
+            ),
+            'Person' => array(
+                'name'    => array( 'type' => 'text', 'required' => true, 'label' => __( 'Name', 'seo-maestro' ) ),
+                'jobTitle' => array( 'type' => 'text', 'label' => __( 'Job Title', 'seo-maestro' ) ),
+                'url'     => array( 'type' => 'url', 'label' => __( 'URL', 'seo-maestro' ) ),
+                'image'   => array( 'type' => 'image', 'label' => __( 'Image', 'seo-maestro' ) ),
+            ),
+            'LocalBusiness' => array(
+                'name'      => array( 'type' => 'text', 'required' => true, 'label' => __( 'Business Name', 'seo-maestro' ) ),
+                'address'   => array( 'type' => 'text', 'label' => __( 'Address', 'seo-maestro' ) ),
+                'telephone' => array( 'type' => 'text', 'label' => __( 'Telephone', 'seo-maestro' ) ),
+                'url'       => array( 'type' => 'url', 'label' => __( 'URL', 'seo-maestro' ) ),
+                'image'     => array( 'type' => 'image', 'label' => __( 'Image', 'seo-maestro' ) ),
+            ),
+            'SoftwareApplication' => array(
+                'name'                => array( 'type' => 'text', 'required' => true, 'label' => __( 'Name', 'seo-maestro' ) ),
+                'applicationCategory'  => array( 'type' => 'text', 'label' => __( 'Category', 'seo-maestro' ) ),
+                'operatingSystem'      => array( 'type' => 'text', 'label' => __( 'Operating System', 'seo-maestro' ) ),
+                'offers'               => array( 'type' => 'offer', 'label' => __( 'Offers', 'seo-maestro' ) ),
+            ),
+        );
+
+        return isset( $fields[ $type ] ) ? $fields[ $type ] : array();
+    }
+
+    /**
+     * Get the schema type for a post, with auto-detection fallback.
+     *
+     * @param int $post_id Post ID.
+     * @return string
+     */
+    public static function get_schema_type( $post_id ): string {
+        $type = get_post_meta( $post_id, '_seo_maestro_schema_type', true );
+        if ( is_string( $type ) && '' !== $type ) {
+            return $type;
+        }
+
+        if ( 'product' === get_post_type( $post_id ) ) {
+            return 'none';
+        }
+
+        return Settings::get( 'rich_snippet', 'default_article_type', 'Article' );
+    }
+
+    /**
+     * Check if a schema type is a complex type (built by this class, not an Article variant).
+     *
+     * @param string $type Schema type.
+     * @return bool
+     */
+    public static function is_complex_type( $type ): bool {
+        return in_array( $type, self::$complex_types, true );
+    }
+
+    /**
+     * Check if a schema type is an Article variant.
+     *
+     * @param string $type Schema type.
+     * @return bool
+     */
+    public static function is_article_type( $type ): bool {
+        return in_array( $type, self::$article_types, true );
+    }
+
+    /**
+     * Add custom schema entities to the graph via filter.
+     *
+     * @param array $graph Schema graph items.
+     * @return array
+     */
+    public function add_schema_graph( array $graph ): array {
+        if ( ! self::is_module_enabled() || ! is_singular() ) {
+            return $graph;
+        }
+
+        $post    = get_queried_object();
+        $post_id = $post instanceof WP_Post ? $post->ID : 0;
+        if ( ! $post_id ) {
+            return $graph;
+        }
+
+        $type = self::get_schema_type( $post_id );
+
+        if ( 'none' === $type ) {
+            return $graph;
+        }
+
+        if ( self::is_complex_type( $type ) ) {
+            $schema = $this->build_schema( $type, $post );
+            if ( ! empty( $schema ) ) {
+                $graph[] = $schema;
+            }
+        }
+
+        return $graph;
+    }
+
+    /**
+     * Build a schema array for the given type.
+     *
+     @param string   $type Schema type.
+     * @param WP_Post $post Post object.
+     * @return array
+     */
+    private function build_schema( $type, WP_Post $post ): array {
+        $data = self::get_schema_data( $post->ID );
+
+        $method = 'build_' . strtolower( str_replace( array( ' ', 'SoftwareApplication' ), array( '_', 'software_application' ), $type ) ) . '_schema';
+        if ( ! method_exists( $this, $method ) ) {
+            return array();
+        }
+
+        $schema = $this->$method( $data, $post );
+        if ( empty( $schema ) ) {
+            return array();
+        }
+
+        // Add post permalink as @id when not already set.
+        if ( ! isset( $schema['@id'] ) ) {
+            $schema['@id'] = get_permalink( $post->ID ) . '#' . strtolower( $type );
+        }
+
+        return $schema;
+    }
+
+    /**
+     * Get parsed schema data for a post.
+     *
+     * @param int $post_id Post ID.
+     * @return array
+     */
+    public static function get_schema_data( $post_id ): array {
+        $raw = get_post_meta( $post_id, '_seo_maestro_schema_data', true );
+        if ( is_string( $raw ) && '' !== $raw ) {
+            $decoded = json_decode( $raw, true );
+            if ( is_array( $decoded ) ) {
+                return $decoded;
+            }
+        }
+        return array();
+    }
+
+    /**
+     * Validate required fields for a schema type.
+     *
+     * @param string $type Schema type.
+     * @param array  $data Schema data.
+     * @return array Array of missing field names.
+     */
+    public static function validate_schema_data( $type, $data, $post_id = 0 ): array {
+        $fields     = self::get_schema_type_fields( $type );
+        $missing    = array();
+        $image_id   = 0;
+
+        foreach ( $fields as $field => $def ) {
+            if ( empty( $def['required'] ) ) {
+                continue;
+            }
+            $value = isset( $data[ $field ] ) ? $data[ $field ] : '';
+
+            if ( 'repeater_text' === $def['type'] || 'repeater_step' === $def['type'] || 'repeater_faq' === $def['type'] ) {
+                if ( ! is_array( $value ) || empty( $value ) ) {
+                    $missing[] = $def['label'];
+                }
+            } elseif ( 'image' === $def['type'] ) {
+                $image_id = intval( $value );
+                if ( ! $image_id ) {
+                    // Fall back to featured image.
+                    $image_id = get_post_thumbnail_id( $post_id );
+                }
+            } elseif ( '' === $value ) {
+                $missing[] = $def['label'];
+            }
+        }
+
+        return $missing;
+    }
+
+    // --- Schema Builders ---
+
+    /**
+     * Build Recipe schema.
+     */
+    private function build_recipe_schema( array $data, WP_Post $post ): array {
+        $schema = array(
+            '@type'           => 'Recipe',
+            'name'            => $this->get_field( $data, 'name', $post->post_title ),
+            'description'     => $this->get_field( $data, 'description', '' ),
+            'prepTime'        => $this->get_duration( $data, 'prepTime' ),
+            'cookTime'        => $this->get_duration( $data, 'cookTime' ),
+            'totalTime'       => $this->get_duration( $data, 'totalTime' ),
+            'recipeYield'     => $this->get_field( $data, 'recipeYield', '' ),
+            'recipeCategory'  => $this->get_field( $data, 'recipeCategory', '' ),
+            'recipeCuisine'   => $this->get_field( $data, 'recipeCuisine', '' ),
+        );
+
+        $ingredients = $this->get_repeater( $data, 'recipeIngredient' );
+        if ( ! empty( $ingredients ) ) {
+            $schema['recipeIngredient'] = $ingredients;
+        }
+
+        $instructions = $this->get_step_repeater( $data, 'recipeInstructions' );
+        if ( ! empty( $instructions ) ) {
+            $schema['recipeInstructions'] = $instructions;
+        }
+
+        $nutrition = $this->get_nutrition( $data );
+        if ( ! empty( $nutrition ) ) {
+            $schema['nutrition'] = $nutrition;
+        }
+
+        $image = $this->get_image_url( $data, 'image', $post->ID );
+        if ( $image ) {
+            $schema['image'] = $image;
+        }
+
+        return $schema;
+    }
+
+    /**
+     * Build HowTo schema.
+     */
+    private function build_howto_schema( array $data, WP_Post $post ): array {
+        $schema = array(
+            '@type'          => 'HowTo',
+            'name'           => $this->get_field( $data, 'name', $post->post_title ),
+            'description'    => $this->get_field( $data, 'description', '' ),
+            'estimatedCost'  => $this->get_field( $data, 'estimatedCost', '' ),
+            'totalTime'      => $this->get_duration( $data, 'totalTime' ),
+        );
+
+        $supplies = $this->get_repeater( $data, 'supply' );
+        if ( ! empty( $supplies ) ) {
+            $schema['supply'] = $supplies;
+        }
+
+        $tools = $this->get_repeater( $data, 'tool' );
+        if ( ! empty( $tools ) ) {
+            $schema['tool'] = $tools;
+        }
+
+        $steps = $this->get_step_repeater( $data, 'step' );
+        if ( ! empty( $steps ) ) {
+            $schema['step'] = $steps;
+        }
+
+        $image = $this->get_image_url( $data, 'image', $post->ID );
+        if ( $image ) {
+            $schema['image'] = $image;
+        }
+
+        return $schema;
+    }
+
+    /**
+     * Build FAQ schema.
+     */
+    private function build_faq_schema( array $data, WP_Post $post ): array {
+        $questions = $this->get_faq_repeater( $data, 'mainEntity' );
+        if ( empty( $questions ) ) {
+            return array();
+        }
+
+        return array(
+            '@type'      => 'FAQPage',
+            'mainEntity' => $questions,
+        );
+    }
+
+    /**
+     * Build Course schema.
+     */
+    private function build_course_schema( array $data, WP_Post $post ): array {
+        $schema = array(
+            '@type'            => 'Course',
+            'name'             => $this->get_field( $data, 'name', $post->post_title ),
+            'description'      => $this->get_field( $data, 'description', '' ),
+            'provider'         => $this->get_field( $data, 'provider', '' ),
+            'educationalLevel' => $this->get_field( $data, 'educationalLevel', '' ),
+            'timeRequired'     => $this->get_duration( $data, 'timeRequired' ),
+        );
+
+        $image = $this->get_image_url( $data, 'image', $post->ID );
+        if ( $image ) {
+            $schema['image'] = $image;
+        }
+
+        return $schema;
+    }
+
+    /**
+     * Build Event schema.
+     */
+    private function build_event_schema( array $data, WP_Post $post ): array {
+        $schema = array(
+            '@type'       => 'Event',
+            'name'        => $this->get_field( $data, 'name', $post->post_title ),
+            'description' => $this->get_field( $data, 'description', '' ),
+            'startDate'  => $this->get_datetime( $data, 'startDate' ),
+            'endDate'    => $this->get_datetime( $data, 'endDate' ),
+            'location'   => $this->get_field( $data, 'location', '' ),
+            'organizer'  => $this->get_field( $data, 'organizer', '' ),
+        );
+
+        $offers = $this->get_offer( $data, 'offers' );
+        if ( ! empty( $offers ) ) {
+            $schema['offers'] = $offers;
+        }
+
+        $image = $this->get_image_url( $data, 'image', $post->ID );
+        if ( $image ) {
+            $schema['image'] = $image;
+        }
+
+        return $schema;
+    }
+
+    /**
+     * Build Review schema.
+     */
+    private function build_review_schema( array $data, WP_Post $post ): array {
+        $schema = array(
+            '@type'         => 'Review',
+            'itemReviewed'  => $this->get_field( $data, 'itemReviewed', '' ),
+            'reviewRating'  => $this->get_rating( $data, 'reviewRating' ),
+            'author'        => $this->get_field( $data, 'author', '' ),
+            'reviewBody'    => $this->get_field( $data, 'reviewBody', '' ),
+            'datePublished' => $this->get_date( $data, 'datePublished' ),
+        );
+
+        return $schema;
+    }
+
+    /**
+     * Build Person schema.
+     */
+    private function build_person_schema( array $data, WP_Post $post ): array {
+        $schema = array(
+            '@type'    => 'Person',
+            'name'    => $this->get_field( $data, 'name', $post->post_title ),
+            'jobTitle' => $this->get_field( $data, 'jobTitle', '' ),
+        );
+
+        $url = $this->get_field( $data, 'url', '' );
+        if ( $url ) {
+            $schema['url'] = esc_url( $url );
+        }
+
+        $image = $this->get_image_url( $data, 'image', $post->ID );
+        if ( $image ) {
+            $schema['image'] = $image;
+        }
+
+        return $schema;
+    }
+
+    /**
+     * Build LocalBusiness schema.
+     */
+    private function build_local_business_schema( array $data, WP_Post $post ): array {
+        $schema = array(
+            '@type'    => 'LocalBusiness',
+            'name'    => $this->get_field( $data, 'name', $post->post_title ),
+            'address' => $this->get_field( $data, 'address', '' ),
+            'telephone' => $this->get_field( $data, 'telephone', '' ),
+        );
+
+        $url = $this->get_field( $data, 'url', '' );
+        if ( $url ) {
+            $schema['url'] = esc_url( $url );
+        }
+
+        $image = $this->get_image_url( $data, 'image', $post->ID );
+        if ( $image ) {
+            $schema['image'] = $image;
+        }
+
+        return $schema;
+    }
+
+    /**
+     * Build SoftwareApplication schema.
+     */
+    private function build_software_application_schema( array $data, WP_Post $post ): array {
+        $schema = array(
+            '@type'               => 'SoftwareApplication',
+            'name'                => $this->get_field( $data, 'name', $post->post_title ),
+            'applicationCategory'  => $this->get_field( $data, 'applicationCategory', '' ),
+            'operatingSystem'      => $this->get_field( $data, 'operatingSystem', '' ),
+        );
+
+        $offers = $this->get_offer( $data, 'offers' );
+        if ( ! empty( $offers ) ) {
+            $schema['offers'] = $offers;
+        }
+
+        return $schema;
+    }
+
+    // --- Field Helpers ---
+
+    /**
+     * Get a text field value.
+     */
+    private function get_field( array $data, $key, $default = '' ) {
+        $value = isset( $data[ $key ] ) ? $data[ $key ] : '';
+        return is_string( $value ) && '' !== $value ? $value : $default;
+    }
+
+    /**
+     * Get an image URL from attachment ID or post featured image.
+     */
+    private function get_image_url( array $data, $key, $post_id ) {
+        $attachment_id = intval( $this->get_field( $data, $key, 0 ) );
+        if ( ! $attachment_id ) {
+            $attachment_id = get_post_thumbnail_id( $post_id );
+        }
+        if ( ! $attachment_id ) {
+            return '';
+        }
+        $url = wp_get_attachment_url( $attachment_id );
+        return $url ? $url : '';
+    }
+
+    /**
+     * Get a duration in ISO 8601 PT format.
+     */
+    private function get_duration( array $data, $key ) {
+        $value = $this->get_field( $data, $key, '' );
+        if ( '' === $value || 'PT' === strtoupper( substr( $value, 0, 2 ) ) ) {
+            return $value;
+        }
+        return 'PT' . strtoupper( $value );
+    }
+
+    /**
+     * Get a datetime in ISO 8601 format.
+     */
+    private function get_datetime( array $data, $key ) {
+        $value = $this->get_field( $data, $key, '' );
+        if ( '' === $value ) {
+            return '';
+        }
+        $ts = strtotime( $value );
+        return $ts ? gmdate( 'c', $ts ) : '';
+    }
+
+    /**
+     * Get a date in ISO 8601 format.
+     */
+    private function get_date( array $data, $key ) {
+        $value = $this->get_field( $data, $key, '' );
+        if ( '' === $value ) {
+            return '';
+        }
+        $ts = strtotime( $value );
+        return $ts ? gmdate( 'Y-m-d', $ts ) : '';
+    }
+
+    /**
+     * Get a rating value clamped to min/max.
+     */
+    private function get_rating( array $data, $key ) {
+        $value = floatval( $this->get_field( $data, $key, 0 ) );
+        $fields = self::get_schema_type_fields( 'Review' );
+        $def    = isset( $fields[ $key ] ) ? $fields[ $key ] : array();
+        $min    = isset( $def['min'] ) ? floatval( $def['min'] ) : 1;
+        $max    = isset( $def['max'] ) ? floatval( $def['max'] ) : 5;
+        return max( $min, min( $max, $value ) );
+    }
+
+    /**
+     * Get a repeater text array.
+     */
+    private function get_repeater( array $data, $key ): array {
+        $value = isset( $data[ $key ] ) ? $data[ $key ] : array();
+        if ( ! is_array( $value ) ) {
+            return array();
+        }
+        return array_filter( array_map( 'sanitize_text_field', $value ) );
+    }
+
+    /**
+     * Get a step repeater array (items with name/text/image).
+     */
+    private function get_step_repeater( array $data, $key ): array {
+        $value = isset( $data[ $key ] ) ? $data[ $key ] : array();
+        if ( ! is_array( $value ) ) {
+            return array();
+        }
+        $steps = array();
+        foreach ( $value as $item ) {
+            if ( ! is_array( $item ) ) {
+                continue;
+            }
+            $step = array(
+                '@type' => 'HowToStep',
+                'text'  => isset( $item['text'] ) ? sanitize_text_field( $item['text'] ) : '',
+            );
+            if ( ! empty( $item['name'] ) ) {
+                $step['name'] = sanitize_text_field( $item['name'] );
+            }
+            if ( ! empty( $item['image'] ) ) {
+                $image_id = intval( $item['image'] );
+                $url = $image_id ? wp_get_attachment_url( $image_id ) : '';
+                if ( $url ) {
+                    $step['image'] = $url;
+                }
+            }
+            $steps[] = $step;
+        }
+        return $steps;
+    }
+
+    /**
+     * Get FAQ repeater (Question/Answer pairs).
+     */
+    private function get_faq_repeater( array $data, $key ): array {
+        $value = isset( $data[ $key ] ) ? $data[ $key ] : array();
+        if ( ! is_array( $value ) ) {
+            return array();
+        }
+        $items = array();
+        foreach ( $value as $item ) {
+            if ( ! is_array( $item ) ) {
+                continue;
+            }
+            $question = sanitize_text_field( isset( $item['name'] ) ? $item['name'] : '' );
+            $answer   = sanitize_textarea_field( isset( $item['acceptedAnswer'] ) ? $item['acceptedAnswer'] : '' );
+            if ( '' === $question && '' === $answer ) {
+                continue;
+            }
+            $items[] = array(
+                '@type'           => 'Question',
+                'name'            => $question,
+                'acceptedAnswer' => array(
+                    '@type' => 'Answer',
+                    'text'  => $answer,
+                ),
+            );
+        }
+        return $items;
+    }
+
+    /**
+     * Get nutrition object schema.
+     */
+    private function get_nutrition( array $data ): array {
+        $value = isset( $data['nutrition'] ) ? $data['nutrition'] : array();
+        if ( ! is_array( $value ) ) {
+            return array();
+        }
+        $nutrition = array(
+            '@type' => 'NutritionInformation',
+        );
+        $fields = array( 'calories', 'fatContent', 'saturatedFatContent', 'carbohydrateContent', 'fiberContent', 'proteinContent', 'sodiumContent', 'sugarContent', 'cholesterolContent', 'transFatContent' );
+        foreach ( $fields as $field ) {
+            if ( isset( $value[ $field ] ) && '' !== $value[ $field ] ) {
+                $nutrition[ $field ] = sanitize_text_field( $value[ $field ] );
+            }
+        }
+        return $nutrition;
+    }
+
+    /**
+     * Get offer object schema.
+     */
+    private function get_offer( array $data, $key ): array {
+        $value = isset( $data[ $key ] ) ? $data[ $key ] : array();
+        if ( ! is_array( $value ) ) {
+            return array();
+        }
+        $offer = array(
+            '@type'         => 'Offer',
+            'price'        => sanitize_text_field( isset( $value['price'] ) ? $value['price'] : '' ),
+            'priceCurrency' => sanitize_text_field( isset( $value['currency'] ) ? $value['currency'] : 'USD' ),
+            'availability' => sanitize_text_field( isset( $value['availability'] ) ? $value['availability'] : 'https://schema.org/InStock' ),
+        );
+        return $offer;
+    }
+}

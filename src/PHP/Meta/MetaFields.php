@@ -200,6 +200,17 @@ class MetaFields {
                 'sanitize' => $string_sanitize,
                 'auth'     => 'edit_post',
             ),
+            '_seo_maestro_schema_data'          => array(
+                'type'     => 'string',
+                'sanitize' => function ( $value ) {
+                    if ( ! is_string( $value ) ) {
+                        return '';
+                    }
+                    $decoded = json_decode( $value, true );
+                    return is_array( $decoded ) ? wp_json_encode( $decoded, JSON_UNESCAPED_SLASHES ) : $value;
+                },
+                'auth'     => 'edit_post',
+            ),
             '_seo_maestro_brand'                => array(
                 'type'     => 'string',
                 'sanitize' => $string_sanitize,

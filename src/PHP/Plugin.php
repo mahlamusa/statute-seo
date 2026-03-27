@@ -4,6 +4,7 @@ namespace SeoMaestro;
 use SeoMaestro\Admin\BulkActions;
 use SeoMaestro\Admin\PostListTableColumns;
 use SeoMaestro\Admin\PostMetaBox;
+use SeoMaestro\Admin\RichSnippetMetaBox;
 use SeoMaestro\Meta\MetaFields;
 use SeoMaestro\REST\ContentController;
 use SeoMaestro\REST\DashboardController;
@@ -35,6 +36,7 @@ use SeoMaestro\Frontend\BbPress;
 use SeoMaestro\Frontend\BuddyPress;
 use SeoMaestro\Frontend\WebStories;
 use SeoMaestro\Frontend\WooCommerce;
+use SeoMaestro\Frontend\RichSnippet;
 use SeoMaestro\Frontend\ImageSeo;
 use SeoMaestro\Frontend\CategoryBase;
 use SeoMaestro\Frontend\LlmsTxtOutput;
@@ -124,6 +126,12 @@ class Plugin {
             $admin->register_hooks();
             $post_meta_box = new PostMetaBox();
             $post_meta_box->register_hooks();
+
+            if ( RichSnippet::is_module_enabled() ) {
+                $rich_snippet_meta_box = new RichSnippetMetaBox();
+                $rich_snippet_meta_box->register_hooks();
+            }
+
             $list_table_columns = new PostListTableColumns();
             $list_table_columns->register_hooks();
             $bulk_actions = new BulkActions();
@@ -190,6 +198,11 @@ class Plugin {
         if ( ModuleRegistry::is_enabled( 'woocommerce' ) && class_exists( 'WooCommerce' ) ) {
             $woocommerce = new WooCommerce();
             $woocommerce->register_hooks();
+        }
+
+        if ( ModuleRegistry::is_enabled( 'rich-snippet' ) ) {
+            $rich_snippet = new RichSnippet();
+            $rich_snippet->register_hooks();
         }
 
         // LLM txt output (runs on frontend, not just admin).
