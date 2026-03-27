@@ -88,6 +88,7 @@ class Settings {
             'image_seo'    => self::get_image_seo_schema(),
             'woocommerce'  => self::get_woocommerce_schema(),
             'rich_snippet'  => self::get_rich_snippet_schema(),
+            'local_seo'     => self::get_local_seo_schema(),
             'web_stories'  => self::get_web_stories_schema(),
             'modules'      => array(
                 'label'       => __( 'Modules', 'seo-maestro' ),
@@ -518,6 +519,143 @@ class Settings {
                     'label'   => __( 'Title format', 'seo-maestro' ),
                     'type'    => 'string',
                     'default' => '%title%',
+                ),
+            ),
+        );
+    }
+
+    /**
+     * Local SEO group schema.
+     *
+     * @return array{label: string, description: string, fields: array}
+     */
+    private static function get_local_seo_schema() {
+        $business_types = array(
+            array( 'value' => 'LocalBusiness', 'label' => 'LocalBusiness' ),
+            array( 'value' => 'Store', 'label' => 'Store' ),
+            array( 'value' => 'Restaurant', 'label' => 'Restaurant' ),
+            array( 'value' => 'AutoRepair', 'label' => 'AutoRepair' ),
+            array( 'value' => 'Dentist', 'label' => 'Dentist' ),
+            array( 'value' => 'Doctor', 'label' => 'Doctor' ),
+            array( 'value' => 'Electrician', 'label' => 'Electrician' ),
+            array( 'value' => 'HairSalon', 'label' => 'HairSalon' ),
+            array( 'value' => 'Hotel', 'label' => 'Hotel' ),
+            array( 'value' => 'Plumber', 'label' => 'Plumber' ),
+            array( 'value' => 'RealEstateAgent', 'label' => 'RealEstateAgent' ),
+            array( 'value' => 'Bakery', 'label' => 'Bakery' ),
+            array( 'value' => 'CafeOrCoffeeShop', 'label' => 'CafeOrCoffeeShop' ),
+            array( 'value' => 'GymOrFitnessCenter', 'label' => 'GymOrFitnessCenter' ),
+            array( 'value' => 'Lawyer', 'label' => 'Lawyer' ),
+            array( 'value' => 'Accounting Firm', 'label' => 'Accounting Firm' ),
+            array( 'value' => 'AutomotiveBusiness', 'label' => 'AutomotiveBusiness' ),
+            array( 'value' => 'HealthAndBeautyBusiness', 'label' => 'HealthAndBeautyBusiness' ),
+            array( 'value' => 'HomeAndConstructionBusiness', 'label' => 'HomeAndConstructionBusiness' ),
+            array( 'value' => 'ProfessionalService', 'label' => 'ProfessionalService' ),
+            array( 'value' => 'ShoppingCenter', 'label' => 'ShoppingCenter' ),
+        );
+
+        $price_ranges = array(
+            array( 'value' => '$',    'label' => '$' ),
+            array( 'value' => '$$',   'label' => '$$' ),
+            array( 'value' => '$$$$',  'label' => '$$$$\n' ),
+            array( 'value' => '$$$$',  'label' => '$$$$\n' ),
+        );
+
+        return array(
+            'label'       => __( 'Local SEO', 'seo-maestro' ),
+            'description' => __( 'Configure your local business information for LocalBusiness schema and Google Maps integration.', 'seo-maestro' ),
+            'fields'      => array(
+                'business_type'    => array(
+                    'label'   => __( 'Business type', 'seo-maestro' ),
+                    'type'    => 'select',
+                    'default' => 'LocalBusiness',
+                    'options' => $business_types,
+                ),
+                'business_name'    => array(
+                    'label'   => __( 'Business name', 'seo-maestro' ),
+                    'type'    => 'string',
+                    'default' => '',
+                ),
+                'legal_name'       => array(
+                    'label'   => __( 'Legal name', 'seo-maestro' ),
+                    'type'    => 'string',
+                    'default' => '',
+                ),
+                'description'      => array(
+                    'label'   => __( 'Business description', 'seo-maestro' ),
+                    'type'    => 'string',
+                    'default' => '',
+                ),
+                'logo_id'          => array(
+                    'label'   => __( 'Logo ID', 'seo-maestro' ),
+                    'type'    => 'string',
+                    'default' => '',
+                ),
+                'street_address'   => array(
+                    'label'   => __( 'Street address', 'seo-maestro' ),
+                    'type'    => 'string',
+                    'default' => '',
+                ),
+                'address_locality' => array(
+                    'label'   => __( 'City', 'seo-maestro' ),
+                    'type'    => 'string',
+                    'default' => '',
+                ),
+                'address_region'   => array(
+                    'label'   => __( 'State/Province', 'seo-maestro' ),
+                    'type'    => 'string',
+                    'default' => '',
+                ),
+                'postal_code'      => array(
+                    'label'   => __( 'Postal code', 'seo-maestro' ),
+                    'type'    => 'string',
+                    'default' => '',
+                ),
+                'address_country'  => array(
+                    'label'   => __( 'Country code', 'seo-maestro' ),
+                    'type'    => 'string',
+                    'default' => 'US',
+                ),
+                'telephone'        => array(
+                    'label'   => __( 'Phone number', 'seo-maestro' ),
+                    'type'    => 'string',
+                    'default' => '',
+                ),
+                'email'            => array(
+                    'label'   => __( 'Email', 'seo-maestro' ),
+                    'type'    => 'string',
+                    'default' => '',
+                ),
+                'website'          => array(
+                    'label'   => __( 'Website URL', 'seo-maestro' ),
+                    'type'    => 'string',
+                    'default' => '',
+                ),
+                'geo_latitude'     => array(
+                    'label'   => __( 'Latitude', 'seo-maestro' ),
+                    'type'    => 'string',
+                    'default' => '',
+                ),
+                'geo_longitude'    => array(
+                    'label'   => __( 'Longitude', 'seo-maestro' ),
+                    'type'    => 'string',
+                    'default' => '',
+                ),
+                'opening_hours'    => array(
+                    'label'   => __( 'Opening hours', 'seo-maestro' ),
+                    'type'    => 'array',
+                    'default' => array(),
+                ),
+                'price_range'      => array(
+                    'label'   => __( 'Price range', 'seo-maestro' ),
+                    'type'    => 'select',
+                    'default' => '',
+                    'options' => $price_ranges,
+                ),
+                'same_as'          => array(
+                    'label'   => __( 'Social profile URLs', 'seo-maestro' ),
+                    'type'    => 'array',
+                    'default' => array(),
                 ),
             ),
         );

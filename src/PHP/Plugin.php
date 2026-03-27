@@ -37,6 +37,7 @@ use SeoMaestro\Frontend\BuddyPress;
 use SeoMaestro\Frontend\WebStories;
 use SeoMaestro\Frontend\WooCommerce;
 use SeoMaestro\Frontend\RichSnippet;
+use SeoMaestro\Frontend\LocalSeo;
 use SeoMaestro\Frontend\ImageSeo;
 use SeoMaestro\Frontend\CategoryBase;
 use SeoMaestro\Frontend\LlmsTxtOutput;
@@ -203,6 +204,11 @@ class Plugin {
         if ( ModuleRegistry::is_enabled( 'rich-snippet' ) ) {
             $rich_snippet = new RichSnippet();
             $rich_snippet->register_hooks();
+        }
+
+        if ( ModuleRegistry::is_enabled( 'local-seo' ) ) {
+            $local_seo = new LocalSeo();
+            $local_seo->register_hooks();
         }
 
         // LLM txt output (runs on frontend, not just admin).

@@ -100,8 +100,8 @@ class ModuleRegistry {
                 'description'  => __( 'Local business schema and location-based SEO features.', 'seo-maestro' ),
                 'icon'         => 'environment',
                 'is_featured'  => false,
-                'has_settings' => false,
-                'settings_url' => '',
+                'has_settings' => true,
+                'settings_url' => 'admin.php?page=seo-maestro-settings#local_seo',
             ),
             'redirections'     => array(
                 'title'        => __( 'Redirections', 'seo-maestro' ),
