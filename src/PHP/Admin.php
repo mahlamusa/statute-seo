@@ -25,9 +25,10 @@ class Admin {
             'file'     => 'onboarding.min.js',
         ),
         'seo-maestro-status-tools'     => array(
-            'mount_id' => 'seo-maestro-status-tools',
-            'handle'   => 'seo-maestro-status-tools',
-            'file'     => 'status-tools.min.js',
+            'mount_id'   => 'seo-maestro-status-tools',
+            'handle'     => 'seo-maestro-status-tools',
+            'file'       => 'status-tools.min.js',
+            'css_file'   => 'SiteAuditor.min.css',
         ),
         'seo-maestro-role-manager'     => array(
             'mount_id' => 'seo-maestro-role-manager',
@@ -197,7 +198,7 @@ class Admin {
         }
 
         // Load page-specific CSS.
-        $css_file = str_replace( '.min.js', '.min.css', $info['file'] );
+        $css_file = isset( $info['css_file'] ) ? $info['css_file'] : str_replace( '.min.js', '.min.css', $info['file'] );
         $css_path = SEO_MAESTRO_DIR . '/assets/dist/css/' . $css_file;
         if ( file_exists( $css_path ) ) {
             wp_enqueue_style(
