@@ -1,12 +1,13 @@
 /**
- * SEO Maestro Design System
- * =========================
+ * SEO Maestro Design System - Enhanced
+ * ======================================
  * CSS custom properties and utility classes for consistent UI across
  * admin pages and the block editor panel.
  *
- * Palette is designed to sit naturally inside WP Admin (#f0f0f1 chrome,
- * #1d2327 sidebar) without fighting it.  Score colours follow a
- * five-tier scale that remains distinguishable for deuteranopia.
+ * Enhanced with warm neutrals, refined shadows, and sophisticated depth
+ * while maintaining WordPress admin integration (#f0f0f1 chrome,
+ * #1d2327 sidebar). Score colours follow a five-tier scale that remains
+ * distinguishable for deuteranopia.
  */
 
 /* ------------------------------------------------------------------ */
@@ -17,30 +18,41 @@
   /* --- Brand / Primary -------------------------------------------- */
   --seo-primary:        #2271b1;   /* WP-native link blue            */
   --seo-primary-hover:  #135e96;
-  --seo-primary-light:  #e8f0fe;   /* tinted background              */
-  --seo-primary-muted:  #72aee6;   /* disabled / secondary accent    */
+  --seo-primary-light:  oklch(97% 0.015 250);  /* subtle blue tint   */
+  --seo-primary-muted:  #72aee6;
+  --seo-primary-dark:   #0a4b78;   /* deep blue for contrast         */
 
-  /* --- Semantic Status -------------------------------------------- */
-  --seo-success:        #00a32a;
-  --seo-success-light:  #edfaef;
-  --seo-warning:        #dba617;
-  --seo-warning-light:  #fef8e7;
-  --seo-error:          #d63638;
-  --seo-error-light:    #fcf0f1;
-  --seo-info:           #72aee6;
-  --seo-info-light:     #e8f0fe;
+  /* --- Accent Color (Secondary) ----------------------------------- */
+  --seo-accent:         oklch(65% 0.18 35);     /* warm terracotta   */
+  --seo-accent-hover:   oklch(58% 0.20 35);     /* deeper terracotta */
+  --seo-accent-light:   oklch(96% 0.02 35);     /* warm cream tint   */
+  --seo-accent-muted:   oklch(75% 0.12 35);     /* soft terracotta   */
 
-  /* --- Neutral Scale ---------------------------------------------- */
-  --seo-gray-50:        #fafafa;
-  --seo-gray-100:       #f5f5f5;
-  --seo-gray-200:       #f0f0f0;
-  --seo-gray-300:       #d9d9d9;
-  --seo-gray-400:       #bfbfbf;
-  --seo-gray-500:       #8c8c8c;
-  --seo-gray-600:       #595959;
-  --seo-gray-700:       #434343;
-  --seo-gray-800:       #262626;
-  --seo-gray-900:       #1a1a1a;
+  /* --- Semantic Status (Enhanced) --------------------------------- */
+  --seo-success:        oklch(55% 0.22 145);    /* vibrant green     */
+  --seo-success-light:  oklch(97% 0.02 145);    /* mint tint         */
+  --seo-success-dark:   oklch(45% 0.20 145);    /* forest green      */
+  --seo-warning:        oklch(75% 0.18 85);     /* golden amber      */
+  --seo-warning-light:  oklch(97% 0.02 85);     /* warm cream        */
+  --seo-warning-dark:   oklch(60% 0.20 85);     /* deep amber        */
+  --seo-error:          oklch(55% 0.22 25);     /* rich red          */
+  --seo-error-light:    oklch(97% 0.02 25);     /* soft rose         */
+  --seo-error-dark:     oklch(45% 0.22 25);     /* deep crimson      */
+  --seo-info:           oklch(60% 0.15 250);    /* sky blue          */
+  --seo-info-light:     oklch(97% 0.015 250);   /* pale blue         */
+
+  /* --- Neutral Scale (Warm-Tinted) -------------------------------- */
+  /* Subtle warmth for sophistication, not clinical gray             */
+  --seo-gray-50:        oklch(98.5% 0.005 60);  /* warm white        */
+  --seo-gray-100:       oklch(96% 0.008 60);    /* warm light gray   */
+  --seo-gray-200:       oklch(92% 0.010 60);    /* warm gray         */
+  --seo-gray-300:       oklch(85% 0.012 60);    /* warm mid gray     */
+  --seo-gray-400:       oklch(75% 0.014 60);    /* warm medium gray  */
+  --seo-gray-500:       oklch(60% 0.016 60);    /* warm dark gray    */
+  --seo-gray-600:       oklch(48% 0.018 60);    /* warm charcoal     */
+  --seo-gray-700:       oklch(38% 0.020 60);    /* warm dark         */
+  --seo-gray-800:       oklch(28% 0.022 60);    /* warm near-black   */
+  --seo-gray-900:       oklch(20% 0.024 60);    /* warm black        */
 
   /* --- Typography ------------------------------------------------- */
   --seo-font-family:       -apple-system, BlinkMacSystemFont, "Segoe UI",
@@ -74,27 +86,98 @@
   --seo-space-10:  40px;
   --seo-space-12:  48px;
 
-  /* --- Border Radius ---------------------------------------------- */
-  --seo-radius-sm:  2px;
-  --seo-radius-md:  4px;
-  --seo-radius-lg:  8px;
+  /* --- Border Radius (Enhanced) ----------------------------------- */
+  --seo-radius-sm:   3px;
+  --seo-radius-md:   6px;
+  --seo-radius-lg:   10px;
+  --seo-radius-xl:   16px;
+  --seo-radius-full: 9999px;
 
-  /* --- Shadows ----------------------------------------------------- */
-  --seo-shadow-sm:  0 1px 2px rgba(0, 0, 0, 0.06);
-  --seo-shadow-md:  0 2px 8px rgba(0, 0, 0, 0.08);
-  --seo-shadow-lg:  0 4px 16px rgba(0, 0, 0, 0.12);
+  /* --- Shadows (Enhanced with Depth) ------------------------------ */
+  /* Subtle color-tinted shadows for warmth and sophistication      */
+  --seo-shadow-xs:    0 1px 2px oklch(0% 0 0 / 0.04);
+  --seo-shadow-sm:    0 2px 4px oklch(0% 0 0 / 0.06),
+                      0 1px 2px oklch(0% 0 0 / 0.04);
+  --seo-shadow-md:    0 4px 8px oklch(0% 0 0 / 0.08),
+                      0 2px 4px oklch(0% 0 0 / 0.04);
+  --seo-shadow-lg:    0 8px 16px oklch(0% 0 0 / 0.10),
+                      0 4px 8px oklch(0% 0 0 / 0.06);
+  --seo-shadow-xl:    0 16px 32px oklch(0% 0 0 / 0.12),
+                      0 8px 16px oklch(0% 0 0 / 0.08);
 
-  /* --- Transitions ------------------------------------------------ */
-  --seo-transition-fast:    150ms ease;
-  --seo-transition-normal:  250ms ease;
+  /* Colored shadows for interactive elements                        */
+  --seo-shadow-primary:  0 4px 12px oklch(55% 0.15 250 / 0.15);
+  --seo-shadow-accent:   0 4px 12px oklch(65% 0.18 35 / 0.15);
+  --seo-shadow-success:  0 4px 12px oklch(55% 0.22 145 / 0.15);
+  --seo-shadow-warning:  0 4px 12px oklch(75% 0.18 85 / 0.15);
+  --seo-shadow-error:    0 4px 12px oklch(55% 0.22 25 / 0.15);
 
-  /* --- Score Tier Colours ----------------------------------------- */
+  /* --- Gradients (Subtle Depth) ----------------------------------- */
+  /* Refined gradients for backgrounds and overlays                  */
+  --seo-gradient-subtle:      linear-gradient(180deg,
+                                oklch(100% 0 0 / 0.02) 0%,
+                                oklch(0% 0 0 / 0.02) 100%);
+  --seo-gradient-warm:        linear-gradient(180deg,
+                                oklch(98% 0.01 60) 0%,
+                                oklch(96% 0.008 60) 100%);
+  --seo-gradient-primary:     linear-gradient(135deg,
+                                oklch(55% 0.15 250) 0%,
+                                oklch(48% 0.18 250) 100%);
+  --seo-gradient-accent:      linear-gradient(135deg,
+                                oklch(65% 0.18 35) 0%,
+                                oklch(58% 0.20 35) 100%);
+  --seo-gradient-success:     linear-gradient(135deg,
+                                oklch(55% 0.22 145) 0%,
+                                oklch(48% 0.20 145) 100%);
+  --seo-gradient-card:        linear-gradient(180deg,
+                                oklch(99% 0 0) 0%,
+                                oklch(97% 0.005 60) 100%);
+  --seo-gradient-overlay:     linear-gradient(180deg,
+                                oklch(0% 0 0 / 0) 0%,
+                                oklch(0% 0 0 / 0.04) 100%);
+  --seo-gradient-warm-linear: linear-gradient(180deg,
+                                oklch(98% 0.01 60) 0%,
+                                oklch(96% 0.008 60) 100%);
+  --seo-gradient-primary-linear: linear-gradient(180deg,
+                                oklch(97% 0.015 250) 0%,
+                                oklch(95% 0.018 250) 100%);
+
+  /* --- Transitions (Enhanced) ------------------------------------- */
+  --seo-transition-fast:    150ms cubic-bezier(0.4, 0, 0.2, 1);
+  --seo-transition-normal:  250ms cubic-bezier(0.4, 0, 0.2, 1);
+  --seo-transition-slow:    400ms cubic-bezier(0.4, 0, 0.2, 1);
+  --seo-transition-spring:  500ms cubic-bezier(0.34, 1.56, 0.64, 1);
+
+  /* --- Score Tier Colours (Enhanced with Gradients) -------------- */
   /* Five tiers: 90-100 / 70-89 / 50-69 / 30-49 / 0-29              */
-  --seo-score-excellent:  #00a32a;  /* green  */
-  --seo-score-good:       #4ab866;  /* light green */
-  --seo-score-average:    #dba617;  /* amber  */
-  --seo-score-poor:       #e65100;  /* orange */
-  --seo-score-critical:   #d63638;  /* red    */
+  /* Using perceptually uniform OKLCH for better color vision accessibility */
+  --seo-score-excellent:      oklch(62% 0.20 145);  /* vibrant green      */
+  --seo-score-excellent-bg:   oklch(97% 0.02 145);  /* light mint         */
+  --seo-score-good:           oklch(68% 0.18 145);  /* soft green         */
+  --seo-score-good-bg:        oklch(96% 0.015 145); /* pale green         */
+  --seo-score-average:        oklch(75% 0.18 85);   /* golden amber       */
+  --seo-score-average-bg:     oklch(97% 0.02 85);   /* warm cream         */
+  --seo-score-poor:           oklch(68% 0.20 55);   /* vibrant orange     */
+  --seo-score-poor-bg:        oklch(96% 0.02 55);   /* peach tint         */
+  --seo-score-critical:       oklch(55% 0.22 25);   /* rich red           */
+  --seo-score-critical-bg:    oklch(97% 0.02 25);   /* soft rose          */
+
+  /* Score gradients for visual depth                                */
+  --seo-score-gradient-excellent: linear-gradient(135deg,
+                                  oklch(62% 0.20 145) 0%,
+                                  oklch(55% 0.22 145) 100%);
+  --seo-score-gradient-good:      linear-gradient(135deg,
+                                  oklch(68% 0.18 145) 0%,
+                                  oklch(60% 0.20 145) 100%);
+  --seo-score-gradient-average:   linear-gradient(135deg,
+                                  oklch(75% 0.18 85) 0%,
+                                  oklch(68% 0.20 85) 100%);
+  --seo-score-gradient-poor:      linear-gradient(135deg,
+                                  oklch(68% 0.20 55) 0%,
+                                  oklch(60% 0.22 55) 100%);
+  --seo-score-gradient-critical:  linear-gradient(135deg,
+                                  oklch(55% 0.22 25) 0%,
+                                  oklch(48% 0.24 25) 100%);
 
   /* --- Breakpoints ------------------------------------------------ */
   --seo-breakpoint-mobile:  480px;
@@ -173,23 +256,60 @@
   white-space: nowrap;
 }
 
-/* --- Card pattern ------------------------------------------------ */
+/* --- Card pattern (Enhanced with Depth) -------------------------- */
 .seo-card {
-  background: #fff;
-  border: 1px solid var(--seo-gray-200);
+  background: var(--seo-gradient-card);
+  border: 1px solid oklch(90% 0.008 60);
   border-radius: var(--seo-radius-lg);
   box-shadow: var(--seo-shadow-sm);
+  transition: box-shadow var(--seo-transition-normal),
+              transform var(--seo-transition-normal);
+}
+
+.seo-card:hover {
+  box-shadow: var(--seo-shadow-md);
 }
 
 .seo-card-header {
   padding: var(--seo-space-4) var(--seo-space-6);
-  border-bottom: 1px solid var(--seo-gray-200);
+  border-bottom: 1px solid oklch(92% 0.008 60);
   font-weight: var(--seo-font-weight-semibold);
   font-size: var(--seo-font-size-md);
+  background: oklch(98.5% 0.005 60);
+  border-radius: var(--seo-radius-lg) var(--seo-radius-lg) 0 0;
 }
 
 .seo-card-body {
   padding: var(--seo-space-6);
+}
+
+/* Elevated card variant for important sections                    */
+.seo-card--elevated {
+  box-shadow: var(--seo-shadow-md);
+  border-color: oklch(88% 0.010 60);
+}
+
+.seo-card--elevated:hover {
+  box-shadow: var(--seo-shadow-lg);
+  transform: translateY(-1px);
+}
+
+/* Accent card with colored top border                             */
+.seo-card--accent {
+  border-top: 3px solid var(--seo-primary);
+  border-top-color: var(--seo-primary);
+}
+
+.seo-card--success {
+  border-top-color: var(--seo-success);
+}
+
+.seo-card--warning {
+  border-top-color: var(--seo-warning);
+}
+
+.seo-card--error {
+  border-top-color: var(--seo-error);
 }
 
 /* --- Empty state pattern ----------------------------------------- */
@@ -219,7 +339,7 @@
   line-height: var(--seo-line-height-relaxed);
 }
 
-/* --- Score badge ------------------------------------------------- */
+/* --- Score badge (Enhanced with Gradients) ----------------------- */
 .seo-score-badge {
   display: inline-flex;
   align-items: center;
@@ -231,13 +351,35 @@
   font-size: var(--seo-font-size-sm);
   font-weight: var(--seo-font-weight-semibold);
   color: #fff;
+  box-shadow: 0 2px 4px oklch(0% 0 0 / 0.1);
+  transition: transform var(--seo-transition-fast),
+              box-shadow var(--seo-transition-fast);
 }
 
-.seo-score-badge--excellent { background-color: var(--seo-score-excellent); }
-.seo-score-badge--good      { background-color: var(--seo-score-good); }
-.seo-score-badge--average   { background-color: var(--seo-score-average); color: var(--seo-gray-900); }
-.seo-score-badge--poor      { background-color: var(--seo-score-poor); }
-.seo-score-badge--critical  { background-color: var(--seo-score-critical); }
+.seo-score-badge:hover {
+  transform: translateY(-1px);
+  box-shadow: 0 4px 8px oklch(0% 0 0 / 0.15);
+}
+
+.seo-score-badge--excellent {
+  background: var(--seo-score-gradient-excellent);
+  box-shadow: var(--seo-shadow-success);
+}
+.seo-score-badge--good {
+  background: var(--seo-score-gradient-good);
+}
+.seo-score-badge--average {
+  background: var(--seo-score-gradient-average);
+  color: oklch(30% 0.02 85);
+  box-shadow: var(--seo-shadow-warning);
+}
+.seo-score-badge--poor {
+  background: var(--seo-score-gradient-poor);
+}
+.seo-score-badge--critical {
+  background: var(--seo-score-gradient-critical);
+  box-shadow: var(--seo-shadow-error);
+}
 
 /* --- Status dot -------------------------------------------------- */
 .seo-status-dot {
@@ -253,21 +395,192 @@
 .seo-status-dot--error   { background-color: var(--seo-error); }
 .seo-status-dot--info    { background-color: var(--seo-info); }
 
-/* --- Section heading --------------------------------------------- */
+/* --- Section heading (Enhanced) ---------------------------------- */
 .seo-section-title {
   font-size: var(--seo-font-size-lg);
   font-weight: var(--seo-font-weight-semibold);
   color: var(--seo-gray-800);
   margin-bottom: var(--seo-space-4);
   padding-bottom: var(--seo-space-3);
-  border-bottom: 1px solid var(--seo-gray-200);
+  border-bottom: 2px solid oklch(92% 0.010 60);
+  position: relative;
 }
 
-/* --- Description / helper text ----------------------------------- */
+/* Optional accent underline for emphasis                            */
+.seo-section-title::after {
+  content: '';
+  position: absolute;
+  bottom: -2px;
+  left: 0;
+  width: 60px;
+  height: 2px;
+  background: var(--seo-primary);
+  border-radius: var(--seo-radius-full);
+}
+
+/* --- Description / helper text (Enhanced) ------------------------ */
 .seo-description {
   color: var(--seo-gray-500);
   font-size: var(--seo-font-size-base);
   line-height: var(--seo-line-height-relaxed);
+}
+
+/* ------------------------------------------------------------------ */
+/*  4. ENHANCED UTILITIES - Gradients, Depth, & Interactions         */
+/* ------------------------------------------------------------------ */
+
+/* --- Gradient backgrounds ----------------------------------------- */
+.seo-bg-gradient-subtle { background: var(--seo-gradient-subtle); }
+.seo-bg-gradient-warm { background: var(--seo-gradient-warm); }
+.seo-bg-gradient-primary { background: var(--seo-gradient-primary); }
+.seo-bg-gradient-accent { background: var(--seo-gradient-accent); }
+.seo-bg-gradient-success { background: var(--seo-gradient-success); }
+.seo-bg-gradient-card { background: var(--seo-gradient-card); }
+
+/* --- Accent color utilities --------------------------------------- */
+.seo-text-accent { color: var(--seo-accent); }
+.seo-bg-accent { background-color: var(--seo-accent); }
+.seo-bg-accent-light { background-color: var(--seo-accent-light); }
+.seo-border-accent { border-color: var(--seo-accent); }
+
+/* --- Enhanced interactive states ---------------------------------- */
+.seo-interactive {
+  transition: transform var(--seo-transition-fast),
+              box-shadow var(--seo-transition-normal),
+              border-color var(--seo-transition-fast);
+}
+
+.seo-interactive:hover {
+  transform: translateY(-1px);
+}
+
+.seo-interactive:active {
+  transform: translateY(0);
+}
+
+/* Primary button with colored shadow                               */
+.seo-btn-primary {
+  background: var(--seo-gradient-primary);
+  color: #fff;
+  border: none;
+  padding: var(--seo-space-2) var(--seo-space-4);
+  border-radius: var(--seo-radius-md);
+  font-weight: var(--seo-font-weight-medium);
+  box-shadow: var(--seo-shadow-primary);
+  cursor: pointer;
+  transition: all var(--seo-transition-fast);
+}
+
+.seo-btn-primary:hover {
+  box-shadow: 0 6px 16px oklch(55% 0.15 250 / 0.25);
+  transform: translateY(-1px);
+}
+
+.seo-btn-primary:active {
+  transform: translateY(0);
+  box-shadow: 0 2px 8px oklch(55% 0.15 250 / 0.20);
+}
+
+/* Accent button for secondary actions                              */
+.seo-btn-accent {
+  background: var(--seo-gradient-accent);
+  color: #fff;
+  border: none;
+  padding: var(--seo-space-2) var(--seo-space-4);
+  border-radius: var(--seo-radius-md);
+  font-weight: var(--seo-font-weight-medium);
+  box-shadow: var(--seo-shadow-accent);
+  cursor: pointer;
+  transition: all var(--seo-transition-fast);
+}
+
+.seo-btn-accent:hover {
+  box-shadow: 0 6px 16px oklch(65% 0.18 35 / 0.25);
+  transform: translateY(-1px);
+}
+
+/* --- Depth utilities ---------------------------------------------- */
+.seo-depth-1 {
+  box-shadow: var(--seo-shadow-xs);
+}
+.seo-depth-2 {
+  box-shadow: var(--seo-shadow-sm);
+}
+.seo-depth-3 {
+  box-shadow: var(--seo-shadow-md);
+}
+.seo-depth-4 {
+  box-shadow: var(--seo-shadow-lg);
+}
+.seo-depth-5 {
+  box-shadow: var(--seo-shadow-xl);
+}
+
+/* --- Enhanced focus states ---------------------------------------- */
+.seo-focus-ring:focus {
+  outline: none;
+  box-shadow: 0 0 0 2px oklch(99% 0 0),
+              0 0 0 4px var(--seo-primary);
+}
+
+.seo-focus-ring-accent:focus {
+  outline: none;
+  box-shadow: 0 0 0 2px oklch(99% 0 0),
+              0 0 0 4px var(--seo-accent);
+}
+
+/* --- Subtle overlay effects --------------------------------------- */
+.seo-overlay::before {
+  content: '';
+  position: absolute;
+  inset: 0;
+  background: var(--seo-gradient-overlay);
+  pointer-events: none;
+  border-radius: inherit;
+}
+
+/* --- Animated entrance effects ------------------------------------- */
+@keyframes seo-fade-in {
+  from {
+    opacity: 0;
+  }
+  to {
+    opacity: 1;
+  }
+}
+
+@keyframes seo-slide-up {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+  to {
+    opacity: 1;
+    transform: translateY(0);
+  }
+}
+
+@keyframes seo-scale-in {
+  from {
+    opacity: 0;
+    transform: scale(0.95);
+  }
+  to {
+    opacity: 1;
+    transform: scale(1);
+  }
+}
+
+.seo-animate-fade-in {
+  animation: seo-fade-in var(--seo-transition-normal) ease-out;
+}
+
+.seo-animate-slide-up {
+  animation: seo-slide-up var(--seo-transition-normal) ease-out;
+}
+
+.seo-animate-scale-in {
+  animation: seo-scale-in var(--seo-transition-normal) ease-out;
 }
 
 /* --- Bar chart row (Dashboard score distribution) ---------------- */

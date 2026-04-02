@@ -14,51 +14,49 @@
     </div>
 
     <template v-else>
-    <!-- Top Stats Row -->
-    <a-row :gutter="[24, 24]" class="seo-mb-6">
-      <a-col :xs="24" :md="12" :lg="8">
-        <a-skeleton :loading="loading" active :paragraph="{ rows: 1 }">
-          <a-card class="stat-card seo-fade-in">
-            <a-statistic
-              title="Posts Optimized"
-              :value="stats.optimized"
-              class="stat-value-success"
-            >
-              <template #prefix><CheckCircleOutlined /></template>
-            </a-statistic>
-          </a-card>
-        </a-skeleton>
-      </a-col>
-      <a-col :xs="24" :md="12" :lg="8">
-        <a-skeleton :loading="loading" active :paragraph="{ rows: 1 }">
-          <a-card class="stat-card seo-fade-in">
-            <a-statistic
-              title="Average SEO Score"
-              :value="stats.avgScore"
-              suffix="/ 100"
-              :class="'stat-value-score ' + scoreColorClass(stats.avgScore)"
-            />
-            <span class="score-text-label">{{ stats.avgScore >= 70 ? 'Good' : stats.avgScore >= 50 ? 'Average' : 'Needs work' }}</span>
-          </a-card>
-        </a-skeleton>
-      </a-col>
-      <a-col :xs="24" :md="12" :lg="8">
-        <a-skeleton :loading="loading" active :paragraph="{ rows: 1 }">
-          <a-card class="stat-card seo-fade-in">
-            <a-statistic
-              title="Total Posts Tracked"
-              :value="contentHealth.total"
-              class="stat-value-default"
-            />
-          </a-card>
-        </a-skeleton>
-      </a-col>
-    </a-row>
+    <!-- Two Column Layout -->
+    <a-row :gutter="[24, 24]">
+      <!-- Left Column - Larger Cards -->
+      <a-col :xs="24" :lg="15">
+        <!-- Stats Row - 3 Column -->
+        <div class="stats-row seo-mb-6">
+          <a-skeleton :loading="loading" active :paragraph="{ rows: 1 }">
+            <div class="compact-stat-card">
+              <div class="compact-stat-icon compact-stat-icon--success">
+                <CheckCircleOutlined />
+              </div>
+              <div class="compact-stat-content">
+                <span class="compact-stat-value">{{ stats.optimized }}</span>
+                <span class="compact-stat-label">Posts Optimized</span>
+              </div>
+            </div>
+          </a-skeleton>
+          <a-skeleton :loading="loading" active :paragraph="{ rows: 1 }">
+            <div class="compact-stat-card">
+              <div class="compact-stat-icon" :class="'compact-stat-icon--' + scoreColorClass(stats.avgScore)">
+                <span class="compact-stat-score-inner">{{ stats.avgScore }}</span>
+              </div>
+              <div class="compact-stat-content">
+                <span class="compact-stat-value">{{ stats.avgScore }}<small>/100</small></span>
+                <span class="compact-stat-label">Avg SEO Score</span>
+              </div>
+            </div>
+          </a-skeleton>
+          <a-skeleton :loading="loading" active :paragraph="{ rows: 1 }">
+            <div class="compact-stat-card">
+              <div class="compact-stat-icon compact-stat-icon--default">
+                <BarChartOutlined />
+              </div>
+              <div class="compact-stat-content">
+                <span class="compact-stat-value">{{ contentHealth.total }}</span>
+                <span class="compact-stat-label">Posts Tracked</span>
+              </div>
+            </div>
+          </a-skeleton>
+        </div>
 
-    <!-- Score Distribution + Content Health -->
-    <a-row :gutter="[24, 24]" class="seo-mb-6">
-      <a-col :xs="24" :lg="14">
-        <a-card title="SEO Score Distribution">
+        <!-- SEO Score Distribution -->
+        <a-card title="SEO Score Distribution" class="seo-mb-6">
           <a-skeleton :loading="loadingScores" active :paragraph="{ rows: 5 }">
             <div v-if="scoreTotalCount === 0" class="seo-empty-state">
               <div class="seo-empty-state-icon"><BarChartOutlined /></div>
@@ -91,42 +89,9 @@
             </div>
           </a-skeleton>
         </a-card>
-      </a-col>
-      <a-col :xs="24" :lg="10">
-        <a-card title="Content Health">
-          <a-skeleton :loading="loadingHealth" active :paragraph="{ rows: 4 }">
-            <div class="health-grid">
-              <div
-                v-for="item in healthItems"
-                :key="item.key"
-                class="health-item"
-              >
-                <svg viewBox="0 0 36 36" class="seo-ring" role="img" :aria-label="item.label + ': ' + item.percent + '%'">
-                  <path
-                    class="seo-ring-bg"
-                    d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                  />
-                  <path
-                    class="seo-ring-fill"
-                    :stroke="item.color"
-                    :stroke-dasharray="item.percent + ', 100'"
-                    d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                  />
-                  <text x="18" y="20.35" class="seo-ring-text">{{ item.percent }}%</text>
-                </svg>
-                <span class="health-label">{{ item.label }}</span>
-                <span class="health-count">{{ item.count }} posts</span>
-              </div>
-            </div>
-          </a-skeleton>
-        </a-card>
-      </a-col>
-    </a-row>
 
-    <!-- Site Audit Summary + Quick Actions -->
-    <a-row :gutter="[24, 24]" class="seo-mb-6">
-      <a-col :xs="24" :lg="14">
-        <a-card title="Site Audit Summary">
+        <!-- Site Audit Summary -->
+        <a-card title="Site Audit Summary" class="seo-mb-6">
           <template #extra>
             <a-button
               type="link"
@@ -183,14 +148,63 @@
             </div>
           </a-skeleton>
         </a-card>
+
+        <!-- Recent Activity - Card Table Format -->
+        <a-card title="Recent Activity">
+          <a-skeleton :loading="loading" active :paragraph="{ rows: 4 }">
+            <div v-if="recentActivity.length === 0" class="seo-empty-state">
+              <div class="seo-empty-state-icon"><ClockCircleOutlined /></div>
+              <div class="seo-empty-state-title">No recent activity</div>
+              <div class="seo-empty-state-text">
+                Optimization and audit activity will appear here as you use the plugin.
+              </div>
+            </div>
+            <div v-else class="activity-table">
+              <div class="activity-header">
+                <span class="activity-col activity-col--title">Activity</span>
+                <span class="activity-col activity-col--type">Type</span>
+                <span class="activity-col activity-col--status">Status</span>
+                <span class="activity-col activity-col--time">Time</span>
+              </div>
+              <div class="activity-body">
+                <div
+                  v-for="(entry, idx) in recentActivity"
+                  :key="idx"
+                  class="activity-row"
+                >
+                  <div class="activity-col activity-col--title">
+                    <span class="activity-title" v-html="decodeHtml(entry.title)"></span>
+                  </div>
+                  <div class="activity-col activity-col--type">
+                    <a-tag :color="actionTagColor(entry.action)" size="small">{{ formatAction(entry.action) }}</a-tag>
+                  </div>
+                  <div class="activity-col activity-col--status">
+                    <span class="activity-status" :class="'activity-status--' + entry.status">
+                      <CheckCircleOutlined v-if="entry.status === 'success'" />
+                      <CloseCircleOutlined v-else />
+                      <span>{{ entry.status }}</span>
+                    </span>
+                  </div>
+                  <div class="activity-col activity-col--time">
+                    <a-tooltip :title="entry.date">
+                      <span class="activity-time">{{ relativeTime(entry.date) }}</span>
+                    </a-tooltip>
+                  </div>
+                </div>
+              </div>
+            </div>
+          </a-skeleton>
+        </a-card>
       </a-col>
-      <a-col :xs="24" :lg="10">
-        <a-card title="Quick Actions">
+
+      <!-- Right Column - Smaller Cards -->
+      <a-col :xs="24" :lg="9">
+        <!-- Quick Actions - At Top -->
+        <a-card title="Quick Actions" class="seo-mb-6">
           <div class="quick-actions">
             <a-button
               type="primary"
               block
-              size="large"
               :loading="actions.audit"
               @click="confirmAction('audit')"
             >
@@ -199,7 +213,6 @@
             </a-button>
             <a-button
               block
-              size="large"
               :loading="actions.bulkOptimize"
               @click="confirmAction('bulkOptimize')"
             >
@@ -208,7 +221,6 @@
             </a-button>
             <a-button
               block
-              size="large"
               @click="navigateToWarnings"
             >
               <template #icon><WarningOutlined /></template>
@@ -216,49 +228,37 @@
             </a-button>
           </div>
         </a-card>
-      </a-col>
-    </a-row>
 
-    <!-- Activity Timeline -->
-    <a-card title="Recent Activity">
-      <a-skeleton :loading="loading" active :paragraph="{ rows: 4 }">
-        <div v-if="recentActivity.length === 0" class="seo-empty-state">
-          <div class="seo-empty-state-icon"><ClockCircleOutlined /></div>
-          <div class="seo-empty-state-title">No recent activity</div>
-          <div class="seo-empty-state-text">
-            Optimization and audit activity will appear here as you use the plugin.
-          </div>
-        </div>
-        <a-timeline v-else>
-          <a-timeline-item
-            v-for="(entry, idx) in recentActivity"
-            :key="idx"
-            :color="entry.status === 'success' ? 'var(--seo-success)' : 'var(--seo-error)'"
-          >
-            <template #dot>
-              <CheckCircleOutlined v-if="entry.status === 'success'" class="timeline-dot timeline-dot--success" />
-              <CloseCircleOutlined v-else class="timeline-dot timeline-dot--error" />
-            </template>
-            <div class="timeline-entry">
-              <div class="timeline-header">
-                <span class="timeline-title">{{ entry.title }}</span>
-                <a-tag :color="actionTagColor(entry.action)" size="small">{{ entry.action }}</a-tag>
-              </div>
-              <div class="timeline-meta">
-                <a-tooltip :title="entry.date">
-                  <span class="timeline-time">{{ relativeTime(entry.date) }}</span>
-                </a-tooltip>
-                <span
-                  class="seo-status-dot"
-                  :class="entry.status === 'success' ? 'seo-status-dot--success' : 'seo-status-dot--error'"
-                ></span>
-                <span class="timeline-status">{{ entry.status }}</span>
+        <!-- Content Health -->
+        <a-card title="Content Health">
+          <a-skeleton :loading="loadingHealth" active :paragraph="{ rows: 4 }">
+            <div class="health-grid">
+              <div
+                v-for="item in healthItems"
+                :key="item.key"
+                class="health-item"
+              >
+                <svg viewBox="0 0 36 36" class="seo-ring" role="img" :aria-label="item.label + ': ' + item.percent + '%'">
+                  <path
+                    class="seo-ring-bg"
+                    d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                  />
+                  <path
+                    class="seo-ring-fill"
+                    :stroke="item.color"
+                    :stroke-dasharray="item.percent + ', 100'"
+                    d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
+                  />
+                  <text x="18" y="20.35" class="seo-ring-text">{{ item.percent }}%</text>
+                </svg>
+                <span class="health-label">{{ item.label }}</span>
+                <span class="health-count">{{ item.count }} posts</span>
               </div>
             </div>
-          </a-timeline-item>
-        </a-timeline>
-      </a-skeleton>
-    </a-card>
+          </a-skeleton>
+        </a-card>
+      </a-col>
+    </a-row>
     </template>
   </div>
 </template>
@@ -386,6 +386,27 @@ function relativeTime(dateStr) {
 function actionTagColor(action) {
   const map = { optimize: 'blue', audit: 'purple', migrate: 'cyan' }
   return map[action] || 'default'
+}
+
+function formatAction(action) {
+  const actionMap = {
+    'site_audit': 'Site Audit',
+    'site_audit_batch': 'Batch Audit',
+    'rate_limit': 'Rate Limit',
+    'optimize': 'Optimize',
+    'audit': 'Audit',
+    'migrate': 'Migrate',
+    'bulk_optimize': 'Bulk Optimize',
+    'content_optimize': 'Content Optimize',
+  }
+  return actionMap[action] || action.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())
+}
+
+function decodeHtml(html) {
+  if (!html) return ''
+  const txt = document.createElement('textarea')
+  txt.innerHTML = html
+  return txt.value
 }
 
 function confirmAction(type) {
@@ -552,30 +573,240 @@ onMounted(() => {
   }
 }
 
-/* Stat cards */
-.stat-card {
+/* Stats Row - 3 Column Layout */
+.stats-row {
+  display: grid;
+  grid-template-columns: repeat(3, 1fr);
+  gap: var(--seo-space-4);
+}
+
+@media (max-width: 992px) {
+  .stats-row {
+    grid-template-columns: repeat(2, 1fr);
+  }
+}
+
+@media (max-width: 576px) {
+  .stats-row {
+    grid-template-columns: 1fr;
+  }
+}
+
+/* Compact Stat Cards */
+.compact-stat-card {
+  display: flex;
+  align-items: center;
+  gap: var(--seo-space-3);
+  padding: var(--seo-space-4);
+  background: var(--seo-gradient-card);
+  border-radius: var(--seo-radius-lg);
+  border: 1px solid var(--seo-gray-200);
   transition: box-shadow var(--seo-transition-normal), transform var(--seo-transition-normal);
 }
-.stat-card:hover {
+
+.compact-stat-card:hover {
   box-shadow: var(--seo-shadow-md);
   transform: translateY(-1px);
 }
 
 @media (prefers-reduced-motion: reduce) {
-  .stat-card {
+  .compact-stat-card {
     transition: none;
   }
 }
 
-/* Score Distribution */
-.score-chart {
+.compact-stat-icon {
+  width: 44px;
+  height: 44px;
+  border-radius: var(--seo-radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+  flex-shrink: 0;
+}
+
+.compact-stat-icon--success {
+  background: var(--seo-success-light);
+  color: var(--seo-success);
+}
+
+.compact-stat-icon--default {
+  background: var(--seo-gray-200);
+  color: var(--seo-gray-600);
+}
+
+.compact-stat-icon--seo-score-excellent {
+  background: var(--seo-score-excellent-bg);
+  color: var(--seo-score-excellent);
+}
+
+.compact-stat-icon--seo-score-good {
+  background: var(--seo-score-good-bg);
+  color: var(--seo-score-good);
+}
+
+.compact-stat-icon--seo-score-average {
+  background: var(--seo-score-average-bg);
+  color: var(--seo-score-average);
+}
+
+.compact-stat-icon--seo-score-poor {
+  background: var(--seo-score-poor-bg);
+  color: var(--seo-score-poor);
+}
+
+.compact-stat-icon--seo-score-critical {
+  background: var(--seo-score-critical-bg);
+  color: var(--seo-score-critical);
+}
+
+.compact-stat-score-inner {
+  font-weight: var(--seo-font-weight-bold);
+  font-size: 14px;
+}
+
+.compact-stat-content {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+  flex: 1;
+}
+
+.compact-stat-value {
+  font-size: var(--seo-font-size-lg);
+  font-weight: var(--seo-font-weight-bold);
+  color: var(--seo-gray-900);
+  line-height: 1.2;
+}
+
+.compact-stat-value small {
+  font-size: var(--seo-font-size-xs);
+  font-weight: var(--seo-font-weight-normal);
+  color: var(--seo-gray-500);
+  margin-left: 2px;
+}
+
+.compact-stat-label {
+  font-size: var(--seo-font-size-xs);
+  color: var(--seo-gray-500);
+  margin-top: 2px;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+/* Quick Actions */
+.quick-actions {
   display: flex;
   flex-direction: column;
   gap: var(--seo-space-3);
 }
 
-.score-chart :deep(.seo-bar-track) {
-  cursor: default;
+/* Compact Stats */
+.compact-stats {
+  display: flex;
+  flex-direction: column;
+  gap: var(--seo-space-3);
+}
+
+.compact-stat-card {
+  display: flex;
+  align-items: center;
+  gap: var(--seo-space-4);
+  padding: var(--seo-space-4);
+  background: var(--seo-gradient-card);
+  border-radius: var(--seo-radius-lg);
+  border: 1px solid var(--seo-gray-200);
+  transition: box-shadow var(--seo-transition-normal), transform var(--seo-transition-normal);
+}
+
+.compact-stat-card:hover {
+  box-shadow: var(--seo-shadow-md);
+  transform: translateY(-1px);
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .compact-stat-card {
+    transition: none;
+  }
+}
+
+.compact-stat-icon {
+  width: 48px;
+  height: 48px;
+  border-radius: var(--seo-radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 20px;
+  flex-shrink: 0;
+}
+
+.compact-stat-icon--success {
+  background: var(--seo-success-light);
+  color: var(--seo-success);
+}
+
+.compact-stat-icon--default {
+  background: var(--seo-gray-200);
+  color: var(--seo-gray-600);
+}
+
+.compact-stat-icon--seo-score-excellent {
+  background: var(--seo-score-excellent-bg);
+  color: var(--seo-score-excellent);
+}
+
+.compact-stat-icon--seo-score-good {
+  background: var(--seo-score-good-bg);
+  color: var(--seo-score-good);
+}
+
+.compact-stat-icon--seo-score-average {
+  background: var(--seo-score-average-bg);
+  color: var(--seo-score-average);
+}
+
+.compact-stat-icon--seo-score-poor {
+  background: var(--seo-score-poor-bg);
+  color: var(--seo-score-poor);
+}
+
+.compact-stat-icon--seo-score-critical {
+  background: var(--seo-score-critical-bg);
+  color: var(--seo-score-critical);
+}
+
+.compact-stat-score-inner {
+  font-weight: var(--seo-font-weight-bold);
+  font-size: 16px;
+}
+
+.compact-stat-content {
+  display: flex;
+  flex-direction: column;
+  min-width: 0;
+}
+
+.compact-stat-value {
+  font-size: var(--seo-font-size-xl);
+  font-weight: var(--seo-font-weight-bold);
+  color: var(--seo-gray-900);
+  line-height: 1.2;
+}
+
+.compact-stat-value small {
+  font-size: var(--seo-font-size-sm);
+  font-weight: var(--seo-font-weight-normal);
+  color: var(--seo-gray-500);
+  margin-left: 2px;
+}
+
+.compact-stat-label {
+  font-size: var(--seo-font-size-sm);
+  color: var(--seo-gray-500);
+  margin-top: 2px;
 }
 
 /* Content Health Grid */
@@ -604,11 +835,129 @@ onMounted(() => {
   color: var(--seo-gray-500);
 }
 
-/* Quick Actions */
-.quick-actions {
+/* Score Distribution Chart */
+.score-chart {
   display: flex;
   flex-direction: column;
   gap: var(--seo-space-3);
+}
+
+.score-chart :deep(.seo-bar-row) {
+  display: flex;
+  align-items: center;
+  gap: var(--seo-space-3);
+}
+
+.score-chart :deep(.seo-bar-label) {
+  width: 110px;
+  flex-shrink: 0;
+  text-align: right;
+  font-size: var(--seo-font-size-sm);
+  color: var(--seo-gray-600);
+}
+
+.score-chart :deep(.seo-bar-track) {
+  flex: 1;
+  height: 20px;
+  min-width: 60px;
+  background: var(--seo-gray-100);
+  border-radius: var(--seo-radius-md);
+  overflow: hidden;
+  cursor: pointer;
+}
+
+.score-chart :deep(.seo-bar-fill) {
+  height: 100%;
+  border-radius: var(--seo-radius-md);
+  transition: width 0.5s ease;
+  min-width: 2px;
+}
+
+.score-chart :deep(.seo-bar-count) {
+  width: 32px;
+  flex-shrink: 0;
+  text-align: right;
+  font-size: var(--seo-font-size-sm);
+  font-weight: var(--seo-font-weight-semibold);
+  color: var(--seo-gray-700);
+}
+
+/* Activity Table - Card-based elegant format */
+.activity-table {
+  border: 1px solid var(--seo-gray-200);
+  border-radius: var(--seo-radius-lg);
+  overflow: hidden;
+}
+
+.activity-header {
+  display: grid;
+  grid-template-columns: 1fr 80px 90px 70px;
+  gap: var(--seo-space-2);
+  padding: var(--seo-space-3) var(--seo-space-4);
+  background: var(--seo-gray-50);
+  border-bottom: 1px solid var(--seo-gray-200);
+  font-size: var(--seo-font-size-sm);
+  font-weight: var(--seo-font-weight-medium);
+  color: var(--seo-gray-600);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.activity-body {
+  display: flex;
+  flex-direction: column;
+}
+
+.activity-row {
+  display: grid;
+  grid-template-columns: 1fr 80px 90px 70px;
+  gap: var(--seo-space-2);
+  padding: var(--seo-space-4);
+  border-bottom: 1px solid var(--seo-gray-100);
+  background: #fff;
+  transition: background-color var(--seo-transition-fast);
+}
+
+.activity-row:last-child {
+  border-bottom: none;
+}
+
+.activity-row:hover {
+  background: var(--seo-gray-50);
+}
+
+.activity-col--title {
+  min-width: 0;
+}
+
+.activity-title {
+  font-weight: var(--seo-font-weight-medium);
+  color: var(--seo-gray-900);
+  display: block;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.activity-status {
+  display: inline-flex;
+  align-items: center;
+  gap: 4px;
+  font-size: var(--seo-font-size-sm);
+  text-transform: capitalize;
+}
+
+.activity-status--success {
+  color: var(--seo-success);
+}
+
+.activity-status--error {
+  color: var(--seo-error);
+}
+
+.activity-time {
+  font-size: var(--seo-font-size-sm);
+  color: var(--seo-gray-500);
 }
 
 /* Audit meta */
@@ -616,47 +965,6 @@ onMounted(() => {
   margin-top: var(--seo-space-3);
   color: var(--seo-gray-500);
   font-size: var(--seo-font-size-base);
-}
-
-/* Activity Timeline */
-.timeline-dot {
-  font-size: 16px;
-}
-.timeline-dot--success { color: var(--seo-success); }
-.timeline-dot--error { color: var(--seo-error); }
-
-.timeline-entry {
-  display: flex;
-  flex-direction: column;
-  gap: var(--seo-space-1);
-}
-
-.timeline-header {
-  display: flex;
-  align-items: center;
-  gap: var(--seo-space-2);
-  flex-wrap: wrap;
-}
-
-.timeline-title {
-  font-weight: var(--seo-font-weight-medium);
-}
-
-.timeline-meta {
-  display: flex;
-  align-items: center;
-  gap: var(--seo-space-2);
-}
-
-.timeline-time {
-  font-size: var(--seo-font-size-sm);
-  color: var(--seo-gray-500);
-}
-
-.timeline-status {
-  font-size: var(--seo-font-size-sm);
-  color: var(--seo-gray-500);
-  text-transform: capitalize;
 }
 
 /* Audit stat classes */
@@ -668,36 +976,82 @@ onMounted(() => {
 .audit-stat--warning :deep(.ant-statistic-content-value) { color: var(--seo-warning); }
 .audit-stat--success :deep(.ant-statistic-content-value) { color: var(--seo-success); }
 
-/* Stat value classes */
-.stat-value-success :deep(.ant-statistic-content-value) {
-  color: var(--seo-success);
-  font-weight: var(--seo-font-weight-bold);
-}
-.stat-value-default :deep(.ant-statistic-content-value) {
-  font-weight: var(--seo-font-weight-bold);
-}
-.stat-value-score :deep(.ant-statistic-content-value) {
-  font-weight: var(--seo-font-weight-bold);
-}
-.seo-score-excellent :deep(.ant-statistic-content-value) { color: var(--seo-score-excellent); }
-.seo-score-good :deep(.ant-statistic-content-value) { color: var(--seo-score-good); }
-.seo-score-average :deep(.ant-statistic-content-value) { color: var(--seo-score-average); }
-.seo-score-poor :deep(.ant-statistic-content-value) { color: var(--seo-score-poor); }
-.seo-score-critical :deep(.ant-statistic-content-value) { color: var(--seo-score-critical); }
-
-/* Score text label alongside color */
-.score-text-label {
-  font-size: var(--seo-font-size-sm);
-  color: var(--seo-gray-500);
-  margin-top: var(--seo-space-1);
-  display: block;
-}
-
 /* Responsive */
 @media (max-width: 782px) {
   .health-grid {
     grid-template-columns: 1fr;
     gap: var(--seo-space-4);
+  }
+
+  .activity-header {
+    display: none;
+  }
+
+  .activity-row {
+    display: flex;
+    flex-direction: column;
+    gap: var(--seo-space-2);
+    padding: var(--seo-space-4);
+  }
+
+  .activity-col--title {
+    order: 1;
+  }
+
+  .activity-col--type {
+    order: 2;
+    display: flex;
+    align-items: center;
+    gap: var(--seo-space-2);
+  }
+
+  .activity-col--type::before {
+    content: 'Type:';
+    font-size: var(--seo-font-size-xs);
+    color: var(--seo-gray-500);
+    text-transform: uppercase;
+  }
+
+  .activity-col--status {
+    order: 3;
+    display: flex;
+    align-items: center;
+    gap: var(--seo-space-2);
+  }
+
+  .activity-col--status::before {
+    content: 'Status:';
+    font-size: var(--seo-font-size-xs);
+    color: var(--seo-gray-500);
+    text-transform: uppercase;
+  }
+
+  .activity-col--time {
+    order: 4;
+    display: flex;
+    align-items: center;
+    gap: var(--seo-space-2);
+  }
+
+  .activity-col--time::before {
+    content: 'Time:';
+    font-size: var(--seo-font-size-xs);
+    color: var(--seo-gray-500);
+    text-transform: uppercase;
+  }
+
+  .compact-stat-card {
+    padding: var(--seo-space-3);
+  }
+
+  .compact-stat-icon {
+    width: 40px;
+    height: 40px;
+    font-size: 18px;
+  }
+
+  .compact-stat-value {
+    font-size: var(--seo-font-size-lg);
   }
 }
 </style>

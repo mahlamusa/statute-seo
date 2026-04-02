@@ -141,115 +141,186 @@
       </a-card>
 
       <!-- Issues -->
-      <a-card v-if="hasIssues" class="seo-mb-6 issues-card">
-        <template #title><span>Issues Found</span></template>
-        <template #extra>
-          <div class="issue-counts">
-            <a-badge v-if="criticalCount" :count="criticalCount" :number-style="{ backgroundColor: 'var(--seo-error)' }" />
-            <a-badge v-if="warningCount" :count="warningCount" :number-style="{ backgroundColor: 'var(--seo-warning)' }" />
-            <a-badge v-if="infoCount" :count="infoCount" :number-style="{ backgroundColor: 'var(--seo-info)' }" />
+      <div v-if="hasIssues" class="issues-section seo-mb-6">
+        <!-- Issues Summary Bar -->
+        <div class="issues-summary-bar">
+          <h3 class="issues-summary-title">Issues Found</h3>
+          <div class="issues-summary-counts">
+            <div v-if="criticalCount" class="issue-summary-chip issue-summary-chip--critical">
+              <ExclamationCircleOutlined />
+              <span>{{ criticalCount }} Critical</span>
+            </div>
+            <div v-if="warningCount" class="issue-summary-chip issue-summary-chip--warning">
+              <WarningOutlined />
+              <span>{{ warningCount }} Warning{{ warningCount > 1 ? 's' : '' }}</span>
+            </div>
+            <div v-if="infoCount" class="issue-summary-chip issue-summary-chip--info">
+              <InfoCircleOutlined />
+              <span>{{ infoCount }} Info</span>
+            </div>
           </div>
-        </template>
+        </div>
 
-        <!-- Critical -->
-        <template v-if="results.issues?.critical?.length">
-          <div class="issue-group-header issue-group-header--critical">
-            <ExclamationCircleOutlined />
-            <span>Critical Issues</span>
-            <a-badge :count="criticalCount" :number-style="{ backgroundColor: 'var(--seo-error)' }" />
+        <!-- Critical Issues -->
+        <div v-if="results.issues?.critical?.length" class="issue-group">
+          <div class="issue-group-header-bar issue-group-header-bar--critical">
+            <div class="issue-group-header-left">
+              <div class="issue-group-icon">
+                <ExclamationCircleOutlined />
+              </div>
+              <div class="issue-group-title">
+                <span class="issue-group-label">Critical Issues</span>
+                <span class="issue-group-desc">Require immediate attention</span>
+              </div>
+            </div>
+            <div class="issue-group-count issue-group-count--critical">{{ criticalCount }}</div>
           </div>
-          <a-collapse class="issue-collapse">
-            <a-collapse-panel
+          <div class="issue-cards">
+            <div
               v-for="(issue, idx) in results.issues.critical"
               :key="'critical-' + idx"
-              :header="issue.title"
+              class="issue-card issue-card--critical"
             >
-              <template #extra>
-                <a-tag color="red">Critical</a-tag>
-              </template>
-              <p>{{ issue.message }}</p>
-              <a-table
-                v-if="issue.posts?.length"
-                :columns="postColumns"
-                :data-source="issue.posts"
-                :pagination="issue.posts.length > 10 ? { pageSize: 10 } : false"
-                size="small"
-                row-key="id"
-              >
-                <template #bodyCell="{ column, record }">
-                  <template v-if="column.key === 'title'">
-                    <a v-if="record.edit" :href="record.edit">{{ record.title }}</a>
-                    <span v-else>{{ record.title }}</span>
-                  </template>
-                  <template v-if="column.key === 'detail'">
-                    {{ record.detail || '' }}
-                  </template>
-                </template>
-              </a-table>
-            </a-collapse-panel>
-          </a-collapse>
-        </template>
+              <div class="issue-card-header" @click="toggleIssue('critical', idx)">
+                <div class="issue-card-header-left">
+                  <span class="issue-card-title">{{ issue.title }}</span>
+                  <span v-if="issue.posts?.length" class="issue-card-affected">
+                    {{ issue.posts.length }} post{{ issue.posts.length > 1 ? 's' : '' }} affected
+                  </span>
+                </div>
+                <div class="issue-card-header-right">
+                  <a-tag color="error" class="issue-card-tag">Critical</a-tag>
+                  <DownOutlined class="issue-card-chevron" :class="{ 'issue-card-chevron--expanded': expandedIssues.critical?.includes(idx) }" />
+                </div>
+              </div>
+              <div v-if="expandedIssues.critical?.includes(idx)" class="issue-card-body">
+                <p class="issue-card-message">{{ issue.message }}</p>
+                <div v-if="issue.posts?.length" class="issue-posts-list">
+                  <div class="issue-posts-header">
+                    <span>Post</span>
+                    <span>Details</span>
+                  </div>
+                  <div
+                    v-for="post in issue.posts.slice(0, showAllPosts.critical?.[idx] ? undefined : 5)"
+                    :key="post.id"
+                    class="issue-post-row"
+                  >
+                    <a v-if="post.edit" :href="post.edit" class="issue-post-link">{{ post.title }}</a>
+                    <span v-else class="issue-post-title">{{ post.title }}</span>
+                    <span class="issue-post-detail">{{ post.detail || '—' }}</span>
+                  </div>
+                  <button
+                    v-if="issue.posts.length > 5"
+                    class="issue-show-more"
+                    @click="toggleShowAllPosts('critical', idx)"
+                  >
+                    {{ showAllPosts.critical?.[idx] ? 'Show less' : `Show all ${issue.posts.length} posts` }}
+                    <DownOutlined class="issue-show-more-icon" :class="{ 'issue-show-more-icon--expanded': showAllPosts.critical?.[idx] }" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
 
         <!-- Warnings -->
-        <template v-if="results.issues?.warning?.length">
-          <div class="issue-group-header issue-group-header--warning">
-            <WarningOutlined />
-            <span>Warnings</span>
-            <a-badge :count="warningCount" :number-style="{ backgroundColor: 'var(--seo-warning)' }" />
+        <div v-if="results.issues?.warning?.length" class="issue-group">
+          <div class="issue-group-header-bar issue-group-header-bar--warning">
+            <div class="issue-group-header-left">
+              <div class="issue-group-icon">
+                <WarningOutlined />
+              </div>
+              <div class="issue-group-title">
+                <span class="issue-group-label">Warnings</span>
+                <span class="issue-group-desc">Should be reviewed when possible</span>
+              </div>
+            </div>
+            <div class="issue-group-count issue-group-count--warning">{{ warningCount }}</div>
           </div>
-          <a-collapse class="issue-collapse">
-            <a-collapse-panel
+          <div class="issue-cards">
+            <div
               v-for="(issue, idx) in results.issues.warning"
               :key="'warning-' + idx"
-              :header="issue.title"
+              class="issue-card issue-card--warning"
             >
-              <template #extra>
-                <a-tag color="orange">Warning</a-tag>
-              </template>
-              <p>{{ issue.message }}</p>
-              <a-table
-                v-if="issue.posts?.length"
-                :columns="postColumns"
-                :data-source="issue.posts"
-                :pagination="issue.posts.length > 10 ? { pageSize: 10 } : false"
-                size="small"
-                row-key="id"
-              >
-                <template #bodyCell="{ column, record }">
-                  <template v-if="column.key === 'title'">
-                    <a v-if="record.edit" :href="record.edit">{{ record.title }}</a>
-                    <span v-else>{{ record.title }}</span>
-                  </template>
-                  <template v-if="column.key === 'detail'">
-                    {{ record.detail || '' }}
-                  </template>
-                </template>
-              </a-table>
-            </a-collapse-panel>
-          </a-collapse>
-        </template>
+              <div class="issue-card-header" @click="toggleIssue('warning', idx)">
+                <div class="issue-card-header-left">
+                  <span class="issue-card-title">{{ issue.title }}</span>
+                  <span v-if="issue.posts?.length" class="issue-card-affected">
+                    {{ issue.posts.length }} post{{ issue.posts.length > 1 ? 's' : '' }} affected
+                  </span>
+                </div>
+                <div class="issue-card-header-right">
+                  <a-tag color="warning" class="issue-card-tag">Warning</a-tag>
+                  <DownOutlined class="issue-card-chevron" :class="{ 'issue-card-chevron--expanded': expandedIssues.warning?.includes(idx) }" />
+                </div>
+              </div>
+              <div v-if="expandedIssues.warning?.includes(idx)" class="issue-card-body">
+                <p class="issue-card-message">{{ issue.message }}</p>
+                <div v-if="issue.posts?.length" class="issue-posts-list">
+                  <div class="issue-posts-header">
+                    <span>Post</span>
+                    <span>Details</span>
+                  </div>
+                  <div
+                    v-for="post in issue.posts.slice(0, showAllPosts.warning?.[idx] ? undefined : 5)"
+                    :key="post.id"
+                    class="issue-post-row"
+                  >
+                    <a v-if="post.edit" :href="post.edit" class="issue-post-link">{{ post.title }}</a>
+                    <span v-else class="issue-post-title">{{ post.title }}</span>
+                    <span class="issue-post-detail">{{ post.detail || '—' }}</span>
+                  </div>
+                  <button
+                    v-if="issue.posts.length > 5"
+                    class="issue-show-more"
+                    @click="toggleShowAllPosts('warning', idx)"
+                  >
+                    {{ showAllPosts.warning?.[idx] ? 'Show less' : `Show all ${issue.posts.length} posts` }}
+                    <DownOutlined class="issue-show-more-icon" :class="{ 'issue-show-more-icon--expanded': showAllPosts.warning?.[idx] }" />
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        </div>
 
         <!-- Info -->
-        <template v-if="results.issues?.info?.length">
-          <div class="issue-group-header issue-group-header--info">
-            <InfoCircleOutlined />
-            <span>Information</span>
-            <a-badge :count="infoCount" :number-style="{ backgroundColor: 'var(--seo-info)' }" />
+        <div v-if="results.issues?.info?.length" class="issue-group">
+          <div class="issue-group-header-bar issue-group-header-bar--info">
+            <div class="issue-group-header-left">
+              <div class="issue-group-icon">
+                <InfoCircleOutlined />
+              </div>
+              <div class="issue-group-title">
+                <span class="issue-group-label">Information</span>
+                <span class="issue-group-desc">Suggestions for improvement</span>
+              </div>
+            </div>
+            <div class="issue-group-count issue-group-count--info">{{ infoCount }}</div>
           </div>
-          <a-collapse class="issue-collapse">
-            <a-collapse-panel
+          <div class="issue-cards">
+            <div
               v-for="(issue, idx) in results.issues.info"
               :key="'info-' + idx"
-              :header="issue.title"
+              class="issue-card issue-card--info"
             >
-              <template #extra>
-                <a-tag color="blue">Info</a-tag>
-              </template>
-              <p>{{ issue.message }}</p>
-            </a-collapse-panel>
-          </a-collapse>
-        </template>
-      </a-card>
+              <div class="issue-card-header" @click="toggleIssue('info', idx)">
+                <div class="issue-card-header-left">
+                  <span class="issue-card-title">{{ issue.title }}</span>
+                </div>
+                <div class="issue-card-header-right">
+                  <a-tag color="processing" class="issue-card-tag">Info</a-tag>
+                  <DownOutlined class="issue-card-chevron" :class="{ 'issue-card-chevron--expanded': expandedIssues.info?.includes(idx) }" />
+                </div>
+              </div>
+              <div v-if="expandedIssues.info?.includes(idx)" class="issue-card-body">
+                <p class="issue-card-message">{{ issue.message }}</p>
+              </div>
+            </div>
+          </div>
+        </div>
+      </div>
 
       <a-card v-else class="seo-mb-6">
         <a-result status="success" title="No issues found" sub-title="Your site SEO looks great!" />
@@ -266,6 +337,7 @@ import {
   ExclamationCircleOutlined,
   WarningOutlined,
   InfoCircleOutlined,
+  DownOutlined,
 } from '@ant-design/icons-vue'
 import { Modal, message } from 'ant-design-vue'
 import api from '@/js/api'
@@ -277,6 +349,8 @@ const results = ref({})
 const starting = ref(false)
 const cancelling = ref(false)
 const auditError = ref(false)
+const expandedIssues = ref({ critical: [], warning: [], info: [] })
+const showAllPosts = ref({ critical: {}, warning: {}, info: {} })
 let pollTimer = null
 let pollStartTime = null
 let pollStartCompleted = 0
@@ -352,6 +426,21 @@ const postColumns = [
   { title: 'Post', dataIndex: 'title', key: 'title' },
   { title: 'Detail', dataIndex: 'detail', key: 'detail' },
 ]
+
+function toggleIssue(severity, idx) {
+  const list = expandedIssues.value[severity]
+  const pos = list.indexOf(idx)
+  if (pos === -1) {
+    list.push(idx)
+  } else {
+    list.splice(pos, 1)
+  }
+}
+
+function toggleShowAllPosts(severity, idx) {
+  const current = showAllPosts.value[severity][idx]
+  showAllPosts.value[severity][idx] = !current
+}
 
 function relativeTime(dateStr) {
   if (!dateStr) return ''
@@ -635,6 +724,360 @@ onBeforeUnmount(() => {
   gap: var(--seo-space-2);
 }
 
+/* Issues Section - New Design */
+.issues-section {
+  display: flex;
+  flex-direction: column;
+  gap: var(--seo-space-6);
+}
+
+.issues-summary-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  flex-wrap: wrap;
+  gap: var(--seo-space-4);
+  padding: var(--seo-space-5) var(--seo-space-6);
+  background: var(--seo-gradient-card);
+  border-radius: var(--seo-radius-lg);
+  border: 1px solid var(--seo-gray-200);
+  box-shadow: var(--seo-shadow-sm);
+}
+
+.issues-summary-title {
+  font-size: var(--seo-font-size-lg);
+  font-weight: var(--seo-font-weight-semibold);
+  color: var(--seo-gray-900);
+  margin: 0;
+}
+
+.issues-summary-counts {
+  display: flex;
+  gap: var(--seo-space-3);
+  flex-wrap: wrap;
+}
+
+.issue-summary-chip {
+  display: inline-flex;
+  align-items: center;
+  gap: var(--seo-space-2);
+  padding: var(--seo-space-2) var(--seo-space-3);
+  border-radius: var(--seo-radius-md);
+  font-size: var(--seo-font-size-sm);
+  font-weight: var(--seo-font-weight-medium);
+}
+
+.issue-summary-chip--critical {
+  background: var(--seo-error-light);
+  color: var(--seo-error);
+}
+
+.issue-summary-chip--warning {
+  background: var(--seo-warning-light);
+  color: var(--seo-warning-dark);
+}
+
+.issue-summary-chip--info {
+  background: var(--seo-info-light);
+  color: var(--seo-info);
+}
+
+/* Issue Groups */
+.issue-group {
+  display: flex;
+  flex-direction: column;
+  gap: var(--seo-space-3);
+}
+
+.issue-group-header-bar {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: var(--seo-space-4) var(--seo-space-5);
+  border-radius: var(--seo-radius-lg);
+  transition: background-color var(--seo-transition-fast);
+}
+
+.issue-group-header-bar--critical {
+  background: linear-gradient(135deg, var(--seo-error-light) 0%, oklch(97% 0.015 25) 100%);
+  border-left: 4px solid var(--seo-error);
+}
+
+.issue-group-header-bar--warning {
+  background: linear-gradient(135deg, var(--seo-warning-light) 0%, oklch(97% 0.015 85) 100%);
+  border-left: 4px solid var(--seo-warning);
+}
+
+.issue-group-header-bar--info {
+  background: linear-gradient(135deg, var(--seo-info-light) 0%, oklch(97% 0.015 250) 100%);
+  border-left: 4px solid var(--seo-info);
+}
+
+.issue-group-header-left {
+  display: flex;
+  align-items: center;
+  gap: var(--seo-space-3);
+}
+
+.issue-group-icon {
+  width: 40px;
+  height: 40px;
+  border-radius: var(--seo-radius-md);
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  font-size: 18px;
+}
+
+.issue-group-header-bar--critical .issue-group-icon {
+  background: var(--seo-error);
+  color: #fff;
+  box-shadow: var(--seo-shadow-error);
+}
+
+.issue-group-header-bar--warning .issue-group-icon {
+  background: var(--seo-warning);
+  color: #fff;
+  box-shadow: var(--seo-shadow-warning);
+}
+
+.issue-group-header-bar--info .issue-group-icon {
+  background: var(--seo-info);
+  color: #fff;
+  box-shadow: 0 4px 12px oklch(60% 0.15 250 / 0.25);
+}
+
+.issue-group-title {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.issue-group-label {
+  font-size: var(--seo-font-size-md);
+  font-weight: var(--seo-font-weight-semibold);
+  color: var(--seo-gray-900);
+}
+
+.issue-group-desc {
+  font-size: var(--seo-font-size-sm);
+  color: var(--seo-gray-500);
+}
+
+.issue-group-count {
+  font-size: var(--seo-font-size-2xl);
+  font-weight: var(--seo-font-weight-bold);
+  padding: var(--seo-space-2) var(--seo-space-4);
+  border-radius: var(--seo-radius-md);
+  min-width: 50px;
+  text-align: center;
+}
+
+.issue-group-count--critical {
+  background: var(--seo-error);
+  color: #fff;
+  box-shadow: var(--seo-shadow-error);
+}
+
+.issue-group-count--warning {
+  background: var(--seo-warning);
+  color: #fff;
+  box-shadow: var(--seo-shadow-warning);
+}
+
+.issue-group-count--info {
+  background: var(--seo-info);
+  color: #fff;
+  box-shadow: 0 4px 12px oklch(60% 0.15 250 / 0.25);
+}
+
+/* Issue Cards */
+.issue-cards {
+  display: flex;
+  flex-direction: column;
+  gap: var(--seo-space-3);
+}
+
+.issue-card {
+  background: #fff;
+  border-radius: var(--seo-radius-lg);
+  border: 1px solid var(--seo-gray-200);
+  overflow: hidden;
+  transition: box-shadow var(--seo-transition-normal), border-color var(--seo-transition-fast);
+}
+
+.issue-card:hover {
+  box-shadow: var(--seo-shadow-md);
+}
+
+.issue-card--critical {
+  border-left: 3px solid var(--seo-error);
+}
+
+.issue-card--warning {
+  border-left: 3px solid var(--seo-warning);
+}
+
+.issue-card--info {
+  border-left: 3px solid var(--seo-info);
+}
+
+.issue-card-header {
+  display: flex;
+  justify-content: space-between;
+  align-items: center;
+  padding: var(--seo-space-4) var(--seo-space-5);
+  cursor: pointer;
+  user-select: none;
+  transition: background-color var(--seo-transition-fast);
+}
+
+.issue-card-header:hover {
+  background: var(--seo-gray-50);
+}
+
+.issue-card-header-left {
+  display: flex;
+  flex-direction: column;
+  gap: 4px;
+  min-width: 0;
+  flex: 1;
+}
+
+.issue-card-title {
+  font-size: var(--seo-font-size-base);
+  font-weight: var(--seo-font-weight-medium);
+  color: var(--seo-gray-900);
+}
+
+.issue-card-affected {
+  font-size: var(--seo-font-size-sm);
+  color: var(--seo-gray-500);
+}
+
+.issue-card-header-right {
+  display: flex;
+  align-items: center;
+  gap: var(--seo-space-3);
+  flex-shrink: 0;
+}
+
+.issue-card-tag {
+  font-size: var(--seo-font-size-xs);
+  font-weight: var(--seo-font-weight-medium);
+}
+
+.issue-card-chevron {
+  font-size: 12px;
+  color: var(--seo-gray-400);
+  transition: transform var(--seo-transition-fast);
+}
+
+.issue-card-chevron--expanded {
+  transform: rotate(180deg);
+}
+
+.issue-card-body {
+  padding: 0 var(--seo-space-5) var(--seo-space-5);
+  border-top: 1px solid var(--seo-gray-100);
+  animation: seo-fade-in 0.2s ease;
+}
+
+.issue-card-message {
+  margin: var(--seo-space-4) 0;
+  font-size: var(--seo-font-size-base);
+  color: var(--seo-gray-600);
+  line-height: var(--seo-line-height-relaxed);
+}
+
+/* Posts List */
+.issue-posts-list {
+  background: var(--seo-gray-50);
+  border-radius: var(--seo-radius-md);
+  overflow: hidden;
+}
+
+.issue-posts-header {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--seo-space-4);
+  padding: var(--seo-space-3) var(--seo-space-4);
+  background: var(--seo-gray-100);
+  font-size: var(--seo-font-size-sm);
+  font-weight: var(--seo-font-weight-semibold);
+  color: var(--seo-gray-600);
+  text-transform: uppercase;
+  letter-spacing: 0.5px;
+}
+
+.issue-post-row {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: var(--seo-space-4);
+  padding: var(--seo-space-3) var(--seo-space-4);
+  border-top: 1px solid var(--seo-gray-200);
+  transition: background-color var(--seo-transition-fast);
+}
+
+.issue-post-row:hover {
+  background: #fff;
+}
+
+.issue-post-link {
+  color: var(--seo-primary);
+  font-weight: var(--seo-font-weight-medium);
+  text-decoration: none;
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.issue-post-link:hover {
+  text-decoration: underline;
+}
+
+.issue-post-title {
+  color: var(--seo-gray-900);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.issue-post-detail {
+  font-size: var(--seo-font-size-sm);
+  color: var(--seo-gray-500);
+}
+
+.issue-show-more {
+  display: flex;
+  align-items: center;
+  justify-content: center;
+  gap: var(--seo-space-2);
+  width: 100%;
+  padding: var(--seo-space-3);
+  background: transparent;
+  border: none;
+  border-top: 1px solid var(--seo-gray-200);
+  color: var(--seo-primary);
+  font-size: var(--seo-font-size-sm);
+  font-weight: var(--seo-font-weight-medium);
+  cursor: pointer;
+  transition: background-color var(--seo-transition-fast);
+}
+
+.issue-show-more:hover {
+  background: var(--seo-primary-light);
+}
+
+.issue-show-more-icon {
+  font-size: 10px;
+  transition: transform var(--seo-transition-fast);
+}
+
+.issue-show-more-icon--expanded {
+  transform: rotate(180deg);
+}
+
 /* Responsive */
 @media (max-width: 782px) {
   .results-header {
@@ -649,6 +1092,54 @@ onBeforeUnmount(() => {
 
   .dist-value {
     font-size: var(--seo-font-size-xl);
+  }
+
+  .issues-summary-bar {
+    flex-direction: column;
+    align-items: flex-start;
+    padding: var(--seo-space-4);
+  }
+
+  .issues-summary-counts {
+    width: 100%;
+  }
+
+  .issue-group-header-bar {
+    padding: var(--seo-space-3);
+  }
+
+  .issue-group-icon {
+    width: 32px;
+    height: 32px;
+    font-size: 14px;
+  }
+
+  .issue-group-count {
+    font-size: var(--seo-font-size-lg);
+    padding: var(--seo-space-1) var(--seo-space-3);
+  }
+
+  .issue-card-header {
+    padding: var(--seo-space-3) var(--seo-space-4);
+  }
+
+  .issue-card-body {
+    padding: 0 var(--seo-space-4) var(--seo-space-4);
+  }
+
+  .issue-posts-header {
+    grid-template-columns: 1fr;
+    gap: var(--seo-space-1);
+  }
+
+  .issue-post-row {
+    grid-template-columns: 1fr;
+    gap: var(--seo-space-1);
+    padding: var(--seo-space-3);
+  }
+
+  .issue-post-detail {
+    font-size: var(--seo-font-size-xs);
   }
 }
 </style>

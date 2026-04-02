@@ -185,12 +185,12 @@ class Admin {
             true
         );
 
-        // Always load the shared chunk CSS (contains design system + Ant Design base styles).
-        $shared_css = SEO_MAESTRO_DIR . '/assets/dist/css/_plugin-vue_export-helper.min.css';
-        if ( file_exists( $shared_css ) ) {
+        // Always load the design system CSS (contains CSS variables + Ant Design base styles).
+        $design_system_css = SEO_MAESTRO_DIR . '/assets/dist/css/design-system.min.css';
+        if ( file_exists( $design_system_css ) ) {
             wp_enqueue_style(
-                'seo-maestro-shared',
-                SEO_MAESTRO_URL . 'assets/dist/css/_plugin-vue_export-helper.min.css',
+                'seo-maestro-design-system',
+                SEO_MAESTRO_URL . 'assets/dist/css/design-system.min.css',
                 array(),
                 SEO_MAESTRO_VERSION
             );
@@ -203,7 +203,7 @@ class Admin {
             wp_enqueue_style(
                 $handle . '-styles',
                 SEO_MAESTRO_URL . 'assets/dist/css/' . $css_file,
-                array( 'seo-maestro-shared' ),
+                array( 'seo-maestro-design-system' ),
                 SEO_MAESTRO_VERSION
             );
         }
@@ -248,11 +248,12 @@ class Admin {
             return;
         }
 
-        $editor_css = SEO_MAESTRO_DIR . '/assets/css/editor-seo-panel.css';
+        // Load built CSS (includes design-system + editor-seo-panel)
+        $editor_css = SEO_MAESTRO_DIR . '/assets/dist/css/index.min.css';
         if ( file_exists( $editor_css ) ) {
             wp_enqueue_style(
                 'seo-maestro-editor-panel-styles',
-                SEO_MAESTRO_URL . 'assets/css/editor-seo-panel.css',
+                SEO_MAESTRO_URL . 'assets/dist/css/index.min.css',
                 array( 'wp-edit-post' ),
                 SEO_MAESTRO_VERSION
             );
