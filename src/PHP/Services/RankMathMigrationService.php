@@ -1,6 +1,8 @@
 <?php
 namespace SeoMaestro\Services;
 
+use SeoMaestro\Database;
+use SeoMaestro\Frontend\Monitor404;
 use SeoMaestro\RoleManager\CapabilityManager;
 use SeoMaestro\RoleManager\RoleManagerHelper;
 use SeoMaestro\Settings;
@@ -180,6 +182,9 @@ class RankMathMigrationService {
         'rank_math_twitter_image_id'     => '_seo_maestro_twitter_image_id',
         'rank_math_twitter_use_facebook' => '_seo_maestro_twitter_use_facebook',
         'rank_math_breadcrumb_title'     => '_seo_maestro_breadcrumb_title',
+        'rank_math_exclude_sitemap'      => '_seo_maestro_exclude_sitemap',
+        'rank_math_lock_modified_date'   => '_seo_maestro_lock_modified_date',
+        'rank_math_pillar_content'       => '_seo_maestro_pillar_content',
     );
 
     /**
@@ -190,9 +195,15 @@ class RankMathMigrationService {
     public static function migrate_content_meta(): array {
         global $wpdb;
 
+        // Posts with any of the singular mapped keys, plus posts that only
+        // have dynamic `rank_math_schema_*` or `rank_math_primary_*` meta.
         $rm_keys      = array_keys( self::$post_meta_map );
         $placeholders = implode( ',', array_fill( 0, count( $rm_keys ), '%s' ) );
-        $query        = "SELECT DISTINCT post_id FROM {$wpdb->postmeta} WHERE meta_key IN ($placeholders) ORDER BY post_id ASC";
+        $query        = "SELECT DISTINCT post_id FROM {$wpdb->postmeta}
+            WHERE meta_key IN ($placeholders)
+               OR meta_key LIKE 'rank_math_schema_%'
+               OR meta_key LIKE 'rank_math_primary_%'
+            ORDER BY post_id ASC";
         $ids          = $wpdb->get_col( $wpdb->prepare( $query, $rm_keys ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
         $ids          = array_map( 'intval', array_filter( (array) $ids ) );
         $total        = count( $ids );
@@ -223,10 +234,10 @@ class RankMathMigrationService {
 
         foreach ( self::$post_meta_map as $rm_key => $our_key ) {
             $value = get_post_meta( $post_id, $rm_key, true );
-            if ( $value === '' || $value === null ) {
+            if ( '' === $value || null === $value ) {
                 continue;
             }
-            if ( $rm_key === 'rank_math_focus_keyword' ) {
+            if ( 'rank_math_focus_keyword' === $rm_key ) {
                 $arr = is_array( $value ) ? $value : array_map( 'trim', explode( ',', (string) $value ) );
                 update_post_meta( $post_id, $our_key, array_slice( array_filter( $arr ), 0, 5 ) );
                 continue;
@@ -236,7 +247,88 @@ class RankMathMigrationService {
             }
             update_post_meta( $post_id, $our_key, $value );
         }
+
+        self::migrate_per_type_schemas( $post_id );
+        self::migrate_primary_terms( $post_id );
+
         return true;
+    }
+
+    /**
+     * Aggregate `rank_math_schema_{Type}` meta into a single `_seo_maestro_schema_data`
+     * JSON array. Sets `_seo_maestro_schema_type` to the first type encountered if not
+     * already populated by `rank_math_rich_snippet` from the main mapping loop.
+     *
+     * @since 1.0.0
+     *
+     * @param int $post_id Post ID.
+     *
+     * @return void
+     */
+    private static function migrate_per_type_schemas( int $post_id ): void {
+        global $wpdb;
+        $rows = $wpdb->get_results(
+            $wpdb->prepare(
+                "SELECT meta_key, meta_value FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key LIKE %s",
+                $post_id,
+                'rank_math_schema\\_%'
+            ),
+            ARRAY_A
+        );
+        if ( empty( $rows ) ) {
+            return;
+        }
+        $collected = array();
+        foreach ( $rows as $row ) {
+            $value = maybe_unserialize( $row['meta_value'] );
+            if ( is_array( $value ) && ! empty( $value ) ) {
+                $collected[] = $value;
+            }
+        }
+        if ( empty( $collected ) ) {
+            return;
+        }
+        update_post_meta( $post_id, '_seo_maestro_schema_data', wp_json_encode( $collected ) );
+        if ( '' === (string) get_post_meta( $post_id, '_seo_maestro_schema_type', true ) ) {
+            $first = $collected[0];
+            if ( isset( $first['@type'] ) ) {
+                update_post_meta( $post_id, '_seo_maestro_schema_type', (string) $first['@type'] );
+            }
+        }
+    }
+
+    /**
+     * Copy every `rank_math_primary_{taxonomy}` value to `_seo_maestro_primary_term_{taxonomy}`.
+     *
+     * @since 1.0.0
+     *
+     * @param int $post_id Post ID.
+     *
+     * @return void
+     */
+    private static function migrate_primary_terms( int $post_id ): void {
+        global $wpdb;
+        $rows = $wpdb->get_results(
+            $wpdb->prepare(
+                "SELECT meta_key, meta_value FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key LIKE %s",
+                $post_id,
+                'rank_math_primary\\_%'
+            ),
+            ARRAY_A
+        );
+        if ( empty( $rows ) ) {
+            return;
+        }
+        foreach ( $rows as $row ) {
+            $taxonomy = substr( $row['meta_key'], strlen( 'rank_math_primary_' ) );
+            if ( '' === $taxonomy ) {
+                continue;
+            }
+            $term_id = (int) $row['meta_value'];
+            if ( $term_id > 0 ) {
+                update_post_meta( $post_id, '_seo_maestro_primary_term_' . $taxonomy, $term_id );
+            }
+        }
     }
 
     /**
@@ -303,11 +395,11 @@ class RankMathMigrationService {
                     continue;
                 }
                 $value = $meta[ $rm_key ];
-                if ( $value === '' || $value === null ) {
+                if ( '' === $value || null === $value ) {
                     continue;
                 }
                 $our_key = $our_keys[ $i ];
-                if ( $rm_key === 'rank_math_focus_keyword' ) {
+                if ( 'rank_math_focus_keyword' === $rm_key ) {
                     $arr = is_array( $value ) ? $value : array_map( 'trim', explode( ',', (string) $value ) );
                     update_term_meta( $term_id, $our_key, array_slice( array_filter( $arr ), 0, 5 ) );
                 } else {
@@ -319,6 +411,99 @@ class RankMathMigrationService {
                 ++$migrated;
             }
         }
+        return array(
+            'migrated' => $migrated,
+            'total'    => $total,
+        );
+    }
+
+    /**
+     * Phase 3: Import Rank Math redirections + 404 logs into the SEO Maestro 404 table.
+     *
+     * Both Rank Math sources are mapped into `wp_seo_maestro_404_logs`:
+     * - `wp_rank_math_redirections` → rows with `status='redirected'` and `redirect_to`.
+     * - `wp_rank_math_404_logs`     → rows with `status='active'` and the original hit count.
+     *
+     * Existing URIs in the SEO Maestro table are not overwritten.
+     *
+     * @since 1.0.0
+     *
+     * @return array{ migrated: int, total: int }
+     */
+    public static function migrate_redirections_and_404s(): array {
+        global $wpdb;
+        $target   = Database::get_404_logs_table();
+        $total    = 0;
+        $migrated = 0;
+
+        $rm_redirects = $wpdb->prefix . 'rank_math_redirections';
+        if ( Database::table_exists( $rm_redirects ) ) {
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table comes from $wpdb prefix.
+            $rows = $wpdb->get_results( "SELECT sources, url_to, header_code FROM {$rm_redirects} WHERE status = 'active'", ARRAY_A );
+            if ( is_array( $rows ) ) {
+                foreach ( $rows as $row ) {
+                    ++$total;
+                    $sources = maybe_unserialize( $row['sources'] );
+                    if ( ! is_array( $sources ) || empty( $sources ) ) {
+                        continue;
+                    }
+                    $first = $sources[0];
+                    $uri   = is_array( $first ) ? ( $first['pattern'] ?? '' ) : (string) $first;
+                    if ( '' === $uri || empty( $row['url_to'] ) ) {
+                        continue;
+                    }
+                    if ( Database::logs_404_uri_exists( $uri ) ) {
+                        continue;
+                    }
+                    $wpdb->insert(
+                        $target,
+                        array(
+                            'uri'           => $uri,
+                            'status'        => 'redirected',
+                            'redirect_to'   => (string) $row['url_to'],
+                            'redirect_type' => (int) $row['header_code'],
+                            'hits'          => 0,
+                        ),
+                        array( '%s', '%s', '%s', '%d', '%d' )
+                    );
+                    ++$migrated;
+                }
+            }
+        }
+
+        $redirects_migrated = $migrated;
+
+        $rm_404s = $wpdb->prefix . 'rank_math_404_logs';
+        if ( Database::table_exists( $rm_404s ) ) {
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table comes from $wpdb prefix.
+            $rows = $wpdb->get_results( "SELECT uri, times_accessed, referer, user_agent FROM {$rm_404s}", ARRAY_A );
+            if ( is_array( $rows ) ) {
+                foreach ( $rows as $row ) {
+                    ++$total;
+                    $uri = (string) $row['uri'];
+                    if ( '' === $uri || Database::logs_404_uri_exists( $uri ) ) {
+                        continue;
+                    }
+                    $wpdb->insert(
+                        $target,
+                        array(
+                            'uri'        => $uri,
+                            'status'     => 'active',
+                            'hits'       => (int) $row['times_accessed'],
+                            'referer'    => isset( $row['referer'] ) ? (string) $row['referer'] : null,
+                            'user_agent' => isset( $row['user_agent'] ) ? (string) $row['user_agent'] : null,
+                        ),
+                        array( '%s', '%s', '%d', '%s', '%s' )
+                    );
+                    ++$migrated;
+                }
+            }
+        }
+
+        if ( $redirects_migrated > 0 ) {
+            Monitor404::clear_redirect_cache();
+        }
+
         return array(
             'migrated' => $migrated,
             'total'    => $total,
@@ -361,7 +546,7 @@ class RankMathMigrationService {
                     continue;
                 }
                 $value = $meta[ $rm_key ];
-                if ( $value === '' || $value === null ) {
+                if ( '' === $value || null === $value ) {
                     continue;
                 }
                 update_user_meta( $user_id, $our_keys[ $i ], $value );

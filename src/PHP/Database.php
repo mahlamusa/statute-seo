@@ -32,7 +32,7 @@ class Database {
         $table_name      = $wpdb->prefix . 'seo_maestro_404_logs';
         $charset_collate = $wpdb->get_charset_collate();
 
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- DDL with $wpdb-derived variables.
         $wpdb->query(
             "CREATE TABLE $table_name (
                 id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
@@ -50,6 +50,7 @@ class Database {
                 KEY status (status)
             ) $charset_collate;"
         );
+        // phpcs:enable
     }
 
     /**
@@ -60,5 +61,38 @@ class Database {
     public static function get_404_logs_table(): string {
         global $wpdb;
         return $wpdb->prefix . 'seo_maestro_404_logs';
+    }
+
+    /**
+     * Check whether a given table exists in the WordPress database.
+     *
+     * @since 1.0.0
+     *
+     * @param string $name Fully-qualified table name (with the `$wpdb->prefix`).
+     *
+     * @return bool
+     */
+    public static function table_exists( string $name ): bool {
+        global $wpdb;
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-shot existence check.
+        return $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $name ) ) === $name;
+    }
+
+    /**
+     * Check whether a URI already has a row in the 404 logs table.
+     *
+     * Used by migrators to skip rows that would collide with an existing entry.
+     *
+     * @since 1.0.0
+     *
+     * @param string $uri URI to look up.
+     *
+     * @return bool
+     */
+    public static function logs_404_uri_exists( string $uri ): bool {
+        global $wpdb;
+        $table = self::get_404_logs_table();
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table from internal helper.
+        return (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$table} WHERE uri = %s", $uri ) ) > 0;
     }
 }

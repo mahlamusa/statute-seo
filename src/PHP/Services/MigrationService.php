@@ -20,29 +20,18 @@ class MigrationService {
             'wordpress-seo/wp-seo.php'                    => array(
                 'name' => 'Yoast SEO',
                 'key'  => 'yoast',
-                'meta' => array(
-                    'title'       => '_yoast_wpseo_title',
-                    'description' => '_yoast_wpseo_metadesc',
-                    'keywords'    => '_yoast_wpseo_focuskw',
-                ),
             ),
             'seo-by-rank-math/rank-math.php'              => array(
                 'name' => 'Rank Math',
                 'key'  => 'rankmath',
-                'meta' => array(
-                    'title'       => 'rank_math_title',
-                    'description' => 'rank_math_description',
-                    'keywords'    => 'rank_math_focus_keyword',
-                ),
             ),
             'all-in-one-seo-pack/all_in_one_seo_pack.php' => array(
                 'name' => 'All in One SEO',
                 'key'  => 'aio',
-                'meta' => array(
-                    'title'       => '_aio_seo_title',
-                    'description' => '_aio_seo_description',
-                    'keywords'    => '',
-                ),
+            ),
+            'surerank/surerank.php'                       => array(
+                'name' => 'SureRank',
+                'key'  => 'surerank',
             ),
         );
 
@@ -69,7 +58,7 @@ class MigrationService {
      * @return int Number of posts migrated.
      */
     public static function migrate_from( $plugin_key ) {
-        if ( $plugin_key === 'rankmath' ) {
+        if ( 'rankmath' === $plugin_key || 'surerank' === $plugin_key ) {
             return 0;
         }
         $mapping = self::get_meta_mapping( $plugin_key );

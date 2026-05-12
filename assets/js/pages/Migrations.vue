@@ -22,10 +22,14 @@
                   <a-list-item-meta>
                     <template #avatar>
                       <img
+                        v-if="pluginLogo(plugin.key)"
                         :src="pluginLogo(plugin.key)"
                         :alt="plugin.name + ' logo'"
                         class="plugin-logo"
                       />
+                      <div v-else class="plugin-logo plugin-logo--placeholder" :aria-label="plugin.name + ' logo'">
+                        {{ plugin.name.charAt(0).toUpperCase() }}
+                      </div>
                     </template>
                     <template #title>
                       <span class="plugin-name seo-font-medium">{{ plugin.name }}</span>
@@ -153,11 +157,12 @@ const activePlugins = computed(() => plugins.value.filter(p => p.active))
 
 const pluginsUrl = (window.seoMaestroConfig?.pluginsUrl || '/wp-content/plugins/')
 
-// Map plugin keys to their logo paths.
+// Falls back to a generated initial-letter avatar (see template) for sources
+// without a stable static logo path.
 const logoMap = {
-  'rank-math-seo': pluginsUrl + 'seo-by-rank-math/assets/admin/img/logo.svg',
-  'wordpress-seo': pluginsUrl + 'wordpress-seo/packages/yoast-seo-integration/assets/logo.svg',
-  'all-in-one-seo-pack': pluginsUrl + 'all-in-one-seo-pack/app/Common/Assets/images/aioseo-logo.svg',
+  rankmath: pluginsUrl + 'seo-by-rank-math/assets/admin/img/logo.svg',
+  yoast: pluginsUrl + 'wordpress-seo/packages/yoast-seo-integration/assets/logo.svg',
+  aio: pluginsUrl + 'all-in-one-seo-pack/app/Common/Assets/images/aioseo-logo.svg',
 }
 
 function pluginLogo(key) {
@@ -216,7 +221,7 @@ async function executeMigration() {
 async function loadStatus() {
   try {
     const { data } = await api.get('/migrations/status')
-    history.value = (data.history || []).reverse()
+    history.value = [...(data.history || [])].reverse()
   } catch (e) {
     console.error(e)
   }
@@ -238,6 +243,16 @@ onMounted(() => {
   height: 40px;
   object-fit: contain;
   border-radius: var(--seo-radius-md);
+}
+
+.plugin-logo--placeholder {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--seo-primary, #2271b1);
+  color: #fff;
+  font-weight: var(--seo-font-weight-semibold);
+  font-size: 18px;
 }
 
 .plugin-name {

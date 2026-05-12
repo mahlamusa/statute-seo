@@ -5,6 +5,7 @@ use Exception;
 
 use SeoMaestro\Services\MigrationService;
 use SeoMaestro\Services\RankMathMigrationService;
+use SeoMaestro\Services\SureRankMigrationService;
 use SeoMaestro\Utils\Logger;
 
 /**
@@ -21,8 +22,12 @@ class MigratePluginDataJob {
      */
     public static function execute( $plugin_key ): void {
         try {
-            if ( $plugin_key === 'rankmath' ) {
+            if ( 'rankmath' === $plugin_key ) {
                 self::execute_rank_math();
+                return;
+            }
+            if ( 'surerank' === $plugin_key ) {
+                self::execute_surerank();
                 return;
             }
             $count = MigrationService::migrate_from( $plugin_key );
@@ -53,34 +58,70 @@ class MigratePluginDataJob {
     private static function execute_rank_math(): void {
         RankMathMigrationService::migrate_settings();
         RankMathMigrationService::migrate_role_capabilities();
-        $posts          = RankMathMigrationService::migrate_content_meta();
-        $terms          = RankMathMigrationService::migrate_term_meta();
-        $users          = RankMathMigrationService::migrate_user_meta();
-        $total_migrated = $posts['migrated'] + $terms['migrated'] + $users['migrated'];
-        self::record_history(
+        self::finalize_phased_migration(
             'rankmath',
-            $total_migrated,
             array(
-                'total'          => $posts['total'] + $terms['total'] + $users['total'],
-                'posts_migrated' => $posts['migrated'],
-                'posts_total'    => $posts['total'],
-                'terms_migrated' => $terms['migrated'],
-                'terms_total'    => $terms['total'],
-                'users_migrated' => $users['migrated'],
-                'users_total'    => $users['total'],
+                'posts'     => RankMathMigrationService::migrate_content_meta(),
+                'terms'     => RankMathMigrationService::migrate_term_meta(),
+                'users'     => RankMathMigrationService::migrate_user_meta(),
+                'redirects' => RankMathMigrationService::migrate_redirections_and_404s(),
             )
         );
-        Logger::log(
-            'migrate',
-            'success',
+    }
+
+    /**
+     * Multi-phase SureRank migration: settings, robots.txt, posts, terms, users,
+     * redirections.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    private static function execute_surerank(): void {
+        SureRankMigrationService::migrate_settings();
+        SureRankMigrationService::migrate_robots_txt();
+        self::finalize_phased_migration(
+            'surerank',
             array(
-                'plugin_key' => 'rankmath',
-                'settings'   => true,
-                'posts'      => $posts['migrated'] . '/' . $posts['total'],
-                'terms'      => $terms['migrated'] . '/' . $terms['total'],
-                'users'      => $users['migrated'] . '/' . $users['total'],
+                'posts'     => SureRankMigrationService::migrate_content_meta(),
+                'terms'     => SureRankMigrationService::migrate_term_meta(),
+                'users'     => SureRankMigrationService::migrate_user_meta(),
+                'redirects' => SureRankMigrationService::migrate_redirections(),
             )
         );
+    }
+
+    /**
+     * Record history and emit a success log entry for a multi-phase migration.
+     *
+     * @since 1.0.0
+     *
+     * @param string                                          $plugin_key Source plugin key.
+     * @param array<string, array{migrated: int, total: int}> $phases     Per-phase counters keyed by phase name (posts/terms/users/redirects).
+     *
+     * @return void
+     */
+    private static function finalize_phased_migration( string $plugin_key, array $phases ): void {
+        $total_migrated = 0;
+        $total_items    = 0;
+        $extra          = array();
+        $log_summary    = array(
+            'plugin_key' => $plugin_key,
+            'settings'   => true,
+        );
+        foreach ( $phases as $name => $result ) {
+            $migrated = (int) ( $result['migrated'] ?? 0 );
+            $total    = (int) ( $result['total'] ?? 0 );
+
+            $total_migrated              += $migrated;
+            $total_items                 += $total;
+            $extra[ $name . '_migrated' ] = $migrated;
+            $extra[ $name . '_total' ]    = $total;
+            $log_summary[ $name ]         = $migrated . '/' . $total;
+        }
+        $extra = array( 'total' => $total_items ) + $extra;
+        self::record_history( $plugin_key, $total_migrated, $extra );
+        Logger::log( 'migrate', 'success', $log_summary );
     }
 
     /**

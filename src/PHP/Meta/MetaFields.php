@@ -32,6 +32,9 @@ class MetaFields {
             }
             return array_map( 'sanitize_text_field', array_values( $value ) );
         };
+        $bool_sanitize     = function ( $value ) {
+            return (bool) $value;
+        };
 
         $post_meta_keys = array(
             '_seo_maestro_title'                => array(
@@ -71,9 +74,7 @@ class MetaFields {
             ),
             '_seo_maestro_pillar_content'       => array(
                 'type'     => 'boolean',
-                'sanitize' => function ( $v ) {
-                    return (bool) $v;
-                },
+                'sanitize' => $bool_sanitize,
                 'auth'     => 'edit_post',
             ),
             '_seo_maestro_score'                => array(
@@ -181,18 +182,29 @@ class MetaFields {
                 'sanitize' => $string_sanitize,
                 'auth'     => 'edit_post',
             ),
+            '_seo_maestro_twitter_card_type'    => array(
+                'type'     => 'string',
+                'sanitize' => $string_sanitize,
+                'auth'     => 'edit_post',
+            ),
+            '_seo_maestro_exclude_sitemap'      => array(
+                'type'     => 'boolean',
+                'sanitize' => $bool_sanitize,
+                'auth'     => 'edit_post',
+            ),
+            '_seo_maestro_lock_modified_date'   => array(
+                'type'     => 'boolean',
+                'sanitize' => $bool_sanitize,
+                'auth'     => 'edit_post',
+            ),
             '_seo_maestro_robots_noindex'       => array(
                 'type'     => 'boolean',
-                'sanitize' => function ( $v ) {
-                    return (bool) $v;
-                },
+                'sanitize' => $bool_sanitize,
                 'auth'     => 'edit_post',
             ),
             '_seo_maestro_robots_nofollow'      => array(
                 'type'     => 'boolean',
-                'sanitize' => function ( $v ) {
-                    return (bool) $v;
-                },
+                'sanitize' => $bool_sanitize,
                 'auth'     => 'edit_post',
             ),
             '_seo_maestro_schema_type'          => array(
@@ -276,7 +288,7 @@ class MetaFields {
 
         }
 
-        self::register_term_meta( $string_sanitize, $textarea_sanitize, $url_sanitize, $array_sanitize );
+        self::register_term_meta( $string_sanitize, $textarea_sanitize, $url_sanitize, $array_sanitize, $bool_sanitize );
         self::register_user_meta( $string_sanitize, $textarea_sanitize, $array_sanitize );
     }
 
@@ -287,8 +299,9 @@ class MetaFields {
      * @param callable $textarea_sanitize Textarea sanitizer.
      * @param callable $url_sanitize      URL sanitizer.
      * @param callable $array_sanitize    Array sanitizer.
+     * @param callable $bool_sanitize     Boolean sanitizer.
      */
-    private static function register_term_meta( $string_sanitize, $textarea_sanitize, $url_sanitize, $array_sanitize ): void {
+    private static function register_term_meta( $string_sanitize, $textarea_sanitize, $url_sanitize, $array_sanitize, $bool_sanitize ): void {
         $term_keys  = array(
             '_seo_maestro_title'                => array(
                 'type'     => 'string',
@@ -341,6 +354,10 @@ class MetaFields {
             '_seo_maestro_breadcrumb_title'     => array(
                 'type'     => 'string',
                 'sanitize' => $string_sanitize,
+            ),
+            '_seo_maestro_exclude_sitemap'      => array(
+                'type'     => 'boolean',
+                'sanitize' => $bool_sanitize,
             ),
         );
         $taxonomies = get_taxonomies( array( 'public' => true ), 'names' );
