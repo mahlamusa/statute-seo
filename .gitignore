@@ -5,6 +5,7 @@ composer.lock
 *.log
 .DS_Store
 .playwright-cli/
+.claude/
 *.png
 *.yaml
 auth.json
