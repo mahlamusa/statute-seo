@@ -75,52 +75,6 @@
         </a-skeleton>
       </a-card>
 
-      <!-- Recent Activity -->
-      <a-card title="Recent Activity">
-        <a-skeleton :loading="loading" active :paragraph="{ rows: 4 }">
-          <div v-if="recentActivity.length === 0" class="seo-empty-state">
-            <div class="seo-empty-state-icon"><ClockCircleOutlined /></div>
-            <div class="seo-empty-state-title">No recent activity</div>
-            <div class="seo-empty-state-text">
-              Optimization and audit activity will appear here as you use the plugin.
-            </div>
-          </div>
-          <div v-else class="activity-table">
-            <div class="activity-header">
-              <span class="activity-col activity-col--title">Activity</span>
-              <span class="activity-col activity-col--type">Type</span>
-              <span class="activity-col activity-col--status">Status</span>
-              <span class="activity-col activity-col--time">Time</span>
-            </div>
-            <div class="activity-body">
-              <div
-                v-for="(entry, idx) in recentActivity"
-                :key="idx"
-                class="activity-row"
-              >
-                <div class="activity-col activity-col--title">
-                  <span class="activity-title" v-html="decodeHtml(entry.title)"></span>
-                </div>
-                <div class="activity-col activity-col--type">
-                  <a-tag :color="actionTagColor(entry.action)" size="small">{{ formatAction(entry.action) }}</a-tag>
-                </div>
-                <div class="activity-col activity-col--status">
-                  <span class="activity-status" :class="'activity-status--' + entry.status">
-                    <CheckCircleOutlined v-if="entry.status === 'success'" />
-                    <CloseCircleOutlined v-else />
-                    <span>{{ entry.status }}</span>
-                  </span>
-                </div>
-                <div class="activity-col activity-col--time">
-                  <a-tooltip :title="entry.date">
-                    <span class="activity-time">{{ relativeTime(entry.date) }}</span>
-                  </a-tooltip>
-                </div>
-              </div>
-            </div>
-          </div>
-        </a-skeleton>
-      </a-card>
     </template>
   </div>
 </template>
@@ -129,10 +83,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { Modal, message } from 'ant-design-vue'
 import {
-  CheckCircleOutlined,
-  CloseCircleOutlined,
   SearchOutlined,
-  ClockCircleOutlined,
   ExclamationCircleOutlined,
   ReloadOutlined,
 } from '@ant-design/icons-vue'
@@ -140,7 +91,6 @@ import api from '@/js/api'
 
 const mounted = ref(false)
 const stats = ref({ optimized: 0, avgScore: 0, activeJobs: 0 })
-const recentActivity = ref([])
 const loading = ref(false)
 const loadingHealth = ref(false)
 const fetchError = ref(false)
@@ -200,47 +150,6 @@ function scoreVerdict(score) {
   return 'Critical'
 }
 
-function relativeTime(dateStr) {
-  if (!dateStr) return ''
-  const date = new Date(dateStr)
-  const now = new Date()
-  const diffMs = now - date
-  const diffMins = Math.floor(diffMs / 60000)
-  if (diffMins < 1) return 'just now'
-  if (diffMins < 60) return diffMins + 'm ago'
-  const diffHours = Math.floor(diffMins / 60)
-  if (diffHours < 24) return diffHours + 'h ago'
-  const diffDays = Math.floor(diffHours / 24)
-  if (diffDays < 30) return diffDays + 'd ago'
-  return date.toLocaleDateString()
-}
-
-function actionTagColor(action) {
-  const map = { optimize: 'blue', audit: 'purple', migrate: 'cyan' }
-  return map[action] || 'default'
-}
-
-function formatAction(action) {
-  const actionMap = {
-    'site_audit': 'Site Audit',
-    'site_audit_batch': 'Batch Audit',
-    'rate_limit': 'Rate Limit',
-    'optimize': 'Optimize',
-    'audit': 'Audit',
-    'migrate': 'Migrate',
-    'bulk_optimize': 'Bulk Optimize',
-    'content_optimize': 'Content Optimize',
-  }
-  return actionMap[action] || action.replace(/_/g, ' ').replace(/\b\w/g, l => l.toUpperCase())
-}
-
-function decodeHtml(html) {
-  if (!html) return ''
-  const txt = document.createElement('textarea')
-  txt.innerHTML = html
-  return txt.value
-}
-
 function confirmAction(type) {
   if (type !== 'audit') return
   Modal.confirm({
@@ -268,7 +177,6 @@ async function fetchStats() {
   try {
     const { data } = await api.get('/dashboard/stats')
     stats.value = data.stats || {}
-    recentActivity.value = data.recent || []
     fetchError.value = false
   } catch (e) {
     console.error('Failed to load dashboard stats', e)
@@ -451,138 +359,4 @@ onMounted(() => {
   font-size: var(--seo-font-size-sm);
 }
 
-/* Activity table */
-.activity-table {
-  border: 1px solid var(--seo-gray-200);
-  border-radius: var(--seo-radius-lg);
-  overflow: hidden;
-}
-
-.activity-header {
-  display: grid;
-  grid-template-columns: 1fr 80px 90px 70px;
-  gap: var(--seo-space-2);
-  padding: var(--seo-space-3) var(--seo-space-4);
-  background: var(--seo-gray-50);
-  border-bottom: 1px solid var(--seo-gray-200);
-  font-size: var(--seo-font-size-sm);
-  font-weight: var(--seo-font-weight-medium);
-  color: var(--seo-gray-600);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-
-.activity-body {
-  display: flex;
-  flex-direction: column;
-}
-
-.activity-row {
-  display: grid;
-  grid-template-columns: 1fr 80px 90px 70px;
-  gap: var(--seo-space-2);
-  padding: var(--seo-space-4);
-  border-bottom: 1px solid var(--seo-gray-100);
-  background: #fff;
-  transition: background-color var(--seo-transition-fast);
-}
-
-.activity-row:last-child {
-  border-bottom: none;
-}
-
-.activity-row:hover {
-  background: var(--seo-gray-50);
-}
-
-.activity-col--title {
-  min-width: 0;
-}
-
-.activity-title {
-  font-weight: var(--seo-font-weight-medium);
-  color: var(--seo-gray-900);
-  display: block;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.activity-status {
-  display: inline-flex;
-  align-items: center;
-  gap: 4px;
-  font-size: var(--seo-font-size-sm);
-  text-transform: capitalize;
-}
-
-.activity-status--success {
-  color: var(--seo-success);
-}
-
-.activity-status--error {
-  color: var(--seo-error);
-}
-
-.activity-time {
-  font-size: var(--seo-font-size-sm);
-  color: var(--seo-gray-500);
-}
-
-@media (max-width: 782px) {
-  .activity-header {
-    display: none;
-  }
-
-  .activity-row {
-    display: flex;
-    flex-direction: column;
-    gap: var(--seo-space-2);
-    padding: var(--seo-space-4);
-  }
-
-  .activity-col--title { order: 1; }
-
-  .activity-col--type {
-    order: 2;
-    display: flex;
-    align-items: center;
-    gap: var(--seo-space-2);
-  }
-
-  .activity-col--type::before {
-    content: 'Type:';
-    font-size: var(--seo-font-size-xs);
-    color: var(--seo-gray-500);
-    text-transform: uppercase;
-  }
-
-  .activity-col--status {
-    order: 3;
-    display: flex;
-    align-items: center;
-    gap: var(--seo-space-2);
-  }
-
-  .activity-col--status::before {
-    content: 'Status:';
-    font-size: var(--seo-font-size-xs);
-    color: var(--seo-gray-500);
-    text-transform: uppercase;
-  }
-
-  .activity-col--time {
-    order: 4;
-    display: flex;
-    align-items: center;
-    gap: var(--seo-space-2);
-  }
-
-  .activity-col--time::before {
-    content: 'Time:';
-    font-size: var(--seo-font-size-xs);
-    color: var(--seo-gray-500);
-    text-transform: uppercase;
-  }
-}
 </style>

@@ -46,6 +46,10 @@
             <template #icon><WarningOutlined /></template>
             <span>404 Monitor</span>
           </a-menu-item>
+          <a-menu-item key="robots-txt">
+            <template #icon><RobotOutlined /></template>
+            <span>Robots.txt Editor</span>
+          </a-menu-item>
           <a-menu-item key="migrations">
             <template #icon><SwapOutlined /></template>
             <span>Migrations</span>
@@ -67,6 +71,7 @@
           <a-tab-pane key="site-auditor" tab="Site Auditor" />
           <a-tab-pane v-if="modules.instantIndexing" key="instant-indexing" tab="Instant Indexing" />
           <a-tab-pane v-if="modules.monitor404" key="404-monitor" tab="404 Monitor" />
+          <a-tab-pane key="robots-txt" tab="Robots.txt" />
           <a-tab-pane key="migrations" tab="Migrations" />
           <a-tab-pane key="logs" tab="Logs" />
           <a-tab-pane key="scheduled" tab="Scheduled Actions" />
@@ -83,6 +88,7 @@
         />
         <InstantIndexing v-else-if="activeTab === 'instant-indexing'" />
         <Monitor404 v-else-if="activeTab === '404-monitor'" />
+        <RobotsTxtEditor v-else-if="activeTab === 'robots-txt'" />
         <Migrations v-else-if="activeTab === 'migrations'" />
         <Logs v-else-if="activeTab === 'logs'" />
         <ScheduledActions v-else-if="activeTab === 'scheduled'" />
@@ -93,12 +99,13 @@
 
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
-import { AuditOutlined, SwapOutlined, FileTextOutlined, ClockCircleOutlined, ThunderboltOutlined, WarningOutlined } from '@ant-design/icons-vue'
+import { AuditOutlined, SwapOutlined, FileTextOutlined, ClockCircleOutlined, ThunderboltOutlined, WarningOutlined, RobotOutlined } from '@ant-design/icons-vue'
 import api from '@/js/api'
 import { message } from 'ant-design-vue'
 import SiteAuditor from './SiteAuditor.vue'
 import InstantIndexing from './InstantIndexing.vue'
 import Monitor404 from './Monitor404.vue'
+import RobotsTxtEditor from './RobotsTxtEditor.vue'
 import Migrations from './Migrations.vue'
 import Logs from './Logs.vue'
 import ScheduledActions from './ScheduledActions.vue'
@@ -106,7 +113,7 @@ import ScheduledActions from './ScheduledActions.vue'
 const config = window.seoMaestroConfig || {}
 const modules = config.modules || { instantIndexing: false, monitor404: false }
 
-const VALID_TABS = ['site-auditor', 'instant-indexing', '404-monitor', 'migrations', 'logs', 'scheduled']
+const VALID_TABS = ['site-auditor', 'instant-indexing', '404-monitor', 'robots-txt', 'migrations', 'logs', 'scheduled']
 
 function readTabFromUrl() {
   if (typeof window === 'undefined') return null
@@ -144,6 +151,8 @@ function applyTabFromUrl() {
 }
 
 onMounted(() => {
+  // WP admin bar covers the top 32px (46px on mobile) — keep toasts below it.
+  message.config({ top: '60px' })
   window.addEventListener('popstate', applyTabFromUrl)
 })
 

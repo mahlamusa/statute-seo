@@ -39,6 +39,37 @@ class LlmsTxtOutput {
     private static $invalidated = false;
 
     /**
+     * Whether the /llms.txt resource is currently being served.
+     *
+     * True when the user has the LLM feature enabled (we generate it
+     * virtually via rewrite), or when a physical `llms.txt` sits at the
+     * site root and would shadow the virtual handler anyway. Consumers
+     * use this to decide whether advertising the URL in robots.txt is
+     * meaningful.
+     *
+     * @since 1.0.0
+     *
+     * @return bool
+     */
+    public static function is_available(): bool {
+        if ( (bool) Settings::get( 'llms_txt', 'enabled', true ) ) {
+            return true;
+        }
+        return file_exists( trailingslashit( ABSPATH ) . 'llms.txt' );
+    }
+
+    /**
+     * Canonical site-facing URL for the llms.txt resource.
+     *
+     * @since 1.0.0
+     *
+     * @return string
+     */
+    public static function get_llms_url(): string {
+        return home_url( '/llms.txt' );
+    }
+
+    /**
      * Register all hooks.
      */
     public function register_hooks(): void {
@@ -61,7 +92,7 @@ class LlmsTxtOutput {
      * Skips revisions, autosaves, drafts, and post types not selected in the
      * `llms_txt.post_types` setting.
      *
-     * @param int  $post_id The post ID.
+     * @param int   $post_id The post ID.
      * @param mixed $post   The WP_Post object.
      *
      * @return void
@@ -326,23 +357,26 @@ class LlmsTxtOutput {
     }
 
     /**
-     * Append Llms-Txt directive to robots.txt when enabled.
+     * Append Llms-Txt directive to robots.txt when the resource is available.
      *
-     * @param string $output Existing robots.txt content.
-     * @param bool   $public Whether the site is public.
+     * @since 1.0.0 Routes through `is_available()` so the directive is also
+     *              kept in sync when a physical `llms.txt` is present.
+     *
+     * @param string $output    Existing robots.txt content.
+     * @param bool   $is_public Whether the site is publicly indexable.
+     *
      * @return string Modified robots.txt content.
      */
-    public function add_llms_txt_to_robots( string $output, $public ): string {
-        if ( ! $public ) {
+    public function add_llms_txt_to_robots( string $output, $is_public ): string {
+        if ( ! $is_public ) {
             return $output;
         }
 
-        $enabled = (bool) Settings::get( 'llms_txt', 'enabled', true );
-        if ( ! $enabled ) {
+        if ( ! self::is_available() ) {
             return $output;
         }
 
-        $output .= "\n# LLM\nLlms-Txt: " . esc_url( home_url( '/llms.txt' ) ) . "\n";
+        $output .= "\n# LLM\nLlms-Txt: " . esc_url( self::get_llms_url() ) . "\n";
 
         return $output;
     }

@@ -7,7 +7,7 @@ use WP_REST_Response;
 use WP_REST_Server;
 
 /**
- * REST endpoint for dashboard stats and recent activity.
+ * REST endpoint for dashboard stats.
  */
 class DashboardController {
 
@@ -47,9 +47,13 @@ class DashboardController {
     }
 
     /**
-     * Return stats and recent optimizations for the dashboard.
+     * Return aggregate stats for the dashboard hero card.
+     *
+     * @since 1.0.0 Dropped the `recent` field; the Logs page is the
+     *              single source of truth for activity.
      *
      * @param WP_REST_Request $_request Request object (unused).
+     *
      * @return WP_REST_Response
      */
     public function get_stats( WP_REST_Request $_request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
@@ -73,27 +77,13 @@ class DashboardController {
         $sum_score = (int) $wpdb->get_var( $wpdb->prepare( $query_sum, ...$post_types ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Dynamic IN.
         $avg_score = $total_with_score > 0 ? (int) round( $sum_score / $total_with_score ) : 0;
 
-        $logs             = get_option( 'seo_maestro_logs', array() );
-        $recent           = array_slice( array_reverse( $logs ), 0, 20 );
-        $recent_formatted = array();
-        foreach ( $recent as $entry ) {
-            $recent_formatted[] = array(
-                'post_id' => $entry['data']['post_id'] ?? 0,
-                'title'   => get_the_title( $entry['data']['post_id'] ?? 0 ),
-                'status'  => $entry['status'],
-                'date'    => $entry['timestamp'],
-                'action'  => $entry['action'],
-            );
-        }
-
         return new WP_REST_Response(
             array(
-                'stats'  => array(
+                'stats' => array(
                     'optimized'  => $optimized,
                     'avgScore'   => $avg_score,
                     'activeJobs' => 0,
                 ),
-                'recent' => $recent_formatted,
             ),
             200
         );

@@ -43,4 +43,62 @@ class Logger {
         }
         return array_slice( array_reverse( $logs ), 0, $limit );
     }
+
+    /**
+     * Remove every log entry.
+     *
+     * @since 1.0.0
+     *
+     * @return int Number of entries removed.
+     */
+    public static function clear() {
+        $logs    = get_option( self::OPTION_KEY, array() );
+        $removed = is_array( $logs ) ? count( $logs ) : 0;
+        update_option( self::OPTION_KEY, array(), false );
+        return $removed;
+    }
+
+    /**
+     * Remove log entries older than the given number of days.
+     *
+     * Entries with an unparseable timestamp are kept; only entries whose
+     * timestamp is reliably older than the cutoff are dropped.
+     *
+     * @since 1.0.0
+     *
+     * @param int $days Cutoff in days. Must be >= 1.
+     *
+     * @return int Number of entries removed.
+     */
+    public static function purge_older_than( $days ) {
+        $days = (int) $days;
+        if ( $days < 1 ) {
+            return 0;
+        }
+        $logs = get_option( self::OPTION_KEY, array() );
+        if ( ! is_array( $logs ) || empty( $logs ) ) {
+            return 0;
+        }
+        $cutoff = time() - ( $days * DAY_IN_SECONDS );
+        $kept   = array();
+        $before = count( $logs );
+        foreach ( $logs as $entry ) {
+            if ( empty( $entry['timestamp'] ) ) {
+                $kept[] = $entry;
+                continue;
+            }
+            $ts = strtotime( (string) $entry['timestamp'] );
+            if ( false === $ts ) {
+                $kept[] = $entry;
+                continue;
+            }
+            if ( $ts >= $cutoff ) {
+                $kept[] = $entry;
+            }
+        }
+        if ( count( $kept ) !== $before ) {
+            update_option( self::OPTION_KEY, $kept, false );
+        }
+        return $before - count( $kept );
+    }
 }

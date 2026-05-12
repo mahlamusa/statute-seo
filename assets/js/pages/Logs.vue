@@ -6,6 +6,22 @@
         <div class="seo-flex seo-gap-3 seo-items-center">
           <a-switch v-model:checked="autoRefresh" size="small" aria-label="Toggle auto-refresh" />
           <span class="seo-text-sm seo-text-muted">Auto-refresh</span>
+          <a-dropdown :trigger="['click']">
+            <a-button size="small" :loading="cleaning">
+              <template #icon><DeleteOutlined /></template>
+              Clean up
+              <DownOutlined />
+            </a-button>
+            <template #overlay>
+              <a-menu @click="onCleanupMenuClick">
+                <a-menu-item key="7">Remove entries older than 7 days</a-menu-item>
+                <a-menu-item key="30">Remove entries older than 30 days</a-menu-item>
+                <a-menu-item key="90">Remove entries older than 90 days</a-menu-item>
+                <a-menu-divider />
+                <a-menu-item key="all" danger>Clear all logs…</a-menu-item>
+              </a-menu>
+            </template>
+          </a-dropdown>
         </div>
       </div>
       <div class="seo-card-body">
@@ -55,11 +71,16 @@
               <template v-if="column.key === 'action'">
                 <span class="seo-flex-center seo-gap-2">
                   <component :is="actionIcon(record.action)" :style="{ color: actionColor(record.action) }" />
-                  {{ record.action }}
+                  {{ formatAction(record.action) }}
                 </span>
               </template>
               <template v-else-if="column.key === 'status'">
                 <a-tag :color="statusColor(record.status)">{{ record.status }}</a-tag>
+              </template>
+              <template v-else-if="column.key === 'timestamp'">
+                <a-tooltip :title="record.timestamp">
+                  <span class="seo-text-sm">{{ relativeTime(record.timestamp) }}</span>
+                </a-tooltip>
               </template>
               <template v-else-if="column.key === 'data'">
                 <span class="seo-text-sm">{{ formatData(record.data) }}</span>
@@ -77,11 +98,13 @@
                   <div class="seo-flex-between seo-mb-2">
                     <span class="seo-flex-center seo-gap-2 seo-font-medium">
                       <component :is="actionIcon(log.action)" :style="{ color: actionColor(log.action) }" />
-                      {{ log.action }}
+                      {{ formatAction(log.action) }}
                     </span>
                     <a-tag :color="statusColor(log.status)" style="margin: 0">{{ log.status }}</a-tag>
                   </div>
-                  <div class="seo-text-sm seo-text-muted seo-mb-2">{{ log.timestamp }}</div>
+                  <a-tooltip :title="log.timestamp">
+                    <div class="seo-text-sm seo-text-muted seo-mb-2">{{ relativeTime(log.timestamp) }}</div>
+                  </a-tooltip>
                   <div class="seo-text-sm">{{ formatData(log.data) }}</div>
                 </div>
               </div>
@@ -113,6 +136,7 @@
 <script setup>
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import api from '@/js/api'
+import { Modal, message } from 'ant-design-vue'
 import {
   FileTextOutlined,
   SendOutlined,
@@ -123,12 +147,15 @@ import {
   SwapOutlined,
   SettingOutlined,
   CheckCircleOutlined,
+  DeleteOutlined,
+  DownOutlined,
 } from '@ant-design/icons-vue'
 
 const logs = ref([])
 const loading = ref(false)
 const fetchError = ref(false)
 const autoRefresh = ref(false)
+const cleaning = ref(false)
 const filterAction = ref(undefined)
 const filterStatus = ref(undefined)
 const filterDateRange = ref(null)
@@ -169,6 +196,38 @@ function actionColor(action) {
     settings: 'var(--seo-gray-600)',
   }
   return colorMap[key] || 'var(--seo-gray-500)'
+}
+
+const ACTION_LABEL_MAP = {
+  site_audit: 'Site Audit',
+  site_audit_batch: 'Batch Audit',
+  rate_limit: 'Rate Limit',
+  bulk_optimize: 'Bulk Optimize',
+  content_optimize: 'Content Optimize',
+  save_post: 'Save Post',
+  send_webhook: 'Send Webhook',
+}
+
+function formatAction(action) {
+  if (!action) return ''
+  const key = String(action).toLowerCase()
+  if (ACTION_LABEL_MAP[key]) return ACTION_LABEL_MAP[key]
+  return key.replace(/_/g, ' ').replace(/\b\w/g, (l) => l.toUpperCase())
+}
+
+function relativeTime(dateStr) {
+  if (!dateStr) return ''
+  const date = new Date(dateStr)
+  if (Number.isNaN(date.getTime())) return dateStr
+  const diffMs = Date.now() - date.getTime()
+  const diffMins = Math.floor(diffMs / 60000)
+  if (diffMins < 1) return 'just now'
+  if (diffMins < 60) return diffMins + 'm ago'
+  const diffHours = Math.floor(diffMins / 60)
+  if (diffHours < 24) return diffHours + 'h ago'
+  const diffDays = Math.floor(diffHours / 24)
+  if (diffDays < 30) return diffDays + 'd ago'
+  return date.toLocaleDateString()
 }
 
 function statusColor(status) {
@@ -260,6 +319,45 @@ watch(autoRefresh, (val) => {
     refreshTimer = null
   }
 })
+
+function onCleanupMenuClick({ key }) {
+  const days = key === 'all' ? null : parseInt(key, 10)
+  if (key !== 'all' && !(days > 0)) return
+  const isAll = days === null
+  Modal.confirm({
+    title: isAll
+      ? 'Clear all logs?'
+      : `Remove entries older than ${days} days?`,
+    content: isAll
+      ? 'This will permanently remove every log entry. This cannot be undone.'
+      : `Log entries older than ${days} days will be permanently removed. This cannot be undone.`,
+    okText: isAll ? 'Clear all' : 'Remove',
+    okType: 'danger',
+    onOk: () => runCleanup(days),
+  })
+}
+
+async function runCleanup(olderThanDays) {
+  cleaning.value = true
+  try {
+    const params = olderThanDays ? { older_than: olderThanDays } : {}
+    const { data } = await api.delete('/logs', { params })
+    const removed = data?.removed ?? 0
+    if (removed === 0) {
+      message.info('No log entries matched the cleanup criteria')
+    } else {
+      const label = olderThanDays
+        ? `Removed ${removed} entr${removed === 1 ? 'y' : 'ies'} older than ${olderThanDays} days`
+        : `Removed ${removed} log entr${removed === 1 ? 'y' : 'ies'}`
+      message.success(label)
+    }
+    await fetchLogs()
+  } catch (e) {
+    message.error(e.response?.data?.message || 'Failed to clean up logs')
+  } finally {
+    cleaning.value = false
+  }
+}
 
 onMounted(fetchLogs)
 

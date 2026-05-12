@@ -1,0 +1,97 @@
+<?php
+namespace SeoMaestro\REST;
+
+use WP_REST_Request;
+use WP_REST_Response;
+use WP_REST_Server;
+
+use SeoMaestro\Frontend\RobotsTxtEditor;
+
+/**
+ * REST endpoints for the robots.txt editor.
+ *
+ * @since 1.0.0
+ */
+class RobotsTxtController {
+
+    /**
+     * Register GET and POST /robots-txt routes.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function register_routes(): void {
+        register_rest_route(
+            'seo-maestro/v1',
+            '/robots-txt',
+            array(
+                array(
+                    'methods'             => WP_REST_Server::READABLE,
+                    'callback'            => array( $this, 'get_status' ),
+                    'permission_callback' => array( $this, 'check_permission' ),
+                ),
+                array(
+                    'methods'             => WP_REST_Server::CREATABLE,
+                    'callback'            => array( $this, 'save_content' ),
+                    'permission_callback' => array( $this, 'check_permission' ),
+                    'args'                => array(
+                        'content' => array(
+                            'required' => true,
+                            'type'     => 'string',
+                        ),
+                    ),
+                ),
+            )
+        );
+    }
+
+    /**
+     * Return the full editor state.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_REST_Request $_request Request object (unused).
+     *
+     * @return WP_REST_Response
+     */
+    public function get_status( WP_REST_Request $_request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
+        return new WP_REST_Response( RobotsTxtEditor::get_status(), 200 );
+    }
+
+    /**
+     * Persist new robots.txt content and return the updated state.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_REST_Request $request Request with `content` string param.
+     *
+     * @return WP_REST_Response
+     */
+    public function save_content( WP_REST_Request $request ) {
+        if ( RobotsTxtEditor::physical_file_exists() ) {
+            return new WP_REST_Response(
+                array(
+                    'message' => __( 'A physical robots.txt file exists at the site root. Delete it before editing here.', 'seo-maestro' ),
+                    'code'    => 'physical_file_exists',
+                ),
+                409
+            );
+        }
+        RobotsTxtEditor::save_content( (string) $request->get_param( 'content' ) );
+        return new WP_REST_Response( RobotsTxtEditor::get_status(), 200 );
+    }
+
+    /**
+     * Permission callback — same gate as the Status & Tools page.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_REST_Request $_request Request object (unused).
+     *
+     * @return bool
+     */
+    public function check_permission( WP_REST_Request $_request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
+        return current_user_can( 'seo_maestro_status_tools' ) || current_user_can( 'manage_options' );
+    }
+}

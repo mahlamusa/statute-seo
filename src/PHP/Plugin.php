@@ -10,6 +10,7 @@ use SeoMaestro\REST\ContentController;
 use SeoMaestro\REST\DashboardController;
 use SeoMaestro\REST\LogsController;
 use SeoMaestro\REST\MigrationController;
+use SeoMaestro\REST\RobotsTxtController;
 use SeoMaestro\REST\RoleManagerController;
 use SeoMaestro\REST\SettingsController;
 use SeoMaestro\REST\ScheduledActionsController;
@@ -26,6 +27,7 @@ use SeoMaestro\Frontend\OpenGraphOutput;
 use SeoMaestro\Frontend\TwitterCardOutput;
 use SeoMaestro\Frontend\SchemaOutput;
 use SeoMaestro\Frontend\RobotsOutput;
+use SeoMaestro\Frontend\RobotsTxtEditor;
 use SeoMaestro\Frontend\RssOutput;
 use SeoMaestro\Frontend\Breadcrumbs;
 use SeoMaestro\Frontend\LinkModifier;
@@ -288,6 +290,11 @@ class Plugin {
             $sitemap_router->register_hooks();
         }
 
+        // User-editable robots.txt body. Runs unconditionally so the editor's
+        // saved content takes effect even when the sitemap module is off.
+        $robots_txt_editor = new RobotsTxtEditor();
+        $robots_txt_editor->register_hooks();
+
         add_action( 'rest_api_init', array( $this, 'register_rest_routes' ) );
         add_action( 'save_post', array( $this, 'on_post_save' ), 20, 2 );
         add_action( 'seo_maestro_hourly_maintenance', array( $this, 'run_maintenance' ) );
@@ -320,6 +327,7 @@ class Plugin {
             new Monitor404Controller(),
             new ModulesController(),
             new RealtimeController(),
+            new RobotsTxtController(),
         );
         foreach ( $controllers as $controller ) {
             if ( method_exists( $controller, 'register_routes' ) ) {
@@ -393,55 +401,67 @@ class Plugin {
     }
 
     /**
-     * Run at shutdown: queue pending audits and optimizations so save response is already sent.
+     * Drain the pending audit/optimize batches collected during this request.
+     *
+     * Runs on the `shutdown` hook (registered lazily in `on_post_save`) so
+     * the post-save response is already on its way to the browser before we
+     * touch Action Scheduler or WP-Cron. Each batch goes through the shared
+     * dedup-and-enqueue helper.
+     *
+     * @since 1.0.0 Extracted shared dedup-and-enqueue logic into `enqueue_post_action_batch()`.
+     *
+     * @return void
      */
     public static function flush_pending_post_actions(): void {
-        $audit_ids                    = array_unique( array_map( 'intval', self::$pending_audit_post_ids ) );
+        $audit_ids                    = self::$pending_audit_post_ids;
         self::$pending_audit_post_ids = array();
-        $audit_queued_key             = 'seo_maestro_audit_queued_';
-        $audit_queued_ttl             = 30;
-        foreach ( $audit_ids as $post_id ) {
-            if ( ! $post_id ) {
-                continue;
-            }
-            if ( get_transient( $audit_queued_key . $post_id ) ) {
-                continue;
-            }
-            try {
-                if ( function_exists( 'as_enqueue_async_action' ) ) {
-                    as_enqueue_async_action( 'seo_maestro_run_audit_post', array( $post_id ) );
-                } else {
-                    wp_schedule_single_event( time(), 'seo_maestro_run_audit_post', array( $post_id ) );
-                }
-                set_transient( $audit_queued_key . $post_id, 1, $audit_queued_ttl );
-                Logger::log( 'audit_request', 'save_post', array( 'post_id' => $post_id ) );
-            } catch ( Throwable $e ) {
-                Logger::log(
-                    'audit_request',
-                    'error',
-                    array(
-                        'post_id' => $post_id,
-                        'message' => $e->getMessage(),
-                    )
-                );
-            }
-        }
+        self::enqueue_post_action_batch( $audit_ids, 'seo_maestro_run_audit_post', 'seo_maestro_audit_queued_', 'audit_request', true );
 
-        $optimize_ids                    = array_unique( array_map( 'intval', self::$pending_optimize_post_ids ) );
+        $optimize_ids                    = self::$pending_optimize_post_ids;
         self::$pending_optimize_post_ids = array();
-        foreach ( $optimize_ids as $post_id ) {
+        self::enqueue_post_action_batch( $optimize_ids, 'seo_maestro_optimize_post', 'seo_maestro_optimize_queued_', 'optimize', false );
+    }
+
+    /**
+     * Enqueue a batch of post-scoped background actions with per-post dedup.
+     *
+     * Skips IDs that already have an in-flight transient, prefers Action
+     * Scheduler when available, falls back to WP-Cron, and logs failures.
+     * The `$log_success` flag mirrors prior behaviour where audit emits a
+     * `save_post` log entry on enqueue but optimize does not.
+     *
+     * @since 1.0.0
+     *
+     * @param array<int, mixed> $post_ids     Raw post IDs collected during the request.
+     * @param string            $hook         Action hook to schedule.
+     * @param string            $dedup_prefix Transient key prefix used to avoid double-queueing.
+     * @param string            $log_scope    Logger scope for success/error entries.
+     * @param bool              $log_success  Whether to log a `save_post` status on successful enqueue.
+     *
+     * @return void
+     */
+    private static function enqueue_post_action_batch( array $post_ids, string $hook, string $dedup_prefix, string $log_scope, bool $log_success ): void {
+        $post_ids = array_unique( array_map( 'intval', $post_ids ) );
+        foreach ( $post_ids as $post_id ) {
             if ( ! $post_id ) {
+                continue;
+            }
+            if ( get_transient( $dedup_prefix . $post_id ) ) {
                 continue;
             }
             try {
                 if ( function_exists( 'as_enqueue_async_action' ) ) {
-                    as_enqueue_async_action( 'seo_maestro_optimize_post', array( $post_id ) );
+                    as_enqueue_async_action( $hook, array( $post_id ) );
                 } else {
-                    wp_schedule_single_event( time(), 'seo_maestro_optimize_post', array( $post_id ) );
+                    wp_schedule_single_event( time(), $hook, array( $post_id ) );
+                }
+                set_transient( $dedup_prefix . $post_id, 1, 30 );
+                if ( $log_success ) {
+                    Logger::log( $log_scope, 'save_post', array( 'post_id' => $post_id ) );
                 }
             } catch ( Throwable $e ) {
                 Logger::log(
-                    'optimize',
+                    $log_scope,
                     'error',
                     array(
                         'post_id' => $post_id,
