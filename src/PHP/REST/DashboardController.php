@@ -1,6 +1,6 @@
 <?php
 namespace SeoMaestro\REST;
- 
+
 use SeoMaestro\Settings;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -264,6 +264,6 @@ class DashboardController {
      * @return bool
      */
     public function check_permission( WP_REST_Request $_request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
-        return current_user_can( 'manage_options' );
+        return current_user_can( 'seo_maestro_dashboard' ) || current_user_can( 'manage_options' );
     }
 }

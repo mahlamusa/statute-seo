@@ -1,6 +1,6 @@
 <?php
 namespace SeoMaestro;
- 
+
 use SeoMaestro\Services\ModuleRegistry;
 
 /**
@@ -20,7 +20,7 @@ class Settings {
      */
     public static function get_schema() {
         return array(
-            'api'          => array(
+            'api'              => array(
                 'label'       => __( 'API Keys', 'seo-maestro' ),
                 'description' => __( 'Configure API keys for AI and external audit services.', 'seo-maestro' ),
                 'fields'      => array(
@@ -59,7 +59,7 @@ class Settings {
                     ),
                 ),
             ),
-            'optimization' => array(
+            'optimization'     => array(
                 'label'       => __( 'Optimization', 'seo-maestro' ),
                 'description' => __( 'Control how and where optimizations are applied.', 'seo-maestro' ),
                 'fields'      => array(
@@ -81,17 +81,18 @@ class Settings {
                     ),
                 ),
             ),
-            'titles'       => self::get_titles_schema(),
-            'general'      => self::get_general_schema(),
-            'sitemap'      => self::get_sitemap_schema(),
-            'llms_txt'     => self::get_llms_txt_schema(),
-            'image_seo'    => self::get_image_seo_schema(),
-            'woocommerce'  => self::get_woocommerce_schema(),
-            'rich_snippet'  => self::get_rich_snippet_schema(),
-            'local_seo'     => self::get_local_seo_schema(),
-            '404_monitor'   => self::get_404_monitor_schema(),
-            'web_stories'  => self::get_web_stories_schema(),
-            'modules'      => array(
+            'titles'           => self::get_titles_schema(),
+            'general'          => self::get_general_schema(),
+            'sitemap'          => self::get_sitemap_schema(),
+            'llms_txt'         => self::get_llms_txt_schema(),
+            'image_seo'        => self::get_image_seo_schema(),
+            'woocommerce'      => self::get_woocommerce_schema(),
+            'rich_snippet'     => self::get_rich_snippet_schema(),
+            'local_seo'        => self::get_local_seo_schema(),
+            '404_monitor'      => self::get_404_monitor_schema(),
+            'web_stories'      => self::get_web_stories_schema(),
+            'instant_indexing' => self::get_instant_indexing_schema(),
+            'modules'          => array(
                 'label'       => __( 'Modules', 'seo-maestro' ),
                 'description' => __( 'Enabled Rank Math–style modules (array of slugs).', 'seo-maestro' ),
                 'fields'      => array(
@@ -102,7 +103,7 @@ class Settings {
                     ),
                 ),
             ),
-            'acf'          => array(
+            'acf'              => array(
                 'label'       => __( 'ACF Integration', 'seo-maestro' ),
                 'description' => __( 'Control which ACF fields are included in SEO content analysis.', 'seo-maestro' ),
                 'fields'      => array(
@@ -114,7 +115,7 @@ class Settings {
                     ),
                 ),
             ),
-            'bbpress'      => array(
+            'bbpress'          => array(
                 'label'       => __( 'bbPress SEO', 'seo-maestro' ),
                 'description' => __( 'Control SEO settings for bbPress forums, topics, and replies.', 'seo-maestro' ),
                 'fields'      => array(
@@ -141,7 +142,7 @@ class Settings {
                     ),
                 ),
             ),
-            'buddypress'   => array(
+            'buddypress'       => array(
                 'label'       => __( 'BuddyPress SEO', 'seo-maestro' ),
                 'description' => __( 'Control SEO settings for BuddyPress members, groups, and activity.', 'seo-maestro' ),
                 'fields'      => array(
@@ -460,21 +461,26 @@ class Settings {
     }
 
     /**
-     * Instant indexing group schema (small set; extra keys preserved).
+     * Instant indexing (IndexNow) group schema.
      *
-     * @return array{label: string, fields: array}
+     * The `auto_submit_post_types` field's `options` list is populated at
+     * runtime by the main `get_schema()` flow (see the `isset` block near
+     * the bottom of `get_schema()`).
+     *
+     * @return array{label: string, description: string, fields: array}
      */
     private static function get_instant_indexing_schema() {
         return array(
-            'label'  => __( 'Instant Indexing', 'seo-maestro' ),
-            'fields' => array(
+            'label'       => __( 'Instant Indexing', 'seo-maestro' ),
+            'description' => __( 'Submit URLs to search engines via the IndexNow protocol when content changes.', 'seo-maestro' ),
+            'fields'      => array(
                 'enabled'                => array(
                     'label'   => __( 'Enable Instant Indexing', 'seo-maestro' ),
                     'type'    => 'boolean',
                     'default' => true,
                 ),
                 'api_key'                => array(
-                    'label'   => 'API key',
+                    'label'   => __( 'IndexNow API key', 'seo-maestro' ),
                     'type'    => 'password',
                     'default' => '',
                 ),
@@ -532,34 +538,109 @@ class Settings {
      */
     private static function get_local_seo_schema() {
         $business_types = array(
-            array( 'value' => 'LocalBusiness', 'label' => 'LocalBusiness' ),
-            array( 'value' => 'Store', 'label' => 'Store' ),
-            array( 'value' => 'Restaurant', 'label' => 'Restaurant' ),
-            array( 'value' => 'AutoRepair', 'label' => 'AutoRepair' ),
-            array( 'value' => 'Dentist', 'label' => 'Dentist' ),
-            array( 'value' => 'Doctor', 'label' => 'Doctor' ),
-            array( 'value' => 'Electrician', 'label' => 'Electrician' ),
-            array( 'value' => 'HairSalon', 'label' => 'HairSalon' ),
-            array( 'value' => 'Hotel', 'label' => 'Hotel' ),
-            array( 'value' => 'Plumber', 'label' => 'Plumber' ),
-            array( 'value' => 'RealEstateAgent', 'label' => 'RealEstateAgent' ),
-            array( 'value' => 'Bakery', 'label' => 'Bakery' ),
-            array( 'value' => 'CafeOrCoffeeShop', 'label' => 'CafeOrCoffeeShop' ),
-            array( 'value' => 'GymOrFitnessCenter', 'label' => 'GymOrFitnessCenter' ),
-            array( 'value' => 'Lawyer', 'label' => 'Lawyer' ),
-            array( 'value' => 'Accounting Firm', 'label' => 'Accounting Firm' ),
-            array( 'value' => 'AutomotiveBusiness', 'label' => 'AutomotiveBusiness' ),
-            array( 'value' => 'HealthAndBeautyBusiness', 'label' => 'HealthAndBeautyBusiness' ),
-            array( 'value' => 'HomeAndConstructionBusiness', 'label' => 'HomeAndConstructionBusiness' ),
-            array( 'value' => 'ProfessionalService', 'label' => 'ProfessionalService' ),
-            array( 'value' => 'ShoppingCenter', 'label' => 'ShoppingCenter' ),
+            array(
+                'value' => 'LocalBusiness',
+                'label' => 'LocalBusiness',
+            ),
+            array(
+                'value' => 'Store',
+                'label' => 'Store',
+            ),
+            array(
+                'value' => 'Restaurant',
+                'label' => 'Restaurant',
+            ),
+            array(
+                'value' => 'AutoRepair',
+                'label' => 'AutoRepair',
+            ),
+            array(
+                'value' => 'Dentist',
+                'label' => 'Dentist',
+            ),
+            array(
+                'value' => 'Doctor',
+                'label' => 'Doctor',
+            ),
+            array(
+                'value' => 'Electrician',
+                'label' => 'Electrician',
+            ),
+            array(
+                'value' => 'HairSalon',
+                'label' => 'HairSalon',
+            ),
+            array(
+                'value' => 'Hotel',
+                'label' => 'Hotel',
+            ),
+            array(
+                'value' => 'Plumber',
+                'label' => 'Plumber',
+            ),
+            array(
+                'value' => 'RealEstateAgent',
+                'label' => 'RealEstateAgent',
+            ),
+            array(
+                'value' => 'Bakery',
+                'label' => 'Bakery',
+            ),
+            array(
+                'value' => 'CafeOrCoffeeShop',
+                'label' => 'CafeOrCoffeeShop',
+            ),
+            array(
+                'value' => 'GymOrFitnessCenter',
+                'label' => 'GymOrFitnessCenter',
+            ),
+            array(
+                'value' => 'Lawyer',
+                'label' => 'Lawyer',
+            ),
+            array(
+                'value' => 'Accounting Firm',
+                'label' => 'Accounting Firm',
+            ),
+            array(
+                'value' => 'AutomotiveBusiness',
+                'label' => 'AutomotiveBusiness',
+            ),
+            array(
+                'value' => 'HealthAndBeautyBusiness',
+                'label' => 'HealthAndBeautyBusiness',
+            ),
+            array(
+                'value' => 'HomeAndConstructionBusiness',
+                'label' => 'HomeAndConstructionBusiness',
+            ),
+            array(
+                'value' => 'ProfessionalService',
+                'label' => 'ProfessionalService',
+            ),
+            array(
+                'value' => 'ShoppingCenter',
+                'label' => 'ShoppingCenter',
+            ),
         );
 
         $price_ranges = array(
-            array( 'value' => '$',    'label' => '$' ),
-            array( 'value' => '$$',   'label' => '$$' ),
-            array( 'value' => '$$$$',  'label' => '$$$$\n' ),
-            array( 'value' => '$$$$',  'label' => '$$$$\n' ),
+            array(
+                'value' => '$',
+                'label' => '$',
+            ),
+            array(
+                'value' => '$$',
+                'label' => '$$',
+            ),
+            array(
+                'value' => '$$$$',
+                'label' => '$$$$\n',
+            ),
+            array(
+                'value' => '$$$$',
+                'label' => '$$$$\n',
+            ),
         );
 
         return array(
@@ -672,7 +753,7 @@ class Settings {
             'label'       => __( 'Rich Snippet', 'seo-maestro' ),
             'description' => __( 'Control schema markup and rich snippet settings.', 'seo-maestro' ),
             'fields'      => array(
-                'default_article_type' => array(
+                'default_article_type'  => array(
                     'label'   => __( 'Default article type', 'seo-maestro' ),
                     'type'    => 'select',
                     'default' => 'Article',
@@ -719,7 +800,7 @@ class Settings {
                     'type'    => 'string',
                     'default' => '%product_name% - %sitename%',
                 ),
-                'product_desc_format'  => array(
+                'product_desc_format'   => array(
                     'label'   => __( 'Product description format', 'seo-maestro' ),
                     'type'    => 'string',
                     'default' => '%product_shortdesc%',
@@ -729,7 +810,7 @@ class Settings {
                     'type'    => 'string',
                     'default' => '%term_title% Products - %sitename%',
                 ),
-                'shop_title_format'    => array(
+                'shop_title_format'     => array(
                     'label'   => __( 'Shop page title', 'seo-maestro' ),
                     'type'    => 'string',
                     'default' => 'Shop - %sitename%',
@@ -739,7 +820,7 @@ class Settings {
                     'type'    => 'boolean',
                     'default' => true,
                 ),
-                'enable_og_product'    => array(
+                'enable_og_product'     => array(
                     'label'   => __( 'Enable Product OG tags', 'seo-maestro' ),
                     'type'    => 'boolean',
                     'default' => true,
@@ -758,7 +839,7 @@ class Settings {
             'label'       => __( '404 Monitor', 'seo-maestro' ),
             'description' => __( 'Configure 404 error logging and redirect settings.', 'seo-maestro' ),
             'fields'      => array(
-                'mode'               => array(
+                'mode'                => array(
                     'label'   => __( 'Log mode', 'seo-maestro' ),
                     'type'    => 'select',
                     'default' => 'simple',
@@ -845,7 +926,7 @@ class Settings {
                 'max_posts_per_type'  => array(
                     'label'   => __( 'Max posts per type', 'seo-maestro' ),
                     'type'    => 'integer',
-                    'default' => 20,
+                    'default' => 100,
                 ),
                 'include_full_txt'    => array(
                     'label'   => __( 'Enable llms-full.txt', 'seo-maestro' ),
@@ -1010,7 +1091,14 @@ class Settings {
 
         $forum_options = array();
         if ( post_type_exists( 'forum' ) ) {
-            foreach ( get_posts( array( 'post_type' => 'forum', 'posts_per_page' => 100, 'orderby' => 'title', 'order' => 'ASC' ) ) as $forum ) {
+            foreach ( get_posts(
+                array(
+                    'post_type'      => 'forum',
+                    'posts_per_page' => 100,
+                    'orderby'        => 'title',
+                    'order'          => 'ASC',
+                )
+            ) as $forum ) {
                 $forum_options[] = array(
                     'value' => (string) $forum->ID,
                     'label' => $forum->post_title,

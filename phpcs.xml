@@ -25,11 +25,17 @@
         <exclude name="WordPress.NamingConventions.ValidFunctionName"/>
     </rule>
 
-    <!-- Custom capabilities (manage_options used by plugin). -->
+    <!-- Custom capabilities used by plugin. -->
     <rule ref="WordPress.WP.Capabilities">
       <properties>
         <property name="custom_capabilities" type="array">
           <element value="manage_options"/>
+          <element value="seo_maestro_dashboard"/>
+          <element value="seo_maestro_optimizer"/>
+          <element value="seo_maestro_site_auditor"/>
+          <element value="seo_maestro_status_tools"/>
+          <element value="seo_maestro_role_manager"/>
+          <element value="seo_maestro_settings"/>
         </property>
       </properties>
     </rule>

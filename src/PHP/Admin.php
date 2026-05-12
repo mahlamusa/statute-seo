@@ -1,6 +1,6 @@
 <?php
 namespace SeoMaestro;
- 
+
 use SeoMaestro\Services\ModuleRegistry;
 
 /**
@@ -25,10 +25,10 @@ class Admin {
             'file'     => 'onboarding.min.js',
         ),
         'seo-maestro-status-tools'     => array(
-            'mount_id'   => 'seo-maestro-status-tools',
-            'handle'     => 'seo-maestro-status-tools',
-            'file'       => 'status-tools.min.js',
-            'css_file'   => 'SiteAuditor.min.css',
+            'mount_id' => 'seo-maestro-status-tools',
+            'handle'   => 'seo-maestro-status-tools',
+            'file'     => 'status-tools.min.js',
+            'css_file' => 'SiteAuditor.min.css',
         ),
         'seo-maestro-role-manager'     => array(
             'mount_id' => 'seo-maestro-role-manager',
@@ -45,7 +45,7 @@ class Admin {
             'handle'   => 'seo-maestro-instant-indexing',
             'file'     => 'instant-indexing.min.js',
         ),
-        'seo-maestro-404-monitor'     => array(
+        'seo-maestro-404-monitor'      => array(
             'mount_id' => 'seo-maestro-404-monitor',
             'handle'   => 'seo-maestro-404-monitor',
             'file'     => 'monitor-404.min.js',
@@ -86,14 +86,16 @@ class Admin {
             array( $this, 'render_app' )
         );
 
-        add_submenu_page(
-            'seo-maestro',
-            __( 'Status & Tools', 'seo-maestro' ),
-            __( 'Status & Tools', 'seo-maestro' ),
-            'manage_options',
-            'seo-maestro-status-tools',
-            array( $this, 'render_app' )
-        );
+        if ( ModuleRegistry::is_enabled( 'seo-analysis' ) ) {
+            add_submenu_page(
+                'seo-maestro',
+                __( 'Status & Tools', 'seo-maestro' ),
+                __( 'Status & Tools', 'seo-maestro' ),
+                'seo_maestro_status_tools',
+                'seo-maestro-status-tools',
+                array( $this, 'render_app' )
+            );
+        }
 
         if ( ModuleRegistry::is_enabled( 'role-manager' ) ) {
             add_submenu_page(
@@ -111,7 +113,7 @@ class Admin {
                 'seo-maestro',
                 __( 'Instant Indexing', 'seo-maestro' ),
                 __( 'Instant Indexing', 'seo-maestro' ),
-                'manage_options',
+                'seo_maestro_settings',
                 'seo-maestro-instant-indexing',
                 array( $this, 'render_app' )
             );
@@ -122,7 +124,7 @@ class Admin {
                 'seo-maestro',
                 __( '404 Monitor', 'seo-maestro' ),
                 __( '404 Monitor', 'seo-maestro' ),
-                'manage_options',
+                'seo_maestro_status_tools',
                 'seo-maestro-404-monitor',
                 array( $this, 'render_app' )
             );

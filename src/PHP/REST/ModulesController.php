@@ -95,6 +95,6 @@ class ModulesController {
      * @return bool
      */
     public function check_permission( WP_REST_Request $_request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
-        return current_user_can( 'manage_options' );
+        return current_user_can( 'seo_maestro_settings' ) || current_user_can( 'manage_options' );
     }
 }

@@ -47,14 +47,6 @@ class ModuleRegistry {
                 'has_settings' => false,
                 'settings_url' => '',
             ),
-            'analytics'        => array(
-                'title'        => __( 'Analytics', 'seo-maestro' ),
-                'description'  => __( 'Connect with Google Search Console and Analytics dashboard.', 'seo-maestro' ),
-                'icon'         => 'line-chart',
-                'is_featured'  => false,
-                'has_settings' => true,
-                'settings_url' => 'admin.php?page=seo-maestro-settings#analytics',
-            ),
             'bbpress'          => array(
                 'title'        => __( 'bbPress', 'seo-maestro' ),
                 'description'  => __( 'Enable bbPress Forum SEO-friendly by adding SEO controls.', 'seo-maestro' ),
@@ -103,14 +95,6 @@ class ModuleRegistry {
                 'has_settings' => true,
                 'settings_url' => 'admin.php?page=seo-maestro-settings#local_seo',
             ),
-            'redirections'     => array(
-                'title'        => __( 'Redirections', 'seo-maestro' ),
-                'description'  => __( 'Create and manage URL redirections for your site.', 'seo-maestro' ),
-                'icon'         => 'swap',
-                'is_featured'  => false,
-                'has_settings' => false,
-                'settings_url' => '',
-            ),
             'rich-snippet'     => array(
                 'title'        => __( 'Rich Snippet', 'seo-maestro' ),
                 'description'  => __( 'Add structured data and schema markup to your content.', 'seo-maestro' ),
@@ -128,12 +112,12 @@ class ModuleRegistry {
                 'settings_url' => 'admin.php?page=seo-maestro-role-manager',
             ),
             'seo-analysis'     => array(
-                'title'        => __( 'SEO Analysis', 'seo-maestro' ),
-                'description'  => __( 'Site-wide SEO analysis and health checks.', 'seo-maestro' ),
+                'title'        => __( 'Site Auditor', 'seo-maestro' ),
+                'description'  => __( 'Site-wide SEO analysis, logs, and scheduled-job status tools.', 'seo-maestro' ),
                 'icon'         => 'search',
                 'is_featured'  => false,
                 'has_settings' => true,
-                'settings_url' => 'admin.php?page=seo-maestro-site-auditor',
+                'settings_url' => 'admin.php?page=seo-maestro-status-tools',
             ),
             'sitemap'          => array(
                 'title'        => __( 'Sitemap', 'seo-maestro' ),

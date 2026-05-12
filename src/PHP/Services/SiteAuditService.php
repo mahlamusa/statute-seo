@@ -6,7 +6,15 @@ use SeoMaestro\Settings;
 use SeoMaestro\Utils\Logger;
 
 /**
- * Site-wide SEO audit: crawl published posts, detect issues, calculate health score.
+ * Site-wide SEO audit.
+ *
+ * Crawls every public post in batches and persists site-wide health to a
+ * single option (`seo_maestro_site_audit_results`).
+ *
+ * Not to be confused with {@see AuditService}, which scores one post at a
+ * time and stores per-post meta.
+ *
+ * @since 1.0.0
  */
 class SiteAuditService {
 

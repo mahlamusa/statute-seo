@@ -46,6 +46,7 @@ use SeoMaestro\Frontend\IndexNowKeyFile;
 use SeoMaestro\REST\InstantIndexingController;
 use SeoMaestro\REST\Monitor404Controller;
 use SeoMaestro\REST\ModulesController;
+use SeoMaestro\REST\RealtimeController;
 use SeoMaestro\Services\IndexNowService;
 use SeoMaestro\Sitemap\SitemapRouter;
 use SeoMaestro\Services\ModuleRegistry;
@@ -118,6 +119,52 @@ class Plugin {
     public function boot(): void {
         $this->initialize_services();
         MetaFields::register();
+        $this->run_module_migrations();
+    }
+
+    /**
+     * Slugs of modules added after release that should be auto-enabled for
+     * existing installs (those with any module already enabled).
+     *
+     * Append new slugs here when you add a module that ships an admin submenu;
+     * the marker option `seo_maestro_module_migrations` records which slugs
+     * have been processed so each migration runs at most once.
+     *
+     * @var array<int, string>
+     */
+    private const MODULE_MIGRATIONS = array( 'seo-analysis' );
+
+    /**
+     * One-shot migrations for modules that were added after release.
+     *
+     * Without this, an existing install that introduces a new module slug
+     * (e.g. `seo-analysis` for the Status & Tools page) would silently lose
+     * access to its admin submenu until the user finds it in the Modules UI.
+     *
+     * @return void
+     */
+    private function run_module_migrations(): void {
+        $migrated = get_option( 'seo_maestro_module_migrations', array() );
+        if ( ! is_array( $migrated ) ) {
+            $migrated = array();
+        }
+
+        $pending = array_diff( self::MODULE_MIGRATIONS, $migrated );
+        if ( empty( $pending ) ) {
+            return;
+        }
+
+        $existing_install = ! empty( ModuleRegistry::get_enabled() );
+
+        foreach ( $pending as $slug ) {
+            if ( $existing_install && ! ModuleRegistry::is_enabled( $slug ) ) {
+                ModuleRegistry::toggle( $slug, true );
+            }
+            $migrated[] = $slug;
+        }
+
+        // Autoload so subsequent requests skip the DB hit when checking the marker.
+        update_option( 'seo_maestro_module_migrations', $migrated, true );
     }
 
     /**
@@ -169,14 +216,20 @@ class Plugin {
         $category_base = new CategoryBase();
         $category_base->register_hooks();
 
-        $image_seo = new ImageSeo();
-        $image_seo->register_hooks();
+        if ( ModuleRegistry::is_enabled( 'image-seo' ) ) {
+            $image_seo = new ImageSeo();
+            $image_seo->register_hooks();
+        }
 
-        $link_counter = new LinkCounter();
-        $link_counter->register_hooks();
+        if ( ModuleRegistry::is_enabled( 'link-counter' ) ) {
+            $link_counter = new LinkCounter();
+            $link_counter->register_hooks();
+        }
 
-        $acf_integration = new AcfIntegration();
-        $acf_integration->register_hooks();
+        if ( ModuleRegistry::is_enabled( 'acf' ) ) {
+            $acf_integration = new AcfIntegration();
+            $acf_integration->register_hooks();
+        }
 
         if ( ModuleRegistry::is_enabled( 'amp' ) ) {
             $amp = new Amp();
@@ -223,12 +276,16 @@ class Plugin {
         $llms_txt_output->register_hooks();
 
         // IndexNow key file (runs on frontend, not just admin).
-        $indexnow_key_file = new IndexNowKeyFile();
-        $indexnow_key_file->register_hooks();
+        if ( ModuleRegistry::is_enabled( 'instant-indexing' ) ) {
+            $indexnow_key_file = new IndexNowKeyFile();
+            $indexnow_key_file->register_hooks();
+        }
 
         // XML Sitemap (runs on frontend, not just admin).
-        $sitemap_router = new SitemapRouter();
-        $sitemap_router->register_hooks();
+        if ( ModuleRegistry::is_enabled( 'sitemap' ) ) {
+            $sitemap_router = new SitemapRouter();
+            $sitemap_router->register_hooks();
+        }
 
         add_action( 'rest_api_init', array( $this, 'register_rest_routes' ) );
         add_action( 'save_post', array( $this, 'on_post_save' ), 20, 2 );
@@ -261,6 +318,7 @@ class Plugin {
             new InstantIndexingController(),
             new Monitor404Controller(),
             new ModulesController(),
+            new RealtimeController(),
         );
         foreach ( $controllers as $controller ) {
             if ( method_exists( $controller, 'register_routes' ) ) {
@@ -308,7 +366,7 @@ class Plugin {
     /**
      * Optionally queue optimization on post save when auto_apply is on.
      *
-     * @param int           $post_id Post ID.
+     * @param int          $post_id Post ID.
      * @param WP_Post|null $post Post object (null if deleted).
      */
     public function on_post_save( $post_id, $post ): void {
@@ -396,8 +454,8 @@ class Plugin {
     /**
      * Handle post status transitions for IndexNow auto-submit.
      *
-     * @param string   $new_status New post status.
-     * @param string   $old_status Old post status.
+     * @param string  $new_status New post status.
+     * @param string  $old_status Old post status.
      * @param WP_Post $post       Post object.
      */
     public function on_post_status_transition( string $new_status, string $old_status, WP_Post $post ): void {

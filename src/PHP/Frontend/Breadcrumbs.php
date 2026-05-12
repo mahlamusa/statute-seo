@@ -84,9 +84,17 @@ class Breadcrumbs {
      *
      * Each item is [ 'name' => string, 'url' => string ].
      *
+     * Memoised per request: callers (`OpenGraphOutput`, `SchemaOutput`, the
+     * shortcode, the public render method) hit this multiple times per page.
+     *
      * @return array<int, array{name: string, url: string}>
      */
     public static function build_items() {
+        static $cache = null;
+        if ( null !== $cache ) {
+            return $cache;
+        }
+
         $items = array();
 
         // Home item.
@@ -106,7 +114,8 @@ class Breadcrumbs {
 
         if ( is_front_page() ) {
             // Only Home on the front page — no trail needed.
-            return $items;
+            $cache = $items;
+        return $cache;
         }
 
         if ( is_singular() ) {
@@ -261,7 +270,8 @@ class Breadcrumbs {
          */
         $items = apply_filters( 'seo_maestro/breadcrumbs/items', $items );
 
-        return $items;
+        $cache = $items;
+        return $cache;
     }
 
     /**

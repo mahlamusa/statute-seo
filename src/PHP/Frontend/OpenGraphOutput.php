@@ -77,10 +77,10 @@ class OpenGraphOutput {
         // BuddyPress.
         if ( function_exists( 'is_buddypress' ) && is_buddypress() ) {
             if ( ( bp_is_user() || bp_displayed_user_id() ) && bp_displayed_user_id() ) {
-                $user_name = bp_get_displayed_user_fullname();
+                $user_name              = bp_get_displayed_user_fullname();
                 $tags['og:type']        = 'profile';
                 $tags['og:title']       = $user_name;
-                $tags['og:description'] = sprintf( __( 'View %s profile on %s.', 'seo-maestro' ), $user_name, $tags['og:site_name'] );
+                $tags['og:description'] = sprintf( __( 'View %1$s profile on %2$s.', 'seo-maestro' ), $user_name, $tags['og:site_name'] );
                 $tags['og:url']         = bp_core_get_user_domain( bp_displayed_user_id() );
                 return $tags;
             } elseif ( ( bp_is_group() || bp_is_group_home() || groups_get_current_group() ) && ! bp_is_groups_directory() ) {
@@ -129,7 +129,7 @@ class OpenGraphOutput {
                     $tags['product:price:currency'] = function_exists( 'get_woocommerce_currency' ) ? get_woocommerce_currency() : 'USD';
                 }
 
-                $stock_status = $product ? $product->get_stock_status() : '';
+                $stock_status                 = $product ? $product->get_stock_status() : '';
                 $tags['product:availability'] = 'instock' === $stock_status ? 'instock' : ( 'outofstock' === $stock_status ? 'oos' : 'pending' );
 
                 $brand = get_post_meta( $post_id, '_seo_maestro_brand', true );
@@ -257,6 +257,13 @@ class OpenGraphOutput {
     }
 
     /**
+     * Per-request memoisation cache for `get_og_image()`.
+     *
+     * @var array<int, array{url:string,width:string,height:string}>
+     */
+    private static $og_image_cache = array();
+
+    /**
      * Get OG image for a singular post with dimensions.
      * Fallback: facebook_image -> featured image -> site icon.
      *
@@ -264,6 +271,11 @@ class OpenGraphOutput {
      * @return array{url: string, width: string, height: string}
      */
     private function get_og_image( $post_id ) {
+        $post_id = (int) $post_id;
+        if ( isset( self::$og_image_cache[ $post_id ] ) ) {
+            return self::$og_image_cache[ $post_id ];
+        }
+
         $result = array(
             'url'    => '',
             'width'  => '',
@@ -279,6 +291,7 @@ class OpenGraphOutput {
             if ( $fb_image_id ) {
                 $this->set_image_dimensions( $result, (int) $fb_image_id );
             }
+            self::$og_image_cache[ $post_id ] = $result;
             return $result;
         }
 
@@ -289,6 +302,7 @@ class OpenGraphOutput {
             if ( $image_url ) {
                 $result['url'] = $image_url;
                 $this->set_image_dimensions( $result, (int) $thumbnail_id );
+                self::$og_image_cache[ $post_id ] = $result;
                 return $result;
             }
         }
@@ -297,7 +311,8 @@ class OpenGraphOutput {
         if ( WebStories::is_web_story_post( $post_id ) ) {
             $image_url = WebStories::get_poster_url( $post_id );
             if ( $image_url ) {
-                $result['url'] = $image_url;
+                $result['url']                    = $image_url;
+                self::$og_image_cache[ $post_id ] = $result;
                 return $result;
             }
         }
@@ -309,10 +324,12 @@ class OpenGraphOutput {
             if ( $icon_url ) {
                 $result['url'] = $icon_url;
                 $this->set_image_dimensions( $result, (int) $site_icon_id );
+                self::$og_image_cache[ $post_id ] = $result;
                 return $result;
             }
         }
 
+        self::$og_image_cache[ $post_id ] = $result;
         return $result;
     }
 

@@ -2,7 +2,6 @@
 namespace SeoMaestro\Frontend;
 
 use SeoMaestro\Services\LinkExtractor;
-use SeoMaestro\Services\ModuleRegistry;
 use SeoMaestro\Settings;
 use WP_Post;
 
@@ -19,29 +18,14 @@ class LinkCounter {
      * Register hooks.
      */
     public function register_hooks(): void {
-        add_action( 'wp', array( $this, 'maybe_add_hooks' ) );
-        // Also hook into admin_init so we can count links when saving from the classic/block editor.
-        add_action( 'admin_init', array( $this, 'maybe_add_hooks' ) );
-        // Also needed for REST API updates (Gutenberg).
-        add_action( 'rest_api_init', array( $this, 'maybe_add_hooks' ) );
-    }
-
-    /**
-     * Add post save/delete actions when the module is enabled.
-     */
-    public function maybe_add_hooks(): void {
-        if ( ModuleRegistry::is_enabled( 'link-counter' ) ) {
-            if ( ! has_action( 'save_post', array( $this, 'on_save_post' ) ) ) {
-                add_action( 'save_post', array( $this, 'on_save_post' ), 20, 2 );
-                add_action( 'delete_post', array( $this, 'on_delete_post' ) );
-            }
-        }
+        add_action( 'save_post', array( $this, 'on_save_post' ), 20, 2 );
+        add_action( 'delete_post', array( $this, 'on_delete_post' ) );
     }
 
     /**
      * Extract and store link counts when a post is saved.
      *
-     * @param int      $post_id Post ID.
+     * @param int     $post_id Post ID.
      * @param WP_Post $post    Post object.
      */
     public function on_save_post( int $post_id, WP_Post $post ): void {
@@ -74,7 +58,7 @@ class LinkCounter {
     /**
      * Get post content, preferring unsaved editor content when user can edit.
      *
-     * @param int      $post_id Post ID.
+     * @param int     $post_id Post ID.
      * @param WP_Post $post    Post object.
      * @return string Post content.
      */

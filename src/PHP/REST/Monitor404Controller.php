@@ -24,30 +24,30 @@ class Monitor404Controller {
                 'callback'            => array( $this, 'get_logs' ),
                 'permission_callback' => array( $this, 'check_permission' ),
                 'args'                => array(
-                    'status'    => array(
+                    'status'   => array(
                         'type'              => 'string',
                         'default'           => '',
                         'sanitize_callback' => 'sanitize_key',
                     ),
-                    'search'    => array(
+                    'search'   => array(
                         'type'              => 'string',
                         'default'           => '',
                         'sanitize_callback' => 'sanitize_text_field',
                     ),
-                    'page'      => array(
+                    'page'     => array(
                         'type'    => 'integer',
                         'default' => 1,
                     ),
-                    'per_page'  => array(
+                    'per_page' => array(
                         'type'    => 'integer',
                         'default' => 20,
                     ),
-                    'orderby'   => array(
+                    'orderby'  => array(
                         'type'              => 'string',
                         'default'           => 'hits',
                         'sanitize_callback' => 'sanitize_key',
                     ),
-                    'order'     => array(
+                    'order'    => array(
                         'type'              => 'string',
                         'default'           => 'desc',
                         'sanitize_callback' => 'sanitize_key',
@@ -64,18 +64,18 @@ class Monitor404Controller {
                 'callback'            => array( $this, 'create_redirect' ),
                 'permission_callback' => array( $this, 'check_permission' ),
                 'args'                => array(
-                    'id'           => array(
+                    'id'            => array(
                         'type'     => 'integer',
                         'required' => true,
                     ),
-                    'redirect_to'  => array(
+                    'redirect_to'   => array(
                         'type'              => 'string',
                         'required'          => true,
                         'sanitize_callback' => 'esc_url_raw',
                     ),
                     'redirect_type' => array(
-                        'type'     => 'integer',
-                        'default'  => 301,
+                        'type'    => 'integer',
+                        'default' => 301,
                     ),
                 ),
             )
@@ -121,17 +121,17 @@ class Monitor404Controller {
                 'callback'            => array( $this, 'bulk_action' ),
                 'permission_callback' => array( $this, 'check_permission' ),
                 'args'                => array(
-                    'action' => array(
+                    'action'        => array(
                         'type'              => 'string',
                         'required'          => true,
                         'sanitize_callback' => 'sanitize_key',
                     ),
-                    'ids'    => array(
+                    'ids'           => array(
                         'type'     => 'array',
                         'required' => true,
                         'items'    => array( 'type' => 'integer' ),
                     ),
-                    'redirect_to'  => array(
+                    'redirect_to'   => array(
                         'type'              => 'string',
                         'sanitize_callback' => 'esc_url_raw',
                     ),
@@ -181,7 +181,7 @@ class Monitor404Controller {
         $orderby  = in_array( $request->get_param( 'orderby' ), array( 'uri', 'hits', 'status', 'created_at', 'updated_at' ), true ) ? $request->get_param( 'orderby' ) : 'hits';
         $order    = 'asc' === strtolower( $request->get_param( 'order' ) ) ? 'ASC' : 'DESC';
 
-        $where = '1=1';
+        $where  = '1=1';
         $values = array();
 
         if ( $status && in_array( $status, array( 'active', 'redirected', 'ignored' ), true ) ) {
@@ -190,8 +190,8 @@ class Monitor404Controller {
         }
 
         if ( $search ) {
-            $like    = '%' . $wpdb->esc_like( $search ) . '%';
-            $where  .= ' AND uri LIKE %s';
+            $like     = '%' . $wpdb->esc_like( $search ) . '%';
+            $where   .= ' AND uri LIKE %s';
             $values[] = $like;
         }
 
@@ -214,10 +214,10 @@ class Monitor404Controller {
 
         return new WP_REST_Response(
             array(
-                'logs'      => $logs ? $logs : array(),
-                'total'     => $total,
-                'page'      => $page,
-                'per_page'  => $per_page,
+                'logs'        => $logs ? $logs : array(),
+                'total'       => $total,
+                'page'        => $page,
+                'per_page'    => $per_page,
                 'total_pages' => (int) ceil( $total / $per_page ),
             ),
             200
@@ -346,10 +346,10 @@ class Monitor404Controller {
     public function bulk_action( WP_REST_Request $request ): WP_REST_Response {
         global $wpdb;
 
-        $table        = Database::get_404_logs_table();
-        $action       = $request->get_param( 'action' );
-        $ids          = array_map( 'intval', (array) $request->get_param( 'ids' ) );
-        $redirect_to  = $request->get_param( 'redirect_to' );
+        $table         = Database::get_404_logs_table();
+        $action        = $request->get_param( 'action' );
+        $ids           = array_map( 'intval', (array) $request->get_param( 'ids' ) );
+        $redirect_to   = $request->get_param( 'redirect_to' );
         $redirect_type = (int) $request->get_param( 'redirect_type' );
         if ( ! in_array( $redirect_type, array( 301, 302 ), true ) ) {
             $redirect_type = 301;
@@ -488,6 +488,6 @@ class Monitor404Controller {
      * @return bool
      */
     public function check_permission(): bool {
-        return current_user_can( 'manage_options' );
+        return current_user_can( 'seo_maestro_status_tools' ) || current_user_can( 'manage_options' );
     }
 }

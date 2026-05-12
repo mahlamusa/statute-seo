@@ -207,6 +207,6 @@ class InstantIndexingController {
      * @return bool
      */
     public function check_permission(): bool {
-        return current_user_can( 'manage_options' );
+        return current_user_can( 'seo_maestro_settings' ) || current_user_can( 'manage_options' );
     }
 }

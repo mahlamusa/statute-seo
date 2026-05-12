@@ -71,18 +71,36 @@ class WooCommerce {
     }
 
     /**
+     * Per-request memoisation cache for `get_product()`.
+     *
+     * `wc_get_product` hydrates a full product object (with all meta) and is
+     * called multiple times per page from MetaOutput, OpenGraphOutput,
+     * SchemaOutput, etc.
+     *
+     * @var array<int, \WC_Product|null>
+     */
+    private static $product_cache = array();
+
+    /**
      * Get a WooCommerce product object by post ID.
      *
      * @param int $post_id Post ID.
      * @return \WC_Product|null
      */
     public static function get_product( $post_id ) {
+        $post_id = (int) $post_id;
+        if ( array_key_exists( $post_id, self::$product_cache ) ) {
+            return self::$product_cache[ $post_id ];
+        }
+
         if ( ! class_exists( 'WooCommerce' ) || ! function_exists( 'wc_get_product' ) ) {
+            self::$product_cache[ $post_id ] = null;
             return null;
         }
 
-        $product = wc_get_product( $post_id );
-        return $product ? $product : null;
+        $product                         = wc_get_product( $post_id );
+        self::$product_cache[ $post_id ] = $product ? $product : null;
+        return self::$product_cache[ $post_id ];
     }
 
     /**
@@ -162,11 +180,11 @@ class WooCommerce {
         if ( is_string( $seo_description ) && '' !== $seo_description ) {
             $schema['description'] = $seo_description;
         } else {
-            $short_desc = $product->get_short_description();
+            $short_desc            = $product->get_short_description();
             $schema['description'] = ! empty( $short_desc ) ? $short_desc : wp_strip_all_tags( $post->post_excerpt );
         }
 
-        $image_ids = $product->get_gallery_image_ids();
+        $image_ids   = $product->get_gallery_image_ids();
         $featured_id = $product->get_image_id();
         if ( $featured_id ) {
             array_unshift( $image_ids, $featured_id );
@@ -210,7 +228,7 @@ class WooCommerce {
 
         $schema['offers'] = $this->build_offers_schema( $product, $permalink );
 
-        $review_count = $product->get_review_count();
+        $review_count   = $product->get_review_count();
         $average_rating = $product->get_average_rating();
         if ( $review_count > 0 && $average_rating > 0 ) {
             $schema['aggregateRating'] = array(
@@ -239,13 +257,13 @@ class WooCommerce {
         $price    = (float) $product->get_price();
         $currency = function_exists( 'get_woocommerce_currency' ) ? get_woocommerce_currency() : 'USD';
 
-        $stock_status = $product->get_stock_status();
+        $stock_status     = $product->get_stock_status();
         $availability_map = array(
             'instock'     => 'https://schema.org/InStock',
             'outofstock'  => 'https://schema.org/OutOfStock',
             'onbackorder' => 'https://schema.org/PreOrder',
         );
-        $availability = isset( $availability_map[ $stock_status ] ) ? $availability_map[ $stock_status ] : 'https://schema.org/InStock';
+        $availability     = isset( $availability_map[ $stock_status ] ) ? $availability_map[ $stock_status ] : 'https://schema.org/InStock';
 
         if ( $product->is_type( 'variable' ) ) {
             $prices = $product->get_variation_prices( false );
@@ -281,12 +299,12 @@ class WooCommerce {
         $reviews = array();
 
         $args = array(
-            'post_id'    => $post_id,
-            'status'     => 'approve',
-            'type'       => 'review',
-            'number'     => $limit,
-            'meta_key'   => 'rating',
-            'meta_value' => 0,
+            'post_id'      => $post_id,
+            'status'       => 'approve',
+            'type'         => 'review',
+            'number'       => $limit,
+            'meta_key'     => 'rating',
+            'meta_value'   => 0,
             'meta_compare' => '>',
         );
 
@@ -294,7 +312,7 @@ class WooCommerce {
         $comments = get_comments( $args );
 
         foreach ( $comments as $comment ) {
-            $rating = get_comment_meta( $comment->comment_ID, 'rating', true );
+            $rating    = get_comment_meta( $comment->comment_ID, 'rating', true );
             $reviews[] = array(
                 '@type'         => 'Review',
                 'reviewRating'  => array(
@@ -344,7 +362,7 @@ class WooCommerce {
                 ),
             );
 
-            $position++;
+            ++$position;
 
             if ( $position > 10 ) {
                 break;

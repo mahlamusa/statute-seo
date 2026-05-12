@@ -4,8 +4,16 @@ namespace SeoMaestro\Services;
 use WP_Post;
 
 /**
- * SEO audit with criteria: Basic SEO, Additional, Title Readability, Content Readability.
- * Each criterion returns status: pass, warning, or fail.
+ * Per-post SEO audit.
+ *
+ * Scores a single post against four criteria (Basic SEO, Additional, Title
+ * Readability, Content Readability) and persists the result in the post's
+ * `_seo_maestro_audit_data` meta.
+ *
+ * Not to be confused with {@see SiteAuditService}, which crawls every public
+ * post in batches and persists site-wide health to a single option.
+ *
+ * @since 1.0.0
  */
 class AuditService {
 
@@ -164,9 +172,9 @@ class AuditService {
      * Additional criteria.
      *
      * @param WP_Post $post         Post object.
-     * @param string   $content_text Plain text content.
-     * @param string   $focus       Primary focus keyword.
-     * @param int      $url_length  Slug length.
+     * @param string  $content_text Plain text content.
+     * @param string  $focus       Primary focus keyword.
+     * @param int     $url_length  Slug length.
      * @return array<int, array>
      */
     private function run_additional( $post, $content_text, $focus, $url_length ) {

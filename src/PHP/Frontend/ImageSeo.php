@@ -1,7 +1,6 @@
 <?php
 namespace SeoMaestro\Frontend;
 
-use SeoMaestro\Services\ModuleRegistry;
 use SeoMaestro\Settings;
 
 /**
@@ -43,22 +42,6 @@ class ImageSeo {
      * Register WordPress hooks.
      */
     public function register_hooks(): void {
-        add_action( 'wp', array( $this, 'maybe_add_filters' ) );
-    }
-
-    /**
-     * Add content filters when the module is enabled.
-     */
-    public function maybe_add_filters(): void {
-        if ( ModuleRegistry::is_enabled( 'image-seo' ) ) {
-            $this->add_filters();
-        }
-    }
-
-    /**
-     * Register all content filters.
-     */
-    private function add_filters(): void {
         // Priority 11 runs after WordPress's autoembed (priority 10).
         add_filter( 'the_content', array( $this, 'filter_content' ), 11 );
         add_filter( 'post_thumbnail_html', array( $this, 'filter_thumbnail' ), 11, 2 );

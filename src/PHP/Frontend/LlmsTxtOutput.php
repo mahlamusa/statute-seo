@@ -47,10 +47,40 @@ class LlmsTxtOutput {
         add_action( 'template_redirect', array( $this, 'handle_request' ) );
         add_filter( 'robots_txt', array( $this, 'add_llms_txt_to_robots' ), 11, 2 );
 
-        // Cache invalidation.
-        add_action( 'save_post', array( $this, 'invalidate_cache' ) );
+        // Cache invalidation: edits to a published post in an included post type
+        // bust the cache (so title/description changes show up promptly). Other
+        // saves (drafts, excluded post types) are ignored — the 12-hour TTL
+        // handles drift.
+        add_action( 'save_post', array( $this, 'maybe_invalidate_on_save' ), 10, 2 );
         add_action( 'delete_post', array( $this, 'invalidate_cache' ) );
-        add_action( 'transition_post_status', array( $this, 'invalidate_cache' ) );
+    }
+
+    /**
+     * Invalidate the cache only when a relevant published post is saved.
+     *
+     * Skips revisions, autosaves, drafts, and post types not selected in the
+     * `llms_txt.post_types` setting.
+     *
+     * @param int  $post_id The post ID.
+     * @param mixed $post   The WP_Post object.
+     *
+     * @return void
+     */
+    public function maybe_invalidate_on_save( $post_id, $post ): void {
+        if ( ! $post instanceof WP_Post ) {
+            return;
+        }
+        if ( 'publish' !== $post->post_status ) {
+            return;
+        }
+        if ( wp_is_post_revision( $post_id ) || wp_is_post_autosave( $post_id ) ) {
+            return;
+        }
+        $post_types = Settings::get( 'llms_txt', 'post_types', array( 'post', 'page' ) );
+        if ( ! is_array( $post_types ) || ! in_array( $post->post_type, $post_types, true ) ) {
+            return;
+        }
+        $this->invalidate_cache();
     }
 
     /**
@@ -156,7 +186,7 @@ class LlmsTxtOutput {
      */
     private function get_sections( bool $full ): array {
         $post_types         = Settings::get( 'llms_txt', 'post_types', array( 'post', 'page' ) );
-        $max_posts_per_type = (int) Settings::get( 'llms_txt', 'max_posts_per_type', 20 );
+        $max_posts_per_type = (int) Settings::get( 'llms_txt', 'max_posts_per_type', 100 );
         $excluded_posts     = $this->get_excluded_post_ids();
 
         if ( ! is_array( $post_types ) ) {
@@ -260,7 +290,7 @@ class LlmsTxtOutput {
      * Format a single post entry as a markdown link with optional full content.
      *
      * @param WP_Post $post The post object.
-     * @param bool     $full Whether to include full content.
+     * @param bool    $full Whether to include full content.
      * @return string Formatted entry.
      */
     private function format_entry( WP_Post $post, bool $full ): string {

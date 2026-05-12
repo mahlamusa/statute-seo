@@ -77,6 +77,11 @@ class OpenAIService {
             throw new Exception( 'Post not found' );
         }
 
+        // Bail before building the (large) prompt if there is no API key to call with.
+        if ( ! $this->api_key ) {
+            throw new Exception( 'OpenAI API key not configured' );
+        }
+
         $current_meta = $this->get_current_seo_meta( $post_id );
         $prompt       = $this->build_optimization_prompt( $post, $current_meta, $audit_data );
         $response     = $this->call_chat( $prompt );
@@ -99,11 +104,11 @@ class OpenAIService {
     private function build_optimization_prompt( $post, $current_meta, $audit_data ) {
         $geo = get_post_meta( $post->ID, '_seo_maestro_geo_target', true );
 
-        $prompt  = "You are an expert SEO specialist. Analyze this WordPress post and provide optimized metadata.\n\n";
-        $prompt .= 'POST TITLE: ' . $post->post_title . "\n";
+        $prompt      = "You are an expert SEO specialist. Analyze this WordPress post and provide optimized metadata.\n\n";
+        $prompt     .= 'POST TITLE: ' . $post->post_title . "\n";
         $raw_content = apply_filters( 'seo_maestro_post_content', $post->post_content, $post->ID );
-        $prompt .= 'POST CONTENT: ' . wp_strip_all_tags( $raw_content ) . "\n";
-        $prompt .= 'POST EXCERPT: ' . $post->post_excerpt . "\n";
+        $prompt     .= 'POST CONTENT: ' . wp_strip_all_tags( $raw_content ) . "\n";
+        $prompt     .= 'POST EXCERPT: ' . $post->post_excerpt . "\n";
         if ( $geo ) {
             $prompt .= 'GEOGRAPHIC TARGET: ' . $geo . "\n";
         }
@@ -122,6 +127,7 @@ class OpenAIService {
      *
      * @param string $prompt User prompt.
      * @return string|false Response content or false on failure.
+     * @throws Exception When the per-user rate limit has been exceeded.
      */
     private function call_chat( $prompt ) {
         if ( ! $this->api_key ) {

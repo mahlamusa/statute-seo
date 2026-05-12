@@ -2,7 +2,6 @@
 namespace SeoMaestro\Frontend;
 
 use SeoMaestro\Services\AcfExtractor;
-use SeoMaestro\Services\ModuleRegistry;
 
 /**
  * ACF Integration module: appends ACF field text to post content for SEO analysis.
@@ -13,10 +12,10 @@ use SeoMaestro\Services\ModuleRegistry;
 class AcfIntegration {
 
     /**
-     * Register hooks — only when module is enabled and ACF is active.
+     * Register hooks — only when ACF is active. (Module-level gate is applied at the orchestrator.)
      */
     public function register_hooks(): void {
-        if ( ModuleRegistry::is_enabled( 'acf' ) && $this->is_acf_active() ) {
+        if ( $this->is_acf_active() ) {
             add_filter( 'seo_maestro_post_content', array( $this, 'filter_content' ), 10, 2 );
         }
     }

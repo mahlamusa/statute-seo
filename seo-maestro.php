@@ -31,13 +31,18 @@ use SeoMaestro\Activate;
 
 add_action( 'plugins_loaded', 'seo_maestro_init', 10 );
 
+/**
+ * Bootstrap the plugin once WordPress finishes loading plugins.
+ *
+ * @return void
+ */
 function seo_maestro_init() {
-	if ( ! class_exists( Plugin::class ) ) {
-		return;
-	}
-	$plugin = Plugin::get_instance();
-	$plugin->boot();
-	$plugin->register_hooks();
+    if ( ! class_exists( Plugin::class ) ) {
+        return;
+    }
+    $plugin = Plugin::get_instance();
+    $plugin->boot();
+    $plugin->register_hooks();
 }
 
 /**
@@ -47,23 +52,42 @@ function seo_maestro_init() {
  * @return string Breadcrumb HTML.
  */
 function seo_maestro_breadcrumbs( $echo = true ) {
-	if ( ! class_exists( 'SeoMaestro\Frontend\Breadcrumbs' ) ) {
-		return '';
-	}
-	$breadcrumbs = new \SeoMaestro\Frontend\Breadcrumbs();
-	return $breadcrumbs->render( $echo );
+    if ( ! class_exists( 'SeoMaestro\Frontend\Breadcrumbs' ) ) {
+        return '';
+    }
+    $breadcrumbs = new \SeoMaestro\Frontend\Breadcrumbs();
+    return $breadcrumbs->render( $echo );
 }
 
 register_activation_hook( __FILE__, 'seo_maestro_activate' );
 register_deactivation_hook( __FILE__, 'seo_maestro_deactivate' );
 
+/**
+ * Run plugin activation tasks (option seeding, custom table creation, etc.).
+ *
+ * @return void
+ */
 function seo_maestro_activate() {
-	if ( class_exists( Activate::class ) ) {
-		Activate::run();
-	}
+    if ( class_exists( Activate::class ) ) {
+        Activate::run();
+    }
 }
 
+/**
+ * Tear down plugin on deactivation.
+ *
+ * Cancels pending migration jobs so a later reactivate doesn't replay a partial migration.
+ * Audit / optimisation / IndexNow / site-audit queues are intentionally preserved so they
+ * resume if the user toggles the plugin off and back on.
+ *
+ * @return void
+ */
 function seo_maestro_deactivate() {
-	wp_clear_scheduled_hook( 'seo_maestro_hourly_maintenance' );
-	flush_rewrite_rules();
+    wp_clear_scheduled_hook( 'seo_maestro_hourly_maintenance' );
+
+    if ( function_exists( 'as_unschedule_all_actions' ) ) {
+        as_unschedule_all_actions( 'seo_maestro_migrate_plugin' );
+    }
+
+    flush_rewrite_rules();
 }

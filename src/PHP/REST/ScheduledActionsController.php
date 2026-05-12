@@ -1,6 +1,6 @@
 <?php
 namespace SeoMaestro\REST;
- 
+
 use ActionScheduler_Store;
 use Exception;
 use Throwable;
@@ -175,6 +175,6 @@ class ScheduledActionsController {
      * @return bool
      */
     public function check_permission( WP_REST_Request $_request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found
-        return current_user_can( 'manage_options' );
+        return current_user_can( 'seo_maestro_status_tools' ) || current_user_can( 'manage_options' );
     }
 }
