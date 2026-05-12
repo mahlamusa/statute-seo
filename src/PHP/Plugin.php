@@ -231,10 +231,11 @@ class Plugin {
             $acf_integration->register_hooks();
         }
 
-        if ( ModuleRegistry::is_enabled( 'amp' ) ) {
-            $amp = new Amp();
-            $amp->register_hooks();
-        }
+        // Despite the name, Amp is also responsible for firing the central
+        // `seo_maestro_head` action on every `wp_head` — gating it would
+        // silence all SEO output, not just AMP-specific tags.
+        $amp = new Amp();
+        $amp->register_hooks();
 
         if ( ModuleRegistry::is_enabled( 'bbpress' ) ) {
             $bbpress = new BbPress();

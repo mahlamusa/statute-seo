@@ -38,6 +38,14 @@
             <template #icon><AuditOutlined /></template>
             <span>Site Auditor</span>
           </a-menu-item>
+          <a-menu-item v-if="modules.instantIndexing" key="instant-indexing">
+            <template #icon><ThunderboltOutlined /></template>
+            <span>Instant Indexing</span>
+          </a-menu-item>
+          <a-menu-item v-if="modules.monitor404" key="404-monitor">
+            <template #icon><WarningOutlined /></template>
+            <span>404 Monitor</span>
+          </a-menu-item>
           <a-menu-item key="migrations">
             <template #icon><SwapOutlined /></template>
             <span>Migrations</span>
@@ -57,6 +65,8 @@
       <div class="tabs-mobile">
         <a-tabs v-model:activeKey="activeTab" type="card" size="small">
           <a-tab-pane key="site-auditor" tab="Site Auditor" />
+          <a-tab-pane v-if="modules.instantIndexing" key="instant-indexing" tab="Instant Indexing" />
+          <a-tab-pane v-if="modules.monitor404" key="404-monitor" tab="404 Monitor" />
           <a-tab-pane key="migrations" tab="Migrations" />
           <a-tab-pane key="logs" tab="Logs" />
           <a-tab-pane key="scheduled" tab="Scheduled Actions" />
@@ -71,6 +81,8 @@
           @audit-progress="onAuditProgress"
           @audit-finished="onAuditFinished"
         />
+        <InstantIndexing v-else-if="activeTab === 'instant-indexing'" />
+        <Monitor404 v-else-if="activeTab === '404-monitor'" />
         <Migrations v-else-if="activeTab === 'migrations'" />
         <Logs v-else-if="activeTab === 'logs'" />
         <ScheduledActions v-else-if="activeTab === 'scheduled'" />
@@ -81,13 +93,18 @@
 
 <script setup>
 import { ref, computed } from 'vue'
-import { AuditOutlined, SwapOutlined, FileTextOutlined, ClockCircleOutlined } from '@ant-design/icons-vue'
+import { AuditOutlined, SwapOutlined, FileTextOutlined, ClockCircleOutlined, ThunderboltOutlined, WarningOutlined } from '@ant-design/icons-vue'
 import api from '@/js/api'
 import { message } from 'ant-design-vue'
 import SiteAuditor from './SiteAuditor.vue'
+import InstantIndexing from './InstantIndexing.vue'
+import Monitor404 from './Monitor404.vue'
 import Migrations from './Migrations.vue'
 import Logs from './Logs.vue'
 import ScheduledActions from './ScheduledActions.vue'
+
+const config = window.seoMaestroConfig || {}
+const modules = config.modules || { instantIndexing: false, monitor404: false }
 
 const activeTab = ref('site-auditor')
 const selectedKeys = computed({
@@ -157,7 +174,7 @@ async function cancelAudit() {
   display: block;
 }
 .tabs-mobile {
-  display: none;
+  display: none !important;
 }
 
 /* Mobile: hide sidebar, show tabs */

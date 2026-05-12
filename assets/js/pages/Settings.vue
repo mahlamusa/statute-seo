@@ -15,21 +15,38 @@
       <div class="seo-settings-layout">
         <!-- Sidebar (desktop) -->
         <aside class="seo-settings-sidebar settings-sidebar-desktop">
-          <a-menu
-            v-model:selectedKeys="selectedKeys"
-            mode="inline"
-            class="seo-menu-no-border"
-            @click="onMenuClick"
+          <a-collapse
+            v-model:activeKey="openPanels"
+            :accordion="true"
+            :bordered="false"
+            class="seo-sidebar-collapse"
           >
-            <template v-for="(section, groupId) in schema" :key="groupId">
-              <a-menu-item>
-                <template #icon>
-                  <component :is="iconForGroup(groupId)" />
-                </template>
-                <span>{{ section.label }}</span>
-              </a-menu-item>
-            </template>
-          </a-menu>
+            <a-collapse-panel
+              v-for="group in GROUPS"
+              :key="group.key"
+              class="seo-sidebar-group"
+            >
+              <template #header>
+                <span class="seo-sidebar-group-title">{{ group.label }}</span>
+                <a-badge
+                  :count="group.sections.filter(s => schema[s]).length"
+                  :number-style="{ backgroundColor: 'var(--seo-gray-200)', color: 'var(--seo-gray-600)', boxShadow: 'none', fontSize: '11px' }"
+                  class="seo-sidebar-group-badge"
+                />
+              </template>
+              <ul class="seo-sidebar-section-list">
+                <li
+                  v-for="sectionId in group.sections.filter(s => schema[s])"
+                  :key="sectionId"
+                  class="seo-sidebar-section-item"
+                  :class="{ 'seo-sidebar-section-item--active': activeGroup === sectionId }"
+                  @click="selectSection(sectionId)"
+                >
+                  {{ schema[sectionId]?.label }}
+                </li>
+              </ul>
+            </a-collapse-panel>
+          </a-collapse>
         </aside>
 
         <!-- Tabs (mobile) -->
@@ -155,19 +172,34 @@
 
 <script setup>
 import { ref, reactive, onMounted, computed, watch } from 'vue'
-import {
-  SettingOutlined,
-  ApiOutlined,
-  AuditOutlined,
-  ThunderboltOutlined,
-  LinkOutlined,
-  ShoppingOutlined,
-  WarningOutlined,
-  SwapRightOutlined,
-} from '@ant-design/icons-vue'
 import ModuleCards from '@/js/components/ModuleCards.vue'
 import api from '@/js/api'
 import { message } from 'ant-design-vue'
+
+const GROUPS = [
+  {
+    key: 'core',
+    label: 'Core',
+    sections: ['general', 'api', 'modules', 'optimization', 'titles'],
+  },
+  {
+    key: 'output',
+    label: 'Output',
+    sections: ['sitemap', 'llms_txt', 'image_seo', 'rich_snippet', 'local_seo'],
+  },
+  {
+    key: 'integrations',
+    label: 'Integrations',
+    sections: ['woocommerce', 'web_stories', 'acf', 'bbpress', 'buddypress', '404_monitor', 'instant_indexing'],
+  },
+]
+
+const SECTION_TO_GROUP = {}
+GROUPS.forEach((group) => {
+  group.sections.forEach((sectionId) => {
+    SECTION_TO_GROUP[sectionId] = group.key
+  })
+})
 
 const schema = ref({})
 const values = reactive({})
@@ -178,17 +210,7 @@ const selectedKeys = ref([])
 const mobileActiveKey = ref('')
 const fieldErrors = reactive({})
 const saveSuccess = ref(false)
-
-const iconMap = {
-  api: ApiOutlined,
-  audit: AuditOutlined,
-  optimization: ThunderboltOutlined,
-  general: SettingOutlined,
-  links: LinkOutlined,
-  woocommerce: ShoppingOutlined,
-  '404_monitor': WarningOutlined,
-  redirections: SwapRightOutlined,
-}
+const openPanels = ref('core')
 
 const activeGroup = computed(() => selectedKeys.value[0] || null)
 
@@ -196,12 +218,8 @@ const isDirty = computed(() => {
   return JSON.stringify(values) !== JSON.stringify(originalValues.value)
 })
 
-function iconForGroup(groupId) {
-  return iconMap[groupId] || SettingOutlined
-}
-
-function onMenuClick({ key }) {
-  selectedKeys.value = [key]
+function selectSection(sectionId) {
+  selectedKeys.value = [sectionId]
 }
 
 function onTabChange(key) {
@@ -209,7 +227,12 @@ function onTabChange(key) {
 }
 
 watch(selectedKeys, (keys) => {
-  if (keys[0]) mobileActiveKey.value = keys[0]
+  const key = keys[0]
+  if (key) {
+    mobileActiveKey.value = key
+    const groupKey = SECTION_TO_GROUP[key]
+    if (groupKey) openPanels.value = groupKey
+  }
 })
 
 function onFieldChange(groupId, fieldKey, field) {
@@ -348,17 +371,66 @@ async function save() {
   }
 }
 
-/* Settings sidebar overrides */
-.seo-settings-sidebar :deep(.ant-menu-inline) {
+/* Accordion sidebar */
+.seo-sidebar-collapse {
+  background: transparent;
+}
+
+.seo-sidebar-collapse :deep(.ant-collapse-item) {
   border: none;
+  border-bottom: 1px solid var(--seo-gray-100);
 }
 
-.seo-settings-sidebar :deep(.ant-menu-item) {
-  margin: var(--seo-space-1) 0;
+.seo-sidebar-collapse :deep(.ant-collapse-item:last-child) {
+  border-bottom: none;
+}
+
+.seo-sidebar-collapse :deep(.ant-collapse-header) {
+  padding: var(--seo-space-2) var(--seo-space-3);
+  display: flex;
+  align-items: center;
+  gap: var(--seo-space-2);
+  font-weight: var(--seo-font-weight-medium);
+  color: var(--seo-gray-700);
+}
+
+.seo-sidebar-collapse :deep(.ant-collapse-content-box) {
+  padding: 0;
+}
+
+.seo-sidebar-group-title {
+  flex: 1;
+}
+
+.seo-sidebar-group-badge {
+  margin-left: auto;
+  margin-right: var(--seo-space-5);
+}
+
+.seo-sidebar-section-list {
+  list-style: none;
+  margin: 0;
+  padding: var(--seo-space-1) 0;
+}
+
+.seo-sidebar-section-item {
+  padding: var(--seo-space-2) var(--seo-space-5);
+  cursor: pointer;
   border-radius: var(--seo-radius-md);
+  margin: 1px var(--seo-space-2);
+  font-size: var(--seo-font-size-base);
+  color: var(--seo-gray-700);
+  transition: background-color 0.15s ease, color 0.15s ease;
 }
 
-.seo-settings-sidebar :deep(.ant-menu-item-selected) {
+.seo-sidebar-section-item:hover {
+  background: var(--seo-gray-50);
+  color: var(--seo-gray-900);
+}
+
+.seo-sidebar-section-item--active {
+  background: var(--seo-primary-light, #e6f4ff);
+  color: var(--seo-primary, #1677ff);
   font-weight: var(--seo-font-weight-medium);
 }
 

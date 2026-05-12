@@ -1,33 +1,11 @@
 <template>
   <div class="monitor-404-page">
-    <div class="seo-settings-layout">
-      <!-- Left Sidebar -->
-      <aside class="seo-settings-sidebar sidebar-desktop">
-        <a-menu
-          v-model:selectedKeys="selectedKeys"
-          mode="inline"
-          class="seo-menu-no-border"
-        >
-          <a-menu-item key="logs">
-            <template #icon><UnorderedListOutlined /></template>
-            <span>404 Logs</span>
-          </a-menu-item>
-          <a-menu-item key="settings">
-            <template #icon><SettingOutlined /></template>
-            <span>Settings</span>
-          </a-menu-item>
-        </a-menu>
-      </aside>
+    <a-tabs v-model:activeKey="activeTab" class="seo-mb-4">
+      <a-tab-pane key="logs" tab="404 Logs" />
+      <a-tab-pane key="settings" tab="Settings" />
+    </a-tabs>
 
-      <!-- Mobile Tabs -->
-      <div class="tabs-mobile">
-        <a-tabs v-model:activeKey="mobileTab" type="card" size="small" @change="onMobileTabChange">
-          <a-tab-pane key="logs" tab="404 Logs" />
-          <a-tab-pane key="settings" tab="Settings" />
-        </a-tabs>
-      </div>
-
-      <!-- Content Area -->
+    <div class="monitor-404-layout">
       <main class="seo-settings-content">
 
         <!-- ============ 404 LOGS TAB ============ -->
@@ -116,7 +94,9 @@
               >
                 <template #bodyCell="{ column, record }">
                   <template v-if="column.key === 'uri'">
-                    <span class="seo-text-mono">{{ record.uri }}</span>
+                    <a-tooltip :title="record.uri" placement="topLeft">
+                      <span class="seo-text-mono seo-truncate">{{ record.uri }}</span>
+                    </a-tooltip>
                   </template>
                   <template v-if="column.key === 'hits'">
                     <a-tag color="red">{{ record.hits }}</a-tag>
@@ -125,9 +105,9 @@
                     <a-tag :color="statusColor(record.status)">{{ record.status }}</a-tag>
                   </template>
                   <template v-if="column.key === 'redirect_to'">
-                    <span v-if="record.redirect_to" class="seo-text-mono seo-truncate" :title="record.redirect_to">
-                      {{ record.redirect_to }}
-                    </span>
+                    <a-tooltip v-if="record.redirect_to" :title="record.redirect_to" placement="topLeft">
+                      <span class="seo-text-mono seo-truncate">{{ record.redirect_to }}</span>
+                    </a-tooltip>
                     <span v-else class="seo-text-muted">--</span>
                   </template>
                   <template v-if="column.key === 'actions'">
@@ -243,26 +223,13 @@
 </template>
 
 <script setup>
-import { ref, reactive, onMounted, computed } from 'vue'
+import { ref, reactive, onMounted } from 'vue'
 import { message } from 'ant-design-vue'
-import {
-  UnorderedListOutlined,
-  SettingOutlined,
-} from '@ant-design/icons-vue'
 import api from '../api'
 
 const config = window.seoMaestroConfig || {}
 
-// Tab management
-const selectedKeys = ref(['logs'])
-const mobileTab = ref('logs')
-const activeTab = computed(() => {
-  return typeof window !== 'undefined' && window.innerWidth < 1024 ? mobileTab.value : selectedKeys.value[0]
-})
-
-function onMobileTabChange(key) {
-  selectedKeys.value = [key]
-}
+const activeTab = ref('logs')
 
 // Stats
 const stats = reactive({

@@ -1,38 +1,12 @@
 <template>
   <div class="instant-indexing-page">
-    <div class="seo-settings-layout">
-      <!-- Left Sidebar -->
-      <aside class="seo-settings-sidebar sidebar-desktop">
-        <a-menu
-          v-model:selectedKeys="selectedKeys"
-          mode="inline"
-          class="seo-menu-no-border"
-        >
-          <a-menu-item key="submit">
-            <template #icon><ThunderboltOutlined /></template>
-            <span>Submit URLs</span>
-          </a-menu-item>
-          <a-menu-item key="settings">
-            <template #icon><SettingOutlined /></template>
-            <span>Settings</span>
-          </a-menu-item>
-          <a-menu-item key="history">
-            <template #icon><HistoryOutlined /></template>
-            <span>History</span>
-          </a-menu-item>
-        </a-menu>
-      </aside>
+    <a-tabs v-model:activeKey="activeTab" class="seo-mb-4">
+      <a-tab-pane key="submit" tab="Submit URLs" />
+      <a-tab-pane key="settings" tab="Settings" />
+      <a-tab-pane key="history" tab="History" />
+    </a-tabs>
 
-      <!-- Mobile Tabs -->
-      <div class="tabs-mobile">
-        <a-tabs v-model:activeKey="mobileTab" type="card" size="small" @change="onMobileTabChange">
-          <a-tab-pane key="submit" tab="Submit URLs" />
-          <a-tab-pane key="settings" tab="Settings" />
-          <a-tab-pane key="history" tab="History" />
-        </a-tabs>
-      </div>
-
-      <!-- Content Area -->
+    <div class="instant-indexing-layout">
       <main class="seo-settings-content">
 
         <!-- ============ SUBMIT URLS TAB ============ -->
@@ -85,10 +59,6 @@
                 class="seo-mt-4"
                 @close="submitError = ''"
               />
-            </div>
-            <div class="card-footer seo-flex-between">
-              <a-button @click="resetSubmitOptions">Reset Options</a-button>
-              <a-button type="primary" :loading="savingSettings" @click="saveSettings">Save Changes</a-button>
             </div>
           </div>
         </template>
@@ -271,10 +241,8 @@
 </template>
 
 <script setup>
-import { ref, computed, onMounted, watch } from 'vue'
+import { ref, computed, onMounted } from 'vue'
 import {
-  ThunderboltOutlined,
-  SettingOutlined,
   HistoryOutlined,
   DownOutlined,
   CheckCircleOutlined,
@@ -284,18 +252,7 @@ import {
 import api from '@/js/api'
 import { message } from 'ant-design-vue'
 
-// --- Tab Navigation ---
-const selectedKeys = ref(['submit'])
-const mobileTab = ref('submit')
-const activeTab = computed(() => selectedKeys.value[0] || 'submit')
-
-watch(selectedKeys, (keys) => {
-  if (keys[0]) mobileTab.value = keys[0]
-})
-
-function onMobileTabChange(key) {
-  selectedKeys.value = [key]
-}
+const activeTab = ref('submit')
 
 // --- Config from PHP ---
 const siteUrl = (typeof window !== 'undefined' && window.seoMaestroConfig?.homeUrl) || ''
