@@ -77,7 +77,7 @@ class ModuleRegistry {
                 'icon'         => 'rocket',
                 'is_featured'  => false,
                 'has_settings' => true,
-                'settings_url' => 'admin.php?page=seo-maestro-instant-indexing',
+                'settings_url' => 'admin.php?page=seo-maestro-status-tools&tab=instant-indexing',
             ),
             'link-counter'     => array(
                 'title'        => __( 'Link Counter', 'seo-maestro' ),

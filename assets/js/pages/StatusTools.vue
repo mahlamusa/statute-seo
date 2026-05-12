@@ -63,7 +63,7 @@
 
       <!-- Mobile Tabs -->
       <div class="tabs-mobile">
-        <a-tabs v-model:activeKey="activeTab" type="card" size="small">
+        <a-tabs :active-key="activeTab" type="card" size="small" @change="setTab">
           <a-tab-pane key="site-auditor" tab="Site Auditor" />
           <a-tab-pane v-if="modules.instantIndexing" key="instant-indexing" tab="Instant Indexing" />
           <a-tab-pane v-if="modules.monitor404" key="404-monitor" tab="404 Monitor" />
@@ -92,7 +92,7 @@
 </template>
 
 <script setup>
-import { ref, computed } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { AuditOutlined, SwapOutlined, FileTextOutlined, ClockCircleOutlined, ThunderboltOutlined, WarningOutlined } from '@ant-design/icons-vue'
 import api from '@/js/api'
 import { message } from 'ant-design-vue'
@@ -106,15 +106,50 @@ import ScheduledActions from './ScheduledActions.vue'
 const config = window.seoMaestroConfig || {}
 const modules = config.modules || { instantIndexing: false, monitor404: false }
 
-const activeTab = ref('site-auditor')
+const VALID_TABS = ['site-auditor', 'instant-indexing', '404-monitor', 'migrations', 'logs', 'scheduled']
+
+function readTabFromUrl() {
+  if (typeof window === 'undefined') return null
+  const params = new URLSearchParams(window.location.search)
+  const tab = params.get('tab')
+  return tab && VALID_TABS.includes(tab) ? tab : null
+}
+
+const activeTab = ref(readTabFromUrl() || 'site-auditor')
+
 const selectedKeys = computed({
   get: () => [activeTab.value],
-  set: (val) => { activeTab.value = val[0] || 'site-auditor' }
+  set: (val) => setTab(val[0] || 'site-auditor'),
 })
 
-function onMenuClick({ key }) {
-  activeTab.value = key
+function setTab(tab) {
+  activeTab.value = tab
+  if (typeof window === 'undefined' || !window.history?.replaceState) return
+  const url = new URL(window.location.href)
+  if (tab === 'site-auditor') {
+    url.searchParams.delete('tab')
+  } else {
+    url.searchParams.set('tab', tab)
+  }
+  window.history.replaceState(null, '', url)
 }
+
+function onMenuClick({ key }) {
+  setTab(key)
+}
+
+function applyTabFromUrl() {
+  const tab = readTabFromUrl()
+  if (tab && tab !== activeTab.value) activeTab.value = tab
+}
+
+onMounted(() => {
+  window.addEventListener('popstate', applyTabFromUrl)
+})
+
+onBeforeUnmount(() => {
+  window.removeEventListener('popstate', applyTabFromUrl)
+})
 
 // Audit progress state (managed here, above the tabs)
 const auditRunning = ref(false)

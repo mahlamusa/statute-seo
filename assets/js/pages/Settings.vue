@@ -220,10 +220,16 @@ const isDirty = computed(() => {
 
 function selectSection(sectionId) {
   selectedKeys.value = [sectionId]
+  if (typeof window !== 'undefined' && window.history?.replaceState) {
+    const newHash = '#' + sectionId
+    if (window.location.hash !== newHash) {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search + newHash)
+    }
+  }
 }
 
 function onTabChange(key) {
-  selectedKeys.value = [key]
+  selectSection(key)
 }
 
 watch(selectedKeys, (keys) => {
@@ -288,10 +294,17 @@ onMounted(async () => {
       })
     })
     snapshotValues()
-    const firstGroup = Object.keys(schema.value)[0]
-    if (firstGroup && !selectedKeys.value.length) {
-      selectedKeys.value = [firstGroup]
-      mobileActiveKey.value = firstGroup
+
+    const initial = resolveInitialSection()
+    if (initial) {
+      selectedKeys.value = [initial]
+      mobileActiveKey.value = initial
+    } else {
+      const firstGroup = Object.keys(schema.value)[0]
+      if (firstGroup && !selectedKeys.value.length) {
+        selectedKeys.value = [firstGroup]
+        mobileActiveKey.value = firstGroup
+      }
     }
   } catch (e) {
     console.error(e)
@@ -299,7 +312,23 @@ onMounted(async () => {
   } finally {
     loading.value = false
   }
+
+  window.addEventListener('hashchange', applyHashSelection)
 })
+
+function resolveInitialSection() {
+  const hash = (typeof window !== 'undefined' ? window.location.hash : '').replace(/^#/, '')
+  if (!hash) return null
+  return schema.value && schema.value[hash] ? hash : null
+}
+
+function applyHashSelection() {
+  const target = resolveInitialSection()
+  if (target && target !== selectedKeys.value[0]) {
+    selectedKeys.value = [target]
+    mobileActiveKey.value = target
+  }
+}
 
 async function save() {
   saving.value = true
