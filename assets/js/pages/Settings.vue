@@ -188,9 +188,14 @@ const GROUPS = [
     sections: ['sitemap', 'llms_txt', 'image_seo', 'rich_snippet', 'local_seo'],
   },
   {
+    key: 'tools',
+    label: 'Tools',
+    sections: ['404_monitor', 'instant_indexing'],
+  },
+  {
     key: 'integrations',
     label: 'Integrations',
-    sections: ['woocommerce', 'web_stories', 'acf', 'bbpress', 'buddypress', '404_monitor', 'instant_indexing'],
+    sections: ['woocommerce', 'web_stories', 'acf', 'bbpress', 'buddypress'],
   },
 ]
 

@@ -252,7 +252,7 @@ class Plugin {
             $web_stories->register_hooks();
         }
 
-        if ( ModuleRegistry::is_enabled( 'woocommerce' ) && class_exists( 'WooCommerce' ) ) {
+        if ( ModuleRegistry::is_enabled( 'woocommerce' ) ) {
             $woocommerce = new WooCommerce();
             $woocommerce->register_hooks();
         }

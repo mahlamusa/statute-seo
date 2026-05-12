@@ -31,6 +31,7 @@
         v-for="mod in modules"
         :key="mod.slug"
         class="module-card seo-card"
+        :class="{ 'module-card--unavailable': !depsMetFor(mod) }"
       >
         <div class="module-card__header">
           <div
@@ -52,6 +53,11 @@
 
         <p class="module-card__desc">{{ mod.description }}</p>
 
+        <div v-if="!depsMetFor(mod)" class="module-card__requires">
+          <WarningOutlined class="module-card__requires-icon" />
+          <span>Requires {{ (mod.missing_requires || []).join(', ') }} to be installed and active.</span>
+        </div>
+
         <div class="module-card__footer">
           <a
             v-if="mod.enabled && mod.has_settings && mod.settings_url"
@@ -61,12 +67,18 @@
             <SettingOutlined /> Settings
           </a>
           <span v-else></span>
-          <a-switch
-            :checked="mod.enabled"
-            :loading="toggling[mod.slug]"
-            size="default"
-            @change="(checked) => toggleModule(mod.slug, checked)"
-          />
+          <a-tooltip
+            :title="depsMetFor(mod) ? '' : 'Install and activate ' + (mod.missing_requires || []).join(', ') + ' first.'"
+            placement="topRight"
+          >
+            <a-switch
+              :checked="mod.enabled"
+              :loading="toggling[mod.slug]"
+              :disabled="!depsMetFor(mod)"
+              size="default"
+              @change="(checked) => toggleModule(mod.slug, checked)"
+            />
+          </a-tooltip>
         </div>
       </div>
     </div>
@@ -149,6 +161,10 @@ function iconComponent(slug) {
   return iconMap[slug] || AppstoreOutlined
 }
 
+function depsMetFor(mod) {
+  return mod.dependencies_met !== false
+}
+
 function iconColor(slug) {
   return colorMap[slug] || '#6366f1'
 }
@@ -207,6 +223,33 @@ onMounted(async () => {
 
 .module-card:hover {
   box-shadow: var(--seo-shadow-md);
+}
+
+.module-card--unavailable {
+  opacity: 0.7;
+}
+
+.module-card--unavailable:hover {
+  box-shadow: var(--seo-shadow-sm);
+}
+
+.module-card__requires {
+  display: flex;
+  align-items: flex-start;
+  gap: var(--seo-space-2);
+  padding: var(--seo-space-2) var(--seo-space-3);
+  margin: 0 0 var(--seo-space-3);
+  background: oklch(97% 0.020 70);
+  border: 1px solid oklch(90% 0.040 70);
+  border-radius: var(--seo-radius-md);
+  font-size: var(--seo-font-size-xs);
+  color: var(--seo-gray-700);
+}
+
+.module-card__requires-icon {
+  color: var(--seo-warning);
+  flex-shrink: 0;
+  margin-top: 2px;
 }
 
 /* --- Header row --- */

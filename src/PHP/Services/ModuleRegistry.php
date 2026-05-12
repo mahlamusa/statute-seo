@@ -38,6 +38,7 @@ class ModuleRegistry {
                 'is_featured'  => true,
                 'has_settings' => true,
                 'settings_url' => 'admin.php?page=seo-maestro-settings#acf',
+                'requires'     => array( 'Advanced Custom Fields' => 'function:get_field_objects' ),
             ),
             'amp'              => array(
                 'title'        => __( 'AMP', 'seo-maestro' ),
@@ -46,6 +47,7 @@ class ModuleRegistry {
                 'is_featured'  => true,
                 'has_settings' => false,
                 'settings_url' => '',
+                'requires'     => array( 'AMP' => 'function:amp_is_request' ),
             ),
             'bbpress'          => array(
                 'title'        => __( 'bbPress', 'seo-maestro' ),
@@ -54,6 +56,7 @@ class ModuleRegistry {
                 'is_featured'  => false,
                 'has_settings' => true,
                 'settings_url' => 'admin.php?page=seo-maestro-settings#bbpress',
+                'requires'     => array( 'bbPress' => 'function:bbpress' ),
             ),
             'buddypress'       => array(
                 'title'        => __( 'BuddyPress', 'seo-maestro' ),
@@ -62,6 +65,7 @@ class ModuleRegistry {
                 'is_featured'  => false,
                 'has_settings' => true,
                 'settings_url' => 'admin.php?page=seo-maestro-settings#buddypress',
+                'requires'     => array( 'BuddyPress' => 'function:buddypress' ),
             ),
             'image-seo'        => array(
                 'title'        => __( 'Image SEO', 'seo-maestro' ),
@@ -134,6 +138,7 @@ class ModuleRegistry {
                 'is_featured'  => false,
                 'has_settings' => true,
                 'settings_url' => 'admin.php?page=seo-maestro-settings#woocommerce',
+                'requires'     => array( 'WooCommerce' => 'class:WooCommerce' ),
             ),
             'web-stories'      => array(
                 'title'        => __( 'Web Stories', 'seo-maestro' ),
@@ -142,12 +147,22 @@ class ModuleRegistry {
                 'is_featured'  => false,
                 'has_settings' => true,
                 'settings_url' => 'admin.php?page=seo-maestro-settings#web_stories',
+                'requires'     => array( 'Web Stories' => 'const:WEBSTORIES_VERSION' ),
             ),
         );
     }
 
     /**
      * Get all modules with their enabled state.
+     *
+     * Each entry gets four flags:
+     *   - `slug`               — the module's slug.
+     *   - `user_enabled`       — whether the user toggled it on in Modules.
+     *   - `dependencies_met`   — whether all `requires` checks pass.
+     *   - `enabled`            — convenience: user_enabled && dependencies_met.
+     *   - `missing_requires`   — array of human labels that aren't satisfied.
+     *
+     * @since 1.0.0
      *
      * @return array<string, array>
      */
@@ -156,11 +171,85 @@ class ModuleRegistry {
         $enabled     = self::get_enabled_slugs();
 
         foreach ( $definitions as $slug => &$module ) {
-            $module['slug']    = $slug;
-            $module['enabled'] = in_array( $slug, $enabled, true );
+            $missing                     = self::resolve_missing_requires( $module );
+            $module['slug']              = $slug;
+            $module['user_enabled']      = in_array( $slug, $enabled, true );
+            $module['dependencies_met']  = empty( $missing );
+            $module['missing_requires']  = $missing;
+            $module['enabled']           = $module['user_enabled'] && $module['dependencies_met'];
         }
 
         return $definitions;
+    }
+
+    /**
+     * Resolve which of a module's `requires` entries are missing.
+     *
+     * `requires` is `[ 'Display label' => 'class:Name' | 'function:name' | 'const:NAME' ]`.
+     *
+     * @since 1.0.0
+     *
+     * @param array $module A module definition.
+     *
+     * @return array<int, string> Human labels of missing dependencies (empty if all satisfied).
+     */
+    private static function resolve_missing_requires( array $module ) {
+        if ( empty( $module['requires'] ) || ! is_array( $module['requires'] ) ) {
+            return array();
+        }
+
+        $missing = array();
+        foreach ( $module['requires'] as $label => $spec ) {
+            if ( ! self::check_requirement( (string) $spec ) ) {
+                $missing[] = (string) $label;
+            }
+        }
+        return $missing;
+    }
+
+    /**
+     * Test a single requirement spec.
+     *
+     * @since 1.0.0
+     *
+     * @param string $spec One of `class:Name`, `function:name`, `const:NAME`, `post_type:slug`.
+     *
+     * @return bool
+     */
+    private static function check_requirement( $spec ) {
+        $parts = explode( ':', $spec, 2 );
+        if ( count( $parts ) !== 2 ) {
+            return false;
+        }
+        list( $kind, $target ) = $parts;
+        switch ( $kind ) {
+            case 'class':
+                return class_exists( $target );
+            case 'function':
+                return function_exists( $target );
+            case 'const':
+                return defined( $target );
+            case 'post_type':
+                return function_exists( 'post_type_exists' ) && post_type_exists( $target );
+        }
+        return false;
+    }
+
+    /**
+     * Whether a module's underlying-plugin dependencies are met.
+     *
+     * @since 1.0.0
+     *
+     * @param string $slug Module slug.
+     *
+     * @return bool
+     */
+    public static function dependencies_met( $slug ) {
+        $defs = self::get_definitions();
+        if ( ! isset( $defs[ $slug ] ) ) {
+            return false;
+        }
+        return empty( self::resolve_missing_requires( $defs[ $slug ] ) );
     }
 
     /**
@@ -183,13 +272,22 @@ class ModuleRegistry {
     }
 
     /**
-     * Check if a specific module is enabled.
+     * Check if a specific module is enabled and its dependencies are met.
+     *
+     * A module is "enabled" only if (a) the user toggled it on in the Modules
+     * page AND (b) its underlying-plugin dependencies (if any) are satisfied.
+     *
+     * @since 1.0.0
      *
      * @param string $slug Module slug.
+     *
      * @return bool
      */
     public static function is_enabled( $slug ) {
-        return in_array( $slug, self::get_enabled_slugs(), true );
+        if ( ! in_array( $slug, self::get_enabled_slugs(), true ) ) {
+            return false;
+        }
+        return self::dependencies_met( $slug );
     }
 
     /**
