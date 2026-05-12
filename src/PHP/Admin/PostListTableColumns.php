@@ -116,14 +116,14 @@ class PostListTableColumns {
     /**
      * Replace title template placeholders with values from post and settings.
      *
-     * @param string   $template Template string (e.g. %title% %sep% %sitename%).
+     * @param string  $template Template string (e.g. %title% %sep% %sitename%).
      * @param WP_Post $post     Post object.
      * @return string Formatted title.
      */
     private function format_title_from_template( string $template, WP_Post $post ): string {
         $sep      = Settings::get( 'titles', 'title_separator', '-' );
         $sitename = Settings::get( 'titles', 'website_name', '' );
-        if ( $sitename === '' ) {
+        if ( '' === $sitename ) {
             $sitename = get_bloginfo( 'name', 'display' );
         }
         $title   = $post->post_title ? $post->post_title : __( '(no title)', 'seo-maestro' );
@@ -138,7 +138,7 @@ class PostListTableColumns {
     /**
      * Replace description template placeholders with values from post and settings.
      *
-     * @param string   $template Template string (e.g. %excerpt%).
+     * @param string  $template Template string (e.g. %excerpt%).
      * @param WP_Post $post     Post object.
      * @return string Formatted description.
      */
@@ -158,6 +158,11 @@ class PostListTableColumns {
     /**
      * Output SEO Details cell: score, keyword, schema.
      *
+     * The trigger button for opening the drawer lives in the SEO Score column
+     * (see {@see self::render_score()}); this cell stays informational only.
+     *
+     * @since 1.0.0
+     *
      * @param int $post_id Post ID.
      */
     private function render_details( int $post_id ): void {
@@ -168,8 +173,8 @@ class PostListTableColumns {
         }
         $first_keyword = isset( $keywords[0] ) && is_string( $keywords[0] ) ? $keywords[0] : '';
 
-        $score_label   = ( $score !== '' && is_numeric( $score ) ) ? (int) $score : __( 'N/A', 'seo-maestro' );
-        $keyword_label = $first_keyword !== '' ? $first_keyword : __( 'Not Set', 'seo-maestro' );
+        $score_label   = ( '' !== $score && is_numeric( $score ) ) ? (int) $score : __( 'N/A', 'seo-maestro' );
+        $keyword_label = '' !== $first_keyword ? $first_keyword : __( 'Not Set', 'seo-maestro' );
         $schema_label  = __( 'Article', 'seo-maestro' );
 
         echo '<div class="seo-maestro-list-details">';
@@ -189,13 +194,13 @@ class PostListTableColumns {
      */
     private function render_title( int $post_id, string $post_type ): void {
         $title = get_post_meta( $post_id, '_seo_maestro_title', true );
-        if ( is_string( $title ) && $title !== '' ) {
+        if ( is_string( $title ) && '' !== $title ) {
             echo esc_html( $title );
             return;
         }
         $titles   = Settings::get_group( 'titles' );
         $key      = 'pt_' . $post_type . '_title';
-        $template = isset( $titles[ $key ] ) && is_string( $titles[ $key ] ) && $titles[ $key ] !== ''
+        $template = isset( $titles[ $key ] ) && is_string( $titles[ $key ] ) && '' !== $titles[ $key ]
             ? $titles[ $key ]
             : '%title% %sep% %sitename%';
         $post     = get_post( $post_id );
@@ -210,7 +215,7 @@ class PostListTableColumns {
      */
     private function render_desc( int $post_id, string $post_type ): void {
         $desc = get_post_meta( $post_id, '_seo_maestro_meta_description', true );
-        if ( is_string( $desc ) && $desc !== '' ) {
+        if ( is_string( $desc ) && '' !== $desc ) {
             $display = mb_strlen( $desc ) > self::DESC_TRUNCATE
                 ? mb_substr( $desc, 0, self::DESC_TRUNCATE ) . '…'
                 : $desc;
@@ -219,7 +224,7 @@ class PostListTableColumns {
         }
         $titles    = Settings::get_group( 'titles' );
         $key       = 'pt_' . $post_type . '_description';
-        $template  = isset( $titles[ $key ] ) && is_string( $titles[ $key ] ) && $titles[ $key ] !== ''
+        $template  = isset( $titles[ $key ] ) && is_string( $titles[ $key ] ) && '' !== $titles[ $key ]
             ? $titles[ $key ]
             : '%excerpt%';
         $post      = get_post( $post_id );
@@ -231,20 +236,72 @@ class PostListTableColumns {
     }
 
     /**
-     * Output SEO Score cell: 0–100 or N/A.
+     * Output SEO Score cell as a colored, clickable chip that opens the drawer.
+     *
+     * Mirrors SureRank's approach: the cell IS the drawer trigger for that row.
+     * Color tier maps to the same thresholds the editor used to draw its score
+     * badge — excellent (90+), good (70+), average (50+), poor (30+), critical.
+     *
+     * @since 1.0.0 Rendered as a clickable chip + drawer trigger.
      *
      * @param int $post_id Post ID.
+     *
+     * @return void
      */
     private function render_score( int $post_id ): void {
-        $score = get_post_meta( $post_id, '_seo_maestro_score', true );
-        if ( $score === '' || ! is_numeric( $score ) ) {
-            echo esc_html( __( 'N/A', 'seo-maestro' ) );
+        $raw       = get_post_meta( $post_id, '_seo_maestro_score', true );
+        $has_score = is_numeric( $raw );
+        $score     = $has_score ? max( 0, min( 100, (int) $raw ) ) : null;
+        $tier      = $this->score_tier( $score );
+        $label     = $has_score ? (string) $score : __( 'N/A', 'seo-maestro' );
+
+        if ( current_user_can( 'edit_post', $post_id ) ) {
+            $aria = $has_score
+                /* translators: %d: SEO score 0-100. */
+                ? sprintf( __( 'SEO score %d. Edit SEO settings.', 'seo-maestro' ), $score )
+                : __( 'Edit SEO settings (not audited yet).', 'seo-maestro' );
+            printf(
+                '<button type="button" class="seo-maestro-trigger seo-maestro-score-chip seo-maestro-score-chip--%s" data-id="%d" data-type="post" aria-label="%s">%s</button>',
+                esc_attr( $tier ),
+                (int) $post_id,
+                esc_attr( $aria ),
+                esc_html( $label )
+            );
             return;
         }
-        $score = (int) $score;
-        $score = max( 0, min( 100, $score ) );
-        echo '<span class="seo-maestro-score" aria-label="' . esc_attr( (string) $score ) . '">';
-        echo esc_html( (string) $score );
-        echo '</span>';
+
+        printf(
+            '<span class="seo-maestro-score-chip seo-maestro-score-chip--%s">%s</span>',
+            esc_attr( $tier ),
+            esc_html( $label )
+        );
+    }
+
+    /**
+     * Map a 0-100 SEO score to a tier slug used in the chip's CSS class.
+     *
+     * @since 1.0.0
+     *
+     * @param int|null $score 0-100 numeric score, or null when no audit has run.
+     *
+     * @return string One of `na`, `excellent`, `good`, `average`, `poor`, `critical`.
+     */
+    private function score_tier( $score ): string {
+        if ( null === $score ) {
+            return 'na';
+        }
+        if ( $score >= 90 ) {
+            return 'excellent';
+        }
+        if ( $score >= 70 ) {
+            return 'good';
+        }
+        if ( $score >= 50 ) {
+            return 'average';
+        }
+        if ( $score >= 30 ) {
+            return 'poor';
+        }
+        return 'critical';
     }
 }

@@ -1,21 +1,15 @@
 import { defineConfig } from 'vite'
 import vue from '@vitejs/plugin-vue'
-import react from '@vitejs/plugin-react'
 import path from 'path'
 
 export default defineConfig({
   base: './',
   plugins: [
     vue(),
-    react({
-      // Use Vite's automatic JSX runtime (no babel needed)
-      jsxRuntime: 'automatic',
-    })
   ],
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './assets'),
-      '@gutenberg': path.resolve(__dirname, './assets/js/gutenberg'),
     },
   },
   server: {
@@ -42,7 +36,7 @@ export default defineConfig({
         'role-manager': path.resolve(__dirname, 'assets/js/entries/role-manager.js'),
         settings: path.resolve(__dirname, 'assets/js/entries/settings.js'),
         onboarding: path.resolve(__dirname, 'assets/js/entries/onboarding.js'),
-        'editor-seo-panel': path.resolve(__dirname, 'assets/js/gutenberg/index.jsx'),
+        'seo-drawer': path.resolve(__dirname, 'assets/js/seo-drawer/main.js'),
       },
       output: {
         entryFileNames: 'js/[name].min.js',

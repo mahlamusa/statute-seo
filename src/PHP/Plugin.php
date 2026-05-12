@@ -2,11 +2,15 @@
 namespace SeoMaestro;
 
 use SeoMaestro\Admin\BulkActions;
+use SeoMaestro\Admin\ClassicEditorTrigger;
 use SeoMaestro\Admin\PostListTableColumns;
-use SeoMaestro\Admin\PostMetaBox;
-use SeoMaestro\Admin\RichSnippetMetaBox;
+use SeoMaestro\Admin\TermListTableColumns;
+use SeoMaestro\Admin\UserListTableColumns;
 use SeoMaestro\Meta\MetaFields;
 use SeoMaestro\REST\ContentController;
+use SeoMaestro\REST\PostSettingsController;
+use SeoMaestro\REST\TermSettingsController;
+use SeoMaestro\REST\UserSettingsController;
 use SeoMaestro\REST\DashboardController;
 use SeoMaestro\REST\LogsController;
 use SeoMaestro\REST\MigrationController;
@@ -176,16 +180,15 @@ class Plugin {
         if ( is_admin() ) {
             $admin = new Admin();
             $admin->register_hooks();
-            $post_meta_box = new PostMetaBox();
-            $post_meta_box->register_hooks();
-
-            if ( RichSnippet::is_module_enabled() ) {
-                $rich_snippet_meta_box = new RichSnippetMetaBox();
-                $rich_snippet_meta_box->register_hooks();
-            }
 
             $list_table_columns = new PostListTableColumns();
             $list_table_columns->register_hooks();
+            $term_list_columns = new TermListTableColumns();
+            $term_list_columns->register_hooks();
+            $user_list_columns = new UserListTableColumns();
+            $user_list_columns->register_hooks();
+            $classic_trigger = new ClassicEditorTrigger();
+            $classic_trigger->register_hooks();
             $bulk_actions = new BulkActions();
             $bulk_actions->register_hooks();
         }
@@ -317,6 +320,9 @@ class Plugin {
         $controllers = array(
             new SettingsController(),
             new ContentController(),
+            new PostSettingsController(),
+            new TermSettingsController(),
+            new UserSettingsController(),
             new MigrationController(),
             new DashboardController(),
             new LogsController(),

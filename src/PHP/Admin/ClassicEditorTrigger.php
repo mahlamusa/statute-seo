@@ -1,0 +1,48 @@
+<?php
+namespace SeoMaestro\Admin;
+
+use WP_Post;
+
+/**
+ * Renders an "Edit SEO" trigger button on the classic post edit screen.
+ *
+ * The drawer Vue app (loaded site-wide on relevant screens via {@see \SeoMaestro\Admin})
+ * listens for clicks on any element with `.seo-maestro-trigger` + `data-id`/`data-type`
+ * and opens for that object.
+ *
+ * @since 1.0.0
+ */
+class ClassicEditorTrigger {
+
+    /**
+     * Register hooks for the classic editor screen.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function register_hooks(): void {
+        add_action( 'edit_form_after_title', array( $this, 'render' ) );
+    }
+
+    /**
+     * Render the trigger button under the post title field.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_Post $post Post being edited.
+     *
+     * @return void
+     */
+    public function render( WP_Post $post ): void {
+        if ( ! current_user_can( 'edit_post', $post->ID ) ) {
+            return;
+        }
+
+        printf(
+            '<p class="seo-maestro-classic-trigger-wrap"><button type="button" class="seo-maestro-trigger button" data-id="%d" data-type="post">%s</button></p>',
+            (int) $post->ID,
+            esc_html__( 'Edit SEO', 'seo-maestro' )
+        );
+    }
+}

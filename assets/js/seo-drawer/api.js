@@ -1,0 +1,128 @@
+/**
+ * SEO Maestro - REST client for the universal drawer.
+ *
+ * @since 1.0.0
+ */
+
+const config = () => window.seoMaestroDrawer || {}
+
+const restUrl = () => {
+    const base = config().restUrl || '/wp-json/seo-maestro/v1/'
+    return base.replace(/\/?$/, '/')
+}
+
+const nonce = () => config().nonce || ''
+
+/**
+ * Map a drawer object type to the REST collection segment.
+ *
+ * @param {string} type One of 'post', 'term', 'user'.
+ * @returns {string}
+ */
+function collection(type) {
+    if (type === 'term') return 'terms'
+    if (type === 'user') return 'users'
+    return 'posts'
+}
+
+/**
+ * Fetch SEO data for an object.
+ *
+ * @param {string} type Object type.
+ * @param {number} id   Object ID.
+ * @returns {Promise<Object>}
+ */
+export async function fetchObject(type, id) {
+    const res = await fetch(`${restUrl()}${collection(type)}/${id}/settings`, {
+        credentials: 'same-origin',
+        headers: { 'X-WP-Nonce': nonce() },
+    })
+    if (!res.ok) {
+        throw new Error(`Fetch failed: ${res.status}`)
+    }
+    return res.json()
+}
+
+/**
+ * Save SEO data for an object.
+ *
+ * Sends only the keys present in `fields` — callers should pass only dirty
+ * fields. The server skips any key not present in the request body.
+ *
+ * @param {string} type   Object type.
+ * @param {number} id     Object ID.
+ * @param {Object} fields Field map to persist (dirty fields only).
+ * @returns {Promise<Object>}
+ */
+export async function saveObject(type, id, fields) {
+    const res = await fetch(`${restUrl()}${collection(type)}/${id}/settings`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-WP-Nonce': nonce(),
+        },
+        body: JSON.stringify({ fields }),
+    })
+    const payload = await res.json().catch(() => ({}))
+    if (!res.ok) {
+        const msg = payload && payload.message ? payload.message : `Save failed: ${res.status}`
+        throw new Error(msg)
+    }
+    return payload
+}
+
+/**
+ * Fetch SEO score for a post (only valid when type === 'post').
+ *
+ * @param {number} postId Post ID.
+ * @returns {Promise<Object>}
+ */
+export async function fetchPostScore(postId) {
+    const res = await fetch(`${restUrl()}posts/${postId}/seo-score`, {
+        credentials: 'same-origin',
+        headers: { 'X-WP-Nonce': nonce() },
+    })
+    if (!res.ok) {
+        throw new Error(`Score fetch failed: ${res.status}`)
+    }
+    return res.json()
+}
+
+/**
+ * Trigger an audit for a post.
+ *
+ * @param {number} postId Post ID.
+ * @returns {Promise<Object>}
+ */
+export async function runPostAudit(postId) {
+    const res = await fetch(`${restUrl()}posts/${postId}/audit`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'X-WP-Nonce': nonce() },
+    })
+    if (!res.ok) {
+        throw new Error(`Audit failed: ${res.status}`)
+    }
+    return res.json()
+}
+
+/**
+ * Queue whole-post AI optimization.
+ *
+ * @param {number} postId Post ID.
+ * @returns {Promise<Object>}
+ */
+export async function optimizePost(postId) {
+    const res = await fetch(`${restUrl()}posts/${postId}/optimize`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'X-WP-Nonce': nonce() },
+    })
+    const payload = await res.json().catch(() => ({}))
+    if (!res.ok) {
+        const msg = payload && payload.message ? payload.message : `Optimize failed: ${res.status}`
+        throw new Error(msg)
+    }
+    return payload
+}
