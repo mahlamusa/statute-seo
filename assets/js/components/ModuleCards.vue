@@ -25,68 +25,80 @@
       <p class="seo-empty-state-text">No modules were found. Please check your plugin configuration.</p>
     </div>
 
-    <!-- Module cards grid -->
-    <div v-else class="module-cards-grid">
-      <div
-        v-for="mod in modules"
-        :key="mod.slug"
-        class="module-card seo-card"
-        :class="{ 'module-card--unavailable': !depsMetFor(mod) }"
+    <!-- Grouped sections: built-in first, integrations last -->
+    <template v-else>
+      <section
+        v-for="section in visibleSections"
+        :key="section.key"
+        class="module-section"
       >
-        <div class="module-card__header">
+        <header class="module-section__header">
+          <h3 class="module-section__title">{{ section.title }}</h3>
+          <p class="module-section__desc">{{ section.description }}</p>
+        </header>
+        <div class="module-cards-grid">
           <div
-            class="module-card__icon"
-            :style="{ backgroundColor: iconBg(mod.slug) }"
+            v-for="mod in section.items"
+            :key="mod.slug"
+            class="module-card seo-card"
+            :class="{ 'module-card--unavailable': !depsMetFor(mod) }"
           >
-            <component
-              :is="iconComponent(mod.slug)"
-              :style="{ color: iconColor(mod.slug) }"
-            />
+            <div class="module-card__header">
+              <div
+                class="module-card__icon"
+                :style="{ backgroundColor: iconBg(mod.slug) }"
+              >
+                <component
+                  :is="iconComponent(mod.slug)"
+                  :style="{ color: iconColor(mod.slug) }"
+                />
+              </div>
+              <div class="module-card__title-wrap">
+                <span class="module-card__title">{{ mod.title }}</span>
+                <span class="module-card__badge" :class="mod.is_pro ? 'module-card__badge--pro' : 'module-card__badge--free'">
+                  {{ mod.is_pro ? 'PRO' : 'Free' }}
+                </span>
+              </div>
+            </div>
+
+            <p class="module-card__desc">{{ mod.description }}</p>
+
+            <div v-if="!depsMetFor(mod)" class="module-card__requires">
+              <WarningOutlined class="module-card__requires-icon" />
+              <span>Requires {{ (mod.missing_requires || []).join(', ') }} to be installed and active.</span>
+            </div>
+
+            <div class="module-card__footer">
+              <a
+                v-if="mod.enabled && mod.has_settings && mod.settings_url"
+                :href="mod.settings_url"
+                class="module-card__settings-link"
+              >
+                <SettingOutlined /> Settings
+              </a>
+              <span v-else></span>
+              <a-tooltip
+                :title="depsMetFor(mod) ? '' : 'Install and activate ' + (mod.missing_requires || []).join(', ') + ' first.'"
+                placement="topRight"
+              >
+                <a-switch
+                  :checked="mod.enabled"
+                  :loading="toggling[mod.slug]"
+                  :disabled="!depsMetFor(mod)"
+                  size="default"
+                  @change="(checked) => toggleModule(mod.slug, checked)"
+                />
+              </a-tooltip>
+            </div>
           </div>
-          <div class="module-card__title-wrap">
-            <span class="module-card__title">{{ mod.title }}</span>
-            <span class="module-card__badge" :class="mod.is_pro ? 'module-card__badge--pro' : 'module-card__badge--free'">
-              {{ mod.is_pro ? 'PRO' : 'Free' }}
-            </span>
-          </div>
         </div>
-
-        <p class="module-card__desc">{{ mod.description }}</p>
-
-        <div v-if="!depsMetFor(mod)" class="module-card__requires">
-          <WarningOutlined class="module-card__requires-icon" />
-          <span>Requires {{ (mod.missing_requires || []).join(', ') }} to be installed and active.</span>
-        </div>
-
-        <div class="module-card__footer">
-          <a
-            v-if="mod.enabled && mod.has_settings && mod.settings_url"
-            :href="mod.settings_url"
-            class="module-card__settings-link"
-          >
-            <SettingOutlined /> Settings
-          </a>
-          <span v-else></span>
-          <a-tooltip
-            :title="depsMetFor(mod) ? '' : 'Install and activate ' + (mod.missing_requires || []).join(', ') + ' first.'"
-            placement="topRight"
-          >
-            <a-switch
-              :checked="mod.enabled"
-              :loading="toggling[mod.slug]"
-              :disabled="!depsMetFor(mod)"
-              size="default"
-              @change="(checked) => toggleModule(mod.slug, checked)"
-            />
-          </a-tooltip>
-        </div>
-      </div>
-    </div>
+      </section>
+    </template>
   </div>
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import {
   ExperimentOutlined,
   WarningOutlined,
@@ -165,6 +177,39 @@ function depsMetFor(mod) {
   return Boolean(mod.dependencies_met)
 }
 
+const visibleSections = computed(() => {
+  const builtIn = []
+  const integrations = []
+  for (const mod of modules.value) {
+    if (mod.is_integration) {
+      integrations.push(mod)
+    } else {
+      builtIn.push(mod)
+    }
+  }
+  const byTitle = (a, b) => String(a.title).localeCompare(String(b.title))
+  builtIn.sort(byTitle)
+  integrations.sort(byTitle)
+  const out = []
+  if (builtIn.length) {
+    out.push({
+      key: 'built-in',
+      title: 'Built-in Modules',
+      description: 'Core SEO Maestro features that work out of the box.',
+      items: builtIn,
+    })
+  }
+  if (integrations.length) {
+    out.push({
+      key: 'integrations',
+      title: 'Integrations',
+      description: 'Bridges to third-party plugins. Auto-disabled when the underlying plugin is not active.',
+      items: integrations,
+    })
+  }
+  return out
+})
+
 function iconColor(slug) {
   return colorMap[slug] || '#6366f1'
 }
@@ -214,6 +259,27 @@ onMounted(async () => {
 </script>
 
 <style scoped>
+.module-section + .module-section {
+  margin-top: var(--seo-space-7, 32px);
+}
+
+.module-section__header {
+  margin-bottom: var(--seo-space-4);
+}
+
+.module-section__title {
+  margin: 0 0 var(--seo-space-1);
+  font-size: var(--seo-font-size-lg);
+  font-weight: var(--seo-font-weight-semibold);
+  color: var(--seo-gray-800);
+}
+
+.module-section__desc {
+  margin: 0;
+  font-size: var(--seo-font-size-sm);
+  color: var(--seo-gray-500);
+}
+
 .module-cards-grid {
   display: grid;
   grid-template-columns: repeat(3, 1fr);

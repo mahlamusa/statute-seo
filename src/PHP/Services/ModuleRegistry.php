@@ -119,22 +119,22 @@ class ModuleRegistry {
                 'settings_url' => 'admin.php?page=seo-maestro-settings#rich_snippet',
             ),
             'role-manager'     => array(
-                'title'         => __( 'Role Manager', 'seo-maestro' ),
-                'description'   => __( 'Control which roles can access SEO Maestro features.', 'seo-maestro' ),
-                'icon'          => 'safety',
-                'is_featured'   => false,
-                'has_settings'  => true,
-                'settings_url'  => 'admin.php?page=seo-maestro-role-manager',
-                'affects_menu'  => true,
+                'title'        => __( 'Role Manager', 'seo-maestro' ),
+                'description'  => __( 'Control which roles can access SEO Maestro features.', 'seo-maestro' ),
+                'icon'         => 'safety',
+                'is_featured'  => false,
+                'has_settings' => true,
+                'settings_url' => 'admin.php?page=seo-maestro-role-manager',
+                'affects_menu' => true,
             ),
             'seo-analysis'     => array(
-                'title'         => __( 'Site Auditor', 'seo-maestro' ),
-                'description'   => __( 'Site-wide SEO analysis, logs, and scheduled-job status tools.', 'seo-maestro' ),
-                'icon'          => 'search',
-                'is_featured'   => false,
-                'has_settings'  => true,
-                'settings_url'  => 'admin.php?page=seo-maestro-status-tools',
-                'affects_menu'  => true,
+                'title'        => __( 'Site Auditor', 'seo-maestro' ),
+                'description'  => __( 'Site-wide SEO analysis, logs, and scheduled-job status tools.', 'seo-maestro' ),
+                'icon'         => 'search',
+                'is_featured'  => false,
+                'has_settings' => true,
+                'settings_url' => 'admin.php?page=seo-maestro-status-tools',
+                'affects_menu' => true,
             ),
             'sitemap'          => array(
                 'title'        => __( 'Sitemap', 'seo-maestro' ),
@@ -170,14 +170,17 @@ class ModuleRegistry {
     /**
      * Get all modules with their enabled state.
      *
-     * Each entry gets four flags:
+     * Each entry gets these flags:
      *   - `slug`               — the module's slug.
      *   - `user_enabled`       — whether the user toggled it on in Modules.
      *   - `dependencies_met`   — whether all `requires` checks pass.
      *   - `enabled`            — convenience: user_enabled && dependencies_met.
      *   - `missing_requires`   — array of human labels that aren't satisfied.
+     *   - `is_integration`     — whether this module bridges a third-party plugin
+     *                            (derived from `requires`); used by the Modules
+     *                            UI to render built-in vs. integration sections.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Added `is_integration` so the UI can group modules.
      *
      * @return array<string, array>
      */
@@ -186,12 +189,13 @@ class ModuleRegistry {
         $enabled     = self::get_enabled_slugs();
 
         foreach ( $definitions as $slug => &$module ) {
-            $missing                     = self::resolve_missing_requires( $module );
-            $module['slug']              = $slug;
-            $module['user_enabled']      = in_array( $slug, $enabled, true );
-            $module['dependencies_met']  = empty( $missing );
-            $module['missing_requires']  = $missing;
-            $module['enabled']           = $module['user_enabled'] && $module['dependencies_met'];
+            $missing                    = self::resolve_missing_requires( $module );
+            $module['slug']             = $slug;
+            $module['user_enabled']     = in_array( $slug, $enabled, true );
+            $module['dependencies_met'] = empty( $missing );
+            $module['missing_requires'] = $missing;
+            $module['enabled']          = $module['user_enabled'] && $module['dependencies_met'];
+            $module['is_integration']   = ! empty( $module['requires'] );
         }
 
         return $definitions;
