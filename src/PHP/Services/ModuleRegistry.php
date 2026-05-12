@@ -9,12 +9,23 @@ use SeoMaestro\Settings;
 class ModuleRegistry {
 
     /**
+     * Per-request cache for `get_definitions()` so callers like `is_enabled()`
+     * that fire multiple times per request don't rebuild the 17-entry array.
+     *
+     * @var array<string, array>|null
+     */
+    private static $definitions_cache = null;
+
+    /**
      * Get all module definitions.
      *
      * @return array<string, array{title: string, description: string, icon: string, is_featured: bool, has_settings: bool, settings_url: string}>
      */
     public static function get_definitions() {
-        return array(
+        if ( null !== self::$definitions_cache ) {
+            return self::$definitions_cache;
+        }
+        self::$definitions_cache = array(
             'content-ai'       => array(
                 'title'        => __( 'Content AI', 'seo-maestro' ),
                 'description'  => __( 'Use AI to optimize and write SEO-friendly content.', 'seo-maestro' ),
@@ -108,20 +119,22 @@ class ModuleRegistry {
                 'settings_url' => 'admin.php?page=seo-maestro-settings#rich_snippet',
             ),
             'role-manager'     => array(
-                'title'        => __( 'Role Manager', 'seo-maestro' ),
-                'description'  => __( 'Control which roles can access SEO Maestro features.', 'seo-maestro' ),
-                'icon'         => 'safety',
-                'is_featured'  => false,
-                'has_settings' => true,
-                'settings_url' => 'admin.php?page=seo-maestro-role-manager',
+                'title'         => __( 'Role Manager', 'seo-maestro' ),
+                'description'   => __( 'Control which roles can access SEO Maestro features.', 'seo-maestro' ),
+                'icon'          => 'safety',
+                'is_featured'   => false,
+                'has_settings'  => true,
+                'settings_url'  => 'admin.php?page=seo-maestro-role-manager',
+                'affects_menu'  => true,
             ),
             'seo-analysis'     => array(
-                'title'        => __( 'Site Auditor', 'seo-maestro' ),
-                'description'  => __( 'Site-wide SEO analysis, logs, and scheduled-job status tools.', 'seo-maestro' ),
-                'icon'         => 'search',
-                'is_featured'  => false,
-                'has_settings' => true,
-                'settings_url' => 'admin.php?page=seo-maestro-status-tools',
+                'title'         => __( 'Site Auditor', 'seo-maestro' ),
+                'description'   => __( 'Site-wide SEO analysis, logs, and scheduled-job status tools.', 'seo-maestro' ),
+                'icon'          => 'search',
+                'is_featured'   => false,
+                'has_settings'  => true,
+                'settings_url'  => 'admin.php?page=seo-maestro-status-tools',
+                'affects_menu'  => true,
             ),
             'sitemap'          => array(
                 'title'        => __( 'Sitemap', 'seo-maestro' ),
@@ -150,6 +163,8 @@ class ModuleRegistry {
                 'requires'     => array( 'Web Stories' => 'const:WEBSTORIES_VERSION' ),
             ),
         );
+
+        return self::$definitions_cache;
     }
 
     /**

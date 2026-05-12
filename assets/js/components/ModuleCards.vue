@@ -162,7 +162,7 @@ function iconComponent(slug) {
 }
 
 function depsMetFor(mod) {
-  return mod.dependencies_met !== false
+  return Boolean(mod.dependencies_met)
 }
 
 function iconColor(slug) {
@@ -177,12 +177,19 @@ function iconBg(slug) {
 async function toggleModule(slug, enabled) {
   toggling[slug] = true
   const previous = modules.value.find(m => m.slug === slug)
+  const affectsMenu = previous?.affects_menu === true
   if (previous) previous.enabled = enabled
 
   try {
     const { data } = await api.post('/modules/toggle', { module: slug, enabled })
     if (data.modules) {
       modules.value = data.modules
+    }
+    if (affectsMenu) {
+      // Modules that contribute to the WP admin sidebar (Role Manager,
+      // Site Auditor) only render their submenu on a fresh request, so
+      // the browser must reload for the change to be visible there.
+      window.location.reload()
     }
   } catch (e) {
     if (previous) previous.enabled = !enabled
