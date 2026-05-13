@@ -7,9 +7,9 @@
  *
  * @since 1.0.0
  */
+import './drawer.css'
 import { createApp } from 'vue'
 import { createPinia } from 'pinia'
-import Antd from 'ant-design-vue'
 import App from './App.vue'
 import { useDrawerStore } from './store'
 import { installListTrigger } from './triggers/list'
@@ -30,7 +30,6 @@ function boot() {
     const app = createApp(App)
     const pinia = createPinia()
     app.use(pinia)
-    app.use(Antd)
     app.mount(ensureRoot())
 
     const store = useDrawerStore()

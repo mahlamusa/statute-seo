@@ -1,231 +1,225 @@
 <template>
-    <a-drawer
-        :open="store.isOpen"
-        :title="drawerTitle"
-        placement="right"
-        :width="480"
-        :body-style="{ padding: '0' }"
-        @close="store.close()"
-    >
-        <div v-if="store.loading" class="sm-drawer__loading">
-            <a-spin />
-        </div>
-        <div v-else class="sm-drawer__body">
-            <a-alert
-                v-if="store.error"
-                :message="store.error"
-                type="error"
-                show-icon
-                closable
-                class="sm-drawer__error"
-            />
-            <a-tabs v-model:active-key="activeTab" tab-position="top">
-                <a-tab-pane key="general" :tab="t('General')">
-                    <general-tab />
-                </a-tab-pane>
-                <a-tab-pane key="social" :tab="t('Social')">
-                    <social-tab />
-                </a-tab-pane>
-                <a-tab-pane key="advanced" :tab="t('Advanced')">
-                    <advanced-tab />
-                </a-tab-pane>
-                <a-tab-pane v-if="isPost" key="schema" :tab="t('Schema')">
-                    <schema-tab />
-                </a-tab-pane>
-                <a-tab-pane v-if="isPost" key="ai" :tab="t('AI')">
-                    <ai-tab />
-                </a-tab-pane>
-            </a-tabs>
-        </div>
-        <template #footer>
-            <div class="sm-drawer__footer">
-                <a-button @click="store.close()">{{ t('Close') }}</a-button>
-                <a-button
-                    type="primary"
-                    :loading="store.saving"
-                    :disabled="!store.dirty || store.loading"
-                    @click="store.save()"
-                >
-                    {{ t('Save') }}
-                </a-button>
+    <div v-if="store.isOpen" class="drawer-root">
+        <div class="drawer-scrim" @click="store.close()" />
+        <aside class="drawer" role="dialog" aria-modal="true" :aria-label="__( 'SEO settings', 'seo-maestro' )">
+
+            <!-- Header -->
+            <header class="drawer__head">
+                <div class="drawer__head-row">
+                    <button
+                        class="drawer__close"
+                        type="button"
+                        :aria-label="__( 'Close drawer', 'seo-maestro' )"
+                        @click="store.close()"
+                    >
+                        <Icon name="x" :size="16" />
+                    </button>
+
+                    <div class="drawer__post">
+                        <div class="kicker" style="margin-bottom: 6px;">
+                            <Icon name="log" :size="12" />
+                            {{ objectKicker }}
+                        </div>
+                        <h1 class="drawer__title">
+                            <!-- translators: %s is the post/term/user title -->
+                            {{ __( 'Editing', 'seo-maestro' ) }} <em>{{ store.objectLabel }}</em>
+                        </h1>
+                        <a
+                            v-if="store.objectUrl"
+                            class="drawer__url mono"
+                            :href="store.objectUrl"
+                            target="_blank"
+                            rel="noreferrer"
+                        >
+                            {{ store.objectUrl }}<Icon name="arrow-right" :size="11" />
+                        </a>
+                    </div>
+
+                    <div class="drawer__head-score">
+                        <Ring :value="headScore" :size="64" :stroke="6" label="" />
+                        <div>
+                            <div class="eyebrow">{{ __( 'SEO score', 'seo-maestro' ) }}</div>
+                            <div class="drawer__head-score-meta">
+                                <DotPill :tone="scoreTone">{{ scoreLabel }}</DotPill>
+                            </div>
+                        </div>
+                    </div>
+                </div>
+
+                <!-- Tabs nav -->
+                <nav class="drawer__tabs" role="tablist">
+                    <button
+                        v-for="tab in visibleTabs"
+                        :key="tab.id"
+                        role="tab"
+                        type="button"
+                        :aria-selected="activeTab === tab.id"
+                        :class="['drawer__tab', activeTab === tab.id && 'is-active']"
+                        @click="activeTab = tab.id"
+                    >
+                        <Icon :name="tab.icon" :size="13" />
+                        {{ tab.label }}
+                        <span v-if="tab.badge" class="drawer__tab-badge">{{ tab.badge }}</span>
+                    </button>
+                </nav>
+            </header>
+
+            <!-- Body -->
+            <div class="drawer__body">
+                <div v-if="store.loading" class="drawer__loading">
+                    <Icon name="refresh" :size="16" />
+                    {{ __( 'Loading…', 'seo-maestro' ) }}
+                </div>
+                <template v-else>
+                    <div v-if="store.error" class="drawer__error">{{ store.error }}</div>
+                    <GeneralTab  v-if="activeTab === 'general'"  class="fade-in" />
+                    <SocialTab   v-if="activeTab === 'social'"   class="fade-in" />
+                    <AdvancedTab v-if="activeTab === 'advanced'" class="fade-in" />
+                    <SchemaTab   v-if="activeTab === 'schema'"   class="fade-in" />
+                    <AiTab       v-if="activeTab === 'ai'"       class="fade-in" />
+                </template>
             </div>
-        </template>
-    </a-drawer>
+
+            <!-- Footer -->
+            <footer class="drawer__foot">
+                <div class="drawer__foot-meta">
+                    <DotPill v-if="store.dirty" tone="gold">
+                        <Icon name="bolt" :size="10" />
+                        {{ __( 'Unsaved changes', 'seo-maestro' ) }}
+                    </DotPill>
+                    <DotPill v-else tone="green">
+                        <Icon name="check" :size="10" />
+                        {{ __( 'Saved', 'seo-maestro' ) }}
+                    </DotPill>
+                </div>
+                <div class="row">
+                    <button class="btn" type="button" @click="store.close()">
+                        {{ __( 'Close', 'seo-maestro' ) }}
+                    </button>
+                    <button
+                        :class="['btn', store.dirty ? 'btn--accent' : 'btn--ghost']"
+                        type="button"
+                        :disabled="!store.dirty || store.loading || store.saving"
+                        @click="store.save()"
+                    >
+                        <Icon v-if="store.saving" name="refresh" :size="12" />
+                        <Icon v-else name="check" :size="12" />
+                        {{ store.saving ? __( 'Saving…', 'seo-maestro' ) : __( 'Save changes', 'seo-maestro' ) }}
+                    </button>
+                </div>
+            </footer>
+        </aside>
+    </div>
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, ref, watch, onMounted, onUnmounted } from 'vue'
+import { __ } from '@wordpress/i18n'
 import { message } from 'ant-design-vue'
 import { useDrawerStore } from './store'
 import { OBJECT_TYPES } from './constants'
-import { t } from './i18n'
-import GeneralTab from './tabs/GeneralTab.vue'
-import SocialTab from './tabs/SocialTab.vue'
+import Ring    from '@/js/components/ui/Ring.vue'
+import DotPill from '@/js/components/ui/DotPill.vue'
+import Icon    from '@/js/components/ui/Icon.vue'
+import GeneralTab  from './tabs/GeneralTab.vue'
+import SocialTab   from './tabs/SocialTab.vue'
 import AdvancedTab from './tabs/AdvancedTab.vue'
-import SchemaTab from './tabs/SchemaTab.vue'
-import AiTab from './tabs/AiTab.vue'
+import SchemaTab   from './tabs/SchemaTab.vue'
+import AiTab       from './tabs/AiTab.vue'
 
-// Push the toast container below the WP admin bar (32px desktop, 46px <=782px).
 message.config({ top: '40px' })
 
 const store = useDrawerStore()
 const activeTab = ref('general')
 
-// Toast on successful save: store.saving flips false with no error.
+const TABS = [
+    { id: 'general',  label: __( 'General',  'seo-maestro' ), icon: 'settings' },
+    { id: 'social',   label: __( 'Social',   'seo-maestro' ), icon: 'image' },
+    { id: 'advanced', label: __( 'Advanced', 'seo-maestro' ), icon: 'code' },
+    { id: 'schema',   label: __( 'Schema',   'seo-maestro' ), icon: 'code',  postOnly: true },
+    { id: 'ai',       label: __( 'AI',       'seo-maestro' ), icon: 'wand',  postOnly: true, badge: __( 'Pro', 'seo-maestro' ) },
+]
+
+const isPost = computed(() => store.activeObject?.type === OBJECT_TYPES.POST)
+
+const visibleTabs = computed(() => TABS.filter((tab) => !tab.postOnly || isPost.value))
+
+// Build the kicker line ("Post · post #123" etc.).
+const objectKicker = computed(() => {
+    const type = store.activeObject?.type || ''
+    const id   = store.activeObject?.id   || ''
+    const typeLabel = {
+        [OBJECT_TYPES.POST]: __( 'Post', 'seo-maestro' ),
+        [OBJECT_TYPES.TERM]: __( 'Term', 'seo-maestro' ),
+        [OBJECT_TYPES.USER]: __( 'User', 'seo-maestro' ),
+    }[type] || ''
+    /* translators: 1: object type label (Post/Term/User) 2: object ID number */
+    return typeLabel ? `${typeLabel} · #${id}` : `#${id}`
+})
+
+// Score — use the stored score field when available; otherwise compute a
+// rough signal from title + description length and keyword count.
+const headScore = computed(() => {
+    const stored = store.fields._seo_maestro_score
+    if (typeof stored === 'number' && stored >= 0) return stored
+
+    let pts = 0
+    const titleLen = (store.fields._seo_maestro_title || '').length
+    const descLen  = (store.fields._seo_maestro_meta_description || '').length
+    const kwCount  = Array.isArray(store.fields._seo_maestro_focus_keywords)
+        ? store.fields._seo_maestro_focus_keywords.length
+        : 0
+
+    if (titleLen >= 40 && titleLen <= 60) pts += 40
+    else if (titleLen > 0) pts += 20
+
+    if (descLen >= 120 && descLen <= 160) pts += 40
+    else if (descLen > 0) pts += 20
+
+    if (kwCount >= 1) pts += 20
+
+    return pts
+})
+
+const scoreTone = computed(() => {
+    if (headScore.value >= 70) return 'green'
+    if (headScore.value >= 40) return 'gold'
+    return 'red'
+})
+
+const scoreLabel = computed(() => {
+    if (headScore.value >= 70) return __( 'Good', 'seo-maestro' )
+    if (headScore.value >= 40) return __( 'Needs work', 'seo-maestro' )
+    return __( 'Poor', 'seo-maestro' )
+})
+
+// Toast on successful save.
 const wasSaving = ref(false)
 watch(
     () => store.saving,
     (saving) => {
-        if (wasSaving.value && ! saving && ! store.error) {
-            message.success(t('SEO data saved'))
+        if (wasSaving.value && !saving && !store.error) {
+            message.success(__( 'SEO data saved', 'seo-maestro' ))
         }
         wasSaving.value = saving
     },
 )
 
-const isPost = computed(() => store.activeObject?.type === OBJECT_TYPES.POST)
-
-const drawerTitle = computed(() => {
-    const label = store.objectLabel || t('SEO settings')
-    const typeLabels = {
-        [OBJECT_TYPES.POST]: t('Post'),
-        [OBJECT_TYPES.TERM]: t('Term'),
-        [OBJECT_TYPES.USER]: t('User'),
-    }
-    const typeLabel = typeLabels[store.activeObject?.type] || ''
-    return typeLabel ? `${typeLabel}: ${label}` : label
-})
-
-// Reset tab when object type changes so "schema"/"ai" don't leak across types.
+// Reset tab when object type changes so schema/ai don't leak across types.
 watch(
     () => store.activeObject?.type,
     () => {
         activeTab.value = 'general'
     },
 )
-</script>
 
-<style>
-/* Keep the drawer (and its mask) below the WP admin bar. The toolbar is 32px
- * desktop / 46px mobile; mirror those breakpoints. The .ant-drawer node is
- * `position: fixed` so we can't rely on body padding. */
-body.admin-bar .ant-drawer {
-    top: 32px;
-    height: calc(100% - 32px);
-}
-@media screen and (max-width: 782px) {
-    body.admin-bar .ant-drawer {
-        top: 46px;
-        height: calc(100% - 46px);
+// Escape key closes the drawer.
+function onKeydown(e) {
+    if (e.key === 'Escape' && store.isOpen) {
+        store.close()
     }
 }
-.sm-drawer__loading {
-    display: flex;
-    justify-content: center;
-    padding: 64px 16px;
-}
-.sm-drawer__body {
-    padding: 16px 20px 24px;
-}
-.sm-drawer__error {
-    margin-bottom: 12px;
-}
-.sm-drawer__footer {
-    display: flex;
-    justify-content: flex-end;
-    gap: 8px;
-}
-.sm-field {
-    margin-bottom: 18px;
-}
-.sm-field__label {
-    display: block;
-    font-weight: 600;
-    margin-bottom: 6px;
-    font-size: 13px;
-}
-.sm-field__help {
-    color: rgba(0, 0, 0, 0.45);
-    font-size: 12px;
-    margin-top: 4px;
-}
-.sm-field__count {
-    text-align: right;
-    color: rgba(0, 0, 0, 0.45);
-    font-size: 12px;
-    margin-top: 4px;
-}
-.sm-field__count--over {
-    color: #d4380d;
-}
-.sm-preview {
-    border: 1px solid #d9d9d9;
-    border-radius: 6px;
-    padding: 12px 14px;
-    margin-bottom: 18px;
-    background: #fafafa;
-}
-.sm-preview__url {
-    color: #006621;
-    font-size: 12px;
-}
-.sm-preview__title {
-    color: #1a0dab;
-    font-size: 16px;
-    line-height: 1.3;
-    margin: 2px 0;
-}
-.sm-preview__desc {
-    color: #545454;
-    font-size: 13px;
-    line-height: 1.4;
-}
-.sm-social-card {
-    border: 1px solid #d9d9d9;
-    border-radius: 6px;
-    overflow: hidden;
-    margin-bottom: 12px;
-    background: #fff;
-}
-.sm-social-card__image {
-    width: 100%;
-    aspect-ratio: 1.91 / 1;
-    background-color: #f0f0f0;
-    background-size: cover;
-    background-position: center;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    color: #999;
-}
-.sm-social-card__text {
-    padding: 10px 12px;
-}
-.sm-social-card__site {
-    color: #65676b;
-    font-size: 11px;
-    text-transform: uppercase;
-}
-.sm-social-card__title {
-    font-weight: 600;
-    font-size: 14px;
-    margin-top: 2px;
-}
-.sm-social-card__desc {
-    color: #65676b;
-    font-size: 13px;
-    margin-top: 2px;
-}
-.sm-schema-preview {
-    background: #1e1e1e;
-    color: #f0f0f0;
-    padding: 12px;
-    border-radius: 4px;
-    font-family: ui-monospace, SFMono-Regular, Menlo, monospace;
-    font-size: 12px;
-    white-space: pre-wrap;
-    word-break: break-word;
-    max-height: 280px;
-    overflow: auto;
-}
-</style>
+
+onMounted(() => window.addEventListener('keydown', onKeydown))
+onUnmounted(() => window.removeEventListener('keydown', onKeydown))
+</script>
