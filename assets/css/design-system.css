@@ -472,7 +472,8 @@
   color: var(--ink);
 }
 
-/* <em> inside display headings: italic Playfair gold with 2px underline */
+/* <em> inside display headings: italic Playfair gold at full opacity, with
+   a 0.55-opacity gold underline 0.05em below the baseline (per spec). */
 .statute-seo-app-container .h-display em,
 .statute-seo-app-container .dh1 em {
   font-style: italic;
@@ -481,7 +482,6 @@
   position: relative;
   border-bottom: none;
   text-decoration: none;
-  opacity: 0.55;
 }
 
 .statute-seo-app-container .h-display em::after,
@@ -494,7 +494,7 @@
   bottom: -0.05em;
   height: 2px;
   background: var(--gold);
-  opacity: 1;
+  opacity: 0.55;
 }
 
 /* Dashboard h1 */
