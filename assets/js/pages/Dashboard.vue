@@ -5,6 +5,7 @@ import AppTopbar from '@/js/components/AppTopbar.vue'
 import Ring from '@/js/components/ui/Ring.vue'
 import Bar from '@/js/components/ui/Bar.vue'
 import Pill from '@/js/components/ui/Pill.vue'
+import ScoreChip from '@/js/components/ui/ScoreChip.vue'
 import DotPill from '@/js/components/ui/DotPill.vue'
 import Spark from '@/js/components/ui/Spark.vue'
 import Tag from '@/js/components/ui/Tag.vue'
@@ -230,13 +231,6 @@ const sparkDelta = computed(() => {
 // ---------------------------------------------------------------------------
 // Helpers
 // ---------------------------------------------------------------------------
-
-/** Derive Pill tone from a numeric SEO score */
-function scoreTone(score) {
-  if (score >= 70) return 'green'
-  if (score >= 40) return 'gold'
-  return 'red'
-}
 
 /**
  * Return a translated display label for a period tab key.
@@ -592,7 +586,7 @@ onMounted(fetchAll)
               <tr>
                 <th>{{ __( 'Title', 'seo-maestro' ) }}</th>
                 <th>{{ __( 'Focus keyword', 'seo-maestro' ) }}</th>
-                <th style="width: 130px;">{{ __( 'Score', 'seo-maestro' ) }}</th>
+                <th style="width: 180px;">{{ __( 'SEO status', 'seo-maestro' ) }}</th>
                 <th style="width: 90px;">{{ __( 'Trend', 'seo-maestro' ) }}</th>
                 <th style="width: 60px;" />
               </tr>
@@ -615,15 +609,7 @@ onMounted(fetchAll)
                   </span>
                 </td>
                 <td>
-                  <div class="row" style="gap: 8px;">
-                    <Pill :tone="scoreTone(post.seoScore)">{{ post.seoScore }}</Pill>
-                    <div style="flex: 1; max-width: 60px;">
-                      <Bar
-                        :value="post.seoScore"
-                        :tone="post.seoScore >= 70 ? 'var(--green)' : post.seoScore >= 40 ? 'var(--gold)' : 'var(--accent)'"
-                      />
-                    </div>
-                  </div>
+                  <ScoreChip :value="typeof post.seoScore === 'number' ? post.seoScore : null" />
                 </td>
                 <td>
                   <!-- Per-post trend deferred: no per-post score history endpoint yet. -->

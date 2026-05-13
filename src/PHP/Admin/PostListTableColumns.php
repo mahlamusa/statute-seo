@@ -236,13 +236,14 @@ class PostListTableColumns {
     }
 
     /**
-     * Output SEO Score cell as a colored, clickable chip that opens the drawer.
+     * Output SEO Score cell as a status chip that opens the drawer.
      *
-     * Mirrors SureRank's approach: the cell IS the drawer trigger for that row.
-     * Color tier maps to the same thresholds the editor used to draw its score
-     * badge — excellent (90+), good (70+), average (50+), poor (30+), critical.
+     * The chip mirrors the dashboard's ScoreChip component: a small SVG ring
+     * with a band-tinted background and a label ("Excellent", "Good", "Needs
+     * work", "Poor", "Critical", "No data"). The whole chip is the drawer
+     * trigger for that row when the user can edit the post.
      *
-     * @since 1.0.0 Rendered as a clickable chip + drawer trigger.
+     * @since 1.0.0 Rendered as a status chip mirroring the dashboard component.
      *
      * @param int $post_id Post ID.
      *
@@ -252,56 +253,137 @@ class PostListTableColumns {
         $raw       = get_post_meta( $post_id, '_seo_maestro_score', true );
         $has_score = is_numeric( $raw );
         $score     = $has_score ? max( 0, min( 100, (int) $raw ) ) : null;
-        $tier      = $this->score_tier( $score );
-        $label     = $has_score ? (string) $score : __( 'N/A', 'seo-maestro' );
+        $band      = $this->score_band( $score );
+        $can_edit  = current_user_can( 'edit_post', $post_id );
 
-        if ( current_user_can( 'edit_post', $post_id ) ) {
+        $inner_attrs = sprintf(
+            'style="background: %1$s; color: %2$s; border-color: color-mix(in oklab, %2$s 28%%, transparent);"',
+            esc_attr( $band['soft'] ),
+            esc_attr( $band['tone'] )
+        );
+
+        $ring_svg   = $this->render_score_ring_svg( $score );
+        $num        = $has_score ? (string) $score : '—';
+        $chip_inner = sprintf(
+            '<span class="seo-maestro-score-chip__ring">%1$s</span>'
+            . '<span class="seo-maestro-score-chip__num">%2$s</span>'
+            . '<span class="seo-maestro-score-chip__lbl">%3$s</span>',
+            $ring_svg,
+            esc_html( $num ),
+            esc_html( $band['label'] )
+        );
+
+        if ( $can_edit ) {
             $aria = $has_score
                 /* translators: %d: SEO score 0-100. */
                 ? sprintf( __( 'SEO score %d. Edit SEO settings.', 'seo-maestro' ), $score )
                 : __( 'Edit SEO settings (not audited yet).', 'seo-maestro' );
             printf(
-                '<button type="button" class="seo-maestro-trigger seo-maestro-score-chip seo-maestro-score-chip--%s" data-id="%d" data-type="post" aria-label="%s">%s</button>',
-                esc_attr( $tier ),
+                '<button type="button" class="seo-maestro-trigger seo-maestro-score-chip" data-id="%1$d" data-type="post" aria-label="%2$s" %3$s>%4$s</button>',
                 (int) $post_id,
                 esc_attr( $aria ),
-                esc_html( $label )
+                $inner_attrs, // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Pre-escaped above.
+                $chip_inner // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Pre-escaped above.
             );
             return;
         }
 
         printf(
-            '<span class="seo-maestro-score-chip seo-maestro-score-chip--%s">%s</span>',
-            esc_attr( $tier ),
-            esc_html( $label )
+            '<span class="seo-maestro-score-chip" %1$s>%2$s</span>',
+            $inner_attrs, // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Pre-escaped above.
+            $chip_inner // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Pre-escaped above.
         );
     }
 
     /**
-     * Map a 0-100 SEO score to a tier slug used in the chip's CSS class.
+     * Render the mini progress ring SVG used inside the score chip.
+     *
+     * Matches the ScoreChip.vue primitive: 16px outer dimension, 2.5px stroke,
+     * a faded track circle and a coloured progress arc rotated to start at 12
+     * o'clock.
+     *
+     * @since 1.0.0
+     *
+     * @param int|null $score 0-100 score, or null for the "No data" state.
+     *
+     * @return string SVG markup with safe-to-output values.
+     */
+    private function render_score_ring_svg( $score ): string {
+        $dim    = 16;
+        $stroke = 2.5;
+        $radius = ( $dim - $stroke ) / 2;
+        $circ   = 2 * M_PI * $radius;
+        $value  = null === $score ? 0 : max( 0, min( 100, (int) $score ) );
+        $offset = $circ * ( 1 - $value / 100 );
+        $center = $dim / 2;
+
+        return sprintf(
+            '<svg width="%1$d" height="%1$d" aria-hidden="true">'
+            . '<circle cx="%2$s" cy="%2$s" r="%3$s" stroke="currentColor" stroke-opacity="0.18" stroke-width="%4$s" fill="none"/>'
+            . '<circle cx="%2$s" cy="%2$s" r="%3$s" stroke="currentColor" stroke-width="%4$s" fill="none" stroke-linecap="round" stroke-dasharray="%5$s" stroke-dashoffset="%6$s" transform="rotate(-90 %2$s %2$s)"/>'
+            . '</svg>',
+            (int) $dim,
+            esc_attr( (string) $center ),
+            esc_attr( (string) $radius ),
+            esc_attr( (string) $stroke ),
+            esc_attr( (string) $circ ),
+            esc_attr( (string) $offset )
+        );
+    }
+
+    /**
+     * Map a 0-100 SEO score to its visual band (label + soft bg + ink tone).
+     *
+     * Mirrors the bands in assets/js/components/ui/ScoreChip.vue so the
+     * server-rendered post-list chip and the dashboard's chip stay visually
+     * identical.
      *
      * @since 1.0.0
      *
      * @param int|null $score 0-100 numeric score, or null when no audit has run.
      *
-     * @return string One of `na`, `excellent`, `good`, `average`, `poor`, `critical`.
+     * @return array{label: string, tone: string, soft: string}
      */
-    private function score_tier( $score ): string {
+    private function score_band( $score ): array {
         if ( null === $score ) {
-            return 'na';
+            return array(
+                'label' => __( 'No data', 'seo-maestro' ),
+                'tone'  => 'var(--ink-3, #7d8290)',
+                'soft'  => 'var(--surface-2, #f0f0f1)',
+            );
         }
         if ( $score >= 90 ) {
-            return 'excellent';
+            return array(
+                'label' => __( 'Excellent', 'seo-maestro' ),
+                'tone'  => 'var(--green, #1f8a5b)',
+                'soft'  => 'color-mix(in oklab, var(--green, #1f8a5b) 10%, transparent)',
+            );
         }
         if ( $score >= 70 ) {
-            return 'good';
+            return array(
+                'label' => __( 'Good', 'seo-maestro' ),
+                'tone'  => 'var(--green, #1f8a5b)',
+                'soft'  => 'color-mix(in oklab, var(--green, #1f8a5b) 8%, transparent)',
+            );
         }
         if ( $score >= 50 ) {
-            return 'average';
+            return array(
+                'label' => __( 'Needs work', 'seo-maestro' ),
+                'tone'  => 'var(--gold, #c89020)',
+                'soft'  => 'color-mix(in oklab, var(--gold, #c89020) 12%, transparent)',
+            );
         }
         if ( $score >= 30 ) {
-            return 'poor';
+            return array(
+                'label' => __( 'Poor', 'seo-maestro' ),
+                'tone'  => '#d97a2b',
+                'soft'  => 'color-mix(in oklab, #d97a2b 12%, transparent)',
+            );
         }
-        return 'critical';
+        return array(
+            'label' => __( 'Critical', 'seo-maestro' ),
+            'tone'  => 'var(--red, #c83a3a)',
+            'soft'  => 'color-mix(in oklab, var(--red, #c83a3a) 12%, transparent)',
+        );
     }
 }

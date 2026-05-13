@@ -529,34 +529,42 @@ class Admin {
 .seo-maestro-score-chip {
     display: inline-flex;
     align-items: center;
-    justify-content: center;
-    min-width: 38px;
-    height: 24px;
-    padding: 0 8px;
-    border-radius: 12px;
+    gap: 6px;
+    padding: 3px 9px 3px 4px;
+    border: 1px solid transparent;
+    border-radius: 999px;
+    font-size: 11.5px;
     font-weight: 600;
-    font-size: 12px;
     line-height: 1;
-    color: #fff;
-    background: #8c8f94;
-    border: 0;
+    white-space: nowrap;
+    vertical-align: middle;
+    background: transparent;
     cursor: pointer;
     transition: transform 0.1s ease, box-shadow 0.1s ease;
 }
 button.seo-maestro-score-chip:hover {
     transform: translateY(-1px);
-    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.15);
+    box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
 }
 button.seo-maestro-score-chip:focus-visible {
     outline: 2px solid #2271b1;
     outline-offset: 2px;
 }
-.seo-maestro-score-chip--na { background: #c3c4c7; color: #1d2327; }
-.seo-maestro-score-chip--critical { background: #d63638; }
-.seo-maestro-score-chip--poor { background: #e26f56; }
-.seo-maestro-score-chip--average { background: #dba617; }
-.seo-maestro-score-chip--good { background: #68b884; }
-.seo-maestro-score-chip--excellent { background: #00a32a; }
+.seo-maestro-score-chip__ring {
+    display: inline-grid;
+    place-items: center;
+}
+.seo-maestro-score-chip__num {
+    font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
+    font-size: 11px;
+    font-weight: 700;
+    letter-spacing: -0.02em;
+}
+.seo-maestro-score-chip__lbl {
+    font-size: 11.5px;
+    font-weight: 500;
+    opacity: 0.92;
+}
 CSS;
     }
 
