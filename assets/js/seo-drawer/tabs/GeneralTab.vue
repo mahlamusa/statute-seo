@@ -69,28 +69,31 @@
                     <div class="eyebrow">{{ __( 'Focus keywords', 'statute-seo' ) }}</div>
                     <h2 class="dh2">{{ __( 'What this page should rank for', 'statute-seo' ) }}</h2>
                 </div>
-                <span class="mono dim">{{ keywords.length }} / 5</span>
+                <span class="mono dim">{{ committedKeywords.length }} / 5</span>
             </div>
 
             <div class="kw-input">
                 <Tag
-                    v-for="(kw, i) in keywords"
+                    v-for="(kw, i) in committedKeywords"
                     :key="i"
                     :removable="true"
                     @remove="removeKeyword(i)"
                 >{{ kw }}</Tag>
                 <input
-                    v-if="keywords.length < 5"
+                    v-if="committedKeywords.length < 5"
                     class="kw-input__field"
                     type="text"
-                    :placeholder="__( 'Add keyword + Enter…', 'statute-seo' )"
+                    :placeholder="__( 'Type a keyword and press Enter (or tab away)…', 'statute-seo' )"
+                    :value="draftKeyword"
+                    @input="onKeywordInput"
                     @keydown="onKeywordKeydown"
+                    @blur="onKeywordBlur"
                 />
             </div>
 
-            <div v-if="keywords.length > 0" class="kw-stats">
+            <div v-if="committedKeywords.length > 0" class="kw-stats">
                 <div
-                    v-for="(kw, i) in keywords"
+                    v-for="(kw, i) in committedKeywords"
                     :key="i"
                     class="kw-stat"
                 >
@@ -110,13 +113,17 @@
                 </div>
             </div>
         </section>
+
+        <!-- Live audit checklist — updates in real time as fields above change. -->
+        <AuditChecklist v-if="isPost" />
     </div>
 </template>
 
 <script setup>
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { __ } from '@wordpress/i18n'
 import { useDrawerStore } from '../store'
+import AuditChecklist from '../components/AuditChecklist.vue'
 import Bar  from '@/js/components/ui/Bar.vue'
 import Icon from '@/js/components/ui/Icon.vue'
 import Tag  from '@/js/components/ui/Tag.vue'
@@ -129,6 +136,7 @@ const descMax  = config.descriptionMax || 160
 
 const titleLen = computed(() => (store.fields._statute_seo_title || '').length)
 const descLen  = computed(() => (store.fields._statute_seo_meta_description || '').length)
+const isPost   = computed(() => store.activeObject && store.activeObject.type === 'post')
 
 // good = 40-60, over = >60, low = <40
 const titleState = computed(() => {
@@ -158,11 +166,35 @@ const previewDesc = computed(
 )
 const previewUrl = computed(() => store.objectUrl || config.homeUrl || '')
 
+/**
+ * Local state for the in-progress keyword the user is typing. The store's
+ * `_statute_seo_focus_keywords` is the source of truth for the persistent
+ * array; this is purely for "the chip not yet committed". As the user types,
+ * we splice the trimmed draft onto the end of the persisted array and call
+ * `store.update()` — that flags the field dirty (Save activates) AND fires
+ * the debounced audit-preview so the score + checklist update live.
+ */
+const draftKeyword = ref('')
+
 const keywords = computed(() => {
     const v = store.fields._statute_seo_focus_keywords
     if (Array.isArray(v)) return v
     if (typeof v === 'string' && v) return v.split(',').map((s) => s.trim()).filter(Boolean)
     return []
+})
+
+/**
+ * Chips shown above the input. When the user is mid-type the trailing entry
+ * in `keywords` is the draft — we hide it from the chip list so it doesn't
+ * appear duplicated alongside the input.
+ */
+const committedKeywords = computed(() => {
+    const all = keywords.value
+    const draft = draftKeyword.value.trim()
+    if (draft && all.length > 0 && all[all.length - 1] === draft) {
+        return all.slice(0, -1)
+    }
+    return all
 })
 
 function inTitle(kw) {
@@ -174,15 +206,52 @@ function inDesc(kw) {
 }
 
 function removeKeyword(index) {
-    const updated = keywords.value.filter((_, i) => i !== index)
+    const updated = committedKeywords.value.filter((_, i) => i !== index)
+    if (draftKeyword.value.trim()) {
+        updated.push(draftKeyword.value.trim())
+    }
     store.update('_statute_seo_focus_keywords', updated)
 }
 
+/**
+ * Splice the current draft onto the committed array and write it back to the
+ * store. This is what makes each keystroke flag the field dirty (Save lights
+ * up) and trigger the debounced audit-preview.
+ */
+function syncDraft(newDraft) {
+    const trimmed = newDraft.trim()
+    const next = [...committedKeywords.value]
+    if (trimmed) next.push(trimmed)
+    draftKeyword.value = newDraft
+    store.update('_statute_seo_focus_keywords', next)
+}
+
+function onKeywordInput(e) {
+    if (committedKeywords.value.length >= 5) return
+    syncDraft(e.target.value)
+}
+
+/**
+ * Promote the draft to a "permanent" chip. The store already has the value
+ * (every keystroke synced it). Promoting is just clearing the input so the
+ * next chip can be typed.
+ */
+function commitDraft() {
+    if (!draftKeyword.value.trim()) return
+    draftKeyword.value = ''
+}
+
 function onKeywordKeydown(e) {
-    if (e.key !== 'Enter') return
-    const val = e.target.value.trim()
-    if (!val || keywords.value.length >= 5) return
-    store.update('_statute_seo_focus_keywords', [...keywords.value, val])
-    e.target.value = ''
+    if (e.key === 'Enter') {
+        e.preventDefault()
+        commitDraft()
+    } else if (e.key === 'Backspace' && '' === e.target.value && committedKeywords.value.length > 0) {
+        // Empty input + Backspace → delete the most recent committed chip.
+        removeKeyword(committedKeywords.value.length - 1)
+    }
+}
+
+function onKeywordBlur() {
+    commitDraft()
 }
 </script>

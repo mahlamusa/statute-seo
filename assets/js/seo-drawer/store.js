@@ -4,7 +4,7 @@
  * @since 1.0.0
  */
 import { defineStore } from 'pinia'
-import { fetchObject, fetchPostScore, saveObject } from './api'
+import { fetchObject, fetchPostScore, previewAudit, saveObject } from './api'
 
 const EMPTY_FIELDS = () => ({
     _statute_seo_title: '',
@@ -25,6 +25,11 @@ const EMPTY_FIELDS = () => ({
     _statute_seo_twitter_image: '',
 })
 
+// Debounce delay before a draft-field edit triggers an audit-preview request.
+// Long enough to not spam the server on every keystroke; short enough that
+// the score visibly reacts to typing within a beat.
+const AUDIT_DEBOUNCE_MS = 350
+
 export const useDrawerStore = defineStore('statuteSeoDrawer', {
     state: () => ({
         isOpen: false,
@@ -36,10 +41,50 @@ export const useDrawerStore = defineStore('statuteSeoDrawer', {
         objectUrl: '',
         fields: EMPTY_FIELDS(),
         score: null,
+        // Section-keyed map of criterion entries: { basic_seo: [{id,label,status,message,weight}], ... }
+        criteria: {},
+        // True while an audit-preview request is in flight, so the UI can show a subtle indicator.
+        auditing: false,
         dirtyKeys: [],
+        _auditTimer: null,
     }),
     getters: {
         dirty: (state) => state.dirtyKeys.length > 0,
+        /**
+         * Flat list of every non-pass criterion, ordered by severity then weight
+         * descending. The drawer renders this as a RankMath-style actionable
+         * checklist so users see exactly what to fix to get to 100%.
+         */
+        actionItems: (state) => {
+            const SEVERITY_RANK = { fail: 3, warning: 2, info: 0, na: 0, pass: -1 }
+            const items = []
+            for (const [section, list] of Object.entries(state.criteria || {})) {
+                for (const c of list) {
+                    if (c.status === 'pass') continue
+                    items.push({ ...c, section })
+                }
+            }
+            items.sort((a, b) => {
+                const rank = (SEVERITY_RANK[b.status] || 0) - (SEVERITY_RANK[a.status] || 0)
+                if (rank !== 0) return rank
+                return (b.weight || 0) - (a.weight || 0)
+            })
+            return items
+        },
+        passCount: (state) => {
+            let n = 0
+            for (const list of Object.values(state.criteria || {})) {
+                for (const c of list) if (c.status === 'pass') n++
+            }
+            return n
+        },
+        totalScored: (state) => {
+            let n = 0
+            for (const list of Object.values(state.criteria || {})) {
+                for (const c of list) if (c.status === 'pass' || c.status === 'warning' || c.status === 'fail') n++
+            }
+            return n
+        },
     },
     actions: {
         async openFor(id, type) {
@@ -49,10 +94,11 @@ export const useDrawerStore = defineStore('statuteSeoDrawer', {
             this.activeObject = { id, type }
             this.dirtyKeys = []
             this.score = null
+            this.criteria = {}
             try {
-                // Fetch the editable fields and (for posts) the audit-computed
-                // score in parallel. The score endpoint only exists for posts,
-                // so we skip it for terms/users.
+                // Load editable fields. For posts, also load the cached audit so
+                // the checklist shows up instantly before any edits trigger
+                // a recompute.
                 const requests = [ fetchObject(type, id) ]
                 if (type === 'post') {
                     requests.push(fetchPostScore(id).catch(() => null))
@@ -66,6 +112,19 @@ export const useDrawerStore = defineStore('statuteSeoDrawer', {
                 this.score = scoreData && typeof scoreData.score === 'number'
                     ? scoreData.score
                     : null
+                // For non-post objects (users/terms) the server-rendered score
+                // comes back inside the settings response payload; surface it
+                // so the drawer ring matches the chip on the list table.
+                if (type !== 'post' && data && typeof data.score === 'number') {
+                    this.score = data.score
+                }
+                // Trigger an initial audit-preview so the checklist hydrates
+                // from the saved state. Skip for non-post objects (they have
+                // no audit engine — the chip uses a simpler completeness score
+                // computed server-side on every save).
+                if (type === 'post') {
+                    this._scheduleAuditPreview(0)
+                }
             } catch (err) {
                 this.fields = EMPTY_FIELDS()
                 this.error = err.message || 'Failed to load data.'
@@ -76,11 +135,50 @@ export const useDrawerStore = defineStore('statuteSeoDrawer', {
         close() {
             this.isOpen = false
             this.error = ''
+            if (this._auditTimer) {
+                clearTimeout(this._auditTimer)
+                this._auditTimer = null
+            }
         },
         update(key, value) {
             this.fields[key] = value
             if (!this.dirtyKeys.includes(key)) {
                 this.dirtyKeys.push(key)
+            }
+            // Recompute the audit so the score and checklist update as the user types.
+            this._scheduleAuditPreview()
+        },
+        /**
+         * Internal: schedule a debounced audit-preview request against the
+         * current draft fields. Posts only; other object types lack an audit
+         * engine. The most recent call wins — earlier scheduled calls are
+         * cancelled.
+         *
+         * @param {number} [delay] Override the default debounce delay.
+         */
+        _scheduleAuditPreview(delay = AUDIT_DEBOUNCE_MS) {
+            if (!this.activeObject || this.activeObject.type !== 'post') return
+            if (this._auditTimer) {
+                clearTimeout(this._auditTimer)
+            }
+            this._auditTimer = setTimeout(() => {
+                this._auditTimer = null
+                this._runAuditPreview()
+            }, delay)
+        },
+        async _runAuditPreview() {
+            if (!this.activeObject || this.activeObject.type !== 'post') return
+            this.auditing = true
+            try {
+                const audit = await previewAudit(this.activeObject.id, this.fields)
+                if (typeof audit.score === 'number') this.score = audit.score
+                this.criteria = audit.criteria && typeof audit.criteria === 'object' ? audit.criteria : {}
+            } catch (err) {
+                // Silent — keep the last good values. The save-time audit will
+                // surface persistent issues; we don't want every transient
+                // network blip to confuse the user mid-edit.
+            } finally {
+                this.auditing = false
             }
         },
         async save() {
@@ -92,14 +190,23 @@ export const useDrawerStore = defineStore('statuteSeoDrawer', {
                 for (const key of this.dirtyKeys) {
                     payload[key] = this.fields[key]
                 }
-                await saveObject(this.activeObject.type, this.activeObject.id, payload)
+                const saveResp = await saveObject(this.activeObject.type, this.activeObject.id, payload)
                 this.dirtyKeys = []
+                // Settings save now re-runs the audit server-side and returns
+                // the fresh score. Adopt it directly so the drawer matches
+                // what the post list will show on next render.
+                if (saveResp && typeof saveResp.score === 'number') {
+                    this.score = saveResp.score
+                }
                 window.dispatchEvent(new CustomEvent('statute-seo:saved', {
                     detail: {
                         id: this.activeObject.id,
                         type: this.activeObject.type,
+                        score: this.score,
                     },
                 }))
+                // Re-audit after save so the checklist reflects the persisted truth.
+                this._scheduleAuditPreview(0)
             } catch (err) {
                 this.error = err.message || 'Save failed.'
             } finally {

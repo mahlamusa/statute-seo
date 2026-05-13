@@ -1,0 +1,274 @@
+<?php
+/**
+ * Statute Cloud OAuth 2.0 client.
+ *
+ * @package StatuteSeo\Cloud
+ * @since   1.0.0
+ */
+
+namespace StatuteSeo\Cloud;
+
+use WP_Error;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Handles the OAuth 2.0 Authorization Code + PKCE flow for connecting to Statute Cloud.
+ *
+ * State and code_verifier are stored in 10-minute transients to bridge the
+ * browser redirect round-trip. Token responses are handed directly to
+ * CredentialStore after decoding.
+ *
+ * @since 1.0.0 Added as part of Phase B cloud connector.
+ */
+class OAuthClient {
+
+    /**
+     * Transient prefix for PKCE code verifiers keyed by state.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    private const VERIFIER_TRANSIENT = 'statute_seo_oauth_verifier_';
+
+    /**
+     * OAuth client_id sent to Statute Cloud.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    private const CLIENT_ID = 'statute-wp';
+
+    /**
+     * Credential store used to persist the account after token exchange.
+     *
+     * @since 1.0.0
+     *
+     * @var CredentialStore
+     */
+    private CredentialStore $store;
+
+    /**
+     * Constructor.
+     *
+     * @since 1.0.0
+     *
+     * @param CredentialStore $store Credential store instance.
+     */
+    public function __construct( CredentialStore $store ) {
+        $this->store = $store;
+    }
+
+    /**
+     * Begin the authorization flow.
+     *
+     * Generates a PKCE code_verifier + code_challenge pair, stores the
+     * verifier in a 10-minute transient keyed by state nonce, and returns
+     * the full authorization URL to redirect the browser to.
+     *
+     * @since 1.0.0
+     *
+     * @param string $redirect_uri The admin URL the cloud will redirect back to.
+     *
+     * @return string The authorization URL to redirect the browser to.
+     */
+    public function start_authorization_flow( string $redirect_uri ): string {
+        $code_verifier  = $this->generate_code_verifier();
+        $code_challenge = $this->derive_code_challenge( $code_verifier );
+        $state          = bin2hex( random_bytes( 16 ) );
+
+        set_transient( self::VERIFIER_TRANSIENT . $state, $code_verifier, 600 );
+
+        $base_url = apply_filters( 'statute_seo_cloud_base_url', 'https://connect.statuteseo.com' );
+        // The mock cloud exposes authorize under /oauth/authorize (no /v1 prefix).
+        $base_url = rtrim( $base_url, '/' );
+
+        return add_query_arg(
+            array(
+                'response_type'         => 'code',
+                'client_id'             => self::CLIENT_ID,
+                'redirect_uri'          => rawurlencode( $redirect_uri ),
+                'code_challenge'        => $code_challenge,
+                'code_challenge_method' => 'S256',
+                'state'                 => $state,
+            ),
+            $base_url . '/oauth/authorize'
+        );
+    }
+
+    /**
+     * Handle the OAuth callback, exchange the code for tokens, and store the account.
+     *
+     * Verifies the state parameter against the stored transient, then POSTs to
+     * the token endpoint with the code_verifier to complete PKCE verification.
+     *
+     * @since 1.0.0
+     *
+     * @param string $code  The authorization code returned by the cloud.
+     * @param string $state The state nonce returned by the cloud (must match stored value).
+     *
+     * @return Account|WP_Error The connected account or a WP_Error on failure.
+     */
+    public function handle_callback( string $code, string $state ): Account|WP_Error {
+        $code_verifier = get_transient( self::VERIFIER_TRANSIENT . $state );
+        if ( false === $code_verifier ) {
+            return new WP_Error( 'invalid_state', __( 'OAuth state mismatch or expired. Please try connecting again.', 'statute-seo' ) );
+        }
+        delete_transient( self::VERIFIER_TRANSIENT . $state );
+
+        $base_url  = apply_filters( 'statute_seo_cloud_base_url', 'https://connect.statuteseo.com' );
+        $base_url  = rtrim( $base_url, '/' );
+        $token_url = $base_url . '/oauth/token';
+
+        $response = wp_remote_post(
+            $token_url,
+            array(
+                'timeout' => 15,
+                'headers' => array(
+                    'Content-Type'        => 'application/json',
+                    'Statute-API-Version' => '1',
+                ),
+                'body'    => wp_json_encode(
+                    array(
+                        'grant_type'    => 'authorization_code',
+                        'client_id'     => self::CLIENT_ID,
+                        'code'          => $code,
+                        'code_verifier' => $code_verifier,
+                    )
+                ),
+            )
+        );
+
+        if ( is_wp_error( $response ) ) {
+            return new WP_Error(
+                'token_request_failed',
+                sprintf(
+                    /* translators: %s: error message */
+                    __( 'Failed to contact Statute Cloud: %s', 'statute-seo' ),
+                    $response->get_error_message()
+                )
+            );
+        }
+
+        $status = (int) wp_remote_retrieve_response_code( $response );
+        $body   = json_decode( wp_remote_retrieve_body( $response ), true );
+
+        if ( 200 !== $status || ! is_array( $body ) ) {
+            return new WP_Error(
+                'token_exchange_failed',
+                __( 'Statute Cloud returned an unexpected response during token exchange.', 'statute-seo' )
+            );
+        }
+
+        $account = new Account(
+            $body['account_id'] ?? '',
+            $body['email'] ?? '',
+            $body['plan'] ?? 'free',
+            $body['access_token'] ?? '',
+            $body['refresh_token'] ?? '',
+            $body['webhook_secret'] ?? '',
+            time() + (int) ( $body['expires_in'] ?? DAY_IN_SECONDS ),
+            1
+        );
+
+        $this->store->save_account( $account );
+
+        return $account;
+    }
+
+    /**
+     * Refresh the access token using the stored refresh_token.
+     *
+     * Also updates the webhook_secret if a new one is returned (cloud rotates
+     * it on every token refresh per spec section 2.1).
+     *
+     * @since 1.0.0
+     *
+     * @param Account $account Current account with the refresh token.
+     *
+     * @return Account|WP_Error Updated account or WP_Error on failure.
+     */
+    public function refresh_token( Account $account ): Account|WP_Error {
+        $base_url  = apply_filters( 'statute_seo_cloud_base_url', 'https://connect.statuteseo.com' );
+        $base_url  = rtrim( $base_url, '/' );
+        $token_url = $base_url . '/oauth/token';
+
+        $response = wp_remote_post(
+            $token_url,
+            array(
+                'timeout' => 15,
+                'headers' => array(
+                    'Content-Type'        => 'application/json',
+                    'Statute-API-Version' => '1',
+                ),
+                'body'    => wp_json_encode(
+                    array(
+                        'grant_type'    => 'refresh_token',
+                        'refresh_token' => $account->get_refresh_token(),
+                    )
+                ),
+            )
+        );
+
+        if ( is_wp_error( $response ) ) {
+            return new WP_Error(
+                'refresh_failed',
+                sprintf(
+                    /* translators: %s: error message */
+                    __( 'Failed to refresh Statute Cloud token: %s', 'statute-seo' ),
+                    $response->get_error_message()
+                )
+            );
+        }
+
+        $status = (int) wp_remote_retrieve_response_code( $response );
+        $body   = json_decode( wp_remote_retrieve_body( $response ), true );
+
+        if ( 200 !== $status || ! is_array( $body ) ) {
+            // Refresh failed — disconnect.
+            $this->store->disconnect();
+            return new WP_Error( 'refresh_failed', __( 'Statute Cloud token refresh failed. Please reconnect.', 'statute-seo' ) );
+        }
+
+        $updated = new Account(
+            $account->get_account_id(),
+            $account->get_email(),
+            $body['plan'] ?? $account->get_plan(),
+            $body['access_token'] ?? $account->get_access_token(),
+            $body['refresh_token'] ?? $account->get_refresh_token(),
+            $body['webhook_secret'] ?? $account->get_webhook_secret(),
+            time() + (int) ( $body['expires_in'] ?? DAY_IN_SECONDS ),
+            $account->get_api_version()
+        );
+
+        $this->store->save_account( $updated );
+
+        return $updated;
+    }
+
+    /**
+     * Generate a PKCE-compliant code verifier (43–128 URL-safe chars).
+     *
+     * @since 1.0.0
+     *
+     * @return string Code verifier string.
+     */
+    private function generate_code_verifier(): string {
+        return rtrim( strtr( base64_encode( random_bytes( 32 ) ), '+/', '-_' ), '=' ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
+    }
+
+    /**
+     * Derive the S256 code challenge from the verifier.
+     *
+     * @since 1.0.0
+     *
+     * @param string $code_verifier The code verifier to hash.
+     *
+     * @return string Base64url-encoded SHA-256 hash of the verifier.
+     */
+    private function derive_code_challenge( string $code_verifier ): string {
+        return rtrim( strtr( base64_encode( hash( 'sha256', $code_verifier, true ) ), '+/', '-_' ), '=' ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode
+    }
+}

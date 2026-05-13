@@ -11,4 +11,3 @@ parameters:
         - phpstan-bootstrap.php
     ignoreErrors:
         - identifier: missingType.iterableValue
-        - '#Method StatuteSeo\\Services\\OpenAIService::encrypt\(\) is unused.#'

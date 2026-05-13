@@ -68,6 +68,8 @@ class SettingsControllerTest extends TestCase {
     public function test_get_settings_returns_wp_rest_response(): void {
         Functions\when( 'get_option' )->justReturn( array() );
         Functions\when( 'get_post_types' )->justReturn( array() );
+        Functions\when( 'post_type_exists' )->justReturn( false );
+        Functions\when( 'get_posts' )->justReturn( array() );
 
         $controller = new SettingsController();
         $request    = \Mockery::mock( 'WP_REST_Request' );
@@ -85,6 +87,8 @@ class SettingsControllerTest extends TestCase {
         Functions\when( 'get_option' )->justReturn( array() );
         Functions\when( 'update_option' )->justReturn( true );
         Functions\when( 'get_post_types' )->justReturn( array() );
+        Functions\when( 'post_type_exists' )->justReturn( false );
+        Functions\when( 'get_posts' )->justReturn( array() );
 
         if ( ! class_exists( 'WP_REST_Response' ) ) {
             $this->markTestSkipped( 'WP_REST_Response not available without WP loaded.' );

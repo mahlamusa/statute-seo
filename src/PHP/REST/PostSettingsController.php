@@ -1,6 +1,7 @@
 <?php
 namespace StatuteSeo\REST;
 
+use StatuteSeo\Audit\AuditEngine;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
@@ -141,6 +142,26 @@ class PostSettingsController {
             update_post_meta( $post_id, $key, $fields[ $key ] );
         }
 
-        return new WP_REST_Response( array( 'success' => true ), 200 );
+        // Refresh the persisted audit so the post list, dashboard, and any
+        // other cached score reader sees the new value immediately — not on
+        // some later async tick. Without this, edits made in the drawer
+        // would diverge from the score shown on the posts table until
+        // RunAuditJob fired (or never, if no save_post hook trips).
+        $audit = ( new AuditEngine() )->run_quick_audit( $post_id );
+        if ( empty( $audit['error'] ) ) {
+            update_post_meta( $post_id, '_statute_seo_audit_data', wp_json_encode( $audit ) );
+            update_post_meta( $post_id, '_statute_seo_last_audit', current_time( 'mysql' ) );
+            if ( isset( $audit['score'] ) ) {
+                update_post_meta( $post_id, '_statute_seo_score', (int) $audit['score'] );
+            }
+        }
+
+        return new WP_REST_Response(
+            array(
+                'success' => true,
+                'score'   => isset( $audit['score'] ) ? (int) $audit['score'] : null,
+            ),
+            200
+        );
     }
 }

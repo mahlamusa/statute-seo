@@ -90,6 +90,35 @@ export async function fetchPostScore(postId) {
 }
 
 /**
+ * Recompute the audit score + criteria against in-memory draft fields.
+ *
+ * Used by the drawer's real-time scoring loop. Does NOT persist anything;
+ * the server applies the overrides via a temporary get_post_metadata filter
+ * and returns the full audit-data shape.
+ *
+ * @since 1.0.0
+ *
+ * @param {number} postId    Post ID.
+ * @param {Object} overrides Map of post-meta keys to draft values.
+ * @returns {Promise<Object>} Audit-data shape: { score, criteria, score_breakdown, audited_at, engine_version }.
+ */
+export async function previewAudit(postId, overrides) {
+    const res = await fetch(`${restUrl()}posts/${postId}/audit-preview`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-WP-Nonce': nonce(),
+        },
+        body: JSON.stringify({ overrides }),
+    })
+    if (!res.ok) {
+        throw new Error(`Audit preview failed: ${res.status}`)
+    }
+    return res.json()
+}
+
+/**
  * Trigger an audit for a post.
  *
  * @param {number} postId Post ID.

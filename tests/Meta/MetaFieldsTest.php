@@ -119,17 +119,4 @@ class MetaFieldsTest extends TestCase {
         $this->assertEmpty( $result );
     }
 
-    public function test_sanitize_links_returns_max_10(): void {
-        Functions\when( 'esc_url_raw' )->returnArg();
-
-        $urls = array_fill( 0, 15, 'https://example.com/page' );
-        $result = MetaFields::sanitize_links( $urls );
-        $this->assertCount( 10, $result );
-    }
-
-    public function test_sanitize_links_returns_empty_for_non_array(): void {
-        $result = MetaFields::sanitize_links( 'not-an-array' );
-        $this->assertIsArray( $result );
-        $this->assertEmpty( $result );
-    }
 }

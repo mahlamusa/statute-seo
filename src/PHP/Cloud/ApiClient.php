@@ -1,0 +1,408 @@
+<?php
+/**
+ * Statute Cloud API client.
+ *
+ * @package StatuteSeo\Cloud
+ * @since   1.0.0
+ */
+
+namespace StatuteSeo\Cloud;
+
+use WP_Error;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * HTTP client for all Statute Cloud async-job endpoints.
+ *
+ * Every method submits a job and returns a JobReceipt immediately. The actual
+ * result arrives later via webhook callback handled by WebhookReceiver.
+ *
+ * On 401 the client auto-refreshes the access token once via OAuthClient. On
+ * network errors or 5xx responses a 5-minute "cloud unreachable" transient is
+ * set so the UI can show a meaningful error without hammering the cloud.
+ *
+ * @since 1.0.0 Added as part of Phase B cloud connector.
+ */
+class ApiClient {
+
+    /**
+     * Transient key used to signal that the cloud is currently unreachable.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const UNREACHABLE_TRANSIENT = 'statute_seo_cloud_unreachable';
+
+    /**
+     * WordPress option key for pending jobs, keyed by job_id.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const PENDING_JOBS_OPTION = 'statute_seo_pending_jobs';
+
+    /**
+     * Request timeout in seconds (spec section 2.5: fail-closed at 5s).
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    private const TIMEOUT = 5;
+
+    /**
+     * Credential store for reading/writing account tokens.
+     *
+     * @since 1.0.0
+     *
+     * @var CredentialStore
+     */
+    private CredentialStore $store;
+
+    /**
+     * OAuth client for token refresh.
+     *
+     * @since 1.0.0
+     *
+     * @var OAuthClient
+     */
+    private OAuthClient $oauth;
+
+    /**
+     * Constructor.
+     *
+     * @since 1.0.0
+     *
+     * @param CredentialStore $store Credential store instance.
+     * @param OAuthClient     $oauth OAuth client for token refresh.
+     */
+    public function __construct( CredentialStore $store, OAuthClient $oauth ) {
+        $this->store = $store;
+        $this->oauth = $oauth;
+    }
+
+    /**
+     * Retrieve current account information from the cloud.
+     *
+     * @since 1.0.0
+     *
+     * @return array<string, mixed>|WP_Error Account data or error.
+     */
+    public function get_account(): array|WP_Error {
+        $base_url = $this->get_base_url();
+        $response = $this->request( 'GET', $base_url . '/v1/account' );
+
+        if ( is_wp_error( $response ) ) {
+            return $response;
+        }
+
+        return $response;
+    }
+
+    /**
+     * Enqueue an AI audit job for a post.
+     *
+     * @since 1.0.0
+     *
+     * @param int                  $post_id The post to audit.
+     * @param array<string, mixed> $context Additional context (title, excerpt, content) for the cloud.
+     *
+     * @return JobReceipt|WP_Error The job receipt or a WP_Error on failure.
+     */
+    public function audit_post( int $post_id, array $context = array() ): JobReceipt|WP_Error {
+        $base_url = $this->get_base_url();
+        $result   = $this->request(
+            'POST',
+            $base_url . '/v1/jobs/audit',
+            array(
+                'post_id' => $post_id,
+                'context' => $context,
+            )
+        );
+
+        if ( is_wp_error( $result ) ) {
+            return $result;
+        }
+
+        $receipt = $this->parse_receipt( $result );
+        $this->store_pending_job( $receipt->job_id, $post_id, 'audit' );
+
+        return $receipt;
+    }
+
+    /**
+     * Enqueue an AI content optimization job for a post.
+     *
+     * @since 1.0.0
+     *
+     * @param int                  $post_id The post to optimize.
+     * @param array<string, mixed> $context Additional context for the cloud.
+     *
+     * @return JobReceipt|WP_Error The job receipt or a WP_Error on failure.
+     */
+    public function optimize_post( int $post_id, array $context = array() ): JobReceipt|WP_Error {
+        $base_url = $this->get_base_url();
+        $result   = $this->request(
+            'POST',
+            $base_url . '/v1/jobs/optimize',
+            array(
+                'post_id' => $post_id,
+                'context' => $context,
+            )
+        );
+
+        if ( is_wp_error( $result ) ) {
+            return $result;
+        }
+
+        $receipt = $this->parse_receipt( $result );
+        $this->store_pending_job( $receipt->job_id, $post_id, 'optimize' );
+
+        return $receipt;
+    }
+
+    /**
+     * Enqueue a bulk optimization job for multiple posts.
+     *
+     * @since 1.0.0
+     *
+     * @param int[]                $post_ids Array of post IDs to optimize.
+     * @param array<string, mixed> $options  Additional options for the cloud.
+     *
+     * @return JobReceipt|WP_Error The job receipt or a WP_Error on failure.
+     */
+    public function bulk_optimize( array $post_ids, array $options = array() ): JobReceipt|WP_Error {
+        $base_url = $this->get_base_url();
+        $result   = $this->request(
+            'POST',
+            $base_url . '/v1/jobs/bulk-optimize',
+            array(
+                'post_ids' => $post_ids,
+                'options'  => $options,
+            )
+        );
+
+        if ( is_wp_error( $result ) ) {
+            return $result;
+        }
+
+        $receipt = $this->parse_receipt( $result );
+        $this->store_pending_job( $receipt->job_id, 0, 'bulk_optimize' );
+
+        return $receipt;
+    }
+
+    /**
+     * Enqueue a keyword research job.
+     *
+     * @since 1.0.0
+     *
+     * @param string               $seed    The seed keyword or phrase.
+     * @param array<string, mixed> $options Additional research options.
+     *
+     * @return JobReceipt|WP_Error The job receipt or a WP_Error on failure.
+     */
+    public function keyword_research( string $seed, array $options = array() ): JobReceipt|WP_Error {
+        $base_url = $this->get_base_url();
+        $result   = $this->request(
+            'POST',
+            $base_url . '/v1/jobs/keyword-research',
+            array(
+                'seed'    => $seed,
+                'options' => $options,
+            )
+        );
+
+        if ( is_wp_error( $result ) ) {
+            return $result;
+        }
+
+        $receipt = $this->parse_receipt( $result );
+        $this->store_pending_job( $receipt->job_id, 0, 'keyword_research' );
+
+        return $receipt;
+    }
+
+    /**
+     * Enqueue an external audit job via Statute Cloud (pro feature).
+     *
+     * @since 1.0.0
+     *
+     * @param string               $service One of: ahrefs, semrush, moz.
+     * @param array<string, mixed> $params  Audit parameters.
+     *
+     * @return JobReceipt|WP_Error The job receipt or a WP_Error on failure.
+     */
+    public function external_audit( string $service, array $params = array() ): JobReceipt|WP_Error {
+        $allowed = array( 'ahrefs', 'semrush', 'moz' );
+        if ( ! in_array( $service, $allowed, true ) ) {
+            return new WP_Error( 'invalid_service', __( 'Invalid external audit service.', 'statute-seo' ) );
+        }
+
+        $base_url = $this->get_base_url();
+        $result   = $this->request( 'POST', $base_url . '/v1/external/' . $service, $params );
+
+        if ( is_wp_error( $result ) ) {
+            return $result;
+        }
+
+        $receipt = $this->parse_receipt( $result );
+        $this->store_pending_job( $receipt->job_id, 0, 'external_' . $service );
+
+        return $receipt;
+    }
+
+    /**
+     * Check whether the cloud is marked as unreachable.
+     *
+     * @since 1.0.0
+     *
+     * @return bool True when the unreachable transient is set.
+     */
+    public function is_cloud_unreachable(): bool {
+        return (bool) get_transient( self::UNREACHABLE_TRANSIENT );
+    }
+
+    /**
+     * Execute a signed HTTP request against the cloud API.
+     *
+     * Handles token refresh on 401 (once per call) and sets the unreachable
+     * transient on network failures or 5xx responses.
+     *
+     * @since 1.0.0
+     *
+     * @param string               $method  HTTP method (GET | POST).
+     * @param string               $url     Full request URL.
+     * @param array<string, mixed> $body    Request body (JSON-encoded for POST).
+     * @param bool                 $retry   Whether this is a retry after token refresh.
+     *
+     * @return array<string, mixed>|WP_Error Decoded response body or error.
+     */
+    private function request( string $method, string $url, array $body = array(), bool $retry = false ): array|WP_Error {
+        $account = $this->store->get_account();
+        if ( ! $account ) {
+            return new WP_Error( 'not_connected', __( 'Statute Cloud is not connected.', 'statute-seo' ) );
+        }
+
+        $args = array(
+            'method'  => $method,
+            'timeout' => self::TIMEOUT,
+            'headers' => array(
+                'Authorization'       => 'Bearer ' . $account->get_access_token(),
+                'Content-Type'        => 'application/json',
+                'Statute-API-Version' => '1',
+            ),
+        );
+
+        if ( 'POST' === $method && ! empty( $body ) ) {
+            $args['body'] = wp_json_encode( $body );
+        }
+
+        $response = wp_remote_request( $url, $args );
+
+        if ( is_wp_error( $response ) ) {
+            set_transient( self::UNREACHABLE_TRANSIENT, 1, 5 * MINUTE_IN_SECONDS );
+            return new WP_Error(
+                'cloud_unreachable',
+                __( 'Statute Cloud unreachable — retry in 5 min. Check status at status.statuteseo.com.', 'statute-seo' )
+            );
+        }
+
+        $status = (int) wp_remote_retrieve_response_code( $response );
+
+        if ( $status >= 500 ) {
+            set_transient( self::UNREACHABLE_TRANSIENT, 1, 5 * MINUTE_IN_SECONDS );
+            return new WP_Error(
+                'cloud_unreachable',
+                __( 'Statute Cloud unreachable — retry in 5 min. Check status at status.statuteseo.com.', 'statute-seo' )
+            );
+        }
+
+        // Handle 426 Upgrade Required — outdated connector.
+        if ( 426 === $status ) {
+            return new WP_Error( 'upgrade_required', __( 'Please update Statute SEO to use the latest cloud features.', 'statute-seo' ) );
+        }
+
+        // Auto-refresh token on 401, but only once.
+        if ( 401 === $status && ! $retry ) {
+            $refreshed = $this->oauth->refresh_token( $account );
+            if ( is_wp_error( $refreshed ) ) {
+                return $refreshed;
+            }
+            return $this->request( $method, $url, $body, true );
+        }
+
+        if ( $status >= 400 ) {
+            return new WP_Error( 'api_error', __( 'Statute Cloud returned an error.', 'statute-seo' ) );
+        }
+
+        $decoded = json_decode( wp_remote_retrieve_body( $response ), true );
+        if ( ! is_array( $decoded ) ) {
+            return new WP_Error( 'invalid_response', __( 'Statute Cloud returned an unexpected response.', 'statute-seo' ) );
+        }
+
+        return $decoded;
+    }
+
+    /**
+     * Parse a raw API response array into a JobReceipt.
+     *
+     * @since 1.0.0
+     *
+     * @param array<string, mixed> $data Decoded API response body.
+     *
+     * @return JobReceipt Parsed job receipt.
+     */
+    private function parse_receipt( array $data ): JobReceipt {
+        return new JobReceipt(
+            $data['job_id'] ?? '',
+            $data['status'] ?? 'queued',
+            isset( $data['eta_seconds'] ) ? (int) $data['eta_seconds'] : null
+        );
+    }
+
+    /**
+     * Persist a job receipt to the pending-jobs option for later webhook lookup.
+     *
+     * @since 1.0.0
+     *
+     * @param string $job_id       Job ID from the cloud.
+     * @param int    $post_id      Related post ID (0 for non-post jobs).
+     * @param string $type         Job type slug.
+     *
+     * @return void
+     */
+    private function store_pending_job( string $job_id, int $post_id, string $type ): void {
+        if ( '' === $job_id ) {
+            return;
+        }
+
+        $jobs = get_option( self::PENDING_JOBS_OPTION, array() );
+        if ( ! is_array( $jobs ) ) {
+            $jobs = array();
+        }
+
+        $jobs[ $job_id ] = array(
+            'post_id'      => $post_id,
+            'type'         => $type,
+            'submitted_at' => time(),
+        );
+
+        update_option( self::PENDING_JOBS_OPTION, $jobs, false );
+    }
+
+    /**
+     * Retrieve the Statute Cloud base URL (filtered by statute-connect mock when active).
+     *
+     * @since 1.0.0
+     *
+     * @return string Base URL without trailing slash.
+     */
+    private function get_base_url(): string {
+        $url = apply_filters( 'statute_seo_cloud_base_url', 'https://connect.statuteseo.com' );
+        return rtrim( (string) $url, '/' );
+    }
+}

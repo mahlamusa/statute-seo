@@ -1,7 +1,7 @@
 <?php
 namespace StatuteSeo\REST;
 
-use StatuteSeo\Services\SiteAuditService;
+use StatuteSeo\Audit\SiteAuditEngine;
 use Throwable;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -13,12 +13,21 @@ use WP_REST_Server;
 class SiteAuditController {
 
     /**
-     * @var SiteAuditService
+     * Site-wide audit engine instance.
+     *
+     * @since 1.0.0 Swapped from deleted SiteAuditService to SiteAuditEngine.
+     *
+     * @var SiteAuditEngine
      */
     private $service;
 
+    /**
+     * Constructor — instantiates the site-wide audit engine.
+     *
+     * @since 1.0.0
+     */
     public function __construct() {
-        $this->service = new SiteAuditService();
+        $this->service = new SiteAuditEngine();
     }
 
     /**
@@ -118,12 +127,12 @@ class SiteAuditController {
     public function process_next_batch( WP_REST_Request $request ) {
         $status = $this->service->get_status();
 
-        if ( 'running' !== ( $status['state'] ?? '' ) ) {
+        if ( 'running' !== $status['state'] ) {
             return new WP_REST_Response( $status, 200 );
         }
 
-        $completed = (int) ( $status['completed'] ?? 0 );
-        $total     = (int) ( $status['total'] ?? 0 );
+        $completed = (int) $status['completed'];
+        $total     = (int) $status['total'];
 
         try {
             if ( $completed < $total ) {

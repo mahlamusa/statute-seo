@@ -20,12 +20,12 @@ use StatuteSeo\REST\RoleManagerController;
 use StatuteSeo\REST\SettingsController;
 use StatuteSeo\REST\ScheduledActionsController;
 use StatuteSeo\REST\SiteAuditController;
-use StatuteSeo\Services\AuditService;
+use StatuteSeo\Audit\AuditEngine;
+use StatuteSeo\Cloud\ApiClient;
+use StatuteSeo\Cloud\Connector;
 use StatuteSeo\Services\MigrationService;
-use StatuteSeo\Services\OpenAIService;
 use StatuteSeo\Services\ScoreHistoryCron;
 use StatuteSeo\Jobs\MigratePluginDataJob;
-use StatuteSeo\Jobs\OptimizeContentJob;
 use StatuteSeo\Jobs\RunAuditJob;
 use StatuteSeo\Jobs\SiteAuditBatchJob;
 use StatuteSeo\Frontend\MetaOutput;
@@ -82,23 +82,20 @@ class Plugin {
     private static $pending_audit_post_ids = array();
 
     /**
-     * Post IDs to queue for optimization after response is sent (shutdown).
+     * Statute Cloud connector (OAuth, webhook, API client).
      *
-     * @var array<int>
+     * @since 1.0.0 Added as part of Phase B cloud connector.
+     *
+     * @var Connector
      */
-    private static $pending_optimize_post_ids = array();
+    private Connector $cloud_connector;
 
     /**
-     * OpenAI API service.
+     * Per-post on-site audit engine.
      *
-     * @var OpenAIService
-     */
-    private $open_ai_service;
-
-    /**
-     * Built-in and external audit service.
+     * @since 1.0.0 Replaced the deleted AuditService with the redesigned AuditEngine.
      *
-     * @var AuditService
+     * @var AuditEngine
      */
     private $audit_service;
 
@@ -308,8 +305,10 @@ class Plugin {
         add_action( 'save_post', array( $this, 'on_post_save' ), 20, 2 );
         add_action( 'statute_seo_hourly_maintenance', array( $this, 'run_maintenance' ) );
 
+        // Cloud connector (OAuth, webhook receiver, admin REST routes).
+        $this->cloud_connector->register_hooks();
+
         // Job handlers.
-        add_action( 'statute_seo_optimize_post', array( OptimizeContentJob::class, 'execute' ) );
         add_action( 'statute_seo_run_audit_post', array( RunAuditJob::class, 'execute' ) );
         add_action( 'statute_seo_migrate_plugin', array( MigratePluginDataJob::class, 'execute' ) );
         add_action( 'statute_seo_site_audit_batch', array( SiteAuditBatchJob::class, 'execute' ), 10, 2 );
@@ -350,28 +349,47 @@ class Plugin {
 
     /**
      * Instantiate service classes.
+     *
+     * @since 1.0.0 Replaced OpenAIService with Cloud\Connector.
+     *
+     * @return void
      */
     private function initialize_services(): void {
-        $this->open_ai_service   = new OpenAIService();
-        $this->audit_service     = new AuditService();
+        $this->cloud_connector   = new Connector();
+        $this->audit_service     = new AuditEngine();
         $this->migration_service = new MigrationService();
     }
 
     /**
-     * Get OpenAI service instance.
+     * Get the Statute Cloud API client.
      *
-     * @return OpenAIService
+     * @since 1.0.0 Added as part of Phase B cloud connector.
+     *
+     * @return ApiClient The cloud API client.
      */
-    public function get_open_ai_service() {
-        return $this->open_ai_service;
+    public function get_cloud_api(): ApiClient {
+        return $this->cloud_connector->get_api_client();
     }
 
     /**
-     * Get audit service instance.
+     * Get the on-site audit engine.
      *
-     * @return AuditService
+     * @since 1.0.0 Returns AuditEngine (replaces deleted AuditService).
+     *
+     * @return AuditEngine Audit engine instance.
      */
-    public function get_audit_service() {
+    public function get_audit_engine(): AuditEngine {
+        return $this->audit_service;
+    }
+
+    /**
+     * Backwards-compatible accessor for the audit engine.
+     *
+     * @since 1.0.0
+     *
+     * @return AuditEngine Audit engine instance.
+     */
+    public function get_audit_service(): AuditEngine {
         return $this->audit_service;
     }
 
@@ -385,10 +403,16 @@ class Plugin {
     }
 
     /**
-     * Optionally queue optimization on post save when auto_apply is on.
+     * Queue on-site audit on post save (deferred to shutdown).
+     *
+     * @since 1.0.0 Removed optimize-on-save path; AI optimization now goes
+     *              through Statute Cloud and cannot be triggered automatically
+     *              on save without user consent and cloud credits.
      *
      * @param int          $post_id Post ID.
-     * @param WP_Post|null $post Post object (null if deleted).
+     * @param WP_Post|null $post    Post object (null if deleted).
+     *
+     * @return void
      */
     public function on_post_save( $post_id, $post ): void {
         if ( wp_is_post_revision( $post_id ) || wp_is_post_autosave( $post_id ) || ! $post ) {
@@ -402,25 +426,21 @@ class Plugin {
             return;
         }
 
-        // Defer audit and optional optimize to shutdown so the save response is sent first.
+        // Defer audit to shutdown so the save response is sent first.
         self::$pending_audit_post_ids[] = $post_id;
-        if ( Settings::get( 'optimization', 'auto_apply', false ) ) {
-            self::$pending_optimize_post_ids[] = $post_id;
-        }
         if ( ! has_action( 'shutdown', array( self::class, 'flush_pending_post_actions' ) ) ) {
             add_action( 'shutdown', array( self::class, 'flush_pending_post_actions' ), 0 );
         }
     }
 
     /**
-     * Drain the pending audit/optimize batches collected during this request.
+     * Drain the pending audit batch collected during this request.
      *
      * Runs on the `shutdown` hook (registered lazily in `on_post_save`) so
      * the post-save response is already on its way to the browser before we
-     * touch Action Scheduler or WP-Cron. Each batch goes through the shared
-     * dedup-and-enqueue helper.
+     * touch Action Scheduler or WP-Cron.
      *
-     * @since 1.0.0 Extracted shared dedup-and-enqueue logic into `enqueue_post_action_batch()`.
+     * @since 1.0.0 Removed optimize batch; AI optimization is cloud-only now.
      *
      * @return void
      */
@@ -428,10 +448,6 @@ class Plugin {
         $audit_ids                    = self::$pending_audit_post_ids;
         self::$pending_audit_post_ids = array();
         self::enqueue_post_action_batch( $audit_ids, 'statute_seo_run_audit_post', 'statute_seo_audit_queued_', 'audit_request', true );
-
-        $optimize_ids                    = self::$pending_optimize_post_ids;
-        self::$pending_optimize_post_ids = array();
-        self::enqueue_post_action_batch( $optimize_ids, 'statute_seo_optimize_post', 'statute_seo_optimize_queued_', 'optimize', false );
     }
 
     /**

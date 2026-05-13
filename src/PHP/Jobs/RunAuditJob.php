@@ -2,18 +2,28 @@
 namespace StatuteSeo\Jobs;
 
 use StatuteSeo\Plugin;
-use StatuteSeo\Services\Audit\AuditServiceFactory;
 use StatuteSeo\Utils\Logger;
 
 /**
- * Background job: run local SEO audit and fire Content AI webhook (fire-and-forget).
+ * Action Scheduler job: run on-site audit for a single post.
+ *
+ * Stores the new _statute_seo_audit_data array shape produced by AuditEngine.
+ * The legacy AI webhook dispatch was removed in Phase B; AI audit results now
+ * arrive via the Statute Cloud webhook callback handled by Cloud\WebhookReceiver.
+ *
+ * @since 1.0.0 Refactored to call AuditEngine via Plugin::get_audit_service();
+ *              removed legacy AI webhook dispatch (replaced by Cloud connector).
  */
 class RunAuditJob {
 
     /**
-     * Run audit for a single post (local audit + webhook).
+     * Execute the audit for a single post.
+     *
+     * @since 1.0.0
      *
      * @param int $post_id Post ID.
+     *
+     * @return void
      */
     public static function execute( $post_id ): void {
         if ( ! get_post( $post_id ) ) {
@@ -44,7 +54,7 @@ class RunAuditJob {
 
         Logger::log( 'audit', 'start', array( 'post_id' => $post_id ) );
 
-        $audit = Plugin::get_instance()->get_audit_service()->run_quick_audit( $post_id );
+        $audit = Plugin::get_instance()->get_audit_service()->run_quick_audit( (int) $post_id );
         if ( ! empty( $audit['error'] ) ) {
             delete_transient( $lock_key );
             Logger::log(
@@ -58,6 +68,8 @@ class RunAuditJob {
             return;
         }
 
+        // Storage is JSON-encoded because _statute_seo_audit_data meta is registered as type=string with wp_kses_post sanitize.
+        // Readers in ContentController::get_audit_details/audit_post decode on access.
         update_post_meta( $post_id, '_statute_seo_audit_data', wp_json_encode( $audit ) );
         update_post_meta( $post_id, '_statute_seo_last_audit', current_time( 'mysql' ) );
         if ( isset( $audit['score'] ) ) {
@@ -72,75 +84,5 @@ class RunAuditJob {
             )
         );
         delete_transient( $lock_key );
-
-        // Dispatch external audit if configured.
-        $external_client = AuditServiceFactory::get_client();
-        if ( null !== $external_client ) {
-            $url_to_audit = get_permalink( $post_id );
-            $callback_url = rest_url( 'statute-seo/v1/posts/' . $post_id . '/ai-audit' );
-            $result       = $external_client->start_audit(
-                $url_to_audit ? $url_to_audit : home_url(),
-                $callback_url
-            );
-            if ( ! empty( $result['error'] ) ) {
-                Logger::log(
-                    'external_audit',
-                    'fallback',
-                    array(
-                        'post_id' => $post_id,
-                        'service' => AuditServiceFactory::get_service_name(),
-                        'reason'  => $result['error'],
-                    )
-                );
-            } else {
-                Logger::log(
-                    'external_audit',
-                    'dispatched',
-                    array(
-                        'post_id'  => $post_id,
-                        'service'  => AuditServiceFactory::get_service_name(),
-                        'audit_id' => isset( $result['audit_id'] ) ? $result['audit_id'] : '',
-                    )
-                );
-            }
-        }
-
-        $webhook_url = apply_filters( 'statute_seo_content_ai_webhook_url', 'http://localhost:5678/webhook/seo-audit' );
-        if ( is_string( $webhook_url ) && '' !== $webhook_url ) {
-            $callback_url = rest_url( 'statute-seo/v1/posts/' . $post_id . '/ai-audit' );
-            Logger::log(
-                'audit_webhook',
-                'sent',
-                array(
-                    'post_id'     => $post_id,
-                    'webhook_url' => $webhook_url,
-                )
-            );
-            $url_to_audit = get_permalink( $post_id );
-            wp_remote_post(
-                $webhook_url,
-                array(
-                    'blocking' => false,
-                    'body'     => wp_json_encode(
-                        array(
-                            'url'          => $url_to_audit ? $url_to_audit : home_url(),
-                            'post_id'      => $post_id,
-                            'callback_url' => $callback_url,
-                        )
-                    ),
-                    'headers'  => array( 'Content-Type' => 'application/json' ),
-                    'timeout'  => 0.01,
-                )
-            );
-        } else {
-            Logger::log(
-                'audit_webhook',
-                'skipped',
-                array(
-                    'post_id' => $post_id,
-                    'reason'  => 'No webhook URL configured',
-                )
-            );
-        }
     }
 }

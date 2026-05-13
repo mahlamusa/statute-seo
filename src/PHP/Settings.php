@@ -20,48 +20,9 @@ class Settings {
      */
     public static function get_schema() {
         return array(
-            'api'              => array(
-                'label'       => __( 'API Keys', 'statute-seo' ),
-                'description' => __( 'Configure API keys for AI and external audit services.', 'statute-seo' ),
-                'fields'      => array(
-                    'openai_api_key' => array(
-                        'label'   => __( 'OpenAI API key', 'statute-seo' ),
-                        'help'    => __( 'Paste your secret key from platform.openai.com. Used to power AI content optimization and meta generation.', 'statute-seo' ),
-                        'type'    => 'password',
-                        'default' => '',
-                    ),
-                    'openai_model'   => array(
-                        'label'   => __( 'OpenAI Model', 'statute-seo' ),
-                        'help'    => __( 'The OpenAI model used for all AI suggestions. GPT-4o gives the best quality; GPT-3.5 Turbo is faster and cheaper.', 'statute-seo' ),
-                        'type'    => 'select',
-                        'default' => 'gpt-4o',
-                        'options' => array(
-                            array(
-                                'value' => 'gpt-4o',
-                                'label' => 'GPT-4o',
-                            ),
-                            array(
-                                'value' => 'gpt-4o-mini',
-                                'label' => 'GPT-4o Mini',
-                            ),
-                            array(
-                                'value' => 'gpt-4-turbo',
-                                'label' => 'GPT-4 Turbo',
-                            ),
-                            array(
-                                'value' => 'gpt-3.5-turbo',
-                                'label' => 'GPT-3.5 Turbo',
-                            ),
-                        ),
-                    ),
-                    'rate_limit'     => array(
-                        'label'   => __( 'API calls per user per hour', 'statute-seo' ),
-                        'help'    => __( 'Maximum number of AI optimization requests a single user can make per hour, preventing runaway API costs.', 'statute-seo' ),
-                        'type'    => 'integer',
-                        'default' => 10,
-                    ),
-                ),
-            ),
+            // The 'api' / API Keys group was removed when AI features moved to
+            // the Statute Cloud connector. Tokens are stored encrypted via the
+            // OAuth flow now; users never paste raw API keys.
             'optimization'     => array(
                 'label'       => __( 'Optimization', 'statute-seo' ),
                 'description' => __( 'Control how and where optimizations are applied.', 'statute-seo' ),

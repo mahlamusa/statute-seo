@@ -63,10 +63,6 @@ class TermListTableColumns {
         if ( ! current_user_can( 'edit_term', (int) $term_id ) ) {
             return '';
         }
-        return sprintf(
-            '<button type="button" class="statute-seo-trigger button-link" data-id="%d" data-type="term">%s</button>',
-            (int) $term_id,
-            esc_html__( 'Edit SEO', 'statute-seo' )
-        );
+        return ( new ScoreChipRenderer() )->render( (int) $term_id, 'term', true );
     }
 }

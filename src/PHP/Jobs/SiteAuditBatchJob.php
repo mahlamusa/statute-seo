@@ -1,7 +1,7 @@
 <?php
 namespace StatuteSeo\Jobs;
 
-use StatuteSeo\Services\SiteAuditService;
+use StatuteSeo\Audit\SiteAuditEngine;
 use StatuteSeo\Utils\Logger;
 use Throwable;
 
@@ -17,7 +17,7 @@ class SiteAuditBatchJob {
      * @param int $offset     Offset into the post list.
      * @param int $batch_size Number of posts to process.
      */
-    public static function execute( $offset, $batch_size ) {
+    public static function execute( $offset, $batch_size ): void {
         $offset     = (int) $offset;
         $batch_size = (int) $batch_size;
 
@@ -31,7 +31,7 @@ class SiteAuditBatchJob {
         );
 
         try {
-            $service = new SiteAuditService();
+            $service = new SiteAuditEngine();
             $service->process_batch( $offset, $batch_size );
         } catch ( Throwable $e ) {
             Logger::log(

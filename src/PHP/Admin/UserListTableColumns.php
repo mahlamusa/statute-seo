@@ -56,20 +56,18 @@ class UserListTableColumns {
         if ( self::COLUMN !== $column_name ) {
             return (string) $content;
         }
-        if ( ! current_user_can( 'edit_user', (int) $user_id ) ) {
+        $can_edit = current_user_can( 'edit_user', (int) $user_id );
+        if ( ! $can_edit ) {
             return '';
         }
-        return sprintf(
-            '<button type="button" class="statute-seo-trigger button-link" data-id="%d" data-type="user">%s</button>',
-            (int) $user_id,
-            esc_html__( 'Edit SEO', 'statute-seo' )
-        );
+        return ( new ScoreChipRenderer() )->render( (int) $user_id, 'user', true );
     }
 
     /**
-     * Render an "Edit SEO" trigger on the user profile screen.
+     * Render an "Edit SEO" chip on the user profile screen.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Replaced the plain "Edit SEO" button with the unified
+     *              score chip for visual consistency with post list rows.
      *
      * @param WP_User $user User being edited.
      *
@@ -80,10 +78,9 @@ class UserListTableColumns {
             return;
         }
         printf(
-            '<h2>%s</h2><p><button type="button" class="statute-seo-trigger button" data-id="%d" data-type="user">%s</button></p>',
+            '<h2>%s</h2><p>%s</p>',
             esc_html__( 'SEO', 'statute-seo' ),
-            (int) $user->ID,
-            esc_html__( 'Edit SEO', 'statute-seo' )
+            ( new ScoreChipRenderer() )->render( (int) $user->ID, 'user', true ) // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Renderer returns pre-escaped HTML.
         );
     }
 }

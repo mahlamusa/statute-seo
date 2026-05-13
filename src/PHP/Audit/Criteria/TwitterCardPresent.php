@@ -1,0 +1,98 @@
+<?php
+namespace StatuteSeo\Audit\Criteria;
+
+use WP_Post;
+use StatuteSeo\Audit\AuditContext;
+use StatuteSeo\Audit\CriterionResult;
+
+/**
+ * Checks that a Twitter/X Card image is present and resolves successfully.
+ *
+ * Image source priority: _statute_seo_twitter_image → featured image → absent.
+ *
+ * @since 1.0.0 Added as part of audit engine redesign.
+ */
+final class TwitterCardPresent extends AbstractCriterion {
+
+    /**
+     * 2MB threshold in bytes for social preview warning.
+     *
+     * @var int
+     */
+    private const SIZE_WARN = 2097152;
+
+    /**
+     * Criterion identifier.
+     *
+     * @since 1.0.0
+     *
+     * @return string
+     */
+    public function get_id(): string {
+        return 'twitter_card_present';
+    }
+
+    /**
+     * Section this criterion belongs to.
+     *
+     * @since 1.0.0
+     *
+     * @return string
+     */
+    public function get_section(): string {
+        return 'technical';
+    }
+
+    /**
+     * Default weight.
+     *
+     * @since 1.0.0
+     *
+     * @return int
+     */
+    public function get_default_weight(): int {
+        return 3;
+    }
+
+    /**
+     * Evaluate whether a Twitter card image is present and accessible.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_Post      $post Post to evaluate.
+     * @param AuditContext $ctx  Audit context.
+     *
+     * @return CriterionResult
+     */
+    public function evaluate( WP_Post $post, AuditContext $ctx ): CriterionResult {
+        $image_url = (string) get_post_meta( $post->ID, '_statute_seo_twitter_image', true );
+
+        if ( '' === $image_url && has_post_thumbnail( $post->ID ) ) {
+            $thumb = wp_get_attachment_image_src( (int) get_post_thumbnail_id( $post->ID ), 'full' );
+            if ( $thumb ) {
+                $image_url = $thumb[0];
+            }
+        }
+
+        if ( '' === $image_url ) {
+            return $this->fail( __( 'No Twitter Card image is set for this post.', 'statute-seo' ) );
+        }
+
+        $head = $ctx->head( $image_url );
+
+        if ( -1 === $head['code'] ) {
+            /* translators: %s is the URL */
+            return $this->info( sprintf( __( 'Could not reach %s to check', 'statute-seo' ), $image_url ) );
+        }
+
+        if ( $head['code'] < 200 || $head['code'] >= 300 ) {
+            return $this->fail( __( 'Twitter Card image URL does not resolve (HTTP error).', 'statute-seo' ) );
+        }
+
+        if ( null !== $head['size'] && $head['size'] > self::SIZE_WARN ) {
+            return $this->warning( __( 'Twitter Card image is larger than 2MB — slow social previews.', 'statute-seo' ) );
+        }
+
+        return $this->pass( __( 'Twitter Card image is present and accessible.', 'statute-seo' ) );
+    }
+}

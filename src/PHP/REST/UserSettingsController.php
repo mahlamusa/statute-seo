@@ -1,6 +1,7 @@
 <?php
 namespace StatuteSeo\REST;
 
+use StatuteSeo\Admin\ScoreChipRenderer;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
@@ -95,6 +96,7 @@ class UserSettingsController {
                 'fields' => $fields,
                 'label'  => $user->display_name,
                 'url'    => get_author_posts_url( $user_id ),
+                'score'  => ( new ScoreChipRenderer() )->resolve_score( $user_id, 'user' ),
             ),
             200
         );
@@ -127,6 +129,16 @@ class UserSettingsController {
             update_user_meta( $user_id, $key, $fields[ $key ] );
         }
 
-        return new WP_REST_Response( array( 'success' => true ), 200 );
+        // Recompute and return the meta-completeness score so the drawer's
+        // chip + the user-list-table chip can update without a separate fetch.
+        $score = ( new ScoreChipRenderer() )->resolve_score( $user_id, 'user' );
+
+        return new WP_REST_Response(
+            array(
+                'success' => true,
+                'score'   => $score,
+            ),
+            200
+        );
     }
 }

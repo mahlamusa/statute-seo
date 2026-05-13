@@ -1,6 +1,7 @@
 <?php
 namespace StatuteSeo\REST;
 
+use StatuteSeo\Admin\ScoreChipRenderer;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
@@ -103,6 +104,7 @@ class TermSettingsController {
                 'fields' => $fields,
                 'label'  => $term->name,
                 'url'    => is_string( $link ) ? $link : '',
+                'score'  => ( new ScoreChipRenderer() )->resolve_score( $term_id, 'term' ),
             ),
             200
         );
@@ -136,6 +138,14 @@ class TermSettingsController {
             update_term_meta( $term_id, $key, $fields[ $key ] );
         }
 
-        return new WP_REST_Response( array( 'success' => true ), 200 );
+        $score = ( new ScoreChipRenderer() )->resolve_score( $term_id, 'term' );
+
+        return new WP_REST_Response(
+            array(
+                'success' => true,
+                'score'   => $score,
+            ),
+            200
+        );
     }
 }

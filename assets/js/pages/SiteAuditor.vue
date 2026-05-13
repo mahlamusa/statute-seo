@@ -128,9 +128,9 @@
             </div>
           </div>
 
-          <!-- Card 2: Pages audited + spark (real history when available) -->
+          <!-- Card 2: Items audited (posts + pages + custom post types + users + terms). -->
           <div class="card">
-            <div class="eyebrow">{{ __( 'Pages audited', 'statute-seo' ) }}</div>
+            <div class="eyebrow">{{ __( 'Items audited', 'statute-seo' ) }}</div>
             <div class="mono" style="font-size: 28px; font-weight: 600; letter-spacing: -0.02em; margin: 6px 0 14px;">
               {{ status.completed || 0 }}
             </div>
@@ -175,7 +175,7 @@
                         {{
                           sprintf(
                             /* translators: %d: number of pages affected */
-                            _n( 'Affects %d page', 'Affects %d pages', issue.posts.length, 'statute-seo' ),
+                            _n( 'Affects %d item', 'Affects %d items', issue.posts.length, 'statute-seo' ),
                             issue.posts.length,
                           )
                         }}
@@ -248,7 +248,7 @@
                         {{
                           sprintf(
                             /* translators: %d: number of pages affected */
-                            _n( 'Affects %d page', 'Affects %d pages', issue.posts.length, 'statute-seo' ),
+                            _n( 'Affects %d item', 'Affects %d items', issue.posts.length, 'statute-seo' ),
                             issue.posts.length,
                           )
                         }}
@@ -321,7 +321,7 @@
                         {{
                           sprintf(
                             /* translators: %d: number of pages affected */
-                            _n( 'Affects %d page', 'Affects %d pages', issue.posts.length, 'statute-seo' ),
+                            _n( 'Affects %d item', 'Affects %d items', issue.posts.length, 'statute-seo' ),
                             issue.posts.length,
                           )
                         }}
@@ -657,9 +657,14 @@ async function fetchStatus() {
 
 async function fetchResults() {
   const { data } = await api.get('/site-audit/results')
-  findings.critical = data.critical || []
-  findings.warning = data.warning || []
-  findings.info = data.info || []
+  // The REST endpoint returns the full audit-results option which nests the
+  // issue lists under `issues` (alongside `health_score`, `avg_post_score`,
+  // etc.). The earlier code read them as flat keys, which silently
+  // shorted to [] and produced a fake "No issues found" state.
+  const issues = (data && data.issues) || {}
+  findings.critical = issues.critical || []
+  findings.warning  = issues.warning  || []
+  findings.info     = issues.info     || []
   findingsLoaded.value = true
 }
 

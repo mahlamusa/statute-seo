@@ -350,10 +350,12 @@ class Admin {
                 STATUTE_SEO_VERSION
             );
             wp_add_inline_style( 'statute-seo-drawer', $this->font_face_css() );
-            // Chip CSS only renders on post list tables; skip elsewhere.
-            if ( 'edit.php' === $pagenow ) {
-                wp_add_inline_style( 'statute-seo-drawer', $this->list_chip_styles() );
-            }
+            // Chip CSS renders on every screen where ScoreChipRenderer emits
+            // markup: post list, term list, user list, user-edit / profile,
+            // plus the dashboard "Pages by score" rows that reuse the same
+            // class names. Without this the chip falls back to browser
+            // defaults — spans render inline with no gap or padding.
+            wp_add_inline_style( 'statute-seo-drawer', $this->list_chip_styles() );
         }
 
         wp_enqueue_script(
@@ -618,7 +620,8 @@ class Admin {
     display: inline-flex;
     align-items: center;
     gap: 6px;
-    padding: 3px 9px 3px 4px;
+    padding: 3px 10px 3px 5px;
+    margin: 0;
     border: 1px solid transparent;
     border-radius: 999px;
     font-size: 11.5px;
@@ -628,6 +631,8 @@ class Admin {
     vertical-align: middle;
     background: transparent;
     cursor: pointer;
+    text-decoration: none;
+    box-sizing: border-box;
     transition: transform 0.1s ease, box-shadow 0.1s ease;
 }
 button.statute-seo-score-chip:hover {
@@ -639,14 +644,28 @@ button.statute-seo-score-chip:focus-visible {
     outline-offset: 2px;
 }
 .statute-seo-score-chip__ring {
-    display: inline-grid;
-    place-items: center;
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    flex: 0 0 18px;
+    width: 18px;
+    height: 18px;
+    line-height: 0;
+}
+.statute-seo-score-chip__ring svg {
+    display: block;
+    width: 16px;
+    height: 16px;
+    overflow: visible;
 }
 .statute-seo-score-chip__num {
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     font-size: 11px;
     font-weight: 700;
     letter-spacing: -0.02em;
+    min-width: 1.5em;
+    text-align: right;
+    font-variant-numeric: tabular-nums;
 }
 .statute-seo-score-chip__lbl {
     font-size: 11.5px;

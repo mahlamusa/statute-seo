@@ -1,11 +1,8 @@
 <?php
 namespace StatuteSeo\REST;
 
-use StatuteSeo\Jobs\OptimizeContentJob;
 use StatuteSeo\Jobs\RunAuditJob;
 use StatuteSeo\Plugin;
-use Exception;
-use StatuteSeo\Services\AiAuditMapper;
 use StatuteSeo\Utils\Logger;
 use StatuteSeo\Settings;
 use StatuteSeo\Services\LinkExtractor;
@@ -18,6 +15,10 @@ use WP_REST_Server;
 
 /**
  * REST endpoints for content (posts) listing, audit, and optimize.
+ *
+ * @since 1.0.0 Updated get_seo_score, format_post, and export_posts to read
+ *              score and auditedAt from the v1.7 _statute_seo_audit_data shape.
+ *              Removed references to legacy _statute_seo_last_audit and findings.
  */
 class ContentController {
 
@@ -123,11 +124,11 @@ class ContentController {
         );
         register_rest_route(
             'statute-seo/v1',
-            '/posts/(?P<id>\d+)/ai-audit',
+            '/posts/(?P<id>\d+)/audit-preview',
             array(
                 'methods'             => WP_REST_Server::CREATABLE,
-                'callback'            => array( $this, 'receive_ai_audit' ),
-                'permission_callback' => array( $this, 'check_ai_audit_permission' ),
+                'callback'            => array( $this, 'audit_preview' ),
+                'permission_callback' => array( $this, 'check_permission' ),
             )
         );
         register_rest_route(
@@ -333,35 +334,54 @@ class ContentController {
     /**
      * Get SEO score for a post.
      *
+     * Returns the current score and audit metadata from _statute_seo_audit_data
+     * in the v1.7 shape. The Vue drawer store reads only the `score` key; the
+     * additional fields are provided for completeness.
+     *
+     * @since 1.0.0 Updated to read score from _statute_seo_audit_data (new shape).
+     *
      * @param WP_REST_Request $request Request with id param.
+     *
      * @return WP_REST_Response
      */
     public function get_seo_score( WP_REST_Request $request ) {
         $post_id    = (int) $request->get_param( 'id' );
-        $score      = (int) get_post_meta( $post_id, '_statute_seo_score', true );
         $raw_audit  = get_post_meta( $post_id, '_statute_seo_audit_data', true );
-        $audit_data = is_string( $raw_audit ) ? json_decode( $raw_audit, true ) : $raw_audit;
-        $findings   = array();
+        $audit_data = is_string( $raw_audit ) && '' !== $raw_audit
+            ? json_decode( $raw_audit, true )
+            : ( is_array( $raw_audit ) ? $raw_audit : null );
+
+        $score      = 0;
+        $audited_at = 0;
         $criteria   = array(
             'basic_seo'           => array(),
             'additional'          => array(),
             'title_readability'   => array(),
             'content_readability' => array(),
+            'technical'           => array(),
+            'media'               => array(),
+            'links'               => array(),
         );
+
         if ( is_array( $audit_data ) ) {
-            if ( ! empty( $audit_data['findings'] ) ) {
-                $findings = $audit_data['findings'];
-            }
+            $score      = isset( $audit_data['score'] ) ? (int) $audit_data['score'] : 0;
+            $audited_at = isset( $audit_data['audited_at'] ) ? (int) $audit_data['audited_at'] : 0;
             if ( ! empty( $audit_data['criteria'] ) && is_array( $audit_data['criteria'] ) ) {
                 $criteria = array_merge( $criteria, $audit_data['criteria'] );
             }
         }
+
+        // Fall back to the cached _statute_seo_score if audit_data has no score yet.
+        if ( 0 === $score ) {
+            $cached = (int) get_post_meta( $post_id, '_statute_seo_score', true );
+            $score  = $cached > 0 ? $cached : 0;
+        }
+
         return new WP_REST_Response(
             array(
-                'score'       => $score > 0 ? $score : 0,
-                'lastUpdated' => get_post_meta( $post_id, '_statute_seo_last_audit', true ),
-                'findings'    => $findings,
-                'criteria'    => $criteria,
+                'score'     => $score,
+                'auditedAt' => $audited_at,
+                'criteria'  => $criteria,
             ),
             200
         );
@@ -379,35 +399,46 @@ class ContentController {
             return new WP_REST_Response( array( 'error' => 'Post not found' ), 404 );
         }
 
-        $raw_audit  = get_post_meta( $post_id, '_statute_seo_audit_data', true );
-        $audit_data = is_string( $raw_audit ) ? json_decode( $raw_audit, true ) : null;
+        $audit_data = get_post_meta( $post_id, '_statute_seo_audit_data', true );
+        // Tolerate legacy JSON-encoded rows in dev installs that pre-date the cleanup routine.
+        if ( is_string( $audit_data ) && '' !== $audit_data ) {
+            $decoded    = json_decode( $audit_data, true );
+            $audit_data = is_array( $decoded ) ? $decoded : null;
+        }
         $criteria   = array(
             'basic_seo'           => array(),
             'additional'          => array(),
             'title_readability'   => array(),
             'content_readability' => array(),
+            'technical'           => array(),
+            'media'               => array(),
+            'links'               => array(),
         );
-        $findings   = array();
-        $score      = (int) get_post_meta( $post_id, '_statute_seo_score', true );
+        $score      = 0;
+        $breakdown  = array();
+        $audited_at = 0;
 
         if ( is_array( $audit_data ) ) {
             if ( ! empty( $audit_data['criteria'] ) && is_array( $audit_data['criteria'] ) ) {
                 $criteria = array_merge( $criteria, $audit_data['criteria'] );
             }
-            if ( ! empty( $audit_data['findings'] ) ) {
-                $findings = $audit_data['findings'];
-            }
+            $score      = isset( $audit_data['score'] ) ? (int) $audit_data['score'] : 0;
+            $breakdown  = isset( $audit_data['score_breakdown'] ) && is_array( $audit_data['score_breakdown'] )
+                ? $audit_data['score_breakdown']
+                : array();
+            $audited_at = isset( $audit_data['audited_at'] ) ? (int) $audit_data['audited_at'] : 0;
         }
 
         return new WP_REST_Response(
             array(
-                'score'     => $score > 0 ? $score : 0,
-                'criteria'  => $criteria,
-                'findings'  => $findings,
-                'lastAudit' => get_post_meta( $post_id, '_statute_seo_last_audit', true ),
-                'seoTitle'  => get_post_meta( $post_id, '_statute_seo_title', true ),
-                'metaDesc'  => get_post_meta( $post_id, '_statute_seo_meta_description', true ),
-                'keywords'  => get_post_meta( $post_id, '_statute_seo_focus_keywords', true ),
+                'score'          => $score,
+                'criteria'       => $criteria,
+                'scoreBreakdown' => $breakdown,
+                'auditedAt'      => $audited_at,
+                'engineVersion'  => isset( $audit_data['engine_version'] ) ? $audit_data['engine_version'] : '',
+                'seoTitle'       => get_post_meta( $post_id, '_statute_seo_title', true ),
+                'metaDesc'       => get_post_meta( $post_id, '_statute_seo_meta_description', true ),
+                'keywords'       => get_post_meta( $post_id, '_statute_seo_focus_keywords', true ),
             ),
             200
         );
@@ -465,8 +496,11 @@ class ContentController {
         }
 
         RunAuditJob::execute( $post_id );
-        $raw   = get_post_meta( $post_id, '_statute_seo_audit_data', true );
-        $audit = is_string( $raw ) ? json_decode( $raw, true ) : array();
+        $audit = get_post_meta( $post_id, '_statute_seo_audit_data', true );
+        if ( is_string( $audit ) && '' !== $audit ) {
+            $decoded = json_decode( $audit, true );
+            $audit   = is_array( $decoded ) ? $decoded : array();
+        }
 
         return new WP_REST_Response(
             array(
@@ -478,187 +512,104 @@ class ContentController {
     }
 
     /**
-     * Receive AI audit JSON from webhook callback and merge into post audit.
+     * Run the audit engine against in-memory draft fields without persisting.
      *
-     * @param WP_REST_Request $request Request with id param; body = full AI audit JSON.
-     * @return WP_REST_Response
+     * Used by the SEO drawer to recompute the score and criteria list as the
+     * user edits fields, so they can see the score climb toward 100 in real
+     * time. Accepts a JSON body with an `overrides` object whose keys are
+     * post-meta keys (e.g., `_statute_seo_title`) and values are the draft
+     * field values. The audit runs as if those meta values were stored, but
+     * NO database writes happen.
+     *
+     * @since 1.0.0 Added so the drawer can do RankMath-style real-time scoring.
+     *
+     * @param WP_REST_Request $request Request with id param + JSON body.
+     *
+     * @return WP_REST_Response Audit-data shape, or 404 if post not found.
      */
-    public function receive_ai_audit( WP_REST_Request $request ) {
+    public function audit_preview( WP_REST_Request $request ): WP_REST_Response {
         $post_id = (int) $request->get_param( 'id' );
         if ( ! get_post( $post_id ) ) {
-            Logger::log(
-                'audit_ai_callback',
-                'error',
-                array(
-                    'post_id' => $post_id,
-                    'message' => 'Post not found',
-                )
-            );
             return new WP_REST_Response( array( 'error' => 'Post not found' ), 404 );
         }
 
-        $body = $request->get_body();
-        if ( $body === '' ) {
-            Logger::log(
-                'audit_ai_callback',
-                'error',
-                array(
-                    'post_id' => $post_id,
-                    'message' => 'Empty body',
-                )
-            );
-            return new WP_REST_Response( array( 'error' => 'Empty body' ), 400 );
-        }
-        $payload = json_decode( $body, true );
-        if ( ! is_array( $payload ) ) {
-            Logger::log(
-                'audit_ai_callback',
-                'error',
-                array(
-                    'post_id' => $post_id,
-                    'message' => 'Invalid JSON',
-                )
-            );
-            return new WP_REST_Response( array( 'error' => 'Invalid JSON' ), 400 );
-        }
+        $body      = $request->get_json_params();
+        $overrides = is_array( $body ) && isset( $body['overrides'] ) && is_array( $body['overrides'] )
+            ? $body['overrides']
+            : array();
 
-        Logger::log( 'audit_ai_callback', 'received', array( 'post_id' => $post_id ) );
-
-        $ai_criteria = AiAuditMapper::map_webhook_to_criteria( $payload );
-        if ( empty( $ai_criteria ) ) {
-            Logger::log(
-                'audit_ai_callback',
-                'error',
-                array(
-                    'post_id' => $post_id,
-                    'message' => 'No seo_checklist in payload',
-                )
-            );
-            return new WP_REST_Response( array( 'error' => 'No seo_checklist in technical_audit or content_audit' ), 400 );
-        }
-
-        $raw_audit       = get_post_meta( $post_id, '_statute_seo_audit_data', true );
-        $audit_data      = is_string( $raw_audit ) ? json_decode( $raw_audit, true ) : null;
-        $existing        = is_array( $audit_data ) && ! empty( $audit_data['criteria'] ) ? $audit_data['criteria'] : array();
-        $base_sections   = array(
-            'basic_seo'           => array(),
-            'additional'          => array(),
-            'title_readability'   => array(),
-            'content_readability' => array(),
-        );
-        $existing        = array_merge( $base_sections, $existing );
-        $merged_criteria = AiAuditMapper::merge_criteria( $existing, $ai_criteria );
-
-        $ai_score = AiAuditMapper::get_score_from_payload( $payload );
-        if ( null !== $ai_score ) {
-            $score = $ai_score;
-        } else {
-            $total  = 0;
-            $passed = 0;
-            foreach ( $merged_criteria as $items ) {
-                foreach ( $items as $c ) {
-                    if ( isset( $c['status'] ) && $c['status'] === 'info' ) {
-                        continue;
-                    }
-                    ++$total;
-                    if ( isset( $c['status'] ) && $c['status'] === 'pass' ) {
-                        ++$passed;
-                    }
-                }
+        // Hook get_post_metadata to short-circuit overridden keys with the
+        // draft values for the duration of the audit. This avoids mutating
+        // the database and is safe — the filter is removed in finally.
+        $filter = static function ( $value, $object_id, $meta_key, $single ) use ( $post_id, $overrides ) {
+            if ( $object_id !== $post_id || ! array_key_exists( $meta_key, $overrides ) ) {
+                return $value;
             }
-            $score = $total > 0 ? (int) round( ( $passed / $total ) * 100 ) : 0;
-            $score = max( 0, min( 100, $score ) );
+            $override = $overrides[ $meta_key ];
+            // get_post_meta with $single=true returns the value directly; otherwise an array.
+            return $single ? $override : array( $override );
+        };
+
+        add_filter( 'get_post_metadata', $filter, 10, 4 );
+        try {
+            $engine = new \StatuteSeo\Audit\AuditEngine();
+            $audit  = $engine->run_quick_audit( $post_id );
+        } finally {
+            remove_filter( 'get_post_metadata', $filter, 10 );
         }
 
-        $audit             = is_array( $audit_data ) ? $audit_data : array();
-        $audit['score']    = $score;
-        $audit['criteria'] = $merged_criteria;
-        $audit['date']     = current_time( 'mysql' );
-        $audit['findings'] = isset( $audit['findings'] ) ? $audit['findings'] : array();
-
-        if ( ! empty( $payload['technical_audit']['quick_wins'] ) || ! empty( $payload['technical_audit']['opportunities'] ) ) {
-            $audit['findings'] = array_merge(
-                $audit['findings'],
-                array_map(
-                    function ( $item ) {
-                        return is_array( $item ) && isset( $item['issue'] ) ? $item['issue'] . ': ' . ( isset( $item['fix'] ) ? $item['fix'] : '' ) : '';
-                    },
-                    array_merge(
-                        isset( $payload['technical_audit']['quick_wins'] ) ? $payload['technical_audit']['quick_wins'] : array(),
-                        isset( $payload['technical_audit']['opportunities'] ) ? $payload['technical_audit']['opportunities'] : array()
-                    )
-                )
-            );
-        }
-
-        update_post_meta( $post_id, '_statute_seo_audit_data', wp_json_encode( $audit ) );
-        update_post_meta( $post_id, '_statute_seo_score', (int) $score );
-        update_post_meta( $post_id, '_statute_seo_last_audit', current_time( 'mysql' ) );
-
-        Logger::log(
-            'audit_ai_callback',
-            'success',
-            array(
-                'post_id' => $post_id,
-                'score'   => $score,
-            )
-        );
-
-        return new WP_REST_Response(
-            array(
-                'success' => true,
-                'score'   => $score,
-            ),
-            200
-        );
+        return new WP_REST_Response( $audit, 200 );
     }
 
     /**
-     * Permission for AI audit callback: allow manage_options or filter (e.g. secret key).
+     * Enqueue a Statute Cloud AI optimization job for a post.
      *
-     * @param WP_REST_Request $request Request object.
-     * @return bool
-     */
-    public function check_ai_audit_permission( WP_REST_Request $request ) {
-        if ( current_user_can( 'manage_options' ) ) {
-            return true;
-        }
-        return (bool) apply_filters( 'statute_seo_ai_audit_allow_callback', false, $request );
-    }
-
-    /**
-     * Queue or run optimization for a post. Returns before/after comparison when run synchronously.
+     * Returns a job receipt immediately; actual results arrive via webhook.
+     *
+     * @since 1.0.0 Reimplemented via Statute Cloud ApiClient (removes OptimizeContentJob).
      *
      * @param WP_REST_Request $request Request with id param.
+     *
      * @return WP_REST_Response
      */
     public function optimize_post( WP_REST_Request $request ) {
         $post_id = (int) $request->get_param( 'id' );
-        if ( ! get_post( $post_id ) ) {
+        $post    = get_post( $post_id );
+        if ( ! $post ) {
             return new WP_REST_Response( array( 'error' => 'Post not found' ), 404 );
         }
 
-        if ( function_exists( 'as_enqueue_async_action' ) ) {
-            as_enqueue_async_action( 'statute_seo_optimize_post', array( $post_id ) );
-        } else {
-            OptimizeContentJob::execute( $post_id );
+        $api_client = Plugin::get_instance()->get_cloud_api();
+
+        if ( $api_client->is_cloud_unreachable() ) {
+            return new WP_REST_Response(
+                array(
+                    'error' => __( 'Statute Cloud unreachable — retry in 5 min. Check status at status.statuteseo.com.', 'statute-seo' ),
+                ),
+                503
+            );
         }
 
-        // Return before/after comparison data if available.
-        $before = OptimizeContentJob::get_pre_optimization_snapshot( $post_id );
-        $after  = array(
-            'title'            => get_post_meta( $post_id, '_statute_seo_title', true ),
-            'meta_description' => get_post_meta( $post_id, '_statute_seo_meta_description', true ),
-            'focus_keywords'   => get_post_meta( $post_id, '_statute_seo_focus_keywords', true ),
-            'score'            => (int) get_post_meta( $post_id, '_statute_seo_score', true ),
+        $context = array(
+            'title'   => $post->post_title,
+            'excerpt' => $post->post_excerpt,
         );
+
+        $receipt = $api_client->optimize_post( $post_id, $context );
+
+        if ( is_wp_error( $receipt ) ) {
+            return new WP_REST_Response(
+                array( 'error' => $receipt->get_error_message() ),
+                503
+            );
+        }
 
         return new WP_REST_Response(
             array(
                 'success' => true,
-                'message' => 'Optimization queued',
-                'before'  => $before ? $before : null,
-                'after'   => $after,
+                'queued'  => true,
+                'job_id'  => $receipt->job_id,
+                'message' => __( 'Optimization queued. Results will appear shortly via webhook.', 'statute-seo' ),
             ),
             202
         );
@@ -668,11 +619,12 @@ class ContentController {
      * Revert optimization by restoring pre-optimization meta from transient.
      *
      * @param WP_REST_Request $request Request with id param.
+     *
      * @return WP_REST_Response
      */
     public function revert_optimization( WP_REST_Request $request ) {
         $post_id  = (int) $request->get_param( 'id' );
-        $snapshot = OptimizeContentJob::get_pre_optimization_snapshot( $post_id );
+        $snapshot = get_transient( 'statute_seo_pre_optimize_' . $post_id );
 
         if ( ! $snapshot || ! is_array( $snapshot ) ) {
             return new WP_REST_Response( array( 'error' => 'No pre-optimization data found' ), 404 );
@@ -712,9 +664,12 @@ class ContentController {
     }
 
     /**
-     * Queue optimization for multiple posts with progress tracking.
+     * Queue a Statute Cloud bulk optimization job for multiple posts.
+     *
+     * @since 1.0.0 Reimplemented via Statute Cloud ApiClient.
      *
      * @param WP_REST_Request $request Request with post_ids array.
+     *
      * @return WP_REST_Response
      */
     public function bulk_optimize( WP_REST_Request $request ) {
@@ -723,59 +678,41 @@ class ContentController {
             return new WP_REST_Response( array( 'error' => 'Invalid post_ids' ), 400 );
         }
 
-        $user_id = get_current_user_id();
-
-        // Initialize bulk tracking transient.
-        $valid_ids     = array();
-        $post_statuses = array();
+        $valid_ids = array();
         foreach ( $post_ids as $id ) {
             $id = (int) $id;
-            if ( get_post( $id ) ) {
-                $valid_ids[]          = $id;
-                $post_statuses[ $id ] = 'pending';
+            if ( $id > 0 && get_post( $id ) ) {
+                $valid_ids[] = $id;
             }
         }
 
-        $bulk_data = array(
-            'total'         => count( $valid_ids ),
-            'completed'     => 0,
-            'failed'        => 0,
-            'cancelled'     => false,
-            'post_statuses' => $post_statuses,
-            'post_ids'      => $valid_ids,
-            'started_at'    => current_time( 'mysql' ),
-        );
-        set_transient( 'statute_seo_bulk_' . $user_id, $bulk_data, HOUR_IN_SECONDS );
+        if ( empty( $valid_ids ) ) {
+            return new WP_REST_Response( array( 'error' => 'No valid post IDs provided' ), 400 );
+        }
 
-        foreach ( $valid_ids as $id ) {
-            if ( function_exists( 'as_enqueue_async_action' ) ) {
-                as_enqueue_async_action( 'statute_seo_optimize_post', array( $id ) );
-            } else {
-                // Check for cancellation before each synchronous execution.
-                $current = get_transient( 'statute_seo_bulk_' . $user_id );
-                if ( $current && ! empty( $current['cancelled'] ) ) {
-                    break;
-                }
-                // Mark in progress.
-                $current['post_statuses'][ $id ] = 'in_progress';
-                set_transient( 'statute_seo_bulk_' . $user_id, $current, HOUR_IN_SECONDS );
+        $api_client = Plugin::get_instance()->get_cloud_api();
 
-                try {
-                    OptimizeContentJob::execute( $id );
-                    $current['post_statuses'][ $id ] = 'completed';
-                    ++$current['completed'];
-                } catch ( Exception $e ) {
-                    $current['post_statuses'][ $id ] = 'failed';
-                    ++$current['failed'];
-                }
-                set_transient( 'statute_seo_bulk_' . $user_id, $current, HOUR_IN_SECONDS );
-            }
+        if ( $api_client->is_cloud_unreachable() ) {
+            return new WP_REST_Response(
+                array( 'error' => __( 'Statute Cloud unreachable — retry in 5 min.', 'statute-seo' ) ),
+                503
+            );
+        }
+
+        $receipt = $api_client->bulk_optimize( $valid_ids );
+
+        if ( is_wp_error( $receipt ) ) {
+            return new WP_REST_Response(
+                array( 'error' => $receipt->get_error_message() ),
+                503
+            );
         }
 
         return new WP_REST_Response(
             array(
                 'success' => true,
                 'queued'  => count( $valid_ids ),
+                'job_id'  => $receipt->job_id,
             ),
             202
         );
@@ -870,23 +807,42 @@ class ContentController {
         $rows  = array();
 
         foreach ( $query->posts as $post ) {
-            $score      = (int) get_post_meta( $post->ID, '_statute_seo_score', true );
-            $seo_title  = get_post_meta( $post->ID, '_statute_seo_title', true );
-            $meta_desc  = get_post_meta( $post->ID, '_statute_seo_meta_description', true );
-            $keywords   = get_post_meta( $post->ID, '_statute_seo_focus_keywords', true );
-            $optimized  = (bool) $seo_title;
-            $last_audit = get_post_meta( $post->ID, '_statute_seo_last_audit', true );
+            $raw_audit  = get_post_meta( $post->ID, '_statute_seo_audit_data', true );
+            $audit_data = is_string( $raw_audit ) && '' !== $raw_audit
+                ? json_decode( $raw_audit, true )
+                : ( is_array( $raw_audit ) ? $raw_audit : null );
 
+            $score      = (int) get_post_meta( $post->ID, '_statute_seo_score', true );
+            $audited_at = 0;
+
+            if ( is_array( $audit_data ) ) {
+                if ( isset( $audit_data['score'] ) && (int) $audit_data['score'] > 0 ) {
+                    $score = (int) $audit_data['score'];
+                }
+                $audited_at = isset( $audit_data['audited_at'] ) ? (int) $audit_data['audited_at'] : 0;
+            }
+
+            $seo_title = get_post_meta( $post->ID, '_statute_seo_title', true );
+            $meta_desc = get_post_meta( $post->ID, '_statute_seo_meta_description', true );
+            $keywords  = get_post_meta( $post->ID, '_statute_seo_focus_keywords', true );
+            $optimized = (bool) $seo_title;
+
+            $focus_keywords_str = '';
+            if ( is_array( $keywords ) ) {
+                $focus_keywords_str = implode( ', ', $keywords );
+            } elseif ( is_string( $keywords ) && '' !== $keywords ) {
+                $focus_keywords_str = $keywords;
+            }
             $rows[] = array(
                 'id'              => $post->ID,
                 'title'           => $post->post_title,
                 'type'            => $post->post_type,
                 'seoScore'        => $score,
-                'seoTitle'        => $seo_title ?: '',
-                'metaDescription' => $meta_desc ?: '',
-                'focusKeywords'   => is_array( $keywords ) ? implode( ', ', $keywords ) : ( $keywords ?: '' ),
+                'seoTitle'        => is_string( $seo_title ) ? $seo_title : '',
+                'metaDescription' => is_string( $meta_desc ) ? $meta_desc : '',
+                'focusKeywords'   => $focus_keywords_str,
                 'optimized'       => $optimized ? 'Yes' : 'No',
-                'lastAuditDate'   => $last_audit ?: '',
+                'auditedAt'       => $audited_at,
             );
         }
 
@@ -995,21 +951,43 @@ class ContentController {
     /**
      * Format a post for API response.
      *
+     * Uses the v1.7 audit shape: reads score and auditedAt from
+     * _statute_seo_audit_data. The legacy _statute_seo_last_audit meta is
+     * no longer read — auditedAt is the canonical timestamp.
+     *
+     * @since 1.0.0 Updated to use auditedAt from _statute_seo_audit_data.
+     *
      * @param WP_Post $post Post object.
+     *
      * @return array<string, mixed>
      */
     private function format_post( $post ) {
+        $raw_audit  = get_post_meta( $post->ID, '_statute_seo_audit_data', true );
+        $audit_data = is_string( $raw_audit ) && '' !== $raw_audit
+            ? json_decode( $raw_audit, true )
+            : ( is_array( $raw_audit ) ? $raw_audit : null );
+
+        $seo_score  = (int) get_post_meta( $post->ID, '_statute_seo_score', true );
+        $audited_at = 0;
+
+        if ( is_array( $audit_data ) ) {
+            if ( isset( $audit_data['score'] ) && (int) $audit_data['score'] > 0 ) {
+                $seo_score = (int) $audit_data['score'];
+            }
+            $audited_at = isset( $audit_data['audited_at'] ) ? (int) $audit_data['audited_at'] : 0;
+        }
+
         return array(
             'id'        => $post->ID,
             'title'     => $post->post_title,
             'type'      => $post->post_type,
             'date'      => $post->post_date,
-            'seoScore'  => (int) get_post_meta( $post->ID, '_statute_seo_score', true ),
-            'lastAudit' => get_post_meta( $post->ID, '_statute_seo_last_audit', true ),
+            'seoScore'  => $seo_score,
+            'auditedAt' => $audited_at,
             'optimized' => (bool) get_post_meta( $post->ID, '_statute_seo_title', true ),
-            'seoTitle'  => get_post_meta( $post->ID, '_statute_seo_title', true ) ?: '',
-            'metaDesc'  => get_post_meta( $post->ID, '_statute_seo_meta_description', true ) ?: '',
-            'keywords'  => get_post_meta( $post->ID, '_statute_seo_focus_keywords', true ) ?: '',
+            'seoTitle'  => $this->non_empty_string( get_post_meta( $post->ID, '_statute_seo_title', true ) ),
+            'metaDesc'  => $this->non_empty_string( get_post_meta( $post->ID, '_statute_seo_meta_description', true ) ),
+            'keywords'  => $this->non_empty_string( get_post_meta( $post->ID, '_statute_seo_focus_keywords', true ) ),
             'link_data' => array(
                 'internal' => (int) get_post_meta( $post->ID, '_statute_seo_internal_links', true ),
                 'external' => (int) get_post_meta( $post->ID, '_statute_seo_external_links', true ),
@@ -1025,5 +1003,24 @@ class ContentController {
      */
     public function check_permission( WP_REST_Request $_request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
         return current_user_can( 'statute_seo_optimizer' ) || current_user_can( 'manage_options' );
+    }
+
+    /**
+     * Helper that returns a value only when it's a non-empty string.
+     *
+     * Used to safely surface single-string post meta values (titles, descriptions,
+     * keywords) in REST responses without using disallowed short ternaries.
+     *
+     * @since 1.0.0 Added to satisfy WordPress phpcs short-ternary rule.
+     *
+     * @param mixed $value The candidate value.
+     *
+     * @return string Either the original string or empty string.
+     */
+    private function non_empty_string( $value ): string {
+        if ( is_string( $value ) && '' !== $value ) {
+            return $value;
+        }
+        return '';
     }
 }
