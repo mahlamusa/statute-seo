@@ -141,7 +141,7 @@ onMounted(loadAll)
 </script>
 
 <template>
-  <BrandRail />
+
   <AppTopbar :breadcrumb-current="__( 'Modules', 'statute-seo' )" />
 
   <div class="page fade-in">

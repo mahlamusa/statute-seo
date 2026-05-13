@@ -3,7 +3,7 @@
     <div class="eyebrow" style="margin-bottom: 8px;">{{ __( 'Welcome to Statute SEO', 'statute-seo' ) }}</div>
     <h1 class="h1" style="margin-bottom: 12px;">{{ __( "Let's get your site set up for search.", 'statute-seo' ) }}</h1>
     <p class="dim" style="font-size: 14.5px; line-height: 1.6;">
-      {{ __( "We'll walk you through a few quick steps: connecting your AI provider, picking which post types to optimize, and (optionally) importing data from another SEO plugin.", 'statute-seo' ) }}
+      {{ __( "We'll walk you through a few quick steps: picking which post types to optimize, importing data from another SEO plugin if you have one, and (optionally) connecting Statute Cloud for AI features.", 'statute-seo' ) }}
     </p>
 
     <div class="welcome-step__features">
@@ -18,11 +18,11 @@
       </div>
     </div>
 
-    <div style="display: flex; gap: 10px; margin-top: 28px;">
-      <button class="btn btn--primary" @click="emit('next')">
-        {{ __( 'Get started', 'statute-seo' ) }} <Icon name="arrow-right" :size="12" />
-      </button>
-    </div>
+    <!--
+      The "Get Started" button lives in the wizard footer (see
+      OnboardingWizard.vue) — keeping it there avoids the duplicate primary
+      action this step used to render alongside the footer's button.
+    -->
   </div>
 </template>
 
@@ -30,8 +30,6 @@
 import { computed } from 'vue'
 import { __ } from '@wordpress/i18n'
 import Icon from '@/js/components/ui/Icon.vue'
-
-const emit = defineEmits(['next'])
 
 const features = computed( () => [
   {

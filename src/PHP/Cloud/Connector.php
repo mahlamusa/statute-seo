@@ -163,8 +163,15 @@ final class Connector {
      *
      * @return WP_REST_Response Response containing the authorization URL.
      */
-    public function rest_connect( WP_REST_Request $request ): WP_REST_Response { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found
-        $redirect_uri  = admin_url( 'admin.php?page=statute-seo&statute_cloud_oauth=1' );
+    public function rest_connect( WP_REST_Request $request ): WP_REST_Response {
+        $return_page = sanitize_key( (string) $request->get_param( 'return_page' ) );
+        if ( '' === $return_page || 0 !== strpos( $return_page, 'statute-seo' ) ) {
+            // Only allow Statute SEO admin pages as return targets; default
+            // to the Dashboard for everything else.
+            $return_page = 'statute-seo';
+        }
+
+        $redirect_uri  = admin_url( 'admin.php?page=' . $return_page . '&statute_cloud_oauth=1' );
         $authorize_url = $this->oauth->start_authorization_flow( $redirect_uri );
 
         return new WP_REST_Response(
@@ -275,7 +282,15 @@ final class Connector {
 
         $result = $this->oauth->handle_callback( $code, $state );
 
-        $redirect = admin_url( 'admin.php?page=statute-seo' );
+        // Redirect back to whichever Statute SEO page kicked off the OAuth
+        // flow — falls back to the Dashboard for unknown / missing pages.
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display-only read of the admin page slug.
+        $return_page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( (string) $_GET['page'] ) ) : 'statute-seo';
+        if ( 0 !== strpos( $return_page, 'statute-seo' ) ) {
+            $return_page = 'statute-seo';
+        }
+        $redirect = admin_url( 'admin.php?page=' . $return_page );
+
         if ( is_wp_error( $result ) ) {
             $redirect = add_query_arg( 'cloud_error', rawurlencode( $result->get_error_message() ), $redirect );
         } else {

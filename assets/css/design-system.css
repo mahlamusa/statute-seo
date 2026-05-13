@@ -360,12 +360,11 @@
   font-variant-numeric: tabular-nums;
 }
 
-/* --- Topbar --------------------------------------------------- */
+/* --- Topbar (two-row: brand + breadcrumb) ----------------------- */
 .statute-seo-app-container .topbar {
   display: flex;
-  align-items: center;
-  gap: 14px;
-  padding: 18px var(--space-8);
+  flex-direction: column;
+  padding: 0 var(--space-8);
   border-bottom: 1px solid var(--line);
   background: var(--bg);
   position: sticky;
@@ -380,17 +379,102 @@
   }
 }
 
-.statute-seo-app-container .topbar__crumbs {
-  font-size: 12.5px;
+.statute-seo-app-container .topbar__brand-row {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 0 12px;
+  flex-wrap: wrap;
+}
+
+.statute-seo-app-container .topbar__brand {
+  display: inline-flex;
+  align-items: center;
+  gap: 12px;
+  text-decoration: none;
+  color: inherit;
+}
+.statute-seo-app-container .topbar__brand:hover .topbar__name {
+  color: var(--gold);
+}
+
+.statute-seo-app-container .topbar__logo {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 40px;
+  height: 40px;
+  font-family: var(--font-display, 'Playfair Display', Georgia, serif);
+  font-weight: 700;
+  font-size: 26px;
+  line-height: 1;
+  color: var(--gold);
+  background: color-mix(in oklab, var(--gold) 8%, transparent);
+  border: 1px solid color-mix(in oklab, var(--gold) 28%, transparent);
+  border-radius: var(--radius);
+}
+
+.statute-seo-app-container .topbar__brand-text {
+  display: flex;
+  flex-direction: column;
+  line-height: 1.1;
+}
+.statute-seo-app-container .topbar__name {
+  font-family: var(--font-display, 'Playfair Display', Georgia, serif);
+  font-size: 20px;
+  font-weight: 700;
+  color: var(--ink);
+  letter-spacing: -0.01em;
+  transition: color var(--transition-fast);
+}
+.statute-seo-app-container .topbar__tag {
+  font-size: 9.5px;
+  font-weight: 600;
+  letter-spacing: 0.18em;
+  text-transform: uppercase;
   color: var(--ink-3);
+  margin-top: 2px;
+}
+
+.statute-seo-app-container .topbar__actions {
   display: flex;
   align-items: center;
   gap: 8px;
+  flex-wrap: wrap;
 }
 
-.statute-seo-app-container .topbar__crumbs strong {
+.statute-seo-app-container .topbar__crumb-row {
+  display: flex;
+  align-items: center;
+  gap: 6px;
+  padding: 8px 0 10px;
+  border-top: 1px solid color-mix(in oklab, var(--line) 60%, transparent);
+  font-size: 12.5px;
+  color: var(--ink-3);
+}
+.statute-seo-app-container .topbar__crumb-home {
+  color: var(--ink-3);
+  text-decoration: none;
+  transition: color var(--transition-fast);
+}
+.statute-seo-app-container .topbar__crumb-home:hover {
+  color: var(--gold);
+}
+.statute-seo-app-container .topbar__crumb-link {
+  color: var(--ink-3);
+  text-decoration: none;
+  transition: color var(--transition-fast);
+}
+.statute-seo-app-container .topbar__crumb-link:hover {
+  color: var(--gold);
+}
+.statute-seo-app-container .topbar__crumb-link--static {
+  cursor: default;
+}
+.statute-seo-app-container .topbar__crumb-current {
   color: var(--ink);
-  font-weight: 500;
+  font-weight: 600;
 }
 
 .statute-seo-app-container .topbar__search {

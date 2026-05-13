@@ -2,7 +2,6 @@
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { __, sprintf } from '@wordpress/i18n'
 import AppTopbar from '@/js/components/AppTopbar.vue'
-import BrandRail from '@/js/components/BrandRail.vue'
 import Icon from '@/js/components/ui/Icon.vue'
 import Bar from '@/js/components/ui/Bar.vue'
 import cx from '@/js/components/ui/cx.js'
@@ -124,11 +123,29 @@ const TAB_COMPONENT_MAP = {
 }
 
 const activeComponent = computed( () => TAB_COMPONENT_MAP[ activeTab.value ] || SiteAuditor )
+
+/**
+ * Breadcrumb segments after the implicit "Dashboard" home crumb.
+ *
+ * Trail format: Dashboard > Status & Tools > <active tab label>. The
+ * Status & Tools segment is a non-linked static crumb; the leaf is the
+ * currently-selected tab (e.g. Instant Indexing, Migrations).
+ *
+ * @returns {Array<{ label: string, href?: string }>}
+ */
+const breadcrumbTrail = computed( () => {
+  const active = NAV_ITEMS.find( ( item ) => item.id === activeTab.value )
+  const leaf = active ? active.label : __( 'Site Auditor', 'statute-seo' )
+  return [
+    { label: __( 'Status & Tools', 'statute-seo' ) },
+    { label: leaf },
+  ]
+} )
 </script>
 
 <template>
-  <BrandRail />
-  <AppTopbar :breadcrumb-current="__( 'Status &amp; Tools', 'statute-seo' )" />
+
+  <AppTopbar :breadcrumb-trail="breadcrumbTrail" />
 
   <div class="page fade-in">
 

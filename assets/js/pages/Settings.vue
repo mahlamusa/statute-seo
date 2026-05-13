@@ -3,7 +3,6 @@ import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue'
 import { __, sprintf, _n } from '@wordpress/i18n'
 import { message } from 'ant-design-vue'
 import AppTopbar from '@/js/components/AppTopbar.vue'
-import BrandRail from '@/js/components/BrandRail.vue'
 import SerpPreview from '@/js/components/SerpPreview.vue'
 import Field from '@/js/components/ui/Field.vue'
 import Toggle from '@/js/components/ui/Toggle.vue'
@@ -23,7 +22,8 @@ const NAV_GROUPS = [
   {
     key: 'core',
     label: 'Core',
-    sections: ['general', 'titles', 'api', 'optimization', PERMISSIONS_KEY],
+    // 'api' was removed when AI features moved to the Statute Cloud connector.
+    sections: ['general', 'titles', 'optimization', PERMISSIONS_KEY],
   },
   {
     key: 'output',
@@ -203,6 +203,20 @@ const testKeyResult = ref(null) // { success: bool, message: string } | null
 // Derived
 // ---------------------------------------------------------------------------
 const isDirty = computed(() => JSON.stringify(values) !== JSON.stringify(originalValues.value))
+
+/**
+ * Breadcrumb segments after the implicit "Dashboard" home crumb.
+ *
+ * Trail format: Dashboard > Titles & Settings > <active section>. The
+ * "Titles & Settings" entry is rendered as a non-linked static segment
+ * (it's the page we're on; the leaf section is the actual active state).
+ *
+ * @returns {Array<{ label: string, href?: string }>}
+ */
+const breadcrumbTrail = computed(() => [
+  { label: __( 'Titles & Settings', 'statute-seo' ) },
+  { label: sectionLabel( activeGroup.value ) },
+])
 
 /**
  * Whether a module-gated section is currently visible in the sub-nav.
@@ -405,6 +419,10 @@ const serpDesc = computed(() => {
 })
 
 const serpUrl = computed(() => window.statuteSeoConfig?.homeUrl || '')
+const onboardingUrl = computed(() => {
+  const adminUrl = window.statuteSeoConfig?.adminUrl || '/wp-admin/'
+  return adminUrl.replace(/\/?$/, '/') + 'admin.php?page=statute-seo-onboarding'
+})
 
 // ---------------------------------------------------------------------------
 // Data loading
@@ -618,8 +636,8 @@ onUnmounted(() => {
 </script>
 
 <template>
-  <BrandRail />
-  <AppTopbar breadcrumb-current="Titles & Settings" />
+
+  <AppTopbar :breadcrumb-trail="breadcrumbTrail" />
 
   <div class="page">
       <!-- Loading skeleton -->
@@ -663,14 +681,26 @@ onUnmounted(() => {
           </div>
         </transition>
 
-        <!-- Page header (kicker + h-display) -->
-        <div style="margin-bottom: 24px;">
-          <div class="kicker">
-            <Icon name="settings" :size="14" /> {{ __( 'Settings', 'statute-seo' ) }}
+        <!-- Page header (kicker + h-display + secondary actions) -->
+        <div class="settings-head" style="margin-bottom: 24px; display: flex; justify-content: space-between; align-items: flex-end; gap: 16px; flex-wrap: wrap;">
+          <div>
+            <div class="kicker">
+              <Icon name="settings" :size="14" /> {{ __( 'Settings', 'statute-seo' ) }}
+            </div>
+            <h1 class="h-display" style="font-size: 44px;">
+              {{ __( 'Configure', 'statute-seo' ) }} <em>{{ __( 'everything.', 'statute-seo' ) }}</em>
+            </h1>
           </div>
-          <h1 class="h-display" style="font-size: 44px;">
-            {{ __( 'Configure', 'statute-seo' ) }} <em>{{ __( 'everything.', 'statute-seo' ) }}</em>
-          </h1>
+          <div class="settings-head__actions" style="display: flex; gap: 8px;">
+            <a
+              :href="onboardingUrl"
+              class="btn btn--ghost"
+              :title="__( 'Re-run the first-run setup wizard (post types, migration, cloud connect).', 'statute-seo' )"
+            >
+              <Icon name="play" :size="13" />
+              {{ __( 'Run setup wizard', 'statute-seo' ) }}
+            </a>
+          </div>
         </div>
 
         <!-- Section heading (eyebrow + active section name) -->

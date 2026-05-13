@@ -36,16 +36,8 @@
             @next="next"
             @skip="skipSetup"
           />
-          <ApiKeyStep
-            v-else-if="currentStep === 1"
-            key="apikey"
-            v-model:apiKey="settings.api.openai_api_key"
-            @next="saveAndNext"
-            @back="prev"
-            @skip="next"
-          />
           <PostTypesStep
-            v-else-if="currentStep === 2"
+            v-else-if="currentStep === 1"
             key="posttypes"
             v-model:postTypes="settings.optimization.post_types"
             :options="postTypeOptions"
@@ -54,7 +46,7 @@
             @skip="next"
           />
           <MigrationStep
-            v-else-if="currentStep === 3"
+            v-else-if="currentStep === 2"
             key="migration"
             ref="migrationStepRef"
             @next="next"
@@ -62,23 +54,34 @@
             @skip="next"
           />
           <DoneStep
-            v-else-if="currentStep === 4"
+            v-else-if="currentStep === 3"
             key="done"
             :settings="settings"
             @next="completeWizard"
+            @finish="finishTo"
           />
         </Transition>
 
-        <!-- Footer navigation -->
+        <!--
+          Footer navigation. Owns Back / Skip / Continue for every step so
+          the steps themselves only render their step-specific actions.
+        -->
         <div class="onboarding__nav">
           <button
-            v-if="currentStep > 0 && currentStep < 4"
+            v-if="currentStep > 0 && currentStep < LAST_STEP"
             class="btn btn--ghost"
             @click="prev"
           >
             {{ __( 'Back', 'statute-seo' ) }}
           </button>
           <div class="onboarding__nav-spacer"></div>
+          <button
+            v-if="currentStep > 0 && currentStep < LAST_STEP"
+            class="btn btn--ghost btn--sm"
+            @click="next"
+          >
+            {{ __( 'Skip for now', 'statute-seo' ) }}
+          </button>
           <button
             v-if="currentStep === 0"
             class="btn btn--primary"
@@ -87,7 +90,7 @@
             {{ __( 'Get Started', 'statute-seo' ) }} &rarr;
           </button>
           <button
-            v-else-if="currentStep < 3"
+            v-else-if="currentStep === 1"
             class="btn btn--primary"
             :disabled="saving"
             @click="saveAndNext"
@@ -95,14 +98,14 @@
             {{ saving ? __( 'Saving…', 'statute-seo' ) : __( 'Continue →', 'statute-seo' ) }}
           </button>
           <button
-            v-else-if="currentStep === 3"
+            v-else-if="currentStep === 2"
             class="btn btn--primary"
             @click="next"
           >
             {{ __( 'Continue →', 'statute-seo' ) }}
           </button>
           <button
-            v-else-if="currentStep === 4"
+            v-else-if="currentStep === LAST_STEP"
             class="btn btn--primary"
             :disabled="completing"
             @click="completeWizard"
@@ -120,12 +123,11 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed } from 'vue'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { __ } from '@wordpress/i18n'
 import { message } from 'ant-design-vue'
 import api from '@/js/api'
 import WelcomeStep from './onboarding/WelcomeStep.vue'
-import ApiKeyStep from './onboarding/ApiKeyStep.vue'
 import PostTypesStep from './onboarding/PostTypesStep.vue'
 import MigrationStep from './onboarding/MigrationStep.vue'
 import DoneStep from './onboarding/DoneStep.vue'
@@ -135,13 +137,16 @@ const saving = ref(false)
 const completing = ref(false)
 const migrationStepRef = ref(null)
 
+// 4 steps. The previous "API Key" step was removed when AI features moved
+// to Statute Cloud; the cloud connection is now offered as an optional
+// suggested action on the final Complete step instead of a forced step.
 const steps = computed( () => [
   { label: __( 'Welcome', 'statute-seo' ) },
-  { label: __( 'API Key', 'statute-seo' ) },
   { label: __( 'Post Types', 'statute-seo' ) },
   { label: __( 'Migration', 'statute-seo' ) },
   { label: __( 'Complete', 'statute-seo' ) },
 ] )
+const LAST_STEP = 3
 
 const config = window.statuteSeoConfig || {}
 const existingSettings = config.settings || {}
@@ -152,9 +157,6 @@ const postTypeOptions = (config.postTypeOptions || []).map((pt) => ({
 }))
 
 const settings = reactive({
-  api: {
-    openai_api_key: existingSettings.api?.openai_api_key || '',
-  },
   optimization: {
     post_types: existingSettings.optimization?.post_types || ['post', 'page'],
   },
@@ -171,7 +173,7 @@ function prev() {
 }
 
 function next() {
-  if (currentStep.value < 4) {
+  if (currentStep.value < LAST_STEP) {
     currentStep.value++
   }
 }
@@ -181,11 +183,12 @@ async function saveAndNext() {
   try {
     const payload = {}
     if (currentStep.value === 1) {
-      payload.api = { openai_api_key: settings.api.openai_api_key }
-    } else if (currentStep.value === 2) {
+      // Post Types step — persist the selection.
       payload.optimization = { post_types: settings.optimization.post_types }
     }
-    await api.post('/settings', { settings: payload })
+    if (Object.keys(payload).length > 0) {
+      await api.post('/settings', { settings: payload })
+    }
     next()
   } catch (e) {
     message.error(e.response?.data?.message || 'Failed to save settings')
@@ -218,6 +221,46 @@ async function completeWizard() {
 function goToDashboard() {
   window.location.href = (config.adminUrl || '/wp-admin/') + 'admin.php?page=statute-seo'
 }
+
+/**
+ * Mark onboarding complete and navigate to a specific destination from the
+ * final Complete step. Used by the "Run first audit" and "Configure modules"
+ * shortcuts in DoneStep so the user lands directly on the requested screen
+ * rather than the dashboard.
+ *
+ * @param {string} destination One of 'audit', 'modules', or anything else
+ *                             (treated as the dashboard).
+ */
+async function finishTo(destination) {
+  completing.value = true
+  try {
+    await api.post('/settings/onboarding-complete')
+  } catch {
+    // Continue to the destination even if marking complete fails.
+  } finally {
+    completing.value = false
+    const base = (config.adminUrl || '/wp-admin/') + 'admin.php?page='
+    if ( destination === 'audit' ) {
+      window.location.href = base + 'statute-seo-site-auditor'
+    } else if ( destination === 'modules' ) {
+      window.location.href = base + 'statute-seo-modules'
+    } else {
+      goToDashboard()
+    }
+  }
+}
+
+// When the cloud OAuth callback redirects back to the wizard with
+// ?cloud_connected=1 (or ?cloud_error=...), jump straight to the final
+// Complete step where the connect card lives. Honors saved
+// onboarding-complete state by simply landing on the relevant step — the
+// user can then click "Go to Dashboard" to finish.
+onMounted(() => {
+  const params = new URLSearchParams(window.location.search)
+  if ( params.get('cloud_connected') || params.get('cloud_error') ) {
+    currentStep.value = LAST_STEP
+  }
+})
 </script>
 
 <style scoped>
