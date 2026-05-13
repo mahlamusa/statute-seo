@@ -3,6 +3,7 @@ namespace SeoMaestro;
 
 use SeoMaestro\Admin\BulkActions;
 use SeoMaestro\Admin\ClassicEditorTrigger;
+use SeoMaestro\Admin\PostListFilters;
 use SeoMaestro\Admin\PostListTableColumns;
 use SeoMaestro\Admin\TermListTableColumns;
 use SeoMaestro\Admin\UserListTableColumns;
@@ -184,6 +185,8 @@ class Plugin {
 
             $list_table_columns = new PostListTableColumns();
             $list_table_columns->register_hooks();
+            $list_table_filters = new PostListFilters();
+            $list_table_filters->register_hooks();
             $term_list_columns = new TermListTableColumns();
             $term_list_columns->register_hooks();
             $user_list_columns = new UserListTableColumns();

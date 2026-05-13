@@ -259,18 +259,19 @@ class Admin {
 
         $current_user = wp_get_current_user();
         $config_data  = array(
-            'nonce'       => wp_create_nonce( 'wp_rest' ),
-            'restUrl'     => rest_url( 'seo-maestro/v1/' ),
-            'homeUrl'     => home_url(),
-            'ajaxUrl'     => admin_url( 'admin-ajax.php' ),
-            'adminUrl'    => admin_url(),
-            'version'     => SEO_MAESTRO_VERSION,
-            'settings'    => Settings::get_all(),
-            'pluginsUrl'  => plugins_url() . '/',
-            'currentUser' => array(
+            'nonce'            => wp_create_nonce( 'wp_rest' ),
+            'restUrl'          => rest_url( 'seo-maestro/v1/' ),
+            'homeUrl'          => home_url(),
+            'ajaxUrl'          => admin_url( 'admin-ajax.php' ),
+            'adminUrl'         => admin_url(),
+            'version'          => SEO_MAESTRO_VERSION,
+            'settings'         => Settings::get_all(),
+            'pluginsUrl'       => plugins_url() . '/',
+            'currentUser'      => array(
                 'name' => isset( $current_user->display_name ) ? (string) $current_user->display_name : '',
             ),
-            'modules'     => array(
+            'trackedPostTypes' => $this->get_tracked_post_types(),
+            'modules'          => array(
                 'instantIndexing' => ModuleRegistry::is_enabled( 'instant-indexing' ),
                 'monitor404'      => ModuleRegistry::is_enabled( '404-monitor' ),
                 'roleManager'     => ModuleRegistry::is_enabled( 'role-manager' ),
@@ -524,6 +525,37 @@ class Admin {
      * Kept inline (rather than a separate enqueued file) because the markup is
      * server-rendered in {@see \SeoMaestro\Admin\PostListTableColumns::render_score}
      * and the rule set is tiny; an extra HTTP request would dwarf the payload.
+     *
+     * @since 1.0.0
+     *
+     * @return string Minified CSS.
+     */
+    /**
+     * Return the configured tracked post type slugs, sanitised and validated
+     * against the registered public post types. Mirrors the resolution used
+     * by REST/DashboardController and PostListTableColumns so the Dashboard's
+     * "Fix" buttons always land on a real, tracked post type.
+     *
+     * @since 1.0.0
+     *
+     * @return array<int, string>
+     */
+    private function get_tracked_post_types(): array {
+        $tracked = Settings::get_raw( 'optimization', 'post_types', array( 'post', 'page' ) );
+        if ( ! is_array( $tracked ) ) {
+            $tracked = array( 'post', 'page' );
+        }
+        $allowed  = array_keys( get_post_types( array( 'public' => true ), 'names' ) );
+        $resolved = array_values( array_intersect( array_map( 'sanitize_key', $tracked ), $allowed ) );
+        return ! empty( $resolved ) ? $resolved : array( 'post', 'page' );
+    }
+
+    /**
+     * Return inline CSS for the post-list SEO Score chip.
+     *
+     * Kept inline because the chip markup is server-rendered in
+     * {@see \SeoMaestro\Admin\PostListTableColumns::render_score()} and the
+     * rule set is tiny; an extra HTTP request would dwarf the payload.
      *
      * @since 1.0.0
      *

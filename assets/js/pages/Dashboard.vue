@@ -24,6 +24,7 @@ const contentHealth = ref({
   lowScore: 0,
   noFocusKeyword: 0,
   percentages: { optimized: 0, missingMeta: 0, lowScore: 0, noFocusKeyword: 0 },
+  issuesByType: {},
 })
 const scoreHistory = ref([]) // [{ date, avgScore, postsAudited, missingMeta, lowScore }]
 const posts = ref([])
@@ -129,7 +130,9 @@ const heroSubHtml = computed(() => {
 
 /**
  * Action items derived from content-health data.
- * Items with count === 0 are excluded.
+ * Items with count === 0 are excluded. Each item carries a `filter` key the
+ * Fix button uses to deep-link into the wp-admin post list with the matching
+ * meta_query applied (see src/PHP/Admin/PostListFilters.php).
  */
 const actionItems = computed(() => {
   const ch = contentHealth.value
@@ -151,6 +154,7 @@ const actionItems = computed(() => {
       desc: __( 'Posts without a focus keyword cannot be properly optimised.', 'seo-maestro' ),
       count: ch.noFocusKeyword || 0,
       pill: 'red',
+      filter: 'missing_focus_keyword',
     },
     {
       sev: 'warn',
@@ -168,6 +172,7 @@ const actionItems = computed(() => {
       desc: __( 'Meta descriptions improve click-through rate from search results.', 'seo-maestro' ),
       count: ch.missingMeta || 0,
       pill: 'gold',
+      filter: 'missing_meta',
     },
     {
       sev: 'warn',
@@ -185,6 +190,7 @@ const actionItems = computed(() => {
       desc: __( 'These posts need on-page work before they can rank well.', 'seo-maestro' ),
       count: ch.lowScore || 0,
       pill: 'gold',
+      filter: 'low_score',
     },
     {
       sev: 'info',
@@ -199,13 +205,42 @@ const actionItems = computed(() => {
         ),
         unoptimised,
       ),
-      desc: __( 'Run the site auditor to surface quick-win improvements.', 'seo-maestro' ),
+      desc: __( 'These posts have no SEO title set — quickest wins for visibility.', 'seo-maestro' ),
       count: unoptimised,
       pill: 'blue',
+      filter: 'not_optimised',
     },
   ]
   return all.filter((item) => item.count > 0)
 })
+
+/**
+ * Build the wp-admin post list URL for a given action item filter key.
+ *
+ * Picks the tracked post type that holds the most matches for this filter
+ * (from `contentHealth.issuesByType`) so the user lands on a list that
+ * actually shows the affected items. Falls back to the first tracked type
+ * when the breakdown hasn't loaded yet.
+ *
+ * @param {string} filterKey Filter slug (missing_focus_keyword, etc.).
+ * @returns {string}
+ */
+function fixUrl(filterKey) {
+  const postTypes = Array.isArray(config.trackedPostTypes) && config.trackedPostTypes.length
+    ? config.trackedPostTypes
+    : [ 'post' ]
+  const breakdown = contentHealth.value.issuesByType?.[filterKey] || {}
+  let target = postTypes[0]
+  let max = -1
+  for (const type of postTypes) {
+    const count = breakdown[type] ?? 0
+    if (count > max) {
+      max = count
+      target = type
+    }
+  }
+  return `${adminUrl}edit.php?post_type=${encodeURIComponent(target)}&seo_filter=${encodeURIComponent(filterKey)}`
+}
 
 const allClear = computed(() => actionItems.value.length === 0 && !loading.value)
 
@@ -315,6 +350,7 @@ async function fetchAll() {
       lowScore: h.lowScore || 0,
       noFocusKeyword: h.noFocusKeyword || 0,
       percentages: h.percentages || { optimized: 0, missingMeta: 0, lowScore: 0, noFocusKeyword: 0 },
+      issuesByType: h.issuesByType || {},
     }
     posts.value = postsRes.data.posts || []
     scoreHistory.value = Array.isArray(historyRes.data?.series) ? historyRes.data.series : []
@@ -503,7 +539,9 @@ onMounted(fetchAll)
                   </div>
                   <div class="row">
                     <Pill :tone="item.pill">{{ item.count }}</Pill>
-                    <a class="btn btn--sm" :href="auditUrl()">{{ __( 'Fix', 'seo-maestro' ) }}</a>
+                    <a class="btn btn--sm" :href="fixUrl(item.filter)">
+                      {{ __( 'Fix', 'seo-maestro' ) }} <Icon name="arrow-right" :size="11" />
+                    </a>
                   </div>
                 </div>
               </div>

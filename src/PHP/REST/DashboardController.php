@@ -246,9 +246,92 @@ class DashboardController {
                     'lowScore'       => $pct( $low_score ),
                     'noFocusKeyword' => $pct( $no_focus_keyword ),
                 ),
+                'issuesByType'   => $this->get_issues_by_post_type( $post_types ),
             ),
             200
         );
+    }
+
+    /**
+     * Per-post-type breakdown of how many posts hit each Dashboard action
+     * item filter. Lets the Dashboard's "Fix" buttons deep-link to the post
+     * type that actually has matches instead of guessing the first tracked
+     * type.
+     *
+     * Shape:
+     *   [
+     *     'missing_focus_keyword' => [ 'post' => 4, 'page' => 0 ],
+     *     'missing_meta'          => [ 'post' => 0, 'page' => 5 ],
+     *     'low_score'             => [ 'post' => 22, 'page' => 0 ],
+     *     'not_optimised'         => [ 'post' => 5, 'page' => 0 ],
+     *   ]
+     *
+     * @since 1.0.0
+     *
+     * @param array<int, string> $post_types Tracked post types.
+     *
+     * @return array<string, array<string, int>>
+     */
+    private function get_issues_by_post_type( array $post_types ): array {
+        global $wpdb;
+        $out = array(
+            'missing_focus_keyword' => array(),
+            'missing_meta'          => array(),
+            'low_score'             => array(),
+            'not_optimised'         => array(),
+        );
+
+        foreach ( $post_types as $type ) {
+            $missing_kw   = (int) $wpdb->get_var(
+                $wpdb->prepare(
+                    "SELECT COUNT(DISTINCT p.ID) FROM {$wpdb->posts} p
+                    WHERE p.post_type = %s AND p.post_status = 'publish'
+                    AND p.ID NOT IN (
+                        SELECT pm.post_id FROM {$wpdb->postmeta} pm
+                        WHERE pm.meta_key = '_seo_maestro_focus_keywords' AND pm.meta_value != ''
+                    )",
+                    $type
+                )
+            );
+            $missing_meta = (int) $wpdb->get_var(
+                $wpdb->prepare(
+                    "SELECT COUNT(DISTINCT p.ID) FROM {$wpdb->posts} p
+                    WHERE p.post_type = %s AND p.post_status = 'publish'
+                    AND p.ID NOT IN (
+                        SELECT pm.post_id FROM {$wpdb->postmeta} pm
+                        WHERE pm.meta_key = '_seo_maestro_meta_description' AND pm.meta_value != ''
+                    )",
+                    $type
+                )
+            );
+            $low_score    = (int) $wpdb->get_var(
+                $wpdb->prepare(
+                    "SELECT COUNT(DISTINCT p.ID) FROM {$wpdb->posts} p
+                    INNER JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id AND pm.meta_key = '_seo_maestro_score'
+                    WHERE p.post_type = %s AND p.post_status = 'publish'
+                    AND CAST(pm.meta_value AS UNSIGNED) < 40",
+                    $type
+                )
+            );
+            $not_opt      = (int) $wpdb->get_var(
+                $wpdb->prepare(
+                    "SELECT COUNT(DISTINCT p.ID) FROM {$wpdb->posts} p
+                    WHERE p.post_type = %s AND p.post_status = 'publish'
+                    AND p.ID NOT IN (
+                        SELECT pm.post_id FROM {$wpdb->postmeta} pm
+                        WHERE pm.meta_key = '_seo_maestro_title' AND pm.meta_value != ''
+                    )",
+                    $type
+                )
+            );
+
+            $out['missing_focus_keyword'][ $type ] = $missing_kw;
+            $out['missing_meta'][ $type ]          = $missing_meta;
+            $out['low_score'][ $type ]             = $low_score;
+            $out['not_optimised'][ $type ]         = $not_opt;
+        }
+
+        return $out;
     }
 
     /**
