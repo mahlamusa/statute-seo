@@ -216,6 +216,7 @@ class Admin {
                 array(),
                 STATUTE_SEO_VERSION
             );
+            wp_add_inline_style( 'statute-seo-design-system', $this->font_face_css() );
         }
 
         // Vite may produce a shared CSS chunk when multiple entries import
@@ -330,7 +331,7 @@ class Admin {
             return;
         }
 
-        $script_path = STATUTE_SEO_DIR . '/assets/dist/js/seo-drawer.min.js';
+        $script_path = STATUTE_SEO_DIR . '/assets/dist/js/statute-seo-drawer.min.js';
         if ( ! file_exists( $script_path ) ) {
             return;
         }
@@ -348,6 +349,7 @@ class Admin {
                 array(),
                 STATUTE_SEO_VERSION
             );
+            wp_add_inline_style( 'statute-seo-drawer', $this->font_face_css() );
             // Chip CSS only renders on post list tables; skip elsewhere.
             if ( 'edit.php' === $pagenow ) {
                 wp_add_inline_style( 'statute-seo-drawer', $this->list_chip_styles() );
@@ -356,7 +358,7 @@ class Admin {
 
         wp_enqueue_script(
             'statute-seo-drawer',
-            STATUTE_SEO_URL . 'assets/dist/js/seo-drawer.min.js',
+            STATUTE_SEO_URL . 'assets/dist/js/statute-seo-drawer.min.js',
             array( 'wp-i18n' ),
             STATUTE_SEO_VERSION,
             true
@@ -548,6 +550,55 @@ class Admin {
         $allowed  = array_keys( get_post_types( array( 'public' => true ), 'names' ) );
         $resolved = array_values( array_intersect( array_map( 'sanitize_key', $tracked ), $allowed ) );
         return ! empty( $resolved ) ? $resolved : array( 'post', 'page' );
+    }
+
+    /**
+     * Build the @font-face CSS block for self-hosted Statute SEO fonts.
+     *
+     * Emits @font-face declarations with absolute URLs resolved via
+     * STATUTE_SEO_URL so the WOFF2 files load correctly regardless of CDN
+     * rewrites or plugin install path. Injected via wp_add_inline_style()
+     * onto the design-system + drawer stylesheet handles.
+     *
+     * Three families are bundled (Latin subset, weights per design spec):
+     *   - Playfair Display 500/500-italic/600/700  — display headings
+     *   - Inter 400/500/600/700                    — body text
+     *   - JetBrains Mono 400/500/600               — numbers + code
+     *
+     * @since 1.0.0 Statute SEO rebrand: ship self-hosted fonts so wp-admin
+     *              never makes a fonts.googleapis.com request (privacy/EU).
+     *
+     * @return string Complete @font-face CSS, ready to inject.
+     */
+    private function font_face_css(): string {
+        $base  = STATUTE_SEO_URL . 'assets/fonts/';
+        $faces = array(
+            array( 'Playfair Display', 500, 'normal', 'playfair-display-500.woff2' ),
+            array( 'Playfair Display', 500, 'italic', 'playfair-display-500-italic.woff2' ),
+            array( 'Playfair Display', 600, 'normal', 'playfair-display-600.woff2' ),
+            array( 'Playfair Display', 700, 'normal', 'playfair-display-700.woff2' ),
+            array( 'Inter', 400, 'normal', 'inter-400.woff2' ),
+            array( 'Inter', 500, 'normal', 'inter-500.woff2' ),
+            array( 'Inter', 600, 'normal', 'inter-600.woff2' ),
+            array( 'Inter', 700, 'normal', 'inter-700.woff2' ),
+            array( 'JetBrains Mono', 400, 'normal', 'jetbrains-mono-400.woff2' ),
+            array( 'JetBrains Mono', 500, 'normal', 'jetbrains-mono-500.woff2' ),
+            array( 'JetBrains Mono', 600, 'normal', 'jetbrains-mono-600.woff2' ),
+        );
+
+        $css = '';
+        foreach ( $faces as $face ) {
+            list( $family, $weight, $style, $file ) = $face;
+            $css                                   .= sprintf(
+                "@font-face{font-family:'%s';font-style:%s;font-weight:%d;font-display:swap;src:url(%s) format('woff2')}",
+                $family,
+                $style,
+                $weight,
+                esc_url_raw( $base . $file )
+            );
+        }
+
+        return $css;
     }
 
     /**

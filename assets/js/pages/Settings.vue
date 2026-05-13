@@ -1243,10 +1243,10 @@ onUnmounted(() => {
   color: var(--ink);
 }
 
-/* Dirty banner */
+/* Dirty banner — sits below the WP admin bar (32px desktop, 46px mobile). */
 .settings-dirty-banner {
   position: sticky;
-  top: 0;
+  top: 32px;
   z-index: 10;
   display: flex;
   align-items: center;
@@ -1262,6 +1262,12 @@ onUnmounted(() => {
 
 .settings-dirty-banner__error {
   color: var(--red);
+}
+
+@media screen and (max-width: 782px) {
+  .settings-dirty-banner {
+    top: 46px;
+  }
 }
 
 /* Layout with banner pushes content down */

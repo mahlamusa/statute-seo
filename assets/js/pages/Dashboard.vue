@@ -70,8 +70,8 @@ const heroSubHtml = computed(() => {
   const auditedSentence = sprintf(
     /* translators: %d: number of pages audited */
     _n(
-      'We audited <strong>%d</strong> page in the last 24 hours.',
-      'We audited <strong>%d</strong> pages in the last 24 hours.',
+      'Statute reviewed <strong>%d</strong> page in the last 24 hours.',
+      'Statute reviewed <strong>%d</strong> pages in the last 24 hours.',
       audited,
       'statute-seo',
     ),
@@ -96,7 +96,7 @@ const heroSubHtml = computed(() => {
       )}</span>`
       const tail = sprintf(
         /* translators: %1$s: colored delta phrase, %2$s: colored post count */
-        __( 'Overall health is %1$s — but %2$s are missing meta descriptions and could use a quick pass.', 'statute-seo' ),
+        __( 'Authority is %1$s — but %2$s are missing meta descriptions and could use a quick pass.', 'statute-seo' ),
         deltaSpan,
         missingSpan,
       )
@@ -105,7 +105,7 @@ const heroSubHtml = computed(() => {
 
     const tail = sprintf(
       /* translators: %s: colored delta phrase */
-      __( 'Overall health is %s.', 'statute-seo' ),
+      __( 'Authority is %s.', 'statute-seo' ),
       deltaSpan,
     )
     return `${auditedSentence} ${tail}`
@@ -422,13 +422,13 @@ onMounted(fetchAll)
           <!-- Left: headline + CTAs -->
           <div>
             <div class="kicker">
-              <Icon name="home" :size="14" /> {{ __( 'Overview', 'statute-seo' ) }} &middot; {{ todayLabel }}
+              <span aria-hidden="true" style="font-family: var(--serif); font-weight: 700;">§</span> {{ __( 'DOCKET', 'statute-seo' ) }} &middot; {{ todayLabel }}
             </div>
 
             <a-skeleton v-if="loading" active :title="{ width: '60%' }" :paragraph="{ rows: 1, width: '40%' }" />
             <template v-else>
               <!-- eslint-disable-next-line vue/no-v-html -->
-              <h1 v-html="heroHeadline" />
+              <h1 class="dh1" v-html="heroHeadline" />
               <!-- eslint-disable-next-line vue/no-v-html -->
               <p class="hero-sub" v-html="heroSubHtml" />
             </template>
@@ -452,16 +452,16 @@ onMounted(fetchAll)
           <!-- Right: Ring + stat bars -->
           <div class="card card--lg" style="display: grid; grid-template-columns: auto 1fr; gap: 24px; align-items: center;">
             <a-skeleton v-if="loading" active :avatar="{ size: 150, shape: 'circle' }" :title="false" :paragraph="false" />
-            <Ring v-else :value="stats.avgScore" :size="150" :stroke="11" :label="__( 'Health', 'statute-seo' )" />
+            <Ring v-else :value="stats.avgScore" :size="150" :stroke="11" :label="__( 'Authority', 'statute-seo' )" />
 
             <div>
-              <div class="eyebrow" style="margin-bottom: 8px;">{{ __( 'Site Health Score', 'statute-seo' ) }}</div>
+              <div class="eyebrow" style="margin-bottom: 8px;">{{ __( 'Authority Score', 'statute-seo' ) }}</div>
               <!-- eslint-disable-next-line vue/no-v-html -->
               <div class="hero-stat-desc" v-html="sprintf(
-                /* translators: %d: number of tracked posts */
+                /* translators: %d: number of tracked records */
                 _n(
-                  'Based on <strong>%d</strong> tracked post across content, technical, and on-page signals.',
-                  'Based on <strong>%d</strong> tracked posts across content, technical, and on-page signals.',
+                  'Based on <strong>%d</strong> tracked record across content, technical, and on-page signals.',
+                  'Based on <strong>%d</strong> tracked records across content, technical, and on-page signals.',
                   contentHealth.total,
                   'statute-seo',
                 ),
