@@ -23,7 +23,7 @@ class Settings {
             // The 'api' / API Keys group was removed when AI features moved to
             // the Statute Cloud connector. Tokens are stored encrypted via the
             // OAuth flow now; users never paste raw API keys.
-            'optimization'     => array(
+            'optimization'       => array(
                 'label'       => __( 'Optimization', 'statute-seo' ),
                 'description' => __( 'Control how and where optimizations are applied.', 'statute-seo' ),
                 'fields'      => array(
@@ -48,18 +48,19 @@ class Settings {
                     ),
                 ),
             ),
-            'titles'           => self::get_titles_schema(),
-            'general'          => self::get_general_schema(),
-            'sitemap'          => self::get_sitemap_schema(),
-            'llms_txt'         => self::get_llms_txt_schema(),
-            'image_seo'        => self::get_image_seo_schema(),
-            'woocommerce'      => self::get_woocommerce_schema(),
-            'rich_snippet'     => self::get_rich_snippet_schema(),
-            'local_seo'        => self::get_local_seo_schema(),
-            '404_monitor'      => self::get_404_monitor_schema(),
-            'web_stories'      => self::get_web_stories_schema(),
-            'instant_indexing' => self::get_instant_indexing_schema(),
-            'modules'          => array(
+            'titles'             => self::get_titles_schema(),
+            'general'            => self::get_general_schema(),
+            'sitemap'            => self::get_sitemap_schema(),
+            'llms_txt'           => self::get_llms_txt_schema(),
+            'image_seo'          => self::get_image_seo_schema(),
+            'woocommerce'        => self::get_woocommerce_schema(),
+            'rich_snippet'       => self::get_rich_snippet_schema(),
+            'local_seo'          => self::get_local_seo_schema(),
+            '404_monitor'        => self::get_404_monitor_schema(),
+            'web_stories'        => self::get_web_stories_schema(),
+            'instant_indexing'   => self::get_instant_indexing_schema(),
+            'crawl_optimization' => self::get_crawl_optimization_schema(),
+            'modules'            => array(
                 'label'       => __( 'Modules', 'statute-seo' ),
                 'description' => __( 'Enabled modules', 'statute-seo' ),
                 'fields'      => array(
@@ -71,7 +72,7 @@ class Settings {
                     ),
                 ),
             ),
-            'acf'              => array(
+            'acf'                => array(
                 'label'       => __( 'ACF Integration', 'statute-seo' ),
                 'description' => __( 'Control which ACF fields are included in SEO content analysis.', 'statute-seo' ),
                 'fields'      => array(
@@ -84,7 +85,7 @@ class Settings {
                     ),
                 ),
             ),
-            'bbpress'          => array(
+            'bbpress'            => array(
                 'label'       => __( 'bbPress SEO', 'statute-seo' ),
                 'description' => __( 'Control SEO settings for bbPress forums, topics, and replies.', 'statute-seo' ),
                 'fields'      => array(
@@ -115,7 +116,7 @@ class Settings {
                     ),
                 ),
             ),
-            'buddypress'       => array(
+            'buddypress'         => array(
                 'label'       => __( 'BuddyPress SEO', 'statute-seo' ),
                 'description' => __( 'Control SEO settings for BuddyPress members, groups, and activity.', 'statute-seo' ),
                 'fields'      => array(
@@ -1031,6 +1032,102 @@ class Settings {
                     'help'    => __( 'Comma-separated post IDs to omit from llms.txt and llms-full.txt, for example private or sensitive content.', 'statute-seo' ),
                     'type'    => 'string',
                     'default' => '',
+                ),
+            ),
+        );
+    }
+
+    /**
+     * Crawl Optimization group schema.
+     *
+     * All toggles default to false so existing installs see no behavioural
+     * change. The `recommended` flag marks the eight low-risk cleanups the
+     * Settings UI offers as a one-click bulk-enable; feed links, DNS prefetch
+     * and global styles are excluded because each can break sites that
+     * legitimately rely on them.
+     *
+     * @since 1.0.0 Added.
+     *
+     * @return array{label: string, description: string, fields: array}
+     */
+    private static function get_crawl_optimization_schema() {
+        return array(
+            'label'       => __( 'Crawl Optimization', 'statute-seo' ),
+            'description' => __( 'Remove unnecessary tags, scripts, and headers from the HTML head to reduce page bloat and save crawl budget.', 'statute-seo' ),
+            'fields'      => array(
+                'remove_shortlinks'    => array(
+                    'label'       => __( 'Remove shortlinks', 'statute-seo' ),
+                    'help'        => __( 'Remove the <link rel="shortlink"> tag and matching HTTP header. Useful when you do not use WordPress short URLs.', 'statute-seo' ),
+                    'type'        => 'boolean',
+                    'default'     => false,
+                    'recommended' => true,
+                ),
+                'remove_rsd'           => array(
+                    'label'       => __( 'Remove RSD link', 'statute-seo' ),
+                    'help'        => __( 'Remove the Really Simple Discovery <link rel="EditURI"> tag used by external blogging clients.', 'statute-seo' ),
+                    'type'        => 'boolean',
+                    'default'     => false,
+                    'recommended' => true,
+                ),
+                'remove_wlw'           => array(
+                    'label'       => __( 'Remove WLW manifest', 'statute-seo' ),
+                    'help'        => __( 'Remove the Windows Live Writer manifest <link rel="wlwmanifest"> tag. Safe to disable on modern sites.', 'statute-seo' ),
+                    'type'        => 'boolean',
+                    'default'     => false,
+                    'recommended' => true,
+                ),
+                'remove_generator'     => array(
+                    'label'       => __( 'Remove WordPress generator', 'statute-seo' ),
+                    'help'        => __( 'Remove the <meta name="generator"> tag that exposes the running WordPress version.', 'statute-seo' ),
+                    'type'        => 'boolean',
+                    'default'     => false,
+                    'recommended' => true,
+                ),
+                'remove_emoji'         => array(
+                    'label'       => __( 'Remove emoji scripts', 'statute-seo' ),
+                    'help'        => __( 'Remove the WordPress emoji detection script, styles, and related filters from frontend pages.', 'statute-seo' ),
+                    'type'        => 'boolean',
+                    'default'     => false,
+                    'recommended' => true,
+                ),
+                'remove_rest_api_link' => array(
+                    'label'       => __( 'Remove REST API link', 'statute-seo' ),
+                    'help'        => __( 'Remove the <link rel="https://api.w.org/"> tag and matching Link HTTP header. Does not disable the REST API itself.', 'statute-seo' ),
+                    'type'        => 'boolean',
+                    'default'     => false,
+                    'recommended' => true,
+                ),
+                'remove_oembed'        => array(
+                    'label'       => __( 'Remove oEmbed discovery links', 'statute-seo' ),
+                    'help'        => __( 'Remove the JSON+XML oEmbed discovery <link> tags used by other sites to auto-embed your URLs.', 'statute-seo' ),
+                    'type'        => 'boolean',
+                    'default'     => false,
+                    'recommended' => true,
+                ),
+                'remove_adjacent'      => array(
+                    'label'       => __( 'Remove adjacent post links', 'statute-seo' ),
+                    'help'        => __( 'Remove the <link rel="prev"> / <link rel="next"> tags between sequential single posts.', 'statute-seo' ),
+                    'type'        => 'boolean',
+                    'default'     => false,
+                    'recommended' => true,
+                ),
+                'remove_feed_links'    => array(
+                    'label'   => __( 'Remove feed links', 'statute-seo' ),
+                    'help'    => __( 'Remove the RSS / Atom feed discovery <link> tags from the head. Disable only if you do not publish feeds.', 'statute-seo' ),
+                    'type'    => 'boolean',
+                    'default' => false,
+                ),
+                'remove_dns_prefetch'  => array(
+                    'label'   => __( 'Remove DNS prefetch for s.w.org', 'statute-seo' ),
+                    'help'    => __( 'Strip the dns-prefetch hint to s.w.org that WordPress adds to support its CDN-served emoji images.', 'statute-seo' ),
+                    'type'    => 'boolean',
+                    'default' => false,
+                ),
+                'remove_global_styles' => array(
+                    'label'   => __( 'Remove global styles inline CSS', 'statute-seo' ),
+                    'help'    => __( 'Remove the inline global-styles CSS block emitted by block themes. Disable only if your theme does not rely on it.', 'statute-seo' ),
+                    'type'    => 'boolean',
+                    'default' => false,
                 ),
             ),
         );

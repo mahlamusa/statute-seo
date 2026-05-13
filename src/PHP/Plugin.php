@@ -54,6 +54,7 @@ use StatuteSeo\Frontend\LocalSeo;
 use StatuteSeo\Frontend\Monitor404;
 use StatuteSeo\Frontend\ImageSeo;
 use StatuteSeo\Frontend\CategoryBase;
+use StatuteSeo\Frontend\CrawlOptimization;
 use StatuteSeo\Frontend\LlmsTxtOutput;
 use StatuteSeo\Frontend\IndexNowKeyFile;
 use StatuteSeo\REST\InstantIndexingController;
@@ -226,6 +227,9 @@ class Plugin {
 
         $category_base = new CategoryBase();
         $category_base->register_hooks();
+
+        $crawl_optimization = new CrawlOptimization();
+        $crawl_optimization->register_hooks();
 
         if ( ModuleRegistry::is_enabled( 'image-seo' ) ) {
             $image_seo = new ImageSeo();

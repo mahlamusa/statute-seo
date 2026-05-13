@@ -13,6 +13,7 @@
             <directory>tests/Utils</directory>
             <directory>tests/Meta</directory>
             <directory>tests/REST</directory>
+            <directory>tests/Frontend</directory>
             <file>tests/SettingsTest.php</file>
         </testsuite>
         <testsuite name="integration">

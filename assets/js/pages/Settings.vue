@@ -33,7 +33,7 @@ const NAV_GROUPS = [
   {
     key: 'tools',
     label: 'Tools',
-    sections: ['404_monitor', 'instant_indexing'],
+    sections: ['404_monitor', 'instant_indexing', 'crawl_optimization'],
   },
   {
     key: 'integrations',
@@ -80,6 +80,7 @@ const SECTION_ICONS = {
   local_seo:        'compass',
   '404_monitor':    'warn',
   instant_indexing: 'bolt',
+  crawl_optimization: 'filter',
   woocommerce:      'plug',
   web_stories:      'music',
   acf:              'tag',
@@ -622,6 +623,25 @@ async function testApiKey(groupId, fieldKey) {
   }
 }
 
+/**
+ * Crawl Optimization — set every field flagged `recommended: true` in the
+ * schema to ON. Stays dirty until the user clicks Save so the diff is
+ * reviewable. Which fields are recommended lives in the PHP schema; keep
+ * it the single source of truth.
+ *
+ * @returns {void}
+ */
+function enableRecommendedCrawlOptimization() {
+  const fields = schema.value.crawl_optimization?.fields
+  if (!fields || !values.crawl_optimization) return
+  Object.entries(fields).forEach(([key, field]) => {
+    if (field.recommended) {
+      values.crawl_optimization[key] = true
+    }
+  })
+  message.info( __( 'Recommended cleanups enabled — review and click Save changes.', 'statute-seo' ) )
+}
+
 // ---------------------------------------------------------------------------
 // Lifecycle
 // ---------------------------------------------------------------------------
@@ -991,6 +1011,27 @@ onUnmounted(() => {
               style="margin-bottom: 20px;"
             />
 
+            <div
+              v-if="activeGroup === 'crawl_optimization'"
+              class="crawl-recommend"
+            >
+              <div>
+                <div style="font-weight: 600; font-size: 13.5px;">
+                  {{ __( 'Apply recommended cleanups', 'statute-seo' ) }}
+                </div>
+                <div class="dim" style="font-size: 12.5px; margin-top: 2px;">
+                  {{ __( 'Turns on the eight low-risk toggles (shortlinks, RSD, WLW, generator, emoji, REST API link, oEmbed, adjacent posts). Feed links, DNS prefetch, and global styles stay off — they can break sites that depend on them.', 'statute-seo' ) }}
+                </div>
+              </div>
+              <button
+                type="button"
+                class="btn btn--primary btn--sm"
+                @click="enableRecommendedCrawlOptimization"
+              >
+                {{ __( 'Enable recommended', 'statute-seo' ) }}
+              </button>
+            </div>
+
             <!-- Fields card -->
             <div class="card">
               <template
@@ -1209,6 +1250,18 @@ onUnmounted(() => {
 .danger-zone > .field {
   padding-left: 22px;
   padding-right: 22px;
+}
+
+.crawl-recommend {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 16px;
+  padding: 14px 18px;
+  margin-bottom: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-2, var(--surface));
 }
 
 /* Subnav item icon + label flex layout */
