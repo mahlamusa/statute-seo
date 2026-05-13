@@ -1,6 +1,7 @@
 <?php
 namespace SeoMaestro\REST;
 
+use SeoMaestro\Services\ScoreHistoryService;
 use SeoMaestro\Settings;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -13,6 +14,10 @@ class DashboardController {
 
     /**
      * Register dashboard routes.
+     *
+     * @since 1.0.0 Added /dashboard/score-history route.
+     *
+     * @return void
      */
     public function register_routes(): void {
         register_rest_route(
@@ -42,6 +47,23 @@ class DashboardController {
                 'methods'             => WP_REST_Server::READABLE,
                 'callback'            => array( $this, 'get_content_health' ),
                 'permission_callback' => array( $this, 'check_permission' ),
+            )
+        );
+
+        register_rest_route(
+            'seo-maestro/v1',
+            '/dashboard/score-history',
+            array(
+                'methods'             => WP_REST_Server::READABLE,
+                'callback'            => array( $this, 'get_score_history' ),
+                'permission_callback' => array( $this, 'check_permission' ),
+                'args'                => array(
+                    'period' => array(
+                        'type'    => 'string',
+                        'default' => 'week',
+                        'enum'    => array( 'week', 'month', 'quarter' ),
+                    ),
+                ),
             )
         );
     }
@@ -227,6 +249,39 @@ class DashboardController {
             ),
             200
         );
+    }
+
+    /**
+     * Return historical score snapshots for the requested period.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_REST_Request $request REST request object.
+     *
+     * @return WP_REST_Response
+     */
+    public function get_score_history( WP_REST_Request $request ): WP_REST_Response {
+        $period = $request->get_param( 'period' );
+        $days   = match ( $period ) {
+            'month'   => 30,
+            'quarter' => 90,
+            default   => 7,
+        };
+
+        $series = ScoreHistoryService::get_series( $days );
+
+        $out = array_map(
+            static fn( $row ) => array(
+                'date'         => $row['date'],
+                'avgScore'     => (int) $row['avg_score'],
+                'postsAudited' => (int) $row['posts_audited'],
+                'missingMeta'  => (int) $row['missing_meta'],
+                'lowScore'     => (int) $row['low_score'],
+            ),
+            $series
+        );
+
+        return new WP_REST_Response( array( 'series' => $out ), 200 );
     }
 
     /**
