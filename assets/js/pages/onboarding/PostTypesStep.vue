@@ -1,90 +1,105 @@
 <template>
-  <div class="post-types-step">
-    <h2 class="step-heading">Post Types</h2>
-    <p class="seo-description seo-mb-6">
-      Select which post types you want SEO Maestro to optimize.
-      The SEO panel will appear in the editor for selected types.
+  <div>
+    <div class="eyebrow" style="margin-bottom: 6px;">
+      {{ sprintf(
+        /* translators: 1: current step number, 2: total steps */
+        __( 'Step %1$d of %2$d', 'seo-maestro' ),
+        3,
+        5,
+      ) }}
+    </div>
+    <h2 class="h2" style="margin-bottom: 8px;">{{ __( 'Which post types should we optimize?', 'seo-maestro' ) }}</h2>
+    <p class="dim" style="margin-bottom: 24px;">
+      {{ __( 'Pick the content you want SEO Maestro to score, audit, and optimize. You can change this later in Settings > Optimization.', 'seo-maestro' ) }}
     </p>
 
-    <a-checkbox-group
-      :value="postTypes"
-      @change="onChange"
-      class="post-type-list"
-    >
-      <div v-for="opt in options" :key="opt.value" class="post-type-item">
-        <a-checkbox :value="opt.value">
-          <span class="seo-flex-center seo-gap-2">
-            <component :is="postTypeIcon(opt.value)" class="pt-icon" aria-hidden="true" />
-            {{ opt.label }}
-          </span>
-        </a-checkbox>
-      </div>
-    </a-checkbox-group>
+    <div class="grid-2" style="margin-bottom: 28px;">
+      <label
+        v-for="opt in options"
+        :key="opt.value"
+        :class="cx('post-type-card', selected.includes(opt.value) && 'is-on')"
+      >
+        <input
+          type="checkbox"
+          :checked="selected.includes(opt.value)"
+          @change="togglePostType(opt.value)"
+          style="display: none;"
+        />
+        <div style="display: flex; align-items: center; justify-content: space-between; gap: 12px;">
+          <div>
+            <div style="font-weight: 600; color: var(--ink);">{{ opt.label }}</div>
+            <div class="dim" style="font-size: 12.5px;">{{ opt.value }}</div>
+          </div>
+          <Toggle
+            :model-value="selected.includes(opt.value)"
+            @update:model-value="togglePostType(opt.value)"
+          />
+        </div>
+      </label>
+    </div>
 
-    <p v-if="!options.length" class="seo-text-muted" style="font-style: italic">
-      No public post types found.
+    <p v-if="!options.length" class="dim" style="font-style: italic;">
+      {{ __( 'No public post types found.', 'seo-maestro' ) }}
     </p>
+
+    <div style="display: flex; gap: 10px;">
+      <button
+        class="btn btn--primary"
+        :disabled="!selected.length"
+        @click="emit('next', selected)"
+      >
+        {{ __( 'Continue', 'seo-maestro' ) }} <Icon name="arrow-right" :size="12" />
+      </button>
+      <button class="btn btn--ghost btn--sm" @click="emit('back')">{{ __( 'Back', 'seo-maestro' ) }}</button>
+      <button class="btn btn--ghost btn--sm" style="margin-left: auto;" @click="emit('skip')">{{ __( 'Skip for now', 'seo-maestro' ) }}</button>
+    </div>
   </div>
 </template>
 
 <script setup>
-import {
-  FileTextOutlined,
-  FileOutlined,
-  ShoppingOutlined,
-  AppstoreOutlined,
-} from '@ant-design/icons-vue'
+import { ref, watch } from 'vue'
+import { __, sprintf } from '@wordpress/i18n'
+import Toggle from '@/js/components/ui/Toggle.vue'
+import Icon from '@/js/components/ui/Icon.vue'
+import cx from '@/js/components/ui/cx.js'
 
 const props = defineProps({
   postTypes: { type: Array, default: () => ['post', 'page'] },
   options: { type: Array, default: () => [] },
 })
 
-const emit = defineEmits(['update:postTypes'])
+const emit = defineEmits(['update:postTypes', 'next', 'back', 'skip'])
 
-const iconMap = {
-  post: FileTextOutlined,
-  page: FileOutlined,
-  product: ShoppingOutlined,
-}
+const selected = ref([...props.postTypes])
 
-function postTypeIcon(value) {
-  return iconMap[value] || AppstoreOutlined
-}
+watch(
+  () => props.postTypes,
+  (val) => {
+    selected.value = [...val]
+  },
+)
 
-function onChange(checkedValues) {
-  emit('update:postTypes', checkedValues)
+function togglePostType(value) {
+  const idx = selected.value.indexOf(value)
+  if (idx === -1) {
+    selected.value = [...selected.value, value]
+  } else {
+    selected.value = selected.value.filter((v) => v !== value)
+  }
+  emit('update:postTypes', selected.value)
 }
 </script>
 
 <style scoped>
-.step-heading {
-  font-size: var(--seo-font-size-xl);
-  font-weight: var(--seo-font-weight-semibold);
-  color: var(--seo-gray-800);
-  margin-bottom: var(--seo-space-2);
+.post-type-card {
+  display: block;
+  padding: 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  background: var(--surface);
+  cursor: pointer;
+  transition: border-color 0.15s, background 0.15s;
 }
-
-.post-type-list {
-  display: flex;
-  flex-direction: column;
-  gap: var(--seo-space-3);
-}
-
-.post-type-item {
-  padding: var(--seo-space-3) var(--seo-space-4);
-  border: 1px solid var(--seo-gray-200);
-  border-radius: var(--seo-radius-md);
-  transition: all var(--seo-transition-fast);
-}
-
-.post-type-item:hover {
-  border-color: var(--seo-primary-muted);
-  background: var(--seo-primary-light);
-}
-
-.pt-icon {
-  color: var(--seo-primary);
-  font-size: 16px;
-}
+.post-type-card:hover { border-color: var(--line-2); }
+.post-type-card.is-on { border-color: var(--accent); background: var(--accent-soft); }
 </style>

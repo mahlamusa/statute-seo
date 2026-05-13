@@ -1,118 +1,95 @@
 <template>
   <div class="welcome-step">
-    <div class="welcome-hero seo-mb-6">
-      <div class="hero-icon-ring">
-        <RocketOutlined class="hero-icon" aria-hidden="true" />
+    <div class="eyebrow" style="margin-bottom: 8px;">{{ __( 'Welcome to SEO Maestro', 'seo-maestro' ) }}</div>
+    <h1 class="h1" style="margin-bottom: 12px;">{{ __( "Let's get your site set up for search.", 'seo-maestro' ) }}</h1>
+    <p class="dim" style="font-size: 14.5px; line-height: 1.6;">
+      {{ __( "We'll walk you through a few quick steps: connecting your AI provider, picking which post types to optimize, and (optionally) importing data from another SEO plugin.", 'seo-maestro' ) }}
+    </p>
+
+    <div class="welcome-step__features">
+      <div v-for="feature in features" :key="feature.icon" class="welcome-step__feature">
+        <div class="welcome-step__feature-icon">
+          <Icon :name="feature.icon" :size="18" />
+        </div>
+        <div>
+          <div class="welcome-step__feature-title">{{ feature.title }}</div>
+          <div class="dim" style="font-size: 13px;">{{ feature.description }}</div>
+        </div>
       </div>
     </div>
-    <h2 class="welcome-heading">Welcome to SEO Maestro</h2>
-    <p class="welcome-description">
-      SEO Maestro is an AI-powered SEO optimization plugin that helps you improve
-      your content's search engine visibility. This quick setup wizard will help you
-      configure the essentials in just a few steps.
-    </p>
-    <ul class="welcome-features" role="list">
-      <li class="feature-item">
-        <div class="feature-icon" aria-hidden="true">
-          <ThunderboltOutlined />
-        </div>
-        <span>AI-powered content optimization</span>
-      </li>
-      <li class="feature-item">
-        <div class="feature-icon" aria-hidden="true">
-          <AuditOutlined />
-        </div>
-        <span>Comprehensive site auditing</span>
-      </li>
-      <li class="feature-item">
-        <div class="feature-icon" aria-hidden="true">
-          <SwapOutlined />
-        </div>
-        <span>Easy migration from other SEO plugins</span>
-      </li>
-    </ul>
+
+    <div style="display: flex; gap: 10px; margin-top: 28px;">
+      <button class="btn btn--primary" @click="emit('next')">
+        {{ __( 'Get started', 'seo-maestro' ) }} <Icon name="arrow-right" :size="12" />
+      </button>
+    </div>
   </div>
 </template>
 
 <script setup>
-import {
-  RocketOutlined,
-  ThunderboltOutlined,
-  AuditOutlined,
-  SwapOutlined,
-} from '@ant-design/icons-vue'
+import { computed } from 'vue'
+import { __ } from '@wordpress/i18n'
+import Icon from '@/js/components/ui/Icon.vue'
+
+const emit = defineEmits(['next'])
+
+const features = computed( () => [
+  {
+    icon: 'wand',
+    title: __( 'AI optimization', 'seo-maestro' ),
+    description: __( 'Generate titles, meta, and content suggestions.', 'seo-maestro' ),
+  },
+  {
+    icon: 'audit',
+    title: __( 'Site auditor', 'seo-maestro' ),
+    description: __( 'Find issues across all your pages in one pass.', 'seo-maestro' ),
+  },
+  {
+    icon: 'plug',
+    title: __( 'Migrations', 'seo-maestro' ),
+    description: __( 'Import settings and meta from Yoast, RankMath, or AIOSEO.', 'seo-maestro' ),
+  },
+] )
 </script>
 
 <style scoped>
 .welcome-step {
-  text-align: center;
-  padding: var(--seo-space-4) 0;
+  padding: var(--space-4) 0;
 }
 
-.welcome-hero {
-  display: flex;
-  justify-content: center;
-}
-
-.hero-icon-ring {
-  width: 80px;
-  height: 80px;
-  border-radius: 50%;
-  background: var(--seo-primary-light);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  animation: seo-pulse-ring 2s ease-in-out infinite;
-}
-
-.hero-icon {
-  font-size: 36px;
-  color: var(--seo-primary);
-}
-
-.welcome-heading {
-  font-size: var(--seo-font-size-xl);
-  font-weight: var(--seo-font-weight-bold);
-  color: var(--seo-gray-800);
-  margin-bottom: var(--seo-space-3);
-}
-
-.welcome-description {
-  color: var(--seo-gray-600);
-  font-size: var(--seo-font-size-md);
-  max-width: 480px;
-  margin: 0 auto var(--seo-space-6);
-  line-height: var(--seo-line-height-relaxed);
-}
-
-.welcome-features {
+.welcome-step__features {
   display: flex;
   flex-direction: column;
-  align-items: center;
-  gap: var(--seo-space-3);
-  list-style: none;
-  padding: 0;
-  margin: 0;
+  gap: 12px;
+  margin-top: 24px;
 }
 
-.feature-item {
+.welcome-step__feature {
   display: flex;
-  align-items: center;
-  gap: var(--seo-space-3);
-  font-size: var(--seo-font-size-md);
-  color: var(--seo-gray-700);
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 16px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface-2, var(--surface));
 }
 
-.feature-icon {
-  width: 32px;
-  height: 32px;
-  border-radius: var(--seo-radius-md);
-  background: var(--seo-primary-light);
-  color: var(--seo-primary);
+.welcome-step__feature-icon {
   display: flex;
   align-items: center;
   justify-content: center;
-  font-size: 16px;
+  width: 34px;
+  height: 34px;
+  border-radius: var(--radius-sm);
+  background: color-mix(in srgb, var(--accent) 12%, transparent);
+  color: var(--accent);
   flex-shrink: 0;
+}
+
+.welcome-step__feature-title {
+  font-size: 13.5px;
+  font-weight: 600;
+  color: var(--ink);
+  margin-bottom: 2px;
 }
 </style>

@@ -1,40 +1,37 @@
 <template>
-  <div class="done-step">
-    <div class="done-icon-wrap">
-      <div class="done-icon-ring">
-        <CheckCircleOutlined class="done-icon" aria-hidden="true" />
-      </div>
+  <div style="text-align: center; padding: 16px 0;">
+    <div class="done-step__check">
+      <Icon name="check" :size="32" />
     </div>
-    <h2 class="done-heading">Setup Complete</h2>
-    <p class="seo-description seo-text-center seo-mb-6">
-      SEO Maestro is ready to go. You can adjust these settings anytime
-      from the Settings page.
+    <div class="eyebrow" style="margin-bottom: 8px;">{{ __( 'Setup complete', 'seo-maestro' ) }}</div>
+    <!-- eslint-disable-next-line vue/no-v-html -->
+    <h1 class="h1" style="margin-bottom: 12px;" v-html="headline" />
+    <p class="dim" style="font-size: 14.5px; line-height: 1.6; max-width: 480px; margin: 0 auto 28px;">
+      {{ __( 'Your site is now connected to SEO Maestro. Run your first audit to see how your content scores, then dive into the modules and settings to tune things.', 'seo-maestro' ) }}
     </p>
-    <div class="summary">
-      <div class="summary-item">
-        <span class="summary-label">API Key:</span>
-        <span>{{ apiKeyStatus }}</span>
-      </div>
-      <div class="summary-item">
-        <span class="summary-label">Post Types:</span>
-        <span>{{ postTypesDisplay }}</span>
-      </div>
-    </div>
-    <div class="quick-links seo-flex-center seo-gap-3 seo-mt-6">
-      <a-tag color="blue">Dashboard</a-tag>
-      <a-tag color="blue">Settings</a-tag>
-      <a-tag color="blue">Site Auditor</a-tag>
+
+    <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
+      <button class="btn btn--primary" @click="finish('dashboard')">
+        {{ __( 'Go to Dashboard', 'seo-maestro' ) }} <Icon name="arrow-right" :size="12" />
+      </button>
+      <button class="btn" @click="finish('audit')">{{ __( 'Run first audit', 'seo-maestro' ) }}</button>
+      <button class="btn btn--ghost" @click="finish('modules')">{{ __( 'Configure modules', 'seo-maestro' ) }}</button>
     </div>
   </div>
 </template>
 
 <script setup>
 import { computed } from 'vue'
-import { CheckCircleOutlined } from '@ant-design/icons-vue'
+import { __ } from '@wordpress/i18n'
+import Icon from '@/js/components/ui/Icon.vue'
 
 const props = defineProps({
   settings: { type: Object, default: () => ({}) },
 })
+
+const emit = defineEmits(['finish'])
+
+const headline = computed( () => __( "You're <em>all set.</em>", 'seo-maestro' ) )
 
 const apiKeyStatus = computed(() => {
   return props.settings.api?.openai_api_key ? 'Configured' : 'Not set'
@@ -47,66 +44,28 @@ const postTypesDisplay = computed(() => {
   }
   return 'post, page'
 })
+
+function finish(destination) {
+  emit('finish', destination)
+}
 </script>
 
 <style scoped>
-.done-step {
-  text-align: center;
-  padding: var(--seo-space-4) 0;
-}
-
-.done-icon-wrap {
-  display: flex;
-  justify-content: center;
-  margin-bottom: var(--seo-space-4);
-}
-
-.done-icon-ring {
+.done-step__check {
   width: 72px;
   height: 72px;
   border-radius: 50%;
-  background: var(--seo-success-light);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  animation: seo-success-pop 0.5s ease;
+  background: var(--green-soft);
+  color: var(--green);
+  display: grid;
+  place-items: center;
+  margin: 0 auto 24px;
 }
 
-.done-icon {
-  font-size: 36px;
-  color: var(--seo-success);
-}
-
-.done-heading {
-  font-size: var(--seo-font-size-xl);
-  font-weight: var(--seo-font-weight-bold);
-  color: var(--seo-gray-800);
-  margin-bottom: var(--seo-space-2);
-}
-
-.summary {
-  display: inline-flex;
-  flex-direction: column;
-  gap: var(--seo-space-2);
-  text-align: left;
-  padding: var(--seo-space-4) var(--seo-space-6);
-  background: var(--seo-gray-50);
-  border: 1px solid var(--seo-gray-200);
-  border-radius: var(--seo-radius-md);
-}
-
-.summary-item {
-  display: flex;
-  gap: var(--seo-space-2);
-  font-size: var(--seo-font-size-md);
-}
-
-.summary-label {
-  font-weight: var(--seo-font-weight-medium);
-  color: var(--seo-gray-800);
-}
-
-.quick-links {
-  justify-content: center;
+.h1 em {
+  font-style: normal;
+  color: var(--accent);
+  border-bottom: 4px solid var(--accent);
+  padding-bottom: 2px;
 }
 </style>

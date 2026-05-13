@@ -1,127 +1,128 @@
 <template>
-  <div class="seo-wizard-shell">
-    <div class="seo-wizard-card">
-      <div class="wizard-header seo-flex-between seo-mb-8">
-        <div class="seo-flex-center seo-gap-3">
-          <div class="wizard-logo">
-            <ThunderboltOutlined />
-          </div>
-          <h1 class="wizard-title">SEO Maestro</h1>
+  <div class="onboarding">
+    <div class="onboarding__inner">
+
+      <!-- Brand header -->
+      <div class="onboarding__brand">
+        <div class="onboarding__logo">SM</div>
+        <div class="onboarding__brand-text">
+          <span class="onboarding__brand-name">{{ __( 'SEO Maestro', 'seo-maestro' ) }}</span>
+          <span class="onboarding__brand-tag">{{ __( 'Setup', 'seo-maestro' ) }}</span>
         </div>
-        <a-button type="link" @click="skipSetup" class="skip-btn">
-          {{ __('Skip Setup') }}
-        </a-button>
       </div>
 
-      <!-- Progress dots -->
-      <div class="wizard-progress seo-flex-center seo-gap-2 seo-mb-8" role="tablist" aria-label="Setup wizard steps" @keydown="handleProgressKeydown">
-        <template v-for="(step, i) in stepLabels" :key="i">
-          <div
-            class="progress-dot"
-            :class="{
-              'progress-dot--active': i === currentStep,
-              'progress-dot--done': i < currentStep,
-            }"
-            role="tab"
-            :aria-selected="i === currentStep"
-            :aria-current="i === currentStep ? 'step' : undefined"
-            :aria-label="`Step ${i + 1}: ${step}`"
-            :tabindex="i === currentStep ? 0 : -1"
-            @click="i < currentStep ? goToStep(i) : null"
-          >
-            <CheckOutlined v-if="i < currentStep" class="dot-check" aria-hidden="true" />
-            <span v-else class="dot-number" aria-hidden="true">{{ i + 1 }}</span>
-          </div>
-          <div
-            v-if="i < stepLabels.length - 1"
-            class="progress-connector"
-            :class="{ 'progress-connector--done': i < currentStep }"
-          />
-        </template>
-      </div>
-      <div class="wizard-step-labels seo-flex-between seo-mb-6">
-        <span
-          v-for="(step, i) in stepLabels"
+      <!-- Progress indicator -->
+      <div class="onboarding__steps">
+        <div
+          v-for="(s, i) in steps"
           :key="i"
-          class="step-label"
-          :class="{ 'step-label--active': i === currentStep }"
+          class="onboarding__step"
+          :class="{
+            'is-active': i === currentStep,
+            'is-done': i < currentStep,
+          }"
         >
-          {{ step }}
-        </span>
+          <span class="onboarding__step-num">{{ i + 1 }}</span>
+          <span class="onboarding__step-label">{{ s.label }}</span>
+        </div>
       </div>
 
-      <div class="wizard-content">
+      <!-- Step content card -->
+      <div class="card card--lg onboarding__card">
         <Transition name="slide" mode="out-in">
-          <WelcomeStep v-if="currentStep === 0" key="welcome" />
+          <WelcomeStep
+            v-if="currentStep === 0"
+            key="welcome"
+            @next="next"
+            @skip="skipSetup"
+          />
           <ApiKeyStep
             v-else-if="currentStep === 1"
             key="apikey"
             v-model:apiKey="settings.api.openai_api_key"
+            @next="saveAndNext"
+            @back="prev"
+            @skip="next"
           />
           <PostTypesStep
             v-else-if="currentStep === 2"
             key="posttypes"
             v-model:postTypes="settings.optimization.post_types"
             :options="postTypeOptions"
+            @next="saveAndNext"
+            @back="prev"
+            @skip="next"
           />
           <MigrationStep
             v-else-if="currentStep === 3"
             key="migration"
             ref="migrationStepRef"
+            @next="next"
+            @back="prev"
+            @skip="next"
           />
-          <DoneStep v-else-if="currentStep === 4" key="done" :settings="settings" />
+          <DoneStep
+            v-else-if="currentStep === 4"
+            key="done"
+            :settings="settings"
+            @next="completeWizard"
+          />
         </Transition>
+
+        <!-- Footer navigation -->
+        <div class="onboarding__nav">
+          <button
+            v-if="currentStep > 0 && currentStep < 4"
+            class="btn btn--ghost"
+            @click="prev"
+          >
+            {{ __( 'Back', 'seo-maestro' ) }}
+          </button>
+          <div class="onboarding__nav-spacer"></div>
+          <button
+            v-if="currentStep === 0"
+            class="btn btn--primary"
+            @click="next"
+          >
+            {{ __( 'Get Started', 'seo-maestro' ) }} &rarr;
+          </button>
+          <button
+            v-else-if="currentStep < 3"
+            class="btn btn--primary"
+            :disabled="saving"
+            @click="saveAndNext"
+          >
+            {{ saving ? __( 'Saving…', 'seo-maestro' ) : __( 'Continue →', 'seo-maestro' ) }}
+          </button>
+          <button
+            v-else-if="currentStep === 3"
+            class="btn btn--primary"
+            @click="next"
+          >
+            {{ __( 'Continue →', 'seo-maestro' ) }}
+          </button>
+          <button
+            v-else-if="currentStep === 4"
+            class="btn btn--primary"
+            :disabled="completing"
+            @click="completeWizard"
+          >
+            {{ completing ? __( 'Finishing…', 'seo-maestro' ) : __( 'Go to Dashboard →', 'seo-maestro' ) }}
+          </button>
+        </div>
       </div>
 
-      <div class="wizard-footer">
-        <a-button
-          v-if="currentStep > 0 && currentStep < 4"
-          @click="prev"
-        >
-          {{ __('Back') }}
-        </a-button>
-        <div class="footer-spacer"></div>
-        <a-button
-          v-if="currentStep === 0"
-          type="primary"
-          size="large"
-          @click="next"
-        >
-          {{ __('Get Started') }}
-        </a-button>
-        <a-button
-          v-else-if="currentStep < 3"
-          type="primary"
-          :loading="saving"
-          @click="saveAndNext"
-        >
-          {{ __('Next') }}
-        </a-button>
-        <a-button
-          v-else-if="currentStep === 3"
-          type="primary"
-          @click="next"
-        >
-          {{ __('Next') }}
-        </a-button>
-        <a-button
-          v-else-if="currentStep === 4"
-          type="primary"
-          size="large"
-          :loading="completing"
-          @click="completeWizard"
-        >
-          {{ __('Go to Dashboard') }}
-        </a-button>
-      </div>
+      <!-- Footer help link -->
+      <p class="onboarding__footer dim">{{ __( 'Need help? Check the docs or contact support.', 'seo-maestro' ) }}</p>
+
     </div>
   </div>
 </template>
 
 <script setup>
-import { ref, reactive } from 'vue'
+import { ref, reactive, computed } from 'vue'
+import { __ } from '@wordpress/i18n'
 import { message } from 'ant-design-vue'
-import { ThunderboltOutlined, CheckOutlined } from '@ant-design/icons-vue'
 import api from '@/js/api'
 import WelcomeStep from './onboarding/WelcomeStep.vue'
 import ApiKeyStep from './onboarding/ApiKeyStep.vue'
@@ -129,14 +130,18 @@ import PostTypesStep from './onboarding/PostTypesStep.vue'
 import MigrationStep from './onboarding/MigrationStep.vue'
 import DoneStep from './onboarding/DoneStep.vue'
 
-const __ = (text) => text
-
 const currentStep = ref(0)
 const saving = ref(false)
 const completing = ref(false)
 const migrationStepRef = ref(null)
 
-const stepLabels = ['Welcome', 'API Key', 'Post Types', 'Migration', 'Complete']
+const steps = computed( () => [
+  { label: __( 'Welcome', 'seo-maestro' ) },
+  { label: __( 'API Key', 'seo-maestro' ) },
+  { label: __( 'Post Types', 'seo-maestro' ) },
+  { label: __( 'Migration', 'seo-maestro' ) },
+  { label: __( 'Complete', 'seo-maestro' ) },
+] )
 
 const config = window.seoMaestroConfig || {}
 const existingSettings = config.settings || {}
@@ -157,21 +162,6 @@ const settings = reactive({
 
 function goToStep(i) {
   currentStep.value = i
-}
-
-function handleProgressKeydown(e) {
-  const last = stepLabels.length - 1
-  if (e.key === 'ArrowRight' || e.key === 'ArrowDown') {
-    e.preventDefault()
-    const next = Math.min(currentStep.value + 1, last)
-    if (next < currentStep.value || next <= currentStep.value) {
-      goToStep(next)
-    }
-  } else if (e.key === 'ArrowLeft' || e.key === 'ArrowUp') {
-    e.preventDefault()
-    const prev = Math.max(currentStep.value - 1, 0)
-    goToStep(prev)
-  }
 }
 
 function prev() {
@@ -231,120 +221,135 @@ function goToDashboard() {
 </script>
 
 <style scoped>
-.wizard-header {
-  border-bottom: 1px solid var(--seo-gray-200);
-  padding-bottom: var(--seo-space-6);
+.onboarding {
+  min-height: 100vh;
+  background: var(--bg);
+  padding: 48px 24px;
 }
 
-.wizard-logo {
-  width: 40px;
-  height: 40px;
-  border-radius: var(--seo-radius-lg);
-  background: var(--seo-primary);
+.onboarding__inner {
+  max-width: 720px;
+  margin: 0 auto;
+}
+
+.onboarding__brand {
+  display: flex;
+  align-items: center;
+  gap: 12px;
+  margin-bottom: 32px;
+}
+
+.onboarding__logo {
+  width: 44px;
+  height: 44px;
+  border-radius: 10px;
+  background: var(--accent);
   color: #fff;
+  display: grid;
+  place-items: center;
+  font-weight: 700;
+  font-size: 18px;
+}
+
+.onboarding__brand-text {
+  display: flex;
+  flex-direction: column;
+}
+
+.onboarding__brand-name {
+  font-weight: 600;
+  font-size: 18px;
+  color: var(--ink);
+}
+
+.onboarding__brand-tag {
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+}
+
+.onboarding__steps {
+  display: flex;
+  gap: 8px;
+  margin-bottom: 24px;
+}
+
+.onboarding__step {
+  flex: 1;
   display: flex;
   align-items: center;
-  justify-content: center;
-  font-size: 20px;
+  gap: 8px;
+  padding: 10px 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  font-size: 13px;
+  color: var(--ink-3);
 }
 
-.wizard-title {
-  margin: 0;
-  font-size: var(--seo-font-size-2xl);
-  font-weight: var(--seo-font-weight-bold);
-  color: var(--seo-gray-800);
-}
-
-/* Progress dots */
-.progress-dot {
-  width: 32px;
-  height: 32px;
+.onboarding__step-num {
+  width: 22px;
+  height: 22px;
   border-radius: 50%;
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: var(--seo-font-size-sm);
-  font-weight: var(--seo-font-weight-semibold);
-  background: var(--seo-gray-100);
-  color: var(--seo-gray-500);
-  border: 2px solid var(--seo-gray-300);
-  transition: all var(--seo-transition-normal);
+  background: var(--line);
+  color: var(--ink-2);
+  display: grid;
+  place-items: center;
+  font-size: 11px;
+  font-weight: 600;
   flex-shrink: 0;
 }
 
-.progress-dot--active {
-  background: var(--seo-primary-light);
-  color: var(--seo-primary);
-  border-color: var(--seo-primary);
-  box-shadow: 0 0 0 4px rgba(34, 113, 177, 0.12);
+.onboarding__step-label {
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
 }
 
-.progress-dot--done {
-  background: var(--seo-primary);
+.onboarding__step.is-active {
+  background: var(--surface);
+  border-color: var(--accent);
+  color: var(--ink);
+}
+
+.onboarding__step.is-active .onboarding__step-num {
+  background: var(--accent);
+  color: var(--accent-ink);
+}
+
+.onboarding__step.is-done .onboarding__step-num {
+  background: var(--green);
   color: #fff;
-  border-color: var(--seo-primary);
-  cursor: pointer;
 }
 
-.dot-check {
-  font-size: 14px;
+.onboarding__card {
+  padding: 32px;
 }
 
-.dot-number {
-  line-height: 1;
-}
-
-.progress-connector {
-  flex: 1;
-  height: 2px;
-  background: var(--seo-gray-300);
-  transition: background var(--seo-transition-normal);
-}
-
-.progress-connector--done {
-  background: var(--seo-primary);
-}
-
-.step-label {
-  font-size: var(--seo-font-size-xs);
-  color: var(--seo-gray-400);
-  text-align: center;
-  width: 32px;
-  transition: color var(--seo-transition-normal);
-}
-
-.step-label--active {
-  color: var(--seo-primary);
-  font-weight: var(--seo-font-weight-medium);
-}
-
-.wizard-step-labels {
-  padding: 0 0;
-}
-
-/* Content area */
-.wizard-content {
-  min-height: 240px;
-  margin-bottom: var(--seo-space-8);
-}
-
-/* Footer */
-.wizard-footer {
+.onboarding__nav {
   display: flex;
-  justify-content: space-between;
   align-items: center;
-  border-top: 1px solid var(--seo-gray-200);
-  padding-top: var(--seo-space-4);
+  gap: 10px;
+  border-top: 1px solid var(--line);
+  padding-top: 24px;
+  margin-top: 32px;
 }
 
-.footer-spacer {
+.onboarding__nav-spacer {
   flex: 1;
+}
+
+.onboarding__footer {
+  text-align: center;
+  margin-top: 24px;
+  font-size: 12.5px;
 }
 
 /* Step transition */
 .slide-enter-active,
 .slide-leave-active {
-  transition: opacity var(--seo-transition-normal), transform var(--seo-transition-normal);
+  transition: opacity 160ms ease, transform 160ms ease;
 }
 
 .slide-enter-from {
@@ -364,23 +369,17 @@ function goToDashboard() {
   }
 }
 
-@media (max-width: 782px) {
-  .seo-wizard-card {
-    padding: var(--seo-space-4);
+@media (max-width: 600px) {
+  .onboarding {
+    padding: 24px 16px;
   }
 
-  .wizard-title {
-    font-size: 18px;
+  .onboarding__card {
+    padding: 20px;
   }
 
-  .step-label {
+  .onboarding__step-label {
     display: none;
-  }
-
-  .progress-dot {
-    width: 28px;
-    height: 28px;
-    font-size: 11px;
   }
 }
 </style>
