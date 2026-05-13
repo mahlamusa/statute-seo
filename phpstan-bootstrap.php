@@ -2,15 +2,15 @@
 /**
  * Bootstrap for PHPStan: define plugin constants without loading WordPress.
  */
-if ( ! defined( 'SEO_MAESTRO_VERSION' ) ) {
-    define( 'SEO_MAESTRO_VERSION', '1.0.0' );
+if ( ! defined( 'STATUTE_SEO_VERSION' ) ) {
+    define( 'STATUTE_SEO_VERSION', '1.0.0' );
 }
-if ( ! defined( 'SEO_MAESTRO_DIR' ) ) {
-    define( 'SEO_MAESTRO_DIR', __DIR__ );
+if ( ! defined( 'STATUTE_SEO_DIR' ) ) {
+    define( 'STATUTE_SEO_DIR', __DIR__ );
 }
-if ( ! defined( 'SEO_MAESTRO_URL' ) ) {
-    define( 'SEO_MAESTRO_URL', 'https://example.com/wp-content/plugins/seo-maestro/' );
+if ( ! defined( 'STATUTE_SEO_URL' ) ) {
+    define( 'STATUTE_SEO_URL', 'https://example.com/wp-content/plugins/statute-seo/' );
 }
-if ( ! defined( 'SEO_MAESTRO_BASENAME' ) ) {
-    define( 'SEO_MAESTRO_BASENAME', 'seo-maestro/seo-maestro.php' );
+if ( ! defined( 'STATUTE_SEO_BASENAME' ) ) {
+    define( 'STATUTE_SEO_BASENAME', 'statute-seo/statute-seo.php' );
 }

@@ -1,7 +1,7 @@
 <?php
-namespace SeoMaestro\Frontend;
+namespace StatuteSeo\Frontend;
 
-use SeoMaestro\Settings;
+use StatuteSeo\Settings;
 use WP_Post;
 use WP_Post_Type;
 use WP_Term;
@@ -18,11 +18,11 @@ class Breadcrumbs {
      * @return void
      */
     public function register_hooks() {
-        add_shortcode( 'seo_maestro_breadcrumbs', array( $this, 'shortcode' ) );
+        add_shortcode( 'statute_seo_breadcrumbs', array( $this, 'shortcode' ) );
     }
 
     /**
-     * Shortcode handler for [seo_maestro_breadcrumbs].
+     * Shortcode handler for [statute_seo_breadcrumbs].
      *
      * @return string HTML output.
      */
@@ -56,19 +56,19 @@ class Breadcrumbs {
             $separator = '-';
         }
 
-        $separator_html = ' <span class="seo-maestro-breadcrumbs-separator">' . esc_html( $separator ) . '</span> ';
+        $separator_html = ' <span class="statute-seo-breadcrumbs-separator">' . esc_html( $separator ) . '</span> ';
 
         $parts = array();
         $last  = count( $items ) - 1;
         foreach ( $items as $i => $item ) {
             if ( $i === $last ) {
-                $parts[] = '<span class="seo-maestro-breadcrumbs-current">' . esc_html( $item['name'] ) . '</span>';
+                $parts[] = '<span class="statute-seo-breadcrumbs-current">' . esc_html( $item['name'] ) . '</span>';
             } else {
                 $parts[] = '<a href="' . esc_url( $item['url'] ) . '">' . esc_html( $item['name'] ) . '</a>';
             }
         }
 
-        $html = '<nav class="seo-maestro-breadcrumbs" aria-label="' . esc_attr__( 'Breadcrumbs', 'seo-maestro' ) . '">'
+        $html = '<nav class="statute-seo-breadcrumbs" aria-label="' . esc_attr__( 'Breadcrumbs', 'statute-seo' ) . '">'
             . implode( $separator_html, $parts )
             . '</nav>';
 
@@ -104,7 +104,7 @@ class Breadcrumbs {
         }
         $home_label = Settings::get( 'general', 'breadcrumbs_home_label', '' );
         if ( ! is_string( $home_label ) || '' === $home_label ) {
-            $home_label = __( 'Home', 'seo-maestro' );
+            $home_label = __( 'Home', 'statute-seo' );
         }
 
         $items[] = array(
@@ -246,14 +246,14 @@ class Breadcrumbs {
             $items[] = array(
                 'name' => sprintf(
                     /* translators: %s: search query */
-                    __( 'Search: %s', 'seo-maestro' ),
+                    __( 'Search: %s', 'statute-seo' ),
                     get_search_query()
                 ),
                 'url'  => get_search_link(),
             );
         } elseif ( is_404() ) {
             $items[] = array(
-                'name' => __( 'Not Found', 'seo-maestro' ),
+                'name' => __( 'Not Found', 'statute-seo' ),
                 'url'  => '',
             );
         } elseif ( is_date() ) {
@@ -268,7 +268,7 @@ class Breadcrumbs {
          *
          * @param array $items Breadcrumb items, each with 'name' and 'url' keys.
          */
-        $items = apply_filters( 'seo_maestro/breadcrumbs/items', $items );
+        $items = apply_filters( 'statute_seo/breadcrumbs/items', $items );
 
         $cache = $items;
         return $cache;
@@ -281,7 +281,7 @@ class Breadcrumbs {
      * @return string
      */
     private static function get_post_breadcrumb_name( $post_id ) {
-        $name = get_post_meta( $post_id, '_seo_maestro_breadcrumb_title', true );
+        $name = get_post_meta( $post_id, '_statute_seo_breadcrumb_title', true );
         if ( is_string( $name ) && '' !== $name ) {
             return $name;
         }
@@ -295,7 +295,7 @@ class Breadcrumbs {
      * @return string
      */
     private static function get_term_breadcrumb_name( $term ) {
-        $name = get_term_meta( $term->term_id, '_seo_maestro_breadcrumb_title', true );
+        $name = get_term_meta( $term->term_id, '_statute_seo_breadcrumb_title', true );
         if ( is_string( $name ) && '' !== $name ) {
             return $name;
         }

@@ -1,7 +1,7 @@
 <?php
-namespace SeoMaestro\Admin;
+namespace StatuteSeo\Admin;
 
-use SeoMaestro\Settings;
+use StatuteSeo\Settings;
 
 /**
  * Registers "Optimize SEO" and "Run SEO Audit" bulk actions on post list tables
@@ -9,8 +9,8 @@ use SeoMaestro\Settings;
  */
 class BulkActions {
 
-    const ACTION_OPTIMIZE = 'seo_maestro_bulk_optimize';
-    const ACTION_AUDIT    = 'seo_maestro_bulk_audit';
+    const ACTION_OPTIMIZE = 'statute_seo_bulk_optimize';
+    const ACTION_AUDIT    = 'statute_seo_bulk_audit';
 
     /**
      * Get post types that have SEO optimization enabled.
@@ -44,8 +44,8 @@ class BulkActions {
      * @return array<string, string>
      */
     public function add_bulk_actions( array $actions ): array {
-        $actions[ self::ACTION_OPTIMIZE ] = __( 'Optimize SEO', 'seo-maestro' );
-        $actions[ self::ACTION_AUDIT ]    = __( 'Run SEO Audit', 'seo-maestro' );
+        $actions[ self::ACTION_OPTIMIZE ] = __( 'Optimize SEO', 'statute-seo' );
+        $actions[ self::ACTION_AUDIT ]    = __( 'Run SEO Audit', 'statute-seo' );
         return $actions;
     }
 
@@ -82,13 +82,13 @@ class BulkActions {
                 continue;
             }
             if ( function_exists( 'as_enqueue_async_action' ) ) {
-                as_enqueue_async_action( 'seo_maestro_optimize_post', array( $post_id ) );
+                as_enqueue_async_action( 'statute_seo_optimize_post', array( $post_id ) );
             } else {
-                wp_schedule_single_event( time() + $count, 'seo_maestro_optimize_post', array( $post_id ) );
+                wp_schedule_single_event( time() + $count, 'statute_seo_optimize_post', array( $post_id ) );
             }
             ++$count;
         }
-        return add_query_arg( 'seo_maestro_optimized', $count, $redirect_to );
+        return add_query_arg( 'statute_seo_optimized', $count, $redirect_to );
     }
 
     /**
@@ -106,21 +106,21 @@ class BulkActions {
                 continue;
             }
             if ( function_exists( 'as_enqueue_async_action' ) ) {
-                as_enqueue_async_action( 'seo_maestro_run_audit_post', array( $post_id ) );
+                as_enqueue_async_action( 'statute_seo_run_audit_post', array( $post_id ) );
             } else {
-                wp_schedule_single_event( time() + $count, 'seo_maestro_run_audit_post', array( $post_id ) );
+                wp_schedule_single_event( time() + $count, 'statute_seo_run_audit_post', array( $post_id ) );
             }
             ++$count;
         }
-        return add_query_arg( 'seo_maestro_audited', $count, $redirect_to );
+        return add_query_arg( 'statute_seo_audited', $count, $redirect_to );
     }
 
     /**
      * Display admin notice after bulk action processing.
      */
     public function show_admin_notice(): void {
-        if ( isset( $_GET['seo_maestro_optimized'] ) ) {
-            $count = absint( $_GET['seo_maestro_optimized'] );
+        if ( isset( $_GET['statute_seo_optimized'] ) ) {
+            $count = absint( $_GET['statute_seo_optimized'] );
             if ( $count > 0 ) {
                 printf(
                     '<div class="notice notice-success is-dismissible"><p>%s</p></div>',
@@ -131,7 +131,7 @@ class BulkActions {
                                 '%d post queued for SEO optimization.',
                                 '%d posts queued for SEO optimization.',
                                 $count,
-                                'seo-maestro'
+                                'statute-seo'
                             ),
                             $count
                         )
@@ -140,8 +140,8 @@ class BulkActions {
             }
         }
 
-        if ( isset( $_GET['seo_maestro_audited'] ) ) {
-            $count = absint( $_GET['seo_maestro_audited'] );
+        if ( isset( $_GET['statute_seo_audited'] ) ) {
+            $count = absint( $_GET['statute_seo_audited'] );
             if ( $count > 0 ) {
                 printf(
                     '<div class="notice notice-success is-dismissible"><p>%s</p></div>',
@@ -152,7 +152,7 @@ class BulkActions {
                                 '%d post queued for SEO audit.',
                                 '%d posts queued for SEO audit.',
                                 $count,
-                                'seo-maestro'
+                                'statute-seo'
                             ),
                             $count
                         )

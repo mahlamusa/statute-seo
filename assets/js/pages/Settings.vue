@@ -46,8 +46,8 @@ const NAV_GROUPS = [
 const SYNTHETIC_SECTIONS = {
   [PERMISSIONS_KEY]: {
     label: 'Permissions',
-    description: 'Control which roles can access SEO Maestro features. Administrators always retain Role Manager access.',
-    enabled: () => Boolean(window.seoMaestroConfig?.modules?.roleManager),
+    description: 'Control which roles can access Statute SEO features. Administrators always retain Role Manager access.',
+    enabled: () => Boolean(window.statuteSeoConfig?.modules?.roleManager),
   },
 }
 
@@ -248,10 +248,10 @@ const availableNavGroups = computed(() => {
  */
 function navGroupLabels() {
   return {
-    core:         __( 'Core', 'seo-maestro' ),
-    output:       __( 'Output', 'seo-maestro' ),
-    tools:        __( 'Tools', 'seo-maestro' ),
-    integrations: __( 'Integrations', 'seo-maestro' ),
+    core:         __( 'Core', 'statute-seo' ),
+    output:       __( 'Output', 'statute-seo' ),
+    tools:        __( 'Tools', 'statute-seo' ),
+    integrations: __( 'Integrations', 'statute-seo' ),
   }
 }
 
@@ -263,7 +263,7 @@ function navGroupLabels() {
  */
 function sectionLabel(sectionId) {
   const syntheticLabels = {
-    [PERMISSIONS_KEY]: __( 'Permissions', 'seo-maestro' ),
+    [PERMISSIONS_KEY]: __( 'Permissions', 'statute-seo' ),
   }
   if (syntheticLabels[sectionId]) return syntheticLabels[sectionId]
   return schema.value[sectionId]?.label || sectionId
@@ -277,7 +277,7 @@ function sectionLabel(sectionId) {
  */
 function sectionDescription(sectionId) {
   const syntheticDescriptions = {
-    [PERMISSIONS_KEY]: __( 'Control which roles can access SEO Maestro features. Administrators always retain Role Manager access.', 'seo-maestro' ),
+    [PERMISSIONS_KEY]: __( 'Control which roles can access Statute SEO features. Administrators always retain Role Manager access.', 'statute-seo' ),
   }
   if (syntheticDescriptions[sectionId]) return syntheticDescriptions[sectionId]
   return schema.value[sectionId]?.description || ''
@@ -291,7 +291,7 @@ function sectionDescription(sectionId) {
  */
 function groupKicker(sectionId) {
   const parent = NAV_GROUPS.find((g) => g.sections.includes(sectionId))
-  if (!parent) return __( 'Settings', 'seo-maestro' )
+  if (!parent) return __( 'Settings', 'statute-seo' )
   return navGroupLabels()[parent.key] || parent.label
 }
 
@@ -403,7 +403,7 @@ const serpDesc = computed(() => {
   return values.titles.default_description ?? values.titles.homepage_description ?? ''
 })
 
-const serpUrl = computed(() => window.seoMaestroConfig?.homeUrl || '')
+const serpUrl = computed(() => window.statuteSeoConfig?.homeUrl || '')
 
 // ---------------------------------------------------------------------------
 // Data loading
@@ -486,7 +486,7 @@ async function save() {
   saveError.value = ''
   try {
     const { data } = await api.post('/settings', { settings: values })
-    message.success( __( 'Settings saved', 'seo-maestro' ) )
+    message.success( __( 'Settings saved', 'statute-seo' ) )
     if (data.settings?.values) {
       Object.keys(data.settings.values).forEach((groupId) => {
         if (values[groupId]) {
@@ -496,7 +496,7 @@ async function save() {
     }
     snapshotValues()
   } catch (e) {
-    saveError.value = e.response?.data?.message || __( 'Failed to save settings.', 'seo-maestro' )
+    saveError.value = e.response?.data?.message || __( 'Failed to save settings.', 'statute-seo' )
   } finally {
     saving.value = false
   }
@@ -576,11 +576,11 @@ function togglePasswordVisibility(path) {
 function passwordStrength(val) {
   if (!val || val === '********') return { width: '0%', color: 'var(--line-2)', label: '' }
   const len = val.length
-  if (len < 6) return { width: '25%', color: 'var(--red)', label: __( 'Weak', 'seo-maestro' ) }
+  if (len < 6) return { width: '25%', color: 'var(--red)', label: __( 'Weak', 'statute-seo' ) }
   const score = [len >= 8, /[A-Z]/.test(val), /[a-z]/.test(val), /[0-9]/.test(val), /[^A-Za-z0-9]/.test(val)].filter(Boolean).length
-  if (score <= 2) return { width: '40%', color: 'var(--gold)', label: __( 'Fair', 'seo-maestro' ) }
-  if (score <= 3) return { width: '65%', color: 'var(--green)', label: __( 'Good', 'seo-maestro' ) }
-  return { width: '100%', color: 'var(--green)', label: __( 'Strong', 'seo-maestro' ) }
+  if (score <= 2) return { width: '40%', color: 'var(--gold)', label: __( 'Fair', 'statute-seo' ) }
+  if (score <= 3) return { width: '65%', color: 'var(--green)', label: __( 'Good', 'statute-seo' ) }
+  return { width: '100%', color: 'var(--green)', label: __( 'Strong', 'statute-seo' ) }
 }
 
 /**
@@ -595,9 +595,9 @@ async function testApiKey(groupId, fieldKey) {
   testKeyResult.value = null
   try {
     const { data } = await api.post('/settings/test-api-key', { api_key: values[groupId][fieldKey] })
-    testKeyResult.value = { success: data.success, message: data.message || (data.success ? __( 'Key is valid.', 'seo-maestro' ) : __( 'Key invalid.', 'seo-maestro' )) }
+    testKeyResult.value = { success: data.success, message: data.message || (data.success ? __( 'Key is valid.', 'statute-seo' ) : __( 'Key invalid.', 'statute-seo' )) }
   } catch (e) {
-    testKeyResult.value = { success: false, message: e.response?.data?.message || __( 'Request failed.', 'seo-maestro' ) }
+    testKeyResult.value = { success: false, message: e.response?.data?.message || __( 'Request failed.', 'statute-seo' ) }
   } finally {
     testingKey.value = false
   }
@@ -636,9 +636,9 @@ onUnmounted(() => {
       <!-- Error state -->
       <template v-else-if="loadError">
         <div class="card" style="max-width: 480px; margin: 48px auto; text-align: center;">
-          <div class="h2" style="margin-bottom: 12px;">{{ __( 'Failed to load settings', 'seo-maestro' ) }}</div>
-          <p class="dim" style="margin-bottom: 20px;">{{ __( 'The settings API did not respond. Check your connection and try again.', 'seo-maestro' ) }}</p>
-          <button class="btn btn--primary" @click="loadSettings">{{ __( 'Retry', 'seo-maestro' ) }}</button>
+          <div class="h2" style="margin-bottom: 12px;">{{ __( 'Failed to load settings', 'statute-seo' ) }}</div>
+          <p class="dim" style="margin-bottom: 20px;">{{ __( 'The settings API did not respond. Check your connection and try again.', 'statute-seo' ) }}</p>
+          <button class="btn btn--primary" @click="loadSettings">{{ __( 'Retry', 'statute-seo' ) }}</button>
         </div>
       </template>
 
@@ -648,14 +648,14 @@ onUnmounted(() => {
         <transition name="slide-down">
           <div v-if="isDirty" class="settings-dirty-banner" aria-live="polite">
             <span style="font-size: 13.5px; font-weight: 500;">
-              {{ __( 'You have unsaved changes', 'seo-maestro' ) }}
+              {{ __( 'You have unsaved changes', 'statute-seo' ) }}
               <span v-if="saveError" class="settings-dirty-banner__error">— {{ saveError }}</span>
             </span>
             <div style="display: flex; gap: 8px;">
-              <button class="btn btn--ghost btn--sm" :disabled="saving" @click="discard">{{ __( 'Discard', 'seo-maestro' ) }}</button>
+              <button class="btn btn--ghost btn--sm" :disabled="saving" @click="discard">{{ __( 'Discard', 'statute-seo' ) }}</button>
               <button class="btn btn--primary btn--sm" :disabled="saving" @click="save">
-                <span v-if="saving">{{ __( 'Saving…', 'seo-maestro' ) }}</span>
-                <span v-else>{{ __( 'Save changes', 'seo-maestro' ) }}</span>
+                <span v-if="saving">{{ __( 'Saving…', 'statute-seo' ) }}</span>
+                <span v-else>{{ __( 'Save changes', 'statute-seo' ) }}</span>
               </button>
             </div>
           </div>
@@ -664,10 +664,10 @@ onUnmounted(() => {
         <!-- Page header (kicker + h-display) -->
         <div style="margin-bottom: 24px;">
           <div class="kicker">
-            <Icon name="settings" :size="14" /> {{ __( 'Settings', 'seo-maestro' ) }}
+            <Icon name="settings" :size="14" /> {{ __( 'Settings', 'statute-seo' ) }}
           </div>
           <h1 class="h-display" style="font-size: 44px;">
-            {{ __( 'Configure', 'seo-maestro' ) }} <em>{{ __( 'everything.', 'seo-maestro' ) }}</em>
+            {{ __( 'Configure', 'statute-seo' ) }} <em>{{ __( 'everything.', 'statute-seo' ) }}</em>
           </h1>
         </div>
 
@@ -764,7 +764,7 @@ onUnmounted(() => {
                 <!-- City / State / Postal code (3-col row) -->
                 <div class="local-seo__row3">
                   <div class="local-seo__col">
-                    <label class="local-seo__col-label">{{ schema.local_seo.fields.address_locality?.label || __( 'City', 'seo-maestro' ) }}</label>
+                    <label class="local-seo__col-label">{{ schema.local_seo.fields.address_locality?.label || __( 'City', 'statute-seo' ) }}</label>
                     <input
                       v-if="values.local_seo"
                       v-model="values.local_seo.address_locality"
@@ -774,7 +774,7 @@ onUnmounted(() => {
                     />
                   </div>
                   <div class="local-seo__col">
-                    <label class="local-seo__col-label">{{ schema.local_seo.fields.address_region?.label || __( 'State', 'seo-maestro' ) }}</label>
+                    <label class="local-seo__col-label">{{ schema.local_seo.fields.address_region?.label || __( 'State', 'statute-seo' ) }}</label>
                     <input
                       v-if="values.local_seo"
                       v-model="values.local_seo.address_region"
@@ -784,7 +784,7 @@ onUnmounted(() => {
                     />
                   </div>
                   <div class="local-seo__col">
-                    <label class="local-seo__col-label">{{ schema.local_seo.fields.postal_code?.label || __( 'Postal code', 'seo-maestro' ) }}</label>
+                    <label class="local-seo__col-label">{{ schema.local_seo.fields.postal_code?.label || __( 'Postal code', 'statute-seo' ) }}</label>
                     <input
                       v-if="values.local_seo"
                       v-model="values.local_seo.postal_code"
@@ -842,7 +842,7 @@ onUnmounted(() => {
                 <Field
                   v-if="schema.local_seo.fields.price_range && localSeoShows('price_range')"
                   :label="schema.local_seo.fields.price_range.label"
-                  :hint="schema.local_seo.fields.price_range.help || __( 'How expensive is this business?', 'seo-maestro' )"
+                  :hint="schema.local_seo.fields.price_range.help || __( 'How expensive is this business?', 'statute-seo' )"
                 >
                   <select
                     v-if="values.local_seo"
@@ -861,12 +861,12 @@ onUnmounted(() => {
 
                 <!-- Additional details (collapsible-ish: shown when business_type is set) -->
                 <details v-if="values.local_seo" class="local-seo__more">
-                  <summary>{{ __( 'Additional details', 'seo-maestro' ) }}</summary>
+                  <summary>{{ __( 'Additional details', 'statute-seo' ) }}</summary>
                   <div style="margin-top: 12px;">
                     <Field
                       v-if="schema.local_seo.fields.legal_name"
                       :label="schema.local_seo.fields.legal_name.label"
-                      :hint="__( 'Registered company name (if different from business name).', 'seo-maestro' )"
+                      :hint="__( 'Registered company name (if different from business name).', 'statute-seo' )"
                     >
                       <input
                         v-model="values.local_seo.legal_name"
@@ -899,7 +899,7 @@ onUnmounted(() => {
                     </Field>
                     <div v-if="schema.local_seo.fields.geo_latitude || schema.local_seo.fields.geo_longitude" class="local-seo__row2">
                       <div class="local-seo__col">
-                        <label class="local-seo__col-label">{{ __( 'Latitude', 'seo-maestro' ) }}</label>
+                        <label class="local-seo__col-label">{{ __( 'Latitude', 'statute-seo' ) }}</label>
                         <input
                           v-model="values.local_seo.geo_latitude"
                           type="text"
@@ -908,7 +908,7 @@ onUnmounted(() => {
                         />
                       </div>
                       <div class="local-seo__col">
-                        <label class="local-seo__col-label">{{ __( 'Longitude', 'seo-maestro' ) }}</label>
+                        <label class="local-seo__col-label">{{ __( 'Longitude', 'statute-seo' ) }}</label>
                         <input
                           v-model="values.local_seo.geo_longitude"
                           type="text"
@@ -920,7 +920,7 @@ onUnmounted(() => {
                     <Field
                       v-if="schema.local_seo.fields.opening_hours"
                       :label="schema.local_seo.fields.opening_hours.label"
-                      :hint="__( 'One per line, e.g. Mo-Fr 09:00-18:00', 'seo-maestro' )"
+                      :hint="__( 'One per line, e.g. Mo-Fr 09:00-18:00', 'statute-seo' )"
                     >
                       <textarea
                         :value="Array.isArray(values.local_seo.opening_hours) ? values.local_seo.opening_hours.join('\n') : (values.local_seo.opening_hours || '')"
@@ -933,7 +933,7 @@ onUnmounted(() => {
                     <Field
                       v-if="schema.local_seo.fields.same_as"
                       :label="schema.local_seo.fields.same_as.label"
-                      :hint="__( 'One URL per line.', 'seo-maestro' )"
+                      :hint="__( 'One URL per line.', 'statute-seo' )"
                     >
                       <textarea
                         :value="Array.isArray(values.local_seo.same_as) ? values.local_seo.same_as.join('\n') : (values.local_seo.same_as || '')"
@@ -998,7 +998,7 @@ onUnmounted(() => {
                     mode="multiple"
                     :options="multiselectOptions(field)"
                     :field-names="{ label: 'label', value: 'value' }"
-                    :placeholder="__( 'Select values…', 'seo-maestro' )"
+                    :placeholder="__( 'Select values…', 'statute-seo' )"
                     allow-clear
                     style="width: 100%;"
                   />
@@ -1019,10 +1019,10 @@ onUnmounted(() => {
                         type="button"
                         class="btn btn--sm btn--ghost"
                         style="position: absolute; right: 6px;"
-                        :aria-label="showPassword[activeGroup + '.' + fieldKey] ? __( 'Hide', 'seo-maestro' ) : __( 'Show', 'seo-maestro' )"
+                        :aria-label="showPassword[activeGroup + '.' + fieldKey] ? __( 'Hide', 'statute-seo' ) : __( 'Show', 'statute-seo' )"
                         @click="togglePasswordVisibility(activeGroup + '.' + fieldKey)"
                       >
-                        {{ showPassword[activeGroup + '.' + fieldKey] ? __( 'Hide', 'seo-maestro' ) : __( 'Show', 'seo-maestro' ) }}
+                        {{ showPassword[activeGroup + '.' + fieldKey] ? __( 'Hide', 'statute-seo' ) : __( 'Show', 'statute-seo' ) }}
                       </button>
                     </div>
 
@@ -1041,7 +1041,7 @@ onUnmounted(() => {
                         />
                       </div>
                       <div style="display: flex; justify-content: space-between; font-size: 11.5px;">
-                        <span class="dim">{{ __( 'Strength', 'seo-maestro' ) }}</span>
+                        <span class="dim">{{ __( 'Strength', 'statute-seo' ) }}</span>
                         <span :style="{ color: passwordStrength(values[activeGroup][fieldKey]).color, fontWeight: 600 }">
                           {{ passwordStrength(values[activeGroup][fieldKey]).label }}
                         </span>
@@ -1056,7 +1056,7 @@ onUnmounted(() => {
                         :disabled="testingKey"
                         @click="testApiKey(activeGroup, fieldKey)"
                       >
-                        {{ testingKey ? __( 'Testing…', 'seo-maestro' ) : __( 'Test key', 'seo-maestro' ) }}
+                        {{ testingKey ? __( 'Testing…', 'statute-seo' ) : __( 'Test key', 'statute-seo' ) }}
                       </button>
                       <span
                         v-if="testKeyResult"
@@ -1110,8 +1110,8 @@ onUnmounted(() => {
               <div class="danger-zone__head">
                 <Icon name="warn" :size="18" />
                 <div>
-                  <div class="h3">{{ __( 'Danger zone', 'seo-maestro' ) }}</div>
-                  <div class="dim" style="font-size: 12.5px;">{{ __( 'Irreversible actions — double-check before changing.', 'seo-maestro' ) }}</div>
+                  <div class="h3">{{ __( 'Danger zone', 'statute-seo' ) }}</div>
+                  <div class="dim" style="font-size: 12.5px;">{{ __( 'Irreversible actions — double-check before changing.', 'statute-seo' ) }}</div>
                 </div>
               </div>
               <template
@@ -1137,7 +1137,7 @@ onUnmounted(() => {
             </template>
           </div>
 
-          <div v-else class="dim" style="padding: 24px;">{{ __( 'Select a section from the sidebar.', 'seo-maestro' ) }}</div>
+          <div v-else class="dim" style="padding: 24px;">{{ __( 'Select a section from the sidebar.', 'statute-seo' ) }}</div>
         </div>
     </template>
   </div>

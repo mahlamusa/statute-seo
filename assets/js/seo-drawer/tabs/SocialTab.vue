@@ -5,7 +5,7 @@
         <section class="dcard dcard--lg">
             <div class="dcard__head">
                 <div>
-                    <div class="eyebrow">{{ __( 'Open Graph preview', 'seo-maestro' ) }}</div>
+                    <div class="eyebrow">{{ __( 'Open Graph preview', 'statute-seo' ) }}</div>
                     <h2 class="dh2">{{ previewHeading }}</h2>
                 </div>
                 <div class="seg">
@@ -13,12 +13,12 @@
                         type="button"
                         :class="['seg__btn', previewNetwork === 'fb' && 'is-active']"
                         @click="previewNetwork = 'fb'"
-                    >{{ __( 'Facebook', 'seo-maestro' ) }}</button>
+                    >{{ __( 'Facebook', 'statute-seo' ) }}</button>
                     <button
                         type="button"
                         :class="['seg__btn', previewNetwork === 'tw' && 'is-active']"
                         @click="previewNetwork = 'tw'"
-                    >{{ __( 'X / Twitter', 'seo-maestro' ) }}</button>
+                    >{{ __( 'X / Twitter', 'statute-seo' ) }}</button>
                 </div>
             </div>
             <div class="og">
@@ -26,8 +26,8 @@
                     <img v-if="previewImage" :src="previewImage" alt="" />
                     <template v-else>
                         <Icon name="image" :size="20" />
-                        <span>{{ __( 'Drag image or paste URL', 'seo-maestro' ) }}</span>
-                        <small>{{ __( '1200 × 630 recommended', 'seo-maestro' ) }}</small>
+                        <span>{{ __( 'Drag image or paste URL', 'statute-seo' ) }}</span>
+                        <small>{{ __( '1200 × 630 recommended', 'statute-seo' ) }}</small>
                     </template>
                 </div>
                 <div class="og__body">
@@ -42,44 +42,44 @@
         <section class="dcard">
             <div class="dcard__head">
                 <div>
-                    <div class="eyebrow">{{ __( 'Open Graph', 'seo-maestro' ) }}</div>
-                    <h2 class="dh2">{{ __( 'Facebook & LinkedIn', 'seo-maestro' ) }}</h2>
+                    <div class="eyebrow">{{ __( 'Open Graph', 'statute-seo' ) }}</div>
+                    <h2 class="dh2">{{ __( 'Facebook & LinkedIn', 'statute-seo' ) }}</h2>
                 </div>
             </div>
             <Field
-                :label="__( 'OG title', 'seo-maestro' )"
-                :hint="__( 'Defaults to SEO title', 'seo-maestro' )"
+                :label="__( 'OG title', 'statute-seo' )"
+                :hint="__( 'Defaults to SEO title', 'statute-seo' )"
             >
                 <input
                     class="input"
                     type="text"
-                    :value="store.fields._seo_maestro_facebook_title"
+                    :value="store.fields._statute_seo_facebook_title"
                     :placeholder="fallbackTitle"
-                    @input="store.update('_seo_maestro_facebook_title', $event.target.value)"
+                    @input="store.update('_statute_seo_facebook_title', $event.target.value)"
                 />
             </Field>
             <Field
-                :label="__( 'OG description', 'seo-maestro' )"
-                :hint="__( 'Defaults to meta description', 'seo-maestro' )"
+                :label="__( 'OG description', 'statute-seo' )"
+                :hint="__( 'Defaults to meta description', 'statute-seo' )"
             >
                 <textarea
                     class="input"
                     rows="2"
-                    :value="store.fields._seo_maestro_facebook_description"
+                    :value="store.fields._statute_seo_facebook_description"
                     :placeholder="fallbackDesc"
-                    @input="store.update('_seo_maestro_facebook_description', $event.target.value)"
+                    @input="store.update('_statute_seo_facebook_description', $event.target.value)"
                 />
             </Field>
             <Field
-                :label="__( 'OG image URL', 'seo-maestro' )"
-                :hint="__( '1200 × 630 PNG or JPG', 'seo-maestro' )"
+                :label="__( 'OG image URL', 'statute-seo' )"
+                :hint="__( '1200 × 630 PNG or JPG', 'statute-seo' )"
             >
                 <input
                     class="input"
                     type="url"
-                    :value="store.fields._seo_maestro_facebook_image"
+                    :value="store.fields._statute_seo_facebook_image"
                     placeholder="https://…"
-                    @input="store.update('_seo_maestro_facebook_image', $event.target.value)"
+                    @input="store.update('_statute_seo_facebook_image', $event.target.value)"
                 />
             </Field>
         </section>
@@ -88,49 +88,49 @@
         <section class="dcard">
             <div class="dcard__head">
                 <div>
-                    <div class="eyebrow">{{ __( 'X (Twitter)', 'seo-maestro' ) }}</div>
-                    <h2 class="dh2">{{ __( 'Card on X', 'seo-maestro' ) }}</h2>
+                    <div class="eyebrow">{{ __( 'X (Twitter)', 'statute-seo' ) }}</div>
+                    <h2 class="dh2">{{ __( 'Card on X', 'statute-seo' ) }}</h2>
                 </div>
             </div>
-            <Field :label="__( 'Card type', 'seo-maestro' )">
+            <Field :label="__( 'Card type', 'statute-seo' )">
                 <div class="seg">
                     <button
                         type="button"
                         :class="['seg__btn', twCard === 'summary' && 'is-active']"
                         @click="twCard = 'summary'"
-                    >{{ __( 'Summary', 'seo-maestro' ) }}</button>
+                    >{{ __( 'Summary', 'statute-seo' ) }}</button>
                     <button
                         type="button"
                         :class="['seg__btn', twCard === 'summary_large_image' && 'is-active']"
                         @click="twCard = 'summary_large_image'"
-                    >{{ __( 'Large image', 'seo-maestro' ) }}</button>
+                    >{{ __( 'Large image', 'statute-seo' ) }}</button>
                 </div>
             </Field>
-            <Field :label="__( 'Twitter title', 'seo-maestro' )">
+            <Field :label="__( 'Twitter title', 'statute-seo' )">
                 <input
                     class="input"
                     type="text"
-                    :value="store.fields._seo_maestro_twitter_title"
+                    :value="store.fields._statute_seo_twitter_title"
                     :placeholder="fallbackTitle"
-                    @input="store.update('_seo_maestro_twitter_title', $event.target.value)"
+                    @input="store.update('_statute_seo_twitter_title', $event.target.value)"
                 />
             </Field>
-            <Field :label="__( 'Twitter description', 'seo-maestro' )">
+            <Field :label="__( 'Twitter description', 'statute-seo' )">
                 <textarea
                     class="input"
                     rows="2"
-                    :value="store.fields._seo_maestro_twitter_description"
+                    :value="store.fields._statute_seo_twitter_description"
                     :placeholder="fallbackDesc"
-                    @input="store.update('_seo_maestro_twitter_description', $event.target.value)"
+                    @input="store.update('_statute_seo_twitter_description', $event.target.value)"
                 />
             </Field>
-            <Field :label="__( 'Twitter image', 'seo-maestro' )">
+            <Field :label="__( 'Twitter image', 'statute-seo' )">
                 <input
                     class="input"
                     type="url"
-                    :value="store.fields._seo_maestro_twitter_image"
+                    :value="store.fields._statute_seo_twitter_image"
                     placeholder="https://…"
-                    @input="store.update('_seo_maestro_twitter_image', $event.target.value)"
+                    @input="store.update('_statute_seo_twitter_image', $event.target.value)"
                 />
             </Field>
         </section>
@@ -145,7 +145,7 @@ import Field from '@/js/components/ui/Field.vue'
 import Icon  from '@/js/components/ui/Icon.vue'
 
 const store   = useDrawerStore()
-const config  = window.seoMaestroDrawer || {}
+const config  = window.statuteSeoDrawer || {}
 
 const previewNetwork = ref('fb')
 
@@ -163,31 +163,31 @@ const siteDomain = computed(() => {
 })
 
 const fallbackTitle = computed(
-    () => store.fields._seo_maestro_title || store.objectLabel || '',
+    () => store.fields._statute_seo_title || store.objectLabel || '',
 )
-const fallbackDesc = computed(() => store.fields._seo_maestro_meta_description || '')
+const fallbackDesc = computed(() => store.fields._statute_seo_meta_description || '')
 
 const previewTitle = computed(() => {
     if (previewNetwork.value === 'tw') {
-        return store.fields._seo_maestro_twitter_title || fallbackTitle.value || __( '(no title)', 'seo-maestro' )
+        return store.fields._statute_seo_twitter_title || fallbackTitle.value || __( '(no title)', 'statute-seo' )
     }
-    return store.fields._seo_maestro_facebook_title || fallbackTitle.value || __( '(no title)', 'seo-maestro' )
+    return store.fields._statute_seo_facebook_title || fallbackTitle.value || __( '(no title)', 'statute-seo' )
 })
 
 const previewDesc = computed(() => {
     if (previewNetwork.value === 'tw') {
-        return store.fields._seo_maestro_twitter_description || fallbackDesc.value || __( '(no description)', 'seo-maestro' )
+        return store.fields._statute_seo_twitter_description || fallbackDesc.value || __( '(no description)', 'statute-seo' )
     }
-    return store.fields._seo_maestro_facebook_description || fallbackDesc.value || __( '(no description)', 'seo-maestro' )
+    return store.fields._statute_seo_facebook_description || fallbackDesc.value || __( '(no description)', 'statute-seo' )
 })
 
 const previewImage = computed(() => {
-    if (previewNetwork.value === 'tw') return store.fields._seo_maestro_twitter_image || ''
-    return store.fields._seo_maestro_facebook_image || ''
+    if (previewNetwork.value === 'tw') return store.fields._statute_seo_twitter_image || ''
+    return store.fields._statute_seo_facebook_image || ''
 })
 
 const previewHeading = computed(() => {
-    if (previewNetwork.value === 'tw') return __( 'When shared on X (Twitter)', 'seo-maestro' )
-    return __( 'When shared on Facebook & LinkedIn', 'seo-maestro' )
+    if (previewNetwork.value === 'tw') return __( 'When shared on X (Twitter)', 'statute-seo' )
+    return __( 'When shared on Facebook & LinkedIn', 'statute-seo' )
 })
 </script>

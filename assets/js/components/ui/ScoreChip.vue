@@ -8,14 +8,14 @@ const props = defineProps({
 })
 
 const SCORE_BANDS = [
-  { min: 90, label: __( 'Excellent', 'seo-maestro' ),  tone: 'var(--green)', soft: 'color-mix(in oklab, var(--green) 10%, transparent)' },
-  { min: 70, label: __( 'Good', 'seo-maestro' ),       tone: 'var(--green)', soft: 'color-mix(in oklab, var(--green) 8%, transparent)' },
-  { min: 50, label: __( 'Needs work', 'seo-maestro' ), tone: 'var(--gold)',  soft: 'color-mix(in oklab, var(--gold) 12%, transparent)' },
-  { min: 30, label: __( 'Poor', 'seo-maestro' ),       tone: '#d97a2b',      soft: 'color-mix(in oklab, #d97a2b 12%, transparent)' },
-  { min: 0,  label: __( 'Critical', 'seo-maestro' ),   tone: 'var(--red)',   soft: 'color-mix(in oklab, var(--red) 12%, transparent)' },
+  { min: 90, label: __( 'Excellent', 'statute-seo' ),  tone: 'var(--green)', soft: 'color-mix(in oklab, var(--green) 10%, transparent)' },
+  { min: 70, label: __( 'Good', 'statute-seo' ),       tone: 'var(--green)', soft: 'color-mix(in oklab, var(--green) 8%, transparent)' },
+  { min: 50, label: __( 'Needs work', 'statute-seo' ), tone: 'var(--gold)',  soft: 'color-mix(in oklab, var(--gold) 12%, transparent)' },
+  { min: 30, label: __( 'Poor', 'statute-seo' ),       tone: '#b56a14',      soft: 'color-mix(in oklab, #b56a14 12%, transparent)' },
+  { min: 0,  label: __( 'Critical', 'statute-seo' ),   tone: 'var(--red)',   soft: 'color-mix(in oklab, var(--red) 12%, transparent)' },
 ]
 
-const NO_DATA = { label: __( 'No data', 'seo-maestro' ), tone: 'var(--ink-3)', soft: 'var(--surface-2)' }
+const NO_DATA = { label: __( 'No data', 'statute-seo' ), tone: 'var(--ink-3)', soft: 'var(--surface-2)' }
 
 const dim = computed(() => (props.size === 'lg' ? 22 : props.size === 'md' ? 18 : 16))
 const stroke = computed(() => (props.size === 'lg' ? 3 : 2.5))
@@ -76,7 +76,7 @@ const chipStyle = computed(() => ({
 </template>
 
 <style>
-.seo-maestro-app-container .score-chip {
+.statute-seo-app-container .score-chip {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -89,16 +89,16 @@ const chipStyle = computed(() => ({
   white-space: nowrap;
   vertical-align: middle;
 }
-.seo-maestro-app-container .score-chip__ring {
+.statute-seo-app-container .score-chip__ring {
   display: inline-grid;
   place-items: center;
 }
-.seo-maestro-app-container .score-chip__num {
+.statute-seo-app-container .score-chip__num {
   font-size: 11px;
   font-weight: 700;
   letter-spacing: -0.02em;
 }
-.seo-maestro-app-container .score-chip__lbl {
+.statute-seo-app-container .score-chip__lbl {
   font-size: 11.5px;
   font-weight: 500;
   opacity: 0.92;

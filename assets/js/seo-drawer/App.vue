@@ -1,7 +1,7 @@
 <template>
     <div v-if="store.isOpen" class="drawer-root">
         <div class="drawer-scrim" @click="store.close()" />
-        <aside class="drawer" role="dialog" aria-modal="true" :aria-label="__( 'SEO settings', 'seo-maestro' )">
+        <aside class="drawer" role="dialog" aria-modal="true" :aria-label="__( 'SEO settings', 'statute-seo' )">
 
             <!-- Header -->
             <header class="drawer__head">
@@ -9,7 +9,7 @@
                     <button
                         class="drawer__close"
                         type="button"
-                        :aria-label="__( 'Close drawer', 'seo-maestro' )"
+                        :aria-label="__( 'Close drawer', 'statute-seo' )"
                         @click="store.close()"
                     >
                         <Icon name="x" :size="16" />
@@ -22,7 +22,7 @@
                         </div>
                         <h1 class="drawer__title">
                             <!-- translators: %s is the post/term/user title -->
-                            {{ __( 'Editing', 'seo-maestro' ) }} <em>{{ store.objectLabel }}</em>
+                            {{ __( 'Editing', 'statute-seo' ) }} <em>{{ store.objectLabel }}</em>
                         </h1>
                         <a
                             v-if="store.objectUrl"
@@ -38,7 +38,7 @@
                     <div v-if="isPost" class="drawer__head-score">
                         <Ring :value="headScore" :size="64" :stroke="6" label="" />
                         <div>
-                            <div class="eyebrow">{{ __( 'SEO score', 'seo-maestro' ) }}</div>
+                            <div class="eyebrow">{{ __( 'SEO score', 'statute-seo' ) }}</div>
                             <div class="drawer__head-score-meta">
                                 <DotPill :tone="scoreTone">{{ scoreLabel }}</DotPill>
                             </div>
@@ -68,7 +68,7 @@
             <div class="drawer__body">
                 <div v-if="store.loading" class="drawer__loading">
                     <Icon name="refresh" :size="16" />
-                    {{ __( 'Loading…', 'seo-maestro' ) }}
+                    {{ __( 'Loading…', 'statute-seo' ) }}
                 </div>
                 <template v-else>
                     <div v-if="store.error" class="drawer__error">{{ store.error }}</div>
@@ -85,16 +85,16 @@
                 <div class="drawer__foot-meta">
                     <DotPill v-if="store.dirty" tone="gold">
                         <Icon name="bolt" :size="10" />
-                        {{ __( 'Unsaved changes', 'seo-maestro' ) }}
+                        {{ __( 'Unsaved changes', 'statute-seo' ) }}
                     </DotPill>
                     <DotPill v-else tone="green">
                         <Icon name="check" :size="10" />
-                        {{ __( 'Saved', 'seo-maestro' ) }}
+                        {{ __( 'Saved', 'statute-seo' ) }}
                     </DotPill>
                 </div>
                 <div class="row">
                     <button class="btn" type="button" @click="store.close()">
-                        {{ __( 'Close', 'seo-maestro' ) }}
+                        {{ __( 'Close', 'statute-seo' ) }}
                     </button>
                     <button
                         :class="['btn', store.dirty ? 'btn--accent' : 'btn--ghost']"
@@ -104,7 +104,7 @@
                     >
                         <Icon v-if="store.saving" name="refresh" :size="12" />
                         <Icon v-else name="check" :size="12" />
-                        {{ store.saving ? __( 'Saving…', 'seo-maestro' ) : __( 'Save changes', 'seo-maestro' ) }}
+                        {{ store.saving ? __( 'Saving…', 'statute-seo' ) : __( 'Save changes', 'statute-seo' ) }}
                     </button>
                 </div>
             </footer>
@@ -133,11 +133,11 @@ const store = useDrawerStore()
 const activeTab = ref('general')
 
 const TABS = [
-    { id: 'general',  label: __( 'General',  'seo-maestro' ), icon: 'settings' },
-    { id: 'social',   label: __( 'Social',   'seo-maestro' ), icon: 'image' },
-    { id: 'advanced', label: __( 'Advanced', 'seo-maestro' ), icon: 'code' },
-    { id: 'schema',   label: __( 'Schema',   'seo-maestro' ), icon: 'code',  postOnly: true },
-    { id: 'ai',       label: __( 'AI',       'seo-maestro' ), icon: 'wand',  postOnly: true, badge: __( 'Pro', 'seo-maestro' ) },
+    { id: 'general',  label: __( 'General',  'statute-seo' ), icon: 'settings' },
+    { id: 'social',   label: __( 'Social',   'statute-seo' ), icon: 'image' },
+    { id: 'advanced', label: __( 'Advanced', 'statute-seo' ), icon: 'code' },
+    { id: 'schema',   label: __( 'Schema',   'statute-seo' ), icon: 'code',  postOnly: true },
+    { id: 'ai',       label: __( 'AI',       'statute-seo' ), icon: 'wand',  postOnly: true, badge: __( 'Pro', 'statute-seo' ) },
 ]
 
 const isPost = computed(() => store.activeObject?.type === OBJECT_TYPES.POST)
@@ -149,9 +149,9 @@ const objectKicker = computed(() => {
     const type = store.activeObject?.type || ''
     const id   = store.activeObject?.id   || ''
     const typeLabel = {
-        [OBJECT_TYPES.POST]: __( 'Post', 'seo-maestro' ),
-        [OBJECT_TYPES.TERM]: __( 'Term', 'seo-maestro' ),
-        [OBJECT_TYPES.USER]: __( 'User', 'seo-maestro' ),
+        [OBJECT_TYPES.POST]: __( 'Post', 'statute-seo' ),
+        [OBJECT_TYPES.TERM]: __( 'Term', 'statute-seo' ),
+        [OBJECT_TYPES.USER]: __( 'User', 'statute-seo' ),
     }[type] || ''
     /* translators: 1: object type label (Post/Term/User) 2: object ID number */
     return typeLabel ? `${typeLabel} · #${id}` : `#${id}`
@@ -171,9 +171,9 @@ const scoreTone = computed(() => {
 })
 
 const scoreLabel = computed(() => {
-    if (headScore.value >= 70) return __( 'Good', 'seo-maestro' )
-    if (headScore.value >= 40) return __( 'Needs work', 'seo-maestro' )
-    return __( 'Poor', 'seo-maestro' )
+    if (headScore.value >= 70) return __( 'Good', 'statute-seo' )
+    if (headScore.value >= 40) return __( 'Needs work', 'statute-seo' )
+    return __( 'Poor', 'statute-seo' )
 })
 
 // Toast on successful save.
@@ -182,7 +182,7 @@ watch(
     () => store.saving,
     (saving) => {
         if (wasSaving.value && !saving && !store.error) {
-            message.success(__( 'SEO data saved', 'seo-maestro' ))
+            message.success(__( 'SEO data saved', 'statute-seo' ))
         }
         wasSaving.value = saving
     },

@@ -1,8 +1,8 @@
 <?php
-namespace SeoMaestro\Frontend;
+namespace StatuteSeo\Frontend;
 
-use SeoMaestro\Settings;
-use SeoMaestro\Services\ModuleRegistry;
+use StatuteSeo\Settings;
+use StatuteSeo\Services\ModuleRegistry;
 use WP_Post;
 
 /**
@@ -43,7 +43,7 @@ class RichSnippet {
      * Register hooks.
      */
     public function register_hooks(): void {
-        add_filter( 'seo_maestro_schema_graph', array( $this, 'add_schema_graph' ) );
+        add_filter( 'statute_seo_schema_graph', array( $this, 'add_schema_graph' ) );
     }
 
     /**
@@ -62,20 +62,20 @@ class RichSnippet {
      */
     public static function get_schema_types(): array {
         return array(
-            'none'              => __( 'None', 'seo-maestro' ),
-            'Article'           => __( 'Article', 'seo-maestro' ),
-            'BlogPosting'       => __( 'BlogPosting', 'seo-maestro' ),
-            'NewsArticle'       => __( 'NewsArticle', 'seo-maestro' ),
-            'TechArticle'       => __( 'TechArticle', 'seo-maestro' ),
-            'Recipe'            => __( 'Recipe', 'seo-maestro' ),
-            'HowTo'             => __( 'HowTo', 'seo-maestro' ),
-            'FAQ'               => __( 'FAQ', 'seo-maestro' ),
-            'Course'            => __( 'Course', 'seo-maestro' ),
-            'Event'             => __( 'Event', 'seo-maestro' ),
-            'Review'            => __( 'Review', 'seo-maestro' ),
-            'Person'            => __( 'Person', 'seo-maestro' ),
-            'LocalBusiness'     => __( 'LocalBusiness', 'seo-maestro' ),
-            'SoftwareApplication' => __( 'SoftwareApplication', 'seo-maestro' ),
+            'none'                => __( 'None', 'statute-seo' ),
+            'Article'             => __( 'Article', 'statute-seo' ),
+            'BlogPosting'         => __( 'BlogPosting', 'statute-seo' ),
+            'NewsArticle'         => __( 'NewsArticle', 'statute-seo' ),
+            'TechArticle'         => __( 'TechArticle', 'statute-seo' ),
+            'Recipe'              => __( 'Recipe', 'statute-seo' ),
+            'HowTo'               => __( 'HowTo', 'statute-seo' ),
+            'FAQ'                 => __( 'FAQ', 'statute-seo' ),
+            'Course'              => __( 'Course', 'statute-seo' ),
+            'Event'               => __( 'Event', 'statute-seo' ),
+            'Review'              => __( 'Review', 'statute-seo' ),
+            'Person'              => __( 'Person', 'statute-seo' ),
+            'LocalBusiness'       => __( 'LocalBusiness', 'statute-seo' ),
+            'SoftwareApplication' => __( 'SoftwareApplication', 'statute-seo' ),
         );
     }
 
@@ -87,76 +87,246 @@ class RichSnippet {
      */
     public static function get_schema_type_fields( $type ): array {
         $fields = array(
-            'Recipe' => array(
-                'name'              => array( 'type' => 'text', 'required' => true, 'label' => __( 'Recipe Name', 'seo-maestro' ) ),
-                'description'       => array( 'type' => 'textarea', 'label' => __( 'Description', 'seo-maestro' ) ),
-                'prepTime'          => array( 'type' => 'duration', 'label' => __( 'Prep Time', 'seo-maestro' ) ),
-                'cookTime'          => array( 'type' => 'duration', 'label' => __( 'Cook Time', 'seo-maestro' ) ),
-                'totalTime'         => array( 'type' => 'duration', 'label' => __( 'Total Time', 'seo-maestro' ) ),
-                'recipeYield'       => array( 'type' => 'text', 'label' => __( 'Yield', 'seo-maestro' ) ),
-                'recipeCategory'    => array( 'type' => 'text', 'label' => __( 'Category', 'seo-maestro' ) ),
-                'recipeCuisine'     => array( 'type' => 'text', 'label' => __( 'Cuisine', 'seo-maestro' ) ),
-                'recipeIngredient'  => array( 'type' => 'repeater_text', 'label' => __( 'Ingredients', 'seo-maestro' ) ),
-                'recipeInstructions' => array( 'type' => 'repeater_step', 'label' => __( 'Instructions', 'seo-maestro' ) ),
-                'nutrition'         => array( 'type' => 'nutrition', 'label' => __( 'Nutrition', 'seo-maestro' ) ),
-                'image'             => array( 'type' => 'image', 'label' => __( 'Image', 'seo-maestro' ) ),
+            'Recipe'              => array(
+                'name'               => array(
+                    'type'     => 'text',
+                    'required' => true,
+                    'label'    => __( 'Recipe Name', 'statute-seo' ),
+                ),
+                'description'        => array(
+                    'type'  => 'textarea',
+                    'label' => __( 'Description', 'statute-seo' ),
+                ),
+                'prepTime'           => array(
+                    'type'  => 'duration',
+                    'label' => __( 'Prep Time', 'statute-seo' ),
+                ),
+                'cookTime'           => array(
+                    'type'  => 'duration',
+                    'label' => __( 'Cook Time', 'statute-seo' ),
+                ),
+                'totalTime'          => array(
+                    'type'  => 'duration',
+                    'label' => __( 'Total Time', 'statute-seo' ),
+                ),
+                'recipeYield'        => array(
+                    'type'  => 'text',
+                    'label' => __( 'Yield', 'statute-seo' ),
+                ),
+                'recipeCategory'     => array(
+                    'type'  => 'text',
+                    'label' => __( 'Category', 'statute-seo' ),
+                ),
+                'recipeCuisine'      => array(
+                    'type'  => 'text',
+                    'label' => __( 'Cuisine', 'statute-seo' ),
+                ),
+                'recipeIngredient'   => array(
+                    'type'  => 'repeater_text',
+                    'label' => __( 'Ingredients', 'statute-seo' ),
+                ),
+                'recipeInstructions' => array(
+                    'type'  => 'repeater_step',
+                    'label' => __( 'Instructions', 'statute-seo' ),
+                ),
+                'nutrition'          => array(
+                    'type'  => 'nutrition',
+                    'label' => __( 'Nutrition', 'statute-seo' ),
+                ),
+                'image'              => array(
+                    'type'  => 'image',
+                    'label' => __( 'Image', 'statute-seo' ),
+                ),
             ),
-            'HowTo' => array(
-                'name'          => array( 'type' => 'text', 'required' => true, 'label' => __( 'Name', 'seo-maestro' ) ),
-                'description'    => array( 'type' => 'textarea', 'label' => __( 'Description', 'seo-maestro' ) ),
-                'estimatedCost'  => array( 'type' => 'text', 'label' => __( 'Estimated Cost', 'seo-maestro' ) ),
-                'totalTime'      => array( 'type' => 'duration', 'label' => __( 'Total Time', 'seo-maestro' ) ),
-                'supply'         => array( 'type' => 'repeater_text', 'label' => __( 'Supplies', 'seo-maestro' ) ),
-                'tool'           => array( 'type' => 'repeater_text', 'label' => __( 'Tools', 'seo-maestro' ) ),
-                'step'           => array( 'type' => 'repeater_step', 'label' => __( 'Steps', 'seo-maestro' ) ),
-                'image'          => array( 'type' => 'image', 'label' => __( 'Image', 'seo-maestro' ) ),
+            'HowTo'               => array(
+                'name'          => array(
+                    'type'     => 'text',
+                    'required' => true,
+                    'label'    => __( 'Name', 'statute-seo' ),
+                ),
+                'description'   => array(
+                    'type'  => 'textarea',
+                    'label' => __( 'Description', 'statute-seo' ),
+                ),
+                'estimatedCost' => array(
+                    'type'  => 'text',
+                    'label' => __( 'Estimated Cost', 'statute-seo' ),
+                ),
+                'totalTime'     => array(
+                    'type'  => 'duration',
+                    'label' => __( 'Total Time', 'statute-seo' ),
+                ),
+                'supply'        => array(
+                    'type'  => 'repeater_text',
+                    'label' => __( 'Supplies', 'statute-seo' ),
+                ),
+                'tool'          => array(
+                    'type'  => 'repeater_text',
+                    'label' => __( 'Tools', 'statute-seo' ),
+                ),
+                'step'          => array(
+                    'type'  => 'repeater_step',
+                    'label' => __( 'Steps', 'statute-seo' ),
+                ),
+                'image'         => array(
+                    'type'  => 'image',
+                    'label' => __( 'Image', 'statute-seo' ),
+                ),
             ),
-            'FAQ' => array(
-                'mainEntity' => array( 'type' => 'repeater_faq', 'label' => __( 'Questions', 'seo-maestro' ) ),
+            'FAQ'                 => array(
+                'mainEntity' => array(
+                    'type'  => 'repeater_faq',
+                    'label' => __( 'Questions', 'statute-seo' ),
+                ),
             ),
-            'Course' => array(
-                'name'             => array( 'type' => 'text', 'required' => true, 'label' => __( 'Course Name', 'seo-maestro' ) ),
-                'description'      => array( 'type' => 'textarea', 'label' => __( 'Description', 'seo-maestro' ) ),
-                'provider'         => array( 'type' => 'text', 'label' => __( 'Provider', 'seo-maestro' ) ),
-                'educationalLevel' => array( 'type' => 'select', 'label' => __( 'Level', 'seo-maestro' ), 'options' => array( 'Beginner', 'Intermediate', 'Advanced' ) ),
-                'timeRequired'     => array( 'type' => 'duration', 'label' => __( 'Time Required', 'seo-maestro' ) ),
-                'image'            => array( 'type' => 'image', 'label' => __( 'Image', 'seo-maestro' ) ),
+            'Course'              => array(
+                'name'             => array(
+                    'type'     => 'text',
+                    'required' => true,
+                    'label'    => __( 'Course Name', 'statute-seo' ),
+                ),
+                'description'      => array(
+                    'type'  => 'textarea',
+                    'label' => __( 'Description', 'statute-seo' ),
+                ),
+                'provider'         => array(
+                    'type'  => 'text',
+                    'label' => __( 'Provider', 'statute-seo' ),
+                ),
+                'educationalLevel' => array(
+                    'type'    => 'select',
+                    'label'   => __( 'Level', 'statute-seo' ),
+                    'options' => array( 'Beginner', 'Intermediate', 'Advanced' ),
+                ),
+                'timeRequired'     => array(
+                    'type'  => 'duration',
+                    'label' => __( 'Time Required', 'statute-seo' ),
+                ),
+                'image'            => array(
+                    'type'  => 'image',
+                    'label' => __( 'Image', 'statute-seo' ),
+                ),
             ),
-            'Event' => array(
-                'name'        => array( 'type' => 'text', 'required' => true, 'label' => __( 'Event Name', 'seo-maestro' ) ),
-                'description' => array( 'type' => 'textarea', 'label' => __( 'Description', 'seo-maestro' ) ),
-                'startDate'   => array( 'type' => 'datetime', 'label' => __( 'Start Date', 'seo-maestro' ) ),
-                'endDate'     => array( 'type' => 'datetime', 'label' => __( 'End Date', 'seo-maestro' ) ),
-                'location'    => array( 'type' => 'text', 'label' => __( 'Location', 'seo-maestro' ) ),
-                'organizer'   => array( 'type' => 'text', 'label' => __( 'Organizer', 'seo-maestro' ) ),
-                'offers'      => array( 'type' => 'offer', 'label' => __( 'Offers', 'seo-maestro' ) ),
-                'image'       => array( 'type' => 'image', 'label' => __( 'Image', 'seo-maestro' ) ),
+            'Event'               => array(
+                'name'        => array(
+                    'type'     => 'text',
+                    'required' => true,
+                    'label'    => __( 'Event Name', 'statute-seo' ),
+                ),
+                'description' => array(
+                    'type'  => 'textarea',
+                    'label' => __( 'Description', 'statute-seo' ),
+                ),
+                'startDate'   => array(
+                    'type'  => 'datetime',
+                    'label' => __( 'Start Date', 'statute-seo' ),
+                ),
+                'endDate'     => array(
+                    'type'  => 'datetime',
+                    'label' => __( 'End Date', 'statute-seo' ),
+                ),
+                'location'    => array(
+                    'type'  => 'text',
+                    'label' => __( 'Location', 'statute-seo' ),
+                ),
+                'organizer'   => array(
+                    'type'  => 'text',
+                    'label' => __( 'Organizer', 'statute-seo' ),
+                ),
+                'offers'      => array(
+                    'type'  => 'offer',
+                    'label' => __( 'Offers', 'statute-seo' ),
+                ),
+                'image'       => array(
+                    'type'  => 'image',
+                    'label' => __( 'Image', 'statute-seo' ),
+                ),
             ),
-            'Review' => array(
-                'itemReviewed'  => array( 'type' => 'text', 'required' => true, 'label' => __( 'Item Reviewed', 'seo-maestro' ) ),
-                'reviewRating'  => array( 'type' => 'number', 'label' => __( 'Rating', 'seo-maestro' ), 'min' => 1, 'max' => 5 ),
-                'author'        => array( 'type' => 'text', 'label' => __( 'Author', 'seo-maestro' ) ),
-                'reviewBody'    => array( 'type' => 'textarea', 'label' => __( 'Review Body', 'seo-maestro' ) ),
-                'datePublished' => array( 'type' => 'date', 'label' => __( 'Date Published', 'seo-maestro' ) ),
+            'Review'              => array(
+                'itemReviewed'  => array(
+                    'type'     => 'text',
+                    'required' => true,
+                    'label'    => __( 'Item Reviewed', 'statute-seo' ),
+                ),
+                'reviewRating'  => array(
+                    'type'  => 'number',
+                    'label' => __( 'Rating', 'statute-seo' ),
+                    'min'   => 1,
+                    'max'   => 5,
+                ),
+                'author'        => array(
+                    'type'  => 'text',
+                    'label' => __( 'Author', 'statute-seo' ),
+                ),
+                'reviewBody'    => array(
+                    'type'  => 'textarea',
+                    'label' => __( 'Review Body', 'statute-seo' ),
+                ),
+                'datePublished' => array(
+                    'type'  => 'date',
+                    'label' => __( 'Date Published', 'statute-seo' ),
+                ),
             ),
-            'Person' => array(
-                'name'    => array( 'type' => 'text', 'required' => true, 'label' => __( 'Name', 'seo-maestro' ) ),
-                'jobTitle' => array( 'type' => 'text', 'label' => __( 'Job Title', 'seo-maestro' ) ),
-                'url'     => array( 'type' => 'url', 'label' => __( 'URL', 'seo-maestro' ) ),
-                'image'   => array( 'type' => 'image', 'label' => __( 'Image', 'seo-maestro' ) ),
+            'Person'              => array(
+                'name'     => array(
+                    'type'     => 'text',
+                    'required' => true,
+                    'label'    => __( 'Name', 'statute-seo' ),
+                ),
+                'jobTitle' => array(
+                    'type'  => 'text',
+                    'label' => __( 'Job Title', 'statute-seo' ),
+                ),
+                'url'      => array(
+                    'type'  => 'url',
+                    'label' => __( 'URL', 'statute-seo' ),
+                ),
+                'image'    => array(
+                    'type'  => 'image',
+                    'label' => __( 'Image', 'statute-seo' ),
+                ),
             ),
-            'LocalBusiness' => array(
-                'name'      => array( 'type' => 'text', 'required' => true, 'label' => __( 'Business Name', 'seo-maestro' ) ),
-                'address'   => array( 'type' => 'text', 'label' => __( 'Address', 'seo-maestro' ) ),
-                'telephone' => array( 'type' => 'text', 'label' => __( 'Telephone', 'seo-maestro' ) ),
-                'url'       => array( 'type' => 'url', 'label' => __( 'URL', 'seo-maestro' ) ),
-                'image'     => array( 'type' => 'image', 'label' => __( 'Image', 'seo-maestro' ) ),
+            'LocalBusiness'       => array(
+                'name'      => array(
+                    'type'     => 'text',
+                    'required' => true,
+                    'label'    => __( 'Business Name', 'statute-seo' ),
+                ),
+                'address'   => array(
+                    'type'  => 'text',
+                    'label' => __( 'Address', 'statute-seo' ),
+                ),
+                'telephone' => array(
+                    'type'  => 'text',
+                    'label' => __( 'Telephone', 'statute-seo' ),
+                ),
+                'url'       => array(
+                    'type'  => 'url',
+                    'label' => __( 'URL', 'statute-seo' ),
+                ),
+                'image'     => array(
+                    'type'  => 'image',
+                    'label' => __( 'Image', 'statute-seo' ),
+                ),
             ),
             'SoftwareApplication' => array(
-                'name'                => array( 'type' => 'text', 'required' => true, 'label' => __( 'Name', 'seo-maestro' ) ),
-                'applicationCategory'  => array( 'type' => 'text', 'label' => __( 'Category', 'seo-maestro' ) ),
-                'operatingSystem'      => array( 'type' => 'text', 'label' => __( 'Operating System', 'seo-maestro' ) ),
-                'offers'               => array( 'type' => 'offer', 'label' => __( 'Offers', 'seo-maestro' ) ),
+                'name'                => array(
+                    'type'     => 'text',
+                    'required' => true,
+                    'label'    => __( 'Name', 'statute-seo' ),
+                ),
+                'applicationCategory' => array(
+                    'type'  => 'text',
+                    'label' => __( 'Category', 'statute-seo' ),
+                ),
+                'operatingSystem'     => array(
+                    'type'  => 'text',
+                    'label' => __( 'Operating System', 'statute-seo' ),
+                ),
+                'offers'              => array(
+                    'type'  => 'offer',
+                    'label' => __( 'Offers', 'statute-seo' ),
+                ),
             ),
         );
 
@@ -170,7 +340,7 @@ class RichSnippet {
      * @return string
      */
     public static function get_schema_type( $post_id ): string {
-        $type = get_post_meta( $post_id, '_seo_maestro_schema_type', true );
+        $type = get_post_meta( $post_id, '_statute_seo_schema_type', true );
         if ( is_string( $type ) && '' !== $type ) {
             return $type;
         }
@@ -238,7 +408,7 @@ class RichSnippet {
     /**
      * Build a schema array for the given type.
      *
-     @param string   $type Schema type.
+    @param string  $type Schema type.
      * @param WP_Post $post Post object.
      * @return array
      */
@@ -270,7 +440,7 @@ class RichSnippet {
      * @return array
      */
     public static function get_schema_data( $post_id ): array {
-        $raw = get_post_meta( $post_id, '_seo_maestro_schema_data', true );
+        $raw = get_post_meta( $post_id, '_statute_seo_schema_data', true );
         if ( is_string( $raw ) && '' !== $raw ) {
             $decoded = json_decode( $raw, true );
             if ( is_array( $decoded ) ) {
@@ -288,9 +458,9 @@ class RichSnippet {
      * @return array Array of missing field names.
      */
     public static function validate_schema_data( $type, $data, $post_id = 0 ): array {
-        $fields     = self::get_schema_type_fields( $type );
-        $missing    = array();
-        $image_id   = 0;
+        $fields   = self::get_schema_type_fields( $type );
+        $missing  = array();
+        $image_id = 0;
 
         foreach ( $fields as $field => $def ) {
             if ( empty( $def['required'] ) ) {
@@ -323,15 +493,15 @@ class RichSnippet {
      */
     private function build_recipe_schema( array $data, WP_Post $post ): array {
         $schema = array(
-            '@type'           => 'Recipe',
-            'name'            => $this->get_field( $data, 'name', $post->post_title ),
-            'description'     => $this->get_field( $data, 'description', '' ),
-            'prepTime'        => $this->get_duration( $data, 'prepTime' ),
-            'cookTime'        => $this->get_duration( $data, 'cookTime' ),
-            'totalTime'       => $this->get_duration( $data, 'totalTime' ),
-            'recipeYield'     => $this->get_field( $data, 'recipeYield', '' ),
-            'recipeCategory'  => $this->get_field( $data, 'recipeCategory', '' ),
-            'recipeCuisine'   => $this->get_field( $data, 'recipeCuisine', '' ),
+            '@type'          => 'Recipe',
+            'name'           => $this->get_field( $data, 'name', $post->post_title ),
+            'description'    => $this->get_field( $data, 'description', '' ),
+            'prepTime'       => $this->get_duration( $data, 'prepTime' ),
+            'cookTime'       => $this->get_duration( $data, 'cookTime' ),
+            'totalTime'      => $this->get_duration( $data, 'totalTime' ),
+            'recipeYield'    => $this->get_field( $data, 'recipeYield', '' ),
+            'recipeCategory' => $this->get_field( $data, 'recipeCategory', '' ),
+            'recipeCuisine'  => $this->get_field( $data, 'recipeCuisine', '' ),
         );
 
         $ingredients = $this->get_repeater( $data, 'recipeIngredient' );
@@ -362,11 +532,11 @@ class RichSnippet {
      */
     private function build_howto_schema( array $data, WP_Post $post ): array {
         $schema = array(
-            '@type'          => 'HowTo',
-            'name'           => $this->get_field( $data, 'name', $post->post_title ),
-            'description'    => $this->get_field( $data, 'description', '' ),
-            'estimatedCost'  => $this->get_field( $data, 'estimatedCost', '' ),
-            'totalTime'      => $this->get_duration( $data, 'totalTime' ),
+            '@type'         => 'HowTo',
+            'name'          => $this->get_field( $data, 'name', $post->post_title ),
+            'description'   => $this->get_field( $data, 'description', '' ),
+            'estimatedCost' => $this->get_field( $data, 'estimatedCost', '' ),
+            'totalTime'     => $this->get_duration( $data, 'totalTime' ),
         );
 
         $supplies = $this->get_repeater( $data, 'supply' );
@@ -436,10 +606,10 @@ class RichSnippet {
             '@type'       => 'Event',
             'name'        => $this->get_field( $data, 'name', $post->post_title ),
             'description' => $this->get_field( $data, 'description', '' ),
-            'startDate'  => $this->get_datetime( $data, 'startDate' ),
-            'endDate'    => $this->get_datetime( $data, 'endDate' ),
-            'location'   => $this->get_field( $data, 'location', '' ),
-            'organizer'  => $this->get_field( $data, 'organizer', '' ),
+            'startDate'   => $this->get_datetime( $data, 'startDate' ),
+            'endDate'     => $this->get_datetime( $data, 'endDate' ),
+            'location'    => $this->get_field( $data, 'location', '' ),
+            'organizer'   => $this->get_field( $data, 'organizer', '' ),
         );
 
         $offers = $this->get_offer( $data, 'offers' );
@@ -477,7 +647,7 @@ class RichSnippet {
     private function build_person_schema( array $data, WP_Post $post ): array {
         $schema = array(
             '@type'    => 'Person',
-            'name'    => $this->get_field( $data, 'name', $post->post_title ),
+            'name'     => $this->get_field( $data, 'name', $post->post_title ),
             'jobTitle' => $this->get_field( $data, 'jobTitle', '' ),
         );
 
@@ -499,9 +669,9 @@ class RichSnippet {
      */
     private function build_local_business_schema( array $data, WP_Post $post ): array {
         $schema = array(
-            '@type'    => 'LocalBusiness',
-            'name'    => $this->get_field( $data, 'name', $post->post_title ),
-            'address' => $this->get_field( $data, 'address', '' ),
+            '@type'     => 'LocalBusiness',
+            'name'      => $this->get_field( $data, 'name', $post->post_title ),
+            'address'   => $this->get_field( $data, 'address', '' ),
             'telephone' => $this->get_field( $data, 'telephone', '' ),
         );
 
@@ -525,8 +695,8 @@ class RichSnippet {
         $schema = array(
             '@type'               => 'SoftwareApplication',
             'name'                => $this->get_field( $data, 'name', $post->post_title ),
-            'applicationCategory'  => $this->get_field( $data, 'applicationCategory', '' ),
-            'operatingSystem'      => $this->get_field( $data, 'operatingSystem', '' ),
+            'applicationCategory' => $this->get_field( $data, 'applicationCategory', '' ),
+            'operatingSystem'     => $this->get_field( $data, 'operatingSystem', '' ),
         );
 
         $offers = $this->get_offer( $data, 'offers' );
@@ -601,7 +771,7 @@ class RichSnippet {
      * Get a rating value clamped to min/max.
      */
     private function get_rating( array $data, $key ) {
-        $value = floatval( $this->get_field( $data, $key, 0 ) );
+        $value  = floatval( $this->get_field( $data, $key, 0 ) );
         $fields = self::get_schema_type_fields( 'Review' );
         $def    = isset( $fields[ $key ] ) ? $fields[ $key ] : array();
         $min    = isset( $def['min'] ) ? floatval( $def['min'] ) : 1;
@@ -642,7 +812,7 @@ class RichSnippet {
             }
             if ( ! empty( $item['image'] ) ) {
                 $image_id = intval( $item['image'] );
-                $url = $image_id ? wp_get_attachment_url( $image_id ) : '';
+                $url      = $image_id ? wp_get_attachment_url( $image_id ) : '';
                 if ( $url ) {
                     $step['image'] = $url;
                 }
@@ -671,8 +841,8 @@ class RichSnippet {
                 continue;
             }
             $items[] = array(
-                '@type'           => 'Question',
-                'name'            => $question,
+                '@type'          => 'Question',
+                'name'           => $question,
                 'acceptedAnswer' => array(
                     '@type' => 'Answer',
                     'text'  => $answer,
@@ -693,7 +863,7 @@ class RichSnippet {
         $nutrition = array(
             '@type' => 'NutritionInformation',
         );
-        $fields = array( 'calories', 'fatContent', 'saturatedFatContent', 'carbohydrateContent', 'fiberContent', 'proteinContent', 'sodiumContent', 'sugarContent', 'cholesterolContent', 'transFatContent' );
+        $fields    = array( 'calories', 'fatContent', 'saturatedFatContent', 'carbohydrateContent', 'fiberContent', 'proteinContent', 'sodiumContent', 'sugarContent', 'cholesterolContent', 'transFatContent' );
         foreach ( $fields as $field ) {
             if ( isset( $value[ $field ] ) && '' !== $value[ $field ] ) {
                 $nutrition[ $field ] = sanitize_text_field( $value[ $field ] );
@@ -712,9 +882,9 @@ class RichSnippet {
         }
         $offer = array(
             '@type'         => 'Offer',
-            'price'        => sanitize_text_field( isset( $value['price'] ) ? $value['price'] : '' ),
+            'price'         => sanitize_text_field( isset( $value['price'] ) ? $value['price'] : '' ),
             'priceCurrency' => sanitize_text_field( isset( $value['currency'] ) ? $value['currency'] : 'USD' ),
-            'availability' => sanitize_text_field( isset( $value['availability'] ) ? $value['availability'] : 'https://schema.org/InStock' ),
+            'availability'  => sanitize_text_field( isset( $value['availability'] ) ? $value['availability'] : 'https://schema.org/InStock' ),
         );
         return $offer;
     }

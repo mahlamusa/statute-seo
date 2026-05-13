@@ -1,5 +1,5 @@
 <template>
-  <AppTopbar v-if="standalone" :breadcrumb-current="__( 'Site Auditor', 'seo-maestro' )" />
+  <AppTopbar v-if="standalone" :breadcrumb-current="__( 'Site Auditor', 'statute-seo' )" />
 
   <div :class="standalone ? 'page fade-in' : 'fade-in'">
 
@@ -10,11 +10,11 @@
             <Icon name="warn" :size="16" />
           </div>
           <div>
-            <div class="issue__title">{{ __( 'Failed to load — Retry', 'seo-maestro' ) }}</div>
-            <div class="issue__desc">{{ __( 'Something went wrong while fetching audit data.', 'seo-maestro' ) }}</div>
+            <div class="issue__title">{{ __( 'Failed to load — Retry', 'statute-seo' ) }}</div>
+            <div class="issue__desc">{{ __( 'Something went wrong while fetching audit data.', 'statute-seo' ) }}</div>
           </div>
           <button class="btn btn--ghost btn--sm" @click="retryLoad">
-            <Icon name="refresh" :size="13" /> {{ __( 'Retry', 'seo-maestro' ) }}
+            <Icon name="refresh" :size="13" /> {{ __( 'Retry', 'statute-seo' ) }}
           </button>
         </div>
       </div>
@@ -22,14 +22,14 @@
       <!-- No-audit-ever empty state -->
       <template v-else-if="isFirstRun">
         <div class="card card--lg" style="text-align: center; padding: 56px 36px;">
-          <div class="eyebrow" style="margin-bottom: 12px;">{{ __( 'Site Auditor', 'seo-maestro' ) }}</div>
-          <h1 class="h1" style="margin-bottom: 12px;">{{ __( 'No audit yet', 'seo-maestro' ) }}</h1>
+          <div class="eyebrow" style="margin-bottom: 12px;">{{ __( 'Site Auditor', 'statute-seo' ) }}</div>
+          <h1 class="h1" style="margin-bottom: 12px;">{{ __( 'No audit yet', 'statute-seo' ) }}</h1>
           <p class="dim" style="max-width: 460px; margin: 0 auto 28px; font-size: 14.5px; line-height: 1.6;">
-            {{ __( 'Run a site-wide SEO audit to analyse all published content and discover issues affecting your search rankings.', 'seo-maestro' ) }}
+            {{ __( 'Run a site-wide SEO audit to analyse all published content and discover issues affecting your search rankings.', 'statute-seo' ) }}
           </p>
           <button class="btn btn--accent" :disabled="starting" @click="runAudit">
             <Icon name="play" :size="12" />
-            {{ starting ? __( 'Starting…', 'seo-maestro' ) : __( 'Run first audit', 'seo-maestro' ) }}
+            {{ starting ? __( 'Starting…', 'statute-seo' ) : __( 'Run first audit', 'statute-seo' ) }}
           </button>
         </div>
       </template>
@@ -41,10 +41,10 @@
         <div class="row" style="justify-content: space-between; margin-bottom: 8px; align-items: flex-start;">
           <div>
             <div class="kicker">
-              <Icon name="audit" :size="14" /> {{ __( 'Site Auditor', 'seo-maestro' ) }}
+              <Icon name="audit" :size="14" /> {{ __( 'Site Auditor', 'statute-seo' ) }}
             </div>
             <h1 class="h-display" style="font-size: 44px;">
-              {{ __( 'Full site', 'seo-maestro' ) }} <em>{{ __( 'audit.', 'seo-maestro' ) }}</em>
+              {{ __( 'Full site', 'statute-seo' ) }} <em>{{ __( 'audit.', 'statute-seo' ) }}</em>
             </h1>
           </div>
           <div class="row" style="gap: 8px; margin-top: 6px;">
@@ -54,7 +54,7 @@
               :disabled="cancelling"
               @click="confirmCancel"
             >
-              {{ cancelling ? __( 'Cancelling…', 'seo-maestro' ) : __( 'Cancel', 'seo-maestro' ) }}
+              {{ cancelling ? __( 'Cancelling…', 'statute-seo' ) : __( 'Cancel', 'statute-seo' ) }}
             </button>
             <button
               class="btn btn--accent"
@@ -62,7 +62,7 @@
               @click="runAudit"
             >
               <Icon name="refresh" :size="12" />
-              {{ __( 'Run new audit', 'seo-maestro' ) }}
+              {{ __( 'Run new audit', 'statute-seo' ) }}
             </button>
           </div>
         </div>
@@ -84,7 +84,7 @@
                 {{
                   sprintf(
                     /* translators: 1: completed pages, 2: total pages */
-                    __( 'Audit in progress — %1$d/%2$d', 'seo-maestro' ),
+                    __( 'Audit in progress — %1$d/%2$d', 'statute-seo' ),
                     status.completed,
                     status.total,
                   )
@@ -98,14 +98,14 @@
               :disabled="cancelling"
               @click="confirmCancel"
             >
-              {{ __( 'Cancel', 'seo-maestro' ) }}
+              {{ __( 'Cancel', 'statute-seo' ) }}
             </button>
           </div>
           <div v-if="status.current" class="dim" style="font-size: 12.5px; margin-top: 4px;">
             {{
               sprintf(
                 /* translators: %s: page title currently being audited */
-                __( 'Currently auditing: %s', 'seo-maestro' ),
+                __( 'Currently auditing: %s', 'statute-seo' ),
                 status.current,
               )
             }}
@@ -117,9 +117,9 @@
 
           <!-- Card 1: Site health ring -->
           <div class="card" style="display: grid; grid-template-columns: auto 1fr; gap: 18px; align-items: center;">
-            <Ring :value="healthScore" :size="108" :stroke="9" :label="__( 'Health', 'seo-maestro' )" />
+            <Ring :value="healthScore" :size="108" :stroke="9" :label="__( 'Health', 'statute-seo' )" />
             <div>
-              <div class="eyebrow">{{ __( 'Site health', 'seo-maestro' ) }}</div>
+              <div class="eyebrow">{{ __( 'Site health', 'statute-seo' ) }}</div>
               <div class="mono" style="font-size: 28px; font-weight: 600; letter-spacing: -0.02em;">
                 {{ healthScore }}<span class="dim" style="font-size: 16px; font-weight: 400;"> / 100</span>
               </div>
@@ -129,20 +129,20 @@
 
           <!-- Card 2: Pages audited + spark (real history when available) -->
           <div class="card">
-            <div class="eyebrow">{{ __( 'Pages audited', 'seo-maestro' ) }}</div>
+            <div class="eyebrow">{{ __( 'Pages audited', 'statute-seo' ) }}</div>
             <div class="mono" style="font-size: 28px; font-weight: 600; letter-spacing: -0.02em; margin: 6px 0 14px;">
               {{ status.completed || 0 }}
             </div>
             <Spark v-if="hasTrend" :data="sparkData" :w="220" :h="40" tone="var(--accent)" />
             <div v-else class="dim" style="font-size: 12px;">
-              {{ __( 'Trend will appear after a few days of audits.', 'seo-maestro' ) }}
+              {{ __( 'Trend will appear after a few days of audits.', 'statute-seo' ) }}
             </div>
           </div>
 
           <!-- Card 3: Last run + state pill -->
           <div class="card">
-            <div class="eyebrow">{{ __( 'Last run', 'seo-maestro' ) }}</div>
-            <div class="h3" style="margin: 6px 0 10px;">{{ relativeTime(status.started_at) || __( 'Never', 'seo-maestro' ) }}</div>
+            <div class="eyebrow">{{ __( 'Last run', 'statute-seo' ) }}</div>
+            <div class="h3" style="margin: 6px 0 10px;">{{ relativeTime(status.started_at) || __( 'Never', 'statute-seo' ) }}</div>
             <Pill :tone="statePillTone">{{ statePillLabel }}</Pill>
           </div>
 
@@ -156,7 +156,7 @@
             <!-- Critical -->
             <div style="margin-bottom: 28px;">
               <div class="row" style="justify-content: space-between; margin-bottom: 12px;">
-                <h2 class="h2">{{ __( 'Critical', 'seo-maestro' ) }}</h2>
+                <h2 class="h2">{{ __( 'Critical', 'statute-seo' ) }}</h2>
                 <Pill :tone="findings.critical.length ? 'red' : 'green'">
                   {{ findings.critical.length }}
                 </Pill>
@@ -174,7 +174,7 @@
                         {{
                           sprintf(
                             /* translators: %d: number of pages affected */
-                            _n( 'Affects %d page', 'Affects %d pages', issue.posts.length, 'seo-maestro' ),
+                            _n( 'Affects %d page', 'Affects %d pages', issue.posts.length, 'statute-seo' ),
                             issue.posts.length,
                           )
                         }}
@@ -210,10 +210,10 @@
                     >
                       {{
                         showAllSet.has('critical:' + idx)
-                          ? __( 'Show less', 'seo-maestro' )
+                          ? __( 'Show less', 'statute-seo' )
                           : sprintf(
                               /* translators: %d: total number of affected pages */
-                              __( 'Show all (%d)', 'seo-maestro' ),
+                              __( 'Show all (%d)', 'statute-seo' ),
                               issue.posts.length,
                             )
                       }}
@@ -222,14 +222,14 @@
                 </div>
               </div>
               <div v-else style="padding: 10px 0;">
-                <Pill tone="green">{{ __( '0 critical issues', 'seo-maestro' ) }}</Pill>
+                <Pill tone="green">{{ __( '0 critical issues', 'statute-seo' ) }}</Pill>
               </div>
             </div>
 
             <!-- Warnings -->
             <div style="margin-bottom: 28px;">
               <div class="row" style="justify-content: space-between; margin-bottom: 12px;">
-                <h2 class="h2">{{ __( 'Warnings', 'seo-maestro' ) }}</h2>
+                <h2 class="h2">{{ __( 'Warnings', 'statute-seo' ) }}</h2>
                 <Pill :tone="findings.warning.length ? 'gold' : 'green'">
                   {{ findings.warning.length }}
                 </Pill>
@@ -247,7 +247,7 @@
                         {{
                           sprintf(
                             /* translators: %d: number of pages affected */
-                            _n( 'Affects %d page', 'Affects %d pages', issue.posts.length, 'seo-maestro' ),
+                            _n( 'Affects %d page', 'Affects %d pages', issue.posts.length, 'statute-seo' ),
                             issue.posts.length,
                           )
                         }}
@@ -283,10 +283,10 @@
                     >
                       {{
                         showAllSet.has('warning:' + idx)
-                          ? __( 'Show less', 'seo-maestro' )
+                          ? __( 'Show less', 'statute-seo' )
                           : sprintf(
                               /* translators: %d: total number of affected pages */
-                              __( 'Show all (%d)', 'seo-maestro' ),
+                              __( 'Show all (%d)', 'statute-seo' ),
                               issue.posts.length,
                             )
                       }}
@@ -295,14 +295,14 @@
                 </div>
               </div>
               <div v-else style="padding: 10px 0;">
-                <Pill tone="green">{{ __( '0 warnings', 'seo-maestro' ) }}</Pill>
+                <Pill tone="green">{{ __( '0 warnings', 'statute-seo' ) }}</Pill>
               </div>
             </div>
 
             <!-- Info -->
             <div style="margin-bottom: 28px;">
               <div class="row" style="justify-content: space-between; margin-bottom: 12px;">
-                <h2 class="h2">{{ __( 'Info', 'seo-maestro' ) }}</h2>
+                <h2 class="h2">{{ __( 'Info', 'statute-seo' ) }}</h2>
                 <Pill :tone="findings.info.length ? 'blue' : 'green'">
                   {{ findings.info.length }}
                 </Pill>
@@ -320,7 +320,7 @@
                         {{
                           sprintf(
                             /* translators: %d: number of pages affected */
-                            _n( 'Affects %d page', 'Affects %d pages', issue.posts.length, 'seo-maestro' ),
+                            _n( 'Affects %d page', 'Affects %d pages', issue.posts.length, 'statute-seo' ),
                             issue.posts.length,
                           )
                         }}
@@ -356,10 +356,10 @@
                     >
                       {{
                         showAllSet.has('info:' + idx)
-                          ? __( 'Show less', 'seo-maestro' )
+                          ? __( 'Show less', 'statute-seo' )
                           : sprintf(
                               /* translators: %d: total number of affected pages */
-                              __( 'Show all (%d)', 'seo-maestro' ),
+                              __( 'Show all (%d)', 'statute-seo' ),
                               issue.posts.length,
                             )
                       }}
@@ -368,7 +368,7 @@
                 </div>
               </div>
               <div v-else style="padding: 10px 0;">
-                <Pill tone="green">{{ __( '0 info items', 'seo-maestro' ) }}</Pill>
+                <Pill tone="green">{{ __( '0 info items', 'statute-seo' ) }}</Pill>
               </div>
             </div>
 
@@ -377,10 +377,10 @@
           <!-- All-clear state -->
           <div v-else class="card" style="text-align: center; padding: 36px;">
             <div style="margin-bottom: 12px; display: inline-flex;">
-              <Pill tone="green">{{ __( 'All clear', 'seo-maestro' ) }}</Pill>
+              <Pill tone="green">{{ __( 'All clear', 'statute-seo' ) }}</Pill>
             </div>
-            <div class="h3" style="margin: 12px 0 6px;">{{ __( 'No issues found', 'seo-maestro' ) }}</div>
-            <div class="dim" style="font-size: 13px;">{{ __( 'Your site SEO looks great!', 'seo-maestro' ) }}</div>
+            <div class="h3" style="margin: 12px 0 6px;">{{ __( 'No issues found', 'statute-seo' ) }}</div>
+            <div class="dim" style="font-size: 13px;">{{ __( 'Your site SEO looks great!', 'statute-seo' ) }}</div>
           </div>
 
         </template>
@@ -492,7 +492,7 @@ const lastAuditSummary = computed(() => {
 
   const lastAuditLine = sprintf(
     /* translators: %s: relative time, e.g. "2 hours ago" */
-    __( 'Last audit completed %s.', 'seo-maestro' ),
+    __( 'Last audit completed %s.', 'statute-seo' ),
     when,
   )
 
@@ -500,27 +500,27 @@ const lastAuditSummary = computed(() => {
 
   const postsLabel = sprintf(
     /* translators: %d: number of posts scanned */
-    _n( '%d post', '%d posts', posts, 'seo-maestro' ),
+    _n( '%d post', '%d posts', posts, 'statute-seo' ),
     posts,
   )
 
   if (!issues) {
     return `${lastAuditLine} ${sprintf(
       /* translators: %s: post count phrase, e.g. "34 posts" */
-      __( 'We scanned %s and found nothing worth your time.', 'seo-maestro' ),
+      __( 'We scanned %s and found nothing worth your time.', 'statute-seo' ),
       postsLabel,
     )}`
   }
 
   const issuesLabel = sprintf(
     /* translators: %d: number of issues surfaced */
-    _n( '%d issue', '%d issues', issues, 'seo-maestro' ),
+    _n( '%d issue', '%d issues', issues, 'statute-seo' ),
     issues,
   )
 
   return `${lastAuditLine} ${sprintf(
     /* translators: 1: post count phrase, 2: issue count phrase */
-    __( 'We scanned %1$s and surfaced %2$s worth your time.', 'seo-maestro' ),
+    __( 'We scanned %1$s and surfaced %2$s worth your time.', 'statute-seo' ),
     postsLabel,
     issuesLabel,
   )}`
@@ -528,11 +528,11 @@ const lastAuditSummary = computed(() => {
 
 const healthLabel = computed(() => {
   const s = healthScore.value
-  if (s >= 90) return __( 'Excellent', 'seo-maestro' )
-  if (s >= 70) return __( 'Good', 'seo-maestro' )
-  if (s >= 50) return __( 'Average', 'seo-maestro' )
-  if (s >= 30) return __( 'Poor', 'seo-maestro' )
-  return __( 'Critical', 'seo-maestro' )
+  if (s >= 90) return __( 'Excellent', 'statute-seo' )
+  if (s >= 70) return __( 'Good', 'statute-seo' )
+  if (s >= 50) return __( 'Average', 'statute-seo' )
+  if (s >= 30) return __( 'Poor', 'statute-seo' )
+  return __( 'Critical', 'statute-seo' )
 })
 
 const progressPercent = computed(() => {
@@ -557,12 +557,12 @@ const statePillTone = computed(() => {
 
 const statePillLabel = computed(() => {
   const map = {
-    idle:      __( 'Idle', 'seo-maestro' ),
-    running:   __( 'Running', 'seo-maestro' ),
-    cancelled: __( 'Cancelled', 'seo-maestro' ),
-    failed:    __( 'Failed', 'seo-maestro' ),
+    idle:      __( 'Idle', 'statute-seo' ),
+    running:   __( 'Running', 'statute-seo' ),
+    cancelled: __( 'Cancelled', 'statute-seo' ),
+    failed:    __( 'Failed', 'statute-seo' ),
   }
-  return map[ status.value.state ] || __( 'Idle', 'seo-maestro' )
+  return map[ status.value.state ] || __( 'Idle', 'statute-seo' )
 })
 
 const hasFindings = computed(() => {
@@ -587,11 +587,11 @@ function relativeTime(dateStr) {
   const date = new Date(dateStr)
   const diffMs = Date.now() - date
   const diffMins = Math.floor(diffMs / 60000)
-  if (diffMins < 1) return __( 'just now', 'seo-maestro' )
+  if (diffMins < 1) return __( 'just now', 'statute-seo' )
   if (diffMins < 60) {
     return sprintf(
       /* translators: %d: number of minutes */
-      _n( '%dm ago', '%dm ago', diffMins, 'seo-maestro' ),
+      _n( '%dm ago', '%dm ago', diffMins, 'statute-seo' ),
       diffMins,
     )
   }
@@ -599,7 +599,7 @@ function relativeTime(dateStr) {
   if (diffHours < 24) {
     return sprintf(
       /* translators: %d: number of hours */
-      _n( '%dh ago', '%dh ago', diffHours, 'seo-maestro' ),
+      _n( '%dh ago', '%dh ago', diffHours, 'statute-seo' ),
       diffHours,
     )
   }
@@ -607,7 +607,7 @@ function relativeTime(dateStr) {
   if (diffDays < 30) {
     return sprintf(
       /* translators: %d: number of days */
-      _n( '%dd ago', '%dd ago', diffDays, 'seo-maestro' ),
+      _n( '%dd ago', '%dd ago', diffDays, 'statute-seo' ),
       diffDays,
     )
   }
@@ -719,9 +719,9 @@ async function runAudit() {
 
 function confirmCancel() {
   Modal.confirm({
-    title: __( 'Cancel audit?', 'seo-maestro' ),
-    content: __( 'This will stop the current audit. Progress will be lost.', 'seo-maestro' ),
-    okText: __( 'Yes, cancel', 'seo-maestro' ),
+    title: __( 'Cancel audit?', 'statute-seo' ),
+    content: __( 'This will stop the current audit. Progress will be lost.', 'statute-seo' ),
+    okText: __( 'Yes, cancel', 'statute-seo' ),
     okType: 'danger',
     onOk: cancelAudit,
   })

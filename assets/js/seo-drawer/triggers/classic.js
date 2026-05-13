@@ -1,7 +1,7 @@
 /**
- * SEO Maestro - Classic editor trigger installer.
+ * Statute SEO - Classic editor trigger installer.
  *
- * On classic edit screens PHP renders `<div class="seo-maestro-classic-trigger"
+ * On classic edit screens PHP renders `<div class="statute-seo-classic-trigger"
  * data-id data-type>...</div>`. The shared delegated click handler in
  * triggers/list.js handles the open dispatch — this installer only exists for
  * future hooks (e.g. injecting the trigger somewhere DOM-side when PHP can't).

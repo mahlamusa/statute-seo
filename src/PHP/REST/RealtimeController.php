@@ -1,10 +1,10 @@
 <?php
 /**
- * SEO Maestro - Real-time SSE Controller.
+ * Statute SEO - Real-time SSE Controller.
  *
  * Provides Server-Sent Events endpoint for real-time updates.
  */
-namespace SeoMaestro\REST;
+namespace StatuteSeo\REST;
 
 use WP_REST_Request;
 use WP_REST_Response;
@@ -22,7 +22,7 @@ class RealtimeController {
     public function register_routes(): void {
         // SSE endpoint for streaming events
         register_rest_route(
-            'seo-maestro/v1',
+            'statute-seo/v1',
             '/realtime',
             array(
                 'methods'             => WP_REST_Server::READABLE,
@@ -33,7 +33,7 @@ class RealtimeController {
 
         // Internal broadcast endpoint
         register_rest_route(
-            'seo-maestro/v1',
+            'statute-seo/v1',
             '/broadcast',
             array(
                 'methods'             => WP_REST_Server::CREATABLE,
@@ -44,7 +44,7 @@ class RealtimeController {
 
         // Bulk optimization status endpoint
         register_rest_route(
-            'seo-maestro/v1',
+            'statute-seo/v1',
             '/bulk-status',
             array(
                 'methods'             => WP_REST_Server::READABLE,
@@ -55,7 +55,7 @@ class RealtimeController {
 
         // Cancel bulk operation endpoint
         register_rest_route(
-            'seo-maestro/v1',
+            'statute-seo/v1',
             '/bulk-cancel',
             array(
                 'methods'             => WP_REST_Server::CREATABLE,
@@ -153,7 +153,7 @@ class RealtimeController {
      * @return array Pending events
      */
     private function get_pending_events( int $user_id, int $last_id ): array {
-        $events = get_transient( "seo_maestro_events_{$user_id}" );
+        $events = get_transient( "statute_seo_events_{$user_id}" );
 
         if ( ! is_array( $events ) ) {
             return array();
@@ -194,7 +194,7 @@ class RealtimeController {
 
         // Verify internal request
         $internal_key = $request->get_header( 'X-SEO-Maestro-Internal' );
-        if ( $internal_key !== wp_hash( 'seo_maestro_internal', 'nonce' ) ) {
+        if ( $internal_key !== wp_hash( 'statute_seo_internal', 'nonce' ) ) {
             return new WP_REST_Response( array( 'error' => 'Unauthorized' ), 403 );
         }
 
@@ -206,7 +206,7 @@ class RealtimeController {
         // Limit data size to prevent memory issues (max 100 keys, recursive sanitization)
         $data = $this->sanitize_event_data( $data, 3 ); // Max 3 levels deep
 
-        $events = get_transient( "seo_maestro_events_{$user_id}" );
+        $events = get_transient( "statute_seo_events_{$user_id}" );
 
         if ( ! is_array( $events ) ) {
             $events = array();
@@ -225,7 +225,7 @@ class RealtimeController {
         // Keep only last 100 events
         $events = array_slice( $events, -100 );
 
-        set_transient( "seo_maestro_events_{$user_id}", $events, HOUR_IN_SECONDS );
+        set_transient( "statute_seo_events_{$user_id}", $events, HOUR_IN_SECONDS );
 
         return new WP_REST_Response(
             array(
@@ -244,7 +244,7 @@ class RealtimeController {
      */
     public function get_bulk_status( WP_REST_Request $request ): WP_REST_Response {
         $user_id = get_current_user_id();
-        $status  = get_transient( "seo_maestro_bulk_status_{$user_id}" );
+        $status  = get_transient( "statute_seo_bulk_status_{$user_id}" );
 
         if ( ! $status ) {
             return new WP_REST_Response(
@@ -266,12 +266,12 @@ class RealtimeController {
      */
     public function cancel_bulk( WP_REST_Request $request ): WP_REST_Response {
         $user_id = get_current_user_id();
-        $status  = get_transient( "seo_maestro_bulk_status_{$user_id}" );
+        $status  = get_transient( "statute_seo_bulk_status_{$user_id}" );
 
         if ( $status ) {
             $status['cancelled'] = true;
             $status['active']    = false;
-            set_transient( "seo_maestro_bulk_status_{$user_id}", $status, HOUR_IN_SECONDS );
+            set_transient( "statute_seo_bulk_status_{$user_id}", $status, HOUR_IN_SECONDS );
         }
 
         return new WP_REST_Response( array( 'success' => true ) );
@@ -284,7 +284,7 @@ class RealtimeController {
      * @return bool
      */
     public function check_permission( WP_REST_Request $request ): bool {
-        return current_user_can( 'seo_maestro_optimizer' ) || current_user_can( 'manage_options' );
+        return current_user_can( 'statute_seo_optimizer' ) || current_user_can( 'manage_options' );
     }
 
     /**
@@ -300,7 +300,7 @@ class RealtimeController {
             return false;
         }
 
-        $expected = wp_hash( 'seo_maestro_internal', 'nonce' );
+        $expected = wp_hash( 'statute_seo_internal', 'nonce' );
 
         // Use hash_equals to prevent timing attacks
         return hash_equals( $expected, $internal_key );

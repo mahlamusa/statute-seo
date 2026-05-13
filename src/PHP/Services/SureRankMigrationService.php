@@ -1,9 +1,9 @@
 <?php
-namespace SeoMaestro\Services;
+namespace StatuteSeo\Services;
 
-use SeoMaestro\Database;
-use SeoMaestro\Frontend\Monitor404;
-use SeoMaestro\Settings;
+use StatuteSeo\Database;
+use StatuteSeo\Frontend\Monitor404;
+use StatuteSeo\Settings;
 
 /**
  * Multi-phase migration from SureRank: settings, post meta, term meta, user meta,
@@ -26,15 +26,15 @@ class SureRankMigrationService {
     /**
      * Backup option storing the raw SureRank payload before we overwrite anything.
      */
-    const IMPORTED_OPTIONS_KEY = 'seo_maestro_imported_surerank_options';
+    const IMPORTED_OPTIONS_KEY = 'statute_seo_imported_surerank_options';
 
     /**
-     * Phase 1: Migrate global SureRank settings into SEO Maestro settings.
+     * Phase 1: Migrate global SureRank settings into Statute SEO settings.
      *
      * Reads SureRank options without loading the SureRank plugin (everything
      * is plain WP options). Backs up the originals under
-     * `seo_maestro_imported_surerank_options` and merges destructured values
-     * into the SEO Maestro settings option.
+     * `statute_seo_imported_surerank_options` and merges destructured values
+     * into the Statute SEO settings option.
      *
      * @since 1.0.0
      *
@@ -86,9 +86,9 @@ class SureRankMigrationService {
     }
 
     /**
-     * Phase 1b: Copy SureRank's custom robots.txt body into SEO Maestro's editor option.
+     * Phase 1b: Copy SureRank's custom robots.txt body into Statute SEO's editor option.
      *
-     * Skips when SEO Maestro already has custom content saved so we don't
+     * Skips when Statute SEO already has custom content saved so we don't
      * stomp on user edits.
      *
      * @since 1.0.0
@@ -100,20 +100,20 @@ class SureRankMigrationService {
         if ( ! is_string( $source ) || '' === trim( $source ) ) {
             return false;
         }
-        $existing = get_option( 'seo_maestro_robots_txt_content', '' );
+        $existing = get_option( 'statute_seo_robots_txt_content', '' );
         if ( is_string( $existing ) && '' !== trim( $existing ) ) {
             return false;
         }
-        update_option( 'seo_maestro_robots_txt_content', $source, false );
+        update_option( 'statute_seo_robots_txt_content', $source, false );
         return true;
     }
 
     /**
-     * Phase 2: Migrate per-post SureRank meta into SEO Maestro post meta.
+     * Phase 2: Migrate per-post SureRank meta into Statute SEO post meta.
      *
      * Iterates every post that has at least one of SureRank's six meta keys.
      * Each key holds an associative array which we destructure into the flat
-     * `_seo_maestro_*` keys.
+     * `_statute_seo_*` keys.
      *
      * @since 1.0.0
      *
@@ -141,7 +141,7 @@ class SureRankMigrationService {
     }
 
     /**
-     * Migrate one post's SureRank meta to SEO Maestro meta.
+     * Migrate one post's SureRank meta to Statute SEO meta.
      *
      * @since 1.0.0
      *
@@ -157,9 +157,9 @@ class SureRankMigrationService {
         $title = is_array( $general ) && isset( $general['page_title'] ) ? (string) $general['page_title'] : '';
         $desc  = is_array( $general ) && isset( $general['page_description'] ) ? (string) $general['page_description'] : '';
 
-        update_post_meta( $post_id, '_seo_maestro_migrated_from', 'surerank' );
-        update_post_meta( $post_id, '_seo_maestro_original_title', $title );
-        update_post_meta( $post_id, '_seo_maestro_original_description', $desc );
+        update_post_meta( $post_id, '_statute_seo_migrated_from', 'surerank' );
+        update_post_meta( $post_id, '_statute_seo_original_title', $title );
+        update_post_meta( $post_id, '_statute_seo_original_description', $desc );
 
         if ( is_array( $general ) ) {
             self::map_general_object_to_meta( $post_id, $general, 'post' );
@@ -177,7 +177,7 @@ class SureRankMigrationService {
         if ( $optimized_at ) {
             $ts = is_numeric( $optimized_at ) ? (int) $optimized_at : strtotime( (string) $optimized_at );
             if ( $ts ) {
-                update_post_meta( $post_id, '_seo_maestro_last_optimization', gmdate( 'Y-m-d H:i:s', $ts ) );
+                update_post_meta( $post_id, '_statute_seo_last_optimization', gmdate( 'Y-m-d H:i:s', $ts ) );
             }
         }
 
@@ -185,7 +185,7 @@ class SureRankMigrationService {
     }
 
     /**
-     * Phase 2 (terms): Migrate term meta from SureRank to SEO Maestro.
+     * Phase 2 (terms): Migrate term meta from SureRank to Statute SEO.
      *
      * @since 1.0.0
      *
@@ -264,7 +264,7 @@ class SureRankMigrationService {
             $user_id = (int) $row['user_id'];
             $value   = maybe_unserialize( $row['meta_value'] );
             if ( $user_id && is_array( $value ) && ! empty( $value ) ) {
-                update_user_meta( $user_id, '_seo_maestro_schema_data', wp_json_encode( array_values( $value ) ) );
+                update_user_meta( $user_id, '_statute_seo_schema_data', wp_json_encode( array_values( $value ) ) );
                 ++$migrated;
             }
         }
@@ -275,7 +275,7 @@ class SureRankMigrationService {
     }
 
     /**
-     * Phase 3: Import SureRank's redirections into the SEO Maestro 404 monitor table.
+     * Phase 3: Import SureRank's redirections into the Statute SEO 404 monitor table.
      *
      * Each entry becomes a row with `status = 'redirected'`. Existing rows for
      * the same URI are not overwritten.
@@ -353,7 +353,7 @@ class SureRankMigrationService {
     }
 
     /**
-     * Map SureRank `general` object into the flat `_seo_maestro_*` meta.
+     * Map SureRank `general` object into the flat `_statute_seo_*` meta.
      *
      * @since 1.0.0
      *
@@ -365,9 +365,9 @@ class SureRankMigrationService {
      */
     private static function map_general_object_to_meta( int $object_id, array $general, string $kind ): void {
         $map = array(
-            'page_title'       => '_seo_maestro_title',
-            'page_description' => '_seo_maestro_meta_description',
-            'canonical_url'    => '_seo_maestro_canonical_url',
+            'page_title'       => '_statute_seo_title',
+            'page_description' => '_statute_seo_meta_description',
+            'canonical_url'    => '_statute_seo_canonical_url',
         );
         foreach ( $map as $src => $dest ) {
             if ( ! isset( $general[ $src ] ) || '' === $general[ $src ] ) {
@@ -378,12 +378,12 @@ class SureRankMigrationService {
         if ( isset( $general['focus_keyword'] ) && '' !== $general['focus_keyword'] ) {
             $kw  = $general['focus_keyword'];
             $arr = is_array( $kw ) ? $kw : array_map( 'trim', explode( ',', (string) $kw ) );
-            self::set_meta( $kind, $object_id, '_seo_maestro_focus_keywords', array_slice( array_filter( $arr ), 0, 5 ) );
+            self::set_meta( $kind, $object_id, '_statute_seo_focus_keywords', array_slice( array_filter( $arr ), 0, 5 ) );
         }
     }
 
     /**
-     * Map SureRank `social` object into the flat `_seo_maestro_facebook_*` / `_seo_maestro_twitter_*` meta.
+     * Map SureRank `social` object into the flat `_statute_seo_facebook_*` / `_statute_seo_twitter_*` meta.
      *
      * @since 1.0.0
      *
@@ -395,15 +395,15 @@ class SureRankMigrationService {
      */
     private static function map_social_object_to_meta( int $object_id, array $social, string $kind ): void {
         $direct = array(
-            'facebook_title'       => '_seo_maestro_facebook_title',
-            'facebook_description' => '_seo_maestro_facebook_description',
-            'facebook_image_url'   => '_seo_maestro_facebook_image',
-            'facebook_image_id'    => '_seo_maestro_facebook_image_id',
-            'twitter_title'        => '_seo_maestro_twitter_title',
-            'twitter_description'  => '_seo_maestro_twitter_description',
-            'twitter_image_url'    => '_seo_maestro_twitter_image',
-            'twitter_image_id'     => '_seo_maestro_twitter_image_id',
-            'twitter_card_type'    => '_seo_maestro_twitter_card_type',
+            'facebook_title'       => '_statute_seo_facebook_title',
+            'facebook_description' => '_statute_seo_facebook_description',
+            'facebook_image_url'   => '_statute_seo_facebook_image',
+            'facebook_image_id'    => '_statute_seo_facebook_image_id',
+            'twitter_title'        => '_statute_seo_twitter_title',
+            'twitter_description'  => '_statute_seo_twitter_description',
+            'twitter_image_url'    => '_statute_seo_twitter_image',
+            'twitter_image_id'     => '_statute_seo_twitter_image_id',
+            'twitter_card_type'    => '_statute_seo_twitter_card_type',
         );
         foreach ( $direct as $src => $dest ) {
             if ( ! isset( $social[ $src ] ) || '' === $social[ $src ] ) {
@@ -415,7 +415,7 @@ class SureRankMigrationService {
 
     /**
      * Map SureRank `schemas` array. First entry's @type seeds the primary schema; full
-     * array is preserved in `_seo_maestro_schema_data`.
+     * array is preserved in `_statute_seo_schema_data`.
      *
      * @since 1.0.0
      *
@@ -428,13 +428,13 @@ class SureRankMigrationService {
     private static function map_schemas_object_to_meta( int $object_id, array $schemas, string $kind ): void {
         $first = reset( $schemas );
         if ( is_array( $first ) && isset( $first['@type'] ) ) {
-            self::set_meta( $kind, $object_id, '_seo_maestro_schema_type', (string) $first['@type'] );
+            self::set_meta( $kind, $object_id, '_statute_seo_schema_type', (string) $first['@type'] );
         }
-        self::set_meta( $kind, $object_id, '_seo_maestro_schema_data', wp_json_encode( array_values( $schemas ) ) );
+        self::set_meta( $kind, $object_id, '_statute_seo_schema_data', wp_json_encode( array_values( $schemas ) ) );
     }
 
     /**
-     * Read SureRank's three robots flags and emit a combined `_seo_maestro_robots` array.
+     * Read SureRank's three robots flags and emit a combined `_statute_seo_robots` array.
      *
      * @since 1.0.0
      *
@@ -457,7 +457,7 @@ class SureRankMigrationService {
         if ( empty( $flags ) ) {
             return;
         }
-        $existing = self::read_meta( $kind, $object_id, '_seo_maestro_robots' );
+        $existing = self::read_meta( $kind, $object_id, '_statute_seo_robots' );
         if ( ! is_array( $existing ) ) {
             $existing = array();
         }
@@ -468,7 +468,7 @@ class SureRankMigrationService {
             }
         );
         $merged   = array_values( array_unique( array_merge( $existing, $flags ) ) );
-        self::set_meta( $kind, $object_id, '_seo_maestro_robots', $merged );
+        self::set_meta( $kind, $object_id, '_statute_seo_robots', $merged );
     }
 
     /**
@@ -514,7 +514,7 @@ class SureRankMigrationService {
      * @since 1.0.0
      *
      * @param array<string, mixed> $sure    Source SureRank settings.
-     * @param array<string, mixed> $current SEO Maestro settings (mutated by reference).
+     * @param array<string, mixed> $current Statute SEO settings (mutated by reference).
      *
      * @return void
      */
@@ -559,7 +559,7 @@ class SureRankMigrationService {
      * @since 1.0.0
      *
      * @param array<string, mixed> $sure    Source SureRank settings.
-     * @param array<string, mixed> $current SEO Maestro settings (mutated by reference).
+     * @param array<string, mixed> $current Statute SEO settings (mutated by reference).
      *
      * @return void
      */
@@ -596,7 +596,7 @@ class SureRankMigrationService {
      * @since 1.0.0
      *
      * @param array<string, mixed> $sure    Source SureRank settings.
-     * @param array<string, mixed> $current SEO Maestro settings (mutated by reference).
+     * @param array<string, mixed> $current Statute SEO settings (mutated by reference).
      *
      * @return void
      */
@@ -618,7 +618,7 @@ class SureRankMigrationService {
      * @since 1.0.0
      *
      * @param array<string, mixed> $sure    Source SureRank settings.
-     * @param array<string, mixed> $current SEO Maestro settings (mutated by reference).
+     * @param array<string, mixed> $current Statute SEO settings (mutated by reference).
      *
      * @return void
      */
@@ -644,7 +644,7 @@ class SureRankMigrationService {
      * @since 1.0.0
      *
      * @param array<string, mixed> $sure    Source SureRank settings.
-     * @param array<string, mixed> $current SEO Maestro settings (mutated by reference).
+     * @param array<string, mixed> $current Statute SEO settings (mutated by reference).
      *
      * @return void
      */
@@ -665,7 +665,7 @@ class SureRankMigrationService {
      * @since 1.0.0
      *
      * @param array<string, mixed> $sure    Source SureRank settings.
-     * @param array<string, mixed> $current SEO Maestro settings (mutated by reference).
+     * @param array<string, mixed> $current Statute SEO settings (mutated by reference).
      *
      * @return void
      */
@@ -696,13 +696,13 @@ class SureRankMigrationService {
 
     /**
      * Pull organization name, logo, and social profiles from SureRank's onboarding
-     * payload into SEO Maestro's `local_seo` / `general` groups when those targets
+     * payload into Statute SEO's `local_seo` / `general` groups when those targets
      * are empty.
      *
      * @since 1.0.0
      *
      * @param array<string, mixed> $onboard Onboarding payload.
-     * @param array<string, mixed> $current SEO Maestro settings (mutated by reference).
+     * @param array<string, mixed> $current Statute SEO settings (mutated by reference).
      *
      * @return void
      */

@@ -1,5 +1,5 @@
 <?php
-namespace SeoMaestro\REST;
+namespace StatuteSeo\REST;
 
 use ActionScheduler_Store;
 use Exception;
@@ -9,7 +9,7 @@ use WP_REST_Response;
 use WP_REST_Server;
 
 /**
- * REST endpoint for SEO Maestro scheduled actions (Action Scheduler jobs).
+ * REST endpoint for Statute SEO scheduled actions (Action Scheduler jobs).
  */
 class ScheduledActionsController {
 
@@ -24,12 +24,12 @@ class ScheduledActionsController {
      *
      * @var array<int, string>
      */
-    private const SEO_MAESTRO_HOOKS = array(
-        'seo_maestro_optimize_post',
-        'seo_maestro_run_audit_post',
-        'seo_maestro_migrate_plugin',
-        'seo_maestro_site_audit_batch',
-        'seo_maestro_indexnow_batch_submit',
+    private const STATUTE_SEO_HOOKS = array(
+        'statute_seo_optimize_post',
+        'statute_seo_run_audit_post',
+        'statute_seo_migrate_plugin',
+        'statute_seo_site_audit_batch',
+        'statute_seo_indexnow_batch_submit',
     );
 
     /**
@@ -39,7 +39,7 @@ class ScheduledActionsController {
      */
     public function register_routes(): void {
         register_rest_route(
-            'seo-maestro/v1',
+            'statute-seo/v1',
             '/scheduled-actions',
             array(
                 'methods'             => WP_REST_Server::READABLE,
@@ -76,7 +76,7 @@ class ScheduledActionsController {
         );
         foreach ( $single_routes as $slug => $callback ) {
             register_rest_route(
-                'seo-maestro/v1',
+                'statute-seo/v1',
                 '/scheduled-actions/' . $slug,
                 array(
                     'methods'             => WP_REST_Server::CREATABLE,
@@ -94,7 +94,7 @@ class ScheduledActionsController {
         );
         foreach ( $bulk_routes as $slug => $callback ) {
             register_rest_route(
-                'seo-maestro/v1',
+                'statute-seo/v1',
                 '/scheduled-actions/' . $slug,
                 array(
                     'methods'             => WP_REST_Server::CREATABLE,
@@ -107,7 +107,7 @@ class ScheduledActionsController {
     }
 
     /**
-     * Return SEO Maestro scheduled actions from Action Scheduler.
+     * Return Statute SEO scheduled actions from Action Scheduler.
      *
      * @param WP_REST_Request $_request Request object.
      * @return WP_REST_Response
@@ -119,7 +119,7 @@ class ScheduledActionsController {
             return new WP_REST_Response( array( 'jobs' => $jobs ), 200 );
         }
 
-        foreach ( self::SEO_MAESTRO_HOOKS as $hook ) {
+        foreach ( self::STATUTE_SEO_HOOKS as $hook ) {
             $actions = as_get_scheduled_actions(
                 array(
                     'hook'     => $hook,
@@ -175,7 +175,7 @@ class ScheduledActionsController {
         return $this->single_action_response(
             (int) $request->get_param( 'id' ),
             'run',
-            __( 'Action executed successfully.', 'seo-maestro' )
+            __( 'Action executed successfully.', 'statute-seo' )
         );
     }
 
@@ -192,7 +192,7 @@ class ScheduledActionsController {
         return $this->single_action_response(
             (int) $request->get_param( 'id' ),
             'cancel',
-            __( 'Action cancelled.', 'seo-maestro' )
+            __( 'Action cancelled.', 'statute-seo' )
         );
     }
 
@@ -209,7 +209,7 @@ class ScheduledActionsController {
         return $this->single_action_response(
             (int) $request->get_param( 'id' ),
             'delete',
-            __( 'Action deleted.', 'seo-maestro' )
+            __( 'Action deleted.', 'statute-seo' )
         );
     }
 
@@ -301,7 +301,7 @@ class ScheduledActionsController {
             }
             $errors[] = array(
                 'id'      => $action_id,
-                'message' => $result['error'] ?? __( 'Operation failed.', 'seo-maestro' ),
+                'message' => $result['error'] ?? __( 'Operation failed.', 'statute-seo' ),
             );
         }
 
@@ -332,7 +332,7 @@ class ScheduledActionsController {
             return array(
                 'success' => false,
                 'status'  => 400,
-                'error'   => __( 'Action Scheduler is not available.', 'seo-maestro' ),
+                'error'   => __( 'Action Scheduler is not available.', 'statute-seo' ),
             );
         }
 
@@ -343,7 +343,7 @@ class ScheduledActionsController {
             return array(
                 'success' => false,
                 'status'  => 404,
-                'error'   => __( 'Action not found.', 'seo-maestro' ),
+                'error'   => __( 'Action not found.', 'statute-seo' ),
             );
         }
 
@@ -351,15 +351,15 @@ class ScheduledActionsController {
             return array(
                 'success' => false,
                 'status'  => 404,
-                'error'   => __( 'Action not found.', 'seo-maestro' ),
+                'error'   => __( 'Action not found.', 'statute-seo' ),
             );
         }
 
-        if ( ! in_array( $action->get_hook(), self::SEO_MAESTRO_HOOKS, true ) ) {
+        if ( ! in_array( $action->get_hook(), self::STATUTE_SEO_HOOKS, true ) ) {
             return array(
                 'success' => false,
                 'status'  => 403,
-                'error'   => __( 'This action does not belong to SEO Maestro.', 'seo-maestro' ),
+                'error'   => __( 'This action does not belong to Statute SEO.', 'statute-seo' ),
             );
         }
 
@@ -379,7 +379,7 @@ class ScheduledActionsController {
                     return array(
                         'success' => false,
                         'status'  => 400,
-                        'error'   => __( 'Unknown operation.', 'seo-maestro' ),
+                        'error'   => __( 'Unknown operation.', 'statute-seo' ),
                     );
             }
         } catch ( Throwable $e ) {
@@ -403,6 +403,6 @@ class ScheduledActionsController {
      * @return bool
      */
     public function check_permission( WP_REST_Request $_request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found
-        return current_user_can( 'seo_maestro_status_tools' ) || current_user_can( 'manage_options' );
+        return current_user_can( 'statute_seo_status_tools' ) || current_user_can( 'manage_options' );
     }
 }

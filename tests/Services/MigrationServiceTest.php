@@ -1,13 +1,13 @@
 <?php
-namespace SeoMaestro\Tests\Services;
+namespace StatuteSeo\Tests\Services;
 
 use PHPUnit\Framework\TestCase;
 use Brain\Monkey;
 use Brain\Monkey\Functions;
-use SeoMaestro\Services\MigrationService;
+use StatuteSeo\Services\MigrationService;
 
 /**
- * @covers \SeoMaestro\Services\MigrationService
+ * @covers \StatuteSeo\Services\MigrationService
  */
 class MigrationServiceTest extends TestCase {
 

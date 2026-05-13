@@ -1,8 +1,8 @@
 <?php
-namespace SeoMaestro\REST;
+namespace StatuteSeo\REST;
 
-use SeoMaestro\Database;
-use SeoMaestro\Frontend\Monitor404;
+use StatuteSeo\Database;
+use StatuteSeo\Frontend\Monitor404;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
@@ -17,7 +17,7 @@ class Monitor404Controller {
      */
     public function register_routes(): void {
         register_rest_route(
-            'seo-maestro/v1',
+            'statute-seo/v1',
             '/404-monitor/logs',
             array(
                 'methods'             => WP_REST_Server::READABLE,
@@ -57,7 +57,7 @@ class Monitor404Controller {
         );
 
         register_rest_route(
-            'seo-maestro/v1',
+            'statute-seo/v1',
             '/404-monitor/redirect',
             array(
                 'methods'             => WP_REST_Server::CREATABLE,
@@ -82,7 +82,7 @@ class Monitor404Controller {
         );
 
         register_rest_route(
-            'seo-maestro/v1',
+            'statute-seo/v1',
             '/404-monitor/ignore',
             array(
                 'methods'             => WP_REST_Server::CREATABLE,
@@ -98,7 +98,7 @@ class Monitor404Controller {
         );
 
         register_rest_route(
-            'seo-maestro/v1',
+            'statute-seo/v1',
             '/404-monitor/logs/(?P<id>\d+)',
             array(
                 'methods'             => WP_REST_Server::DELETABLE,
@@ -114,7 +114,7 @@ class Monitor404Controller {
         );
 
         register_rest_route(
-            'seo-maestro/v1',
+            'statute-seo/v1',
             '/404-monitor/bulk',
             array(
                 'methods'             => WP_REST_Server::CREATABLE,
@@ -144,7 +144,7 @@ class Monitor404Controller {
         );
 
         register_rest_route(
-            'seo-maestro/v1',
+            'statute-seo/v1',
             '/404-monitor/clear-all',
             array(
                 'methods'             => WP_REST_Server::DELETABLE,
@@ -154,7 +154,7 @@ class Monitor404Controller {
         );
 
         register_rest_route(
-            'seo-maestro/v1',
+            'statute-seo/v1',
             '/404-monitor/stats',
             array(
                 'methods'             => WP_REST_Server::READABLE,
@@ -259,7 +259,7 @@ class Monitor404Controller {
             return new WP_REST_Response(
                 array(
                     'success' => false,
-                    'message' => __( 'Failed to create redirect.', 'seo-maestro' ),
+                    'message' => __( 'Failed to create redirect.', 'statute-seo' ),
                 ),
                 500
             );
@@ -270,7 +270,7 @@ class Monitor404Controller {
         return new WP_REST_Response(
             array(
                 'success' => true,
-                'message' => __( 'Redirect created successfully.', 'seo-maestro' ),
+                'message' => __( 'Redirect created successfully.', 'statute-seo' ),
             ),
             200
         );
@@ -305,7 +305,7 @@ class Monitor404Controller {
         return new WP_REST_Response(
             array(
                 'success' => true,
-                'message' => __( 'Log entry ignored.', 'seo-maestro' ),
+                'message' => __( 'Log entry ignored.', 'statute-seo' ),
             ),
             200
         );
@@ -331,7 +331,7 @@ class Monitor404Controller {
         return new WP_REST_Response(
             array(
                 'success' => true,
-                'message' => __( 'Log entry deleted.', 'seo-maestro' ),
+                'message' => __( 'Log entry deleted.', 'statute-seo' ),
             ),
             200
         );
@@ -359,7 +359,7 @@ class Monitor404Controller {
             return new WP_REST_Response(
                 array(
                     'success' => false,
-                    'message' => __( 'No log entries selected.', 'seo-maestro' ),
+                    'message' => __( 'No log entries selected.', 'statute-seo' ),
                 ),
                 400
             );
@@ -373,7 +373,7 @@ class Monitor404Controller {
                     return new WP_REST_Response(
                         array(
                             'success' => false,
-                            'message' => __( 'Redirect URL is required.', 'seo-maestro' ),
+                            'message' => __( 'Redirect URL is required.', 'statute-seo' ),
                         ),
                         400
                     );
@@ -385,7 +385,7 @@ class Monitor404Controller {
                         array_merge( array( $redirect_to, $redirect_type, current_time( 'mysql' ) ), $ids )
                     )
                 );
-                $message = __( 'Redirects created.', 'seo-maestro' );
+                $message = __( 'Redirects created.', 'statute-seo' );
                 break;
 
             case 'ignore':
@@ -396,7 +396,7 @@ class Monitor404Controller {
                         array_merge( array( current_time( 'mysql' ) ), $ids )
                     )
                 );
-                $message = __( 'Log entries ignored.', 'seo-maestro' );
+                $message = __( 'Log entries ignored.', 'statute-seo' );
                 break;
 
             case 'delete':
@@ -404,14 +404,14 @@ class Monitor404Controller {
                 $wpdb->query(
                     $wpdb->prepare( "DELETE FROM {$table} WHERE id IN ({$placeholders})", $ids )
                 );
-                $message = __( 'Log entries deleted.', 'seo-maestro' );
+                $message = __( 'Log entries deleted.', 'statute-seo' );
                 break;
 
             default:
                 return new WP_REST_Response(
                     array(
                         'success' => false,
-                        'message' => __( 'Invalid bulk action.', 'seo-maestro' ),
+                        'message' => __( 'Invalid bulk action.', 'statute-seo' ),
                     ),
                     400
                 );
@@ -446,7 +446,7 @@ class Monitor404Controller {
         return new WP_REST_Response(
             array(
                 'success' => true,
-                'message' => __( 'All 404 logs cleared.', 'seo-maestro' ),
+                'message' => __( 'All 404 logs cleared.', 'statute-seo' ),
             ),
             200
         );
@@ -488,6 +488,6 @@ class Monitor404Controller {
      * @return bool
      */
     public function check_permission(): bool {
-        return current_user_can( 'seo_maestro_status_tools' ) || current_user_can( 'manage_options' );
+        return current_user_can( 'statute_seo_status_tools' ) || current_user_can( 'manage_options' );
     }
 }

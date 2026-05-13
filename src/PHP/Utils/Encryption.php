@@ -1,5 +1,5 @@
 <?php
-namespace SeoMaestro\Utils;
+namespace StatuteSeo\Utils;
 
 /**
  * Encryption utility using sodium_crypto_secretbox (PHP 7.2+) with openssl fallback.

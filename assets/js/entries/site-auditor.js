@@ -6,4 +6,4 @@ import SiteAuditor from '../pages/SiteAuditor.vue'
 const app = createApp(SiteAuditor, { standalone: true })
 app.use(createPinia())
 app.use(Antd)
-app.mount('#seo-maestro-site-auditor')
+app.mount('#statute-seo-site-auditor')

@@ -1,13 +1,13 @@
 <?php
-namespace SeoMaestro\Tests\REST;
+namespace StatuteSeo\Tests\REST;
 
 use PHPUnit\Framework\TestCase;
 use Brain\Monkey;
 use Brain\Monkey\Functions;
-use SeoMaestro\REST\ContentController;
+use StatuteSeo\REST\ContentController;
 
 /**
- * @covers \SeoMaestro\REST\ContentController
+ * @covers \StatuteSeo\REST\ContentController
  */
 class ContentControllerTest extends TestCase {
 

@@ -6,4 +6,4 @@ import Dashboard from '../pages/Dashboard.vue'
 const app = createApp(Dashboard)
 app.use(createPinia())
 app.use(Antd)
-app.mount('#seo-maestro-dashboard')
+app.mount('#statute-seo-dashboard')

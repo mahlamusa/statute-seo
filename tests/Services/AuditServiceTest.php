@@ -1,8 +1,8 @@
 <?php
-namespace SeoMaestro\Tests\Services;
+namespace StatuteSeo\Tests\Services;
 
 use PHPUnit\Framework\TestCase;
-use SeoMaestro\Services\AuditService;
+use StatuteSeo\Services\AuditService;
 
 /**
  * Tests for AuditService (per-section / per-criterion parity).
@@ -137,7 +137,7 @@ class AuditServiceTest extends TestCase {
         if ( ! function_exists( 'wp_insert_post' ) ) {
             $this->markTestSkipped( 'WordPress not loaded (set WP_TESTS_DIR).' );
         }
-        add_filter( 'seo_maestro/audit/sentiment_words', function () {
+        add_filter( 'statute_seo/audit/sentiment_words', function () {
             return array( 'custom' );
         } );
         $post_id = wp_insert_post( array(
@@ -149,7 +149,7 @@ class AuditServiceTest extends TestCase {
         $this->assertGreaterThan( 0, $post_id );
 
         $result = $this->service->run_quick_audit( $post_id );
-        remove_all_filters( 'seo_maestro/audit/sentiment_words' );
+        remove_all_filters( 'statute_seo/audit/sentiment_words' );
         wp_delete_post( $post_id, true );
 
         $this->assertIsArray( $result );
@@ -160,7 +160,7 @@ class AuditServiceTest extends TestCase {
         if ( ! function_exists( 'wp_insert_post' ) ) {
             $this->markTestSkipped( 'WordPress not loaded (set WP_TESTS_DIR).' );
         }
-        add_filter( 'seo_maestro/audit/power_words', function () {
+        add_filter( 'statute_seo/audit/power_words', function () {
             return array( 'custom' );
         } );
         $post_id = wp_insert_post( array(
@@ -172,7 +172,7 @@ class AuditServiceTest extends TestCase {
         $this->assertGreaterThan( 0, $post_id );
 
         $result = $this->service->run_quick_audit( $post_id );
-        remove_all_filters( 'seo_maestro/audit/power_words' );
+        remove_all_filters( 'statute_seo/audit/power_words' );
         wp_delete_post( $post_id, true );
 
         $this->assertIsArray( $result );

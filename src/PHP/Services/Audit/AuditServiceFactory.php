@@ -1,8 +1,8 @@
 <?php
-namespace SeoMaestro\Services\Audit;
+namespace StatuteSeo\Services\Audit;
 
-use SeoMaestro\Settings;
-use SeoMaestro\Utils\Logger;
+use StatuteSeo\Settings;
+use StatuteSeo\Utils\Logger;
 
 /**
  * Factory that returns the correct audit client based on the audit_service setting.

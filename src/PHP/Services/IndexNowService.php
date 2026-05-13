@@ -1,14 +1,14 @@
 <?php
-namespace SeoMaestro\Services;
+namespace StatuteSeo\Services;
 
-use SeoMaestro\Settings;
+use StatuteSeo\Settings;
 
 /**
  * IndexNow API integration service.
  */
 class IndexNowService {
 
-    const HISTORY_OPTION = 'seo_maestro_indexnow_history';
+    const HISTORY_OPTION = 'statute_seo_indexnow_history';
     const HISTORY_LIMIT  = 1000;
     const API_ENDPOINT   = 'https://api.indexnow.org/indexnow';
 
@@ -229,7 +229,7 @@ class IndexNowService {
      * @param string $url The URL to queue.
      */
     public function queue_url_for_submission( string $url ): void {
-        $transient_key = 'seo_maestro_indexnow_queue';
+        $transient_key = 'statute_seo_indexnow_queue';
         $queue         = get_transient( $transient_key );
         if ( ! is_array( $queue ) ) {
             $queue = array();
@@ -240,8 +240,8 @@ class IndexNowService {
 
         set_transient( $transient_key, $queue, 60 );
 
-        if ( ! wp_next_scheduled( 'seo_maestro_indexnow_batch_submit' ) ) {
-            wp_schedule_single_event( time() + 30, 'seo_maestro_indexnow_batch_submit' );
+        if ( ! wp_next_scheduled( 'statute_seo_indexnow_batch_submit' ) ) {
+            wp_schedule_single_event( time() + 30, 'statute_seo_indexnow_batch_submit' );
         }
     }
 
@@ -249,7 +249,7 @@ class IndexNowService {
      * Process the batched URL queue (called by scheduled event).
      */
     public static function process_batch_queue(): void {
-        $transient_key = 'seo_maestro_indexnow_queue';
+        $transient_key = 'statute_seo_indexnow_queue';
         $queue         = get_transient( $transient_key );
         if ( ! is_array( $queue ) || empty( $queue ) ) {
             return;

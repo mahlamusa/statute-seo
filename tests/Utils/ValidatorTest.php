@@ -1,13 +1,13 @@
 <?php
-namespace SeoMaestro\Tests\Utils;
+namespace StatuteSeo\Tests\Utils;
 
 use PHPUnit\Framework\TestCase;
 use Brain\Monkey;
 use Brain\Monkey\Functions;
-use SeoMaestro\Utils\Validator;
+use StatuteSeo\Utils\Validator;
 
 /**
- * @covers \SeoMaestro\Utils\Validator
+ * @covers \StatuteSeo\Utils\Validator
  */
 class ValidatorTest extends TestCase {
 

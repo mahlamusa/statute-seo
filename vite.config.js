@@ -37,7 +37,7 @@ export default defineConfig({
         modules: path.resolve(__dirname, 'assets/js/entries/modules.js'),
         settings: path.resolve(__dirname, 'assets/js/entries/settings.js'),
         onboarding: path.resolve(__dirname, 'assets/js/entries/onboarding.js'),
-        'seo-drawer': path.resolve(__dirname, 'assets/js/seo-drawer/main.js'),
+        'statute-seo-drawer': path.resolve(__dirname, 'assets/js/seo-drawer/main.js'),
       },
       output: {
         entryFileNames: 'js/[name].min.js',

@@ -1,12 +1,12 @@
 <?php
-namespace SeoMaestro\Frontend;
+namespace StatuteSeo\Frontend;
 
-use SeoMaestro\Services\AcfExtractor;
+use StatuteSeo\Services\AcfExtractor;
 
 /**
  * ACF Integration module: appends ACF field text to post content for SEO analysis.
  *
- * Hooks into the `seo_maestro_post_content` filter to add ACF field values to the
+ * Hooks into the `statute_seo_post_content` filter to add ACF field values to the
  * content string sent to OpenAI for optimization.
  */
 class AcfIntegration {
@@ -16,7 +16,7 @@ class AcfIntegration {
      */
     public function register_hooks(): void {
         if ( $this->is_acf_active() ) {
-            add_filter( 'seo_maestro_post_content', array( $this, 'filter_content' ), 10, 2 );
+            add_filter( 'statute_seo_post_content', array( $this, 'filter_content' ), 10, 2 );
         }
     }
 

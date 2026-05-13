@@ -1,7 +1,7 @@
 <?php
-namespace SeoMaestro\Sitemap;
+namespace StatuteSeo\Sitemap;
 
-use SeoMaestro\Settings;
+use StatuteSeo\Settings;
 use WP_Post;
 use WP_Query;
 
@@ -54,11 +54,11 @@ class SitemapGenerator {
         $args['meta_query'] = array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
             'relation' => 'OR',
             array(
-                'key'     => '_seo_maestro_robots',
+                'key'     => '_statute_seo_robots',
                 'compare' => 'NOT EXISTS',
             ),
             array(
-                'key'     => '_seo_maestro_robots',
+                'key'     => '_statute_seo_robots',
                 'value'   => 'noindex',
                 'compare' => 'NOT LIKE',
             ),
@@ -121,7 +121,7 @@ class SitemapGenerator {
         $urls = array();
         foreach ( $terms as $term ) {
             // Skip noindex terms.
-            $robots = get_term_meta( $term->term_id, '_seo_maestro_robots', true );
+            $robots = get_term_meta( $term->term_id, '_statute_seo_robots', true );
             if ( is_array( $robots ) && in_array( 'noindex', $robots, true ) ) {
                 continue;
             }
@@ -162,7 +162,7 @@ class SitemapGenerator {
         $urls = array();
         foreach ( $users as $user ) {
             // Skip noindex authors.
-            $robots = get_user_meta( $user->ID, '_seo_maestro_robots', true );
+            $robots = get_user_meta( $user->ID, '_statute_seo_robots', true );
             if ( is_array( $robots ) && in_array( 'noindex', $robots, true ) ) {
                 continue;
             }

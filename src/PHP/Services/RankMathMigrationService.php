@@ -1,11 +1,11 @@
 <?php
-namespace SeoMaestro\Services;
+namespace StatuteSeo\Services;
 
-use SeoMaestro\Database;
-use SeoMaestro\Frontend\Monitor404;
-use SeoMaestro\RoleManager\CapabilityManager;
-use SeoMaestro\RoleManager\RoleManagerHelper;
-use SeoMaestro\Settings;
+use StatuteSeo\Database;
+use StatuteSeo\Frontend\Monitor404;
+use StatuteSeo\RoleManager\CapabilityManager;
+use StatuteSeo\RoleManager\RoleManagerHelper;
+use StatuteSeo\Settings;
 use RankMath\Helper;
 
 /**
@@ -19,12 +19,12 @@ class RankMathMigrationService {
 
     const BATCH_SIZE = 200;
 
-    const IMPORTED_OPTIONS_KEY = 'seo_maestro_imported_rank_math_options';
+    const IMPORTED_OPTIONS_KEY = 'statute_seo_imported_rank_math_options';
 
     /**
-     * Phase 1: Migrate all Rank Math settings into SEO Maestro (and backup).
+     * Phase 1: Migrate all Rank Math settings into Statute SEO (and backup).
      *
-     * Reads options without loading Rank Math. Writes into nested seo_maestro_settings groups.
+     * Reads options without loading Rank Math. Writes into nested statute_seo_settings groups.
      *
      * @return bool True if any settings were migrated.
      */
@@ -104,7 +104,7 @@ class RankMathMigrationService {
     }
 
     /**
-     * Map Rank Math role capabilities to SEO Maestro capabilities (optional phase).
+     * Map Rank Math role capabilities to Statute SEO capabilities (optional phase).
      * Only runs if Rank Math Helper is available (plugin active).
      *
      * @return bool True if migration ran.
@@ -118,22 +118,22 @@ class RankMathMigrationService {
             return false;
         }
         $cap_map  = array(
-            'rank_math_titles'          => 'seo_maestro_settings',
-            'rank_math_general'         => 'seo_maestro_settings',
-            'rank_math_sitemap'         => 'seo_maestro_settings',
-            'rank_math_404_monitor'     => 'seo_maestro_status_tools',
-            'rank_math_link_builder'    => 'seo_maestro_status_tools',
-            'rank_math_redirections'    => 'seo_maestro_status_tools',
-            'rank_math_role_manager'    => 'seo_maestro_role_manager',
-            'rank_math_analytics'       => 'seo_maestro_dashboard',
-            'rank_math_site_analysis'   => 'seo_maestro_dashboard',
-            'rank_math_admin_bar'       => 'seo_maestro_dashboard',
-            'rank_math_onpage_analysis' => 'seo_maestro_optimizer',
-            'rank_math_onpage_general'  => 'seo_maestro_optimizer',
-            'rank_math_onpage_advanced' => 'seo_maestro_optimizer',
-            'rank_math_onpage_snippet'  => 'seo_maestro_optimizer',
-            'rank_math_onpage_social'   => 'seo_maestro_optimizer',
-            'rank_math_content_ai'      => 'seo_maestro_optimizer',
+            'rank_math_titles'          => 'statute_seo_settings',
+            'rank_math_general'         => 'statute_seo_settings',
+            'rank_math_sitemap'         => 'statute_seo_settings',
+            'rank_math_404_monitor'     => 'statute_seo_status_tools',
+            'rank_math_link_builder'    => 'statute_seo_status_tools',
+            'rank_math_redirections'    => 'statute_seo_status_tools',
+            'rank_math_role_manager'    => 'statute_seo_role_manager',
+            'rank_math_analytics'       => 'statute_seo_dashboard',
+            'rank_math_site_analysis'   => 'statute_seo_dashboard',
+            'rank_math_admin_bar'       => 'statute_seo_dashboard',
+            'rank_math_onpage_analysis' => 'statute_seo_optimizer',
+            'rank_math_onpage_general'  => 'statute_seo_optimizer',
+            'rank_math_onpage_advanced' => 'statute_seo_optimizer',
+            'rank_math_onpage_snippet'  => 'statute_seo_optimizer',
+            'rank_math_onpage_social'   => 'statute_seo_optimizer',
+            'rank_math_content_ai'      => 'statute_seo_optimizer',
         );
         $our_caps = array_keys( CapabilityManager::get()->get_capabilities( true ) );
         $current  = RoleManagerHelper::get_roles_capabilities();
@@ -161,30 +161,30 @@ class RankMathMigrationService {
     }
 
     /**
-     * Rank Math post meta key => SEO Maestro post meta key.
+     * Rank Math post meta key => Statute SEO post meta key.
      *
      * @var array<string, string>
      */
     private static $post_meta_map = array(
-        'rank_math_title'                => '_seo_maestro_title',
-        'rank_math_description'          => '_seo_maestro_meta_description',
-        'rank_math_focus_keyword'        => '_seo_maestro_focus_keywords',
-        'rank_math_canonical_url'        => '_seo_maestro_canonical_url',
-        'rank_math_robots'               => '_seo_maestro_robots',
-        'rank_math_advanced_robots'      => '_seo_maestro_advanced_robots',
-        'rank_math_facebook_title'       => '_seo_maestro_facebook_title',
-        'rank_math_facebook_description' => '_seo_maestro_facebook_description',
-        'rank_math_facebook_image'       => '_seo_maestro_facebook_image',
-        'rank_math_facebook_image_id'    => '_seo_maestro_facebook_image_id',
-        'rank_math_twitter_title'        => '_seo_maestro_twitter_title',
-        'rank_math_twitter_description'  => '_seo_maestro_twitter_description',
-        'rank_math_twitter_image'        => '_seo_maestro_twitter_image',
-        'rank_math_twitter_image_id'     => '_seo_maestro_twitter_image_id',
-        'rank_math_twitter_use_facebook' => '_seo_maestro_twitter_use_facebook',
-        'rank_math_breadcrumb_title'     => '_seo_maestro_breadcrumb_title',
-        'rank_math_exclude_sitemap'      => '_seo_maestro_exclude_sitemap',
-        'rank_math_lock_modified_date'   => '_seo_maestro_lock_modified_date',
-        'rank_math_pillar_content'       => '_seo_maestro_pillar_content',
+        'rank_math_title'                => '_statute_seo_title',
+        'rank_math_description'          => '_statute_seo_meta_description',
+        'rank_math_focus_keyword'        => '_statute_seo_focus_keywords',
+        'rank_math_canonical_url'        => '_statute_seo_canonical_url',
+        'rank_math_robots'               => '_statute_seo_robots',
+        'rank_math_advanced_robots'      => '_statute_seo_advanced_robots',
+        'rank_math_facebook_title'       => '_statute_seo_facebook_title',
+        'rank_math_facebook_description' => '_statute_seo_facebook_description',
+        'rank_math_facebook_image'       => '_statute_seo_facebook_image',
+        'rank_math_facebook_image_id'    => '_statute_seo_facebook_image_id',
+        'rank_math_twitter_title'        => '_statute_seo_twitter_title',
+        'rank_math_twitter_description'  => '_statute_seo_twitter_description',
+        'rank_math_twitter_image'        => '_statute_seo_twitter_image',
+        'rank_math_twitter_image_id'     => '_statute_seo_twitter_image_id',
+        'rank_math_twitter_use_facebook' => '_statute_seo_twitter_use_facebook',
+        'rank_math_breadcrumb_title'     => '_statute_seo_breadcrumb_title',
+        'rank_math_exclude_sitemap'      => '_statute_seo_exclude_sitemap',
+        'rank_math_lock_modified_date'   => '_statute_seo_lock_modified_date',
+        'rank_math_pillar_content'       => '_statute_seo_pillar_content',
     );
 
     /**
@@ -220,17 +220,17 @@ class RankMathMigrationService {
     }
 
     /**
-     * Migrate one post's Rank Math meta to SEO Maestro meta.
+     * Migrate one post's Rank Math meta to Statute SEO meta.
      *
      * @param int $post_id Post ID.
      * @return bool
      */
     private static function migrate_single_post( int $post_id ): bool {
-        update_post_meta( $post_id, '_seo_maestro_migrated_from', 'rankmath' );
+        update_post_meta( $post_id, '_statute_seo_migrated_from', 'rankmath' );
         $title = get_post_meta( $post_id, 'rank_math_title', true );
         $desc  = get_post_meta( $post_id, 'rank_math_description', true );
-        update_post_meta( $post_id, '_seo_maestro_original_title', is_string( $title ) ? $title : '' );
-        update_post_meta( $post_id, '_seo_maestro_original_description', is_string( $desc ) ? $desc : '' );
+        update_post_meta( $post_id, '_statute_seo_original_title', is_string( $title ) ? $title : '' );
+        update_post_meta( $post_id, '_statute_seo_original_description', is_string( $desc ) ? $desc : '' );
 
         foreach ( self::$post_meta_map as $rm_key => $our_key ) {
             $value = get_post_meta( $post_id, $rm_key, true );
@@ -255,8 +255,8 @@ class RankMathMigrationService {
     }
 
     /**
-     * Aggregate `rank_math_schema_{Type}` meta into a single `_seo_maestro_schema_data`
-     * JSON array. Sets `_seo_maestro_schema_type` to the first type encountered if not
+     * Aggregate `rank_math_schema_{Type}` meta into a single `_statute_seo_schema_data`
+     * JSON array. Sets `_statute_seo_schema_type` to the first type encountered if not
      * already populated by `rank_math_rich_snippet` from the main mapping loop.
      *
      * @since 1.0.0
@@ -288,17 +288,17 @@ class RankMathMigrationService {
         if ( empty( $collected ) ) {
             return;
         }
-        update_post_meta( $post_id, '_seo_maestro_schema_data', wp_json_encode( $collected ) );
-        if ( '' === (string) get_post_meta( $post_id, '_seo_maestro_schema_type', true ) ) {
+        update_post_meta( $post_id, '_statute_seo_schema_data', wp_json_encode( $collected ) );
+        if ( '' === (string) get_post_meta( $post_id, '_statute_seo_schema_type', true ) ) {
             $first = $collected[0];
             if ( isset( $first['@type'] ) ) {
-                update_post_meta( $post_id, '_seo_maestro_schema_type', (string) $first['@type'] );
+                update_post_meta( $post_id, '_statute_seo_schema_type', (string) $first['@type'] );
             }
         }
     }
 
     /**
-     * Copy every `rank_math_primary_{taxonomy}` value to `_seo_maestro_primary_term_{taxonomy}`.
+     * Copy every `rank_math_primary_{taxonomy}` value to `_statute_seo_primary_term_{taxonomy}`.
      *
      * @since 1.0.0
      *
@@ -326,13 +326,13 @@ class RankMathMigrationService {
             }
             $term_id = (int) $row['meta_value'];
             if ( $term_id > 0 ) {
-                update_post_meta( $post_id, '_seo_maestro_primary_term_' . $taxonomy, $term_id );
+                update_post_meta( $post_id, '_statute_seo_primary_term_' . $taxonomy, $term_id );
             }
         }
     }
 
     /**
-     * Phase 2 (terms): Migrate term meta from Rank Math to SEO Maestro.
+     * Phase 2 (terms): Migrate term meta from Rank Math to Statute SEO.
      *
      * @return array{ migrated: int, total: int }
      */
@@ -355,19 +355,19 @@ class RankMathMigrationService {
             'rank_math_breadcrumb_title',
         );
         $our_keys     = array(
-            '_seo_maestro_title',
-            '_seo_maestro_meta_description',
-            '_seo_maestro_focus_keywords',
-            '_seo_maestro_canonical_url',
-            '_seo_maestro_robots',
-            '_seo_maestro_advanced_robots',
-            '_seo_maestro_facebook_title',
-            '_seo_maestro_facebook_description',
-            '_seo_maestro_facebook_image',
-            '_seo_maestro_twitter_title',
-            '_seo_maestro_twitter_description',
-            '_seo_maestro_twitter_image',
-            '_seo_maestro_breadcrumb_title',
+            '_statute_seo_title',
+            '_statute_seo_meta_description',
+            '_statute_seo_focus_keywords',
+            '_statute_seo_canonical_url',
+            '_statute_seo_robots',
+            '_statute_seo_advanced_robots',
+            '_statute_seo_facebook_title',
+            '_statute_seo_facebook_description',
+            '_statute_seo_facebook_image',
+            '_statute_seo_twitter_title',
+            '_statute_seo_twitter_description',
+            '_statute_seo_twitter_image',
+            '_statute_seo_breadcrumb_title',
         );
         $placeholders = implode( ',', array_fill( 0, count( $rm_keys ), '%s' ) );
         $query        = "SELECT term_id, meta_key, meta_value FROM {$wpdb->termmeta} WHERE meta_key IN ($placeholders)";
@@ -418,13 +418,13 @@ class RankMathMigrationService {
     }
 
     /**
-     * Phase 3: Import Rank Math redirections + 404 logs into the SEO Maestro 404 table.
+     * Phase 3: Import Rank Math redirections + 404 logs into the Statute SEO 404 table.
      *
-     * Both Rank Math sources are mapped into `wp_seo_maestro_404_logs`:
+     * Both Rank Math sources are mapped into `wp_statute_seo_404_logs`:
      * - `wp_rank_math_redirections` → rows with `status='redirected'` and `redirect_to`.
      * - `wp_rank_math_404_logs`     → rows with `status='active'` and the original hit count.
      *
-     * Existing URIs in the SEO Maestro table are not overwritten.
+     * Existing URIs in the Statute SEO table are not overwritten.
      *
      * @since 1.0.0
      *
@@ -511,7 +511,7 @@ class RankMathMigrationService {
     }
 
     /**
-     * Phase 2 (users): Migrate user meta from Rank Math to SEO Maestro (author archives).
+     * Phase 2 (users): Migrate user meta from Rank Math to Statute SEO (author archives).
      *
      * @return array{ migrated: int, total: int }
      */
@@ -519,7 +519,7 @@ class RankMathMigrationService {
         global $wpdb;
 
         $rm_keys      = array( 'rank_math_title', 'rank_math_description', 'rank_math_robots' );
-        $our_keys     = array( '_seo_maestro_title', '_seo_maestro_meta_description', '_seo_maestro_robots' );
+        $our_keys     = array( '_statute_seo_title', '_statute_seo_meta_description', '_statute_seo_robots' );
         $placeholders = implode( ',', array_fill( 0, count( $rm_keys ), '%s' ) );
         $query        = "SELECT user_id, meta_key, meta_value FROM {$wpdb->usermeta} WHERE meta_key IN ($placeholders)";
         $rows         = $wpdb->get_results( $wpdb->prepare( $query, $rm_keys ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared

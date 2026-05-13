@@ -1,15 +1,15 @@
 <?php
-namespace SeoMaestro\Services;
+namespace StatuteSeo\Services;
 
-use SeoMaestro\Plugin;
-use SeoMaestro\Settings;
-use SeoMaestro\Utils\Logger;
+use StatuteSeo\Plugin;
+use StatuteSeo\Settings;
+use StatuteSeo\Utils\Logger;
 
 /**
  * Site-wide SEO audit.
  *
  * Crawls every public post in batches and persists site-wide health to a
- * single option (`seo_maestro_site_audit_results`).
+ * single option (`statute_seo_site_audit_results`).
  *
  * Not to be confused with {@see AuditService}, which scores one post at a
  * time and stores per-post meta.
@@ -18,9 +18,9 @@ use SeoMaestro\Utils\Logger;
  */
 class SiteAuditService {
 
-    const STATUS_OPTION  = 'seo_maestro_site_audit_status';
-    const RESULTS_OPTION = 'seo_maestro_site_audit_results';
-    const BATCH_HOOK     = 'seo_maestro_site_audit_batch';
+    const STATUS_OPTION  = 'statute_seo_site_audit_status';
+    const RESULTS_OPTION = 'statute_seo_site_audit_results';
+    const BATCH_HOOK     = 'statute_seo_site_audit_batch';
     const BATCH_SIZE     = 20;
 
     /**
@@ -33,7 +33,7 @@ class SiteAuditService {
         if ( $current['state'] === 'running' ) {
             return array(
                 'success' => false,
-                'message' => __( 'An audit is already running.', 'seo-maestro' ),
+                'message' => __( 'An audit is already running.', 'statute-seo' ),
             );
         }
 
@@ -55,7 +55,7 @@ class SiteAuditService {
         if ( $total === 0 ) {
             return array(
                 'success' => false,
-                'message' => __( 'No published posts found.', 'seo-maestro' ),
+                'message' => __( 'No published posts found.', 'statute-seo' ),
             );
         }
 
@@ -75,7 +75,7 @@ class SiteAuditService {
 
         return array(
             'success' => true,
-            'message' => sprintf( __( 'Audit started for %d posts.', 'seo-maestro' ), $total ),
+            'message' => sprintf( __( 'Audit started for %d posts.', 'statute-seo' ), $total ),
         );
     }
 
@@ -134,10 +134,10 @@ class SiteAuditService {
             }
 
             // Store per-post audit data (JSON-encoded since meta type is string).
-            update_post_meta( $post_id, '_seo_maestro_audit_data', wp_json_encode( $result ) );
-            update_post_meta( $post_id, '_seo_maestro_last_audit', current_time( 'mysql' ) );
+            update_post_meta( $post_id, '_statute_seo_audit_data', wp_json_encode( $result ) );
+            update_post_meta( $post_id, '_statute_seo_last_audit', current_time( 'mysql' ) );
             if ( isset( $result['score'] ) ) {
-                update_post_meta( $post_id, '_seo_maestro_score', (int) $result['score'] );
+                update_post_meta( $post_id, '_statute_seo_score', (int) $result['score'] );
             }
 
             $per_post[ $post_id ] = array(
@@ -167,7 +167,7 @@ class SiteAuditService {
         if ( ! is_array( $status ) || ( $status['state'] ?? '' ) !== 'running' ) {
             return array(
                 'success' => false,
-                'message' => __( 'No audit is running.', 'seo-maestro' ),
+                'message' => __( 'No audit is running.', 'statute-seo' ),
             );
         }
 
@@ -182,7 +182,7 @@ class SiteAuditService {
 
         return array(
             'success' => true,
-            'message' => __( 'Audit cancelled.', 'seo-maestro' ),
+            'message' => __( 'Audit cancelled.', 'statute-seo' ),
         );
     }
 
@@ -237,8 +237,8 @@ class SiteAuditService {
         if ( strpos( home_url(), 'https://' ) !== 0 ) {
             $issues['critical'][] = array(
                 'type'    => 'no_ssl',
-                'title'   => __( 'Site is not using HTTPS', 'seo-maestro' ),
-                'message' => __( 'Your site URL does not use HTTPS. SSL is important for SEO and security.', 'seo-maestro' ),
+                'title'   => __( 'Site is not using HTTPS', 'statute-seo' ),
+                'message' => __( 'Your site URL does not use HTTPS. SSL is important for SEO and security.', 'statute-seo' ),
                 'posts'   => array(),
             );
         }
@@ -256,8 +256,8 @@ class SiteAuditService {
         if ( is_wp_error( $sitemap_resp ) || $sitemap_code === 404 || $sitemap_code === 0 ) {
             $issues['warning'][] = array(
                 'type'    => 'missing_sitemap',
-                'title'   => __( 'XML Sitemap not found', 'seo-maestro' ),
-                'message' => sprintf( __( 'No sitemap was found at %s. A sitemap helps search engines discover your content.', 'seo-maestro' ), $sitemap_url ),
+                'title'   => __( 'XML Sitemap not found', 'statute-seo' ),
+                'message' => sprintf( __( 'No sitemap was found at %s. A sitemap helps search engines discover your content.', 'statute-seo' ), $sitemap_url ),
                 'posts'   => array(),
             );
         }
@@ -271,7 +271,7 @@ class SiteAuditService {
                 "SELECT pm.meta_value AS title, GROUP_CONCAT(pm.post_id) AS post_ids, COUNT(*) AS cnt
                  FROM {$wpdb->postmeta} pm
                  INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id
-                 WHERE pm.meta_key = '_seo_maestro_title'
+                 WHERE pm.meta_key = '_statute_seo_title'
                    AND pm.meta_value != ''
                    AND p.post_status = 'publish'
                    AND p.post_type IN ($placeholders)
@@ -289,14 +289,14 @@ class SiteAuditService {
                         'id'     => $id,
                         'title'  => get_the_title( $id ),
                         'edit'   => get_edit_post_link( $id, 'raw' ),
-                        'detail' => sprintf( __( 'Shares SEO title: "%s"', 'seo-maestro' ), $row->title ),
+                        'detail' => sprintf( __( 'Shares SEO title: "%s"', 'statute-seo' ), $row->title ),
                     );
                 }
             }
             $issues['critical'][] = array(
                 'type'    => 'duplicate_titles',
-                'title'   => sprintf( __( '%d posts share duplicate SEO titles', 'seo-maestro' ), count( $dup_posts ) ),
-                'message' => __( 'Multiple posts have the same SEO title, which confuses search engines.', 'seo-maestro' ),
+                'title'   => sprintf( __( '%d posts share duplicate SEO titles', 'statute-seo' ), count( $dup_posts ) ),
+                'message' => __( 'Multiple posts have the same SEO title, which confuses search engines.', 'statute-seo' ),
                 'posts'   => $dup_posts,
             );
         }
@@ -307,7 +307,7 @@ class SiteAuditService {
             $wpdb->prepare(
                 "SELECT p.ID, p.post_title
                  FROM {$wpdb->posts} p
-                 LEFT JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = '_seo_maestro_meta_description'
+                 LEFT JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = '_statute_seo_meta_description'
                  WHERE p.post_status = 'publish'
                    AND p.post_type IN ($placeholders)
                    AND (pm.meta_value IS NULL OR pm.meta_value = '')",
@@ -325,8 +325,8 @@ class SiteAuditService {
             }
             $issues['critical'][] = array(
                 'type'    => 'missing_meta_description',
-                'title'   => sprintf( __( '%d posts missing meta description', 'seo-maestro' ), count( $posts_list ) ),
-                'message' => __( 'Posts without meta descriptions may show poor snippets in search results.', 'seo-maestro' ),
+                'title'   => sprintf( __( '%d posts missing meta description', 'statute-seo' ), count( $posts_list ) ),
+                'message' => __( 'Posts without meta descriptions may show poor snippets in search results.', 'statute-seo' ),
                 'posts'   => $posts_list,
             );
         }
@@ -337,7 +337,7 @@ class SiteAuditService {
             $wpdb->prepare(
                 "SELECT p.ID, p.post_title
                  FROM {$wpdb->posts} p
-                 LEFT JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = '_seo_maestro_focus_keywords'
+                 LEFT JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = '_statute_seo_focus_keywords'
                  WHERE p.post_status = 'publish'
                    AND p.post_type IN ($placeholders)
                    AND (pm.meta_value IS NULL OR pm.meta_value = '' OR pm.meta_value = 'a:0:{}')",
@@ -355,8 +355,8 @@ class SiteAuditService {
             }
             $issues['warning'][] = array(
                 'type'    => 'missing_focus_keywords',
-                'title'   => sprintf( __( '%d posts missing focus keywords', 'seo-maestro' ), count( $posts_list ) ),
-                'message' => __( 'Setting focus keywords helps target your content for specific search queries.', 'seo-maestro' ),
+                'title'   => sprintf( __( '%d posts missing focus keywords', 'statute-seo' ), count( $posts_list ) ),
+                'message' => __( 'Setting focus keywords helps target your content for specific search queries.', 'statute-seo' ),
                 'posts'   => $posts_list,
             );
         }
@@ -383,15 +383,15 @@ class SiteAuditService {
                     'id'     => (int) $row->ID,
                     'title'  => $row->post_title,
                     'edit'   => get_edit_post_link( (int) $row->ID, 'raw' ),
-                    'detail' => sprintf( __( '%d words', 'seo-maestro' ), $word_count ),
+                    'detail' => sprintf( __( '%d words', 'statute-seo' ), $word_count ),
                 );
             }
         }
         if ( ! empty( $thin_list ) ) {
             $issues['warning'][] = array(
                 'type'    => 'thin_content',
-                'title'   => sprintf( __( '%d posts with thin content (under 300 words)', 'seo-maestro' ), count( $thin_list ) ),
-                'message' => __( 'Short content may rank poorly. Aim for at least 300 words per post.', 'seo-maestro' ),
+                'title'   => sprintf( __( '%d posts with thin content (under 300 words)', 'statute-seo' ), count( $thin_list ) ),
+                'message' => __( 'Short content may rank poorly. Aim for at least 300 words per post.', 'statute-seo' ),
                 'posts'   => $thin_list,
             );
         }
@@ -426,8 +426,8 @@ class SiteAuditService {
         if ( ! empty( $missing_alt_list ) ) {
             $issues['warning'][] = array(
                 'type'    => 'missing_alt_text',
-                'title'   => sprintf( __( '%d posts with images missing alt text', 'seo-maestro' ), count( $missing_alt_list ) ),
-                'message' => __( 'Images without alt text hurt accessibility and image SEO.', 'seo-maestro' ),
+                'title'   => sprintf( __( '%d posts with images missing alt text', 'statute-seo' ), count( $missing_alt_list ) ),
+                'message' => __( 'Images without alt text hurt accessibility and image SEO.', 'statute-seo' ),
                 'posts'   => $missing_alt_list,
             );
         }
@@ -486,8 +486,8 @@ class SiteAuditService {
         if ( ! empty( $orphan_list ) ) {
             $issues['info'][] = array(
                 'type'    => 'orphaned_content',
-                'title'   => sprintf( __( '%d posts with no internal links pointing to them', 'seo-maestro' ), count( $orphan_list ) ),
-                'message' => __( 'Orphaned content is harder for search engines and users to discover. Add internal links to these posts from other content.', 'seo-maestro' ),
+                'title'   => sprintf( __( '%d posts with no internal links pointing to them', 'statute-seo' ), count( $orphan_list ) ),
+                'message' => __( 'Orphaned content is harder for search engines and users to discover. Add internal links to these posts from other content.', 'statute-seo' ),
                 'posts'   => $orphan_list,
             );
         }
@@ -545,7 +545,7 @@ class SiteAuditService {
         $per_post_scores = array();
         $score_sum       = 0;
         foreach ( $posts as $post_id ) {
-            $score             = (int) get_post_meta( $post_id, '_seo_maestro_score', true );
+            $score             = (int) get_post_meta( $post_id, '_statute_seo_score', true );
             $per_post_scores[] = $score;
             $score_sum        += $score;
         }

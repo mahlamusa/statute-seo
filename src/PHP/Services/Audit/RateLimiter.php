@@ -1,5 +1,5 @@
 <?php
-namespace SeoMaestro\Services\Audit;
+namespace StatuteSeo\Services\Audit;
 
 /**
  * Transient-based per-service rate limiting.
@@ -53,6 +53,6 @@ class RateLimiter {
      * @return string
      */
     private function transient_key(): string {
-        return 'seo_maestro_rate_' . $this->service;
+        return 'statute_seo_rate_' . $this->service;
     }
 }

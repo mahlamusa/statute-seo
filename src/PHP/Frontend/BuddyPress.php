@@ -1,7 +1,7 @@
 <?php
-namespace SeoMaestro\Frontend;
+namespace StatuteSeo\Frontend;
 
-use SeoMaestro\Settings;
+use StatuteSeo\Settings;
 use WP_Post;
 
 /**
@@ -13,8 +13,8 @@ class BuddyPress {
      * Register hooks.
      */
     public function register_hooks(): void {
-        add_filter( 'seo_maestro_robots_directives', array( $this, 'filter_robots_directives' ) );
-        add_filter( 'seo_maestro_schema_graph', array( $this, 'add_schema_graph' ) );
+        add_filter( 'statute_seo_robots_directives', array( $this, 'filter_robots_directives' ) );
+        add_filter( 'statute_seo_schema_graph', array( $this, 'add_schema_graph' ) );
     }
 
     /**
@@ -74,7 +74,12 @@ class BuddyPress {
                 '@type'       => 'Person',
                 'name'        => bp_get_displayed_user_fullname(),
                 'url'         => bp_core_get_user_domain( $user_id ),
-                'image'       => bp_core_fetch_avatar( array( 'item_id' => $user_id, 'html' => false ) ),
+                'image'       => bp_core_fetch_avatar(
+                    array(
+                        'item_id' => $user_id,
+                        'html'    => false,
+                    )
+                ),
                 'description' => $userdata ? $userdata->description : '',
             ),
         );
@@ -92,11 +97,17 @@ class BuddyPress {
         }
 
         return array(
-            '@type'        => 'Group',
-            'name'         => $group->name,
-            'description'  => $group->description,
-            'url'          => bp_get_group_permalink( $group ),
-            'image'        => bp_core_fetch_avatar( array( 'item_id' => $group->id, 'object' => 'group', 'html' => false ) ),
+            '@type'       => 'Group',
+            'name'        => $group->name,
+            'description' => $group->description,
+            'url'         => bp_get_group_permalink( $group ),
+            'image'       => bp_core_fetch_avatar(
+                array(
+                    'item_id' => $group->id,
+                    'object'  => 'group',
+                    'html'    => false,
+                )
+            ),
         );
     }
 

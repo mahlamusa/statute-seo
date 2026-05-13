@@ -1,7 +1,7 @@
 <?php
-namespace SeoMaestro\Services;
+namespace StatuteSeo\Services;
 
-use SeoMaestro\Settings;
+use StatuteSeo\Settings;
 
 /**
  * Extracts plain text from ACF fields for SEO content analysis.
@@ -141,7 +141,7 @@ class AcfExtractor {
         // Build a map of layout_name => sub_fields.
         $layout_map = array();
         foreach ( $layouts as $layout ) {
-            $layout_name               = $layout['name'] ?? '';
+            $layout_name                = $layout['name'] ?? '';
             $layout_map[ $layout_name ] = $layout['sub_fields'] ?? array();
         }
 

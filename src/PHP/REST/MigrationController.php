@@ -1,8 +1,8 @@
 <?php
-namespace SeoMaestro\REST;
+namespace StatuteSeo\REST;
 
-use SeoMaestro\Services\MigrationService;
-use SeoMaestro\Jobs\MigratePluginDataJob;
+use StatuteSeo\Services\MigrationService;
+use StatuteSeo\Jobs\MigratePluginDataJob;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
@@ -17,7 +17,7 @@ class MigrationController {
      */
     public function register_routes(): void {
         register_rest_route(
-            'seo-maestro/v1',
+            'statute-seo/v1',
             '/migrations/detect',
             array(
                 'methods'             => WP_REST_Server::CREATABLE,
@@ -26,7 +26,7 @@ class MigrationController {
             )
         );
         register_rest_route(
-            'seo-maestro/v1',
+            'statute-seo/v1',
             '/migrations/start',
             array(
                 'methods'             => WP_REST_Server::CREATABLE,
@@ -41,7 +41,7 @@ class MigrationController {
             )
         );
         register_rest_route(
-            'seo-maestro/v1',
+            'statute-seo/v1',
             '/migrations/status',
             array(
                 'methods'             => WP_REST_Server::READABLE,
@@ -71,7 +71,7 @@ class MigrationController {
     public function start( WP_REST_Request $request ) {
         $plugin_key = $request->get_param( 'plugin_key' );
         if ( function_exists( 'as_enqueue_async_action' ) ) {
-            as_enqueue_async_action( 'seo_maestro_migrate_plugin', array( $plugin_key ) );
+            as_enqueue_async_action( 'statute_seo_migrate_plugin', array( $plugin_key ) );
             return new WP_REST_Response(
                 array(
                     'success' => true,
@@ -81,7 +81,7 @@ class MigrationController {
             );
         }
         MigratePluginDataJob::execute( $plugin_key );
-        $history = get_option( 'seo_maestro_migration_history', array() );
+        $history = get_option( 'statute_seo_migration_history', array() );
         return new WP_REST_Response(
             array(
                 'success' => true,
@@ -98,7 +98,7 @@ class MigrationController {
      * @return WP_REST_Response
      */
     public function status( WP_REST_Request $_request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
-        $history = get_option( 'seo_maestro_migration_history', array() );
+        $history = get_option( 'statute_seo_migration_history', array() );
         return new WP_REST_Response( array( 'history' => $history ), 200 );
     }
 
@@ -109,6 +109,6 @@ class MigrationController {
      * @return bool
      */
     public function check_permission( WP_REST_Request $_request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
-        return current_user_can( 'seo_maestro_settings' ) || current_user_can( 'manage_options' );
+        return current_user_can( 'statute_seo_settings' ) || current_user_can( 'manage_options' );
     }
 }

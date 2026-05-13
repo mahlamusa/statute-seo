@@ -1,5 +1,5 @@
 <?php
-namespace SeoMaestro\REST;
+namespace StatuteSeo\REST;
 
 use WP_REST_Request;
 use WP_REST_Response;
@@ -15,25 +15,25 @@ class TermSettingsController {
     /**
      * SEO meta keys the drawer reads and writes for terms.
      *
-     * Matches the term-meta keys registered in {@see \SeoMaestro\Meta\MetaFields::register_term_meta}.
+     * Matches the term-meta keys registered in {@see \StatuteSeo\Meta\MetaFields::register_term_meta}.
      *
      * @since 1.0.0
      *
      * @var array<int, string>
      */
     private const EDITABLE_KEYS = array(
-        '_seo_maestro_title',
-        '_seo_maestro_meta_description',
-        '_seo_maestro_focus_keywords',
-        '_seo_maestro_canonical_url',
-        '_seo_maestro_robots_noindex',
-        '_seo_maestro_robots_nofollow',
-        '_seo_maestro_facebook_title',
-        '_seo_maestro_facebook_description',
-        '_seo_maestro_facebook_image',
-        '_seo_maestro_twitter_title',
-        '_seo_maestro_twitter_description',
-        '_seo_maestro_twitter_image',
+        '_statute_seo_title',
+        '_statute_seo_meta_description',
+        '_statute_seo_focus_keywords',
+        '_statute_seo_canonical_url',
+        '_statute_seo_robots_noindex',
+        '_statute_seo_robots_nofollow',
+        '_statute_seo_facebook_title',
+        '_statute_seo_facebook_description',
+        '_statute_seo_facebook_image',
+        '_statute_seo_twitter_title',
+        '_statute_seo_twitter_description',
+        '_statute_seo_twitter_image',
     );
 
     /**
@@ -45,7 +45,7 @@ class TermSettingsController {
      */
     public function register_routes(): void {
         register_rest_route(
-            'seo-maestro/v1',
+            'statute-seo/v1',
             '/terms/(?P<id>\d+)/settings',
             array(
                 array(

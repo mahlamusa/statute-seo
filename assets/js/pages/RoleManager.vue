@@ -35,7 +35,7 @@ function hasCap(roleSlug, capSlug) {
 }
 
 function isLockedAdminCap(roleSlug, capSlug) {
-  return roleSlug === 'administrator' && capSlug === 'seo_maestro_role_manager'
+  return roleSlug === 'administrator' && capSlug === 'statute_seo_role_manager'
 }
 
 function toggleCap(roleSlug, capSlug, checked) {
@@ -63,7 +63,7 @@ async function fetchData() {
     })
     dirty.value = false
   } catch (e) {
-    message.error( __( 'Failed to load role manager data', 'seo-maestro' ) )
+    message.error( __( 'Failed to load role manager data', 'statute-seo' ) )
   } finally {
     loading.value = false
   }
@@ -78,10 +78,10 @@ async function save() {
       payload[slug] = Array.isArray(data[slug]) ? data[slug] : []
     })
     await api.post('/role-manager', { settings: payload })
-    message.success( __( 'Capabilities updated', 'seo-maestro' ) )
+    message.success( __( 'Capabilities updated', 'statute-seo' ) )
     await fetchData()
   } catch (e) {
-    message.error(e.response?.data?.message || __( 'Failed to save', 'seo-maestro' ) )
+    message.error(e.response?.data?.message || __( 'Failed to save', 'statute-seo' ) )
   } finally {
     saving.value = false
   }
@@ -89,21 +89,21 @@ async function save() {
 
 function resetToDefaults() {
   Modal.confirm({
-    title: __( 'Reset to defaults', 'seo-maestro' ),
+    title: __( 'Reset to defaults', 'statute-seo' ),
     icon: createVNode(ExclamationCircleOutlined),
-    content: __( 'Reset all roles to default capabilities? This cannot be undone.', 'seo-maestro' ),
-    okText: __( 'Reset', 'seo-maestro' ),
+    content: __( 'Reset all roles to default capabilities? This cannot be undone.', 'statute-seo' ),
+    okText: __( 'Reset', 'statute-seo' ),
     okType: 'danger',
     onOk() {
       saving.value = true
       return api
         .post('/role-manager', { isReset: true })
         .then(async () => {
-          message.success( __( 'Reset to defaults', 'seo-maestro' ) )
+          message.success( __( 'Reset to defaults', 'statute-seo' ) )
           await fetchData()
         })
         .catch((e) => {
-          message.error(e.response?.data?.message || __( 'Failed to reset', 'seo-maestro' ) )
+          message.error(e.response?.data?.message || __( 'Failed to reset', 'statute-seo' ) )
         })
         .finally(() => {
           saving.value = false
@@ -118,12 +118,12 @@ onMounted(fetchData)
 <template>
   <div class="card role-manager-card">
     <!-- Loading state -->
-    <div v-if="loading" class="role-manager__loading dim">{{ __( 'Loading roles…', 'seo-maestro' ) }}</div>
+    <div v-if="loading" class="role-manager__loading dim">{{ __( 'Loading roles…', 'statute-seo' ) }}</div>
 
     <!-- Empty state -->
     <div v-else-if="!roleSlugs.length" class="role-manager__empty">
-      <div class="dim" style="margin-bottom: 4px;">{{ __( 'No roles available', 'seo-maestro' ) }}</div>
-      <div class="dim" style="font-size: 12.5px;">{{ __( 'No roles or capabilities to display.', 'seo-maestro' ) }}</div>
+      <div class="dim" style="margin-bottom: 4px;">{{ __( 'No roles available', 'statute-seo' ) }}</div>
+      <div class="dim" style="font-size: 12.5px;">{{ __( 'No roles or capabilities to display.', 'statute-seo' ) }}</div>
     </div>
 
     <!-- Loaded -->

@@ -1,7 +1,7 @@
 <?php
-namespace SeoMaestro\Admin;
+namespace StatuteSeo\Admin;
 
-use SeoMaestro\Settings;
+use StatuteSeo\Settings;
 use WP_Query;
 
 /**
@@ -17,10 +17,10 @@ use WP_Query;
  *    offering a one-click way to clear it.
  *
  * Recognised filter keys:
- *   - missing_focus_keyword: posts with no `_seo_maestro_focus_keywords`.
- *   - missing_meta:          posts with no `_seo_maestro_meta_description`.
- *   - low_score:             posts with a recorded `_seo_maestro_score < 40`.
- *   - not_optimised:         posts with no `_seo_maestro_title` (never edited).
+ *   - missing_focus_keyword: posts with no `_statute_seo_focus_keywords`.
+ *   - missing_meta:          posts with no `_statute_seo_meta_description`.
+ *   - low_score:             posts with a recorded `_statute_seo_score < 40`.
+ *   - not_optimised:         posts with no `_statute_seo_title` (never edited).
  *
  * @since 1.0.0
  */
@@ -46,10 +46,10 @@ class PostListFilters {
      */
     private function filter_labels(): array {
         return array(
-            'missing_focus_keyword' => __( 'Posts missing a focus keyword', 'seo-maestro' ),
-            'missing_meta'          => __( 'Posts missing a meta description', 'seo-maestro' ),
-            'low_score'             => __( 'Posts with a low SEO score (under 40)', 'seo-maestro' ),
-            'not_optimised'         => __( 'Posts with no SEO title set', 'seo-maestro' ),
+            'missing_focus_keyword' => __( 'Posts missing a focus keyword', 'statute-seo' ),
+            'missing_meta'          => __( 'Posts missing a meta description', 'statute-seo' ),
+            'low_score'             => __( 'Posts with a low SEO score (under 40)', 'statute-seo' ),
+            'not_optimised'         => __( 'Posts with no SEO title set', 'statute-seo' ),
         );
     }
 
@@ -132,16 +132,16 @@ class PostListFilters {
                 $meta_query[] = array(
                     'relation' => 'OR',
                     array(
-                        'key'     => '_seo_maestro_focus_keywords',
+                        'key'     => '_statute_seo_focus_keywords',
                         'compare' => 'NOT EXISTS',
                     ),
                     array(
-                        'key'     => '_seo_maestro_focus_keywords',
+                        'key'     => '_statute_seo_focus_keywords',
                         'value'   => '',
                         'compare' => '=',
                     ),
                     array(
-                        'key'     => '_seo_maestro_focus_keywords',
+                        'key'     => '_statute_seo_focus_keywords',
                         'value'   => 'a:0:{}',
                         'compare' => '=',
                     ),
@@ -152,11 +152,11 @@ class PostListFilters {
                 $meta_query[] = array(
                     'relation' => 'OR',
                     array(
-                        'key'     => '_seo_maestro_meta_description',
+                        'key'     => '_statute_seo_meta_description',
                         'compare' => 'NOT EXISTS',
                     ),
                     array(
-                        'key'     => '_seo_maestro_meta_description',
+                        'key'     => '_statute_seo_meta_description',
                         'value'   => '',
                         'compare' => '=',
                     ),
@@ -165,7 +165,7 @@ class PostListFilters {
 
             case 'low_score':
                 $meta_query[] = array(
-                    'key'     => '_seo_maestro_score',
+                    'key'     => '_statute_seo_score',
                     'value'   => 40,
                     'type'    => 'NUMERIC',
                     'compare' => '<',
@@ -176,11 +176,11 @@ class PostListFilters {
                 $meta_query[] = array(
                     'relation' => 'OR',
                     array(
-                        'key'     => '_seo_maestro_title',
+                        'key'     => '_statute_seo_title',
                         'compare' => 'NOT EXISTS',
                     ),
                     array(
-                        'key'     => '_seo_maestro_title',
+                        'key'     => '_statute_seo_title',
                         'value'   => '',
                         'compare' => '=',
                     ),
@@ -210,15 +210,15 @@ class PostListFilters {
         $clear   = remove_query_arg( self::QUERY_VAR );
         $message = sprintf(
             /* translators: %s: human-readable filter description (e.g. "Posts missing a meta description") */
-            __( 'SEO filter active: %s. Bulk-edit or fix items individually below.', 'seo-maestro' ),
+            __( 'SEO filter active: %s. Bulk-edit or fix items individually below.', 'statute-seo' ),
             esc_html( $label )
         );
 
         printf(
-            '<div class="notice notice-info seo-maestro-list-filter-notice"><p>%1$s <a href="%2$s">%3$s</a></p></div>',
+            '<div class="notice notice-info statute-seo-list-filter-notice"><p>%1$s <a href="%2$s">%3$s</a></p></div>',
             esc_html( $message ),
             esc_url( $clear ),
-            esc_html__( 'Clear filter', 'seo-maestro' )
+            esc_html__( 'Clear filter', 'statute-seo' )
         );
     }
 }

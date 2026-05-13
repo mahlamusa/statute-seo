@@ -1,5 +1,5 @@
 <?php
-namespace SeoMaestro\Admin;
+namespace StatuteSeo\Admin;
 
 use WP_User;
 
@@ -11,7 +11,7 @@ use WP_User;
  */
 class UserListTableColumns {
 
-    const COLUMN = 'seo_maestro';
+    const COLUMN = 'statute_seo';
 
     /**
      * Register user list and profile hooks.
@@ -37,7 +37,7 @@ class UserListTableColumns {
      * @return array<string, string>
      */
     public function add_column( array $columns ): array {
-        $columns[ self::COLUMN ] = __( 'SEO', 'seo-maestro' );
+        $columns[ self::COLUMN ] = __( 'SEO', 'statute-seo' );
         return $columns;
     }
 
@@ -60,9 +60,9 @@ class UserListTableColumns {
             return '';
         }
         return sprintf(
-            '<button type="button" class="seo-maestro-trigger button-link" data-id="%d" data-type="user">%s</button>',
+            '<button type="button" class="statute-seo-trigger button-link" data-id="%d" data-type="user">%s</button>',
             (int) $user_id,
-            esc_html__( 'Edit SEO', 'seo-maestro' )
+            esc_html__( 'Edit SEO', 'statute-seo' )
         );
     }
 
@@ -80,10 +80,10 @@ class UserListTableColumns {
             return;
         }
         printf(
-            '<h2>%s</h2><p><button type="button" class="seo-maestro-trigger button" data-id="%d" data-type="user">%s</button></p>',
-            esc_html__( 'SEO', 'seo-maestro' ),
+            '<h2>%s</h2><p><button type="button" class="statute-seo-trigger button" data-id="%d" data-type="user">%s</button></p>',
+            esc_html__( 'SEO', 'statute-seo' ),
             (int) $user->ID,
-            esc_html__( 'Edit SEO', 'seo-maestro' )
+            esc_html__( 'Edit SEO', 'statute-seo' )
         );
     }
 }

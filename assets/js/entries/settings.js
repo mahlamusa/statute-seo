@@ -6,4 +6,4 @@ import Settings from '../pages/Settings.vue'
 const app = createApp(Settings)
 app.use(createPinia())
 app.use(Antd)
-app.mount('#seo-maestro-settings')
+app.mount('#statute-seo-settings')

@@ -1,5 +1,5 @@
 /**
- * SEO Maestro AI Content Writer Modal for Block Editor.
+ * Statute SEO AI Content Writer Modal for Block Editor.
  * Uses: wp.element, wp.components, wp.data, wp.blocks, wp.hooks, wp.i18n.
  */
 ( function () {
@@ -51,7 +51,7 @@
 		};
 	}
 
-	var REST_BASE = 'seo-maestro/v1';
+	var REST_BASE = 'statute-seo/v1';
 
 	var MODEL_OPTIONS = [
 		{ label: 'GPT-4o', value: 'gpt-4o' },
@@ -61,60 +61,60 @@
 	];
 
 	var TONE_OPTIONS = [
-		{ label: __( 'Professional', 'seo-maestro' ), value: 'professional' },
-		{ label: __( 'Casual', 'seo-maestro' ), value: 'casual' },
-		{ label: __( 'Friendly', 'seo-maestro' ), value: 'friendly' },
-		{ label: __( 'Formal', 'seo-maestro' ), value: 'formal' },
-		{ label: __( 'Persuasive', 'seo-maestro' ), value: 'persuasive' },
-		{ label: __( 'Informative', 'seo-maestro' ), value: 'informative' },
-		{ label: __( 'Humorous', 'seo-maestro' ), value: 'humorous' },
-		{ label: __( 'Academic', 'seo-maestro' ), value: 'academic' },
+		{ label: __( 'Professional', 'statute-seo' ), value: 'professional' },
+		{ label: __( 'Casual', 'statute-seo' ), value: 'casual' },
+		{ label: __( 'Friendly', 'statute-seo' ), value: 'friendly' },
+		{ label: __( 'Formal', 'statute-seo' ), value: 'formal' },
+		{ label: __( 'Persuasive', 'statute-seo' ), value: 'persuasive' },
+		{ label: __( 'Informative', 'statute-seo' ), value: 'informative' },
+		{ label: __( 'Humorous', 'statute-seo' ), value: 'humorous' },
+		{ label: __( 'Academic', 'statute-seo' ), value: 'academic' },
 	];
 
 	var CONTENT_TYPE_OPTIONS = [
-		{ label: __( 'Blog Post', 'seo-maestro' ), value: 'blog_post' },
-		{ label: __( 'Product Description', 'seo-maestro' ), value: 'product_description' },
-		{ label: __( 'Landing Page', 'seo-maestro' ), value: 'landing_page' },
-		{ label: __( 'Email', 'seo-maestro' ), value: 'email' },
-		{ label: __( 'Social Post', 'seo-maestro' ), value: 'social_post' },
-		{ label: __( 'Technical Documentation', 'seo-maestro' ), value: 'technical_documentation' },
-		{ label: __( 'How-To Guide', 'seo-maestro' ), value: 'how_to_guide' },
-		{ label: __( 'Listicle', 'seo-maestro' ), value: 'listicle' },
-		{ label: __( 'Review', 'seo-maestro' ), value: 'review' },
+		{ label: __( 'Blog Post', 'statute-seo' ), value: 'blog_post' },
+		{ label: __( 'Product Description', 'statute-seo' ), value: 'product_description' },
+		{ label: __( 'Landing Page', 'statute-seo' ), value: 'landing_page' },
+		{ label: __( 'Email', 'statute-seo' ), value: 'email' },
+		{ label: __( 'Social Post', 'statute-seo' ), value: 'social_post' },
+		{ label: __( 'Technical Documentation', 'statute-seo' ), value: 'technical_documentation' },
+		{ label: __( 'How-To Guide', 'statute-seo' ), value: 'how_to_guide' },
+		{ label: __( 'Listicle', 'statute-seo' ), value: 'listicle' },
+		{ label: __( 'Review', 'statute-seo' ), value: 'review' },
 	];
 
 	var LANGUAGE_OPTIONS = [
-		{ label: __( 'English', 'seo-maestro' ), value: 'en' },
-		{ label: __( 'Spanish', 'seo-maestro' ), value: 'es' },
-		{ label: __( 'French', 'seo-maestro' ), value: 'fr' },
-		{ label: __( 'German', 'seo-maestro' ), value: 'de' },
-		{ label: __( 'Italian', 'seo-maestro' ), value: 'it' },
-		{ label: __( 'Portuguese', 'seo-maestro' ), value: 'pt' },
-		{ label: __( 'Dutch', 'seo-maestro' ), value: 'nl' },
-		{ label: __( 'Russian', 'seo-maestro' ), value: 'ru' },
-		{ label: __( 'Japanese', 'seo-maestro' ), value: 'ja' },
-		{ label: __( 'Chinese', 'seo-maestro' ), value: 'zh' },
-		{ label: __( 'Korean', 'seo-maestro' ), value: 'ko' },
-		{ label: __( 'Arabic', 'seo-maestro' ), value: 'ar' },
-		{ label: __( 'Hindi', 'seo-maestro' ), value: 'hi' },
+		{ label: __( 'English', 'statute-seo' ), value: 'en' },
+		{ label: __( 'Spanish', 'statute-seo' ), value: 'es' },
+		{ label: __( 'French', 'statute-seo' ), value: 'fr' },
+		{ label: __( 'German', 'statute-seo' ), value: 'de' },
+		{ label: __( 'Italian', 'statute-seo' ), value: 'it' },
+		{ label: __( 'Portuguese', 'statute-seo' ), value: 'pt' },
+		{ label: __( 'Dutch', 'statute-seo' ), value: 'nl' },
+		{ label: __( 'Russian', 'statute-seo' ), value: 'ru' },
+		{ label: __( 'Japanese', 'statute-seo' ), value: 'ja' },
+		{ label: __( 'Chinese', 'statute-seo' ), value: 'zh' },
+		{ label: __( 'Korean', 'statute-seo' ), value: 'ko' },
+		{ label: __( 'Arabic', 'statute-seo' ), value: 'ar' },
+		{ label: __( 'Hindi', 'statute-seo' ), value: 'hi' },
 	];
 
 	function getDefaultLanguage() {
-		var locale = ( window.seoMaestroContentWriter && window.seoMaestroContentWriter.locale ) || 'en_US';
+		var locale = ( window.statuteSeoContentWriter && window.statuteSeoContentWriter.locale ) || 'en_US';
 		var lang = locale.split( '_' )[ 0 ] || 'en';
 		var found = LANGUAGE_OPTIONS.some( function ( opt ) { return opt.value === lang; } );
 		return found ? lang : 'en';
 	}
 
 	function getDefaultModel() {
-		return ( window.seoMaestroContentWriter && window.seoMaestroContentWriter.defaultModel ) || 'gpt-4o';
+		return ( window.statuteSeoContentWriter && window.statuteSeoContentWriter.defaultModel ) || 'gpt-4o';
 	}
 
 	function getTemperatureLabel( value ) {
-		if ( value <= 0.3 ) return __( 'Precise', 'seo-maestro' );
-		if ( value <= 0.7 ) return __( 'Balanced', 'seo-maestro' );
-		if ( value <= 1.3 ) return __( 'Creative', 'seo-maestro' );
-		return __( 'Very Creative', 'seo-maestro' );
+		if ( value <= 0.3 ) return __( 'Precise', 'statute-seo' );
+		if ( value <= 0.7 ) return __( 'Balanced', 'statute-seo' );
+		if ( value <= 1.3 ) return __( 'Creative', 'statute-seo' );
+		return __( 'Very Creative', 'statute-seo' );
 	}
 
 	/**
@@ -196,7 +196,7 @@
 		var replaceBlock = useDispatch( 'core/block-editor' ).replaceBlock;
 
 		var defaultPrompt = postTitle
-			? __( 'Write content about: ', 'seo-maestro' ) + postTitle
+			? __( 'Write content about: ', 'statute-seo' ) + postTitle
 			: '';
 
 		var promptState = useState( defaultPrompt );
@@ -277,7 +277,7 @@
 		useEffect( function () {
 			if ( isOpen && ! generatedContent ) {
 				var newPrompt = postTitle
-					? __( 'Write content about: ', 'seo-maestro' ) + postTitle
+					? __( 'Write content about: ', 'statute-seo' ) + postTitle
 					: '';
 				setPrompt( newPrompt );
 			}
@@ -285,7 +285,7 @@
 
 		var handleGenerate = useCallback( function () {
 			if ( ! prompt.trim() ) {
-				setError( __( 'Please enter a prompt.', 'seo-maestro' ) );
+				setError( __( 'Please enter a prompt.', 'statute-seo' ) );
 				return;
 			}
 			setIsLoading( true );
@@ -316,13 +316,13 @@
 				} else if ( res.message ) {
 					setError( res.message );
 				} else if ( res.code ) {
-					setError( res.message || __( 'An error occurred.', 'seo-maestro' ) );
+					setError( res.message || __( 'An error occurred.', 'statute-seo' ) );
 				} else {
-					setError( __( 'No content was generated. Please try again.', 'seo-maestro' ) );
+					setError( __( 'No content was generated. Please try again.', 'statute-seo' ) );
 				}
 				setIsLoading( false );
 			} ).catch( function ( err ) {
-				var message = ( err && err.message ) || __( 'An error occurred.', 'seo-maestro' );
+				var message = ( err && err.message ) || __( 'An error occurred.', 'statute-seo' );
 				setError( message );
 				setIsLoading( false );
 			} );
@@ -353,69 +353,69 @@
 
 		if ( ! isOpen ) return null;
 
-		var promptSection = el( 'div', { className: 'seo-maestro-cw-prompt-section' }, [
+		var promptSection = el( 'div', { className: 'statute-seo-cw-prompt-section' }, [
 			el( TextareaControl, {
-				label: __( 'What would you like to write?', 'seo-maestro' ),
+				label: __( 'What would you like to write?', 'statute-seo' ),
 				value: prompt,
 				onChange: setPrompt,
 				rows: 4,
-				placeholder: __( 'Describe what you want to write...', 'seo-maestro' ),
-				className: 'seo-maestro-cw-prompt-textarea',
+				placeholder: __( 'Describe what you want to write...', 'statute-seo' ),
+				className: 'statute-seo-cw-prompt-textarea',
 				ref: promptRef,
-				'aria-label': __( 'Content prompt', 'seo-maestro' ),
+				'aria-label': __( 'Content prompt', 'statute-seo' ),
 			} ),
 		] );
 
-		var mainParams = el( 'div', { className: 'seo-maestro-cw-params-main' }, [
-			el( 'div', { className: 'seo-maestro-cw-params-row' }, [
+		var mainParams = el( 'div', { className: 'statute-seo-cw-params-main' }, [
+			el( 'div', { className: 'statute-seo-cw-params-row' }, [
 				el( SelectControl, {
-					label: __( 'Tone', 'seo-maestro' ),
+					label: __( 'Tone', 'statute-seo' ),
 					value: tone,
 					options: TONE_OPTIONS,
 					onChange: setTone,
-					className: 'seo-maestro-cw-param-field',
+					className: 'statute-seo-cw-param-field',
 				} ),
 				el( SelectControl, {
-					label: __( 'Content Type', 'seo-maestro' ),
+					label: __( 'Content Type', 'statute-seo' ),
 					value: contentType,
 					options: CONTENT_TYPE_OPTIONS,
 					onChange: setContentType,
-					className: 'seo-maestro-cw-param-field',
+					className: 'statute-seo-cw-param-field',
 				} ),
 				el( SelectControl, {
-					label: __( 'Language', 'seo-maestro' ),
+					label: __( 'Language', 'statute-seo' ),
 					value: language,
 					options: LANGUAGE_OPTIONS,
 					onChange: setLanguage,
-					className: 'seo-maestro-cw-param-field',
+					className: 'statute-seo-cw-param-field',
 				} ),
 			] ),
 		] );
 
 		var advancedToggle = el( Button, {
 			variant: 'tertiary',
-			className: 'seo-maestro-cw-advanced-toggle',
+			className: 'statute-seo-cw-advanced-toggle',
 			onClick: function () { setIsAdvancedOpen( ! isAdvancedOpen ); },
 			'aria-expanded': isAdvancedOpen,
 		}, [
 			el( 'span', { className: 'dashicons dashicons-admin-generic', style: { marginRight: '4px' } } ),
 			isAdvancedOpen
-				? __( 'Hide Advanced Settings', 'seo-maestro' )
-				: __( 'Show Advanced Settings', 'seo-maestro' ),
+				? __( 'Hide Advanced Settings', 'statute-seo' )
+				: __( 'Show Advanced Settings', 'statute-seo' ),
 		] );
 
-		var advancedParams = isAdvancedOpen ? el( 'div', { className: 'seo-maestro-cw-params-advanced' }, [
-			el( 'div', { className: 'seo-maestro-cw-params-row' }, [
+		var advancedParams = isAdvancedOpen ? el( 'div', { className: 'statute-seo-cw-params-advanced' }, [
+			el( 'div', { className: 'statute-seo-cw-params-row' }, [
 				el( SelectControl, {
-					label: __( 'Model', 'seo-maestro' ),
+					label: __( 'Model', 'statute-seo' ),
 					value: model,
 					options: MODEL_OPTIONS,
 					onChange: setModel,
-					className: 'seo-maestro-cw-param-field',
+					className: 'statute-seo-cw-param-field',
 				} ),
-				el( 'div', { className: 'seo-maestro-cw-param-field seo-maestro-cw-max-tokens-field' }, [
+				el( 'div', { className: 'statute-seo-cw-param-field statute-seo-cw-max-tokens-field' }, [
 					el( TextControl, {
-						label: __( 'Max Tokens', 'seo-maestro' ),
+						label: __( 'Max Tokens', 'statute-seo' ),
 						type: 'number',
 						value: String( maxTokens ),
 						onChange: function ( v ) {
@@ -430,57 +430,57 @@
 				] ),
 			] ),
 			el( RangeControl, {
-				label: __( 'Temperature', 'seo-maestro' ) + ' (' + getTemperatureLabel( temperature ) + ')',
+				label: __( 'Temperature', 'statute-seo' ) + ' (' + getTemperatureLabel( temperature ) + ')',
 				value: temperature,
 				onChange: setTemperature,
 				min: 0,
 				max: 2,
 				step: 0.1,
-				className: 'seo-maestro-cw-slider',
+				className: 'statute-seo-cw-slider',
 				marks: [
-					{ value: 0, label: __( 'Precise', 'seo-maestro' ) },
-					{ value: 2, label: __( 'Creative', 'seo-maestro' ) },
+					{ value: 0, label: __( 'Precise', 'statute-seo' ) },
+					{ value: 2, label: __( 'Creative', 'statute-seo' ) },
 				],
-				'aria-label': __( 'Temperature', 'seo-maestro' ),
+				'aria-label': __( 'Temperature', 'statute-seo' ),
 				'aria-valuemin': 0,
 				'aria-valuemax': 2,
 				'aria-valuenow': temperature,
 			} ),
 			el( RangeControl, {
-				label: __( 'Top P', 'seo-maestro' ),
+				label: __( 'Top P', 'statute-seo' ),
 				value: topP,
 				onChange: setTopP,
 				min: 0,
 				max: 1,
 				step: 0.1,
-				className: 'seo-maestro-cw-slider',
-				'aria-label': __( 'Top P', 'seo-maestro' ),
+				className: 'statute-seo-cw-slider',
+				'aria-label': __( 'Top P', 'statute-seo' ),
 				'aria-valuemin': 0,
 				'aria-valuemax': 1,
 				'aria-valuenow': topP,
 			} ),
 			el( RangeControl, {
-				label: __( 'Frequency Penalty', 'seo-maestro' ),
+				label: __( 'Frequency Penalty', 'statute-seo' ),
 				value: freqPenalty,
 				onChange: setFreqPenalty,
 				min: 0,
 				max: 2,
 				step: 0.1,
-				className: 'seo-maestro-cw-slider',
-				'aria-label': __( 'Frequency Penalty', 'seo-maestro' ),
+				className: 'statute-seo-cw-slider',
+				'aria-label': __( 'Frequency Penalty', 'statute-seo' ),
 				'aria-valuemin': 0,
 				'aria-valuemax': 2,
 				'aria-valuenow': freqPenalty,
 			} ),
 			el( RangeControl, {
-				label: __( 'Presence Penalty', 'seo-maestro' ),
+				label: __( 'Presence Penalty', 'statute-seo' ),
 				value: presPenalty,
 				onChange: setPresPenalty,
 				min: 0,
 				max: 2,
 				step: 0.1,
-				className: 'seo-maestro-cw-slider',
-				'aria-label': __( 'Presence Penalty', 'seo-maestro' ),
+				className: 'statute-seo-cw-slider',
+				'aria-label': __( 'Presence Penalty', 'statute-seo' ),
 				'aria-valuemin': 0,
 				'aria-valuemax': 2,
 				'aria-valuenow': presPenalty,
@@ -489,25 +489,25 @@
 
 		var previewSection = null;
 		if ( generatedContent ) {
-			previewSection = el( 'div', { className: 'seo-maestro-cw-preview-section' }, [
-				el( 'div', { className: 'seo-maestro-cw-preview-header' }, [
-					el( 'h3', { className: 'seo-maestro-cw-preview-title' }, __( 'Generated Content', 'seo-maestro' ) ),
-					tokensUsed ? el( 'span', { className: 'seo-maestro-cw-tokens-badge' },
-						__( 'Tokens used: ', 'seo-maestro' ) + tokensUsed
+			previewSection = el( 'div', { className: 'statute-seo-cw-preview-section' }, [
+				el( 'div', { className: 'statute-seo-cw-preview-header' }, [
+					el( 'h3', { className: 'statute-seo-cw-preview-title' }, __( 'Generated Content', 'statute-seo' ) ),
+					tokensUsed ? el( 'span', { className: 'statute-seo-cw-tokens-badge' },
+						__( 'Tokens used: ', 'statute-seo' ) + tokensUsed
 					) : null,
 				] ),
 				el( 'div', {
-					className: 'seo-maestro-cw-preview-content',
+					className: 'statute-seo-cw-preview-content',
 					dangerouslySetInnerHTML: { __html: renderMarkdown( generatedContent ) },
 					role: 'region',
-					'aria-label': __( 'Generated content preview', 'seo-maestro' ),
+					'aria-label': __( 'Generated content preview', 'statute-seo' ),
 					tabIndex: 0,
 				} ),
 			] );
 		}
 
 		var errorNotice = error ? el( 'div', {
-			className: 'seo-maestro-cw-error',
+			className: 'statute-seo-cw-error',
 			role: 'alert',
 		}, [
 			el( 'span', { className: 'dashicons dashicons-warning' } ),
@@ -515,18 +515,18 @@
 		] ) : null;
 
 		var generateButtonLabel = generatedContent
-			? __( 'Regenerate', 'seo-maestro' )
-			: __( 'Generate', 'seo-maestro' );
+			? __( 'Regenerate', 'statute-seo' )
+			: __( 'Generate', 'statute-seo' );
 
-		var actions = el( 'div', { className: 'seo-maestro-cw-actions' }, [
+		var actions = el( 'div', { className: 'statute-seo-cw-actions' }, [
 			el( Button, {
 				variant: 'primary',
 				onClick: handleGenerate,
 				disabled: isLoading || ! prompt.trim(),
-				className: 'seo-maestro-cw-generate-btn',
+				className: 'statute-seo-cw-generate-btn',
 				'aria-busy': isLoading,
 			}, isLoading
-				? el( Fragment, null, [ el( Spinner ), __( 'Generating...', 'seo-maestro' ) ] )
+				? el( Fragment, null, [ el( Spinner ), __( 'Generating...', 'statute-seo' ) ] )
 				: el( Fragment, null, [
 					el( 'span', { className: 'dashicons dashicons-admin-customizer', style: { marginRight: '4px' } } ),
 					generateButtonLabel,
@@ -536,30 +536,30 @@
 				el( Button, {
 					variant: 'secondary',
 					onClick: handleInsert,
-					className: 'seo-maestro-cw-insert-btn',
+					className: 'statute-seo-cw-insert-btn',
 				}, [
 					el( 'span', { className: 'dashicons dashicons-editor-paste-text', style: { marginRight: '4px' } } ),
 					targetBlockClientId
-						? __( 'Replace Block', 'seo-maestro' )
-						: __( 'Insert into Editor', 'seo-maestro' ),
+						? __( 'Replace Block', 'statute-seo' )
+						: __( 'Insert into Editor', 'statute-seo' ),
 				] ),
 				el( Button, {
 					variant: 'tertiary',
 					onClick: handleCopy,
-					className: 'seo-maestro-cw-copy-btn',
+					className: 'statute-seo-cw-copy-btn',
 				}, copied
-					? __( 'Copied!', 'seo-maestro' )
-					: __( 'Copy', 'seo-maestro' )
+					? __( 'Copied!', 'statute-seo' )
+					: __( 'Copy', 'statute-seo' )
 				),
 			] ) : null,
 		] );
 
 		return el( Modal, {
-			title: __( 'Write with AI', 'seo-maestro' ),
+			title: __( 'Write with AI', 'statute-seo' ),
 			onRequestClose: onClose,
-			className: 'seo-maestro-cw-modal',
+			className: 'statute-seo-cw-modal',
 			shouldCloseOnClickOutside: false,
-			'aria-label': __( 'AI Content Writer', 'seo-maestro' ),
+			'aria-label': __( 'AI Content Writer', 'statute-seo' ),
 		}, [
 			promptSection,
 			mainParams,
@@ -572,7 +572,7 @@
 	}
 
 	/**
-	 * "Write with AI" button for the SEO Maestro sidebar.
+	 * "Write with AI" button for the Statute SEO sidebar.
 	 */
 	function SidebarWriteButton() {
 		var modalState = useState( false );
@@ -585,20 +585,20 @@
 			return null;
 		}, [] );
 
-		var postTypes = ( window.seoMaestroEditor && window.seoMaestroEditor.postTypes ) || [ 'post', 'page' ];
+		var postTypes = ( window.statuteSeoEditor && window.statuteSeoEditor.postTypes ) || [ 'post', 'page' ];
 		if ( ! postType || ( postTypes.length > 0 && postTypes.indexOf( postType ) === -1 ) ) {
 			return null;
 		}
 
 		return el( Fragment, null, [
-			el( 'div', { className: 'seo-maestro-cw-sidebar-btn-wrap' },
+			el( 'div', { className: 'statute-seo-cw-sidebar-btn-wrap' },
 				el( Button, {
 					variant: 'secondary',
-					className: 'seo-maestro-cw-sidebar-btn',
+					className: 'statute-seo-cw-sidebar-btn',
 					onClick: function () { setIsModalOpen( true ); },
 				}, [
 					el( 'span', { className: 'dashicons dashicons-edit-large', style: { marginRight: '6px' } } ),
-					__( 'Write with AI', 'seo-maestro' ),
+					__( 'Write with AI', 'statute-seo' ),
 				] )
 			),
 			el( ContentWriterModal, {
@@ -609,7 +609,7 @@
 	}
 
 	// Expose the sidebar button for use in editor-seo-panel.js.
-	window.SeoMaestroContentWriter = {
+	window.StatuteSeoContentWriter = {
 		SidebarWriteButton: SidebarWriteButton,
 		ContentWriterModal: ContentWriterModal,
 	};
@@ -636,7 +636,7 @@
 						el( BlockControls, { group: 'other' },
 							el( ToolbarButton, {
 								icon: 'edit-large',
-								label: __( 'Write with AI', 'seo-maestro' ),
+								label: __( 'Write with AI', 'statute-seo' ),
 								onClick: function () { setIsModalOpen( true ); },
 							} )
 						),
@@ -654,7 +654,7 @@
 		if ( withContentWriterButton ) {
 			addFilter(
 				'editor.BlockEdit',
-				'seo-maestro/content-writer-block-toolbar',
+				'statute-seo/content-writer-block-toolbar',
 				withContentWriterButton
 			);
 		}

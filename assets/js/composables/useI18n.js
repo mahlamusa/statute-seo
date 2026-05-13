@@ -1,5 +1,5 @@
 /**
- * SEO Maestro - Internationalization composable for Vue.
+ * Statute SEO - Internationalization composable for Vue.
  *
  * Provides WordPress i18n functions for Vue components.
  */
@@ -12,10 +12,10 @@ const wpI18n = typeof window !== 'undefined' && window.wp?.i18n;
  * Translate a string.
  *
  * @param {string} text   Text to translate
- * @param {string} domain Text domain (default: seo-maestro)
+ * @param {string} domain Text domain (default: statute-seo)
  * @return {string} Translated text
  */
-export function __( text, domain = 'seo-maestro' ) {
+export function __( text, domain = 'statute-seo' ) {
 	if ( wpI18n ) {
 		return wpI18n.__( text, domain );
 	}
@@ -30,7 +30,7 @@ export function __( text, domain = 'seo-maestro' ) {
  * @param {string} domain  Text domain
  * @return {string} Translated text
  */
-export function _x( text, context, domain = 'seo-maestro' ) {
+export function _x( text, context, domain = 'statute-seo' ) {
 	if ( wpI18n ) {
 		return wpI18n._x( text, context, domain );
 	}
@@ -46,7 +46,7 @@ export function _x( text, context, domain = 'seo-maestro' ) {
  * @param {string} domain Text domain
  * @return {string} Translated text
  */
-export function _n( single, plural, number, domain = 'seo-maestro' ) {
+export function _n( single, plural, number, domain = 'statute-seo' ) {
 	if ( wpI18n ) {
 		return wpI18n._n( single, plural, number, domain );
 	}
@@ -63,7 +63,7 @@ export function _n( single, plural, number, domain = 'seo-maestro' ) {
  * @param {string} domain  Text domain
  * @return {string} Translated text
  */
-export function _nx( single, plural, number, context, domain = 'seo-maestro' ) {
+export function _nx( single, plural, number, context, domain = 'statute-seo' ) {
 	if ( wpI18n ) {
 		return wpI18n._nx( single, plural, number, context, domain );
 	}

@@ -1,5 +1,5 @@
 <?php
-namespace SeoMaestro\Services;
+namespace StatuteSeo\Services;
 
 use WP_Post;
 
@@ -8,7 +8,7 @@ use WP_Post;
  *
  * Scores a single post against four criteria (Basic SEO, Additional, Title
  * Readability, Content Readability) and persists the result in the post's
- * `_seo_maestro_audit_data` meta.
+ * `_statute_seo_audit_data` meta.
  *
  * Not to be confused with {@see SiteAuditService}, which crawls every public
  * post in batches and persists site-wide health to a single option.
@@ -29,9 +29,9 @@ class AuditService {
             return array( 'error' => 'Post not found' );
         }
 
-        $seo_title         = get_post_meta( $post_id, '_seo_maestro_title', true );
-        $meta_desc         = get_post_meta( $post_id, '_seo_maestro_meta_description', true );
-        $focus_keywords    = get_post_meta( $post_id, '_seo_maestro_focus_keywords', true );
+        $seo_title         = get_post_meta( $post_id, '_statute_seo_title', true );
+        $meta_desc         = get_post_meta( $post_id, '_statute_seo_meta_description', true );
+        $focus_keywords    = get_post_meta( $post_id, '_statute_seo_focus_keywords', true );
         $title_display     = is_string( $seo_title ) && $seo_title !== '' ? $seo_title : $post->post_title;
         $meta_desc_display = is_string( $meta_desc ) ? $meta_desc : (string) $post->post_excerpt;
         $focus             = $this->primary_focus_keyword( $focus_keywords );
@@ -123,46 +123,46 @@ class AuditService {
         $first_50      = mb_substr( $content_lower, 0, 50 );
 
         if ( $focus === '' ) {
-            $items[] = $this->criterion( 'focus_keyword_in_title', 'fail', __( 'Set a Focus Keyword for this content.', 'seo-maestro' ) );
-            $items[] = $this->criterion( 'focus_keyword_in_meta_description', 'fail', __( 'Set a Focus Keyword for this content.', 'seo-maestro' ) );
-            $items[] = $this->criterion( 'focus_keyword_in_url', 'fail', __( 'Set a Focus Keyword for this content.', 'seo-maestro' ) );
-            $items[] = $this->criterion( 'focus_keyword_beginning_content', 'fail', __( 'Set a Focus Keyword for this content.', 'seo-maestro' ) );
-            $items[] = $this->criterion( 'focus_keyword_in_content', 'fail', __( 'Set a Focus Keyword for this content.', 'seo-maestro' ) );
+            $items[] = $this->criterion( 'focus_keyword_in_title', 'fail', __( 'Set a Focus Keyword for this content.', 'statute-seo' ) );
+            $items[] = $this->criterion( 'focus_keyword_in_meta_description', 'fail', __( 'Set a Focus Keyword for this content.', 'statute-seo' ) );
+            $items[] = $this->criterion( 'focus_keyword_in_url', 'fail', __( 'Set a Focus Keyword for this content.', 'statute-seo' ) );
+            $items[] = $this->criterion( 'focus_keyword_beginning_content', 'fail', __( 'Set a Focus Keyword for this content.', 'statute-seo' ) );
+            $items[] = $this->criterion( 'focus_keyword_in_content', 'fail', __( 'Set a Focus Keyword for this content.', 'statute-seo' ) );
         } else {
             $items[] = $this->criterion(
                 'focus_keyword_in_title',
                 strpos( $title_lower, $focus_lower ) !== false ? 'pass' : 'fail',
-                $focus ? ( strpos( $title_lower, $focus_lower ) !== false ? __( 'Focus Keyword appears in the SEO title.', 'seo-maestro' ) : __( 'Add Focus Keyword to the SEO title.', 'seo-maestro' ) ) : __( 'Set a Focus Keyword.', 'seo-maestro' )
+                $focus ? ( strpos( $title_lower, $focus_lower ) !== false ? __( 'Focus Keyword appears in the SEO title.', 'statute-seo' ) : __( 'Add Focus Keyword to the SEO title.', 'statute-seo' ) ) : __( 'Set a Focus Keyword.', 'statute-seo' )
             );
             $items[] = $this->criterion(
                 'focus_keyword_in_meta_description',
                 strpos( $meta_lower, $focus_lower ) !== false ? 'pass' : 'fail',
-                strpos( $meta_lower, $focus_lower ) !== false ? __( 'Focus Keyword found in your SEO Meta Description.', 'seo-maestro' ) : __( 'Add Focus Keyword to your SEO Meta Description.', 'seo-maestro' )
+                strpos( $meta_lower, $focus_lower ) !== false ? __( 'Focus Keyword found in your SEO Meta Description.', 'statute-seo' ) : __( 'Add Focus Keyword to your SEO Meta Description.', 'statute-seo' )
             );
             $items[] = $this->criterion(
                 'focus_keyword_in_url',
                 strpos( $slug_lower, $focus_lower ) !== false ? 'pass' : 'fail',
-                strpos( $slug_lower, $focus_lower ) !== false ? __( 'Focus Keyword used in the URL.', 'seo-maestro' ) : __( 'Use Focus Keyword in the URL.', 'seo-maestro' )
+                strpos( $slug_lower, $focus_lower ) !== false ? __( 'Focus Keyword used in the URL.', 'statute-seo' ) : __( 'Use Focus Keyword in the URL.', 'statute-seo' )
             );
             $items[] = $this->criterion(
                 'focus_keyword_beginning_content',
                 strpos( $first_50, $focus_lower ) !== false ? 'pass' : 'fail',
-                strpos( $first_50, $focus_lower ) !== false ? __( 'Focus Keyword appears at the beginning of your content.', 'seo-maestro' ) : __( 'Use Focus Keyword at the beginning of your content.', 'seo-maestro' )
+                strpos( $first_50, $focus_lower ) !== false ? __( 'Focus Keyword appears at the beginning of your content.', 'statute-seo' ) : __( 'Use Focus Keyword at the beginning of your content.', 'statute-seo' )
             );
             $items[] = $this->criterion(
                 'focus_keyword_in_content',
                 strpos( $content_lower, $focus_lower ) !== false ? 'pass' : 'fail',
-                strpos( $content_lower, $focus_lower ) !== false ? __( 'Focus Keyword appears in the content.', 'seo-maestro' ) : __( 'Use Focus Keyword in the content.', 'seo-maestro' )
+                strpos( $content_lower, $focus_lower ) !== false ? __( 'Focus Keyword appears in the content.', 'statute-seo' ) : __( 'Use Focus Keyword in the content.', 'statute-seo' )
             );
         }
 
         $min_words = 600;
         if ( $content_words >= $min_words ) {
-            $items[] = $this->criterion( 'content_min_600_words', 'pass', sprintf( __( 'Content is %d words. Good length.', 'seo-maestro' ), $content_words ) );
+            $items[] = $this->criterion( 'content_min_600_words', 'pass', sprintf( __( 'Content is %d words. Good length.', 'statute-seo' ), $content_words ) );
         } elseif ( $content_words >= (int) round( $min_words * 0.5 ) ) {
-            $items[] = $this->criterion( 'content_min_600_words', 'warning', sprintf( __( 'Content is %d words. Consider using at least 600 words.', 'seo-maestro' ), $content_words ) );
+            $items[] = $this->criterion( 'content_min_600_words', 'warning', sprintf( __( 'Content is %d words. Consider using at least 600 words.', 'statute-seo' ), $content_words ) );
         } else {
-            $items[] = $this->criterion( 'content_min_600_words', 'fail', sprintf( __( 'Content is %d words long. Consider using at least 600 words.', 'seo-maestro' ), $content_words ) );
+            $items[] = $this->criterion( 'content_min_600_words', 'fail', sprintf( __( 'Content is %d words long. Consider using at least 600 words.', 'statute-seo' ), $content_words ) );
         }
 
         return $items;
@@ -188,7 +188,7 @@ class AuditService {
         $items[]           = $this->criterion(
             'focus_keyword_in_subheadings',
             $focus === '' ? 'fail' : ( $has_focus_in_sub ? 'pass' : 'fail' ),
-            $focus === '' ? __( 'Set a Focus Keyword.', 'seo-maestro' ) : ( $has_focus_in_sub ? __( 'Focus Keyword in subheading(s) like H2, H3, H4.', 'seo-maestro' ) : __( 'Use Focus Keyword in subheading(s) like H2, H3, H4.', 'seo-maestro' ) )
+            $focus === '' ? __( 'Set a Focus Keyword.', 'statute-seo' ) : ( $has_focus_in_sub ? __( 'Focus Keyword in subheading(s) like H2, H3, H4.', 'statute-seo' ) : __( 'Use Focus Keyword in subheading(s) like H2, H3, H4.', 'statute-seo' ) )
         );
 
         $has_img_alt      = (bool) preg_match( '/<img[^>]+alt=["\']([^"\']*)["\'][^>]*>/i', $content );
@@ -204,30 +204,30 @@ class AuditService {
         $items[] = $this->criterion(
             'image_alt_focus_keyword',
             $focus === '' ? 'fail' : ( $has_focus_in_alt ? 'pass' : ( $has_img_alt ? 'warning' : 'fail' ) ),
-            $focus === '' ? __( 'Set a Focus Keyword.', 'seo-maestro' ) : ( $has_focus_in_alt ? __( 'Image with Focus Keyword as alt text.', 'seo-maestro' ) : __( 'Add an image with your Focus Keyword as alt text.', 'seo-maestro' ) )
+            $focus === '' ? __( 'Set a Focus Keyword.', 'statute-seo' ) : ( $has_focus_in_alt ? __( 'Image with Focus Keyword as alt text.', 'statute-seo' ) : __( 'Add an image with your Focus Keyword as alt text.', 'statute-seo' ) )
         );
 
         $word_count    = str_word_count( $content_text );
         $keyword_count = $focus === '' ? 0 : substr_count( mb_strtolower( $content_text ), $focus_lower );
         $density       = $word_count > 0 ? ( $keyword_count / $word_count ) * 100 : 0;
         if ( $focus === '' ) {
-            $items[] = $this->criterion( 'keyword_density', 'fail', __( 'Set a Focus Keyword.', 'seo-maestro' ) );
+            $items[] = $this->criterion( 'keyword_density', 'fail', __( 'Set a Focus Keyword.', 'statute-seo' ) );
         } elseif ( $density >= 0.8 && $density <= 1.5 ) {
-            $items[] = $this->criterion( 'keyword_density', 'pass', sprintf( __( 'Keyword Density is %.2f%%. Good.', 'seo-maestro' ), $density ) );
+            $items[] = $this->criterion( 'keyword_density', 'pass', sprintf( __( 'Keyword Density is %.2f%%. Good.', 'statute-seo' ), $density ) );
         } elseif ( $density > 0 ) {
-            $items[] = $this->criterion( 'keyword_density', 'warning', sprintf( __( 'Keyword Density is %.2f%%. Aim for around 1%%.', 'seo-maestro' ), $density ) );
+            $items[] = $this->criterion( 'keyword_density', 'warning', sprintf( __( 'Keyword Density is %.2f%%. Aim for around 1%%.', 'statute-seo' ), $density ) );
         } else {
-            $items[] = $this->criterion( 'keyword_density', 'fail', __( 'Keyword Density is 0. Aim for around 1% Keyword Density.', 'seo-maestro' ) );
+            $items[] = $this->criterion( 'keyword_density', 'fail', __( 'Keyword Density is 0. Aim for around 1% Keyword Density.', 'statute-seo' ) );
         }
 
         if ( $url_length <= 60 ) {
-            $items[] = $this->criterion( 'url_length', 'pass', sprintf( __( 'URL is %d characters long. Kudos!', 'seo-maestro' ), $url_length ) );
+            $items[] = $this->criterion( 'url_length', 'pass', sprintf( __( 'URL is %d characters long. Kudos!', 'statute-seo' ), $url_length ) );
         } else {
-            $items[] = $this->criterion( 'url_length', 'warning', sprintf( __( 'URL is %d characters long. Consider shortening.', 'seo-maestro' ), $url_length ) );
+            $items[] = $this->criterion( 'url_length', 'warning', sprintf( __( 'URL is %d characters long. Consider shortening.', 'statute-seo' ), $url_length ) );
         }
 
         $external_links    = preg_match_all( '/<a[^>]+href=["\'](https?:\/\/[^"\']+)["\'][^>]*>/i', $content, $m ) ? count( array_unique( $m[1] ) ) : 0;
-        $items[]           = $this->criterion( 'external_links', $external_links > 0 ? 'pass' : 'fail', $external_links > 0 ? __( 'You link out to external resources.', 'seo-maestro' ) : __( 'Link out to external resources.', 'seo-maestro' ) );
+        $items[]           = $this->criterion( 'external_links', $external_links > 0 ? 'pass' : 'fail', $external_links > 0 ? __( 'You link out to external resources.', 'statute-seo' ) : __( 'Link out to external resources.', 'statute-seo' ) );
         $dofollow_external = 0;
         if ( preg_match_all( '/<a[^>]+href=["\'](https?:\/\/[^"\']+)["\'][^>]*>/i', $content, $ext_m ) ) {
             foreach ( $ext_m[0] as $tag ) {
@@ -236,14 +236,14 @@ class AuditService {
                 }
             }
         }
-        $items[] = $this->criterion( 'dofollow_external_links', $dofollow_external > 0 ? 'pass' : 'fail', $dofollow_external > 0 ? __( 'You have DoFollow links pointing to external resources.', 'seo-maestro' ) : __( 'Add DoFollow links pointing to external resources.', 'seo-maestro' ) );
+        $items[] = $this->criterion( 'dofollow_external_links', $dofollow_external > 0 ? 'pass' : 'fail', $dofollow_external > 0 ? __( 'You have DoFollow links pointing to external resources.', 'statute-seo' ) : __( 'Add DoFollow links pointing to external resources.', 'statute-seo' ) );
 
         $internal = preg_match_all( '/<a[^>]+href=["\'][^"\']*["\'][^>]*>/i', $content );
-        $items[]  = $this->criterion( 'internal_links', $internal > 0 ? 'pass' : 'fail', $internal > 0 ? __( 'You have internal links in your content.', 'seo-maestro' ) : __( 'Add internal links in your content.', 'seo-maestro' ) );
+        $items[]  = $this->criterion( 'internal_links', $internal > 0 ? 'pass' : 'fail', $internal > 0 ? __( 'You have internal links in your content.', 'statute-seo' ) : __( 'Add internal links in your content.', 'statute-seo' ) );
 
-        $items[] = $this->criterion( 'focus_keyword_set', $focus !== '' ? 'pass' : 'fail', $focus !== '' ? __( 'Focus Keyword is set.', 'seo-maestro' ) : __( 'Set a Focus Keyword for this content.', 'seo-maestro' ) );
+        $items[] = $this->criterion( 'focus_keyword_set', $focus !== '' ? 'pass' : 'fail', $focus !== '' ? __( 'Focus Keyword is set.', 'statute-seo' ) : __( 'Set a Focus Keyword for this content.', 'statute-seo' ) );
 
-        $items[] = $this->criterion( 'content_ai', 'info', __( 'Use Content AI to optimise.', 'seo-maestro' ) );
+        $items[] = $this->criterion( 'content_ai', 'info', __( 'Use Content AI to optimise.', 'statute-seo' ) );
 
         return $items;
     }
@@ -265,10 +265,10 @@ class AuditService {
         $items[]        = $this->criterion(
             'focus_keyword_beginning_title',
             $focus === '' ? 'fail' : ( $near_beginning ? 'pass' : 'fail' ),
-            $focus === '' ? __( 'Set a Focus Keyword.', 'seo-maestro' ) : ( $near_beginning ? __( 'Focus Keyword near the beginning of SEO title.', 'seo-maestro' ) : __( 'Use the Focus Keyword near the beginning of SEO title.', 'seo-maestro' ) )
+            $focus === '' ? __( 'Set a Focus Keyword.', 'statute-seo' ) : ( $near_beginning ? __( 'Focus Keyword near the beginning of SEO title.', 'statute-seo' ) : __( 'Use the Focus Keyword near the beginning of SEO title.', 'statute-seo' ) )
         );
 
-        $sentiment_words = apply_filters( 'seo_maestro/audit/sentiment_words', array( 'best', 'worst', 'great', 'bad', 'love', 'hate', 'amazing', 'terrible', 'easy', 'hard', 'simple', 'complex', 'free', 'pro', 'top', 'avoid', 'never', 'always', 'proven', 'secret' ) );
+        $sentiment_words = apply_filters( 'statute_seo/audit/sentiment_words', array( 'best', 'worst', 'great', 'bad', 'love', 'hate', 'amazing', 'terrible', 'easy', 'hard', 'simple', 'complex', 'free', 'pro', 'top', 'avoid', 'never', 'always', 'proven', 'secret' ) );
         $has_sentiment   = false;
         foreach ( (array) $sentiment_words as $w ) {
             if ( preg_match( '/\b' . preg_quote( $w, '/' ) . '\b/i', $title_display ) ) {
@@ -276,17 +276,17 @@ class AuditService {
                 break;
             }
         }
-        $items[] = $this->criterion( 'title_sentiment', $has_sentiment ? 'pass' : 'fail', $has_sentiment ? __( 'Your title contains a positive or negative sentiment word.', 'seo-maestro' ) : __( "Your title doesn't contain a positive or a negative sentiment word.", 'seo-maestro' ) );
+        $items[] = $this->criterion( 'title_sentiment', $has_sentiment ? 'pass' : 'fail', $has_sentiment ? __( 'Your title contains a positive or negative sentiment word.', 'statute-seo' ) : __( "Your title doesn't contain a positive or a negative sentiment word.", 'statute-seo' ) );
 
-        $power_words = apply_filters( 'seo_maestro/audit/power_words', array( 'ultimate', 'essential', 'proven', 'secret', 'kudos', 'booyah', 'free', 'new', 'instant', 'guaranteed', 'exclusive', 'limited' ) );
+        $power_words = apply_filters( 'statute_seo/audit/power_words', array( 'ultimate', 'essential', 'proven', 'secret', 'kudos', 'booyah', 'free', 'new', 'instant', 'guaranteed', 'exclusive', 'limited' ) );
         $power_count = 0;
         foreach ( (array) $power_words as $w ) {
             $power_count += preg_match_all( '/\b' . preg_quote( $w, '/' ) . '\b/i', $title_display );
         }
-        $items[] = $this->criterion( 'title_power_word', $power_count >= 1 ? 'pass' : 'fail', $power_count >= 1 ? sprintf( __( 'Your title contains %d power word(s). Booyah!', 'seo-maestro' ), $power_count ) : __( 'Your title must contain 1 power word(s).', 'seo-maestro' ) );
+        $items[] = $this->criterion( 'title_power_word', $power_count >= 1 ? 'pass' : 'fail', $power_count >= 1 ? sprintf( __( 'Your title contains %d power word(s). Booyah!', 'statute-seo' ), $power_count ) : __( 'Your title must contain 1 power word(s).', 'statute-seo' ) );
 
         $has_number = (bool) preg_match( '/[0-9]+/', $title_display );
-        $items[]    = $this->criterion( 'title_contains_number', $has_number ? 'pass' : 'fail', $has_number ? __( 'Your SEO title contains a number.', 'seo-maestro' ) : __( "Your SEO title doesn't contain a number.", 'seo-maestro' ) );
+        $items[]    = $this->criterion( 'title_contains_number', $has_number ? 'pass' : 'fail', $has_number ? __( 'Your SEO title contains a number.', 'statute-seo' ) : __( "Your SEO title doesn't contain a number.", 'statute-seo' ) );
 
         return $items;
     }
@@ -314,17 +314,17 @@ class AuditService {
             $avg_len = $total / count( $paragraphs );
         }
         $short_paragraphs = $avg_len <= 50 && $avg_len > 0;
-        $items[]          = $this->criterion( 'short_paragraphs', $short_paragraphs ? 'pass' : 'warning', $short_paragraphs ? __( 'You are using short paragraphs.', 'seo-maestro' ) : __( 'Content should use short paragraphs.', 'seo-maestro' ) );
+        $items[]          = $this->criterion( 'short_paragraphs', $short_paragraphs ? 'pass' : 'warning', $short_paragraphs ? __( 'You are using short paragraphs.', 'statute-seo' ) : __( 'Content should use short paragraphs.', 'statute-seo' ) );
 
         $has_media = (bool) ( preg_match( '/<img/i', $content ) || preg_match( '/<video/i', $content ) || preg_match( '/wp:embed/i', $content ) );
-        $items[]   = $this->criterion( 'rich_media', $has_media ? 'pass' : 'fail', $has_media ? __( 'You are using rich media like images or videos.', 'seo-maestro' ) : __( 'You are not using rich media like images or videos.', 'seo-maestro' ) );
+        $items[]   = $this->criterion( 'rich_media', $has_media ? 'pass' : 'fail', $has_media ? __( 'You are using rich media like images or videos.', 'statute-seo' ) : __( 'You are not using rich media like images or videos.', 'statute-seo' ) );
 
         $has_toc = (bool) (
             preg_match( '/table\s+of\s+contents|contents\s*<\/h[1-6]>/i', $content )
             || preg_match( '/\[toc\]|\[table-of-contents\]/i', $content )
             || ( preg_match_all( '/<h[2-6][^>]*>/i', $content ) >= 3 && preg_match_all( '/<a[^>]+href=["\']#[^"\']+["\'][^>]*>/i', $content ) >= 2 )
         );
-        $items[] = $this->criterion( 'table_of_contents', $has_toc ? 'pass' : 'warning', $has_toc ? __( 'You appear to be using a Table of Contents.', 'seo-maestro' ) : __( "You don't seem to be using a Table of Contents plugin.", 'seo-maestro' ) );
+        $items[] = $this->criterion( 'table_of_contents', $has_toc ? 'pass' : 'warning', $has_toc ? __( 'You appear to be using a Table of Contents.', 'statute-seo' ) : __( "You don't seem to be using a Table of Contents plugin.", 'statute-seo' ) );
 
         return $items;
     }

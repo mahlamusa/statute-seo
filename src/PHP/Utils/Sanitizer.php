@@ -1,5 +1,5 @@
 <?php
-namespace SeoMaestro\Utils;
+namespace StatuteSeo\Utils;
 
 /**
  * Sanitize SEO field values (title, meta description, keywords).

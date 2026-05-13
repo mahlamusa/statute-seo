@@ -1,5 +1,5 @@
 <?php
-namespace SeoMaestro\Frontend;
+namespace StatuteSeo\Frontend;
 
 /**
  * Handle AMP compatibility for SEO meta output.
@@ -23,17 +23,17 @@ class Amp {
     }
 
     /**
-     * Trigger the consolidated SEO Maestro head output.
+     * Trigger the consolidated Statute SEO head output.
      *
      * @return void
      */
     public function trigger_head_output() {
         /**
-         * Action to output all SEO Maestro meta tags in the document head.
+         * Action to output all Statute SEO meta tags in the document head.
          *
          * @since 1.2.0
          */
-        do_action( 'seo_maestro_head' );
+        do_action( 'statute_seo_head' );
     }
 
     /**

@@ -6,4 +6,4 @@ import OnboardingWizard from '../pages/OnboardingWizard.vue'
 const app = createApp(OnboardingWizard)
 app.use(createPinia())
 app.use(Antd)
-app.mount('#seo-maestro-onboarding')
+app.mount('#statute-seo-onboarding')

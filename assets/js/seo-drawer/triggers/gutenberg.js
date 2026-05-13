@@ -1,5 +1,5 @@
 /**
- * SEO Maestro - Block editor trigger installer.
+ * Statute SEO - Block editor trigger installer.
  *
  * Renders a Vue "Edit SEO" button into the Gutenberg header (.interface-
  * pinned-items, with .edit-post-header__settings / .editor-header__actions
@@ -11,7 +11,7 @@ import { createApp, h } from 'vue'
 import { Button as AButton } from 'ant-design-vue'
 import { OBJECT_TYPES } from '../constants'
 
-const HOST_ID = 'seo-maestro-gutenberg-trigger'
+const HOST_ID = 'statute-seo-gutenberg-trigger'
 const POST_TYPE_SELECTOR = '#post_type, [name="post_type"]'
 const EDIT_SCREEN_BODY_CLASSES = ['block-editor-page', 'post-php', 'post-new-php']
 
@@ -63,10 +63,10 @@ function ensureHost(target) {
 }
 
 function mountButton(host) {
-    if (host._seoMaestroMounted) return
-    host._seoMaestroMounted = true
+    if (host._statuteSeoMounted) return
+    host._statuteSeoMounted = true
 
-    const dict = window.seoMaestroDrawer?.i18n || {}
+    const dict = window.statuteSeoDrawer?.i18n || {}
     const label = dict['Edit SEO'] || 'Edit SEO'
 
     const app = createApp({
@@ -80,7 +80,7 @@ function mountButton(host) {
                         const id = readPostIdFromWp()
                         const postType = readPostTypeFromWp()
                         if (!id) return
-                        window.dispatchEvent(new CustomEvent('seo-maestro:open', {
+                        window.dispatchEvent(new CustomEvent('statute-seo:open', {
                             detail: { id, type: OBJECT_TYPES.POST, postType },
                         }))
                     },

@@ -1,13 +1,13 @@
 {
-  "name": "seo-maestro",
+  "name": "statute-seo",
   "version": "1.0.0",
   "private": true,
   "scripts": {
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "i18n:pot": "wp i18n make-pot . languages/seo-maestro.pot --domain=seo-maestro --exclude=node_modules,vendor,assets/dist",
-    "i18n:po": "wp i18n update-po languages/seo-maestro.pot languages/"
+    "i18n:pot": "wp i18n make-pot . languages/statute-seo.pot --domain=statute-seo --exclude=node_modules,vendor,assets/dist",
+    "i18n:po": "wp i18n update-po languages/statute-seo.pot languages/"
   },
   "dependencies": {
     "vue": "^3.3.0",

@@ -8,21 +8,21 @@
         :class="{ 'is-active': activeTab === 'submit' }"
         @click="activeTab = 'submit'"
       >
-        {{ __( 'Submit URLs', 'seo-maestro' ) }}
+        {{ __( 'Submit URLs', 'statute-seo' ) }}
       </button>
       <button
         class="tab"
         :class="{ 'is-active': activeTab === 'settings' }"
         @click="activeTab = 'settings'"
       >
-        {{ __( 'Settings', 'seo-maestro' ) }}
+        {{ __( 'Settings', 'statute-seo' ) }}
       </button>
       <button
         class="tab"
         :class="{ 'is-active': activeTab === 'history' }"
         @click="activeTab = 'history'"
       >
-        {{ __( 'History', 'seo-maestro' ) }}
+        {{ __( 'History', 'statute-seo' ) }}
       </button>
     </div>
 
@@ -30,17 +30,17 @@
     <template v-if="activeTab === 'submit'">
       <div class="card">
         <div class="card__head">
-          <h2 class="h2">{{ __( 'Submit URLs', 'seo-maestro' ) }}</h2>
+          <h2 class="h2">{{ __( 'Submit URLs', 'statute-seo' ) }}</h2>
           <span class="dim">
-            {{ __( 'Send URLs directly to the IndexNow API.', 'seo-maestro' ) }}
-            <a href="https://www.indexnow.org/" target="_blank" rel="noopener noreferrer">{{ __( 'Learn more', 'seo-maestro' ) }}</a>.
+            {{ __( 'Send URLs directly to the IndexNow API.', 'statute-seo' ) }}
+            <a href="https://www.indexnow.org/" target="_blank" rel="noopener noreferrer">{{ __( 'Learn more', 'statute-seo' ) }}</a>.
           </span>
         </div>
 
         <div style="padding: 22px;">
           <Field
-            :label="__( 'URLs to submit', 'seo-maestro' )"
-            :hint="__( 'One URL per line. Maximum 10,000 URLs per submission.', 'seo-maestro' )"
+            :label="__( 'URLs to submit', 'statute-seo' )"
+            :hint="__( 'One URL per line. Maximum 10,000 URLs per submission.', 'statute-seo' )"
           >
             <textarea
               v-model="urlsText"
@@ -57,7 +57,7 @@
               :disabled="submitting"
               @click="submitUrls"
             >
-              {{ submitting ? __( 'Submitting…', 'seo-maestro' ) : __( 'Submit URLs', 'seo-maestro' ) }}
+              {{ submitting ? __( 'Submitting…', 'statute-seo' ) : __( 'Submit URLs', 'statute-seo' ) }}
             </button>
           </div>
 
@@ -74,14 +74,14 @@
                 style="flex-shrink: 0;"
                 @click="submitError = ''"
               >
-                {{ __( 'Dismiss', 'seo-maestro' ) }}
+                {{ __( 'Dismiss', 'statute-seo' ) }}
               </button>
             </div>
           </div>
 
           <!-- Submission Results -->
           <div v-if="submitResults.length" style="margin-top: 20px;">
-            <div class="eyebrow" style="margin-bottom: 10px;">{{ __( 'Submission Results', 'seo-maestro' ) }}</div>
+            <div class="eyebrow" style="margin-bottom: 10px;">{{ __( 'Submission Results', 'statute-seo' ) }}</div>
             <div class="audit-list">
               <div
                 v-for="(result, idx) in submitResults"
@@ -114,10 +114,10 @@
     <template v-if="activeTab === 'settings'">
       <div class="card">
         <div class="card__head">
-          <h2 class="h2">{{ __( 'Settings', 'seo-maestro' ) }}</h2>
+          <h2 class="h2">{{ __( 'Settings', 'statute-seo' ) }}</h2>
           <span class="dim">
-            {{ __( 'Instant Indexing module settings.', 'seo-maestro' ) }}
-            <a href="https://www.indexnow.org/" target="_blank" rel="noopener noreferrer">{{ __( 'Learn more', 'seo-maestro' ) }}</a>.
+            {{ __( 'Instant Indexing module settings.', 'statute-seo' ) }}
+            <a href="https://www.indexnow.org/" target="_blank" rel="noopener noreferrer">{{ __( 'Learn more', 'statute-seo' ) }}</a>.
           </span>
         </div>
 
@@ -125,8 +125,8 @@
 
           <!-- Auto-Submit Post Types -->
           <Field
-            :label="__( 'Auto-Submit Post Types', 'seo-maestro' )"
-            :hint="__( 'Submit posts from these post types automatically to the IndexNow API when a post is published, updated, or deleted.', 'seo-maestro' )"
+            :label="__( 'Auto-Submit Post Types', 'statute-seo' )"
+            :hint="__( 'Submit posts from these post types automatically to the IndexNow API when a post is published, updated, or deleted.', 'statute-seo' )"
           >
             <div class="row" style="gap: 8px; margin-bottom: 8px;">
               <a
@@ -134,14 +134,14 @@
                 href="#"
                 @click.prevent="toggleSelectAll"
               >
-                {{ allPostTypesSelected ? __( 'Deselect All', 'seo-maestro' ) : __( 'Select All', 'seo-maestro' ) }}
+                {{ allPostTypesSelected ? __( 'Deselect All', 'statute-seo' ) : __( 'Select All', 'statute-seo' ) }}
               </a>
             </div>
             <a-select
               v-model:value="settings.autoSubmitPostTypes"
               mode="multiple"
               :options="postTypeOptions"
-              :placeholder="__( 'Select post types', 'seo-maestro' )"
+              :placeholder="__( 'Select post types', 'statute-seo' )"
               style="width: 100%;"
               :max-tag-count="4"
             />
@@ -149,8 +149,8 @@
 
           <!-- API Key -->
           <Field
-            :label="__( 'API Key', 'seo-maestro' )"
-            :hint="__( 'The IndexNow API key proves the ownership of the site. It is generated automatically.', 'seo-maestro' )"
+            :label="__( 'API Key', 'statute-seo' )"
+            :hint="__( 'The IndexNow API key proves the ownership of the site. It is generated automatically.', 'statute-seo' )"
           >
             <div class="row" style="gap: 10px; align-items: center;">
               <input
@@ -160,11 +160,11 @@
                 style="flex: 1;"
               />
               <a-popconfirm
-                :title="__( 'Regenerate the API key? The old key file will be replaced.', 'seo-maestro' )"
+                :title="__( 'Regenerate the API key? The old key file will be replaced.', 'statute-seo' )"
                 @confirm="regenerateKey"
               >
                 <button class="btn btn--ghost" :disabled="regeneratingKey">
-                  {{ regeneratingKey ? __( 'Regenerating…', 'seo-maestro' ) : __( 'Change Key', 'seo-maestro' ) }}
+                  {{ regeneratingKey ? __( 'Regenerating…', 'statute-seo' ) : __( 'Change Key', 'statute-seo' ) }}
                 </button>
               </a-popconfirm>
             </div>
@@ -172,8 +172,8 @@
 
           <!-- API Key Location -->
           <Field
-            :label="__( 'API Key Location', 'seo-maestro' )"
-            :hint="__( 'Use the Check Key button to verify that the key is accessible for search engines.', 'seo-maestro' )"
+            :label="__( 'API Key Location', 'statute-seo' )"
+            :hint="__( 'Use the Check Key button to verify that the key is accessible for search engines.', 'statute-seo' )"
           >
             <div class="row" style="gap: 10px; align-items: center;">
               <input
@@ -183,15 +183,15 @@
                 style="flex: 1;"
               />
               <button class="btn btn--ghost" :disabled="checkingKey" @click="checkKey">
-                {{ checkingKey ? __( 'Checking…', 'seo-maestro' ) : __( 'Check Key', 'seo-maestro' ) }}
+                {{ checkingKey ? __( 'Checking…', 'statute-seo' ) : __( 'Check Key', 'statute-seo' ) }}
               </button>
             </div>
             <div v-if="keyCheckResult !== null" style="margin-top: 8px;">
               <span v-if="keyCheckResult" style="color: var(--green); font-size: 13px; display: flex; align-items: center; gap: 6px;">
-                <Icon name="check" :size="14" /> {{ __( 'Key is accessible', 'seo-maestro' ) }}
+                <Icon name="check" :size="14" /> {{ __( 'Key is accessible', 'statute-seo' ) }}
               </span>
               <span v-else style="color: var(--red); font-size: 13px; display: flex; align-items: center; gap: 6px;">
-                <Icon name="warn" :size="14" /> {{ __( 'Key is not accessible', 'seo-maestro' ) }}
+                <Icon name="warn" :size="14" /> {{ __( 'Key is not accessible', 'statute-seo' ) }}
               </span>
             </div>
           </Field>
@@ -199,9 +199,9 @@
         </div>
 
         <div class="card__foot row" style="gap: 10px; justify-content: flex-end; padding: 16px 22px; border-top: 1px solid var(--line);">
-          <button class="btn btn--ghost" @click="resetSettings">{{ __( 'Reset Options', 'seo-maestro' ) }}</button>
+          <button class="btn btn--ghost" @click="resetSettings">{{ __( 'Reset Options', 'statute-seo' ) }}</button>
           <button class="btn btn--accent" :disabled="savingSettings" @click="saveSettings">
-            {{ savingSettings ? __( 'Saving…', 'seo-maestro' ) : __( 'Save Changes', 'seo-maestro' ) }}
+            {{ savingSettings ? __( 'Saving…', 'statute-seo' ) : __( 'Save Changes', 'statute-seo' ) }}
           </button>
         </div>
       </div>
@@ -228,16 +228,16 @@
           <div class="row" style="gap: 10px; align-items: center;">
             <a-dropdown :trigger="['click']">
               <button class="btn btn--ghost btn--sm">
-                {{ __( 'Response Code Help', 'seo-maestro' ) }} <Icon name="chevron-down" :size="12" style="margin-left: 4px;" />
+                {{ __( 'Response Code Help', 'statute-seo' ) }} <Icon name="chevron-down" :size="12" style="margin-left: 4px;" />
               </button>
               <template #overlay>
                 <div class="response-help-panel">
                   <table class="table">
                     <thead>
                       <tr>
-                        <th>{{ __( 'Code', 'seo-maestro' ) }}</th>
-                        <th>{{ __( 'Message', 'seo-maestro' ) }}</th>
-                        <th>{{ __( 'Reason', 'seo-maestro' ) }}</th>
+                        <th>{{ __( 'Code', 'statute-seo' ) }}</th>
+                        <th>{{ __( 'Message', 'statute-seo' ) }}</th>
+                        <th>{{ __( 'Reason', 'statute-seo' ) }}</th>
                       </tr>
                     </thead>
                     <tbody>
@@ -252,9 +252,9 @@
               </template>
             </a-dropdown>
 
-            <a-popconfirm :title="__( 'Clear all submission history? This cannot be undone.', 'seo-maestro' )" @confirm="clearHistory">
+            <a-popconfirm :title="__( 'Clear all submission history? This cannot be undone.', 'statute-seo' )" @confirm="clearHistory">
               <button class="btn btn--ghost btn--sm" :disabled="clearingHistory">
-                {{ clearingHistory ? __( 'Clearing…', 'seo-maestro' ) : __( 'Clear History', 'seo-maestro' ) }}
+                {{ clearingHistory ? __( 'Clearing…', 'statute-seo' ) : __( 'Clear History', 'statute-seo' ) }}
               </button>
             </a-popconfirm>
           </div>
@@ -270,9 +270,9 @@
         <div style="color: var(--red); font-size: 32px; margin-bottom: 10px;">
           <Icon name="warn" :size="32" />
         </div>
-        <div style="font-weight: 600; margin-bottom: 6px;">{{ __( 'Failed to load history', 'seo-maestro' ) }}</div>
-        <div class="dim" style="margin-bottom: 16px;">{{ __( 'Something went wrong while fetching history data.', 'seo-maestro' ) }}</div>
-        <button class="btn btn--accent btn--sm" @click="fetchHistory">{{ __( 'Retry', 'seo-maestro' ) }}</button>
+        <div style="font-weight: 600; margin-bottom: 6px;">{{ __( 'Failed to load history', 'statute-seo' ) }}</div>
+        <div class="dim" style="margin-bottom: 16px;">{{ __( 'Something went wrong while fetching history data.', 'statute-seo' ) }}</div>
+        <button class="btn btn--accent btn--sm" @click="fetchHistory">{{ __( 'Retry', 'statute-seo' ) }}</button>
       </div>
 
       <!-- History Table -->
@@ -281,14 +281,14 @@
           <table class="table" style="width: 100%;">
             <thead>
               <tr>
-                <th>{{ __( 'Time', 'seo-maestro' ) }}</th>
-                <th>{{ __( 'URL', 'seo-maestro' ) }}</th>
-                <th style="width: 120px; text-align: center;">{{ __( 'Response', 'seo-maestro' ) }}</th>
+                <th>{{ __( 'Time', 'statute-seo' ) }}</th>
+                <th>{{ __( 'URL', 'statute-seo' ) }}</th>
+                <th style="width: 120px; text-align: center;">{{ __( 'Response', 'statute-seo' ) }}</th>
               </tr>
             </thead>
             <tbody>
               <tr v-if="historyLoading">
-                <td colspan="3" style="text-align: center; padding: 32px;" class="dim">{{ __( 'Loading…', 'seo-maestro' ) }}</td>
+                <td colspan="3" style="text-align: center; padding: 32px;" class="dim">{{ __( 'Loading…', 'statute-seo' ) }}</td>
               </tr>
               <template v-else>
                 <tr v-for="record in historyData" :key="record.id">
@@ -308,7 +308,7 @@
                 </tr>
                 <tr v-if="!historyData.length">
                   <td colspan="3" style="text-align: center; padding: 32px;" class="dim">
-                    {{ __( 'No submission history yet.', 'seo-maestro' ) }}
+                    {{ __( 'No submission history yet.', 'statute-seo' ) }}
                   </td>
                 </tr>
               </template>
@@ -329,7 +329,7 @@
               :disabled="historyPage <= 1"
               @click="historyPage--; fetchHistory()"
             >
-              {{ __( 'Prev', 'seo-maestro' ) }}
+              {{ __( 'Prev', 'statute-seo' ) }}
             </button>
             <span class="dim" style="font-size: 13px; padding: 0 6px;">
               {{ historyPage }} / {{ Math.max(1, Math.ceil(historyTotal / 20)) }}
@@ -339,7 +339,7 @@
               :disabled="historyPage >= Math.ceil(historyTotal / 20)"
               @click="historyPage++; fetchHistory()"
             >
-              {{ __( 'Next', 'seo-maestro' ) }}
+              {{ __( 'Next', 'statute-seo' ) }}
             </button>
           </div>
         </div>
@@ -361,7 +361,7 @@ import Field from '@/js/components/ui/Field.vue'
 const activeTab = ref('submit')
 
 // --- Config from PHP ---
-const siteUrl = (typeof window !== 'undefined' && window.seoMaestroConfig?.homeUrl) || ''
+const siteUrl = (typeof window !== 'undefined' && window.statuteSeoConfig?.homeUrl) || ''
 const placeholderUrl = siteUrl ? siteUrl + '/hello-world' : 'https://example.com/hello-world'
 
 // --- Submit URLs Tab ---
@@ -377,12 +377,12 @@ async function submitUrls() {
     .filter(Boolean)
 
   if (!urls.length) {
-    message.warning( __( 'Please enter at least one URL', 'seo-maestro' ) )
+    message.warning( __( 'Please enter at least one URL', 'statute-seo' ) )
     return
   }
 
   if (urls.length > 10000) {
-    message.warning( __( 'Maximum 10,000 URLs allowed per submission', 'seo-maestro' ) )
+    message.warning( __( 'Maximum 10,000 URLs allowed per submission', 'statute-seo' ) )
     return
   }
 
@@ -397,13 +397,13 @@ async function submitUrls() {
       message.success(
         sprintf(
           /* translators: %d: number of URLs submitted */
-          _n( 'Submitted %d URL', 'Submitted %d URLs', data.results.length, 'seo-maestro' ),
+          _n( 'Submitted %d URL', 'Submitted %d URLs', data.results.length, 'statute-seo' ),
           data.results.length,
         )
       )
     }
   } catch (e) {
-    submitError.value = e.response?.data?.message || __( 'Failed to submit URLs', 'seo-maestro' )
+    submitError.value = e.response?.data?.message || __( 'Failed to submit URLs', 'statute-seo' )
   } finally {
     submitting.value = false
   }
@@ -460,7 +460,7 @@ async function loadSettings() {
 
     originalSettings.value = JSON.parse(JSON.stringify(settings.value))
   } catch (e) {
-    message.error( __( 'Failed to load settings', 'seo-maestro' ) )
+    message.error( __( 'Failed to load settings', 'statute-seo' ) )
   }
 }
 
@@ -474,10 +474,10 @@ async function saveSettings() {
         },
       },
     })
-    message.success( __( 'Settings saved', 'seo-maestro' ) )
+    message.success( __( 'Settings saved', 'statute-seo' ) )
     originalSettings.value = JSON.parse(JSON.stringify(settings.value))
   } catch (e) {
-    message.error(e.response?.data?.message || __( 'Failed to save settings', 'seo-maestro' ) )
+    message.error(e.response?.data?.message || __( 'Failed to save settings', 'statute-seo' ) )
   } finally {
     savingSettings.value = false
   }
@@ -494,9 +494,9 @@ async function regenerateKey() {
     const { data } = await api.post('/instant-indexing/regenerate-key')
     settings.value.apiKey = data.api_key || data.key || ''
     keyCheckResult.value = null
-    message.success( __( 'API key regenerated', 'seo-maestro' ) )
+    message.success( __( 'API key regenerated', 'statute-seo' ) )
   } catch (e) {
-    message.error(e.response?.data?.message || __( 'Failed to regenerate key', 'seo-maestro' ) )
+    message.error(e.response?.data?.message || __( 'Failed to regenerate key', 'statute-seo' ) )
   } finally {
     regeneratingKey.value = false
   }
@@ -525,9 +525,9 @@ const historyTotal = ref(0)
 const clearingHistory = ref(false)
 
 const historyFilters = computed(() => [
-  { label: __( 'All', 'seo-maestro' ), value: 'all' },
-  { label: __( 'Manual', 'seo-maestro' ), value: 'manual' },
-  { label: __( 'Auto', 'seo-maestro' ), value: 'auto' },
+  { label: __( 'All', 'statute-seo' ), value: 'all' },
+  { label: __( 'Manual', 'statute-seo' ), value: 'manual' },
+  { label: __( 'Auto', 'statute-seo' ), value: 'auto' },
 ])
 
 const historyColumns = [
@@ -577,9 +577,9 @@ async function clearHistory() {
     await api.post('/instant-indexing/clear-history')
     historyData.value = []
     historyTotal.value = 0
-    message.success( __( 'History cleared', 'seo-maestro' ) )
+    message.success( __( 'History cleared', 'statute-seo' ) )
   } catch (e) {
-    message.error(e.response?.data?.message || __( 'Failed to clear history', 'seo-maestro' ) )
+    message.error(e.response?.data?.message || __( 'Failed to clear history', 'statute-seo' ) )
   } finally {
     clearingHistory.value = false
   }
@@ -612,12 +612,12 @@ function timeAgo(timestamp) {
   const then = new Date(timestamp).getTime()
   const diff = Math.floor((now - then) / 1000)
 
-  if (diff < 60) return __( 'just now', 'seo-maestro' )
+  if (diff < 60) return __( 'just now', 'statute-seo' )
   if (diff < 3600) {
     const mins = Math.floor(diff / 60)
     return sprintf(
       /* translators: %d: number of minutes */
-      _n( '%d minute ago', '%d minutes ago', mins, 'seo-maestro' ),
+      _n( '%d minute ago', '%d minutes ago', mins, 'statute-seo' ),
       mins,
     )
   }
@@ -625,7 +625,7 @@ function timeAgo(timestamp) {
     const hours = Math.floor(diff / 3600)
     return sprintf(
       /* translators: %d: number of hours */
-      _n( '%d hour ago', '%d hours ago', hours, 'seo-maestro' ),
+      _n( '%d hour ago', '%d hours ago', hours, 'statute-seo' ),
       hours,
     )
   }
@@ -633,7 +633,7 @@ function timeAgo(timestamp) {
     const days = Math.floor(diff / 86400)
     return sprintf(
       /* translators: %d: number of days */
-      _n( '%d day ago', '%d days ago', days, 'seo-maestro' ),
+      _n( '%d day ago', '%d days ago', days, 'statute-seo' ),
       days,
     )
   }
@@ -641,7 +641,7 @@ function timeAgo(timestamp) {
     const weeks = Math.floor(diff / 604800)
     return sprintf(
       /* translators: %d: number of weeks */
-      _n( '%d week ago', '%d weeks ago', weeks, 'seo-maestro' ),
+      _n( '%d week ago', '%d weeks ago', weeks, 'statute-seo' ),
       weeks,
     )
   }
@@ -649,14 +649,14 @@ function timeAgo(timestamp) {
     const months = Math.floor(diff / 2592000)
     return sprintf(
       /* translators: %d: number of months */
-      _n( '%d month ago', '%d months ago', months, 'seo-maestro' ),
+      _n( '%d month ago', '%d months ago', months, 'statute-seo' ),
       months,
     )
   }
   const years = Math.floor(diff / 31536000)
   return sprintf(
     /* translators: %d: number of years */
-    _n( '%d year ago', '%d years ago', years, 'seo-maestro' ),
+    _n( '%d year ago', '%d years ago', years, 'statute-seo' ),
     years,
   )
 }

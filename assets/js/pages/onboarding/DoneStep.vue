@@ -3,19 +3,19 @@
     <div class="done-step__check">
       <Icon name="check" :size="32" />
     </div>
-    <div class="eyebrow" style="margin-bottom: 8px;">{{ __( 'Setup complete', 'seo-maestro' ) }}</div>
+    <div class="eyebrow" style="margin-bottom: 8px;">{{ __( 'Setup complete', 'statute-seo' ) }}</div>
     <!-- eslint-disable-next-line vue/no-v-html -->
     <h1 class="h1" style="margin-bottom: 12px;" v-html="headline" />
     <p class="dim" style="font-size: 14.5px; line-height: 1.6; max-width: 480px; margin: 0 auto 28px;">
-      {{ __( 'Your site is now connected to SEO Maestro. Run your first audit to see how your content scores, then dive into the modules and settings to tune things.', 'seo-maestro' ) }}
+      {{ __( 'Your site is now connected to Statute SEO. Run your first audit to see how your content scores, then dive into the modules and settings to tune things.', 'statute-seo' ) }}
     </p>
 
     <div style="display: flex; gap: 10px; justify-content: center; flex-wrap: wrap;">
       <button class="btn btn--primary" @click="finish('dashboard')">
-        {{ __( 'Go to Dashboard', 'seo-maestro' ) }} <Icon name="arrow-right" :size="12" />
+        {{ __( 'Go to Dashboard', 'statute-seo' ) }} <Icon name="arrow-right" :size="12" />
       </button>
-      <button class="btn" @click="finish('audit')">{{ __( 'Run first audit', 'seo-maestro' ) }}</button>
-      <button class="btn btn--ghost" @click="finish('modules')">{{ __( 'Configure modules', 'seo-maestro' ) }}</button>
+      <button class="btn" @click="finish('audit')">{{ __( 'Run first audit', 'statute-seo' ) }}</button>
+      <button class="btn btn--ghost" @click="finish('modules')">{{ __( 'Configure modules', 'statute-seo' ) }}</button>
     </div>
   </div>
 </template>
@@ -31,7 +31,7 @@ const props = defineProps({
 
 const emit = defineEmits(['finish'])
 
-const headline = computed( () => __( "You're <em>all set.</em>", 'seo-maestro' ) )
+const headline = computed( () => __( "You're <em>all set.</em>", 'statute-seo' ) )
 
 const apiKeyStatus = computed(() => {
   return props.settings.api?.openai_api_key ? 'Configured' : 'Not set'

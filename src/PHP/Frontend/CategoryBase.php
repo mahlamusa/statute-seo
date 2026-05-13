@@ -1,7 +1,7 @@
 <?php
-namespace SeoMaestro\Frontend;
+namespace StatuteSeo\Frontend;
 
-use SeoMaestro\Settings;
+use StatuteSeo\Settings;
 
 /**
  * Strip /category/ base from category URLs when setting is enabled.

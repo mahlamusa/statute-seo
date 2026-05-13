@@ -1,10 +1,10 @@
 <?php
 /**
- * SEO Maestro - Realtime Service.
+ * Statute SEO - Realtime Service.
  *
  * Static service for broadcasting real-time events to users.
  */
-namespace SeoMaestro\Services;
+namespace StatuteSeo\Services;
 
 /**
  * RealtimeService class for broadcasting events.
@@ -36,7 +36,7 @@ class RealtimeService {
         }
 
         // Use WordPress HTTP to post to internal endpoint.
-        $url = rest_url( 'seo-maestro/v1/broadcast' );
+        $url = rest_url( 'statute-seo/v1/broadcast' );
 
         // Validate URL was generated correctly.
         if ( empty( $url ) ) {
@@ -49,7 +49,7 @@ class RealtimeService {
                 'blocking' => false, // Fire and forget.
                 'timeout'  => 5, // 5 second timeout even for non-blocking.
                 'headers'  => array(
-                    'X-SEO-Maestro-Internal' => wp_hash( 'seo_maestro_internal', 'nonce' ),
+                    'X-SEO-Maestro-Internal' => wp_hash( 'statute_seo_internal', 'nonce' ),
                     'Content-Type'           => 'application/json',
                 ),
                 'body'     => wp_json_encode(
@@ -153,7 +153,7 @@ class RealtimeService {
         }
 
         // Transient name is within WordPress limits (max 172 chars for non-site-wide).
-        $transient_key = "seo_maestro_bulk_status_{$user_id}";
+        $transient_key = "statute_seo_bulk_status_{$user_id}";
         if ( strlen( $transient_key ) > 172 ) {
             return false;
         }
@@ -172,7 +172,7 @@ class RealtimeService {
             return null;
         }
 
-        $status = get_transient( "seo_maestro_bulk_status_{$user_id}" );
+        $status = get_transient( "statute_seo_bulk_status_{$user_id}" );
 
         return is_array( $status ) ? $status : null;
     }
@@ -188,6 +188,6 @@ class RealtimeService {
             return false;
         }
 
-        return delete_transient( "seo_maestro_bulk_status_{$user_id}" );
+        return delete_transient( "statute_seo_bulk_status_{$user_id}" );
     }
 }

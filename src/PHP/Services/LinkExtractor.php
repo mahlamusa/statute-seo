@@ -1,5 +1,5 @@
 <?php
-namespace SeoMaestro\Services;
+namespace StatuteSeo\Services;
 
 /**
  * Service class for extracting and classifying links from HTML content.
@@ -33,7 +33,7 @@ class LinkExtractor {
 
         $site_host = wp_parse_url( home_url(), PHP_URL_HOST );
 
-        if ( preg_match_all( '/<a\s+[^>]*href=["\']([^"\']+)["\'][^>]*>(.*?)<\/a>/is', $prepared, $matches, PREG_SET_ORDER) ) {
+        if ( preg_match_all( '/<a\s+[^>]*href=["\']([^"\']+)["\'][^>]*>(.*?)<\/a>/is', $prepared, $matches, PREG_SET_ORDER ) ) {
             foreach ( $matches as $match ) {
                 $url  = $match[1];
                 $type = self::classify_url( $url, (string) $site_host );
@@ -56,7 +56,7 @@ class LinkExtractor {
                         'url'            => $url,
                         'type'           => $type,
                         'text'           => $text,
-                        'target_post_id' => $target_post_id
+                        'target_post_id' => $target_post_id,
                     );
                 }
             }

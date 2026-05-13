@@ -1,8 +1,8 @@
 <?php
-namespace SeoMaestro\Services;
+namespace StatuteSeo\Services;
 
 /**
- * Maps AI / webhook SEO audit JSON to SEO Maestro criteria format and merges with existing audit.
+ * Maps AI / webhook SEO audit JSON to Statute SEO criteria format and merges with existing audit.
  */
 class AiAuditMapper {
 

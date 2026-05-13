@@ -1,89 +1,90 @@
 /**
- * SEO Maestro — Drawer design system (Baton direction).
+ * Statute SEO — Drawer design system.
  *
- * Scoped under #seo-maestro-drawer-root so styles don't leak into wp-admin.
- * Tokens mirror the Baton direction from the design spec — the drawer ships
- * its own copy so it works on admin screens that don't load design-system.css.
+ * Scoped under #statute-seo-drawer-root so styles don't leak into wp-admin.
+ * Tokens mirror the Statute brand palette — the drawer ships its own copy so
+ * it works on admin screens that don't load design-system.css.
  *
  * @since 1.0.0
  */
 
-/* ── Design tokens (Baton direction) ─────────────────────────── */
-#seo-maestro-drawer-root {
-    --bg:           #f4f5f8;
+/* ── Design tokens ────────────────────────────────────────────── */
+#statute-seo-drawer-root {
+    --bg:           #f5f3ee;
     --surface:      #ffffff;
-    --surface-2:    #eef0f5;
-    --ink:          #0b1020;
-    --ink-2:        #3b4253;
-    --ink-3:        #7a8298;
-    --line:         #e4e7ee;
-    --line-2:       #d5d9e3;
-    --accent:       #2d4ef5;
-    --accent-ink:   #ffffff;
-    --accent-soft:  #dde3ff;
-    --gold:         #b97108;
-    --gold-soft:    #fdecd0;
-    --green:        #00875a;
-    --green-soft:   #d2efe2;
-    --red:          #de1135;
-    --red-soft:     #fbdce1;
-    --blue:         #0066cc;
-    --blue-soft:    #d6e7fb;
-    --shadow-sm:    0 1px 0 rgba(11,16,32,0.04);
-    --shadow:       0 1px 2px rgba(11,16,32,0.04), 0 12px 32px -16px rgba(11,16,32,0.08);
-    --shadow-lg:    0 8px 24px -8px rgba(11,16,32,0.12), 0 24px 56px -24px rgba(11,16,32,0.16);
-    --radius:       10px;
-    --radius-sm:    6px;
-    --radius-lg:    16px;
-    --sans:         "Inter Tight", "Inter", system-ui, -apple-system, sans-serif;
-    --mono:         Consolas, Monaco, "Andale Mono", "Ubuntu Mono", monospace;
+    --surface-2:    #ecebe5;
+    --ink:          #002147;
+    --ink-2:        #2c3e5c;
+    --ink-3:        #708090;
+    --line:         #d8d4c8;
+    --line-2:       #c4bfb1;
+    --accent:       #002147;
+    --accent-ink:   #f5f3ee;
+    --accent-soft:  #d6dbe4;
+    --gold:         #D4AF37;
+    --gold-soft:    #f3e6b8;
+    --green:        #2d6a4f;
+    --green-soft:   #d4e3d6;
+    --red:          #8b1a1a;
+    --red-soft:     #f1d5cf;
+    --blue:         #1a3a6e;
+    --blue-soft:    #d6dbe4;
+    --shadow-sm:    0 1px 0 rgba(0,33,71,0.04);
+    --shadow:       0 1px 2px rgba(0,33,71,0.04), 0 12px 32px -16px rgba(0,33,71,0.08);
+    --shadow-lg:    0 8px 24px -8px rgba(0,33,71,0.12), 0 24px 56px -24px rgba(0,33,71,0.16);
+    --radius:       4px;
+    --radius-sm:    2px;
+    --radius-lg:    6px;
+    --serif:        "Playfair Display", "Cinzel", Georgia, "Times New Roman", serif;
+    --sans:         "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+    --mono:         "JetBrains Mono", ui-monospace, Consolas, Menlo, monospace;
     font-family:    var(--sans);
 }
 
 /* ── Shared utilities used inside the drawer ──────────────────── */
-:where(#seo-maestro-drawer-root) .row {
+:where(#statute-seo-drawer-root) .row {
     display: flex;
     align-items: center;
     gap: 10px;
 }
 
-:where(#seo-maestro-drawer-root) .eyebrow {
+:where(#statute-seo-drawer-root) .eyebrow {
     font-size: 11px;
-    letter-spacing: 0.16em;
+    letter-spacing: 0.18em;
     text-transform: uppercase;
     color: var(--ink-3);
-    font-weight: 600;
+    font-weight: 700;
 }
 
-:where(#seo-maestro-drawer-root) .kicker {
+:where(#statute-seo-drawer-root) .kicker {
     display: inline-flex;
     align-items: center;
     gap: 8px;
     font-size: 11px;
-    letter-spacing: 0.14em;
+    letter-spacing: 0.2em;
     text-transform: uppercase;
-    color: var(--accent);
-    font-weight: 600;
+    color: var(--gold);
+    font-weight: 700;
 }
 
-:where(#seo-maestro-drawer-root) .kicker::before {
+:where(#statute-seo-drawer-root) .kicker::before {
     content: "";
-    width: 18px;
-    height: 1.5px;
-    background: var(--accent);
+    width: 24px;
+    height: 1px;
+    background: var(--gold);
 }
 
-:where(#seo-maestro-drawer-root) .mono {
+:where(#statute-seo-drawer-root) .mono {
     font-family: var(--mono);
     font-variant-numeric: tabular-nums;
     letter-spacing: -0.02em;
 }
 
-:where(#seo-maestro-drawer-root) .dim {
+:where(#statute-seo-drawer-root) .dim {
     color: var(--ink-3);
 }
 
-:where(#seo-maestro-drawer-root) .hint {
+:where(#statute-seo-drawer-root) .hint {
     font-size: 12px;
     color: var(--ink-3);
     line-height: 1.5;
@@ -91,13 +92,13 @@
 }
 
 /* ── Buttons ──────────────────────────────────────────────────── */
-:where(#seo-maestro-drawer-root) .btn {
+:where(#statute-seo-drawer-root) .btn {
     display: inline-flex;
     align-items: center;
     justify-content: center;
     gap: 7px;
     padding: 9px 14px;
-    border-radius: 10px;
+    border-radius: var(--radius);
     font-size: 13.5px;
     font-weight: 500;
     border: 1px solid var(--line);
@@ -109,43 +110,44 @@
     font-family: var(--sans);
 }
 
-:where(#seo-maestro-drawer-root) .btn:hover {
+:where(#statute-seo-drawer-root) .btn:hover {
     background: var(--surface-2);
     border-color: var(--line-2);
 }
 
-:where(#seo-maestro-drawer-root) .btn:disabled {
+:where(#statute-seo-drawer-root) .btn:disabled {
     opacity: 0.45;
     cursor: not-allowed;
 }
 
-:where(#seo-maestro-drawer-root) .btn--accent {
+:where(#statute-seo-drawer-root) .btn--accent {
     background: var(--accent);
-    color: var(--accent-ink);
+    color: var(--gold);
     border-color: var(--accent);
+    font-weight: 600;
 }
 
-:where(#seo-maestro-drawer-root) .btn--accent:hover {
-    filter: brightness(1.06);
+:where(#statute-seo-drawer-root) .btn--accent:hover {
+    filter: brightness(1.12);
 }
 
-:where(#seo-maestro-drawer-root) .btn--ghost {
+:where(#statute-seo-drawer-root) .btn--ghost {
     border-color: transparent;
     background: transparent;
 }
 
-:where(#seo-maestro-drawer-root) .btn--ghost:hover {
+:where(#statute-seo-drawer-root) .btn--ghost:hover {
     background: var(--surface-2);
 }
 
-:where(#seo-maestro-drawer-root) .btn--sm {
+:where(#statute-seo-drawer-root) .btn--sm {
     padding: 5px 10px;
     font-size: 12.5px;
-    border-radius: 8px;
+    border-radius: var(--radius-sm);
 }
 
 /* ── Pill / DotPill ───────────────────────────────────────────── */
-:where(#seo-maestro-drawer-root) .pill {
+:where(#statute-seo-drawer-root) .pill {
     display: inline-flex;
     align-items: center;
     gap: 5px;
@@ -159,43 +161,43 @@
     border: 1px solid var(--line);
 }
 
-:where(#seo-maestro-drawer-root) .pill--green {
+:where(#statute-seo-drawer-root) .pill--green {
     background: var(--green-soft);
     color: var(--green);
     border-color: transparent;
 }
 
-:where(#seo-maestro-drawer-root) .pill--red {
+:where(#statute-seo-drawer-root) .pill--red {
     background: var(--red-soft);
     color: var(--red);
     border-color: transparent;
 }
 
-:where(#seo-maestro-drawer-root) .pill--gold {
+:where(#statute-seo-drawer-root) .pill--gold {
     background: var(--gold-soft);
     color: var(--gold);
     border-color: transparent;
 }
 
-:where(#seo-maestro-drawer-root) .pill--accent {
+:where(#statute-seo-drawer-root) .pill--accent {
     background: var(--accent-soft);
     color: var(--accent);
     border-color: transparent;
 }
 
-:where(#seo-maestro-drawer-root) .pill--blue {
+:where(#statute-seo-drawer-root) .pill--blue {
     background: var(--blue-soft);
     color: var(--blue);
     border-color: transparent;
 }
 
-:where(#seo-maestro-drawer-root) .pill--neutral {
+:where(#statute-seo-drawer-root) .pill--neutral {
     background: var(--surface-2);
     color: var(--ink-3);
     border-color: transparent;
 }
 
-:where(#seo-maestro-drawer-root) .pill--dot::before {
+:where(#statute-seo-drawer-root) .pill--dot::before {
     content: "";
     width: 6px;
     height: 6px;
@@ -205,7 +207,7 @@
 }
 
 /* ── Toggle ───────────────────────────────────────────────────── */
-:where(#seo-maestro-drawer-root) .toggle {
+:where(#statute-seo-drawer-root) .toggle {
     width: 36px;
     height: 20px;
     background: var(--line-2);
@@ -218,7 +220,7 @@
     padding: 0;
 }
 
-:where(#seo-maestro-drawer-root) .toggle::after {
+:where(#statute-seo-drawer-root) .toggle::after {
     content: "";
     position: absolute;
     width: 14px;
@@ -231,39 +233,39 @@
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
 }
 
-:where(#seo-maestro-drawer-root) .toggle.is-on {
+:where(#statute-seo-drawer-root) .toggle.is-on {
     background: var(--accent);
 }
 
-:where(#seo-maestro-drawer-root) .toggle.is-on::after {
+:where(#statute-seo-drawer-root) .toggle.is-on::after {
     left: 19px;
 }
 
 /* ── Ring (score circle) ──────────────────────────────────────── */
-:where(#seo-maestro-drawer-root) .ring {
+:where(#statute-seo-drawer-root) .ring {
     display: inline-block;
     position: relative;
 }
 
-:where(#seo-maestro-drawer-root) .ring svg {
+:where(#statute-seo-drawer-root) .ring svg {
     display: block;
     transform: rotate(-90deg);
 }
 
-:where(#seo-maestro-drawer-root) .ring__num {
+:where(#statute-seo-drawer-root) .ring__num {
     position: absolute;
     inset: 0;
     display: flex;
     flex-direction: column;
     align-items: center;
     justify-content: center;
-    font-family: var(--sans);
+    font-family: var(--mono);
     font-weight: 600;
     letter-spacing: -0.02em;
     line-height: 1;
 }
 
-:where(#seo-maestro-drawer-root) .ring__num small {
+:where(#statute-seo-drawer-root) .ring__num small {
     font-family: var(--sans);
     font-style: normal;
     font-size: 10.5px;
@@ -275,7 +277,7 @@
 }
 
 /* ── Bar ──────────────────────────────────────────────────────── */
-:where(#seo-maestro-drawer-root) .bar {
+:where(#statute-seo-drawer-root) .bar {
     height: 6px;
     background: var(--line);
     border-radius: 999px;
@@ -283,7 +285,7 @@
     position: relative;
 }
 
-:where(#seo-maestro-drawer-root) .bar__fill {
+:where(#statute-seo-drawer-root) .bar__fill {
     position: absolute;
     inset: 0;
     background: var(--accent);
@@ -292,11 +294,11 @@
 }
 
 /* ── Inputs / select ──────────────────────────────────────────── */
-:where(#seo-maestro-drawer-root) .input,
-:where(#seo-maestro-drawer-root) .select {
+:where(#statute-seo-drawer-root) .input,
+:where(#statute-seo-drawer-root) .select {
     width: 100%;
     padding: 9px 12px;
-    border-radius: 10px;
+    border-radius: var(--radius);
     border: 1px solid var(--line);
     background: var(--surface);
     font-size: 13.5px;
@@ -305,20 +307,20 @@
     transition: border-color 0.15s, box-shadow 0.15s;
 }
 
-:where(#seo-maestro-drawer-root) .input:focus,
-:where(#seo-maestro-drawer-root) .select:focus {
+:where(#statute-seo-drawer-root) .input:focus,
+:where(#statute-seo-drawer-root) .select:focus {
     outline: 0;
-    border-color: var(--accent);
-    box-shadow: 0 0 0 3px var(--accent-soft);
+    border-color: var(--gold);
+    box-shadow: 0 0 0 3px var(--gold-soft);
 }
 
-:where(#seo-maestro-drawer-root) textarea.input {
+:where(#statute-seo-drawer-root) textarea.input {
     resize: vertical;
     min-height: 80px;
 }
 
 /* ── Field (label + control row) ─────────────────────────────── */
-:where(#seo-maestro-drawer-root) .field {
+:where(#statute-seo-drawer-root) .field {
     display: grid;
     grid-template-columns: 180px 1fr;
     gap: 16px;
@@ -326,21 +328,21 @@
     border-bottom: 1px dashed var(--line);
 }
 
-:where(#seo-maestro-drawer-root) .field:first-of-type {
+:where(#statute-seo-drawer-root) .field:first-of-type {
     padding-top: 0;
 }
 
-:where(#seo-maestro-drawer-root) .field:last-child {
+:where(#statute-seo-drawer-root) .field:last-child {
     border-bottom: 0;
 }
 
-:where(#seo-maestro-drawer-root) .field__label {
+:where(#statute-seo-drawer-root) .field__label {
     font-size: 13.5px;
     font-weight: 500;
     color: var(--ink);
 }
 
-:where(#seo-maestro-drawer-root) .field__label small {
+:where(#statute-seo-drawer-root) .field__label small {
     display: block;
     font-weight: 400;
     font-size: 12px;
@@ -348,32 +350,32 @@
     margin-top: 2px;
 }
 
-:where(#seo-maestro-drawer-root) .field__control {
+:where(#statute-seo-drawer-root) .field__control {
     display: flex;
     flex-direction: column;
     gap: 4px;
 }
 
-:where(#seo-maestro-drawer-root) .field__hint {
+:where(#statute-seo-drawer-root) .field__hint {
     font-size: 12px;
     color: var(--ink-3);
 }
 
 /* ── Tag chip ─────────────────────────────────────────────────── */
-:where(#seo-maestro-drawer-root) .seo-console-tag {
+:where(#statute-seo-drawer-root) .seo-console-tag {
     display: inline-flex;
     align-items: center;
     gap: 6px;
     padding: 3px 8px;
     background: var(--surface-2);
     border: 1px solid var(--line);
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
     font-size: 12px;
     font-weight: 500;
     color: var(--ink);
 }
 
-:where(#seo-maestro-drawer-root) .seo-console-tag__remove {
+:where(#statute-seo-drawer-root) .seo-console-tag__remove {
     color: var(--ink-3);
     display: grid;
     place-items: center;
@@ -384,7 +386,7 @@
 }
 
 /* ── Drawer root + scrim ──────────────────────────────────────── */
-:where(#seo-maestro-drawer-root) .drawer-root {
+:where(#statute-seo-drawer-root) .drawer-root {
     position: fixed;
     inset: 0;
     z-index: 80;
@@ -394,7 +396,7 @@
     -webkit-font-smoothing: antialiased;
 }
 
-:where(#seo-maestro-drawer-root) .drawer-scrim {
+:where(#statute-seo-drawer-root) .drawer-scrim {
     position: absolute;
     inset: 0;
     background: color-mix(in oklab, var(--ink) 38%, transparent);
@@ -408,20 +410,20 @@
 }
 
 /* ── WP admin-bar offset ──────────────────────────────────────── */
-body.admin-bar :where(#seo-maestro-drawer-root) .drawer-root {
+body.admin-bar :where(#statute-seo-drawer-root) .drawer-root {
     top: 32px;
     height: calc(100% - 32px);
 }
 
 @media screen and (max-width: 782px) {
-    body.admin-bar :where(#seo-maestro-drawer-root) .drawer-root {
+    body.admin-bar :where(#statute-seo-drawer-root) .drawer-root {
         top: 46px;
         height: calc(100% - 46px);
     }
 }
 
 /* ── Drawer panel ─────────────────────────────────────────────── */
-:where(#seo-maestro-drawer-root) .drawer {
+:where(#statute-seo-drawer-root) .drawer {
     position: absolute;
     top: 0;
     right: 0;
@@ -440,23 +442,23 @@ body.admin-bar :where(#seo-maestro-drawer-root) .drawer-root {
 }
 
 /* ── Drawer header ────────────────────────────────────────────── */
-:where(#seo-maestro-drawer-root) .drawer__head {
+:where(#statute-seo-drawer-root) .drawer__head {
     padding: 22px 28px 0;
     background: var(--surface);
     border-bottom: 1px solid var(--line);
 }
 
-:where(#seo-maestro-drawer-root) .drawer__head-row {
+:where(#statute-seo-drawer-root) .drawer__head-row {
     display: grid;
     grid-template-columns: auto 1fr auto;
     gap: 18px;
     align-items: flex-start;
 }
 
-:where(#seo-maestro-drawer-root) .drawer__close {
+:where(#statute-seo-drawer-root) .drawer__close {
     width: 34px;
     height: 34px;
-    border-radius: 10px;
+    border-radius: var(--radius);
     border: 1px solid var(--line);
     display: grid;
     place-items: center;
@@ -467,33 +469,46 @@ body.admin-bar :where(#seo-maestro-drawer-root) .drawer-root {
     flex-shrink: 0;
 }
 
-:where(#seo-maestro-drawer-root) .drawer__close:hover {
+:where(#statute-seo-drawer-root) .drawer__close:hover {
     background: var(--surface-2);
     color: var(--ink);
 }
 
-:where(#seo-maestro-drawer-root) .drawer__post {
+:where(#statute-seo-drawer-root) .drawer__post {
     min-width: 0;
 }
 
-:where(#seo-maestro-drawer-root) .drawer__title {
-    font-family: var(--sans);
+:where(#statute-seo-drawer-root) .drawer__title {
+    font-family: var(--serif);
     font-size: 26px;
     font-weight: 500;
-    letter-spacing: -0.025em;
+    font-style: italic;
+    letter-spacing: -0.01em;
     line-height: 1.15;
     margin: 0;
     color: var(--ink);
+    position: relative;
 }
 
-:where(#seo-maestro-drawer-root) .drawer__title em {
-    font-style: normal;
-    color: var(--ink);
-    border-bottom: 3px solid var(--accent);
-    padding-bottom: 2px;
+:where(#statute-seo-drawer-root) .drawer__title em {
+    font-style: italic;
+    color: var(--gold);
+    font-family: var(--serif);
+    position: relative;
 }
 
-:where(#seo-maestro-drawer-root) .drawer__url {
+:where(#statute-seo-drawer-root) .drawer__title em::after {
+    content: "";
+    position: absolute;
+    bottom: -2px;
+    left: 0;
+    right: 0;
+    height: 2px;
+    background: var(--gold);
+    opacity: 0.55;
+}
+
+:where(#statute-seo-drawer-root) .drawer__url {
     display: inline-flex;
     align-items: center;
     gap: 6px;
@@ -503,21 +518,21 @@ body.admin-bar :where(#seo-maestro-drawer-root) .drawer-root {
     text-decoration: none;
 }
 
-:where(#seo-maestro-drawer-root) .drawer__url:hover {
+:where(#statute-seo-drawer-root) .drawer__url:hover {
     color: var(--accent);
 }
 
-:where(#seo-maestro-drawer-root) .drawer__head-score {
+:where(#statute-seo-drawer-root) .drawer__head-score {
     display: flex;
     align-items: center;
     gap: 12px;
     padding: 6px 14px 6px 6px;
     background: var(--surface-2);
     border: 1px solid var(--line);
-    border-radius: 14px;
+    border-radius: var(--radius-lg);
 }
 
-:where(#seo-maestro-drawer-root) .drawer__head-score-meta {
+:where(#statute-seo-drawer-root) .drawer__head-score-meta {
     display: flex;
     align-items: center;
     gap: 6px;
@@ -525,7 +540,7 @@ body.admin-bar :where(#seo-maestro-drawer-root) .drawer-root {
 }
 
 /* ── Drawer tabs nav ──────────────────────────────────────────── */
-:where(#seo-maestro-drawer-root) .drawer__tabs {
+:where(#statute-seo-drawer-root) .drawer__tabs {
     display: flex;
     gap: 4px;
     margin: 20px -28px 0;
@@ -533,7 +548,7 @@ body.admin-bar :where(#seo-maestro-drawer-root) .drawer-root {
     border-bottom: 1px solid var(--line);
 }
 
-:where(#seo-maestro-drawer-root) .drawer__tab {
+:where(#statute-seo-drawer-root) .drawer__tab {
     display: inline-flex;
     align-items: center;
     gap: 6px;
@@ -552,29 +567,29 @@ body.admin-bar :where(#seo-maestro-drawer-root) .drawer-root {
     font-family: var(--sans);
 }
 
-:where(#seo-maestro-drawer-root) .drawer__tab:hover {
+:where(#statute-seo-drawer-root) .drawer__tab:hover {
     color: var(--ink);
 }
 
-:where(#seo-maestro-drawer-root) .drawer__tab.is-active {
+:where(#statute-seo-drawer-root) .drawer__tab.is-active {
     color: var(--ink);
-    border-color: var(--accent);
+    border-color: var(--gold);
     font-weight: 600;
 }
 
-:where(#seo-maestro-drawer-root) .drawer__tab-badge {
+:where(#statute-seo-drawer-root) .drawer__tab-badge {
     font-size: 9.5px;
     font-weight: 700;
     letter-spacing: 0.05em;
     background: var(--accent-soft);
     color: var(--accent);
     padding: 1px 5px;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     margin-left: 2px;
 }
 
 /* ── Drawer body / tab panels ─────────────────────────────────── */
-:where(#seo-maestro-drawer-root) .drawer__body {
+:where(#statute-seo-drawer-root) .drawer__body {
     flex: 1;
     overflow-y: auto;
     padding: 24px 28px 28px;
@@ -583,14 +598,14 @@ body.admin-bar :where(#seo-maestro-drawer-root) .drawer-root {
     gap: 18px;
 }
 
-:where(#seo-maestro-drawer-root) .dtab {
+:where(#statute-seo-drawer-root) .dtab {
     display: flex;
     flex-direction: column;
     gap: 18px;
 }
 
 /* ── Loading state ────────────────────────────────────────────── */
-:where(#seo-maestro-drawer-root) .drawer__loading {
+:where(#statute-seo-drawer-root) .drawer__loading {
     display: flex;
     align-items: center;
     justify-content: center;
@@ -601,7 +616,7 @@ body.admin-bar :where(#seo-maestro-drawer-root) .drawer-root {
     font-size: 13.5px;
 }
 
-:where(#seo-maestro-drawer-root) .drawer__error {
+:where(#statute-seo-drawer-root) .drawer__error {
     padding: 12px 16px;
     background: var(--red-soft);
     color: var(--red);
@@ -611,7 +626,7 @@ body.admin-bar :where(#seo-maestro-drawer-root) .drawer-root {
 }
 
 /* ── Drawer footer ────────────────────────────────────────────── */
-:where(#seo-maestro-drawer-root) .drawer__foot {
+:where(#statute-seo-drawer-root) .drawer__foot {
     display: flex;
     align-items: center;
     justify-content: space-between;
@@ -620,14 +635,14 @@ body.admin-bar :where(#seo-maestro-drawer-root) .drawer-root {
     border-top: 1px solid var(--line);
 }
 
-:where(#seo-maestro-drawer-root) .drawer__foot-meta {
+:where(#statute-seo-drawer-root) .drawer__foot-meta {
     display: flex;
     align-items: center;
     gap: 10px;
 }
 
 /* ── Drawer cards ─────────────────────────────────────────────── */
-:where(#seo-maestro-drawer-root) .dcard {
+:where(#statute-seo-drawer-root) .dcard {
     background: var(--surface);
     border: 1px solid var(--line);
     border-radius: var(--radius);
@@ -637,77 +652,77 @@ body.admin-bar :where(#seo-maestro-drawer-root) .drawer-root {
     gap: 14px;
 }
 
-:where(#seo-maestro-drawer-root) .dcard--lg {
+:where(#statute-seo-drawer-root) .dcard--lg {
     padding: 24px 26px;
 }
 
-:where(#seo-maestro-drawer-root) .dcard--code {
+:where(#statute-seo-drawer-root) .dcard--code {
     padding: 0;
     overflow: hidden;
 }
 
-:where(#seo-maestro-drawer-root) .dcard--code .dcard__head {
+:where(#statute-seo-drawer-root) .dcard--code .dcard__head {
     padding: 18px 22px 12px;
 }
 
-:where(#seo-maestro-drawer-root) .dcard--code .code {
+:where(#statute-seo-drawer-root) .dcard--code .code {
     border-radius: 0;
 }
 
-:where(#seo-maestro-drawer-root) .dcard__head {
+:where(#statute-seo-drawer-root) .dcard__head {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
     gap: 12px;
 }
 
-:where(#seo-maestro-drawer-root) .dh2 {
-    font-family: var(--sans);
+:where(#statute-seo-drawer-root) .dh2 {
+    font-family: var(--serif);
     font-size: 18px;
-    font-weight: 600;
-    letter-spacing: -0.015em;
+    font-weight: 500;
+    letter-spacing: -0.01em;
     margin: 4px 0 0;
     color: var(--ink);
 }
 
 /* ── Counter chip ─────────────────────────────────────────────── */
-:where(#seo-maestro-drawer-root) .counter {
+:where(#statute-seo-drawer-root) .counter {
     display: inline-flex;
     align-items: baseline;
     gap: 4px;
     padding: 5px 10px;
     background: var(--surface-2);
-    border-radius: 8px;
+    border-radius: var(--radius-sm);
     font-weight: 600;
 }
 
-:where(#seo-maestro-drawer-root) .counter span {
+:where(#statute-seo-drawer-root) .counter span {
     font-size: 13.5px;
 }
 
-:where(#seo-maestro-drawer-root) .counter small {
+:where(#statute-seo-drawer-root) .counter small {
     font-size: 11px;
     color: var(--ink-3);
     font-weight: 500;
 }
 
-:where(#seo-maestro-drawer-root) .counter--good {
+:where(#statute-seo-drawer-root) .counter--good {
     background: color-mix(in oklab, var(--green) 10%, transparent);
     color: var(--green);
 }
 
-:where(#seo-maestro-drawer-root) .counter--over {
+:where(#statute-seo-drawer-root) .counter--over {
     background: color-mix(in oklab, var(--red) 12%, transparent);
     color: var(--red);
 }
 
-:where(#seo-maestro-drawer-root) .counter--low {
+:where(#statute-seo-drawer-root) .counter--low {
     background: color-mix(in oklab, var(--gold) 12%, transparent);
     color: var(--gold);
 }
 
 /* ── Meter (slim progress bar) ────────────────────────────────── */
-:where(#seo-maestro-drawer-root) .meter {
+:where(#statute-seo-drawer-root) .meter {
     width: 100%;
     height: 3px;
     background: var(--line-2);
@@ -715,27 +730,27 @@ body.admin-bar :where(#seo-maestro-drawer-root) .drawer-root {
     overflow: hidden;
 }
 
-:where(#seo-maestro-drawer-root) .meter__fill {
+:where(#statute-seo-drawer-root) .meter__fill {
     height: 100%;
     border-radius: 2px;
     transition: width 0.3s ease-out;
 }
 
 /* ── SERP preview ─────────────────────────────────────────────── */
-:where(#seo-maestro-drawer-root) .serp {
+:where(#statute-seo-drawer-root) .serp {
     padding: 16px 18px;
     background: var(--surface-2);
-    border-radius: 10px;
+    border-radius: var(--radius);
     border: 1px solid var(--line);
 }
 
-:where(#seo-maestro-drawer-root) .serp__url {
+:where(#statute-seo-drawer-root) .serp__url {
     font-size: 12px;
     color: var(--ink-3);
     margin-bottom: 4px;
 }
 
-:where(#seo-maestro-drawer-root) .serp__title {
+:where(#statute-seo-drawer-root) .serp__title {
     font-family: arial, sans-serif;
     font-size: 20px;
     color: #1a0dab;
@@ -743,7 +758,7 @@ body.admin-bar :where(#seo-maestro-drawer-root) .drawer-root {
     margin-bottom: 4px;
 }
 
-:where(#seo-maestro-drawer-root) .serp__desc {
+:where(#statute-seo-drawer-root) .serp__desc {
     font-family: arial, sans-serif;
     font-size: 13.5px;
     color: #4d5156;
@@ -751,19 +766,19 @@ body.admin-bar :where(#seo-maestro-drawer-root) .drawer-root {
 }
 
 /* ── Keyword input ────────────────────────────────────────────── */
-:where(#seo-maestro-drawer-root) .kw-input {
+:where(#statute-seo-drawer-root) .kw-input {
     display: flex;
     flex-wrap: wrap;
     gap: 6px;
     padding: 8px 10px;
     border: 1px solid var(--line);
-    border-radius: 8px;
+    border-radius: var(--radius-sm);
     background: var(--surface);
     min-height: 44px;
     align-items: center;
 }
 
-:where(#seo-maestro-drawer-root) .kw-input__field {
+:where(#statute-seo-drawer-root) .kw-input__field {
     flex: 1;
     min-width: 160px;
     border: 0;
@@ -775,7 +790,7 @@ body.admin-bar :where(#seo-maestro-drawer-root) .drawer-root {
     color: var(--ink);
 }
 
-:where(#seo-maestro-drawer-root) .kw-stats {
+:where(#statute-seo-drawer-root) .kw-stats {
     display: flex;
     flex-direction: column;
     gap: 6px;
@@ -783,7 +798,7 @@ body.admin-bar :where(#seo-maestro-drawer-root) .drawer-root {
     border-top: 1px dashed var(--line);
 }
 
-:where(#seo-maestro-drawer-root) .kw-stat {
+:where(#statute-seo-drawer-root) .kw-stat {
     display: grid;
     grid-template-columns: 1.2fr repeat(3, auto);
     align-items: center;
@@ -792,12 +807,12 @@ body.admin-bar :where(#seo-maestro-drawer-root) .drawer-root {
     font-size: 12.5px;
 }
 
-:where(#seo-maestro-drawer-root) .kw-stat__name {
+:where(#statute-seo-drawer-root) .kw-stat__name {
     font-weight: 500;
     color: var(--ink);
 }
 
-:where(#seo-maestro-drawer-root) .kw-stat__sig {
+:where(#statute-seo-drawer-root) .kw-stat__sig {
     display: inline-flex;
     align-items: center;
     gap: 4px;
@@ -805,19 +820,19 @@ body.admin-bar :where(#seo-maestro-drawer-root) .drawer-root {
     color: var(--ink-3);
 }
 
-:where(#seo-maestro-drawer-root) .kw-stat__sig.is-on {
+:where(#statute-seo-drawer-root) .kw-stat__sig.is-on {
     color: var(--green);
 }
 
 /* ── OG preview ───────────────────────────────────────────────── */
-:where(#seo-maestro-drawer-root) .og {
+:where(#statute-seo-drawer-root) .og {
     border: 1px solid var(--line);
-    border-radius: 10px;
+    border-radius: var(--radius);
     overflow: hidden;
     background: var(--surface);
 }
 
-:where(#seo-maestro-drawer-root) .og__img {
+:where(#statute-seo-drawer-root) .og__img {
     aspect-ratio: 1200 / 630;
     background: linear-gradient(135deg, var(--surface-2), color-mix(in oklab, var(--accent) 8%, var(--surface-2)));
     display: flex;
@@ -830,30 +845,30 @@ body.admin-bar :where(#seo-maestro-drawer-root) .drawer-root {
     font-size: 13px;
 }
 
-:where(#seo-maestro-drawer-root) .og__img small {
+:where(#statute-seo-drawer-root) .og__img small {
     font-size: 11px;
     opacity: 0.7;
 }
 
-:where(#seo-maestro-drawer-root) .og__img img {
+:where(#statute-seo-drawer-root) .og__img img {
     width: 100%;
     height: 100%;
     object-fit: cover;
     display: block;
 }
 
-:where(#seo-maestro-drawer-root) .og__body {
+:where(#statute-seo-drawer-root) .og__body {
     padding: 12px 16px;
 }
 
-:where(#seo-maestro-drawer-root) .og__domain {
+:where(#statute-seo-drawer-root) .og__domain {
     font-size: 10.5px;
     color: var(--ink-3);
     letter-spacing: 0.08em;
     margin-bottom: 4px;
 }
 
-:where(#seo-maestro-drawer-root) .og__title {
+:where(#statute-seo-drawer-root) .og__title {
     font-size: 15px;
     font-weight: 600;
     color: var(--ink);
@@ -861,25 +876,25 @@ body.admin-bar :where(#seo-maestro-drawer-root) .drawer-root {
     line-height: 1.3;
 }
 
-:where(#seo-maestro-drawer-root) .og__desc {
+:where(#statute-seo-drawer-root) .og__desc {
     font-size: 12.5px;
     color: var(--ink-2);
     line-height: 1.5;
 }
 
 /* ── Segmented control ────────────────────────────────────────── */
-:where(#seo-maestro-drawer-root) .seg {
+:where(#statute-seo-drawer-root) .seg {
     display: inline-flex;
     padding: 3px;
     background: var(--surface-2);
-    border-radius: 8px;
+    border-radius: var(--radius-sm);
     gap: 2px;
 }
 
-:where(#seo-maestro-drawer-root) .seg__btn {
+:where(#statute-seo-drawer-root) .seg__btn {
     padding: 6px 12px;
     font-size: 12.5px;
-    border-radius: 6px;
+    border-radius: var(--radius-sm);
     color: var(--ink-3);
     font-weight: 500;
     border: 0;
@@ -889,20 +904,20 @@ body.admin-bar :where(#seo-maestro-drawer-root) .drawer-root {
     transition: all 0.15s;
 }
 
-:where(#seo-maestro-drawer-root) .seg__btn.is-active {
+:where(#statute-seo-drawer-root) .seg__btn.is-active {
     background: var(--surface);
     color: var(--ink);
     box-shadow: var(--shadow-sm);
 }
 
 /* ── Checkbox rows ────────────────────────────────────────────── */
-:where(#seo-maestro-drawer-root) .rowcol {
+:where(#statute-seo-drawer-root) .rowcol {
     display: flex;
     flex-direction: column;
     gap: 8px;
 }
 
-:where(#seo-maestro-drawer-root) .check {
+:where(#statute-seo-drawer-root) .check {
     display: flex;
     align-items: flex-start;
     gap: 10px;
@@ -910,12 +925,12 @@ body.admin-bar :where(#seo-maestro-drawer-root) .drawer-root {
     cursor: pointer;
 }
 
-:where(#seo-maestro-drawer-root) .check input[type="checkbox"] {
+:where(#statute-seo-drawer-root) .check input[type="checkbox"] {
     -webkit-appearance: none;
     appearance: none;
     width: 16px;
     height: 16px;
-    border-radius: 4px;
+    border-radius: var(--radius-sm);
     border: 1.5px solid var(--line);
     background: var(--surface);
     margin-top: 1px;
@@ -926,12 +941,12 @@ body.admin-bar :where(#seo-maestro-drawer-root) .drawer-root {
     flex-shrink: 0;
 }
 
-:where(#seo-maestro-drawer-root) .check input[type="checkbox"]:checked {
+:where(#statute-seo-drawer-root) .check input[type="checkbox"]:checked {
     background: var(--accent);
     border-color: var(--accent);
 }
 
-:where(#seo-maestro-drawer-root) .check input[type="checkbox"]:checked::after {
+:where(#statute-seo-drawer-root) .check input[type="checkbox"]:checked::after {
     content: "✓";
     color: var(--accent-ink);
     font-size: 11px;
@@ -939,11 +954,11 @@ body.admin-bar :where(#seo-maestro-drawer-root) .drawer-root {
     line-height: 1;
 }
 
-:where(#seo-maestro-drawer-root) .check span {
+:where(#statute-seo-drawer-root) .check span {
     line-height: 1.4;
 }
 
-:where(#seo-maestro-drawer-root) .check span small {
+:where(#statute-seo-drawer-root) .check span small {
     display: block;
     font-size: 11.5px;
     color: var(--ink-3);
@@ -951,7 +966,7 @@ body.admin-bar :where(#seo-maestro-drawer-root) .drawer-root {
 }
 
 /* ── Feature / hero card (AI tab) ────────────────────────────── */
-:where(#seo-maestro-drawer-root) .dcard--feature {
+:where(#statute-seo-drawer-root) .dcard--feature {
     display: grid;
     grid-template-columns: auto 1fr auto;
     gap: 18px;
@@ -960,32 +975,32 @@ body.admin-bar :where(#seo-maestro-drawer-root) .drawer-root {
     border-color: color-mix(in oklab, var(--accent) 20%, var(--line));
 }
 
-:where(#seo-maestro-drawer-root) .dcard__feature-icon {
+:where(#statute-seo-drawer-root) .dcard__feature-icon {
     width: 48px;
     height: 48px;
-    border-radius: 12px;
+    border-radius: var(--radius);
     background: var(--accent);
     color: var(--accent-ink);
     display: grid;
     place-items: center;
 }
 
-:where(#seo-maestro-drawer-root) .dcard__feature-body {
+:where(#statute-seo-drawer-root) .dcard__feature-body {
     min-width: 0;
 }
 
-:where(#seo-maestro-drawer-root) .dcard__feature-cta {
+:where(#statute-seo-drawer-root) .dcard__feature-cta {
     text-align: right;
 }
 
 /* ── AI activity log ──────────────────────────────────────────── */
-:where(#seo-maestro-drawer-root) .ai-log {
+:where(#statute-seo-drawer-root) .ai-log {
     display: flex;
     flex-direction: column;
     gap: 6px;
 }
 
-:where(#seo-maestro-drawer-root) .ai-log__row {
+:where(#statute-seo-drawer-root) .ai-log__row {
     display: flex;
     align-items: center;
     gap: 12px;
@@ -994,12 +1009,12 @@ body.admin-bar :where(#seo-maestro-drawer-root) .drawer-root {
     font-size: 13px;
 }
 
-:where(#seo-maestro-drawer-root) .ai-log__row:last-child {
+:where(#statute-seo-drawer-root) .ai-log__row:last-child {
     border-bottom: 0;
 }
 
 /* ── Code block ───────────────────────────────────────────────── */
-:where(#seo-maestro-drawer-root) .code {
+:where(#statute-seo-drawer-root) .code {
     background: var(--ink);
     color: #c0b8a8;
     font-family: var(--mono);
@@ -1012,15 +1027,15 @@ body.admin-bar :where(#seo-maestro-drawer-root) .drawer-root {
     margin: 0;
 }
 
-:where(#seo-maestro-drawer-root) .code .c-cmt {
+:where(#statute-seo-drawer-root) .code .c-cmt {
     color: #6b6256;
 }
 
-:where(#seo-maestro-drawer-root) .code .c-kw {
-    color: var(--accent);
+:where(#statute-seo-drawer-root) .code .c-kw {
+    color: var(--accent-ink);
 }
 
-:where(#seo-maestro-drawer-root) .code .c-str {
+:where(#statute-seo-drawer-root) .code .c-str {
     color: var(--gold);
 }
 
@@ -1030,6 +1045,6 @@ body.admin-bar :where(#seo-maestro-drawer-root) .drawer-root {
     to   { opacity: 1; transform: translateY(0); }
 }
 
-:where(#seo-maestro-drawer-root) .fade-in {
+:where(#statute-seo-drawer-root) .fade-in {
     animation: smFadeIn 0.3s ease-out both;
 }

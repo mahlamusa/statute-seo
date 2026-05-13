@@ -1,10 +1,10 @@
 <?php
-namespace SeoMaestro;
+namespace StatuteSeo;
 
-use SeoMaestro\Services\ModuleRegistry;
+use StatuteSeo\Services\ModuleRegistry;
 
 /**
- * Admin menu and asset registration for SEO Maestro.
+ * Admin menu and asset registration for Statute SEO.
  *
  * @since 1.0.0 Replaced the legacy admin menu with the redesigned 5-screen
  *              shell: Dashboard, Site Auditor, Modules, Titles & Settings,
@@ -16,42 +16,42 @@ class Admin {
     /**
      * Map admin page slug to mount ID and script handle/file.
      *
-     * @since 1.0.0 Added seo-maestro-site-auditor and seo-maestro-modules
+     * @since 1.0.0 Added statute-seo-site-auditor and statute-seo-modules
      *              entries for the redesigned 5-screen app shell.
      *
      * @var array<string, array{mount_id: string, handle: string, file: string}>
      */
     private $page_apps = array(
-        'seo-maestro'              => array(
-            'mount_id' => 'seo-maestro-dashboard',
-            'handle'   => 'seo-maestro-dashboard',
+        'statute-seo'              => array(
+            'mount_id' => 'statute-seo-dashboard',
+            'handle'   => 'statute-seo-dashboard',
             'file'     => 'dashboard.min.js',
         ),
-        'seo-maestro-onboarding'   => array(
-            'mount_id' => 'seo-maestro-onboarding',
-            'handle'   => 'seo-maestro-onboarding',
+        'statute-seo-onboarding'   => array(
+            'mount_id' => 'statute-seo-onboarding',
+            'handle'   => 'statute-seo-onboarding',
             'file'     => 'onboarding.min.js',
         ),
-        'seo-maestro-site-auditor' => array(
-            'mount_id'  => 'seo-maestro-site-auditor',
-            'handle'    => 'seo-maestro-site-auditor',
+        'statute-seo-site-auditor' => array(
+            'mount_id'  => 'statute-seo-site-auditor',
+            'handle'    => 'statute-seo-site-auditor',
             'file'      => 'site-auditor.min.js',
             'css_files' => array( 'SiteAuditor.min.css' ),
         ),
-        'seo-maestro-modules'      => array(
-            'mount_id' => 'seo-maestro-modules',
-            'handle'   => 'seo-maestro-modules',
+        'statute-seo-modules'      => array(
+            'mount_id' => 'statute-seo-modules',
+            'handle'   => 'statute-seo-modules',
             'file'     => 'modules.min.js',
         ),
-        'seo-maestro-status-tools' => array(
-            'mount_id'  => 'seo-maestro-status-tools',
-            'handle'    => 'seo-maestro-status-tools',
+        'statute-seo-status-tools' => array(
+            'mount_id'  => 'statute-seo-status-tools',
+            'handle'    => 'statute-seo-status-tools',
             'file'      => 'status-tools.min.js',
             'css_files' => array( 'status-tools.min.css', 'SiteAuditor.min.css' ),
         ),
-        'seo-maestro-settings'     => array(
-            'mount_id' => 'seo-maestro-settings',
-            'handle'   => 'seo-maestro-settings',
+        'statute-seo-settings'     => array(
+            'mount_id' => 'statute-seo-settings',
+            'handle'   => 'statute-seo-settings',
             'file'     => 'settings.min.js',
         ),
     );
@@ -83,60 +83,60 @@ class Admin {
      */
     public function register_menu(): void {
         add_menu_page(
-            __( 'SEO Maestro', 'seo-maestro' ),
-            __( 'SEO Maestro', 'seo-maestro' ),
+            __( 'Statute SEO', 'statute-seo' ),
+            __( 'Statute SEO', 'statute-seo' ),
             'manage_options',
-            'seo-maestro',
+            'statute-seo',
             array( $this, 'render_app' ),
-            'dashicons-chart-line',
+            'dashicons-shield',
             25
         );
 
         add_submenu_page(
-            'seo-maestro',
-            __( 'Dashboard', 'seo-maestro' ),
-            __( 'Dashboard', 'seo-maestro' ),
+            'statute-seo',
+            __( 'Dashboard', 'statute-seo' ),
+            __( 'Dashboard', 'statute-seo' ),
             'manage_options',
-            'seo-maestro',
+            'statute-seo',
             array( $this, 'render_app' )
         );
 
         if ( ModuleRegistry::is_enabled( 'seo-analysis' ) ) {
             add_submenu_page(
-                'seo-maestro',
-                __( 'Site Auditor', 'seo-maestro' ),
-                __( 'Site Auditor', 'seo-maestro' ),
+                'statute-seo',
+                __( 'Site Auditor', 'statute-seo' ),
+                __( 'Site Auditor', 'statute-seo' ),
                 'manage_options',
-                'seo-maestro-site-auditor',
+                'statute-seo-site-auditor',
                 array( $this, 'render_app' )
             );
         }
 
         add_submenu_page(
-            'seo-maestro',
-            __( 'Modules', 'seo-maestro' ),
-            __( 'Modules', 'seo-maestro' ),
+            'statute-seo',
+            __( 'Modules', 'statute-seo' ),
+            __( 'Modules', 'statute-seo' ),
             'manage_options',
-            'seo-maestro-modules',
+            'statute-seo-modules',
             array( $this, 'render_app' )
         );
 
         add_submenu_page(
-            'seo-maestro',
-            __( 'Titles & Settings', 'seo-maestro' ),
-            __( 'Titles & Settings', 'seo-maestro' ),
+            'statute-seo',
+            __( 'Titles & Settings', 'statute-seo' ),
+            __( 'Titles & Settings', 'statute-seo' ),
             'manage_options',
-            'seo-maestro-settings',
+            'statute-seo-settings',
             array( $this, 'render_app' )
         );
 
         if ( ModuleRegistry::is_enabled( 'seo-analysis' ) ) {
             add_submenu_page(
-                'seo-maestro',
-                __( 'Status & Tools', 'seo-maestro' ),
-                __( 'Status & Tools', 'seo-maestro' ),
-                'seo_maestro_status_tools',
-                'seo-maestro-status-tools',
+                'statute-seo',
+                __( 'Status & Tools', 'statute-seo' ),
+                __( 'Status & Tools', 'statute-seo' ),
+                'statute_seo_status_tools',
+                'statute-seo-status-tools',
                 array( $this, 'render_app' )
             );
         }
@@ -144,10 +144,10 @@ class Admin {
         // Hidden onboarding page (no parent = not in sidebar menu).
         add_submenu_page(
             null,
-            __( 'SEO Maestro Setup', 'seo-maestro' ),
+            __( 'Statute SEO Setup', 'statute-seo' ),
             '',
             'manage_options',
-            'seo-maestro-onboarding',
+            'statute-seo-onboarding',
             array( $this, 'render_app' )
         );
     }
@@ -159,15 +159,15 @@ class Admin {
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display-only read of the admin page slug.
         $page = isset( $_GET['page'] ) ? sanitize_key( $_GET['page'] ) : '';
         $apps = $this->page_apps;
-        $info = isset( $apps[ $page ] ) ? $apps[ $page ] : $apps['seo-maestro'];
+        $info = isset( $apps[ $page ] ) ? $apps[ $page ] : $apps['statute-seo'];
         $id   = $info['mount_id'];
-        echo '<div id="' . esc_attr( $id ) . '" class="seo-maestro-app-container"></div>';
+        echo '<div id="' . esc_attr( $id ) . '" class="statute-seo-app-container"></div>';
     }
 
     /**
      * Enqueue the Vue app script for the current plugin admin page only.
      *
-     * @since 1.0.0 Added modules flags to seoMaestroConfig so Status & Tools
+     * @since 1.0.0 Added modules flags to statuteSeoConfig so Status & Tools
      *              can gate tabs. Added currentUser so the redesigned app
      *              shell rail footer can render the user's initials and name.
      *
@@ -185,7 +185,7 @@ class Admin {
 
         $info   = $this->page_apps[ $page ];
         $handle = $info['handle'];
-        $path   = SEO_MAESTRO_DIR . '/assets/dist/js/' . $info['file'];
+        $path   = STATUTE_SEO_DIR . '/assets/dist/js/' . $info['file'];
 
         if ( ! file_exists( $path ) ) {
             return;
@@ -193,9 +193,9 @@ class Admin {
 
         wp_enqueue_script(
             $handle,
-            SEO_MAESTRO_URL . 'assets/dist/js/' . $info['file'],
+            STATUTE_SEO_URL . 'assets/dist/js/' . $info['file'],
             array( 'wp-i18n' ),
-            SEO_MAESTRO_VERSION,
+            STATUTE_SEO_VERSION,
             true
         );
 
@@ -203,18 +203,18 @@ class Admin {
         // pick up JSON translation files generated by `wp i18n make-json`.
         wp_set_script_translations(
             $handle,
-            'seo-maestro',
-            SEO_MAESTRO_DIR . '/languages'
+            'statute-seo',
+            STATUTE_SEO_DIR . '/languages'
         );
 
         // Always load the design system CSS (contains CSS variables + Ant Design base styles).
-        $design_system_css = SEO_MAESTRO_DIR . '/assets/dist/css/design-system.min.css';
+        $design_system_css = STATUTE_SEO_DIR . '/assets/dist/css/design-system.min.css';
         if ( file_exists( $design_system_css ) ) {
             wp_enqueue_style(
-                'seo-maestro-design-system',
-                SEO_MAESTRO_URL . 'assets/dist/css/design-system.min.css',
+                'statute-seo-design-system',
+                STATUTE_SEO_URL . 'assets/dist/css/design-system.min.css',
                 array(),
-                SEO_MAESTRO_VERSION
+                STATUTE_SEO_VERSION
             );
         }
 
@@ -222,16 +222,16 @@ class Admin {
         // common files (ant-design-vue reset, etc.). When emitted, enqueue it
         // before per-page CSS. Since the PR 1 redesign, design-system.min.css
         // typically absorbs the ant-design reset, so this chunk is optional.
-        $shared_handle = 'seo-maestro-design-system';
-        $shared_css    = SEO_MAESTRO_DIR . '/assets/dist/css/_plugin-vue_export-helper.min.css';
+        $shared_handle = 'statute-seo-design-system';
+        $shared_css    = STATUTE_SEO_DIR . '/assets/dist/css/_plugin-vue_export-helper.min.css';
         if ( file_exists( $shared_css ) ) {
             wp_enqueue_style(
-                'seo-maestro-shared',
-                SEO_MAESTRO_URL . 'assets/dist/css/_plugin-vue_export-helper.min.css',
-                array( 'seo-maestro-design-system' ),
-                SEO_MAESTRO_VERSION
+                'statute-seo-shared',
+                STATUTE_SEO_URL . 'assets/dist/css/_plugin-vue_export-helper.min.css',
+                array( 'statute-seo-design-system' ),
+                STATUTE_SEO_VERSION
             );
-            $shared_handle = 'seo-maestro-shared';
+            $shared_handle = 'statute-seo-shared';
         }
 
         // Load page-specific CSS. Pages may opt in to multiple chunks via
@@ -245,26 +245,26 @@ class Admin {
         }
 
         foreach ( $css_files as $idx => $css_file ) {
-            $css_path = SEO_MAESTRO_DIR . '/assets/dist/css/' . $css_file;
+            $css_path = STATUTE_SEO_DIR . '/assets/dist/css/' . $css_file;
             if ( ! file_exists( $css_path ) ) {
                 continue;
             }
             wp_enqueue_style(
                 $handle . '-styles-' . $idx,
-                SEO_MAESTRO_URL . 'assets/dist/css/' . $css_file,
+                STATUTE_SEO_URL . 'assets/dist/css/' . $css_file,
                 array( $shared_handle ),
-                SEO_MAESTRO_VERSION
+                STATUTE_SEO_VERSION
             );
         }
 
         $current_user = wp_get_current_user();
         $config_data  = array(
             'nonce'            => wp_create_nonce( 'wp_rest' ),
-            'restUrl'          => rest_url( 'seo-maestro/v1/' ),
+            'restUrl'          => rest_url( 'statute-seo/v1/' ),
             'homeUrl'          => home_url(),
             'ajaxUrl'          => admin_url( 'admin-ajax.php' ),
             'adminUrl'         => admin_url(),
-            'version'          => SEO_MAESTRO_VERSION,
+            'version'          => STATUTE_SEO_VERSION,
             'settings'         => Settings::get_all(),
             'pluginsUrl'       => plugins_url() . '/',
             'currentUser'      => array(
@@ -278,7 +278,7 @@ class Admin {
             ),
         );
 
-        if ( 'seo-maestro-onboarding' === $page ) {
+        if ( 'statute-seo-onboarding' === $page ) {
             $post_type_options = array();
             foreach ( get_post_types( array( 'public' => true ), 'objects' ) as $pt ) {
                 $post_type_options[] = array(
@@ -289,7 +289,7 @@ class Admin {
             $config_data['postTypeOptions'] = $post_type_options;
         }
 
-        wp_localize_script( $handle, 'seoMaestroConfig', $config_data );
+        wp_localize_script( $handle, 'statuteSeoConfig', $config_data );
     }
 
     /**
@@ -318,19 +318,19 @@ class Admin {
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display-only read of the admin page slug.
         $page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
 
-        // The Dashboard's "Pages, by score" table dispatches `seo-maestro:open`
+        // The Dashboard's "Pages, by score" table dispatches `statute-seo:open`
         // from its row chips, so the drawer must load there too. Other plugin
         // admin pages have their own Vue apps and don't need the drawer.
-        if ( isset( $this->page_apps[ $page ] ) && 'seo-maestro' !== $page ) {
+        if ( isset( $this->page_apps[ $page ] ) && 'statute-seo' !== $page ) {
             return;
         }
 
-        $is_dashboard = ( 'seo-maestro' === $page );
+        $is_dashboard = ( 'statute-seo' === $page );
         if ( ! $is_dashboard && ! in_array( $pagenow, self::DRAWER_SCREENS, true ) ) {
             return;
         }
 
-        $script_path = SEO_MAESTRO_DIR . '/assets/dist/js/seo-drawer.min.js';
+        $script_path = STATUTE_SEO_DIR . '/assets/dist/js/seo-drawer.min.js';
         if ( ! file_exists( $script_path ) ) {
             return;
         }
@@ -340,32 +340,32 @@ class Admin {
         // it carries ant-design-vue's global reset (`html { font-family:
         // sans-serif }`, `* { box-sizing: border-box }`, etc.) that breaks WP
         // admin styles wherever it's loaded.
-        $drawer_css = SEO_MAESTRO_DIR . '/assets/dist/css/main.min.css';
+        $drawer_css = STATUTE_SEO_DIR . '/assets/dist/css/main.min.css';
         if ( file_exists( $drawer_css ) ) {
             wp_enqueue_style(
-                'seo-maestro-drawer',
-                SEO_MAESTRO_URL . 'assets/dist/css/main.min.css',
+                'statute-seo-drawer',
+                STATUTE_SEO_URL . 'assets/dist/css/main.min.css',
                 array(),
-                SEO_MAESTRO_VERSION
+                STATUTE_SEO_VERSION
             );
             // Chip CSS only renders on post list tables; skip elsewhere.
             if ( 'edit.php' === $pagenow ) {
-                wp_add_inline_style( 'seo-maestro-drawer', $this->list_chip_styles() );
+                wp_add_inline_style( 'statute-seo-drawer', $this->list_chip_styles() );
             }
         }
 
         wp_enqueue_script(
-            'seo-maestro-drawer',
-            SEO_MAESTRO_URL . 'assets/dist/js/seo-drawer.min.js',
+            'statute-seo-drawer',
+            STATUTE_SEO_URL . 'assets/dist/js/seo-drawer.min.js',
             array( 'wp-i18n' ),
-            SEO_MAESTRO_VERSION,
+            STATUTE_SEO_VERSION,
             true
         );
 
         wp_set_script_translations(
-            'seo-maestro-drawer',
-            'seo-maestro',
-            SEO_MAESTRO_DIR . '/languages'
+            'statute-seo-drawer',
+            'statute-seo',
+            STATUTE_SEO_DIR . '/languages'
         );
 
         $post_types = Settings::get( 'optimization', 'post_types', array( 'post', 'page' ) );
@@ -377,7 +377,7 @@ class Admin {
 
         $schema_options = array(
             array(
-                'label' => __( 'None', 'seo-maestro' ),
+                'label' => __( 'None', 'statute-seo' ),
                 'value' => '',
             ),
             array(
@@ -431,10 +431,10 @@ class Admin {
         );
 
         wp_localize_script(
-            'seo-maestro-drawer',
-            'seoMaestroDrawer',
+            'statute-seo-drawer',
+            'statuteSeoDrawer',
             array(
-                'restUrl'           => rest_url( 'seo-maestro/v1/' ),
+                'restUrl'           => rest_url( 'statute-seo/v1/' ),
                 'nonce'             => wp_create_nonce( 'wp_rest' ),
                 'allowedPostTypes'  => array_values( array_filter( array_map( 'sanitize_key', $post_types ) ) ),
                 'allowedTaxonomies' => array_values( $taxonomies ),
@@ -444,43 +444,43 @@ class Admin {
                 'homeUrl'           => home_url( '/' ),
                 'siteName'          => get_bloginfo( 'name', 'display' ),
                 'i18n'              => array(
-                    'SEO settings'                       => __( 'SEO settings', 'seo-maestro' ),
-                    'General'                            => __( 'General', 'seo-maestro' ),
-                    'Social'                             => __( 'Social', 'seo-maestro' ),
-                    'Advanced'                           => __( 'Advanced', 'seo-maestro' ),
-                    'Schema'                             => __( 'Schema', 'seo-maestro' ),
-                    'AI'                                 => __( 'AI', 'seo-maestro' ),
-                    'Save'                               => __( 'Save', 'seo-maestro' ),
-                    'Close'                              => __( 'Close', 'seo-maestro' ),
-                    'Edit SEO'                           => __( 'Edit SEO', 'seo-maestro' ),
-                    'Post'                               => __( 'Post', 'seo-maestro' ),
-                    'Term'                               => __( 'Term', 'seo-maestro' ),
-                    'User'                               => __( 'User', 'seo-maestro' ),
-                    'SEO Title'                          => __( 'SEO Title', 'seo-maestro' ),
-                    'Meta Description'                   => __( 'Meta Description', 'seo-maestro' ),
-                    'Focus Keywords'                     => __( 'Focus Keywords', 'seo-maestro' ),
-                    'Facebook'                           => __( 'Facebook', 'seo-maestro' ),
-                    'Twitter'                            => __( 'Twitter', 'seo-maestro' ),
-                    'OG Title'                           => __( 'OG Title', 'seo-maestro' ),
-                    'OG Description'                     => __( 'OG Description', 'seo-maestro' ),
-                    'OG Image URL'                       => __( 'OG Image URL', 'seo-maestro' ),
-                    'Twitter Title'                      => __( 'Twitter Title', 'seo-maestro' ),
-                    'Twitter Description'                => __( 'Twitter Description', 'seo-maestro' ),
-                    'Twitter Image URL'                  => __( 'Twitter Image URL', 'seo-maestro' ),
-                    'Canonical URL'                      => __( 'Canonical URL', 'seo-maestro' ),
-                    'Defaults to permalink'              => __( 'Defaults to permalink', 'seo-maestro' ),
-                    'noindex — hide from search engines' => __( 'noindex — hide from search engines', 'seo-maestro' ),
-                    'nofollow — don\'t follow links on this page' => __( 'nofollow — don\'t follow links on this page', 'seo-maestro' ),
-                    'This page will not appear in search results.' => __( 'This page will not appear in search results.', 'seo-maestro' ),
-                    'H1 Tag'                             => __( 'H1 Tag', 'seo-maestro' ),
-                    'Geo Target'                         => __( 'Geo Target', 'seo-maestro' ),
-                    'Mark as pillar content'             => __( 'Mark as pillar content', 'seo-maestro' ),
-                    'Schema Type'                        => __( 'Schema Type', 'seo-maestro' ),
-                    'JSON-LD Preview'                    => __( 'JSON-LD Preview', 'seo-maestro' ),
-                    'Generate SEO copy'                  => __( 'Generate SEO copy', 'seo-maestro' ),
-                    'Apply to fields'                    => __( 'Apply to fields', 'seo-maestro' ),
-                    'Please enter a valid URL.'          => __( 'Please enter a valid URL.', 'seo-maestro' ),
-                    'SEO data saved'                     => __( 'SEO data saved', 'seo-maestro' ),
+                    'SEO settings'                       => __( 'SEO settings', 'statute-seo' ),
+                    'General'                            => __( 'General', 'statute-seo' ),
+                    'Social'                             => __( 'Social', 'statute-seo' ),
+                    'Advanced'                           => __( 'Advanced', 'statute-seo' ),
+                    'Schema'                             => __( 'Schema', 'statute-seo' ),
+                    'AI'                                 => __( 'AI', 'statute-seo' ),
+                    'Save'                               => __( 'Save', 'statute-seo' ),
+                    'Close'                              => __( 'Close', 'statute-seo' ),
+                    'Edit SEO'                           => __( 'Edit SEO', 'statute-seo' ),
+                    'Post'                               => __( 'Post', 'statute-seo' ),
+                    'Term'                               => __( 'Term', 'statute-seo' ),
+                    'User'                               => __( 'User', 'statute-seo' ),
+                    'SEO Title'                          => __( 'SEO Title', 'statute-seo' ),
+                    'Meta Description'                   => __( 'Meta Description', 'statute-seo' ),
+                    'Focus Keywords'                     => __( 'Focus Keywords', 'statute-seo' ),
+                    'Facebook'                           => __( 'Facebook', 'statute-seo' ),
+                    'Twitter'                            => __( 'Twitter', 'statute-seo' ),
+                    'OG Title'                           => __( 'OG Title', 'statute-seo' ),
+                    'OG Description'                     => __( 'OG Description', 'statute-seo' ),
+                    'OG Image URL'                       => __( 'OG Image URL', 'statute-seo' ),
+                    'Twitter Title'                      => __( 'Twitter Title', 'statute-seo' ),
+                    'Twitter Description'                => __( 'Twitter Description', 'statute-seo' ),
+                    'Twitter Image URL'                  => __( 'Twitter Image URL', 'statute-seo' ),
+                    'Canonical URL'                      => __( 'Canonical URL', 'statute-seo' ),
+                    'Defaults to permalink'              => __( 'Defaults to permalink', 'statute-seo' ),
+                    'noindex — hide from search engines' => __( 'noindex — hide from search engines', 'statute-seo' ),
+                    'nofollow — don\'t follow links on this page' => __( 'nofollow — don\'t follow links on this page', 'statute-seo' ),
+                    'This page will not appear in search results.' => __( 'This page will not appear in search results.', 'statute-seo' ),
+                    'H1 Tag'                             => __( 'H1 Tag', 'statute-seo' ),
+                    'Geo Target'                         => __( 'Geo Target', 'statute-seo' ),
+                    'Mark as pillar content'             => __( 'Mark as pillar content', 'statute-seo' ),
+                    'Schema Type'                        => __( 'Schema Type', 'statute-seo' ),
+                    'JSON-LD Preview'                    => __( 'JSON-LD Preview', 'statute-seo' ),
+                    'Generate SEO copy'                  => __( 'Generate SEO copy', 'statute-seo' ),
+                    'Apply to fields'                    => __( 'Apply to fields', 'statute-seo' ),
+                    'Please enter a valid URL.'          => __( 'Please enter a valid URL.', 'statute-seo' ),
+                    'SEO data saved'                     => __( 'SEO data saved', 'statute-seo' ),
                 ),
             )
         );
@@ -494,7 +494,7 @@ class Admin {
             return;
         }
 
-        if ( get_option( 'seo_maestro_onboarding_complete' ) ) {
+        if ( get_option( 'statute_seo_onboarding_complete' ) ) {
             return;
         }
 
@@ -506,16 +506,16 @@ class Admin {
         $page = isset( $_GET['page'] ) ? sanitize_key( $_GET['page'] ) : '';
 
         // Already on onboarding page.
-        if ( 'seo-maestro-onboarding' === $page ) {
+        if ( 'statute-seo-onboarding' === $page ) {
             return;
         }
 
-        // Only redirect when visiting an SEO Maestro page.
-        if ( empty( $page ) || strpos( $page, 'seo-maestro' ) !== 0 ) {
+        // Only redirect when visiting an Statute SEO page.
+        if ( empty( $page ) || strpos( $page, 'statute-seo' ) !== 0 ) {
             return;
         }
 
-        wp_safe_redirect( admin_url( 'admin.php?page=seo-maestro-onboarding' ) );
+        wp_safe_redirect( admin_url( 'admin.php?page=statute-seo-onboarding' ) );
         exit;
     }
 
@@ -523,7 +523,7 @@ class Admin {
      * Inline CSS for the SEO score chip rendered in post list tables.
      *
      * Kept inline (rather than a separate enqueued file) because the markup is
-     * server-rendered in {@see \SeoMaestro\Admin\PostListTableColumns::render_score}
+     * server-rendered in {@see \StatuteSeo\Admin\PostListTableColumns::render_score}
      * and the rule set is tiny; an extra HTTP request would dwarf the payload.
      *
      * @since 1.0.0
@@ -554,7 +554,7 @@ class Admin {
      * Return inline CSS for the post-list SEO Score chip.
      *
      * Kept inline because the chip markup is server-rendered in
-     * {@see \SeoMaestro\Admin\PostListTableColumns::render_score()} and the
+     * {@see \StatuteSeo\Admin\PostListTableColumns::render_score()} and the
      * rule set is tiny; an extra HTTP request would dwarf the payload.
      *
      * @since 1.0.0
@@ -563,7 +563,7 @@ class Admin {
      */
     private function list_chip_styles(): string {
         return <<<'CSS'
-.seo-maestro-score-chip {
+.statute-seo-score-chip {
     display: inline-flex;
     align-items: center;
     gap: 6px;
@@ -579,25 +579,25 @@ class Admin {
     cursor: pointer;
     transition: transform 0.1s ease, box-shadow 0.1s ease;
 }
-button.seo-maestro-score-chip:hover {
+button.statute-seo-score-chip:hover {
     transform: translateY(-1px);
     box-shadow: 0 1px 3px rgba(0, 0, 0, 0.12);
 }
-button.seo-maestro-score-chip:focus-visible {
+button.statute-seo-score-chip:focus-visible {
     outline: 2px solid #2271b1;
     outline-offset: 2px;
 }
-.seo-maestro-score-chip__ring {
+.statute-seo-score-chip__ring {
     display: inline-grid;
     place-items: center;
 }
-.seo-maestro-score-chip__num {
+.statute-seo-score-chip__num {
     font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, monospace;
     font-size: 11px;
     font-weight: 700;
     letter-spacing: -0.02em;
 }
-.seo-maestro-score-chip__lbl {
+.statute-seo-score-chip__lbl {
     font-size: 11.5px;
     font-weight: 500;
     opacity: 0.92;
@@ -619,7 +619,7 @@ CSS;
     public function script_module_type( string $tag, string $handle, string $src ): string {
         unset( $src );
         $module_handles   = array_column( $this->page_apps, 'handle' );
-        $module_handles[] = 'seo-maestro-drawer';
+        $module_handles[] = 'statute-seo-drawer';
         if ( ! in_array( $handle, $module_handles, true ) ) {
             return $tag;
         }

@@ -1,7 +1,7 @@
 <?php
-namespace SeoMaestro\REST;
+namespace StatuteSeo\REST;
 
-use SeoMaestro\Services\IndexNowService;
+use StatuteSeo\Services\IndexNowService;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
@@ -30,7 +30,7 @@ class InstantIndexingController {
      */
     public function register_routes(): void {
         register_rest_route(
-            'seo-maestro/v1',
+            'statute-seo/v1',
             '/instant-indexing/submit',
             array(
                 'methods'             => WP_REST_Server::CREATABLE,
@@ -50,7 +50,7 @@ class InstantIndexingController {
         );
 
         register_rest_route(
-            'seo-maestro/v1',
+            'statute-seo/v1',
             '/instant-indexing/history',
             array(
                 'methods'             => WP_REST_Server::READABLE,
@@ -75,7 +75,7 @@ class InstantIndexingController {
         );
 
         register_rest_route(
-            'seo-maestro/v1',
+            'statute-seo/v1',
             '/instant-indexing/clear-history',
             array(
                 'methods'             => WP_REST_Server::CREATABLE,
@@ -85,7 +85,7 @@ class InstantIndexingController {
         );
 
         register_rest_route(
-            'seo-maestro/v1',
+            'statute-seo/v1',
             '/instant-indexing/regenerate-key',
             array(
                 'methods'             => WP_REST_Server::CREATABLE,
@@ -95,7 +95,7 @@ class InstantIndexingController {
         );
 
         register_rest_route(
-            'seo-maestro/v1',
+            'statute-seo/v1',
             '/instant-indexing/check-key',
             array(
                 'methods'             => WP_REST_Server::READABLE,
@@ -119,7 +119,7 @@ class InstantIndexingController {
             return new WP_REST_Response(
                 array(
                     'success' => false,
-                    'message' => __( 'No valid URLs to submit. URLs must belong to this site.', 'seo-maestro' ),
+                    'message' => __( 'No valid URLs to submit. URLs must belong to this site.', 'statute-seo' ),
                     'results' => array(),
                 ),
                 400
@@ -207,6 +207,6 @@ class InstantIndexingController {
      * @return bool
      */
     public function check_permission(): bool {
-        return current_user_can( 'seo_maestro_settings' ) || current_user_can( 'manage_options' );
+        return current_user_can( 'statute_seo_settings' ) || current_user_can( 'manage_options' );
     }
 }

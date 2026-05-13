@@ -1,5 +1,5 @@
 /**
- * SEO Maestro Block Editor: dedicated sidebar (Rank Math-style) + SEO score in header.
+ * Statute SEO Block Editor: dedicated sidebar (Rank Math-style) + SEO score in header.
  * Uses: wp.element, wp.plugins, wp.editor, wp.data, wp.coreData, wp.components, wp.i18n.
  */
 ( function () {
@@ -47,65 +47,65 @@
 		};
 	}
 
-	var REST_BASE = 'seo-maestro/v1';
+	var REST_BASE = 'statute-seo/v1';
 
 	function getScoreClass( score ) {
-		if ( score >= 90 ) return 'seo-maestro-score--excellent';
-		if ( score >= 70 ) return 'seo-maestro-score--good';
-		if ( score >= 50 ) return 'seo-maestro-score--average';
-		if ( score >= 30 ) return 'seo-maestro-score--poor';
-		return 'seo-maestro-score--critical';
+		if ( score >= 90 ) return 'statute-seo-score--excellent';
+		if ( score >= 70 ) return 'statute-seo-score--good';
+		if ( score >= 50 ) return 'statute-seo-score--average';
+		if ( score >= 30 ) return 'statute-seo-score--poor';
+		return 'statute-seo-score--critical';
 	}
 
 	function criterionIcon( status ) {
-		var className = 'seo-maestro-criterion-icon ';
-		var colorClass = 'seo-maestro-criterion-icon--info';
+		var className = 'statute-seo-criterion-icon ';
+		var colorClass = 'statute-seo-criterion-icon--info';
 		if ( status === 'pass' ) {
 			className += 'dashicons dashicons-yes-alt';
-			colorClass = 'seo-maestro-criterion-icon--pass';
+			colorClass = 'statute-seo-criterion-icon--pass';
 		} else if ( status === 'warning' ) {
 			className += 'dashicons dashicons-info';
-			colorClass = 'seo-maestro-criterion-icon--warning';
+			colorClass = 'statute-seo-criterion-icon--warning';
 		} else if ( status === 'info' ) {
 			className += 'dashicons dashicons-info';
-			colorClass = 'seo-maestro-criterion-icon--info';
+			colorClass = 'statute-seo-criterion-icon--info';
 		} else {
 			className += 'dashicons dashicons-no-alt';
-			colorClass = 'seo-maestro-criterion-icon--fail';
+			colorClass = 'statute-seo-criterion-icon--fail';
 		}
 		return el( 'span', { className: className + ' ' + colorClass } );
 	}
 
 	var DEFAULT_CRITERIA = {
 		basic_seo: [
-			{ id: 'focus_keyword_in_title', status: 'fail', message: __( 'Add Focus Keyword to the SEO title.', 'seo-maestro' ) },
-			{ id: 'focus_keyword_in_meta_description', status: 'fail', message: __( 'Add Focus Keyword to your SEO Meta Description.', 'seo-maestro' ) },
-			{ id: 'focus_keyword_in_url', status: 'fail', message: __( 'Use Focus Keyword in the URL.', 'seo-maestro' ) },
-			{ id: 'focus_keyword_beginning_content', status: 'fail', message: __( 'Use Focus Keyword at the beginning of your content.', 'seo-maestro' ) },
-			{ id: 'focus_keyword_in_content', status: 'fail', message: __( 'Use Focus Keyword in the content.', 'seo-maestro' ) },
-			{ id: 'content_min_600_words', status: 'fail', message: __( 'Content should be at least 600 words.', 'seo-maestro' ) },
+			{ id: 'focus_keyword_in_title', status: 'fail', message: __( 'Add Focus Keyword to the SEO title.', 'statute-seo' ) },
+			{ id: 'focus_keyword_in_meta_description', status: 'fail', message: __( 'Add Focus Keyword to your SEO Meta Description.', 'statute-seo' ) },
+			{ id: 'focus_keyword_in_url', status: 'fail', message: __( 'Use Focus Keyword in the URL.', 'statute-seo' ) },
+			{ id: 'focus_keyword_beginning_content', status: 'fail', message: __( 'Use Focus Keyword at the beginning of your content.', 'statute-seo' ) },
+			{ id: 'focus_keyword_in_content', status: 'fail', message: __( 'Use Focus Keyword in the content.', 'statute-seo' ) },
+			{ id: 'content_min_600_words', status: 'fail', message: __( 'Content should be at least 600 words.', 'statute-seo' ) },
 		],
 		additional: [
-			{ id: 'focus_keyword_in_subheadings', status: 'fail', message: __( 'Use Focus Keyword in subheading(s) like H2, H3, H4, etc..', 'seo-maestro' ) },
-			{ id: 'image_alt_focus_keyword', status: 'fail', message: __( 'Add an image with your Focus Keyword as alt text.', 'seo-maestro' ) },
-			{ id: 'keyword_density', status: 'fail', message: __( 'Keyword Density is 0. Aim for around 1% Keyword Density.', 'seo-maestro' ) },
-			{ id: 'url_length', status: 'fail', message: __( 'URL length will be checked when you run an audit.', 'seo-maestro' ) },
-			{ id: 'external_links', status: 'fail', message: __( 'Link out to external resources.', 'seo-maestro' ) },
-			{ id: 'dofollow_external_links', status: 'fail', message: __( 'Add DoFollow links pointing to external resources.', 'seo-maestro' ) },
-			{ id: 'internal_links', status: 'fail', message: __( 'Add internal links in your content.', 'seo-maestro' ) },
-			{ id: 'focus_keyword_set', status: 'fail', message: __( 'Set a Focus Keyword for this content.', 'seo-maestro' ) },
-			{ id: 'content_ai', status: 'info', message: __( 'Use Content AI to optimise.', 'seo-maestro' ) },
+			{ id: 'focus_keyword_in_subheadings', status: 'fail', message: __( 'Use Focus Keyword in subheading(s) like H2, H3, H4, etc..', 'statute-seo' ) },
+			{ id: 'image_alt_focus_keyword', status: 'fail', message: __( 'Add an image with your Focus Keyword as alt text.', 'statute-seo' ) },
+			{ id: 'keyword_density', status: 'fail', message: __( 'Keyword Density is 0. Aim for around 1% Keyword Density.', 'statute-seo' ) },
+			{ id: 'url_length', status: 'fail', message: __( 'URL length will be checked when you run an audit.', 'statute-seo' ) },
+			{ id: 'external_links', status: 'fail', message: __( 'Link out to external resources.', 'statute-seo' ) },
+			{ id: 'dofollow_external_links', status: 'fail', message: __( 'Add DoFollow links pointing to external resources.', 'statute-seo' ) },
+			{ id: 'internal_links', status: 'fail', message: __( 'Add internal links in your content.', 'statute-seo' ) },
+			{ id: 'focus_keyword_set', status: 'fail', message: __( 'Set a Focus Keyword for this content.', 'statute-seo' ) },
+			{ id: 'content_ai', status: 'info', message: __( 'Use Content AI to optimise.', 'statute-seo' ) },
 		],
 		title_readability: [
-			{ id: 'focus_keyword_beginning_title', status: 'fail', message: __( 'Use the Focus Keyword near the beginning of SEO title.', 'seo-maestro' ) },
-			{ id: 'title_sentiment', status: 'fail', message: __( "Your title doesn't contain a positive or a negative sentiment word.", 'seo-maestro' ) },
-			{ id: 'title_power_word', status: 'fail', message: __( "Your title must contain 1 power word(s).", 'seo-maestro' ) },
-			{ id: 'title_contains_number', status: 'fail', message: __( "Your SEO title doesn't contain a number.", 'seo-maestro' ) },
+			{ id: 'focus_keyword_beginning_title', status: 'fail', message: __( 'Use the Focus Keyword near the beginning of SEO title.', 'statute-seo' ) },
+			{ id: 'title_sentiment', status: 'fail', message: __( "Your title doesn't contain a positive or a negative sentiment word.", 'statute-seo' ) },
+			{ id: 'title_power_word', status: 'fail', message: __( "Your title must contain 1 power word(s).", 'statute-seo' ) },
+			{ id: 'title_contains_number', status: 'fail', message: __( "Your SEO title doesn't contain a number.", 'statute-seo' ) },
 		],
 		content_readability: [
-			{ id: 'table_of_contents', status: 'fail', message: __( "You don't seem to be using a Table of Contents plugin.", 'seo-maestro' ) },
-			{ id: 'short_paragraphs', status: 'fail', message: __( 'Content should use short paragraphs.', 'seo-maestro' ) },
-			{ id: 'rich_media', status: 'fail', message: __( 'You are not using rich media like images or videos.', 'seo-maestro' ) },
+			{ id: 'table_of_contents', status: 'fail', message: __( "You don't seem to be using a Table of Contents plugin.", 'statute-seo' ) },
+			{ id: 'short_paragraphs', status: 'fail', message: __( 'Content should use short paragraphs.', 'statute-seo' ) },
+			{ id: 'rich_media', status: 'fail', message: __( 'You are not using rich media like images or videos.', 'statute-seo' ) },
 		],
 	};
 
@@ -124,8 +124,8 @@
 		return criteria.map( function ( c, i ) {
 			return el(
 				'div',
-				{ key: c.id || i, className: 'seo-maestro-criterion-row' },
-				[ criterionIcon( c.status ), el( 'span', { className: 'seo-maestro-criterion-message' }, c.message || c.label ) ]
+				{ key: c.id || i, className: 'statute-seo-criterion-row' },
+				[ criterionIcon( c.status ), el( 'span', { className: 'statute-seo-criterion-message' }, c.message || c.label ) ]
 			);
 		} );
 	}
@@ -138,33 +138,33 @@
 		var openState = useState( defaultOpen );
 		var isOpen = openState[ 0 ];
 		var setOpen = openState[ 1 ];
-		var badgeClass = 'seo-maestro-audit-section-badge';
+		var badgeClass = 'statute-seo-audit-section-badge';
 		var badgeText;
 		if ( errorCount === 0 ) {
-			badgeClass += ' seo-maestro-audit-section-badge--success';
-			badgeText = __( 'All Good', 'seo-maestro' );
+			badgeClass += ' statute-seo-audit-section-badge--success';
+			badgeText = __( 'All Good', 'statute-seo' );
 		} else {
-			badgeClass += ' seo-maestro-audit-section-badge--error';
-			badgeText = errorCount + ' ' + ( errorCount === 1 ? __( 'Error', 'seo-maestro' ) : __( 'Errors', 'seo-maestro' ) );
+			badgeClass += ' statute-seo-audit-section-badge--error';
+			badgeText = errorCount + ' ' + ( errorCount === 1 ? __( 'Error', 'statute-seo' ) : __( 'Errors', 'statute-seo' ) );
 		}
 		return el(
 			'div',
-			{ className: 'seo-maestro-audit-section' },
+			{ className: 'statute-seo-audit-section' },
 			[
 				el( 'div', {
-					className: 'seo-maestro-audit-section-header',
+					className: 'statute-seo-audit-section-header',
 					role: 'button',
 					tabIndex: 0,
 					'aria-expanded': isOpen,
 					onClick: function () { setOpen( ! isOpen ); },
 					onKeyDown: function ( e ) { if ( e.key === 'Enter' || e.key === ' ' ) { e.preventDefault(); setOpen( ! isOpen ); } },
 				}, [
-					el( 'span', { className: 'seo-maestro-audit-section-title' }, title ),
+					el( 'span', { className: 'statute-seo-audit-section-title' }, title ),
 					el( 'span', { className: badgeClass }, badgeText ),
-					el( 'span', { className: 'seo-maestro-audit-section-chevron dashicons dashicons-arrow-down-alt2', style: { transform: isOpen ? 'rotate(180deg)' : 'none' } } ),
+					el( 'span', { className: 'statute-seo-audit-section-chevron dashicons dashicons-arrow-down-alt2', style: { transform: isOpen ? 'rotate(180deg)' : 'none' } } ),
 				] ),
-				el( 'div', { className: 'seo-maestro-audit-section-content-wrap' + ( isOpen ? ' is-open' : '' ) },
-					el( 'div', { className: 'seo-maestro-audit-section-content' }, children )
+				el( 'div', { className: 'statute-seo-audit-section-content-wrap' + ( isOpen ? ' is-open' : '' ) },
+					el( 'div', { className: 'statute-seo-audit-section-content' }, children )
 				),
 			]
 		);
@@ -181,14 +181,14 @@
 		var warnMax = props.warnMax || ( max + 10 );
 		var colorClass;
 		if ( length >= min && length <= max ) {
-			colorClass = 'seo-maestro-char-count--good';
+			colorClass = 'statute-seo-char-count--good';
 		} else if ( length > max && length <= warnMax ) {
-			colorClass = 'seo-maestro-char-count--warn';
+			colorClass = 'statute-seo-char-count--warn';
 		} else {
-			colorClass = 'seo-maestro-char-count--over';
+			colorClass = 'statute-seo-char-count--over';
 		}
-		return el( 'div', { className: 'seo-maestro-char-count ' + colorClass },
-			length + '/' + max + ' ' + __( 'characters', 'seo-maestro' )
+		return el( 'div', { className: 'statute-seo-char-count ' + colorClass },
+			length + '/' + max + ' ' + __( 'characters', 'statute-seo' )
 		);
 	}
 
@@ -222,7 +222,7 @@
 
 		if ( loading ) {
 			return el( 'span', {
-				className: 'seo-maestro-optimize-btn seo-maestro-optimize-btn--loading',
+				className: 'statute-seo-optimize-btn statute-seo-optimize-btn--loading',
 				style: { display: 'inline-flex', alignItems: 'center', gap: '4px' },
 			}, el( Spinner ) );
 		}
@@ -230,12 +230,12 @@
 		if ( iconOnly ) {
 			return el( Button, {
 				type: 'button',
-				className: 'seo-maestro-optimize-btn seo-maestro-optimize-btn--icon',
+				className: 'statute-seo-optimize-btn statute-seo-optimize-btn--icon',
 				onClick: onClick,
 				disabled: disabled,
 				isSmall: true,
 				variant: 'tertiary',
-				label: label || __( 'Optimize', 'seo-maestro' ),
+				label: label || __( 'Optimize', 'statute-seo' ),
 				showTooltip: true,
 				style: { minWidth: 'auto', padding: '0 4px' },
 			}, el( SparkleIcon, { size: 16 } ) );
@@ -243,14 +243,14 @@
 
 		return el( Button, {
 			type: 'button',
-			className: 'seo-maestro-optimize-btn seo-maestro-optimize-btn--labeled',
+			className: 'statute-seo-optimize-btn statute-seo-optimize-btn--labeled',
 			onClick: onClick,
 			disabled: disabled,
 			isSmall: true,
 			variant: 'secondary',
 		}, [
 			el( SparkleIcon, { size: 14 } ),
-			el( 'span', { style: { marginLeft: '4px' } }, label || __( 'Optimize', 'seo-maestro' ) ),
+			el( 'span', { style: { marginLeft: '4px' } }, label || __( 'Optimize', 'statute-seo' ) ),
 		] );
 	}
 
@@ -276,7 +276,7 @@
 			}
 			return null;
 		}, [] );
-		var postTypes = ( window.seoMaestroEditor && window.seoMaestroEditor.postTypes ) || [ 'post', 'page' ];
+		var postTypes = ( window.statuteSeoEditor && window.statuteSeoEditor.postTypes ) || [ 'post', 'page' ];
 		if ( ! postType || ( postTypes.length > 0 && postTypes.indexOf( postType ) === -1 ) ) {
 			return null;
 		}
@@ -307,11 +307,11 @@
 					document.querySelector( '.interface-header' ) ||
 					document.querySelector( '[class*="edit-post"]' );
 				if ( ! root ) return false;
-				var existing = root.querySelector( '.seo-maestro-header-score' );
+				var existing = root.querySelector( '.statute-seo-header-score' );
 				if ( existing ) {
 					existing.textContent = scoreData.loading ? '\u2014' : ( scoreData.score != null ? scoreData.score : 0 ) + '/100';
 					if ( ! scoreData.loading ) {
-						existing.className = 'seo-maestro-header-score ' + getScoreClass( scoreData.score != null ? scoreData.score : 0 );
+						existing.className = 'statute-seo-header-score ' + getScoreClass( scoreData.score != null ? scoreData.score : 0 );
 					}
 					return true;
 				}
@@ -328,16 +328,16 @@
 				var insertBefore = saveBtn && saveBtn.nextSibling ? saveBtn.nextSibling : null;
 
 				var badge = document.createElement( 'div' );
-				badge.className = 'seo-maestro-header-score';
-				badge.setAttribute( 'aria-label', __( 'SEO Score', 'seo-maestro' ) );
+				badge.className = 'statute-seo-header-score';
+				badge.setAttribute( 'aria-label', __( 'SEO Score', 'statute-seo' ) );
 				badge.style.cssText = 'display:inline-flex;align-items:center;margin-left:12px;margin-right:8px;font-size:13px;font-weight:600;';
 				if ( scoreData.loading ) {
 					badge.textContent = '\u2014';
-					badge.className = 'seo-maestro-header-score seo-maestro-score--critical';
+					badge.className = 'statute-seo-header-score statute-seo-score--critical';
 				} else {
 					var score = scoreData.score != null ? scoreData.score : 0;
 					badge.textContent = score + '/100';
-					badge.className = 'seo-maestro-header-score ' + getScoreClass( score );
+					badge.className = 'statute-seo-header-score ' + getScoreClass( score );
 				}
 				if ( insertBefore ) {
 					actions.insertBefore( badge, insertBefore );
@@ -379,13 +379,13 @@
 		var displayTitle = props.displayTitle;
 		var metaDescription = props.metaDescription;
 		var snippetUrl = props.snippetUrl;
-		var siteName = ( window.seoMaestroEditor && window.seoMaestroEditor.siteName ) || '';
+		var siteName = ( window.statuteSeoEditor && window.statuteSeoEditor.siteName ) || '';
 		var mobileState = useState( false );
 		var isMobile = mobileState[ 0 ];
 		var setMobile = mobileState[ 1 ];
 
-		var truncTitle = truncateText( displayTitle || __( '(No title)', 'seo-maestro' ), 60 );
-		var truncDesc = truncateText( metaDescription || __( '(No meta description)', 'seo-maestro' ), 160 );
+		var truncTitle = truncateText( displayTitle || __( '(No title)', 'statute-seo' ), 60 );
+		var truncDesc = truncateText( metaDescription || __( '(No meta description)', 'statute-seo' ), 160 );
 
 		var breadcrumbUrl = '';
 		if ( snippetUrl ) {
@@ -397,34 +397,34 @@
 			}
 		}
 
-		return el( 'div', { className: 'seo-maestro-serp-wrap' }, [
-			el( 'div', { className: 'seo-maestro-serp-toolbar' }, [
-				el( 'span', { className: 'seo-maestro-preview-label' }, __( 'Preview', 'seo-maestro' ) ),
-				el( 'div', { className: 'seo-maestro-serp-toggle' }, [
+		return el( 'div', { className: 'statute-seo-serp-wrap' }, [
+			el( 'div', { className: 'statute-seo-serp-toolbar' }, [
+				el( 'span', { className: 'statute-seo-preview-label' }, __( 'Preview', 'statute-seo' ) ),
+				el( 'div', { className: 'statute-seo-serp-toggle' }, [
 					el( Button, {
 						type: 'button',
 						variant: isMobile ? 'tertiary' : 'secondary',
 						isSmall: true,
 						onClick: function () { setMobile( false ); },
-						'aria-label': __( 'Desktop preview', 'seo-maestro' ),
+						'aria-label': __( 'Desktop preview', 'statute-seo' ),
 					}, el( 'span', { className: 'dashicons dashicons-desktop' } ) ),
 					el( Button, {
 						type: 'button',
 						variant: isMobile ? 'secondary' : 'tertiary',
 						isSmall: true,
 						onClick: function () { setMobile( true ); },
-						'aria-label': __( 'Mobile preview', 'seo-maestro' ),
+						'aria-label': __( 'Mobile preview', 'statute-seo' ),
 					}, el( 'span', { className: 'dashicons dashicons-smartphone' } ) ),
 				] ),
 			] ),
-			el( 'div', { className: 'seo-maestro-serp-preview' + ( isMobile ? ' seo-maestro-serp-mobile' : '' ) }, [
-				el( 'div', { className: 'seo-maestro-serp-site-row' }, [
-					el( 'span', { className: 'seo-maestro-serp-favicon' } ),
-					el( 'span', { className: 'seo-maestro-serp-site-name' }, siteName || __( 'Your Site', 'seo-maestro' ) ),
+			el( 'div', { className: 'statute-seo-serp-preview' + ( isMobile ? ' statute-seo-serp-mobile' : '' ) }, [
+				el( 'div', { className: 'statute-seo-serp-site-row' }, [
+					el( 'span', { className: 'statute-seo-serp-favicon' } ),
+					el( 'span', { className: 'statute-seo-serp-site-name' }, siteName || __( 'Your Site', 'statute-seo' ) ),
 				] ),
-				breadcrumbUrl ? el( 'div', { className: 'seo-maestro-serp-breadcrumb' }, breadcrumbUrl ) : null,
-				el( 'div', { className: 'seo-maestro-serp-title' }, truncTitle ),
-				el( 'div', { className: 'seo-maestro-serp-desc' }, truncDesc ),
+				breadcrumbUrl ? el( 'div', { className: 'statute-seo-serp-breadcrumb' }, breadcrumbUrl ) : null,
+				el( 'div', { className: 'statute-seo-serp-title' }, truncTitle ),
+				el( 'div', { className: 'statute-seo-serp-desc' }, truncDesc ),
 			] ),
 		] );
 	}
@@ -439,83 +439,83 @@
 		var metaDescription = props.metaDescription;
 		var seoTitle = props.seoTitle;
 
-		var fbTitle = meta._seo_maestro_facebook_title || '';
-		var fbDesc = meta._seo_maestro_facebook_description || '';
-		var fbImage = meta._seo_maestro_facebook_image || '';
-		var twTitle = meta._seo_maestro_twitter_title || '';
-		var twDesc = meta._seo_maestro_twitter_description || '';
-		var twImage = meta._seo_maestro_twitter_image || '';
+		var fbTitle = meta._statute_seo_facebook_title || '';
+		var fbDesc = meta._statute_seo_facebook_description || '';
+		var fbImage = meta._statute_seo_facebook_image || '';
+		var twTitle = meta._statute_seo_twitter_title || '';
+		var twDesc = meta._statute_seo_twitter_description || '';
+		var twImage = meta._statute_seo_twitter_image || '';
 
-		var fbDisplayTitle = fbTitle || seoTitle || postTitle || __( '(No title)', 'seo-maestro' );
-		var fbDisplayDesc = fbDesc || metaDescription || __( '(No description)', 'seo-maestro' );
-		var twDisplayTitle = twTitle || seoTitle || postTitle || __( '(No title)', 'seo-maestro' );
-		var twDisplayDesc = twDesc || metaDescription || __( '(No description)', 'seo-maestro' );
+		var fbDisplayTitle = fbTitle || seoTitle || postTitle || __( '(No title)', 'statute-seo' );
+		var fbDisplayDesc = fbDesc || metaDescription || __( '(No description)', 'statute-seo' );
+		var twDisplayTitle = twTitle || seoTitle || postTitle || __( '(No title)', 'statute-seo' );
+		var twDisplayDesc = twDesc || metaDescription || __( '(No description)', 'statute-seo' );
 
-		return el( 'div', { className: 'seo-maestro-social-tab' }, [
-			el( 'div', { className: 'seo-maestro-social-section' }, [
-				el( 'h3', { className: 'seo-maestro-social-heading' }, __( 'Facebook Preview', 'seo-maestro' ) ),
-				el( 'div', { className: 'seo-maestro-og-preview-card' }, [
+		return el( 'div', { className: 'statute-seo-social-tab' }, [
+			el( 'div', { className: 'statute-seo-social-section' }, [
+				el( 'h3', { className: 'statute-seo-social-heading' }, __( 'Facebook Preview', 'statute-seo' ) ),
+				el( 'div', { className: 'statute-seo-og-preview-card' }, [
 					fbImage
-						? el( 'div', { className: 'seo-maestro-og-preview-image', style: { backgroundImage: 'url(' + fbImage + ')' } } )
-						: el( 'div', { className: 'seo-maestro-og-preview-image seo-maestro-og-preview-image--empty' },
+						? el( 'div', { className: 'statute-seo-og-preview-image', style: { backgroundImage: 'url(' + fbImage + ')' } } )
+						: el( 'div', { className: 'statute-seo-og-preview-image statute-seo-og-preview-image--empty' },
 							el( 'span', { className: 'dashicons dashicons-format-image' } )
 						),
-					el( 'div', { className: 'seo-maestro-og-preview-text' }, [
-						el( 'div', { className: 'seo-maestro-og-preview-site' }, ( window.seoMaestroEditor && window.seoMaestroEditor.siteName ) || '' ),
-						el( 'div', { className: 'seo-maestro-og-preview-title' }, truncateText( fbDisplayTitle, 60 ) ),
-						el( 'div', { className: 'seo-maestro-og-preview-desc' }, truncateText( fbDisplayDesc, 160 ) ),
+					el( 'div', { className: 'statute-seo-og-preview-text' }, [
+						el( 'div', { className: 'statute-seo-og-preview-site' }, ( window.statuteSeoEditor && window.statuteSeoEditor.siteName ) || '' ),
+						el( 'div', { className: 'statute-seo-og-preview-title' }, truncateText( fbDisplayTitle, 60 ) ),
+						el( 'div', { className: 'statute-seo-og-preview-desc' }, truncateText( fbDisplayDesc, 160 ) ),
 					] ),
 				] ),
 				el( TextControl, {
-					label: __( 'OG Title', 'seo-maestro' ),
+					label: __( 'OG Title', 'statute-seo' ),
 					value: fbTitle,
-					onChange: function ( v ) { updateMeta( '_seo_maestro_facebook_title', v ); },
+					onChange: function ( v ) { updateMeta( '_statute_seo_facebook_title', v ); },
 					placeholder: seoTitle || postTitle,
 				} ),
 				el( TextareaControl, {
-					label: __( 'OG Description', 'seo-maestro' ),
+					label: __( 'OG Description', 'statute-seo' ),
 					value: fbDesc,
-					onChange: function ( v ) { updateMeta( '_seo_maestro_facebook_description', v ); },
+					onChange: function ( v ) { updateMeta( '_statute_seo_facebook_description', v ); },
 					rows: 2,
 					placeholder: metaDescription,
 				} ),
 				el( TextControl, {
-					label: __( 'OG Image URL', 'seo-maestro' ),
+					label: __( 'OG Image URL', 'statute-seo' ),
 					value: fbImage,
-					onChange: function ( v ) { updateMeta( '_seo_maestro_facebook_image', v ); },
+					onChange: function ( v ) { updateMeta( '_statute_seo_facebook_image', v ); },
 					placeholder: 'https://',
 				} ),
 			] ),
-			el( 'div', { className: 'seo-maestro-social-section' }, [
-				el( 'h3', { className: 'seo-maestro-social-heading' }, __( 'Twitter Preview', 'seo-maestro' ) ),
-				el( 'div', { className: 'seo-maestro-twitter-preview-card' }, [
+			el( 'div', { className: 'statute-seo-social-section' }, [
+				el( 'h3', { className: 'statute-seo-social-heading' }, __( 'Twitter Preview', 'statute-seo' ) ),
+				el( 'div', { className: 'statute-seo-twitter-preview-card' }, [
 					twImage
-						? el( 'div', { className: 'seo-maestro-twitter-preview-image', style: { backgroundImage: 'url(' + twImage + ')' } } )
-						: el( 'div', { className: 'seo-maestro-twitter-preview-image seo-maestro-twitter-preview-image--empty' },
+						? el( 'div', { className: 'statute-seo-twitter-preview-image', style: { backgroundImage: 'url(' + twImage + ')' } } )
+						: el( 'div', { className: 'statute-seo-twitter-preview-image statute-seo-twitter-preview-image--empty' },
 							el( 'span', { className: 'dashicons dashicons-format-image' } )
 						),
-					el( 'div', { className: 'seo-maestro-twitter-preview-text' }, [
-						el( 'div', { className: 'seo-maestro-twitter-preview-title' }, truncateText( twDisplayTitle, 70 ) ),
-						el( 'div', { className: 'seo-maestro-twitter-preview-desc' }, truncateText( twDisplayDesc, 160 ) ),
+					el( 'div', { className: 'statute-seo-twitter-preview-text' }, [
+						el( 'div', { className: 'statute-seo-twitter-preview-title' }, truncateText( twDisplayTitle, 70 ) ),
+						el( 'div', { className: 'statute-seo-twitter-preview-desc' }, truncateText( twDisplayDesc, 160 ) ),
 					] ),
 				] ),
 				el( TextControl, {
-					label: __( 'Twitter Title', 'seo-maestro' ),
+					label: __( 'Twitter Title', 'statute-seo' ),
 					value: twTitle,
-					onChange: function ( v ) { updateMeta( '_seo_maestro_twitter_title', v ); },
+					onChange: function ( v ) { updateMeta( '_statute_seo_twitter_title', v ); },
 					placeholder: seoTitle || postTitle,
 				} ),
 				el( TextareaControl, {
-					label: __( 'Twitter Description', 'seo-maestro' ),
+					label: __( 'Twitter Description', 'statute-seo' ),
 					value: twDesc,
-					onChange: function ( v ) { updateMeta( '_seo_maestro_twitter_description', v ); },
+					onChange: function ( v ) { updateMeta( '_statute_seo_twitter_description', v ); },
 					rows: 2,
 					placeholder: metaDescription,
 				} ),
 				el( TextControl, {
-					label: __( 'Twitter Image URL', 'seo-maestro' ),
+					label: __( 'Twitter Image URL', 'statute-seo' ),
 					value: twImage,
-					onChange: function ( v ) { updateMeta( '_seo_maestro_twitter_image', v ); },
+					onChange: function ( v ) { updateMeta( '_statute_seo_twitter_image', v ); },
 					placeholder: 'https://',
 				} ),
 			] ),
@@ -530,11 +530,11 @@
 		var updateMeta = props.updateMeta;
 		var snippetUrl = props.snippetUrl;
 
-		var canonicalUrl = meta._seo_maestro_canonical_url || '';
-		var robotsNoindex = meta._seo_maestro_robots_noindex === true || meta._seo_maestro_robots_noindex === '1';
-		var robotsNofollow = meta._seo_maestro_robots_nofollow === true || meta._seo_maestro_robots_nofollow === '1';
-		var h1Tag = meta._seo_maestro_h1_tag || '';
-		var geoTarget = meta._seo_maestro_geo_target || '';
+		var canonicalUrl = meta._statute_seo_canonical_url || '';
+		var robotsNoindex = meta._statute_seo_robots_noindex === true || meta._statute_seo_robots_noindex === '1';
+		var robotsNofollow = meta._statute_seo_robots_nofollow === true || meta._statute_seo_robots_nofollow === '1';
+		var h1Tag = meta._statute_seo_h1_tag || '';
+		var geoTarget = meta._statute_seo_geo_target || '';
 
 		var canonicalErrorState = useState( '' );
 		var canonicalError = canonicalErrorState[ 0 ];
@@ -549,52 +549,52 @@
 				new URL( value );
 				setCanonicalError( '' );
 			} catch ( e ) {
-				setCanonicalError( __( 'Please enter a valid URL.', 'seo-maestro' ) );
+				setCanonicalError( __( 'Please enter a valid URL.', 'statute-seo' ) );
 			}
 		}
 
-		return el( 'div', { className: 'seo-maestro-advanced-tab' }, [
+		return el( 'div', { className: 'statute-seo-advanced-tab' }, [
 			el( TextControl, {
-				label: __( 'Canonical URL', 'seo-maestro' ),
+				label: __( 'Canonical URL', 'statute-seo' ),
 				value: canonicalUrl,
-				onChange: function ( v ) { updateMeta( '_seo_maestro_canonical_url', v ); },
+				onChange: function ( v ) { updateMeta( '_statute_seo_canonical_url', v ); },
 				onBlur: function () { validateCanonicalUrl( canonicalUrl ); },
-				placeholder: snippetUrl || __( 'Default: post permalink', 'seo-maestro' ),
+				placeholder: snippetUrl || __( 'Default: post permalink', 'statute-seo' ),
 				help: canonicalError || undefined,
-				className: canonicalError ? 'seo-maestro-field-error' : '',
+				className: canonicalError ? 'statute-seo-field-error' : '',
 			} ),
-			el( 'div', { className: 'seo-maestro-robots-section' }, [
-				el( 'div', { className: 'seo-maestro-robots-heading' }, __( 'Robots Meta', 'seo-maestro' ) ),
+			el( 'div', { className: 'statute-seo-robots-section' }, [
+				el( 'div', { className: 'statute-seo-robots-heading' }, __( 'Robots Meta', 'statute-seo' ) ),
 				el( CheckboxControl, {
-					label: __( 'noindex - Prevent search engines from indexing this page', 'seo-maestro' ),
+					label: __( 'noindex - Prevent search engines from indexing this page', 'statute-seo' ),
 					checked: robotsNoindex,
-					onChange: function ( v ) { updateMeta( '_seo_maestro_robots_noindex', v ); },
+					onChange: function ( v ) { updateMeta( '_statute_seo_robots_noindex', v ); },
 				} ),
 				el( CheckboxControl, {
-					label: __( 'nofollow - Prevent search engines from following links on this page', 'seo-maestro' ),
+					label: __( 'nofollow - Prevent search engines from following links on this page', 'statute-seo' ),
 					checked: robotsNofollow,
-					onChange: function ( v ) { updateMeta( '_seo_maestro_robots_nofollow', v ); },
+					onChange: function ( v ) { updateMeta( '_statute_seo_robots_nofollow', v ); },
 				} ),
-				robotsNoindex ? el( 'div', { className: 'seo-maestro-noindex-warning' }, [
+				robotsNoindex ? el( 'div', { className: 'statute-seo-noindex-warning' }, [
 					el( 'span', { className: 'dashicons dashicons-warning' } ),
-					el( 'span', null, __( 'This page will not appear in search results', 'seo-maestro' ) ),
+					el( 'span', null, __( 'This page will not appear in search results', 'statute-seo' ) ),
 				] ) : null,
 			] ),
 			el( TextControl, {
-				label: __( 'H1 Tag', 'seo-maestro' ),
+				label: __( 'H1 Tag', 'statute-seo' ),
 				value: h1Tag,
-				onChange: function ( v ) { updateMeta( '_seo_maestro_h1_tag', v ); },
+				onChange: function ( v ) { updateMeta( '_statute_seo_h1_tag', v ); },
 			} ),
 			el( TextControl, {
-				label: __( 'Geo Target', 'seo-maestro' ),
+				label: __( 'Geo Target', 'statute-seo' ),
 				value: geoTarget,
-				onChange: function ( v ) { updateMeta( '_seo_maestro_geo_target', v ); },
+				onChange: function ( v ) { updateMeta( '_statute_seo_geo_target', v ); },
 			} ),
 		] );
 	}
 
 	var SCHEMA_TYPE_OPTIONS = [
-		{ label: __( 'None', 'seo-maestro' ), value: '' },
+		{ label: __( 'None', 'statute-seo' ), value: '' },
 		{ label: 'Article', value: 'Article' },
 		{ label: 'NewsArticle', value: 'NewsArticle' },
 		{ label: 'BlogPosting', value: 'BlogPosting' },
@@ -619,7 +619,7 @@
 		var metaDescription = props.metaDescription;
 		var snippetUrl = props.snippetUrl;
 
-		var schemaType = meta._seo_maestro_schema_type || '';
+		var schemaType = meta._statute_seo_schema_type || '';
 
 		var jsonLdPreview = useMemo( function () {
 			if ( ! schemaType ) return '';
@@ -635,40 +635,40 @@
 			return JSON.stringify( obj, null, 2 );
 		}, [ schemaType, postTitle, metaDescription, snippetUrl ] );
 
-		return el( 'div', { className: 'seo-maestro-schema-tab' }, [
+		return el( 'div', { className: 'statute-seo-schema-tab' }, [
 			el( SelectControl, {
-				label: __( 'Schema Type', 'seo-maestro' ),
+				label: __( 'Schema Type', 'statute-seo' ),
 				value: schemaType,
 				options: SCHEMA_TYPE_OPTIONS,
-				onChange: function ( v ) { updateMeta( '_seo_maestro_schema_type', v ); },
+				onChange: function ( v ) { updateMeta( '_statute_seo_schema_type', v ); },
 			} ),
 			schemaType
-				? el( 'div', { className: 'seo-maestro-schema-preview' }, [
-					el( 'div', { className: 'seo-maestro-schema-preview-label' }, __( 'JSON-LD Preview', 'seo-maestro' ) ),
-					el( 'pre', { className: 'seo-maestro-schema-preview-code' }, jsonLdPreview ),
+				? el( 'div', { className: 'statute-seo-schema-preview' }, [
+					el( 'div', { className: 'statute-seo-schema-preview-label' }, __( 'JSON-LD Preview', 'statute-seo' ) ),
+					el( 'pre', { className: 'statute-seo-schema-preview-code' }, jsonLdPreview ),
 				] )
-				: el( 'p', { className: 'seo-maestro-schema-empty' }, __( 'Select a schema type to see the JSON-LD preview.', 'seo-maestro' ) ),
+				: el( 'p', { className: 'statute-seo-schema-empty' }, __( 'Select a schema type to see the JSON-LD preview.', 'statute-seo' ) ),
 		] );
 	}
 
 	// All meta keys to hydrate from server on load.
 	var HYDRATION_KEYS = [
-		'_seo_maestro_title', '_seo_maestro_meta_description', '_seo_maestro_focus_keywords',
-		'_seo_maestro_h1_tag', '_seo_maestro_geo_target', '_seo_maestro_pillar_content',
-		'_seo_maestro_canonical_url', '_seo_maestro_robots_noindex', '_seo_maestro_robots_nofollow',
-		'_seo_maestro_schema_type',
-		'_seo_maestro_facebook_title', '_seo_maestro_facebook_description', '_seo_maestro_facebook_image',
-		'_seo_maestro_twitter_title', '_seo_maestro_twitter_description', '_seo_maestro_twitter_image',
+		'_statute_seo_title', '_statute_seo_meta_description', '_statute_seo_focus_keywords',
+		'_statute_seo_h1_tag', '_statute_seo_geo_target', '_statute_seo_pillar_content',
+		'_statute_seo_canonical_url', '_statute_seo_robots_noindex', '_statute_seo_robots_nofollow',
+		'_statute_seo_schema_type',
+		'_statute_seo_facebook_title', '_statute_seo_facebook_description', '_statute_seo_facebook_image',
+		'_statute_seo_twitter_title', '_statute_seo_twitter_description', '_statute_seo_twitter_image',
 	];
 
 	var SIDEBAR_TABS = [
-		{ name: 'general', title: __( 'General', 'seo-maestro' ) },
-		{ name: 'social', title: __( 'Social', 'seo-maestro' ) },
-		{ name: 'advanced', title: __( 'Advanced', 'seo-maestro' ) },
-		{ name: 'schema', title: __( 'Schema', 'seo-maestro' ) },
+		{ name: 'general', title: __( 'General', 'statute-seo' ) },
+		{ name: 'social', title: __( 'Social', 'statute-seo' ) },
+		{ name: 'advanced', title: __( 'Advanced', 'statute-seo' ) },
+		{ name: 'schema', title: __( 'Schema', 'statute-seo' ) },
 	];
 
-	function SeoMaestroSidebarContent() {
+	function StatuteSeoSidebarContent() {
 		var postId = useSelect( function ( select ) {
 			var editor = select( 'core/editor' );
 			if ( editor && editor.getCurrentPostId ) return editor.getCurrentPostId();
@@ -697,14 +697,14 @@
 			if ( ! editor || ! editor.getEditedPostAttribute ) return '';
 			return editor.getEditedPostAttribute( 'title' ) || '';
 		}, [] );
-		var homeUrl = ( window.seoMaestroEditor && window.seoMaestroEditor.homeUrl ) || '';
+		var homeUrl = ( window.statuteSeoEditor && window.statuteSeoEditor.homeUrl ) || '';
 
-		var postTypes = ( window.seoMaestroEditor && window.seoMaestroEditor.postTypes ) || [ 'post', 'page' ];
+		var postTypes = ( window.statuteSeoEditor && window.statuteSeoEditor.postTypes ) || [ 'post', 'page' ];
 		if ( ! postType ) {
-			return el( PanelBody, { title: __( 'SEO Maestro', 'seo-maestro' ) }, el( 'p', null, __( 'No document loaded.', 'seo-maestro' ) ) );
+			return el( PanelBody, { title: __( 'Statute SEO', 'statute-seo' ) }, el( 'p', null, __( 'No document loaded.', 'statute-seo' ) ) );
 		}
 		if ( postTypes.length > 0 && postTypes.indexOf( postType ) === -1 ) {
-			return el( PanelBody, { title: __( 'SEO Maestro', 'seo-maestro' ) }, el( 'p', null, __( 'SEO is not enabled for this post type.', 'seo-maestro' ) ) );
+			return el( PanelBody, { title: __( 'Statute SEO', 'statute-seo' ) }, el( 'p', null, __( 'SEO is not enabled for this post type.', 'statute-seo' ) ) );
 		}
 
 		var metaTuple = useEntityProp( 'postType', postType, 'meta' );
@@ -744,11 +744,11 @@
 			} );
 		}, [ postId, postType ] );
 
-		var title = meta._seo_maestro_title || '';
-		var metaDescription = meta._seo_maestro_meta_description || '';
-		var focusKeywords = meta._seo_maestro_focus_keywords;
+		var title = meta._statute_seo_title || '';
+		var metaDescription = meta._statute_seo_meta_description || '';
+		var focusKeywords = meta._statute_seo_focus_keywords;
 		var focusKeywordsStr = Array.isArray( focusKeywords ) ? focusKeywords.join( ', ' ) : ( focusKeywords || '' );
-		var pillarContent = meta._seo_maestro_pillar_content === true || meta._seo_maestro_pillar_content === '1';
+		var pillarContent = meta._statute_seo_pillar_content === true || meta._statute_seo_pillar_content === '1';
 
 		var displayTitle = title || postTitle;
 		var snippetUrl = homeUrl && postSlug ? homeUrl.replace( /\/?$/, '/' ) + postSlug + '/' : '';
@@ -849,16 +849,16 @@
 			} ).then( function ( res ) {
 				if ( res.optimized ) {
 					if ( field === 'title' ) {
-						updateMeta( '_seo_maestro_title', res.optimized );
+						updateMeta( '_statute_seo_title', res.optimized );
 					} else if ( field === 'meta_description' ) {
-						updateMeta( '_seo_maestro_meta_description', res.optimized );
+						updateMeta( '_statute_seo_meta_description', res.optimized );
 					}
 				}
 				setLoading( false );
 				setSuccessField( field );
 				setTimeout( function () { setSuccessField( '' ); }, 1200 );
 			} ).catch( function ( err ) {
-				setOptimizeNotice( { status: 'error', message: ( err && err.message ) || __( 'Optimization failed.', 'seo-maestro' ) } );
+				setOptimizeNotice( { status: 'error', message: ( err && err.message ) || __( 'Optimization failed.', 'statute-seo' ) } );
 				setLoading( false );
 			} );
 		}
@@ -873,16 +873,16 @@
 			} ).then( function ( res ) {
 				if ( res.after ) {
 					var newMeta = {};
-					if ( res.after.title ) newMeta._seo_maestro_title = res.after.title;
-					if ( res.after.meta_description ) newMeta._seo_maestro_meta_description = res.after.meta_description;
-					if ( res.after.focus_keywords ) newMeta._seo_maestro_focus_keywords = res.after.focus_keywords;
+					if ( res.after.title ) newMeta._statute_seo_title = res.after.title;
+					if ( res.after.meta_description ) newMeta._statute_seo_meta_description = res.after.meta_description;
+					if ( res.after.focus_keywords ) newMeta._statute_seo_focus_keywords = res.after.focus_keywords;
 					setMeta( Object.assign( {}, meta, newMeta ) );
 				}
 				setOptimizingContent( false );
-				setOptimizeNotice( { status: 'success', message: __( 'Content optimized successfully.', 'seo-maestro' ) } );
+				setOptimizeNotice( { status: 'success', message: __( 'Content optimized successfully.', 'statute-seo' ) } );
 				fetchScore();
 			} ).catch( function ( err ) {
-				setOptimizeNotice( { status: 'error', message: ( err && err.message ) || __( 'Optimization failed.', 'seo-maestro' ) } );
+				setOptimizeNotice( { status: 'error', message: ( err && err.message ) || __( 'Optimization failed.', 'statute-seo' ) } );
 				setOptimizingContent( false );
 			} );
 		}
@@ -894,59 +894,59 @@
 		var contentReadability = criteria.content_readability || [];
 
 		function renderGeneralTab() {
-			return el( 'div', { className: 'seo-maestro-general-tab' }, [
+			return el( 'div', { className: 'statute-seo-general-tab' }, [
 				el( SerpSnippetPreview, {
 					displayTitle: displayTitle,
 					metaDescription: metaDescription,
 					snippetUrl: snippetUrl,
 				} ),
-				el( 'div', { className: 'seo-maestro-snippet-edit-wrap' }, [
+				el( 'div', { className: 'statute-seo-snippet-edit-wrap' }, [
 					el( Button, {
 						type: 'button',
 						variant: 'primary',
-						className: 'seo-maestro-edit-snippet',
+						className: 'statute-seo-edit-snippet',
 						onClick: function () {
 							setSnippetEditOpen( ! isSnippetEditOpen );
 							if ( ! isSnippetEditOpen ) {
 								setTimeout( function () {
-									var elToFocus = document.querySelector( '.seo-maestro-sidebar-panel .seo-maestro-snippet-edit-fields' );
+									var elToFocus = document.querySelector( '.statute-seo-sidebar-panel .statute-seo-snippet-edit-fields' );
 									if ( elToFocus ) elToFocus.scrollIntoView( { behavior: 'smooth', block: 'start' } );
 								}, 50 );
 							}
 						},
-					}, isSnippetEditOpen ? __( 'Close snippet', 'seo-maestro' ) : __( 'Edit Snippet', 'seo-maestro' ) ),
-					isSnippetEditOpen ? el( 'div', { className: 'seo-maestro-snippet-edit-fields' }, [
-						el( 'div', { className: 'seo-maestro-field-with-optimize', style: { display: 'flex', alignItems: 'flex-start', gap: '4px' } }, [
-							el( 'div', { style: { flex: 1 }, className: ( optimizingTitle ? 'seo-maestro-field-optimizing' : '' ) + ( successField === 'title' ? ' seo-maestro-field-success seo-maestro-field-flash' : '' ) },
+					}, isSnippetEditOpen ? __( 'Close snippet', 'statute-seo' ) : __( 'Edit Snippet', 'statute-seo' ) ),
+					isSnippetEditOpen ? el( 'div', { className: 'statute-seo-snippet-edit-fields' }, [
+						el( 'div', { className: 'statute-seo-field-with-optimize', style: { display: 'flex', alignItems: 'flex-start', gap: '4px' } }, [
+							el( 'div', { style: { flex: 1 }, className: ( optimizingTitle ? 'statute-seo-field-optimizing' : '' ) + ( successField === 'title' ? ' statute-seo-field-success statute-seo-field-flash' : '' ) },
 								el( TextControl, {
-									label: __( 'SEO Title', 'seo-maestro' ),
+									label: __( 'SEO Title', 'statute-seo' ),
 									value: title,
-									onChange: function ( v ) { updateMeta( '_seo_maestro_title', v ); },
+									onChange: function ( v ) { updateMeta( '_statute_seo_title', v ); },
 								} )
 							),
 							el( 'div', { style: { paddingTop: '24px' } },
 								el( OptimizeButton, {
 									iconOnly: true,
-									label: __( 'Optimize Title', 'seo-maestro' ),
+									label: __( 'Optimize Title', 'statute-seo' ),
 									loading: optimizingTitle,
 									onClick: function () { optimizeField( 'title', setOptimizingTitle ); },
 								} )
 							),
 						] ),
 						el( CharacterCount, { value: title, min: 30, max: 60 } ),
-						el( 'div', { className: 'seo-maestro-field-with-optimize', style: { display: 'flex', alignItems: 'flex-start', gap: '4px' } }, [
-							el( 'div', { style: { flex: 1 }, className: ( optimizingDesc ? 'seo-maestro-field-optimizing' : '' ) + ( successField === 'meta_description' ? ' seo-maestro-field-success seo-maestro-field-flash' : '' ) },
+						el( 'div', { className: 'statute-seo-field-with-optimize', style: { display: 'flex', alignItems: 'flex-start', gap: '4px' } }, [
+							el( 'div', { style: { flex: 1 }, className: ( optimizingDesc ? 'statute-seo-field-optimizing' : '' ) + ( successField === 'meta_description' ? ' statute-seo-field-success statute-seo-field-flash' : '' ) },
 								el( TextareaControl, {
-									label: __( 'Meta Description', 'seo-maestro' ),
+									label: __( 'Meta Description', 'statute-seo' ),
 									value: metaDescription,
-									onChange: function ( v ) { updateMeta( '_seo_maestro_meta_description', v ); },
+									onChange: function ( v ) { updateMeta( '_statute_seo_meta_description', v ); },
 									rows: 3,
 								} )
 							),
 							el( 'div', { style: { paddingTop: '24px' } },
 								el( OptimizeButton, {
 									iconOnly: true,
-									label: __( 'Optimize Meta Description', 'seo-maestro' ),
+									label: __( 'Optimize Meta Description', 'statute-seo' ),
 									loading: optimizingDesc,
 									onClick: function () { optimizeField( 'meta_description', setOptimizingDesc ); },
 								} )
@@ -955,25 +955,25 @@
 						el( CharacterCount, { value: metaDescription, min: 120, max: 160, warnMax: 180 } ),
 					] ) : null,
 				] ),
-				el( 'div', { className: 'seo-maestro-focus-keyword-block' }, [
-					el( 'div', { className: 'seo-maestro-focus-label' },
-						el( 'span', null, __( 'Focus Keyword', 'seo-maestro' ) ),
-						el( 'span', { className: 'dashicons dashicons-editor-help', className: 'seo-maestro-criterion-icon--info', style: { marginLeft: '4px', fontSize: '16px', cursor: 'help' }, title: __( 'Comma-separated, max 5', 'seo-maestro' ) } )
+				el( 'div', { className: 'statute-seo-focus-keyword-block' }, [
+					el( 'div', { className: 'statute-seo-focus-label' },
+						el( 'span', null, __( 'Focus Keyword', 'statute-seo' ) ),
+						el( 'span', { className: 'dashicons dashicons-editor-help', className: 'statute-seo-criterion-icon--info', style: { marginLeft: '4px', fontSize: '16px', cursor: 'help' }, title: __( 'Comma-separated, max 5', 'statute-seo' ) } )
 					),
 					el( TextControl, {
 						value: focusKeywordsStr,
 						onChange: function ( v ) {
 							var arr = v ? v.split( ',' ).map( function ( s ) { return s.trim(); } ).filter( Boolean ).slice( 0, 5 ) : [];
-							updateMeta( '_seo_maestro_focus_keywords', arr );
+							updateMeta( '_statute_seo_focus_keywords', arr );
 						},
-						placeholder: __( 'Example: Rank Math SEO', 'seo-maestro' ),
-						className: 'seo-maestro-focus-input',
+						placeholder: __( 'Example: Rank Math SEO', 'statute-seo' ),
+						className: 'statute-seo-focus-input',
 					} ),
-					el( 'div', { className: 'seo-maestro-pillar-wrap' },
+					el( 'div', { className: 'statute-seo-pillar-wrap' },
 						el( CheckboxControl, {
-							label: __( 'This post is Pillar Content', 'seo-maestro' ),
+							label: __( 'This post is Pillar Content', 'statute-seo' ),
 							checked: pillarContent,
-							onChange: function ( v ) { updateMeta( '_seo_maestro_pillar_content', v ); },
+							onChange: function ( v ) { updateMeta( '_statute_seo_pillar_content', v ); },
 						} )
 					),
 				] ),
@@ -982,43 +982,43 @@
 					status: optimizeNotice.status,
 					isDismissible: true,
 					onRemove: function () { setOptimizeNotice( null ); },
-					className: 'seo-maestro-optimize-notice',
+					className: 'statute-seo-optimize-notice',
 				}, optimizeNotice.message ) : null
 			),
 				el(
 					PanelBody,
-					{ title: __( 'SEO Score', 'seo-maestro' ), initialOpen: true },
+					{ title: __( 'SEO Score', 'statute-seo' ), initialOpen: true },
 					[
 						scoreData.loading
-							? el( 'div', { className: 'seo-maestro-score-loading' }, el( Spinner ) )
-							: el( 'div', { className: 'seo-maestro-score-row' },
+							? el( 'div', { className: 'statute-seo-score-loading' }, el( Spinner ) )
+							: el( 'div', { className: 'statute-seo-score-row' },
 								( function () {
 									var s = scoreData.score || 0;
 									var circumference = 2 * Math.PI * 22;
 									var filled = ( s / 100 ) * circumference;
 									var scoreClass = getScoreClass( s );
-									return el( 'div', { className: 'seo-maestro-score-circle', 'aria-label': __( 'SEO score:', 'seo-maestro' ) + ' ' + s + ' ' + __( 'out of 100', 'seo-maestro' ) },
+									return el( 'div', { className: 'statute-seo-score-circle', 'aria-label': __( 'SEO score:', 'statute-seo' ) + ' ' + s + ' ' + __( 'out of 100', 'statute-seo' ) },
 										el( 'svg', { viewBox: '0 0 56 56' },
-											el( 'circle', { className: 'seo-maestro-score-circle-bg', cx: '28', cy: '28', r: '22' } ),
-											el( 'circle', { className: 'seo-maestro-score-circle-fill ' + scoreClass, cx: '28', cy: '28', r: '22', style: { strokeDasharray: filled + ' ' + circumference } } )
+											el( 'circle', { className: 'statute-seo-score-circle-bg', cx: '28', cy: '28', r: '22' } ),
+											el( 'circle', { className: 'statute-seo-score-circle-fill ' + scoreClass, cx: '28', cy: '28', r: '22', style: { strokeDasharray: filled + ' ' + circumference } } )
 										),
-										el( 'span', { className: 'seo-maestro-score-circle-text ' + scoreClass }, s )
+										el( 'span', { className: 'statute-seo-score-circle-text ' + scoreClass }, s )
 									);
 								} )(),
-								el( 'div', { className: 'seo-maestro-score-actions' },
+								el( 'div', { className: 'statute-seo-score-actions' },
 									el( Button, {
 										type: 'button',
 										variant: 'secondary',
 										isSmall: true,
 										onClick: runAudit,
 										disabled: scoreData.loading,
-									}, __( 'Run audit', 'seo-maestro' ) ),
-									scoreData.lastUpdated ? el( 'span', { className: 'seo-maestro-last-audit' }, ' ' + scoreData.lastUpdated ) : null
+									}, __( 'Run audit', 'statute-seo' ) ),
+									scoreData.lastUpdated ? el( 'span', { className: 'statute-seo-last-audit' }, ' ' + scoreData.lastUpdated ) : null
 								)
 							),
-						el( 'div', { className: 'seo-maestro-optimize-content-wrap', style: { marginTop: '12px' } },
+						el( 'div', { className: 'statute-seo-optimize-content-wrap', style: { marginTop: '12px' } },
 							el( OptimizeButton, {
-								label: __( 'Optimize Content', 'seo-maestro' ),
+								label: __( 'Optimize Content', 'statute-seo' ),
 								loading: optimizingContent,
 								onClick: optimizeContent,
 								disabled: optimizingContent,
@@ -1027,22 +1027,22 @@
 					]
 				),
 				el( CollapsibleAuditSection, {
-					title: __( 'Basic SEO', 'seo-maestro' ),
+					title: __( 'Basic SEO', 'statute-seo' ),
 					errorCount: getSectionErrorCount( getCriteriaWithDefaults( 'basic_seo', basicSeo ) ),
 					defaultOpen: true,
 				}, renderCriteriaList( getCriteriaWithDefaults( 'basic_seo', basicSeo ) ) ),
 				el( CollapsibleAuditSection, {
-					title: __( 'Additional', 'seo-maestro' ),
+					title: __( 'Additional', 'statute-seo' ),
 					errorCount: getSectionErrorCount( getCriteriaWithDefaults( 'additional', additional ) ),
 					defaultOpen: false,
 				}, renderCriteriaList( getCriteriaWithDefaults( 'additional', additional ) ) ),
 				el( CollapsibleAuditSection, {
-					title: __( 'Title Readability', 'seo-maestro' ),
+					title: __( 'Title Readability', 'statute-seo' ),
 					errorCount: getSectionErrorCount( getCriteriaWithDefaults( 'title_readability', titleReadability ) ),
 					defaultOpen: false,
 				}, renderCriteriaList( getCriteriaWithDefaults( 'title_readability', titleReadability ) ) ),
 				el( CollapsibleAuditSection, {
-					title: __( 'Content Readability', 'seo-maestro' ),
+					title: __( 'Content Readability', 'statute-seo' ),
 					errorCount: getSectionErrorCount( getCriteriaWithDefaults( 'content_readability', contentReadability ) ),
 					defaultOpen: false,
 				}, renderCriteriaList( getCriteriaWithDefaults( 'content_readability', contentReadability ) ) ),
@@ -1051,9 +1051,9 @@
 
 		return el(
 			'div',
-			{ className: 'seo-maestro-sidebar-panel' },
+			{ className: 'statute-seo-sidebar-panel' },
 			el( TabPanel, {
-				className: 'seo-maestro-tab-panel',
+				className: 'statute-seo-tab-panel',
 				tabs: SIDEBAR_TABS,
 			}, function ( tab ) {
 				if ( tab.name === 'general' ) {
@@ -1089,20 +1089,20 @@
 		);
 	}
 
-	function SeoMaestroPlugin() {
+	function StatuteSeoPlugin() {
 		return [
 			el( HeaderScoreBadge ),
 			el(
 				PluginSidebar,
 				{
-					name: 'seo-maestro-panel',
-					title: __( 'SEO Maestro', 'seo-maestro' ),
+					name: 'statute-seo-panel',
+					title: __( 'Statute SEO', 'statute-seo' ),
 					icon: 'chart-line',
 				},
-				el( SeoMaestroSidebarContent )
+				el( StatuteSeoSidebarContent )
 			),
 		];
 	}
 
-	registerPlugin( 'seo-maestro-panel', { render: SeoMaestroPlugin } );
+	registerPlugin( 'statute-seo-panel', { render: StatuteSeoPlugin } );
 } )();

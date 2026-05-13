@@ -1,8 +1,8 @@
 <?php
-namespace SeoMaestro\RoleManager;
+namespace StatuteSeo\RoleManager;
 
 /**
- * Registers SEO Maestro capabilities and assigns default caps to roles on install.
+ * Registers Statute SEO capabilities and assigns default caps to roles on install.
  */
 class CapabilityManager {
 
@@ -34,16 +34,16 @@ class CapabilityManager {
     }
 
     /**
-     * Register all SEO Maestro capability slugs and labels.
+     * Register all Statute SEO capability slugs and labels.
      */
     protected function register_capabilities(): void {
         $this->capabilities = array(
-            'seo_maestro_dashboard'    => __( 'Dashboard', 'seo-maestro' ),
-            'seo_maestro_optimizer'    => __( 'Content Optimizer', 'seo-maestro' ),
-            'seo_maestro_site_auditor' => __( 'Site Auditor', 'seo-maestro' ),
-            'seo_maestro_status_tools' => __( 'Status & Tools', 'seo-maestro' ),
-            'seo_maestro_role_manager' => __( 'Role Manager', 'seo-maestro' ),
-            'seo_maestro_settings'     => __( 'Settings', 'seo-maestro' ),
+            'statute_seo_dashboard'    => __( 'Dashboard', 'statute-seo' ),
+            'statute_seo_optimizer'    => __( 'Content Optimizer', 'statute-seo' ),
+            'statute_seo_site_auditor' => __( 'Site Auditor', 'statute-seo' ),
+            'statute_seo_status_tools' => __( 'Status & Tools', 'statute-seo' ),
+            'statute_seo_role_manager' => __( 'Role Manager', 'statute-seo' ),
+            'statute_seo_settings'     => __( 'Settings', 'statute-seo' ),
         );
     }
 
@@ -91,23 +91,23 @@ class CapabilityManager {
         }
         if ( 'editor' === $role_slug ) {
             return array(
-                'seo_maestro_dashboard',
-                'seo_maestro_optimizer',
-                'seo_maestro_site_auditor',
-                'seo_maestro_status_tools',
+                'statute_seo_dashboard',
+                'statute_seo_optimizer',
+                'statute_seo_site_auditor',
+                'statute_seo_status_tools',
             );
         }
         if ( 'author' === $role_slug ) {
             return array(
-                'seo_maestro_dashboard',
-                'seo_maestro_optimizer',
+                'statute_seo_dashboard',
+                'statute_seo_optimizer',
             );
         }
         return array();
     }
 
     /**
-     * Remove all SEO Maestro capabilities from all roles (uninstall).
+     * Remove all Statute SEO capabilities from all roles (uninstall).
      */
     public function remove_capabilities(): void {
         $caps     = $this->get_capabilities( true );

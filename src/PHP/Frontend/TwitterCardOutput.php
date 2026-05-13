@@ -1,8 +1,8 @@
 <?php
-namespace SeoMaestro\Frontend;
+namespace StatuteSeo\Frontend;
 
-use SeoMaestro\Settings;
-use SeoMaestro\Frontend\WebStories;
+use StatuteSeo\Settings;
+use StatuteSeo\Frontend\WebStories;
 use WP_Term;
 use WP_User;
 
@@ -17,7 +17,7 @@ class TwitterCardOutput {
      * @return void
      */
     public function register_hooks() {
-        add_action( 'seo_maestro_head', array( $this, 'output_twitter_tags' ), 30 );
+        add_action( 'statute_seo_head', array( $this, 'output_twitter_tags' ), 30 );
     }
 
     /**
@@ -32,7 +32,7 @@ class TwitterCardOutput {
             return;
         }
 
-        echo "\n<!-- SEO Maestro: Twitter Card -->\n";
+        echo "\n<!-- Statute SEO: Twitter Card -->\n";
         foreach ( $tags as $name => $content ) {
             if ( '' === $content || null === $content ) {
                 continue;
@@ -67,9 +67,9 @@ class TwitterCardOutput {
         // BuddyPress.
         if ( function_exists( 'is_buddypress' ) && is_buddypress() ) {
             if ( ( bp_is_user() || bp_displayed_user_id() ) && bp_displayed_user_id() ) {
-                $user_name = bp_get_displayed_user_fullname();
+                $user_name                   = bp_get_displayed_user_fullname();
                 $tags['twitter:title']       = $user_name;
-                $tags['twitter:description'] = sprintf( __( 'View %s profile on %s.', 'seo-maestro' ), $user_name, get_bloginfo( 'name' ) );
+                $tags['twitter:description'] = sprintf( __( 'View %1$s profile on %2$s.', 'statute-seo' ), $user_name, get_bloginfo( 'name' ) );
                 return $tags;
             } elseif ( ( bp_is_group() || bp_is_group_home() || groups_get_current_group() ) && ! bp_is_groups_directory() ) {
                 $group = groups_get_current_group();
@@ -95,7 +95,7 @@ class TwitterCardOutput {
             $tags['twitter:description'] = is_string( $description ) ? $description : '';
         } elseif ( is_singular() ) {
             $post_id      = get_queried_object_id();
-            $use_facebook = get_post_meta( $post_id, '_seo_maestro_twitter_use_facebook', true );
+            $use_facebook = get_post_meta( $post_id, '_statute_seo_twitter_use_facebook', true );
 
             if ( $use_facebook && 'off' !== $use_facebook ) {
                 // Mirror Facebook values.
@@ -114,9 +114,9 @@ class TwitterCardOutput {
                 $tags['twitter:title']       = $this->get_term_twitter_title( $term );
                 $tags['twitter:description'] = $this->get_term_twitter_description( $term );
 
-                $image = get_term_meta( $term->term_id, '_seo_maestro_twitter_image', true );
+                $image = get_term_meta( $term->term_id, '_statute_seo_twitter_image', true );
                 if ( empty( $image ) ) {
-                    $image = get_term_meta( $term->term_id, '_seo_maestro_facebook_image', true );
+                    $image = get_term_meta( $term->term_id, '_statute_seo_facebook_image', true );
                 }
                 $tags['twitter:image'] = is_string( $image ) ? $image : '';
             }
@@ -124,7 +124,7 @@ class TwitterCardOutput {
             $author = get_queried_object();
             if ( $author instanceof WP_User ) {
                 $tags['twitter:title'] = $author->display_name;
-                $desc                  = get_user_meta( $author->ID, '_seo_maestro_meta_description', true );
+                $desc                  = get_user_meta( $author->ID, '_statute_seo_meta_description', true );
                 if ( empty( $desc ) ) {
                     $desc = $author->description;
                 }
@@ -142,7 +142,7 @@ class TwitterCardOutput {
      * @return string
      */
     private function get_twitter_title( $post_id ) {
-        $twitter_title = get_post_meta( $post_id, '_seo_maestro_twitter_title', true );
+        $twitter_title = get_post_meta( $post_id, '_statute_seo_twitter_title', true );
         if ( is_string( $twitter_title ) && '' !== $twitter_title ) {
             return $twitter_title;
         }
@@ -157,7 +157,7 @@ class TwitterCardOutput {
      * @return string
      */
     private function get_twitter_description( $post_id ) {
-        $twitter_desc = get_post_meta( $post_id, '_seo_maestro_twitter_description', true );
+        $twitter_desc = get_post_meta( $post_id, '_statute_seo_twitter_description', true );
         if ( is_string( $twitter_desc ) && '' !== $twitter_desc ) {
             return $twitter_desc;
         }
@@ -172,7 +172,7 @@ class TwitterCardOutput {
      * @return string
      */
     private function get_twitter_image( $post_id ) {
-        $twitter_image = get_post_meta( $post_id, '_seo_maestro_twitter_image', true );
+        $twitter_image = get_post_meta( $post_id, '_statute_seo_twitter_image', true );
         if ( is_string( $twitter_image ) && '' !== $twitter_image ) {
             return $twitter_image;
         }
@@ -187,12 +187,12 @@ class TwitterCardOutput {
      * @return string
      */
     private function get_facebook_title( $post_id ) {
-        $fb_title = get_post_meta( $post_id, '_seo_maestro_facebook_title', true );
+        $fb_title = get_post_meta( $post_id, '_statute_seo_facebook_title', true );
         if ( is_string( $fb_title ) && '' !== $fb_title ) {
             return $fb_title;
         }
 
-        $seo_title = get_post_meta( $post_id, '_seo_maestro_title', true );
+        $seo_title = get_post_meta( $post_id, '_statute_seo_title', true );
         if ( is_string( $seo_title ) && '' !== $seo_title ) {
             return $seo_title;
         }
@@ -207,12 +207,12 @@ class TwitterCardOutput {
      * @return string
      */
     private function get_facebook_description( $post_id ) {
-        $fb_desc = get_post_meta( $post_id, '_seo_maestro_facebook_description', true );
+        $fb_desc = get_post_meta( $post_id, '_statute_seo_facebook_description', true );
         if ( is_string( $fb_desc ) && '' !== $fb_desc ) {
             return $fb_desc;
         }
 
-        $seo_desc = get_post_meta( $post_id, '_seo_maestro_meta_description', true );
+        $seo_desc = get_post_meta( $post_id, '_statute_seo_meta_description', true );
         if ( is_string( $seo_desc ) && '' !== $seo_desc ) {
             return $seo_desc;
         }
@@ -232,7 +232,7 @@ class TwitterCardOutput {
      * @return string
      */
     private function get_facebook_image( $post_id ) {
-        $fb_image = get_post_meta( $post_id, '_seo_maestro_facebook_image', true );
+        $fb_image = get_post_meta( $post_id, '_statute_seo_facebook_image', true );
         if ( is_string( $fb_image ) && '' !== $fb_image ) {
             return $fb_image;
         }
@@ -258,17 +258,17 @@ class TwitterCardOutput {
      * @return string
      */
     private function get_term_twitter_title( $term ) {
-        $twitter_title = get_term_meta( $term->term_id, '_seo_maestro_twitter_title', true );
+        $twitter_title = get_term_meta( $term->term_id, '_statute_seo_twitter_title', true );
         if ( is_string( $twitter_title ) && '' !== $twitter_title ) {
             return $twitter_title;
         }
 
-        $fb_title = get_term_meta( $term->term_id, '_seo_maestro_facebook_title', true );
+        $fb_title = get_term_meta( $term->term_id, '_statute_seo_facebook_title', true );
         if ( is_string( $fb_title ) && '' !== $fb_title ) {
             return $fb_title;
         }
 
-        $seo_title = get_term_meta( $term->term_id, '_seo_maestro_title', true );
+        $seo_title = get_term_meta( $term->term_id, '_statute_seo_title', true );
         if ( is_string( $seo_title ) && '' !== $seo_title ) {
             return $seo_title;
         }
@@ -283,17 +283,17 @@ class TwitterCardOutput {
      * @return string
      */
     private function get_term_twitter_description( $term ) {
-        $twitter_desc = get_term_meta( $term->term_id, '_seo_maestro_twitter_description', true );
+        $twitter_desc = get_term_meta( $term->term_id, '_statute_seo_twitter_description', true );
         if ( is_string( $twitter_desc ) && '' !== $twitter_desc ) {
             return $twitter_desc;
         }
 
-        $fb_desc = get_term_meta( $term->term_id, '_seo_maestro_facebook_description', true );
+        $fb_desc = get_term_meta( $term->term_id, '_statute_seo_facebook_description', true );
         if ( is_string( $fb_desc ) && '' !== $fb_desc ) {
             return $fb_desc;
         }
 
-        $seo_desc = get_term_meta( $term->term_id, '_seo_maestro_meta_description', true );
+        $seo_desc = get_term_meta( $term->term_id, '_statute_seo_meta_description', true );
         if ( is_string( $seo_desc ) && '' !== $seo_desc ) {
             return $seo_desc;
         }

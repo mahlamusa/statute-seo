@@ -5,7 +5,7 @@ import { __, sprintf, _n } from '@wordpress/i18n'
 const props = defineProps({
   title: { type: String, default: '' },
   description: { type: String, default: '' },
-  url: { type: String, default: () => (window.seoMaestroConfig?.homeUrl || '') },
+  url: { type: String, default: () => (window.statuteSeoConfig?.homeUrl || '') },
 })
 
 /**
@@ -17,7 +17,7 @@ const props = defineProps({
  */
 function interpolateVariables(text) {
   if (!text) return ''
-  const config = window.seoMaestroConfig || {}
+  const config = window.statuteSeoConfig || {}
   const homeUrl = config.homeUrl || ''
   let hostname = ''
   try {
@@ -133,13 +133,13 @@ function countColor(len, target, max) {
 const titleCountColor = computed(() => countColor(titleLen.value, 60, 70))
 const descCountColor = computed(() => countColor(descLen.value, 160, 200))
 
-const titlePlaceholder = computed(() => __( 'Page title will appear here', 'seo-maestro' ))
-const descPlaceholder = computed(() => __( 'Meta description will appear here…', 'seo-maestro' ))
+const titlePlaceholder = computed(() => __( 'Page title will appear here', 'statute-seo' ))
+const descPlaceholder = computed(() => __( 'Meta description will appear here…', 'statute-seo' ))
 
 const titleCounterLabel = computed(() =>
   sprintf(
     /* translators: %d: character count, e.g. "Title: 42/60" */
-    __( 'Title: %d/60', 'seo-maestro' ),
+    __( 'Title: %d/60', 'statute-seo' ),
     titleLen.value,
   )
 )
@@ -147,7 +147,7 @@ const titleCounterLabel = computed(() =>
 const descCounterLabel = computed(() =>
   sprintf(
     /* translators: %d: character count, e.g. "Description: 120/160" */
-    __( 'Description: %d/160', 'seo-maestro' ),
+    __( 'Description: %d/160', 'statute-seo' ),
     descLen.value,
   )
 )
@@ -155,7 +155,7 @@ const descCounterLabel = computed(() =>
 
 <template>
   <div class="card serp-preview-card">
-    <div class="eyebrow" style="margin-bottom: 12px;">{{ __( 'SERP preview', 'seo-maestro' ) }}</div>
+    <div class="eyebrow" style="margin-bottom: 12px;">{{ __( 'SERP preview', 'statute-seo' ) }}</div>
 
     <div class="serp-preview">
       <div class="serp-preview__url">{{ displayUrl }}</div>

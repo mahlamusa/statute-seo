@@ -1,5 +1,5 @@
 <?php
-namespace SeoMaestro\Services;
+namespace StatuteSeo\Services;
 
 /**
  * Detect and migrate data from other SEO plugins (Yoast, Rank Math, All in One SEO).
@@ -83,13 +83,13 @@ class MigrationService {
             }
         }
 
-        $history   = get_option( 'seo_maestro_migration_history', array() );
+        $history   = get_option( 'statute_seo_migration_history', array() );
         $history[] = array(
             'plugin_key' => $plugin_key,
             'date'       => current_time( 'mysql' ),
             'count'      => $migrated,
         );
-        update_option( 'seo_maestro_migration_history', array_slice( $history, -50 ) );
+        update_option( 'statute_seo_migration_history', array_slice( $history, -50 ) );
 
         return $migrated;
     }
@@ -107,19 +107,19 @@ class MigrationService {
         $desc  = isset( $mapping['description'] ) ? get_post_meta( $post_id, $mapping['description'], true ) : '';
         $kw    = isset( $mapping['keywords'] ) && $mapping['keywords'] ? get_post_meta( $post_id, $mapping['keywords'], true ) : '';
 
-        update_post_meta( $post_id, '_seo_maestro_migrated_from', $plugin_key );
-        update_post_meta( $post_id, '_seo_maestro_original_title', $title );
-        update_post_meta( $post_id, '_seo_maestro_original_description', $desc );
+        update_post_meta( $post_id, '_statute_seo_migrated_from', $plugin_key );
+        update_post_meta( $post_id, '_statute_seo_original_title', $title );
+        update_post_meta( $post_id, '_statute_seo_original_description', $desc );
 
         if ( $title ) {
-            update_post_meta( $post_id, '_seo_maestro_title', $title );
+            update_post_meta( $post_id, '_statute_seo_title', $title );
         }
         if ( $desc ) {
-            update_post_meta( $post_id, '_seo_maestro_meta_description', $desc );
+            update_post_meta( $post_id, '_statute_seo_meta_description', $desc );
         }
         if ( $kw ) {
             $arr = is_array( $kw ) ? $kw : array_map( 'trim', explode( ',', $kw ) );
-            update_post_meta( $post_id, '_seo_maestro_focus_keywords', array_slice( $arr, 0, 5 ) );
+            update_post_meta( $post_id, '_statute_seo_focus_keywords', array_slice( $arr, 0, 5 ) );
         }
 
         return true;

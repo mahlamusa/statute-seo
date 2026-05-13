@@ -1,13 +1,13 @@
 <?php
-namespace SeoMaestro\Tests\Utils;
+namespace StatuteSeo\Tests\Utils;
 
 use PHPUnit\Framework\TestCase;
 use Brain\Monkey;
 use Brain\Monkey\Functions;
-use SeoMaestro\Utils\Encryption;
+use StatuteSeo\Utils\Encryption;
 
 /**
- * @covers \SeoMaestro\Utils\Encryption
+ * @covers \StatuteSeo\Utils\Encryption
  */
 class EncryptionTest extends TestCase {
 

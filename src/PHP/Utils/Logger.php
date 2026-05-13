@@ -1,12 +1,12 @@
 <?php
-namespace SeoMaestro\Utils;
+namespace StatuteSeo\Utils;
 
 /**
  * Append-only log stored in options (action, status, data).
  */
 class Logger {
 
-    const OPTION_KEY  = 'seo_maestro_logs';
+    const OPTION_KEY  = 'statute_seo_logs';
     const MAX_ENTRIES = 500;
 
     /**

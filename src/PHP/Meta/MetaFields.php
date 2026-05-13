@@ -1,7 +1,7 @@
 <?php
-namespace SeoMaestro\Meta;
+namespace StatuteSeo\Meta;
 
-use SeoMaestro\Settings;
+use StatuteSeo\Settings;
 
 /**
  * Registration and sanitization for SEO post, term, and user meta keys.
@@ -37,182 +37,182 @@ class MetaFields {
         };
 
         $post_meta_keys = array(
-            '_seo_maestro_title'                => array(
+            '_statute_seo_title'                => array(
                 'type'     => 'string',
                 'sanitize' => $string_sanitize,
                 'auth'     => 'edit_post',
             ),
-            '_seo_maestro_meta_description'     => array(
+            '_statute_seo_meta_description'     => array(
                 'type'     => 'string',
                 'sanitize' => $textarea_sanitize,
                 'auth'     => 'edit_post',
             ),
-            '_seo_maestro_focus_keywords'       => array(
+            '_statute_seo_focus_keywords'       => array(
                 'type'     => 'array',
                 'sanitize' => array( __CLASS__, 'sanitize_keywords' ),
                 'auth'     => 'edit_post',
             ),
-            '_seo_maestro_h1_tag'               => array(
+            '_statute_seo_h1_tag'               => array(
                 'type'     => 'string',
                 'sanitize' => $string_sanitize,
                 'auth'     => 'edit_post',
             ),
-            '_seo_maestro_internal_links'       => array(
+            '_statute_seo_internal_links'       => array(
                 'type'     => 'integer',
                 'sanitize' => 'absint',
                 'auth'     => 'edit_post',
             ),
-            '_seo_maestro_external_links'       => array(
+            '_statute_seo_external_links'       => array(
                 'type'     => 'integer',
                 'sanitize' => 'absint',
                 'auth'     => 'edit_post',
             ),
-            '_seo_maestro_geo_target'           => array(
+            '_statute_seo_geo_target'           => array(
                 'type'     => 'string',
                 'sanitize' => $string_sanitize,
                 'auth'     => 'edit_post',
             ),
-            '_seo_maestro_pillar_content'       => array(
+            '_statute_seo_pillar_content'       => array(
                 'type'     => 'boolean',
                 'sanitize' => $bool_sanitize,
                 'auth'     => 'edit_post',
             ),
-            '_seo_maestro_score'                => array(
+            '_statute_seo_score'                => array(
                 'type'     => 'integer',
                 'sanitize' => 'absint',
                 'auth'     => 'edit_post',
             ),
-            '_seo_maestro_last_audit'           => array(
+            '_statute_seo_last_audit'           => array(
                 'type'     => 'string',
                 'sanitize' => $string_sanitize,
                 'auth'     => 'edit_post',
             ),
-            '_seo_maestro_audit_data'           => array(
+            '_statute_seo_audit_data'           => array(
                 'type'     => 'string',
                 'sanitize' => 'wp_kses_post',
                 'auth'     => 'edit_post',
             ),
-            '_seo_maestro_optimization_log'     => array(
+            '_statute_seo_optimization_log'     => array(
                 'type'     => 'string',
                 'sanitize' => 'wp_kses_post',
                 'auth'     => 'edit_post',
             ),
-            '_seo_maestro_last_optimization'    => array(
+            '_statute_seo_last_optimization'    => array(
                 'type'     => 'string',
                 'sanitize' => $string_sanitize,
                 'auth'     => 'edit_post',
             ),
-            '_seo_maestro_migrated_from'        => array(
+            '_statute_seo_migrated_from'        => array(
                 'type'     => 'string',
                 'sanitize' => $string_sanitize,
                 'auth'     => 'edit_post',
             ),
-            '_seo_maestro_original_title'       => array(
+            '_statute_seo_original_title'       => array(
                 'type'     => 'string',
                 'sanitize' => $string_sanitize,
                 'auth'     => 'edit_post',
             ),
-            '_seo_maestro_original_description' => array(
+            '_statute_seo_original_description' => array(
                 'type'     => 'string',
                 'sanitize' => $textarea_sanitize,
                 'auth'     => 'edit_post',
             ),
-            '_seo_maestro_canonical_url'        => array(
+            '_statute_seo_canonical_url'        => array(
                 'type'     => 'string',
                 'sanitize' => $url_sanitize,
                 'auth'     => 'edit_post',
             ),
-            '_seo_maestro_robots'               => array(
+            '_statute_seo_robots'               => array(
                 'type'     => 'array',
                 'sanitize' => $array_sanitize,
                 'auth'     => 'edit_post',
             ),
-            '_seo_maestro_advanced_robots'      => array(
+            '_statute_seo_advanced_robots'      => array(
                 'type'     => 'array',
                 'sanitize' => $array_sanitize,
                 'auth'     => 'edit_post',
             ),
-            '_seo_maestro_facebook_title'       => array(
+            '_statute_seo_facebook_title'       => array(
                 'type'     => 'string',
                 'sanitize' => $string_sanitize,
                 'auth'     => 'edit_post',
             ),
-            '_seo_maestro_facebook_description' => array(
+            '_statute_seo_facebook_description' => array(
                 'type'     => 'string',
                 'sanitize' => $textarea_sanitize,
                 'auth'     => 'edit_post',
             ),
-            '_seo_maestro_facebook_image'       => array(
+            '_statute_seo_facebook_image'       => array(
                 'type'     => 'string',
                 'sanitize' => $url_sanitize,
                 'auth'     => 'edit_post',
             ),
-            '_seo_maestro_facebook_image_id'    => array(
+            '_statute_seo_facebook_image_id'    => array(
                 'type'     => 'integer',
                 'sanitize' => 'absint',
                 'auth'     => 'edit_post',
             ),
-            '_seo_maestro_twitter_title'        => array(
+            '_statute_seo_twitter_title'        => array(
                 'type'     => 'string',
                 'sanitize' => $string_sanitize,
                 'auth'     => 'edit_post',
             ),
-            '_seo_maestro_twitter_description'  => array(
+            '_statute_seo_twitter_description'  => array(
                 'type'     => 'string',
                 'sanitize' => $textarea_sanitize,
                 'auth'     => 'edit_post',
             ),
-            '_seo_maestro_twitter_image'        => array(
+            '_statute_seo_twitter_image'        => array(
                 'type'     => 'string',
                 'sanitize' => $url_sanitize,
                 'auth'     => 'edit_post',
             ),
-            '_seo_maestro_twitter_image_id'     => array(
+            '_statute_seo_twitter_image_id'     => array(
                 'type'     => 'integer',
                 'sanitize' => 'absint',
                 'auth'     => 'edit_post',
             ),
-            '_seo_maestro_twitter_use_facebook' => array(
+            '_statute_seo_twitter_use_facebook' => array(
                 'type'     => 'string',
                 'sanitize' => $string_sanitize,
                 'auth'     => 'edit_post',
             ),
-            '_seo_maestro_breadcrumb_title'     => array(
+            '_statute_seo_breadcrumb_title'     => array(
                 'type'     => 'string',
                 'sanitize' => $string_sanitize,
                 'auth'     => 'edit_post',
             ),
-            '_seo_maestro_twitter_card_type'    => array(
+            '_statute_seo_twitter_card_type'    => array(
                 'type'     => 'string',
                 'sanitize' => $string_sanitize,
                 'auth'     => 'edit_post',
             ),
-            '_seo_maestro_exclude_sitemap'      => array(
+            '_statute_seo_exclude_sitemap'      => array(
                 'type'     => 'boolean',
                 'sanitize' => $bool_sanitize,
                 'auth'     => 'edit_post',
             ),
-            '_seo_maestro_lock_modified_date'   => array(
+            '_statute_seo_lock_modified_date'   => array(
                 'type'     => 'boolean',
                 'sanitize' => $bool_sanitize,
                 'auth'     => 'edit_post',
             ),
-            '_seo_maestro_robots_noindex'       => array(
+            '_statute_seo_robots_noindex'       => array(
                 'type'     => 'boolean',
                 'sanitize' => $bool_sanitize,
                 'auth'     => 'edit_post',
             ),
-            '_seo_maestro_robots_nofollow'      => array(
+            '_statute_seo_robots_nofollow'      => array(
                 'type'     => 'boolean',
                 'sanitize' => $bool_sanitize,
                 'auth'     => 'edit_post',
             ),
-            '_seo_maestro_schema_type'          => array(
+            '_statute_seo_schema_type'          => array(
                 'type'     => 'string',
                 'sanitize' => $string_sanitize,
                 'auth'     => 'edit_post',
             ),
-            '_seo_maestro_schema_data'          => array(
+            '_statute_seo_schema_data'          => array(
                 'type'     => 'string',
                 'sanitize' => function ( $value ) {
                     if ( ! is_string( $value ) ) {
@@ -223,17 +223,17 @@ class MetaFields {
                 },
                 'auth'     => 'edit_post',
             ),
-            '_seo_maestro_brand'                => array(
+            '_statute_seo_brand'                => array(
                 'type'     => 'string',
                 'sanitize' => $string_sanitize,
                 'auth'     => 'edit_post',
             ),
-            '_seo_maestro_gtin'                 => array(
+            '_statute_seo_gtin'                 => array(
                 'type'     => 'string',
                 'sanitize' => $string_sanitize,
                 'auth'     => 'edit_post',
             ),
-            '_seo_maestro_mpn'                  => array(
+            '_statute_seo_mpn'                  => array(
                 'type'     => 'string',
                 'sanitize' => $string_sanitize,
                 'auth'     => 'edit_post',
@@ -241,22 +241,22 @@ class MetaFields {
         );
 
         $editable_in_rest = array(
-            '_seo_maestro_title',
-            '_seo_maestro_meta_description',
-            '_seo_maestro_focus_keywords',
-            '_seo_maestro_h1_tag',
-            '_seo_maestro_geo_target',
-            '_seo_maestro_pillar_content',
-            '_seo_maestro_canonical_url',
-            '_seo_maestro_robots_noindex',
-            '_seo_maestro_robots_nofollow',
-            '_seo_maestro_schema_type',
-            '_seo_maestro_facebook_title',
-            '_seo_maestro_facebook_description',
-            '_seo_maestro_facebook_image',
-            '_seo_maestro_twitter_title',
-            '_seo_maestro_twitter_description',
-            '_seo_maestro_twitter_image',
+            '_statute_seo_title',
+            '_statute_seo_meta_description',
+            '_statute_seo_focus_keywords',
+            '_statute_seo_h1_tag',
+            '_statute_seo_geo_target',
+            '_statute_seo_pillar_content',
+            '_statute_seo_canonical_url',
+            '_statute_seo_robots_noindex',
+            '_statute_seo_robots_nofollow',
+            '_statute_seo_schema_type',
+            '_statute_seo_facebook_title',
+            '_statute_seo_facebook_description',
+            '_statute_seo_facebook_image',
+            '_statute_seo_twitter_title',
+            '_statute_seo_twitter_description',
+            '_statute_seo_twitter_image',
         );
 
         foreach ( $post_meta_keys as $key => $args ) {
@@ -303,59 +303,59 @@ class MetaFields {
      */
     private static function register_term_meta( $string_sanitize, $textarea_sanitize, $url_sanitize, $array_sanitize, $bool_sanitize ): void {
         $term_keys  = array(
-            '_seo_maestro_title'                => array(
+            '_statute_seo_title'                => array(
                 'type'     => 'string',
                 'sanitize' => $string_sanitize,
             ),
-            '_seo_maestro_meta_description'     => array(
+            '_statute_seo_meta_description'     => array(
                 'type'     => 'string',
                 'sanitize' => $textarea_sanitize,
             ),
-            '_seo_maestro_focus_keywords'       => array(
+            '_statute_seo_focus_keywords'       => array(
                 'type'     => 'array',
                 'sanitize' => array( __CLASS__, 'sanitize_keywords' ),
             ),
-            '_seo_maestro_canonical_url'        => array(
+            '_statute_seo_canonical_url'        => array(
                 'type'     => 'string',
                 'sanitize' => $url_sanitize,
             ),
-            '_seo_maestro_robots'               => array(
+            '_statute_seo_robots'               => array(
                 'type'     => 'array',
                 'sanitize' => $array_sanitize,
             ),
-            '_seo_maestro_advanced_robots'      => array(
+            '_statute_seo_advanced_robots'      => array(
                 'type'     => 'array',
                 'sanitize' => $array_sanitize,
             ),
-            '_seo_maestro_facebook_title'       => array(
+            '_statute_seo_facebook_title'       => array(
                 'type'     => 'string',
                 'sanitize' => $string_sanitize,
             ),
-            '_seo_maestro_facebook_description' => array(
+            '_statute_seo_facebook_description' => array(
                 'type'     => 'string',
                 'sanitize' => $textarea_sanitize,
             ),
-            '_seo_maestro_facebook_image'       => array(
+            '_statute_seo_facebook_image'       => array(
                 'type'     => 'string',
                 'sanitize' => $url_sanitize,
             ),
-            '_seo_maestro_twitter_title'        => array(
+            '_statute_seo_twitter_title'        => array(
                 'type'     => 'string',
                 'sanitize' => $string_sanitize,
             ),
-            '_seo_maestro_twitter_description'  => array(
+            '_statute_seo_twitter_description'  => array(
                 'type'     => 'string',
                 'sanitize' => $textarea_sanitize,
             ),
-            '_seo_maestro_twitter_image'        => array(
+            '_statute_seo_twitter_image'        => array(
                 'type'     => 'string',
                 'sanitize' => $url_sanitize,
             ),
-            '_seo_maestro_breadcrumb_title'     => array(
+            '_statute_seo_breadcrumb_title'     => array(
                 'type'     => 'string',
                 'sanitize' => $string_sanitize,
             ),
-            '_seo_maestro_exclude_sitemap'      => array(
+            '_statute_seo_exclude_sitemap'      => array(
                 'type'     => 'boolean',
                 'sanitize' => $bool_sanitize,
             ),
@@ -401,15 +401,15 @@ class MetaFields {
      */
     private static function register_user_meta( $string_sanitize, $textarea_sanitize, $array_sanitize ): void {
         $user_keys = array(
-            '_seo_maestro_title'            => array(
+            '_statute_seo_title'            => array(
                 'type'     => 'string',
                 'sanitize' => $string_sanitize,
             ),
-            '_seo_maestro_meta_description' => array(
+            '_statute_seo_meta_description' => array(
                 'type'     => 'string',
                 'sanitize' => $textarea_sanitize,
             ),
-            '_seo_maestro_robots'           => array(
+            '_statute_seo_robots'           => array(
                 'type'     => 'array',
                 'sanitize' => $array_sanitize,
             ),

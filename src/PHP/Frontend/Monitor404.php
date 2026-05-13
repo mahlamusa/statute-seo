@@ -1,8 +1,8 @@
 <?php
-namespace SeoMaestro\Frontend;
+namespace StatuteSeo\Frontend;
 
-use SeoMaestro\Database;
-use SeoMaestro\Settings;
+use StatuteSeo\Database;
+use StatuteSeo\Settings;
 
 /**
  * 404 Monitor module: captures, logs, and redirects 404 errors.
@@ -79,7 +79,7 @@ class Monitor404 {
             $status = 301;
         }
 
-        wp_redirect( $redirect['redirect_to'], $status, 'SEO Maestro 404 Redirect' );
+        wp_redirect( $redirect['redirect_to'], $status, 'Statute SEO 404 Redirect' );
         exit;
     }
 
@@ -212,7 +212,7 @@ class Monitor404 {
      * @return array|null Redirect data or null.
      */
     private function get_redirect_for_uri( string $uri ): ?array {
-        $redirects = get_transient( 'seo_maestro_404_redirects' );
+        $redirects = get_transient( 'statute_seo_404_redirects' );
 
         if ( false === $redirects ) {
             global $wpdb;
@@ -229,7 +229,7 @@ class Monitor404 {
                 $redirects[ $row['uri'] ] = $row;
             }
 
-            set_transient( 'seo_maestro_404_redirects', $redirects, HOUR_IN_SECONDS );
+            set_transient( 'statute_seo_404_redirects', $redirects, HOUR_IN_SECONDS );
         }
 
         return $redirects[ $uri ] ?? null;
@@ -239,6 +239,6 @@ class Monitor404 {
      * Clear the redirect cache. Called when redirect is added/modified/deleted.
      */
     public static function clear_redirect_cache(): void {
-        delete_transient( 'seo_maestro_404_redirects' );
+        delete_transient( 'statute_seo_404_redirects' );
     }
 }

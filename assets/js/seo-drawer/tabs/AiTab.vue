@@ -7,10 +7,10 @@
                 <Icon name="wand" :size="20" />
             </div>
             <div class="dcard__feature-body">
-                <div class="eyebrow">{{ __( 'Content AI', 'seo-maestro' ) }}</div>
-                <h2 class="dh2">{{ __( 'Write SEO copy from the post', 'seo-maestro' ) }}</h2>
+                <div class="eyebrow">{{ __( 'Content AI', 'statute-seo' ) }}</div>
+                <h2 class="dh2">{{ __( 'Write SEO copy from the post', 'statute-seo' ) }}</h2>
                 <p class="dim" style="margin-top: 6px; font-size: 13.5px; line-height: 1.5;">
-                    {{ __( "We'll read the post body and suggest a focus keyword, an SEO title, and a meta description that match the page intent.", 'seo-maestro' ) }}
+                    {{ __( "We'll read the post body and suggest a focus keyword, an SEO title, and a meta description that match the page intent.", 'statute-seo' ) }}
                 </p>
             </div>
             <div class="dcard__feature-cta">
@@ -21,7 +21,7 @@
                     @click="onGenerate"
                 >
                     <Icon :name="busy ? 'refresh' : 'bolt'" :size="12" />
-                    {{ busy ? __( 'Generating…', 'seo-maestro' ) : __( 'Generate SEO copy', 'seo-maestro' ) }}
+                    {{ busy ? __( 'Generating…', 'statute-seo' ) : __( 'Generate SEO copy', 'statute-seo' ) }}
                 </button>
                 <div v-if="errorMsg" class="dim" style="font-size: 11.5px; margin-top: 8px; color: var(--red);">
                     {{ errorMsg }}
@@ -34,14 +34,14 @@
             <div class="dcard__head">
                 <div>
                     <div class="eyebrow">{{ suggestionEyebrow }}</div>
-                    <h2 class="dh2">{{ __( 'Apply the suggestion?', 'seo-maestro' ) }}</h2>
+                    <h2 class="dh2">{{ __( 'Apply the suggestion?', 'statute-seo' ) }}</h2>
                 </div>
                 <DotPill tone="green">
                     <Icon name="check" :size="10" />
-                    {{ __( 'Ready', 'seo-maestro' ) }}
+                    {{ __( 'Ready', 'statute-seo' ) }}
                 </DotPill>
             </div>
-            <Field :label="__( 'Suggested title', 'seo-maestro' )">
+            <Field :label="__( 'Suggested title', 'statute-seo' )">
                 <input
                     class="input"
                     type="text"
@@ -49,7 +49,7 @@
                     @input="afterPreview.title = $event.target.value"
                 />
             </Field>
-            <Field :label="__( 'Suggested description', 'seo-maestro' )">
+            <Field :label="__( 'Suggested description', 'statute-seo' )">
                 <textarea
                     class="input"
                     rows="3"
@@ -57,18 +57,18 @@
                     @input="afterPreview.meta_description = $event.target.value"
                 />
             </Field>
-            <Field v-if="suggestedKeywords.length > 0" :label="__( 'Suggested keywords', 'seo-maestro' )">
+            <Field v-if="suggestedKeywords.length > 0" :label="__( 'Suggested keywords', 'statute-seo' )">
                 <div class="row" style="flex-wrap: wrap; gap: 6px;">
                     <Tag v-for="(kw, i) in suggestedKeywords" :key="i">{{ kw }}</Tag>
                 </div>
             </Field>
             <div class="row" style="justify-content: flex-end; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line);">
                 <button type="button" class="btn btn--sm" @click="discardSuggestion">
-                    {{ __( 'Discard', 'seo-maestro' ) }}
+                    {{ __( 'Discard', 'statute-seo' ) }}
                 </button>
                 <button type="button" class="btn btn--sm btn--accent" @click="applySuggestion">
                     <Icon name="check" :size="11" />
-                    {{ __( 'Apply to fields', 'seo-maestro' ) }}
+                    {{ __( 'Apply to fields', 'statute-seo' ) }}
                 </button>
             </div>
         </section>
@@ -77,8 +77,8 @@
         <section class="dcard">
             <div class="dcard__head">
                 <div>
-                    <div class="eyebrow">{{ __( 'Recent', 'seo-maestro' ) }}</div>
-                    <h2 class="dh2">{{ __( 'Activity', 'seo-maestro' ) }}</h2>
+                    <div class="eyebrow">{{ __( 'Recent', 'statute-seo' ) }}</div>
+                    <h2 class="dh2">{{ __( 'Activity', 'statute-seo' ) }}</h2>
                 </div>
             </div>
             <div class="ai-log">
@@ -117,7 +117,7 @@ const postId = computed(() => store.activeObject?.id || 0)
 const suggestionEyebrow = computed(() => {
     /* translators: time label shown in suggestion card eyebrow, e.g. "Suggestion · 2:30 PM" */
     const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    return `${__( 'Suggestion', 'seo-maestro' )} · ${time}`
+    return `${__( 'Suggestion', 'statute-seo' )} · ${time}`
 })
 
 const suggestedKeywords = computed(() => {
@@ -140,17 +140,17 @@ async function onGenerate() {
             hasPreview.value = true
         }
     } catch (err) {
-        errorMsg.value = err.message || __( 'Optimization failed.', 'seo-maestro' )
+        errorMsg.value = err.message || __( 'Optimization failed.', 'statute-seo' )
     } finally {
         busy.value = false
     }
 }
 
 function applySuggestion() {
-    if (afterPreview.title) store.update('_seo_maestro_title', afterPreview.title)
-    if (afterPreview.meta_description) store.update('_seo_maestro_meta_description', afterPreview.meta_description)
+    if (afterPreview.title) store.update('_statute_seo_title', afterPreview.title)
+    if (afterPreview.meta_description) store.update('_statute_seo_meta_description', afterPreview.meta_description)
     if (suggestedKeywords.value.length > 0) {
-        store.update('_seo_maestro_focus_keywords', suggestedKeywords.value.slice(0, 5))
+        store.update('_statute_seo_focus_keywords', suggestedKeywords.value.slice(0, 5))
     }
     discardSuggestion()
 }
@@ -164,9 +164,9 @@ function discardSuggestion() {
 
 // Placeholder activity log — shown when no live log is available.
 const activityLog = [
-    { when: __( '2m ago', 'seo-maestro' ),    what: __( 'Generated title + description', 'seo-maestro' ), tone: 'green' },
-    { when: __( '1h ago', 'seo-maestro' ),    what: __( 'Suggested 3 focus keywords', 'seo-maestro' ),    tone: 'green' },
-    { when: __( 'yesterday', 'seo-maestro' ), what: __( 'Optimised internal links', 'seo-maestro' ),       tone: 'neutral' },
+    { when: __( '2m ago', 'statute-seo' ),    what: __( 'Generated title + description', 'statute-seo' ), tone: 'green' },
+    { when: __( '1h ago', 'statute-seo' ),    what: __( 'Suggested 3 focus keywords', 'statute-seo' ),    tone: 'green' },
+    { when: __( 'yesterday', 'statute-seo' ), what: __( 'Optimised internal links', 'statute-seo' ),       tone: 'neutral' },
 ]
 </script>
 

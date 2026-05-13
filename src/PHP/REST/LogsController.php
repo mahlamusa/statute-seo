@@ -1,11 +1,11 @@
 <?php
-namespace SeoMaestro\REST;
+namespace StatuteSeo\REST;
 
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
 
-use SeoMaestro\Utils\Logger;
+use StatuteSeo\Utils\Logger;
 
 /**
  * REST endpoint for plugin operation logs.
@@ -19,7 +19,7 @@ class LogsController {
      */
     public function register_routes(): void {
         register_rest_route(
-            'seo-maestro/v1',
+            'statute-seo/v1',
             '/logs',
             array(
                 array(
@@ -96,6 +96,6 @@ class LogsController {
      * @return bool
      */
     public function check_permission( WP_REST_Request $_request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
-        return current_user_can( 'seo_maestro_status_tools' ) || current_user_can( 'manage_options' );
+        return current_user_can( 'statute_seo_status_tools' ) || current_user_can( 'manage_options' );
     }
 }

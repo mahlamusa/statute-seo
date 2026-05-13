@@ -3,78 +3,68 @@
 @import "ant-design-vue/dist/reset.css";
 
 /**
- * SEO Maestro Design System
+ * Statute SEO Design System
  * =========================
  * Source of truth for CSS tokens and shared component classes.
  *
  * Layers:
- *   1. Tokens               — handoff palette (Baton default).
- *   2. Theme variants       — Concerto (warm) + Score (dark) via [data-direction].
- *   3. Legacy --seo-* alias — bridges existing pages to the new tokens. Removed
- *                             in PR 7 once every page has been redesigned.
- *   4. Base resets          — scoped under .seo-maestro-app-container so they
+ *   1. Tokens               — Statute palette (ivory, navy, gold).
+ *   2. Base resets          — scoped under .statute-seo-app-container so they
  *                             never leak into wp-admin chrome.
- *   5. App shell classes    — handoff component primitives (.app, .rail, .card,
+ *   3. App shell classes    — handoff component primitives (.app, .rail, .card,
  *                             .btn, .pill, .toggle, .field, .ring, .bar,
  *                             .spark, .wave, .table, .tabs, .subnav, .module,
  *                             .issue, .topbar, .page, typography helpers,
  *                             grid utilities). All scoped under
- *                             .seo-maestro-app-container.
- *   6. Legacy utility set   — .seo-* utility classes retained for pages that
- *                             have not yet been redesigned (Dashboard, Settings,
- *                             StatusTools, Onboarding, RoleManager). Each PR
- *                             that rewrites a page should stop using these.
- *
- * Reference: specs/036-dashboard-redesign/design_handoff_seo_console/styles.css
+ *                             .statute-seo-app-container.
+ *   4. Legacy utility set   — .seo-* utility classes retained for pages that
+ *                             have not yet been redesigned.
  */
 
 
 /* ================================================================ */
-/*  1. TOKENS — Baton (cool minimal pro, default)                    */
+/*  1. TOKENS — Statute (ivory, navy, gold)                          */
 /* ================================================================ */
 
 :root {
-  /* --- Color ---------------------------------------------------- */
-  --bg: #f4f5f8;
-  --surface: #ffffff;
-  --surface-2: #eef0f5;
-  --ink: #0b1020;
-  --ink-2: #3b4253;
-  --ink-3: #7a8298;
-  --line: #e4e7ee;
-  --line-2: #d5d9e3;
-  --accent: #2d4ef5;
-  --accent-ink: #ffffff;
-  --accent-soft: #dde3ff;
-  --gold: #b97108;
-  --gold-soft: #fdecd0;
-  --green: #00875a;
-  --green-soft: #d2efe2;
-  --red: #de1135;
-  --red-soft: #fbdce1;
-  --blue: #0066cc;
-  --blue-soft: #d6e7fb;
+  /* --- Color ------------------------------------------------------------ */
+  --bg:          #f5f3ee;   /* ivory page background */
+  --surface:     #ffffff;   /* card background */
+  --surface-2:   #ecebe5;   /* inset surface */
+  --ink:         #002147;   /* Deep Navy — primary text + brand */
+  --ink-2:       #2c3e5c;   /* secondary text */
+  --ink-3:       #708090;   /* Slate Gray — tertiary text */
+  --line:        #d8d4c8;   /* borders */
+  --line-2:      #c4bfb1;   /* darker dividers */
+  --accent:      #002147;   /* primary CTAs (Deep Navy) */
+  --accent-ink:  #f5f3ee;   /* text ON accent */
+  --accent-soft: #d6dbe4;
+  --gold:        #D4AF37;   /* Gold Standard — secondary accent */
+  --gold-soft:   #f3e6b8;
+  --green:       #2d6a4f;
+  --green-soft:  #d4e3d6;
+  --red:         #8b1a1a;
+  --red-soft:    #f1d5cf;
+  --blue:        #1a3a6e;   /* tightened to fit the navy/gold palette */
+  --blue-soft:   #d6dbe4;
 
-  /* --- Shadow --------------------------------------------------- */
-  --shadow-sm: 0 1px 0 rgba(20, 17, 13, 0.04);
-  --shadow:    0 1px 2px rgba(20, 17, 13, 0.04),
-               0 12px 32px -16px rgba(20, 17, 13, 0.08);
-  --shadow-lg: 0 8px 24px -8px rgba(20, 17, 13, 0.12),
-               0 24px 56px -24px rgba(20, 17, 13, 0.16);
+  /* --- Shadow ----------------------------------------------------------- */
+  --shadow-sm: 0 1px 0 rgba(0, 33, 71, 0.04);
+  --shadow:    0 1px 2px rgba(0, 33, 71, 0.04),
+               0 12px 32px -16px rgba(0, 33, 71, 0.08);
+  --shadow-lg: 0 8px 24px -8px rgba(0, 33, 71, 0.12),
+               0 24px 56px -24px rgba(0, 33, 71, 0.16);
 
-  /* --- Radius --------------------------------------------------- */
-  --radius:      10px;
-  --radius-sm:   6px;
-  --radius-lg:   16px;
-  --radius-full: 9999px;
+  /* --- Radius ----------------------------------------------------------- */
+  --radius:      4px;
+  --radius-sm:   2px;
+  --radius-lg:   6px;
+  --radius-full: 9999px;     /* reserved for ScoreChip pill ONLY */
 
-  /* --- Typography stacks --------------------------------------- */
-  --serif: "Instrument Serif", Georgia, serif;
-  --sans:  "Inter Tight", "Inter", system-ui, -apple-system,
-           BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu,
-           Cantarell, "Helvetica Neue", sans-serif;
-  --mono:  ui-monospace, Consolas, Monaco, "Andale Mono",
-           "Ubuntu Mono", monospace;
+  /* --- Typography stacks ----------------------------------------------- */
+  --serif: "Playfair Display", "Cinzel", Georgia, "Times New Roman", serif;
+  --sans:  "Inter", -apple-system, BlinkMacSystemFont, "Segoe UI", Roboto, sans-serif;
+  --mono:  "JetBrains Mono", ui-monospace, Consolas, Menlo, monospace;
 
   /* --- Type scale ---------------------------------------------- */
   --t-display: clamp(38px, 4.4vw, 64px);
@@ -122,107 +112,47 @@
 
 
 /* ================================================================ */
-/*  2. THEME VARIANTS                                                */
+/*  2. BASE RESETS — scoped to plugin app container                  */
 /* ================================================================ */
 
-/* --- Concerto — warm editorial -------------------------------- */
-[data-direction="concerto"] {
-  --bg:          #f6f2ea;
-  --surface:     #fbf8f2;
-  --surface-2:   #f0eadc;
-  --ink:         #14110d;
-  --ink-2:       #4a4641;
-  --ink-3:       #8a8377;
-  --line:        #e3dccb;
-  --line-2:      #d2c9b3;
-  --accent:      #c8704a;
-  --accent-ink:  #faf7f0;
-  --accent-soft: #f4dccd;
-  --gold:        #b8893d;
-  --gold-soft:   #f3e4c0;
-  --green:       #4a7c59;
-  --green-soft:  #d8e7d4;
-  --red:         #a23b2b;
-  --red-soft:    #f1d5cf;
-  --blue:        #3a6b8a;
-  --blue-soft:   #d6e3ec;
-  --radius:      14px;
-  --radius-sm:   8px;
-  --radius-lg:   22px;
-}
-
-/* --- Score — high-contrast playful premium -------------------- */
-[data-direction="score"] {
-  --bg:          #0e0b16;
-  --surface:     #181428;
-  --surface-2:   #221c39;
-  --ink:         #f6f1ff;
-  --ink-2:       #c5bdd9;
-  --ink-3:       #847a9c;
-  --line:        #2a2440;
-  --line-2:      #3b3358;
-  --accent:      #f59e0b;
-  --accent-ink:  #14110d;
-  --accent-soft: rgba(245, 158, 11, 0.16);
-  --gold:        #fbbf24;
-  --gold-soft:   rgba(251, 191, 36, 0.16);
-  --green:       #34d399;
-  --green-soft:  rgba(52, 211, 153, 0.16);
-  --red:         #f87171;
-  --red-soft:    rgba(248, 113, 113, 0.16);
-  --blue:        #818cf8;
-  --blue-soft:   rgba(129, 140, 248, 0.16);
-  --radius:      16px;
-  --radius-sm:   10px;
-  --radius-lg:   24px;
-  --shadow:      0 1px 2px rgba(0, 0, 0, 0.3),
-                 0 12px 32px -16px rgba(0, 0, 0, 0.4);
-}
-
-
-
-/* ================================================================ */
-/*  4. BASE RESETS — scoped to plugin app container                  */
-/* ================================================================ */
-
-.seo-maestro-app-container,
-.seo-maestro-wrap {
+.statute-seo-app-container,
+.statute-seo-wrap {
   font-family: var(--sans);
   font-size: var(--t-body);
   line-height: var(--lh-normal);
   color: var(--ink);
 }
 
-.seo-maestro-app-container *,
-.seo-maestro-app-container *::before,
-.seo-maestro-app-container *::after,
-.seo-maestro-wrap *,
-.seo-maestro-wrap *::before,
-.seo-maestro-wrap *::after {
+.statute-seo-app-container *,
+.statute-seo-app-container *::before,
+.statute-seo-app-container *::after,
+.statute-seo-wrap *,
+.statute-seo-wrap *::before,
+.statute-seo-wrap *::after {
   box-sizing: border-box;
 }
 
-.seo-maestro-app-container button,
-.seo-maestro-app-container input,
-.seo-maestro-app-container select,
-.seo-maestro-app-container textarea {
+.statute-seo-app-container button,
+.statute-seo-app-container input,
+.statute-seo-app-container select,
+.statute-seo-app-container textarea {
   font: inherit;
   color: inherit;
 }
 
-.seo-maestro-app-container a { color: inherit; }
+.statute-seo-app-container a { color: inherit; }
 
 
 /* ================================================================ */
-/*  5. APP SHELL — handoff component classes                         */
+/*  3. APP SHELL — handoff component classes                         */
 /* ----------------------------------------------------------------- */
-/*  All selectors prefixed with .seo-maestro-app-container so the    */
+/*  All selectors prefixed with .statute-seo-app-container so the    */
 /*  generic class names (.app, .row, .card, .btn, .table, ...) do    */
 /*  not collide with wp-admin or other plugins.                      */
 /* ================================================================ */
 
 /* --- App shell layout ----------------------------------------- */
-.seo-maestro-app-container .app {
+.statute-seo-app-container .app {
   min-height: calc(100vh - 32px);
   display: grid;
   grid-template-columns: var(--sidebar-width) 1fr;
@@ -233,13 +163,13 @@
   margin-top: 8px;
 }
 
-.seo-maestro-app-container .main {
+.statute-seo-app-container .main {
   min-width: 0;
   display: flex;
   flex-direction: column;
 }
 
-.seo-maestro-app-container .page {
+.statute-seo-app-container .page {
   padding: var(--space-8) var(--space-8) var(--space-12);
   max-width: var(--content-max-width);
   width: 100%;
@@ -248,7 +178,7 @@
 }
 
 /* --- Rail (left navigation) ----------------------------------- */
-.seo-maestro-app-container .rail {
+.statute-seo-app-container .rail {
   background: var(--surface);
   border-right: 1px solid var(--line);
   padding: 22px 16px 16px;
@@ -261,7 +191,7 @@
   overflow-y: auto;
 }
 
-.seo-maestro-app-container .rail__brand {
+.statute-seo-app-container .rail__brand {
   display: flex;
   align-items: center;
   gap: 10px;
@@ -271,51 +201,53 @@
   text-decoration: none;
 }
 
-.seo-maestro-app-container .rail__logo {
-  width: 36px;
-  height: 36px;
-  border-radius: 8px;
-  background: var(--accent);
-  color: #fff;
+/* Brand mark tile: § on navy bg in gold, 38×38, 2px radius */
+.statute-seo-app-container .rail__logo {
+  width: 38px;
+  height: 38px;
+  border-radius: 2px;
+  background: var(--ink);
+  color: var(--gold);
   display: grid;
   place-items: center;
-  font-family: var(--sans);
+  font-family: var(--serif);
   font-weight: 700;
-  font-size: 18px;
+  font-size: 22px;
   position: relative;
   flex-shrink: 0;
+  line-height: 1;
 }
 
-.seo-maestro-app-container .rail__logo::after {
-  content: "";
-  position: absolute;
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  background: var(--ink);
-  bottom: -2px;
-  right: -2px;
-  border: 2px solid var(--surface);
-}
-
-.seo-maestro-app-container .rail__name {
-  font-family: var(--sans);
-  font-size: 17px;
+/* Wordmark: "Statute" in Playfair 19px/600 */
+.statute-seo-app-container .rail__name {
+  font-family: var(--serif);
+  font-size: 19px;
   font-weight: 600;
   letter-spacing: -0.01em;
   line-height: 1;
   color: var(--ink);
 }
 
-.seo-maestro-app-container .rail__tag {
-  font-size: 10.5px;
-  letter-spacing: 0.12em;
+/* Tagline: "THE STANDARD OF SEARCH" — 9.5px uppercase gold */
+.statute-seo-app-container .rail__tag {
+  font-size: 9.5px;
+  letter-spacing: 0.22em;
   text-transform: uppercase;
-  color: var(--ink-3);
+  color: var(--gold);
+  font-weight: 600;
   margin-top: 4px;
 }
 
-.seo-maestro-app-container .rail__section {
+/* 36px × 2px gold rule beneath brand block */
+.statute-seo-app-container .rail__brand-rule {
+  display: block;
+  width: 36px;
+  height: 2px;
+  background: var(--gold);
+  margin-top: 10px;
+}
+
+.statute-seo-app-container .rail__section {
   font-size: 10.5px;
   text-transform: uppercase;
   letter-spacing: 0.14em;
@@ -324,7 +256,7 @@
   font-weight: 600;
 }
 
-.seo-maestro-app-container .rail__footer {
+.statute-seo-app-container .rail__footer {
   margin-top: auto;
   padding-top: 12px;
   border-top: 1px solid var(--line);
@@ -335,11 +267,11 @@
   color: var(--ink-3);
 }
 
-.seo-maestro-app-container .rail__avatar {
+.statute-seo-app-container .rail__avatar {
   width: 30px;
   height: 30px;
   border-radius: 50%;
-  background: linear-gradient(135deg, var(--accent), var(--gold));
+  background: var(--accent);
   display: grid;
   place-items: center;
   color: var(--accent-ink);
@@ -348,7 +280,7 @@
 }
 
 /* Promo card in rail footer */
-.seo-maestro-app-container .rail__promo {
+.statute-seo-app-container .rail__promo {
   margin-top: 14px;
   padding: 14px;
   background: var(--surface-2);
@@ -362,18 +294,18 @@
   opacity: 0.65;
 }
 
-.seo-maestro-app-container .rail__promo[aria-disabled="true"] {
+.statute-seo-app-container .rail__promo[aria-disabled="true"] {
   cursor: not-allowed;
 }
 
-.seo-maestro-app-container .rail__promo-title {
+.statute-seo-app-container .rail__promo-title {
   font-weight: 600;
   color: var(--ink);
   font-size: 13px;
 }
 
 /* --- Navigation items ----------------------------------------- */
-.seo-maestro-app-container .navitem {
+.statute-seo-app-container .navitem {
   display: flex;
   align-items: center;
   gap: 11px;
@@ -393,22 +325,22 @@
               color var(--transition-fast);
 }
 
-.seo-maestro-app-container .navitem:hover {
+.statute-seo-app-container .navitem:hover {
   background: var(--surface-2);
   color: var(--ink);
 }
 
-.seo-maestro-app-container .navitem.is-active {
+.statute-seo-app-container .navitem.is-active {
   background: var(--accent);
-  color: #fff;
+  color: var(--accent-ink);
 }
 
-.seo-maestro-app-container .navitem.is-active .navitem__count {
-  background: var(--ink);
-  color: var(--surface);
+.statute-seo-app-container .navitem.is-active .navitem__count {
+  background: var(--gold);
+  color: var(--ink);
 }
 
-.seo-maestro-app-container .navitem__icon {
+.statute-seo-app-container .navitem__icon {
   width: 16px;
   height: 16px;
   display: grid;
@@ -417,7 +349,7 @@
   flex-shrink: 0;
 }
 
-.seo-maestro-app-container .navitem__count {
+.statute-seo-app-container .navitem__count {
   margin-left: auto;
   font-size: 10.5px;
   background: var(--surface-2);
@@ -429,7 +361,7 @@
 }
 
 /* --- Topbar --------------------------------------------------- */
-.seo-maestro-app-container .topbar {
+.statute-seo-app-container .topbar {
   display: flex;
   align-items: center;
   gap: 14px;
@@ -437,20 +369,18 @@
   border-bottom: 1px solid var(--line);
   background: var(--bg);
   position: sticky;
-  /* Offset by the wp-admin admin bar so the sticky topbar sits below it.
-     32px desktop / 46px under 782px (wp-admin's own breakpoint). */
   top: var(--wp-admin--admin-bar--height, 32px);
   z-index: 5;
   backdrop-filter: blur(8px);
 }
 
 @media screen and (max-width: 782px) {
-  .seo-maestro-app-container .topbar {
+  .statute-seo-app-container .topbar {
     top: var(--wp-admin--admin-bar--height, 46px);
   }
 }
 
-.seo-maestro-app-container .topbar__crumbs {
+.statute-seo-app-container .topbar__crumbs {
   font-size: 12.5px;
   color: var(--ink-3);
   display: flex;
@@ -458,12 +388,12 @@
   gap: 8px;
 }
 
-.seo-maestro-app-container .topbar__crumbs strong {
+.statute-seo-app-container .topbar__crumbs strong {
   color: var(--ink);
   font-weight: 500;
 }
 
-.seo-maestro-app-container .topbar__search {
+.statute-seo-app-container .topbar__search {
   margin-left: auto;
   display: flex;
   align-items: center;
@@ -477,14 +407,14 @@
   font-size: 13px;
 }
 
-.seo-maestro-app-container .topbar__search[disabled],
-.seo-maestro-app-container .topbar__search[aria-disabled="true"] {
+.statute-seo-app-container .topbar__search[disabled],
+.statute-seo-app-container .topbar__search[aria-disabled="true"] {
   cursor: not-allowed;
   opacity: 0.7;
 }
 
-.seo-maestro-app-container .topbar__search kbd,
-.seo-maestro-app-container .kbd {
+.statute-seo-app-container .topbar__search kbd,
+.statute-seo-app-container .kbd {
   font-family: var(--mono);
   font-size: 10.5px;
   background: var(--surface-2);
@@ -495,7 +425,7 @@
   color: var(--ink-2);
 }
 
-.seo-maestro-app-container .topbar__btn {
+.statute-seo-app-container .topbar__btn {
   padding: 7px 12px;
   border-radius: var(--radius);
   border: 1px solid var(--line);
@@ -509,67 +439,95 @@
   transition: background var(--transition-fast);
 }
 
-.seo-maestro-app-container .topbar__btn:hover {
+.statute-seo-app-container .topbar__btn:hover {
   background: var(--surface-2);
 }
 
-.seo-maestro-app-container .topbar__btn[disabled],
-.seo-maestro-app-container .topbar__btn[aria-disabled="true"] {
+.statute-seo-app-container .topbar__btn[disabled],
+.statute-seo-app-container .topbar__btn[aria-disabled="true"] {
   cursor: not-allowed;
   opacity: 0.55;
 }
 
-.seo-maestro-app-container .topbar__cta {
-  background: var(--ink);
-  color: var(--surface);
-  border-color: var(--ink);
+.statute-seo-app-container .topbar__cta {
+  background: var(--accent);
+  color: var(--gold);
+  border-color: var(--accent);
+  font-weight: 600;
 }
 
-.seo-maestro-app-container .topbar__cta:hover {
-  background: var(--ink);
-  opacity: 0.92;
+.statute-seo-app-container .topbar__cta:hover {
+  filter: brightness(1.12);
+  background: var(--accent);
 }
 
 /* --- Typography helpers --------------------------------------- */
-.seo-maestro-app-container .h-display {
-  font-family: var(--sans);
+.statute-seo-app-container .h-display {
+  font-family: var(--serif);
   font-size: var(--t-display);
   line-height: 1.05;
   letter-spacing: -0.02em;
-  font-weight: 300;
+  font-weight: 500;
   margin: 0;
   color: var(--ink);
 }
 
-.seo-maestro-app-container .h-display em {
-  font-style: normal;
-  font-weight: 500;
-  color: var(--ink);
-  border-bottom: 4px solid var(--accent);
-  padding-bottom: 4px;
-  line-height: 1;
+/* <em> inside display headings: italic Playfair gold with 2px underline */
+.statute-seo-app-container .h-display em,
+.statute-seo-app-container .dh1 em {
+  font-style: italic;
+  font-family: var(--serif);
+  color: var(--gold);
+  position: relative;
+  border-bottom: none;
+  text-decoration: none;
+  opacity: 0.55;
 }
 
-.seo-maestro-app-container .h1 {
-  font-family: var(--sans);
+.statute-seo-app-container .h-display em::after,
+.statute-seo-app-container .dh1 em::after {
+  content: "";
+  display: block;
+  position: absolute;
+  left: 0;
+  right: 0;
+  bottom: -0.05em;
+  height: 2px;
+  background: var(--gold);
+  opacity: 1;
+}
+
+/* Dashboard h1 */
+.statute-seo-app-container .dh1 {
+  font-family: var(--serif);
   font-size: var(--t-h1);
-  font-weight: 600;
-  letter-spacing: -0.015em;
+  font-weight: 500;
+  letter-spacing: -0.018em;
+  margin: 0;
+  line-height: 1.2;
+  color: var(--ink);
+}
+
+.statute-seo-app-container .h1 {
+  font-family: var(--serif);
+  font-size: var(--t-h1);
+  font-weight: 500;
+  letter-spacing: -0.018em;
   margin: 0;
   line-height: 1.15;
   color: var(--ink);
 }
 
-.seo-maestro-app-container .h2 {
-  font-family: var(--sans);
+.statute-seo-app-container .h2 {
+  font-family: var(--serif);
   font-size: var(--t-h2);
-  font-weight: 600;
+  font-weight: 500;
   letter-spacing: -0.018em;
   margin: 0;
   color: var(--ink);
 }
 
-.seo-maestro-app-container .h3 {
+.statute-seo-app-container .h3 {
   font-family: var(--sans);
   font-size: var(--t-h3);
   font-weight: 600;
@@ -578,44 +536,55 @@
   color: var(--ink);
 }
 
-.seo-maestro-app-container .dim {
+/* Dashboard card h2 (.dh2) — Playfair 500 */
+.statute-seo-app-container .dh2 {
+  font-family: var(--serif);
+  font-size: var(--t-h2);
+  font-weight: 500;
+  letter-spacing: -0.018em;
+  margin: 0;
+  color: var(--ink);
+}
+
+.statute-seo-app-container .dim {
   color: var(--ink-3);
 }
 
-.seo-maestro-app-container .mono {
+.statute-seo-app-container .mono {
   font-family: var(--mono);
   font-variant-numeric: tabular-nums;
   letter-spacing: -0.02em;
 }
 
-.seo-maestro-app-container .eyebrow {
+/* Kicker: eyebrow before section heads — gold uppercase */
+.statute-seo-app-container .eyebrow {
   font-size: 11px;
-  letter-spacing: 0.16em;
+  letter-spacing: 0.18em;
   text-transform: uppercase;
   color: var(--ink-3);
-  font-weight: 600;
+  font-weight: 700;
 }
 
-.seo-maestro-app-container .kicker {
+.statute-seo-app-container .kicker {
   display: inline-flex;
   align-items: center;
   gap: 8px;
   font-size: 11px;
-  letter-spacing: 0.14em;
+  letter-spacing: 0.2em;
   text-transform: uppercase;
-  color: var(--accent);
-  font-weight: 600;
+  color: var(--gold);
+  font-weight: 700;
   margin-bottom: 16px;
 }
 
-.seo-maestro-app-container .kicker::before {
+.statute-seo-app-container .kicker::before {
   content: "";
-  width: 18px;
-  height: 1.5px;
-  background: var(--accent);
+  width: 24px;
+  height: 1px;
+  background: var(--gold);
 }
 
-.seo-maestro-app-container .ribbon {
+.statute-seo-app-container .ribbon {
   font-size: 11px;
   letter-spacing: 0.14em;
   text-transform: uppercase;
@@ -625,23 +594,21 @@
 }
 
 /* --- Card ----------------------------------------------------- */
-.seo-maestro-app-container .card {
+.statute-seo-app-container .card {
   background: var(--surface);
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 22px;
   box-shadow: var(--shadow-sm);
-  /* Override wp-admin's global `.card { max-width: 520px }` rule which
-     would otherwise prevent our cards from filling their grid columns. */
   max-width: none;
 }
 
-.seo-maestro-app-container .card--lg {
+.statute-seo-app-container .card--lg {
   padding: 28px;
   border-radius: var(--radius-lg);
 }
 
-.seo-maestro-app-container .card__head {
+.statute-seo-app-container .card__head {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -650,7 +617,7 @@
 }
 
 /* --- Buttons -------------------------------------------------- */
-.seo-maestro-app-container .btn {
+.statute-seo-app-container .btn {
   display: inline-flex;
   align-items: center;
   justify-content: center;
@@ -670,60 +637,63 @@
   cursor: pointer;
 }
 
-.seo-maestro-app-container .btn:hover {
+.statute-seo-app-container .btn:hover {
   background: var(--surface-2);
   border-color: var(--line-2);
 }
 
-.seo-maestro-app-container .btn[disabled],
-.seo-maestro-app-container .btn[aria-disabled="true"] {
+.statute-seo-app-container .btn[disabled],
+.statute-seo-app-container .btn[aria-disabled="true"] {
   opacity: 0.55;
   cursor: not-allowed;
 }
 
-.seo-maestro-app-container .btn--primary {
-  background: var(--ink);
-  color: var(--surface);
-  border-color: var(--ink);
-}
-
-.seo-maestro-app-container .btn--primary:hover {
-  background: var(--ink);
-  opacity: 0.92;
-}
-
-.seo-maestro-app-container .btn--accent {
+/* Primary: navy bg, gold text, weight 600, 4px radius — hover brightens */
+.statute-seo-app-container .btn--primary {
   background: var(--accent);
-  color: var(--accent-ink);
+  color: var(--gold);
+  border-color: var(--accent);
+  font-weight: 600;
+  border-radius: 4px;
+}
+
+.statute-seo-app-container .btn--primary:hover {
+  filter: brightness(1.12);
+  background: var(--accent);
+  border-color: var(--accent);
+}
+
+.statute-seo-app-container .btn--accent {
+  background: var(--accent);
+  color: var(--gold);
+  border-color: var(--accent);
+  font-weight: 600;
+  border-radius: 4px;
+}
+
+.statute-seo-app-container .btn--accent:hover {
+  filter: brightness(1.12);
+  background: var(--accent);
   border-color: var(--accent);
 }
 
-.seo-maestro-app-container .btn--accent:hover {
-  /* Override .btn:hover (var(--surface-2)) — without this the accent button
-     turns near-white under white text on hover. */
-  background: var(--accent);
-  border-color: var(--accent);
-  color: var(--accent-ink);
-  filter: brightness(0.92);
-}
-
-.seo-maestro-app-container .btn--ghost {
+.statute-seo-app-container .btn--ghost {
   border-color: transparent;
   background: transparent;
 }
 
-.seo-maestro-app-container .btn--ghost:hover {
+.statute-seo-app-container .btn--ghost:hover {
   background: var(--surface-2);
 }
 
-.seo-maestro-app-container .btn--sm {
+.statute-seo-app-container .btn--sm {
   padding: 5px 10px;
   font-size: 12.5px;
   border-radius: var(--radius-sm);
 }
 
 /* --- Pill ----------------------------------------------------- */
-.seo-maestro-app-container .pill {
+.statute-seo-app-container .pill {
   display: inline-flex;
   align-items: center;
   gap: 5px;
@@ -737,13 +707,13 @@
   border: 1px solid var(--line);
 }
 
-.seo-maestro-app-container .pill--green  { background: var(--green-soft);  color: var(--green);  border-color: transparent; }
-.seo-maestro-app-container .pill--red    { background: var(--red-soft);    color: var(--red);    border-color: transparent; }
-.seo-maestro-app-container .pill--gold   { background: var(--gold-soft);   color: var(--gold);   border-color: transparent; }
-.seo-maestro-app-container .pill--accent { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
-.seo-maestro-app-container .pill--blue   { background: var(--blue-soft);   color: var(--blue);   border-color: transparent; }
+.statute-seo-app-container .pill--green  { background: var(--green-soft);  color: var(--green);  border-color: transparent; }
+.statute-seo-app-container .pill--red    { background: var(--red-soft);    color: var(--red);    border-color: transparent; }
+.statute-seo-app-container .pill--gold   { background: var(--gold-soft);   color: var(--gold);   border-color: transparent; }
+.statute-seo-app-container .pill--accent { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+.statute-seo-app-container .pill--blue   { background: var(--blue-soft);   color: var(--blue);   border-color: transparent; }
 
-.seo-maestro-app-container .pill--dot::before {
+.statute-seo-app-container .pill--dot::before {
   content: "";
   width: 6px;
   height: 6px;
@@ -753,7 +723,7 @@
 }
 
 /* --- Toggle --------------------------------------------------- */
-.seo-maestro-app-container .toggle {
+.statute-seo-app-container .toggle {
   width: 36px;
   height: 20px;
   background: var(--line-2);
@@ -765,7 +735,7 @@
   border: 0;
 }
 
-.seo-maestro-app-container .toggle::after {
+.statute-seo-app-container .toggle::after {
   content: "";
   position: absolute;
   width: 14px;
@@ -778,17 +748,17 @@
   box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
 }
 
-.seo-maestro-app-container .toggle.is-on {
+.statute-seo-app-container .toggle.is-on {
   background: var(--accent);
 }
 
-.seo-maestro-app-container .toggle.is-on::after {
+.statute-seo-app-container .toggle.is-on::after {
   left: 19px;
 }
 
 /* --- Inputs / fields ----------------------------------------- */
-.seo-maestro-app-container .input,
-.seo-maestro-app-container .select {
+.statute-seo-app-container .input,
+.statute-seo-app-container .select {
   width: 100%;
   padding: 9px 12px;
   border-radius: var(--radius);
@@ -799,35 +769,33 @@
   transition: border-color 0.15s, box-shadow 0.15s;
 }
 
-.seo-maestro-app-container .input:focus,
-.seo-maestro-app-container .select:focus {
+.statute-seo-app-container .input:focus,
+.statute-seo-app-container .select:focus {
   outline: 0;
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px var(--gold-soft);
 }
 
-.seo-maestro-app-container .field {
+.statute-seo-app-container .field {
   display: grid;
   grid-template-columns: 200px 1fr;
   gap: 18px;
-  /* Top-align so the label sits next to the control's first row, with the
-     hint flowing cleanly below the control on its own line. */
   align-items: start;
   padding: 14px 0;
   border-bottom: 1px dashed var(--line);
 }
 
-.seo-maestro-app-container .field:last-child {
+.statute-seo-app-container .field:last-child {
   border-bottom: 0;
 }
 
-.seo-maestro-app-container .field__label {
+.statute-seo-app-container .field__label {
   font-size: 13.5px;
   font-weight: 500;
   color: var(--ink);
 }
 
-.seo-maestro-app-container .field__label small {
+.statute-seo-app-container .field__label small {
   display: block;
   font-weight: 400;
   font-size: 12px;
@@ -835,9 +803,7 @@
   margin-top: 2px;
 }
 
-/* Field control column: stack control + hint vertically so toggle help text
-   renders clearly on its own line below the toggle (not inline next to it). */
-.seo-maestro-app-container .field__control {
+.statute-seo-app-container .field__control {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -846,7 +812,7 @@
   width: 100%;
 }
 
-.seo-maestro-app-container .field__hint {
+.statute-seo-app-container .field__hint {
   display: block;
   width: 100%;
   font-size: 12px;
@@ -854,21 +820,21 @@
   color: var(--ink-3);
 }
 
-/* Tag chip used inside multi-value fields and the SEO drawer. */
-.seo-maestro-app-container .seo-console-tag {
+/* Tag chip */
+.statute-seo-app-container .seo-console-tag {
   display: inline-flex;
   align-items: center;
   gap: 6px;
   padding: 3px 8px;
   background: var(--surface-2);
   border: 1px solid var(--line);
-  border-radius: 6px;
+  border-radius: var(--radius-sm);
   font-size: 12px;
   font-weight: 500;
   color: var(--ink);
 }
 
-.seo-maestro-app-container .seo-console-tag__remove {
+.statute-seo-app-container .seo-console-tag__remove {
   color: var(--ink-3);
   display: grid;
   place-items: center;
@@ -878,36 +844,36 @@
   cursor: pointer;
 }
 
-.seo-maestro-app-container .seo-console-tag__remove:hover {
+.statute-seo-app-container .seo-console-tag__remove:hover {
   color: var(--ink);
 }
 
 /* --- Ring ----------------------------------------------------- */
-.seo-maestro-app-container .ring {
+.statute-seo-app-container .ring {
   display: inline-block;
   position: relative;
 }
 
-.seo-maestro-app-container .ring svg {
+.statute-seo-app-container .ring svg {
   display: block;
   transform: rotate(-90deg);
 }
 
-.seo-maestro-app-container .ring__num {
+.statute-seo-app-container .ring__num {
   position: absolute;
   inset: 0;
   display: flex;
   flex-direction: column;
   align-items: center;
   justify-content: center;
-  font-family: var(--sans);
+  font-family: var(--mono);
   font-weight: 600;
   letter-spacing: -0.02em;
   line-height: 1;
   color: var(--ink);
 }
 
-.seo-maestro-app-container .ring__num small {
+.statute-seo-app-container .ring__num small {
   font-family: var(--sans);
   font-style: normal;
   font-size: 10.5px;
@@ -919,7 +885,7 @@
 }
 
 /* --- Bar / Spark / Wave -------------------------------------- */
-.seo-maestro-app-container .bar {
+.statute-seo-app-container .bar {
   height: 6px;
   background: var(--line);
   border-radius: 999px;
@@ -927,7 +893,7 @@
   position: relative;
 }
 
-.seo-maestro-app-container .bar__fill {
+.statute-seo-app-container .bar__fill {
   position: absolute;
   inset: 0;
   background: var(--accent);
@@ -935,23 +901,23 @@
   transform-origin: left;
 }
 
-.seo-maestro-app-container .spark {
+.statute-seo-app-container .spark {
   display: block;
 }
 
-.seo-maestro-app-container .wave {
+.statute-seo-app-container .wave {
   display: block;
   width: 100%;
 }
 
 /* --- Table ---------------------------------------------------- */
-.seo-maestro-app-container .table {
+.statute-seo-app-container .table {
   width: 100%;
   border-collapse: collapse;
   font-size: 13.5px;
 }
 
-.seo-maestro-app-container .table th {
+.statute-seo-app-container .table th {
   text-align: left;
   font-weight: 600;
   font-size: 11px;
@@ -962,67 +928,68 @@
   border-bottom: 1px solid var(--line);
 }
 
-.seo-maestro-app-container .table td {
+.statute-seo-app-container .table td {
   padding: 12px;
   border-bottom: 1px solid var(--line);
   vertical-align: middle;
 }
 
-.seo-maestro-app-container .table tr:hover td {
+.statute-seo-app-container .table tr:hover td {
   background: var(--surface-2);
 }
 
-.seo-maestro-app-container .table tr:last-child td {
+.statute-seo-app-container .table tr:last-child td {
   border-bottom: 0;
 }
 
 /* --- Tabs ----------------------------------------------------- */
-.seo-maestro-app-container .tabs {
+.statute-seo-app-container .tabs {
   display: flex;
   gap: 4px;
   border-bottom: 1px solid var(--line);
   margin-bottom: 24px;
 }
 
-.seo-maestro-app-container .tab {
+.statute-seo-app-container .tab {
   padding: 10px 14px;
   font-size: 13.5px;
   font-weight: 500;
   color: var(--ink-3);
   position: relative;
-  border-radius: 8px 8px 0 0;
+  border-radius: var(--radius) var(--radius) 0 0;
   background: transparent;
   border: 0;
   cursor: pointer;
 }
 
-.seo-maestro-app-container .tab:hover {
+.statute-seo-app-container .tab:hover {
   color: var(--ink-2);
 }
 
-.seo-maestro-app-container .tab.is-active {
+.statute-seo-app-container .tab.is-active {
   color: var(--ink);
 }
 
-.seo-maestro-app-container .tab.is-active::after {
+/* Tab underline indicator: gold */
+.statute-seo-app-container .tab.is-active::after {
   content: "";
   position: absolute;
   left: 14px;
   right: 14px;
   bottom: -1px;
   height: 2px;
-  background: var(--accent);
+  background: var(--gold);
   border-radius: 2px;
 }
 
 /* --- Subnav --------------------------------------------------- */
-.seo-maestro-app-container .subnav {
+.statute-seo-app-container .subnav {
   display: flex;
   flex-direction: column;
   gap: 2px;
 }
 
-.seo-maestro-app-container .subnav__group {
+.statute-seo-app-container .subnav__group {
   font-size: 10.5px;
   text-transform: uppercase;
   letter-spacing: 0.14em;
@@ -1031,9 +998,9 @@
   font-weight: 600;
 }
 
-.seo-maestro-app-container .subnav__item {
+.statute-seo-app-container .subnav__item {
   padding: 7px 10px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   font-size: 13px;
   color: var(--ink-2);
   display: flex;
@@ -1047,19 +1014,19 @@
   cursor: pointer;
 }
 
-.seo-maestro-app-container .subnav__item:hover {
+.statute-seo-app-container .subnav__item:hover {
   background: var(--surface-2);
   color: var(--ink);
 }
 
-.seo-maestro-app-container .subnav__item.is-active {
+.statute-seo-app-container .subnav__item.is-active {
   background: var(--accent-soft);
   color: var(--accent);
   font-weight: 600;
 }
 
 /* --- Module card --------------------------------------------- */
-.seo-maestro-app-container .module {
+.statute-seo-app-container .module {
   border: 1px solid var(--line);
   border-radius: var(--radius);
   padding: 18px;
@@ -1071,15 +1038,15 @@
   transition: border-color 0.15s, box-shadow 0.15s;
 }
 
-.seo-maestro-app-container .module:hover {
+.statute-seo-app-container .module:hover {
   border-color: var(--line-2);
   box-shadow: var(--shadow);
 }
 
-.seo-maestro-app-container .module__icon {
+.statute-seo-app-container .module__icon {
   width: 38px;
   height: 38px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   background: var(--accent-soft);
   color: var(--accent);
   display: grid;
@@ -1089,27 +1056,27 @@
   font-weight: 600;
 }
 
-.seo-maestro-app-container .module__head {
+.statute-seo-app-container .module__head {
   display: flex;
   align-items: flex-start;
   justify-content: space-between;
 }
 
-.seo-maestro-app-container .module__name {
+.statute-seo-app-container .module__name {
   font-size: 14.5px;
   font-weight: 600;
   letter-spacing: -0.01em;
   color: var(--ink);
 }
 
-.seo-maestro-app-container .module__desc {
+.statute-seo-app-container .module__desc {
   font-size: 12.5px;
   color: var(--ink-3);
   line-height: 1.5;
   flex: 1;
 }
 
-.seo-maestro-app-container .module__foot {
+.statute-seo-app-container .module__foot {
   display: flex;
   align-items: center;
   justify-content: space-between;
@@ -1119,7 +1086,7 @@
 }
 
 /* --- Issue card (Dashboard / Audit) -------------------------- */
-.seo-maestro-app-container .issue {
+.statute-seo-app-container .issue {
   display: grid;
   grid-template-columns: auto 1fr auto;
   gap: 16px;
@@ -1131,16 +1098,16 @@
   transition: border-color 0.15s, transform 0.15s, box-shadow 0.15s;
 }
 
-.seo-maestro-app-container .issue:hover {
+.statute-seo-app-container .issue:hover {
   border-color: var(--line-2);
   transform: translateY(-1px);
   box-shadow: var(--shadow);
 }
 
-.seo-maestro-app-container .issue__sev {
+.statute-seo-app-container .issue__sev {
   width: 36px;
   height: 36px;
-  border-radius: 8px;
+  border-radius: var(--radius-sm);
   display: grid;
   place-items: center;
   font-weight: 600;
@@ -1148,30 +1115,30 @@
   font-family: var(--sans);
 }
 
-.seo-maestro-app-container .issue__sev--critical { background: var(--red-soft);   color: var(--red); }
-.seo-maestro-app-container .issue__sev--warn     { background: var(--gold-soft);  color: var(--gold); }
-.seo-maestro-app-container .issue__sev--info     { background: var(--blue-soft);  color: var(--blue); }
+.statute-seo-app-container .issue__sev--critical { background: var(--red-soft);   color: var(--red); }
+.statute-seo-app-container .issue__sev--warn     { background: var(--gold-soft);  color: var(--gold); }
+.statute-seo-app-container .issue__sev--info     { background: var(--blue-soft);  color: var(--blue); }
 
-.seo-maestro-app-container .issue__title {
+.statute-seo-app-container .issue__title {
   font-weight: 600;
   font-size: 14px;
   color: var(--ink);
 }
 
-.seo-maestro-app-container .issue__desc {
+.statute-seo-app-container .issue__desc {
   font-size: 12.5px;
   color: var(--ink-3);
   margin-top: 2px;
 }
 
-.seo-maestro-app-container .audit-list {
+.statute-seo-app-container .audit-list {
   display: flex;
   flex-direction: column;
   gap: 10px;
 }
 
 /* --- Code block ---------------------------------------------- */
-.seo-maestro-app-container .code {
+.statute-seo-app-container .code {
   background: var(--ink);
   color: #c0b8a8;
   font-family: var(--mono);
@@ -1183,13 +1150,12 @@
   overflow-x: auto;
 }
 
-.seo-maestro-app-container .code .c-cmt { color: #6b6256; }
-.seo-maestro-app-container .code .c-kw  { color: var(--accent); }
-.seo-maestro-app-container .code .c-str { color: var(--gold); }
+.statute-seo-app-container .code .c-cmt { color: #6b6256; }
+.statute-seo-app-container .code .c-kw  { color: var(--gold); }
+.statute-seo-app-container .code .c-str { color: var(--gold-soft); }
 
-/* Editable code surface (e.g. robots.txt textarea). Matches the handoff
-   .code block: dark ink background with warm light text. */
-.seo-maestro-app-container .robots-editor__code {
+/* Editable code surface (e.g. robots.txt textarea). */
+.statute-seo-app-container .robots-editor__code {
   width: 100%;
   background: var(--ink);
   color: #c0b8a8;
@@ -1201,49 +1167,49 @@
   border-radius: var(--radius);
   resize: vertical;
   outline: 0;
-  caret-color: var(--accent);
+  caret-color: var(--gold);
 }
 
-.seo-maestro-app-container .robots-editor__code::placeholder {
+.statute-seo-app-container .robots-editor__code::placeholder {
   color: #6b6256;
 }
 
-.seo-maestro-app-container .robots-editor__code:focus {
-  border-color: var(--accent);
-  box-shadow: 0 0 0 3px var(--accent-soft);
+.statute-seo-app-container .robots-editor__code:focus {
+  border-color: var(--gold);
+  box-shadow: 0 0 0 3px var(--gold-soft);
 }
 
-.seo-maestro-app-container .robots-editor__code:disabled {
+.statute-seo-app-container .robots-editor__code:disabled {
   opacity: 0.6;
   cursor: not-allowed;
 }
 
 /* --- Grid utilities ------------------------------------------ */
-.seo-maestro-app-container .grid   { display: grid; gap: 18px; }
-.seo-maestro-app-container .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
-.seo-maestro-app-container .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
-.seo-maestro-app-container .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
-.seo-maestro-app-container .stack  { display: flex; flex-direction: column; }
-.seo-maestro-app-container .row    { display: flex; align-items: center; gap: 10px; }
+.statute-seo-app-container .grid   { display: grid; gap: 18px; }
+.statute-seo-app-container .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.statute-seo-app-container .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.statute-seo-app-container .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
+.statute-seo-app-container .stack  { display: flex; flex-direction: column; }
+.statute-seo-app-container .row    { display: flex; align-items: center; gap: 10px; }
 
-.seo-maestro-app-container .divider {
+.statute-seo-app-container .divider {
   height: 1px;
   background: var(--line);
   margin: 18px 0;
 }
 
-.seo-maestro-app-container .col-2 {
+.statute-seo-app-container .col-2 {
   display: grid;
   grid-template-columns: 260px 1fr;
   gap: 28px;
 }
 
-.seo-maestro-app-container .col-2--wide {
+.statute-seo-app-container .col-2--wide {
   grid-template-columns: 280px 1fr;
 }
 
 /* --- Hero ----------------------------------------------------- */
-.seo-maestro-app-container .hero {
+.statute-seo-app-container .hero {
   display: grid;
   grid-template-columns: 1.4fr 1fr;
   gap: 28px;
@@ -1254,35 +1220,30 @@
 }
 
 /* --- Scrollbar (rail) ---------------------------------------- */
-.seo-maestro-app-container .rail::-webkit-scrollbar {
+.statute-seo-app-container .rail::-webkit-scrollbar {
   width: 6px;
 }
 
-.seo-maestro-app-container .rail::-webkit-scrollbar-thumb {
+.statute-seo-app-container .rail::-webkit-scrollbar-thumb {
   background: var(--line-2);
   border-radius: 3px;
 }
 
-/* --- Direction transitions ----------------------------------- */
-.seo-maestro-app-container .app,
-.seo-maestro-app-container .rail,
-.seo-maestro-app-container .topbar,
-.seo-maestro-app-container .card,
-.seo-maestro-app-container .module,
-.seo-maestro-app-container .btn,
-.seo-maestro-app-container .pill,
-.seo-maestro-app-container .navitem {
+/* --- Token transitions --------------------------------------- */
+.statute-seo-app-container .app,
+.statute-seo-app-container .rail,
+.statute-seo-app-container .topbar,
+.statute-seo-app-container .card,
+.statute-seo-app-container .module,
+.statute-seo-app-container .btn,
+.statute-seo-app-container .pill,
+.statute-seo-app-container .navitem {
   transition: background 0.25s, color 0.25s, border-color 0.25s;
 }
 
 
 /* ================================================================ */
-/*  6. LEGACY UTILITY CLASSES                                        */
-/* ----------------------------------------------------------------- */
-/*  Used by pages that have not yet been redesigned. Once a page is  */
-/*  rewritten in its PR, it should drop these in favor of the        */
-/*  handoff component classes above. After PR 6 we can audit and     */
-/*  remove unused legacy classes.                                    */
+/*  4. LEGACY UTILITY CLASSES                                        */
 /* ================================================================ */
 
 /* --- Spacing helpers ----------------------------------------- */
@@ -1485,7 +1446,7 @@
   left: 0;
   width: 60px;
   height: 2px;
-  background: var(--accent);
+  background: var(--gold);
   border-radius: var(--radius-full);
 }
 
@@ -1577,7 +1538,7 @@
 }
 
 /* --- Ant Design table override ------------------------------- */
-.seo-maestro-wrap .ant-table-thead > tr > th {
+.statute-seo-wrap .ant-table-thead > tr > th {
   font-weight: var(--font-semibold);
   font-size: var(--t-body);
   background: var(--surface-2);
@@ -1602,7 +1563,7 @@
 }
 
 /* --- App container ------------------------------------------ */
-.seo-maestro-app-container {
+.statute-seo-app-container {
   max-width: 1400px;
   margin: var(--space-6) auto;
   padding: 0 var(--space-6);
@@ -1658,7 +1619,7 @@
 
 /* --- Focus ring --------------------------------------------- */
 .seo-focus-ring:focus-visible {
-  outline: 2px solid var(--accent);
+  outline: 2px solid var(--gold);
   outline-offset: 2px;
   border-radius: var(--radius-sm);
 }
@@ -1685,25 +1646,18 @@
 .seo-btn-primary,
 .seo-btn-accent {
   background: var(--accent);
-  color: var(--accent-ink);
+  color: var(--gold);
   border: none;
   padding: var(--space-2) var(--space-4);
-  border-radius: var(--radius);
-  font-weight: var(--font-medium);
+  border-radius: 4px;
+  font-weight: 600;
   cursor: pointer;
-  transition: filter var(--transition-fast),
-              transform var(--transition-fast);
+  transition: filter var(--transition-fast);
 }
 
 .seo-btn-primary:hover,
 .seo-btn-accent:hover {
-  filter: brightness(1.06);
-  transform: translateY(-1px);
-}
-
-.seo-btn-primary:active,
-.seo-btn-accent:active {
-  transform: translateY(0);
+  filter: brightness(1.12);
 }
 
 /* --- Depth (collapsed to flat shadows) ----------------------- */
@@ -1746,8 +1700,8 @@
 }
 
 @keyframes seo-pulse-ring {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(45, 78, 245, 0.2); }
-  50%      { box-shadow: 0 0 0 12px rgba(45, 78, 245, 0); }
+  0%, 100% { box-shadow: 0 0 0 0 rgba(0, 33, 71, 0.2); }
+  50%      { box-shadow: 0 0 0 12px rgba(0, 33, 71, 0); }
 }
 
 @keyframes seo-success-pop {
@@ -1766,7 +1720,7 @@
 .seo-slide-up,
 .seo-animate-slide-up  { animation: seo-slide-up var(--transition-normal) ease-out both; }
 .seo-animate-scale-in  { animation: seo-scale-in var(--transition-normal) ease-out both; }
-.seo-maestro-app-container .fade-in { animation: fadeIn 0.3s ease-out both; }
+.statute-seo-app-container .fade-in { animation: fadeIn 0.3s ease-out both; }
 
 .seo-skeleton-shimmer {
   background: linear-gradient(
@@ -1782,16 +1736,16 @@
 
 /* --- Responsive --------------------------------------------- */
 @media (max-width: 782px) {
-  .seo-maestro-app-container {
+  .statute-seo-app-container {
     margin: var(--space-4) var(--space-2) var(--space-4) 0;
     padding: 0 var(--space-2);
   }
 
-  .seo-maestro-app-container .app {
+  .statute-seo-app-container .app {
     grid-template-columns: 1fr;
   }
 
-  .seo-maestro-app-container .rail {
+  .statute-seo-app-container .rail {
     position: relative;
     height: auto;
     border-right: 0;
@@ -1826,7 +1780,7 @@
   .seo-animate-fade-in,
   .seo-animate-slide-up,
   .seo-animate-scale-in,
-  .seo-maestro-app-container .fade-in {
+  .statute-seo-app-container .fade-in {
     animation: none;
     opacity: 1;
     transform: none;
@@ -1841,9 +1795,9 @@
     transition: none;
   }
 
-  .seo-maestro-app-container *,
-  .seo-maestro-app-container *::before,
-  .seo-maestro-app-container *::after {
+  .statute-seo-app-container *,
+  .statute-seo-app-container *::before,
+  .statute-seo-app-container *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

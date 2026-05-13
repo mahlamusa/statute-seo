@@ -1,7 +1,7 @@
 <?php
-namespace SeoMaestro\Frontend;
+namespace StatuteSeo\Frontend;
 
-use SeoMaestro\Settings;
+use StatuteSeo\Settings;
 use WP_Post;
 use WP_Query;
 
@@ -15,14 +15,14 @@ class LlmsTxtOutput {
      *
      * @var string
      */
-    const CACHE_KEY = 'seo_maestro_llms_txt';
+    const CACHE_KEY = 'statute_seo_llms_txt';
 
     /**
      * Transient key for llms-full.txt cache.
      *
      * @var string
      */
-    const CACHE_KEY_FULL = 'seo_maestro_llms_full_txt';
+    const CACHE_KEY_FULL = 'statute_seo_llms_full_txt';
 
     /**
      * Cache TTL in seconds (12 hours).
@@ -118,8 +118,8 @@ class LlmsTxtOutput {
      * Add rewrite rules for llms.txt endpoints.
      */
     public function add_rewrite_rules(): void {
-        add_rewrite_rule( '^llms\.txt$', 'index.php?seo_maestro_llms=1', 'top' );
-        add_rewrite_rule( '^llms-full\.txt$', 'index.php?seo_maestro_llms=full', 'top' );
+        add_rewrite_rule( '^llms\.txt$', 'index.php?statute_seo_llms=1', 'top' );
+        add_rewrite_rule( '^llms-full\.txt$', 'index.php?statute_seo_llms=full', 'top' );
     }
 
     /**
@@ -129,7 +129,7 @@ class LlmsTxtOutput {
      * @return array<string> Modified query vars.
      */
     public function register_query_vars( array $vars ): array {
-        $vars[] = 'seo_maestro_llms';
+        $vars[] = 'statute_seo_llms';
         return $vars;
     }
 
@@ -137,7 +137,7 @@ class LlmsTxtOutput {
      * Handle llms.txt requests on template_redirect.
      */
     public function handle_request(): void {
-        $llms_var = get_query_var( 'seo_maestro_llms' );
+        $llms_var = get_query_var( 'statute_seo_llms' );
         if ( ! $llms_var ) {
             return;
         }
@@ -291,11 +291,11 @@ class LlmsTxtOutput {
             'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
                 'relation' => 'OR',
                 array(
-                    'key'     => '_seo_maestro_robots',
+                    'key'     => '_statute_seo_robots',
                     'compare' => 'NOT EXISTS',
                 ),
                 array(
-                    'key'     => '_seo_maestro_robots',
+                    'key'     => '_statute_seo_robots',
                     'value'   => 'noindex',
                     'compare' => 'NOT LIKE',
                 ),
@@ -326,13 +326,13 @@ class LlmsTxtOutput {
      */
     private function format_entry( WP_Post $post, bool $full ): string {
         // Title: prefer SEO title, fall back to post_title.
-        $title = get_post_meta( $post->ID, '_seo_maestro_title', true );
+        $title = get_post_meta( $post->ID, '_statute_seo_title', true );
         if ( empty( $title ) ) {
             $title = $post->post_title;
         }
 
         // Description: prefer SEO meta description, fall back to excerpt.
-        $description = get_post_meta( $post->ID, '_seo_maestro_meta_description', true );
+        $description = get_post_meta( $post->ID, '_statute_seo_meta_description', true );
         if ( empty( $description ) ) {
             $description = $post->post_excerpt;
         }

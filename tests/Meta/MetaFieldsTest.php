@@ -1,13 +1,13 @@
 <?php
-namespace SeoMaestro\Tests\Meta;
+namespace StatuteSeo\Tests\Meta;
 
 use PHPUnit\Framework\TestCase;
 use Brain\Monkey;
 use Brain\Monkey\Functions;
-use SeoMaestro\Meta\MetaFields;
+use StatuteSeo\Meta\MetaFields;
 
 /**
- * @covers \SeoMaestro\Meta\MetaFields
+ * @covers \StatuteSeo\Meta\MetaFields
  */
 class MetaFieldsTest extends TestCase {
 

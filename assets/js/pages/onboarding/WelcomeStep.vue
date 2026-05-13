@@ -1,9 +1,9 @@
 <template>
   <div class="welcome-step">
-    <div class="eyebrow" style="margin-bottom: 8px;">{{ __( 'Welcome to SEO Maestro', 'seo-maestro' ) }}</div>
-    <h1 class="h1" style="margin-bottom: 12px;">{{ __( "Let's get your site set up for search.", 'seo-maestro' ) }}</h1>
+    <div class="eyebrow" style="margin-bottom: 8px;">{{ __( 'Welcome to Statute SEO', 'statute-seo' ) }}</div>
+    <h1 class="h1" style="margin-bottom: 12px;">{{ __( "Let's get your site set up for search.", 'statute-seo' ) }}</h1>
     <p class="dim" style="font-size: 14.5px; line-height: 1.6;">
-      {{ __( "We'll walk you through a few quick steps: connecting your AI provider, picking which post types to optimize, and (optionally) importing data from another SEO plugin.", 'seo-maestro' ) }}
+      {{ __( "We'll walk you through a few quick steps: connecting your AI provider, picking which post types to optimize, and (optionally) importing data from another SEO plugin.", 'statute-seo' ) }}
     </p>
 
     <div class="welcome-step__features">
@@ -20,7 +20,7 @@
 
     <div style="display: flex; gap: 10px; margin-top: 28px;">
       <button class="btn btn--primary" @click="emit('next')">
-        {{ __( 'Get started', 'seo-maestro' ) }} <Icon name="arrow-right" :size="12" />
+        {{ __( 'Get started', 'statute-seo' ) }} <Icon name="arrow-right" :size="12" />
       </button>
     </div>
   </div>
@@ -36,18 +36,18 @@ const emit = defineEmits(['next'])
 const features = computed( () => [
   {
     icon: 'wand',
-    title: __( 'AI optimization', 'seo-maestro' ),
-    description: __( 'Generate titles, meta, and content suggestions.', 'seo-maestro' ),
+    title: __( 'AI optimization', 'statute-seo' ),
+    description: __( 'Generate titles, meta, and content suggestions.', 'statute-seo' ),
   },
   {
     icon: 'audit',
-    title: __( 'Site auditor', 'seo-maestro' ),
-    description: __( 'Find issues across all your pages in one pass.', 'seo-maestro' ),
+    title: __( 'Site auditor', 'statute-seo' ),
+    description: __( 'Find issues across all your pages in one pass.', 'statute-seo' ),
   },
   {
     icon: 'plug',
-    title: __( 'Migrations', 'seo-maestro' ),
-    description: __( 'Import settings and meta from Yoast, RankMath, or AIOSEO.', 'seo-maestro' ),
+    title: __( 'Migrations', 'statute-seo' ),
+    description: __( 'Import settings and meta from Yoast, RankMath, or AIOSEO.', 'statute-seo' ),
   },
 ] )
 </script>

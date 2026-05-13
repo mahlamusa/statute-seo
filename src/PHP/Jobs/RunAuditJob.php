@@ -1,9 +1,9 @@
 <?php
-namespace SeoMaestro\Jobs;
+namespace StatuteSeo\Jobs;
 
-use SeoMaestro\Plugin;
-use SeoMaestro\Services\Audit\AuditServiceFactory;
-use SeoMaestro\Utils\Logger;
+use StatuteSeo\Plugin;
+use StatuteSeo\Services\Audit\AuditServiceFactory;
+use StatuteSeo\Utils\Logger;
 
 /**
  * Background job: run local SEO audit and fire Content AI webhook (fire-and-forget).
@@ -28,7 +28,7 @@ class RunAuditJob {
             return;
         }
 
-        $lock_key = 'seo_maestro_audit_lock_' . $post_id;
+        $lock_key = 'statute_seo_audit_lock_' . $post_id;
         if ( get_transient( $lock_key ) ) {
             Logger::log(
                 'audit',
@@ -58,10 +58,10 @@ class RunAuditJob {
             return;
         }
 
-        update_post_meta( $post_id, '_seo_maestro_audit_data', wp_json_encode( $audit ) );
-        update_post_meta( $post_id, '_seo_maestro_last_audit', current_time( 'mysql' ) );
+        update_post_meta( $post_id, '_statute_seo_audit_data', wp_json_encode( $audit ) );
+        update_post_meta( $post_id, '_statute_seo_last_audit', current_time( 'mysql' ) );
         if ( isset( $audit['score'] ) ) {
-            update_post_meta( $post_id, '_seo_maestro_score', (int) $audit['score'] );
+            update_post_meta( $post_id, '_statute_seo_score', (int) $audit['score'] );
         }
         Logger::log(
             'audit',
@@ -77,7 +77,7 @@ class RunAuditJob {
         $external_client = AuditServiceFactory::get_client();
         if ( null !== $external_client ) {
             $url_to_audit = get_permalink( $post_id );
-            $callback_url = rest_url( 'seo-maestro/v1/posts/' . $post_id . '/ai-audit' );
+            $callback_url = rest_url( 'statute-seo/v1/posts/' . $post_id . '/ai-audit' );
             $result       = $external_client->start_audit(
                 $url_to_audit ? $url_to_audit : home_url(),
                 $callback_url
@@ -105,9 +105,9 @@ class RunAuditJob {
             }
         }
 
-        $webhook_url = apply_filters( 'seo_maestro_content_ai_webhook_url', 'http://localhost:5678/webhook/seo-audit' );
+        $webhook_url = apply_filters( 'statute_seo_content_ai_webhook_url', 'http://localhost:5678/webhook/seo-audit' );
         if ( is_string( $webhook_url ) && '' !== $webhook_url ) {
-            $callback_url = rest_url( 'seo-maestro/v1/posts/' . $post_id . '/ai-audit' );
+            $callback_url = rest_url( 'statute-seo/v1/posts/' . $post_id . '/ai-audit' );
             Logger::log(
                 'audit_webhook',
                 'sent',

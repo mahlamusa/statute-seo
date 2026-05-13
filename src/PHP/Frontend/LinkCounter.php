@@ -1,8 +1,8 @@
 <?php
-namespace SeoMaestro\Frontend;
+namespace StatuteSeo\Frontend;
 
-use SeoMaestro\Services\LinkExtractor;
-use SeoMaestro\Settings;
+use StatuteSeo\Services\LinkExtractor;
+use StatuteSeo\Settings;
 use WP_Post;
 
 /**
@@ -11,8 +11,8 @@ use WP_Post;
  */
 class LinkCounter {
 
-    const META_INTERNAL_LINKS = '_seo_maestro_internal_links';
-    const META_EXTERNAL_LINKS = '_seo_maestro_external_links';
+    const META_INTERNAL_LINKS = '_statute_seo_internal_links';
+    const META_EXTERNAL_LINKS = '_statute_seo_external_links';
 
     /**
      * Register hooks.

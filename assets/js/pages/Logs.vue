@@ -7,13 +7,13 @@
 
         <!-- Action filter -->
         <select v-model="filterAction" class="select" style="max-width: 180px;">
-          <option value="">{{ __( 'All actions', 'seo-maestro' ) }}</option>
+          <option value="">{{ __( 'All actions', 'statute-seo' ) }}</option>
           <option v-for="a in actionOptions" :key="a" :value="a">{{ formatAction(a) }}</option>
         </select>
 
         <!-- Status filter -->
         <select v-model="filterStatus" class="select" style="max-width: 160px;">
-          <option value="">{{ __( 'All statuses', 'seo-maestro' ) }}</option>
+          <option value="">{{ __( 'All statuses', 'statute-seo' ) }}</option>
           <option v-for="s in statusOptions" :key="s" :value="s">{{ s }}</option>
         </select>
 
@@ -23,7 +23,7 @@
           type="date"
           class="input"
           style="max-width: 160px;"
-          :aria-label="__( 'Start date', 'seo-maestro' )"
+          :aria-label="__( 'Start date', 'statute-seo' )"
         />
 
         <!-- Date to -->
@@ -32,13 +32,13 @@
           type="date"
           class="input"
           style="max-width: 160px;"
-          :aria-label="__( 'End date', 'seo-maestro' )"
+          :aria-label="__( 'End date', 'statute-seo' )"
         />
 
         <!-- Auto-refresh -->
         <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; margin-left: auto;">
-          <a-switch v-model:checked="autoRefresh" size="small" :aria-label="__( 'Toggle auto-refresh', 'seo-maestro' )" />
-          <span class="dim">{{ __( 'Auto-refresh', 'seo-maestro' ) }}</span>
+          <a-switch v-model:checked="autoRefresh" size="small" :aria-label="__( 'Toggle auto-refresh', 'statute-seo' )" />
+          <span class="dim">{{ __( 'Auto-refresh', 'statute-seo' ) }}</span>
         </label>
 
         <!-- Cleanup button -->
@@ -49,18 +49,18 @@
             @click="showCleanupMenu = !showCleanupMenu"
           >
             <Icon name="trash" :size="12" />
-            {{ cleaning ? __( 'Cleaning…', 'seo-maestro' ) : __( 'Clear old logs', 'seo-maestro' ) }}
+            {{ cleaning ? __( 'Cleaning…', 'statute-seo' ) : __( 'Clear old logs', 'statute-seo' ) }}
             <Icon name="chevron-down" :size="10" />
           </button>
           <div
             v-if="showCleanupMenu"
             style="position: absolute; right: 0; top: calc(100% + 4px); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); box-shadow: 0 4px 16px rgba(0,0,0,.1); z-index: 100; min-width: 220px;"
           >
-            <button class="cleanup-menu-item" @click="openCleanup(7)">{{ __( 'Remove entries older than 7 days', 'seo-maestro' ) }}</button>
-            <button class="cleanup-menu-item" @click="openCleanup(30)">{{ __( 'Remove entries older than 30 days', 'seo-maestro' ) }}</button>
-            <button class="cleanup-menu-item" @click="openCleanup(90)">{{ __( 'Remove entries older than 90 days', 'seo-maestro' ) }}</button>
+            <button class="cleanup-menu-item" @click="openCleanup(7)">{{ __( 'Remove entries older than 7 days', 'statute-seo' ) }}</button>
+            <button class="cleanup-menu-item" @click="openCleanup(30)">{{ __( 'Remove entries older than 30 days', 'statute-seo' ) }}</button>
+            <button class="cleanup-menu-item" @click="openCleanup(90)">{{ __( 'Remove entries older than 90 days', 'statute-seo' ) }}</button>
             <hr style="margin: 4px 0; border: none; border-top: 1px solid var(--line);" />
-            <button class="cleanup-menu-item cleanup-menu-item--danger" @click="openCleanup(null)">{{ __( 'Clear all logs…', 'seo-maestro' ) }}</button>
+            <button class="cleanup-menu-item cleanup-menu-item--danger" @click="openCleanup(null)">{{ __( 'Clear all logs…', 'statute-seo' ) }}</button>
           </div>
         </div>
 
@@ -70,9 +70,9 @@
     <!-- Error state -->
     <div v-if="fetchError && !loading" class="card" style="padding: 32px; text-align: center;">
       <Icon name="warn" :size="32" style="color: var(--red); margin-bottom: 12px;" />
-      <div class="h2" style="margin-bottom: 8px;">{{ __( 'Failed to load logs', 'seo-maestro' ) }}</div>
-      <div class="dim" style="margin-bottom: 16px;">{{ __( 'Something went wrong while fetching log data.', 'seo-maestro' ) }}</div>
-      <button class="btn btn--primary btn--sm" @click="fetchLogs">{{ __( 'Retry', 'seo-maestro' ) }}</button>
+      <div class="h2" style="margin-bottom: 8px;">{{ __( 'Failed to load logs', 'statute-seo' ) }}</div>
+      <div class="dim" style="margin-bottom: 16px;">{{ __( 'Something went wrong while fetching log data.', 'statute-seo' ) }}</div>
+      <button class="btn btn--primary btn--sm" @click="fetchLogs">{{ __( 'Retry', 'statute-seo' ) }}</button>
     </div>
 
     <!-- Desktop table -->
@@ -82,15 +82,15 @@
           <table class="table" style="width: 100%;">
             <thead>
               <tr>
-                <th style="width: 160px;">{{ __( 'Action', 'seo-maestro' ) }}</th>
-                <th style="width: 110px;">{{ __( 'Status', 'seo-maestro' ) }}</th>
-                <th style="width: 160px;">{{ __( 'Time', 'seo-maestro' ) }}</th>
-                <th>{{ __( 'Data', 'seo-maestro' ) }}</th>
+                <th style="width: 160px;">{{ __( 'Action', 'statute-seo' ) }}</th>
+                <th style="width: 110px;">{{ __( 'Status', 'statute-seo' ) }}</th>
+                <th style="width: 160px;">{{ __( 'Time', 'statute-seo' ) }}</th>
+                <th>{{ __( 'Data', 'statute-seo' ) }}</th>
               </tr>
             </thead>
             <tbody>
               <tr v-if="loading">
-                <td colspan="4" style="text-align: center; padding: 32px;" class="dim">{{ __( 'Loading…', 'seo-maestro' ) }}</td>
+                <td colspan="4" style="text-align: center; padding: 32px;" class="dim">{{ __( 'Loading…', 'statute-seo' ) }}</td>
               </tr>
               <template v-else>
                 <tr v-for="log in paginatedDesktopLogs" :key="log.timestamp">
@@ -111,7 +111,7 @@
                   </td>
                 </tr>
                 <tr v-if="!filteredLogs.length">
-                  <td colspan="4" style="text-align: center; padding: 32px;" class="dim">{{ __( 'No logs yet.', 'seo-maestro' ) }}</td>
+                  <td colspan="4" style="text-align: center; padding: 32px;" class="dim">{{ __( 'No logs yet.', 'statute-seo' ) }}</td>
                 </tr>
               </template>
             </tbody>
@@ -127,7 +127,7 @@
           <span class="dim" style="font-size: 12.5px;">
             {{
               /* translators: %d: number of log entries */
-              sprintf( _n( '%d entry', '%d entries', filteredLogs.length, 'seo-maestro' ), filteredLogs.length )
+              sprintf( _n( '%d entry', '%d entries', filteredLogs.length, 'statute-seo' ), filteredLogs.length )
             }}
           </span>
           <div class="row" style="gap: 6px;">
@@ -136,7 +136,7 @@
               :disabled="desktopPage <= 1"
               @click="desktopPage--"
             >
-              {{ __( 'Prev', 'seo-maestro' ) }}
+              {{ __( 'Prev', 'statute-seo' ) }}
             </button>
             <span class="dim" style="font-size: 13px; padding: 0 6px;">
               {{ desktopPage }} / {{ totalDesktopPages }}
@@ -146,7 +146,7 @@
               :disabled="desktopPage >= totalDesktopPages"
               @click="desktopPage++"
             >
-              {{ __( 'Next', 'seo-maestro' ) }}
+              {{ __( 'Next', 'statute-seo' ) }}
             </button>
           </div>
         </div>
@@ -155,7 +155,7 @@
 
     <!-- Mobile card view -->
     <div v-if="!fetchError" class="logs-card-view">
-      <div v-if="loading" style="padding: 32px; text-align: center;" class="dim">{{ __( 'Loading…', 'seo-maestro' ) }}</div>
+      <div v-if="loading" style="padding: 32px; text-align: center;" class="dim">{{ __( 'Loading…', 'statute-seo' ) }}</div>
       <template v-else-if="filteredLogs.length">
         <div
           v-for="log in paginatedMobileLogs"
@@ -185,7 +185,7 @@
             :disabled="mobilePage <= 1"
             @click="mobilePage--"
           >
-            {{ __( 'Prev', 'seo-maestro' ) }}
+            {{ __( 'Prev', 'statute-seo' ) }}
           </button>
           <span class="dim" style="font-size: 13px; padding: 0 6px;">
             {{ mobilePage }} / {{ totalMobilePages }}
@@ -195,11 +195,11 @@
             :disabled="mobilePage >= totalMobilePages"
             @click="mobilePage++"
           >
-            {{ __( 'Next', 'seo-maestro' ) }}
+            {{ __( 'Next', 'statute-seo' ) }}
           </button>
         </div>
       </template>
-      <div v-else class="dim" style="padding: 32px; text-align: center;">{{ __( 'No logs yet.', 'seo-maestro' ) }}</div>
+      <div v-else class="dim" style="padding: 32px; text-align: center;">{{ __( 'No logs yet.', 'statute-seo' ) }}</div>
     </div>
 
   </div>
@@ -268,13 +268,13 @@ function actionColor(action) {
 }
 
 const ACTION_LABEL_MAP = {
-  site_audit: __( 'Site Audit', 'seo-maestro' ),
-  site_audit_batch: __( 'Batch Audit', 'seo-maestro' ),
-  rate_limit: __( 'Rate Limit', 'seo-maestro' ),
-  bulk_optimize: __( 'Bulk Optimize', 'seo-maestro' ),
-  content_optimize: __( 'Content Optimize', 'seo-maestro' ),
-  save_post: __( 'Save Post', 'seo-maestro' ),
-  send_webhook: __( 'Send Webhook', 'seo-maestro' ),
+  site_audit: __( 'Site Audit', 'statute-seo' ),
+  site_audit_batch: __( 'Batch Audit', 'statute-seo' ),
+  rate_limit: __( 'Rate Limit', 'statute-seo' ),
+  bulk_optimize: __( 'Bulk Optimize', 'statute-seo' ),
+  content_optimize: __( 'Content Optimize', 'statute-seo' ),
+  save_post: __( 'Save Post', 'statute-seo' ),
+  send_webhook: __( 'Send Webhook', 'statute-seo' ),
 }
 
 function formatAction(action) {
@@ -290,15 +290,15 @@ function relativeTime(dateStr) {
   if (Number.isNaN(date.getTime())) return dateStr
   const diffMs = Date.now() - date.getTime()
   const diffMins = Math.floor(diffMs / 60000)
-  if (diffMins < 1) return __( 'just now', 'seo-maestro' )
+  if (diffMins < 1) return __( 'just now', 'statute-seo' )
   /* translators: %d: number of minutes ago */
-  if (diffMins < 60) return sprintf( __( '%dm ago', 'seo-maestro' ), diffMins )
+  if (diffMins < 60) return sprintf( __( '%dm ago', 'statute-seo' ), diffMins )
   const diffHours = Math.floor(diffMins / 60)
   /* translators: %d: number of hours ago */
-  if (diffHours < 24) return sprintf( __( '%dh ago', 'seo-maestro' ), diffHours )
+  if (diffHours < 24) return sprintf( __( '%dh ago', 'statute-seo' ), diffHours )
   const diffDays = Math.floor(diffHours / 24)
   /* translators: %d: number of days ago */
-  if (diffDays < 30) return sprintf( __( '%dd ago', 'seo-maestro' ), diffDays )
+  if (diffDays < 30) return sprintf( __( '%dd ago', 'statute-seo' ), diffDays )
   return date.toLocaleDateString()
 }
 
@@ -413,14 +413,14 @@ function openCleanup(days) {
   const isAll = days === null
   Modal.confirm({
     title: isAll
-      ? __( 'Clear all logs?', 'seo-maestro' )
+      ? __( 'Clear all logs?', 'statute-seo' )
       /* translators: %d: number of days */
-      : sprintf( __( 'Remove entries older than %d days?', 'seo-maestro' ), days ),
+      : sprintf( __( 'Remove entries older than %d days?', 'statute-seo' ), days ),
     content: isAll
-      ? __( 'This will permanently remove every log entry. This cannot be undone.', 'seo-maestro' )
+      ? __( 'This will permanently remove every log entry. This cannot be undone.', 'statute-seo' )
       /* translators: %d: number of days */
-      : sprintf( __( 'Log entries older than %d days will be permanently removed. This cannot be undone.', 'seo-maestro' ), days ),
-    okText: isAll ? __( 'Clear all', 'seo-maestro' ) : __( 'Remove', 'seo-maestro' ),
+      : sprintf( __( 'Log entries older than %d days will be permanently removed. This cannot be undone.', 'statute-seo' ), days ),
+    okText: isAll ? __( 'Clear all', 'statute-seo' ) : __( 'Remove', 'statute-seo' ),
     okType: 'danger',
     onOk: () => runCleanup(days),
   })
@@ -433,18 +433,18 @@ async function runCleanup(olderThanDays) {
     const { data } = await api.delete('/logs', { params })
     const removed = data?.removed ?? 0
     if (removed === 0) {
-      message.info( __( 'No log entries matched the cleanup criteria', 'seo-maestro' ) )
+      message.info( __( 'No log entries matched the cleanup criteria', 'statute-seo' ) )
     } else {
       const label = olderThanDays
         /* translators: 1: number of entries removed, 2: number of days */
-        ? sprintf( _n( 'Removed %1$d entry older than %2$d days', 'Removed %1$d entries older than %2$d days', removed, 'seo-maestro' ), removed, olderThanDays )
+        ? sprintf( _n( 'Removed %1$d entry older than %2$d days', 'Removed %1$d entries older than %2$d days', removed, 'statute-seo' ), removed, olderThanDays )
         /* translators: %d: number of log entries removed */
-        : sprintf( _n( 'Removed %d log entry', 'Removed %d log entries', removed, 'seo-maestro' ), removed )
+        : sprintf( _n( 'Removed %d log entry', 'Removed %d log entries', removed, 'statute-seo' ), removed )
       message.success(label)
     }
     await fetchLogs()
   } catch (e) {
-    message.error( e.response?.data?.message || __( 'Failed to clean up logs', 'seo-maestro' ) )
+    message.error( e.response?.data?.message || __( 'Failed to clean up logs', 'statute-seo' ) )
   } finally {
     cleaning.value = false
   }

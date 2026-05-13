@@ -1,8 +1,8 @@
 <?php
-namespace SeoMaestro\Frontend;
+namespace StatuteSeo\Frontend;
 
-use SeoMaestro\Settings;
-use SeoMaestro\Services\ModuleRegistry;
+use StatuteSeo\Settings;
+use StatuteSeo\Services\ModuleRegistry;
 use WP_Comment;
 use WP_Post;
 
@@ -26,8 +26,8 @@ class WooCommerce {
         remove_action( 'wp_footer', array( WC()->structured_data, 'output_structured_data' ), 10 );
         remove_action( 'woocommerce_email_order_details', array( WC()->structured_data, 'output_structured_data' ), 30 );
 
-        add_filter( 'seo_maestro_schema_graph', array( $this, 'add_schema_graph' ) );
-        add_filter( 'seo_maestro_robots_directives', array( $this, 'filter_robots_directives' ) );
+        add_filter( 'statute_seo_schema_graph', array( $this, 'add_schema_graph' ) );
+        add_filter( 'statute_seo_robots_directives', array( $this, 'filter_robots_directives' ) );
     }
 
     /**
@@ -176,7 +176,7 @@ class WooCommerce {
             'url'   => $permalink,
         );
 
-        $seo_description = get_post_meta( $post->ID, '_seo_maestro_meta_description', true );
+        $seo_description = get_post_meta( $post->ID, '_statute_seo_meta_description', true );
         if ( is_string( $seo_description ) && '' !== $seo_description ) {
             $schema['description'] = $seo_description;
         } else {
@@ -208,7 +208,7 @@ class WooCommerce {
             $schema['sku'] = $sku;
         }
 
-        $brand = get_post_meta( $post->ID, '_seo_maestro_brand', true );
+        $brand = get_post_meta( $post->ID, '_statute_seo_brand', true );
         if ( is_string( $brand ) && '' !== $brand ) {
             $schema['brand'] = array(
                 '@type' => 'Brand',
@@ -216,12 +216,12 @@ class WooCommerce {
             );
         }
 
-        $gtin = get_post_meta( $post->ID, '_seo_maestro_gtin', true );
+        $gtin = get_post_meta( $post->ID, '_statute_seo_gtin', true );
         if ( is_string( $gtin ) && '' !== $gtin ) {
             $schema['gtin'] = $gtin;
         }
 
-        $mpn = get_post_meta( $post->ID, '_seo_maestro_mpn', true );
+        $mpn = get_post_meta( $post->ID, '_statute_seo_mpn', true );
         if ( is_string( $mpn ) && '' !== $mpn ) {
             $schema['mpn'] = $mpn;
         }

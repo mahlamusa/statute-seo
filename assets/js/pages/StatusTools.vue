@@ -14,7 +14,7 @@ import Migrations from './Migrations.vue'
 import Logs from './Logs.vue'
 import ScheduledActions from './ScheduledActions.vue'
 
-const config = window.seoMaestroConfig || {}
+const config = window.statuteSeoConfig || {}
 const modules = config.modules || { instantIndexing: false, monitor404: false }
 
 const VALID_TABS = [
@@ -98,13 +98,13 @@ async function cancelAudit() {
 
 // Tab definitions — conditional items resolved at render time.
 const NAV_ITEMS = [
-  { id: 'site-auditor',     label: __( 'Site Auditor', 'seo-maestro' ),      icon: 'audit'   },
-  { id: 'instant-indexing', label: __( 'Instant Indexing', 'seo-maestro' ),  icon: 'bolt',   moduleKey: 'instantIndexing' },
-  { id: '404-monitor',      label: __( '404 Monitor', 'seo-maestro' ),        icon: 'warn',   moduleKey: 'monitor404' },
-  { id: 'robots-txt',       label: __( 'Robots.txt Editor', 'seo-maestro' ),  icon: 'code'    },
-  { id: 'migrations',       label: __( 'Migrations', 'seo-maestro' ),         icon: 'refresh' },
-  { id: 'logs',             label: __( 'Logs', 'seo-maestro' ),               icon: 'log'     },
-  { id: 'scheduled-actions', label: __( 'Scheduled Actions', 'seo-maestro' ), icon: 'clock'  },
+  { id: 'site-auditor',     label: __( 'Site Auditor', 'statute-seo' ),      icon: 'audit'   },
+  { id: 'instant-indexing', label: __( 'Instant Indexing', 'statute-seo' ),  icon: 'bolt',   moduleKey: 'instantIndexing' },
+  { id: '404-monitor',      label: __( '404 Monitor', 'statute-seo' ),        icon: 'warn',   moduleKey: 'monitor404' },
+  { id: 'robots-txt',       label: __( 'Robots.txt Editor', 'statute-seo' ),  icon: 'code'    },
+  { id: 'migrations',       label: __( 'Migrations', 'statute-seo' ),         icon: 'refresh' },
+  { id: 'logs',             label: __( 'Logs', 'statute-seo' ),               icon: 'log'     },
+  { id: 'scheduled-actions', label: __( 'Scheduled Actions', 'statute-seo' ), icon: 'clock'  },
 ]
 
 const visibleNavItems = computed( () =>
@@ -126,20 +126,20 @@ const activeComponent = computed( () => TAB_COMPONENT_MAP[ activeTab.value ] || 
 </script>
 
 <template>
-  <AppTopbar :breadcrumb-current="__( 'Status &amp; Tools', 'seo-maestro' )" />
+  <AppTopbar :breadcrumb-current="__( 'Status &amp; Tools', 'statute-seo' )" />
 
   <div class="page fade-in">
 
       <!-- Page header -->
       <div style="margin-bottom: 28px;">
         <div class="kicker">
-          <Icon name="tools" :size="14" /> {{ __( 'Status &amp; Tools', 'seo-maestro' ) }}
+          <Icon name="tools" :size="14" /> {{ __( 'Status &amp; Tools', 'statute-seo' ) }}
         </div>
         <h1 class="h-display">
-          {{ __( 'System', 'seo-maestro' ) }} <em>{{ __( 'health.', 'seo-maestro' ) }}</em>
+          {{ __( 'System', 'statute-seo' ) }} <em>{{ __( 'health.', 'statute-seo' ) }}</em>
         </h1>
         <p class="dim" style="margin-top: 12px; font-size: 13.5px; max-width: 640px;">
-          {{ __( 'Run audits, monitor indexing, fix 404s, manage robots.txt, migrate from other plugins, and inspect logs.', 'seo-maestro' ) }}
+          {{ __( 'Run audits, monitor indexing, fix 404s, manage robots.txt, migrate from other plugins, and inspect logs.', 'statute-seo' ) }}
         </p>
       </div>
 
@@ -150,7 +150,7 @@ const activeComponent = computed( () => TAB_COMPONENT_MAP[ activeTab.value ] || 
             {{
               sprintf(
                 /* translators: 1: completed pages, 2: total pages */
-                __( 'Audit running — %1$d / %2$d', 'seo-maestro' ),
+                __( 'Audit running — %1$d / %2$d', 'statute-seo' ),
                 auditProgress.completed,
                 auditProgress.total,
               )
@@ -162,7 +162,7 @@ const activeComponent = computed( () => TAB_COMPONENT_MAP[ activeTab.value ] || 
             :disabled="cancelling"
             @click="cancelAudit"
           >
-            {{ cancelling ? __( 'Cancelling…', 'seo-maestro' ) : __( 'Cancel', 'seo-maestro' ) }}
+            {{ cancelling ? __( 'Cancelling…', 'statute-seo' ) : __( 'Cancel', 'statute-seo' ) }}
           </button>
         </div>
         <Bar :value="auditProgress.percent" />
@@ -170,7 +170,7 @@ const activeComponent = computed( () => TAB_COMPONENT_MAP[ activeTab.value ] || 
           {{
             sprintf(
               /* translators: %s: page title currently being audited */
-              __( 'Auditing: %s', 'seo-maestro' ),
+              __( 'Auditing: %s', 'statute-seo' ),
               auditProgress.current,
             )
           }}
@@ -183,7 +183,7 @@ const activeComponent = computed( () => TAB_COMPONENT_MAP[ activeTab.value ] || 
         <!-- Subnav sidebar -->
         <div class="card" style="padding: 10px; position: sticky; top: 90px; align-self: start;">
           <div class="subnav">
-            <div class="subnav__group">{{ __( 'Tools', 'seo-maestro' ) }}</div>
+            <div class="subnav__group">{{ __( 'Tools', 'statute-seo' ) }}</div>
             <button
               v-for="item in visibleNavItems"
               :key="item.id"

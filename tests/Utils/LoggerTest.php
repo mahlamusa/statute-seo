@@ -1,13 +1,13 @@
 <?php
-namespace SeoMaestro\Tests\Utils;
+namespace StatuteSeo\Tests\Utils;
 
 use PHPUnit\Framework\TestCase;
 use Brain\Monkey;
 use Brain\Monkey\Functions;
-use SeoMaestro\Utils\Logger;
+use StatuteSeo\Utils\Logger;
 
 /**
- * @covers \SeoMaestro\Utils\Logger
+ * @covers \StatuteSeo\Utils\Logger
  */
 class LoggerTest extends TestCase {
 

@@ -1,5 +1,5 @@
 <?php
-namespace SeoMaestro\Services\Audit;
+namespace StatuteSeo\Services\Audit;
 
 /**
  * Normalize external audit API responses into the internal audit result format.

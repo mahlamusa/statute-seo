@@ -1,8 +1,8 @@
 <?php
-namespace SeoMaestro\Frontend;
+namespace StatuteSeo\Frontend;
 
-use SeoMaestro\Settings;
-use SeoMaestro\Services\ModuleRegistry;
+use StatuteSeo\Settings;
+use StatuteSeo\Services\ModuleRegistry;
 
 /**
  * Local SEO integration: LocalBusiness schema for local businesses.
@@ -20,7 +20,7 @@ class LocalSeo {
      * Register hooks.
      */
     public function register_hooks(): void {
-        add_filter( 'seo_maestro_schema_graph', array( $this, 'add_local_business_schema' ) );
+        add_filter( 'statute_seo_schema_graph', array( $this, 'add_local_business_schema' ) );
     }
 
     /**
@@ -89,7 +89,7 @@ class LocalSeo {
         }
 
         // URL.
-        $website = Settings::get( $s, 'website', '' );
+        $website       = Settings::get( $s, 'website', '' );
         $schema['url'] = '' !== $website ? esc_url( $website ) : home_url( '/' );
 
         // Logo.
@@ -102,11 +102,11 @@ class LocalSeo {
         }
 
         // Address.
-        $street    = Settings::get( $s, 'street_address', '' );
-        $city      = Settings::get( $s, 'address_locality', '' );
-        $region    = Settings::get( $s, 'address_region', '' );
-        $postal    = Settings::get( $s, 'postal_code', '' );
-        $country   = Settings::get( $s, 'address_country', 'US' );
+        $street  = Settings::get( $s, 'street_address', '' );
+        $city    = Settings::get( $s, 'address_locality', '' );
+        $region  = Settings::get( $s, 'address_region', '' );
+        $postal  = Settings::get( $s, 'postal_code', '' );
+        $country = Settings::get( $s, 'address_country', 'US' );
 
         if ( '' !== $street || '' !== $city ) {
             $address = array( '@type' => 'PostalAddress' );
@@ -190,8 +190,8 @@ class LocalSeo {
                 continue;
             }
 
-            $day = isset( $entry['day'] ) ? $entry['day'] : '';
-            $opens = isset( $entry['opens'] ) ? $entry['opens'] : '';
+            $day    = isset( $entry['day'] ) ? $entry['day'] : '';
+            $opens  = isset( $entry['opens'] ) ? $entry['opens'] : '';
             $closes = isset( $entry['closes'] ) ? $entry['closes'] : '';
 
             if ( '' === $day || '' === $opens || '' === $closes ) {
@@ -206,17 +206,17 @@ class LocalSeo {
             // Check for 24h (00:00-23:59).
             if ( '00:00' === $opens && '23:59' === $closes ) {
                 $spec[] = array(
-                    '@type'  => 'OpeningHoursSpecification',
+                    '@type'     => 'OpeningHoursSpecification',
                     'dayOfWeek' => $day,
-                    'opens'  => '00:00',
-                    'closes' => '23:59',
+                    'opens'     => '00:00',
+                    'closes'    => '23:59',
                 );
             } else {
                 $spec[] = array(
-                    '@type'  => 'OpeningHoursSpecification',
+                    '@type'     => 'OpeningHoursSpecification',
                     'dayOfWeek' => $day,
-                    'opens'  => sanitize_text_field( $opens ),
-                    'closes' => sanitize_text_field( $closes ),
+                    'opens'     => sanitize_text_field( $opens ),
+                    'closes'    => sanitize_text_field( $closes ),
                 );
             }
         }

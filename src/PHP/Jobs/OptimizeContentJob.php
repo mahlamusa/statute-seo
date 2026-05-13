@@ -1,10 +1,10 @@
 <?php
-namespace SeoMaestro\Jobs;
+namespace StatuteSeo\Jobs;
 
-use SeoMaestro\Services\OpenAIService;
-use SeoMaestro\Services\AuditService;
-use SeoMaestro\Utils\Logger;
-use SeoMaestro\Settings;
+use StatuteSeo\Services\OpenAIService;
+use StatuteSeo\Services\AuditService;
+use StatuteSeo\Utils\Logger;
+use StatuteSeo\Settings;
 use Exception;
 
 /**
@@ -28,14 +28,14 @@ class OptimizeContentJob {
 
         try {
             $audit_service = new AuditService();
-            $raw_audit     = get_post_meta( $post_id, '_seo_maestro_audit_data', true );
+            $raw_audit     = get_post_meta( $post_id, '_statute_seo_audit_data', true );
             $audit_data    = is_string( $raw_audit ) ? json_decode( $raw_audit, true ) : $raw_audit;
             if ( empty( $audit_data ) || ! is_array( $audit_data ) ) {
                 $audit_data = $audit_service->run_quick_audit( $post_id );
-                update_post_meta( $post_id, '_seo_maestro_audit_data', wp_json_encode( $audit_data ) );
-                update_post_meta( $post_id, '_seo_maestro_last_audit', current_time( 'mysql' ) );
+                update_post_meta( $post_id, '_statute_seo_audit_data', wp_json_encode( $audit_data ) );
+                update_post_meta( $post_id, '_statute_seo_last_audit', current_time( 'mysql' ) );
                 if ( isset( $audit_data['score'] ) ) {
-                    update_post_meta( $post_id, '_seo_maestro_score', (int) $audit_data['score'] );
+                    update_post_meta( $post_id, '_statute_seo_score', (int) $audit_data['score'] );
                 }
             }
 
@@ -87,17 +87,17 @@ class OptimizeContentJob {
      * @param array $optimizations Optimized title, meta_description, h1, focus_keywords, internal_links.
      */
     private static function store_optimizations( $post_id, $optimizations ): void {
-        update_post_meta( $post_id, '_seo_maestro_title', $optimizations['title'] );
-        update_post_meta( $post_id, '_seo_maestro_meta_description', $optimizations['meta_description'] );
-        update_post_meta( $post_id, '_seo_maestro_h1_tag', $optimizations['h1'] );
-        update_post_meta( $post_id, '_seo_maestro_focus_keywords', $optimizations['focus_keywords'] );
-        update_post_meta( $post_id, '_seo_maestro_internal_links', $optimizations['internal_links'] );
-        update_post_meta( $post_id, '_seo_maestro_last_optimization', current_time( 'mysql' ) );
+        update_post_meta( $post_id, '_statute_seo_title', $optimizations['title'] );
+        update_post_meta( $post_id, '_statute_seo_meta_description', $optimizations['meta_description'] );
+        update_post_meta( $post_id, '_statute_seo_h1_tag', $optimizations['h1'] );
+        update_post_meta( $post_id, '_statute_seo_focus_keywords', $optimizations['focus_keywords'] );
+        update_post_meta( $post_id, '_statute_seo_internal_links', $optimizations['internal_links'] );
+        update_post_meta( $post_id, '_statute_seo_last_optimization', current_time( 'mysql' ) );
 
-        $raw   = get_post_meta( $post_id, '_seo_maestro_audit_data', true );
+        $raw   = get_post_meta( $post_id, '_statute_seo_audit_data', true );
         $audit = is_string( $raw ) ? json_decode( $raw, true ) : null;
         $score = is_array( $audit ) && isset( $audit['score'] ) ? (int) $audit['score'] : 85;
-        update_post_meta( $post_id, '_seo_maestro_score', $score );
+        update_post_meta( $post_id, '_statute_seo_score', $score );
     }
 
     /**
@@ -123,12 +123,12 @@ class OptimizeContentJob {
      */
     private static function snapshot_pre_optimization( $post_id ): void {
         $snapshot = array(
-            'title'            => get_post_meta( $post_id, '_seo_maestro_title', true ),
-            'meta_description' => get_post_meta( $post_id, '_seo_maestro_meta_description', true ),
-            'focus_keywords'   => get_post_meta( $post_id, '_seo_maestro_focus_keywords', true ),
-            'score'            => (int) get_post_meta( $post_id, '_seo_maestro_score', true ),
+            'title'            => get_post_meta( $post_id, '_statute_seo_title', true ),
+            'meta_description' => get_post_meta( $post_id, '_statute_seo_meta_description', true ),
+            'focus_keywords'   => get_post_meta( $post_id, '_statute_seo_focus_keywords', true ),
+            'score'            => (int) get_post_meta( $post_id, '_statute_seo_score', true ),
         );
-        set_transient( 'seo_maestro_pre_optimize_' . $post_id, $snapshot, DAY_IN_SECONDS );
+        set_transient( 'statute_seo_pre_optimize_' . $post_id, $snapshot, DAY_IN_SECONDS );
     }
 
     /**
@@ -138,6 +138,6 @@ class OptimizeContentJob {
      * @return array|false Snapshot data or false if not found.
      */
     public static function get_pre_optimization_snapshot( $post_id ) {
-        return get_transient( 'seo_maestro_pre_optimize_' . $post_id );
+        return get_transient( 'statute_seo_pre_optimize_' . $post_id );
     }
 }

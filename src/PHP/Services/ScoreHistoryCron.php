@@ -1,5 +1,5 @@
 <?php
-namespace SeoMaestro\Services;
+namespace StatuteSeo\Services;
 
 /**
  * Daily cron that records site-wide score snapshots.
@@ -8,7 +8,7 @@ namespace SeoMaestro\Services;
  */
 class ScoreHistoryCron {
 
-    const HOOK = 'seo_maestro_record_score_snapshot';
+    const HOOK = 'statute_seo_record_score_snapshot';
 
     /**
      * Register the cron hook and schedule the daily event if not already scheduled.

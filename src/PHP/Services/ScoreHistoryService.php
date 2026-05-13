@@ -1,7 +1,7 @@
 <?php
-namespace SeoMaestro\Services;
+namespace StatuteSeo\Services;
 
-use SeoMaestro\Settings;
+use StatuteSeo\Settings;
 
 /**
  * Records and retrieves daily site-wide SEO score snapshots.
@@ -18,7 +18,7 @@ use SeoMaestro\Settings;
  */
 class ScoreHistoryService {
 
-    const OPTION_KEY = 'seo_maestro_score_history';
+    const OPTION_KEY = 'statute_seo_score_history';
     const MAX_DAYS   = 90;
 
     /**
@@ -48,7 +48,7 @@ class ScoreHistoryService {
             INNER JOIN {$wpdb->postmeta} m ON m.post_id = p.ID
             WHERE p.post_type IN ({$in_clause})
               AND p.post_status = 'publish'
-              AND m.meta_key = '_seo_maestro_score'";
+              AND m.meta_key = '_statute_seo_score'";
         $rows         = $wpdb->get_results( $wpdb->prepare( $query_scores, ...$tracked ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Dynamic IN.
 
         $scores    = array();
@@ -65,7 +65,7 @@ class ScoreHistoryService {
 
         // Missing meta query — Dynamic IN clause: $in_clause holds only %s placeholders, safe to interpolate.
         $query_missing = "SELECT COUNT(*) FROM {$wpdb->posts} p
-            LEFT JOIN {$wpdb->postmeta} m ON m.post_id = p.ID AND m.meta_key = '_seo_maestro_meta_description'
+            LEFT JOIN {$wpdb->postmeta} m ON m.post_id = p.ID AND m.meta_key = '_statute_seo_meta_description'
             WHERE p.post_type IN ({$in_clause})
               AND p.post_status = 'publish'
               AND ( m.meta_value IS NULL OR m.meta_value = '' )";

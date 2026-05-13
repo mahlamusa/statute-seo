@@ -1,13 +1,13 @@
 <?php
-namespace SeoMaestro\Tests\Services;
+namespace StatuteSeo\Tests\Services;
 
 use PHPUnit\Framework\TestCase;
 use Brain\Monkey;
 use Brain\Monkey\Functions;
-use SeoMaestro\Services\OpenAIService;
+use StatuteSeo\Services\OpenAIService;
 
 /**
- * @covers \SeoMaestro\Services\OpenAIService
+ * @covers \StatuteSeo\Services\OpenAIService
  */
 class OpenAIServiceTest extends TestCase {
 
@@ -38,8 +38,8 @@ class OpenAIServiceTest extends TestCase {
 
     public function test_get_secure_api_key_falls_back_to_constant(): void {
         putenv( 'OPENAI_API_KEY' ); // unset.
-        if ( ! defined( 'SEO_MAESTRO_OPENAI_KEY' ) ) {
-            define( 'SEO_MAESTRO_OPENAI_KEY', 'sk-const-key-456' );
+        if ( ! defined( 'STATUTE_SEO_OPENAI_KEY' ) ) {
+            define( 'STATUTE_SEO_OPENAI_KEY', 'sk-const-key-456' );
         }
 
         Functions\when( 'get_option' )->justReturn( '' );
@@ -52,7 +52,7 @@ class OpenAIServiceTest extends TestCase {
     }
 
     public function test_get_secure_api_key_falls_back_to_encrypted_option(): void {
-        // Note: SEO_MAESTRO_OPENAI_KEY constant may be defined from a prior test.
+        // Note: STATUTE_SEO_OPENAI_KEY constant may be defined from a prior test.
         // If so, the priority chain returns the constant before reaching encrypted option.
         // This test verifies the constructor completes without error regardless.
         putenv( 'OPENAI_API_KEY' );
@@ -69,8 +69,8 @@ class OpenAIServiceTest extends TestCase {
         $value = $ref->getValue( $service );
 
         // When the constant is defined, it takes priority. Otherwise, settings fallback.
-        if ( defined( 'SEO_MAESTRO_OPENAI_KEY' ) ) {
-            $this->assertSame( SEO_MAESTRO_OPENAI_KEY, $value );
+        if ( defined( 'STATUTE_SEO_OPENAI_KEY' ) ) {
+            $this->assertSame( STATUTE_SEO_OPENAI_KEY, $value );
         } else {
             // Without constant or encrypted option, falls back to Settings::get.
             $this->assertSame( '', $value );

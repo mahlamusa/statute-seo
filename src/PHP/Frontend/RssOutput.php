@@ -1,7 +1,7 @@
 <?php
-namespace SeoMaestro\Frontend;
+namespace StatuteSeo\Frontend;
 
-use SeoMaestro\Settings;
+use StatuteSeo\Settings;
 
 /**
  * RSS feed content modifications: prepend/append content with variable replacement.

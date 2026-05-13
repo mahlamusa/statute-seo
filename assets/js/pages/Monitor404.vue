@@ -8,14 +8,14 @@
         :class="{ 'is-active': activeTab === 'logs' }"
         @click="activeTab = 'logs'"
       >
-        {{ __( '404 Logs', 'seo-maestro' ) }}
+        {{ __( '404 Logs', 'statute-seo' ) }}
       </button>
       <button
         class="tab"
         :class="{ 'is-active': activeTab === 'settings' }"
         @click="activeTab = 'settings'"
       >
-        {{ __( 'Settings', 'seo-maestro' ) }}
+        {{ __( 'Settings', 'statute-seo' ) }}
       </button>
     </div>
 
@@ -25,15 +25,15 @@
       <!-- Stats grid -->
       <div class="grid-3" style="margin-bottom: 24px;">
         <div class="card" style="padding: 22px;">
-          <div class="eyebrow" style="margin-bottom: 8px;">{{ __( 'Total 404s', 'seo-maestro' ) }}</div>
+          <div class="eyebrow" style="margin-bottom: 8px;">{{ __( 'Total 404s', 'statute-seo' ) }}</div>
           <div class="h1 mono">{{ stats.total }}</div>
         </div>
         <div class="card" style="padding: 22px;">
-          <div class="eyebrow" style="margin-bottom: 8px;">{{ __( 'Active', 'seo-maestro' ) }}</div>
+          <div class="eyebrow" style="margin-bottom: 8px;">{{ __( 'Active', 'statute-seo' ) }}</div>
           <div class="h1 mono" :style="{ color: 'var(--gold)' }">{{ stats.active }}</div>
         </div>
         <div class="card" style="padding: 22px;">
-          <div class="eyebrow" style="margin-bottom: 8px;">{{ __( 'Redirected', 'seo-maestro' ) }}</div>
+          <div class="eyebrow" style="margin-bottom: 8px;">{{ __( 'Redirected', 'statute-seo' ) }}</div>
           <div class="h1 mono" :style="{ color: 'var(--green)' }">{{ stats.redirected }}</div>
         </div>
       </div>
@@ -41,8 +41,8 @@
       <!-- Top URIs -->
       <div v-if="stats.top_uris && stats.top_uris.length" class="card" style="margin-bottom: 24px;">
         <div class="card__head">
-          <h2 class="h2">{{ __( 'Top 404 URIs', 'seo-maestro' ) }}</h2>
-          <span class="dim">{{ __( 'Most-hit broken paths', 'seo-maestro' ) }}</span>
+          <h2 class="h2">{{ __( 'Top 404 URIs', 'statute-seo' ) }}</h2>
+          <span class="dim">{{ __( 'Most-hit broken paths', 'statute-seo' ) }}</span>
         </div>
         <div class="audit-list">
           <div v-for="(item, idx) in stats.top_uris" :key="idx" class="issue">
@@ -51,12 +51,12 @@
             </div>
             <div>
               <div class="issue__title mono">{{ item.uri }}</div>
-              <div class="issue__desc">{{ __( 'Detected by the 404 monitor.', 'seo-maestro' ) }}</div>
+              <div class="issue__desc">{{ __( 'Detected by the 404 monitor.', 'statute-seo' ) }}</div>
             </div>
             <Pill :tone="item.hits >= 10 ? 'red' : 'neutral'">
               {{
                 /* translators: %d: number of hits for this URI */
-                sprintf( _n( '%d hit', '%d hits', item.hits, 'seo-maestro' ), item.hits )
+                sprintf( _n( '%d hit', '%d hits', item.hits, 'statute-seo' ), item.hits )
               }}
             </Pill>
           </div>
@@ -71,24 +71,24 @@
             <input
               v-model="searchQuery"
               type="text"
-              :placeholder="__( 'Search by URI…', 'seo-maestro' )"
+              :placeholder="__( 'Search by URI…', 'statute-seo' )"
               style="flex: 1; border: 0; outline: none; background: transparent; font-size: 13px;"
               @keyup.enter="fetchLogs"
             />
           </div>
           <select v-model="statusFilter" class="select" style="max-width: 180px;" @change="fetchLogs">
-            <option value="">{{ __( 'All statuses', 'seo-maestro' ) }}</option>
-            <option value="active">{{ __( 'Active', 'seo-maestro' ) }}</option>
-            <option value="redirected">{{ __( 'Redirected', 'seo-maestro' ) }}</option>
-            <option value="ignored">{{ __( 'Ignored', 'seo-maestro' ) }}</option>
+            <option value="">{{ __( 'All statuses', 'statute-seo' ) }}</option>
+            <option value="active">{{ __( 'Active', 'statute-seo' ) }}</option>
+            <option value="redirected">{{ __( 'Redirected', 'statute-seo' ) }}</option>
+            <option value="ignored">{{ __( 'Ignored', 'statute-seo' ) }}</option>
           </select>
           <select v-model="sortBy" class="select" style="max-width: 180px;" @change="fetchLogs">
-            <option value="hits">{{ __( 'Sort by Hits', 'seo-maestro' ) }}</option>
-            <option value="created_at">{{ __( 'Sort by Date', 'seo-maestro' ) }}</option>
-            <option value="uri">{{ __( 'Sort by URI', 'seo-maestro' ) }}</option>
+            <option value="hits">{{ __( 'Sort by Hits', 'statute-seo' ) }}</option>
+            <option value="created_at">{{ __( 'Sort by Date', 'statute-seo' ) }}</option>
+            <option value="uri">{{ __( 'Sort by URI', 'statute-seo' ) }}</option>
           </select>
           <button class="btn btn--ghost btn--sm" @click="fetchLogs">
-            <Icon name="refresh" :size="12" /> {{ __( 'Refresh', 'seo-maestro' ) }}
+            <Icon name="refresh" :size="12" /> {{ __( 'Refresh', 'statute-seo' ) }}
           </button>
         </div>
       </div>
@@ -99,13 +99,13 @@
           <span class="dim">
             {{
               /* translators: %d: number of selected rows */
-              sprintf( _n( '%d selected', '%d selected', selectedRowKeys.length, 'seo-maestro' ), selectedRowKeys.length )
+              sprintf( _n( '%d selected', '%d selected', selectedRowKeys.length, 'statute-seo' ), selectedRowKeys.length )
             }}
           </span>
-          <button class="btn btn--accent btn--sm" @click="onBulkRedirect">{{ __( 'Set redirect', 'seo-maestro' ) }}</button>
-          <button class="btn btn--sm" @click="onBulkIgnore">{{ __( 'Ignore', 'seo-maestro' ) }}</button>
-          <a-popconfirm :title="__( 'Delete selected logs?', 'seo-maestro' )" @confirm="onBulkDelete">
-            <button class="btn btn--ghost btn--sm">{{ __( 'Delete', 'seo-maestro' ) }}</button>
+          <button class="btn btn--accent btn--sm" @click="onBulkRedirect">{{ __( 'Set redirect', 'statute-seo' ) }}</button>
+          <button class="btn btn--sm" @click="onBulkIgnore">{{ __( 'Ignore', 'statute-seo' ) }}</button>
+          <a-popconfirm :title="__( 'Delete selected logs?', 'statute-seo' )" @confirm="onBulkDelete">
+            <button class="btn btn--ghost btn--sm">{{ __( 'Delete', 'statute-seo' ) }}</button>
           </a-popconfirm>
         </div>
       </div>
@@ -119,17 +119,17 @@
                 <th style="width: 32px;">
                   <input type="checkbox" :checked="allSelected" @change="toggleAll" />
                 </th>
-                <th>{{ __( 'URI', 'seo-maestro' ) }}</th>
-                <th style="width: 80px;">{{ __( 'Hits', 'seo-maestro' ) }}</th>
-                <th style="width: 120px;">{{ __( 'Status', 'seo-maestro' ) }}</th>
-                <th style="width: 220px;">{{ __( 'Redirect', 'seo-maestro' ) }}</th>
-                <th style="width: 160px;">{{ __( 'Created', 'seo-maestro' ) }}</th>
-                <th style="width: 130px; text-align: right;">{{ __( 'Actions', 'seo-maestro' ) }}</th>
+                <th>{{ __( 'URI', 'statute-seo' ) }}</th>
+                <th style="width: 80px;">{{ __( 'Hits', 'statute-seo' ) }}</th>
+                <th style="width: 120px;">{{ __( 'Status', 'statute-seo' ) }}</th>
+                <th style="width: 220px;">{{ __( 'Redirect', 'statute-seo' ) }}</th>
+                <th style="width: 160px;">{{ __( 'Created', 'statute-seo' ) }}</th>
+                <th style="width: 130px; text-align: right;">{{ __( 'Actions', 'statute-seo' ) }}</th>
               </tr>
             </thead>
             <tbody>
               <tr v-if="loading">
-                <td colspan="7" style="text-align: center; padding: 32px;" class="dim">{{ __( 'Loading…', 'seo-maestro' ) }}</td>
+                <td colspan="7" style="text-align: center; padding: 32px;" class="dim">{{ __( 'Loading…', 'statute-seo' ) }}</td>
               </tr>
               <template v-else>
                 <tr v-for="log in logs" :key="log.id">
@@ -153,21 +153,21 @@
                     <span class="dim" style="font-size: 12.5px;">{{ formatDate(log.created_at) }}</span>
                   </td>
                   <td style="text-align: right;">
-                    <button class="btn btn--ghost btn--sm" :title="__( 'Set redirect', 'seo-maestro' )" @click="openRedirectModal(log)">
+                    <button class="btn btn--ghost btn--sm" :title="__( 'Set redirect', 'statute-seo' )" @click="openRedirectModal(log)">
                       <Icon name="link" :size="12" />
                     </button>
-                    <button class="btn btn--ghost btn--sm" :title="__( 'Ignore', 'seo-maestro' )" @click="ignoreLog(log)">
+                    <button class="btn btn--ghost btn--sm" :title="__( 'Ignore', 'statute-seo' )" @click="ignoreLog(log)">
                       <Icon name="eye" :size="12" />
                     </button>
-                    <a-popconfirm :title="__( 'Delete this log?', 'seo-maestro' )" @confirm="deleteLog(log)">
-                      <button class="btn btn--ghost btn--sm" :title="__( 'Delete', 'seo-maestro' )">
+                    <a-popconfirm :title="__( 'Delete this log?', 'statute-seo' )" @confirm="deleteLog(log)">
+                      <button class="btn btn--ghost btn--sm" :title="__( 'Delete', 'statute-seo' )">
                         <Icon name="trash" :size="12" />
                       </button>
                     </a-popconfirm>
                   </td>
                 </tr>
                 <tr v-if="!logs.length">
-                  <td colspan="7" style="text-align: center; padding: 32px;" class="dim">{{ __( 'No 404 errors logged yet.', 'seo-maestro' ) }}</td>
+                  <td colspan="7" style="text-align: center; padding: 32px;" class="dim">{{ __( 'No 404 errors logged yet.', 'statute-seo' ) }}</td>
                 </tr>
               </template>
             </tbody>
@@ -179,7 +179,7 @@
           <span class="dim" style="font-size: 12.5px;">
             {{
               /* translators: %d: total number of log entries */
-              sprintf( _n( '%d log entry', '%d log entries', pagination.total, 'seo-maestro' ), pagination.total )
+              sprintf( _n( '%d log entry', '%d log entries', pagination.total, 'statute-seo' ), pagination.total )
             }}
           </span>
           <div class="row" style="gap: 6px;">
@@ -188,7 +188,7 @@
               :disabled="pagination.current <= 1"
               @click="goToPage(pagination.current - 1)"
             >
-              {{ __( 'Prev', 'seo-maestro' ) }}
+              {{ __( 'Prev', 'statute-seo' ) }}
             </button>
             <span class="dim" style="font-size: 13px; padding: 0 6px;">
               {{ pagination.current }} / {{ totalPages }}
@@ -198,7 +198,7 @@
               :disabled="pagination.current >= totalPages"
               @click="goToPage(pagination.current + 1)"
             >
-              {{ __( 'Next', 'seo-maestro' ) }}
+              {{ __( 'Next', 'statute-seo' ) }}
             </button>
           </div>
         </div>
@@ -206,8 +206,8 @@
 
       <!-- Clear All -->
       <div style="margin-top: 16px; text-align: right;">
-        <a-popconfirm :title="__( 'Clear ALL 404 logs? This cannot be undone.', 'seo-maestro' )" @confirm="clearAll">
-          <button class="btn btn--ghost btn--sm">{{ __( 'Clear All Logs', 'seo-maestro' ) }}</button>
+        <a-popconfirm :title="__( 'Clear ALL 404 logs? This cannot be undone.', 'statute-seo' )" @confirm="clearAll">
+          <button class="btn btn--ghost btn--sm">{{ __( 'Clear All Logs', 'statute-seo' ) }}</button>
         </a-popconfirm>
       </div>
 
@@ -216,20 +216,20 @@
     <!-- ============ SETTINGS TAB ============ -->
     <template v-else-if="activeTab === 'settings'">
       <div class="card">
-        <h2 class="h2" style="margin-bottom: 20px;">{{ __( '404 Monitor Settings', 'seo-maestro' ) }}</h2>
+        <h2 class="h2" style="margin-bottom: 20px;">{{ __( '404 Monitor Settings', 'statute-seo' ) }}</h2>
 
-        <Field :label="__( 'Log Mode', 'seo-maestro' )" :hint="__( 'Simple mode logs URI and hit count. Advanced mode also captures referer and user agent.', 'seo-maestro' )">
+        <Field :label="__( 'Log Mode', 'statute-seo' )" :hint="__( 'Simple mode logs URI and hit count. Advanced mode also captures referer and user agent.', 'statute-seo' )">
           <select v-model="settings.mode" class="select" style="max-width: 300px;">
-            <option value="simple">{{ __( 'Simple (URI only)', 'seo-maestro' ) }}</option>
-            <option value="advanced">{{ __( 'Advanced (full details)', 'seo-maestro' ) }}</option>
+            <option value="simple">{{ __( 'Simple (URI only)', 'statute-seo' ) }}</option>
+            <option value="advanced">{{ __( 'Advanced (full details)', 'statute-seo' ) }}</option>
           </select>
         </Field>
 
-        <Field :label="__( 'Ignore Query Parameters', 'seo-maestro' )" :hint="__( 'When enabled, /page?foo=bar and /page?baz=qux are treated as the same URI.', 'seo-maestro' )" style="margin-top: 20px;">
+        <Field :label="__( 'Ignore Query Parameters', 'statute-seo' )" :hint="__( 'When enabled, /page?foo=bar and /page?baz=qux are treated as the same URI.', 'statute-seo' )" style="margin-top: 20px;">
           <a-switch v-model:checked="settings.ignore_query_params" />
         </Field>
 
-        <Field :label="__( 'Exclude Patterns', 'seo-maestro' )" :hint="__( 'One pattern per line. URIs containing these strings will not be logged.', 'seo-maestro' )" style="margin-top: 20px;">
+        <Field :label="__( 'Exclude Patterns', 'statute-seo' )" :hint="__( 'One pattern per line. URIs containing these strings will not be logged.', 'statute-seo' )" style="margin-top: 20px;">
           <textarea
             v-model="settings.exclude_patterns"
             class="input"
@@ -238,7 +238,7 @@
           />
         </Field>
 
-        <Field :label="__( 'Maximum Log Entries', 'seo-maestro' )" :hint="__( 'Oldest entries are auto-deleted when this limit is exceeded.', 'seo-maestro' )" style="margin-top: 20px;">
+        <Field :label="__( 'Maximum Log Entries', 'statute-seo' )" :hint="__( 'Oldest entries are auto-deleted when this limit is exceeded.', 'statute-seo' )" style="margin-top: 20px;">
           <input
             v-model.number="settings.log_limit"
             type="number"
@@ -252,7 +252,7 @@
 
         <div class="row" style="gap: 10px; margin-top: 24px;">
           <button class="btn btn--primary" :disabled="savingSettings" @click="saveSettings">
-            {{ savingSettings ? __( 'Saving…', 'seo-maestro' ) : __( 'Save Settings', 'seo-maestro' ) }}
+            {{ savingSettings ? __( 'Saving…', 'statute-seo' ) : __( 'Save Settings', 'statute-seo' ) }}
           </button>
         </div>
       </div>
@@ -261,20 +261,20 @@
     <!-- Redirect Modal -->
     <a-modal
       v-model:open="redirectModalVisible"
-      :title="__( 'Set Redirect', 'seo-maestro' )"
+      :title="__( 'Set Redirect', 'statute-seo' )"
       :confirm-loading="redirectSaving"
       @ok="createRedirect"
     >
-      <Field :label="__( 'From URI', 'seo-maestro' )" style="margin-bottom: 16px;">
+      <Field :label="__( 'From URI', 'statute-seo' )" style="margin-bottom: 16px;">
         <input :value="redirectTarget?.uri" class="input" disabled />
       </Field>
-      <Field :label="__( 'Redirect To', 'seo-maestro' )" :hint="__( 'Absolute or root-relative URL.', 'seo-maestro' )" style="margin-bottom: 16px;">
+      <Field :label="__( 'Redirect To', 'statute-seo' )" :hint="__( 'Absolute or root-relative URL.', 'statute-seo' )" style="margin-bottom: 16px;">
         <input v-model="redirectTo" class="input" placeholder="https://example.com/target-page" />
       </Field>
-      <Field :label="__( 'Redirect Type', 'seo-maestro' )">
+      <Field :label="__( 'Redirect Type', 'statute-seo' )">
         <select v-model="redirectType" class="select">
-          <option :value="301">{{ __( '301 Permanent', 'seo-maestro' ) }}</option>
-          <option :value="302">{{ __( '302 Temporary', 'seo-maestro' ) }}</option>
+          <option :value="301">{{ __( '301 Permanent', 'statute-seo' ) }}</option>
+          <option :value="302">{{ __( '302 Temporary', 'statute-seo' ) }}</option>
         </select>
       </Field>
     </a-modal>
@@ -282,23 +282,23 @@
     <!-- Bulk Redirect Modal -->
     <a-modal
       v-model:open="bulkRedirectModalVisible"
-      :title="__( 'Bulk Redirect', 'seo-maestro' )"
+      :title="__( 'Bulk Redirect', 'statute-seo' )"
       :confirm-loading="bulkRedirectSaving"
       @ok="executeBulkRedirect"
     >
       <p class="dim" style="margin-bottom: 16px;">
         {{
           /* translators: %d: number of log entries to be redirected */
-          sprintf( _n( '%d log entry will be redirected.', '%d log entries will be redirected.', selectedRowKeys.length, 'seo-maestro' ), selectedRowKeys.length )
+          sprintf( _n( '%d log entry will be redirected.', '%d log entries will be redirected.', selectedRowKeys.length, 'statute-seo' ), selectedRowKeys.length )
         }}
       </p>
-      <Field :label="__( 'Redirect To', 'seo-maestro' )" style="margin-bottom: 16px;">
+      <Field :label="__( 'Redirect To', 'statute-seo' )" style="margin-bottom: 16px;">
         <input v-model="bulkRedirectTo" class="input" placeholder="https://example.com/target-page" />
       </Field>
-      <Field :label="__( 'Redirect Type', 'seo-maestro' )">
+      <Field :label="__( 'Redirect Type', 'statute-seo' )">
         <select v-model="bulkRedirectType" class="select">
-          <option :value="301">{{ __( '301 Permanent', 'seo-maestro' ) }}</option>
-          <option :value="302">{{ __( '302 Temporary', 'seo-maestro' ) }}</option>
+          <option :value="301">{{ __( '301 Permanent', 'statute-seo' ) }}</option>
+          <option :value="302">{{ __( '302 Temporary', 'statute-seo' ) }}</option>
         </select>
       </Field>
     </a-modal>
@@ -315,7 +315,7 @@ import Pill from '@/js/components/ui/Pill.vue'
 import Icon from '@/js/components/ui/Icon.vue'
 import Field from '@/js/components/ui/Field.vue'
 
-const config = window.seoMaestroConfig || {}
+const config = window.statuteSeoConfig || {}
 
 const activeTab = ref('logs')
 
@@ -399,7 +399,7 @@ async function fetchLogs() {
     pagination.current = data.page
   } catch (e) {
     console.error('Failed to fetch 404 logs:', e)
-    message.error( __( 'Failed to load 404 logs.', 'seo-maestro' ) )
+    message.error( __( 'Failed to load 404 logs.', 'statute-seo' ) )
   } finally {
     loading.value = false
   }
@@ -409,22 +409,22 @@ async function fetchLogs() {
 async function ignoreLog(record) {
   try {
     await api.post('404-monitor/ignore', { id: record.id })
-    message.success( __( 'Log entry ignored.', 'seo-maestro' ) )
+    message.success( __( 'Log entry ignored.', 'statute-seo' ) )
     fetchLogs()
     fetchStats()
   } catch (e) {
-    message.error( __( 'Failed to ignore log entry.', 'seo-maestro' ) )
+    message.error( __( 'Failed to ignore log entry.', 'statute-seo' ) )
   }
 }
 
 async function deleteLog(record) {
   try {
     await api.delete(`404-monitor/logs/${record.id}`)
-    message.success( __( 'Log entry deleted.', 'seo-maestro' ) )
+    message.success( __( 'Log entry deleted.', 'statute-seo' ) )
     fetchLogs()
     fetchStats()
   } catch (e) {
-    message.error( __( 'Failed to delete log entry.', 'seo-maestro' ) )
+    message.error( __( 'Failed to delete log entry.', 'statute-seo' ) )
   }
 }
 
@@ -444,7 +444,7 @@ function openRedirectModal(record) {
 
 async function createRedirect() {
   if (!redirectTo.value) {
-    message.warning( __( 'Please enter a redirect URL.', 'seo-maestro' ) )
+    message.warning( __( 'Please enter a redirect URL.', 'statute-seo' ) )
     return
   }
   redirectSaving.value = true
@@ -454,12 +454,12 @@ async function createRedirect() {
       redirect_to: redirectTo.value,
       redirect_type: redirectType.value,
     })
-    message.success( __( 'Redirect created successfully.', 'seo-maestro' ) )
+    message.success( __( 'Redirect created successfully.', 'statute-seo' ) )
     redirectModalVisible.value = false
     fetchLogs()
     fetchStats()
   } catch (e) {
-    message.error( __( 'Failed to create redirect.', 'seo-maestro' ) )
+    message.error( __( 'Failed to create redirect.', 'statute-seo' ) )
   } finally {
     redirectSaving.value = false
   }
@@ -479,7 +479,7 @@ function onBulkRedirect() {
 
 async function executeBulkRedirect() {
   if (!bulkRedirectTo.value) {
-    message.warning( __( 'Please enter a redirect URL.', 'seo-maestro' ) )
+    message.warning( __( 'Please enter a redirect URL.', 'statute-seo' ) )
     return
   }
   bulkRedirectSaving.value = true
@@ -490,13 +490,13 @@ async function executeBulkRedirect() {
       redirect_to: bulkRedirectTo.value,
       redirect_type: bulkRedirectType.value,
     })
-    message.success( __( 'Redirects created.', 'seo-maestro' ) )
+    message.success( __( 'Redirects created.', 'statute-seo' ) )
     bulkRedirectModalVisible.value = false
     selectedRowKeys.value = []
     fetchLogs()
     fetchStats()
   } catch (e) {
-    message.error( __( 'Bulk redirect failed.', 'seo-maestro' ) )
+    message.error( __( 'Bulk redirect failed.', 'statute-seo' ) )
   } finally {
     bulkRedirectSaving.value = false
   }
@@ -508,12 +508,12 @@ async function onBulkIgnore() {
       action: 'ignore',
       ids: selectedRowKeys.value,
     })
-    message.success( __( 'Log entries ignored.', 'seo-maestro' ) )
+    message.success( __( 'Log entries ignored.', 'statute-seo' ) )
     selectedRowKeys.value = []
     fetchLogs()
     fetchStats()
   } catch (e) {
-    message.error( __( 'Bulk ignore failed.', 'seo-maestro' ) )
+    message.error( __( 'Bulk ignore failed.', 'statute-seo' ) )
   }
 }
 
@@ -523,24 +523,24 @@ async function onBulkDelete() {
       action: 'delete',
       ids: selectedRowKeys.value,
     })
-    message.success( __( 'Log entries deleted.', 'seo-maestro' ) )
+    message.success( __( 'Log entries deleted.', 'statute-seo' ) )
     selectedRowKeys.value = []
     fetchLogs()
     fetchStats()
   } catch (e) {
-    message.error( __( 'Bulk delete failed.', 'seo-maestro' ) )
+    message.error( __( 'Bulk delete failed.', 'statute-seo' ) )
   }
 }
 
 async function clearAll() {
   try {
     await api.delete('404-monitor/clear-all')
-    message.success( __( 'All 404 logs cleared.', 'seo-maestro' ) )
+    message.success( __( 'All 404 logs cleared.', 'statute-seo' ) )
     pagination.current = 1
     fetchLogs()
     fetchStats()
   } catch (e) {
-    message.error( __( 'Failed to clear logs.', 'seo-maestro' ) )
+    message.error( __( 'Failed to clear logs.', 'statute-seo' ) )
   }
 }
 
@@ -573,9 +573,9 @@ async function saveSettings() {
         log_limit: settings.log_limit,
       },
     })
-    message.success( __( 'Settings saved.', 'seo-maestro' ) )
+    message.success( __( 'Settings saved.', 'statute-seo' ) )
   } catch (e) {
-    message.error( __( 'Failed to save settings.', 'seo-maestro' ) )
+    message.error( __( 'Failed to save settings.', 'statute-seo' ) )
   } finally {
     savingSettings.value = false
   }

@@ -1,11 +1,11 @@
 <?php
-namespace SeoMaestro\REST;
+namespace StatuteSeo\REST;
 
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
 
-use SeoMaestro\Frontend\RobotsTxtEditor;
+use StatuteSeo\Frontend\RobotsTxtEditor;
 
 /**
  * REST endpoints for the robots.txt editor.
@@ -23,7 +23,7 @@ class RobotsTxtController {
      */
     public function register_routes(): void {
         register_rest_route(
-            'seo-maestro/v1',
+            'statute-seo/v1',
             '/robots-txt',
             array(
                 array(
@@ -72,7 +72,7 @@ class RobotsTxtController {
         if ( RobotsTxtEditor::physical_file_exists() ) {
             return new WP_REST_Response(
                 array(
-                    'message' => __( 'A physical robots.txt file exists at the site root. Delete it before editing here.', 'seo-maestro' ),
+                    'message' => __( 'A physical robots.txt file exists at the site root. Delete it before editing here.', 'statute-seo' ),
                     'code'    => 'physical_file_exists',
                 ),
                 409
@@ -92,6 +92,6 @@ class RobotsTxtController {
      * @return bool
      */
     public function check_permission( WP_REST_Request $_request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
-        return current_user_can( 'seo_maestro_status_tools' ) || current_user_can( 'manage_options' );
+        return current_user_can( 'statute_seo_status_tools' ) || current_user_can( 'manage_options' );
     }
 }

@@ -4,10 +4,10 @@
     <!-- Detected SEO Plugins -->
     <div class="card" style="margin-bottom: 24px;">
       <div class="card__head">
-        <h2 class="h2">{{ __( 'Detected SEO Plugins', 'seo-maestro' ) }}</h2>
+        <h2 class="h2">{{ __( 'Detected SEO Plugins', 'statute-seo' ) }}</h2>
         <button class="btn btn--ghost btn--sm" :disabled="detecting" @click="detect">
           <a-spin v-if="detecting" :size="'small'" style="margin-right: 6px;" />
-          {{ __( 'Rescan', 'seo-maestro' ) }}
+          {{ __( 'Rescan', 'statute-seo' ) }}
         </button>
       </div>
 
@@ -30,17 +30,17 @@
               <div style="flex: 1; min-width: 0;">
                 <div class="issue__title" style="display: flex; align-items: center; gap: 8px;">
                   {{ plugin.name }}
-                  <Pill tone="green">{{ __( 'Active', 'seo-maestro' ) }}</Pill>
+                  <Pill tone="green">{{ __( 'Active', 'statute-seo' ) }}</Pill>
                 </div>
                 <div class="issue__desc">
-                  {{ __( 'Import SEO metadata (titles, descriptions, keywords, redirects) into SEO Maestro.', 'seo-maestro' ) }}
+                  {{ __( 'Import SEO metadata (titles, descriptions, keywords, redirects) into Statute SEO.', 'statute-seo' ) }}
                 </div>
                 <div v-if="migrating === plugin.key" class="migration-progress">
                   <Bar :value="migrationProgress" style="margin-bottom: 4px;" />
                   <span class="dim" style="font-size: 12px;">
                     {{
                       /* translators: %d: migration percentage complete */
-                      sprintf( __( 'Migrating data… %d%%', 'seo-maestro' ), Math.round(migrationProgress) )
+                      sprintf( __( 'Migrating data… %d%%', 'statute-seo' ), Math.round(migrationProgress) )
                     }}
                   </span>
                 </div>
@@ -51,19 +51,19 @@
                 class="btn btn--accent btn--sm"
                 @click="confirmMigration(plugin)"
               >
-                {{ __( 'Migrate', 'seo-maestro' ) }}
+                {{ __( 'Migrate', 'statute-seo' ) }}
               </button>
             </div>
           </div>
         </template>
 
         <div v-else-if="detectError && !detecting" style="padding: 32px 22px; text-align: center;">
-          <div class="dim" style="margin-bottom: 12px;">{{ __( 'Detection failed — could not scan for installed SEO plugins.', 'seo-maestro' ) }}</div>
-          <button class="btn btn--primary btn--sm" @click="detect">{{ __( 'Retry', 'seo-maestro' ) }}</button>
+          <div class="dim" style="margin-bottom: 12px;">{{ __( 'Detection failed — could not scan for installed SEO plugins.', 'statute-seo' ) }}</div>
+          <button class="btn btn--primary btn--sm" @click="detect">{{ __( 'Retry', 'statute-seo' ) }}</button>
         </div>
 
         <div v-else-if="!detecting" style="padding: 32px 22px; text-align: center;">
-          <p class="dim">{{ __( 'No other SEO plugins were found on this site. If you recently installed one, click Rescan above.', 'seo-maestro' ) }}</p>
+          <p class="dim">{{ __( 'No other SEO plugins were found on this site. If you recently installed one, click Rescan above.', 'statute-seo' ) }}</p>
         </div>
       </a-spin>
     </div>
@@ -71,7 +71,7 @@
     <!-- Migration History -->
     <div class="card">
       <div class="card__head">
-        <h2 class="h2">{{ __( 'Migration History', 'seo-maestro' ) }}</h2>
+        <h2 class="h2">{{ __( 'Migration History', 'statute-seo' ) }}</h2>
       </div>
 
       <template v-if="history.length">
@@ -85,7 +85,7 @@
               <div class="issue__desc">
                 {{
                   /* translators: %d: number of posts migrated */
-                  sprintf( _n( '%d post migrated', '%d posts migrated', entry.count, 'seo-maestro' ), entry.count )
+                  sprintf( _n( '%d post migrated', '%d posts migrated', entry.count, 'statute-seo' ), entry.count )
                 }}
               </div>
             </div>
@@ -95,26 +95,26 @@
       </template>
 
       <div v-else style="padding: 32px 22px; text-align: center;">
-        <p class="dim">{{ __( 'Completed migrations will appear here.', 'seo-maestro' ) }}</p>
+        <p class="dim">{{ __( 'Completed migrations will appear here.', 'statute-seo' ) }}</p>
       </div>
     </div>
 
     <!-- Confirmation Modal -->
     <a-modal
       v-model:open="confirmVisible"
-      :title="__( 'Confirm Migration', 'seo-maestro' )"
-      :ok-text="__( 'Start Migration', 'seo-maestro' )"
+      :title="__( 'Confirm Migration', 'statute-seo' )"
+      :ok-text="__( 'Start Migration', 'statute-seo' )"
       ok-type="primary"
       :confirm-loading="migrating != null"
       @ok="executeMigration"
       @cancel="confirmVisible = false"
     >
       <p>
-        {{ __( 'Are you sure you want to migrate data from', 'seo-maestro' ) }}
+        {{ __( 'Are you sure you want to migrate data from', 'statute-seo' ) }}
         <strong>{{ confirmPlugin?.name }}</strong>?
       </p>
       <p class="dim" style="font-size: 13px;">
-        {{ __( 'This will import SEO metadata into SEO Maestro. Existing SEO Maestro data for affected posts will be overwritten.', 'seo-maestro' ) }}
+        {{ __( 'This will import SEO metadata into Statute SEO. Existing Statute SEO data for affected posts will be overwritten.', 'statute-seo' ) }}
       </p>
     </a-modal>
 
@@ -148,7 +148,7 @@ const confirmPlugin = ref(null)
 // Only show active plugins (migration only makes sense for active ones).
 const activePlugins = computed(() => plugins.value.filter(p => p.active))
 
-const pluginsUrl = (window.seoMaestroConfig?.pluginsUrl || '/wp-content/plugins/')
+const pluginsUrl = (window.statuteSeoConfig?.pluginsUrl || '/wp-content/plugins/')
 
 // Falls back to a generated initial-letter avatar (see template) for sources
 // without a stable static logo path.
@@ -170,7 +170,7 @@ async function detect() {
     plugins.value = data.plugins || []
   } catch (e) {
     detectError.value = true
-    message.error( __( 'Failed to detect plugins', 'seo-maestro' ) )
+    message.error( __( 'Failed to detect plugins', 'statute-seo' ) )
   } finally {
     detecting.value = false
   }
@@ -198,10 +198,10 @@ async function executeMigration() {
   try {
     await api.post('/migrations/start', { plugin_key: pluginKey })
     migrationProgress.value = 100
-    message.success( __( 'Migration completed', 'seo-maestro' ) )
+    message.success( __( 'Migration completed', 'statute-seo' ) )
     loadStatus()
   } catch (e) {
-    message.error( e.response?.data?.message || __( 'Migration failed', 'seo-maestro' ) )
+    message.error( e.response?.data?.message || __( 'Migration failed', 'statute-seo' ) )
   } finally {
     clearInterval(progressInterval)
     setTimeout(() => {

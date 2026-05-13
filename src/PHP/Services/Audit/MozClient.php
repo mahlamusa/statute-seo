@@ -1,7 +1,7 @@
 <?php
-namespace SeoMaestro\Services\Audit;
+namespace StatuteSeo\Services\Audit;
 
-use SeoMaestro\Utils\Logger;
+use StatuteSeo\Utils\Logger;
 
 /**
  * Moz Links API client.

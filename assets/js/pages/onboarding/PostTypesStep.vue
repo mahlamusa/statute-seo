@@ -3,14 +3,14 @@
     <div class="eyebrow" style="margin-bottom: 6px;">
       {{ sprintf(
         /* translators: 1: current step number, 2: total steps */
-        __( 'Step %1$d of %2$d', 'seo-maestro' ),
+        __( 'Step %1$d of %2$d', 'statute-seo' ),
         3,
         5,
       ) }}
     </div>
-    <h2 class="h2" style="margin-bottom: 8px;">{{ __( 'Which post types should we optimize?', 'seo-maestro' ) }}</h2>
+    <h2 class="h2" style="margin-bottom: 8px;">{{ __( 'Which post types should we optimize?', 'statute-seo' ) }}</h2>
     <p class="dim" style="margin-bottom: 24px;">
-      {{ __( 'Pick the content you want SEO Maestro to score, audit, and optimize. You can change this later in Settings > Optimization.', 'seo-maestro' ) }}
+      {{ __( 'Pick the content you want Statute SEO to score, audit, and optimize. You can change this later in Settings > Optimization.', 'statute-seo' ) }}
     </p>
 
     <div class="grid-2" style="margin-bottom: 28px;">
@@ -39,7 +39,7 @@
     </div>
 
     <p v-if="!options.length" class="dim" style="font-style: italic;">
-      {{ __( 'No public post types found.', 'seo-maestro' ) }}
+      {{ __( 'No public post types found.', 'statute-seo' ) }}
     </p>
 
     <div style="display: flex; gap: 10px;">
@@ -48,10 +48,10 @@
         :disabled="!selected.length"
         @click="emit('next', selected)"
       >
-        {{ __( 'Continue', 'seo-maestro' ) }} <Icon name="arrow-right" :size="12" />
+        {{ __( 'Continue', 'statute-seo' ) }} <Icon name="arrow-right" :size="12" />
       </button>
-      <button class="btn btn--ghost btn--sm" @click="emit('back')">{{ __( 'Back', 'seo-maestro' ) }}</button>
-      <button class="btn btn--ghost btn--sm" style="margin-left: auto;" @click="emit('skip')">{{ __( 'Skip for now', 'seo-maestro' ) }}</button>
+      <button class="btn btn--ghost btn--sm" @click="emit('back')">{{ __( 'Back', 'statute-seo' ) }}</button>
+      <button class="btn btn--ghost btn--sm" style="margin-left: auto;" @click="emit('skip')">{{ __( 'Skip for now', 'statute-seo' ) }}</button>
     </div>
   </div>
 </template>

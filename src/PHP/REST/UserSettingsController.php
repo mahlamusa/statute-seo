@@ -1,5 +1,5 @@
 <?php
-namespace SeoMaestro\REST;
+namespace StatuteSeo\REST;
 
 use WP_REST_Request;
 use WP_REST_Response;
@@ -16,17 +16,17 @@ class UserSettingsController {
     /**
      * SEO meta keys the drawer reads and writes for users.
      *
-     * Matches the user-meta keys registered in {@see \SeoMaestro\Meta\MetaFields::register_user_meta}.
+     * Matches the user-meta keys registered in {@see \StatuteSeo\Meta\MetaFields::register_user_meta}.
      *
      * @since 1.0.0
      *
      * @var array<int, string>
      */
     private const EDITABLE_KEYS = array(
-        '_seo_maestro_title',
-        '_seo_maestro_meta_description',
-        '_seo_maestro_robots_noindex',
-        '_seo_maestro_robots_nofollow',
+        '_statute_seo_title',
+        '_statute_seo_meta_description',
+        '_statute_seo_robots_noindex',
+        '_statute_seo_robots_nofollow',
     );
 
     /**
@@ -38,7 +38,7 @@ class UserSettingsController {
      */
     public function register_routes(): void {
         register_rest_route(
-            'seo-maestro/v1',
+            'statute-seo/v1',
             '/users/(?P<id>\d+)/settings',
             array(
                 array(

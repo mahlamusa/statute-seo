@@ -1,5 +1,5 @@
 /**
- * SEO Maestro - Error handling composable for Vue.
+ * Statute SEO - Error handling composable for Vue.
  *
  * Provides centralized error classification and display with Ant Design Vue.
  */
@@ -23,20 +23,20 @@ export const ErrorTypes = {
  */
 const ErrorMessages = {
 	// Network errors
-	ERR_NETWORK: __( 'Network error. Please check your connection.', 'seo-maestro' ),
-	ECONNABORTED: __( 'Request timed out. Please try again.', 'seo-maestro' ),
+	ERR_NETWORK: __( 'Network error. Please check your connection.', 'statute-seo' ),
+	ECONNABORTED: __( 'Request timed out. Please try again.', 'statute-seo' ),
 
 	// Auth errors
-	401: __( 'You are not authorized. Please log in again.', 'seo-maestro' ),
-	403: __( 'You do not have permission to perform this action.', 'seo-maestro' ),
+	401: __( 'You are not authorized. Please log in again.', 'statute-seo' ),
+	403: __( 'You do not have permission to perform this action.', 'statute-seo' ),
 
 	// Server errors
-	500: __( 'Server error. Please try again later.', 'seo-maestro' ),
-	502: __( 'Server is temporarily unavailable.', 'seo-maestro' ),
-	503: __( 'Service temporarily unavailable. Please try again.', 'seo-maestro' ),
+	500: __( 'Server error. Please try again later.', 'statute-seo' ),
+	502: __( 'Server is temporarily unavailable.', 'statute-seo' ),
+	503: __( 'Service temporarily unavailable. Please try again.', 'statute-seo' ),
 
 	// Default
-	default: __( 'An unexpected error occurred.', 'seo-maestro' ),
+	default: __( 'An unexpected error occurred.', 'statute-seo' ),
 };
 
 /**
@@ -84,7 +84,7 @@ class ErrorHandler {
 			if ( status === 422 || status === 400 ) {
 				return {
 					type: ErrorTypes.VALIDATION,
-					message: data?.message || data?.error || __( 'Validation error.', 'seo-maestro' ),
+					message: data?.message || data?.error || __( 'Validation error.', 'statute-seo' ),
 					details: data?.errors || {},
 				};
 			}
@@ -148,7 +148,7 @@ class ErrorHandler {
 				onAuthError();
 			} else {
 				// Redirect to login
-				const loginUrl = window.seoMaestroConfig?.loginUrl || '/wp-login.php';
+				const loginUrl = window.statuteSeoConfig?.loginUrl || '/wp-login.php';
 				window.location.href = `${ loginUrl }?redirect_to=${ encodeURIComponent( window.location.href ) }`;
 			}
 			return classified;
@@ -161,7 +161,7 @@ class ErrorHandler {
 					content: classified.message,
 					duration,
 					action: () => ( {
-						text: __( 'Retry', 'seo-maestro' ),
+						text: __( 'Retry', 'statute-seo' ),
 						onClick: onRetry,
 					} ),
 				} );
@@ -172,7 +172,7 @@ class ErrorHandler {
 
 		// Log to console in development
 		if ( import.meta.env?.DEV ) {
-			console.error( '[SEO Maestro Error]', {
+			console.error( '[Statute SEO Error]', {
 				type: classified.type,
 				message: classified.message,
 				original: error,

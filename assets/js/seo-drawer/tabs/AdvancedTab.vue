@@ -5,47 +5,47 @@
         <section class="dcard">
             <div class="dcard__head">
                 <div>
-                    <div class="eyebrow">{{ __( 'Indexing', 'seo-maestro' ) }}</div>
-                    <h2 class="dh2">{{ __( 'How search engines see this page', 'seo-maestro' ) }}</h2>
+                    <div class="eyebrow">{{ __( 'Indexing', 'statute-seo' ) }}</div>
+                    <h2 class="dh2">{{ __( 'How search engines see this page', 'statute-seo' ) }}</h2>
                 </div>
             </div>
             <Field
-                :label="__( 'Canonical URL', 'seo-maestro' )"
-                :hint="__( 'Leave blank to use page URL', 'seo-maestro' )"
+                :label="__( 'Canonical URL', 'statute-seo' )"
+                :hint="__( 'Leave blank to use page URL', 'statute-seo' )"
             >
                 <input
                     class="input mono"
                     type="url"
-                    :value="store.fields._seo_maestro_canonical_url"
-                    :placeholder="store.objectUrl || __( 'https://…', 'seo-maestro' )"
+                    :value="store.fields._statute_seo_canonical_url"
+                    :placeholder="store.objectUrl || __( 'https://…', 'statute-seo' )"
                     @input="onCanonical( $event.target.value )"
                 />
                 <span v-if="canonicalError" style="color: var(--red); font-size: 12px;">
                     {{ canonicalError }}
                 </span>
             </Field>
-            <Field :label="__( 'Robots directives', 'seo-maestro' )">
+            <Field :label="__( 'Robots directives', 'statute-seo' )">
                 <div class="rowcol">
                     <label class="check">
                         <input
                             type="checkbox"
-                            :checked="store.fields._seo_maestro_robots_noindex"
-                            @change="store.update('_seo_maestro_robots_noindex', $event.target.checked)"
+                            :checked="store.fields._statute_seo_robots_noindex"
+                            @change="store.update('_statute_seo_robots_noindex', $event.target.checked)"
                         />
                         <span>
                             <strong>noindex</strong>
-                            <small>{{ __( 'Hide from search engines', 'seo-maestro' ) }}</small>
+                            <small>{{ __( 'Hide from search engines', 'statute-seo' ) }}</small>
                         </span>
                     </label>
                     <label class="check">
                         <input
                             type="checkbox"
-                            :checked="store.fields._seo_maestro_robots_nofollow"
-                            @change="store.update('_seo_maestro_robots_nofollow', $event.target.checked)"
+                            :checked="store.fields._statute_seo_robots_nofollow"
+                            @change="store.update('_statute_seo_robots_nofollow', $event.target.checked)"
                         />
                         <span>
                             <strong>nofollow</strong>
-                            <small>{{ __( "Don't pass link equity", 'seo-maestro' ) }}</small>
+                            <small>{{ __( "Don't pass link equity", 'statute-seo' ) }}</small>
                         </span>
                     </label>
                 </div>
@@ -56,41 +56,41 @@
         <section class="dcard">
             <div class="dcard__head">
                 <div>
-                    <div class="eyebrow">{{ __( 'On-page', 'seo-maestro' ) }}</div>
-                    <h2 class="dh2">{{ __( 'Content signals', 'seo-maestro' ) }}</h2>
+                    <div class="eyebrow">{{ __( 'On-page', 'statute-seo' ) }}</div>
+                    <h2 class="dh2">{{ __( 'Content signals', 'statute-seo' ) }}</h2>
                 </div>
             </div>
             <Field
-                :label="__( 'H1 tag', 'seo-maestro' )"
-                :hint="__( 'The on-page headline; usually matches the title', 'seo-maestro' )"
+                :label="__( 'H1 tag', 'statute-seo' )"
+                :hint="__( 'The on-page headline; usually matches the title', 'statute-seo' )"
             >
                 <input
                     class="input"
                     type="text"
-                    :value="store.fields._seo_maestro_h1_tag"
-                    :placeholder="__( 'Override the H1 (optional)', 'seo-maestro' )"
-                    @input="store.update('_seo_maestro_h1_tag', $event.target.value)"
+                    :value="store.fields._statute_seo_h1_tag"
+                    :placeholder="__( 'Override the H1 (optional)', 'statute-seo' )"
+                    @input="store.update('_statute_seo_h1_tag', $event.target.value)"
                 />
             </Field>
             <Field
-                :label="__( 'Geo target', 'seo-maestro' )"
-                :hint="__( 'Region this page is most relevant to', 'seo-maestro' )"
+                :label="__( 'Geo target', 'statute-seo' )"
+                :hint="__( 'Region this page is most relevant to', 'statute-seo' )"
             >
                 <input
                     class="input"
                     type="text"
-                    :value="store.fields._seo_maestro_geo_target"
-                    :placeholder="__( 'e.g. United States, California', 'seo-maestro' )"
-                    @input="store.update('_seo_maestro_geo_target', $event.target.value)"
+                    :value="store.fields._statute_seo_geo_target"
+                    :placeholder="__( 'e.g. United States, California', 'statute-seo' )"
+                    @input="store.update('_statute_seo_geo_target', $event.target.value)"
                 />
             </Field>
             <Field
-                :label="__( 'Pillar content', 'seo-maestro' )"
-                :hint="__( 'Mark hub pages so internal linking favours them', 'seo-maestro' )"
+                :label="__( 'Pillar content', 'statute-seo' )"
+                :hint="__( 'Mark hub pages so internal linking favours them', 'statute-seo' )"
             >
                 <Toggle
-                    :model-value="store.fields._seo_maestro_pillar_content"
-                    @update:model-value="store.update('_seo_maestro_pillar_content', $event)"
+                    :model-value="store.fields._statute_seo_pillar_content"
+                    @update:model-value="store.update('_statute_seo_pillar_content', $event)"
                 />
             </Field>
         </section>
@@ -99,25 +99,25 @@
         <section class="dcard">
             <div class="dcard__head">
                 <div>
-                    <div class="eyebrow">{{ __( 'Redirects', 'seo-maestro' ) }}</div>
-                    <h2 class="dh2">{{ __( 'If this URL changes', 'seo-maestro' ) }}</h2>
+                    <div class="eyebrow">{{ __( 'Redirects', 'statute-seo' ) }}</div>
+                    <h2 class="dh2">{{ __( 'If this URL changes', 'statute-seo' ) }}</h2>
                 </div>
             </div>
-            <Field :label="__( 'Old URL', 'seo-maestro' )">
+            <Field :label="__( 'Old URL', 'statute-seo' )">
                 <input
                     class="input mono"
                     type="text"
                     disabled
-                    :placeholder="__( '/old-path/', 'seo-maestro' )"
+                    :placeholder="__( '/old-path/', 'statute-seo' )"
                 />
             </Field>
-            <Field :label="__( 'Redirect type', 'seo-maestro' )">
+            <Field :label="__( 'Redirect type', 'statute-seo' )">
                 <select class="select" disabled>
-                    <option>301 — {{ __( 'Permanent', 'seo-maestro' ) }}</option>
-                    <option>302 — {{ __( 'Temporary', 'seo-maestro' ) }}</option>
+                    <option>301 — {{ __( 'Permanent', 'statute-seo' ) }}</option>
+                    <option>302 — {{ __( 'Temporary', 'statute-seo' ) }}</option>
                 </select>
             </Field>
-            <div class="hint">{{ __( 'Redirect management coming soon.', 'seo-maestro' ) }}</div>
+            <div class="hint">{{ __( 'Redirect management coming soon.', 'statute-seo' ) }}</div>
         </section>
     </div>
 </template>
@@ -133,7 +133,7 @@ const store = useDrawerStore()
 const canonicalError = ref('')
 
 function onCanonical(value) {
-    store.update('_seo_maestro_canonical_url', value)
+    store.update('_statute_seo_canonical_url', value)
     if (!value) {
         canonicalError.value = ''
         return
@@ -142,7 +142,7 @@ function onCanonical(value) {
         new URL(value)
         canonicalError.value = ''
     } catch {
-        canonicalError.value = __( 'Please enter a valid URL.', 'seo-maestro' )
+        canonicalError.value = __( 'Please enter a valid URL.', 'statute-seo' )
     }
 }
 </script>

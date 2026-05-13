@@ -1,7 +1,7 @@
 <?php
-namespace SeoMaestro\Frontend;
+namespace StatuteSeo\Frontend;
 
-use SeoMaestro\Settings;
+use StatuteSeo\Settings;
 use WP_Post;
 
 /**
@@ -13,9 +13,9 @@ class BbPress {
      * Register hooks.
      */
     public function register_hooks(): void {
-        add_filter( 'seo_maestro_title_parts', array( $this, 'filter_title_parts' ) );
-        add_filter( 'seo_maestro_robots_directives', array( $this, 'filter_robots_directives' ) );
-        add_filter( 'seo_maestro_schema_graph', array( $this, 'add_qa_page_schema' ) );
+        add_filter( 'statute_seo_title_parts', array( $this, 'filter_title_parts' ) );
+        add_filter( 'statute_seo_robots_directives', array( $this, 'filter_robots_directives' ) );
+        add_filter( 'statute_seo_schema_graph', array( $this, 'add_qa_page_schema' ) );
     }
 
     /**
@@ -30,7 +30,7 @@ class BbPress {
         }
 
         if ( bbp_is_forum_archive() ) {
-            $parts['title'] = __( 'Forums', 'seo-maestro' );
+            $parts['title'] = __( 'Forums', 'statute-seo' );
         } elseif ( bbp_is_single_forum() ) {
             $parts['title'] = bbp_get_forum_title();
         } elseif ( bbp_is_single_topic() ) {
@@ -39,7 +39,7 @@ class BbPress {
         } elseif ( bbp_is_single_user() ) {
             $parts['title'] = bbp_get_user_display_name( bbp_get_user_id() );
         } elseif ( bbp_is_topic_tag() ) {
-            $parts['title'] = sprintf( __( 'Topic Tag: %s', 'seo-maestro' ), bbp_get_topic_tag_name() );
+            $parts['title'] = sprintf( __( 'Topic Tag: %s', 'statute-seo' ), bbp_get_topic_tag_name() );
         }
 
         return $parts;

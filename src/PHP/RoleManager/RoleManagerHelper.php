@@ -1,5 +1,5 @@
 <?php
-namespace SeoMaestro\RoleManager;
+namespace StatuteSeo\RoleManager;
 
 /**
  * Read/write role capabilities for the Role Manager UI.

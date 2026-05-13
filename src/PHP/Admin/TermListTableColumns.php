@@ -1,17 +1,17 @@
 <?php
-namespace SeoMaestro\Admin;
+namespace StatuteSeo\Admin;
 
 /**
  * Adds an "SEO" column with an "Edit SEO" trigger button to term list tables.
  *
  * Registered for every public taxonomy whose terms have SEO meta registered
- * (see {@see \SeoMaestro\Meta\MetaFields::register_term_meta}).
+ * (see {@see \StatuteSeo\Meta\MetaFields::register_term_meta}).
  *
  * @since 1.0.0
  */
 class TermListTableColumns {
 
-    const COLUMN = 'seo_maestro';
+    const COLUMN = 'statute_seo';
 
     /**
      * Register column hooks for every public taxonomy.
@@ -38,7 +38,7 @@ class TermListTableColumns {
      * @return array<string, string>
      */
     public function add_column( array $columns ): array {
-        $columns[ self::COLUMN ] = __( 'SEO', 'seo-maestro' );
+        $columns[ self::COLUMN ] = __( 'SEO', 'statute-seo' );
         return $columns;
     }
 
@@ -64,9 +64,9 @@ class TermListTableColumns {
             return '';
         }
         return sprintf(
-            '<button type="button" class="seo-maestro-trigger button-link" data-id="%d" data-type="term">%s</button>',
+            '<button type="button" class="statute-seo-trigger button-link" data-id="%d" data-type="term">%s</button>',
             (int) $term_id,
-            esc_html__( 'Edit SEO', 'seo-maestro' )
+            esc_html__( 'Edit SEO', 'statute-seo' )
         );
     }
 }

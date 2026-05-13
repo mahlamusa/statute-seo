@@ -5,8 +5,8 @@
         <section class="dcard dcard--lg">
             <div class="dcard__head">
                 <div>
-                    <div class="eyebrow">{{ __( 'Search preview', 'seo-maestro' ) }}</div>
-                    <h2 class="dh2">{{ __( 'How this page appears on Google', 'seo-maestro' ) }}</h2>
+                    <div class="eyebrow">{{ __( 'Search preview', 'statute-seo' ) }}</div>
+                    <h2 class="dh2">{{ __( 'How this page appears on Google', 'statute-seo' ) }}</h2>
                 </div>
             </div>
             <div class="serp">
@@ -20,8 +20,8 @@
         <section class="dcard">
             <div class="dcard__head">
                 <div>
-                    <div class="eyebrow">{{ __( 'Title tag', 'seo-maestro' ) }}</div>
-                    <h2 class="dh2">{{ __( 'SEO title', 'seo-maestro' ) }}</h2>
+                    <div class="eyebrow">{{ __( 'Title tag', 'statute-seo' ) }}</div>
+                    <h2 class="dh2">{{ __( 'SEO title', 'statute-seo' ) }}</h2>
                 </div>
                 <div :class="['counter', `counter--${titleState}`]">
                     <span class="mono">{{ titleLen }}</span>
@@ -31,13 +31,13 @@
             <input
                 class="input"
                 type="text"
-                :value="store.fields._seo_maestro_title"
+                :value="store.fields._statute_seo_title"
                 :placeholder="store.objectLabel"
-                @input="store.update('_seo_maestro_title', $event.target.value)"
+                @input="store.update('_statute_seo_title', $event.target.value)"
             />
             <Bar :value="titleBarValue" :tone="titleTone" />
             <div class="hint">
-                {{ __( 'Use the focus keyword early. Aim for 40–60 characters.', 'seo-maestro' ) }}
+                {{ __( 'Use the focus keyword early. Aim for 40–60 characters.', 'statute-seo' ) }}
             </div>
         </section>
 
@@ -45,8 +45,8 @@
         <section class="dcard">
             <div class="dcard__head">
                 <div>
-                    <div class="eyebrow">{{ __( 'Meta description', 'seo-maestro' ) }}</div>
-                    <h2 class="dh2">{{ __( 'Snippet copy', 'seo-maestro' ) }}</h2>
+                    <div class="eyebrow">{{ __( 'Meta description', 'statute-seo' ) }}</div>
+                    <h2 class="dh2">{{ __( 'Snippet copy', 'statute-seo' ) }}</h2>
                 </div>
                 <div :class="['counter', `counter--${descState}`]">
                     <span class="mono">{{ descLen }}</span>
@@ -56,8 +56,8 @@
             <textarea
                 class="input"
                 rows="3"
-                :value="store.fields._seo_maestro_meta_description"
-                @input="store.update('_seo_maestro_meta_description', $event.target.value)"
+                :value="store.fields._statute_seo_meta_description"
+                @input="store.update('_statute_seo_meta_description', $event.target.value)"
             />
             <Bar :value="descBarValue" :tone="descTone" />
         </section>
@@ -66,8 +66,8 @@
         <section class="dcard">
             <div class="dcard__head">
                 <div>
-                    <div class="eyebrow">{{ __( 'Focus keywords', 'seo-maestro' ) }}</div>
-                    <h2 class="dh2">{{ __( 'What this page should rank for', 'seo-maestro' ) }}</h2>
+                    <div class="eyebrow">{{ __( 'Focus keywords', 'statute-seo' ) }}</div>
+                    <h2 class="dh2">{{ __( 'What this page should rank for', 'statute-seo' ) }}</h2>
                 </div>
                 <span class="mono dim">{{ keywords.length }} / 5</span>
             </div>
@@ -83,7 +83,7 @@
                     v-if="keywords.length < 5"
                     class="kw-input__field"
                     type="text"
-                    :placeholder="__( 'Add keyword + Enter…', 'seo-maestro' )"
+                    :placeholder="__( 'Add keyword + Enter…', 'statute-seo' )"
                     @keydown="onKeywordKeydown"
                 />
             </div>
@@ -97,15 +97,15 @@
                     <span class="kw-stat__name">{{ kw }}</span>
                     <span :class="['kw-stat__sig', inTitle(kw) && 'is-on']">
                         <Icon :name="inTitle(kw) ? 'check' : 'x'" :size="10" />
-                        {{ __( 'Title', 'seo-maestro' ) }}
+                        {{ __( 'Title', 'statute-seo' ) }}
                     </span>
                     <span :class="['kw-stat__sig', inDesc(kw) && 'is-on']">
                         <Icon :name="inDesc(kw) ? 'check' : 'x'" :size="10" />
-                        {{ __( 'Description', 'seo-maestro' ) }}
+                        {{ __( 'Description', 'statute-seo' ) }}
                     </span>
                     <span class="kw-stat__sig is-on">
                         <Icon name="check" :size="10" />
-                        {{ __( 'Body', 'seo-maestro' ) }}
+                        {{ __( 'Body', 'statute-seo' ) }}
                     </span>
                 </div>
             </div>
@@ -122,13 +122,13 @@ import Icon from '@/js/components/ui/Icon.vue'
 import Tag  from '@/js/components/ui/Tag.vue'
 
 const store  = useDrawerStore()
-const config = window.seoMaestroDrawer || {}
+const config = window.statuteSeoDrawer || {}
 
 const titleMax = config.titleMax || 60
 const descMax  = config.descriptionMax || 160
 
-const titleLen = computed(() => (store.fields._seo_maestro_title || '').length)
-const descLen  = computed(() => (store.fields._seo_maestro_meta_description || '').length)
+const titleLen = computed(() => (store.fields._statute_seo_title || '').length)
+const descLen  = computed(() => (store.fields._statute_seo_meta_description || '').length)
 
 // good = 40-60, over = >60, low = <40
 const titleState = computed(() => {
@@ -151,38 +151,38 @@ const titleBarValue = computed(() => Math.min(100, (titleLen.value / titleMax) *
 const descBarValue  = computed(() => Math.min(100, (descLen.value / descMax) * 100))
 
 const previewTitle = computed(
-    () => store.fields._seo_maestro_title || store.objectLabel || __( '(no title)', 'seo-maestro' ),
+    () => store.fields._statute_seo_title || store.objectLabel || __( '(no title)', 'statute-seo' ),
 )
 const previewDesc = computed(
-    () => store.fields._seo_maestro_meta_description || __( 'No meta description set.', 'seo-maestro' ),
+    () => store.fields._statute_seo_meta_description || __( 'No meta description set.', 'statute-seo' ),
 )
 const previewUrl = computed(() => store.objectUrl || config.homeUrl || '')
 
 const keywords = computed(() => {
-    const v = store.fields._seo_maestro_focus_keywords
+    const v = store.fields._statute_seo_focus_keywords
     if (Array.isArray(v)) return v
     if (typeof v === 'string' && v) return v.split(',').map((s) => s.trim()).filter(Boolean)
     return []
 })
 
 function inTitle(kw) {
-    return (store.fields._seo_maestro_title || '').toLowerCase().includes(kw.toLowerCase())
+    return (store.fields._statute_seo_title || '').toLowerCase().includes(kw.toLowerCase())
 }
 
 function inDesc(kw) {
-    return (store.fields._seo_maestro_meta_description || '').toLowerCase().includes(kw.toLowerCase())
+    return (store.fields._statute_seo_meta_description || '').toLowerCase().includes(kw.toLowerCase())
 }
 
 function removeKeyword(index) {
     const updated = keywords.value.filter((_, i) => i !== index)
-    store.update('_seo_maestro_focus_keywords', updated)
+    store.update('_statute_seo_focus_keywords', updated)
 }
 
 function onKeywordKeydown(e) {
     if (e.key !== 'Enter') return
     const val = e.target.value.trim()
     if (!val || keywords.value.length >= 5) return
-    store.update('_seo_maestro_focus_keywords', [...keywords.value, val])
+    store.update('_statute_seo_focus_keywords', [...keywords.value, val])
     e.target.value = ''
 }
 </script>

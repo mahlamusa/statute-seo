@@ -1,7 +1,7 @@
 <?php
-namespace SeoMaestro\Frontend;
+namespace StatuteSeo\Frontend;
 
-use SeoMaestro\Settings;
+use StatuteSeo\Settings;
 use WP_Term;
 use WP_User;
 
@@ -20,7 +20,7 @@ class RobotsOutput {
             add_filter( 'wp_robots', array( $this, 'filter_wp_robots' ), 10 );
         } else {
             // Fallback for WP < 5.7.
-            add_action( 'seo_maestro_head', array( $this, 'output_robots_fallback' ), 1 );
+            add_action( 'statute_seo_head', array( $this, 'output_robots_fallback' ), 1 );
         }
     }
 
@@ -123,24 +123,24 @@ class RobotsOutput {
             }
         } elseif ( is_singular() ) {
             $post_id     = get_queried_object_id();
-            $post_robots = get_post_meta( $post_id, '_seo_maestro_robots', true );
+            $post_robots = get_post_meta( $post_id, '_statute_seo_robots', true );
             if ( is_array( $post_robots ) && ! empty( $post_robots ) ) {
                 $directives = array_merge( $directives, $post_robots );
             }
 
-            $post_advanced = get_post_meta( $post_id, '_seo_maestro_advanced_robots', true );
+            $post_advanced = get_post_meta( $post_id, '_statute_seo_advanced_robots', true );
             if ( is_array( $post_advanced ) && ! empty( $post_advanced ) ) {
                 $directives = array_merge( $directives, $post_advanced );
             }
         } elseif ( is_category() || is_tag() || is_tax() ) {
             $term = get_queried_object();
             if ( $term instanceof WP_Term ) {
-                $term_robots = get_term_meta( $term->term_id, '_seo_maestro_robots', true );
+                $term_robots = get_term_meta( $term->term_id, '_statute_seo_robots', true );
                 if ( is_array( $term_robots ) && ! empty( $term_robots ) ) {
                     $directives = array_merge( $directives, $term_robots );
                 }
 
-                $term_advanced = get_term_meta( $term->term_id, '_seo_maestro_advanced_robots', true );
+                $term_advanced = get_term_meta( $term->term_id, '_statute_seo_advanced_robots', true );
                 if ( is_array( $term_advanced ) && ! empty( $term_advanced ) ) {
                     $directives = array_merge( $directives, $term_advanced );
                 }
@@ -152,7 +152,7 @@ class RobotsOutput {
         } elseif ( is_author() ) {
             $author = get_queried_object();
             if ( $author instanceof WP_User ) {
-                $user_robots = get_user_meta( $author->ID, '_seo_maestro_robots', true );
+                $user_robots = get_user_meta( $author->ID, '_statute_seo_robots', true );
                 if ( is_array( $user_robots ) && ! empty( $user_robots ) ) {
                     $directives = array_merge( $directives, $user_robots );
                 }
@@ -173,6 +173,6 @@ class RobotsOutput {
         // Clean up: remove empty values and duplicates.
         $directives = array_unique( array_filter( array_map( 'trim', $directives ) ) );
 
-        return (array) apply_filters( 'seo_maestro_robots_directives', array_values( $directives ) );
+        return (array) apply_filters( 'statute_seo_robots_directives', array_values( $directives ) );
     }
 }

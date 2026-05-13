@@ -1,13 +1,13 @@
 <?php
-namespace SeoMaestro\Jobs;
+namespace StatuteSeo\Jobs;
 
-use SeoMaestro\Services\SiteAuditService;
-use SeoMaestro\Utils\Logger;
+use StatuteSeo\Services\SiteAuditService;
+use StatuteSeo\Utils\Logger;
 use Throwable;
 
 /**
  * Background batch job for site-wide SEO audit.
- * Registered on the seo_maestro_site_audit_batch hook.
+ * Registered on the statute_seo_site_audit_batch hook.
  */
 class SiteAuditBatchJob {
 

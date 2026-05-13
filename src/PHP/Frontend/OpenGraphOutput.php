@@ -1,9 +1,9 @@
 <?php
-namespace SeoMaestro\Frontend;
+namespace StatuteSeo\Frontend;
 
-use SeoMaestro\Settings;
-use SeoMaestro\Frontend\WebStories;
-use SeoMaestro\Frontend\WooCommerce;
+use StatuteSeo\Settings;
+use StatuteSeo\Frontend\WebStories;
+use StatuteSeo\Frontend\WooCommerce;
 use WP_Term;
 use WP_User;
 
@@ -18,7 +18,7 @@ class OpenGraphOutput {
      * @return void
      */
     public function register_hooks() {
-        add_action( 'seo_maestro_head', array( $this, 'output_og_tags' ), 25 );
+        add_action( 'statute_seo_head', array( $this, 'output_og_tags' ), 25 );
         add_filter( 'language_attributes', array( $this, 'add_og_namespace' ) );
     }
 
@@ -50,7 +50,7 @@ class OpenGraphOutput {
             return;
         }
 
-        echo "\n<!-- SEO Maestro: Open Graph -->\n";
+        echo "\n<!-- Statute SEO: Open Graph -->\n";
         foreach ( $tags as $property => $content ) {
             if ( '' === $content || null === $content ) {
                 continue;
@@ -80,7 +80,7 @@ class OpenGraphOutput {
                 $user_name              = bp_get_displayed_user_fullname();
                 $tags['og:type']        = 'profile';
                 $tags['og:title']       = $user_name;
-                $tags['og:description'] = sprintf( __( 'View %1$s profile on %2$s.', 'seo-maestro' ), $user_name, $tags['og:site_name'] );
+                $tags['og:description'] = sprintf( __( 'View %1$s profile on %2$s.', 'statute-seo' ), $user_name, $tags['og:site_name'] );
                 $tags['og:url']         = bp_core_get_user_domain( bp_displayed_user_id() );
                 return $tags;
             } elseif ( ( bp_is_group() || bp_is_group_home() || groups_get_current_group() ) && ! bp_is_groups_directory() ) {
@@ -132,7 +132,7 @@ class OpenGraphOutput {
                 $stock_status                 = $product ? $product->get_stock_status() : '';
                 $tags['product:availability'] = 'instock' === $stock_status ? 'instock' : ( 'outofstock' === $stock_status ? 'oos' : 'pending' );
 
-                $brand = get_post_meta( $post_id, '_seo_maestro_brand', true );
+                $brand = get_post_meta( $post_id, '_statute_seo_brand', true );
                 if ( is_string( $brand ) && '' !== $brand ) {
                     $tags['product:brand'] = $brand;
                 }
@@ -170,7 +170,7 @@ class OpenGraphOutput {
                 $tags['og:description'] = $this->get_term_og_description( $term );
                 $tags['og:url']         = get_term_link( $term );
 
-                $image_url = get_term_meta( $term->term_id, '_seo_maestro_facebook_image', true );
+                $image_url = get_term_meta( $term->term_id, '_statute_seo_facebook_image', true );
                 if ( ! empty( $image_url ) ) {
                     $tags['og:image'] = $image_url;
                 }
@@ -181,7 +181,7 @@ class OpenGraphOutput {
             if ( $author instanceof WP_User ) {
                 $tags['og:type']        = 'profile';
                 $tags['og:title']       = $author->display_name;
-                $tags['og:description'] = get_user_meta( $author->ID, '_seo_maestro_meta_description', true );
+                $tags['og:description'] = get_user_meta( $author->ID, '_statute_seo_meta_description', true );
                 $tags['og:url']         = get_author_posts_url( $author->ID );
 
                 if ( empty( $tags['og:description'] ) ) {
@@ -218,12 +218,12 @@ class OpenGraphOutput {
      * @return string
      */
     private function get_og_title( $post_id ) {
-        $fb_title = get_post_meta( $post_id, '_seo_maestro_facebook_title', true );
+        $fb_title = get_post_meta( $post_id, '_statute_seo_facebook_title', true );
         if ( is_string( $fb_title ) && '' !== $fb_title ) {
             return $fb_title;
         }
 
-        $seo_title = get_post_meta( $post_id, '_seo_maestro_title', true );
+        $seo_title = get_post_meta( $post_id, '_statute_seo_title', true );
         if ( is_string( $seo_title ) && '' !== $seo_title ) {
             return $seo_title;
         }
@@ -238,12 +238,12 @@ class OpenGraphOutput {
      * @return string
      */
     private function get_og_description( $post_id ) {
-        $fb_desc = get_post_meta( $post_id, '_seo_maestro_facebook_description', true );
+        $fb_desc = get_post_meta( $post_id, '_statute_seo_facebook_description', true );
         if ( is_string( $fb_desc ) && '' !== $fb_desc ) {
             return $fb_desc;
         }
 
-        $seo_desc = get_post_meta( $post_id, '_seo_maestro_meta_description', true );
+        $seo_desc = get_post_meta( $post_id, '_statute_seo_meta_description', true );
         if ( is_string( $seo_desc ) && '' !== $seo_desc ) {
             return $seo_desc;
         }
@@ -283,8 +283,8 @@ class OpenGraphOutput {
         );
 
         // 1. Facebook-specific image.
-        $fb_image    = get_post_meta( $post_id, '_seo_maestro_facebook_image', true );
-        $fb_image_id = get_post_meta( $post_id, '_seo_maestro_facebook_image_id', true );
+        $fb_image    = get_post_meta( $post_id, '_statute_seo_facebook_image', true );
+        $fb_image_id = get_post_meta( $post_id, '_statute_seo_facebook_image_id', true );
 
         if ( is_string( $fb_image ) && '' !== $fb_image ) {
             $result['url'] = $fb_image;
@@ -355,7 +355,7 @@ class OpenGraphOutput {
      * @return string
      */
     private function get_canonical_url( $post_id ) {
-        $canonical = get_post_meta( $post_id, '_seo_maestro_canonical_url', true );
+        $canonical = get_post_meta( $post_id, '_statute_seo_canonical_url', true );
         if ( is_string( $canonical ) && '' !== $canonical ) {
             return $canonical;
         }
@@ -371,12 +371,12 @@ class OpenGraphOutput {
      * @return string
      */
     private function get_term_og_title( $term ) {
-        $fb_title = get_term_meta( $term->term_id, '_seo_maestro_facebook_title', true );
+        $fb_title = get_term_meta( $term->term_id, '_statute_seo_facebook_title', true );
         if ( is_string( $fb_title ) && '' !== $fb_title ) {
             return $fb_title;
         }
 
-        $seo_title = get_term_meta( $term->term_id, '_seo_maestro_title', true );
+        $seo_title = get_term_meta( $term->term_id, '_statute_seo_title', true );
         if ( is_string( $seo_title ) && '' !== $seo_title ) {
             return $seo_title;
         }
@@ -391,12 +391,12 @@ class OpenGraphOutput {
      * @return string
      */
     private function get_term_og_description( $term ) {
-        $fb_desc = get_term_meta( $term->term_id, '_seo_maestro_facebook_description', true );
+        $fb_desc = get_term_meta( $term->term_id, '_statute_seo_facebook_description', true );
         if ( is_string( $fb_desc ) && '' !== $fb_desc ) {
             return $fb_desc;
         }
 
-        $seo_desc = get_term_meta( $term->term_id, '_seo_maestro_meta_description', true );
+        $seo_desc = get_term_meta( $term->term_id, '_statute_seo_meta_description', true );
         if ( is_string( $seo_desc ) && '' !== $seo_desc ) {
             return $seo_desc;
         }

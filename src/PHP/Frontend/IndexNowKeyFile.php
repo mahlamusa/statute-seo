@@ -1,7 +1,7 @@
 <?php
-namespace SeoMaestro\Frontend;
+namespace StatuteSeo\Frontend;
 
-use SeoMaestro\Settings;
+use StatuteSeo\Settings;
 
 /**
  * Serves the IndexNow key verification file at /{api-key}.txt via rewrite rule.
@@ -24,7 +24,7 @@ class IndexNowKeyFile {
     public function add_rewrite_rules(): void {
         add_rewrite_rule(
             '^([a-f0-9]{8}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{4}-[a-f0-9]{12})\.txt$',
-            'index.php?seo_maestro_indexnow_key=$matches[1]',
+            'index.php?statute_seo_indexnow_key=$matches[1]',
             'top'
         );
     }
@@ -36,7 +36,7 @@ class IndexNowKeyFile {
      * @return array<string>
      */
     public function register_query_vars( array $vars ): array {
-        $vars[] = 'seo_maestro_indexnow_key';
+        $vars[] = 'statute_seo_indexnow_key';
         return $vars;
     }
 
@@ -44,7 +44,7 @@ class IndexNowKeyFile {
      * Handle key file requests on template_redirect.
      */
     public function handle_request(): void {
-        $requested_key = get_query_var( 'seo_maestro_indexnow_key' );
+        $requested_key = get_query_var( 'statute_seo_indexnow_key' );
         if ( empty( $requested_key ) ) {
             return;
         }

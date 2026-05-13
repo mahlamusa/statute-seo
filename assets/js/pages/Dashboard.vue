@@ -34,7 +34,7 @@ const fetchError = ref(false)
 const auditRunning = ref(false)
 const activeTab = ref('week')
 
-const config = window.seoMaestroConfig || {}
+const config = window.statuteSeoConfig || {}
 const adminUrl = config.adminUrl || '/wp-admin/'
 
 // Today's date, formatted in the browser's locale. Pre-computed so the
@@ -51,9 +51,9 @@ const todayLabel = new Date().toLocaleDateString(
 /** Verdict copy driven by avgScore */
 const heroHeadline = computed(() => {
   const s = stats.value.avgScore
-  if (s >= 70) return __( 'Your site is <em>healthy.</em>', 'seo-maestro' )
-  if (s >= 40) return __( 'Your site <em>needs attention.</em>', 'seo-maestro' )
-  return __( 'Your site is in <em>critical</em> shape.', 'seo-maestro' )
+  if (s >= 70) return __( 'Your site is <em>in compliance.</em> A few clauses need attention.', 'statute-seo' )
+  if (s >= 40) return __( 'Your site <em>needs attention.</em> Several clauses require review.', 'statute-seo' )
+  return __( 'Your site is in <em>critical</em> standing. Immediate review required.', 'statute-seo' )
 })
 
 /**
@@ -73,30 +73,30 @@ const heroSubHtml = computed(() => {
       'We audited <strong>%d</strong> page in the last 24 hours.',
       'We audited <strong>%d</strong> pages in the last 24 hours.',
       audited,
-      'seo-maestro',
+      'statute-seo',
     ),
     audited,
   )
 
   if (delta !== 0) {
-    const direction = delta > 0 ? __( 'up', 'seo-maestro' ) : __( 'down', 'seo-maestro' )
+    const direction = delta > 0 ? __( 'up', 'statute-seo' ) : __( 'down', 'statute-seo' )
     const sign = delta > 0 ? '+' : ''
     const color = delta > 0 ? 'var(--green)' : 'var(--red)'
     const deltaSpan = `<span style="color: ${color}; font-weight: 600;">${direction} ${sign}${delta} ${sprintf(
       /* translators: %s: time period label, e.g. "week" */
-      __( 'points this %s', 'seo-maestro' ),
+      __( 'points this %s', 'statute-seo' ),
       tabLabel( activeTab.value ),
     )}</span>`
 
     if (missingMeta) {
       const missingSpan = `<span style="color: var(--red); font-weight: 600;">${sprintf(
         /* translators: %d: number of posts missing meta descriptions */
-        _n( '%d post', '%d posts', missingMeta, 'seo-maestro' ),
+        _n( '%d post', '%d posts', missingMeta, 'statute-seo' ),
         missingMeta,
       )}</span>`
       const tail = sprintf(
         /* translators: %1$s: colored delta phrase, %2$s: colored post count */
-        __( 'Overall health is %1$s — but %2$s are missing meta descriptions and could use a quick pass.', 'seo-maestro' ),
+        __( 'Overall health is %1$s — but %2$s are missing meta descriptions and could use a quick pass.', 'statute-seo' ),
         deltaSpan,
         missingSpan,
       )
@@ -105,7 +105,7 @@ const heroSubHtml = computed(() => {
 
     const tail = sprintf(
       /* translators: %s: colored delta phrase */
-      __( 'Overall health is %s.', 'seo-maestro' ),
+      __( 'Overall health is %s.', 'statute-seo' ),
       deltaSpan,
     )
     return `${auditedSentence} ${tail}`
@@ -114,12 +114,12 @@ const heroSubHtml = computed(() => {
   if (missingMeta) {
     const missingSpan = `<span style="color: var(--red); font-weight: 600;">${sprintf(
       /* translators: %d: number of posts missing meta descriptions */
-      _n( '%d post', '%d posts', missingMeta, 'seo-maestro' ),
+      _n( '%d post', '%d posts', missingMeta, 'statute-seo' ),
       missingMeta,
     )}</span>`
     const tail = sprintf(
       /* translators: %s: colored post count */
-      __( 'Currently %s are missing meta descriptions.', 'seo-maestro' ),
+      __( 'Currently %s are missing meta descriptions.', 'statute-seo' ),
       missingSpan,
     )
     return `${auditedSentence} ${tail}`
@@ -147,11 +147,11 @@ const actionItems = computed(() => {
           'Missing focus keyword on %d post',
           'Missing focus keyword on %d posts',
           ch.noFocusKeyword || 0,
-          'seo-maestro',
+          'statute-seo',
         ),
         ch.noFocusKeyword || 0,
       ),
-      desc: __( 'Posts without a focus keyword cannot be properly optimised.', 'seo-maestro' ),
+      desc: __( 'Posts without a focus keyword cannot be properly optimised.', 'statute-seo' ),
       count: ch.noFocusKeyword || 0,
       pill: 'red',
       filter: 'missing_focus_keyword',
@@ -165,11 +165,11 @@ const actionItems = computed(() => {
           'Missing meta description on %d post',
           'Missing meta description on %d posts',
           ch.missingMeta || 0,
-          'seo-maestro',
+          'statute-seo',
         ),
         ch.missingMeta || 0,
       ),
-      desc: __( 'Meta descriptions improve click-through rate from search results.', 'seo-maestro' ),
+      desc: __( 'Meta descriptions improve click-through rate from search results.', 'statute-seo' ),
       count: ch.missingMeta || 0,
       pill: 'gold',
       filter: 'missing_meta',
@@ -183,11 +183,11 @@ const actionItems = computed(() => {
           'Low SEO score (<40) on %d post',
           'Low SEO score (<40) on %d posts',
           ch.lowScore || 0,
-          'seo-maestro',
+          'statute-seo',
         ),
         ch.lowScore || 0,
       ),
-      desc: __( 'These posts need on-page work before they can rank well.', 'seo-maestro' ),
+      desc: __( 'These posts need on-page work before they can rank well.', 'statute-seo' ),
       count: ch.lowScore || 0,
       pill: 'gold',
       filter: 'low_score',
@@ -201,11 +201,11 @@ const actionItems = computed(() => {
           '%d post has not been optimised',
           '%d posts have not been optimised',
           unoptimised,
-          'seo-maestro',
+          'statute-seo',
         ),
         unoptimised,
       ),
-      desc: __( 'These posts have no SEO title set — quickest wins for visibility.', 'seo-maestro' ),
+      desc: __( 'These posts have no SEO title set — quickest wins for visibility.', 'statute-seo' ),
       count: unoptimised,
       pill: 'blue',
       filter: 'not_optimised',
@@ -275,9 +275,9 @@ const sparkDelta = computed(() => {
  */
 function tabLabel(key) {
   const labels = {
-    week:    __( 'week', 'seo-maestro' ),
-    month:   __( 'month', 'seo-maestro' ),
-    quarter: __( 'quarter', 'seo-maestro' ),
+    week:    __( 'week', 'statute-seo' ),
+    month:   __( 'month', 'statute-seo' ),
+    quarter: __( 'quarter', 'statute-seo' ),
   }
   return labels[key] || key
 }
@@ -310,18 +310,18 @@ function keywordsList(raw) {
 }
 
 function auditUrl() {
-  return `${adminUrl}admin.php?page=seo-maestro-site-auditor`
+  return `${adminUrl}admin.php?page=statute-seo-site-auditor`
 }
 
 /**
  * Open the universal SEO drawer for a post. The drawer's main.js binds a
- * window listener for `seo-maestro:open` and pulls in the meta + score.
+ * window listener for `statute-seo:open` and pulls in the meta + score.
  *
  * @param {number} postId Post ID.
  */
 function openDrawerFor(postId) {
   window.dispatchEvent(
-    new CustomEvent('seo-maestro:open', {
+    new CustomEvent('statute-seo:open', {
       detail: { id: postId, type: 'post' },
     }),
   )
@@ -403,11 +403,11 @@ onMounted(fetchAll)
               <Icon name="warn" :size="16" />
             </div>
             <div>
-              <div class="issue__title">{{ __( 'Failed to load dashboard data', 'seo-maestro' ) }}</div>
-              <div class="issue__desc">{{ __( 'Check your connection and try again.', 'seo-maestro' ) }}</div>
+              <div class="issue__title">{{ __( 'Failed to load dashboard data', 'statute-seo' ) }}</div>
+              <div class="issue__desc">{{ __( 'Check your connection and try again.', 'statute-seo' ) }}</div>
             </div>
             <button type="button" class="btn btn--sm" @click="fetchAll">
-              <Icon name="refresh" :size="11" /> {{ __( 'Retry', 'seo-maestro' ) }}
+              <Icon name="refresh" :size="11" /> {{ __( 'Retry', 'statute-seo' ) }}
             </button>
           </div>
         </div>
@@ -422,7 +422,7 @@ onMounted(fetchAll)
           <!-- Left: headline + CTAs -->
           <div>
             <div class="kicker">
-              <Icon name="home" :size="14" /> {{ __( 'Overview', 'seo-maestro' ) }} &middot; {{ todayLabel }}
+              <Icon name="home" :size="14" /> {{ __( 'Overview', 'statute-seo' ) }} &middot; {{ todayLabel }}
             </div>
 
             <a-skeleton v-if="loading" active :title="{ width: '60%' }" :paragraph="{ rows: 1, width: '40%' }" />
@@ -441,10 +441,10 @@ onMounted(fetchAll)
                 @click="runAudit"
               >
                 <Icon name="play" :size="12" />
-                {{ auditRunning ? __( 'Starting…', 'seo-maestro' ) : __( 'Run new audit', 'seo-maestro' ) }}
+                {{ auditRunning ? __( 'Starting…', 'statute-seo' ) : __( 'Run new audit', 'statute-seo' ) }}
               </button>
               <a class="btn" :href="auditUrl()">
-                {{ __( 'View audit', 'seo-maestro' ) }} <Icon name="arrow-right" :size="12" />
+                {{ __( 'View audit', 'statute-seo' ) }} <Icon name="arrow-right" :size="12" />
               </a>
             </div>
           </div>
@@ -452,10 +452,10 @@ onMounted(fetchAll)
           <!-- Right: Ring + stat bars -->
           <div class="card card--lg" style="display: grid; grid-template-columns: auto 1fr; gap: 24px; align-items: center;">
             <a-skeleton v-if="loading" active :avatar="{ size: 150, shape: 'circle' }" :title="false" :paragraph="false" />
-            <Ring v-else :value="stats.avgScore" :size="150" :stroke="11" :label="__( 'Health', 'seo-maestro' )" />
+            <Ring v-else :value="stats.avgScore" :size="150" :stroke="11" :label="__( 'Health', 'statute-seo' )" />
 
             <div>
-              <div class="eyebrow" style="margin-bottom: 8px;">{{ __( 'Site Health Score', 'seo-maestro' ) }}</div>
+              <div class="eyebrow" style="margin-bottom: 8px;">{{ __( 'Site Health Score', 'statute-seo' ) }}</div>
               <!-- eslint-disable-next-line vue/no-v-html -->
               <div class="hero-stat-desc" v-html="sprintf(
                 /* translators: %d: number of tracked posts */
@@ -463,7 +463,7 @@ onMounted(fetchAll)
                   'Based on <strong>%d</strong> tracked post across content, technical, and on-page signals.',
                   'Based on <strong>%d</strong> tracked posts across content, technical, and on-page signals.',
                   contentHealth.total,
-                  'seo-maestro',
+                  'statute-seo',
                 ),
                 contentHealth.total,
               )" />
@@ -474,19 +474,19 @@ onMounted(fetchAll)
                   <!-- Optimised -->
                   <div class="stat-cell">
                     <div class="mono stat-cell__n" style="color: var(--green);">{{ contentHealth.optimized }}</div>
-                    <div class="stat-cell__label">{{ __( 'Optimised', 'seo-maestro' ) }}</div>
+                    <div class="stat-cell__label">{{ __( 'Optimised', 'statute-seo' ) }}</div>
                     <Bar :value="contentHealth.percentages.optimized" tone="var(--green)" />
                   </div>
                   <!-- Need meta -->
                   <div class="stat-cell">
                     <div class="mono stat-cell__n" style="color: var(--gold);">{{ contentHealth.missingMeta }}</div>
-                    <div class="stat-cell__label">{{ __( 'Need meta', 'seo-maestro' ) }}</div>
+                    <div class="stat-cell__label">{{ __( 'Need meta', 'statute-seo' ) }}</div>
                     <Bar :value="contentHealth.percentages.missingMeta" tone="var(--gold)" />
                   </div>
                   <!-- No keyword -->
                   <div class="stat-cell">
                     <div class="mono stat-cell__n" style="color: var(--accent);">{{ contentHealth.noFocusKeyword }}</div>
-                    <div class="stat-cell__label">{{ __( 'No keyword', 'seo-maestro' ) }}</div>
+                    <div class="stat-cell__label">{{ __( 'No keyword', 'statute-seo' ) }}</div>
                     <Bar :value="contentHealth.percentages.noFocusKeyword" tone="var(--accent)" />
                   </div>
                 </template>
@@ -504,11 +504,11 @@ onMounted(fetchAll)
           <div class="card">
             <div class="card__head">
               <div>
-                <div class="eyebrow">{{ __( 'Up next', 'seo-maestro' ) }}</div>
-                <h2 class="h2" style="margin-top: 4px;">{{ __( 'Action items, in priority', 'seo-maestro' ) }}</h2>
+                <div class="eyebrow">{{ __( 'Up next', 'statute-seo' ) }}</div>
+                <h2 class="h2" style="margin-top: 4px;">{{ __( 'Action items, in priority', 'statute-seo' ) }}</h2>
               </div>
               <a class="btn btn--sm" :href="auditUrl()">
-                {{ __( 'View all', 'seo-maestro' ) }} <Icon name="arrow-right" :size="11" />
+                {{ __( 'View all', 'statute-seo' ) }} <Icon name="arrow-right" :size="11" />
               </a>
             </div>
 
@@ -516,10 +516,10 @@ onMounted(fetchAll)
             <template v-else>
               <!-- All-clear empty state -->
               <div v-if="allClear" class="all-clear">
-                <Ring :value="100" :size="80" :stroke="7" :label="__( 'Clear', 'seo-maestro' )" />
+                <Ring :value="100" :size="80" :stroke="7" :label="__( 'Clear', 'statute-seo' )" />
                 <div>
-                  <div class="h3">{{ __( 'All clear', 'seo-maestro' ) }}</div>
-                  <div class="dim" style="font-size: 13px; margin-top: 4px;">{{ __( 'No action items right now. Great work!', 'seo-maestro' ) }}</div>
+                  <div class="h3">{{ __( 'All clear', 'statute-seo' ) }}</div>
+                  <div class="dim" style="font-size: 13px; margin-top: 4px;">{{ __( 'No action items right now. Great work!', 'statute-seo' ) }}</div>
                 </div>
               </div>
 
@@ -540,7 +540,7 @@ onMounted(fetchAll)
                   <div class="row">
                     <Pill :tone="item.pill">{{ item.count }}</Pill>
                     <a class="btn btn--sm" :href="fixUrl(item.filter)">
-                      {{ __( 'Fix', 'seo-maestro' ) }} <Icon name="arrow-right" :size="11" />
+                      {{ __( 'Fix', 'statute-seo' ) }} <Icon name="arrow-right" :size="11" />
                     </a>
                   </div>
                 </div>
@@ -552,8 +552,8 @@ onMounted(fetchAll)
           <div class="card">
             <div class="card__head">
               <div>
-                <div class="eyebrow">{{ __( 'Trends', 'seo-maestro' ) }}</div>
-                <h2 class="h2" style="margin-top: 4px;">{{ __( 'Score &amp; traffic', 'seo-maestro' ) }}</h2>
+                <div class="eyebrow">{{ __( 'Trends', 'statute-seo' ) }}</div>
+                <h2 class="h2" style="margin-top: 4px;">{{ __( 'Score &amp; traffic', 'statute-seo' ) }}</h2>
               </div>
               <!-- Period switcher — display only; no additional API call -->
               <div class="row" style="gap: 4px; padding: 3px; background: var(--surface-2); border-radius: 10px;">
@@ -584,7 +584,7 @@ onMounted(fetchAll)
                   <Icon :name="sparkDelta > 0 ? 'arrow-up' : sparkDelta < 0 ? 'arrow-down' : 'check'" :size="10" />
                   {{ sparkDelta > 0 ? '+' : '' }}{{ sparkDelta }} {{ sprintf(
                     /* translators: %s: time period label, e.g. "this week" */
-                    __( 'this %s', 'seo-maestro' ),
+                    __( 'this %s', 'statute-seo' ),
                     tabLabel( activeTab ),
                   ) }}
                 </DotPill>
@@ -592,7 +592,7 @@ onMounted(fetchAll)
 
               <Spark v-if="hasTrend" :data="sparkSeries" :w="420" :h="68" tone="var(--accent)" />
               <div v-else class="dim" style="padding: 16px 0; font-size: 13px;">
-                {{ __( 'Not enough history yet — your daily snapshot will appear here once a few days of audits have run.', 'seo-maestro' ) }}
+                {{ __( 'Not enough history yet — your daily snapshot will appear here once a few days of audits have run.', 'statute-seo' ) }}
               </div>
 
               <div class="divider" />
@@ -601,11 +601,11 @@ onMounted(fetchAll)
               <div class="traffic-stub" aria-disabled="true">
                 <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 6px;">
                   <Icon name="globe" :size="14" />
-                  <div style="font-weight: 500; color: var(--ink-2);">{{ __( 'Search traffic', 'seo-maestro' ) }}</div>
-                  <Pill tone="neutral">{{ __( 'Coming soon', 'seo-maestro' ) }}</Pill>
+                  <div style="font-weight: 500; color: var(--ink-2);">{{ __( 'Search traffic', 'statute-seo' ) }}</div>
+                  <Pill tone="neutral">{{ __( 'Coming soon', 'statute-seo' ) }}</Pill>
                 </div>
                 <div class="traffic-stub__label dim" style="font-size: 12px;">
-                  {{ __( 'Connect Google Search Console to track impressions and clicks per day.', 'seo-maestro' ) }}
+                  {{ __( 'Connect Google Search Console to track impressions and clicks per day.', 'statute-seo' ) }}
                 </div>
               </div>
             </template>
@@ -619,15 +619,15 @@ onMounted(fetchAll)
         <div class="card">
           <div class="card__head">
             <div>
-              <div class="eyebrow">{{ __( 'All pages', 'seo-maestro' ) }}</div>
-              <h2 class="h2" style="margin-top: 4px;">{{ __( 'Pages, by score', 'seo-maestro' ) }}</h2>
+              <div class="eyebrow">{{ __( 'All pages', 'statute-seo' ) }}</div>
+              <h2 class="h2" style="margin-top: 4px;">{{ __( 'Pages, by score', 'statute-seo' ) }}</h2>
             </div>
             <div class="row">
               <button type="button" class="btn btn--sm" disabled>
-                <Icon name="filter" :size="11" /> {{ __( 'Filter', 'seo-maestro' ) }}
+                <Icon name="filter" :size="11" /> {{ __( 'Filter', 'statute-seo' ) }}
               </button>
               <button type="button" class="btn btn--sm" disabled>
-                <Icon name="search" :size="11" /> {{ __( 'Search', 'seo-maestro' ) }}
+                <Icon name="search" :size="11" /> {{ __( 'Search', 'statute-seo' ) }}
               </button>
             </div>
           </div>
@@ -636,17 +636,17 @@ onMounted(fetchAll)
           <table v-else class="table">
             <thead>
               <tr>
-                <th>{{ __( 'Title', 'seo-maestro' ) }}</th>
-                <th>{{ __( 'Focus keyword', 'seo-maestro' ) }}</th>
-                <th style="width: 180px;">{{ __( 'SEO status', 'seo-maestro' ) }}</th>
-                <th style="width: 90px;">{{ __( 'Trend', 'seo-maestro' ) }}</th>
+                <th>{{ __( 'Title', 'statute-seo' ) }}</th>
+                <th>{{ __( 'Focus keyword', 'statute-seo' ) }}</th>
+                <th style="width: 180px;">{{ __( 'SEO status', 'statute-seo' ) }}</th>
+                <th style="width: 90px;">{{ __( 'Trend', 'statute-seo' ) }}</th>
                 <th style="width: 60px;" />
               </tr>
             </thead>
             <tbody>
               <tr v-if="!posts.length">
                 <td colspan="5" style="text-align: center; color: var(--ink-3); padding: 24px;">
-                  {{ __( 'No posts found.', 'seo-maestro' ) }}
+                  {{ __( 'No posts found.', 'statute-seo' ) }}
                 </td>
               </tr>
               <tr v-for="post in posts" :key="post.id">
@@ -664,7 +664,7 @@ onMounted(fetchAll)
                   <button
                     type="button"
                     class="score-chip-trigger"
-                    :aria-label="sprintf( __( 'Edit SEO for: %s', 'seo-maestro' ), post.title )"
+                    :aria-label="sprintf( __( 'Edit SEO for: %s', 'statute-seo' ), post.title )"
                     @click="openDrawerFor(post.id)"
                   >
                     <ScoreChip :value="typeof post.seoScore === 'number' ? post.seoScore : null" />
@@ -678,7 +678,7 @@ onMounted(fetchAll)
                   <a
                     :href="`${adminUrl}post.php?post=${post.id}&action=edit`"
                     class="btn btn--sm btn--ghost"
-                    :title="sprintf( __( 'Edit: %s', 'seo-maestro' ), post.title )"
+                    :title="sprintf( __( 'Edit: %s', 'statute-seo' ), post.title )"
                   >
                     <Icon name="arrow-right" :size="11" />
                   </a>

@@ -1,13 +1,13 @@
 /**
- * SEO Maestro - REST client for the universal drawer.
+ * Statute SEO - REST client for the universal drawer.
  *
  * @since 1.0.0
  */
 
-const config = () => window.seoMaestroDrawer || {}
+const config = () => window.statuteSeoDrawer || {}
 
 const restUrl = () => {
-    const base = config().restUrl || '/wp-json/seo-maestro/v1/'
+    const base = config().restUrl || '/wp-json/statute-seo/v1/'
     return base.replace(/\/?$/, '/')
 }
 

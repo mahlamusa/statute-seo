@@ -1,6 +1,6 @@
 {
-  "name": "seo-maestro/plugin",
-  "description": "AI-powered SEO optimization for WordPress",
+  "name": "statute-seo/plugin",
+  "description": "Statute SEO — The Standard of Search. AI-powered SEO authority for WordPress.",
   "type": "wordpress-plugin",
   "license": "GPL-2.0-or-later",
   "require": {
@@ -27,12 +27,12 @@
   },
   "autoload": {
     "psr-4": {
-      "SeoMaestro\\": "src/PHP/"
+      "StatuteSeo\\": "src/PHP/"
     }
   },
   "autoload-dev": {
     "psr-4": {
-      "SeoMaestro\\Tests\\": "tests/"
+      "StatuteSeo\\Tests\\": "tests/"
     }
   },
   "config": {

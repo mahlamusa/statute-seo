@@ -1,13 +1,13 @@
 <?php
-namespace SeoMaestro\Tests\Services;
+namespace StatuteSeo\Tests\Services;
 
 use PHPUnit\Framework\TestCase;
 use Brain\Monkey;
 use Brain\Monkey\Functions;
-use SeoMaestro\Services\SiteAuditService;
+use StatuteSeo\Services\SiteAuditService;
 
 /**
- * @covers \SeoMaestro\Services\SiteAuditService
+ * @covers \StatuteSeo\Services\SiteAuditService
  */
 class SiteAuditServiceTest extends TestCase {
 

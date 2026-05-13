@@ -1,9 +1,9 @@
 /**
- * SEO Maestro - Universal SEO drawer bootstrap.
+ * Statute SEO - Universal SEO drawer bootstrap.
  *
- * Mounts one Vue app into #seo-maestro-drawer-root. Every "Edit SEO" trigger
+ * Mounts one Vue app into #statute-seo-drawer-root. Every "Edit SEO" trigger
  * across post lists, term lists, user lists, classic editor, and the block
- * editor dispatches a `seo-maestro:open` CustomEvent that this app listens to.
+ * editor dispatches a `statute-seo:open` CustomEvent that this app listens to.
  *
  * @since 1.0.0
  */
@@ -17,10 +17,10 @@ import { installClassicTrigger } from './triggers/classic'
 import { installGutenbergTrigger } from './triggers/gutenberg'
 
 function ensureRoot() {
-    let root = document.getElementById('seo-maestro-drawer-root')
+    let root = document.getElementById('statute-seo-drawer-root')
     if (!root) {
         root = document.createElement('div')
-        root.id = 'seo-maestro-drawer-root'
+        root.id = 'statute-seo-drawer-root'
         document.body.appendChild(root)
     }
     return root
@@ -34,7 +34,7 @@ function boot() {
 
     const store = useDrawerStore()
 
-    window.addEventListener('seo-maestro:open', (event) => {
+    window.addEventListener('statute-seo:open', (event) => {
         const detail = event.detail || {}
         if (!detail.id || !detail.type) {
             return

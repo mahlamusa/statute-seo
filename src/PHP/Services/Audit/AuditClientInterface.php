@@ -1,5 +1,5 @@
 <?php
-namespace SeoMaestro\Services\Audit;
+namespace StatuteSeo\Services\Audit;
 
 /**
  * Common interface for all audit service clients (built-in and external).

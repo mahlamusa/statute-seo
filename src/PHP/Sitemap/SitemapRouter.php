@@ -1,7 +1,7 @@
 <?php
-namespace SeoMaestro\Sitemap;
+namespace StatuteSeo\Sitemap;
 
-use SeoMaestro\Settings;
+use StatuteSeo\Settings;
 
 /**
  * Routes sitemap requests via WordPress rewrite rules.
@@ -40,12 +40,12 @@ class SitemapRouter {
     public function add_rewrite_rules(): void {
         add_rewrite_rule(
             '^sitemap_index\.xml$',
-            'index.php?seo_maestro_sitemap=index',
+            'index.php?statute_seo_sitemap=index',
             'top'
         );
         add_rewrite_rule(
             '^sitemap-([a-z0-9_-]+)-(\d+)\.xml$',
-            'index.php?seo_maestro_sitemap=$matches[1]&seo_maestro_sitemap_page=$matches[2]',
+            'index.php?statute_seo_sitemap=$matches[1]&statute_seo_sitemap_page=$matches[2]',
             'top'
         );
     }
@@ -57,8 +57,8 @@ class SitemapRouter {
      * @return array<string> Modified query vars.
      */
     public function register_query_vars( array $vars ): array {
-        $vars[] = 'seo_maestro_sitemap';
-        $vars[] = 'seo_maestro_sitemap_page';
+        $vars[] = 'statute_seo_sitemap';
+        $vars[] = 'statute_seo_sitemap_page';
         return $vars;
     }
 
@@ -66,13 +66,13 @@ class SitemapRouter {
      * Handle sitemap requests on template_redirect.
      */
     public function handle_request(): void {
-        $sitemap_type = get_query_var( 'seo_maestro_sitemap' );
+        $sitemap_type = get_query_var( 'statute_seo_sitemap' );
         if ( ! $sitemap_type ) {
             return;
         }
 
         $sitemap_type = sanitize_text_field( $sitemap_type );
-        $page         = (int) get_query_var( 'seo_maestro_sitemap_page', 1 );
+        $page         = (int) get_query_var( 'statute_seo_sitemap_page', 1 );
         if ( $page < 1 ) {
             $page = 1;
         }

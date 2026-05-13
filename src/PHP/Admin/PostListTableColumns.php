@@ -1,7 +1,7 @@
 <?php
-namespace SeoMaestro\Admin;
+namespace StatuteSeo\Admin;
 
-use SeoMaestro\Settings;
+use StatuteSeo\Settings;
 use WP_Post;
 use WP_Query;
 
@@ -10,10 +10,10 @@ use WP_Query;
  */
 class PostListTableColumns {
 
-    const COL_DETAILS = 'seo_maestro_details';
-    const COL_TITLE   = 'seo_maestro_title';
-    const COL_DESC    = 'seo_maestro_desc';
-    const COL_SCORE   = 'seo_maestro_score';
+    const COL_DETAILS = 'statute_seo_details';
+    const COL_TITLE   = 'statute_seo_title';
+    const COL_DESC    = 'statute_seo_desc';
+    const COL_SCORE   = 'statute_seo_score';
 
     const DESC_TRUNCATE = 60;
 
@@ -66,7 +66,7 @@ class PostListTableColumns {
         if ( self::COL_SCORE !== $query->get( 'orderby' ) ) {
             return;
         }
-        $query->set( 'meta_key', '_seo_maestro_score' );
+        $query->set( 'meta_key', '_statute_seo_score' );
         $query->set( 'orderby', 'meta_value_num' );
     }
 
@@ -78,10 +78,10 @@ class PostListTableColumns {
      */
     public function add_columns( array $columns ): array {
         $seo_columns = array(
-            self::COL_DETAILS => __( 'SEO Details', 'seo-maestro' ),
-            self::COL_TITLE   => __( 'SEO Title', 'seo-maestro' ),
-            self::COL_DESC    => __( 'SEO Desc', 'seo-maestro' ),
-            self::COL_SCORE   => __( 'SEO Score', 'seo-maestro' ),
+            self::COL_DETAILS => __( 'SEO Details', 'statute-seo' ),
+            self::COL_TITLE   => __( 'SEO Title', 'statute-seo' ),
+            self::COL_DESC    => __( 'SEO Desc', 'statute-seo' ),
+            self::COL_SCORE   => __( 'SEO Score', 'statute-seo' ),
         );
         return array_merge( $columns, $seo_columns );
     }
@@ -126,7 +126,7 @@ class PostListTableColumns {
         if ( '' === $sitename ) {
             $sitename = get_bloginfo( 'name', 'display' );
         }
-        $title   = $post->post_title ? $post->post_title : __( '(no title)', 'seo-maestro' );
+        $title   = $post->post_title ? $post->post_title : __( '(no title)', 'statute-seo' );
         $replace = array(
             '%title%'    => $title,
             '%sep%'      => $sep,
@@ -166,23 +166,23 @@ class PostListTableColumns {
      * @param int $post_id Post ID.
      */
     private function render_details( int $post_id ): void {
-        $score    = get_post_meta( $post_id, '_seo_maestro_score', true );
-        $keywords = get_post_meta( $post_id, '_seo_maestro_focus_keywords', true );
+        $score    = get_post_meta( $post_id, '_statute_seo_score', true );
+        $keywords = get_post_meta( $post_id, '_statute_seo_focus_keywords', true );
         if ( ! is_array( $keywords ) ) {
             $keywords = array();
         }
         $first_keyword = isset( $keywords[0] ) && is_string( $keywords[0] ) ? $keywords[0] : '';
 
-        $score_label   = ( '' !== $score && is_numeric( $score ) ) ? (int) $score : __( 'N/A', 'seo-maestro' );
-        $keyword_label = '' !== $first_keyword ? $first_keyword : __( 'Not Set', 'seo-maestro' );
-        $schema_label  = __( 'Article', 'seo-maestro' );
+        $score_label   = ( '' !== $score && is_numeric( $score ) ) ? (int) $score : __( 'N/A', 'statute-seo' );
+        $keyword_label = '' !== $first_keyword ? $first_keyword : __( 'Not Set', 'statute-seo' );
+        $schema_label  = __( 'Article', 'statute-seo' );
 
-        echo '<div class="seo-maestro-list-details">';
+        echo '<div class="statute-seo-list-details">';
         echo esc_html( (string) $score_label );
         echo '<br>';
-        echo esc_html( __( 'Keyword:', 'seo-maestro' ) . ' ' . $keyword_label );
+        echo esc_html( __( 'Keyword:', 'statute-seo' ) . ' ' . $keyword_label );
         echo '<br>';
-        echo esc_html( __( 'Schema:', 'seo-maestro' ) . ' ' . $schema_label );
+        echo esc_html( __( 'Schema:', 'statute-seo' ) . ' ' . $schema_label );
         echo '</div>';
     }
 
@@ -193,7 +193,7 @@ class PostListTableColumns {
      * @param string $post_type Post type.
      */
     private function render_title( int $post_id, string $post_type ): void {
-        $title = get_post_meta( $post_id, '_seo_maestro_title', true );
+        $title = get_post_meta( $post_id, '_statute_seo_title', true );
         if ( is_string( $title ) && '' !== $title ) {
             echo esc_html( $title );
             return;
@@ -214,7 +214,7 @@ class PostListTableColumns {
      * @param string $post_type Post type.
      */
     private function render_desc( int $post_id, string $post_type ): void {
-        $desc = get_post_meta( $post_id, '_seo_maestro_meta_description', true );
+        $desc = get_post_meta( $post_id, '_statute_seo_meta_description', true );
         if ( is_string( $desc ) && '' !== $desc ) {
             $display = mb_strlen( $desc ) > self::DESC_TRUNCATE
                 ? mb_substr( $desc, 0, self::DESC_TRUNCATE ) . '…'
@@ -250,7 +250,7 @@ class PostListTableColumns {
      * @return void
      */
     private function render_score( int $post_id ): void {
-        $raw       = get_post_meta( $post_id, '_seo_maestro_score', true );
+        $raw       = get_post_meta( $post_id, '_statute_seo_score', true );
         $has_score = is_numeric( $raw );
         $score     = $has_score ? max( 0, min( 100, (int) $raw ) ) : null;
         $band      = $this->score_band( $score );
@@ -265,9 +265,9 @@ class PostListTableColumns {
         $ring_svg   = $this->render_score_ring_svg( $score );
         $num        = $has_score ? (string) $score : '—';
         $chip_inner = sprintf(
-            '<span class="seo-maestro-score-chip__ring">%1$s</span>'
-            . '<span class="seo-maestro-score-chip__num">%2$s</span>'
-            . '<span class="seo-maestro-score-chip__lbl">%3$s</span>',
+            '<span class="statute-seo-score-chip__ring">%1$s</span>'
+            . '<span class="statute-seo-score-chip__num">%2$s</span>'
+            . '<span class="statute-seo-score-chip__lbl">%3$s</span>',
             $ring_svg,
             esc_html( $num ),
             esc_html( $band['label'] )
@@ -276,10 +276,10 @@ class PostListTableColumns {
         if ( $can_edit ) {
             $aria = $has_score
                 /* translators: %d: SEO score 0-100. */
-                ? sprintf( __( 'SEO score %d. Edit SEO settings.', 'seo-maestro' ), $score )
-                : __( 'Edit SEO settings (not audited yet).', 'seo-maestro' );
+                ? sprintf( __( 'SEO score %d. Edit SEO settings.', 'statute-seo' ), $score )
+                : __( 'Edit SEO settings (not audited yet).', 'statute-seo' );
             printf(
-                '<button type="button" class="seo-maestro-trigger seo-maestro-score-chip" data-id="%1$d" data-type="post" aria-label="%2$s" %3$s>%4$s</button>',
+                '<button type="button" class="statute-seo-trigger statute-seo-score-chip" data-id="%1$d" data-type="post" aria-label="%2$s" %3$s>%4$s</button>',
                 (int) $post_id,
                 esc_attr( $aria ),
                 $inner_attrs, // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Pre-escaped above.
@@ -289,7 +289,7 @@ class PostListTableColumns {
         }
 
         printf(
-            '<span class="seo-maestro-score-chip" %1$s>%2$s</span>',
+            '<span class="statute-seo-score-chip" %1$s>%2$s</span>',
             $inner_attrs, // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Pre-escaped above.
             $chip_inner // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Pre-escaped above.
         );
@@ -347,41 +347,41 @@ class PostListTableColumns {
     private function score_band( $score ): array {
         if ( null === $score ) {
             return array(
-                'label' => __( 'No data', 'seo-maestro' ),
+                'label' => __( 'No data', 'statute-seo' ),
                 'tone'  => 'var(--ink-3, #7d8290)',
                 'soft'  => 'var(--surface-2, #f0f0f1)',
             );
         }
         if ( $score >= 90 ) {
             return array(
-                'label' => __( 'Excellent', 'seo-maestro' ),
+                'label' => __( 'Excellent', 'statute-seo' ),
                 'tone'  => 'var(--green, #1f8a5b)',
                 'soft'  => 'color-mix(in oklab, var(--green, #1f8a5b) 10%, transparent)',
             );
         }
         if ( $score >= 70 ) {
             return array(
-                'label' => __( 'Good', 'seo-maestro' ),
+                'label' => __( 'Good', 'statute-seo' ),
                 'tone'  => 'var(--green, #1f8a5b)',
                 'soft'  => 'color-mix(in oklab, var(--green, #1f8a5b) 8%, transparent)',
             );
         }
         if ( $score >= 50 ) {
             return array(
-                'label' => __( 'Needs work', 'seo-maestro' ),
+                'label' => __( 'Needs work', 'statute-seo' ),
                 'tone'  => 'var(--gold, #c89020)',
                 'soft'  => 'color-mix(in oklab, var(--gold, #c89020) 12%, transparent)',
             );
         }
         if ( $score >= 30 ) {
             return array(
-                'label' => __( 'Poor', 'seo-maestro' ),
+                'label' => __( 'Poor', 'statute-seo' ),
                 'tone'  => '#d97a2b',
                 'soft'  => 'color-mix(in oklab, #d97a2b 12%, transparent)',
             );
         }
         return array(
-            'label' => __( 'Critical', 'seo-maestro' ),
+            'label' => __( 'Critical', 'statute-seo' ),
             'tone'  => 'var(--red, #c83a3a)',
             'soft'  => 'color-mix(in oklab, var(--red, #c83a3a) 12%, transparent)',
         );

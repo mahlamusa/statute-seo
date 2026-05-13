@@ -1,8 +1,8 @@
 <?php
-namespace SeoMaestro\REST;
+namespace StatuteSeo\REST;
 
-use SeoMaestro\RoleManager\CapabilityManager;
-use SeoMaestro\RoleManager\RoleManagerHelper;
+use StatuteSeo\RoleManager\CapabilityManager;
+use StatuteSeo\RoleManager\RoleManagerHelper;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
@@ -17,7 +17,7 @@ class RoleManagerController {
      */
     public function register_routes(): void {
         register_rest_route(
-            'seo-maestro/v1',
+            'statute-seo/v1',
             '/role-manager',
             array(
                 'methods'             => WP_REST_Server::READABLE,
@@ -26,7 +26,7 @@ class RoleManagerController {
             )
         );
         register_rest_route(
-            'seo-maestro/v1',
+            'statute-seo/v1',
             '/role-manager',
             array(
                 'methods'             => WP_REST_Server::CREATABLE,
@@ -97,6 +97,6 @@ class RoleManagerController {
      * @return bool
      */
     public function check_permission( WP_REST_Request $_request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found
-        return current_user_can( 'seo_maestro_role_manager' ) || current_user_can( 'manage_options' );
+        return current_user_can( 'statute_seo_role_manager' ) || current_user_can( 'manage_options' );
     }
 }

@@ -76,7 +76,7 @@ async function loadAll() {
     }
     // migration detect failing silently is acceptable — just show nothing
   } catch (e) {
-    error.value = e.response?.data?.message || e.message || __( 'Failed to load modules.', 'seo-maestro' )
+    error.value = e.response?.data?.message || e.message || __( 'Failed to load modules.', 'statute-seo' )
   } finally {
     loading.value = false
   }
@@ -131,9 +131,9 @@ async function bulkToggle(enabled) {
 
 // ── Migrations URL ─────────────────────────────────────────────────────────────
 
-const config = window.seoMaestroConfig || {}
+const config = window.statuteSeoConfig || {}
 const adminUrl = config.adminUrl || '/wp-admin/'
-const migrationsHref = `${adminUrl}admin.php?page=seo-maestro-status-tools&tab=migrations`
+const migrationsHref = `${adminUrl}admin.php?page=statute-seo-status-tools&tab=migrations`
 
 // ── Lifecycle ─────────────────────────────────────────────────────────────────
 
@@ -141,26 +141,26 @@ onMounted(loadAll)
 </script>
 
 <template>
-  <AppTopbar :breadcrumb-current="__( 'Modules', 'seo-maestro' )" />
+  <AppTopbar :breadcrumb-current="__( 'Modules', 'statute-seo' )" />
 
   <div class="page fade-in">
 
       <!-- ── Page header ──────────────────────────────────────────────────── -->
       <div style="margin-bottom: 32px;">
         <div class="kicker">
-          <Icon name="grid" :size="14" /> {{ __( 'Module library', 'seo-maestro' ) }}
+          <Icon name="grid" :size="14" /> {{ __( 'Module library', 'statute-seo' ) }}
         </div>
         <h1 class="h-display" style="font-size: 44px;">
-          {{ __( 'Pick your', 'seo-maestro' ) }} <em>{{ __( 'modules.', 'seo-maestro' ) }}</em>
+          {{ __( 'Pick your', 'statute-seo' ) }} <em>{{ __( 'modules.', 'statute-seo' ) }}</em>
         </h1>
         <p class="dim" style="max-width: 580px; margin-top: 12px; font-size: 14.5px;">
-          {{ __( 'Each module is a self-contained part of the SEO score. Toggle on what you need; everything else stays disabled.', 'seo-maestro' ) }}
+          {{ __( 'Each module is a self-contained part of the SEO score. Toggle on what you need; everything else stays disabled.', 'statute-seo' ) }}
         </p>
       </div>
 
       <!-- ── Loading state ───────────────────────────────────────────────── -->
       <template v-if="loading">
-        <div class="dim" style="padding: 24px 0;">{{ __( 'Loading modules…', 'seo-maestro' ) }}</div>
+        <div class="dim" style="padding: 24px 0;">{{ __( 'Loading modules…', 'statute-seo' ) }}</div>
       </template>
 
       <!-- ── Error state ─────────────────────────────────────────────────── -->
@@ -168,7 +168,7 @@ onMounted(loadAll)
         <div style="padding: 24px 0;">
           <p class="dim">{{ error }}</p>
           <button type="button" class="btn btn--ghost btn--sm" style="margin-top: 10px;" @click="loadAll">
-            {{ __( 'Retry', 'seo-maestro' ) }}
+            {{ __( 'Retry', 'statute-seo' ) }}
           </button>
         </div>
       </template>
@@ -180,11 +180,11 @@ onMounted(loadAll)
         <div>
           <div class="row" style="justify-content: space-between; margin-bottom: 14px;">
             <h2 class="h2">
-              {{ __( 'Built-in modules', 'seo-maestro' ) }}
+              {{ __( 'Built-in modules', 'statute-seo' ) }}
               <span class="dim" style="font-weight: 400;">
                 &middot; {{ sprintf(
                   /* translators: 1: active count, 2: total count */
-                  _n( '%1$d of %2$d active', '%1$d of %2$d active', builtIn.length, 'seo-maestro' ),
+                  _n( '%1$d of %2$d active', '%1$d of %2$d active', builtIn.length, 'statute-seo' ),
                   activeBuiltInCount,
                   builtIn.length,
                 ) }}
@@ -197,7 +197,7 @@ onMounted(loadAll)
                 :disabled="bulkLoading"
                 @click="bulkToggle(true)"
               >
-                <Icon name="check" :size="11" /> {{ __( 'Enable all', 'seo-maestro' ) }}
+                <Icon name="check" :size="11" /> {{ __( 'Enable all', 'statute-seo' ) }}
               </button>
               <button
                 type="button"
@@ -205,7 +205,7 @@ onMounted(loadAll)
                 :disabled="bulkLoading"
                 @click="bulkToggle(false)"
               >
-                <Icon name="x" :size="11" /> {{ __( 'Disable all', 'seo-maestro' ) }}
+                <Icon name="x" :size="11" /> {{ __( 'Disable all', 'statute-seo' ) }}
               </button>
             </div>
           </div>
@@ -230,7 +230,7 @@ onMounted(loadAll)
                 <Toggle
                   :model-value="mod.enabled"
                   :disabled="!mod.dependencies_met || Boolean(toggling[mod.slug])"
-                  :aria-label="sprintf( __( 'Toggle %s', 'seo-maestro' ), mod.title )"
+                  :aria-label="sprintf( __( 'Toggle %s', 'statute-seo' ), mod.title )"
                   @update:model-value="(v) => toggleModule(mod.slug, v)"
                 />
               </div>
@@ -240,10 +240,10 @@ onMounted(loadAll)
                 <div class="row" style="gap: 8px; align-items: center; flex-wrap: wrap;">
                   <div class="module__name">{{ mod.title }}</div>
                   <Pill :tone="mod.is_featured ? 'accent' : 'green'">
-                    {{ mod.is_featured ? __( 'Pro', 'seo-maestro' ) : __( 'Free', 'seo-maestro' ) }}
+                    {{ mod.is_featured ? __( 'Pro', 'statute-seo' ) : __( 'Free', 'statute-seo' ) }}
                   </Pill>
                   <Pill v-if="!mod.dependencies_met" tone="red">
-                    {{ sprintf( __( 'Missing: %s', 'seo-maestro' ), mod.missing_requires.join( ', ' ) ) }}
+                    {{ sprintf( __( 'Missing: %s', 'statute-seo' ), mod.missing_requires.join( ', ' ) ) }}
                   </Pill>
                 </div>
                 <div class="module__desc" style="margin-top: 4px;">{{ mod.description }}</div>
@@ -257,11 +257,11 @@ onMounted(loadAll)
                   class="btn btn--ghost btn--sm"
                   style="padding: 4px 0;"
                 >
-                  {{ __( 'Settings', 'seo-maestro' ) }} <Icon name="arrow-right" :size="11" />
+                  {{ __( 'Settings', 'statute-seo' ) }} <Icon name="arrow-right" :size="11" />
                 </a>
                 <span v-else></span>
-                <DotPill v-if="mod.enabled" tone="green">{{ __( 'Active', 'seo-maestro' ) }}</DotPill>
-                <span v-else class="dim" style="font-size: 12.5px;">{{ __( 'Off', 'seo-maestro' ) }}</span>
+                <DotPill v-if="mod.enabled" tone="green">{{ __( 'Active', 'statute-seo' ) }}</DotPill>
+                <span v-else class="dim" style="font-size: 12.5px;">{{ __( 'Off', 'statute-seo' ) }}</span>
               </div>
             </div>
           </div>
@@ -273,9 +273,9 @@ onMounted(loadAll)
         <!-- Integrations section -->
         <div>
           <div style="margin-bottom: 14px;">
-            <h2 class="h2">{{ __( 'Integrations', 'seo-maestro' ) }}</h2>
+            <h2 class="h2">{{ __( 'Integrations', 'statute-seo' ) }}</h2>
             <p class="dim" style="margin-top: 6px; font-size: 13.5px;">
-              {{ __( 'Bring in your data from other SEO plugins or compatible frameworks.', 'seo-maestro' ) }}
+              {{ __( 'Bring in your data from other SEO plugins or compatible frameworks.', 'statute-seo' ) }}
             </p>
           </div>
 
@@ -299,7 +299,7 @@ onMounted(loadAll)
                 <Toggle
                   :model-value="mod.enabled"
                   :disabled="!mod.dependencies_met || Boolean(toggling[mod.slug])"
-                  :aria-label="sprintf( __( 'Toggle %s', 'seo-maestro' ), mod.title )"
+                  :aria-label="sprintf( __( 'Toggle %s', 'statute-seo' ), mod.title )"
                   @update:model-value="(v) => toggleModule(mod.slug, v)"
                 />
               </div>
@@ -308,10 +308,10 @@ onMounted(loadAll)
                 <div class="row" style="gap: 8px; align-items: center; flex-wrap: wrap;">
                   <div class="module__name">{{ mod.title }}</div>
                   <Pill :tone="mod.is_featured ? 'accent' : 'green'">
-                    {{ mod.is_featured ? __( 'Pro', 'seo-maestro' ) : __( 'Free', 'seo-maestro' ) }}
+                    {{ mod.is_featured ? __( 'Pro', 'statute-seo' ) : __( 'Free', 'statute-seo' ) }}
                   </Pill>
                   <Pill v-if="!mod.dependencies_met" tone="red">
-                    {{ sprintf( __( 'Missing: %s', 'seo-maestro' ), mod.missing_requires.join( ', ' ) ) }}
+                    {{ sprintf( __( 'Missing: %s', 'statute-seo' ), mod.missing_requires.join( ', ' ) ) }}
                   </Pill>
                 </div>
                 <div class="module__desc" style="margin-top: 4px;">{{ mod.description }}</div>
@@ -324,11 +324,11 @@ onMounted(loadAll)
                   class="btn btn--ghost btn--sm"
                   style="padding: 4px 0;"
                 >
-                  {{ __( 'Settings', 'seo-maestro' ) }} <Icon name="arrow-right" :size="11" />
+                  {{ __( 'Settings', 'statute-seo' ) }} <Icon name="arrow-right" :size="11" />
                 </a>
                 <span v-else></span>
-                <DotPill v-if="mod.enabled" tone="green">{{ __( 'Active', 'seo-maestro' ) }}</DotPill>
-                <span v-else class="dim" style="font-size: 12.5px;">{{ __( 'Off', 'seo-maestro' ) }}</span>
+                <DotPill v-if="mod.enabled" tone="green">{{ __( 'Active', 'statute-seo' ) }}</DotPill>
+                <span v-else class="dim" style="font-size: 12.5px;">{{ __( 'Off', 'statute-seo' ) }}</span>
               </div>
             </div>
 
@@ -348,9 +348,9 @@ onMounted(loadAll)
               </div>
 
               <div>
-                <div class="module__name">{{ sprintf( __( 'Import from %s', 'seo-maestro' ), plugin.name ) }}</div>
+                <div class="module__name">{{ sprintf( __( 'Import from %s', 'statute-seo' ), plugin.name ) }}</div>
                 <div class="module__desc" style="margin-top: 4px;">
-                  {{ __( 'Brings titles, meta, and redirects into SEO Maestro.', 'seo-maestro' ) }}
+                  {{ __( 'Brings titles, meta, and redirects into Statute SEO.', 'statute-seo' ) }}
                 </div>
               </div>
 
@@ -360,7 +360,7 @@ onMounted(loadAll)
                   :href="migrationsHref"
                   class="btn btn--accent btn--sm"
                 >
-                  {{ __( 'Import', 'seo-maestro' ) }}
+                  {{ __( 'Import', 'statute-seo' ) }}
                 </a>
               </div>
             </div>
@@ -369,7 +369,7 @@ onMounted(loadAll)
 
         <!-- Footer tip -->
         <p class="dim" style="margin-top: 40px; font-size: 13px;">
-          {{ __( 'Tip: Disabled modules are removed from the menu and stop their background jobs.', 'seo-maestro' ) }}
+          {{ __( 'Tip: Disabled modules are removed from the menu and stop their background jobs.', 'statute-seo' ) }}
         </p>
 
     </template>

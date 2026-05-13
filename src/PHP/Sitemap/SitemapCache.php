@@ -1,7 +1,7 @@
 <?php
-namespace SeoMaestro\Sitemap;
+namespace StatuteSeo\Sitemap;
 
-use SeoMaestro\Settings;
+use StatuteSeo\Settings;
 
 /**
  * Transient-based cache for generated sitemap XML.
@@ -13,7 +13,7 @@ class SitemapCache {
      *
      * @var string
      */
-    const PREFIX = 'seo_maestro_sitemap_';
+    const PREFIX = 'statute_seo_sitemap_';
 
     /**
      * Default TTL in seconds (12 hours).

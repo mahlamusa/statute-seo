@@ -1,7 +1,7 @@
 <?php
-namespace SeoMaestro\Frontend;
+namespace StatuteSeo\Frontend;
 
-use SeoMaestro\Settings;
+use StatuteSeo\Settings;
 
 /**
  * Image SEO module: automatically adds missing alt and title attributes
@@ -22,7 +22,7 @@ class ImageSeo {
     /**
      * Placeholder format for temporarily replacing script/style blocks.
      */
-    private const BLOCK_PLACEHOLDER = '__SEO_MAESTRO_BLOCK_%d__';
+    private const BLOCK_PLACEHOLDER = '__STATUTE_SEO_BLOCK_%d__';
 
     /**
      * Cached settings for the current request.

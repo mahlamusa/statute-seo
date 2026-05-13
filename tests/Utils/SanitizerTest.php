@@ -1,13 +1,13 @@
 <?php
-namespace SeoMaestro\Tests\Utils;
+namespace StatuteSeo\Tests\Utils;
 
 use PHPUnit\Framework\TestCase;
 use Brain\Monkey;
 use Brain\Monkey\Functions;
-use SeoMaestro\Utils\Sanitizer;
+use StatuteSeo\Utils\Sanitizer;
 
 /**
- * @covers \SeoMaestro\Utils\Sanitizer
+ * @covers \StatuteSeo\Utils\Sanitizer
  */
 class SanitizerTest extends TestCase {
 

@@ -1,5 +1,5 @@
 /**
- * SEO Maestro - Drawer-wide constants.
+ * Statute SEO - Drawer-wide constants.
  *
  * @since 1.0.0
  */

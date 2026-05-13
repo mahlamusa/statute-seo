@@ -1,7 +1,7 @@
 <?php
-namespace SeoMaestro;
+namespace StatuteSeo;
 
-use SeoMaestro\Services\ModuleRegistry;
+use StatuteSeo\Services\ModuleRegistry;
 
 /**
  * Nested settings schema and get/set. Single storage model: option[group_id][field_key] = value.
@@ -9,7 +9,7 @@ use SeoMaestro\Services\ModuleRegistry;
  */
 class Settings {
 
-    const OPTION_KEY = 'seo_maestro_settings';
+    const OPTION_KEY = 'statute_seo_settings';
 
     const MASK_PLACEHOLDER = '********';
 
@@ -21,18 +21,18 @@ class Settings {
     public static function get_schema() {
         return array(
             'api'              => array(
-                'label'       => __( 'API Keys', 'seo-maestro' ),
-                'description' => __( 'Configure API keys for AI and external audit services.', 'seo-maestro' ),
+                'label'       => __( 'API Keys', 'statute-seo' ),
+                'description' => __( 'Configure API keys for AI and external audit services.', 'statute-seo' ),
                 'fields'      => array(
                     'openai_api_key' => array(
-                        'label'   => __( 'OpenAI API key', 'seo-maestro' ),
-                        'help'    => __( 'Paste your secret key from platform.openai.com. Used to power AI content optimization and meta generation.', 'seo-maestro' ),
+                        'label'   => __( 'OpenAI API key', 'statute-seo' ),
+                        'help'    => __( 'Paste your secret key from platform.openai.com. Used to power AI content optimization and meta generation.', 'statute-seo' ),
                         'type'    => 'password',
                         'default' => '',
                     ),
                     'openai_model'   => array(
-                        'label'   => __( 'OpenAI Model', 'seo-maestro' ),
-                        'help'    => __( 'The OpenAI model used for all AI suggestions. GPT-4o gives the best quality; GPT-3.5 Turbo is faster and cheaper.', 'seo-maestro' ),
+                        'label'   => __( 'OpenAI Model', 'statute-seo' ),
+                        'help'    => __( 'The OpenAI model used for all AI suggestions. GPT-4o gives the best quality; GPT-3.5 Turbo is faster and cheaper.', 'statute-seo' ),
                         'type'    => 'select',
                         'default' => 'gpt-4o',
                         'options' => array(
@@ -55,33 +55,33 @@ class Settings {
                         ),
                     ),
                     'rate_limit'     => array(
-                        'label'   => __( 'API calls per user per hour', 'seo-maestro' ),
-                        'help'    => __( 'Maximum number of AI optimization requests a single user can make per hour, preventing runaway API costs.', 'seo-maestro' ),
+                        'label'   => __( 'API calls per user per hour', 'statute-seo' ),
+                        'help'    => __( 'Maximum number of AI optimization requests a single user can make per hour, preventing runaway API costs.', 'statute-seo' ),
                         'type'    => 'integer',
                         'default' => 10,
                     ),
                 ),
             ),
             'optimization'     => array(
-                'label'       => __( 'Optimization', 'seo-maestro' ),
-                'description' => __( 'Control how and where optimizations are applied.', 'seo-maestro' ),
+                'label'       => __( 'Optimization', 'statute-seo' ),
+                'description' => __( 'Control how and where optimizations are applied.', 'statute-seo' ),
                 'fields'      => array(
                     'auto_apply'    => array(
-                        'label'   => __( 'Auto-apply optimizations', 'seo-maestro' ),
-                        'help'    => __( 'When on, AI-suggested meta titles and descriptions are saved automatically without manual confirmation.', 'seo-maestro' ),
+                        'label'   => __( 'Auto-apply optimizations', 'statute-seo' ),
+                        'help'    => __( 'When on, AI-suggested meta titles and descriptions are saved automatically without manual confirmation.', 'statute-seo' ),
                         'type'    => 'boolean',
                         'default' => false,
                     ),
                     'post_types'    => array(
-                        'label'   => __( 'Post types', 'seo-maestro' ),
-                        'help'    => __( 'Which post types appear in the SEO optimization queue. Only selected types will be analyzed and scored.', 'seo-maestro' ),
+                        'label'   => __( 'Post types', 'statute-seo' ),
+                        'help'    => __( 'Which post types appear in the SEO optimization queue. Only selected types will be analyzed and scored.', 'statute-seo' ),
                         'type'    => 'multiselect',
                         'default' => array( 'post', 'page' ),
                         'options' => array(),
                     ),
                     'geo_targeting' => array(
-                        'label'   => __( 'Geo-targeting', 'seo-maestro' ),
-                        'help'    => __( 'When on, AI suggestions account for the local business location set in Local SEO, tailoring content to that region.', 'seo-maestro' ),
+                        'label'   => __( 'Geo-targeting', 'statute-seo' ),
+                        'help'    => __( 'When on, AI suggestions account for the local business location set in Local SEO, tailoring content to that region.', 'statute-seo' ),
                         'type'    => 'boolean',
                         'default' => true,
                     ),
@@ -99,24 +99,24 @@ class Settings {
             'web_stories'      => self::get_web_stories_schema(),
             'instant_indexing' => self::get_instant_indexing_schema(),
             'modules'          => array(
-                'label'       => __( 'Modules', 'seo-maestro' ),
-                'description' => __( 'Enabled Rank Math–style modules (array of slugs).', 'seo-maestro' ),
+                'label'       => __( 'Modules', 'statute-seo' ),
+                'description' => __( 'Enabled Rank Math–style modules (array of slugs).', 'statute-seo' ),
                 'fields'      => array(
                     'enabled' => array(
-                        'label'   => __( 'Enabled modules', 'seo-maestro' ),
-                        'help'    => __( 'List of active plugin modules, one slug per line. Disabling a module turns off all of its features site-wide.', 'seo-maestro' ),
+                        'label'   => __( 'Enabled modules', 'statute-seo' ),
+                        'help'    => __( 'List of active plugin modules, one slug per line. Disabling a module turns off all of its features site-wide.', 'statute-seo' ),
                         'type'    => 'array',
                         'default' => array(),
                     ),
                 ),
             ),
             'acf'              => array(
-                'label'       => __( 'ACF Integration', 'seo-maestro' ),
-                'description' => __( 'Control which ACF fields are included in SEO content analysis.', 'seo-maestro' ),
+                'label'       => __( 'ACF Integration', 'statute-seo' ),
+                'description' => __( 'Control which ACF fields are included in SEO content analysis.', 'statute-seo' ),
                 'fields'      => array(
                     'analyze_fields' => array(
-                        'label'   => __( 'Fields to analyze', 'seo-maestro' ),
-                        'help'    => __( 'Which ACF custom fields are included when calculating SEO scores. Choose "all" or select specific fields.', 'seo-maestro' ),
+                        'label'   => __( 'Fields to analyze', 'statute-seo' ),
+                        'help'    => __( 'Which ACF custom fields are included when calculating SEO scores. Choose "all" or select specific fields.', 'statute-seo' ),
                         'type'    => 'multiselect',
                         'default' => array( 'all' ),
                         'options' => array(),
@@ -124,79 +124,79 @@ class Settings {
                 ),
             ),
             'bbpress'          => array(
-                'label'       => __( 'bbPress SEO', 'seo-maestro' ),
-                'description' => __( 'Control SEO settings for bbPress forums, topics, and replies.', 'seo-maestro' ),
+                'label'       => __( 'bbPress SEO', 'statute-seo' ),
+                'description' => __( 'Control SEO settings for bbPress forums, topics, and replies.', 'statute-seo' ),
                 'fields'      => array(
                     'forum_title'    => array(
-                        'label'   => __( 'Forum title format', 'seo-maestro' ),
-                        'help'    => __( 'Template for the browser title on individual forum pages. Supports the same variables as other title format fields.', 'seo-maestro' ),
+                        'label'   => __( 'Forum title format', 'statute-seo' ),
+                        'help'    => __( 'Template for the browser title on individual forum pages. Supports the same variables as other title format fields.', 'statute-seo' ),
                         'type'    => 'string',
                         'default' => '%forum_title% - %sitename%',
                     ),
                     'topic_title'    => array(
-                        'label'   => __( 'Topic title format', 'seo-maestro' ),
-                        'help'    => __( 'Template for the browser title on individual topic pages. Supports topic and forum name variables.', 'seo-maestro' ),
+                        'label'   => __( 'Topic title format', 'statute-seo' ),
+                        'help'    => __( 'Template for the browser title on individual topic pages. Supports topic and forum name variables.', 'statute-seo' ),
                         'type'    => 'string',
                         'default' => '%topic_title% | %forum_title%',
                     ),
                     'noindex_forums' => array(
-                        'label'   => __( 'Noindex forums', 'seo-maestro' ),
-                        'help'    => __( 'Forums selected here will carry a noindex directive so search engines do not index them.', 'seo-maestro' ),
+                        'label'   => __( 'Noindex forums', 'statute-seo' ),
+                        'help'    => __( 'Forums selected here will carry a noindex directive so search engines do not index them.', 'statute-seo' ),
                         'type'    => 'multiselect',
                         'default' => array(),
                         'options' => array(),
                     ),
                     'enable_schema'  => array(
-                        'label'   => __( 'Enable QAPage schema', 'seo-maestro' ),
-                        'help'    => __( 'When on, topic pages output QAPage schema markup, which can earn rich results in Google Search.', 'seo-maestro' ),
+                        'label'   => __( 'Enable QAPage schema', 'statute-seo' ),
+                        'help'    => __( 'When on, topic pages output QAPage schema markup, which can earn rich results in Google Search.', 'statute-seo' ),
                         'type'    => 'boolean',
                         'default' => true,
                     ),
                 ),
             ),
             'buddypress'       => array(
-                'label'       => __( 'BuddyPress SEO', 'seo-maestro' ),
-                'description' => __( 'Control SEO settings for BuddyPress members, groups, and activity.', 'seo-maestro' ),
+                'label'       => __( 'BuddyPress SEO', 'statute-seo' ),
+                'description' => __( 'Control SEO settings for BuddyPress members, groups, and activity.', 'statute-seo' ),
                 'fields'      => array(
                     'member_title'       => array(
-                        'label'   => __( 'Member profile title', 'seo-maestro' ),
-                        'help'    => __( 'Template for the browser title on BuddyPress member profile pages. Supports user name and site name variables.', 'seo-maestro' ),
+                        'label'   => __( 'Member profile title', 'statute-seo' ),
+                        'help'    => __( 'Template for the browser title on BuddyPress member profile pages. Supports user name and site name variables.', 'statute-seo' ),
                         'type'    => 'string',
                         'default' => '%user_name% - %sitename%',
                     ),
                     'member_description' => array(
-                        'label'   => __( 'Member profile description', 'seo-maestro' ),
-                        'help'    => __( 'Default meta description for member profile pages when no bio is available.', 'seo-maestro' ),
+                        'label'   => __( 'Member profile description', 'statute-seo' ),
+                        'help'    => __( 'Default meta description for member profile pages when no bio is available.', 'statute-seo' ),
                         'type'    => 'string',
                         'default' => 'View %user_name% profile on %sitename%.',
                     ),
                     'group_title'        => array(
-                        'label'   => __( 'Group title', 'seo-maestro' ),
-                        'help'    => __( 'Template for the browser title on BuddyPress group pages. Supports group name and site name variables.', 'seo-maestro' ),
+                        'label'   => __( 'Group title', 'statute-seo' ),
+                        'help'    => __( 'Template for the browser title on BuddyPress group pages. Supports group name and site name variables.', 'statute-seo' ),
                         'type'    => 'string',
                         'default' => '%group_name% - %sitename%',
                     ),
                     'group_description'  => array(
-                        'label'   => __( 'Group description', 'seo-maestro' ),
-                        'help'    => __( 'Default meta description for BuddyPress group pages when no group description is available.', 'seo-maestro' ),
+                        'label'   => __( 'Group description', 'statute-seo' ),
+                        'help'    => __( 'Default meta description for BuddyPress group pages when no group description is available.', 'statute-seo' ),
                         'type'    => 'string',
                         'default' => '%group_description%',
                     ),
                     'noindex_members'    => array(
-                        'label'   => __( 'Noindex member profiles', 'seo-maestro' ),
-                        'help'    => __( 'When on, member profile pages carry a noindex directive so search engines do not index individual profiles.', 'seo-maestro' ),
+                        'label'   => __( 'Noindex member profiles', 'statute-seo' ),
+                        'help'    => __( 'When on, member profile pages carry a noindex directive so search engines do not index individual profiles.', 'statute-seo' ),
                         'type'    => 'boolean',
                         'default' => false,
                     ),
                     'noindex_groups'     => array(
-                        'label'   => __( 'Noindex groups', 'seo-maestro' ),
-                        'help'    => __( 'When on, BuddyPress group pages carry a noindex directive so they are excluded from search results.', 'seo-maestro' ),
+                        'label'   => __( 'Noindex groups', 'statute-seo' ),
+                        'help'    => __( 'When on, BuddyPress group pages carry a noindex directive so they are excluded from search results.', 'statute-seo' ),
                         'type'    => 'boolean',
                         'default' => false,
                     ),
                     'noindex_activity'   => array(
-                        'label'   => __( 'Noindex activity streams', 'seo-maestro' ),
-                        'help'    => __( 'When on, activity stream pages carry a noindex directive, preventing low-value stream URLs from appearing in search results.', 'seo-maestro' ),
+                        'label'   => __( 'Noindex activity streams', 'statute-seo' ),
+                        'help'    => __( 'When on, activity stream pages carry a noindex directive, preventing low-value stream URLs from appearing in search results.', 'statute-seo' ),
                         'type'    => 'boolean',
                         'default' => true,
                     ),
@@ -214,7 +214,7 @@ class Settings {
         $default_str = '';
         $default_arr = array();
         return array(
-            'label'  => __( 'Titles & Meta', 'seo-maestro' ),
+            'label'  => __( 'Titles & Meta', 'statute-seo' ),
             'fields' => array(
                 'robots_global'              => array(
                     'label'   => 'Default robots meta',
@@ -242,7 +242,7 @@ class Settings {
                 ),
                 'rewrite_title'              => array(
                     'label'   => 'Rewrite title',
-                    'help'    => 'When on, SEO Maestro replaces the default WordPress title with the format you configure here.',
+                    'help'    => 'When on, Statute SEO replaces the default WordPress title with the format you configure here.',
                     'type'    => 'boolean',
                     'default' => true,
                 ),
@@ -383,7 +383,7 @@ class Settings {
         $default_str = '';
         $default_arr = array();
         return array(
-            'label'  => __( 'General', 'seo-maestro' ),
+            'label'  => __( 'General', 'statute-seo' ),
             'fields' => array(
                 'strip_category_base'       => array(
                     'label'   => 'Strip category base',
@@ -411,7 +411,7 @@ class Settings {
                 ),
                 'breadcrumbs'               => array(
                     'label'   => 'Breadcrumbs',
-                    'help'    => 'When on, enables the breadcrumb trail feature. Use the seo_maestro_breadcrumbs() template tag to display it in your theme.',
+                    'help'    => 'When on, enables the breadcrumb trail feature. Use the statute_seo_breadcrumbs() template tag to display it in your theme.',
                     'type'    => 'boolean',
                     'default' => true,
                 ),
@@ -464,8 +464,8 @@ class Settings {
                     'default' => $default_str,
                 ),
                 'delete_data_on_uninstall'  => array(
-                    'label'   => __( 'Delete all data on uninstall', 'seo-maestro' ),
-                    'help'    => __( 'When on, all plugin settings and post meta are permanently removed when the plugin is deleted. Leave off to preserve data between reinstalls.', 'seo-maestro' ),
+                    'label'   => __( 'Delete all data on uninstall', 'statute-seo' ),
+                    'help'    => __( 'When on, all plugin settings and post meta are permanently removed when the plugin is deleted. Leave off to preserve data between reinstalls.', 'statute-seo' ),
                     'type'    => 'boolean',
                     'default' => false,
                     'danger'  => true,
@@ -482,7 +482,7 @@ class Settings {
     private static function get_sitemap_schema() {
         $default_arr = array();
         return array(
-            'label'  => __( 'Sitemap', 'seo-maestro' ),
+            'label'  => __( 'Sitemap', 'statute-seo' ),
             'fields' => array(
                 'items_per_page'         => array(
                     'label'   => 'Items per page',
@@ -547,24 +547,24 @@ class Settings {
      */
     private static function get_instant_indexing_schema() {
         return array(
-            'label'       => __( 'Instant Indexing', 'seo-maestro' ),
-            'description' => __( 'Submit URLs to search engines via the IndexNow protocol when content changes.', 'seo-maestro' ),
+            'label'       => __( 'Instant Indexing', 'statute-seo' ),
+            'description' => __( 'Submit URLs to search engines via the IndexNow protocol when content changes.', 'statute-seo' ),
             'fields'      => array(
                 'enabled'                => array(
-                    'label'   => __( 'Enable Instant Indexing', 'seo-maestro' ),
-                    'help'    => __( 'When on, published or updated URLs are automatically submitted to Bing, Yandex, and other IndexNow-compatible search engines.', 'seo-maestro' ),
+                    'label'   => __( 'Enable Instant Indexing', 'statute-seo' ),
+                    'help'    => __( 'When on, published or updated URLs are automatically submitted to Bing, Yandex, and other IndexNow-compatible search engines.', 'statute-seo' ),
                     'type'    => 'boolean',
                     'default' => true,
                 ),
                 'api_key'                => array(
-                    'label'   => __( 'IndexNow API key', 'seo-maestro' ),
-                    'help'    => __( 'Your IndexNow API key. Generate one at bing.com/indexnow and paste it here; the matching key file is created automatically.', 'seo-maestro' ),
+                    'label'   => __( 'IndexNow API key', 'statute-seo' ),
+                    'help'    => __( 'Your IndexNow API key. Generate one at bing.com/indexnow and paste it here; the matching key file is created automatically.', 'statute-seo' ),
                     'type'    => 'password',
                     'default' => '',
                 ),
                 'auto_submit_post_types' => array(
-                    'label'   => __( 'Auto-submit post types', 'seo-maestro' ),
-                    'help'    => __( 'Only URLs belonging to the selected post types are automatically submitted when published or updated.', 'seo-maestro' ),
+                    'label'   => __( 'Auto-submit post types', 'statute-seo' ),
+                    'help'    => __( 'Only URLs belonging to the selected post types are automatically submitted when published or updated.', 'statute-seo' ),
                     'type'    => 'multiselect',
                     'default' => array( 'post', 'page' ),
                     'options' => array(),
@@ -583,30 +583,30 @@ class Settings {
      */
     private static function get_image_seo_schema() {
         return array(
-            'label'       => __( 'Image SEO', 'seo-maestro' ),
-            'description' => __( 'Automatically add missing alt text and title attributes. Supports title, filename, category, and site name variables.', 'seo-maestro' ),
+            'label'       => __( 'Image SEO', 'statute-seo' ),
+            'description' => __( 'Automatically add missing alt text and title attributes. Supports title, filename, category, and site name variables.', 'statute-seo' ),
             'fields'      => array(
                 'add_alt'      => array(
-                    'label'   => __( 'Add missing alt text', 'seo-maestro' ),
-                    'help'    => __( 'When on, images that have no alt attribute automatically receive one based on the format template below.', 'seo-maestro' ),
+                    'label'   => __( 'Add missing alt text', 'statute-seo' ),
+                    'help'    => __( 'When on, images that have no alt attribute automatically receive one based on the format template below.', 'statute-seo' ),
                     'type'    => 'boolean',
                     'default' => true,
                 ),
                 'alt_format'   => array(
-                    'label'   => __( 'Alt text format', 'seo-maestro' ),
-                    'help'    => __( 'Template used to generate missing alt text. Supports the title, filename, category, and site name variables.', 'seo-maestro' ),
+                    'label'   => __( 'Alt text format', 'statute-seo' ),
+                    'help'    => __( 'Template used to generate missing alt text. Supports the title, filename, category, and site name variables.', 'statute-seo' ),
                     'type'    => 'string',
                     'default' => '%title%',
                 ),
                 'add_title'    => array(
-                    'label'   => __( 'Add missing title attributes', 'seo-maestro' ),
-                    'help'    => __( 'When on, images that have no title attribute automatically receive one based on the title format template below.', 'seo-maestro' ),
+                    'label'   => __( 'Add missing title attributes', 'statute-seo' ),
+                    'help'    => __( 'When on, images that have no title attribute automatically receive one based on the title format template below.', 'statute-seo' ),
                     'type'    => 'boolean',
                     'default' => false,
                 ),
                 'title_format' => array(
-                    'label'   => __( 'Title format', 'seo-maestro' ),
-                    'help'    => __( 'Template used to generate missing image title attributes. Supports the title, filename, category, and site name variables.', 'seo-maestro' ),
+                    'label'   => __( 'Title format', 'statute-seo' ),
+                    'help'    => __( 'Template used to generate missing image title attributes. Supports the title, filename, category, and site name variables.', 'statute-seo' ),
                     'type'    => 'string',
                     'default' => '%title%',
                 ),
@@ -727,116 +727,116 @@ class Settings {
         );
 
         return array(
-            'label'       => __( 'Local SEO', 'seo-maestro' ),
-            'description' => __( 'Configure your local business information for LocalBusiness schema and Google Maps integration.', 'seo-maestro' ),
+            'label'       => __( 'Local SEO', 'statute-seo' ),
+            'description' => __( 'Configure your local business information for LocalBusiness schema and Google Maps integration.', 'statute-seo' ),
             'fields'      => array(
                 'business_type'    => array(
-                    'label'   => __( 'Business type', 'seo-maestro' ),
-                    'help'    => __( 'The schema.org business category used in LocalBusiness markup. Choose the type that best describes your business.', 'seo-maestro' ),
+                    'label'   => __( 'Business type', 'statute-seo' ),
+                    'help'    => __( 'The schema.org business category used in LocalBusiness markup. Choose the type that best describes your business.', 'statute-seo' ),
                     'type'    => 'select',
                     'default' => 'LocalBusiness',
                     'options' => $business_types,
                 ),
                 'business_name'    => array(
-                    'label'   => __( 'Business name', 'seo-maestro' ),
-                    'help'    => __( 'The trading name of your business as it appears to customers, used in LocalBusiness schema markup.', 'seo-maestro' ),
+                    'label'   => __( 'Business name', 'statute-seo' ),
+                    'help'    => __( 'The trading name of your business as it appears to customers, used in LocalBusiness schema markup.', 'statute-seo' ),
                     'type'    => 'string',
                     'default' => '',
                 ),
                 'legal_name'       => array(
-                    'label'   => __( 'Legal name', 'seo-maestro' ),
-                    'help'    => __( 'The officially registered legal name of your business, if different from the trading name. Used in schema markup.', 'seo-maestro' ),
+                    'label'   => __( 'Legal name', 'statute-seo' ),
+                    'help'    => __( 'The officially registered legal name of your business, if different from the trading name. Used in schema markup.', 'statute-seo' ),
                     'type'    => 'string',
                     'default' => '',
                 ),
                 'description'      => array(
-                    'label'   => __( 'Business description', 'seo-maestro' ),
-                    'help'    => __( 'A short description of what your business does, included in LocalBusiness schema markup.', 'seo-maestro' ),
+                    'label'   => __( 'Business description', 'statute-seo' ),
+                    'help'    => __( 'A short description of what your business does, included in LocalBusiness schema markup.', 'statute-seo' ),
                     'type'    => 'string',
                     'default' => '',
                 ),
                 'logo_id'          => array(
-                    'label'   => __( 'Logo ID', 'seo-maestro' ),
-                    'help'    => __( 'The WordPress media library attachment ID of your business logo, used in schema markup and the knowledge graph.', 'seo-maestro' ),
+                    'label'   => __( 'Logo ID', 'statute-seo' ),
+                    'help'    => __( 'The WordPress media library attachment ID of your business logo, used in schema markup and the knowledge graph.', 'statute-seo' ),
                     'type'    => 'string',
                     'default' => '',
                 ),
                 'street_address'   => array(
-                    'label'   => __( 'Street address', 'seo-maestro' ),
-                    'help'    => __( 'Your business street address, included in LocalBusiness schema to help customers and search engines locate you.', 'seo-maestro' ),
+                    'label'   => __( 'Street address', 'statute-seo' ),
+                    'help'    => __( 'Your business street address, included in LocalBusiness schema to help customers and search engines locate you.', 'statute-seo' ),
                     'type'    => 'string',
                     'default' => '',
                 ),
                 'address_locality' => array(
-                    'label'   => __( 'City', 'seo-maestro' ),
-                    'help'    => __( 'The city or town where your business is located, used in the schema postal address.', 'seo-maestro' ),
+                    'label'   => __( 'City', 'statute-seo' ),
+                    'help'    => __( 'The city or town where your business is located, used in the schema postal address.', 'statute-seo' ),
                     'type'    => 'string',
                     'default' => '',
                 ),
                 'address_region'   => array(
-                    'label'   => __( 'State/Province', 'seo-maestro' ),
-                    'help'    => __( 'The state, province, or region where your business is located, used in the schema postal address.', 'seo-maestro' ),
+                    'label'   => __( 'State/Province', 'statute-seo' ),
+                    'help'    => __( 'The state, province, or region where your business is located, used in the schema postal address.', 'statute-seo' ),
                     'type'    => 'string',
                     'default' => '',
                 ),
                 'postal_code'      => array(
-                    'label'   => __( 'Postal code', 'seo-maestro' ),
-                    'help'    => __( 'The postal or ZIP code of your business address, used in the schema postal address.', 'seo-maestro' ),
+                    'label'   => __( 'Postal code', 'statute-seo' ),
+                    'help'    => __( 'The postal or ZIP code of your business address, used in the schema postal address.', 'statute-seo' ),
                     'type'    => 'string',
                     'default' => '',
                 ),
                 'address_country'  => array(
-                    'label'   => __( 'Country code', 'seo-maestro' ),
-                    'help'    => __( 'Two-letter ISO country code for your business location, for example US, GB, or ZA.', 'seo-maestro' ),
+                    'label'   => __( 'Country code', 'statute-seo' ),
+                    'help'    => __( 'Two-letter ISO country code for your business location, for example US, GB, or ZA.', 'statute-seo' ),
                     'type'    => 'string',
                     'default' => 'US',
                 ),
                 'telephone'        => array(
-                    'label'   => __( 'Phone number', 'seo-maestro' ),
-                    'help'    => __( 'Your business phone number in international format, included in LocalBusiness schema and Google Maps panels.', 'seo-maestro' ),
+                    'label'   => __( 'Phone number', 'statute-seo' ),
+                    'help'    => __( 'Your business phone number in international format, included in LocalBusiness schema and Google Maps panels.', 'statute-seo' ),
                     'type'    => 'string',
                     'default' => '',
                 ),
                 'email'            => array(
-                    'label'   => __( 'Email', 'seo-maestro' ),
-                    'help'    => __( 'The public contact email address for your business, included in LocalBusiness schema markup.', 'seo-maestro' ),
+                    'label'   => __( 'Email', 'statute-seo' ),
+                    'help'    => __( 'The public contact email address for your business, included in LocalBusiness schema markup.', 'statute-seo' ),
                     'type'    => 'string',
                     'default' => '',
                 ),
                 'website'          => array(
-                    'label'   => __( 'Website URL', 'seo-maestro' ),
-                    'help'    => __( 'The primary URL of your business website, used in LocalBusiness schema. Defaults to your site URL if left blank.', 'seo-maestro' ),
+                    'label'   => __( 'Website URL', 'statute-seo' ),
+                    'help'    => __( 'The primary URL of your business website, used in LocalBusiness schema. Defaults to your site URL if left blank.', 'statute-seo' ),
                     'type'    => 'string',
                     'default' => '',
                 ),
                 'geo_latitude'     => array(
-                    'label'   => __( 'Latitude', 'seo-maestro' ),
-                    'help'    => __( 'The decimal latitude of your business location, used in geo schema markup for map integrations.', 'seo-maestro' ),
+                    'label'   => __( 'Latitude', 'statute-seo' ),
+                    'help'    => __( 'The decimal latitude of your business location, used in geo schema markup for map integrations.', 'statute-seo' ),
                     'type'    => 'string',
                     'default' => '',
                 ),
                 'geo_longitude'    => array(
-                    'label'   => __( 'Longitude', 'seo-maestro' ),
-                    'help'    => __( 'The decimal longitude of your business location, used in geo schema markup for map integrations.', 'seo-maestro' ),
+                    'label'   => __( 'Longitude', 'statute-seo' ),
+                    'help'    => __( 'The decimal longitude of your business location, used in geo schema markup for map integrations.', 'statute-seo' ),
                     'type'    => 'string',
                     'default' => '',
                 ),
                 'opening_hours'    => array(
-                    'label'   => __( 'Opening hours', 'seo-maestro' ),
-                    'help'    => __( 'Business opening hours, one entry per line in schema.org format, for example "Mo-Fr 09:00-17:00".', 'seo-maestro' ),
+                    'label'   => __( 'Opening hours', 'statute-seo' ),
+                    'help'    => __( 'Business opening hours, one entry per line in schema.org format, for example "Mo-Fr 09:00-17:00".', 'statute-seo' ),
                     'type'    => 'array',
                     'default' => array(),
                 ),
                 'price_range'      => array(
-                    'label'   => __( 'Price range', 'seo-maestro' ),
-                    'help'    => __( 'Approximate price range of your business using dollar signs. Shown in schema markup and may appear in search knowledge panels.', 'seo-maestro' ),
+                    'label'   => __( 'Price range', 'statute-seo' ),
+                    'help'    => __( 'Approximate price range of your business using dollar signs. Shown in schema markup and may appear in search knowledge panels.', 'statute-seo' ),
                     'type'    => 'select',
                     'default' => '',
                     'options' => $price_ranges,
                 ),
                 'same_as'          => array(
-                    'label'   => __( 'Social profile URLs', 'seo-maestro' ),
-                    'help'    => __( 'Your business social profile URLs, one per line. Included in schema sameAs to connect your site with social media profiles.', 'seo-maestro' ),
+                    'label'   => __( 'Social profile URLs', 'statute-seo' ),
+                    'help'    => __( 'Your business social profile URLs, one per line. Included in schema sameAs to connect your site with social media profiles.', 'statute-seo' ),
                     'type'    => 'array',
                     'default' => array(),
                 ),
@@ -851,12 +851,12 @@ class Settings {
      */
     private static function get_rich_snippet_schema() {
         return array(
-            'label'       => __( 'Rich Snippet', 'seo-maestro' ),
-            'description' => __( 'Control schema markup and rich snippet settings.', 'seo-maestro' ),
+            'label'       => __( 'Rich Snippet', 'statute-seo' ),
+            'description' => __( 'Control schema markup and rich snippet settings.', 'statute-seo' ),
             'fields'      => array(
                 'default_article_type'  => array(
-                    'label'   => __( 'Default article type', 'seo-maestro' ),
-                    'help'    => __( 'The schema.org article subtype applied to posts by default. Choose BlogPosting for blogs, NewsArticle for news sites, or TechArticle for technical content.', 'seo-maestro' ),
+                    'label'   => __( 'Default article type', 'statute-seo' ),
+                    'help'    => __( 'The schema.org article subtype applied to posts by default. Choose BlogPosting for blogs, NewsArticle for news sites, or TechArticle for technical content.', 'statute-seo' ),
                     'type'    => 'select',
                     'default' => 'Article',
                     'options' => array(
@@ -879,8 +879,8 @@ class Settings {
                     ),
                 ),
                 'enable_product_schema' => array(
-                    'label'   => __( 'Enable Product schema for WooCommerce', 'seo-maestro' ),
-                    'help'    => __( 'When on, WooCommerce product pages include Product schema markup, enabling price and availability rich results in search.', 'seo-maestro' ),
+                    'label'   => __( 'Enable Product schema for WooCommerce', 'statute-seo' ),
+                    'help'    => __( 'When on, WooCommerce product pages include Product schema markup, enabling price and availability rich results in search.', 'statute-seo' ),
                     'type'    => 'boolean',
                     'default' => true,
                 ),
@@ -895,42 +895,42 @@ class Settings {
      */
     private static function get_woocommerce_schema() {
         return array(
-            'label'       => __( 'WooCommerce SEO', 'seo-maestro' ),
-            'description' => __( 'Control SEO settings for WooCommerce products, categories, and shop pages.', 'seo-maestro' ),
+            'label'       => __( 'WooCommerce SEO', 'statute-seo' ),
+            'description' => __( 'Control SEO settings for WooCommerce products, categories, and shop pages.', 'statute-seo' ),
             'fields'      => array(
                 'product_title_format'  => array(
-                    'label'   => __( 'Product title format', 'seo-maestro' ),
-                    'help'    => __( 'Template for the browser title on WooCommerce product pages. Supports product name and site name variables.', 'seo-maestro' ),
+                    'label'   => __( 'Product title format', 'statute-seo' ),
+                    'help'    => __( 'Template for the browser title on WooCommerce product pages. Supports product name and site name variables.', 'statute-seo' ),
                     'type'    => 'string',
                     'default' => '%product_name% - %sitename%',
                 ),
                 'product_desc_format'   => array(
-                    'label'   => __( 'Product description format', 'seo-maestro' ),
-                    'help'    => __( 'Template for the meta description on product pages. Supports the product short description variable.', 'seo-maestro' ),
+                    'label'   => __( 'Product description format', 'statute-seo' ),
+                    'help'    => __( 'Template for the meta description on product pages. Supports the product short description variable.', 'statute-seo' ),
                     'type'    => 'string',
                     'default' => '%product_shortdesc%',
                 ),
                 'category_title_format' => array(
-                    'label'   => __( 'Category title format', 'seo-maestro' ),
-                    'help'    => __( 'Template for the browser title on WooCommerce product category archive pages. Supports term title and site name variables.', 'seo-maestro' ),
+                    'label'   => __( 'Category title format', 'statute-seo' ),
+                    'help'    => __( 'Template for the browser title on WooCommerce product category archive pages. Supports term title and site name variables.', 'statute-seo' ),
                     'type'    => 'string',
                     'default' => '%term_title% Products - %sitename%',
                 ),
                 'shop_title_format'     => array(
-                    'label'   => __( 'Shop page title', 'seo-maestro' ),
-                    'help'    => __( 'Template for the browser title on the main WooCommerce shop page. Supports the site name variable.', 'seo-maestro' ),
+                    'label'   => __( 'Shop page title', 'statute-seo' ),
+                    'help'    => __( 'Template for the browser title on the main WooCommerce shop page. Supports the site name variable.', 'statute-seo' ),
                     'type'    => 'string',
                     'default' => 'Shop - %sitename%',
                 ),
                 'enable_product_schema' => array(
-                    'label'   => __( 'Enable Product schema', 'seo-maestro' ),
-                    'help'    => __( 'When on, product pages include Product schema markup so search engines can display price and availability as rich results.', 'seo-maestro' ),
+                    'label'   => __( 'Enable Product schema', 'statute-seo' ),
+                    'help'    => __( 'When on, product pages include Product schema markup so search engines can display price and availability as rich results.', 'statute-seo' ),
                     'type'    => 'boolean',
                     'default' => true,
                 ),
                 'enable_og_product'     => array(
-                    'label'   => __( 'Enable Product OG tags', 'seo-maestro' ),
-                    'help'    => __( 'When on, product pages include Open Graph product tags (price, currency, availability) for richer social media sharing cards.', 'seo-maestro' ),
+                    'label'   => __( 'Enable Product OG tags', 'statute-seo' ),
+                    'help'    => __( 'When on, product pages include Open Graph product tags (price, currency, availability) for richer social media sharing cards.', 'statute-seo' ),
                     'type'    => 'boolean',
                     'default' => true,
                 ),
@@ -945,40 +945,40 @@ class Settings {
      */
     private static function get_404_monitor_schema() {
         return array(
-            'label'       => __( '404 Monitor', 'seo-maestro' ),
-            'description' => __( 'Configure 404 error logging and redirect settings.', 'seo-maestro' ),
+            'label'       => __( '404 Monitor', 'statute-seo' ),
+            'description' => __( 'Configure 404 error logging and redirect settings.', 'statute-seo' ),
             'fields'      => array(
                 'mode'                => array(
-                    'label'   => __( 'Log mode', 'seo-maestro' ),
-                    'help'    => __( 'Simple logs only the URL; Advanced also captures referrer, user agent, and IP address for deeper diagnosis.', 'seo-maestro' ),
+                    'label'   => __( 'Log mode', 'statute-seo' ),
+                    'help'    => __( 'Simple logs only the URL; Advanced also captures referrer, user agent, and IP address for deeper diagnosis.', 'statute-seo' ),
                     'type'    => 'select',
                     'default' => 'simple',
                     'options' => array(
                         array(
                             'value' => 'simple',
-                            'label' => __( 'Simple (URI only)', 'seo-maestro' ),
+                            'label' => __( 'Simple (URI only)', 'statute-seo' ),
                         ),
                         array(
                             'value' => 'advanced',
-                            'label' => __( 'Advanced (full details)', 'seo-maestro' ),
+                            'label' => __( 'Advanced (full details)', 'statute-seo' ),
                         ),
                     ),
                 ),
                 'ignore_query_params' => array(
-                    'label'   => __( 'Ignore query parameters', 'seo-maestro' ),
-                    'help'    => __( 'When on, URLs that differ only by query string are grouped as the same 404, reducing noise in the log.', 'seo-maestro' ),
+                    'label'   => __( 'Ignore query parameters', 'statute-seo' ),
+                    'help'    => __( 'When on, URLs that differ only by query string are grouped as the same 404, reducing noise in the log.', 'statute-seo' ),
                     'type'    => 'boolean',
                     'default' => true,
                 ),
                 'exclude_patterns'    => array(
-                    'label'   => __( 'Exclude patterns', 'seo-maestro' ),
-                    'help'    => __( 'URL patterns to skip when logging 404 errors. One pattern per line; supports partial matches like /wp-admin/.', 'seo-maestro' ),
+                    'label'   => __( 'Exclude patterns', 'statute-seo' ),
+                    'help'    => __( 'URL patterns to skip when logging 404 errors. One pattern per line; supports partial matches like /wp-admin/.', 'statute-seo' ),
                     'type'    => 'string',
                     'default' => "/wp-admin/\n/wp-includes/\n/favicon.ico",
                 ),
                 'log_limit'           => array(
-                    'label'   => __( 'Maximum log entries', 'seo-maestro' ),
-                    'help'    => __( 'The 404 log is automatically pruned once it exceeds this number of entries, keeping the database lean.', 'seo-maestro' ),
+                    'label'   => __( 'Maximum log entries', 'statute-seo' ),
+                    'help'    => __( 'The 404 log is automatically pruned once it exceeds this number of entries, keeping the database lean.', 'statute-seo' ),
                     'type'    => 'integer',
                     'default' => 1000,
                 ),
@@ -993,24 +993,24 @@ class Settings {
      */
     private static function get_web_stories_schema() {
         return array(
-            'label'       => __( 'Web Stories SEO', 'seo-maestro' ),
-            'description' => __( 'Control SEO settings for Google Web Stories.', 'seo-maestro' ),
+            'label'       => __( 'Web Stories SEO', 'statute-seo' ),
+            'description' => __( 'Control SEO settings for Google Web Stories.', 'statute-seo' ),
             'fields'      => array(
                 'title_format'       => array(
-                    'label'   => __( 'Story title format', 'seo-maestro' ),
-                    'help'    => __( 'Template for the browser title on Google Web Story pages. Supports the story title and site name variables.', 'seo-maestro' ),
+                    'label'   => __( 'Story title format', 'statute-seo' ),
+                    'help'    => __( 'Template for the browser title on Google Web Story pages. Supports the story title and site name variables.', 'statute-seo' ),
                     'type'    => 'string',
                     'default' => '%title% - %sitename%',
                 ),
                 'description_format' => array(
-                    'label'   => __( 'Story description format', 'seo-maestro' ),
-                    'help'    => __( 'Template for the meta description on Web Story pages. Supports the excerpt variable to pull the story summary.', 'seo-maestro' ),
+                    'label'   => __( 'Story description format', 'statute-seo' ),
+                    'help'    => __( 'Template for the meta description on Web Story pages. Supports the excerpt variable to pull the story summary.', 'statute-seo' ),
                     'type'    => 'string',
                     'default' => '%excerpt%',
                 ),
                 'enable_schema'      => array(
-                    'label'   => __( 'Enable WebStory schema', 'seo-maestro' ),
-                    'help'    => __( 'When on, Web Story pages include WebStory schema markup, which may improve how they appear in Google Discover.', 'seo-maestro' ),
+                    'label'   => __( 'Enable WebStory schema', 'statute-seo' ),
+                    'help'    => __( 'When on, Web Story pages include WebStory schema markup, which may improve how they appear in Google Discover.', 'statute-seo' ),
                     'type'    => 'boolean',
                     'default' => true,
                 ),
@@ -1025,49 +1025,49 @@ class Settings {
      */
     private static function get_llms_txt_schema() {
         return array(
-            'label'       => __( 'LLM txt', 'seo-maestro' ),
-            'description' => __( 'Configure llms.txt and llms-full.txt output for AI discoverability.', 'seo-maestro' ),
+            'label'       => __( 'LLM txt', 'statute-seo' ),
+            'description' => __( 'Configure llms.txt and llms-full.txt output for AI discoverability.', 'statute-seo' ),
             'fields'      => array(
                 'enabled'             => array(
-                    'label'   => __( 'Enable llms.txt', 'seo-maestro' ),
-                    'help'    => __( 'When on, a machine-readable llms.txt file is generated at your site root to help AI tools discover your content.', 'seo-maestro' ),
+                    'label'   => __( 'Enable llms.txt', 'statute-seo' ),
+                    'help'    => __( 'When on, a machine-readable llms.txt file is generated at your site root to help AI tools discover your content.', 'statute-seo' ),
                     'type'    => 'boolean',
                     'default' => true,
                 ),
                 'post_types'          => array(
-                    'label'   => __( 'Post types', 'seo-maestro' ),
-                    'help'    => __( 'Which post types are included in llms.txt. Only selected types will be listed for AI discovery.', 'seo-maestro' ),
+                    'label'   => __( 'Post types', 'statute-seo' ),
+                    'help'    => __( 'Which post types are included in llms.txt. Only selected types will be listed for AI discovery.', 'statute-seo' ),
                     'type'    => 'multiselect',
                     'default' => array( 'post', 'page' ),
                     'options' => array(),
                 ),
                 'max_posts_per_type'  => array(
-                    'label'   => __( 'Max posts per type', 'seo-maestro' ),
-                    'help'    => __( 'The maximum number of posts to list per post type in llms.txt. Lower values keep the file size manageable.', 'seo-maestro' ),
+                    'label'   => __( 'Max posts per type', 'statute-seo' ),
+                    'help'    => __( 'The maximum number of posts to list per post type in llms.txt. Lower values keep the file size manageable.', 'statute-seo' ),
                     'type'    => 'integer',
                     'default' => 100,
                 ),
                 'include_full_txt'    => array(
-                    'label'   => __( 'Enable llms-full.txt', 'seo-maestro' ),
-                    'help'    => __( 'When on, a second file (llms-full.txt) is generated that includes post content alongside URLs for richer AI indexing.', 'seo-maestro' ),
+                    'label'   => __( 'Enable llms-full.txt', 'statute-seo' ),
+                    'help'    => __( 'When on, a second file (llms-full.txt) is generated that includes post content alongside URLs for richer AI indexing.', 'statute-seo' ),
                     'type'    => 'boolean',
                     'default' => true,
                 ),
                 'max_words_per_entry' => array(
-                    'label'   => __( 'Max words per entry (full)', 'seo-maestro' ),
-                    'help'    => __( 'Maximum number of words included per post in llms-full.txt. Keeps the full file from becoming excessively large.', 'seo-maestro' ),
+                    'label'   => __( 'Max words per entry (full)', 'statute-seo' ),
+                    'help'    => __( 'Maximum number of words included per post in llms-full.txt. Keeps the full file from becoming excessively large.', 'statute-seo' ),
                     'type'    => 'integer',
                     'default' => 2000,
                 ),
                 'custom_about'        => array(
-                    'label'   => __( 'Custom about text', 'seo-maestro' ),
-                    'help'    => __( 'A short description of your site included at the top of llms.txt. Helps AI tools understand your site purpose at a glance.', 'seo-maestro' ),
+                    'label'   => __( 'Custom about text', 'statute-seo' ),
+                    'help'    => __( 'A short description of your site included at the top of llms.txt. Helps AI tools understand your site purpose at a glance.', 'statute-seo' ),
                     'type'    => 'string',
                     'default' => '',
                 ),
                 'excluded_posts'      => array(
-                    'label'   => __( 'Excluded post IDs', 'seo-maestro' ),
-                    'help'    => __( 'Comma-separated post IDs to omit from llms.txt and llms-full.txt, for example private or sensitive content.', 'seo-maestro' ),
+                    'label'   => __( 'Excluded post IDs', 'statute-seo' ),
+                    'help'    => __( 'Comma-separated post IDs to omit from llms.txt and llms-full.txt, for example private or sensitive content.', 'statute-seo' ),
                     'type'    => 'string',
                     'default' => '',
                 ),

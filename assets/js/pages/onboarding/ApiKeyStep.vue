@@ -3,19 +3,19 @@
     <div class="eyebrow" style="margin-bottom: 6px;">
       {{ sprintf(
         /* translators: 1: current step number, 2: total steps */
-        __( 'Step %1$d of %2$d', 'seo-maestro' ),
+        __( 'Step %1$d of %2$d', 'statute-seo' ),
         2,
         5,
       ) }}
     </div>
-    <h2 class="h2" style="margin-bottom: 8px;">{{ __( 'Connect OpenAI', 'seo-maestro' ) }}</h2>
+    <h2 class="h2" style="margin-bottom: 8px;">{{ __( 'Connect OpenAI', 'statute-seo' ) }}</h2>
     <p class="dim" style="margin-bottom: 24px;">
-      {{ __( 'Paste your secret key from platform.openai.com. This powers AI title, meta, and content suggestions across the plugin.', 'seo-maestro' ) }}
+      {{ __( 'Paste your secret key from platform.openai.com. This powers AI title, meta, and content suggestions across the plugin.', 'statute-seo' ) }}
     </p>
 
     <Field
-      :label="__( 'OpenAI API key', 'seo-maestro' )"
-      :hint="__( 'Get your key from platform.openai.com. Stored encrypted in this site\'s database.', 'seo-maestro' )"
+      :label="__( 'OpenAI API key', 'statute-seo' )"
+      :hint="__( 'Get your key from platform.openai.com. Stored encrypted in this site\'s database.', 'statute-seo' )"
     >
       <div style="position: relative; display: flex; align-items: center; gap: 8px;">
         <input
@@ -27,7 +27,7 @@
           @input="emitKey"
         />
         <button type="button" class="btn btn--ghost btn--sm" @click="show = !show">
-          {{ show ? __( 'Hide', 'seo-maestro' ) : __( 'Show', 'seo-maestro' ) }}
+          {{ show ? __( 'Hide', 'statute-seo' ) : __( 'Show', 'statute-seo' ) }}
         </button>
       </div>
 
@@ -49,18 +49,18 @@
         :disabled="!localKey || saving"
         @click="saveAndContinue"
       >
-        {{ saving ? __( 'Saving…', 'seo-maestro' ) : __( 'Save & continue', 'seo-maestro' ) }}
+        {{ saving ? __( 'Saving…', 'statute-seo' ) : __( 'Save & continue', 'statute-seo' ) }}
       </button>
       <button
         class="btn btn--ghost btn--sm"
         :disabled="!localKey || testing"
         @click="testKey"
       >
-        {{ testing ? __( 'Testing…', 'seo-maestro' ) : __( 'Test key', 'seo-maestro' ) }}
+        {{ testing ? __( 'Testing…', 'statute-seo' ) : __( 'Test key', 'statute-seo' ) }}
       </button>
       <span style="margin-left: auto; display: flex; gap: 8px;">
-        <button class="btn btn--ghost btn--sm" @click="emit('back')">{{ __( 'Back', 'seo-maestro' ) }}</button>
-        <button class="btn btn--ghost btn--sm" @click="emit('skip')">{{ __( 'Skip for now', 'seo-maestro' ) }}</button>
+        <button class="btn btn--ghost btn--sm" @click="emit('back')">{{ __( 'Back', 'statute-seo' ) }}</button>
+        <button class="btn btn--ghost btn--sm" @click="emit('skip')">{{ __( 'Skip for now', 'statute-seo' ) }}</button>
       </span>
     </div>
   </div>
@@ -107,12 +107,12 @@ async function testKey() {
     const { data } = await api.post('/settings/test-api-key', { api_key: localKey.value })
     testResult.value = {
       success: data.success,
-      message: data.message || ( data.success ? __( 'Key is valid.', 'seo-maestro' ) : __( 'Key invalid.', 'seo-maestro' ) ),
+      message: data.message || ( data.success ? __( 'Key is valid.', 'statute-seo' ) : __( 'Key invalid.', 'statute-seo' ) ),
     }
   } catch (e) {
     testResult.value = {
       success: false,
-      message: e.response?.data?.message || __( 'Connection failed.', 'seo-maestro' ),
+      message: e.response?.data?.message || __( 'Connection failed.', 'statute-seo' ),
     }
   } finally {
     testing.value = false

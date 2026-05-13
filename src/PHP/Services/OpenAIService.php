@@ -1,12 +1,12 @@
 <?php
-namespace SeoMaestro\Services;
+namespace StatuteSeo\Services;
 
 use Exception;
-use SeoMaestro\Meta\MetaFields;
-use SeoMaestro\Settings;
-use SeoMaestro\Utils\Encryption;
-use SeoMaestro\Utils\Logger;
-use SeoMaestro\Utils\Sanitizer;
+use StatuteSeo\Meta\MetaFields;
+use StatuteSeo\Settings;
+use StatuteSeo\Utils\Encryption;
+use StatuteSeo\Utils\Logger;
+use StatuteSeo\Utils\Sanitizer;
 use WP_Post;
 
 /**
@@ -45,16 +45,16 @@ class OpenAIService {
         if ( $key ) {
             return $key;
         }
-        if ( defined( 'SEO_MAESTRO_OPENAI_KEY' ) && SEO_MAESTRO_OPENAI_KEY ) {
-            return SEO_MAESTRO_OPENAI_KEY;
+        if ( defined( 'STATUTE_SEO_OPENAI_KEY' ) && STATUTE_SEO_OPENAI_KEY ) {
+            return STATUTE_SEO_OPENAI_KEY;
         }
-        $encrypted = get_option( 'seo_maestro_openai_key_encrypted', '' );
+        $encrypted = get_option( 'statute_seo_openai_key_encrypted', '' );
         if ( $encrypted ) {
             // Migrate legacy base64-encoded keys to proper encryption.
             if ( Encryption::is_base64_legacy( $encrypted ) ) {
                 $migrated = Encryption::migrate_legacy_key( $encrypted );
                 if ( $migrated ) {
-                    update_option( 'seo_maestro_openai_key_encrypted', $migrated );
+                    update_option( 'statute_seo_openai_key_encrypted', $migrated );
                     $encrypted = $migrated;
                 }
             }
@@ -102,11 +102,11 @@ class OpenAIService {
      * @return string
      */
     private function build_optimization_prompt( $post, $current_meta, $audit_data ) {
-        $geo = get_post_meta( $post->ID, '_seo_maestro_geo_target', true );
+        $geo = get_post_meta( $post->ID, '_statute_seo_geo_target', true );
 
         $prompt      = "You are an expert SEO specialist. Analyze this WordPress post and provide optimized metadata.\n\n";
         $prompt     .= 'POST TITLE: ' . $post->post_title . "\n";
-        $raw_content = apply_filters( 'seo_maestro_post_content', $post->post_content, $post->ID );
+        $raw_content = apply_filters( 'statute_seo_post_content', $post->post_content, $post->ID );
         $prompt     .= 'POST CONTENT: ' . wp_strip_all_tags( $raw_content ) . "\n";
         $prompt     .= 'POST EXCERPT: ' . $post->post_excerpt . "\n";
         if ( $geo ) {
@@ -136,7 +136,7 @@ class OpenAIService {
 
         // Per-user rate limiting.
         $user_id       = get_current_user_id();
-        $transient_key = 'seo_maestro_rate_' . $user_id;
+        $transient_key = 'statute_seo_rate_' . $user_id;
         $count         = (int) get_transient( $transient_key );
         $limit         = (int) Settings::get( 'api', 'rate_limit', 10 );
 
@@ -155,7 +155,7 @@ class OpenAIService {
             throw new Exception(
                 sprintf(
                     /* translators: %d: minutes until rate limit reset */
-                    __( 'Rate limit exceeded. Please try again in %d minutes.', 'seo-maestro' ),
+                    __( 'Rate limit exceeded. Please try again in %d minutes.', 'statute-seo' ),
                     $minutes
                 )
             );
@@ -198,7 +198,7 @@ class OpenAIService {
         );
 
         if ( is_wp_error( $response ) ) {
-            do_action( 'seo_maestro_log_error', 'OpenAI API Error: ' . $response->get_error_message() );
+            do_action( 'statute_seo_log_error', 'OpenAI API Error: ' . $response->get_error_message() );
             return false;
         }
 
@@ -259,10 +259,10 @@ class OpenAIService {
      */
     private function get_current_seo_meta( $post_id ) {
         return array(
-            'title'            => get_post_meta( $post_id, '_seo_maestro_title', true ),
-            'meta_description' => get_post_meta( $post_id, '_seo_maestro_meta_description', true ),
-            'h1'               => get_post_meta( $post_id, '_seo_maestro_h1_tag', true ),
-            'focus_keywords'   => get_post_meta( $post_id, '_seo_maestro_focus_keywords', true ),
+            'title'            => get_post_meta( $post_id, '_statute_seo_title', true ),
+            'meta_description' => get_post_meta( $post_id, '_statute_seo_meta_description', true ),
+            'h1'               => get_post_meta( $post_id, '_statute_seo_h1_tag', true ),
+            'focus_keywords'   => get_post_meta( $post_id, '_statute_seo_focus_keywords', true ),
         );
     }
 }

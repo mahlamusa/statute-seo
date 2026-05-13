@@ -6,8 +6,8 @@
       <div class="onboarding__brand">
         <div class="onboarding__logo">SM</div>
         <div class="onboarding__brand-text">
-          <span class="onboarding__brand-name">{{ __( 'SEO Maestro', 'seo-maestro' ) }}</span>
-          <span class="onboarding__brand-tag">{{ __( 'Setup', 'seo-maestro' ) }}</span>
+          <span class="onboarding__brand-name">{{ __( 'Statute SEO', 'statute-seo' ) }}</span>
+          <span class="onboarding__brand-tag">{{ __( 'Setup', 'statute-seo' ) }}</span>
         </div>
       </div>
 
@@ -76,7 +76,7 @@
             class="btn btn--ghost"
             @click="prev"
           >
-            {{ __( 'Back', 'seo-maestro' ) }}
+            {{ __( 'Back', 'statute-seo' ) }}
           </button>
           <div class="onboarding__nav-spacer"></div>
           <button
@@ -84,7 +84,7 @@
             class="btn btn--primary"
             @click="next"
           >
-            {{ __( 'Get Started', 'seo-maestro' ) }} &rarr;
+            {{ __( 'Get Started', 'statute-seo' ) }} &rarr;
           </button>
           <button
             v-else-if="currentStep < 3"
@@ -92,14 +92,14 @@
             :disabled="saving"
             @click="saveAndNext"
           >
-            {{ saving ? __( 'Saving…', 'seo-maestro' ) : __( 'Continue →', 'seo-maestro' ) }}
+            {{ saving ? __( 'Saving…', 'statute-seo' ) : __( 'Continue →', 'statute-seo' ) }}
           </button>
           <button
             v-else-if="currentStep === 3"
             class="btn btn--primary"
             @click="next"
           >
-            {{ __( 'Continue →', 'seo-maestro' ) }}
+            {{ __( 'Continue →', 'statute-seo' ) }}
           </button>
           <button
             v-else-if="currentStep === 4"
@@ -107,13 +107,13 @@
             :disabled="completing"
             @click="completeWizard"
           >
-            {{ completing ? __( 'Finishing…', 'seo-maestro' ) : __( 'Go to Dashboard →', 'seo-maestro' ) }}
+            {{ completing ? __( 'Finishing…', 'statute-seo' ) : __( 'Go to Dashboard →', 'statute-seo' ) }}
           </button>
         </div>
       </div>
 
       <!-- Footer help link -->
-      <p class="onboarding__footer dim">{{ __( 'Need help? Check the docs or contact support.', 'seo-maestro' ) }}</p>
+      <p class="onboarding__footer dim">{{ __( 'Need help? Check the docs or contact support.', 'statute-seo' ) }}</p>
 
     </div>
   </div>
@@ -136,14 +136,14 @@ const completing = ref(false)
 const migrationStepRef = ref(null)
 
 const steps = computed( () => [
-  { label: __( 'Welcome', 'seo-maestro' ) },
-  { label: __( 'API Key', 'seo-maestro' ) },
-  { label: __( 'Post Types', 'seo-maestro' ) },
-  { label: __( 'Migration', 'seo-maestro' ) },
-  { label: __( 'Complete', 'seo-maestro' ) },
+  { label: __( 'Welcome', 'statute-seo' ) },
+  { label: __( 'API Key', 'statute-seo' ) },
+  { label: __( 'Post Types', 'statute-seo' ) },
+  { label: __( 'Migration', 'statute-seo' ) },
+  { label: __( 'Complete', 'statute-seo' ) },
 ] )
 
-const config = window.seoMaestroConfig || {}
+const config = window.statuteSeoConfig || {}
 const existingSettings = config.settings || {}
 
 const postTypeOptions = (config.postTypeOptions || []).map((pt) => ({
@@ -216,7 +216,7 @@ async function completeWizard() {
 }
 
 function goToDashboard() {
-  window.location.href = (config.adminUrl || '/wp-admin/') + 'admin.php?page=seo-maestro'
+  window.location.href = (config.adminUrl || '/wp-admin/') + 'admin.php?page=statute-seo'
 }
 </script>
 

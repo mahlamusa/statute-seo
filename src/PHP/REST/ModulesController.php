@@ -1,7 +1,7 @@
 <?php
-namespace SeoMaestro\REST;
+namespace StatuteSeo\REST;
 
-use SeoMaestro\Services\ModuleRegistry;
+use StatuteSeo\Services\ModuleRegistry;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
@@ -16,7 +16,7 @@ class ModulesController {
      */
     public function register_routes(): void {
         register_rest_route(
-            'seo-maestro/v1',
+            'statute-seo/v1',
             '/modules',
             array(
                 'methods'             => WP_REST_Server::READABLE,
@@ -26,7 +26,7 @@ class ModulesController {
         );
 
         register_rest_route(
-            'seo-maestro/v1',
+            'statute-seo/v1',
             '/modules/toggle',
             array(
                 'methods'             => WP_REST_Server::CREATABLE,
@@ -73,7 +73,7 @@ class ModulesController {
             return new WP_REST_Response(
                 array(
                     'success' => false,
-                    'message' => __( 'Invalid module slug.', 'seo-maestro' ),
+                    'message' => __( 'Invalid module slug.', 'statute-seo' ),
                 ),
                 400
             );
@@ -95,6 +95,6 @@ class ModulesController {
      * @return bool
      */
     public function check_permission( WP_REST_Request $_request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
-        return current_user_can( 'seo_maestro_settings' ) || current_user_can( 'manage_options' );
+        return current_user_can( 'statute_seo_settings' ) || current_user_can( 'manage_options' );
     }
 }

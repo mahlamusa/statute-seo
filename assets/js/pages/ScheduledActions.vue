@@ -4,17 +4,17 @@
     <!-- Page header -->
     <div class="card" style="margin-bottom: 24px; padding: 22px;">
       <div class="card__head">
-        <h2 class="h2">{{ __( 'Scheduled Actions', 'seo-maestro' ) }}</h2>
+        <h2 class="h2">{{ __( 'Scheduled Actions', 'statute-seo' ) }}</h2>
         <div class="row" style="gap: 10px; align-items: center;">
           <a-switch v-model:checked="autoRefresh" size="small" aria-label="Toggle auto-refresh" />
-          <span class="dim" style="font-size: 13px;">{{ __( 'Auto-refresh', 'seo-maestro' ) }}</span>
+          <span class="dim" style="font-size: 13px;">{{ __( 'Auto-refresh', 'statute-seo' ) }}</span>
           <button class="btn btn--ghost btn--sm" :disabled="loading" @click="fetchJobs">
             <Icon name="refresh" :size="12" />
           </button>
         </div>
       </div>
       <p class="dim" style="margin: 0; font-size: 13px;">
-        {{ __( 'Background jobs queued for execution. Failed or stuck jobs can be cancelled.', 'seo-maestro' ) }}
+        {{ __( 'Background jobs queued for execution. Failed or stuck jobs can be cancelled.', 'statute-seo' ) }}
       </p>
     </div>
 
@@ -22,40 +22,40 @@
     <div v-if="selectedIds.length" class="card" style="margin-bottom: 16px; padding: 12px 22px;">
       <div class="row" style="gap: 10px;">
         <!-- translators: %d is the number of selected items -->
-        <span class="dim">{{ sprintf( _n( '%d selected', '%d selected', selectedIds.length, 'seo-maestro' ), selectedIds.length ) }}</span>
+        <span class="dim">{{ sprintf( _n( '%d selected', '%d selected', selectedIds.length, 'statute-seo' ), selectedIds.length ) }}</span>
         <!-- translators: %d is the number of pending actions to run -->
         <a-popconfirm
-          :title="sprintf( _n( 'Run %d pending action now?', 'Run %d pending actions now?', selectableRunCount, 'seo-maestro' ), selectableRunCount )"
-          :ok-text="__( 'Run now', 'seo-maestro' )"
+          :title="sprintf( _n( 'Run %d pending action now?', 'Run %d pending actions now?', selectableRunCount, 'statute-seo' ), selectableRunCount )"
+          :ok-text="__( 'Run now', 'statute-seo' )"
           :disabled="!selectableRunCount"
           @confirm="bulkRun"
         >
           <button class="btn btn--sm" :disabled="!selectableRunCount || bulkBusy === 'run'">
-            {{ __( 'Run', 'seo-maestro' ) }}
+            {{ __( 'Run', 'statute-seo' ) }}
           </button>
         </a-popconfirm>
         <!-- translators: %d is the number of actions to cancel -->
         <a-popconfirm
-          :title="sprintf( _n( 'Cancel %d action?', 'Cancel %d actions?', selectableCancelCount, 'seo-maestro' ), selectableCancelCount )"
-          :ok-text="__( 'Cancel them', 'seo-maestro' )"
+          :title="sprintf( _n( 'Cancel %d action?', 'Cancel %d actions?', selectableCancelCount, 'statute-seo' ), selectableCancelCount )"
+          :ok-text="__( 'Cancel them', 'statute-seo' )"
           :disabled="!selectableCancelCount"
           @confirm="bulkCancel"
         >
           <button class="btn btn--sm" :disabled="!selectableCancelCount || bulkBusy === 'cancel'">
-            {{ __( 'Cancel', 'seo-maestro' ) }}
+            {{ __( 'Cancel', 'statute-seo' ) }}
           </button>
         </a-popconfirm>
         <!-- translators: %d is the number of actions to permanently delete -->
         <a-popconfirm
-          :title="sprintf( _n( 'Permanently delete %d action?', 'Permanently delete %d actions?', selectedIds.length, 'seo-maestro' ), selectedIds.length )"
-          :ok-text="__( 'Delete', 'seo-maestro' )"
+          :title="sprintf( _n( 'Permanently delete %d action?', 'Permanently delete %d actions?', selectedIds.length, 'statute-seo' ), selectedIds.length )"
+          :ok-text="__( 'Delete', 'statute-seo' )"
           @confirm="bulkDelete"
         >
           <button class="btn btn--ghost btn--sm" :disabled="bulkBusy === 'delete'">
-            {{ __( 'Delete', 'seo-maestro' ) }}
+            {{ __( 'Delete', 'statute-seo' ) }}
           </button>
         </a-popconfirm>
-        <button class="btn btn--ghost btn--sm" @click="clearSelection">{{ __( 'Clear', 'seo-maestro' ) }}</button>
+        <button class="btn btn--ghost btn--sm" @click="clearSelection">{{ __( 'Clear', 'statute-seo' ) }}</button>
       </div>
     </div>
 
@@ -68,16 +68,16 @@
               <th style="width: 32px;">
                 <input type="checkbox" :checked="allSelected" @change="toggleAll" />
               </th>
-              <th>{{ __( 'Name', 'seo-maestro' ) }}</th>
-              <th style="width: 120px;">{{ __( 'Status', 'seo-maestro' ) }}</th>
-              <th style="width: 180px;">{{ __( 'Next Run', 'seo-maestro' ) }}</th>
-              <th style="width: 200px;">{{ __( 'Last Result', 'seo-maestro' ) }}</th>
-              <th style="width: 160px; text-align: right;">{{ __( 'Actions', 'seo-maestro' ) }}</th>
+              <th>{{ __( 'Name', 'statute-seo' ) }}</th>
+              <th style="width: 120px;">{{ __( 'Status', 'statute-seo' ) }}</th>
+              <th style="width: 180px;">{{ __( 'Next Run', 'statute-seo' ) }}</th>
+              <th style="width: 200px;">{{ __( 'Last Result', 'statute-seo' ) }}</th>
+              <th style="width: 160px; text-align: right;">{{ __( 'Actions', 'statute-seo' ) }}</th>
             </tr>
           </thead>
           <tbody>
             <tr v-if="loading">
-              <td colspan="6" style="text-align: center; padding: 32px;" class="dim">{{ __( 'Loading…', 'seo-maestro' ) }}</td>
+              <td colspan="6" style="text-align: center; padding: 32px;" class="dim">{{ __( 'Loading…', 'statute-seo' ) }}</td>
             </tr>
             <template v-else>
               <tr v-for="job in jobs" :key="job.id">
@@ -100,7 +100,7 @@
                   <button
                     v-if="job.status === 'pending'"
                     class="btn btn--ghost btn--sm"
-                    :title="__( 'Run now', 'seo-maestro' )"
+                    :title="__( 'Run now', 'statute-seo' )"
                     :disabled="runningId === job.id"
                     @click="runNow(job)"
                   >
@@ -108,26 +108,26 @@
                   </button>
                   <a-popconfirm
                     v-if="job.status === 'pending' || job.status === 'running'"
-                    :title="__( 'Cancel this scheduled action?', 'seo-maestro' )"
-                    :ok-text="__( 'Yes', 'seo-maestro' )"
+                    :title="__( 'Cancel this scheduled action?', 'statute-seo' )"
+                    :ok-text="__( 'Yes', 'statute-seo' )"
                     @confirm="cancelJob(job)"
                   >
                     <button
                       class="btn btn--ghost btn--sm"
-                      :title="__( 'Cancel', 'seo-maestro' )"
+                      :title="__( 'Cancel', 'statute-seo' )"
                       :disabled="cancellingId === job.id"
                     >
                       <Icon name="x" :size="12" />
                     </button>
                   </a-popconfirm>
                   <a-popconfirm
-                    :title="__( 'Delete this action row?', 'seo-maestro' )"
-                    :ok-text="__( 'Delete', 'seo-maestro' )"
+                    :title="__( 'Delete this action row?', 'statute-seo' )"
+                    :ok-text="__( 'Delete', 'statute-seo' )"
                     @confirm="deleteJob(job)"
                   >
                     <button
                       class="btn btn--ghost btn--sm"
-                      :title="__( 'Delete', 'seo-maestro' )"
+                      :title="__( 'Delete', 'statute-seo' )"
                       :disabled="deletingId === job.id"
                     >
                       <Icon name="trash" :size="12" />
@@ -137,7 +137,7 @@
               </tr>
               <tr v-if="!jobs.length">
                 <td colspan="6" style="text-align: center; padding: 32px;" class="dim">
-                  {{ __( 'No scheduled actions. Action Scheduler jobs will appear here when SEO Maestro queues background work.', 'seo-maestro' ) }}
+                  {{ __( 'No scheduled actions. Action Scheduler jobs will appear here when Statute SEO queues background work.', 'statute-seo' ) }}
                 </td>
               </tr>
             </template>
@@ -207,10 +207,10 @@ async function runNow(job) {
   try {
     await api.post('/scheduled-actions/run', { id: job.id })
     /* translators: %s is the job name */
-    message.success( sprintf( __( 'Job "%s" triggered', 'seo-maestro' ), job.name ) )
+    message.success( sprintf( __( 'Job "%s" triggered', 'statute-seo' ), job.name ) )
     await fetchJobs()
   } catch (e) {
-    message.error( e.response?.data?.message || __( 'Failed to run job', 'seo-maestro' ) )
+    message.error( e.response?.data?.message || __( 'Failed to run job', 'statute-seo' ) )
   } finally {
     runningId.value = null
   }
@@ -221,10 +221,10 @@ async function cancelJob(job) {
   try {
     await api.post('/scheduled-actions/cancel', { id: job.id })
     /* translators: %s is the job name */
-    message.success( sprintf( __( 'Job "%s" cancelled', 'seo-maestro' ), job.name ) )
+    message.success( sprintf( __( 'Job "%s" cancelled', 'statute-seo' ), job.name ) )
     await fetchJobs()
   } catch (e) {
-    message.error( e.response?.data?.message || e.response?.data?.error || __( 'Failed to cancel job', 'seo-maestro' ) )
+    message.error( e.response?.data?.message || e.response?.data?.error || __( 'Failed to cancel job', 'statute-seo' ) )
   } finally {
     cancellingId.value = null
   }
@@ -235,11 +235,11 @@ async function deleteJob(job) {
   try {
     await api.post('/scheduled-actions/delete', { id: job.id })
     /* translators: %s is the job name */
-    message.success( sprintf( __( 'Job "%s" deleted', 'seo-maestro' ), job.name ) )
+    message.success( sprintf( __( 'Job "%s" deleted', 'statute-seo' ), job.name ) )
     selectedIds.value = selectedIds.value.filter((id) => id !== job.id)
     await fetchJobs()
   } catch (e) {
-    message.error( e.response?.data?.message || e.response?.data?.error || __( 'Failed to delete job', 'seo-maestro' ) )
+    message.error( e.response?.data?.message || e.response?.data?.error || __( 'Failed to delete job', 'statute-seo' ) )
   } finally {
     deletingId.value = null
   }
@@ -274,32 +274,32 @@ async function runBulkOperation(operation, buildMessages) {
 
 const bulkRun = () => runBulkOperation('run', {
   /* translators: %d is the number of actions that were run */
-  success: (n) => sprintf( _n( 'Ran %d action', 'Ran %d actions', n, 'seo-maestro' ), n ),
+  success: (n) => sprintf( _n( 'Ran %d action', 'Ran %d actions', n, 'statute-seo' ), n ),
   /* translators: %d is the number of actions that failed */
-  allFailed: (n) => sprintf( _n( 'Failed to run %d action', 'Failed to run %d actions', n, 'seo-maestro' ), n ),
+  allFailed: (n) => sprintf( _n( 'Failed to run %d action', 'Failed to run %d actions', n, 'statute-seo' ), n ),
   /* translators: 1: number of succeeded actions, 2: number of failed actions */
-  partial: (s, f) => sprintf( __( 'Ran %1$d; %2$d failed', 'seo-maestro' ), s, f ),
-  error: () => __( 'Bulk run failed', 'seo-maestro' ),
+  partial: (s, f) => sprintf( __( 'Ran %1$d; %2$d failed', 'statute-seo' ), s, f ),
+  error: () => __( 'Bulk run failed', 'statute-seo' ),
 })
 
 const bulkCancel = () => runBulkOperation('cancel', {
   /* translators: %d is the number of actions that were cancelled */
-  success: (n) => sprintf( _n( 'Cancelled %d action', 'Cancelled %d actions', n, 'seo-maestro' ), n ),
+  success: (n) => sprintf( _n( 'Cancelled %d action', 'Cancelled %d actions', n, 'statute-seo' ), n ),
   /* translators: %d is the number of actions that failed to cancel */
-  allFailed: (n) => sprintf( _n( 'Failed to cancel %d action', 'Failed to cancel %d actions', n, 'seo-maestro' ), n ),
+  allFailed: (n) => sprintf( _n( 'Failed to cancel %d action', 'Failed to cancel %d actions', n, 'statute-seo' ), n ),
   /* translators: 1: number of succeeded cancellations, 2: number of failed cancellations */
-  partial: (s, f) => sprintf( __( 'Cancelled %1$d; %2$d failed', 'seo-maestro' ), s, f ),
-  error: () => __( 'Bulk cancel failed', 'seo-maestro' ),
+  partial: (s, f) => sprintf( __( 'Cancelled %1$d; %2$d failed', 'statute-seo' ), s, f ),
+  error: () => __( 'Bulk cancel failed', 'statute-seo' ),
 })
 
 const bulkDelete = () => runBulkOperation('delete', {
   /* translators: %d is the number of actions that were deleted */
-  success: (n) => sprintf( _n( 'Deleted %d action', 'Deleted %d actions', n, 'seo-maestro' ), n ),
+  success: (n) => sprintf( _n( 'Deleted %d action', 'Deleted %d actions', n, 'statute-seo' ), n ),
   /* translators: %d is the number of actions that failed to delete */
-  allFailed: (n) => sprintf( _n( 'Failed to delete %d action', 'Failed to delete %d actions', n, 'seo-maestro' ), n ),
+  allFailed: (n) => sprintf( _n( 'Failed to delete %d action', 'Failed to delete %d actions', n, 'statute-seo' ), n ),
   /* translators: 1: number of succeeded deletions, 2: number of failed deletions */
-  partial: (s, f) => sprintf( __( 'Deleted %1$d; %2$d failed', 'seo-maestro' ), s, f ),
-  error: () => __( 'Bulk delete failed', 'seo-maestro' ),
+  partial: (s, f) => sprintf( __( 'Deleted %1$d; %2$d failed', 'statute-seo' ), s, f ),
+  error: () => __( 'Bulk delete failed', 'statute-seo' ),
 })
 
 watch(autoRefresh, (val) => {

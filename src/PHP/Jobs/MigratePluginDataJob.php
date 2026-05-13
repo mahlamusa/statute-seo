@@ -1,12 +1,12 @@
 <?php
-namespace SeoMaestro\Jobs;
+namespace StatuteSeo\Jobs;
 
 use Exception;
 
-use SeoMaestro\Services\MigrationService;
-use SeoMaestro\Services\RankMathMigrationService;
-use SeoMaestro\Services\SureRankMigrationService;
-use SeoMaestro\Utils\Logger;
+use StatuteSeo\Services\MigrationService;
+use StatuteSeo\Services\RankMathMigrationService;
+use StatuteSeo\Services\SureRankMigrationService;
+use StatuteSeo\Utils\Logger;
 
 /**
  * Background job: migrate SEO data from another plugin.
@@ -132,7 +132,7 @@ class MigratePluginDataJob {
      * @param array  $extra      Optional extra data (e.g. total).
      */
     private static function record_history( string $plugin_key, int $count, array $extra = array() ): void {
-        $history   = get_option( 'seo_maestro_migration_history', array() );
+        $history   = get_option( 'statute_seo_migration_history', array() );
         $entry     = array_merge(
             array(
                 'plugin_key' => $plugin_key,
@@ -142,6 +142,6 @@ class MigratePluginDataJob {
             $extra
         );
         $history[] = $entry;
-        update_option( 'seo_maestro_migration_history', array_slice( $history, -50 ) );
+        update_option( 'statute_seo_migration_history', array_slice( $history, -50 ) );
     }
 }

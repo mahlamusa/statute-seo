@@ -5,35 +5,35 @@
         <section class="dcard">
             <div class="dcard__head">
                 <div>
-                    <div class="eyebrow">{{ __( 'Structured data', 'seo-maestro' ) }}</div>
-                    <h2 class="dh2">{{ __( 'Tell Google what this page is', 'seo-maestro' ) }}</h2>
+                    <div class="eyebrow">{{ __( 'Structured data', 'statute-seo' ) }}</div>
+                    <h2 class="dh2">{{ __( 'Tell Google what this page is', 'statute-seo' ) }}</h2>
                 </div>
             </div>
             <Field
-                :label="__( 'Schema type', 'seo-maestro' )"
-                :hint="__( 'Markup type for this content', 'seo-maestro' )"
+                :label="__( 'Schema type', 'statute-seo' )"
+                :hint="__( 'Markup type for this content', 'statute-seo' )"
             >
                 <select
                     class="select"
-                    :value="store.fields._seo_maestro_schema_type"
-                    @change="store.update('_seo_maestro_schema_type', $event.target.value)"
+                    :value="store.fields._statute_seo_schema_type"
+                    @change="store.update('_statute_seo_schema_type', $event.target.value)"
                 >
-                    <option value="">{{ __( '— None —', 'seo-maestro' ) }}</option>
+                    <option value="">{{ __( '— None —', 'statute-seo' ) }}</option>
                     <option v-for="type in SCHEMA_TYPES" :key="type" :value="type">{{ type }}</option>
                 </select>
             </Field>
             <Field
-                :label="__( 'Article section', 'seo-maestro' )"
-                :hint="__( 'The category this article belongs to', 'seo-maestro' )"
+                :label="__( 'Article section', 'statute-seo' )"
+                :hint="__( 'The category this article belongs to', 'statute-seo' )"
             >
                 <input
                     class="input"
                     type="text"
-                    :placeholder="__( 'e.g. Careers', 'seo-maestro' )"
+                    :placeholder="__( 'e.g. Careers', 'statute-seo' )"
                     disabled
                 />
             </Field>
-            <Field :label="__( 'Published date', 'seo-maestro' )">
+            <Field :label="__( 'Published date', 'statute-seo' )">
                 <input
                     class="input mono"
                     type="text"
@@ -41,11 +41,11 @@
                     disabled
                 />
             </Field>
-            <Field :label="__( 'Author', 'seo-maestro' )">
+            <Field :label="__( 'Author', 'statute-seo' )">
                 <input
                     class="input"
                     type="text"
-                    :placeholder="__( 'Author name', 'seo-maestro' )"
+                    :placeholder="__( 'Author name', 'statute-seo' )"
                     disabled
                 />
             </Field>
@@ -55,13 +55,13 @@
         <section class="dcard dcard--code">
             <div class="dcard__head">
                 <div>
-                    <div class="eyebrow">{{ __( 'Output', 'seo-maestro' ) }}</div>
-                    <h2 class="dh2">{{ __( 'JSON-LD preview', 'seo-maestro' ) }}</h2>
+                    <div class="eyebrow">{{ __( 'Output', 'statute-seo' ) }}</div>
+                    <h2 class="dh2">{{ __( 'JSON-LD preview', 'statute-seo' ) }}</h2>
                 </div>
                 <div class="row">
                     <DotPill tone="green">
                         <Icon name="check" :size="10" />
-                        {{ __( 'Valid', 'seo-maestro' ) }}
+                        {{ __( 'Valid', 'statute-seo' ) }}
                     </DotPill>
                     <button
                         type="button"
@@ -69,7 +69,7 @@
                         @click="copyJsonLd"
                     >
                         <Icon name="code" :size="11" />
-                        {{ __( 'Copy', 'seo-maestro' ) }}
+                        {{ __( 'Copy', 'statute-seo' ) }}
                     </button>
                 </div>
             </div>
@@ -100,12 +100,12 @@ const SCHEMA_TYPES = [
 ]
 
 const jsonLdObject = computed(() => {
-    const type = store.fields._seo_maestro_schema_type || 'Article'
+    const type = store.fields._statute_seo_schema_type || 'Article'
     const obj = {
         '@context': 'https://schema.org',
         '@type': type,
-        name: store.fields._seo_maestro_title || store.objectLabel || '',
-        description: store.fields._seo_maestro_meta_description || '',
+        name: store.fields._statute_seo_title || store.objectLabel || '',
+        description: store.fields._statute_seo_meta_description || '',
     }
     if (store.objectUrl) obj.url = store.objectUrl
     return obj

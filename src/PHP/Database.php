@@ -1,5 +1,5 @@
 <?php
-namespace SeoMaestro;
+namespace StatuteSeo;
 
 /**
  * Handles custom database table creation and management.
@@ -15,11 +15,11 @@ class Database {
      * Create custom tables and run migrations.
      */
     public static function install(): void {
-        $current_version = get_option( 'seo_maestro_db_version', '0' );
+        $current_version = get_option( 'statute_seo_db_version', '0' );
 
         if ( version_compare( $current_version, self::SCHEMA_VERSION, '<' ) ) {
             self::create_404_logs_table();
-            update_option( 'seo_maestro_db_version', self::SCHEMA_VERSION );
+            update_option( 'statute_seo_db_version', self::SCHEMA_VERSION );
         }
     }
 
@@ -29,7 +29,7 @@ class Database {
     private static function create_404_logs_table(): void {
         global $wpdb;
 
-        $table_name      = $wpdb->prefix . 'seo_maestro_404_logs';
+        $table_name      = $wpdb->prefix . 'statute_seo_404_logs';
         $charset_collate = $wpdb->get_charset_collate();
 
         // phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- DDL with $wpdb-derived variables.
@@ -60,7 +60,7 @@ class Database {
      */
     public static function get_404_logs_table(): string {
         global $wpdb;
-        return $wpdb->prefix . 'seo_maestro_404_logs';
+        return $wpdb->prefix . 'statute_seo_404_logs';
     }
 
     /**

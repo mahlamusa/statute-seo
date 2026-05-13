@@ -1,7 +1,7 @@
 <?php
-namespace SeoMaestro\REST;
+namespace StatuteSeo\REST;
 
-use SeoMaestro\Settings;
+use StatuteSeo\Settings;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
@@ -16,7 +16,7 @@ class SettingsController {
      */
     public function register_routes(): void {
         register_rest_route(
-            'seo-maestro/v1',
+            'statute-seo/v1',
             '/settings',
             array(
                 'methods'             => WP_REST_Server::READABLE,
@@ -25,7 +25,7 @@ class SettingsController {
             )
         );
         register_rest_route(
-            'seo-maestro/v1',
+            'statute-seo/v1',
             '/settings',
             array(
                 'methods'             => WP_REST_Server::CREATABLE,
@@ -40,7 +40,7 @@ class SettingsController {
             )
         );
         register_rest_route(
-            'seo-maestro/v1',
+            'statute-seo/v1',
             '/settings/onboarding-complete',
             array(
                 'methods'             => WP_REST_Server::CREATABLE,
@@ -49,7 +49,7 @@ class SettingsController {
             )
         );
         register_rest_route(
-            'seo-maestro/v1',
+            'statute-seo/v1',
             '/settings/test-api-key',
             array(
                 'methods'             => WP_REST_Server::CREATABLE,
@@ -106,7 +106,7 @@ class SettingsController {
      * @return WP_REST_Response
      */
     public function mark_onboarding_complete( WP_REST_Request $_request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
-        update_option( 'seo_maestro_onboarding_complete', true );
+        update_option( 'statute_seo_onboarding_complete', true );
         return new WP_REST_Response( array( 'success' => true ), 200 );
     }
 
@@ -122,7 +122,7 @@ class SettingsController {
             return new WP_REST_Response(
                 array(
                     'success' => false,
-                    'message' => __( 'API key is required.', 'seo-maestro' ),
+                    'message' => __( 'API key is required.', 'statute-seo' ),
                 ),
                 400
             );
@@ -142,7 +142,7 @@ class SettingsController {
             return new WP_REST_Response(
                 array(
                     'success' => false,
-                    'message' => __( 'Connection failed. Please check your network.', 'seo-maestro' ),
+                    'message' => __( 'Connection failed. Please check your network.', 'statute-seo' ),
                 ),
                 200
             );
@@ -156,19 +156,19 @@ class SettingsController {
         return new WP_REST_Response(
             array(
                 'success' => false,
-                'message' => __( 'Invalid API key. Please check and try again.', 'seo-maestro' ),
+                'message' => __( 'Invalid API key. Please check and try again.', 'statute-seo' ),
             ),
             200
         );
     }
 
     /**
-     * Permission callback; allows the granular SEO Maestro cap or manage_options.
+     * Permission callback; allows the granular Statute SEO cap or manage_options.
      *
      * @param WP_REST_Request $_request Request object (unused).
      * @return bool
      */
     public function check_permission( WP_REST_Request $_request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
-        return current_user_can( 'seo_maestro_settings' ) || current_user_can( 'manage_options' );
+        return current_user_can( 'statute_seo_settings' ) || current_user_can( 'manage_options' );
     }
 }

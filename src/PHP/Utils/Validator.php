@@ -1,5 +1,5 @@
 <?php
-namespace SeoMaestro\Utils;
+namespace StatuteSeo\Utils;
 
 /**
  * Validate SEO field lengths and counts.

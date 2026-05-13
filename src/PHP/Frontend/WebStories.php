@@ -1,7 +1,7 @@
 <?php
-namespace SeoMaestro\Frontend;
+namespace StatuteSeo\Frontend;
 
-use SeoMaestro\Services\ModuleRegistry;
+use StatuteSeo\Services\ModuleRegistry;
 
 /**
  * Google Web Stories SEO integration.

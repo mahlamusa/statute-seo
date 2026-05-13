@@ -1,9 +1,9 @@
 <?php
-namespace SeoMaestro\Frontend;
+namespace StatuteSeo\Frontend;
 
-use SeoMaestro\Settings;
-use SeoMaestro\Frontend\WebStories;
-use SeoMaestro\Frontend\WooCommerce;
+use StatuteSeo\Settings;
+use StatuteSeo\Frontend\WebStories;
+use StatuteSeo\Frontend\WooCommerce;
 use WP_Term;
 use WP_User;
 
@@ -18,7 +18,7 @@ class MetaOutput {
      * @return void
      */
     public function register_hooks() {
-        add_action( 'seo_maestro_head', array( $this, 'output_meta_tags' ), 20 );
+        add_action( 'statute_seo_head', array( $this, 'output_meta_tags' ), 20 );
         add_filter( 'pre_get_document_title', array( $this, 'filter_pre_get_document_title' ), 999 );
         add_filter( 'document_title_parts', array( $this, 'filter_document_title_parts' ), 999 );
         add_filter( 'document_title_separator', array( $this, 'filter_document_title_separator' ), 999 );
@@ -66,8 +66,8 @@ class MetaOutput {
      * @return array
      */
     public function filter_document_title_parts( $title_parts ) {
-        $title_parts = apply_filters( 'seo_maestro_title_parts', $title_parts );
-        $seo_title = $this->get_seo_title();
+        $title_parts = apply_filters( 'statute_seo_title_parts', $title_parts );
+        $seo_title   = $this->get_seo_title();
 
         if ( '' !== $seo_title ) {
             $title_parts['title'] = $seo_title;
@@ -134,7 +134,7 @@ class MetaOutput {
         if ( is_singular() ) {
             $post_id = get_queried_object_id();
 
-            $seo_title = get_post_meta( $post_id, '_seo_maestro_title', true );
+            $seo_title = get_post_meta( $post_id, '_statute_seo_title', true );
             if ( is_string( $seo_title ) && '' !== $seo_title ) {
                 return $seo_title;
             }
@@ -160,7 +160,7 @@ class MetaOutput {
         if ( is_category() || is_tag() || is_tax() ) {
             $term = get_queried_object();
             if ( $term instanceof WP_Term ) {
-                $seo_title = get_term_meta( $term->term_id, '_seo_maestro_title', true );
+                $seo_title = get_term_meta( $term->term_id, '_statute_seo_title', true );
                 if ( is_string( $seo_title ) && '' !== $seo_title ) {
                     return $seo_title;
                 }
@@ -190,7 +190,7 @@ class MetaOutput {
         if ( is_author() ) {
             $author = get_queried_object();
             if ( $author instanceof WP_User ) {
-                $seo_title = get_user_meta( $author->ID, '_seo_maestro_title', true );
+                $seo_title = get_user_meta( $author->ID, '_statute_seo_title', true );
                 if ( is_string( $seo_title ) && '' !== $seo_title ) {
                     return $seo_title;
                 }
@@ -248,7 +248,7 @@ class MetaOutput {
             '%sitename%'    => get_bloginfo( 'name' ),
             '%sitedesc%'    => get_bloginfo( 'description' ),
             '%sep%'         => Settings::get( 'titles', 'title_separator', '-' ),
-            '%page%'        => is_paged() ? sprintf( __( 'Page %d', 'seo-maestro' ), get_query_var( 'paged' ) ) : '',
+            '%page%'        => is_paged() ? sprintf( __( 'Page %d', 'statute-seo' ), get_query_var( 'paged' ) ) : '',
             '%searchquery%' => is_search() ? get_search_query() : '',
             '%title%'       => get_the_title( $post_id ),
             '%excerpt%'     => $post_id ? get_the_excerpt( $post_id ) : '',
@@ -290,13 +290,13 @@ class MetaOutput {
         if ( WooCommerce::is_product_page( $post_id ) ) {
             $product = WooCommerce::get_product( $post_id );
             if ( $product ) {
-                $replacements['%product_name%']     = $product->get_name();
-                $replacements['%product_price%']    = $product->get_price_html();
-                $replacements['%product_sku%']      = $product->get_sku();
+                $replacements['%product_name%']      = $product->get_name();
+                $replacements['%product_price%']     = $product->get_price_html();
+                $replacements['%product_sku%']       = $product->get_sku();
                 $replacements['%product_shortdesc%'] = wp_strip_all_tags( $product->get_short_description() );
 
                 if ( function_exists( 'wc_get_product_category_list' ) ) {
-                    $category_list = wc_get_product_category_list( $post_id, ', ' );
+                    $category_list                      = wc_get_product_category_list( $post_id, ', ' );
                     $replacements['%product_category%'] = $category_list ? wp_strip_all_tags( $category_list ) : '';
                 }
             }
@@ -326,12 +326,12 @@ class MetaOutput {
             if ( bp_is_user() || bp_displayed_user_id() ) {
                 $description = Settings::get( 'buddypress', 'member_description', '' );
                 if ( empty( $description ) ) {
-                    $description = sprintf( __( 'View %s profile on %s.', 'seo-maestro' ), bp_get_displayed_user_fullname(), get_bloginfo( 'name' ) );
+                    $description = sprintf( __( 'View %1$s profile on %2$s.', 'statute-seo' ), bp_get_displayed_user_fullname(), get_bloginfo( 'name' ) );
                 }
             } elseif ( ( bp_is_group() || bp_is_group_home() || groups_get_current_group() ) && ! bp_is_groups_directory() ) {
                 $description = Settings::get( 'buddypress', 'group_description', '' );
                 if ( empty( $description ) ) {
-                    $group = groups_get_current_group();
+                    $group       = groups_get_current_group();
                     $description = $group ? $group->description : '';
                 }
             }
@@ -345,16 +345,16 @@ class MetaOutput {
                 $description = Settings::get( 'titles', 'homepage_description', '' );
             } elseif ( is_singular() ) {
                 $post_id     = get_queried_object_id();
-                $description = get_post_meta( $post_id, '_seo_maestro_meta_description', true );
+                $description = get_post_meta( $post_id, '_statute_seo_meta_description', true );
             } elseif ( is_category() || is_tag() || is_tax() ) {
                 $term = get_queried_object();
                 if ( $term instanceof WP_Term ) {
-                    $description = get_term_meta( $term->term_id, '_seo_maestro_meta_description', true );
+                    $description = get_term_meta( $term->term_id, '_statute_seo_meta_description', true );
                 }
             } elseif ( is_author() ) {
                 $author = get_queried_object();
                 if ( $author instanceof WP_User ) {
-                    $description = get_user_meta( $author->ID, '_seo_maestro_meta_description', true );
+                    $description = get_user_meta( $author->ID, '_statute_seo_meta_description', true );
                 }
                 if ( empty( $description ) ) {
                     $description = Settings::get( 'titles', 'author_archive_description', '' );
@@ -381,14 +381,13 @@ class MetaOutput {
                         if ( ! empty( $short_desc ) ) {
                             $description = $short_desc;
                         } else {
-                            $long_desc = wp_strip_all_tags( $product->get_description() );
+                            $long_desc   = wp_strip_all_tags( $product->get_description() );
                             $description = mb_substr( $long_desc, 0, 156 );
                         }
                     }
                 }
             }
         }
-
 
         if ( ! is_string( $description ) || '' === $description ) {
             return;
@@ -426,7 +425,7 @@ class MetaOutput {
             $canonical = home_url( '/' );
         } elseif ( is_singular() ) {
             $post_id   = get_queried_object_id();
-            $canonical = get_post_meta( $post_id, '_seo_maestro_canonical_url', true );
+            $canonical = get_post_meta( $post_id, '_statute_seo_canonical_url', true );
             if ( ! is_string( $canonical ) || '' === $canonical ) {
                 $canonical = wp_get_canonical_url( $post_id );
             }
@@ -437,7 +436,7 @@ class MetaOutput {
         } elseif ( is_category() || is_tag() || is_tax() ) {
             $term = get_queried_object();
             if ( $term instanceof WP_Term ) {
-                $custom = get_term_meta( $term->term_id, '_seo_maestro_canonical_url', true );
+                $custom = get_term_meta( $term->term_id, '_statute_seo_canonical_url', true );
                 if ( is_string( $custom ) && '' !== $custom ) {
                     $canonical = $custom;
                 } else {

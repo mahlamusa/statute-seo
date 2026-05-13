@@ -1,8 +1,8 @@
 <?php
-namespace SeoMaestro\REST;
+namespace StatuteSeo\REST;
 
-use SeoMaestro\Services\ScoreHistoryService;
-use SeoMaestro\Settings;
+use StatuteSeo\Services\ScoreHistoryService;
+use StatuteSeo\Settings;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
@@ -21,7 +21,7 @@ class DashboardController {
      */
     public function register_routes(): void {
         register_rest_route(
-            'seo-maestro/v1',
+            'statute-seo/v1',
             '/dashboard/stats',
             array(
                 'methods'             => WP_REST_Server::READABLE,
@@ -31,7 +31,7 @@ class DashboardController {
         );
 
         register_rest_route(
-            'seo-maestro/v1',
+            'statute-seo/v1',
             '/dashboard/score-distribution',
             array(
                 'methods'             => WP_REST_Server::READABLE,
@@ -41,7 +41,7 @@ class DashboardController {
         );
 
         register_rest_route(
-            'seo-maestro/v1',
+            'statute-seo/v1',
             '/dashboard/content-health',
             array(
                 'methods'             => WP_REST_Server::READABLE,
@@ -51,7 +51,7 @@ class DashboardController {
         );
 
         register_rest_route(
-            'seo-maestro/v1',
+            'statute-seo/v1',
             '/dashboard/score-history',
             array(
                 'methods'             => WP_REST_Server::READABLE,
@@ -84,18 +84,18 @@ class DashboardController {
         global $wpdb;
         $in_clause       = implode( ',', array_fill( 0, count( $post_types ), '%s' ) );
         $query_optimized = "SELECT COUNT(DISTINCT p.ID) FROM {$wpdb->posts} p
-			INNER JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id AND pm.meta_key = '_seo_maestro_title' AND pm.meta_value != ''
+			INNER JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id AND pm.meta_key = '_statute_seo_title' AND pm.meta_value != ''
 			WHERE p.post_type IN (" . $in_clause . ") AND p.post_status = 'publish'";
         $optimized       = (int) $wpdb->get_var( $wpdb->prepare( $query_optimized, ...$post_types ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Dynamic IN.
 
         $query_total      = "SELECT COUNT(DISTINCT p.ID) FROM {$wpdb->posts} p
-			INNER JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id AND pm.meta_key = '_seo_maestro_score'
+			INNER JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id AND pm.meta_key = '_statute_seo_score'
 			WHERE p.post_type IN (" . $in_clause . ") AND p.post_status = 'publish'";
         $total_with_score = (int) $wpdb->get_var( $wpdb->prepare( $query_total, ...$post_types ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Dynamic IN.
 
         $query_sum = "SELECT SUM(CAST(pm.meta_value AS UNSIGNED)) FROM {$wpdb->postmeta} pm
 			INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id AND p.post_status = 'publish' AND p.post_type IN (" . $in_clause . ")
-			WHERE pm.meta_key = '_seo_maestro_score'";
+			WHERE pm.meta_key = '_statute_seo_score'";
         $sum_score = (int) $wpdb->get_var( $wpdb->prepare( $query_sum, ...$post_types ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Dynamic IN.
         $avg_score = $total_with_score > 0 ? (int) round( $sum_score / $total_with_score ) : 0;
 
@@ -133,7 +133,7 @@ class DashboardController {
             INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id
                 AND p.post_status = 'publish'
                 AND p.post_type IN ({$in_clause})
-            WHERE pm.meta_key = '_seo_maestro_score'
+            WHERE pm.meta_key = '_statute_seo_score'
                 AND pm.meta_value != ''";
 
         $row = $wpdb->get_row( $wpdb->prepare( $query, ...$post_types ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Dynamic IN.
@@ -196,10 +196,10 @@ class DashboardController {
             WHERE p.post_type IN ({$in_clause}) AND p.post_status = 'publish'";
         $total       = (int) $wpdb->get_var( $wpdb->prepare( $query_total, ...$post_types ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Dynamic IN.
 
-        // Posts that have been optimized (have _seo_maestro_title set).
+        // Posts that have been optimized (have _statute_seo_title set).
         $query_optimized = "SELECT COUNT(DISTINCT p.ID) FROM {$wpdb->posts} p
             INNER JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id
-                AND pm.meta_key = '_seo_maestro_title' AND pm.meta_value != ''
+                AND pm.meta_key = '_statute_seo_title' AND pm.meta_value != ''
             WHERE p.post_type IN ({$in_clause}) AND p.post_status = 'publish'";
         $optimized       = (int) $wpdb->get_var( $wpdb->prepare( $query_optimized, ...$post_types ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Dynamic IN.
 
@@ -208,14 +208,14 @@ class DashboardController {
             WHERE p.post_type IN ({$in_clause}) AND p.post_status = 'publish'
             AND p.ID NOT IN (
                 SELECT pm.post_id FROM {$wpdb->postmeta} pm
-                WHERE pm.meta_key = '_seo_maestro_meta_description' AND pm.meta_value != ''
+                WHERE pm.meta_key = '_statute_seo_meta_description' AND pm.meta_value != ''
             )";
         $missing_meta  = (int) $wpdb->get_var( $wpdb->prepare( $query_missing, ...$post_types ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Dynamic IN.
 
         // Posts with low SEO score (below 40).
         $query_low = "SELECT COUNT(DISTINCT p.ID) FROM {$wpdb->posts} p
             INNER JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id
-                AND pm.meta_key = '_seo_maestro_score'
+                AND pm.meta_key = '_statute_seo_score'
             WHERE p.post_type IN ({$in_clause}) AND p.post_status = 'publish'
                 AND CAST(pm.meta_value AS UNSIGNED) < 40";
         $low_score = (int) $wpdb->get_var( $wpdb->prepare( $query_low, ...$post_types ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Dynamic IN.
@@ -225,7 +225,7 @@ class DashboardController {
             WHERE p.post_type IN ({$in_clause}) AND p.post_status = 'publish'
             AND p.ID NOT IN (
                 SELECT pm.post_id FROM {$wpdb->postmeta} pm
-                WHERE pm.meta_key = '_seo_maestro_focus_keywords' AND pm.meta_value != ''
+                WHERE pm.meta_key = '_statute_seo_focus_keywords' AND pm.meta_value != ''
             )";
         $no_focus_keyword = (int) $wpdb->get_var( $wpdb->prepare( $query_no_kw, ...$post_types ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Dynamic IN.
 
@@ -288,7 +288,7 @@ class DashboardController {
                     WHERE p.post_type = %s AND p.post_status = 'publish'
                     AND p.ID NOT IN (
                         SELECT pm.post_id FROM {$wpdb->postmeta} pm
-                        WHERE pm.meta_key = '_seo_maestro_focus_keywords' AND pm.meta_value != ''
+                        WHERE pm.meta_key = '_statute_seo_focus_keywords' AND pm.meta_value != ''
                     )",
                     $type
                 )
@@ -299,7 +299,7 @@ class DashboardController {
                     WHERE p.post_type = %s AND p.post_status = 'publish'
                     AND p.ID NOT IN (
                         SELECT pm.post_id FROM {$wpdb->postmeta} pm
-                        WHERE pm.meta_key = '_seo_maestro_meta_description' AND pm.meta_value != ''
+                        WHERE pm.meta_key = '_statute_seo_meta_description' AND pm.meta_value != ''
                     )",
                     $type
                 )
@@ -307,7 +307,7 @@ class DashboardController {
             $low_score    = (int) $wpdb->get_var(
                 $wpdb->prepare(
                     "SELECT COUNT(DISTINCT p.ID) FROM {$wpdb->posts} p
-                    INNER JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id AND pm.meta_key = '_seo_maestro_score'
+                    INNER JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id AND pm.meta_key = '_statute_seo_score'
                     WHERE p.post_type = %s AND p.post_status = 'publish'
                     AND CAST(pm.meta_value AS UNSIGNED) < 40",
                     $type
@@ -319,7 +319,7 @@ class DashboardController {
                     WHERE p.post_type = %s AND p.post_status = 'publish'
                     AND p.ID NOT IN (
                         SELECT pm.post_id FROM {$wpdb->postmeta} pm
-                        WHERE pm.meta_key = '_seo_maestro_title' AND pm.meta_value != ''
+                        WHERE pm.meta_key = '_statute_seo_title' AND pm.meta_value != ''
                     )",
                     $type
                 )
@@ -392,6 +392,6 @@ class DashboardController {
      * @return bool
      */
     public function check_permission( WP_REST_Request $_request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
-        return current_user_can( 'seo_maestro_dashboard' ) || current_user_can( 'manage_options' );
+        return current_user_can( 'statute_seo_dashboard' ) || current_user_can( 'manage_options' );
     }
 }

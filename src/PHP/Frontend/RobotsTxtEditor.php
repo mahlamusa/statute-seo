@@ -1,5 +1,5 @@
 <?php
-namespace SeoMaestro\Frontend;
+namespace StatuteSeo\Frontend;
 
 /**
  * Robots.txt editor.
@@ -16,7 +16,7 @@ class RobotsTxtEditor {
     /**
      * Option key that stores the user-edited robots.txt body.
      */
-    const OPTION_KEY = 'seo_maestro_robots_txt_content';
+    const OPTION_KEY = 'statute_seo_robots_txt_content';
 
     /**
      * Register the `robots_txt` filter override.
@@ -106,7 +106,7 @@ class RobotsTxtEditor {
         $public = (int) get_option( 'blog_public' );
 
         $lines   = array();
-        $lines[] = '# ' . __( 'SEO Maestro will generate robots.txt automatically.', 'seo-maestro' );
+        $lines[] = '# ' . __( 'Statute SEO will generate robots.txt automatically.', 'statute-seo' );
         $lines[] = 'User-Agent: *';
         if ( 0 === $public ) {
             $lines[] = 'Disallow: /';

@@ -1,13 +1,13 @@
 <?php
-namespace SeoMaestro\Admin;
+namespace StatuteSeo\Admin;
 
 use WP_Post;
 
 /**
  * Renders an "Edit SEO" trigger button on the classic post edit screen.
  *
- * The drawer Vue app (loaded site-wide on relevant screens via {@see \SeoMaestro\Admin})
- * listens for clicks on any element with `.seo-maestro-trigger` + `data-id`/`data-type`
+ * The drawer Vue app (loaded site-wide on relevant screens via {@see \StatuteSeo\Admin})
+ * listens for clicks on any element with `.statute-seo-trigger` + `data-id`/`data-type`
  * and opens for that object.
  *
  * @since 1.0.0
@@ -40,9 +40,9 @@ class ClassicEditorTrigger {
         }
 
         printf(
-            '<p class="seo-maestro-classic-trigger-wrap"><button type="button" class="seo-maestro-trigger button" data-id="%d" data-type="post">%s</button></p>',
+            '<p class="statute-seo-classic-trigger-wrap"><button type="button" class="statute-seo-trigger button" data-id="%d" data-type="post">%s</button></p>',
             (int) $post->ID,
-            esc_html__( 'Edit SEO', 'seo-maestro' )
+            esc_html__( 'Edit SEO', 'statute-seo' )
         );
     }
 }

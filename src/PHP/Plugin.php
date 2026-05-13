@@ -1,64 +1,64 @@
 <?php
-namespace SeoMaestro;
+namespace StatuteSeo;
 
-use SeoMaestro\Admin\BulkActions;
-use SeoMaestro\Admin\ClassicEditorTrigger;
-use SeoMaestro\Admin\PostListFilters;
-use SeoMaestro\Admin\PostListTableColumns;
-use SeoMaestro\Admin\TermListTableColumns;
-use SeoMaestro\Admin\UserListTableColumns;
-use SeoMaestro\Meta\MetaFields;
-use SeoMaestro\REST\ContentController;
-use SeoMaestro\REST\PostSettingsController;
-use SeoMaestro\REST\TermSettingsController;
-use SeoMaestro\REST\UserSettingsController;
-use SeoMaestro\REST\DashboardController;
-use SeoMaestro\REST\LogsController;
-use SeoMaestro\REST\MigrationController;
-use SeoMaestro\REST\RobotsTxtController;
-use SeoMaestro\REST\RoleManagerController;
-use SeoMaestro\REST\SettingsController;
-use SeoMaestro\REST\ScheduledActionsController;
-use SeoMaestro\REST\SiteAuditController;
-use SeoMaestro\Services\AuditService;
-use SeoMaestro\Services\MigrationService;
-use SeoMaestro\Services\OpenAIService;
-use SeoMaestro\Services\ScoreHistoryCron;
-use SeoMaestro\Jobs\MigratePluginDataJob;
-use SeoMaestro\Jobs\OptimizeContentJob;
-use SeoMaestro\Jobs\RunAuditJob;
-use SeoMaestro\Jobs\SiteAuditBatchJob;
-use SeoMaestro\Frontend\MetaOutput;
-use SeoMaestro\Frontend\OpenGraphOutput;
-use SeoMaestro\Frontend\TwitterCardOutput;
-use SeoMaestro\Frontend\SchemaOutput;
-use SeoMaestro\Frontend\RobotsOutput;
-use SeoMaestro\Frontend\RobotsTxtEditor;
-use SeoMaestro\Frontend\RssOutput;
-use SeoMaestro\Frontend\Breadcrumbs;
-use SeoMaestro\Frontend\LinkModifier;
-use SeoMaestro\Frontend\LinkCounter;
-use SeoMaestro\Frontend\AcfIntegration;
-use SeoMaestro\Frontend\Amp;
-use SeoMaestro\Frontend\BbPress;
-use SeoMaestro\Frontend\BuddyPress;
-use SeoMaestro\Frontend\WebStories;
-use SeoMaestro\Frontend\WooCommerce;
-use SeoMaestro\Frontend\RichSnippet;
-use SeoMaestro\Frontend\LocalSeo;
-use SeoMaestro\Frontend\Monitor404;
-use SeoMaestro\Frontend\ImageSeo;
-use SeoMaestro\Frontend\CategoryBase;
-use SeoMaestro\Frontend\LlmsTxtOutput;
-use SeoMaestro\Frontend\IndexNowKeyFile;
-use SeoMaestro\REST\InstantIndexingController;
-use SeoMaestro\REST\Monitor404Controller;
-use SeoMaestro\REST\ModulesController;
-use SeoMaestro\REST\RealtimeController;
-use SeoMaestro\Services\IndexNowService;
-use SeoMaestro\Sitemap\SitemapRouter;
-use SeoMaestro\Services\ModuleRegistry;
-use SeoMaestro\Utils\Logger;
+use StatuteSeo\Admin\BulkActions;
+use StatuteSeo\Admin\ClassicEditorTrigger;
+use StatuteSeo\Admin\PostListFilters;
+use StatuteSeo\Admin\PostListTableColumns;
+use StatuteSeo\Admin\TermListTableColumns;
+use StatuteSeo\Admin\UserListTableColumns;
+use StatuteSeo\Meta\MetaFields;
+use StatuteSeo\REST\ContentController;
+use StatuteSeo\REST\PostSettingsController;
+use StatuteSeo\REST\TermSettingsController;
+use StatuteSeo\REST\UserSettingsController;
+use StatuteSeo\REST\DashboardController;
+use StatuteSeo\REST\LogsController;
+use StatuteSeo\REST\MigrationController;
+use StatuteSeo\REST\RobotsTxtController;
+use StatuteSeo\REST\RoleManagerController;
+use StatuteSeo\REST\SettingsController;
+use StatuteSeo\REST\ScheduledActionsController;
+use StatuteSeo\REST\SiteAuditController;
+use StatuteSeo\Services\AuditService;
+use StatuteSeo\Services\MigrationService;
+use StatuteSeo\Services\OpenAIService;
+use StatuteSeo\Services\ScoreHistoryCron;
+use StatuteSeo\Jobs\MigratePluginDataJob;
+use StatuteSeo\Jobs\OptimizeContentJob;
+use StatuteSeo\Jobs\RunAuditJob;
+use StatuteSeo\Jobs\SiteAuditBatchJob;
+use StatuteSeo\Frontend\MetaOutput;
+use StatuteSeo\Frontend\OpenGraphOutput;
+use StatuteSeo\Frontend\TwitterCardOutput;
+use StatuteSeo\Frontend\SchemaOutput;
+use StatuteSeo\Frontend\RobotsOutput;
+use StatuteSeo\Frontend\RobotsTxtEditor;
+use StatuteSeo\Frontend\RssOutput;
+use StatuteSeo\Frontend\Breadcrumbs;
+use StatuteSeo\Frontend\LinkModifier;
+use StatuteSeo\Frontend\LinkCounter;
+use StatuteSeo\Frontend\AcfIntegration;
+use StatuteSeo\Frontend\Amp;
+use StatuteSeo\Frontend\BbPress;
+use StatuteSeo\Frontend\BuddyPress;
+use StatuteSeo\Frontend\WebStories;
+use StatuteSeo\Frontend\WooCommerce;
+use StatuteSeo\Frontend\RichSnippet;
+use StatuteSeo\Frontend\LocalSeo;
+use StatuteSeo\Frontend\Monitor404;
+use StatuteSeo\Frontend\ImageSeo;
+use StatuteSeo\Frontend\CategoryBase;
+use StatuteSeo\Frontend\LlmsTxtOutput;
+use StatuteSeo\Frontend\IndexNowKeyFile;
+use StatuteSeo\REST\InstantIndexingController;
+use StatuteSeo\REST\Monitor404Controller;
+use StatuteSeo\REST\ModulesController;
+use StatuteSeo\REST\RealtimeController;
+use StatuteSeo\Services\IndexNowService;
+use StatuteSeo\Sitemap\SitemapRouter;
+use StatuteSeo\Services\ModuleRegistry;
+use StatuteSeo\Utils\Logger;
 use Throwable;
 use WP_Post;
 
@@ -135,7 +135,7 @@ class Plugin {
      * existing installs (those with any module already enabled).
      *
      * Append new slugs here when you add a module that ships an admin submenu;
-     * the marker option `seo_maestro_module_migrations` records which slugs
+     * the marker option `statute_seo_module_migrations` records which slugs
      * have been processed so each migration runs at most once.
      *
      * @var array<int, string>
@@ -152,7 +152,7 @@ class Plugin {
      * @return void
      */
     private function run_module_migrations(): void {
-        $migrated = get_option( 'seo_maestro_module_migrations', array() );
+        $migrated = get_option( 'statute_seo_module_migrations', array() );
         if ( ! is_array( $migrated ) ) {
             $migrated = array();
         }
@@ -172,7 +172,7 @@ class Plugin {
         }
 
         // Autoload so subsequent requests skip the DB hit when checking the marker.
-        update_option( 'seo_maestro_module_migrations', $migrated, true );
+        update_option( 'statute_seo_module_migrations', $migrated, true );
     }
 
     /**
@@ -241,7 +241,7 @@ class Plugin {
         }
 
         // Despite the name, Amp is also responsible for firing the central
-        // `seo_maestro_head` action on every `wp_head` — gating it would
+        // `statute_seo_head` action on every `wp_head` — gating it would
         // silence all SEO output, not just AMP-specific tags.
         $amp = new Amp();
         $amp->register_hooks();
@@ -306,17 +306,17 @@ class Plugin {
 
         add_action( 'rest_api_init', array( $this, 'register_rest_routes' ) );
         add_action( 'save_post', array( $this, 'on_post_save' ), 20, 2 );
-        add_action( 'seo_maestro_hourly_maintenance', array( $this, 'run_maintenance' ) );
+        add_action( 'statute_seo_hourly_maintenance', array( $this, 'run_maintenance' ) );
 
         // Job handlers.
-        add_action( 'seo_maestro_optimize_post', array( OptimizeContentJob::class, 'execute' ) );
-        add_action( 'seo_maestro_run_audit_post', array( RunAuditJob::class, 'execute' ) );
-        add_action( 'seo_maestro_migrate_plugin', array( MigratePluginDataJob::class, 'execute' ) );
-        add_action( 'seo_maestro_site_audit_batch', array( SiteAuditBatchJob::class, 'execute' ), 10, 2 );
+        add_action( 'statute_seo_optimize_post', array( OptimizeContentJob::class, 'execute' ) );
+        add_action( 'statute_seo_run_audit_post', array( RunAuditJob::class, 'execute' ) );
+        add_action( 'statute_seo_migrate_plugin', array( MigratePluginDataJob::class, 'execute' ) );
+        add_action( 'statute_seo_site_audit_batch', array( SiteAuditBatchJob::class, 'execute' ), 10, 2 );
 
         // IndexNow auto-submit on post status transition.
         add_action( 'transition_post_status', array( $this, 'on_post_status_transition' ), 10, 3 );
-        add_action( 'seo_maestro_indexnow_batch_submit', array( IndexNowService::class, 'process_batch_queue' ) );
+        add_action( 'statute_seo_indexnow_batch_submit', array( IndexNowService::class, 'process_batch_queue' ) );
     }
 
     /**
@@ -427,11 +427,11 @@ class Plugin {
     public static function flush_pending_post_actions(): void {
         $audit_ids                    = self::$pending_audit_post_ids;
         self::$pending_audit_post_ids = array();
-        self::enqueue_post_action_batch( $audit_ids, 'seo_maestro_run_audit_post', 'seo_maestro_audit_queued_', 'audit_request', true );
+        self::enqueue_post_action_batch( $audit_ids, 'statute_seo_run_audit_post', 'statute_seo_audit_queued_', 'audit_request', true );
 
         $optimize_ids                    = self::$pending_optimize_post_ids;
         self::$pending_optimize_post_ids = array();
-        self::enqueue_post_action_batch( $optimize_ids, 'seo_maestro_optimize_post', 'seo_maestro_optimize_queued_', 'optimize', false );
+        self::enqueue_post_action_batch( $optimize_ids, 'statute_seo_optimize_post', 'statute_seo_optimize_queued_', 'optimize', false );
     }
 
     /**
@@ -530,10 +530,10 @@ class Plugin {
      * Run hourly maintenance (trim logs).
      */
     public function run_maintenance(): void {
-        $logs = get_option( 'seo_maestro_logs', array() );
+        $logs = get_option( 'statute_seo_logs', array() );
         if ( ! is_array( $logs ) || count( $logs ) <= 500 ) {
             return;
         }
-        update_option( 'seo_maestro_logs', array_slice( $logs, -300 ) );
+        update_option( 'statute_seo_logs', array_slice( $logs, -300 ) );
     }
 }

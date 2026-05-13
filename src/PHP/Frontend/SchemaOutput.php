@@ -1,9 +1,9 @@
 <?php
-namespace SeoMaestro\Frontend;
+namespace StatuteSeo\Frontend;
 
-use SeoMaestro\Settings;
-use SeoMaestro\Frontend\WebStories;
-use SeoMaestro\Frontend\RichSnippet;
+use StatuteSeo\Settings;
+use StatuteSeo\Frontend\WebStories;
+use StatuteSeo\Frontend\RichSnippet;
 use WP_Post;
 
 /**
@@ -17,7 +17,7 @@ class SchemaOutput {
      * @return void
      */
     public function register_hooks() {
-        add_action( 'seo_maestro_head', array( $this, 'output_schema' ), 10 );
+        add_action( 'statute_seo_head', array( $this, 'output_schema' ), 10 );
     }
 
     /**
@@ -43,7 +43,7 @@ class SchemaOutput {
             return;
         }
 
-        echo "\n<!-- SEO Maestro: JSON-LD Schema -->\n";
+        echo "\n<!-- Statute SEO: JSON-LD Schema -->\n";
         printf(
             '<script type="application/ld+json">%s</script>' . "\n",
             $json
@@ -97,7 +97,7 @@ class SchemaOutput {
             $graph[] = $breadcrumbs;
         }
 
-        return (array) apply_filters( 'seo_maestro_schema_graph', $graph );
+        return (array) apply_filters( 'statute_seo_schema_graph', $graph );
     }
 
     /**
@@ -178,18 +178,18 @@ class SchemaOutput {
     private function get_webpage_schema() {
         $post_id = get_queried_object_id();
 
-        $name = get_post_meta( $post_id, '_seo_maestro_title', true );
+        $name = get_post_meta( $post_id, '_statute_seo_title', true );
         if ( ! is_string( $name ) || '' === $name ) {
             $name = get_the_title( $post_id );
         }
 
-        $description = get_post_meta( $post_id, '_seo_maestro_meta_description', true );
+        $description = get_post_meta( $post_id, '_statute_seo_meta_description', true );
         if ( ! is_string( $description ) || '' === $description ) {
             $post        = get_post( $post_id );
             $description = $post ? wp_strip_all_tags( $post->post_excerpt ) : '';
         }
 
-        $canonical = get_post_meta( $post_id, '_seo_maestro_canonical_url', true );
+        $canonical = get_post_meta( $post_id, '_statute_seo_canonical_url', true );
         if ( ! is_string( $canonical ) || '' === $canonical ) {
             $canonical = wp_get_canonical_url( $post_id );
             if ( ! is_string( $canonical ) ) {
@@ -202,14 +202,14 @@ class SchemaOutput {
             if ( bp_is_user() ) {
                 $user_id     = bp_displayed_user_id();
                 $name        = bp_get_displayed_user_fullname();
-                $canonical  = bp_core_get_user_domain( $user_id );
-                $description = sprintf( __( 'View %s profile on %s.', 'seo-maestro' ), $name, get_bloginfo( 'name' ) );
+                $canonical   = bp_core_get_user_domain( $user_id );
+                $description = sprintf( __( 'View %1$s profile on %2$s.', 'statute-seo' ), $name, get_bloginfo( 'name' ) );
             } elseif ( bp_is_group() && ! bp_is_groups_directory() ) {
                 $group = groups_get_current_group();
                 if ( $group ) {
                     $name        = $group->name;
                     $description = $group->description;
-                    $canonical  = bp_get_group_permalink( $group );
+                    $canonical   = bp_get_group_permalink( $group );
                 }
             }
         }
@@ -235,17 +235,17 @@ class SchemaOutput {
      * @return array
      */
     private function get_article_schema( $post, $type = '' ) {
-        $headline = get_post_meta( $post->ID, '_seo_maestro_title', true );
+        $headline = get_post_meta( $post->ID, '_statute_seo_title', true );
         if ( ! is_string( $headline ) || '' === $headline ) {
             $headline = get_the_title( $post->ID );
         }
 
-        $description = get_post_meta( $post->ID, '_seo_maestro_meta_description', true );
+        $description = get_post_meta( $post->ID, '_statute_seo_meta_description', true );
         if ( ! is_string( $description ) || '' === $description ) {
             $description = wp_strip_all_tags( $post->post_excerpt );
         }
 
-        $canonical = get_post_meta( $post->ID, '_seo_maestro_canonical_url', true );
+        $canonical = get_post_meta( $post->ID, '_statute_seo_canonical_url', true );
         if ( ! is_string( $canonical ) || '' === $canonical ) {
             $canonical = wp_get_canonical_url( $post->ID );
             if ( ! is_string( $canonical ) ) {

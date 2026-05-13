@@ -1,5 +1,5 @@
 /**
- * SEO Maestro - Real-time updates composable for Vue.
+ * Statute SEO - Real-time updates composable for Vue.
  *
  * Provides Server-Sent Events (SSE) connection management with automatic reconnection.
  */
@@ -32,23 +32,23 @@ class RealtimeConnection {
 
 		// Check if EventSource is supported
 		if ( typeof EventSource === 'undefined' ) {
-			console.warn( '[SEO Maestro] Server-Sent Events not supported in this browser' );
+			console.warn( '[Statute SEO] Server-Sent Events not supported in this browser' );
 			return;
 		}
 
 		// Don't connect if offline
 		if ( ! this.isOnline ) {
-			console.log( '[SEO Maestro] Offline, will connect when back online' );
+			console.log( '[Statute SEO] Offline, will connect when back online' );
 			return;
 		}
 
-		const config = window.seoMaestroConfig || {};
+		const config = window.statuteSeoConfig || {};
 		const restUrl = config.restUrl || '';
 		const nonce = config.nonce || '';
 
 		// Validate required config
 		if ( ! restUrl || ! nonce ) {
-			console.error( '[SEO Maestro] Missing required configuration for realtime connection' );
+			console.error( '[Statute SEO] Missing required configuration for realtime connection' );
 			return;
 		}
 
@@ -60,13 +60,13 @@ class RealtimeConnection {
 			} );
 
 			this.eventSource.onopen = () => {
-				console.log( '[SEO Maestro] Realtime connected' );
+				console.log( '[Statute SEO] Realtime connected' );
 				this.reconnectAttempts = 0;
 				this.isConnected = true;
 			};
 
 			this.eventSource.onerror = ( error ) => {
-				console.error( '[SEO Maestro] Realtime error:', error );
+				console.error( '[Statute SEO] Realtime error:', error );
 
 				if ( this.eventSource.readyState === EventSource.CLOSED ) {
 					this.isConnected = false;
@@ -80,7 +80,7 @@ class RealtimeConnection {
 					const data = JSON.parse( event.data );
 					this.emit( 'bulk_progress', data );
 				} catch ( e ) {
-					console.error( '[SEO Maestro] Failed to parse bulk_progress event:', e );
+					console.error( '[Statute SEO] Failed to parse bulk_progress event:', e );
 				}
 			} );
 
@@ -89,7 +89,7 @@ class RealtimeConnection {
 					const data = JSON.parse( event.data );
 					this.emit( 'score_update', data );
 				} catch ( e ) {
-					console.error( '[SEO Maestro] Failed to parse score_update event:', e );
+					console.error( '[Statute SEO] Failed to parse score_update event:', e );
 				}
 			} );
 
@@ -98,7 +98,7 @@ class RealtimeConnection {
 					const data = JSON.parse( event.data );
 					this.emit( 'audit_complete', data );
 				} catch ( e ) {
-					console.error( '[SEO Maestro] Failed to parse audit_complete event:', e );
+					console.error( '[Statute SEO] Failed to parse audit_complete event:', e );
 				}
 			} );
 
@@ -115,7 +115,7 @@ class RealtimeConnection {
 				// Heartbeat received, connection is alive
 			} );
 		} catch ( error ) {
-			console.error( '[SEO Maestro] Failed to create EventSource:', error );
+			console.error( '[Statute SEO] Failed to create EventSource:', error );
 			this.reconnect();
 		}
 	}
@@ -136,13 +136,13 @@ class RealtimeConnection {
 	 */
 	reconnect() {
 		if ( this.reconnectAttempts >= this.maxReconnectAttempts ) {
-			console.warn( '[SEO Maestro] Max SSE reconnect attempts reached' );
+			console.warn( '[Statute SEO] Max SSE reconnect attempts reached' );
 			return;
 		}
 
 		// Don't reconnect if offline
 		if ( ! this.isOnline ) {
-			console.log( '[SEO Maestro] Offline, will reconnect when back online' );
+			console.log( '[Statute SEO] Offline, will reconnect when back online' );
 			return;
 		}
 
@@ -154,7 +154,7 @@ class RealtimeConnection {
 			this.maxReconnectDelay
 		);
 
-		console.log( `[SEO Maestro] Reconnecting in ${ delay }ms (attempt ${ this.reconnectAttempts })` );
+		console.log( `[Statute SEO] Reconnecting in ${ delay }ms (attempt ${ this.reconnectAttempts })` );
 
 		setTimeout( () => {
 			this.disconnect();
@@ -172,11 +172,11 @@ class RealtimeConnection {
 		this.isOnline = online;
 
 		if ( online && wasOffline ) {
-			console.log( '[SEO Maestro] Back online, reconnecting...' );
+			console.log( '[Statute SEO] Back online, reconnecting...' );
 			this.reconnectAttempts = 0; // Reset attempts on online event
 			this.connect();
 		} else if ( ! online && this.eventSource ) {
-			console.log( '[SEO Maestro] Gone offline, pausing connection' );
+			console.log( '[Statute SEO] Gone offline, pausing connection' );
 			this.disconnect();
 		}
 	}
@@ -224,7 +224,7 @@ class RealtimeConnection {
 				try {
 					callback( data );
 				} catch ( error ) {
-					console.error( `[SEO Maestro] Error in ${ eventType } listener:`, error );
+					console.error( `[Statute SEO] Error in ${ eventType } listener:`, error );
 				}
 			} );
 		}
