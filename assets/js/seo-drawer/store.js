@@ -4,7 +4,7 @@
  * @since 1.0.0
  */
 import { defineStore } from 'pinia'
-import { fetchObject, saveObject } from './api'
+import { fetchObject, fetchPostScore, saveObject } from './api'
 
 const EMPTY_FIELDS = () => ({
     _seo_maestro_title: '',
@@ -35,6 +35,7 @@ export const useDrawerStore = defineStore('seoMaestroDrawer', {
         objectLabel: '',
         objectUrl: '',
         fields: EMPTY_FIELDS(),
+        score: null,
         dirtyKeys: [],
     }),
     getters: {
@@ -47,13 +48,24 @@ export const useDrawerStore = defineStore('seoMaestroDrawer', {
             this.error = ''
             this.activeObject = { id, type }
             this.dirtyKeys = []
+            this.score = null
             try {
-                const data = await fetchObject(type, id)
+                // Fetch the editable fields and (for posts) the audit-computed
+                // score in parallel. The score endpoint only exists for posts,
+                // so we skip it for terms/users.
+                const requests = [ fetchObject(type, id) ]
+                if (type === 'post') {
+                    requests.push(fetchPostScore(id).catch(() => null))
+                }
+                const [ data, scoreData ] = await Promise.all(requests)
                 this.fields = data && data.fields
                     ? { ...EMPTY_FIELDS(), ...data.fields }
                     : EMPTY_FIELDS()
                 this.objectLabel = data && data.label ? data.label : ''
                 this.objectUrl = data && data.url ? data.url : ''
+                this.score = scoreData && typeof scoreData.score === 'number'
+                    ? scoreData.score
+                    : null
             } catch (err) {
                 this.fields = EMPTY_FIELDS()
                 this.error = err.message || 'Failed to load data.'

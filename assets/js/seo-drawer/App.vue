@@ -35,7 +35,7 @@
                         </a>
                     </div>
 
-                    <div class="drawer__head-score">
+                    <div v-if="isPost" class="drawer__head-score">
                         <Ring :value="headScore" :size="64" :stroke="6" label="" />
                         <div>
                             <div class="eyebrow">{{ __( 'SEO score', 'seo-maestro' ) }}</div>
@@ -157,28 +157,11 @@ const objectKicker = computed(() => {
     return typeLabel ? `${typeLabel} · #${id}` : `#${id}`
 })
 
-// Score — use the stored score field when available; otherwise compute a
-// rough signal from title + description length and keyword count.
+// Score — read the audit-computed score the store fetched alongside the
+// editable fields. `null` means we don't have a score yet (still loading,
+// non-post object, or fetch error); the Ring renders a 0 placeholder.
 const headScore = computed(() => {
-    const stored = store.fields._seo_maestro_score
-    if (typeof stored === 'number' && stored >= 0) return stored
-
-    let pts = 0
-    const titleLen = (store.fields._seo_maestro_title || '').length
-    const descLen  = (store.fields._seo_maestro_meta_description || '').length
-    const kwCount  = Array.isArray(store.fields._seo_maestro_focus_keywords)
-        ? store.fields._seo_maestro_focus_keywords.length
-        : 0
-
-    if (titleLen >= 40 && titleLen <= 60) pts += 40
-    else if (titleLen > 0) pts += 20
-
-    if (descLen >= 120 && descLen <= 160) pts += 40
-    else if (descLen > 0) pts += 20
-
-    if (kwCount >= 1) pts += 20
-
-    return pts
+    return typeof store.score === 'number' ? store.score : 0
 })
 
 const scoreTone = computed(() => {
