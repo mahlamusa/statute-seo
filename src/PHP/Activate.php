@@ -2,6 +2,9 @@
 namespace StatuteSeo;
 
 use StatuteSeo\Database;
+use StatuteSeo\Jobs\HourlyMaintenanceJob;
+use StatuteSeo\Jobs\JobDispatcher;
+use StatuteSeo\Jobs\RecordScoreSnapshotJob;
 use StatuteSeo\Settings;
 use StatuteSeo\RoleManager\CapabilityManager;
 use StatuteSeo\Services\IndexNowService;
@@ -26,9 +29,10 @@ class Activate {
             add_option( 'statute_seo_settings', Settings::get_defaults() );
         }
 
-        if ( ! wp_next_scheduled( 'statute_seo_hourly_maintenance' ) ) {
-            wp_schedule_event( time(), 'hourly', 'statute_seo_hourly_maintenance' );
-        }
+        // Schedule recurring background jobs. JobDispatcher::recurring() is a
+        // no-op when the action is already pending, so this is safe to re-run.
+        JobDispatcher::recurring( new HourlyMaintenanceJob() );
+        JobDispatcher::recurring( new RecordScoreSnapshotJob() );
 
         if ( class_exists( CapabilityManager::class ) ) {
             CapabilityManager::get()->create_capabilities();
@@ -103,12 +107,6 @@ class Activate {
             if ( $changed ) {
                 update_option( 'statute_seo_settings', $settings );
             }
-        }
-
-        // 3. Cancel pending OptimizeContentJob Action Scheduler actions.
-        if ( function_exists( 'as_unschedule_all_actions' ) ) {
-            as_unschedule_all_actions( 'statute_seo_optimize_content' );
-            as_unschedule_all_actions( 'statute_seo_optimize_post' );
         }
     }
 

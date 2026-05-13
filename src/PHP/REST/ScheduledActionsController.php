@@ -25,11 +25,12 @@ class ScheduledActionsController {
      * @var array<int, string>
      */
     private const STATUTE_SEO_HOOKS = array(
-        'statute_seo_optimize_post',
         'statute_seo_run_audit_post',
         'statute_seo_migrate_plugin',
         'statute_seo_site_audit_batch',
         'statute_seo_indexnow_batch_submit',
+        'statute_seo_record_score_snapshot',
+        'statute_seo_hourly_maintenance',
     );
 
     /**
@@ -114,10 +115,6 @@ class ScheduledActionsController {
      */
     public function get_actions( WP_REST_Request $_request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found
         $jobs = array();
-
-        if ( ! function_exists( 'as_get_scheduled_actions' ) ) {
-            return new WP_REST_Response( array( 'jobs' => $jobs ), 200 );
-        }
 
         foreach ( self::STATUTE_SEO_HOOKS as $hook ) {
             $actions = as_get_scheduled_actions(
@@ -328,14 +325,6 @@ class ScheduledActionsController {
      * @return array<string, mixed> `success` bool, plus `error`/`status` on failure.
      */
     private function apply_action_operation( int $action_id, string $operation ): array {
-        if ( ! function_exists( 'as_get_scheduled_actions' ) ) {
-            return array(
-                'success' => false,
-                'status'  => 400,
-                'error'   => __( 'Action Scheduler is not available.', 'statute-seo' ),
-            );
-        }
-
         $store = ActionScheduler_Store::instance();
         try {
             $action = $store->fetch_action( $action_id );

@@ -1,8 +1,14 @@
 <?php
+/**
+ * MigratePluginDataJob — imports SEO data from another plugin.
+ *
+ * @package StatuteSeo\Jobs
+ * @since   1.0.0
+ */
+
 namespace StatuteSeo\Jobs;
 
 use Exception;
-
 use StatuteSeo\Services\MigrationService;
 use StatuteSeo\Services\RankMathMigrationService;
 use StatuteSeo\Services\SureRankMigrationService;
@@ -11,27 +17,96 @@ use StatuteSeo\Utils\Logger;
 /**
  * Background job: migrate SEO data from another plugin.
  *
- * For Rank Math: runs settings migration first, then content meta (posts, pages, products, etc.).
+ * For Rank Math and SureRank: runs settings migration first, then content meta
+ * (posts, terms, users, redirects). Other source plugins use the simple
+ * MigrationService::migrate_from path.
+ *
+ * Failures are caught and logged rather than thrown, because migrations are
+ * non-idempotent — auto-retry by Action Scheduler could double-write meta or
+ * leave a half-finished migration in an inconsistent state.
+ *
+ * @since 1.0.0 Refactored onto JobInterface/AbstractJob.
  */
-class MigratePluginDataJob {
+class MigratePluginDataJob extends AbstractJob {
 
     /**
-     * Run migration from the given plugin key (yoast, rankmath, aio).
+     * Source plugin key for this job instance.
      *
-     * @param string $plugin_key Source plugin key.
+     * @since 1.0.0
+     *
+     * @var string
      */
-    public static function execute( $plugin_key ): void {
+    private string $plugin_key = '';
+
+    /**
+     * Construct a job instance for dispatch.
+     *
+     * @since 1.0.0
+     *
+     * @param string $plugin_key Source plugin key (yoast, rankmath, surerank, aio, ...).
+     */
+    public function __construct( string $plugin_key = '' ) {
+        $this->plugin_key = $plugin_key;
+    }
+
+    /**
+     * Action Scheduler hook name.
+     *
+     * @since 1.0.0
+     *
+     * @return string
+     */
+    public function get_hook(): string {
+        return 'statute_seo_migrate_plugin';
+    }
+
+    /**
+     * Action Scheduler group.
+     *
+     * @since 1.0.0
+     *
+     * @return string
+     */
+    public function get_group(): string {
+        return 'statute-seo-maintenance';
+    }
+
+    /**
+     * Arguments for this job instance.
+     *
+     * @since 1.0.0
+     *
+     * @return array<int, string>
+     */
+    public function get_args(): array {
+        return array( $this->plugin_key );
+    }
+
+    /**
+     * Run migration from the given plugin key.
+     *
+     * @since 1.0.0
+     *
+     * @param mixed ...$args Variadic [plugin_key] from Action Scheduler.
+     *
+     * @return void
+     */
+    public function handle( ...$args ): void {
+        $plugin_key = isset( $args[0] ) ? (string) $args[0] : '';
+
         try {
             if ( 'rankmath' === $plugin_key ) {
-                self::execute_rank_math();
+                $this->run_rank_math();
                 return;
             }
             if ( 'surerank' === $plugin_key ) {
-                self::execute_surerank();
+                $this->run_surerank();
                 return;
             }
+            // MigrationService::migrate_from() writes its own history entry —
+            // do not record again here or every Yoast/AIOSEO migration ends up
+            // with two duplicate rows in statute_seo_migration_history.
             $count = MigrationService::migrate_from( $plugin_key );
-            self::record_history( $plugin_key, $count );
             Logger::log(
                 'migrate',
                 'success',
@@ -54,11 +129,15 @@ class MigratePluginDataJob {
 
     /**
      * Two-phase Rank Math migration: settings first, then post meta, term meta, user meta.
+     *
+     * @since 1.0.0
+     *
+     * @return void
      */
-    private static function execute_rank_math(): void {
+    private function run_rank_math(): void {
         RankMathMigrationService::migrate_settings();
         RankMathMigrationService::migrate_role_capabilities();
-        self::finalize_phased_migration(
+        $this->finalize_phased_migration(
             'rankmath',
             array(
                 'posts'     => RankMathMigrationService::migrate_content_meta(),
@@ -70,17 +149,16 @@ class MigratePluginDataJob {
     }
 
     /**
-     * Multi-phase SureRank migration: settings, robots.txt, posts, terms, users,
-     * redirections.
+     * Multi-phase SureRank migration: settings, robots.txt, posts, terms, users, redirections.
      *
      * @since 1.0.0
      *
      * @return void
      */
-    private static function execute_surerank(): void {
+    private function run_surerank(): void {
         SureRankMigrationService::migrate_settings();
         SureRankMigrationService::migrate_robots_txt();
-        self::finalize_phased_migration(
+        $this->finalize_phased_migration(
             'surerank',
             array(
                 'posts'     => SureRankMigrationService::migrate_content_meta(),
@@ -101,7 +179,7 @@ class MigratePluginDataJob {
      *
      * @return void
      */
-    private static function finalize_phased_migration( string $plugin_key, array $phases ): void {
+    private function finalize_phased_migration( string $plugin_key, array $phases ): void {
         $total_migrated = 0;
         $total_items    = 0;
         $extra          = array();
@@ -120,18 +198,22 @@ class MigratePluginDataJob {
             $log_summary[ $name ]         = $migrated . '/' . $total;
         }
         $extra = array( 'total' => $total_items ) + $extra;
-        self::record_history( $plugin_key, $total_migrated, $extra );
+        $this->record_history( $plugin_key, $total_migrated, $extra );
         Logger::log( 'migrate', 'success', $log_summary );
     }
 
     /**
      * Append an entry to migration history.
      *
+     * @since 1.0.0
+     *
      * @param string $plugin_key Plugin key.
      * @param int    $count      Number of items migrated.
      * @param array  $extra      Optional extra data (e.g. total).
+     *
+     * @return void
      */
-    private static function record_history( string $plugin_key, int $count, array $extra = array() ): void {
+    private function record_history( string $plugin_key, int $count, array $extra = array() ): void {
         $history   = get_option( 'statute_seo_migration_history', array() );
         $entry     = array_merge(
             array(

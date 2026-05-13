@@ -1,6 +1,7 @@
 <?php
 namespace StatuteSeo\REST;
 
+use StatuteSeo\Jobs\JobDispatcher;
 use StatuteSeo\Jobs\RunAuditJob;
 use StatuteSeo\Plugin;
 use StatuteSeo\Utils\Logger;
@@ -467,24 +468,8 @@ class ContentController {
         }
 
         if ( $async ) {
-            $queued_key = 'statute_seo_audit_queued_';
-            if ( get_transient( $queued_key . $post_id ) ) {
-                return new WP_REST_Response(
-                    array(
-                        'success' => true,
-                        'queued'  => true,
-                        'message' => __( 'Audit already queued.', 'statute-seo' ),
-                    ),
-                    202
-                );
-            }
-            if ( function_exists( 'as_enqueue_async_action' ) ) {
-                as_enqueue_async_action( 'statute_seo_run_audit_post', array( $post_id ) );
-                set_transient( $queued_key . $post_id, 1, 30 );
-                Logger::log( 'audit_request', 'queued', array( 'post_id' => $post_id ) );
-            } else {
-                RunAuditJob::execute( $post_id );
-            }
+            JobDispatcher::async( new RunAuditJob( $post_id ) );
+            Logger::log( 'audit_request', 'queued', array( 'post_id' => $post_id ) );
             return new WP_REST_Response(
                 array(
                     'success' => true,
@@ -495,7 +480,7 @@ class ContentController {
             );
         }
 
-        RunAuditJob::execute( $post_id );
+        ( new RunAuditJob() )->handle( $post_id );
         $audit = get_post_meta( $post_id, '_statute_seo_audit_data', true );
         if ( is_string( $audit ) && '' !== $audit ) {
             $decoded = json_decode( $audit, true );
@@ -738,7 +723,7 @@ class ContentController {
         }
 
         // For async jobs, recalculate progress from post meta.
-        if ( function_exists( 'as_enqueue_async_action' ) && ! empty( $bulk_data['post_ids'] ) ) {
+        if ( ! empty( $bulk_data['post_ids'] ) ) {
             $started   = isset( $bulk_data['started_at'] ) ? $bulk_data['started_at'] : '';
             $completed = 0;
             foreach ( $bulk_data['post_ids'] as $id ) {

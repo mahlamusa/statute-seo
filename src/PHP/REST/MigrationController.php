@@ -2,6 +2,7 @@
 namespace StatuteSeo\REST;
 
 use StatuteSeo\Services\MigrationService;
+use StatuteSeo\Jobs\JobDispatcher;
 use StatuteSeo\Jobs\MigratePluginDataJob;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -69,25 +70,14 @@ class MigrationController {
      * @return WP_REST_Response
      */
     public function start( WP_REST_Request $request ) {
-        $plugin_key = $request->get_param( 'plugin_key' );
-        if ( function_exists( 'as_enqueue_async_action' ) ) {
-            as_enqueue_async_action( 'statute_seo_migrate_plugin', array( $plugin_key ) );
-            return new WP_REST_Response(
-                array(
-                    'success' => true,
-                    'message' => 'Migration queued',
-                ),
-                202
-            );
-        }
-        MigratePluginDataJob::execute( $plugin_key );
-        $history = get_option( 'statute_seo_migration_history', array() );
+        $plugin_key = (string) $request->get_param( 'plugin_key' );
+        JobDispatcher::async( new MigratePluginDataJob( $plugin_key ) );
         return new WP_REST_Response(
             array(
                 'success' => true,
-                'history' => array_slice( $history, -5 ),
+                'message' => 'Migration queued',
             ),
-            200
+            202
         );
     }
 

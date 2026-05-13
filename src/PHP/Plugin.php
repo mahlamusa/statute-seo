@@ -24,8 +24,12 @@ use StatuteSeo\Audit\AuditEngine;
 use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\Connector;
 use StatuteSeo\Services\MigrationService;
-use StatuteSeo\Services\ScoreHistoryCron;
+use StatuteSeo\Jobs\HourlyMaintenanceJob;
+use StatuteSeo\Jobs\IndexNowBatchSubmitJob;
+use StatuteSeo\Jobs\JobDispatcher;
 use StatuteSeo\Jobs\MigratePluginDataJob;
+use StatuteSeo\Jobs\RecordScoreSnapshotJob;
+use StatuteSeo\Jobs\RetryHandler;
 use StatuteSeo\Jobs\RunAuditJob;
 use StatuteSeo\Jobs\SiteAuditBatchJob;
 use StatuteSeo\Frontend\MetaOutput;
@@ -299,23 +303,23 @@ class Plugin {
         $robots_txt_editor = new RobotsTxtEditor();
         $robots_txt_editor->register_hooks();
 
-        ScoreHistoryCron::register();
-
         add_action( 'rest_api_init', array( $this, 'register_rest_routes' ) );
         add_action( 'save_post', array( $this, 'on_post_save' ), 20, 2 );
-        add_action( 'statute_seo_hourly_maintenance', array( $this, 'run_maintenance' ) );
 
         // Cloud connector (OAuth, webhook receiver, admin REST routes).
         $this->cloud_connector->register_hooks();
 
-        // Job handlers.
-        add_action( 'statute_seo_run_audit_post', array( RunAuditJob::class, 'execute' ) );
-        add_action( 'statute_seo_migrate_plugin', array( MigratePluginDataJob::class, 'execute' ) );
-        add_action( 'statute_seo_site_audit_batch', array( SiteAuditBatchJob::class, 'execute' ), 10, 2 );
+        // Background job handlers — every job's hook is bound by JobDispatcher::register().
+        JobDispatcher::register( new RunAuditJob() );
+        JobDispatcher::register( new SiteAuditBatchJob() );
+        JobDispatcher::register( new MigratePluginDataJob() );
+        JobDispatcher::register( new IndexNowBatchSubmitJob() );
+        JobDispatcher::register( new RecordScoreSnapshotJob() );
+        JobDispatcher::register( new HourlyMaintenanceJob() );
+        ( new RetryHandler() )->register();
 
         // IndexNow auto-submit on post status transition.
         add_action( 'transition_post_status', array( $this, 'on_post_status_transition' ), 10, 3 );
-        add_action( 'statute_seo_indexnow_batch_submit', array( IndexNowService::class, 'process_batch_queue' ) );
     }
 
     /**
@@ -438,58 +442,28 @@ class Plugin {
      *
      * Runs on the `shutdown` hook (registered lazily in `on_post_save`) so
      * the post-save response is already on its way to the browser before we
-     * touch Action Scheduler or WP-Cron.
+     * dispatch any background work.
      *
-     * @since 1.0.0 Removed optimize batch; AI optimization is cloud-only now.
+     * @since 1.0.0 Migrated to JobDispatcher; transient dedup removed (AS handles it).
      *
      * @return void
      */
     public static function flush_pending_post_actions(): void {
         $audit_ids                    = self::$pending_audit_post_ids;
         self::$pending_audit_post_ids = array();
-        self::enqueue_post_action_batch( $audit_ids, 'statute_seo_run_audit_post', 'statute_seo_audit_queued_', 'audit_request', true );
-    }
 
-    /**
-     * Enqueue a batch of post-scoped background actions with per-post dedup.
-     *
-     * Skips IDs that already have an in-flight transient, prefers Action
-     * Scheduler when available, falls back to WP-Cron, and logs failures.
-     * The `$log_success` flag mirrors prior behaviour where audit emits a
-     * `save_post` log entry on enqueue but optimize does not.
-     *
-     * @since 1.0.0
-     *
-     * @param array<int, mixed> $post_ids     Raw post IDs collected during the request.
-     * @param string            $hook         Action hook to schedule.
-     * @param string            $dedup_prefix Transient key prefix used to avoid double-queueing.
-     * @param string            $log_scope    Logger scope for success/error entries.
-     * @param bool              $log_success  Whether to log a `save_post` status on successful enqueue.
-     *
-     * @return void
-     */
-    private static function enqueue_post_action_batch( array $post_ids, string $hook, string $dedup_prefix, string $log_scope, bool $log_success ): void {
-        $post_ids = array_unique( array_map( 'intval', $post_ids ) );
-        foreach ( $post_ids as $post_id ) {
+        $audit_ids = array_unique( array_map( 'intval', $audit_ids ) );
+        foreach ( $audit_ids as $post_id ) {
             if ( ! $post_id ) {
                 continue;
             }
-            if ( get_transient( $dedup_prefix . $post_id ) ) {
-                continue;
-            }
             try {
-                if ( function_exists( 'as_enqueue_async_action' ) ) {
-                    as_enqueue_async_action( $hook, array( $post_id ) );
-                } else {
-                    wp_schedule_single_event( time(), $hook, array( $post_id ) );
-                }
-                set_transient( $dedup_prefix . $post_id, 1, 30 );
-                if ( $log_success ) {
-                    Logger::log( $log_scope, 'save_post', array( 'post_id' => $post_id ) );
-                }
+                // Distinct $post_id per iteration; dedup would never match.
+                JobDispatcher::async_unchecked( new RunAuditJob( $post_id ) );
+                Logger::log( 'audit_request', 'save_post', array( 'post_id' => $post_id ) );
             } catch ( Throwable $e ) {
                 Logger::log(
-                    $log_scope,
+                    'audit_request',
                     'error',
                     array(
                         'post_id' => $post_id,
@@ -540,16 +514,5 @@ class Plugin {
         $url     = get_permalink( $post->ID );
         $service = new IndexNowService();
         $service->queue_url_for_submission( $url );
-    }
-
-    /**
-     * Run hourly maintenance (trim logs).
-     */
-    public function run_maintenance(): void {
-        $logs = get_option( 'statute_seo_logs', array() );
-        if ( ! is_array( $logs ) || count( $logs ) <= 500 ) {
-            return;
-        }
-        update_option( 'statute_seo_logs', array_slice( $logs, -300 ) );
     }
 }

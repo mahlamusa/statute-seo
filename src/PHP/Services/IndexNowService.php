@@ -1,6 +1,8 @@
 <?php
 namespace StatuteSeo\Services;
 
+use StatuteSeo\Jobs\IndexNowBatchSubmitJob;
+use StatuteSeo\Jobs\JobDispatcher;
 use StatuteSeo\Settings;
 
 /**
@@ -224,9 +226,18 @@ class IndexNowService {
     }
 
     /**
-     * Queue a URL for batched auto-submission via transient + scheduled event.
+     * Queue a URL for batched auto-submission.
+     *
+     * URLs accumulate in a transient; the IndexNowBatchSubmitJob, scheduled
+     * 30 seconds out, drains that transient in a single API call.
+     * JobDispatcher::single() dedups, so re-queueing within the window only
+     * appends to the transient — it never schedules a duplicate batch.
+     *
+     * @since 1.0.0 Migrated to JobDispatcher; WP-Cron fallback removed.
      *
      * @param string $url The URL to queue.
+     *
+     * @return void
      */
     public function queue_url_for_submission( string $url ): void {
         $transient_key = 'statute_seo_indexnow_queue';
@@ -240,24 +251,6 @@ class IndexNowService {
 
         set_transient( $transient_key, $queue, 60 );
 
-        if ( ! wp_next_scheduled( 'statute_seo_indexnow_batch_submit' ) ) {
-            wp_schedule_single_event( time() + 30, 'statute_seo_indexnow_batch_submit' );
-        }
-    }
-
-    /**
-     * Process the batched URL queue (called by scheduled event).
-     */
-    public static function process_batch_queue(): void {
-        $transient_key = 'statute_seo_indexnow_queue';
-        $queue         = get_transient( $transient_key );
-        if ( ! is_array( $queue ) || empty( $queue ) ) {
-            return;
-        }
-
-        delete_transient( $transient_key );
-
-        $service = new self();
-        $service->submit_urls( $queue, 'auto' );
+        JobDispatcher::single( new IndexNowBatchSubmitJob(), 30 );
     }
 }

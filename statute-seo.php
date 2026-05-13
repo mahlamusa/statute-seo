@@ -22,14 +22,37 @@ define( 'STATUTE_SEO_URL', plugin_dir_url( __FILE__ ) );
 define( 'STATUTE_SEO_BASENAME', plugin_basename( __FILE__ ) );
 
 $autoload = STATUTE_SEO_DIR . '/vendor/autoload.php';
-if ( file_exists( $autoload ) ) {
-require_once $autoload;
+if ( ! file_exists( $autoload ) ) {
+    add_action(
+        'admin_notices',
+        static function () {
+            echo '<div class="notice notice-error"><p>';
+            echo esc_html__( 'Statute SEO is missing its Composer dependencies. Run "composer install" inside the plugin directory.', 'statute-seo' );
+            echo '</p></div>';
+        }
+    );
+    return;
 }
+require_once $autoload;
+
+$action_scheduler = STATUTE_SEO_DIR . '/vendor/woocommerce/action-scheduler/action-scheduler.php';
+if ( ! file_exists( $action_scheduler ) ) {
+    add_action(
+        'admin_notices',
+        static function () {
+            echo '<div class="notice notice-error"><p>';
+            echo esc_html__( 'Statute SEO requires the Action Scheduler library, which is missing from vendor/. Reinstall Composer dependencies.', 'statute-seo' );
+            echo '</p></div>';
+        }
+    );
+    return;
+}
+require_once $action_scheduler;
 
 use StatuteSeo\Activate;
 use StatuteSeo\Frontend\Breadcrumbs;
+use StatuteSeo\Jobs\JobDispatcher;
 use StatuteSeo\Plugin;
-use StatuteSeo\Services\ScoreHistoryCron;
 
 add_action( 'plugins_loaded', 'statute_seo_init', 10 );
 
@@ -85,14 +108,8 @@ function statute_seo_activate() {
  * @return void
  */
 function statute_seo_deactivate() {
-    wp_clear_scheduled_hook( 'statute_seo_hourly_maintenance' );
-
-    if ( class_exists( ScoreHistoryCron::class ) ) {
-        ScoreHistoryCron::unregister();
-    }
-
-    if ( function_exists( 'as_unschedule_all_actions' ) ) {
-        as_unschedule_all_actions( 'statute_seo_migrate_plugin' );
+    if ( class_exists( JobDispatcher::class ) ) {
+        JobDispatcher::unschedule_all_plugin_groups();
     }
 
     flush_rewrite_rules();

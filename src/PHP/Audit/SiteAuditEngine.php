@@ -1,6 +1,8 @@
 <?php
 namespace StatuteSeo\Audit;
 
+use StatuteSeo\Jobs\JobDispatcher;
+use StatuteSeo\Jobs\SiteAuditBatchJob;
 use StatuteSeo\Plugin;
 
 use StatuteSeo\Settings;
@@ -173,9 +175,8 @@ class SiteAuditEngine {
         $status['state'] = 'cancelled';
         update_option( self::STATUS_OPTION, $status, false );
 
-        if ( function_exists( 'as_unschedule_all_actions' ) ) {
-            as_unschedule_all_actions( self::BATCH_HOOK );
-        }
+        // Clear every queued batch regardless of (offset, batch_size) args.
+        JobDispatcher::unschedule_all_for_hook( new SiteAuditBatchJob() );
 
         Logger::log( 'site_audit', 'cancelled', array() );
 
@@ -801,15 +802,18 @@ class SiteAuditEngine {
     }
 
     /**
-     * Schedule a batch via Action Scheduler or fallback.
+     * Schedule the next batch via the JobDispatcher.
+     *
+     * @since 1.0.0 Migrated to JobDispatcher; WP-Cron fallback removed.
      *
      * @param int $offset Offset for this batch.
+     *
+     * @return void
      */
     private function schedule_batch( $offset ): void {
-        if ( function_exists( 'as_enqueue_async_action' ) ) {
-            as_enqueue_async_action( self::BATCH_HOOK, array( $offset, self::BATCH_SIZE ) );
-        } else {
-            wp_schedule_single_event( time(), self::BATCH_HOOK, array( $offset, self::BATCH_SIZE ) );
-        }
+        // The chain enqueues exactly one next batch at the end of each step;
+        // args (offset, batch_size) are unique per step, so dedup never
+        // matches — skip it to save one SELECT per ~20 audited posts.
+        JobDispatcher::async_unchecked( new SiteAuditBatchJob( (int) $offset, self::BATCH_SIZE ) );
     }
 }
