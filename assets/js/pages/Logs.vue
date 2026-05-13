@@ -1,139 +1,212 @@
 <template>
-  <div class="logs">
-    <div class="seo-card">
-      <div class="seo-card-header seo-flex-between">
-        <span>Logs</span>
-        <div class="seo-flex seo-gap-3 seo-items-center">
-          <a-switch v-model:checked="autoRefresh" size="small" aria-label="Toggle auto-refresh" />
-          <span class="seo-text-sm seo-text-muted">Auto-refresh</span>
-          <a-dropdown :trigger="['click']">
-            <a-button size="small" :loading="cleaning">
-              <template #icon><DeleteOutlined /></template>
-              Clean up
-              <DownOutlined />
-            </a-button>
-            <template #overlay>
-              <a-menu @click="onCleanupMenuClick">
-                <a-menu-item key="7">Remove entries older than 7 days</a-menu-item>
-                <a-menu-item key="30">Remove entries older than 30 days</a-menu-item>
-                <a-menu-item key="90">Remove entries older than 90 days</a-menu-item>
-                <a-menu-divider />
-                <a-menu-item key="all" danger>Clear all logs…</a-menu-item>
-              </a-menu>
-            </template>
-          </a-dropdown>
-        </div>
-      </div>
-      <div class="seo-card-body">
-        <div class="logs-filters seo-flex seo-gap-3 seo-flex-wrap seo-mb-4">
-          <a-select
-            v-model:value="filterAction"
-            placeholder="All actions"
-            allow-clear
-            style="width: 160px"
-          >
-            <a-select-option v-for="a in actionOptions" :key="a" :value="a">{{ a }}</a-select-option>
-          </a-select>
-          <a-select
-            v-model:value="filterStatus"
-            placeholder="All statuses"
-            allow-clear
-            style="width: 140px"
-          >
-            <a-select-option v-for="s in statusOptions" :key="s" :value="s">{{ s }}</a-select-option>
-          </a-select>
-          <a-range-picker
-            v-model:value="filterDateRange"
-            style="width: 260px"
-            :placeholder="['Start date', 'End date']"
-          />
-        </div>
+  <div class="logs fade-in">
 
-        <!-- Error state -->
-        <div v-if="fetchError && !loading" class="seo-error-state">
-          <div class="seo-error-state-icon"><WarningOutlined /></div>
-          <div class="seo-error-state-title">Failed to load logs</div>
-          <div class="seo-error-state-text">Something went wrong while fetching log data.</div>
-          <a-button type="primary" @click="fetchLogs">Retry</a-button>
-        </div>
+    <!-- Filters bar -->
+    <div class="card" style="margin-bottom: 16px; padding: 14px 22px;">
+      <div class="row" style="gap: 12px; flex-wrap: wrap; align-items: center;">
 
-        <!-- Desktop table -->
-        <div v-if="!fetchError" class="logs-table-view">
-          <a-table
-            :columns="columns"
-            :data-source="filteredLogs"
-            :loading="loading"
-            :pagination="{ pageSize: 20, showSizeChanger: false }"
-            row-key="timestamp"
-            size="middle"
+        <!-- Action filter -->
+        <select v-model="filterAction" class="select" style="max-width: 180px;">
+          <option value="">{{ __( 'All actions', 'seo-maestro' ) }}</option>
+          <option v-for="a in actionOptions" :key="a" :value="a">{{ formatAction(a) }}</option>
+        </select>
+
+        <!-- Status filter -->
+        <select v-model="filterStatus" class="select" style="max-width: 160px;">
+          <option value="">{{ __( 'All statuses', 'seo-maestro' ) }}</option>
+          <option v-for="s in statusOptions" :key="s" :value="s">{{ s }}</option>
+        </select>
+
+        <!-- Date from -->
+        <input
+          v-model="filterDateFrom"
+          type="date"
+          class="input"
+          style="max-width: 160px;"
+          :aria-label="__( 'Start date', 'seo-maestro' )"
+        />
+
+        <!-- Date to -->
+        <input
+          v-model="filterDateTo"
+          type="date"
+          class="input"
+          style="max-width: 160px;"
+          :aria-label="__( 'End date', 'seo-maestro' )"
+        />
+
+        <!-- Auto-refresh -->
+        <label style="display: flex; align-items: center; gap: 8px; font-size: 13px; cursor: pointer; margin-left: auto;">
+          <a-switch v-model:checked="autoRefresh" size="small" :aria-label="__( 'Toggle auto-refresh', 'seo-maestro' )" />
+          <span class="dim">{{ __( 'Auto-refresh', 'seo-maestro' ) }}</span>
+        </label>
+
+        <!-- Cleanup button -->
+        <div ref="cleanupWrapRef" style="position: relative;">
+          <button
+            class="btn btn--ghost btn--sm"
+            :disabled="cleaning"
+            @click="showCleanupMenu = !showCleanupMenu"
           >
-            <template #bodyCell="{ column, record }">
-              <template v-if="column.key === 'action'">
-                <span class="seo-flex-center seo-gap-2">
-                  <component :is="actionIcon(record.action)" :style="{ color: actionColor(record.action) }" />
-                  {{ formatAction(record.action) }}
-                </span>
-              </template>
-              <template v-else-if="column.key === 'status'">
-                <a-tag :color="statusColor(record.status)">{{ record.status }}</a-tag>
-              </template>
-              <template v-else-if="column.key === 'timestamp'">
-                <a-tooltip :title="record.timestamp">
-                  <span class="seo-text-sm">{{ relativeTime(record.timestamp) }}</span>
-                </a-tooltip>
-              </template>
-              <template v-else-if="column.key === 'data'">
-                <span class="seo-text-sm">{{ formatData(record.data) }}</span>
-              </template>
-            </template>
-          </a-table>
-        </div>
-
-        <!-- Mobile card view -->
-        <div v-if="!fetchError" class="logs-card-view">
-          <a-spin :spinning="loading">
-            <template v-if="filteredLogs.length">
-              <div v-for="log in paginatedMobileLogs" :key="log.timestamp" class="log-card seo-card seo-mb-3">
-                <div class="seo-card-body seo-p-4">
-                  <div class="seo-flex-between seo-mb-2">
-                    <span class="seo-flex-center seo-gap-2 seo-font-medium">
-                      <component :is="actionIcon(log.action)" :style="{ color: actionColor(log.action) }" />
-                      {{ formatAction(log.action) }}
-                    </span>
-                    <a-tag :color="statusColor(log.status)" style="margin: 0">{{ log.status }}</a-tag>
-                  </div>
-                  <a-tooltip :title="log.timestamp">
-                    <div class="seo-text-sm seo-text-muted seo-mb-2">{{ relativeTime(log.timestamp) }}</div>
-                  </a-tooltip>
-                  <div class="seo-text-sm">{{ formatData(log.data) }}</div>
-                </div>
-              </div>
-              <a-pagination
-                v-if="filteredLogs.length > mobilePageSize"
-                v-model:current="mobilePage"
-                :total="filteredLogs.length"
-                :page-size="mobilePageSize"
-                size="small"
-                simple
-                class="seo-text-center seo-mt-4"
-              />
-            </template>
-            <div v-else-if="!loading" class="seo-empty-state">
-              <div class="seo-empty-state-icon">
-                <FileTextOutlined />
-              </div>
-              <div class="seo-empty-state-title">No activity logged yet</div>
-              <div class="seo-empty-state-text">Log entries will appear here as SEO Maestro processes your content.</div>
-            </div>
-          </a-spin>
+            <Icon name="trash" :size="12" />
+            {{ cleaning ? __( 'Cleaning…', 'seo-maestro' ) : __( 'Clear old logs', 'seo-maestro' ) }}
+            <Icon name="chevron-down" :size="10" />
+          </button>
+          <div
+            v-if="showCleanupMenu"
+            style="position: absolute; right: 0; top: calc(100% + 4px); background: var(--surface); border: 1px solid var(--line); border-radius: var(--radius-sm); box-shadow: 0 4px 16px rgba(0,0,0,.1); z-index: 100; min-width: 220px;"
+          >
+            <button class="cleanup-menu-item" @click="openCleanup(7)">{{ __( 'Remove entries older than 7 days', 'seo-maestro' ) }}</button>
+            <button class="cleanup-menu-item" @click="openCleanup(30)">{{ __( 'Remove entries older than 30 days', 'seo-maestro' ) }}</button>
+            <button class="cleanup-menu-item" @click="openCleanup(90)">{{ __( 'Remove entries older than 90 days', 'seo-maestro' ) }}</button>
+            <hr style="margin: 4px 0; border: none; border-top: 1px solid var(--line);" />
+            <button class="cleanup-menu-item cleanup-menu-item--danger" @click="openCleanup(null)">{{ __( 'Clear all logs…', 'seo-maestro' ) }}</button>
+          </div>
         </div>
 
       </div>
     </div>
+
+    <!-- Error state -->
+    <div v-if="fetchError && !loading" class="card" style="padding: 32px; text-align: center;">
+      <Icon name="warn" :size="32" style="color: var(--red); margin-bottom: 12px;" />
+      <div class="h2" style="margin-bottom: 8px;">{{ __( 'Failed to load logs', 'seo-maestro' ) }}</div>
+      <div class="dim" style="margin-bottom: 16px;">{{ __( 'Something went wrong while fetching log data.', 'seo-maestro' ) }}</div>
+      <button class="btn btn--primary btn--sm" @click="fetchLogs">{{ __( 'Retry', 'seo-maestro' ) }}</button>
+    </div>
+
+    <!-- Desktop table -->
+    <div v-if="!fetchError" class="logs-table-view">
+      <div class="card" style="padding: 0; overflow: hidden;">
+        <div style="overflow-x: auto;">
+          <table class="table" style="width: 100%;">
+            <thead>
+              <tr>
+                <th style="width: 160px;">{{ __( 'Action', 'seo-maestro' ) }}</th>
+                <th style="width: 110px;">{{ __( 'Status', 'seo-maestro' ) }}</th>
+                <th style="width: 160px;">{{ __( 'Time', 'seo-maestro' ) }}</th>
+                <th>{{ __( 'Data', 'seo-maestro' ) }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-if="loading">
+                <td colspan="4" style="text-align: center; padding: 32px;" class="dim">{{ __( 'Loading…', 'seo-maestro' ) }}</td>
+              </tr>
+              <template v-else>
+                <tr v-for="log in paginatedDesktopLogs" :key="log.timestamp">
+                  <td>
+                    <span style="display: flex; align-items: center; gap: 6px;">
+                      <component :is="actionIcon(log.action)" :style="{ color: actionColor(log.action) }" />
+                      {{ formatAction(log.action) }}
+                    </span>
+                  </td>
+                  <td>
+                    <Pill :tone="statusTone(log.status)">{{ log.status }}</Pill>
+                  </td>
+                  <td>
+                    <span :title="log.timestamp" class="dim" style="font-size: 12.5px;">{{ relativeTime(log.timestamp) }}</span>
+                  </td>
+                  <td>
+                    <span class="dim" style="font-size: 12.5px;">{{ formatData(log.data) }}</span>
+                  </td>
+                </tr>
+                <tr v-if="!filteredLogs.length">
+                  <td colspan="4" style="text-align: center; padding: 32px;" class="dim">{{ __( 'No logs yet.', 'seo-maestro' ) }}</td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Pagination -->
+        <div
+          v-if="filteredLogs.length > desktopPageSize"
+          class="row"
+          style="padding: 12px 22px; gap: 8px; border-top: 1px solid var(--line); justify-content: space-between; align-items: center;"
+        >
+          <span class="dim" style="font-size: 12.5px;">
+            {{
+              /* translators: %d: number of log entries */
+              sprintf( _n( '%d entry', '%d entries', filteredLogs.length, 'seo-maestro' ), filteredLogs.length )
+            }}
+          </span>
+          <div class="row" style="gap: 6px;">
+            <button
+              class="btn btn--ghost btn--sm"
+              :disabled="desktopPage <= 1"
+              @click="desktopPage--"
+            >
+              {{ __( 'Prev', 'seo-maestro' ) }}
+            </button>
+            <span class="dim" style="font-size: 13px; padding: 0 6px;">
+              {{ desktopPage }} / {{ totalDesktopPages }}
+            </span>
+            <button
+              class="btn btn--ghost btn--sm"
+              :disabled="desktopPage >= totalDesktopPages"
+              @click="desktopPage++"
+            >
+              {{ __( 'Next', 'seo-maestro' ) }}
+            </button>
+          </div>
+        </div>
+      </div>
+    </div>
+
+    <!-- Mobile card view -->
+    <div v-if="!fetchError" class="logs-card-view">
+      <div v-if="loading" style="padding: 32px; text-align: center;" class="dim">{{ __( 'Loading…', 'seo-maestro' ) }}</div>
+      <template v-else-if="filteredLogs.length">
+        <div
+          v-for="log in paginatedMobileLogs"
+          :key="log.timestamp"
+          class="card"
+          style="margin-bottom: 12px; padding: 16px 18px;"
+        >
+          <div style="display: flex; justify-content: space-between; align-items: center; margin-bottom: 8px;">
+            <span style="display: flex; align-items: center; gap: 6px; font-weight: 500; font-size: 13px;">
+              <component :is="actionIcon(log.action)" :style="{ color: actionColor(log.action) }" />
+              {{ formatAction(log.action) }}
+            </span>
+            <Pill :tone="statusTone(log.status)">{{ log.status }}</Pill>
+          </div>
+          <div class="dim" style="font-size: 12px; margin-bottom: 6px;" :title="log.timestamp">{{ relativeTime(log.timestamp) }}</div>
+          <div class="dim" style="font-size: 12.5px;">{{ formatData(log.data) }}</div>
+        </div>
+
+        <!-- Mobile pagination -->
+        <div
+          v-if="filteredLogs.length > mobilePageSize"
+          class="row"
+          style="gap: 6px; justify-content: center; margin-top: 16px;"
+        >
+          <button
+            class="btn btn--ghost btn--sm"
+            :disabled="mobilePage <= 1"
+            @click="mobilePage--"
+          >
+            {{ __( 'Prev', 'seo-maestro' ) }}
+          </button>
+          <span class="dim" style="font-size: 13px; padding: 0 6px;">
+            {{ mobilePage }} / {{ totalMobilePages }}
+          </span>
+          <button
+            class="btn btn--ghost btn--sm"
+            :disabled="mobilePage >= totalMobilePages"
+            @click="mobilePage++"
+          >
+            {{ __( 'Next', 'seo-maestro' ) }}
+          </button>
+        </div>
+      </template>
+      <div v-else class="dim" style="padding: 32px; text-align: center;">{{ __( 'No logs yet.', 'seo-maestro' ) }}</div>
+    </div>
+
   </div>
 </template>
 
 <script setup>
+import { __, sprintf, _n } from '@wordpress/i18n'
 import { ref, computed, onMounted, onUnmounted, watch } from 'vue'
 import api from '@/js/api'
 import { Modal, message } from 'ant-design-vue'
@@ -142,33 +215,29 @@ import {
   SendOutlined,
   SaveOutlined,
   SyncOutlined,
-  WarningOutlined,
   ThunderboltOutlined,
   SwapOutlined,
   SettingOutlined,
-  CheckCircleOutlined,
-  DeleteOutlined,
-  DownOutlined,
 } from '@ant-design/icons-vue'
+import Pill from '@/js/components/ui/Pill.vue'
+import Icon from '@/js/components/ui/Icon.vue'
 
+const cleanupWrapRef = ref(null)
 const logs = ref([])
 const loading = ref(false)
 const fetchError = ref(false)
 const autoRefresh = ref(false)
 const cleaning = ref(false)
-const filterAction = ref(undefined)
-const filterStatus = ref(undefined)
-const filterDateRange = ref(null)
+const showCleanupMenu = ref(false)
+const filterAction = ref('')
+const filterStatus = ref('')
+const filterDateFrom = ref('')
+const filterDateTo = ref('')
 const mobilePage = ref(1)
 const mobilePageSize = 10
+const desktopPage = ref(1)
+const desktopPageSize = 20
 let refreshTimer = null
-
-const columns = [
-  { title: 'Action', dataIndex: 'action', key: 'action', width: 160 },
-  { title: 'Status', dataIndex: 'status', key: 'status', width: 100 },
-  { title: 'Time', dataIndex: 'timestamp', key: 'timestamp', width: 180 },
-  { title: 'Data', key: 'data', ellipsis: true },
-]
 
 const actionIconMap = {
   optimize: ThunderboltOutlined,
@@ -186,26 +255,26 @@ function actionIcon(action) {
 }
 
 function actionColor(action) {
-  if (!action) return 'var(--seo-gray-500)'
+  if (!action) return 'var(--ink-3)'
   const key = String(action).toLowerCase()
   const colorMap = {
-    optimize: 'var(--seo-primary)',
-    send_webhook: 'var(--seo-info)',
-    save_post: 'var(--seo-success)',
-    migration: 'var(--seo-warning)',
-    settings: 'var(--seo-gray-600)',
+    optimize:     'var(--accent)',
+    send_webhook: 'var(--blue)',
+    save_post:    'var(--green)',
+    migration:    'var(--gold)',
+    settings:     'var(--ink-2)',
   }
-  return colorMap[key] || 'var(--seo-gray-500)'
+  return colorMap[key] || 'var(--ink-3)'
 }
 
 const ACTION_LABEL_MAP = {
-  site_audit: 'Site Audit',
-  site_audit_batch: 'Batch Audit',
-  rate_limit: 'Rate Limit',
-  bulk_optimize: 'Bulk Optimize',
-  content_optimize: 'Content Optimize',
-  save_post: 'Save Post',
-  send_webhook: 'Send Webhook',
+  site_audit: __( 'Site Audit', 'seo-maestro' ),
+  site_audit_batch: __( 'Batch Audit', 'seo-maestro' ),
+  rate_limit: __( 'Rate Limit', 'seo-maestro' ),
+  bulk_optimize: __( 'Bulk Optimize', 'seo-maestro' ),
+  content_optimize: __( 'Content Optimize', 'seo-maestro' ),
+  save_post: __( 'Save Post', 'seo-maestro' ),
+  send_webhook: __( 'Send Webhook', 'seo-maestro' ),
 }
 
 function formatAction(action) {
@@ -221,27 +290,30 @@ function relativeTime(dateStr) {
   if (Number.isNaN(date.getTime())) return dateStr
   const diffMs = Date.now() - date.getTime()
   const diffMins = Math.floor(diffMs / 60000)
-  if (diffMins < 1) return 'just now'
-  if (diffMins < 60) return diffMins + 'm ago'
+  if (diffMins < 1) return __( 'just now', 'seo-maestro' )
+  /* translators: %d: number of minutes ago */
+  if (diffMins < 60) return sprintf( __( '%dm ago', 'seo-maestro' ), diffMins )
   const diffHours = Math.floor(diffMins / 60)
-  if (diffHours < 24) return diffHours + 'h ago'
+  /* translators: %d: number of hours ago */
+  if (diffHours < 24) return sprintf( __( '%dh ago', 'seo-maestro' ), diffHours )
   const diffDays = Math.floor(diffHours / 24)
-  if (diffDays < 30) return diffDays + 'd ago'
+  /* translators: %d: number of days ago */
+  if (diffDays < 30) return sprintf( __( '%dd ago', 'seo-maestro' ), diffDays )
   return date.toLocaleDateString()
 }
 
-function statusColor(status) {
-  if (!status) return 'orange'
+function statusTone(status) {
+  if (!status) return 'neutral'
   const s = String(status).toLowerCase()
   if (s === 'error') return 'red'
   if (['success', 'sent', 'save_post'].includes(s)) return 'green'
   if (['start', 'queued', 'received'].includes(s)) return 'blue'
-  if (s === 'skipped') return 'orange'
-  return 'orange'
+  if (s === 'skipped') return 'gold'
+  return 'neutral'
 }
 
 function formatData(data) {
-  if (!data || typeof data !== 'object') return '\u2014'
+  if (!data || typeof data !== 'object') return '—'
   const parts = []
   if (data.post_id != null) parts.push(`Post #${data.post_id}`)
   if (data.message) parts.push(data.message)
@@ -259,7 +331,7 @@ function formatData(data) {
   const known = ['post_id', 'message', 'plugin_key', 'count', 'async', 'score', 'webhook_url', 'reason', 'title', 'settings', 'posts', 'terms', 'users']
   const rest = Object.keys(data).filter(k => !known.includes(k))
   if (rest.length) parts.push(JSON.stringify(Object.fromEntries(rest.map(k => [k, data[k]]))))
-  return parts.length ? parts.join(' \u00b7 ') : '\u2014'
+  return parts.length ? parts.join(' · ') : '—'
 }
 
 const actionOptions = computed(() => {
@@ -280,21 +352,37 @@ const filteredLogs = computed(() => {
   if (filterStatus.value) {
     result = result.filter((l) => l.status === filterStatus.value)
   }
-  if (filterDateRange.value && filterDateRange.value[0] && filterDateRange.value[1]) {
-    const start = filterDateRange.value[0].startOf('day')
-    const end = filterDateRange.value[1].endOf('day')
+  if (filterDateFrom.value || filterDateTo.value) {
+    const start = filterDateFrom.value ? new Date(filterDateFrom.value).setHours(0, 0, 0, 0) : null
+    const end = filterDateTo.value ? new Date(filterDateTo.value).setHours(23, 59, 59, 999) : null
     result = result.filter((l) => {
       if (!l.timestamp) return false
       const ts = new Date(l.timestamp).getTime()
-      return ts >= start.valueOf() && ts <= end.valueOf()
+      if (start !== null && ts < start) return false
+      if (end !== null && ts > end) return false
+      return true
     })
   }
   return result
 })
 
+const totalDesktopPages = computed(() => Math.max(1, Math.ceil(filteredLogs.value.length / desktopPageSize)))
+const totalMobilePages = computed(() => Math.max(1, Math.ceil(filteredLogs.value.length / mobilePageSize)))
+
+const paginatedDesktopLogs = computed(() => {
+  const start = (desktopPage.value - 1) * desktopPageSize
+  return filteredLogs.value.slice(start, start + desktopPageSize)
+})
+
 const paginatedMobileLogs = computed(() => {
   const start = (mobilePage.value - 1) * mobilePageSize
   return filteredLogs.value.slice(start, start + mobilePageSize)
+})
+
+// Reset pagination when filters change.
+watch(filteredLogs, () => {
+  desktopPage.value = 1
+  mobilePage.value = 1
 })
 
 async function fetchLogs() {
@@ -320,18 +408,19 @@ watch(autoRefresh, (val) => {
   }
 })
 
-function onCleanupMenuClick({ key }) {
-  const days = key === 'all' ? null : parseInt(key, 10)
-  if (key !== 'all' && !(days > 0)) return
+function openCleanup(days) {
+  showCleanupMenu.value = false
   const isAll = days === null
   Modal.confirm({
     title: isAll
-      ? 'Clear all logs?'
-      : `Remove entries older than ${days} days?`,
+      ? __( 'Clear all logs?', 'seo-maestro' )
+      /* translators: %d: number of days */
+      : sprintf( __( 'Remove entries older than %d days?', 'seo-maestro' ), days ),
     content: isAll
-      ? 'This will permanently remove every log entry. This cannot be undone.'
-      : `Log entries older than ${days} days will be permanently removed. This cannot be undone.`,
-    okText: isAll ? 'Clear all' : 'Remove',
+      ? __( 'This will permanently remove every log entry. This cannot be undone.', 'seo-maestro' )
+      /* translators: %d: number of days */
+      : sprintf( __( 'Log entries older than %d days will be permanently removed. This cannot be undone.', 'seo-maestro' ), days ),
+    okText: isAll ? __( 'Clear all', 'seo-maestro' ) : __( 'Remove', 'seo-maestro' ),
     okType: 'danger',
     onOk: () => runCleanup(days),
   })
@@ -344,25 +433,38 @@ async function runCleanup(olderThanDays) {
     const { data } = await api.delete('/logs', { params })
     const removed = data?.removed ?? 0
     if (removed === 0) {
-      message.info('No log entries matched the cleanup criteria')
+      message.info( __( 'No log entries matched the cleanup criteria', 'seo-maestro' ) )
     } else {
       const label = olderThanDays
-        ? `Removed ${removed} entr${removed === 1 ? 'y' : 'ies'} older than ${olderThanDays} days`
-        : `Removed ${removed} log entr${removed === 1 ? 'y' : 'ies'}`
+        /* translators: 1: number of entries removed, 2: number of days */
+        ? sprintf( _n( 'Removed %1$d entry older than %2$d days', 'Removed %1$d entries older than %2$d days', removed, 'seo-maestro' ), removed, olderThanDays )
+        /* translators: %d: number of log entries removed */
+        : sprintf( _n( 'Removed %d log entry', 'Removed %d log entries', removed, 'seo-maestro' ), removed )
       message.success(label)
     }
     await fetchLogs()
   } catch (e) {
-    message.error(e.response?.data?.message || 'Failed to clean up logs')
+    message.error( e.response?.data?.message || __( 'Failed to clean up logs', 'seo-maestro' ) )
   } finally {
     cleaning.value = false
   }
 }
 
-onMounted(fetchLogs)
+// Close cleanup menu on outside click.
+function onDocumentClick(e) {
+  if (showCleanupMenu.value && cleanupWrapRef.value && !cleanupWrapRef.value.contains(e.target)) {
+    showCleanupMenu.value = false
+  }
+}
+
+onMounted(() => {
+  fetchLogs()
+  document.addEventListener('click', onDocumentClick)
+})
 
 onUnmounted(() => {
   if (refreshTimer) clearInterval(refreshTimer)
+  document.removeEventListener('click', onDocumentClick)
 })
 </script>
 
@@ -375,19 +477,32 @@ onUnmounted(() => {
   display: none;
 }
 
+.cleanup-menu-item {
+  display: block;
+  width: 100%;
+  padding: 8px 14px;
+  background: none;
+  border: none;
+  text-align: left;
+  font-size: 13px;
+  cursor: pointer;
+  color: var(--text);
+}
+
+.cleanup-menu-item:hover {
+  background: var(--surface-raised, var(--line));
+}
+
+.cleanup-menu-item--danger {
+  color: var(--red);
+}
+
 @media (max-width: 782px) {
   .logs-table-view {
     display: none;
   }
   .logs-card-view {
     display: block;
-  }
-  .logs-filters {
-    flex-direction: column;
-  }
-  .logs-filters .ant-select,
-  .logs-filters .ant-picker {
-    width: 100% !important;
   }
 }
 </style>

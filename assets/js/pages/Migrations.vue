@@ -1,138 +1,128 @@
 <template>
-  <div class="migrations">
-    <!-- Detection -->
-    <div class="seo-card seo-mb-6">
-      <div class="seo-card-header seo-flex-between">
-        <span>Detected SEO Plugins</span>
-        <a-button size="small" :loading="detecting" @click="detect">
-          <template #icon><SyncOutlined /></template>
-          Rescan
-        </a-button>
+  <div class="migrations fade-in">
+
+    <!-- Detected SEO Plugins -->
+    <div class="card" style="margin-bottom: 24px;">
+      <div class="card__head">
+        <h2 class="h2">{{ __( 'Detected SEO Plugins', 'seo-maestro' ) }}</h2>
+        <button class="btn btn--ghost btn--sm" :disabled="detecting" @click="detect">
+          <a-spin v-if="detecting" :size="'small'" style="margin-right: 6px;" />
+          {{ __( 'Rescan', 'seo-maestro' ) }}
+        </button>
       </div>
-      <div class="seo-card-body">
-        <a-spin :spinning="detecting">
-          <template v-if="activePlugins.length">
-            <a-list
-              :data-source="activePlugins"
-              item-layout="horizontal"
-              :bordered="false"
-            >
-              <template #renderItem="{ item: plugin }">
-                <a-list-item>
-                  <a-list-item-meta>
-                    <template #avatar>
-                      <img
-                        v-if="pluginLogo(plugin.key)"
-                        :src="pluginLogo(plugin.key)"
-                        :alt="plugin.name + ' logo'"
-                        class="plugin-logo"
-                      />
-                      <div v-else class="plugin-logo plugin-logo--placeholder" :aria-label="plugin.name + ' logo'">
-                        {{ plugin.name.charAt(0).toUpperCase() }}
-                      </div>
-                    </template>
-                    <template #title>
-                      <span class="plugin-name seo-font-medium">{{ plugin.name }}</span>
-                      <a-tag color="green" class="plugin-status-tag">Active</a-tag>
-                    </template>
-                    <template #description>
-                      <span class="seo-text-sm seo-text-muted">
-                        Import SEO metadata (titles, descriptions, keywords, redirects) into SEO Maestro.
-                      </span>
-                    </template>
-                  </a-list-item-meta>
-                  <template #actions>
-                    <a-button
-                      type="primary"
-                      :loading="migrating === plugin.key"
-                      @click="confirmMigration(plugin)"
-                    >
-                      Migrate
-                    </a-button>
-                  </template>
-                  <!-- Progress bar during migration -->
-                  <div v-if="migrating === plugin.key" class="migration-progress seo-mt-2">
-                    <a-progress
-                      :percent="migrationProgress"
-                      :status="migrationProgress < 100 ? 'active' : 'success'"
-                      :stroke-color="'var(--seo-primary)'"
-                      size="small"
-                      aria-label="Migration progress"
-                    />
-                    <span class="seo-text-xs seo-text-muted">Migrating data...</span>
-                  </div>
-                </a-list-item>
-              </template>
-            </a-list>
-          </template>
-          <div v-else-if="detectError && !detecting" class="seo-error-state">
-            <div class="seo-error-state-icon"><WarningOutlined /></div>
-            <div class="seo-error-state-title">Detection failed</div>
-            <div class="seo-error-state-text">Could not scan for installed SEO plugins.</div>
-            <a-button type="primary" @click="detect">Retry</a-button>
-          </div>
-          <div v-else-if="!detecting" class="seo-empty-state">
-            <div class="seo-empty-state-icon">
-              <SwapOutlined />
-            </div>
-            <div class="seo-empty-state-title">No SEO plugins detected</div>
-            <div class="seo-empty-state-text">
-              No other SEO plugins were found on this site. If you recently installed one, click Rescan above.
+
+      <a-spin :spinning="detecting">
+        <template v-if="activePlugins.length">
+          <div class="audit-list">
+            <div v-for="plugin in activePlugins" :key="plugin.key" class="issue">
+              <div class="issue__sev" style="background: transparent; border: none; padding: 0;">
+                <img
+                  v-if="pluginLogo(plugin.key)"
+                  :src="pluginLogo(plugin.key)"
+                  :alt="plugin.name + ' logo'"
+                  class="plugin-logo"
+                />
+                <div v-else class="plugin-logo plugin-logo--placeholder">
+                  {{ plugin.name.charAt(0).toUpperCase() }}
+                </div>
+              </div>
+
+              <div style="flex: 1; min-width: 0;">
+                <div class="issue__title" style="display: flex; align-items: center; gap: 8px;">
+                  {{ plugin.name }}
+                  <Pill tone="green">{{ __( 'Active', 'seo-maestro' ) }}</Pill>
+                </div>
+                <div class="issue__desc">
+                  {{ __( 'Import SEO metadata (titles, descriptions, keywords, redirects) into SEO Maestro.', 'seo-maestro' ) }}
+                </div>
+                <div v-if="migrating === plugin.key" class="migration-progress">
+                  <Bar :value="migrationProgress" style="margin-bottom: 4px;" />
+                  <span class="dim" style="font-size: 12px;">
+                    {{
+                      /* translators: %d: migration percentage complete */
+                      sprintf( __( 'Migrating data… %d%%', 'seo-maestro' ), Math.round(migrationProgress) )
+                    }}
+                  </span>
+                </div>
+              </div>
+
+              <button
+                v-if="migrating !== plugin.key"
+                class="btn btn--accent btn--sm"
+                @click="confirmMigration(plugin)"
+              >
+                {{ __( 'Migrate', 'seo-maestro' ) }}
+              </button>
             </div>
           </div>
-        </a-spin>
-      </div>
+        </template>
+
+        <div v-else-if="detectError && !detecting" style="padding: 32px 22px; text-align: center;">
+          <div class="dim" style="margin-bottom: 12px;">{{ __( 'Detection failed — could not scan for installed SEO plugins.', 'seo-maestro' ) }}</div>
+          <button class="btn btn--primary btn--sm" @click="detect">{{ __( 'Retry', 'seo-maestro' ) }}</button>
+        </div>
+
+        <div v-else-if="!detecting" style="padding: 32px 22px; text-align: center;">
+          <p class="dim">{{ __( 'No other SEO plugins were found on this site. If you recently installed one, click Rescan above.', 'seo-maestro' ) }}</p>
+        </div>
+      </a-spin>
     </div>
 
     <!-- Migration History -->
-    <div class="seo-card">
-      <div class="seo-card-header">Migration History</div>
-      <div class="seo-card-body">
-        <template v-if="history.length">
-          <a-timeline>
-            <a-timeline-item
-              v-for="entry in history"
-              :key="entry.date"
-              :color="'green'"
-            >
-              <div class="seo-font-medium">{{ entry.plugin_key }}</div>
-              <div class="seo-text-sm seo-text-muted">{{ entry.date }}</div>
-              <div class="seo-text-sm">{{ entry.count }} posts migrated</div>
-            </a-timeline-item>
-          </a-timeline>
-        </template>
-        <div v-else class="seo-empty-state">
-          <div class="seo-empty-state-icon">
-            <HistoryOutlined />
+    <div class="card">
+      <div class="card__head">
+        <h2 class="h2">{{ __( 'Migration History', 'seo-maestro' ) }}</h2>
+      </div>
+
+      <template v-if="history.length">
+        <div class="audit-list">
+          <div v-for="entry in history" :key="entry.date" class="issue">
+            <div class="issue__sev issue__sev--ok">
+              <Icon name="check" :size="16" />
+            </div>
+            <div style="flex: 1;">
+              <div class="issue__title">{{ entry.plugin_key }}</div>
+              <div class="issue__desc">
+                {{
+                  /* translators: %d: number of posts migrated */
+                  sprintf( _n( '%d post migrated', '%d posts migrated', entry.count, 'seo-maestro' ), entry.count )
+                }}
+              </div>
+            </div>
+            <span class="dim" style="font-size: 12.5px; white-space: nowrap;">{{ entry.date }}</span>
           </div>
-          <div class="seo-empty-state-title">No migration history</div>
-          <div class="seo-empty-state-text">Completed migrations will appear here.</div>
         </div>
+      </template>
+
+      <div v-else style="padding: 32px 22px; text-align: center;">
+        <p class="dim">{{ __( 'Completed migrations will appear here.', 'seo-maestro' ) }}</p>
       </div>
     </div>
 
     <!-- Confirmation Modal -->
     <a-modal
       v-model:open="confirmVisible"
-      title="Confirm Migration"
-      ok-text="Start Migration"
+      :title="__( 'Confirm Migration', 'seo-maestro' )"
+      :ok-text="__( 'Start Migration', 'seo-maestro' )"
       ok-type="primary"
       :confirm-loading="migrating != null"
       @ok="executeMigration"
       @cancel="confirmVisible = false"
     >
       <p>
-        Are you sure you want to migrate data from
+        {{ __( 'Are you sure you want to migrate data from', 'seo-maestro' ) }}
         <strong>{{ confirmPlugin?.name }}</strong>?
       </p>
-      <p class="seo-text-sm seo-text-muted">
-        This will import SEO metadata into SEO Maestro. Existing SEO Maestro data for affected posts will be overwritten.
+      <p class="dim" style="font-size: 13px;">
+        {{ __( 'This will import SEO metadata into SEO Maestro. Existing SEO Maestro data for affected posts will be overwritten.', 'seo-maestro' ) }}
       </p>
     </a-modal>
+
   </div>
 </template>
 
 <script setup>
+import { __, sprintf, _n } from '@wordpress/i18n'
 import { ref, computed, onMounted } from 'vue'
 import api from '@/js/api'
 import { message } from 'ant-design-vue'
@@ -142,6 +132,9 @@ import {
   HistoryOutlined,
   WarningOutlined,
 } from '@ant-design/icons-vue'
+import Pill from '@/js/components/ui/Pill.vue'
+import Icon from '@/js/components/ui/Icon.vue'
+import Bar from '@/js/components/ui/Bar.vue'
 
 const plugins = ref([])
 const history = ref([])
@@ -177,7 +170,7 @@ async function detect() {
     plugins.value = data.plugins || []
   } catch (e) {
     detectError.value = true
-    message.error('Failed to detect plugins')
+    message.error( __( 'Failed to detect plugins', 'seo-maestro' ) )
   } finally {
     detecting.value = false
   }
@@ -205,10 +198,10 @@ async function executeMigration() {
   try {
     await api.post('/migrations/start', { plugin_key: pluginKey })
     migrationProgress.value = 100
-    message.success('Migration completed')
+    message.success( __( 'Migration completed', 'seo-maestro' ) )
     loadStatus()
   } catch (e) {
-    message.error(e.response?.data?.message || 'Migration failed')
+    message.error( e.response?.data?.message || __( 'Migration failed', 'seo-maestro' ) )
   } finally {
     clearInterval(progressInterval)
     setTimeout(() => {
@@ -242,34 +235,23 @@ onMounted(() => {
   width: 40px;
   height: 40px;
   object-fit: contain;
-  border-radius: var(--seo-radius-md);
+  border-radius: var(--radius-sm);
 }
 
 .plugin-logo--placeholder {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  background: var(--seo-primary, #2271b1);
+  width: 40px;
+  height: 40px;
+  background: var(--accent);
   color: #fff;
-  font-weight: var(--seo-font-weight-semibold);
+  font-weight: 600;
   font-size: 18px;
-}
-
-.plugin-name {
-  margin: 0;
-  font-size: inherit;
-}
-
-.plugin-status-tag {
-  margin-left: var(--seo-space-2);
-  font-size: 18px;
-  flex-shrink: 0;
+  border-radius: var(--radius-sm);
 }
 
 .migration-progress {
-  padding: var(--seo-space-2) var(--seo-space-5) var(--seo-space-4);
-  display: flex;
-  flex-direction: column;
-  gap: var(--seo-space-1);
+  margin-top: 8px;
 }
 </style>

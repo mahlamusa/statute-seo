@@ -1,81 +1,114 @@
 <template>
-  <div class="robots-editor">
-    <div class="seo-card">
-      <div class="seo-card-header">
-        <span class="seo-card-title">Robots.txt Editor</span>
-        <p class="seo-card-subtitle">
-          Manage your robots.txt file to control what search engines can see on your website.
-        </p>
+  <div class="robots-editor fade-in">
+
+    <!-- Status card -->
+    <div class="card" style="margin-bottom: 24px; padding: 16px 22px;">
+      <div class="row" style="gap: 12px; align-items: center; flex-wrap: wrap;">
+        <div style="flex: 1; min-width: 0;">
+          <div class="eyebrow" style="margin-bottom: 4px;">robots.txt location</div>
+          <a
+            :href="status.robots_url"
+            target="_blank"
+            rel="noopener noreferrer"
+            class="mono dim"
+            style="font-size: 13px; word-break: break-all;"
+          >{{ status.robots_url || '—' }}</a>
+        </div>
+        <Pill v-if="!status.is_public" tone="red">{{ __( 'Site is private', 'seo-maestro' ) }}</Pill>
+        <Pill v-else-if="status.physical_file_exists" tone="gold">{{ __( 'Physical file present', 'seo-maestro' ) }}</Pill>
+        <Pill v-else tone="green">{{ __( 'Virtual', 'seo-maestro' ) }}</Pill>
       </div>
+    </div>
 
-      <div class="seo-card-body">
-        <a-spin :spinning="loading">
-          <a-alert
-            v-if="status.physical_file_exists"
-            class="seo-mb-4"
-            type="warning"
-            show-icon
-            :message="'A physical robots.txt file exists at the site root.'"
-            :description="'To edit robots.txt from here, delete the physical file first. Until then, the editor is read-only and any saved content has no effect.'"
-          />
+    <!-- Warning banner: physical file exists -->
+    <div
+      v-if="status.physical_file_exists"
+      class="card"
+      style="border-color: var(--gold); background: rgba(185, 113, 8, 0.05); padding: 14px 22px; margin-bottom: 24px;"
+    >
+      <div class="row" style="gap: 10px; align-items: flex-start;">
+        <Icon name="warn" :size="16" style="color: var(--gold); flex-shrink: 0; margin-top: 2px;" />
+        <div>
+          <strong>{{ __( 'A physical robots.txt file exists at the site root.', 'seo-maestro' ) }}</strong>
+          <p class="dim" style="margin: 4px 0 0;">
+            {{ __( 'To edit robots.txt from here, delete the physical file first. Until then, the editor is read-only and any saved content has no effect.', 'seo-maestro' ) }}
+          </p>
+        </div>
+      </div>
+    </div>
 
-          <a-alert
-            v-else-if="!status.is_public"
-            class="seo-mb-4"
-            type="warning"
-            show-icon
-            :message="'Search engine visibility is set to Hidden.'"
-          >
-            <template #description>
-              Any changes you make here will not be served until you set the site to Public under
-              <a :href="status.reading_settings_url" target="_blank" rel="noopener noreferrer">Settings → Reading</a>.
-            </template>
-          </a-alert>
+    <!-- Warning banner: site is private -->
+    <div
+      v-else-if="!status.is_public"
+      class="card"
+      style="border-color: var(--gold); background: rgba(185, 113, 8, 0.05); padding: 14px 22px; margin-bottom: 24px;"
+    >
+      <div class="row" style="gap: 10px; align-items: flex-start;">
+        <Icon name="warn" :size="16" style="color: var(--gold); flex-shrink: 0; margin-top: 2px;" />
+        <div>
+          <strong>{{ __( 'Search engine visibility is set to Hidden.', 'seo-maestro' ) }}</strong>
+          <p class="dim" style="margin: 4px 0 0;">
+            <!-- translators: %s is a link to the WordPress Reading Settings page -->
+            <span v-html="sprintf( __( 'Changes you make here will not be served until you set the site to Public under %s.', 'seo-maestro' ), `<a href='${status.reading_settings_url}' target='_blank' rel='noopener noreferrer'>${ __( 'Settings → Reading', 'seo-maestro' ) }</a>` )" />
+          </p>
+        </div>
+      </div>
+    </div>
 
-          <a-textarea
-            v-model:value="draft"
-            class="robots-editor__textarea"
-            :rows="14"
+    <!-- Editor card -->
+    <div class="card">
+      <div style="padding: 22px;">
+
+        <Field :label="__( 'robots.txt content', 'seo-maestro' )" :hint="__( 'One directive per line.', 'seo-maestro' )">
+          <textarea
+            v-model="draft"
+            class="robots-editor__code"
+            rows="20"
             :disabled="disabled"
             :placeholder="status.default_content"
             spellcheck="false"
           />
+        </Field>
 
-          <p class="robots-editor__footnote">
-            Open
-            <a :href="status.robots_url" target="_blank" rel="noopener noreferrer">robots.txt</a>
-            on your website. To verify the contents, use
-            <a href="https://technicalseo.com/tools/robots-txt/" target="_blank" rel="noopener noreferrer">this checker</a>.
-          </p>
-
-          <div class="robots-editor__actions">
-            <a-button
+        <!-- Actions row -->
+        <div class="row" style="gap: 10px; margin-top: 20px;">
+          <button
+            class="btn btn--primary"
+            :disabled="disabled || !hasChanges || saving"
+            @click="save"
+          >
+            {{ saving ? __( 'Saving…', 'seo-maestro' ) : __( 'Save changes', 'seo-maestro' ) }}
+          </button>
+          <a-popconfirm :title="__( 'Reset to the default robots.txt content?', 'seo-maestro' )" @confirm="resetToDefault">
+            <button
+              class="btn btn--ghost"
               :disabled="disabled || !canReset"
-              @click="resetToDefault"
             >
-              Reset to default
-            </a-button>
-            <a-button
-              type="primary"
-              :loading="saving"
-              :disabled="disabled || !hasChanges"
-              @click="save"
-            >
-              <template #icon><SaveOutlined /></template>
-              {{ saving ? 'Saving…' : 'Save' }}
-            </a-button>
-          </div>
-        </a-spin>
+              {{ __( 'Reset to default', 'seo-maestro' ) }}
+            </button>
+          </a-popconfirm>
+        </div>
+
+        <!-- Footnote -->
+        <p class="dim" style="margin-top: 16px; font-size: 12.5px;">
+          <!-- translators: 1: link to robots.txt file, 2: link to external robots.txt checker tool -->
+          <span v-html="sprintf( __( 'Open %1$s on your website to verify its contents. You can also use the %2$s to validate your directives. The virtual robots.txt is generated by WordPress when no physical file is present.', 'seo-maestro' ), `<a href='${status.robots_url}' target='_blank' rel='noopener noreferrer'>robots.txt</a>`, `<a href='https://technicalseo.com/tools/robots-txt/' target='_blank' rel='noopener noreferrer'>${ __( 'robots.txt checker', 'seo-maestro' ) }</a>` )" />
+        </p>
+
       </div>
     </div>
+
   </div>
 </template>
 
 <script setup>
 import { ref, computed, onMounted } from 'vue'
+import { __, sprintf } from '@wordpress/i18n'
 import { message } from 'ant-design-vue'
-import { SaveOutlined } from '@ant-design/icons-vue'
 import api from '@/js/api'
+import Pill from '@/js/components/ui/Pill.vue'
+import Icon from '@/js/components/ui/Icon.vue'
+import Field from '@/js/components/ui/Field.vue'
 
 const status = ref({
   content: '',
@@ -112,7 +145,7 @@ async function fetchStatus() {
     applyStatus(data || {})
   } catch (e) {
     console.error('Failed to load robots.txt status', e)
-    message.error('Failed to load robots.txt status')
+    message.error( __( 'Failed to load robots.txt status', 'seo-maestro' ) )
   } finally {
     loading.value = false
   }
@@ -124,9 +157,9 @@ async function save() {
   try {
     const { data } = await api.post('/robots-txt', { content: draft.value })
     applyStatus(data || {})
-    message.success('Robots.txt saved')
+    message.success( __( 'Robots.txt saved', 'seo-maestro' ) )
   } catch (e) {
-    const msg = e.response?.data?.message || 'Failed to save robots.txt'
+    const msg = e.response?.data?.message || __( 'Failed to save robots.txt', 'seo-maestro' )
     message.error(msg)
   } finally {
     saving.value = false
@@ -139,44 +172,3 @@ function resetToDefault() {
 
 onMounted(fetchStatus)
 </script>
-
-<style scoped>
-.robots-editor__textarea {
-  font-family: ui-monospace, SFMono-Regular, Menlo, Consolas, 'Liberation Mono', monospace;
-  font-size: 13px;
-  line-height: 1.55;
-  background: var(--seo-gray-900, #111827);
-  color: var(--seo-gray-100, #f3f4f6);
-  border-color: var(--seo-gray-700, #374151);
-}
-
-.robots-editor__textarea:hover,
-.robots-editor__textarea:focus {
-  border-color: var(--seo-primary, #2271b1);
-  background: var(--seo-gray-900, #111827);
-  color: var(--seo-gray-100, #f3f4f6);
-}
-
-.robots-editor__textarea:disabled {
-  opacity: 0.7;
-  cursor: not-allowed;
-}
-
-.robots-editor__footnote {
-  margin: var(--seo-space-3) 0 0;
-  color: var(--seo-gray-500);
-  font-size: var(--seo-font-size-sm);
-}
-
-.robots-editor__actions {
-  display: flex;
-  gap: var(--seo-space-3);
-  margin-top: var(--seo-space-4);
-}
-
-.seo-card-subtitle {
-  margin: var(--seo-space-1) 0 0;
-  color: var(--seo-gray-500);
-  font-size: var(--seo-font-size-sm);
-}
-</style>

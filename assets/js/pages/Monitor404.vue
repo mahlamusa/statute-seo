@@ -1,231 +1,319 @@
 <template>
-  <div class="monitor-404-page">
-    <a-tabs v-model:activeKey="activeTab" class="seo-mb-4">
-      <a-tab-pane key="logs" tab="404 Logs" />
-      <a-tab-pane key="settings" tab="Settings" />
-    </a-tabs>
+  <div class="monitor-404 fade-in">
 
-    <div class="monitor-404-layout">
-      <main class="seo-settings-content">
-
-        <!-- ============ 404 LOGS TAB ============ -->
-        <template v-if="activeTab === 'logs'">
-
-          <!-- Stats Cards -->
-          <div class="seo-stats-grid seo-mb-6">
-            <div class="seo-stat-card">
-              <div class="seo-stat-value">{{ stats.total }}</div>
-              <div class="seo-stat-label">Total 404s</div>
-            </div>
-            <div class="seo-stat-card seo-stat-warning">
-              <div class="seo-stat-value">{{ stats.active }}</div>
-              <div class="seo-stat-label">Active</div>
-            </div>
-            <div class="seo-stat-card seo-stat-success">
-              <div class="seo-stat-value">{{ stats.redirected }}</div>
-              <div class="seo-stat-label">Redirected</div>
-            </div>
-          </div>
-
-          <!-- Top URIs -->
-          <div v-if="stats.top_uris && stats.top_uris.length" class="seo-card seo-mb-6">
-            <div class="seo-card-body">
-              <h3 class="seo-card-title">Top 404 URIs</h3>
-              <div v-for="(item, idx) in stats.top_uris" :key="idx" class="seo-flex-between seo-mb-2">
-                <span class="seo-truncate seo-flex-1 seo-text-mono">{{ item.uri }}</span>
-                <a-tag color="red">{{ item.hits }} hits</a-tag>
-              </div>
-            </div>
-          </div>
-
-          <!-- Filters -->
-          <div class="seo-card seo-mb-4">
-            <div class="seo-card-body">
-              <div class="seo-filters-row">
-                <a-input-search
-                  v-model:value="searchQuery"
-                  placeholder="Search by URI..."
-                  style="max-width: 280px"
-                  allow-clear
-                  @search="fetchLogs"
-                />
-                <a-select
-                  v-model:value="statusFilter"
-                  placeholder="Status"
-                  style="width: 160px"
-                  allow-clear
-                  @change="fetchLogs"
-                >
-                  <a-select-option value="active">Active</a-select-option>
-                  <a-select-option value="redirected">Redirected</a-select-option>
-                  <a-select-option value="ignored">Ignored</a-select-option>
-                </a-select>
-                <a-select v-model:value="sortBy" style="width: 150px" @change="fetchLogs">
-                  <a-select-option value="hits">Sort by Hits</a-select-option>
-                  <a-select-option value="created_at">Sort by Date</a-select-option>
-                  <a-select-option value="uri">Sort by URI</a-select-option>
-                </a-select>
-              </div>
-            </div>
-          </div>
-
-          <!-- Bulk Actions Bar -->
-          <div v-if="selectedRowKeys.length" class="seo-bulk-bar seo-mb-4">
-            <span class="seo-bulk-count">{{ selectedRowKeys.length }} selected</span>
-            <a-button size="small" @click="onBulkRedirect">Redirect</a-button>
-            <a-button size="small" @click="onBulkIgnore">Ignore</a-button>
-            <a-popconfirm title="Delete selected logs?" @confirm="onBulkDelete">
-              <a-button size="small" danger>Delete</a-button>
-            </a-popconfirm>
-          </div>
-
-          <!-- Logs Table -->
-          <div class="seo-card">
-            <div class="seo-card-body seo-p-0">
-              <a-table
-                :columns="columns"
-                :data-source="logs"
-                :loading="loading"
-                :row-selection="{ selectedRowKeys, onChange: onSelectChange }"
-                :pagination="pagination"
-                row-key="id"
-                size="middle"
-                @change="handleTableChange"
-              >
-                <template #bodyCell="{ column, record }">
-                  <template v-if="column.key === 'uri'">
-                    <a-tooltip :title="record.uri" placement="topLeft">
-                      <span class="seo-text-mono seo-truncate">{{ record.uri }}</span>
-                    </a-tooltip>
-                  </template>
-                  <template v-if="column.key === 'hits'">
-                    <a-tag color="red">{{ record.hits }}</a-tag>
-                  </template>
-                  <template v-if="column.key === 'status'">
-                    <a-tag :color="statusColor(record.status)">{{ record.status }}</a-tag>
-                  </template>
-                  <template v-if="column.key === 'redirect_to'">
-                    <a-tooltip v-if="record.redirect_to" :title="record.redirect_to" placement="topLeft">
-                      <span class="seo-text-mono seo-truncate">{{ record.redirect_to }}</span>
-                    </a-tooltip>
-                    <span v-else class="seo-text-muted">--</span>
-                  </template>
-                  <template v-if="column.key === 'actions'">
-                    <a-space>
-                      <a-button type="link" size="small" @click="openRedirectModal(record)">Redirect</a-button>
-                      <a-button type="link" size="small" @click="ignoreLog(record)">Ignore</a-button>
-                      <a-popconfirm title="Delete this log?" @confirm="deleteLog(record)">
-                        <a-button type="link" size="small" danger>Delete</a-button>
-                      </a-popconfirm>
-                    </a-space>
-                  </template>
-                </template>
-              </a-table>
-            </div>
-          </div>
-
-          <!-- Clear All -->
-          <div class="seo-mt-4 seo-text-right">
-            <a-popconfirm title="Clear ALL 404 logs? This cannot be undone." @confirm="clearAll">
-              <a-button danger size="small">Clear All Logs</a-button>
-            </a-popconfirm>
-          </div>
-        </template>
-
-        <!-- ============ SETTINGS TAB ============ -->
-        <template v-if="activeTab === 'settings'">
-          <div class="seo-card">
-            <div class="seo-card-body">
-              <h2 class="tab-heading">404 Monitor Settings</h2>
-
-              <div class="seo-form-group">
-                <label class="field-label">Log Mode</label>
-                <a-select v-model:value="settings.mode" style="width: 300px">
-                  <a-select-option value="simple">Simple (URI only)</a-select-option>
-                  <a-select-option value="advanced">Advanced (full details)</a-select-option>
-                </a-select>
-                <p class="seo-text-muted seo-mt-2">Simple mode logs URI and hit count. Advanced mode also captures referer and user agent.</p>
-              </div>
-
-              <div class="seo-form-group seo-mt-6">
-                <label class="field-label">Ignore Query Parameters</label>
-                <a-switch v-model:checked="settings.ignore_query_params" />
-                <p class="seo-text-muted seo-mt-2">When enabled, /page?foo=bar and /page?baz=qux are treated as the same URI.</p>
-              </div>
-
-              <div class="seo-form-group seo-mt-6">
-                <label class="field-label">Exclude Patterns</label>
-                <a-textarea v-model:value="settings.exclude_patterns" :rows="5" placeholder="/wp-admin/&#10;/wp-includes/&#10;/favicon.ico" />
-                <p class="seo-text-muted seo-mt-2">One pattern per line. URIs containing these strings will not be logged.</p>
-              </div>
-
-              <div class="seo-form-group seo-mt-6">
-                <label class="field-label">Maximum Log Entries</label>
-                <a-input-number v-model:value="settings.log_limit" :min="10" :max="100000" :step="100" />
-                <p class="seo-text-muted seo-mt-2">Oldest entries are auto-deleted when this limit is exceeded.</p>
-              </div>
-
-              <a-button type="primary" class="seo-mt-6" :loading="savingSettings" @click="saveSettings">
-                Save Settings
-              </a-button>
-            </div>
-          </div>
-        </template>
-
-      </main>
+    <!-- Tab switcher -->
+    <div class="tabs" style="margin-bottom: 24px;">
+      <button
+        class="tab"
+        :class="{ 'is-active': activeTab === 'logs' }"
+        @click="activeTab = 'logs'"
+      >
+        {{ __( '404 Logs', 'seo-maestro' ) }}
+      </button>
+      <button
+        class="tab"
+        :class="{ 'is-active': activeTab === 'settings' }"
+        @click="activeTab = 'settings'"
+      >
+        {{ __( 'Settings', 'seo-maestro' ) }}
+      </button>
     </div>
+
+    <!-- ============ LOGS TAB ============ -->
+    <template v-if="activeTab === 'logs'">
+
+      <!-- Stats grid -->
+      <div class="grid-3" style="margin-bottom: 24px;">
+        <div class="card" style="padding: 22px;">
+          <div class="eyebrow" style="margin-bottom: 8px;">{{ __( 'Total 404s', 'seo-maestro' ) }}</div>
+          <div class="h1 mono">{{ stats.total }}</div>
+        </div>
+        <div class="card" style="padding: 22px;">
+          <div class="eyebrow" style="margin-bottom: 8px;">{{ __( 'Active', 'seo-maestro' ) }}</div>
+          <div class="h1 mono" :style="{ color: 'var(--gold)' }">{{ stats.active }}</div>
+        </div>
+        <div class="card" style="padding: 22px;">
+          <div class="eyebrow" style="margin-bottom: 8px;">{{ __( 'Redirected', 'seo-maestro' ) }}</div>
+          <div class="h1 mono" :style="{ color: 'var(--green)' }">{{ stats.redirected }}</div>
+        </div>
+      </div>
+
+      <!-- Top URIs -->
+      <div v-if="stats.top_uris && stats.top_uris.length" class="card" style="margin-bottom: 24px;">
+        <div class="card__head">
+          <h2 class="h2">{{ __( 'Top 404 URIs', 'seo-maestro' ) }}</h2>
+          <span class="dim">{{ __( 'Most-hit broken paths', 'seo-maestro' ) }}</span>
+        </div>
+        <div class="audit-list">
+          <div v-for="(item, idx) in stats.top_uris" :key="idx" class="issue">
+            <div class="issue__sev issue__sev--warn">
+              <Icon name="warn" :size="16" />
+            </div>
+            <div>
+              <div class="issue__title mono">{{ item.uri }}</div>
+              <div class="issue__desc">{{ __( 'Detected by the 404 monitor.', 'seo-maestro' ) }}</div>
+            </div>
+            <Pill :tone="item.hits >= 10 ? 'red' : 'neutral'">
+              {{
+                /* translators: %d: number of hits for this URI */
+                sprintf( _n( '%d hit', '%d hits', item.hits, 'seo-maestro' ), item.hits )
+              }}
+            </Pill>
+          </div>
+        </div>
+      </div>
+
+      <!-- Filters row -->
+      <div class="card" style="margin-bottom: 16px; padding: 16px 22px;">
+        <div class="row" style="gap: 12px; flex-wrap: wrap;">
+          <div style="display: flex; align-items: center; gap: 8px; flex: 1; min-width: 220px; border: 1px solid var(--line); border-radius: var(--radius-sm); padding: 6px 10px;">
+            <Icon name="search" :size="14" />
+            <input
+              v-model="searchQuery"
+              type="text"
+              :placeholder="__( 'Search by URI…', 'seo-maestro' )"
+              style="flex: 1; border: 0; outline: none; background: transparent; font-size: 13px;"
+              @keyup.enter="fetchLogs"
+            />
+          </div>
+          <select v-model="statusFilter" class="select" style="max-width: 180px;" @change="fetchLogs">
+            <option value="">{{ __( 'All statuses', 'seo-maestro' ) }}</option>
+            <option value="active">{{ __( 'Active', 'seo-maestro' ) }}</option>
+            <option value="redirected">{{ __( 'Redirected', 'seo-maestro' ) }}</option>
+            <option value="ignored">{{ __( 'Ignored', 'seo-maestro' ) }}</option>
+          </select>
+          <select v-model="sortBy" class="select" style="max-width: 180px;" @change="fetchLogs">
+            <option value="hits">{{ __( 'Sort by Hits', 'seo-maestro' ) }}</option>
+            <option value="created_at">{{ __( 'Sort by Date', 'seo-maestro' ) }}</option>
+            <option value="uri">{{ __( 'Sort by URI', 'seo-maestro' ) }}</option>
+          </select>
+          <button class="btn btn--ghost btn--sm" @click="fetchLogs">
+            <Icon name="refresh" :size="12" /> {{ __( 'Refresh', 'seo-maestro' ) }}
+          </button>
+        </div>
+      </div>
+
+      <!-- Bulk actions bar -->
+      <div v-if="selectedRowKeys.length" class="card" style="margin-bottom: 16px; padding: 12px 22px;">
+        <div class="row" style="gap: 10px;">
+          <span class="dim">
+            {{
+              /* translators: %d: number of selected rows */
+              sprintf( _n( '%d selected', '%d selected', selectedRowKeys.length, 'seo-maestro' ), selectedRowKeys.length )
+            }}
+          </span>
+          <button class="btn btn--accent btn--sm" @click="onBulkRedirect">{{ __( 'Set redirect', 'seo-maestro' ) }}</button>
+          <button class="btn btn--sm" @click="onBulkIgnore">{{ __( 'Ignore', 'seo-maestro' ) }}</button>
+          <a-popconfirm :title="__( 'Delete selected logs?', 'seo-maestro' )" @confirm="onBulkDelete">
+            <button class="btn btn--ghost btn--sm">{{ __( 'Delete', 'seo-maestro' ) }}</button>
+          </a-popconfirm>
+        </div>
+      </div>
+
+      <!-- Logs table -->
+      <div class="card" style="padding: 0; overflow: hidden;">
+        <div style="overflow-x: auto;">
+          <table class="table" style="width: 100%;">
+            <thead>
+              <tr>
+                <th style="width: 32px;">
+                  <input type="checkbox" :checked="allSelected" @change="toggleAll" />
+                </th>
+                <th>{{ __( 'URI', 'seo-maestro' ) }}</th>
+                <th style="width: 80px;">{{ __( 'Hits', 'seo-maestro' ) }}</th>
+                <th style="width: 120px;">{{ __( 'Status', 'seo-maestro' ) }}</th>
+                <th style="width: 220px;">{{ __( 'Redirect', 'seo-maestro' ) }}</th>
+                <th style="width: 160px;">{{ __( 'Created', 'seo-maestro' ) }}</th>
+                <th style="width: 130px; text-align: right;">{{ __( 'Actions', 'seo-maestro' ) }}</th>
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-if="loading">
+                <td colspan="7" style="text-align: center; padding: 32px;" class="dim">{{ __( 'Loading…', 'seo-maestro' ) }}</td>
+              </tr>
+              <template v-else>
+                <tr v-for="log in logs" :key="log.id">
+                  <td>
+                    <input type="checkbox" :value="log.id" v-model="selectedRowKeys" />
+                  </td>
+                  <td>
+                    <span class="mono" style="font-size: 12.5px;">{{ log.uri }}</span>
+                  </td>
+                  <td>
+                    <Pill :tone="log.hits >= 10 ? 'red' : 'neutral'">{{ log.hits }}</Pill>
+                  </td>
+                  <td>
+                    <Pill :tone="statusTone(log.status)">{{ log.status }}</Pill>
+                  </td>
+                  <td>
+                    <span v-if="log.redirect_to" class="mono dim" style="font-size: 12px;">{{ log.redirect_to }}</span>
+                    <span v-else class="dim">—</span>
+                  </td>
+                  <td>
+                    <span class="dim" style="font-size: 12.5px;">{{ formatDate(log.created_at) }}</span>
+                  </td>
+                  <td style="text-align: right;">
+                    <button class="btn btn--ghost btn--sm" :title="__( 'Set redirect', 'seo-maestro' )" @click="openRedirectModal(log)">
+                      <Icon name="link" :size="12" />
+                    </button>
+                    <button class="btn btn--ghost btn--sm" :title="__( 'Ignore', 'seo-maestro' )" @click="ignoreLog(log)">
+                      <Icon name="eye" :size="12" />
+                    </button>
+                    <a-popconfirm :title="__( 'Delete this log?', 'seo-maestro' )" @confirm="deleteLog(log)">
+                      <button class="btn btn--ghost btn--sm" :title="__( 'Delete', 'seo-maestro' )">
+                        <Icon name="trash" :size="12" />
+                      </button>
+                    </a-popconfirm>
+                  </td>
+                </tr>
+                <tr v-if="!logs.length">
+                  <td colspan="7" style="text-align: center; padding: 32px;" class="dim">{{ __( 'No 404 errors logged yet.', 'seo-maestro' ) }}</td>
+                </tr>
+              </template>
+            </tbody>
+          </table>
+        </div>
+
+        <!-- Pagination -->
+        <div v-if="pagination.total > pagination.pageSize" class="row" style="padding: 12px 22px; gap: 8px; border-top: 1px solid var(--line); justify-content: space-between; align-items: center;">
+          <span class="dim" style="font-size: 12.5px;">
+            {{
+              /* translators: %d: total number of log entries */
+              sprintf( _n( '%d log entry', '%d log entries', pagination.total, 'seo-maestro' ), pagination.total )
+            }}
+          </span>
+          <div class="row" style="gap: 6px;">
+            <button
+              class="btn btn--ghost btn--sm"
+              :disabled="pagination.current <= 1"
+              @click="goToPage(pagination.current - 1)"
+            >
+              {{ __( 'Prev', 'seo-maestro' ) }}
+            </button>
+            <span class="dim" style="font-size: 13px; padding: 0 6px;">
+              {{ pagination.current }} / {{ totalPages }}
+            </span>
+            <button
+              class="btn btn--ghost btn--sm"
+              :disabled="pagination.current >= totalPages"
+              @click="goToPage(pagination.current + 1)"
+            >
+              {{ __( 'Next', 'seo-maestro' ) }}
+            </button>
+          </div>
+        </div>
+      </div>
+
+      <!-- Clear All -->
+      <div style="margin-top: 16px; text-align: right;">
+        <a-popconfirm :title="__( 'Clear ALL 404 logs? This cannot be undone.', 'seo-maestro' )" @confirm="clearAll">
+          <button class="btn btn--ghost btn--sm">{{ __( 'Clear All Logs', 'seo-maestro' ) }}</button>
+        </a-popconfirm>
+      </div>
+
+    </template>
+
+    <!-- ============ SETTINGS TAB ============ -->
+    <template v-else-if="activeTab === 'settings'">
+      <div class="card">
+        <h2 class="h2" style="margin-bottom: 20px;">{{ __( '404 Monitor Settings', 'seo-maestro' ) }}</h2>
+
+        <Field :label="__( 'Log Mode', 'seo-maestro' )" :hint="__( 'Simple mode logs URI and hit count. Advanced mode also captures referer and user agent.', 'seo-maestro' )">
+          <select v-model="settings.mode" class="select" style="max-width: 300px;">
+            <option value="simple">{{ __( 'Simple (URI only)', 'seo-maestro' ) }}</option>
+            <option value="advanced">{{ __( 'Advanced (full details)', 'seo-maestro' ) }}</option>
+          </select>
+        </Field>
+
+        <Field :label="__( 'Ignore Query Parameters', 'seo-maestro' )" :hint="__( 'When enabled, /page?foo=bar and /page?baz=qux are treated as the same URI.', 'seo-maestro' )" style="margin-top: 20px;">
+          <a-switch v-model:checked="settings.ignore_query_params" />
+        </Field>
+
+        <Field :label="__( 'Exclude Patterns', 'seo-maestro' )" :hint="__( 'One pattern per line. URIs containing these strings will not be logged.', 'seo-maestro' )" style="margin-top: 20px;">
+          <textarea
+            v-model="settings.exclude_patterns"
+            class="input"
+            rows="5"
+            placeholder="/wp-admin/&#10;/wp-includes/&#10;/favicon.ico"
+          />
+        </Field>
+
+        <Field :label="__( 'Maximum Log Entries', 'seo-maestro' )" :hint="__( 'Oldest entries are auto-deleted when this limit is exceeded.', 'seo-maestro' )" style="margin-top: 20px;">
+          <input
+            v-model.number="settings.log_limit"
+            type="number"
+            class="input"
+            min="10"
+            max="100000"
+            step="100"
+            style="max-width: 160px;"
+          />
+        </Field>
+
+        <div class="row" style="gap: 10px; margin-top: 24px;">
+          <button class="btn btn--primary" :disabled="savingSettings" @click="saveSettings">
+            {{ savingSettings ? __( 'Saving…', 'seo-maestro' ) : __( 'Save Settings', 'seo-maestro' ) }}
+          </button>
+        </div>
+      </div>
+    </template>
 
     <!-- Redirect Modal -->
     <a-modal
       v-model:open="redirectModalVisible"
-      title="Set Redirect"
-      @ok="createRedirect"
+      :title="__( 'Set Redirect', 'seo-maestro' )"
       :confirm-loading="redirectSaving"
+      @ok="createRedirect"
     >
-      <div class="seo-form-group">
-        <label class="field-label">From URI</label>
-        <a-input :value="redirectTarget?.uri" read-only />
-      </div>
-      <div class="seo-form-group seo-mt-4">
-        <label class="field-label">Redirect To</label>
-        <a-input v-model:value="redirectTo" placeholder="https://example.com/target-page" />
-      </div>
-      <div class="seo-form-group seo-mt-4">
-        <label class="field-label">Redirect Type</label>
-        <a-select v-model:value="redirectType" style="width: 100%">
-          <a-select-option :value="301">301 Permanent</a-select-option>
-          <a-select-option :value="302">302 Temporary</a-select-option>
-        </a-select>
-      </div>
+      <Field :label="__( 'From URI', 'seo-maestro' )" style="margin-bottom: 16px;">
+        <input :value="redirectTarget?.uri" class="input" disabled />
+      </Field>
+      <Field :label="__( 'Redirect To', 'seo-maestro' )" :hint="__( 'Absolute or root-relative URL.', 'seo-maestro' )" style="margin-bottom: 16px;">
+        <input v-model="redirectTo" class="input" placeholder="https://example.com/target-page" />
+      </Field>
+      <Field :label="__( 'Redirect Type', 'seo-maestro' )">
+        <select v-model="redirectType" class="select">
+          <option :value="301">{{ __( '301 Permanent', 'seo-maestro' ) }}</option>
+          <option :value="302">{{ __( '302 Temporary', 'seo-maestro' ) }}</option>
+        </select>
+      </Field>
     </a-modal>
 
     <!-- Bulk Redirect Modal -->
     <a-modal
       v-model:open="bulkRedirectModalVisible"
-      title="Bulk Redirect"
-      @ok="executeBulkRedirect"
+      :title="__( 'Bulk Redirect', 'seo-maestro' )"
       :confirm-loading="bulkRedirectSaving"
+      @ok="executeBulkRedirect"
     >
-      <p>{{ selectedRowKeys.length }} log entries will be redirected.</p>
-      <div class="seo-form-group seo-mt-4">
-        <label class="field-label">Redirect To</label>
-        <a-input v-model:value="bulkRedirectTo" placeholder="https://example.com/target-page" />
-      </div>
-      <div class="seo-form-group seo-mt-4">
-        <label class="field-label">Redirect Type</label>
-        <a-select v-model:value="bulkRedirectType" style="width: 100%">
-          <a-select-option :value="301">301 Permanent</a-select-option>
-          <a-select-option :value="302">302 Temporary</a-select-option>
-        </a-select>
-      </div>
+      <p class="dim" style="margin-bottom: 16px;">
+        {{
+          /* translators: %d: number of log entries to be redirected */
+          sprintf( _n( '%d log entry will be redirected.', '%d log entries will be redirected.', selectedRowKeys.length, 'seo-maestro' ), selectedRowKeys.length )
+        }}
+      </p>
+      <Field :label="__( 'Redirect To', 'seo-maestro' )" style="margin-bottom: 16px;">
+        <input v-model="bulkRedirectTo" class="input" placeholder="https://example.com/target-page" />
+      </Field>
+      <Field :label="__( 'Redirect Type', 'seo-maestro' )">
+        <select v-model="bulkRedirectType" class="select">
+          <option :value="301">{{ __( '301 Permanent', 'seo-maestro' ) }}</option>
+          <option :value="302">{{ __( '302 Temporary', 'seo-maestro' ) }}</option>
+        </select>
+      </Field>
     </a-modal>
+
   </div>
 </template>
 
 <script setup>
-import { ref, reactive, onMounted } from 'vue'
+import { __, sprintf, _n } from '@wordpress/i18n'
+import { ref, reactive, computed, onMounted } from 'vue'
 import { message } from 'ant-design-vue'
 import api from '../api'
+import Pill from '@/js/components/ui/Pill.vue'
+import Icon from '@/js/components/ui/Icon.vue'
+import Field from '@/js/components/ui/Field.vue'
 
 const config = window.seoMaestroConfig || {}
 
@@ -243,7 +331,7 @@ const stats = reactive({
 const logs = ref([])
 const loading = ref(false)
 const searchQuery = ref('')
-const statusFilter = ref(undefined)
+const statusFilter = ref('')
 const sortBy = ref('hits')
 const selectedRowKeys = ref([])
 
@@ -251,23 +339,36 @@ const pagination = reactive({
   current: 1,
   pageSize: 20,
   total: 0,
-  showSizeChanger: true,
-  pageSizeOptions: ['10', '20', '50', '100'],
-  showTotal: (total) => `${total} log entries`,
 })
 
-const columns = [
-  { title: 'URI', dataIndex: 'uri', key: 'uri', ellipsis: true },
-  { title: 'Hits', dataIndex: 'hits', key: 'hits', width: 80, align: 'center' },
-  { title: 'Status', dataIndex: 'status', key: 'status', width: 110, align: 'center' },
-  { title: 'Redirect To', dataIndex: 'redirect_to', key: 'redirect_to', ellipsis: true },
-  { title: 'Created', dataIndex: 'created_at', key: 'created_at', width: 160 },
-  { title: '', key: 'actions', width: 220, fixed: 'right' },
-]
+const totalPages = computed(() => Math.max(1, Math.ceil(pagination.total / pagination.pageSize)))
 
-function statusColor(status) {
-  const colors = { active: 'red', redirected: 'green', ignored: 'default' }
-  return colors[status] || 'default'
+const allSelected = computed(
+  () => logs.value.length > 0 && selectedRowKeys.value.length === logs.value.length,
+)
+
+function toggleAll(e) {
+  selectedRowKeys.value = e.target.checked ? logs.value.map((l) => l.id) : []
+}
+
+function formatDate(s) {
+  if (!s) return ''
+  try {
+    return new Date(s).toLocaleString()
+  } catch {
+    return s
+  }
+}
+
+function statusTone(status) {
+  if (status === 'redirected') return 'green'
+  if (status === 'ignored') return 'neutral'
+  return 'gold'
+}
+
+function goToPage(page) {
+  pagination.current = page
+  fetchLogs()
 }
 
 // Fetch data
@@ -298,42 +399,32 @@ async function fetchLogs() {
     pagination.current = data.page
   } catch (e) {
     console.error('Failed to fetch 404 logs:', e)
-    message.error('Failed to load 404 logs.')
+    message.error( __( 'Failed to load 404 logs.', 'seo-maestro' ) )
   } finally {
     loading.value = false
   }
-}
-
-function handleTableChange(pag) {
-  pagination.current = pag.current
-  pagination.pageSize = pag.pageSize
-  fetchLogs()
-}
-
-function onSelectChange(keys) {
-  selectedRowKeys.value = keys
 }
 
 // Single actions
 async function ignoreLog(record) {
   try {
     await api.post('404-monitor/ignore', { id: record.id })
-    message.success('Log entry ignored.')
+    message.success( __( 'Log entry ignored.', 'seo-maestro' ) )
     fetchLogs()
     fetchStats()
   } catch (e) {
-    message.error('Failed to ignore log entry.')
+    message.error( __( 'Failed to ignore log entry.', 'seo-maestro' ) )
   }
 }
 
 async function deleteLog(record) {
   try {
     await api.delete(`404-monitor/logs/${record.id}`)
-    message.success('Log entry deleted.')
+    message.success( __( 'Log entry deleted.', 'seo-maestro' ) )
     fetchLogs()
     fetchStats()
   } catch (e) {
-    message.error('Failed to delete log entry.')
+    message.error( __( 'Failed to delete log entry.', 'seo-maestro' ) )
   }
 }
 
@@ -353,7 +444,7 @@ function openRedirectModal(record) {
 
 async function createRedirect() {
   if (!redirectTo.value) {
-    message.warning('Please enter a redirect URL.')
+    message.warning( __( 'Please enter a redirect URL.', 'seo-maestro' ) )
     return
   }
   redirectSaving.value = true
@@ -363,12 +454,12 @@ async function createRedirect() {
       redirect_to: redirectTo.value,
       redirect_type: redirectType.value,
     })
-    message.success('Redirect created successfully.')
+    message.success( __( 'Redirect created successfully.', 'seo-maestro' ) )
     redirectModalVisible.value = false
     fetchLogs()
     fetchStats()
   } catch (e) {
-    message.error('Failed to create redirect.')
+    message.error( __( 'Failed to create redirect.', 'seo-maestro' ) )
   } finally {
     redirectSaving.value = false
   }
@@ -388,7 +479,7 @@ function onBulkRedirect() {
 
 async function executeBulkRedirect() {
   if (!bulkRedirectTo.value) {
-    message.warning('Please enter a redirect URL.')
+    message.warning( __( 'Please enter a redirect URL.', 'seo-maestro' ) )
     return
   }
   bulkRedirectSaving.value = true
@@ -399,13 +490,13 @@ async function executeBulkRedirect() {
       redirect_to: bulkRedirectTo.value,
       redirect_type: bulkRedirectType.value,
     })
-    message.success('Redirects created.')
+    message.success( __( 'Redirects created.', 'seo-maestro' ) )
     bulkRedirectModalVisible.value = false
     selectedRowKeys.value = []
     fetchLogs()
     fetchStats()
   } catch (e) {
-    message.error('Bulk redirect failed.')
+    message.error( __( 'Bulk redirect failed.', 'seo-maestro' ) )
   } finally {
     bulkRedirectSaving.value = false
   }
@@ -417,12 +508,12 @@ async function onBulkIgnore() {
       action: 'ignore',
       ids: selectedRowKeys.value,
     })
-    message.success('Log entries ignored.')
+    message.success( __( 'Log entries ignored.', 'seo-maestro' ) )
     selectedRowKeys.value = []
     fetchLogs()
     fetchStats()
   } catch (e) {
-    message.error('Bulk ignore failed.')
+    message.error( __( 'Bulk ignore failed.', 'seo-maestro' ) )
   }
 }
 
@@ -432,24 +523,24 @@ async function onBulkDelete() {
       action: 'delete',
       ids: selectedRowKeys.value,
     })
-    message.success('Log entries deleted.')
+    message.success( __( 'Log entries deleted.', 'seo-maestro' ) )
     selectedRowKeys.value = []
     fetchLogs()
     fetchStats()
   } catch (e) {
-    message.error('Bulk delete failed.')
+    message.error( __( 'Bulk delete failed.', 'seo-maestro' ) )
   }
 }
 
 async function clearAll() {
   try {
     await api.delete('404-monitor/clear-all')
-    message.success('All 404 logs cleared.')
+    message.success( __( 'All 404 logs cleared.', 'seo-maestro' ) )
     pagination.current = 1
     fetchLogs()
     fetchStats()
   } catch (e) {
-    message.error('Failed to clear logs.')
+    message.error( __( 'Failed to clear logs.', 'seo-maestro' ) )
   }
 }
 
@@ -482,9 +573,9 @@ async function saveSettings() {
         log_limit: settings.log_limit,
       },
     })
-    message.success('Settings saved.')
+    message.success( __( 'Settings saved.', 'seo-maestro' ) )
   } catch (e) {
-    message.error('Failed to save settings.')
+    message.error( __( 'Failed to save settings.', 'seo-maestro' ) )
   } finally {
     savingSettings.value = false
   }

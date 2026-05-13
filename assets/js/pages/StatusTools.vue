@@ -1,107 +1,11 @@
-<template>
-  <div class="status-tools">
-    <!-- Audit Progress Banner (above tabs when audit is running) -->
-    <div v-if="auditRunning" class="audit-progress-banner seo-card seo-mb-6">
-      <div class="seo-card-header seo-flex-between">
-        <span class="seo-font-semibold">Audit in Progress</span>
-        <a-button size="small" danger :loading="cancelling" @click="cancelAudit">Cancel</a-button>
-      </div>
-      <div class="seo-card-body">
-        <a-progress
-          :percent="auditProgress.percent"
-          status="active"
-          :stroke-color="{ from: 'var(--seo-primary)', to: 'var(--seo-success)' }"
-          :stroke-width="10"
-        />
-        <div class="progress-info seo-flex-between seo-mt-2">
-          <span class="seo-text-sm seo-text-muted">
-            {{ auditProgress.completed }} / {{ auditProgress.total }} posts processed
-          </span>
-          <span v-if="auditProgress.current" class="seo-text-sm seo-text-muted">
-            Auditing: <strong>{{ auditProgress.current }}</strong>
-          </span>
-        </div>
-      </div>
-    </div>
-
-    <!-- Two-column layout -->
-    <div class="seo-settings-layout">
-      <!-- Desktop Sidebar -->
-      <aside class="seo-settings-sidebar sidebar-desktop">
-        <a-menu
-          v-model:selectedKeys="selectedKeys"
-          mode="inline"
-          class="seo-menu-no-border"
-          @click="onMenuClick"
-        >
-          <a-menu-item key="site-auditor">
-            <template #icon><AuditOutlined /></template>
-            <span>Site Auditor</span>
-          </a-menu-item>
-          <a-menu-item v-if="modules.instantIndexing" key="instant-indexing">
-            <template #icon><ThunderboltOutlined /></template>
-            <span>Instant Indexing</span>
-          </a-menu-item>
-          <a-menu-item v-if="modules.monitor404" key="404-monitor">
-            <template #icon><WarningOutlined /></template>
-            <span>404 Monitor</span>
-          </a-menu-item>
-          <a-menu-item key="robots-txt">
-            <template #icon><RobotOutlined /></template>
-            <span>Robots.txt Editor</span>
-          </a-menu-item>
-          <a-menu-item key="migrations">
-            <template #icon><SwapOutlined /></template>
-            <span>Migrations</span>
-          </a-menu-item>
-          <a-menu-item key="logs">
-            <template #icon><FileTextOutlined /></template>
-            <span>Logs</span>
-          </a-menu-item>
-          <a-menu-item key="scheduled">
-            <template #icon><ClockCircleOutlined /></template>
-            <span>Scheduled Actions</span>
-          </a-menu-item>
-        </a-menu>
-      </aside>
-
-      <!-- Mobile Tabs -->
-      <div class="tabs-mobile">
-        <a-tabs :active-key="activeTab" type="card" size="small" @change="setTab">
-          <a-tab-pane key="site-auditor" tab="Site Auditor" />
-          <a-tab-pane v-if="modules.instantIndexing" key="instant-indexing" tab="Instant Indexing" />
-          <a-tab-pane v-if="modules.monitor404" key="404-monitor" tab="404 Monitor" />
-          <a-tab-pane key="robots-txt" tab="Robots.txt" />
-          <a-tab-pane key="migrations" tab="Migrations" />
-          <a-tab-pane key="logs" tab="Logs" />
-          <a-tab-pane key="scheduled" tab="Scheduled Actions" />
-        </a-tabs>
-      </div>
-
-      <!-- Content Area -->
-      <main class="seo-settings-content">
-        <SiteAuditor
-          v-if="activeTab === 'site-auditor'"
-          @audit-started="onAuditStarted"
-          @audit-progress="onAuditProgress"
-          @audit-finished="onAuditFinished"
-        />
-        <InstantIndexing v-else-if="activeTab === 'instant-indexing'" />
-        <Monitor404 v-else-if="activeTab === '404-monitor'" />
-        <RobotsTxtEditor v-else-if="activeTab === 'robots-txt'" />
-        <Migrations v-else-if="activeTab === 'migrations'" />
-        <Logs v-else-if="activeTab === 'logs'" />
-        <ScheduledActions v-else-if="activeTab === 'scheduled'" />
-      </main>
-    </div>
-  </div>
-</template>
-
 <script setup>
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
-import { AuditOutlined, SwapOutlined, FileTextOutlined, ClockCircleOutlined, ThunderboltOutlined, WarningOutlined, RobotOutlined } from '@ant-design/icons-vue'
+import { __, sprintf } from '@wordpress/i18n'
+import AppTopbar from '@/js/components/AppTopbar.vue'
+import Icon from '@/js/components/ui/Icon.vue'
+import Bar from '@/js/components/ui/Bar.vue'
+import cx from '@/js/components/ui/cx.js'
 import api from '@/js/api'
-import { message } from 'ant-design-vue'
 import SiteAuditor from './SiteAuditor.vue'
 import InstantIndexing from './InstantIndexing.vue'
 import Monitor404 from './Monitor404.vue'
@@ -113,67 +17,64 @@ import ScheduledActions from './ScheduledActions.vue'
 const config = window.seoMaestroConfig || {}
 const modules = config.modules || { instantIndexing: false, monitor404: false }
 
-const VALID_TABS = ['site-auditor', 'instant-indexing', '404-monitor', 'robots-txt', 'migrations', 'logs', 'scheduled']
+const VALID_TABS = [
+  'site-auditor',
+  'instant-indexing',
+  '404-monitor',
+  'robots-txt',
+  'migrations',
+  'logs',
+  'scheduled-actions',
+]
 
 function readTabFromUrl() {
-  if (typeof window === 'undefined') return null
-  const params = new URLSearchParams(window.location.search)
-  const tab = params.get('tab')
-  return tab && VALID_TABS.includes(tab) ? tab : null
+  if ( typeof window === 'undefined' ) return null
+  const params = new URLSearchParams( window.location.search )
+  const tab = params.get( 'tab' )
+  return tab && VALID_TABS.includes( tab ) ? tab : null
 }
 
-const activeTab = ref(readTabFromUrl() || 'site-auditor')
+const activeTab = ref( readTabFromUrl() || 'site-auditor' )
 
-const selectedKeys = computed({
-  get: () => [activeTab.value],
-  set: (val) => setTab(val[0] || 'site-auditor'),
-})
-
-function setTab(tab) {
+function setTab( tab ) {
   activeTab.value = tab
-  if (typeof window === 'undefined' || !window.history?.replaceState) return
-  const url = new URL(window.location.href)
-  if (tab === 'site-auditor') {
-    url.searchParams.delete('tab')
+  if ( typeof window === 'undefined' || ! window.history?.replaceState ) return
+  const url = new URL( window.location.href )
+  if ( 'site-auditor' === tab ) {
+    url.searchParams.delete( 'tab' )
   } else {
-    url.searchParams.set('tab', tab)
+    url.searchParams.set( 'tab', tab )
   }
-  window.history.replaceState(null, '', url)
-}
-
-function onMenuClick({ key }) {
-  setTab(key)
+  window.history.replaceState( null, '', url )
 }
 
 function applyTabFromUrl() {
   const tab = readTabFromUrl()
-  if (tab && tab !== activeTab.value) activeTab.value = tab
+  if ( tab && tab !== activeTab.value ) activeTab.value = tab
 }
 
-onMounted(() => {
-  // WP admin bar covers the top 32px (46px on mobile) — keep toasts below it.
-  message.config({ top: '60px' })
-  window.addEventListener('popstate', applyTabFromUrl)
-})
+onMounted( () => {
+  window.addEventListener( 'popstate', applyTabFromUrl )
+} )
 
-onBeforeUnmount(() => {
-  window.removeEventListener('popstate', applyTabFromUrl)
-})
+onBeforeUnmount( () => {
+  window.removeEventListener( 'popstate', applyTabFromUrl )
+} )
 
-// Audit progress state (managed here, above the tabs)
-const auditRunning = ref(false)
-const cancelling = ref(false)
-const auditProgress = ref({ percent: 0, completed: 0, total: 0, current: '' })
+// Audit progress state.
+const auditRunning = ref( false )
+const cancelling = ref( false )
+const auditProgress = ref( { percent: 0, completed: 0, total: 0, current: '' } )
 
 function onAuditStarted() {
   auditRunning.value = true
   auditProgress.value = { percent: 0, completed: 0, total: 0, current: '' }
 }
 
-function onAuditProgress(data) {
+function onAuditProgress( data ) {
   auditRunning.value = true
   auditProgress.value = {
-    percent: data.total > 0 ? Math.round((data.completed / data.total) * 100) : 0,
+    percent: data.total > 0 ? Math.round( ( data.completed / data.total ) * 100 ) : 0,
     completed: data.completed,
     total: data.total,
     current: data.current || '',
@@ -188,47 +89,130 @@ function onAuditFinished() {
 async function cancelAudit() {
   cancelling.value = true
   try {
-    await api.post('/site-audit/cancel')
-    message.success('Audit cancelled')
+    await api.post( '/site-audit/cancel' )
     auditRunning.value = false
-  } catch (e) {
-    message.error('Failed to cancel audit')
   } finally {
     cancelling.value = false
   }
 }
+
+// Tab definitions — conditional items resolved at render time.
+const NAV_ITEMS = [
+  { id: 'site-auditor',     label: __( 'Site Auditor', 'seo-maestro' ),      icon: 'audit'   },
+  { id: 'instant-indexing', label: __( 'Instant Indexing', 'seo-maestro' ),  icon: 'bolt',   moduleKey: 'instantIndexing' },
+  { id: '404-monitor',      label: __( '404 Monitor', 'seo-maestro' ),        icon: 'warn',   moduleKey: 'monitor404' },
+  { id: 'robots-txt',       label: __( 'Robots.txt Editor', 'seo-maestro' ),  icon: 'code'    },
+  { id: 'migrations',       label: __( 'Migrations', 'seo-maestro' ),         icon: 'refresh' },
+  { id: 'logs',             label: __( 'Logs', 'seo-maestro' ),               icon: 'log'     },
+  { id: 'scheduled-actions', label: __( 'Scheduled Actions', 'seo-maestro' ), icon: 'clock'  },
+]
+
+const visibleNavItems = computed( () =>
+  NAV_ITEMS.filter( ( item ) => ! item.moduleKey || modules[ item.moduleKey ] )
+)
+
+// Dynamic component map.
+const TAB_COMPONENT_MAP = {
+  'site-auditor':     SiteAuditor,
+  'instant-indexing': InstantIndexing,
+  '404-monitor':      Monitor404,
+  'robots-txt':       RobotsTxtEditor,
+  'migrations':       Migrations,
+  'logs':             Logs,
+  'scheduled-actions': ScheduledActions,
+}
+
+const activeComponent = computed( () => TAB_COMPONENT_MAP[ activeTab.value ] || SiteAuditor )
 </script>
 
-<style scoped>
-.status-tools {
-  padding: 0;
-}
+<template>
+  <AppTopbar :breadcrumb-current="__( 'Status &amp; Tools', 'seo-maestro' )" />
 
-.audit-progress-banner {
-  animation: seo-fade-in 0.3s ease;
-}
+  <div class="page fade-in">
 
-.progress-info {
-  flex-wrap: wrap;
-  gap: var(--seo-space-2);
-}
+      <!-- Page header -->
+      <div style="margin-bottom: 28px;">
+        <div class="kicker">
+          <Icon name="tools" :size="14" /> {{ __( 'Status &amp; Tools', 'seo-maestro' ) }}
+        </div>
+        <h1 class="h-display">
+          {{ __( 'System', 'seo-maestro' ) }} <em>{{ __( 'health.', 'seo-maestro' ) }}</em>
+        </h1>
+        <p class="dim" style="margin-top: 12px; font-size: 13.5px; max-width: 640px;">
+          {{ __( 'Run audits, monitor indexing, fix 404s, manage robots.txt, migrate from other plugins, and inspect logs.', 'seo-maestro' ) }}
+        </p>
+      </div>
 
-/* Desktop: show sidebar, hide mobile tabs */
-.sidebar-desktop {
-  display: block;
-}
-.tabs-mobile {
-  display: none !important;
-}
+      <!-- Audit progress banner — only when audit is running -->
+      <div v-if="auditRunning" class="card" style="margin-bottom: 24px;">
+        <div class="row" style="justify-content: space-between; margin-bottom: 12px;">
+          <span style="font-weight: 600; font-size: 14px;">
+            {{
+              sprintf(
+                /* translators: 1: completed pages, 2: total pages */
+                __( 'Audit running — %1$d / %2$d', 'seo-maestro' ),
+                auditProgress.completed,
+                auditProgress.total,
+              )
+            }}
+          </span>
+          <button
+            type="button"
+            class="btn btn--ghost btn--sm"
+            :disabled="cancelling"
+            @click="cancelAudit"
+          >
+            {{ cancelling ? __( 'Cancelling…', 'seo-maestro' ) : __( 'Cancel', 'seo-maestro' ) }}
+          </button>
+        </div>
+        <Bar :value="auditProgress.percent" />
+        <div v-if="auditProgress.current" class="dim" style="font-size: 12.5px; margin-top: 8px;">
+          {{
+            sprintf(
+              /* translators: %s: page title currently being audited */
+              __( 'Auditing: %s', 'seo-maestro' ),
+              auditProgress.current,
+            )
+          }}
+        </div>
+      </div>
 
-/* Mobile: hide sidebar, show tabs */
-@media (max-width: 782px) {
-  .sidebar-desktop {
-    display: none;
-  }
-  .tabs-mobile {
-    display: block;
-    margin-bottom: var(--seo-space-4);
-  }
-}
-</style>
+      <!-- Two-column layout -->
+      <div :class="cx( 'col-2', 'col-2--wide' )">
+
+        <!-- Subnav sidebar -->
+        <div class="card" style="padding: 10px; position: sticky; top: 90px; align-self: start;">
+          <div class="subnav">
+            <div class="subnav__group">{{ __( 'Tools', 'seo-maestro' ) }}</div>
+            <button
+              v-for="item in visibleNavItems"
+              :key="item.id"
+              type="button"
+              :class="cx( 'subnav__item', activeTab === item.id && 'is-active' )"
+              @click="setTab( item.id )"
+            >
+              <span class="row" style="gap: 10px;">
+                <Icon :name="item.icon" :size="14" />
+                {{ item.label }}
+              </span>
+            </button>
+          </div>
+        </div>
+
+        <!-- Content panel -->
+        <div>
+          <SiteAuditor
+            v-if="activeTab === 'site-auditor'"
+            @audit-started="onAuditStarted"
+            @audit-progress="onAuditProgress"
+            @audit-finished="onAuditFinished"
+          />
+          <component
+            v-else
+            :is="activeComponent"
+          />
+        </div>
+
+      </div>
+  </div>
+</template>
