@@ -13,6 +13,7 @@ use StatuteSeo\REST\PostSettingsController;
 use StatuteSeo\REST\TermSettingsController;
 use StatuteSeo\REST\UserSettingsController;
 use StatuteSeo\REST\DashboardController;
+use StatuteSeo\REST\ImportExportController;
 use StatuteSeo\REST\LogsController;
 use StatuteSeo\REST\MigrationController;
 use StatuteSeo\REST\RobotsTxtController;
@@ -343,6 +344,7 @@ class Plugin {
             new ModulesController(),
             new RealtimeController(),
             new RobotsTxtController(),
+            new ImportExportController(),
         );
         foreach ( $controllers as $controller ) {
             if ( method_exists( $controller, 'register_routes' ) ) {

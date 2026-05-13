@@ -61,7 +61,7 @@ class Settings {
             'instant_indexing' => self::get_instant_indexing_schema(),
             'modules'          => array(
                 'label'       => __( 'Modules', 'statute-seo' ),
-                'description' => __( 'Enabled Rank Math–style modules (array of slugs).', 'statute-seo' ),
+                'description' => __( 'Enabled modules', 'statute-seo' ),
                 'fields'      => array(
                     'enabled' => array(
                         'label'   => __( 'Enabled modules', 'statute-seo' ),
@@ -1202,9 +1202,62 @@ class Settings {
     }
 
     /**
+     * Get stored values shaped for export, optionally filtered by group IDs.
+     *
+     * Returns settings keyed by group, omitting any field declared as `'type' => 'password'`
+     * in the schema. When $groups is empty, all schema groups are included.
+     *
+     * @since 1.0.0
+     *
+     * @param array<int, string> $groups Optional list of group IDs to include. Empty means all.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public static function get_for_export( array $groups = array() ) {
+        $all    = self::get_all();
+        $schema = self::get_schema();
+        $out    = array();
+
+        foreach ( $all as $group_id => $group_values ) {
+            if ( ! isset( $schema[ $group_id ] ) ) {
+                continue;
+            }
+            if ( ! empty( $groups ) && ! in_array( $group_id, $groups, true ) ) {
+                continue;
+            }
+            if ( ! is_array( $group_values ) ) {
+                continue;
+            }
+
+            $group_schema = isset( $schema[ $group_id ]['fields'] ) && is_array( $schema[ $group_id ]['fields'] )
+                ? $schema[ $group_id ]['fields']
+                : array();
+            $out_group    = array();
+
+            foreach ( $group_values as $field_key => $value ) {
+                // Schema may declare this field as a password — never export those.
+                // Keys not in the schema (dynamic pt_*/tax_* etc.) are preserved.
+                if ( isset( $group_schema[ $field_key ]['type'] ) && 'password' === $group_schema[ $field_key ]['type'] ) {
+                    continue;
+                }
+                $out_group[ $field_key ] = $value;
+            }
+
+            if ( ! empty( $out_group ) ) {
+                $out[ $group_id ] = $out_group;
+            }
+        }
+
+        return $out;
+    }
+
+    /**
      * Update settings from nested payload (group => [ key => value ]). Preserves masked secrets and extra keys per group.
      *
+     * @since 1.0.0
+     *
      * @param array<string, array<string, mixed>> $nested Nested settings by group key.
+     *
      * @return void
      */
     public static function update_from_nested( array $nested ) {

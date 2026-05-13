@@ -13,6 +13,7 @@ import RobotsTxtEditor from './RobotsTxtEditor.vue'
 import Migrations from './Migrations.vue'
 import Logs from './Logs.vue'
 import ScheduledActions from './ScheduledActions.vue'
+import ImportExport from './ImportExport.vue'
 
 const config = window.statuteSeoConfig || {}
 const modules = config.modules || { instantIndexing: false, monitor404: false }
@@ -24,6 +25,7 @@ const VALID_TABS = [
   'robots-txt',
   'migrations',
   'logs',
+  'import-export',
   'scheduled-actions',
 ]
 
@@ -104,6 +106,7 @@ const NAV_ITEMS = [
   { id: 'robots-txt',       label: __( 'Robots.txt Editor', 'statute-seo' ),  icon: 'code'    },
   { id: 'migrations',       label: __( 'Migrations', 'statute-seo' ),         icon: 'refresh' },
   { id: 'logs',             label: __( 'Logs', 'statute-seo' ),               icon: 'log'     },
+  { id: 'import-export',    label: __( 'Import / Export', 'statute-seo' ),    icon: 'refresh' },
   { id: 'scheduled-actions', label: __( 'Scheduled Actions', 'statute-seo' ), icon: 'clock'  },
 ]
 
@@ -119,6 +122,7 @@ const TAB_COMPONENT_MAP = {
   'robots-txt':       RobotsTxtEditor,
   'migrations':       Migrations,
   'logs':             Logs,
+  'import-export':    ImportExport,
   'scheduled-actions': ScheduledActions,
 }
 

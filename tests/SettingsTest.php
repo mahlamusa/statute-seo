@@ -49,47 +49,119 @@ class SettingsTest extends TestCase {
     }
 
     public function test_sanitize_field_boolean(): void {
-        $field = array( 'type' => 'boolean', 'default' => false );
+        $field = array(
+            'type'    => 'boolean',
+            'default' => false,
+        );
         $this->assertTrue( Settings::sanitize_field( 'test', 1, $field ) );
         $this->assertFalse( Settings::sanitize_field( 'test', 0, $field ) );
         $this->assertTrue( Settings::sanitize_field( 'test', 'yes', $field ) );
     }
 
     public function test_sanitize_field_integer(): void {
-        $field = array( 'type' => 'integer', 'default' => 0 );
+        $field = array(
+            'type'    => 'integer',
+            'default' => 0,
+        );
         $this->assertSame( 42, Settings::sanitize_field( 'test', '42', $field ) );
         $this->assertSame( 0, Settings::sanitize_field( 'test', 'abc', $field ) );
     }
 
     public function test_sanitize_field_multiselect(): void {
-        $field = array( 'type' => 'multiselect', 'default' => array() );
+        $field  = array(
+            'type'    => 'multiselect',
+            'default' => array(),
+        );
         $result = Settings::sanitize_field( 'test', array( 'post', 'page' ), $field );
         $this->assertSame( array( 'post', 'page' ), $result );
     }
 
     public function test_sanitize_field_multiselect_from_string(): void {
-        $field = array( 'type' => 'multiselect', 'default' => array() );
+        $field  = array(
+            'type'    => 'multiselect',
+            'default' => array(),
+        );
         $result = Settings::sanitize_field( 'test', 'post,page', $field );
         $this->assertSame( array( 'post', 'page' ), $result );
     }
 
     public function test_sanitize_field_select(): void {
-        $field = array( 'type' => 'select', 'default' => '' );
+        $field = array(
+            'type'    => 'select',
+            'default' => '',
+        );
         $this->assertSame( 'gpt-4o', Settings::sanitize_field( 'test', 'gpt-4o', $field ) );
     }
 
     public function test_sanitize_field_password(): void {
-        $field = array( 'type' => 'password', 'default' => '' );
+        $field = array(
+            'type'    => 'password',
+            'default' => '',
+        );
         $this->assertSame( 'sk-key', Settings::sanitize_field( 'test', 'sk-key', $field ) );
     }
 
     public function test_sanitize_field_string_default(): void {
-        $field = array( 'type' => 'string', 'default' => '' );
+        $field = array(
+            'type'    => 'string',
+            'default' => '',
+        );
         $this->assertSame( 'hello', Settings::sanitize_field( 'test', 'hello', $field ) );
     }
 
     public function test_get_group_returns_empty_for_unknown_group(): void {
         Functions\when( 'get_option' )->justReturn( array() );
         $this->assertSame( array(), Settings::get_group( 'nonexistent' ) );
+    }
+
+    public function test_get_for_export_returns_all_groups_when_filter_empty(): void {
+        Functions\when( 'get_option' )->justReturn( array() );
+
+        $exported = Settings::get_for_export( array() );
+        $this->assertIsArray( $exported );
+        $this->assertArrayHasKey( 'optimization', $exported );
+        $this->assertArrayHasKey( 'titles', $exported );
+    }
+
+    public function test_get_for_export_filters_to_requested_groups(): void {
+        Functions\when( 'get_option' )->justReturn( array() );
+
+        $exported = Settings::get_for_export( array( 'optimization' ) );
+        $this->assertSame( array( 'optimization' ), array_keys( $exported ) );
+    }
+
+    public function test_get_for_export_excludes_password_fields(): void {
+        Functions\when( 'get_option' )->justReturn(
+            array(
+                'instant_indexing' => array(
+                    'enabled' => true,
+                    'api_key' => 'secret-value',
+                ),
+            )
+        );
+
+        $exported = Settings::get_for_export( array( 'instant_indexing' ) );
+        $this->assertArrayHasKey( 'instant_indexing', $exported );
+        $this->assertArrayNotHasKey( 'api_key', $exported['instant_indexing'] );
+        $this->assertArrayHasKey( 'enabled', $exported['instant_indexing'] );
+    }
+
+    public function test_get_for_export_preserves_dynamic_non_schema_keys(): void {
+        // The `titles` group stores dynamic pt_*/tax_* keys not declared in get_schema().
+        // Export must include them — they hold per-post-type and per-taxonomy SEO config.
+        Functions\when( 'get_option' )->justReturn(
+            array(
+                'titles' => array(
+                    'title_separator'    => '|',
+                    'pt_post_title'      => '%title% | %sitename%',
+                    'tax_category_title' => '%category% | %sitename%',
+                ),
+            )
+        );
+
+        $exported = Settings::get_for_export( array( 'titles' ) );
+        $this->assertSame( '|', $exported['titles']['title_separator'] );
+        $this->assertSame( '%title% | %sitename%', $exported['titles']['pt_post_title'] );
+        $this->assertSame( '%category% | %sitename%', $exported['titles']['tax_category_title'] );
     }
 }

@@ -1,0 +1,384 @@
+<?php
+namespace StatuteSeo\Tests\REST;
+
+use PHPUnit\Framework\TestCase;
+use Brain\Monkey;
+use Brain\Monkey\Functions;
+use StatuteSeo\REST\ImportExportController;
+
+/**
+ * @covers \StatuteSeo\REST\ImportExportController
+ */
+class ImportExportControllerTest extends TestCase {
+
+    protected function setUp(): void {
+        parent::setUp();
+        Monkey\setUp();
+        Functions\when( '__' )->returnArg();
+        Functions\when( 'sanitize_text_field' )->returnArg();
+        Functions\when( 'sanitize_textarea_field' )->returnArg();
+        Functions\when( 'wp_verify_nonce' )->justReturn( 1 );
+        if ( ! defined( 'STATUTE_SEO_VERSION' ) ) {
+            define( 'STATUTE_SEO_VERSION', '1.0.0' );
+        }
+    }
+
+    private function make_request_with_nonce(): \Mockery\MockInterface {
+        $request = \Mockery::mock( 'WP_REST_Request' );
+        $request->shouldReceive( 'get_header' )->with( 'x_wp_nonce' )->andReturn( 'valid-nonce' );
+        return $request;
+    }
+
+    protected function tearDown(): void {
+        Monkey\tearDown();
+        parent::tearDown();
+    }
+
+    public function test_register_routes_registers_export_and_import(): void {
+        $controller = new ImportExportController();
+
+        $registered = array();
+        Functions\expect( 'register_rest_route' )->andReturnUsing(
+            function ( $namespace, $route, $args ) use ( &$registered ) {
+                $registered[] = array(
+                    'namespace' => $namespace,
+                    'route'     => $route,
+                    'methods'   => $args['methods'] ?? '',
+                );
+            }
+        );
+
+        $controller->register_routes();
+
+        $routes = array_column( $registered, 'route' );
+        $this->assertContains( '/settings/export', $routes );
+        $this->assertContains( '/settings/import', $routes );
+    }
+
+    public function test_check_permission_allows_statute_seo_settings_cap(): void {
+        Functions\expect( 'current_user_can' )
+            ->once()
+            ->with( 'statute_seo_settings' )
+            ->andReturn( true );
+
+        $controller = new ImportExportController();
+        $request    = $this->make_request_with_nonce();
+
+        $this->assertTrue( $controller->check_permission( $request ) );
+    }
+
+    public function test_check_permission_denies_when_no_caps(): void {
+        Functions\when( 'current_user_can' )->justReturn( false );
+
+        $controller = new ImportExportController();
+        $request    = $this->make_request_with_nonce();
+
+        $this->assertFalse( $controller->check_permission( $request ) );
+    }
+
+    public function test_check_permission_denies_when_nonce_missing(): void {
+        $request = \Mockery::mock( 'WP_REST_Request' );
+        $request->shouldReceive( 'get_header' )->with( 'x_wp_nonce' )->andReturn( null );
+
+        $controller = new ImportExportController();
+
+        $this->assertFalse( $controller->check_permission( $request ) );
+    }
+
+    public function test_check_permission_denies_when_nonce_invalid(): void {
+        Functions\when( 'wp_verify_nonce' )->justReturn( false );
+
+        $request = \Mockery::mock( 'WP_REST_Request' );
+        $request->shouldReceive( 'get_header' )->with( 'x_wp_nonce' )->andReturn( 'bad-nonce' );
+
+        $controller = new ImportExportController();
+
+        $this->assertFalse( $controller->check_permission( $request ) );
+    }
+
+    public function test_export_returns_envelope_with_marker_and_metadata(): void {
+        if ( ! class_exists( 'WP_REST_Response' ) ) {
+            $this->markTestSkipped( 'WP_REST_Response not available without WP loaded.' );
+        }
+
+        Functions\when( 'get_option' )->justReturn( array() );
+
+        $request = \Mockery::mock( 'WP_REST_Request' );
+        $request->shouldReceive( 'get_param' )->with( 'groups' )->andReturn( '' );
+
+        $controller = new ImportExportController();
+        $response   = $controller->export( $request );
+
+        $data = $response->get_data();
+        $this->assertTrue( $data['statute_seo_export'] );
+        $this->assertSame( '1.0.0', $data['version'] );
+        $this->assertArrayNotHasKey( 'wp_version', $data );
+        $this->assertArrayHasKey( 'exported_at', $data );
+        $this->assertIsArray( $data['settings'] );
+        $this->assertArrayHasKey( 'optimization', $data['settings'] );
+    }
+
+    public function test_export_filters_by_groups_param(): void {
+        if ( ! class_exists( 'WP_REST_Response' ) ) {
+            $this->markTestSkipped( 'WP_REST_Response not available without WP loaded.' );
+        }
+
+        Functions\when( 'get_option' )->justReturn( array() );
+
+        $request = \Mockery::mock( 'WP_REST_Request' );
+        $request->shouldReceive( 'get_param' )->with( 'groups' )->andReturn( 'optimization, titles' );
+
+        $controller = new ImportExportController();
+        $response   = $controller->export( $request );
+
+        $data = $response->get_data();
+        $this->assertSame(
+            array( 'optimization', 'titles' ),
+            array_keys( $data['settings'] )
+        );
+    }
+
+    public function test_export_omits_password_fields(): void {
+        if ( ! class_exists( 'WP_REST_Response' ) ) {
+            $this->markTestSkipped( 'WP_REST_Response not available without WP loaded.' );
+        }
+
+        Functions\when( 'get_option' )->justReturn(
+            array(
+                'instant_indexing' => array(
+                    'enabled' => true,
+                    'api_key' => 'secret-value',
+                ),
+            )
+        );
+
+        $request = \Mockery::mock( 'WP_REST_Request' );
+        $request->shouldReceive( 'get_param' )->with( 'groups' )->andReturn( 'instant_indexing' );
+
+        $controller = new ImportExportController();
+        $response   = $controller->export( $request );
+
+        $settings = $response->get_data()['settings'];
+        $this->assertArrayHasKey( 'instant_indexing', $settings );
+        $this->assertArrayNotHasKey( 'api_key', $settings['instant_indexing'] );
+        $this->assertArrayHasKey( 'enabled', $settings['instant_indexing'] );
+    }
+
+    public function test_import_rejects_missing_marker(): void {
+        if ( ! class_exists( 'WP_REST_Response' ) ) {
+            $this->markTestSkipped( 'WP_REST_Response not available without WP loaded.' );
+        }
+
+        $request = \Mockery::mock( 'WP_REST_Request' );
+        $request->shouldReceive( 'get_body' )->andReturn( '' );
+        $request->shouldReceive( 'get_json_params' )->andReturn( array( 'settings' => array() ) );
+        $request->shouldReceive( 'get_body_params' )->andReturn( array() );
+
+        $controller = new ImportExportController();
+        $response   = $controller->import( $request );
+
+        $this->assertSame( 400, $response->get_status() );
+        $this->assertFalse( $response->get_data()['success'] );
+    }
+
+    public function test_import_rejects_non_array_body(): void {
+        if ( ! class_exists( 'WP_REST_Response' ) ) {
+            $this->markTestSkipped( 'WP_REST_Response not available without WP loaded.' );
+        }
+
+        $request = \Mockery::mock( 'WP_REST_Request' );
+        $request->shouldReceive( 'get_body' )->andReturn( '' );
+        $request->shouldReceive( 'get_json_params' )->andReturn( null );
+        $request->shouldReceive( 'get_body_params' )->andReturn( null );
+
+        $controller = new ImportExportController();
+        $response   = $controller->import( $request );
+
+        $this->assertSame( 400, $response->get_status() );
+    }
+
+    public function test_import_rejects_missing_settings_object(): void {
+        if ( ! class_exists( 'WP_REST_Response' ) ) {
+            $this->markTestSkipped( 'WP_REST_Response not available without WP loaded.' );
+        }
+
+        $request = \Mockery::mock( 'WP_REST_Request' );
+        $request->shouldReceive( 'get_body' )->andReturn( '' );
+        $request->shouldReceive( 'get_json_params' )->andReturn(
+            array( 'statute_seo_export' => true )
+        );
+
+        $controller = new ImportExportController();
+        $response   = $controller->import( $request );
+
+        $this->assertSame( 400, $response->get_status() );
+    }
+
+    public function test_import_skips_unknown_groups_with_warning(): void {
+        if ( ! class_exists( 'WP_REST_Response' ) ) {
+            $this->markTestSkipped( 'WP_REST_Response not available without WP loaded.' );
+        }
+
+        Functions\when( 'get_option' )->justReturn( array() );
+        Functions\when( 'update_option' )->justReturn( true );
+
+        $request = \Mockery::mock( 'WP_REST_Request' );
+        $request->shouldReceive( 'get_body' )->andReturn( '' );
+        $request->shouldReceive( 'get_json_params' )->andReturn(
+            array(
+                'statute_seo_export' => true,
+                'settings'           => array(
+                    'optimization'    => array( 'auto_apply' => true ),
+                    'totally_made_up' => array( 'foo' => 'bar' ),
+                ),
+            )
+        );
+
+        $controller = new ImportExportController();
+        $response   = $controller->import( $request );
+
+        $data = $response->get_data();
+        $this->assertTrue( $data['success'] );
+        $this->assertSame( array( 'optimization' ), $data['imported_groups'] );
+        $this->assertNotEmpty( $data['warnings'] );
+    }
+
+    public function test_import_rejects_scientific_notation_for_integer_field(): void {
+        if ( ! class_exists( 'WP_REST_Response' ) ) {
+            $this->markTestSkipped( 'WP_REST_Response not available without WP loaded.' );
+        }
+
+        Functions\when( 'get_option' )->justReturn( array() );
+        Functions\when( 'update_option' )->justReturn( true );
+
+        $request = \Mockery::mock( 'WP_REST_Request' );
+        $request->shouldReceive( 'get_body' )->andReturn( '' );
+        $request->shouldReceive( 'get_json_params' )->andReturn(
+            array(
+                'statute_seo_export' => true,
+                'settings'           => array(
+                    'sitemap' => array(
+                        'items_per_page' => '1e5',
+                    ),
+                ),
+            )
+        );
+
+        $controller = new ImportExportController();
+        $response   = $controller->import( $request );
+
+        $data = $response->get_data();
+        $this->assertSame( 400, $response->get_status() );
+        $this->assertNotEmpty( $data['warnings'] );
+    }
+
+    public function test_import_skips_fields_with_wrong_type(): void {
+        if ( ! class_exists( 'WP_REST_Response' ) ) {
+            $this->markTestSkipped( 'WP_REST_Response not available without WP loaded.' );
+        }
+
+        Functions\when( 'get_option' )->justReturn( array() );
+        Functions\when( 'update_option' )->justReturn( true );
+
+        $request = \Mockery::mock( 'WP_REST_Request' );
+        $request->shouldReceive( 'get_body' )->andReturn( '' );
+        $request->shouldReceive( 'get_json_params' )->andReturn(
+            array(
+                'statute_seo_export' => true,
+                'settings'           => array(
+                    'optimization' => array(
+                        'auto_apply' => true,
+                        'post_types' => 'not-an-array',
+                    ),
+                ),
+            )
+        );
+
+        $controller = new ImportExportController();
+        $response   = $controller->import( $request );
+
+        $data = $response->get_data();
+        $this->assertTrue( $data['success'] );
+        $this->assertContains( 'optimization', $data['imported_groups'] );
+        $this->assertNotEmpty( $data['warnings'] );
+    }
+
+    public function test_import_passes_through_dynamic_non_schema_fields(): void {
+        if ( ! class_exists( 'WP_REST_Response' ) ) {
+            $this->markTestSkipped( 'WP_REST_Response not available without WP loaded.' );
+        }
+
+        $captured = null;
+        Functions\when( 'get_option' )->justReturn( array() );
+        Functions\expect( 'update_option' )->andReturnUsing(
+            function ( $key, $value ) use ( &$captured ) {
+                $captured = $value;
+                return true;
+            }
+        );
+
+        $request = \Mockery::mock( 'WP_REST_Request' );
+        $request->shouldReceive( 'get_body' )->andReturn( '' );
+        $request->shouldReceive( 'get_json_params' )->andReturn(
+            array(
+                'statute_seo_export' => true,
+                'settings'           => array(
+                    'titles' => array(
+                        'title_separator' => '|',
+                        'pt_post_title'   => '%title% | %sitename%',
+                    ),
+                ),
+            )
+        );
+
+        $controller = new ImportExportController();
+        $response   = $controller->import( $request );
+
+        $data = $response->get_data();
+        $this->assertTrue( $data['success'] );
+        $this->assertContains( 'titles', $data['imported_groups'] );
+        $this->assertNotNull( $captured );
+        $this->assertSame( '%title% | %sitename%', $captured['titles']['pt_post_title'] );
+    }
+
+    public function test_import_rejects_body_exceeding_max_size(): void {
+        if ( ! class_exists( 'WP_REST_Response' ) ) {
+            $this->markTestSkipped( 'WP_REST_Response not available without WP loaded.' );
+        }
+
+        $oversized = str_repeat( 'a', ImportExportController::MAX_IMPORT_BYTES + 1 );
+
+        $request = \Mockery::mock( 'WP_REST_Request' );
+        $request->shouldReceive( 'get_body' )->andReturn( $oversized );
+
+        $controller = new ImportExportController();
+        $response   = $controller->import( $request );
+
+        $this->assertSame( 400, $response->get_status() );
+        $this->assertFalse( $response->get_data()['success'] );
+    }
+
+    public function test_import_returns_400_when_no_compatible_groups(): void {
+        if ( ! class_exists( 'WP_REST_Response' ) ) {
+            $this->markTestSkipped( 'WP_REST_Response not available without WP loaded.' );
+        }
+
+        $request = \Mockery::mock( 'WP_REST_Request' );
+        $request->shouldReceive( 'get_body' )->andReturn( '' );
+        $request->shouldReceive( 'get_json_params' )->andReturn(
+            array(
+                'statute_seo_export' => true,
+                'settings'           => array(
+                    'unknown_group_a' => array( 'foo' => 'bar' ),
+                    'unknown_group_b' => array( 'baz' => 'qux' ),
+                ),
+            )
+        );
+
+        $controller = new ImportExportController();
+        $response   = $controller->import( $request );
+
+        $this->assertSame( 400, $response->get_status() );
+        $this->assertFalse( $response->get_data()['success'] );
+    }
+}
