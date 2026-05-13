@@ -1,100 +1,21 @@
-<template>
-  <div class="dashboard" :class="{ 'dashboard--visible': mounted }">
-    <div v-if="fetchError" class="seo-error-state">
-      <div class="seo-error-state-icon"><ExclamationCircleOutlined /></div>
-      <div class="seo-error-state-title">Failed to load dashboard</div>
-      <div class="seo-error-state-text">
-        Something went wrong while fetching dashboard data. Please try again.
-      </div>
-      <a-button type="primary" @click="retryFetch">
-        <template #icon><ReloadOutlined /></template>
-        Retry
-      </a-button>
-    </div>
-
-    <template v-else>
-      <!-- Hero: Overall SEO Health -->
-      <a-card class="seo-mb-6 hero-card">
-        <a-skeleton :loading="loading || loadingHealth" active :paragraph="{ rows: 2 }">
-          <div class="hero-inner">
-            <div class="hero-score-block">
-              <div class="hero-score-number" :style="{ color: scoreColor(stats.avgScore) }">
-                {{ stats.avgScore }}
-              </div>
-              <div class="hero-score-denom">/100</div>
-              <div class="hero-verdict">
-                <span class="hero-severity-dot" :style="{ background: scoreColor(stats.avgScore) }"></span>
-                {{ scoreVerdict(stats.avgScore) }}
-              </div>
-            </div>
-            <div class="hero-meta">
-              <div class="hero-meta-label">Overall SEO Health</div>
-              <div class="hero-meta-sub seo-text-muted">
-                Based on {{ contentHealth.total }} tracked posts
-              </div>
-              <a-button
-                type="primary"
-                class="hero-audit-btn"
-                :loading="actions.audit"
-                @click="confirmAction('audit')"
-              >
-                <template #icon><SearchOutlined /></template>
-                Run Site Audit
-              </a-button>
-            </div>
-          </div>
-        </a-skeleton>
-      </a-card>
-
-      <!-- Where You Stand: 4 KPIs -->
-      <a-card class="seo-mb-6">
-        <a-skeleton :loading="loadingHealth" active :paragraph="{ rows: 3 }">
-          <div class="kpi-row">
-            <div
-              v-for="item in healthItems"
-              :key="item.key"
-              class="kpi-item"
-            >
-              <svg viewBox="0 0 36 36" class="seo-ring" role="img" :aria-label="item.label + ': ' + item.percent + '%'">
-                <path
-                  class="seo-ring-bg"
-                  d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                />
-                <path
-                  class="seo-ring-fill"
-                  :stroke="item.color"
-                  :stroke-dasharray="item.percent + ', 100'"
-                  d="M18 2.0845 a 15.9155 15.9155 0 0 1 0 31.831 a 15.9155 15.9155 0 0 1 0 -31.831"
-                />
-                <text x="18" y="20.35" class="seo-ring-text">{{ item.percent }}%</text>
-              </svg>
-              <span class="kpi-label">{{ item.label }}</span>
-              <span class="kpi-count seo-text-muted">{{ item.count }} posts</span>
-            </div>
-          </div>
-        </a-skeleton>
-      </a-card>
-
-    </template>
-  </div>
-</template>
-
 <script setup>
 import { ref, computed, onMounted } from 'vue'
-import { Modal, message } from 'ant-design-vue'
-import {
-  SearchOutlined,
-  ExclamationCircleOutlined,
-  ReloadOutlined,
-} from '@ant-design/icons-vue'
+import { __, sprintf, _n } from '@wordpress/i18n'
+import AppTopbar from '@/js/components/AppTopbar.vue'
+import Ring from '@/js/components/ui/Ring.vue'
+import Bar from '@/js/components/ui/Bar.vue'
+import Pill from '@/js/components/ui/Pill.vue'
+import DotPill from '@/js/components/ui/DotPill.vue'
+import Spark from '@/js/components/ui/Spark.vue'
+import Tag from '@/js/components/ui/Tag.vue'
+import Icon from '@/js/components/ui/Icon.vue'
 import api from '@/js/api'
 
-const mounted = ref(false)
-const stats = ref({ optimized: 0, avgScore: 0, activeJobs: 0 })
-const loading = ref(false)
-const loadingHealth = ref(false)
-const fetchError = ref(false)
+// ---------------------------------------------------------------------------
+// State
+// ---------------------------------------------------------------------------
 
+const stats = ref({ optimized: 0, avgScore: 0, activeJobs: 0 })
 const contentHealth = ref({
   total: 0,
   optimized: 0,
@@ -103,260 +24,681 @@ const contentHealth = ref({
   noFocusKeyword: 0,
   percentages: { optimized: 0, missingMeta: 0, lowScore: 0, noFocusKeyword: 0 },
 })
+const scoreHistory = ref([]) // [{ date, avgScore, postsAudited, missingMeta, lowScore }]
+const posts = ref([])
 
-const actions = ref({ audit: false })
+const loading = ref(true)
+const fetchError = ref(false)
+const auditRunning = ref(false)
+const activeTab = ref('week')
 
-const healthItems = computed(() => [
-  {
-    key: 'optimized',
-    label: 'Optimized',
-    count: contentHealth.value.optimized,
-    percent: contentHealth.value.percentages.optimized,
-    color: 'var(--seo-success)',
-  },
-  {
-    key: 'missingMeta',
-    label: 'Missing Meta',
-    count: contentHealth.value.missingMeta,
-    percent: contentHealth.value.percentages.missingMeta,
-    color: 'var(--seo-gray-400)',
-  },
-  {
-    key: 'lowScore',
-    label: 'Low Score (<40)',
-    count: contentHealth.value.lowScore,
-    percent: contentHealth.value.percentages.lowScore,
-    color: 'var(--seo-gray-400)',
-  },
-  {
-    key: 'noFocusKeyword',
-    label: 'No Focus Keyword',
-    count: contentHealth.value.noFocusKeyword,
-    percent: contentHealth.value.percentages.noFocusKeyword,
-    color: 'var(--seo-gray-400)',
-  },
-])
+const config = window.seoMaestroConfig || {}
+const adminUrl = config.adminUrl || '/wp-admin/'
 
-function scoreColor(score) {
-  if (score >= 70) return 'var(--seo-score-good)'
-  if (score >= 50) return 'var(--seo-score-average)'
-  if (score >= 30) return 'var(--seo-score-poor)'
-  return 'var(--seo-gray-500)'
-}
+// Today's date, formatted in the browser's locale. Pre-computed so the
+// template doesn't reference `navigator`, which isn't exposed to Vue templates.
+const todayLabel = new Date().toLocaleDateString(
+  typeof navigator !== 'undefined' ? navigator.language : undefined,
+  { month: 'long', day: 'numeric', year: 'numeric' },
+)
 
-function scoreVerdict(score) {
-  if (score >= 70) return 'Healthy'
-  if (score >= 50) return 'Needs work'
-  return 'Critical'
-}
+// ---------------------------------------------------------------------------
+// Computed
+// ---------------------------------------------------------------------------
 
-function confirmAction(type) {
-  if (type !== 'audit') return
-  Modal.confirm({
-    title: 'Run Site Audit?',
-    content: 'This will start a full site-wide SEO audit. It may take a few minutes depending on the number of posts.',
-    okText: 'Proceed',
-    onOk: runSiteAudit,
-  })
-}
+/** Verdict copy driven by avgScore */
+const heroHeadline = computed(() => {
+  const s = stats.value.avgScore
+  if (s >= 70) return __( 'Your site is <em>healthy.</em>', 'seo-maestro' )
+  if (s >= 40) return __( 'Your site <em>needs attention.</em>', 'seo-maestro' )
+  return __( 'Your site is in <em>critical</em> shape.', 'seo-maestro' )
+})
 
-async function runSiteAudit() {
-  actions.value.audit = true
-  try {
-    await api.post('/site-audit/run')
-    message.success('Site audit started')
-  } catch (e) {
-    message.error(e.response?.data?.message || 'Failed to start audit')
-  } finally {
-    actions.value.audit = false
+/**
+ * Hero sub-line as an HTML string so coloured spans are preserved.
+ * Computed here and rendered via v-html in the template.
+ */
+const heroSubHtml = computed(() => {
+  const ch = contentHealth.value
+  const series = sparkSeries.value
+  const delta = series.length >= 2 ? series[series.length - 1] - series[0] : 0
+  const audited = ch.total || 0
+  const missingMeta = ch.missingMeta || 0
+
+  const auditedSentence = sprintf(
+    /* translators: %d: number of pages audited */
+    _n(
+      'We audited <strong>%d</strong> page in the last 24 hours.',
+      'We audited <strong>%d</strong> pages in the last 24 hours.',
+      audited,
+      'seo-maestro',
+    ),
+    audited,
+  )
+
+  if (delta !== 0) {
+    const direction = delta > 0 ? __( 'up', 'seo-maestro' ) : __( 'down', 'seo-maestro' )
+    const sign = delta > 0 ? '+' : ''
+    const color = delta > 0 ? 'var(--green)' : 'var(--red)'
+    const deltaSpan = `<span style="color: ${color}; font-weight: 600;">${direction} ${sign}${delta} ${sprintf(
+      /* translators: %s: time period label, e.g. "week" */
+      __( 'points this %s', 'seo-maestro' ),
+      tabLabel( activeTab.value ),
+    )}</span>`
+
+    if (missingMeta) {
+      const missingSpan = `<span style="color: var(--red); font-weight: 600;">${sprintf(
+        /* translators: %d: number of posts missing meta descriptions */
+        _n( '%d post', '%d posts', missingMeta, 'seo-maestro' ),
+        missingMeta,
+      )}</span>`
+      const tail = sprintf(
+        /* translators: %1$s: colored delta phrase, %2$s: colored post count */
+        __( 'Overall health is %1$s — but %2$s are missing meta descriptions and could use a quick pass.', 'seo-maestro' ),
+        deltaSpan,
+        missingSpan,
+      )
+      return `${auditedSentence} ${tail}`
+    }
+
+    const tail = sprintf(
+      /* translators: %s: colored delta phrase */
+      __( 'Overall health is %s.', 'seo-maestro' ),
+      deltaSpan,
+    )
+    return `${auditedSentence} ${tail}`
   }
+
+  if (missingMeta) {
+    const missingSpan = `<span style="color: var(--red); font-weight: 600;">${sprintf(
+      /* translators: %d: number of posts missing meta descriptions */
+      _n( '%d post', '%d posts', missingMeta, 'seo-maestro' ),
+      missingMeta,
+    )}</span>`
+    const tail = sprintf(
+      /* translators: %s: colored post count */
+      __( 'Currently %s are missing meta descriptions.', 'seo-maestro' ),
+      missingSpan,
+    )
+    return `${auditedSentence} ${tail}`
+  }
+
+  return auditedSentence
+})
+
+/**
+ * Action items derived from content-health data.
+ * Items with count === 0 are excluded.
+ */
+const actionItems = computed(() => {
+  const ch = contentHealth.value
+  const unoptimised = (ch.total || 0) - (ch.optimized || 0)
+  const all = [
+    {
+      sev: 'critical',
+      icon: 'warn',
+      title: sprintf(
+        /* translators: %d: number of posts missing a focus keyword */
+        _n(
+          'Missing focus keyword on %d post',
+          'Missing focus keyword on %d posts',
+          ch.noFocusKeyword || 0,
+          'seo-maestro',
+        ),
+        ch.noFocusKeyword || 0,
+      ),
+      desc: __( 'Posts without a focus keyword cannot be properly optimised.', 'seo-maestro' ),
+      count: ch.noFocusKeyword || 0,
+      pill: 'red',
+    },
+    {
+      sev: 'warn',
+      icon: 'warn',
+      title: sprintf(
+        /* translators: %d: number of posts missing a meta description */
+        _n(
+          'Missing meta description on %d post',
+          'Missing meta description on %d posts',
+          ch.missingMeta || 0,
+          'seo-maestro',
+        ),
+        ch.missingMeta || 0,
+      ),
+      desc: __( 'Meta descriptions improve click-through rate from search results.', 'seo-maestro' ),
+      count: ch.missingMeta || 0,
+      pill: 'gold',
+    },
+    {
+      sev: 'warn',
+      icon: 'warn',
+      title: sprintf(
+        /* translators: %d: number of posts with a low SEO score */
+        _n(
+          'Low SEO score (<40) on %d post',
+          'Low SEO score (<40) on %d posts',
+          ch.lowScore || 0,
+          'seo-maestro',
+        ),
+        ch.lowScore || 0,
+      ),
+      desc: __( 'These posts need on-page work before they can rank well.', 'seo-maestro' ),
+      count: ch.lowScore || 0,
+      pill: 'gold',
+    },
+    {
+      sev: 'info',
+      icon: 'spark',
+      title: sprintf(
+        /* translators: %d: number of posts not yet optimised */
+        _n(
+          '%d post has not been optimised',
+          '%d posts have not been optimised',
+          unoptimised,
+          'seo-maestro',
+        ),
+        unoptimised,
+      ),
+      desc: __( 'Run the site auditor to surface quick-win improvements.', 'seo-maestro' ),
+      count: unoptimised,
+      pill: 'blue',
+    },
+  ]
+  return all.filter((item) => item.count > 0)
+})
+
+const allClear = computed(() => actionItems.value.length === 0 && !loading.value)
+
+/**
+ * Real score trend series sourced from /dashboard/score-history. Each entry
+ * is a daily snapshot recorded by the ScoreHistoryCron. Empty until the
+ * plugin has been active long enough to record snapshots.
+ */
+const sparkSeries = computed(() =>
+  scoreHistory.value.map((row) => row.avgScore),
+)
+
+/** Whether we have at least two data points to draw a meaningful trend. */
+const hasTrend = computed(() => sparkSeries.value.length >= 2)
+
+/** Delta between the most recent and first recorded snapshot. */
+const sparkDelta = computed(() => {
+  const s = sparkSeries.value
+  if (s.length < 2) return 0
+  return s[s.length - 1] - s[0]
+})
+
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+/** Derive Pill tone from a numeric SEO score */
+function scoreTone(score) {
+  if (score >= 70) return 'green'
+  if (score >= 40) return 'gold'
+  return 'red'
 }
 
-async function fetchStats() {
+/**
+ * Return a translated display label for a period tab key.
+ *
+ * @param {string} key The internal period key ('week', 'month', 'quarter').
+ * @returns {string} Translated label.
+ */
+function tabLabel(key) {
+  const labels = {
+    week:    __( 'week', 'seo-maestro' ),
+    month:   __( 'month', 'seo-maestro' ),
+    quarter: __( 'quarter', 'seo-maestro' ),
+  }
+  return labels[key] || key
+}
+
+/**
+ * Normalize a post.keywords value into a plain array of strings.
+ *
+ * The REST endpoint sometimes returns JSON-encoded array strings
+ * (e.g. `["a","b","c"]`); other times a comma-separated string or a real array.
+ *
+ * @param {string|string[]|null|undefined} raw The raw keywords value.
+ * @returns {string[]} Cleaned list of keyword strings (empty if none).
+ */
+function keywordsList(raw) {
+  if (!raw) return []
+  if (Array.isArray(raw)) return raw.filter((s) => s && String(s).trim())
+  if (typeof raw === 'string') {
+    const trimmed = raw.trim()
+    if (trimmed.startsWith('[')) {
+      try {
+        const parsed = JSON.parse(trimmed)
+        if (Array.isArray(parsed)) return parsed.filter((s) => s && String(s).trim())
+      } catch {
+        /* fall through to comma split */
+      }
+    }
+    return trimmed.split(',').map((s) => s.trim()).filter(Boolean)
+  }
+  return []
+}
+
+function auditUrl() {
+  return `${adminUrl}admin.php?page=seo-maestro-site-auditor`
+}
+
+// ---------------------------------------------------------------------------
+// Data fetching
+// ---------------------------------------------------------------------------
+
+async function fetchAll() {
   loading.value = true
+  fetchError.value = false
   try {
-    const { data } = await api.get('/dashboard/stats')
-    stats.value = data.stats || {}
-    fetchError.value = false
-  } catch (e) {
-    console.error('Failed to load dashboard stats', e)
+    const [statsRes, healthRes, postsRes, historyRes] = await Promise.all([
+      api.get('/dashboard/stats'),
+      api.get('/dashboard/content-health'),
+      api.get('/posts', { params: { orderby: 'score', order: 'asc', per_page: 10 } }),
+      api.get('/dashboard/score-history', { params: { period: activeTab.value } }),
+    ])
+    stats.value = statsRes.data.stats || {}
+    const h = healthRes.data
+    contentHealth.value = {
+      total: h.total || 0,
+      optimized: h.optimized || 0,
+      missingMeta: h.missingMeta || 0,
+      lowScore: h.lowScore || 0,
+      noFocusKeyword: h.noFocusKeyword || 0,
+      percentages: h.percentages || { optimized: 0, missingMeta: 0, lowScore: 0, noFocusKeyword: 0 },
+    }
+    posts.value = postsRes.data.posts || []
+    scoreHistory.value = Array.isArray(historyRes.data?.series) ? historyRes.data.series : []
+  } catch {
     fetchError.value = true
   } finally {
     loading.value = false
   }
 }
 
-function retryFetch() {
-  fetchError.value = false
-  fetchStats()
-  fetchContentHealth()
-}
-
-async function fetchContentHealth() {
-  loadingHealth.value = true
+/** Re-fetch only the score-history series when the period tab changes. */
+async function fetchHistory() {
   try {
-    const { data } = await api.get('/dashboard/content-health')
-    contentHealth.value = {
-      total: data.total || 0,
-      optimized: data.optimized || 0,
-      missingMeta: data.missingMeta || 0,
-      lowScore: data.lowScore || 0,
-      noFocusKeyword: data.noFocusKeyword || 0,
-      percentages: data.percentages || { optimized: 0, missingMeta: 0, lowScore: 0, noFocusKeyword: 0 },
-    }
-  } catch (e) {
-    console.error('Failed to load content health', e)
-  } finally {
-    loadingHealth.value = false
+    const { data } = await api.get('/dashboard/score-history', { params: { period: activeTab.value } })
+    scoreHistory.value = Array.isArray(data?.series) ? data.series : []
+  } catch {
+    /* leave existing series in place on error */
   }
 }
 
-onMounted(() => {
-  fetchStats()
-  fetchContentHealth()
-  requestAnimationFrame(() => { mounted.value = true })
-})
+function selectPeriod(period) {
+  if (activeTab.value === period) return
+  activeTab.value = period
+  fetchHistory()
+}
+
+async function runAudit() {
+  if (auditRunning.value) return
+  auditRunning.value = true
+  try {
+    await api.post('/site-audit/run')
+  } finally {
+    auditRunning.value = false
+  }
+}
+
+onMounted(fetchAll)
 </script>
 
+<template>
+  <AppTopbar breadcrumb-current="Dashboard" />
+
+  <div class="page fade-in">
+
+      <!-- Error state -->
+      <template v-if="fetchError">
+        <div class="audit-list">
+          <div class="issue">
+            <div class="issue__sev issue__sev--critical">
+              <Icon name="warn" :size="16" />
+            </div>
+            <div>
+              <div class="issue__title">{{ __( 'Failed to load dashboard data', 'seo-maestro' ) }}</div>
+              <div class="issue__desc">{{ __( 'Check your connection and try again.', 'seo-maestro' ) }}</div>
+            </div>
+            <button type="button" class="btn btn--sm" @click="fetchAll">
+              <Icon name="refresh" :size="11" /> {{ __( 'Retry', 'seo-maestro' ) }}
+            </button>
+          </div>
+        </div>
+      </template>
+
+      <template v-else>
+
+        <!-- ---------------------------------------------------------------- -->
+        <!-- Hero                                                             -->
+        <!-- ---------------------------------------------------------------- -->
+        <div class="hero">
+          <!-- Left: headline + CTAs -->
+          <div>
+            <div class="kicker">
+              <Icon name="home" :size="14" /> {{ __( 'Overview', 'seo-maestro' ) }} &middot; {{ todayLabel }}
+            </div>
+
+            <a-skeleton v-if="loading" active :title="{ width: '60%' }" :paragraph="{ rows: 1, width: '40%' }" />
+            <template v-else>
+              <!-- eslint-disable-next-line vue/no-v-html -->
+              <h1 v-html="heroHeadline" />
+              <!-- eslint-disable-next-line vue/no-v-html -->
+              <p class="hero-sub" v-html="heroSubHtml" />
+            </template>
+
+            <div class="row" style="margin-top: 22px;">
+              <button
+                type="button"
+                class="btn btn--accent"
+                :disabled="auditRunning"
+                @click="runAudit"
+              >
+                <Icon name="play" :size="12" />
+                {{ auditRunning ? __( 'Starting…', 'seo-maestro' ) : __( 'Run new audit', 'seo-maestro' ) }}
+              </button>
+              <a class="btn" :href="auditUrl()">
+                {{ __( 'View audit', 'seo-maestro' ) }} <Icon name="arrow-right" :size="12" />
+              </a>
+            </div>
+          </div>
+
+          <!-- Right: Ring + stat bars -->
+          <div class="card card--lg" style="display: grid; grid-template-columns: auto 1fr; gap: 24px; align-items: center;">
+            <a-skeleton v-if="loading" active :avatar="{ size: 150, shape: 'circle' }" :title="false" :paragraph="false" />
+            <Ring v-else :value="stats.avgScore" :size="150" :stroke="11" :label="__( 'Health', 'seo-maestro' )" />
+
+            <div>
+              <div class="eyebrow" style="margin-bottom: 8px;">{{ __( 'Site Health Score', 'seo-maestro' ) }}</div>
+              <!-- eslint-disable-next-line vue/no-v-html -->
+              <div class="hero-stat-desc" v-html="sprintf(
+                /* translators: %d: number of tracked posts */
+                _n(
+                  'Based on <strong>%d</strong> tracked post across content, technical, and on-page signals.',
+                  'Based on <strong>%d</strong> tracked posts across content, technical, and on-page signals.',
+                  contentHealth.total,
+                  'seo-maestro',
+                ),
+                contentHealth.total,
+              )" />
+
+              <div class="grid-3" style="gap: 10px; margin-top: 14px;">
+                <a-skeleton v-if="loading" active :title="false" :paragraph="{ rows: 3 }" />
+                <template v-else>
+                  <!-- Optimised -->
+                  <div class="stat-cell">
+                    <div class="mono stat-cell__n" style="color: var(--green);">{{ contentHealth.optimized }}</div>
+                    <div class="stat-cell__label">{{ __( 'Optimised', 'seo-maestro' ) }}</div>
+                    <Bar :value="contentHealth.percentages.optimized" tone="var(--green)" />
+                  </div>
+                  <!-- Need meta -->
+                  <div class="stat-cell">
+                    <div class="mono stat-cell__n" style="color: var(--gold);">{{ contentHealth.missingMeta }}</div>
+                    <div class="stat-cell__label">{{ __( 'Need meta', 'seo-maestro' ) }}</div>
+                    <Bar :value="contentHealth.percentages.missingMeta" tone="var(--gold)" />
+                  </div>
+                  <!-- No keyword -->
+                  <div class="stat-cell">
+                    <div class="mono stat-cell__n" style="color: var(--accent);">{{ contentHealth.noFocusKeyword }}</div>
+                    <div class="stat-cell__label">{{ __( 'No keyword', 'seo-maestro' ) }}</div>
+                    <Bar :value="contentHealth.percentages.noFocusKeyword" tone="var(--accent)" />
+                  </div>
+                </template>
+              </div>
+            </div>
+          </div>
+        </div>
+
+        <!-- ---------------------------------------------------------------- -->
+        <!-- Action items + Trends                                            -->
+        <!-- ---------------------------------------------------------------- -->
+        <div class="grid" style="grid-template-columns: 1.4fr 1fr; gap: 22px; margin-bottom: 22px;">
+
+          <!-- Action items -->
+          <div class="card">
+            <div class="card__head">
+              <div>
+                <div class="eyebrow">{{ __( 'Up next', 'seo-maestro' ) }}</div>
+                <h2 class="h2" style="margin-top: 4px;">{{ __( 'Action items, in priority', 'seo-maestro' ) }}</h2>
+              </div>
+              <a class="btn btn--sm" :href="auditUrl()">
+                {{ __( 'View all', 'seo-maestro' ) }} <Icon name="arrow-right" :size="11" />
+              </a>
+            </div>
+
+            <a-skeleton v-if="loading" active :title="false" :paragraph="{ rows: 4 }" />
+            <template v-else>
+              <!-- All-clear empty state -->
+              <div v-if="allClear" class="all-clear">
+                <Ring :value="100" :size="80" :stroke="7" :label="__( 'Clear', 'seo-maestro' )" />
+                <div>
+                  <div class="h3">{{ __( 'All clear', 'seo-maestro' ) }}</div>
+                  <div class="dim" style="font-size: 13px; margin-top: 4px;">{{ __( 'No action items right now. Great work!', 'seo-maestro' ) }}</div>
+                </div>
+              </div>
+
+              <!-- Issue list -->
+              <div v-else class="audit-list">
+                <div
+                  v-for="(item, i) in actionItems"
+                  :key="i"
+                  class="issue"
+                >
+                  <div :class="`issue__sev issue__sev--${item.sev}`">
+                    <Icon :name="item.icon" :size="16" />
+                  </div>
+                  <div>
+                    <div class="issue__title">{{ item.title }}</div>
+                    <div class="issue__desc">{{ item.desc }}</div>
+                  </div>
+                  <div class="row">
+                    <Pill :tone="item.pill">{{ item.count }}</Pill>
+                    <a class="btn btn--sm" :href="auditUrl()">{{ __( 'Fix', 'seo-maestro' ) }}</a>
+                  </div>
+                </div>
+              </div>
+            </template>
+          </div>
+
+          <!-- Score & traffic trends -->
+          <div class="card">
+            <div class="card__head">
+              <div>
+                <div class="eyebrow">{{ __( 'Trends', 'seo-maestro' ) }}</div>
+                <h2 class="h2" style="margin-top: 4px;">{{ __( 'Score &amp; traffic', 'seo-maestro' ) }}</h2>
+              </div>
+              <!-- Period switcher — display only; no additional API call -->
+              <div class="row" style="gap: 4px; padding: 3px; background: var(--surface-2); border-radius: 10px;">
+                <button
+                  v-for="t in ['week', 'month', 'quarter']"
+                  :key="t"
+                  type="button"
+                  class="btn btn--sm"
+                  :style="{
+                    background: activeTab === t ? 'var(--surface)' : 'transparent',
+                    border: 0,
+                    color: activeTab === t ? 'var(--ink)' : 'var(--ink-3)',
+                    fontWeight: activeTab === t ? 600 : 500,
+                    boxShadow: activeTab === t ? 'var(--shadow-sm)' : 'none',
+                  }"
+                  @click="selectPeriod(t)"
+                >
+                  {{ tabLabel( t ) }}
+                </button>
+              </div>
+            </div>
+
+            <a-skeleton v-if="loading" active :title="{ width: '30%' }" :paragraph="{ rows: 3 }" />
+            <template v-else>
+              <div style="display: flex; align-items: baseline; gap: 14px; margin-bottom: 6px;">
+                <div class="mono" style="font-size: 32px; font-weight: 600; letter-spacing: -0.03em;">{{ stats.avgScore }}</div>
+                <DotPill v-if="hasTrend" :tone="sparkDelta > 0 ? 'green' : sparkDelta < 0 ? 'red' : 'neutral'">
+                  <Icon :name="sparkDelta > 0 ? 'arrow-up' : sparkDelta < 0 ? 'arrow-down' : 'check'" :size="10" />
+                  {{ sparkDelta > 0 ? '+' : '' }}{{ sparkDelta }} {{ sprintf(
+                    /* translators: %s: time period label, e.g. "this week" */
+                    __( 'this %s', 'seo-maestro' ),
+                    tabLabel( activeTab ),
+                  ) }}
+                </DotPill>
+              </div>
+
+              <Spark v-if="hasTrend" :data="sparkSeries" :w="420" :h="68" tone="var(--accent)" />
+              <div v-else class="dim" style="padding: 16px 0; font-size: 13px;">
+                {{ __( 'Not enough history yet — your daily snapshot will appear here once a few days of audits have run.', 'seo-maestro' ) }}
+              </div>
+
+              <div class="divider" />
+
+              <!-- Traffic — disabled stub until Search Console integration ships -->
+              <div class="traffic-stub" aria-disabled="true">
+                <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 6px;">
+                  <Icon name="globe" :size="14" />
+                  <div style="font-weight: 500; color: var(--ink-2);">{{ __( 'Search traffic', 'seo-maestro' ) }}</div>
+                  <Pill tone="neutral">{{ __( 'Coming soon', 'seo-maestro' ) }}</Pill>
+                </div>
+                <div class="traffic-stub__label dim" style="font-size: 12px;">
+                  {{ __( 'Connect Google Search Console to track impressions and clicks per day.', 'seo-maestro' ) }}
+                </div>
+              </div>
+            </template>
+          </div>
+
+        </div>
+
+        <!-- ---------------------------------------------------------------- -->
+        <!-- Pages by score table                                             -->
+        <!-- ---------------------------------------------------------------- -->
+        <div class="card">
+          <div class="card__head">
+            <div>
+              <div class="eyebrow">{{ __( 'All pages', 'seo-maestro' ) }}</div>
+              <h2 class="h2" style="margin-top: 4px;">{{ __( 'Pages, by score', 'seo-maestro' ) }}</h2>
+            </div>
+            <div class="row">
+              <button type="button" class="btn btn--sm" disabled>
+                <Icon name="filter" :size="11" /> {{ __( 'Filter', 'seo-maestro' ) }}
+              </button>
+              <button type="button" class="btn btn--sm" disabled>
+                <Icon name="search" :size="11" /> {{ __( 'Search', 'seo-maestro' ) }}
+              </button>
+            </div>
+          </div>
+
+          <a-skeleton v-if="loading" active :title="false" :paragraph="{ rows: 6 }" />
+          <table v-else class="table">
+            <thead>
+              <tr>
+                <th>{{ __( 'Title', 'seo-maestro' ) }}</th>
+                <th>{{ __( 'Focus keyword', 'seo-maestro' ) }}</th>
+                <th style="width: 130px;">{{ __( 'Score', 'seo-maestro' ) }}</th>
+                <th style="width: 90px;">{{ __( 'Trend', 'seo-maestro' ) }}</th>
+                <th style="width: 60px;" />
+              </tr>
+            </thead>
+            <tbody>
+              <tr v-if="!posts.length">
+                <td colspan="5" style="text-align: center; color: var(--ink-3); padding: 24px;">
+                  {{ __( 'No posts found.', 'seo-maestro' ) }}
+                </td>
+              </tr>
+              <tr v-for="post in posts" :key="post.id">
+                <td>
+                  <div style="font-weight: 500; color: var(--ink);">{{ post.title }}</div>
+                  <div class="mono dim" style="font-size: 12px;">{{ post.type }}</div>
+                </td>
+                <td>
+                  <span v-if="!keywordsList(post.keywords).length" class="dim mono">&mdash;</span>
+                  <span v-else class="row" style="gap: 6px; flex-wrap: wrap;">
+                    <Tag v-for="(kw, i) in keywordsList(post.keywords)" :key="i">{{ kw }}</Tag>
+                  </span>
+                </td>
+                <td>
+                  <div class="row" style="gap: 8px;">
+                    <Pill :tone="scoreTone(post.seoScore)">{{ post.seoScore }}</Pill>
+                    <div style="flex: 1; max-width: 60px;">
+                      <Bar
+                        :value="post.seoScore"
+                        :tone="post.seoScore >= 70 ? 'var(--green)' : post.seoScore >= 40 ? 'var(--gold)' : 'var(--accent)'"
+                      />
+                    </div>
+                  </div>
+                </td>
+                <td>
+                  <!-- Per-post trend deferred: no per-post score history endpoint yet. -->
+                  <span class="dim mono" style="font-size: 12px;">—</span>
+                </td>
+                <td>
+                  <a
+                    :href="`${adminUrl}post.php?post=${post.id}&action=edit`"
+                    class="btn btn--sm btn--ghost"
+                    :title="sprintf( __( 'Edit: %s', 'seo-maestro' ), post.title )"
+                  >
+                    <Icon name="arrow-right" :size="11" />
+                  </a>
+                </td>
+              </tr>
+            </tbody>
+          </table>
+        </div>
+
+    </template>
+  </div>
+</template>
+
 <style scoped>
-.dashboard {
-  opacity: 0;
-  transform: translateY(8px);
-  transition: opacity 0.4s cubic-bezier(0.16, 1, 0.3, 1),
-              transform 0.4s cubic-bezier(0.16, 1, 0.3, 1);
+.hero-sub {
+  font-size: 15px;
+  color: var(--ink-2);
+  max-width: 540px;
+  margin-top: 18px;
+  line-height: 1.6;
 }
 
-.dashboard--visible {
-  opacity: 1;
-  transform: translateY(0);
+.hero-stat-desc {
+  font-size: 13.5px;
+  color: var(--ink-2);
+  line-height: 1.55;
 }
 
-@media (prefers-reduced-motion: reduce) {
-  .dashboard {
-    opacity: 1;
-    transform: none;
-    transition: none;
-  }
+/* Mini stat cell inside hero card */
+.stat-cell {
+  padding: 10px 12px;
+  background: var(--surface-2);
+  border-radius: 10px;
 }
 
-/* Hero card */
-.hero-card {
-  border-radius: var(--seo-radius-lg);
+.stat-cell__n {
+  font-weight: 600;
+  font-size: 20px;
+  letter-spacing: -0.02em;
 }
 
-.hero-inner {
+.stat-cell__label {
+  font-size: 11.5px;
+  color: var(--ink-3);
+  margin-bottom: 6px;
+  letter-spacing: -0.005em;
+}
+
+/* All-clear empty state */
+.all-clear {
   display: flex;
   align-items: center;
-  gap: var(--seo-space-8);
+  gap: 20px;
+  padding: 12px 0;
 }
 
-.hero-score-block {
-  display: flex;
-  align-items: baseline;
-  gap: var(--seo-space-1);
-  flex-shrink: 0;
-  flex-wrap: wrap;
+/* Traffic stub — disabled placeholder for the not-yet-implemented Search
+   Console integration. */
+.traffic-stub {
+  opacity: 0.7;
 }
 
-.hero-score-number {
-  font-size: 64px;
-  font-weight: var(--seo-font-weight-bold);
-  line-height: 1;
+.traffic-stub__label {
+  font-size: 12px;
+  color: var(--ink-3);
+  line-height: 1.4;
 }
-
-.hero-score-denom {
-  font-size: var(--seo-font-size-xl);
-  color: var(--seo-gray-400);
-  align-self: flex-end;
-  padding-bottom: 6px;
-}
-
-.hero-verdict {
-  width: 100%;
-  display: flex;
-  align-items: center;
-  gap: var(--seo-space-2);
-  font-size: var(--seo-font-size-base);
-  font-weight: var(--seo-font-weight-medium);
-  color: var(--seo-gray-600);
-  margin-top: var(--seo-space-1);
-}
-
-.hero-severity-dot {
-  width: 8px;
-  height: 8px;
-  border-radius: 50%;
-  flex-shrink: 0;
-}
-
-.hero-meta {
-  flex: 1;
-}
-
-.hero-meta-label {
-  font-size: var(--seo-font-size-lg);
-  font-weight: var(--seo-font-weight-semibold);
-  color: var(--seo-gray-900);
-  margin-bottom: var(--seo-space-1);
-}
-
-.hero-meta-sub {
-  font-size: var(--seo-font-size-sm);
-  margin-bottom: var(--seo-space-4);
-}
-
-.hero-audit-btn {
-  min-width: 160px;
-}
-
-@media (max-width: 576px) {
-  .hero-inner {
-    flex-direction: column;
-    align-items: flex-start;
-    gap: var(--seo-space-4);
-  }
-
-  .hero-score-number {
-    font-size: 48px;
-  }
-}
-
-/* KPI row */
-.kpi-row {
-  display: grid;
-  grid-template-columns: repeat(4, 1fr);
-  gap: var(--seo-space-4);
-}
-
-@media (max-width: 992px) {
-  .kpi-row {
-    grid-template-columns: repeat(2, 1fr);
-  }
-}
-
-@media (max-width: 576px) {
-  .kpi-row {
-    grid-template-columns: repeat(2, 1fr);
-    gap: var(--seo-space-3);
-  }
-}
-
-.kpi-item {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  text-align: center;
-}
-
-.kpi-label {
-  margin-top: var(--seo-space-2);
-  font-size: var(--seo-font-size-base);
-  color: var(--seo-gray-600);
-  font-weight: var(--seo-font-weight-medium);
-}
-
-.kpi-count {
-  font-size: var(--seo-font-size-sm);
-}
-
 </style>
