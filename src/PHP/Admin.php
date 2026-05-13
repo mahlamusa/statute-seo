@@ -314,13 +314,18 @@ class Admin {
     public function enqueue_drawer( $hook = '' ): void { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found
         global $pagenow;
 
-        // Skip plugin admin pages — those already have their own Vue apps and the drawer isn't needed there.
-        $page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended
-        if ( isset( $this->page_apps[ $page ] ) ) {
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display-only read of the admin page slug.
+        $page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( $_GET['page'] ) ) : '';
+
+        // The Dashboard's "Pages, by score" table dispatches `seo-maestro:open`
+        // from its row chips, so the drawer must load there too. Other plugin
+        // admin pages have their own Vue apps and don't need the drawer.
+        if ( isset( $this->page_apps[ $page ] ) && 'seo-maestro' !== $page ) {
             return;
         }
 
-        if ( ! in_array( $pagenow, self::DRAWER_SCREENS, true ) ) {
+        $is_dashboard = ( 'seo-maestro' === $page );
+        if ( ! $is_dashboard && ! in_array( $pagenow, self::DRAWER_SCREENS, true ) ) {
             return;
         }
 

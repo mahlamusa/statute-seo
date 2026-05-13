@@ -278,6 +278,20 @@ function auditUrl() {
   return `${adminUrl}admin.php?page=seo-maestro-site-auditor`
 }
 
+/**
+ * Open the universal SEO drawer for a post. The drawer's main.js binds a
+ * window listener for `seo-maestro:open` and pulls in the meta + score.
+ *
+ * @param {number} postId Post ID.
+ */
+function openDrawerFor(postId) {
+  window.dispatchEvent(
+    new CustomEvent('seo-maestro:open', {
+      detail: { id: postId, type: 'post' },
+    }),
+  )
+}
+
 // ---------------------------------------------------------------------------
 // Data fetching
 // ---------------------------------------------------------------------------
@@ -609,7 +623,14 @@ onMounted(fetchAll)
                   </span>
                 </td>
                 <td>
-                  <ScoreChip :value="typeof post.seoScore === 'number' ? post.seoScore : null" />
+                  <button
+                    type="button"
+                    class="score-chip-trigger"
+                    :aria-label="sprintf( __( 'Edit SEO for: %s', 'seo-maestro' ), post.title )"
+                    @click="openDrawerFor(post.id)"
+                  >
+                    <ScoreChip :value="typeof post.seoScore === 'number' ? post.seoScore : null" />
+                  </button>
                 </td>
                 <td>
                   <!-- Per-post trend deferred: no per-post score history endpoint yet. -->
@@ -686,5 +707,23 @@ onMounted(fetchAll)
   font-size: 12px;
   color: var(--ink-3);
   line-height: 1.4;
+}
+
+/* Naked button wrapper that turns the ScoreChip into a drawer trigger. */
+.score-chip-trigger {
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+.score-chip-trigger:focus-visible {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+  border-radius: 999px;
+}
+.score-chip-trigger:hover .score-chip {
+  transform: translateY(-1px);
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.08);
+  transition: transform 0.1s ease, box-shadow 0.1s ease;
 }
 </style>
