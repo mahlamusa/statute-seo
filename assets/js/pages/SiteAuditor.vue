@@ -1,503 +1,694 @@
 <template>
-  <div class="site-auditor">
-    <!-- Error state -->
-    <a-card v-if="auditError" class="seo-mb-6">
-      <div class="seo-error-state">
-        <div class="seo-error-state-icon"><ExclamationCircleOutlined /></div>
-        <div class="seo-error-state-title">Failed to load audit data</div>
-        <div class="seo-error-state-text">
-          Something went wrong while fetching audit results. Please try again.
-        </div>
-        <a-button type="primary" @click="retryAudit">
-          <template #icon><ReloadOutlined /></template>
-          Retry
-        </a-button>
-      </div>
-    </a-card>
+  <AppTopbar v-if="standalone" :breadcrumb-current="__( 'Site Auditor', 'seo-maestro' )" />
 
-    <!-- Idle / No results - Empty State -->
-    <template v-else-if="!hasResults">
-      <a-card class="seo-mb-6">
-        <div class="seo-empty-state">
-          <div class="audit-empty-icon">
-            <svg viewBox="0 0 120 120" width="120" height="120" class="audit-gauge-icon" role="img" aria-label="No health score available yet">
-              <circle cx="60" cy="60" r="50" fill="none" stroke="var(--seo-gray-200)" stroke-width="8" />
-              <circle
-                cx="60" cy="60" r="50"
-                fill="none"
-                stroke="var(--seo-gray-300)"
-                stroke-width="8"
-                stroke-dasharray="78.5, 235.6"
-                stroke-dashoffset="-78.5"
-                stroke-linecap="round"
-              />
-              <text x="60" y="58" text-anchor="middle" font-size="18" font-weight="600" fill="var(--seo-gray-400)">?</text>
-              <text x="60" y="76" text-anchor="middle" font-size="10" fill="var(--seo-gray-400)">/ 100</text>
-            </svg>
-          </div>
-          <div class="seo-empty-state-title">No audit run yet</div>
-          <div class="seo-empty-state-text">
-            Run a site-wide SEO audit to analyse all published content and discover issues affecting your search rankings.
-          </div>
-          <a-button type="primary" size="large" :loading="starting" @click="runAudit">
-            <template #icon><SearchOutlined /></template>
-            Run First Audit
-          </a-button>
-        </div>
-      </a-card>
-    </template>
+  <div :class="standalone ? 'page fade-in' : 'fade-in'">
 
-    <!-- Results -->
-    <template v-else>
-      <!-- Header with Run Audit button -->
-      <div class="results-header seo-mb-6">
-        <div class="results-header-meta">
-          <span class="seo-text-muted">Last audit: {{ relativeTime(results.completed_at) }}</span>
+      <!-- Error state -->
+      <div v-if="auditError" class="card" style="margin-bottom: 24px;">
+        <div class="issue">
+          <div class="issue__sev issue__sev--critical">
+            <Icon name="warn" :size="16" />
+          </div>
+          <div>
+            <div class="issue__title">{{ __( 'Failed to load — Retry', 'seo-maestro' ) }}</div>
+            <div class="issue__desc">{{ __( 'Something went wrong while fetching audit data.', 'seo-maestro' ) }}</div>
+          </div>
+          <button class="btn btn--ghost btn--sm" @click="retryLoad">
+            <Icon name="refresh" :size="13" /> {{ __( 'Retry', 'seo-maestro' ) }}
+          </button>
         </div>
-        <a-button type="primary" :loading="starting" @click="runAudit">
-          <template #icon><ReloadOutlined /></template>
-          Run New Audit
-        </a-button>
       </div>
 
-      <!-- Health Score Gauge + Stats -->
-      <a-row :gutter="[24, 24]" class="seo-mb-6">
-        <a-col :xs="24" :md="8">
-          <a-card class="score-gauge-card">
-            <div class="score-gauge">
-              <svg viewBox="0 0 120 120" width="140" height="140" role="img" :aria-label="'Site health score: ' + results.health_score + ' out of 100'">
-                <defs>
-                  <linearGradient :id="'gauge-grad'" x1="0%" y1="0%" x2="100%" y2="0%">
-                    <stop offset="0%" :stop-color="gaugeGradientStart" />
-                    <stop offset="100%" :stop-color="gaugeGradientEnd" />
-                  </linearGradient>
-                </defs>
-                <circle cx="60" cy="60" r="50" fill="none" stroke="var(--seo-gray-200)" stroke-width="8" />
-                <circle
-                  cx="60" cy="60" r="50"
-                  fill="none"
-                  :stroke="'url(#gauge-grad)'"
-                  stroke-width="8"
-                  :stroke-dasharray="healthArc + ', 314.16'"
-                  stroke-dashoffset="0"
-                  stroke-linecap="round"
-                  transform="rotate(-90 60 60)"
-                  class="gauge-fill"
-                />
-                <text x="60" y="56" text-anchor="middle" font-size="26" font-weight="700" :fill="healthScoreColor">
-                  {{ results.health_score }}
-                </text>
-                <text x="60" y="74" text-anchor="middle" font-size="11" fill="var(--seo-gray-500)">/ 100</text>
-              </svg>
-              <div class="score-gauge-label">Site Health Score</div>
-              <div class="score-gauge-tier" :style="{ color: healthScoreColor }">{{ healthScoreLabel }}</div>
-            </div>
-          </a-card>
-        </a-col>
-        <a-col :xs="24" :md="8">
-          <a-card>
-            <a-statistic
-              title="Average Post Score"
-              :value="results.avg_post_score"
-              suffix="/ 100"
-              :value-style="{ fontWeight: 'var(--seo-font-weight-bold)', fontSize: 'var(--seo-font-size-2xl)' }"
-            />
-          </a-card>
-        </a-col>
-        <a-col :xs="24" :md="8">
-          <a-card>
-            <a-statistic
-              title="Posts Audited"
-              :value="results.total_posts"
-              :value-style="{ fontWeight: 'var(--seo-font-weight-bold)', fontSize: 'var(--seo-font-size-2xl)' }"
-            />
-          </a-card>
-        </a-col>
-      </a-row>
-
-      <!-- Score Distribution -->
-      <a-card class="seo-mb-6">
-        <template #title><span>Score Distribution</span></template>
-        <a-row :gutter="[24, 16]">
-          <a-col :xs="8">
-            <div class="dist-item dist-item--good">
-              <div class="dist-value">{{ results.distribution?.good || 0 }}</div>
-              <div class="dist-label">Good (70+)</div>
-            </div>
-          </a-col>
-          <a-col :xs="8">
-            <div class="dist-item dist-item--ok">
-              <div class="dist-value">{{ results.distribution?.ok || 0 }}</div>
-              <div class="dist-label">OK (40-69)</div>
-            </div>
-          </a-col>
-          <a-col :xs="8">
-            <div class="dist-item dist-item--poor">
-              <div class="dist-value">{{ results.distribution?.poor || 0 }}</div>
-              <div class="dist-label">Poor (&lt;40)</div>
-            </div>
-          </a-col>
-        </a-row>
-      </a-card>
-
-      <!-- Issues -->
-      <div v-if="hasIssues" class="issues-section seo-mb-6">
-        <!-- Issues Summary Bar -->
-        <div class="issues-summary-bar">
-          <h3 class="issues-summary-title">Issues Found</h3>
-          <div class="issues-summary-counts">
-            <div v-if="criticalCount" class="issue-summary-chip issue-summary-chip--critical">
-              <ExclamationCircleOutlined />
-              <span>{{ criticalCount }} Critical</span>
-            </div>
-            <div v-if="warningCount" class="issue-summary-chip issue-summary-chip--warning">
-              <WarningOutlined />
-              <span>{{ warningCount }} Warning{{ warningCount > 1 ? 's' : '' }}</span>
-            </div>
-            <div v-if="infoCount" class="issue-summary-chip issue-summary-chip--info">
-              <InfoCircleOutlined />
-              <span>{{ infoCount }} Info</span>
-            </div>
-          </div>
+      <!-- No-audit-ever empty state -->
+      <template v-else-if="isFirstRun">
+        <div class="card card--lg" style="text-align: center; padding: 56px 36px;">
+          <div class="eyebrow" style="margin-bottom: 12px;">{{ __( 'Site Auditor', 'seo-maestro' ) }}</div>
+          <h1 class="h1" style="margin-bottom: 12px;">{{ __( 'No audit yet', 'seo-maestro' ) }}</h1>
+          <p class="dim" style="max-width: 460px; margin: 0 auto 28px; font-size: 14.5px; line-height: 1.6;">
+            {{ __( 'Run a site-wide SEO audit to analyse all published content and discover issues affecting your search rankings.', 'seo-maestro' ) }}
+          </p>
+          <button class="btn btn--accent" :disabled="starting" @click="runAudit">
+            <Icon name="play" :size="12" />
+            {{ starting ? __( 'Starting…', 'seo-maestro' ) : __( 'Run first audit', 'seo-maestro' ) }}
+          </button>
         </div>
+      </template>
 
-        <!-- Critical Issues -->
-        <div v-if="results.issues?.critical?.length" class="issue-group">
-          <div class="issue-group-header-bar issue-group-header-bar--critical">
-            <div class="issue-group-header-left">
-              <div class="issue-group-icon">
-                <ExclamationCircleOutlined />
-              </div>
-              <div class="issue-group-title">
-                <span class="issue-group-label">Critical Issues</span>
-                <span class="issue-group-desc">Require immediate attention</span>
-              </div>
+      <!-- Main view -->
+      <template v-else>
+
+        <!-- Header band -->
+        <div class="row" style="justify-content: space-between; margin-bottom: 8px; align-items: flex-start;">
+          <div>
+            <div class="kicker">
+              <Icon name="audit" :size="14" /> {{ __( 'Site Auditor', 'seo-maestro' ) }}
             </div>
-            <div class="issue-group-count issue-group-count--critical">{{ criticalCount }}</div>
+            <h1 class="h-display" style="font-size: 44px;">
+              {{ __( 'Full site', 'seo-maestro' ) }} <em>{{ __( 'audit.', 'seo-maestro' ) }}</em>
+            </h1>
           </div>
-          <div class="issue-cards">
-            <div
-              v-for="(issue, idx) in results.issues.critical"
-              :key="'critical-' + idx"
-              class="issue-card issue-card--critical"
+          <div class="row" style="gap: 8px; margin-top: 6px;">
+            <button
+              v-if="status.state === 'running'"
+              class="btn btn--ghost"
+              :disabled="cancelling"
+              @click="confirmCancel"
             >
-              <div class="issue-card-header" @click="toggleIssue('critical', idx)">
-                <div class="issue-card-header-left">
-                  <span class="issue-card-title">{{ issue.title }}</span>
-                  <span v-if="issue.posts?.length" class="issue-card-affected">
-                    {{ issue.posts.length }} post{{ issue.posts.length > 1 ? 's' : '' }} affected
-                  </span>
-                </div>
-                <div class="issue-card-header-right">
-                  <a-tag color="error" class="issue-card-tag">Critical</a-tag>
-                  <DownOutlined class="issue-card-chevron" :class="{ 'issue-card-chevron--expanded': expandedIssues.critical?.includes(idx) }" />
-                </div>
+              {{ cancelling ? __( 'Cancelling…', 'seo-maestro' ) : __( 'Cancel', 'seo-maestro' ) }}
+            </button>
+            <button
+              class="btn btn--accent"
+              :disabled="starting || status.state === 'running'"
+              @click="runAudit"
+            >
+              <Icon name="refresh" :size="12" />
+              {{ __( 'Run new audit', 'seo-maestro' ) }}
+            </button>
+          </div>
+        </div>
+
+        <p
+          v-if="status.started_at"
+          class="dim"
+          style="max-width: 520px; margin-top: 12px; margin-bottom: 24px; font-size: 14.5px; line-height: 1.5;"
+        >
+          <!-- eslint-disable-next-line vue/no-v-html -->
+          <span v-html="lastAuditSummary" />
+        </p>
+
+        <!-- Running banner -->
+        <div v-if="status.state === 'running'" class="card" style="margin-bottom: 24px;">
+          <div class="row" style="justify-content: space-between; margin-bottom: 10px;">
+            <div style="flex: 1; min-width: 0;">
+              <div style="font-weight: 600; margin-bottom: 8px;">
+                {{
+                  sprintf(
+                    /* translators: 1: completed pages, 2: total pages */
+                    __( 'Audit in progress — %1$d/%2$d', 'seo-maestro' ),
+                    status.completed,
+                    status.total,
+                  )
+                }}
               </div>
-              <div v-if="expandedIssues.critical?.includes(idx)" class="issue-card-body">
-                <p class="issue-card-message">{{ issue.message }}</p>
-                <div v-if="issue.posts?.length" class="issue-posts-list">
-                  <div class="issue-posts-header">
-                    <span>Post</span>
-                    <span>Details</span>
+              <Bar :value="progressPercent" tone="var(--accent)" />
+            </div>
+            <button
+              class="btn btn--ghost btn--sm"
+              style="margin-left: 16px; flex-shrink: 0;"
+              :disabled="cancelling"
+              @click="confirmCancel"
+            >
+              {{ __( 'Cancel', 'seo-maestro' ) }}
+            </button>
+          </div>
+          <div v-if="status.current" class="dim" style="font-size: 12.5px; margin-top: 4px;">
+            {{
+              sprintf(
+                /* translators: %s: page title currently being audited */
+                __( 'Currently auditing: %s', 'seo-maestro' ),
+                status.current,
+              )
+            }}
+          </div>
+        </div>
+
+        <!-- Score grid -->
+        <div class="grid-3" style="margin-bottom: 28px;">
+
+          <!-- Card 1: Site health ring -->
+          <div class="card" style="display: grid; grid-template-columns: auto 1fr; gap: 18px; align-items: center;">
+            <Ring :value="healthScore" :size="108" :stroke="9" :label="__( 'Health', 'seo-maestro' )" />
+            <div>
+              <div class="eyebrow">{{ __( 'Site health', 'seo-maestro' ) }}</div>
+              <div class="mono" style="font-size: 28px; font-weight: 600; letter-spacing: -0.02em;">
+                {{ healthScore }}<span class="dim" style="font-size: 16px; font-weight: 400;"> / 100</span>
+              </div>
+              <div class="dim" style="font-size: 12.5px; margin-top: 4px;">{{ healthLabel }}</div>
+            </div>
+          </div>
+
+          <!-- Card 2: Pages audited + spark (real history when available) -->
+          <div class="card">
+            <div class="eyebrow">{{ __( 'Pages audited', 'seo-maestro' ) }}</div>
+            <div class="mono" style="font-size: 28px; font-weight: 600; letter-spacing: -0.02em; margin: 6px 0 14px;">
+              {{ status.completed || 0 }}
+            </div>
+            <Spark v-if="hasTrend" :data="sparkData" :w="220" :h="40" tone="var(--accent)" />
+            <div v-else class="dim" style="font-size: 12px;">
+              {{ __( 'Trend will appear after a few days of audits.', 'seo-maestro' ) }}
+            </div>
+          </div>
+
+          <!-- Card 3: Last run + state pill -->
+          <div class="card">
+            <div class="eyebrow">{{ __( 'Last run', 'seo-maestro' ) }}</div>
+            <div class="h3" style="margin: 6px 0 10px;">{{ relativeTime(status.started_at) || __( 'Never', 'seo-maestro' ) }}</div>
+            <Pill :tone="statePillTone">{{ statePillLabel }}</Pill>
+          </div>
+
+        </div>
+
+        <!-- Findings -->
+        <template v-if="findingsLoaded">
+
+          <template v-if="hasFindings">
+
+            <!-- Critical -->
+            <div style="margin-bottom: 28px;">
+              <div class="row" style="justify-content: space-between; margin-bottom: 12px;">
+                <h2 class="h2">{{ __( 'Critical', 'seo-maestro' ) }}</h2>
+                <Pill :tone="findings.critical.length ? 'red' : 'green'">
+                  {{ findings.critical.length }}
+                </Pill>
+              </div>
+              <div v-if="findings.critical.length" class="audit-list">
+                <div v-for="(issue, idx) in findings.critical" :key="'c-' + idx">
+                  <div class="issue" style="cursor: pointer;" @click="toggleExpanded('critical', idx)">
+                    <div class="issue__sev issue__sev--critical">
+                      <Icon name="warn" :size="16" />
+                    </div>
+                    <div style="min-width: 0;">
+                      <div class="issue__title">{{ issue.title }}</div>
+                      <div class="issue__desc">{{ issue.message }}</div>
+                      <div v-if="issue.posts && issue.posts.length" class="dim" style="font-size: 12px; margin-top: 4px;">
+                        {{
+                          sprintf(
+                            /* translators: %d: number of pages affected */
+                            _n( 'Affects %d page', 'Affects %d pages', issue.posts.length, 'seo-maestro' ),
+                            issue.posts.length,
+                          )
+                        }}
+                      </div>
+                    </div>
+                    <button class="btn btn--ghost btn--sm" @click.stop="toggleExpanded('critical', idx)">
+                      <Icon
+                        name="chevron-down"
+                        :size="14"
+                        :style="{ transform: expandedSet.has('critical:' + idx) ? 'rotate(180deg)' : 'none', transition: 'transform 0.18s' }"
+                      />
+                    </button>
                   </div>
                   <div
-                    v-for="post in issue.posts.slice(0, showAllPosts.critical?.[idx] ? undefined : 5)"
-                    :key="post.id"
-                    class="issue-post-row"
+                    v-if="expandedSet.has('critical:' + idx) && issue.posts && issue.posts.length"
+                    class="card"
+                    style="margin-top: 4px; margin-left: 52px; border-radius: 10px; padding: 14px 16px; background: var(--surface-2);"
                   >
-                    <a v-if="post.edit" :href="post.edit" class="issue-post-link">{{ post.title }}</a>
-                    <span v-else class="issue-post-title">{{ post.title }}</span>
-                    <span class="issue-post-detail">{{ post.detail || '—' }}</span>
+                    <div
+                      v-for="post in (showAllSet.has('critical:' + idx) ? issue.posts : issue.posts.slice(0, 10))"
+                      :key="post.id"
+                      style="padding: 8px 0; border-bottom: 1px solid var(--line);"
+                    >
+                      <a v-if="post.edit" :href="post.edit" style="font-size: 13.5px; font-weight: 500; color: var(--accent); text-decoration: none;" target="_blank" rel="noopener">{{ post.title }}</a>
+                      <span v-else style="font-size: 13.5px;">{{ post.title }}</span>
+                      <div v-if="post.detail" class="dim" style="font-size: 12px; margin-top: 2px;">{{ post.detail }}</div>
+                    </div>
+                    <button
+                      v-if="issue.posts.length > 10"
+                      class="btn btn--ghost btn--sm"
+                      style="margin-top: 8px; width: 100%;"
+                      @click="toggleShowAll('critical', idx)"
+                    >
+                      {{
+                        showAllSet.has('critical:' + idx)
+                          ? __( 'Show less', 'seo-maestro' )
+                          : sprintf(
+                              /* translators: %d: total number of affected pages */
+                              __( 'Show all (%d)', 'seo-maestro' ),
+                              issue.posts.length,
+                            )
+                      }}
+                    </button>
                   </div>
-                  <button
-                    v-if="issue.posts.length > 5"
-                    class="issue-show-more"
-                    @click="toggleShowAllPosts('critical', idx)"
-                  >
-                    {{ showAllPosts.critical?.[idx] ? 'Show less' : `Show all ${issue.posts.length} posts` }}
-                    <DownOutlined class="issue-show-more-icon" :class="{ 'issue-show-more-icon--expanded': showAllPosts.critical?.[idx] }" />
-                  </button>
                 </div>
               </div>
+              <div v-else style="padding: 10px 0;">
+                <Pill tone="green">{{ __( '0 critical issues', 'seo-maestro' ) }}</Pill>
+              </div>
             </div>
-          </div>
-        </div>
 
-        <!-- Warnings -->
-        <div v-if="results.issues?.warning?.length" class="issue-group">
-          <div class="issue-group-header-bar issue-group-header-bar--warning">
-            <div class="issue-group-header-left">
-              <div class="issue-group-icon">
-                <WarningOutlined />
+            <!-- Warnings -->
+            <div style="margin-bottom: 28px;">
+              <div class="row" style="justify-content: space-between; margin-bottom: 12px;">
+                <h2 class="h2">{{ __( 'Warnings', 'seo-maestro' ) }}</h2>
+                <Pill :tone="findings.warning.length ? 'gold' : 'green'">
+                  {{ findings.warning.length }}
+                </Pill>
               </div>
-              <div class="issue-group-title">
-                <span class="issue-group-label">Warnings</span>
-                <span class="issue-group-desc">Should be reviewed when possible</span>
-              </div>
-            </div>
-            <div class="issue-group-count issue-group-count--warning">{{ warningCount }}</div>
-          </div>
-          <div class="issue-cards">
-            <div
-              v-for="(issue, idx) in results.issues.warning"
-              :key="'warning-' + idx"
-              class="issue-card issue-card--warning"
-            >
-              <div class="issue-card-header" @click="toggleIssue('warning', idx)">
-                <div class="issue-card-header-left">
-                  <span class="issue-card-title">{{ issue.title }}</span>
-                  <span v-if="issue.posts?.length" class="issue-card-affected">
-                    {{ issue.posts.length }} post{{ issue.posts.length > 1 ? 's' : '' }} affected
-                  </span>
-                </div>
-                <div class="issue-card-header-right">
-                  <a-tag color="warning" class="issue-card-tag">Warning</a-tag>
-                  <DownOutlined class="issue-card-chevron" :class="{ 'issue-card-chevron--expanded': expandedIssues.warning?.includes(idx) }" />
-                </div>
-              </div>
-              <div v-if="expandedIssues.warning?.includes(idx)" class="issue-card-body">
-                <p class="issue-card-message">{{ issue.message }}</p>
-                <div v-if="issue.posts?.length" class="issue-posts-list">
-                  <div class="issue-posts-header">
-                    <span>Post</span>
-                    <span>Details</span>
+              <div v-if="findings.warning.length" class="audit-list">
+                <div v-for="(issue, idx) in findings.warning" :key="'w-' + idx">
+                  <div class="issue" style="cursor: pointer;" @click="toggleExpanded('warning', idx)">
+                    <div class="issue__sev issue__sev--warn">
+                      <Icon name="warn" :size="16" />
+                    </div>
+                    <div style="min-width: 0;">
+                      <div class="issue__title">{{ issue.title }}</div>
+                      <div class="issue__desc">{{ issue.message }}</div>
+                      <div v-if="issue.posts && issue.posts.length" class="dim" style="font-size: 12px; margin-top: 4px;">
+                        {{
+                          sprintf(
+                            /* translators: %d: number of pages affected */
+                            _n( 'Affects %d page', 'Affects %d pages', issue.posts.length, 'seo-maestro' ),
+                            issue.posts.length,
+                          )
+                        }}
+                      </div>
+                    </div>
+                    <button class="btn btn--ghost btn--sm" @click.stop="toggleExpanded('warning', idx)">
+                      <Icon
+                        name="chevron-down"
+                        :size="14"
+                        :style="{ transform: expandedSet.has('warning:' + idx) ? 'rotate(180deg)' : 'none', transition: 'transform 0.18s' }"
+                      />
+                    </button>
                   </div>
                   <div
-                    v-for="post in issue.posts.slice(0, showAllPosts.warning?.[idx] ? undefined : 5)"
-                    :key="post.id"
-                    class="issue-post-row"
+                    v-if="expandedSet.has('warning:' + idx) && issue.posts && issue.posts.length"
+                    class="card"
+                    style="margin-top: 4px; margin-left: 52px; border-radius: 10px; padding: 14px 16px; background: var(--surface-2);"
                   >
-                    <a v-if="post.edit" :href="post.edit" class="issue-post-link">{{ post.title }}</a>
-                    <span v-else class="issue-post-title">{{ post.title }}</span>
-                    <span class="issue-post-detail">{{ post.detail || '—' }}</span>
+                    <div
+                      v-for="post in (showAllSet.has('warning:' + idx) ? issue.posts : issue.posts.slice(0, 10))"
+                      :key="post.id"
+                      style="padding: 8px 0; border-bottom: 1px solid var(--line);"
+                    >
+                      <a v-if="post.edit" :href="post.edit" style="font-size: 13.5px; font-weight: 500; color: var(--accent); text-decoration: none;" target="_blank" rel="noopener">{{ post.title }}</a>
+                      <span v-else style="font-size: 13.5px;">{{ post.title }}</span>
+                      <div v-if="post.detail" class="dim" style="font-size: 12px; margin-top: 2px;">{{ post.detail }}</div>
+                    </div>
+                    <button
+                      v-if="issue.posts.length > 10"
+                      class="btn btn--ghost btn--sm"
+                      style="margin-top: 8px; width: 100%;"
+                      @click="toggleShowAll('warning', idx)"
+                    >
+                      {{
+                        showAllSet.has('warning:' + idx)
+                          ? __( 'Show less', 'seo-maestro' )
+                          : sprintf(
+                              /* translators: %d: total number of affected pages */
+                              __( 'Show all (%d)', 'seo-maestro' ),
+                              issue.posts.length,
+                            )
+                      }}
+                    </button>
                   </div>
-                  <button
-                    v-if="issue.posts.length > 5"
-                    class="issue-show-more"
-                    @click="toggleShowAllPosts('warning', idx)"
+                </div>
+              </div>
+              <div v-else style="padding: 10px 0;">
+                <Pill tone="green">{{ __( '0 warnings', 'seo-maestro' ) }}</Pill>
+              </div>
+            </div>
+
+            <!-- Info -->
+            <div style="margin-bottom: 28px;">
+              <div class="row" style="justify-content: space-between; margin-bottom: 12px;">
+                <h2 class="h2">{{ __( 'Info', 'seo-maestro' ) }}</h2>
+                <Pill :tone="findings.info.length ? 'blue' : 'green'">
+                  {{ findings.info.length }}
+                </Pill>
+              </div>
+              <div v-if="findings.info.length" class="audit-list">
+                <div v-for="(issue, idx) in findings.info" :key="'i-' + idx">
+                  <div class="issue" style="cursor: pointer;" @click="toggleExpanded('info', idx)">
+                    <div class="issue__sev issue__sev--info">
+                      <Icon name="log" :size="16" />
+                    </div>
+                    <div style="min-width: 0;">
+                      <div class="issue__title">{{ issue.title }}</div>
+                      <div class="issue__desc">{{ issue.message }}</div>
+                      <div v-if="issue.posts && issue.posts.length" class="dim" style="font-size: 12px; margin-top: 4px;">
+                        {{
+                          sprintf(
+                            /* translators: %d: number of pages affected */
+                            _n( 'Affects %d page', 'Affects %d pages', issue.posts.length, 'seo-maestro' ),
+                            issue.posts.length,
+                          )
+                        }}
+                      </div>
+                    </div>
+                    <button class="btn btn--ghost btn--sm" @click.stop="toggleExpanded('info', idx)">
+                      <Icon
+                        name="chevron-down"
+                        :size="14"
+                        :style="{ transform: expandedSet.has('info:' + idx) ? 'rotate(180deg)' : 'none', transition: 'transform 0.18s' }"
+                      />
+                    </button>
+                  </div>
+                  <div
+                    v-if="expandedSet.has('info:' + idx) && issue.posts && issue.posts.length"
+                    class="card"
+                    style="margin-top: 4px; margin-left: 52px; border-radius: 10px; padding: 14px 16px; background: var(--surface-2);"
                   >
-                    {{ showAllPosts.warning?.[idx] ? 'Show less' : `Show all ${issue.posts.length} posts` }}
-                    <DownOutlined class="issue-show-more-icon" :class="{ 'issue-show-more-icon--expanded': showAllPosts.warning?.[idx] }" />
-                  </button>
+                    <div
+                      v-for="post in (showAllSet.has('info:' + idx) ? issue.posts : issue.posts.slice(0, 10))"
+                      :key="post.id"
+                      style="padding: 8px 0; border-bottom: 1px solid var(--line);"
+                    >
+                      <a v-if="post.edit" :href="post.edit" style="font-size: 13.5px; font-weight: 500; color: var(--accent); text-decoration: none;" target="_blank" rel="noopener">{{ post.title }}</a>
+                      <span v-else style="font-size: 13.5px;">{{ post.title }}</span>
+                      <div v-if="post.detail" class="dim" style="font-size: 12px; margin-top: 2px;">{{ post.detail }}</div>
+                    </div>
+                    <button
+                      v-if="issue.posts.length > 10"
+                      class="btn btn--ghost btn--sm"
+                      style="margin-top: 8px; width: 100%;"
+                      @click="toggleShowAll('info', idx)"
+                    >
+                      {{
+                        showAllSet.has('info:' + idx)
+                          ? __( 'Show less', 'seo-maestro' )
+                          : sprintf(
+                              /* translators: %d: total number of affected pages */
+                              __( 'Show all (%d)', 'seo-maestro' ),
+                              issue.posts.length,
+                            )
+                      }}
+                    </button>
+                  </div>
                 </div>
               </div>
+              <div v-else style="padding: 10px 0;">
+                <Pill tone="green">{{ __( '0 info items', 'seo-maestro' ) }}</Pill>
+              </div>
             </div>
-          </div>
-        </div>
 
-        <!-- Info -->
-        <div v-if="results.issues?.info?.length" class="issue-group">
-          <div class="issue-group-header-bar issue-group-header-bar--info">
-            <div class="issue-group-header-left">
-              <div class="issue-group-icon">
-                <InfoCircleOutlined />
-              </div>
-              <div class="issue-group-title">
-                <span class="issue-group-label">Information</span>
-                <span class="issue-group-desc">Suggestions for improvement</span>
-              </div>
-            </div>
-            <div class="issue-group-count issue-group-count--info">{{ infoCount }}</div>
-          </div>
-          <div class="issue-cards">
-            <div
-              v-for="(issue, idx) in results.issues.info"
-              :key="'info-' + idx"
-              class="issue-card issue-card--info"
-            >
-              <div class="issue-card-header" @click="toggleIssue('info', idx)">
-                <div class="issue-card-header-left">
-                  <span class="issue-card-title">{{ issue.title }}</span>
-                </div>
-                <div class="issue-card-header-right">
-                  <a-tag color="processing" class="issue-card-tag">Info</a-tag>
-                  <DownOutlined class="issue-card-chevron" :class="{ 'issue-card-chevron--expanded': expandedIssues.info?.includes(idx) }" />
-                </div>
-              </div>
-              <div v-if="expandedIssues.info?.includes(idx)" class="issue-card-body">
-                <p class="issue-card-message">{{ issue.message }}</p>
-              </div>
-            </div>
-          </div>
-        </div>
-      </div>
+          </template>
 
-      <a-card v-else class="seo-mb-6">
-        <a-result status="success" title="No issues found" sub-title="Your site SEO looks great!" />
-      </a-card>
-    </template>
-  </div>
+          <!-- All-clear state -->
+          <div v-else class="card" style="text-align: center; padding: 36px;">
+            <div style="margin-bottom: 12px; display: inline-flex;">
+              <Pill tone="green">{{ __( 'All clear', 'seo-maestro' ) }}</Pill>
+            </div>
+            <div class="h3" style="margin: 12px 0 6px;">{{ __( 'No issues found', 'seo-maestro' ) }}</div>
+            <div class="dim" style="font-size: 13px;">{{ __( 'Your site SEO looks great!', 'seo-maestro' ) }}</div>
+          </div>
+
+        </template>
+
+      </template>
+
+    </div>
 </template>
 
 <script setup>
-import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
-import {
-  SearchOutlined,
-  ReloadOutlined,
-  ExclamationCircleOutlined,
-  WarningOutlined,
-  InfoCircleOutlined,
-  DownOutlined,
-} from '@ant-design/icons-vue'
-import { Modal, message } from 'ant-design-vue'
+import { ref, computed, reactive, onMounted, onBeforeUnmount } from 'vue'
+import { __, sprintf, _n } from '@wordpress/i18n'
+import { Modal } from 'ant-design-vue'
+import AppTopbar from '@/js/components/AppTopbar.vue'
+import Ring from '@/js/components/ui/Ring.vue'
+import Spark from '@/js/components/ui/Spark.vue'
+import Bar from '@/js/components/ui/Bar.vue'
+import Pill from '@/js/components/ui/Pill.vue'
+import Icon from '@/js/components/ui/Icon.vue'
 import api from '@/js/api'
 
+// ---------------------------------------------------------------------------
+// Props & emits
+// ---------------------------------------------------------------------------
+
+const props = defineProps({
+  /**
+   * When true the component renders its own AppTopbar and wraps content in
+   * .page (full standalone admin page mode). Set to false (default) when
+   * embedded as a tab inside another container — caller provides the topbar.
+   *
+   * @since 1.0.0
+   */
+  standalone: { type: Boolean, default: false },
+})
+
+/**
+ * Compatibility events consumed by StatusTools.vue when this component is
+ * embedded as a tab panel.
+ */
 const emit = defineEmits(['audit-started', 'audit-progress', 'audit-finished'])
 
-const status = ref({ state: 'idle', total: 0, completed: 0, current: '' })
-const results = ref({})
+// ---------------------------------------------------------------------------
+// State
+// ---------------------------------------------------------------------------
+
+const status = ref({ state: 'idle', total: 0, completed: 0, current: '', started_at: '' })
+const findings = reactive({ critical: [], warning: [], info: [] })
+const findingsLoaded = ref(false)
+const scoreHistory = ref([]) // [{ date, avgScore, postsAudited, ... }]
+
 const starting = ref(false)
 const cancelling = ref(false)
 const auditError = ref(false)
-const expandedIssues = ref({ critical: [], warning: [], info: [] })
-const showAllPosts = ref({ critical: {}, warning: {}, info: {} })
+
+/**
+ * Per-issue expand state tracked as a reactive Set keyed "severity:idx".
+ * Using a Set avoids O(n) array scans on each toggle.
+ */
+const expandedSet = reactive(new Set())
+
+/**
+ * Tracks which issue post-lists have "Show all" active, keyed "severity:idx".
+ */
+const showAllSet = reactive(new Set())
+
 let pollTimer = null
-let pollStartTime = null
-let pollStartCompleted = 0
+
+// ---------------------------------------------------------------------------
+// Computed
+// ---------------------------------------------------------------------------
+
+/**
+ * True when no audit has ever been run: idle state and no results loaded yet.
+ */
+const isFirstRun = computed(() => {
+  return status.value.state === 'idle' && !findingsLoaded.value
+})
+
+/**
+ * Health score — weighted severity penalty, clamped to 0–100:
+ *   100 − clamp( critical×10 + warning×3 + info×1, 0, 100 )
+ *
+ * Critical issues carry the heaviest penalty (10 pts each), warnings 3 pts,
+ * info items 1 pt. Score floor is 0.
+ */
+const healthScore = computed(() => {
+  if (!findingsLoaded.value) return 0
+  const penalty =
+    findings.critical.length * 10 +
+    findings.warning.length * 3 +
+    findings.info.length
+  return Math.max(0, 100 - Math.min(100, penalty))
+})
+
+/**
+ * Rich subtitle for the header band — mirrors the design's
+ * "Last audit completed X ago. We scanned N posts and surfaced N issues
+ * worth your time." prose. Returned as an HTML string so the strong
+ * tags around the relative time and counts colour correctly.
+ */
+const lastAuditSummary = computed(() => {
+  const when = `<strong style="color: var(--ink);">${relativeTime(status.value.started_at)}</strong>`
+  const posts = status.value.total || 0
+  const issues =
+    findings.critical.length +
+    findings.warning.length +
+    findings.info.length
+
+  const lastAuditLine = sprintf(
+    /* translators: %s: relative time, e.g. "2 hours ago" */
+    __( 'Last audit completed %s.', 'seo-maestro' ),
+    when,
+  )
+
+  if (!posts) return lastAuditLine
+
+  const postsLabel = sprintf(
+    /* translators: %d: number of posts scanned */
+    _n( '%d post', '%d posts', posts, 'seo-maestro' ),
+    posts,
+  )
+
+  if (!issues) {
+    return `${lastAuditLine} ${sprintf(
+      /* translators: %s: post count phrase, e.g. "34 posts" */
+      __( 'We scanned %s and found nothing worth your time.', 'seo-maestro' ),
+      postsLabel,
+    )}`
+  }
+
+  const issuesLabel = sprintf(
+    /* translators: %d: number of issues surfaced */
+    _n( '%d issue', '%d issues', issues, 'seo-maestro' ),
+    issues,
+  )
+
+  return `${lastAuditLine} ${sprintf(
+    /* translators: 1: post count phrase, 2: issue count phrase */
+    __( 'We scanned %1$s and surfaced %2$s worth your time.', 'seo-maestro' ),
+    postsLabel,
+    issuesLabel,
+  )}`
+})
+
+const healthLabel = computed(() => {
+  const s = healthScore.value
+  if (s >= 90) return __( 'Excellent', 'seo-maestro' )
+  if (s >= 70) return __( 'Good', 'seo-maestro' )
+  if (s >= 50) return __( 'Average', 'seo-maestro' )
+  if (s >= 30) return __( 'Poor', 'seo-maestro' )
+  return __( 'Critical', 'seo-maestro' )
+})
 
 const progressPercent = computed(() => {
   if (!status.value.total) return 0
   return Math.round((status.value.completed / status.value.total) * 100)
 })
 
-const estimatedTimeLeft = computed(() => {
-  if (!pollStartTime || !status.value.total) return null
-  const elapsed = (Date.now() - pollStartTime) / 1000
-  const processed = status.value.completed - pollStartCompleted
-  if (processed <= 0 || elapsed < 3) return null
-  const rate = processed / elapsed
-  const remaining = status.value.total - status.value.completed
-  const secs = Math.round(remaining / rate)
-  if (secs < 60) return secs + 's'
-  return Math.ceil(secs / 60) + 'min'
+/**
+ * Real 7-day sparkline of the site's average post score, sourced from
+ * /dashboard/score-history. Empty until the daily snapshot cron has captured
+ * at least two days of data — the template falls back to a placeholder.
+ */
+const sparkData = computed(() => scoreHistory.value.map((row) => row.avgScore))
+
+/** Whether we have enough history points to draw a meaningful trend. */
+const hasTrend = computed(() => sparkData.value.length >= 2)
+
+const statePillTone = computed(() => {
+  const map = { idle: 'neutral', running: 'accent', cancelled: 'gold', failed: 'red' }
+  return map[status.value.state] || 'neutral'
 })
 
-const hasResults = computed(() => {
-  return results.value && results.value.health_score !== undefined
-})
-
-const hasIssues = computed(() => {
-  const issues = results.value?.issues
-  if (!issues) return false
-  return (issues.critical?.length || 0) + (issues.warning?.length || 0) + (issues.info?.length || 0) > 0
-})
-
-const criticalCount = computed(() => results.value?.issues?.critical?.length || 0)
-const warningCount = computed(() => results.value?.issues?.warning?.length || 0)
-const infoCount = computed(() => results.value?.issues?.info?.length || 0)
-
-const healthScoreColor = computed(() => {
-  const s = results.value.health_score
-  if (s >= 90) return 'var(--seo-score-excellent)'
-  if (s >= 70) return 'var(--seo-score-good)'
-  if (s >= 50) return 'var(--seo-score-average)'
-  if (s >= 30) return 'var(--seo-score-poor)'
-  return 'var(--seo-score-critical)'
-})
-
-const healthScoreLabel = computed(() => {
-  const s = results.value.health_score
-  if (s >= 90) return 'Excellent'
-  if (s >= 70) return 'Good'
-  if (s >= 50) return 'Average'
-  if (s >= 30) return 'Poor'
-  return 'Critical'
-})
-
-const healthArc = computed(() => {
-  return ((results.value.health_score || 0) / 100) * 314.16
-})
-
-const gaugeGradientStart = computed(() => {
-  const s = results.value.health_score
-  if (s >= 70) return 'var(--seo-score-good)'
-  if (s >= 40) return 'var(--seo-score-average)'
-  return 'var(--seo-score-critical)'
-})
-
-const gaugeGradientEnd = computed(() => {
-  const s = results.value.health_score
-  if (s >= 70) return 'var(--seo-score-excellent)'
-  if (s >= 40) return 'var(--seo-score-poor)'
-  return 'var(--seo-score-critical)'
-})
-
-const postColumns = [
-  { title: 'Post', dataIndex: 'title', key: 'title' },
-  { title: 'Detail', dataIndex: 'detail', key: 'detail' },
-]
-
-function toggleIssue(severity, idx) {
-  const list = expandedIssues.value[severity]
-  const pos = list.indexOf(idx)
-  if (pos === -1) {
-    list.push(idx)
-  } else {
-    list.splice(pos, 1)
+const statePillLabel = computed(() => {
+  const map = {
+    idle:      __( 'Idle', 'seo-maestro' ),
+    running:   __( 'Running', 'seo-maestro' ),
+    cancelled: __( 'Cancelled', 'seo-maestro' ),
+    failed:    __( 'Failed', 'seo-maestro' ),
   }
-}
+  return map[ status.value.state ] || __( 'Idle', 'seo-maestro' )
+})
 
-function toggleShowAllPosts(severity, idx) {
-  const current = showAllPosts.value[severity][idx]
-  showAllPosts.value[severity][idx] = !current
-}
+const hasFindings = computed(() => {
+  return (
+    findingsLoaded.value &&
+    (findings.critical.length + findings.warning.length + findings.info.length) > 0
+  )
+})
 
+// ---------------------------------------------------------------------------
+// Helpers
+// ---------------------------------------------------------------------------
+
+/**
+ * Converts a date string to a human-readable relative label.
+ *
+ * @param {string} dateStr ISO date string.
+ * @returns {string}
+ */
 function relativeTime(dateStr) {
   if (!dateStr) return ''
   const date = new Date(dateStr)
-  const now = new Date()
-  const diffMs = now - date
+  const diffMs = Date.now() - date
   const diffMins = Math.floor(diffMs / 60000)
-  if (diffMins < 1) return 'just now'
-  if (diffMins < 60) return diffMins + 'm ago'
+  if (diffMins < 1) return __( 'just now', 'seo-maestro' )
+  if (diffMins < 60) {
+    return sprintf(
+      /* translators: %d: number of minutes */
+      _n( '%dm ago', '%dm ago', diffMins, 'seo-maestro' ),
+      diffMins,
+    )
+  }
   const diffHours = Math.floor(diffMins / 60)
-  if (diffHours < 24) return diffHours + 'h ago'
+  if (diffHours < 24) {
+    return sprintf(
+      /* translators: %d: number of hours */
+      _n( '%dh ago', '%dh ago', diffHours, 'seo-maestro' ),
+      diffHours,
+    )
+  }
   const diffDays = Math.floor(diffHours / 24)
-  if (diffDays < 30) return diffDays + 'd ago'
+  if (diffDays < 30) {
+    return sprintf(
+      /* translators: %d: number of days */
+      _n( '%dd ago', '%dd ago', diffDays, 'seo-maestro' ),
+      diffDays,
+    )
+  }
   return date.toLocaleDateString()
 }
 
-async function fetchStatus() {
-  try {
-    const { data } = await api.get('/site-audit/status')
-    status.value = data
-  } catch (e) {
-    console.error('Failed to fetch audit status', e)
+/**
+ * Toggles expanded state for a single issue row.
+ *
+ * @param {string} severity The severity group ('critical' | 'warning' | 'info').
+ * @param {number} idx      Index within the severity array.
+ */
+function toggleExpanded(severity, idx) {
+  const key = severity + ':' + idx
+  if (expandedSet.has(key)) {
+    expandedSet.delete(key)
+  } else {
+    expandedSet.add(key)
   }
 }
 
+/**
+ * Toggles the "show all posts" state for a single issue's post list.
+ *
+ * @param {string} severity The severity group.
+ * @param {number} idx      Index within the severity array.
+ */
+function toggleShowAll(severity, idx) {
+  const key = severity + ':' + idx
+  if (showAllSet.has(key)) {
+    showAllSet.delete(key)
+  } else {
+    showAllSet.add(key)
+  }
+}
+
+// ---------------------------------------------------------------------------
+// API calls
+// ---------------------------------------------------------------------------
+
+async function fetchStatus() {
+  const { data } = await api.get('/site-audit/status')
+  status.value = data
+}
+
 async function fetchResults() {
-  try {
-    const { data } = await api.get('/site-audit/results')
-    if (data && data.health_score !== undefined) {
-      results.value = data
-      auditError.value = false
-    }
-  } catch (e) {
-    console.error('Failed to fetch audit results', e)
-    auditError.value = true
+  const { data } = await api.get('/site-audit/results')
+  findings.critical = data.critical || []
+  findings.warning = data.warning || []
+  findings.info = data.info || []
+  findingsLoaded.value = true
+}
+
+// ---------------------------------------------------------------------------
+// Polling
+// ---------------------------------------------------------------------------
+
+function stopPolling() {
+  if (pollTimer) {
+    clearInterval(pollTimer)
+    pollTimer = null
   }
 }
 
 function startPolling() {
   stopPolling()
-  pollStartTime = Date.now()
-  pollStartCompleted = status.value.completed || 0
   pollTimer = setInterval(async () => {
     try {
-      // Call process-next to advance the audit synchronously (doesn't rely on wp-cron).
       const { data } = await api.post('/site-audit/process-next')
       status.value = { ...status.value, ...data }
-    } catch (e) {
+    } catch {
       await fetchStatus()
     }
-    if (status.value.state === 'running') {
-      emit('audit-progress', {
-        completed: status.value.completed,
-        total: status.value.total,
-        current: status.value.current,
-      })
-    } else {
+
+    emit('audit-progress', {
+      completed: status.value.completed,
+      total: status.value.total,
+      current: status.value.current || '',
+    })
+
+    if (status.value.state !== 'running') {
       stopPolling()
       emit('audit-finished')
       await fetchResults()
@@ -505,13 +696,9 @@ function startPolling() {
   }, 2000)
 }
 
-function stopPolling() {
-  if (pollTimer) {
-    clearInterval(pollTimer)
-    pollTimer = null
-  }
-  pollStartTime = null
-}
+// ---------------------------------------------------------------------------
+// Actions
+// ---------------------------------------------------------------------------
 
 async function runAudit() {
   starting.value = true
@@ -523,20 +710,18 @@ async function runAudit() {
       emit('audit-started')
       startPolling()
     }
-  } catch (e) {
-    console.error('Failed to start audit', e)
+  } catch {
     auditError.value = true
-    message.error(e.response?.data?.message || 'Failed to start audit')
   } finally {
     starting.value = false
   }
 }
 
-function confirmCancelAudit() {
+function confirmCancel() {
   Modal.confirm({
-    title: 'Cancel Audit?',
-    content: 'This will stop the current audit. Any progress will be lost.',
-    okText: 'Yes, Cancel',
+    title: __( 'Cancel audit?', 'seo-maestro' ),
+    content: __( 'This will stop the current audit. Progress will be lost.', 'seo-maestro' ),
+    okText: __( 'Yes, cancel', 'seo-maestro' ),
     okType: 'danger',
     onOk: cancelAudit,
   })
@@ -549,29 +734,54 @@ async function cancelAudit() {
     stopPolling()
     emit('audit-finished')
     await fetchStatus()
-  } catch (e) {
-    console.error('Failed to cancel audit', e)
-    message.error('Failed to cancel audit')
+  } catch {
+    // Status stays running; user can try again.
   } finally {
     cancelling.value = false
   }
 }
 
-function retryAudit() {
+async function retryLoad() {
   auditError.value = false
-  runAudit()
+  try {
+    await Promise.all([fetchStatus(), fetchResults()])
+  } catch {
+    auditError.value = true
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Lifecycle
+// ---------------------------------------------------------------------------
+
+/**
+ * Load the site-wide score-history series (7-day default) for the
+ * Pages Audited sparkline. Quiet on failure — the chart falls back to a
+ * placeholder when the series is empty.
+ */
+async function fetchScoreHistory() {
+  try {
+    const { data } = await api.get('/dashboard/score-history', { params: { period: 'week' } })
+    scoreHistory.value = Array.isArray(data?.series) ? data.series : []
+  } catch {
+    scoreHistory.value = []
+  }
 }
 
 onMounted(async () => {
-  await Promise.all([fetchStatus(), fetchResults()])
-  if (status.value.state === 'running') {
-    emit('audit-started')
-    emit('audit-progress', {
-      completed: status.value.completed,
-      total: status.value.total,
-      current: status.value.current,
-    })
-    startPolling()
+  try {
+    await Promise.all([fetchStatus(), fetchResults(), fetchScoreHistory()])
+    if (status.value.state === 'running') {
+      emit('audit-started')
+      emit('audit-progress', {
+        completed: status.value.completed,
+        total: status.value.total,
+        current: status.value.current || '',
+      })
+      startPolling()
+    }
+  } catch {
+    auditError.value = true
   }
 })
 
@@ -579,567 +789,3 @@ onBeforeUnmount(() => {
   stopPolling()
 })
 </script>
-
-<style scoped>
-.site-auditor {
-  padding: 0;
-}
-
-/* Progress section */
-.progress-section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--seo-space-3);
-}
-
-.progress-details {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-.progress-count {
-  font-size: var(--seo-font-size-md);
-  font-weight: var(--seo-font-weight-medium);
-  color: var(--seo-gray-700);
-}
-
-.progress-eta {
-  font-size: var(--seo-font-size-sm);
-  color: var(--seo-gray-500);
-}
-
-.progress-current {
-  color: var(--seo-gray-500);
-  font-size: var(--seo-font-size-base);
-  margin: 0;
-}
-
-/* Empty state */
-.audit-empty-icon {
-  margin-bottom: var(--seo-space-4);
-}
-
-.audit-gauge-icon {
-  opacity: 0.7;
-}
-
-/* Results header */
-.results-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-}
-
-/* Score gauge */
-.score-gauge-card {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  min-height: 100%;
-}
-
-.score-gauge {
-  display: flex;
-  flex-direction: column;
-  align-items: center;
-  padding: var(--seo-space-4) 0;
-}
-
-.gauge-fill {
-  transition: stroke-dasharray 0.8s cubic-bezier(0.16, 1, 0.3, 1);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .gauge-fill {
-    transition: none;
-  }
-}
-
-.score-gauge-label {
-  margin-top: var(--seo-space-2);
-  font-size: var(--seo-font-size-md);
-  font-weight: var(--seo-font-weight-medium);
-  color: var(--seo-gray-600);
-}
-
-.score-gauge-tier {
-  font-size: var(--seo-font-size-sm);
-  font-weight: var(--seo-font-weight-semibold);
-  margin-top: var(--seo-space-1);
-}
-
-/* Distribution items */
-.dist-item {
-  text-align: center;
-  padding: var(--seo-space-4);
-  border-radius: var(--seo-radius-lg);
-}
-
-.dist-item--good { background: var(--seo-success-light); }
-.dist-item--ok { background: var(--seo-warning-light); }
-.dist-item--poor { background: var(--seo-error-light); }
-
-.dist-value {
-  font-size: var(--seo-font-size-2xl);
-  font-weight: var(--seo-font-weight-bold);
-}
-
-.dist-item--good .dist-value { color: var(--seo-success); }
-.dist-item--ok .dist-value { color: var(--seo-warning); }
-.dist-item--poor .dist-value { color: var(--seo-error); }
-
-.dist-label {
-  font-size: var(--seo-font-size-sm);
-  color: var(--seo-gray-700);
-  margin-top: var(--seo-space-1);
-}
-
-/* Issue groups */
-.issue-group-header {
-  display: flex;
-  align-items: center;
-  gap: var(--seo-space-2);
-  font-size: var(--seo-font-size-md);
-  font-weight: var(--seo-font-weight-semibold);
-  margin: var(--seo-space-4) 0 var(--seo-space-2);
-  padding-bottom: var(--seo-space-2);
-  border-bottom: 1px solid var(--seo-gray-200);
-}
-
-.issue-group-header:first-child {
-  margin-top: 0;
-}
-
-.issue-group-header--critical { color: var(--seo-error); }
-.issue-group-header--warning { color: var(--seo-warning); }
-.issue-group-header--info { color: var(--seo-info); }
-
-.issue-collapse {
-  margin-bottom: var(--seo-space-4);
-}
-
-.issue-counts {
-  display: flex;
-  gap: var(--seo-space-2);
-}
-
-/* Issues Section - New Design */
-.issues-section {
-  display: flex;
-  flex-direction: column;
-  gap: var(--seo-space-6);
-}
-
-.issues-summary-bar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  flex-wrap: wrap;
-  gap: var(--seo-space-4);
-  padding: var(--seo-space-5) var(--seo-space-6);
-  background: var(--seo-gradient-card);
-  border-radius: var(--seo-radius-lg);
-  border: 1px solid var(--seo-gray-200);
-  box-shadow: var(--seo-shadow-sm);
-}
-
-.issues-summary-title {
-  font-size: var(--seo-font-size-lg);
-  font-weight: var(--seo-font-weight-semibold);
-  color: var(--seo-gray-900);
-  margin: 0;
-}
-
-.issues-summary-counts {
-  display: flex;
-  gap: var(--seo-space-3);
-  flex-wrap: wrap;
-}
-
-.issue-summary-chip {
-  display: inline-flex;
-  align-items: center;
-  gap: var(--seo-space-2);
-  padding: var(--seo-space-2) var(--seo-space-3);
-  border-radius: var(--seo-radius-md);
-  font-size: var(--seo-font-size-sm);
-  font-weight: var(--seo-font-weight-medium);
-}
-
-.issue-summary-chip--critical {
-  background: var(--seo-error-light);
-  color: var(--seo-error);
-}
-
-.issue-summary-chip--warning {
-  background: var(--seo-warning-light);
-  color: var(--seo-warning-dark);
-}
-
-.issue-summary-chip--info {
-  background: var(--seo-info-light);
-  color: var(--seo-info);
-}
-
-/* Issue Groups */
-.issue-group {
-  display: flex;
-  flex-direction: column;
-  gap: var(--seo-space-3);
-}
-
-.issue-group-header-bar {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: var(--seo-space-4) var(--seo-space-5);
-  border-radius: var(--seo-radius-lg);
-  transition: background-color var(--seo-transition-fast);
-}
-
-.issue-group-header-bar--critical {
-  background: linear-gradient(135deg, var(--seo-error-light) 0%, oklch(97% 0.015 25) 100%);
-  border-left: 4px solid var(--seo-error);
-}
-
-.issue-group-header-bar--warning {
-  background: linear-gradient(135deg, var(--seo-warning-light) 0%, oklch(97% 0.015 85) 100%);
-  border-left: 4px solid var(--seo-warning);
-}
-
-.issue-group-header-bar--info {
-  background: linear-gradient(135deg, var(--seo-info-light) 0%, oklch(97% 0.015 250) 100%);
-  border-left: 4px solid var(--seo-info);
-}
-
-.issue-group-header-left {
-  display: flex;
-  align-items: center;
-  gap: var(--seo-space-3);
-}
-
-.issue-group-icon {
-  width: 40px;
-  height: 40px;
-  border-radius: var(--seo-radius-md);
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  font-size: 18px;
-}
-
-.issue-group-header-bar--critical .issue-group-icon {
-  background: var(--seo-error);
-  color: #fff;
-  box-shadow: var(--seo-shadow-error);
-}
-
-.issue-group-header-bar--warning .issue-group-icon {
-  background: var(--seo-warning);
-  color: #fff;
-  box-shadow: var(--seo-shadow-warning);
-}
-
-.issue-group-header-bar--info .issue-group-icon {
-  background: var(--seo-info);
-  color: #fff;
-  box-shadow: 0 4px 12px oklch(60% 0.15 250 / 0.25);
-}
-
-.issue-group-title {
-  display: flex;
-  flex-direction: column;
-  gap: 2px;
-}
-
-.issue-group-label {
-  font-size: var(--seo-font-size-md);
-  font-weight: var(--seo-font-weight-semibold);
-  color: var(--seo-gray-900);
-}
-
-.issue-group-desc {
-  font-size: var(--seo-font-size-sm);
-  color: var(--seo-gray-500);
-}
-
-.issue-group-count {
-  font-size: var(--seo-font-size-2xl);
-  font-weight: var(--seo-font-weight-bold);
-  padding: var(--seo-space-2) var(--seo-space-4);
-  border-radius: var(--seo-radius-md);
-  min-width: 50px;
-  text-align: center;
-}
-
-.issue-group-count--critical {
-  background: var(--seo-error);
-  color: #fff;
-  box-shadow: var(--seo-shadow-error);
-}
-
-.issue-group-count--warning {
-  background: var(--seo-warning);
-  color: #fff;
-  box-shadow: var(--seo-shadow-warning);
-}
-
-.issue-group-count--info {
-  background: var(--seo-info);
-  color: #fff;
-  box-shadow: 0 4px 12px oklch(60% 0.15 250 / 0.25);
-}
-
-/* Issue Cards */
-.issue-cards {
-  display: flex;
-  flex-direction: column;
-  gap: var(--seo-space-3);
-}
-
-.issue-card {
-  background: #fff;
-  border-radius: var(--seo-radius-lg);
-  border: 1px solid var(--seo-gray-200);
-  overflow: hidden;
-  transition: box-shadow var(--seo-transition-normal), border-color var(--seo-transition-fast);
-}
-
-.issue-card:hover {
-  box-shadow: var(--seo-shadow-md);
-}
-
-.issue-card--critical {
-  border-left: 3px solid var(--seo-error);
-}
-
-.issue-card--warning {
-  border-left: 3px solid var(--seo-warning);
-}
-
-.issue-card--info {
-  border-left: 3px solid var(--seo-info);
-}
-
-.issue-card-header {
-  display: flex;
-  justify-content: space-between;
-  align-items: center;
-  padding: var(--seo-space-4) var(--seo-space-5);
-  cursor: pointer;
-  user-select: none;
-  transition: background-color var(--seo-transition-fast);
-}
-
-.issue-card-header:hover {
-  background: var(--seo-gray-50);
-}
-
-.issue-card-header-left {
-  display: flex;
-  flex-direction: column;
-  gap: 4px;
-  min-width: 0;
-  flex: 1;
-}
-
-.issue-card-title {
-  font-size: var(--seo-font-size-base);
-  font-weight: var(--seo-font-weight-medium);
-  color: var(--seo-gray-900);
-}
-
-.issue-card-affected {
-  font-size: var(--seo-font-size-sm);
-  color: var(--seo-gray-500);
-}
-
-.issue-card-header-right {
-  display: flex;
-  align-items: center;
-  gap: var(--seo-space-3);
-  flex-shrink: 0;
-}
-
-.issue-card-tag {
-  font-size: var(--seo-font-size-xs);
-  font-weight: var(--seo-font-weight-medium);
-}
-
-.issue-card-chevron {
-  font-size: 12px;
-  color: var(--seo-gray-400);
-  transition: transform var(--seo-transition-fast);
-}
-
-.issue-card-chevron--expanded {
-  transform: rotate(180deg);
-}
-
-.issue-card-body {
-  padding: 0 var(--seo-space-5) var(--seo-space-5);
-  border-top: 1px solid var(--seo-gray-100);
-  animation: seo-fade-in 0.2s ease;
-}
-
-.issue-card-message {
-  margin: var(--seo-space-4) 0;
-  font-size: var(--seo-font-size-base);
-  color: var(--seo-gray-600);
-  line-height: var(--seo-line-height-relaxed);
-}
-
-/* Posts List */
-.issue-posts-list {
-  background: var(--seo-gray-50);
-  border-radius: var(--seo-radius-md);
-  overflow: hidden;
-}
-
-.issue-posts-header {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--seo-space-4);
-  padding: var(--seo-space-3) var(--seo-space-4);
-  background: var(--seo-gray-100);
-  font-size: var(--seo-font-size-sm);
-  font-weight: var(--seo-font-weight-semibold);
-  color: var(--seo-gray-600);
-  text-transform: uppercase;
-  letter-spacing: 0.5px;
-}
-
-.issue-post-row {
-  display: grid;
-  grid-template-columns: 1fr 1fr;
-  gap: var(--seo-space-4);
-  padding: var(--seo-space-3) var(--seo-space-4);
-  border-top: 1px solid var(--seo-gray-200);
-  transition: background-color var(--seo-transition-fast);
-}
-
-.issue-post-row:hover {
-  background: #fff;
-}
-
-.issue-post-link {
-  color: var(--seo-primary);
-  font-weight: var(--seo-font-weight-medium);
-  text-decoration: none;
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.issue-post-link:hover {
-  text-decoration: underline;
-}
-
-.issue-post-title {
-  color: var(--seo-gray-900);
-  white-space: nowrap;
-  overflow: hidden;
-  text-overflow: ellipsis;
-}
-
-.issue-post-detail {
-  font-size: var(--seo-font-size-sm);
-  color: var(--seo-gray-500);
-}
-
-.issue-show-more {
-  display: flex;
-  align-items: center;
-  justify-content: center;
-  gap: var(--seo-space-2);
-  width: 100%;
-  padding: var(--seo-space-3);
-  background: transparent;
-  border: none;
-  border-top: 1px solid var(--seo-gray-200);
-  color: var(--seo-primary);
-  font-size: var(--seo-font-size-sm);
-  font-weight: var(--seo-font-weight-medium);
-  cursor: pointer;
-  transition: background-color var(--seo-transition-fast);
-}
-
-.issue-show-more:hover {
-  background: var(--seo-primary-light);
-}
-
-.issue-show-more-icon {
-  font-size: 10px;
-  transition: transform var(--seo-transition-fast);
-}
-
-.issue-show-more-icon--expanded {
-  transform: rotate(180deg);
-}
-
-/* Responsive */
-@media (max-width: 782px) {
-  .results-header {
-    flex-direction: column;
-    gap: var(--seo-space-3);
-    align-items: flex-start;
-  }
-
-  .dist-item {
-    padding: var(--seo-space-3);
-  }
-
-  .dist-value {
-    font-size: var(--seo-font-size-xl);
-  }
-
-  .issues-summary-bar {
-    flex-direction: column;
-    align-items: flex-start;
-    padding: var(--seo-space-4);
-  }
-
-  .issues-summary-counts {
-    width: 100%;
-  }
-
-  .issue-group-header-bar {
-    padding: var(--seo-space-3);
-  }
-
-  .issue-group-icon {
-    width: 32px;
-    height: 32px;
-    font-size: 14px;
-  }
-
-  .issue-group-count {
-    font-size: var(--seo-font-size-lg);
-    padding: var(--seo-space-1) var(--seo-space-3);
-  }
-
-  .issue-card-header {
-    padding: var(--seo-space-3) var(--seo-space-4);
-  }
-
-  .issue-card-body {
-    padding: 0 var(--seo-space-4) var(--seo-space-4);
-  }
-
-  .issue-posts-header {
-    grid-template-columns: 1fr;
-    gap: var(--seo-space-1);
-  }
-
-  .issue-post-row {
-    grid-template-columns: 1fr;
-    gap: var(--seo-space-1);
-    padding: var(--seo-space-3);
-  }
-
-  .issue-post-detail {
-    font-size: var(--seo-font-size-xs);
-  }
-}
-</style>
