@@ -3,6 +3,7 @@ import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue'
 import { __, sprintf, _n } from '@wordpress/i18n'
 import { message } from 'ant-design-vue'
 import AppTopbar from '@/js/components/AppTopbar.vue'
+import BrandRail from '@/js/components/BrandRail.vue'
 import SerpPreview from '@/js/components/SerpPreview.vue'
 import Field from '@/js/components/ui/Field.vue'
 import Toggle from '@/js/components/ui/Toggle.vue'
@@ -617,6 +618,7 @@ onUnmounted(() => {
 </script>
 
 <template>
+  <BrandRail />
   <AppTopbar breadcrumb-current="Titles & Settings" />
 
   <div class="page">

@@ -2,6 +2,7 @@
 import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import { __, sprintf } from '@wordpress/i18n'
 import AppTopbar from '@/js/components/AppTopbar.vue'
+import BrandRail from '@/js/components/BrandRail.vue'
 import Icon from '@/js/components/ui/Icon.vue'
 import Bar from '@/js/components/ui/Bar.vue'
 import cx from '@/js/components/ui/cx.js'
@@ -126,6 +127,7 @@ const activeComponent = computed( () => TAB_COMPONENT_MAP[ activeTab.value ] || 
 </script>
 
 <template>
+  <BrandRail />
   <AppTopbar :breadcrumb-current="__( 'Status &amp; Tools', 'statute-seo' )" />
 
   <div class="page fade-in">

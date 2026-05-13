@@ -1,4 +1,5 @@
 <template>
+  <BrandRail />
   <AppTopbar v-if="standalone" :breadcrumb-current="__( 'Site Auditor', 'statute-seo' )" />
 
   <div :class="standalone ? 'page fade-in' : 'fade-in'">
@@ -395,6 +396,7 @@ import { ref, computed, reactive, onMounted, onBeforeUnmount } from 'vue'
 import { __, sprintf, _n } from '@wordpress/i18n'
 import { Modal } from 'ant-design-vue'
 import AppTopbar from '@/js/components/AppTopbar.vue'
+import BrandRail from '@/js/components/BrandRail.vue'
 import Ring from '@/js/components/ui/Ring.vue'
 import Spark from '@/js/components/ui/Spark.vue'
 import Bar from '@/js/components/ui/Bar.vue'

@@ -4,7 +4,7 @@
 
       <!-- Brand header -->
       <div class="onboarding__brand">
-        <div class="onboarding__logo">SM</div>
+        <div class="onboarding__logo" aria-hidden="true">§</div>
         <div class="onboarding__brand-text">
           <span class="onboarding__brand-name">{{ __( 'Statute SEO', 'statute-seo' ) }}</span>
           <span class="onboarding__brand-tag">{{ __( 'Setup', 'statute-seo' ) }}</span>
@@ -242,13 +242,15 @@ function goToDashboard() {
 .onboarding__logo {
   width: 44px;
   height: 44px;
-  border-radius: 10px;
-  background: var(--accent);
-  color: #fff;
+  border-radius: 2px;
+  background: var(--ink);
+  color: var(--gold);
   display: grid;
   place-items: center;
+  font-family: var(--serif);
   font-weight: 700;
-  font-size: 18px;
+  font-size: 26px;
+  line-height: 1;
 }
 
 .onboarding__brand-text {
@@ -257,16 +259,19 @@ function goToDashboard() {
 }
 
 .onboarding__brand-name {
+  font-family: var(--serif);
   font-weight: 600;
-  font-size: 18px;
+  font-size: 19px;
   color: var(--ink);
 }
 
 .onboarding__brand-tag {
-  font-size: 11px;
-  letter-spacing: 0.14em;
+  font-size: 9.5px;
+  letter-spacing: 0.22em;
   text-transform: uppercase;
-  color: var(--ink-3);
+  color: var(--gold);
+  font-weight: 600;
+  margin-top: 4px;
 }
 
 .onboarding__steps {

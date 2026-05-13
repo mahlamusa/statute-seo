@@ -2,6 +2,7 @@
 import { ref, computed, onMounted } from 'vue'
 import { __, sprintf, _n } from '@wordpress/i18n'
 import AppTopbar from '@/js/components/AppTopbar.vue'
+import BrandRail from '@/js/components/BrandRail.vue'
 import Ring from '@/js/components/ui/Ring.vue'
 import Bar from '@/js/components/ui/Bar.vue'
 import Pill from '@/js/components/ui/Pill.vue'
@@ -391,6 +392,7 @@ onMounted(fetchAll)
 </script>
 
 <template>
+  <BrandRail />
   <AppTopbar breadcrumb-current="Dashboard" />
 
   <div class="page fade-in">
