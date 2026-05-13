@@ -1,232 +1,1306 @@
+/* ant-design-vue baseline reset (inlined so it ships with the design system
+   chunk — no separate shared chunk to enqueue). */
+@import "ant-design-vue/dist/reset.css";
+
 /**
- * SEO Maestro Design System - Enhanced
- * ======================================
- * CSS custom properties and utility classes for consistent UI across
- * admin pages and the block editor panel.
+ * SEO Maestro Design System
+ * =========================
+ * Source of truth for CSS tokens and shared component classes.
  *
- * Enhanced with warm neutrals, refined shadows, and sophisticated depth
- * while maintaining WordPress admin integration (#f0f0f1 chrome,
- * #1d2327 sidebar). Score colours follow a five-tier scale that remains
- * distinguishable for deuteranopia.
+ * Layers:
+ *   1. Tokens               — handoff palette (Baton default).
+ *   2. Theme variants       — Concerto (warm) + Score (dark) via [data-direction].
+ *   3. Legacy --seo-* alias — bridges existing pages to the new tokens. Removed
+ *                             in PR 7 once every page has been redesigned.
+ *   4. Base resets          — scoped under .seo-maestro-app-container so they
+ *                             never leak into wp-admin chrome.
+ *   5. App shell classes    — handoff component primitives (.app, .rail, .card,
+ *                             .btn, .pill, .toggle, .field, .ring, .bar,
+ *                             .spark, .wave, .table, .tabs, .subnav, .module,
+ *                             .issue, .topbar, .page, typography helpers,
+ *                             grid utilities). All scoped under
+ *                             .seo-maestro-app-container.
+ *   6. Legacy utility set   — .seo-* utility classes retained for pages that
+ *                             have not yet been redesigned (Dashboard, Settings,
+ *                             StatusTools, Onboarding, RoleManager). Each PR
+ *                             that rewrites a page should stop using these.
+ *
+ * Reference: specs/036-dashboard-redesign/design_handoff_seo_console/styles.css
  */
 
-/* ------------------------------------------------------------------ */
-/*  1. CUSTOM PROPERTIES                                               */
-/* ------------------------------------------------------------------ */
+
+/* ================================================================ */
+/*  1. TOKENS — Baton (cool minimal pro, default)                    */
+/* ================================================================ */
 
 :root {
-  /* --- Brand / Primary -------------------------------------------- */
-  --seo-primary:        #2271b1;   /* WP-native link blue            */
-  --seo-primary-hover:  #135e96;
-  --seo-primary-light:  oklch(97% 0.015 250);  /* subtle blue tint   */
-  --seo-primary-muted:  #72aee6;
-  --seo-primary-dark:   #0a4b78;   /* deep blue for contrast         */
+  /* --- Color ---------------------------------------------------- */
+  --bg: #f4f5f8;
+  --surface: #ffffff;
+  --surface-2: #eef0f5;
+  --ink: #0b1020;
+  --ink-2: #3b4253;
+  --ink-3: #7a8298;
+  --line: #e4e7ee;
+  --line-2: #d5d9e3;
+  --accent: #2d4ef5;
+  --accent-ink: #ffffff;
+  --accent-soft: #dde3ff;
+  --gold: #b97108;
+  --gold-soft: #fdecd0;
+  --green: #00875a;
+  --green-soft: #d2efe2;
+  --red: #de1135;
+  --red-soft: #fbdce1;
+  --blue: #0066cc;
+  --blue-soft: #d6e7fb;
 
-  /* --- Accent Color (Secondary) ----------------------------------- */
-  --seo-accent:         oklch(65% 0.18 35);     /* warm terracotta   */
-  --seo-accent-hover:   oklch(58% 0.20 35);     /* deeper terracotta */
-  --seo-accent-light:   oklch(96% 0.02 35);     /* warm cream tint   */
-  --seo-accent-muted:   oklch(75% 0.12 35);     /* soft terracotta   */
+  /* --- Shadow --------------------------------------------------- */
+  --shadow-sm: 0 1px 0 rgba(20, 17, 13, 0.04);
+  --shadow:    0 1px 2px rgba(20, 17, 13, 0.04),
+               0 12px 32px -16px rgba(20, 17, 13, 0.08);
+  --shadow-lg: 0 8px 24px -8px rgba(20, 17, 13, 0.12),
+               0 24px 56px -24px rgba(20, 17, 13, 0.16);
 
-  /* --- Semantic Status (Enhanced) --------------------------------- */
-  --seo-success:        oklch(55% 0.22 145);    /* vibrant green     */
-  --seo-success-light:  oklch(97% 0.02 145);    /* mint tint         */
-  --seo-success-dark:   oklch(45% 0.20 145);    /* forest green      */
-  --seo-warning:        oklch(75% 0.18 85);     /* golden amber      */
-  --seo-warning-light:  oklch(97% 0.02 85);     /* warm cream        */
-  --seo-warning-dark:   oklch(60% 0.20 85);     /* deep amber        */
-  --seo-error:          oklch(55% 0.22 25);     /* rich red          */
-  --seo-error-light:    oklch(97% 0.02 25);     /* soft rose         */
-  --seo-error-dark:     oklch(45% 0.22 25);     /* deep crimson      */
-  --seo-info:           oklch(60% 0.15 250);    /* sky blue          */
-  --seo-info-light:     oklch(97% 0.015 250);   /* pale blue         */
+  /* --- Radius --------------------------------------------------- */
+  --radius:      10px;
+  --radius-sm:   6px;
+  --radius-lg:   16px;
+  --radius-full: 9999px;
 
-  /* --- Neutral Scale (Warm-Tinted) -------------------------------- */
-  /* Subtle warmth for sophistication, not clinical gray             */
-  --seo-gray-50:        oklch(98.5% 0.005 60);  /* warm white        */
-  --seo-gray-100:       oklch(96% 0.008 60);    /* warm light gray   */
-  --seo-gray-200:       oklch(92% 0.010 60);    /* warm gray         */
-  --seo-gray-300:       oklch(85% 0.012 60);    /* warm mid gray     */
-  --seo-gray-400:       oklch(75% 0.014 60);    /* warm medium gray  */
-  --seo-gray-500:       oklch(60% 0.016 60);    /* warm dark gray    */
-  --seo-gray-600:       oklch(48% 0.018 60);    /* warm charcoal     */
-  --seo-gray-700:       oklch(38% 0.020 60);    /* warm dark         */
-  --seo-gray-800:       oklch(28% 0.022 60);    /* warm near-black   */
-  --seo-gray-900:       oklch(20% 0.024 60);    /* warm black        */
+  /* --- Typography stacks --------------------------------------- */
+  --serif: "Instrument Serif", Georgia, serif;
+  --sans:  "Inter Tight", "Inter", system-ui, -apple-system,
+           BlinkMacSystemFont, "Segoe UI", Roboto, Oxygen-Sans, Ubuntu,
+           Cantarell, "Helvetica Neue", sans-serif;
+  --mono:  ui-monospace, Consolas, Monaco, "Andale Mono",
+           "Ubuntu Mono", monospace;
 
-  /* --- Typography ------------------------------------------------- */
-  --seo-font-family:       -apple-system, BlinkMacSystemFont, "Segoe UI",
-                           Roboto, Oxygen-Sans, Ubuntu, Cantarell,
-                           "Helvetica Neue", sans-serif;
-  --seo-font-size-xs:      11px;
-  --seo-font-size-sm:      12px;
-  --seo-font-size-base:    13px;   /* WP admin default               */
-  --seo-font-size-md:      14px;
-  --seo-font-size-lg:      16px;
-  --seo-font-size-xl:      20px;
-  --seo-font-size-2xl:     24px;
+  /* --- Type scale ---------------------------------------------- */
+  --t-display: clamp(38px, 4.4vw, 64px);
+  --t-h1:      32px;
+  --t-h2:      22px;
+  --t-h3:      17px;
+  --t-body:    14.5px;
+  --t-sm:      13px;
+  --t-xs:      11.5px;
 
-  --seo-font-weight-normal:   400;
-  --seo-font-weight-medium:   500;
-  --seo-font-weight-semibold: 600;
-  --seo-font-weight-bold:     700;
+  /* --- Spacing scale (4 / 8 / 12 / 16 / 20 / 24 / 32 / 40 / 48) */
+  --space-1:  4px;
+  --space-2:  8px;
+  --space-3:  12px;
+  --space-4:  16px;
+  --space-5:  20px;
+  --space-6:  24px;
+  --space-8:  32px;
+  --space-10: 40px;
+  --space-12: 48px;
 
-  --seo-line-height-tight:    1.25;
-  --seo-line-height-normal:   1.5;
-  --seo-line-height-relaxed:  1.65;
+  /* --- Font weight --------------------------------------------- */
+  --font-normal:   400;
+  --font-medium:   500;
+  --font-semibold: 600;
+  --font-bold:     700;
 
-  /* --- Spacing (8 px grid) ---------------------------------------- */
-  --seo-space-1:   4px;
-  --seo-space-2:   8px;
-  --seo-space-3:   12px;
-  --seo-space-4:   16px;
-  --seo-space-5:   20px;
-  --seo-space-6:   24px;
-  --seo-space-8:   32px;
-  --seo-space-10:  40px;
-  --seo-space-12:  48px;
+  /* --- Line height --------------------------------------------- */
+  --lh-tight:   1.25;
+  --lh-normal:  1.5;
+  --lh-relaxed: 1.65;
 
-  /* --- Border Radius (Enhanced) ----------------------------------- */
-  --seo-radius-sm:   3px;
-  --seo-radius-md:   6px;
-  --seo-radius-lg:   10px;
-  --seo-radius-xl:   16px;
-  --seo-radius-full: 9999px;
+  /* --- Transition ---------------------------------------------- */
+  --transition-fast:   150ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-normal: 250ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-slow:   400ms cubic-bezier(0.4, 0, 0.2, 1);
+  --transition-spring: 500ms cubic-bezier(0.34, 1.56, 0.64, 1);
 
-  /* --- Shadows (Enhanced with Depth) ------------------------------ */
-  /* Subtle color-tinted shadows for warmth and sophistication      */
-  --seo-shadow-xs:    0 1px 2px oklch(0% 0 0 / 0.04);
-  --seo-shadow-sm:    0 2px 4px oklch(0% 0 0 / 0.06),
-                      0 1px 2px oklch(0% 0 0 / 0.04);
-  --seo-shadow-md:    0 4px 8px oklch(0% 0 0 / 0.08),
-                      0 2px 4px oklch(0% 0 0 / 0.04);
-  --seo-shadow-lg:    0 8px 16px oklch(0% 0 0 / 0.10),
-                      0 4px 8px oklch(0% 0 0 / 0.06);
-  --seo-shadow-xl:    0 16px 32px oklch(0% 0 0 / 0.12),
-                      0 8px 16px oklch(0% 0 0 / 0.08);
-
-  /* Colored shadows for interactive elements                        */
-  --seo-shadow-primary:  0 4px 12px oklch(55% 0.15 250 / 0.15);
-  --seo-shadow-accent:   0 4px 12px oklch(65% 0.18 35 / 0.15);
-  --seo-shadow-success:  0 4px 12px oklch(55% 0.22 145 / 0.15);
-  --seo-shadow-warning:  0 4px 12px oklch(75% 0.18 85 / 0.15);
-  --seo-shadow-error:    0 4px 12px oklch(55% 0.22 25 / 0.15);
-
-  /* --- Gradients (Subtle Depth) ----------------------------------- */
-  /* Refined gradients for backgrounds and overlays                  */
-  --seo-gradient-subtle:      linear-gradient(180deg,
-                                oklch(100% 0 0 / 0.02) 0%,
-                                oklch(0% 0 0 / 0.02) 100%);
-  --seo-gradient-warm:        linear-gradient(180deg,
-                                oklch(98% 0.01 60) 0%,
-                                oklch(96% 0.008 60) 100%);
-  --seo-gradient-primary:     linear-gradient(135deg,
-                                oklch(55% 0.15 250) 0%,
-                                oklch(48% 0.18 250) 100%);
-  --seo-gradient-accent:      linear-gradient(135deg,
-                                oklch(65% 0.18 35) 0%,
-                                oklch(58% 0.20 35) 100%);
-  --seo-gradient-success:     linear-gradient(135deg,
-                                oklch(55% 0.22 145) 0%,
-                                oklch(48% 0.20 145) 100%);
-  --seo-gradient-card:        linear-gradient(180deg,
-                                oklch(99% 0 0) 0%,
-                                oklch(97% 0.005 60) 100%);
-  --seo-gradient-overlay:     linear-gradient(180deg,
-                                oklch(0% 0 0 / 0) 0%,
-                                oklch(0% 0 0 / 0.04) 100%);
-  --seo-gradient-warm-linear: linear-gradient(180deg,
-                                oklch(98% 0.01 60) 0%,
-                                oklch(96% 0.008 60) 100%);
-  --seo-gradient-primary-linear: linear-gradient(180deg,
-                                oklch(97% 0.015 250) 0%,
-                                oklch(95% 0.018 250) 100%);
-
-  /* --- Transitions (Enhanced) ------------------------------------- */
-  --seo-transition-fast:    150ms cubic-bezier(0.4, 0, 0.2, 1);
-  --seo-transition-normal:  250ms cubic-bezier(0.4, 0, 0.2, 1);
-  --seo-transition-slow:    400ms cubic-bezier(0.4, 0, 0.2, 1);
-  --seo-transition-spring:  500ms cubic-bezier(0.34, 1.56, 0.64, 1);
-
-  /* --- Score Tier Colours (Enhanced with Gradients) -------------- */
-  /* Five tiers: 90-100 / 70-89 / 50-69 / 30-49 / 0-29              */
-  /* Using perceptually uniform OKLCH for better color vision accessibility */
-  --seo-score-excellent:      oklch(62% 0.20 145);  /* vibrant green      */
-  --seo-score-excellent-bg:   oklch(97% 0.02 145);  /* light mint         */
-  --seo-score-good:           oklch(68% 0.18 145);  /* soft green         */
-  --seo-score-good-bg:        oklch(96% 0.015 145); /* pale green         */
-  --seo-score-average:        oklch(75% 0.18 85);   /* golden amber       */
-  --seo-score-average-bg:     oklch(97% 0.02 85);   /* warm cream         */
-  --seo-score-poor:           oklch(68% 0.20 55);   /* vibrant orange     */
-  --seo-score-poor-bg:        oklch(96% 0.02 55);   /* peach tint         */
-  --seo-score-critical:       oklch(55% 0.22 25);   /* rich red           */
-  --seo-score-critical-bg:    oklch(97% 0.02 25);   /* soft rose          */
-
-  /* Score gradients for visual depth                                */
-  --seo-score-gradient-excellent: linear-gradient(135deg,
-                                  oklch(62% 0.20 145) 0%,
-                                  oklch(55% 0.22 145) 100%);
-  --seo-score-gradient-good:      linear-gradient(135deg,
-                                  oklch(68% 0.18 145) 0%,
-                                  oklch(60% 0.20 145) 100%);
-  --seo-score-gradient-average:   linear-gradient(135deg,
-                                  oklch(75% 0.18 85) 0%,
-                                  oklch(68% 0.20 85) 100%);
-  --seo-score-gradient-poor:      linear-gradient(135deg,
-                                  oklch(68% 0.20 55) 0%,
-                                  oklch(60% 0.22 55) 100%);
-  --seo-score-gradient-critical:  linear-gradient(135deg,
-                                  oklch(55% 0.22 25) 0%,
-                                  oklch(48% 0.24 25) 100%);
-
-  /* --- Breakpoints ------------------------------------------------ */
-  --seo-breakpoint-mobile:  480px;
-  --seo-breakpoint-tablet:  782px;
-
-  /* --- Content widths --------------------------------------------- */
-  --seo-content-max-width: 1200px;
-  --seo-sidebar-width:     240px;
+  /* --- Layout -------------------------------------------------- */
+  --content-max-width: 1320px;
+  --sidebar-width:     248px;
+  --breakpoint-mobile: 480px;
+  --breakpoint-tablet: 782px;
 }
 
 
-/* ------------------------------------------------------------------ */
-/*  2. BASE RESETS (scoped to plugin wrapper)                          */
-/* ------------------------------------------------------------------ */
+/* ================================================================ */
+/*  2. THEME VARIANTS                                                */
+/* ================================================================ */
 
+/* --- Concerto — warm editorial -------------------------------- */
+[data-direction="concerto"] {
+  --bg:          #f6f2ea;
+  --surface:     #fbf8f2;
+  --surface-2:   #f0eadc;
+  --ink:         #14110d;
+  --ink-2:       #4a4641;
+  --ink-3:       #8a8377;
+  --line:        #e3dccb;
+  --line-2:      #d2c9b3;
+  --accent:      #c8704a;
+  --accent-ink:  #faf7f0;
+  --accent-soft: #f4dccd;
+  --gold:        #b8893d;
+  --gold-soft:   #f3e4c0;
+  --green:       #4a7c59;
+  --green-soft:  #d8e7d4;
+  --red:         #a23b2b;
+  --red-soft:    #f1d5cf;
+  --blue:        #3a6b8a;
+  --blue-soft:   #d6e3ec;
+  --radius:      14px;
+  --radius-sm:   8px;
+  --radius-lg:   22px;
+}
+
+/* --- Score — high-contrast playful premium -------------------- */
+[data-direction="score"] {
+  --bg:          #0e0b16;
+  --surface:     #181428;
+  --surface-2:   #221c39;
+  --ink:         #f6f1ff;
+  --ink-2:       #c5bdd9;
+  --ink-3:       #847a9c;
+  --line:        #2a2440;
+  --line-2:      #3b3358;
+  --accent:      #f59e0b;
+  --accent-ink:  #14110d;
+  --accent-soft: rgba(245, 158, 11, 0.16);
+  --gold:        #fbbf24;
+  --gold-soft:   rgba(251, 191, 36, 0.16);
+  --green:       #34d399;
+  --green-soft:  rgba(52, 211, 153, 0.16);
+  --red:         #f87171;
+  --red-soft:    rgba(248, 113, 113, 0.16);
+  --blue:        #818cf8;
+  --blue-soft:   rgba(129, 140, 248, 0.16);
+  --radius:      16px;
+  --radius-sm:   10px;
+  --radius-lg:   24px;
+  --shadow:      0 1px 2px rgba(0, 0, 0, 0.3),
+                 0 12px 32px -16px rgba(0, 0, 0, 0.4);
+}
+
+
+
+/* ================================================================ */
+/*  4. BASE RESETS — scoped to plugin app container                  */
+/* ================================================================ */
+
+.seo-maestro-app-container,
 .seo-maestro-wrap {
-  font-family: var(--seo-font-family);
-  font-size: var(--seo-font-size-base);
-  line-height: var(--seo-line-height-normal);
-  color: var(--seo-gray-800);
+  font-family: var(--sans);
+  font-size: var(--t-body);
+  line-height: var(--lh-normal);
+  color: var(--ink);
 }
 
+.seo-maestro-app-container *,
+.seo-maestro-app-container *::before,
+.seo-maestro-app-container *::after,
 .seo-maestro-wrap *,
 .seo-maestro-wrap *::before,
 .seo-maestro-wrap *::after {
   box-sizing: border-box;
 }
 
+.seo-maestro-app-container button,
+.seo-maestro-app-container input,
+.seo-maestro-app-container select,
+.seo-maestro-app-container textarea {
+  font: inherit;
+  color: inherit;
+}
 
-/* ------------------------------------------------------------------ */
-/*  3. UTILITY CLASSES                                                 */
-/* ------------------------------------------------------------------ */
+.seo-maestro-app-container a { color: inherit; }
 
-/* --- Spacing helpers --------------------------------------------- */
+
+/* ================================================================ */
+/*  5. APP SHELL — handoff component classes                         */
+/* ----------------------------------------------------------------- */
+/*  All selectors prefixed with .seo-maestro-app-container so the    */
+/*  generic class names (.app, .row, .card, .btn, .table, ...) do    */
+/*  not collide with wp-admin or other plugins.                      */
+/* ================================================================ */
+
+/* --- App shell layout ----------------------------------------- */
+.seo-maestro-app-container .app {
+  min-height: calc(100vh - 32px);
+  display: grid;
+  grid-template-columns: var(--sidebar-width) 1fr;
+  background: var(--bg);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  overflow: hidden;
+  margin-top: 8px;
+}
+
+.seo-maestro-app-container .main {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+}
+
+.seo-maestro-app-container .page {
+  padding: var(--space-8) var(--space-8) var(--space-12);
+  max-width: var(--content-max-width);
+  width: 100%;
+  margin: 0 auto;
+  flex: 1;
+}
+
+/* --- Rail (left navigation) ----------------------------------- */
+.seo-maestro-app-container .rail {
+  background: var(--surface);
+  border-right: 1px solid var(--line);
+  padding: 22px 16px 16px;
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  position: sticky;
+  top: 0;
+  height: calc(100vh - 32px);
+  overflow-y: auto;
+}
+
+.seo-maestro-app-container .rail__brand {
+  display: flex;
+  align-items: center;
+  gap: 10px;
+  padding: 6px 8px 18px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 12px;
+  text-decoration: none;
+}
+
+.seo-maestro-app-container .rail__logo {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  background: var(--accent);
+  color: #fff;
+  display: grid;
+  place-items: center;
+  font-family: var(--sans);
+  font-weight: 700;
+  font-size: 18px;
+  position: relative;
+  flex-shrink: 0;
+}
+
+.seo-maestro-app-container .rail__logo::after {
+  content: "";
+  position: absolute;
+  width: 8px;
+  height: 8px;
+  border-radius: 50%;
+  background: var(--ink);
+  bottom: -2px;
+  right: -2px;
+  border: 2px solid var(--surface);
+}
+
+.seo-maestro-app-container .rail__name {
+  font-family: var(--sans);
+  font-size: 17px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  line-height: 1;
+  color: var(--ink);
+}
+
+.seo-maestro-app-container .rail__tag {
+  font-size: 10.5px;
+  letter-spacing: 0.12em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  margin-top: 4px;
+}
+
+.seo-maestro-app-container .rail__section {
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--ink-3);
+  padding: 14px 10px 6px;
+  font-weight: 600;
+}
+
+.seo-maestro-app-container .rail__footer {
+  margin-top: auto;
+  padding-top: 12px;
+  border-top: 1px solid var(--line);
+  display: flex;
+  gap: 10px;
+  align-items: center;
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.seo-maestro-app-container .rail__avatar {
+  width: 30px;
+  height: 30px;
+  border-radius: 50%;
+  background: linear-gradient(135deg, var(--accent), var(--gold));
+  display: grid;
+  place-items: center;
+  color: var(--accent-ink);
+  font-weight: 600;
+  font-size: 12px;
+}
+
+/* Promo card in rail footer */
+.seo-maestro-app-container .rail__promo {
+  margin-top: 14px;
+  padding: 14px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+  font-size: 12.5px;
+  color: var(--ink-2);
+  opacity: 0.65;
+}
+
+.seo-maestro-app-container .rail__promo[aria-disabled="true"] {
+  cursor: not-allowed;
+}
+
+.seo-maestro-app-container .rail__promo-title {
+  font-weight: 600;
+  color: var(--ink);
+  font-size: 13px;
+}
+
+/* --- Navigation items ----------------------------------------- */
+.seo-maestro-app-container .navitem {
+  display: flex;
+  align-items: center;
+  gap: 11px;
+  padding: 8px 10px;
+  border-radius: var(--radius-sm);
+  color: var(--ink-2);
+  font-size: 13.5px;
+  font-weight: 500;
+  position: relative;
+  width: 100%;
+  text-align: left;
+  letter-spacing: -0.005em;
+  text-decoration: none;
+  border: 0;
+  background: transparent;
+  transition: background var(--transition-fast),
+              color var(--transition-fast);
+}
+
+.seo-maestro-app-container .navitem:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.seo-maestro-app-container .navitem.is-active {
+  background: var(--accent);
+  color: #fff;
+}
+
+.seo-maestro-app-container .navitem.is-active .navitem__count {
+  background: var(--ink);
+  color: var(--surface);
+}
+
+.seo-maestro-app-container .navitem__icon {
+  width: 16px;
+  height: 16px;
+  display: grid;
+  place-items: center;
+  opacity: 0.85;
+  flex-shrink: 0;
+}
+
+.seo-maestro-app-container .navitem__count {
+  margin-left: auto;
+  font-size: 10.5px;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  padding: 1px 7px;
+  border-radius: 999px;
+  font-weight: 600;
+  font-variant-numeric: tabular-nums;
+}
+
+/* --- Topbar --------------------------------------------------- */
+.seo-maestro-app-container .topbar {
+  display: flex;
+  align-items: center;
+  gap: 14px;
+  padding: 18px var(--space-8);
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+  position: sticky;
+  /* Offset by the wp-admin admin bar so the sticky topbar sits below it.
+     32px desktop / 46px under 782px (wp-admin's own breakpoint). */
+  top: var(--wp-admin--admin-bar--height, 32px);
+  z-index: 5;
+  backdrop-filter: blur(8px);
+}
+
+@media screen and (max-width: 782px) {
+  .seo-maestro-app-container .topbar {
+    top: var(--wp-admin--admin-bar--height, 46px);
+  }
+}
+
+.seo-maestro-app-container .topbar__crumbs {
+  font-size: 12.5px;
+  color: var(--ink-3);
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.seo-maestro-app-container .topbar__crumbs strong {
+  color: var(--ink);
+  font-weight: 500;
+}
+
+.seo-maestro-app-container .topbar__search {
+  margin-left: auto;
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 6px 12px;
+  min-width: 280px;
+  color: var(--ink-3);
+  font-size: 13px;
+}
+
+.seo-maestro-app-container .topbar__search[disabled],
+.seo-maestro-app-container .topbar__search[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.7;
+}
+
+.seo-maestro-app-container .topbar__search kbd,
+.seo-maestro-app-container .kbd {
+  font-family: var(--mono);
+  font-size: 10.5px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 4px;
+  padding: 1px 5px;
+  margin-left: auto;
+  color: var(--ink-2);
+}
+
+.seo-maestro-app-container .topbar__btn {
+  padding: 7px 12px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-size: 13px;
+  font-weight: 500;
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  color: var(--ink);
+  transition: background var(--transition-fast);
+}
+
+.seo-maestro-app-container .topbar__btn:hover {
+  background: var(--surface-2);
+}
+
+.seo-maestro-app-container .topbar__btn[disabled],
+.seo-maestro-app-container .topbar__btn[aria-disabled="true"] {
+  cursor: not-allowed;
+  opacity: 0.55;
+}
+
+.seo-maestro-app-container .topbar__cta {
+  background: var(--ink);
+  color: var(--surface);
+  border-color: var(--ink);
+}
+
+.seo-maestro-app-container .topbar__cta:hover {
+  background: var(--ink);
+  opacity: 0.92;
+}
+
+/* --- Typography helpers --------------------------------------- */
+.seo-maestro-app-container .h-display {
+  font-family: var(--sans);
+  font-size: var(--t-display);
+  line-height: 1.05;
+  letter-spacing: -0.02em;
+  font-weight: 300;
+  margin: 0;
+  color: var(--ink);
+}
+
+.seo-maestro-app-container .h-display em {
+  font-style: normal;
+  font-weight: 500;
+  color: var(--ink);
+  border-bottom: 4px solid var(--accent);
+  padding-bottom: 4px;
+  line-height: 1;
+}
+
+.seo-maestro-app-container .h1 {
+  font-family: var(--sans);
+  font-size: var(--t-h1);
+  font-weight: 600;
+  letter-spacing: -0.015em;
+  margin: 0;
+  line-height: 1.15;
+  color: var(--ink);
+}
+
+.seo-maestro-app-container .h2 {
+  font-family: var(--sans);
+  font-size: var(--t-h2);
+  font-weight: 600;
+  letter-spacing: -0.018em;
+  margin: 0;
+  color: var(--ink);
+}
+
+.seo-maestro-app-container .h3 {
+  font-family: var(--sans);
+  font-size: var(--t-h3);
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  margin: 0;
+  color: var(--ink);
+}
+
+.seo-maestro-app-container .dim {
+  color: var(--ink-3);
+}
+
+.seo-maestro-app-container .mono {
+  font-family: var(--mono);
+  font-variant-numeric: tabular-nums;
+  letter-spacing: -0.02em;
+}
+
+.seo-maestro-app-container .eyebrow {
+  font-size: 11px;
+  letter-spacing: 0.16em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  font-weight: 600;
+}
+
+.seo-maestro-app-container .kicker {
+  display: inline-flex;
+  align-items: center;
+  gap: 8px;
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--accent);
+  font-weight: 600;
+  margin-bottom: 16px;
+}
+
+.seo-maestro-app-container .kicker::before {
+  content: "";
+  width: 18px;
+  height: 1.5px;
+  background: var(--accent);
+}
+
+.seo-maestro-app-container .ribbon {
+  font-size: 11px;
+  letter-spacing: 0.14em;
+  text-transform: uppercase;
+  color: var(--ink-3);
+  font-weight: 600;
+  padding: 0 0 8px;
+}
+
+/* --- Card ----------------------------------------------------- */
+.seo-maestro-app-container .card {
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 22px;
+  box-shadow: var(--shadow-sm);
+  /* Override wp-admin's global `.card { max-width: 520px }` rule which
+     would otherwise prevent our cards from filling their grid columns. */
+  max-width: none;
+}
+
+.seo-maestro-app-container .card--lg {
+  padding: 28px;
+  border-radius: var(--radius-lg);
+}
+
+.seo-maestro-app-container .card__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  margin-bottom: 18px;
+}
+
+/* --- Buttons -------------------------------------------------- */
+.seo-maestro-app-container .btn {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 7px;
+  padding: 9px 14px;
+  border-radius: var(--radius);
+  font-size: 13.5px;
+  font-weight: 500;
+  border: 1px solid var(--line);
+  background: var(--surface);
+  color: var(--ink);
+  transition: background var(--transition-fast),
+              border-color var(--transition-fast),
+              opacity var(--transition-fast);
+  white-space: nowrap;
+  text-decoration: none;
+  cursor: pointer;
+}
+
+.seo-maestro-app-container .btn:hover {
+  background: var(--surface-2);
+  border-color: var(--line-2);
+}
+
+.seo-maestro-app-container .btn[disabled],
+.seo-maestro-app-container .btn[aria-disabled="true"] {
+  opacity: 0.55;
+  cursor: not-allowed;
+}
+
+.seo-maestro-app-container .btn--primary {
+  background: var(--ink);
+  color: var(--surface);
+  border-color: var(--ink);
+}
+
+.seo-maestro-app-container .btn--primary:hover {
+  background: var(--ink);
+  opacity: 0.92;
+}
+
+.seo-maestro-app-container .btn--accent {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border-color: var(--accent);
+}
+
+.seo-maestro-app-container .btn--accent:hover {
+  /* Override .btn:hover (var(--surface-2)) — without this the accent button
+     turns near-white under white text on hover. */
+  background: var(--accent);
+  border-color: var(--accent);
+  color: var(--accent-ink);
+  filter: brightness(0.92);
+}
+
+.seo-maestro-app-container .btn--ghost {
+  border-color: transparent;
+  background: transparent;
+}
+
+.seo-maestro-app-container .btn--ghost:hover {
+  background: var(--surface-2);
+}
+
+.seo-maestro-app-container .btn--sm {
+  padding: 5px 10px;
+  font-size: 12.5px;
+  border-radius: var(--radius-sm);
+}
+
+/* --- Pill ----------------------------------------------------- */
+.seo-maestro-app-container .pill {
+  display: inline-flex;
+  align-items: center;
+  gap: 5px;
+  padding: 2px 9px;
+  border-radius: 999px;
+  font-size: 11.5px;
+  font-weight: 600;
+  letter-spacing: -0.005em;
+  background: var(--surface-2);
+  color: var(--ink-2);
+  border: 1px solid var(--line);
+}
+
+.seo-maestro-app-container .pill--green  { background: var(--green-soft);  color: var(--green);  border-color: transparent; }
+.seo-maestro-app-container .pill--red    { background: var(--red-soft);    color: var(--red);    border-color: transparent; }
+.seo-maestro-app-container .pill--gold   { background: var(--gold-soft);   color: var(--gold);   border-color: transparent; }
+.seo-maestro-app-container .pill--accent { background: var(--accent-soft); color: var(--accent); border-color: transparent; }
+.seo-maestro-app-container .pill--blue   { background: var(--blue-soft);   color: var(--blue);   border-color: transparent; }
+
+.seo-maestro-app-container .pill--dot::before {
+  content: "";
+  width: 6px;
+  height: 6px;
+  border-radius: 50%;
+  background: currentColor;
+  display: inline-block;
+}
+
+/* --- Toggle --------------------------------------------------- */
+.seo-maestro-app-container .toggle {
+  width: 36px;
+  height: 20px;
+  background: var(--line-2);
+  border-radius: 999px;
+  position: relative;
+  transition: background 0.18s;
+  flex-shrink: 0;
+  cursor: pointer;
+  border: 0;
+}
+
+.seo-maestro-app-container .toggle::after {
+  content: "";
+  position: absolute;
+  width: 14px;
+  height: 14px;
+  border-radius: 50%;
+  background: #fff;
+  top: 3px;
+  left: 3px;
+  transition: left 0.18s;
+  box-shadow: 0 1px 3px rgba(0, 0, 0, 0.18);
+}
+
+.seo-maestro-app-container .toggle.is-on {
+  background: var(--accent);
+}
+
+.seo-maestro-app-container .toggle.is-on::after {
+  left: 19px;
+}
+
+/* --- Inputs / fields ----------------------------------------- */
+.seo-maestro-app-container .input,
+.seo-maestro-app-container .select {
+  width: 100%;
+  padding: 9px 12px;
+  border-radius: var(--radius);
+  border: 1px solid var(--line);
+  background: var(--surface);
+  font-size: 13.5px;
+  color: var(--ink);
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.seo-maestro-app-container .input:focus,
+.seo-maestro-app-container .select:focus {
+  outline: 0;
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.seo-maestro-app-container .field {
+  display: grid;
+  grid-template-columns: 200px 1fr;
+  gap: 18px;
+  /* Top-align so the label sits next to the control's first row, with the
+     hint flowing cleanly below the control on its own line. */
+  align-items: start;
+  padding: 14px 0;
+  border-bottom: 1px dashed var(--line);
+}
+
+.seo-maestro-app-container .field:last-child {
+  border-bottom: 0;
+}
+
+.seo-maestro-app-container .field__label {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.seo-maestro-app-container .field__label small {
+  display: block;
+  font-weight: 400;
+  font-size: 12px;
+  color: var(--ink-3);
+  margin-top: 2px;
+}
+
+/* Field control column: stack control + hint vertically so toggle help text
+   renders clearly on its own line below the toggle (not inline next to it). */
+.seo-maestro-app-container .field__control {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 10px;
+  min-width: 0;
+  width: 100%;
+}
+
+.seo-maestro-app-container .field__hint {
+  display: block;
+  width: 100%;
+  font-size: 12px;
+  line-height: 1.5;
+  color: var(--ink-3);
+}
+
+/* Tag chip used inside multi-value fields and the SEO drawer. */
+.seo-maestro-app-container .seo-console-tag {
+  display: inline-flex;
+  align-items: center;
+  gap: 6px;
+  padding: 3px 8px;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
+  border-radius: 6px;
+  font-size: 12px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.seo-maestro-app-container .seo-console-tag__remove {
+  color: var(--ink-3);
+  display: grid;
+  place-items: center;
+  background: transparent;
+  border: 0;
+  padding: 0;
+  cursor: pointer;
+}
+
+.seo-maestro-app-container .seo-console-tag__remove:hover {
+  color: var(--ink);
+}
+
+/* --- Ring ----------------------------------------------------- */
+.seo-maestro-app-container .ring {
+  display: inline-block;
+  position: relative;
+}
+
+.seo-maestro-app-container .ring svg {
+  display: block;
+  transform: rotate(-90deg);
+}
+
+.seo-maestro-app-container .ring__num {
+  position: absolute;
+  inset: 0;
+  display: flex;
+  flex-direction: column;
+  align-items: center;
+  justify-content: center;
+  font-family: var(--sans);
+  font-weight: 600;
+  letter-spacing: -0.02em;
+  line-height: 1;
+  color: var(--ink);
+}
+
+.seo-maestro-app-container .ring__num small {
+  font-family: var(--sans);
+  font-style: normal;
+  font-size: 10.5px;
+  letter-spacing: 0.14em;
+  color: var(--ink-3);
+  text-transform: uppercase;
+  margin-top: 4px;
+  font-weight: 500;
+}
+
+/* --- Bar / Spark / Wave -------------------------------------- */
+.seo-maestro-app-container .bar {
+  height: 6px;
+  background: var(--line);
+  border-radius: 999px;
+  overflow: hidden;
+  position: relative;
+}
+
+.seo-maestro-app-container .bar__fill {
+  position: absolute;
+  inset: 0;
+  background: var(--accent);
+  border-radius: 999px;
+  transform-origin: left;
+}
+
+.seo-maestro-app-container .spark {
+  display: block;
+}
+
+.seo-maestro-app-container .wave {
+  display: block;
+  width: 100%;
+}
+
+/* --- Table ---------------------------------------------------- */
+.seo-maestro-app-container .table {
+  width: 100%;
+  border-collapse: collapse;
+  font-size: 13.5px;
+}
+
+.seo-maestro-app-container .table th {
+  text-align: left;
+  font-weight: 600;
+  font-size: 11px;
+  text-transform: uppercase;
+  letter-spacing: 0.12em;
+  color: var(--ink-3);
+  padding: 10px 12px;
+  border-bottom: 1px solid var(--line);
+}
+
+.seo-maestro-app-container .table td {
+  padding: 12px;
+  border-bottom: 1px solid var(--line);
+  vertical-align: middle;
+}
+
+.seo-maestro-app-container .table tr:hover td {
+  background: var(--surface-2);
+}
+
+.seo-maestro-app-container .table tr:last-child td {
+  border-bottom: 0;
+}
+
+/* --- Tabs ----------------------------------------------------- */
+.seo-maestro-app-container .tabs {
+  display: flex;
+  gap: 4px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 24px;
+}
+
+.seo-maestro-app-container .tab {
+  padding: 10px 14px;
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ink-3);
+  position: relative;
+  border-radius: 8px 8px 0 0;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.seo-maestro-app-container .tab:hover {
+  color: var(--ink-2);
+}
+
+.seo-maestro-app-container .tab.is-active {
+  color: var(--ink);
+}
+
+.seo-maestro-app-container .tab.is-active::after {
+  content: "";
+  position: absolute;
+  left: 14px;
+  right: 14px;
+  bottom: -1px;
+  height: 2px;
+  background: var(--accent);
+  border-radius: 2px;
+}
+
+/* --- Subnav --------------------------------------------------- */
+.seo-maestro-app-container .subnav {
+  display: flex;
+  flex-direction: column;
+  gap: 2px;
+}
+
+.seo-maestro-app-container .subnav__group {
+  font-size: 10.5px;
+  text-transform: uppercase;
+  letter-spacing: 0.14em;
+  color: var(--ink-3);
+  padding: 14px 8px 6px;
+  font-weight: 600;
+}
+
+.seo-maestro-app-container .subnav__item {
+  padding: 7px 10px;
+  border-radius: 8px;
+  font-size: 13px;
+  color: var(--ink-2);
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  width: 100%;
+  text-align: left;
+  font-weight: 500;
+  background: transparent;
+  border: 0;
+  cursor: pointer;
+}
+
+.seo-maestro-app-container .subnav__item:hover {
+  background: var(--surface-2);
+  color: var(--ink);
+}
+
+.seo-maestro-app-container .subnav__item.is-active {
+  background: var(--accent-soft);
+  color: var(--accent);
+  font-weight: 600;
+}
+
+/* --- Module card --------------------------------------------- */
+.seo-maestro-app-container .module {
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  padding: 18px;
+  background: var(--surface);
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+  position: relative;
+  transition: border-color 0.15s, box-shadow 0.15s;
+}
+
+.seo-maestro-app-container .module:hover {
+  border-color: var(--line-2);
+  box-shadow: var(--shadow);
+}
+
+.seo-maestro-app-container .module__icon {
+  width: 38px;
+  height: 38px;
+  border-radius: 8px;
+  background: var(--accent-soft);
+  color: var(--accent);
+  display: grid;
+  place-items: center;
+  font-family: var(--sans);
+  font-size: 16px;
+  font-weight: 600;
+}
+
+.seo-maestro-app-container .module__head {
+  display: flex;
+  align-items: flex-start;
+  justify-content: space-between;
+}
+
+.seo-maestro-app-container .module__name {
+  font-size: 14.5px;
+  font-weight: 600;
+  letter-spacing: -0.01em;
+  color: var(--ink);
+}
+
+.seo-maestro-app-container .module__desc {
+  font-size: 12.5px;
+  color: var(--ink-3);
+  line-height: 1.5;
+  flex: 1;
+}
+
+.seo-maestro-app-container .module__foot {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  padding-top: 8px;
+  border-top: 1px dashed var(--line);
+  margin-top: 4px;
+}
+
+/* --- Issue card (Dashboard / Audit) -------------------------- */
+.seo-maestro-app-container .issue {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 16px;
+  padding: 16px 18px;
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  background: var(--surface);
+  align-items: center;
+  transition: border-color 0.15s, transform 0.15s, box-shadow 0.15s;
+}
+
+.seo-maestro-app-container .issue:hover {
+  border-color: var(--line-2);
+  transform: translateY(-1px);
+  box-shadow: var(--shadow);
+}
+
+.seo-maestro-app-container .issue__sev {
+  width: 36px;
+  height: 36px;
+  border-radius: 8px;
+  display: grid;
+  place-items: center;
+  font-weight: 600;
+  font-size: 13px;
+  font-family: var(--sans);
+}
+
+.seo-maestro-app-container .issue__sev--critical { background: var(--red-soft);   color: var(--red); }
+.seo-maestro-app-container .issue__sev--warn     { background: var(--gold-soft);  color: var(--gold); }
+.seo-maestro-app-container .issue__sev--info     { background: var(--blue-soft);  color: var(--blue); }
+
+.seo-maestro-app-container .issue__title {
+  font-weight: 600;
+  font-size: 14px;
+  color: var(--ink);
+}
+
+.seo-maestro-app-container .issue__desc {
+  font-size: 12.5px;
+  color: var(--ink-3);
+  margin-top: 2px;
+}
+
+.seo-maestro-app-container .audit-list {
+  display: flex;
+  flex-direction: column;
+  gap: 10px;
+}
+
+/* --- Code block ---------------------------------------------- */
+.seo-maestro-app-container .code {
+  background: var(--ink);
+  color: #c0b8a8;
+  font-family: var(--mono);
+  font-size: 12.5px;
+  line-height: 1.7;
+  padding: 18px 22px;
+  border-radius: var(--radius);
+  white-space: pre;
+  overflow-x: auto;
+}
+
+.seo-maestro-app-container .code .c-cmt { color: #6b6256; }
+.seo-maestro-app-container .code .c-kw  { color: var(--accent); }
+.seo-maestro-app-container .code .c-str { color: var(--gold); }
+
+/* Editable code surface (e.g. robots.txt textarea). Matches the handoff
+   .code block: dark ink background with warm light text. */
+.seo-maestro-app-container .robots-editor__code {
+  width: 100%;
+  background: var(--ink);
+  color: #c0b8a8;
+  font-family: var(--mono);
+  font-size: 13px;
+  line-height: 1.7;
+  padding: 18px 22px;
+  border: 1px solid var(--ink);
+  border-radius: var(--radius);
+  resize: vertical;
+  outline: 0;
+  caret-color: var(--accent);
+}
+
+.seo-maestro-app-container .robots-editor__code::placeholder {
+  color: #6b6256;
+}
+
+.seo-maestro-app-container .robots-editor__code:focus {
+  border-color: var(--accent);
+  box-shadow: 0 0 0 3px var(--accent-soft);
+}
+
+.seo-maestro-app-container .robots-editor__code:disabled {
+  opacity: 0.6;
+  cursor: not-allowed;
+}
+
+/* --- Grid utilities ------------------------------------------ */
+.seo-maestro-app-container .grid   { display: grid; gap: 18px; }
+.seo-maestro-app-container .grid-2 { display: grid; grid-template-columns: 1fr 1fr; gap: 18px; }
+.seo-maestro-app-container .grid-3 { display: grid; grid-template-columns: repeat(3, 1fr); gap: 18px; }
+.seo-maestro-app-container .grid-4 { display: grid; grid-template-columns: repeat(4, 1fr); gap: 18px; }
+.seo-maestro-app-container .stack  { display: flex; flex-direction: column; }
+.seo-maestro-app-container .row    { display: flex; align-items: center; gap: 10px; }
+
+.seo-maestro-app-container .divider {
+  height: 1px;
+  background: var(--line);
+  margin: 18px 0;
+}
+
+.seo-maestro-app-container .col-2 {
+  display: grid;
+  grid-template-columns: 260px 1fr;
+  gap: 28px;
+}
+
+.seo-maestro-app-container .col-2--wide {
+  grid-template-columns: 280px 1fr;
+}
+
+/* --- Hero ----------------------------------------------------- */
+.seo-maestro-app-container .hero {
+  display: grid;
+  grid-template-columns: 1.4fr 1fr;
+  gap: 28px;
+  align-items: end;
+  padding: 8px 0 32px;
+  border-bottom: 1px solid var(--line);
+  margin-bottom: 28px;
+}
+
+/* --- Scrollbar (rail) ---------------------------------------- */
+.seo-maestro-app-container .rail::-webkit-scrollbar {
+  width: 6px;
+}
+
+.seo-maestro-app-container .rail::-webkit-scrollbar-thumb {
+  background: var(--line-2);
+  border-radius: 3px;
+}
+
+/* --- Direction transitions ----------------------------------- */
+.seo-maestro-app-container .app,
+.seo-maestro-app-container .rail,
+.seo-maestro-app-container .topbar,
+.seo-maestro-app-container .card,
+.seo-maestro-app-container .module,
+.seo-maestro-app-container .btn,
+.seo-maestro-app-container .pill,
+.seo-maestro-app-container .navitem {
+  transition: background 0.25s, color 0.25s, border-color 0.25s;
+}
+
+
+/* ================================================================ */
+/*  6. LEGACY UTILITY CLASSES                                        */
+/* ----------------------------------------------------------------- */
+/*  Used by pages that have not yet been redesigned. Once a page is  */
+/*  rewritten in its PR, it should drop these in favor of the        */
+/*  handoff component classes above. After PR 6 we can audit and     */
+/*  remove unused legacy classes.                                    */
+/* ================================================================ */
+
+/* --- Spacing helpers ----------------------------------------- */
 .seo-mb-0  { margin-bottom: 0 !important; }
-.seo-mb-2  { margin-bottom: var(--seo-space-2) !important; }
-.seo-mb-4  { margin-bottom: var(--seo-space-4) !important; }
-.seo-mb-6  { margin-bottom: var(--seo-space-6) !important; }
-.seo-mb-8  { margin-bottom: var(--seo-space-8) !important; }
-.seo-mt-4  { margin-top: var(--seo-space-4) !important; }
-.seo-mt-6  { margin-top: var(--seo-space-6) !important; }
-.seo-p-4   { padding: var(--seo-space-4) !important; }
-.seo-p-6   { padding: var(--seo-space-6) !important; }
-.seo-gap-2 { gap: var(--seo-space-2); }
-.seo-gap-3 { gap: var(--seo-space-3); }
-.seo-gap-4 { gap: var(--seo-space-4); }
-.seo-gap-6 { gap: var(--seo-space-6); }
+.seo-mb-2  { margin-bottom: var(--space-2) !important; }
+.seo-mb-4  { margin-bottom: var(--space-4) !important; }
+.seo-mb-6  { margin-bottom: var(--space-6) !important; }
+.seo-mb-8  { margin-bottom: var(--space-8) !important; }
+.seo-mt-4  { margin-top: var(--space-4) !important; }
+.seo-mt-6  { margin-top: var(--space-6) !important; }
+.seo-p-4   { padding: var(--space-4) !important; }
+.seo-p-6   { padding: var(--space-6) !important; }
+.seo-gap-2 { gap: var(--space-2); }
+.seo-gap-3 { gap: var(--space-3); }
+.seo-gap-4 { gap: var(--space-4); }
+.seo-gap-6 { gap: var(--space-6); }
 
-/* --- Flex helpers ------------------------------------------------ */
+/* --- Flex helpers -------------------------------------------- */
 .seo-flex         { display: flex; }
 .seo-flex-col     { display: flex; flex-direction: column; }
 .seo-flex-center  { display: flex; align-items: center; }
@@ -236,191 +1310,150 @@
 .seo-items-center { align-items: center; }
 .seo-justify-center { justify-content: center; }
 
-/* --- Text helpers ------------------------------------------------ */
-.seo-text-xs       { font-size: var(--seo-font-size-xs); }
-.seo-text-sm       { font-size: var(--seo-font-size-sm); }
-.seo-text-base     { font-size: var(--seo-font-size-base); }
-.seo-text-md       { font-size: var(--seo-font-size-md); }
-.seo-text-lg       { font-size: var(--seo-font-size-lg); }
-.seo-text-xl       { font-size: var(--seo-font-size-xl); }
-.seo-text-2xl      { font-size: var(--seo-font-size-2xl); }
-.seo-text-muted    { color: var(--seo-gray-500); }
-.seo-text-subtle   { color: var(--seo-gray-600); }
+/* --- Text helpers -------------------------------------------- */
+.seo-text-xs       { font-size: var(--t-xs); }
+.seo-text-sm       { font-size: var(--t-sm); }
+.seo-text-base     { font-size: var(--t-body); }
+.seo-text-md       { font-size: var(--t-body); }
+.seo-text-lg       { font-size: var(--t-h3); }
+.seo-text-xl       { font-size: var(--t-h2); }
+.seo-text-2xl      { font-size: var(--t-h1); }
+.seo-text-muted    { color: var(--ink-3); }
+.seo-text-subtle   { color: var(--ink-2); }
 .seo-text-center   { text-align: center; }
-.seo-font-medium   { font-weight: var(--seo-font-weight-medium); }
-.seo-font-semibold { font-weight: var(--seo-font-weight-semibold); }
-.seo-font-bold     { font-weight: var(--seo-font-weight-bold); }
+.seo-font-medium   { font-weight: var(--font-medium); }
+.seo-font-semibold { font-weight: var(--font-semibold); }
+.seo-font-bold     { font-weight: var(--font-bold); }
+
 .seo-truncate {
   overflow: hidden;
   text-overflow: ellipsis;
   white-space: nowrap;
 }
 
-/* --- Stat-card grid (compact KPIs used on Monitor404, etc.) ----- */
+/* --- Stat card grid ------------------------------------------ */
 .seo-stats-grid {
   display: grid;
   grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
-  gap: var(--seo-space-4);
+  gap: var(--space-4);
 }
 
 .seo-stat-card {
-  background: var(--seo-gradient-card);
-  border: 1px solid oklch(90% 0.008 60);
-  border-radius: var(--seo-radius-lg);
-  box-shadow: var(--seo-shadow-sm);
-  padding: var(--seo-space-4) var(--seo-space-5);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  padding: var(--space-4) var(--space-5);
   display: flex;
   flex-direction: column;
-  gap: var(--seo-space-1);
-  transition: box-shadow var(--seo-transition-normal);
+  gap: var(--space-1);
+  transition: box-shadow var(--transition-normal);
 }
 
 .seo-stat-card:hover {
-  box-shadow: var(--seo-shadow-md);
+  box-shadow: var(--shadow);
 }
 
 .seo-stat-value {
-  font-size: var(--seo-font-size-2xl);
-  font-weight: var(--seo-font-weight-bold);
+  font-size: var(--t-h1);
+  font-weight: var(--font-bold);
   line-height: 1.1;
-  color: var(--seo-text-primary);
+  color: var(--ink);
 }
 
 .seo-stat-label {
-  font-size: var(--seo-font-size-sm);
-  color: var(--seo-text-muted);
+  font-size: var(--t-sm);
+  color: var(--ink-3);
 }
 
-.seo-stat-warning .seo-stat-value { color: var(--seo-warning); }
-.seo-stat-success .seo-stat-value { color: var(--seo-success); }
-.seo-stat-danger  .seo-stat-value { color: var(--seo-error); }
+.seo-stat-warning .seo-stat-value { color: var(--gold); }
+.seo-stat-success .seo-stat-value { color: var(--green); }
+.seo-stat-danger  .seo-stat-value { color: var(--red); }
 
-/* --- Card pattern (Enhanced with Depth) -------------------------- */
+/* --- Card (legacy) ------------------------------------------- */
 .seo-card {
-  background: var(--seo-gradient-card);
-  border: 1px solid oklch(90% 0.008 60);
-  border-radius: var(--seo-radius-lg);
-  box-shadow: var(--seo-shadow-sm);
-  transition: box-shadow var(--seo-transition-normal),
-              transform var(--seo-transition-normal);
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
+  box-shadow: var(--shadow-sm);
+  transition: box-shadow var(--transition-normal);
 }
 
 .seo-card:hover {
-  box-shadow: var(--seo-shadow-md);
+  box-shadow: var(--shadow);
 }
 
 .seo-card-header {
-  padding: var(--seo-space-4) var(--seo-space-6);
-  border-bottom: 1px solid oklch(92% 0.008 60);
-  font-weight: var(--seo-font-weight-semibold);
-  font-size: var(--seo-font-size-md);
-  background: oklch(98.5% 0.005 60);
-  border-radius: var(--seo-radius-lg) var(--seo-radius-lg) 0 0;
+  padding: var(--space-4) var(--space-6);
+  border-bottom: 1px solid var(--line);
+  font-weight: var(--font-semibold);
+  font-size: var(--t-body);
+  background: var(--surface-2);
+  border-radius: var(--radius) var(--radius) 0 0;
+  color: var(--ink);
 }
 
 .seo-card-body {
-  padding: var(--seo-space-6);
+  padding: var(--space-6);
 }
 
-/* Elevated card variant for important sections                    */
-.seo-card--elevated {
-  box-shadow: var(--seo-shadow-md);
-  border-color: oklch(88% 0.010 60);
-}
+.seo-card--elevated   { box-shadow: var(--shadow); border-color: var(--line-2); }
+.seo-card--elevated:hover { box-shadow: var(--shadow-lg); }
+.seo-card--accent  { border-top: 3px solid var(--accent); }
+.seo-card--success { border-top: 3px solid var(--green); }
+.seo-card--warning { border-top: 3px solid var(--gold); }
+.seo-card--error   { border-top: 3px solid var(--red); }
 
-.seo-card--elevated:hover {
-  box-shadow: var(--seo-shadow-lg);
-  transform: translateY(-1px);
-}
-
-/* Accent card with colored top border                             */
-.seo-card--accent {
-  border-top: 3px solid var(--seo-primary);
-  border-top-color: var(--seo-primary);
-}
-
-.seo-card--success {
-  border-top-color: var(--seo-success);
-}
-
-.seo-card--warning {
-  border-top-color: var(--seo-warning);
-}
-
-.seo-card--error {
-  border-top-color: var(--seo-error);
-}
-
-/* --- Empty state pattern ----------------------------------------- */
-.seo-empty-state {
+/* --- Empty / error state ------------------------------------- */
+.seo-empty-state,
+.seo-error-state {
   text-align: center;
-  padding: var(--seo-space-10) var(--seo-space-6);
+  padding: var(--space-10) var(--space-6);
 }
 
-.seo-empty-state-icon {
-  font-size: 40px;
-  color: var(--seo-gray-300);
-  margin-bottom: var(--seo-space-4);
+.seo-empty-state-icon  { font-size: 40px; color: var(--ink-3); margin-bottom: var(--space-4); }
+.seo-error-state-icon  { font-size: 40px; color: var(--red);   margin-bottom: var(--space-4); }
+
+.seo-empty-state-title,
+.seo-error-state-title {
+  font-size: var(--t-h3);
+  font-weight: var(--font-semibold);
+  color: var(--ink-2);
+  margin-bottom: var(--space-2);
 }
 
-.seo-empty-state-title {
-  font-size: var(--seo-font-size-lg);
-  font-weight: var(--seo-font-weight-semibold);
-  color: var(--seo-gray-700);
-  margin-bottom: var(--seo-space-2);
-}
-
-.seo-empty-state-text {
-  font-size: var(--seo-font-size-md);
-  color: var(--seo-gray-500);
+.seo-empty-state-text,
+.seo-error-state-text {
+  font-size: var(--t-body);
+  color: var(--ink-3);
   max-width: 400px;
-  margin: 0 auto var(--seo-space-6);
-  line-height: var(--seo-line-height-relaxed);
+  margin: 0 auto var(--space-6);
+  line-height: var(--lh-relaxed);
 }
 
-/* --- Score badge (Enhanced with Gradients) ----------------------- */
+/* --- Score badge --------------------------------------------- */
 .seo-score-badge {
   display: inline-flex;
   align-items: center;
   justify-content: center;
   min-width: 36px;
   height: 24px;
-  padding: 0 var(--seo-space-2);
-  border-radius: var(--seo-radius-md);
-  font-size: var(--seo-font-size-sm);
-  font-weight: var(--seo-font-weight-semibold);
+  padding: 0 var(--space-2);
+  border-radius: var(--radius-sm);
+  font-size: var(--t-sm);
+  font-weight: var(--font-semibold);
   color: #fff;
-  box-shadow: 0 2px 4px oklch(0% 0 0 / 0.1);
-  transition: transform var(--seo-transition-fast),
-              box-shadow var(--seo-transition-fast);
+  transition: transform var(--transition-fast),
+              box-shadow var(--transition-fast);
 }
 
-.seo-score-badge:hover {
-  transform: translateY(-1px);
-  box-shadow: 0 4px 8px oklch(0% 0 0 / 0.15);
-}
+.seo-score-badge--excellent { background: var(--green); }
+.seo-score-badge--good      { background: var(--green); }
+.seo-score-badge--average   { background: var(--gold); color: var(--ink); }
+.seo-score-badge--poor      { background: var(--red); }
+.seo-score-badge--critical  { background: var(--red); }
 
-.seo-score-badge--excellent {
-  background: var(--seo-score-gradient-excellent);
-  box-shadow: var(--seo-shadow-success);
-}
-.seo-score-badge--good {
-  background: var(--seo-score-gradient-good);
-}
-.seo-score-badge--average {
-  background: var(--seo-score-gradient-average);
-  color: oklch(30% 0.02 85);
-  box-shadow: var(--seo-shadow-warning);
-}
-.seo-score-badge--poor {
-  background: var(--seo-score-gradient-poor);
-}
-.seo-score-badge--critical {
-  background: var(--seo-score-gradient-critical);
-  box-shadow: var(--seo-shadow-error);
-}
-
-/* --- Status dot -------------------------------------------------- */
+/* --- Status dot ---------------------------------------------- */
 .seo-status-dot {
   display: inline-block;
   width: 8px;
@@ -429,225 +1462,65 @@
   flex-shrink: 0;
 }
 
-.seo-status-dot--success { background-color: var(--seo-success); }
-.seo-status-dot--warning { background-color: var(--seo-warning); }
-.seo-status-dot--error   { background-color: var(--seo-error); }
-.seo-status-dot--info    { background-color: var(--seo-info); }
+.seo-status-dot--success { background-color: var(--green); }
+.seo-status-dot--warning { background-color: var(--gold); }
+.seo-status-dot--error   { background-color: var(--red); }
+.seo-status-dot--info    { background-color: var(--blue); }
 
-/* --- Section heading (Enhanced) ---------------------------------- */
+/* --- Section title ------------------------------------------- */
 .seo-section-title {
-  font-size: var(--seo-font-size-lg);
-  font-weight: var(--seo-font-weight-semibold);
-  color: var(--seo-gray-800);
-  margin-bottom: var(--seo-space-4);
-  padding-bottom: var(--seo-space-3);
-  border-bottom: 2px solid oklch(92% 0.010 60);
+  font-size: var(--t-h3);
+  font-weight: var(--font-semibold);
+  color: var(--ink);
+  margin-bottom: var(--space-4);
+  padding-bottom: var(--space-3);
+  border-bottom: 2px solid var(--line);
   position: relative;
 }
 
-/* Optional accent underline for emphasis                            */
 .seo-section-title::after {
-  content: '';
+  content: "";
   position: absolute;
   bottom: -2px;
   left: 0;
   width: 60px;
   height: 2px;
-  background: var(--seo-primary);
-  border-radius: var(--seo-radius-full);
+  background: var(--accent);
+  border-radius: var(--radius-full);
 }
 
-/* --- Description / helper text (Enhanced) ------------------------ */
 .seo-description {
-  color: var(--seo-gray-500);
-  font-size: var(--seo-font-size-base);
-  line-height: var(--seo-line-height-relaxed);
+  color: var(--ink-3);
+  font-size: var(--t-body);
+  line-height: var(--lh-relaxed);
 }
 
-/* ------------------------------------------------------------------ */
-/*  4. ENHANCED UTILITIES - Gradients, Depth, & Interactions         */
-/* ------------------------------------------------------------------ */
-
-/* --- Gradient backgrounds ----------------------------------------- */
-.seo-bg-gradient-subtle { background: var(--seo-gradient-subtle); }
-.seo-bg-gradient-warm { background: var(--seo-gradient-warm); }
-.seo-bg-gradient-primary { background: var(--seo-gradient-primary); }
-.seo-bg-gradient-accent { background: var(--seo-gradient-accent); }
-.seo-bg-gradient-success { background: var(--seo-gradient-success); }
-.seo-bg-gradient-card { background: var(--seo-gradient-card); }
-
-/* --- Accent color utilities --------------------------------------- */
-.seo-text-accent { color: var(--seo-accent); }
-.seo-bg-accent { background-color: var(--seo-accent); }
-.seo-bg-accent-light { background-color: var(--seo-accent-light); }
-.seo-border-accent { border-color: var(--seo-accent); }
-
-/* --- Enhanced interactive states ---------------------------------- */
-.seo-interactive {
-  transition: transform var(--seo-transition-fast),
-              box-shadow var(--seo-transition-normal),
-              border-color var(--seo-transition-fast);
-}
-
-.seo-interactive:hover {
-  transform: translateY(-1px);
-}
-
-.seo-interactive:active {
-  transform: translateY(0);
-}
-
-/* Primary button with colored shadow                               */
-.seo-btn-primary {
-  background: var(--seo-gradient-primary);
-  color: #fff;
-  border: none;
-  padding: var(--seo-space-2) var(--seo-space-4);
-  border-radius: var(--seo-radius-md);
-  font-weight: var(--seo-font-weight-medium);
-  box-shadow: var(--seo-shadow-primary);
-  cursor: pointer;
-  transition: all var(--seo-transition-fast);
-}
-
-.seo-btn-primary:hover {
-  box-shadow: 0 6px 16px oklch(55% 0.15 250 / 0.25);
-  transform: translateY(-1px);
-}
-
-.seo-btn-primary:active {
-  transform: translateY(0);
-  box-shadow: 0 2px 8px oklch(55% 0.15 250 / 0.20);
-}
-
-/* Accent button for secondary actions                              */
-.seo-btn-accent {
-  background: var(--seo-gradient-accent);
-  color: #fff;
-  border: none;
-  padding: var(--seo-space-2) var(--seo-space-4);
-  border-radius: var(--seo-radius-md);
-  font-weight: var(--seo-font-weight-medium);
-  box-shadow: var(--seo-shadow-accent);
-  cursor: pointer;
-  transition: all var(--seo-transition-fast);
-}
-
-.seo-btn-accent:hover {
-  box-shadow: 0 6px 16px oklch(65% 0.18 35 / 0.25);
-  transform: translateY(-1px);
-}
-
-/* --- Depth utilities ---------------------------------------------- */
-.seo-depth-1 {
-  box-shadow: var(--seo-shadow-xs);
-}
-.seo-depth-2 {
-  box-shadow: var(--seo-shadow-sm);
-}
-.seo-depth-3 {
-  box-shadow: var(--seo-shadow-md);
-}
-.seo-depth-4 {
-  box-shadow: var(--seo-shadow-lg);
-}
-.seo-depth-5 {
-  box-shadow: var(--seo-shadow-xl);
-}
-
-/* --- Enhanced focus states ---------------------------------------- */
-.seo-focus-ring:focus {
-  outline: none;
-  box-shadow: 0 0 0 2px oklch(99% 0 0),
-              0 0 0 4px var(--seo-primary);
-}
-
-.seo-focus-ring-accent:focus {
-  outline: none;
-  box-shadow: 0 0 0 2px oklch(99% 0 0),
-              0 0 0 4px var(--seo-accent);
-}
-
-/* --- Subtle overlay effects --------------------------------------- */
-.seo-overlay::before {
-  content: '';
-  position: absolute;
-  inset: 0;
-  background: var(--seo-gradient-overlay);
-  pointer-events: none;
-  border-radius: inherit;
-}
-
-/* --- Animated entrance effects ------------------------------------- */
-@keyframes seo-fade-in {
-  from {
-    opacity: 0;
-  }
-  to {
-    opacity: 1;
-  }
-}
-
-@keyframes seo-slide-up {
-  from {
-    opacity: 0;
-    transform: translateY(8px);
-  }
-  to {
-    opacity: 1;
-    transform: translateY(0);
-  }
-}
-
-@keyframes seo-scale-in {
-  from {
-    opacity: 0;
-    transform: scale(0.95);
-  }
-  to {
-    opacity: 1;
-    transform: scale(1);
-  }
-}
-
-.seo-animate-fade-in {
-  animation: seo-fade-in var(--seo-transition-normal) ease-out;
-}
-
-.seo-animate-slide-up {
-  animation: seo-slide-up var(--seo-transition-normal) ease-out;
-}
-
-.seo-animate-scale-in {
-  animation: seo-scale-in var(--seo-transition-normal) ease-out;
-}
-
-/* --- Bar chart row (Dashboard score distribution) ---------------- */
+/* --- Bar chart (legacy) -------------------------------------- */
 .seo-bar-row {
   display: flex;
   align-items: center;
-  gap: var(--seo-space-3);
+  gap: var(--space-3);
 }
 
 .seo-bar-label {
   width: 130px;
   flex-shrink: 0;
   text-align: right;
-  font-size: var(--seo-font-size-base);
-  color: var(--seo-gray-600);
+  font-size: var(--t-body);
+  color: var(--ink-2);
 }
 
 .seo-bar-track {
   flex: 1;
   height: 22px;
-  background: var(--seo-gray-100);
-  border-radius: var(--seo-radius-md);
+  background: var(--surface-2);
+  border-radius: var(--radius-sm);
   overflow: hidden;
 }
 
 .seo-bar-fill {
   height: 100%;
-  border-radius: var(--seo-radius-md);
+  border-radius: var(--radius-sm);
   transition: width 0.5s ease;
   min-width: 2px;
 }
@@ -656,11 +1529,12 @@
   width: 36px;
   flex-shrink: 0;
   text-align: right;
-  font-size: var(--seo-font-size-base);
-  font-weight: var(--seo-font-weight-semibold);
+  font-size: var(--t-body);
+  font-weight: var(--font-semibold);
+  color: var(--ink);
 }
 
-/* --- Ring chart (Dashboard content health) ----------------------- */
+/* --- Ring (legacy) ------------------------------------------- */
 .seo-ring {
   width: 72px;
   height: 72px;
@@ -668,7 +1542,7 @@
 
 .seo-ring-bg {
   fill: none;
-  stroke: var(--seo-gray-200);
+  stroke: var(--line);
   stroke-width: 3;
 }
 
@@ -681,71 +1555,71 @@
 }
 
 .seo-ring-text {
-  fill: var(--seo-gray-800);
+  fill: var(--ink);
   font-size: 8px;
-  font-weight: var(--seo-font-weight-semibold);
+  font-weight: var(--font-semibold);
   text-anchor: middle;
 }
 
-/* --- Diff comparison (ContentOptimizer drawer) ------------------- */
+/* --- Diff comparison ----------------------------------------- */
 .seo-diff-removed {
-  background-color: var(--seo-error-light);
-  color: var(--seo-error);
+  background-color: var(--red-soft);
+  color: var(--red);
   padding: 2px 4px;
-  border-radius: var(--seo-radius-sm);
+  border-radius: var(--radius-sm);
 }
 
 .seo-diff-added {
-  background-color: var(--seo-success-light);
-  color: var(--seo-success);
+  background-color: var(--green-soft);
+  color: var(--green);
   padding: 2px 4px;
-  border-radius: var(--seo-radius-sm);
+  border-radius: var(--radius-sm);
 }
 
-/* --- Table overrides --------------------------------------------- */
+/* --- Ant Design table override ------------------------------- */
 .seo-maestro-wrap .ant-table-thead > tr > th {
-  font-weight: var(--seo-font-weight-semibold);
-  font-size: var(--seo-font-size-base);
-  background: var(--seo-gray-50);
+  font-weight: var(--font-semibold);
+  font-size: var(--t-body);
+  background: var(--surface-2);
 }
 
-/* --- Wizard layout (OnboardingWizard) ---------------------------- */
+/* --- Wizard (Onboarding) ------------------------------------ */
 .seo-wizard-shell {
   display: flex;
   justify-content: center;
-  padding: var(--seo-space-10) var(--seo-space-5);
+  padding: var(--space-10) var(--space-5);
   min-height: 100vh;
-  background: var(--seo-gray-100);
+  background: var(--surface-2);
 }
 
 .seo-wizard-card {
   width: 100%;
   max-width: 720px;
-  background: #fff;
-  border-radius: var(--seo-radius-lg);
-  padding: var(--seo-space-8);
-  box-shadow: var(--seo-shadow-md);
+  background: var(--surface);
+  border-radius: var(--radius);
+  padding: var(--space-8);
+  box-shadow: var(--shadow);
 }
 
-/* --- Global app container ---------------------------------------- */
+/* --- App container ------------------------------------------ */
 .seo-maestro-app-container {
   max-width: 1400px;
-  margin: var(--seo-space-6) auto;
-  padding: 0 var(--seo-space-6);
+  margin: var(--space-6) auto;
+  padding: 0 var(--space-6);
 }
 
-/* --- Two-column sidebar layout ----------------------------------- */
+/* --- Settings two-column layout ------------------------------ */
 .seo-settings-layout {
   display: flex;
   min-height: 400px;
 }
 
 .seo-settings-sidebar {
-  width: var(--seo-sidebar-width);
+  width: var(--sidebar-width);
   flex-shrink: 0;
-  background: #fff;
-  padding: var(--seo-space-4) 0;
-  margin-right: var(--seo-space-6);
+  background: var(--surface);
+  padding: var(--space-4) 0;
+  margin-right: var(--space-6);
 }
 
 .seo-settings-content {
@@ -753,81 +1627,93 @@
   min-width: 0;
 }
 
-/* --- Semantic text colour helpers -------------------------------- */
-.seo-text-success  { color: var(--seo-success); }
-.seo-text-warning  { color: var(--seo-warning); }
-.seo-text-error    { color: var(--seo-error); }
-.seo-text-info     { color: var(--seo-info); }
+/* --- Semantic text colors ----------------------------------- */
+.seo-text-success { color: var(--green); }
+.seo-text-warning { color: var(--gold); }
+.seo-text-error   { color: var(--red); }
+.seo-text-info    { color: var(--blue); }
+.seo-text-accent  { color: var(--accent); }
 
-/* --- Score colour classes ---------------------------------------- */
-.seo-score-excellent { color: var(--seo-score-excellent); }
-.seo-score-good      { color: var(--seo-score-good); }
-.seo-score-average   { color: var(--seo-score-average); }
-.seo-score-poor      { color: var(--seo-score-poor); }
-.seo-score-critical  { color: var(--seo-score-critical); }
+.seo-bg-accent { background-color: var(--accent); }
+.seo-bg-accent-light { background-color: var(--accent-soft); }
+.seo-border-accent { border-color: var(--accent); }
 
-/* --- Password strength colour classes ---------------------------- */
-.seo-strength-weak   { color: var(--seo-error); }
-.seo-strength-fair   { color: var(--seo-score-poor); }
-.seo-strength-good   { color: var(--seo-warning); }
-.seo-strength-strong { color: var(--seo-success); }
+/* --- Score color classes ------------------------------------- */
+.seo-score-excellent { color: var(--green); }
+.seo-score-good      { color: var(--green); }
+.seo-score-average   { color: var(--gold); }
+.seo-score-poor      { color: var(--red); }
+.seo-score-critical  { color: var(--red); }
 
-.seo-strength-weak-bg   { background-color: var(--seo-error); }
-.seo-strength-fair-bg   { background-color: var(--seo-score-poor); }
-.seo-strength-good-bg   { background-color: var(--seo-warning); }
-.seo-strength-strong-bg { background-color: var(--seo-success); }
+/* --- Password strength --------------------------------------- */
+.seo-strength-weak   { color: var(--red); }
+.seo-strength-fair   { color: var(--red); }
+.seo-strength-good   { color: var(--gold); }
+.seo-strength-strong { color: var(--green); }
 
-/* --- Focus ring -------------------------------------------------- */
+.seo-strength-weak-bg   { background-color: var(--red); }
+.seo-strength-fair-bg   { background-color: var(--red); }
+.seo-strength-good-bg   { background-color: var(--gold); }
+.seo-strength-strong-bg { background-color: var(--green); }
+
+/* --- Focus ring --------------------------------------------- */
 .seo-focus-ring:focus-visible {
-  outline: 2px solid var(--seo-primary);
+  outline: 2px solid var(--accent);
   outline-offset: 2px;
-  border-radius: var(--seo-radius-sm);
+  border-radius: var(--radius-sm);
 }
 
-/* --- Form validation feedback ------------------------------------ */
+/* --- Form validation ---------------------------------------- */
 .seo-form-error {
-  color: var(--seo-error);
-  font-size: var(--seo-font-size-sm);
-  margin-top: var(--seo-space-1);
+  color: var(--red);
+  font-size: var(--t-sm);
+  margin-top: var(--space-1);
 }
 
 .seo-form-success {
-  color: var(--seo-success);
-  font-size: var(--seo-font-size-sm);
-  margin-top: var(--seo-space-1);
+  color: var(--green);
+  font-size: var(--t-sm);
+  margin-top: var(--space-1);
 }
 
-/* --- Error state pattern ----------------------------------------- */
-.seo-error-state {
-  text-align: center;
-  padding: var(--seo-space-10) var(--seo-space-6);
+/* --- Misc helpers ------------------------------------------- */
+.seo-filter-input       { width: 220px; }
+.seo-select-full-width  { width: 100%; }
+.seo-menu-no-border     { border-right: 0; }
+
+/* --- Buttons (legacy) ---------------------------------------- */
+.seo-btn-primary,
+.seo-btn-accent {
+  background: var(--accent);
+  color: var(--accent-ink);
+  border: none;
+  padding: var(--space-2) var(--space-4);
+  border-radius: var(--radius);
+  font-weight: var(--font-medium);
+  cursor: pointer;
+  transition: filter var(--transition-fast),
+              transform var(--transition-fast);
 }
 
-.seo-error-state-icon {
-  font-size: 40px;
-  color: var(--seo-error);
-  margin-bottom: var(--seo-space-4);
+.seo-btn-primary:hover,
+.seo-btn-accent:hover {
+  filter: brightness(1.06);
+  transform: translateY(-1px);
 }
 
-.seo-error-state-title {
-  font-size: var(--seo-font-size-lg);
-  font-weight: var(--seo-font-weight-semibold);
-  color: var(--seo-gray-700);
-  margin-bottom: var(--seo-space-2);
+.seo-btn-primary:active,
+.seo-btn-accent:active {
+  transform: translateY(0);
 }
 
-.seo-error-state-text {
-  font-size: var(--seo-font-size-md);
-  color: var(--seo-gray-500);
-  max-width: 400px;
-  margin: 0 auto var(--seo-space-6);
-  line-height: var(--seo-line-height-relaxed);
-}
+/* --- Depth (collapsed to flat shadows) ----------------------- */
+.seo-depth-1 { box-shadow: var(--shadow-sm); }
+.seo-depth-2 { box-shadow: var(--shadow-sm); }
+.seo-depth-3 { box-shadow: var(--shadow); }
+.seo-depth-4 { box-shadow: var(--shadow-lg); }
+.seo-depth-5 { box-shadow: var(--shadow-lg); }
 
-/* ------------------------------------------------------------------ */
-/*  ANIMATION KEYFRAMES                                                */
-/* ------------------------------------------------------------------ */
-
+/* --- Animation ---------------------------------------------- */
 @keyframes seo-fade-in {
   from { opacity: 0; }
   to   { opacity: 1; }
@@ -836,6 +1722,11 @@
 @keyframes seo-slide-up {
   from { opacity: 0; transform: translateY(8px); }
   to   { opacity: 1; transform: translateY(0); }
+}
+
+@keyframes seo-scale-in {
+  from { opacity: 0; transform: scale(0.95); }
+  to   { opacity: 1; transform: scale(1); }
 }
 
 @keyframes seo-pulse {
@@ -855,8 +1746,8 @@
 }
 
 @keyframes seo-pulse-ring {
-  0%, 100% { box-shadow: 0 0 0 0 rgba(34, 113, 177, 0.2); }
-  50%      { box-shadow: 0 0 0 12px rgba(34, 113, 177, 0); }
+  0%, 100% { box-shadow: 0 0 0 0 rgba(45, 78, 245, 0.2); }
+  50%      { box-shadow: 0 0 0 12px rgba(45, 78, 245, 0); }
 }
 
 @keyframes seo-success-pop {
@@ -865,47 +1756,46 @@
   100% { transform: scale(1); opacity: 1; }
 }
 
-.seo-fade-in {
-  animation: seo-fade-in 0.3s ease both;
+@keyframes fadeIn {
+  from { opacity: 0; transform: translateY(4px); }
+  to   { opacity: 1; transform: translateY(0); }
 }
 
-.seo-slide-up {
-  animation: seo-slide-up 0.35s ease both;
-}
+.seo-fade-in,
+.seo-animate-fade-in   { animation: seo-fade-in var(--transition-normal) ease-out both; }
+.seo-slide-up,
+.seo-animate-slide-up  { animation: seo-slide-up var(--transition-normal) ease-out both; }
+.seo-animate-scale-in  { animation: seo-scale-in var(--transition-normal) ease-out both; }
+.seo-maestro-app-container .fade-in { animation: fadeIn 0.3s ease-out both; }
 
-/* --- Skeleton shimmer -------------------------------------------- */
 .seo-skeleton-shimmer {
   background: linear-gradient(
     90deg,
-    var(--seo-gray-100) 25%,
-    var(--seo-gray-200) 50%,
-    var(--seo-gray-100) 75%
+    var(--surface-2) 25%,
+    var(--line) 50%,
+    var(--surface-2) 75%
   );
   background-size: 200% 100%;
   animation: seo-shimmer 1.5s ease-in-out infinite;
-  border-radius: var(--seo-radius-md);
+  border-radius: var(--radius-sm);
 }
 
-/* --- Filter input width helper ----------------------------------- */
-.seo-filter-input {
-  width: 220px;
-}
-
-/* --- Select full width helper ------------------------------------ */
-.seo-select-full-width {
-  width: 100%;
-}
-
-/* --- Menu no border helper --------------------------------------- */
-.seo-menu-no-border {
-  border-right: 0;
-}
-
-/* --- Responsive -------------------------------------------------- */
+/* --- Responsive --------------------------------------------- */
 @media (max-width: 782px) {
   .seo-maestro-app-container {
-    margin: var(--seo-space-4) var(--seo-space-2) var(--seo-space-4) 0;
-    padding: 0 var(--seo-space-2);
+    margin: var(--space-4) var(--space-2) var(--space-4) 0;
+    padding: 0 var(--space-2);
+  }
+
+  .seo-maestro-app-container .app {
+    grid-template-columns: 1fr;
+  }
+
+  .seo-maestro-app-container .rail {
+    position: relative;
+    height: auto;
+    border-right: 0;
+    border-bottom: 1px solid var(--line);
   }
 
   .seo-settings-layout {
@@ -915,12 +1805,12 @@
   .seo-settings-sidebar {
     width: 100%;
     margin-right: 0;
-    margin-bottom: var(--seo-space-4);
+    margin-bottom: var(--space-4);
   }
 
   .seo-bar-label {
     width: 90px;
-    font-size: var(--seo-font-size-sm);
+    font-size: var(--t-sm);
   }
 
   .seo-ring {
@@ -929,10 +1819,14 @@
   }
 }
 
-/* --- Reduced motion ---------------------------------------------- */
+/* --- Reduced motion ----------------------------------------- */
 @media (prefers-reduced-motion: reduce) {
   .seo-fade-in,
-  .seo-slide-up {
+  .seo-slide-up,
+  .seo-animate-fade-in,
+  .seo-animate-slide-up,
+  .seo-animate-scale-in,
+  .seo-maestro-app-container .fade-in {
     animation: none;
     opacity: 1;
     transform: none;
@@ -947,9 +1841,9 @@
     transition: none;
   }
 
-  *,
-  *::before,
-  *::after {
+  .seo-maestro-app-container *,
+  .seo-maestro-app-container *::before,
+  .seo-maestro-app-container *::after {
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;

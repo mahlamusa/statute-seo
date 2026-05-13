@@ -1,0 +1,192 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8" />
+<meta name="viewport" content="width=device-width, initial-scale=1" />
+<title>SEO Console — WordPress SEO, scored</title>
+<link rel="stylesheet" href="styles.css" />
+
+<script src="https://unpkg.com/react@18.3.1/umd/react.development.js" integrity="sha384-hD6/rw4ppMLGNu3tX5cjIb+uRZ7UkRJ6BPkLpg4hAu/6onKUg4lLsHAs9EBPT82L" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/react-dom@18.3.1/umd/react-dom.development.js" integrity="sha384-u6aeetuaXnQ38mYT8rp6sbXaQe3NL9t+IBXmnYxwkUI2Hw4bsp2Wvmx4yRQF1uAm" crossorigin="anonymous"></script>
+<script src="https://unpkg.com/@babel/standalone@7.29.0/babel.min.js" integrity="sha384-m08KidiNqLdpJqLq95G/LEi8Qvjl/xUYll3QILypMoQ65QorJ9Lvtp2RXYGBFj1y" crossorigin="anonymous"></script>
+</head>
+<body>
+<div id="root"></div>
+
+<script type="text/babel" src="icons.jsx"></script>
+<script type="text/babel" src="components.jsx"></script>
+<script type="text/babel" src="data.jsx"></script>
+<script type="text/babel" src="tweaks-panel.jsx"></script>
+<script type="text/babel" src="screens/dashboard.jsx"></script>
+<script type="text/babel" src="screens/audit.jsx"></script>
+<script type="text/babel" src="screens/modules.jsx"></script>
+<script type="text/babel" src="screens/settings.jsx"></script>
+<script type="text/babel" src="screens/tools.jsx"></script>
+
+<script type="text/babel">
+const TWEAK_DEFAULTS = /*EDITMODE-BEGIN*/{
+  "direction": "baton",
+  "accent": "#2d4ef5",
+  "headingFamily": "System",
+  "density": "regular",
+  "showEditorial": true
+}/*EDITMODE-END*/;
+
+const DIRECTION_PRESETS = {
+  concerto: { accent: "#c8704a", headingFamily: "System" },
+  baton:    { accent: "#2d4ef5", headingFamily: "System" },
+  score:    { accent: "#f59e0b", headingFamily: "System" },
+};
+
+// WordPress-admin plugin submenu: a single top-level with a flat
+// list of sub-pages, matching how Yoast / RankMath / AIOSEO appear inside
+// wp-admin.
+const NAV = [
+  { id: "dashboard", name: "Dashboard", icon: "home" },
+  { id: "audit", name: "Site Auditor", icon: "audit", count: 5 },
+  { id: "modules", name: "Modules", icon: "grid", count: 10 },
+  { id: "settings", name: "Titles & Settings", icon: "settings" },
+  { id: "tools", name: "Status & Tools", icon: "tools" },
+];
+
+// Standard WordPress admin top-level items, shown above the plugin's submenu
+// so the user can see where they are inside wp-admin.
+const WP_PARENT = [
+  { name: "Dashboard", icon: "home" },
+  { name: "Posts", icon: "log" },
+  { name: "Media", icon: "image" },
+  { name: "Pages", icon: "log" },
+  { name: "Appearance", icon: "image" },
+  { name: "Plugins", icon: "plug" },
+  { name: "Users", icon: "shield" },
+  { name: "Tools", icon: "tools" },
+  { name: "Settings", icon: "settings" },
+];
+
+function App() {
+  const [t, setTweak] = useTweaks(TWEAK_DEFAULTS);
+  const [route, setRoute] = React.useState("dashboard");
+
+  // Apply direction + accent at root
+  React.useEffect(() => {
+    document.documentElement.setAttribute("data-direction", t.direction);
+    document.documentElement.style.setProperty("--accent", t.accent);
+    const FONT_MAP = {
+      System: "-apple-system, BlinkMacSystemFont, 'Segoe UI', Roboto, sans-serif",
+      Georgia: "Georgia, 'Times New Roman', serif",
+      Verdana: "Verdana, Geneva, sans-serif",
+      Tahoma: "Tahoma, 'Helvetica Neue', sans-serif",
+    };
+    document.documentElement.style.setProperty("--heading-font", FONT_MAP[t.headingFamily] || FONT_MAP.System);
+  }, [t.direction, t.accent, t.headingFamily]);
+
+  const cur = NAV.find(i => i.id === route);
+
+  return (
+    <div className="app" data-direction={t.direction} style={{ fontSize: t.density === "compact" ? 13.5 : t.density === "comfy" ? 15.5 : 14.5 }}>
+      <aside className="rail">
+        {/* WP admin parent menu — collapsed icon-only, so user knows this lives inside wp-admin */}
+        <div className="wp-parent">
+          <div className="wp-parent__head">WordPress</div>
+          {WP_PARENT.map(p => (
+            <button key={p.name} className="wp-parent__item" title={p.name}>
+              <Icon name={p.icon} size={13}/>
+              <span>{p.name}</span>
+            </button>
+          ))}
+          <div className="wp-parent__active">
+            <Icon name="spark" size={13}/>
+            <span>SEO Console</span>
+            <span className="wp-parent__dot"/>
+          </div>
+        </div>
+
+        <div className="rail__brand">
+          <div className="rail__logo">S</div>
+          <div>
+            <div className="rail__name">SEO Console</div>
+            <div className="rail__tag">v3.1</div>
+          </div>
+        </div>
+        <div className="rail__section">Plugin</div>
+        {NAV.map(it => (
+          <button key={it.id} className={cx("navitem", route === it.id && "is-active")} onClick={() => setRoute(it.id)}>
+            <span className="navitem__icon"><Icon name={it.icon} size={15}/></span>
+            {it.name}
+            {it.count != null && <span className="navitem__count">{it.count}</span>}
+          </button>
+        ))}
+        <div style={{ marginTop: 20, padding: "12px 12px", background: "var(--surface-2)", borderRadius: 12, border: "1px solid var(--line)" }}>
+          <div className="row" style={{ gap: 8, marginBottom: 6 }}>
+            <Icon name="wand" size={13}/>
+            <strong style={{ fontSize: 12.5, letterSpacing: "-0.005em" }}>Content AI</strong>
+            <Pill tone="accent">Pro</Pill>
+          </div>
+          <div style={{ fontSize: 11.5, color: "var(--ink-3)", lineHeight: 1.45, marginBottom: 8 }}>4 of 10 credits left this hour.</div>
+          <Bar value={40} tone="var(--accent)"/>
+        </div>
+        <div className="rail__footer">
+          <Avatar initials="AM"/>
+          <div style={{ flex: 1, lineHeight: 1.25 }}>
+            <div style={{ fontSize: 12.5, color: "var(--ink)", fontWeight: 500 }}>Aria Mendez</div>
+            <div style={{ fontSize: 11 }}>mpmf.local</div>
+          </div>
+          <button className="btn btn--sm btn--ghost"><Icon name="settings" size={12}/></button>
+        </div>
+      </aside>
+
+      <main className="main">
+        <div className="topbar">
+          <div className="topbar__crumbs">
+            <Icon name="spark" size={13}/>
+            <span>SEO Console</span>
+            <span>›</span>
+            <strong>{cur?.name}</strong>
+          </div>
+          <div className="topbar__search">
+            <Icon name="search" size={13}/>
+            <span>Search posts, settings, modules…</span>
+            <kbd>⌘K</kbd>
+          </div>
+          <button className="topbar__btn"><Icon name="refresh" size={12}/> Sync</button>
+          <button className="topbar__btn topbar__cta"><Icon name="bolt" size={12}/> Submit URLs</button>
+        </div>
+
+        {route === "dashboard" && <Dashboard go={setRoute}/>}
+        {route === "audit" && <Audit/>}
+        {route === "modules" && <Modules/>}
+        {route === "settings" && <SettingsRoot/>}
+        {route === "tools" && <ToolsRoot/>}
+      </main>
+
+      <TweaksPanel title="Theme & layout">
+        <TweakSection label="Theme">
+          <TweakRadio label="Style" value={t.direction}
+            options={[{ value: "concerto", label: "Warm" }, { value: "baton", label: "Blue" }, { value: "score", label: "Dark" }]}
+            onChange={(v) => setTweak({ direction: v, accent: DIRECTION_PRESETS[v].accent, headingFamily: DIRECTION_PRESETS[v].headingFamily })}/>
+        </TweakSection>
+        <TweakSection label="Accent">
+          <TweakColor label="Color" value={t.accent}
+            options={["#c8704a", "#2d4ef5", "#f59e0b", "#4a7c59", "#9c4ac8"]}
+            onChange={(v) => setTweak("accent", v)}/>
+        </TweakSection>
+        <TweakSection label="Typography">
+          <TweakSelect label="Heading font" value={t.headingFamily}
+            options={["System", "Georgia", "Verdana", "Tahoma"]}
+            onChange={(v) => setTweak("headingFamily", v)}/>
+          <TweakRadio label="Density" value={t.density}
+            options={["compact", "regular", "comfy"]}
+            onChange={(v) => setTweak("density", v)}/>
+        </TweakSection>
+        <TweakSection label="Display">
+          <TweakToggle label="Italic headings" value={t.showEditorial} onChange={(v) => setTweak("showEditorial", v)}/>
+        </TweakSection>
+      </TweaksPanel>
+    </div>
+  );
+}
+
+ReactDOM.createRoot(document.getElementById("root")).render(<App/>);
+</script>
+</body>
+</html>

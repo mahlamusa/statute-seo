@@ -6,14 +6,18 @@ use SeoMaestro\Services\ModuleRegistry;
 /**
  * Admin menu and asset registration for SEO Maestro.
  *
- * @since 1.0.0 Removed standalone instant-indexing and 404-monitor page registrations.
+ * @since 1.0.0 Replaced the legacy admin menu with the redesigned 5-screen
+ *              shell: Dashboard, Site Auditor, Modules, Titles & Settings,
+ *              Status & Tools. Role Manager is folded into Titles & Settings
+ *              as the Permissions sub-section (no longer a separate page).
  */
 class Admin {
 
     /**
      * Map admin page slug to mount ID and script handle/file.
      *
-     * @since 1.0.0 Removed instant-indexing and 404-monitor entries; those tabs now live inside Status & Tools.
+     * @since 1.0.0 Added seo-maestro-site-auditor and seo-maestro-modules
+     *              entries for the redesigned 5-screen app shell.
      *
      * @var array<string, array{mount_id: string, handle: string, file: string}>
      */
@@ -28,16 +32,22 @@ class Admin {
             'handle'   => 'seo-maestro-onboarding',
             'file'     => 'onboarding.min.js',
         ),
+        'seo-maestro-site-auditor' => array(
+            'mount_id'  => 'seo-maestro-site-auditor',
+            'handle'    => 'seo-maestro-site-auditor',
+            'file'      => 'site-auditor.min.js',
+            'css_files' => array( 'SiteAuditor.min.css' ),
+        ),
+        'seo-maestro-modules'      => array(
+            'mount_id' => 'seo-maestro-modules',
+            'handle'   => 'seo-maestro-modules',
+            'file'     => 'modules.min.js',
+        ),
         'seo-maestro-status-tools' => array(
             'mount_id'  => 'seo-maestro-status-tools',
             'handle'    => 'seo-maestro-status-tools',
             'file'      => 'status-tools.min.js',
             'css_files' => array( 'status-tools.min.css', 'SiteAuditor.min.css' ),
-        ),
-        'seo-maestro-role-manager' => array(
-            'mount_id' => 'seo-maestro-role-manager',
-            'handle'   => 'seo-maestro-role-manager',
-            'file'     => 'role-manager.min.js',
         ),
         'seo-maestro-settings'     => array(
             'mount_id' => 'seo-maestro-settings',
@@ -65,7 +75,11 @@ class Admin {
     /**
      * Register all admin menu pages.
      *
-     * @since 1.0.0 Removed instant-indexing and 404-monitor as top-level submenu entries.
+     * @since 1.0.0 Added Site Auditor and Modules as dedicated submenu pages,
+     *              renamed Settings to "Titles & Settings", and reordered the
+     *              submenu to match the redesigned 5-screen app shell.
+     *
+     * @return void
      */
     public function register_menu(): void {
         add_menu_page(
@@ -90,6 +104,35 @@ class Admin {
         if ( ModuleRegistry::is_enabled( 'seo-analysis' ) ) {
             add_submenu_page(
                 'seo-maestro',
+                __( 'Site Auditor', 'seo-maestro' ),
+                __( 'Site Auditor', 'seo-maestro' ),
+                'manage_options',
+                'seo-maestro-site-auditor',
+                array( $this, 'render_app' )
+            );
+        }
+
+        add_submenu_page(
+            'seo-maestro',
+            __( 'Modules', 'seo-maestro' ),
+            __( 'Modules', 'seo-maestro' ),
+            'manage_options',
+            'seo-maestro-modules',
+            array( $this, 'render_app' )
+        );
+
+        add_submenu_page(
+            'seo-maestro',
+            __( 'Titles & Settings', 'seo-maestro' ),
+            __( 'Titles & Settings', 'seo-maestro' ),
+            'manage_options',
+            'seo-maestro-settings',
+            array( $this, 'render_app' )
+        );
+
+        if ( ModuleRegistry::is_enabled( 'seo-analysis' ) ) {
+            add_submenu_page(
+                'seo-maestro',
                 __( 'Status & Tools', 'seo-maestro' ),
                 __( 'Status & Tools', 'seo-maestro' ),
                 'seo_maestro_status_tools',
@@ -97,26 +140,6 @@ class Admin {
                 array( $this, 'render_app' )
             );
         }
-
-        if ( ModuleRegistry::is_enabled( 'role-manager' ) ) {
-            add_submenu_page(
-                'seo-maestro',
-                __( 'Role Manager', 'seo-maestro' ),
-                __( 'Role Manager', 'seo-maestro' ),
-                'seo_maestro_role_manager',
-                'seo-maestro-role-manager',
-                array( $this, 'render_app' )
-            );
-        }
-
-        add_submenu_page(
-            'seo-maestro',
-            __( 'Settings', 'seo-maestro' ),
-            __( 'Settings', 'seo-maestro' ),
-            'manage_options',
-            'seo-maestro-settings',
-            array( $this, 'render_app' )
-        );
 
         // Hidden onboarding page (no parent = not in sidebar menu).
         add_submenu_page(
@@ -133,6 +156,7 @@ class Admin {
      * Render Vue app mount point for the current admin page.
      */
     public function render_app(): void {
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display-only read of the admin page slug.
         $page = isset( $_GET['page'] ) ? sanitize_key( $_GET['page'] ) : '';
         $apps = $this->page_apps;
         $info = isset( $apps[ $page ] ) ? $apps[ $page ] : $apps['seo-maestro'];
@@ -143,11 +167,17 @@ class Admin {
     /**
      * Enqueue the Vue app script for the current plugin admin page only.
      *
-     * @since 1.0.0 Added modules flags to seoMaestroConfig so Status & Tools can gate tabs.
+     * @since 1.0.0 Added modules flags to seoMaestroConfig so Status & Tools
+     *              can gate tabs. Added currentUser so the redesigned app
+     *              shell rail footer can render the user's initials and name.
      *
      * @param string $hook Current admin screen hook.
+     *
+     * @return void
      */
-    public function enqueue_assets( $hook ): void {
+    public function enqueue_assets( $hook ): void { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- WP admin_enqueue_scripts signature.
+        unset( $hook );
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display-only read of the admin page slug.
         $page = isset( $_GET['page'] ) ? sanitize_key( $_GET['page'] ) : '';
         if ( ! isset( $this->page_apps[ $page ] ) ) {
             return;
@@ -164,9 +194,17 @@ class Admin {
         wp_enqueue_script(
             $handle,
             SEO_MAESTRO_URL . 'assets/dist/js/' . $info['file'],
-            array(),
+            array( 'wp-i18n' ),
             SEO_MAESTRO_VERSION,
             true
+        );
+
+        // Register translations for this Vue app so @wordpress/i18n strings
+        // pick up JSON translation files generated by `wp i18n make-json`.
+        wp_set_script_translations(
+            $handle,
+            'seo-maestro',
+            SEO_MAESTRO_DIR . '/languages'
         );
 
         // Always load the design system CSS (contains CSS variables + Ant Design base styles).
@@ -180,19 +218,20 @@ class Admin {
             );
         }
 
-        // Vite extracts CSS shared by multiple Vue entries (design-system
-        // tokens, ant-design-vue reset) into `_plugin-vue_export-helper.min.css`.
-        // Each per-entry CSS file (e.g. `dashboard.min.css`) only contains
-        // styles unique to that entry, so the shared chunk must be enqueued
-        // first or the page renders unstyled.
-        $shared_css = SEO_MAESTRO_DIR . '/assets/dist/css/_plugin-vue_export-helper.min.css';
+        // Vite may produce a shared CSS chunk when multiple entries import
+        // common files (ant-design-vue reset, etc.). When emitted, enqueue it
+        // before per-page CSS. Since the PR 1 redesign, design-system.min.css
+        // typically absorbs the ant-design reset, so this chunk is optional.
+        $shared_handle = 'seo-maestro-design-system';
+        $shared_css    = SEO_MAESTRO_DIR . '/assets/dist/css/_plugin-vue_export-helper.min.css';
         if ( file_exists( $shared_css ) ) {
             wp_enqueue_style(
                 'seo-maestro-shared',
                 SEO_MAESTRO_URL . 'assets/dist/css/_plugin-vue_export-helper.min.css',
-                array(),
+                array( 'seo-maestro-design-system' ),
                 SEO_MAESTRO_VERSION
             );
+            $shared_handle = 'seo-maestro-shared';
         }
 
         // Load page-specific CSS. Pages may opt in to multiple chunks via
@@ -213,23 +252,28 @@ class Admin {
             wp_enqueue_style(
                 $handle . '-styles-' . $idx,
                 SEO_MAESTRO_URL . 'assets/dist/css/' . $css_file,
-                array( 'seo-maestro-shared' ),
+                array( $shared_handle ),
                 SEO_MAESTRO_VERSION
             );
         }
 
-        $config_data = array(
-            'nonce'      => wp_create_nonce( 'wp_rest' ),
-            'restUrl'    => rest_url( 'seo-maestro/v1/' ),
-            'homeUrl'    => home_url(),
-            'ajaxUrl'    => admin_url( 'admin-ajax.php' ),
-            'adminUrl'   => admin_url(),
-            'version'    => SEO_MAESTRO_VERSION,
-            'settings'   => Settings::get_all(),
-            'pluginsUrl' => plugins_url() . '/',
-            'modules'    => array(
+        $current_user = wp_get_current_user();
+        $config_data  = array(
+            'nonce'       => wp_create_nonce( 'wp_rest' ),
+            'restUrl'     => rest_url( 'seo-maestro/v1/' ),
+            'homeUrl'     => home_url(),
+            'ajaxUrl'     => admin_url( 'admin-ajax.php' ),
+            'adminUrl'    => admin_url(),
+            'version'     => SEO_MAESTRO_VERSION,
+            'settings'    => Settings::get_all(),
+            'pluginsUrl'  => plugins_url() . '/',
+            'currentUser' => array(
+                'name' => isset( $current_user->display_name ) ? (string) $current_user->display_name : '',
+            ),
+            'modules'     => array(
                 'instantIndexing' => ModuleRegistry::is_enabled( 'instant-indexing' ),
                 'monitor404'      => ModuleRegistry::is_enabled( '404-monitor' ),
+                'roleManager'     => ModuleRegistry::is_enabled( 'role-manager' ),
             ),
         );
 
@@ -307,9 +351,15 @@ class Admin {
         wp_enqueue_script(
             'seo-maestro-drawer',
             SEO_MAESTRO_URL . 'assets/dist/js/seo-drawer.min.js',
-            array(),
+            array( 'wp-i18n' ),
             SEO_MAESTRO_VERSION,
             true
+        );
+
+        wp_set_script_translations(
+            'seo-maestro-drawer',
+            'seo-maestro',
+            SEO_MAESTRO_DIR . '/languages'
         );
 
         $post_types = Settings::get( 'optimization', 'post_types', array( 'post', 'page' ) );
@@ -446,6 +496,7 @@ class Admin {
             return;
         }
 
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display-only read of the admin page slug.
         $page = isset( $_GET['page'] ) ? sanitize_key( $_GET['page'] ) : '';
 
         // Already on onboarding page.
@@ -520,7 +571,8 @@ CSS;
      *
      * @return string
      */
-    public function script_module_type( string $tag, string $handle, string $src ): string { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found
+    public function script_module_type( string $tag, string $handle, string $src ): string {
+        unset( $src );
         $module_handles   = array_column( $this->page_apps, 'handle' );
         $module_handles[] = 'seo-maestro-drawer';
         if ( ! in_array( $handle, $module_handles, true ) ) {

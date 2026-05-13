@@ -124,7 +124,7 @@ class ModuleRegistry {
                 'icon'         => 'safety',
                 'is_featured'  => false,
                 'has_settings' => true,
-                'settings_url' => 'admin.php?page=seo-maestro-role-manager',
+                'settings_url' => 'admin.php?page=seo-maestro-settings#permissions',
                 'affects_menu' => true,
             ),
             'seo-analysis'     => array(

@@ -30,10 +30,11 @@ export default defineConfig({
     emptyOutDir: true,
     rollupOptions: {
       input: {
+        'design-system': path.resolve(__dirname, 'assets/css/design-system.css'),
         dashboard: path.resolve(__dirname, 'assets/js/entries/dashboard.js'),
         'site-auditor': path.resolve(__dirname, 'assets/js/entries/site-auditor.js'),
         'status-tools': path.resolve(__dirname, 'assets/js/entries/status-tools.js'),
-        'role-manager': path.resolve(__dirname, 'assets/js/entries/role-manager.js'),
+        modules: path.resolve(__dirname, 'assets/js/entries/modules.js'),
         settings: path.resolve(__dirname, 'assets/js/entries/settings.js'),
         onboarding: path.resolve(__dirname, 'assets/js/entries/onboarding.js'),
         'seo-drawer': path.resolve(__dirname, 'assets/js/seo-drawer/main.js'),

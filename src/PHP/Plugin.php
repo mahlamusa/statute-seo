@@ -22,6 +22,7 @@ use SeoMaestro\REST\SiteAuditController;
 use SeoMaestro\Services\AuditService;
 use SeoMaestro\Services\MigrationService;
 use SeoMaestro\Services\OpenAIService;
+use SeoMaestro\Services\ScoreHistoryCron;
 use SeoMaestro\Jobs\MigratePluginDataJob;
 use SeoMaestro\Jobs\OptimizeContentJob;
 use SeoMaestro\Jobs\RunAuditJob;
@@ -297,6 +298,8 @@ class Plugin {
         // saved content takes effect even when the sitemap module is off.
         $robots_txt_editor = new RobotsTxtEditor();
         $robots_txt_editor->register_hooks();
+
+        ScoreHistoryCron::register();
 
         add_action( 'rest_api_init', array( $this, 'register_rest_routes' ) );
         add_action( 'save_post', array( $this, 'on_post_save' ), 20, 2 );

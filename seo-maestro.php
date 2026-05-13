@@ -28,6 +28,7 @@ require_once $autoload;
 
 use SeoMaestro\Plugin;
 use SeoMaestro\Activate;
+use SeoMaestro\Services\ScoreHistoryCron;
 
 add_action( 'plugins_loaded', 'seo_maestro_init', 10 );
 
@@ -48,15 +49,15 @@ function seo_maestro_init() {
 /**
  * Template function for outputting breadcrumbs in theme templates.
  *
- * @param bool $echo Whether to echo or return. Default true.
+ * @param bool $echo_output Whether to echo or return. Default true.
  * @return string Breadcrumb HTML.
  */
-function seo_maestro_breadcrumbs( $echo = true ) {
+function seo_maestro_breadcrumbs( $echo_output = true ) {
     if ( ! class_exists( 'SeoMaestro\Frontend\Breadcrumbs' ) ) {
         return '';
     }
     $breadcrumbs = new \SeoMaestro\Frontend\Breadcrumbs();
-    return $breadcrumbs->render( $echo );
+    return $breadcrumbs->render( $echo_output );
 }
 
 register_activation_hook( __FILE__, 'seo_maestro_activate' );
@@ -84,6 +85,10 @@ function seo_maestro_activate() {
  */
 function seo_maestro_deactivate() {
     wp_clear_scheduled_hook( 'seo_maestro_hourly_maintenance' );
+
+    if ( class_exists( ScoreHistoryCron::class ) ) {
+        ScoreHistoryCron::unregister();
+    }
 
     if ( function_exists( 'as_unschedule_all_actions' ) ) {
         as_unschedule_all_actions( 'seo_maestro_migrate_plugin' );
