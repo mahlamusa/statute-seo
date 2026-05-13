@@ -1,191 +1,33 @@
-<template>
-  <div class="settings-page">
-    <!-- Unsaved changes banner -->
-    <transition name="slide-down">
-      <div v-if="isDirty" class="unsaved-banner">
-        <span>You have unsaved changes</span>
-        <div class="unsaved-banner-actions">
-          <a-button size="small" @click="discardChanges">Discard</a-button>
-          <a-button size="small" type="primary" :loading="saving" @click="save">Save Changes</a-button>
-        </div>
-      </div>
-    </transition>
-
-    <a-skeleton :loading="loading" active :paragraph="{ rows: 12 }">
-      <div class="seo-settings-layout">
-        <!-- Sidebar (desktop) -->
-        <aside class="seo-settings-sidebar settings-sidebar-desktop">
-          <a-collapse
-            v-model:activeKey="openPanels"
-            :accordion="true"
-            :bordered="false"
-            class="seo-sidebar-collapse"
-          >
-            <a-collapse-panel
-              v-for="group in GROUPS"
-              :key="group.key"
-              class="seo-sidebar-group"
-            >
-              <template #header>
-                <span class="seo-sidebar-group-title">{{ group.label }}</span>
-                <a-badge
-                  :count="group.sections.filter(s => schema[s]).length"
-                  :number-style="{ backgroundColor: 'var(--seo-gray-200)', color: 'var(--seo-gray-600)', boxShadow: 'none', fontSize: '11px' }"
-                  class="seo-sidebar-group-badge"
-                />
-              </template>
-              <ul class="seo-sidebar-section-list">
-                <li
-                  v-for="sectionId in group.sections.filter(s => schema[s])"
-                  :key="sectionId"
-                  class="seo-sidebar-section-item"
-                  :class="{ 'seo-sidebar-section-item--active': activeGroup === sectionId }"
-                  @click="selectSection(sectionId)"
-                >
-                  {{ schema[sectionId]?.label }}
-                </li>
-              </ul>
-            </a-collapse-panel>
-          </a-collapse>
-        </aside>
-
-        <!-- Tabs (mobile) -->
-        <div class="settings-tabs-mobile">
-          <a-tabs
-            v-model:activeKey="mobileActiveKey"
-            type="card"
-            size="small"
-            @change="onTabChange"
-          >
-            <a-tab-pane
-              v-for="(section, groupId) in schema"
-              :key="groupId"
-              :tab="section.label"
-            />
-          </a-tabs>
-        </div>
-
-        <main class="seo-settings-content">
-          <!-- Module cards view -->
-          <template v-if="activeGroup === 'modules'">
-            <ModuleCards />
-          </template>
-
-          <template v-else-if="activeGroup && schema[activeGroup]">
-            <a-card :title="schema[activeGroup].label" class="settings-card" :class="{ 'settings-card--saved': saveSuccess }">
-              <template v-if="schema[activeGroup].description">
-                <p class="section-description">{{ schema[activeGroup].description }}</p>
-              </template>
-              <a-form
-                :label-col="{ xs: { span: 24 }, sm: { span: 6 } }"
-                :wrapper-col="{ xs: { span: 24 }, sm: { span: 14 } }"
-                @submit.prevent="save"
-              >
-                <a-form-item
-                  v-for="(field, fieldKey) in schema[activeGroup].fields"
-                  :key="fieldKey"
-                  :label="field.label"
-                  :help="fieldErrors[activeGroup + '.' + fieldKey] || field.help || undefined"
-                  :validate-status="fieldErrors[activeGroup + '.' + fieldKey] ? 'error' : ''"
-                  :id="'field-' + activeGroup + '-' + fieldKey"
-                >
-                  <!-- Password with strength indicator -->
-                  <template v-if="field.type === 'password'">
-                    <a-input-password
-                      v-model:value="values[activeGroup][fieldKey]"
-                      :placeholder="field.placeholder || ''"
-                      :aria-invalid="!!fieldErrors[activeGroup + '.' + fieldKey]"
-                      :aria-describedby="field.help ? 'field-' + activeGroup + '-' + fieldKey + '-help' : undefined"
-                      @change="onFieldChange(activeGroup, fieldKey, field)"
-                    />
-                    <div
-                      v-if="values[activeGroup][fieldKey]"
-                      class="password-strength"
-                    >
-                      <div class="password-strength-bar">
-                        <div
-                          class="password-strength-fill"
-                          :class="passwordStrength(values[activeGroup][fieldKey]).bgClass"
-                          :style="{ width: passwordStrength(values[activeGroup][fieldKey]).width }"
-                        ></div>
-                      </div>
-                      <span class="password-strength-label" :class="passwordStrength(values[activeGroup][fieldKey]).textClass">
-                        {{ passwordStrength(values[activeGroup][fieldKey]).label }}
-                      </span>
-                    </div>
-                  </template>
-
-                  <!-- Select -->
-                  <a-select
-                    v-else-if="field.type === 'select'"
-                    v-model:value="values[activeGroup][fieldKey]"
-                    :options="field.options || []"
-                    :placeholder="field.placeholder"
-                    class="seo-select-full-width"
-                    @change="onFieldChange(activeGroup, fieldKey, field)"
-                  />
-
-                  <!-- Multiselect with tag mode -->
-                  <a-select
-                    v-else-if="field.type === 'multiselect'"
-                    v-model:value="values[activeGroup][fieldKey]"
-                    mode="multiple"
-                    :options="field.options || []"
-                    :placeholder="field.placeholder"
-                    :max-tag-count="3"
-                    :max-tag-text-length="16"
-                    class="seo-select-full-width"
-                    @change="onFieldChange(activeGroup, fieldKey, field)"
-                  />
-
-                  <!-- Boolean toggle -->
-                  <a-switch
-                    v-else-if="field.type === 'boolean'"
-                    v-model:checked="values[activeGroup][fieldKey]"
-                    @change="onFieldChange(activeGroup, fieldKey, field)"
-                  />
-
-                  <!-- Text input -->
-                  <a-input
-                    v-else
-                    v-model:value="values[activeGroup][fieldKey]"
-                    :placeholder="field.placeholder"
-                    :aria-invalid="!!fieldErrors[activeGroup + '.' + fieldKey]"
-                    :aria-describedby="field.help ? 'field-' + activeGroup + '-' + fieldKey + '-help' : undefined"
-                    @change="onFieldChange(activeGroup, fieldKey, field)"
-                  />
-                </a-form-item>
-
-                <a-form-item :wrapper-col="{ xs: { offset: 0 }, sm: { offset: 6 } }">
-                  <a-button type="primary" html-type="submit" :loading="saving">
-                    Save Settings
-                  </a-button>
-                </a-form-item>
-              </a-form>
-            </a-card>
-          </template>
-        </main>
-      </div>
-    </a-skeleton>
-  </div>
-</template>
-
 <script setup>
-import { ref, reactive, onMounted, computed, watch } from 'vue'
-import ModuleCards from '@/js/components/ModuleCards.vue'
-import api from '@/js/api'
+import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue'
+import { __, sprintf, _n } from '@wordpress/i18n'
 import { message } from 'ant-design-vue'
+import AppTopbar from '@/js/components/AppTopbar.vue'
+import SerpPreview from '@/js/components/SerpPreview.vue'
+import Field from '@/js/components/ui/Field.vue'
+import Toggle from '@/js/components/ui/Toggle.vue'
+import Icon from '@/js/components/ui/Icon.vue'
+import cx from '@/js/components/ui/cx.js'
+import api from '@/js/api'
+import RoleManager from '@/js/pages/RoleManager.vue'
 
-const GROUPS = [
+// Synthetic sub-section id for the embedded Role Manager. Not part of the
+// settings schema; rendered as a special case in the content pane.
+const PERMISSIONS_KEY = 'permissions'
+
+// ---------------------------------------------------------------------------
+// Subnav structure — "modules" intentionally excluded (has its own page).
+// ---------------------------------------------------------------------------
+const NAV_GROUPS = [
   {
     key: 'core',
     label: 'Core',
-    sections: ['general', 'api', 'modules', 'optimization', 'titles'],
+    sections: ['general', 'titles', 'api', 'optimization', PERMISSIONS_KEY],
   },
   {
     key: 'output',
     label: 'Output',
-    sections: ['sitemap', 'llms_txt', 'image_seo', 'rich_snippet', 'local_seo'],
+    sections: ['sitemap', 'llms_txt', 'image_seo', 'rich_snippet'],
   },
   {
     key: 'tools',
@@ -195,87 +37,433 @@ const GROUPS = [
   {
     key: 'integrations',
     label: 'Integrations',
-    sections: ['woocommerce', 'web_stories', 'acf', 'bbpress', 'buddypress'],
+    sections: ['woocommerce', 'local_seo', 'web_stories', 'acf', 'bbpress', 'buddypress'],
   },
 ]
 
-const SECTION_TO_GROUP = {}
-GROUPS.forEach((group) => {
-  group.sections.forEach((sectionId) => {
-    SECTION_TO_GROUP[sectionId] = group.key
-  })
-})
+// Synthetic section metadata for the embedded Role Manager — not in the
+// API schema but rendered alongside real settings sections.
+const SYNTHETIC_SECTIONS = {
+  [PERMISSIONS_KEY]: {
+    label: 'Permissions',
+    description: 'Control which roles can access SEO Maestro features. Administrators always retain Role Manager access.',
+    enabled: () => Boolean(window.seoMaestroConfig?.modules?.roleManager),
+  },
+}
 
+// Integration sections that require a third-party plugin. Hidden from the
+// sub-nav unless the corresponding module is enabled (user_enabled AND
+// dependencies_met). Non-integration sections always show whenever the
+// schema returns them — users can disable those modules but the settings
+// section stays reachable.
+const MODULE_GATED_SECTIONS = {
+  woocommerce: 'woocommerce',
+  acf:         'acf',
+  bbpress:     'bbpress',
+  buddypress:  'buddypress',
+  web_stories: 'web-stories',
+}
+
+// Section id → Icon name (from the project icon set).
+const SECTION_ICONS = {
+  general:          'settings',
+  titles:           'tag',
+  api:              'code',
+  optimization:     'wand',
+  modules:          'grid',
+  [PERMISSIONS_KEY]: 'shield',
+  sitemap:          'map',
+  llms_txt:         'spark',
+  image_seo:        'image',
+  rich_snippet:     'code',
+  local_seo:        'compass',
+  '404_monitor':    'warn',
+  instant_indexing: 'bolt',
+  woocommerce:      'plug',
+  web_stories:      'music',
+  acf:              'tag',
+  bbpress:          'log',
+  buddypress:       'home',
+}
+
+// Field key → placeholder text. Schema-level fallback when no explicit
+// placeholder is provided. Helps users see what each field expects when empty.
+const FIELD_PLACEHOLDERS = {
+  // titles
+  robots_global:              'index, follow',
+  robots_advanced_global:     'max-snippet:-1, max-image-preview:large, max-video-preview:-1',
+  advanced_robots_global:     'max-snippet:-1',
+  default_title:              '%site_name% %sep% %tagline%',
+  default_description:        'A short, compelling summary of the page (≤160 chars).',
+  title_separator:            '-',
+  homepage_title:             '%site_name% %sep% %tagline%',
+  homepage_description:       'Your site\'s elevator pitch in one sentence.',
+  homepage_custom_robots:     'noindex, nofollow',
+  homepage_robots:            'noindex',
+  homepage_advanced_robots:   'max-snippet:-1',
+  url_author_base:            'author',
+  author_archive_title:       '%user_name% - %sitename%',
+  author_archive_description: 'Posts by %user_name%.',
+  date_archive_title:         '%date% - %sitename%',
+  '404_title':                'Page Not Found - %sitename%',
+  search_title:               'Search: %search_query% - %sitename%',
+  knowledgegraph_type:        'Organization',
+  website_name:               'Acme Coffee Roasters',
+  twitter_card_type:          'summary_large_image',
+  // general
+  breadcrumbs_separator:      '/',
+  breadcrumbs_home:           'https://example.com',
+  breadcrumbs_home_label:     'Home',
+  google_verify:              'abc123XYZ',
+  bing_verify:                'ABC123def456',
+  rss_before_content:         '<p>Originally published at <a href="%post_url%">example.com</a>.</p>',
+  rss_after_content:          '<p>Copyright 2025 Example Site.</p>',
+  // sitemap
+  items_per_page:             '200',
+  exclude_posts:              '12, 45, 78',
+  exclude_terms:              '3, 9',
+  html_sitemap_display:       'post_type',
+  exclude_post_types:         'attachment, revision',
+  // instant indexing
+  api_key:                    'a1b2c3d4e5f6…',
+  // image seo
+  alt_format:                 '%title%',
+  title_format:               '%title%',
+  // local seo
+  business_name:              'Acme Coffee Roasters',
+  legal_name:                 'Acme Coffee Roasters, LLC',
+  description:                'Small-batch roasters in downtown Anytown since 2014.',
+  logo_id:                    '42',
+  street_address:             '123 Main Street',
+  address_locality:           'Anytown',
+  address_region:             'CA',
+  postal_code:                '94000',
+  address_country:            'US',
+  telephone:                  '+1 555 123 4567',
+  email:                      'hello@example.com',
+  website:                    'https://example.com',
+  geo_latitude:               '37.7749',
+  geo_longitude:              '-122.4194',
+  opening_hours:              'Mo-Fr 09:00-17:00',
+  same_as:                    'https://facebook.com/example',
+  // woocommerce
+  product_title_format:       '%product_name% - %sitename%',
+  product_desc_format:        '%product_shortdesc%',
+  category_title_format:      '%term_title% Products - %sitename%',
+  shop_title_format:          'Shop - %sitename%',
+  // 404 monitor
+  exclude_patterns:           '/wp-admin/',
+  log_limit:                  '1000',
+  // web stories
+  description_format:         '%excerpt%',
+  // llms.txt
+  max_posts_per_type:         '100',
+  max_words_per_entry:        '2000',
+  custom_about:               'We help small businesses grow with better marketing.',
+  excluded_posts:             '12, 45',
+  // bbpress
+  forum_title:                '%forum_title% - %sitename%',
+  topic_title:                '%topic_title% | %forum_title%',
+  // buddypress
+  member_title:               '%user_name% - %sitename%',
+  member_description:         'View this member\'s profile on %sitename%.',
+  group_title:                '%group_name% - %sitename%',
+  group_description:          '%group_description%',
+  // api
+  openai_api_key:             'sk-…',
+  openai_key:                 'sk-…',
+  rate_limit:                 '10',
+  // generic
+  custom_canonical:           'https://example.com/canonical-url',
+}
+
+// ---------------------------------------------------------------------------
+// State
+// ---------------------------------------------------------------------------
 const schema = ref({})
 const values = reactive({})
 const originalValues = ref({})
+const postTypeOptions = ref([])
+const moduleStatus = ref({})
 const loading = ref(true)
+const loadError = ref(false)
 const saving = ref(false)
-const selectedKeys = ref([])
-const mobileActiveKey = ref('')
-const fieldErrors = reactive({})
-const saveSuccess = ref(false)
-const openPanels = ref('core')
+const saveError = ref('')
+const activeGroup = ref('titles')
 
-const activeGroup = computed(() => selectedKeys.value[0] || null)
+// Password visibility toggled per field path ("groupId.fieldKey")
+const showPassword = reactive({})
 
-const isDirty = computed(() => {
-  return JSON.stringify(values) !== JSON.stringify(originalValues.value)
+// Test-key state for openai_key
+const testingKey = ref(false)
+const testKeyResult = ref(null) // { success: bool, message: string } | null
+
+// ---------------------------------------------------------------------------
+// Derived
+// ---------------------------------------------------------------------------
+const isDirty = computed(() => JSON.stringify(values) !== JSON.stringify(originalValues.value))
+
+/**
+ * Whether a module-gated section is currently visible in the sub-nav.
+ *
+ * Visibility rules:
+ *  - Section not module-gated → visible if its schema is present.
+ *  - Module-gated section → visible only when the module is enabled
+ *    (user_enabled AND dependencies_met).
+ *
+ * @param {string} sectionId The section key.
+ * @returns {boolean}
+ */
+function isSectionAvailable(sectionId) {
+  if (SYNTHETIC_SECTIONS[sectionId]) {
+    return SYNTHETIC_SECTIONS[sectionId].enabled()
+  }
+  if (!schema.value[sectionId]) return false
+  const moduleSlug = MODULE_GATED_SECTIONS[sectionId]
+  if (moduleSlug) {
+    return Boolean(moduleStatus.value[moduleSlug])
+  }
+  return true
+}
+
+/**
+ * Available subnav groups filtered to only sections that should appear.
+ *
+ * @returns {Array} Filtered nav group objects.
+ */
+const availableNavGroups = computed(() => {
+  return NAV_GROUPS.map((g) => ({
+    ...g,
+    sections: g.sections.filter(isSectionAvailable),
+  })).filter((g) => g.sections.length > 0)
 })
 
-function selectSection(sectionId) {
-  selectedKeys.value = [sectionId]
-  if (typeof window !== 'undefined' && window.history?.replaceState) {
-    const newHash = '#' + sectionId
-    if (window.location.hash !== newHash) {
-      window.history.replaceState(null, '', window.location.pathname + window.location.search + newHash)
-    }
+/**
+ * Translated labels for nav groups, keyed by group key.
+ *
+ * Defined as a function so translation runs after WP i18n is set up,
+ * not at module evaluation time.
+ *
+ * @returns {Object} Map of group key to translated label.
+ */
+function navGroupLabels() {
+  return {
+    core:         __( 'Core', 'seo-maestro' ),
+    output:       __( 'Output', 'seo-maestro' ),
+    tools:        __( 'Tools', 'seo-maestro' ),
+    integrations: __( 'Integrations', 'seo-maestro' ),
   }
 }
 
-function onTabChange(key) {
-  selectSection(key)
-}
-
-watch(selectedKeys, (keys) => {
-  const key = keys[0]
-  if (key) {
-    mobileActiveKey.value = key
-    const groupKey = SECTION_TO_GROUP[key]
-    if (groupKey) openPanels.value = groupKey
+/**
+ * Display label for a subnav section (real or synthetic).
+ *
+ * @param {string} sectionId The section key.
+ * @returns {string} Human-readable section label.
+ */
+function sectionLabel(sectionId) {
+  const syntheticLabels = {
+    [PERMISSIONS_KEY]: __( 'Permissions', 'seo-maestro' ),
   }
-})
+  if (syntheticLabels[sectionId]) return syntheticLabels[sectionId]
+  return schema.value[sectionId]?.label || sectionId
+}
 
-function onFieldChange(groupId, fieldKey, field) {
-  const errorKey = groupId + '.' + fieldKey
-  if (field.required && !values[groupId][fieldKey]) {
-    fieldErrors[errorKey] = field.label + ' is required'
-  } else {
-    delete fieldErrors[errorKey]
+/**
+ * Description string for a section, or empty string if none.
+ *
+ * @param {string} sectionId The section key.
+ * @returns {string} Description text.
+ */
+function sectionDescription(sectionId) {
+  const syntheticDescriptions = {
+    [PERMISSIONS_KEY]: __( 'Control which roles can access SEO Maestro features. Administrators always retain Role Manager access.', 'seo-maestro' ),
   }
+  if (syntheticDescriptions[sectionId]) return syntheticDescriptions[sectionId]
+  return schema.value[sectionId]?.description || ''
 }
 
-function passwordStrength(val) {
-  if (!val) return { width: '0%', textClass: '', bgClass: '', label: '' }
-  const len = val.length
-  if (len < 6) return { width: '25%', textClass: 'seo-strength-weak', bgClass: 'seo-strength-weak-bg', label: 'Weak' }
-  const hasUpper = /[A-Z]/.test(val)
-  const hasLower = /[a-z]/.test(val)
-  const hasNum = /[0-9]/.test(val)
-  const hasSpecial = /[^A-Za-z0-9]/.test(val)
-  const score = [len >= 8, hasUpper, hasLower, hasNum, hasSpecial].filter(Boolean).length
-  if (score <= 2) return { width: '40%', textClass: 'seo-strength-fair', bgClass: 'seo-strength-fair-bg', label: 'Fair' }
-  if (score <= 3) return { width: '65%', textClass: 'seo-strength-good', bgClass: 'seo-strength-good-bg', label: 'Good' }
-  return { width: '100%', textClass: 'seo-strength-strong', bgClass: 'seo-strength-strong-bg', label: 'Strong' }
+/**
+ * Parent nav-group label for a section (used as the eyebrow above the title).
+ *
+ * @param {string} sectionId The section key.
+ * @returns {string} Parent group label (e.g. "Core", "Output") or "Settings".
+ */
+function groupKicker(sectionId) {
+  const parent = NAV_GROUPS.find((g) => g.sections.includes(sectionId))
+  if (!parent) return __( 'Settings', 'seo-maestro' )
+  return navGroupLabels()[parent.key] || parent.label
 }
 
-function discardChanges() {
-  Object.keys(originalValues.value).forEach((groupId) => {
-    values[groupId] = { ...originalValues.value[groupId] }
+/**
+ * Resolve an Icon name for a given section id (subnav).
+ *
+ * @param {string} sectionId The section key.
+ * @returns {string} Icon name (defaults to 'settings').
+ */
+function sectionIcon(sectionId) {
+  return SECTION_ICONS[sectionId] || 'settings'
+}
+
+/**
+ * Resolve a placeholder string for an input field.
+ *
+ * Lookup order: explicit `field.placeholder` → `FIELD_PLACEHOLDERS` map → the
+ * field's default value (when it's a non-empty string) → blank.
+ *
+ * @param {string} fieldKey The field key.
+ * @param {object} field    The field schema object.
+ * @returns {string} Placeholder text.
+ */
+function fieldPlaceholder(fieldKey, field) {
+  if (field?.placeholder) return field.placeholder
+  if (FIELD_PLACEHOLDERS[fieldKey]) return FIELD_PLACEHOLDERS[fieldKey]
+  if (typeof field?.default === 'string' && field.default.length) return field.default
+  return ''
+}
+
+// Business-type → optional fields visibility map for Local SEO. Only specific
+// schema.org subtypes get hospitality/retail fields like `price_range`.
+const LOCAL_SEO_PRICE_TYPES = new Set([
+  'Restaurant',
+  'Bakery',
+  'CafeOrCoffeeShop',
+  'Hotel',
+  'Store',
+  'ShoppingCenter',
+])
+
+/**
+ * Whether a Local SEO optional field should be visible for the current
+ * business type.
+ *
+ * @param {string} fieldKey The optional field key (e.g. 'price_range').
+ * @returns {boolean}
+ */
+function localSeoShows(fieldKey) {
+  const type = values?.local_seo?.business_type
+  if (fieldKey === 'price_range') return LOCAL_SEO_PRICE_TYPES.has(type)
+  return true
+}
+
+/**
+ * Count of fields in a given schema group (synthetic sections return null).
+ *
+ * @param {string} groupId The group key.
+ * @returns {number|null} Number of fields, or null for synthetic sections.
+ */
+function fieldCount(groupId) {
+  if (SYNTHETIC_SECTIONS[groupId]) return null
+  const group = schema.value[groupId]
+  if (!group || !group.fields) return 0
+  return Object.keys(group.fields).length
+}
+
+/**
+ * Whether the given section id is valid (renderable as the active section).
+ *
+ * Mirrors `isSectionAvailable()` — module-gated sections are invalid when the
+ * underlying module is disabled, so direct navigation to e.g.
+ * `#acf` with the ACF module off falls back to the default section.
+ *
+ * @param {string} sectionId The section key.
+ * @returns {boolean}
+ */
+function isValidSection(sectionId) {
+  return isSectionAvailable(sectionId)
+}
+
+/**
+ * Schema fields for the active group split by danger flag. Non-danger
+ * fields render in the main card; danger fields render in a separate
+ * "Danger zone" card with red accent at the bottom.
+ *
+ * @returns {{ normal: object, danger: object }}
+ */
+const activeFields = computed(() => {
+  const group = schema.value[activeGroup.value]
+  if (!group?.fields) return { normal: {}, danger: {} }
+  const normal = {}
+  const danger = {}
+  Object.entries(group.fields).forEach(([k, f]) => {
+    if (f.danger) danger[k] = f
+    else normal[k] = f
   })
-  Object.keys(fieldErrors).forEach((k) => delete fieldErrors[k])
+  return { normal, danger }
+})
+
+// SERP preview — live-bound to titles group fields.
+const serpTitle = computed(() => {
+  if (!values.titles) return ''
+  return values.titles.default_title ?? values.titles.homepage_title ?? ''
+})
+
+const serpDesc = computed(() => {
+  if (!values.titles) return ''
+  return values.titles.default_description ?? values.titles.homepage_description ?? ''
+})
+
+const serpUrl = computed(() => window.seoMaestroConfig?.homeUrl || '')
+
+// ---------------------------------------------------------------------------
+// Data loading
+// ---------------------------------------------------------------------------
+
+/**
+ * Load settings from the REST API and populate reactive state.
+ *
+ * @returns {Promise<void>}
+ */
+async function loadSettings() {
+  loading.value = true
+  loadError.value = false
+  try {
+    const { data } = await api.get('/settings')
+    schema.value = data.schema || {}
+    postTypeOptions.value = data.post_type_options || []
+
+    // Build slug → enabled lookup from the module registry returned alongside
+    // settings so the sub-nav can hide sections whose underlying module/plugin
+    // isn't active.
+    const status = {}
+    const registry = Array.isArray(data.module_registry) ? data.module_registry : []
+    registry.forEach((mod) => {
+      status[mod.slug] = Boolean(mod.enabled)
+    })
+    moduleStatus.value = status
+
+    const raw = data.values || {}
+    Object.keys(schema.value).forEach((groupId) => {
+      const fields = schema.value[groupId].fields || {}
+      const groupRaw = raw[groupId] || {}
+      values[groupId] = {}
+      Object.keys(fields).forEach((fieldKey) => {
+        values[groupId][fieldKey] = groupRaw[fieldKey] ?? fields[fieldKey].default
+      })
+    })
+    snapshotValues()
+
+    // Honour URL hash to jump to a section (real schema or synthetic). If the
+    // hashed section is now hidden (module disabled), fall through to the
+    // default selection rule.
+    const hash = window.location.hash.replace(/^#/, '')
+    if (hash && isValidSection(hash)) {
+      activeGroup.value = hash
+    } else if (!isValidSection(activeGroup.value)) {
+      // Current section is no longer available — pick the first visible one.
+      const firstVisible = availableNavGroups.value[0]?.sections[0]
+      if (firstVisible) activeGroup.value = firstVisible
+    }
+  } catch {
+    loadError.value = true
+  } finally {
+    loading.value = false
+  }
 }
 
+/**
+ * Snapshot current values as the clean baseline for dirty-tracking.
+ */
 function snapshotValues() {
   const snap = {}
   Object.keys(values).forEach((groupId) => {
@@ -284,278 +472,880 @@ function snapshotValues() {
   originalValues.value = snap
 }
 
-onMounted(async () => {
-  loading.value = true
-  try {
-    const { data } = await api.get('/settings')
-    schema.value = data.schema || {}
-    const raw = data.values || {}
-    Object.keys(schema.value).forEach((groupId) => {
-      const section = schema.value[groupId]
-      const groupValues = raw[groupId] || {}
-      values[groupId] = {}
-      Object.keys(section.fields || {}).forEach((fieldKey) => {
-        values[groupId][fieldKey] = groupValues[fieldKey] ?? section.fields[fieldKey].default
-      })
-    })
-    snapshotValues()
+// ---------------------------------------------------------------------------
+// Save
+// ---------------------------------------------------------------------------
 
-    const initial = resolveInitialSection()
-    if (initial) {
-      selectedKeys.value = [initial]
-      mobileActiveKey.value = initial
-    } else {
-      const firstGroup = Object.keys(schema.value)[0]
-      if (firstGroup && !selectedKeys.value.length) {
-        selectedKeys.value = [firstGroup]
-        mobileActiveKey.value = firstGroup
-      }
-    }
-  } catch (e) {
-    console.error(e)
-    message.error('Failed to load settings')
-  } finally {
-    loading.value = false
-  }
-
-  window.addEventListener('hashchange', applyHashSelection)
-})
-
-function resolveInitialSection() {
-  const hash = (typeof window !== 'undefined' ? window.location.hash : '').replace(/^#/, '')
-  if (!hash) return null
-  return schema.value && schema.value[hash] ? hash : null
-}
-
-function applyHashSelection() {
-  const target = resolveInitialSection()
-  if (target && target !== selectedKeys.value[0]) {
-    selectedKeys.value = [target]
-    mobileActiveKey.value = target
-  }
-}
-
+/**
+ * POST all settings to the REST endpoint, update snapshot on success.
+ *
+ * @returns {Promise<void>}
+ */
 async function save() {
   saving.value = true
+  saveError.value = ''
   try {
     const { data } = await api.post('/settings', { settings: values })
-    message.success('Settings saved')
-    saveSuccess.value = true
-    setTimeout(() => { saveSuccess.value = false }, 1500)
-    if (data.settings && data.settings.values) {
+    message.success( __( 'Settings saved', 'seo-maestro' ) )
+    if (data.settings?.values) {
       Object.keys(data.settings.values).forEach((groupId) => {
-        values[groupId] = { ...data.settings.values[groupId] }
+        if (values[groupId]) {
+          Object.assign(values[groupId], data.settings.values[groupId])
+        }
       })
     }
     snapshotValues()
   } catch (e) {
-    const errors = e.response?.data?.errors
-    if (errors && typeof errors === 'object') {
-      Object.entries(errors).forEach(([key, msg]) => {
-        fieldErrors[key] = Array.isArray(msg) ? msg[0] : msg
-      })
-    }
-    message.error(e.response?.data?.message || 'Failed to save')
+    saveError.value = e.response?.data?.message || __( 'Failed to save settings.', 'seo-maestro' )
   } finally {
     saving.value = false
   }
 }
-</script>
 
-<style scoped>
-.settings-page {
-  min-height: 100%;
+/**
+ * Revert all values to the last saved snapshot.
+ */
+function discard() {
+  Object.keys(originalValues.value).forEach((groupId) => {
+    if (values[groupId]) {
+      Object.assign(values[groupId], { ...originalValues.value[groupId] })
+    }
+  })
+  saveError.value = ''
 }
 
-/* Unsaved changes banner */
-.unsaved-banner {
+// ---------------------------------------------------------------------------
+// Navigation
+// ---------------------------------------------------------------------------
+
+/**
+ * Switch the active settings group and update the URL hash.
+ *
+ * @param {string} groupId The group key to activate.
+ */
+function selectGroup(groupId) {
+  activeGroup.value = groupId
+  testKeyResult.value = null
+  if (window.history?.replaceState) {
+    const newHash = '#' + groupId
+    if (window.location.hash !== newHash) {
+      window.history.replaceState(null, '', window.location.pathname + window.location.search + newHash)
+    }
+  }
+}
+
+function onHashChange() {
+  const hash = window.location.hash.replace(/^#/, '')
+  if (hash && isValidSection(hash) && hash !== activeGroup.value) {
+    activeGroup.value = hash
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Field helpers
+// ---------------------------------------------------------------------------
+
+/**
+ * Return options for a multiselect field.
+ *
+ * Falls back to post_type_options when the field has none of its own.
+ *
+ * @param {object} field The field schema object.
+ * @returns {Array} Array of {value, label} objects.
+ */
+function multiselectOptions(field) {
+  if (field.options && field.options.length) return field.options
+  return postTypeOptions.value
+}
+
+/**
+ * Toggle password visibility for a specific field.
+ *
+ * @param {string} path The compound key "groupId.fieldKey".
+ */
+function togglePasswordVisibility(path) {
+  showPassword[path] = !showPassword[path]
+}
+
+/**
+ * Compute password strength metadata for a given value.
+ *
+ * @param {string} val The password string.
+ * @returns {{ width: string, color: string, label: string }}
+ */
+function passwordStrength(val) {
+  if (!val || val === '********') return { width: '0%', color: 'var(--line-2)', label: '' }
+  const len = val.length
+  if (len < 6) return { width: '25%', color: 'var(--red)', label: __( 'Weak', 'seo-maestro' ) }
+  const score = [len >= 8, /[A-Z]/.test(val), /[a-z]/.test(val), /[0-9]/.test(val), /[^A-Za-z0-9]/.test(val)].filter(Boolean).length
+  if (score <= 2) return { width: '40%', color: 'var(--gold)', label: __( 'Fair', 'seo-maestro' ) }
+  if (score <= 3) return { width: '65%', color: 'var(--green)', label: __( 'Good', 'seo-maestro' ) }
+  return { width: '100%', color: 'var(--green)', label: __( 'Strong', 'seo-maestro' ) }
+}
+
+/**
+ * Call the test-api-key endpoint for the OpenAI key field.
+ *
+ * @param {string} groupId  The group key (expects "api").
+ * @param {string} fieldKey The field key (expects "openai_key").
+ * @returns {Promise<void>}
+ */
+async function testApiKey(groupId, fieldKey) {
+  testingKey.value = true
+  testKeyResult.value = null
+  try {
+    const { data } = await api.post('/settings/test-api-key', { api_key: values[groupId][fieldKey] })
+    testKeyResult.value = { success: data.success, message: data.message || (data.success ? __( 'Key is valid.', 'seo-maestro' ) : __( 'Key invalid.', 'seo-maestro' )) }
+  } catch (e) {
+    testKeyResult.value = { success: false, message: e.response?.data?.message || __( 'Request failed.', 'seo-maestro' ) }
+  } finally {
+    testingKey.value = false
+  }
+}
+
+// ---------------------------------------------------------------------------
+// Lifecycle
+// ---------------------------------------------------------------------------
+onMounted(() => {
+  loadSettings()
+  window.addEventListener('hashchange', onHashChange)
+})
+
+onUnmounted(() => {
+  window.removeEventListener('hashchange', onHashChange)
+})
+</script>
+
+<template>
+  <AppTopbar breadcrumb-current="Titles & Settings" />
+
+  <div class="page">
+      <!-- Loading skeleton -->
+      <template v-if="loading">
+        <div class="settings-skeleton">
+          <div class="settings-skeleton__sidebar">
+            <div v-for="n in 8" :key="n" class="settings-skeleton__item" />
+          </div>
+          <div class="settings-skeleton__main">
+            <div class="settings-skeleton__title" />
+            <div v-for="n in 5" :key="n" class="settings-skeleton__row" />
+          </div>
+        </div>
+      </template>
+
+      <!-- Error state -->
+      <template v-else-if="loadError">
+        <div class="card" style="max-width: 480px; margin: 48px auto; text-align: center;">
+          <div class="h2" style="margin-bottom: 12px;">{{ __( 'Failed to load settings', 'seo-maestro' ) }}</div>
+          <p class="dim" style="margin-bottom: 20px;">{{ __( 'The settings API did not respond. Check your connection and try again.', 'seo-maestro' ) }}</p>
+          <button class="btn btn--primary" @click="loadSettings">{{ __( 'Retry', 'seo-maestro' ) }}</button>
+        </div>
+      </template>
+
+      <!-- Loaded -->
+      <template v-else>
+        <!-- Dirty banner (sticky inside the page column) -->
+        <transition name="slide-down">
+          <div v-if="isDirty" class="settings-dirty-banner" aria-live="polite">
+            <span style="font-size: 13.5px; font-weight: 500;">
+              {{ __( 'You have unsaved changes', 'seo-maestro' ) }}
+              <span v-if="saveError" class="settings-dirty-banner__error">— {{ saveError }}</span>
+            </span>
+            <div style="display: flex; gap: 8px;">
+              <button class="btn btn--ghost btn--sm" :disabled="saving" @click="discard">{{ __( 'Discard', 'seo-maestro' ) }}</button>
+              <button class="btn btn--primary btn--sm" :disabled="saving" @click="save">
+                <span v-if="saving">{{ __( 'Saving…', 'seo-maestro' ) }}</span>
+                <span v-else>{{ __( 'Save changes', 'seo-maestro' ) }}</span>
+              </button>
+            </div>
+          </div>
+        </transition>
+
+        <!-- Page header (kicker + h-display) -->
+        <div style="margin-bottom: 24px;">
+          <div class="kicker">
+            <Icon name="settings" :size="14" /> {{ __( 'Settings', 'seo-maestro' ) }}
+          </div>
+          <h1 class="h-display" style="font-size: 44px;">
+            {{ __( 'Configure', 'seo-maestro' ) }} <em>{{ __( 'everything.', 'seo-maestro' ) }}</em>
+          </h1>
+        </div>
+
+        <!-- Section heading (eyebrow + active section name) -->
+        <div v-if="activeGroup && isValidSection(activeGroup)" style="margin-bottom: 24px;">
+          <div class="eyebrow" style="margin-bottom: 6px;">{{ groupKicker(activeGroup) }}</div>
+          <h2 class="h2">{{ sectionLabel(activeGroup) }}</h2>
+          <p v-if="sectionDescription(activeGroup)" class="dim" style="margin-top: 6px; font-size: 13.5px;">
+            {{ sectionDescription(activeGroup) }}
+          </p>
+        </div>
+
+        <div :class="cx('col-2 col-2--wide', isDirty && 'settings-layout--dirty')">
+          <!-- Subnav sidebar -->
+          <div class="card settings-subnav" style="padding: 14px; position: sticky; top: 90px; align-self: start;">
+            <nav class="subnav" aria-label="Settings sections">
+              <template v-for="group in availableNavGroups" :key="group.key">
+                <div class="subnav__group">{{ navGroupLabels()[group.key] || group.label }}</div>
+                <button
+                  v-for="sectionId in group.sections"
+                  :key="sectionId"
+                  :class="cx('subnav__item', activeGroup === sectionId && 'is-active')"
+                  type="button"
+                  @click="selectGroup(sectionId)"
+                >
+                  <span class="subnav__item-label">
+                    <Icon :name="sectionIcon(sectionId)" :size="14" />
+                    <span>{{ sectionLabel(sectionId) }}</span>
+                  </span>
+                  <span
+                    v-if="fieldCount(sectionId) !== null"
+                    class="dim mono"
+                    style="font-size: 11px;"
+                  >{{ fieldCount(sectionId) }}</span>
+                </button>
+              </template>
+            </nav>
+          </div>
+
+          <!-- Main content pane -->
+          <div v-if="activeGroup && isValidSection(activeGroup)" class="settings-content">
+            <!-- Permissions sub-section: embed the Role Manager component -->
+            <RoleManager v-if="activeGroup === PERMISSIONS_KEY" />
+
+            <!-- Local SEO: custom layout with business-type dropdown driving conditional fields -->
+            <template v-else-if="activeGroup === 'local_seo'">
+              <div class="card local-seo">
+                <!-- Business type — filterable select (schema.org subtype) -->
+                <Field
+                  v-if="schema.local_seo.fields.business_type"
+                  :label="schema.local_seo.fields.business_type.label"
+                  :hint="schema.local_seo.fields.business_type.help || ''"
+                >
+                  <a-select
+                    v-if="values.local_seo"
+                    v-model:value="values.local_seo.business_type"
+                    :options="schema.local_seo.fields.business_type.options || []"
+                    :field-names="{ label: 'label', value: 'value' }"
+                    show-search
+                    :filter-option="(input, opt) => (opt.label || '').toLowerCase().includes(input.toLowerCase())"
+                    placeholder="Search business types…"
+                    style="width: 100%;"
+                  />
+                </Field>
+
+                <!-- Business name -->
+                <Field
+                  v-if="schema.local_seo.fields.business_name"
+                  :label="schema.local_seo.fields.business_name.label"
+                >
+                  <input
+                    v-if="values.local_seo"
+                    v-model="values.local_seo.business_name"
+                    type="text"
+                    class="input"
+                    :placeholder="fieldPlaceholder('business_name', schema.local_seo.fields.business_name)"
+                  />
+                </Field>
+
+                <!-- Street address -->
+                <Field
+                  v-if="schema.local_seo.fields.street_address"
+                  :label="schema.local_seo.fields.street_address.label"
+                >
+                  <input
+                    v-if="values.local_seo"
+                    v-model="values.local_seo.street_address"
+                    type="text"
+                    class="input"
+                    :placeholder="fieldPlaceholder('street_address', schema.local_seo.fields.street_address)"
+                  />
+                </Field>
+
+                <!-- City / State / Postal code (3-col row) -->
+                <div class="local-seo__row3">
+                  <div class="local-seo__col">
+                    <label class="local-seo__col-label">{{ schema.local_seo.fields.address_locality?.label || __( 'City', 'seo-maestro' ) }}</label>
+                    <input
+                      v-if="values.local_seo"
+                      v-model="values.local_seo.address_locality"
+                      type="text"
+                      class="input"
+                      :placeholder="fieldPlaceholder('address_locality', schema.local_seo.fields.address_locality)"
+                    />
+                  </div>
+                  <div class="local-seo__col">
+                    <label class="local-seo__col-label">{{ schema.local_seo.fields.address_region?.label || __( 'State', 'seo-maestro' ) }}</label>
+                    <input
+                      v-if="values.local_seo"
+                      v-model="values.local_seo.address_region"
+                      type="text"
+                      class="input"
+                      :placeholder="fieldPlaceholder('address_region', schema.local_seo.fields.address_region)"
+                    />
+                  </div>
+                  <div class="local-seo__col">
+                    <label class="local-seo__col-label">{{ schema.local_seo.fields.postal_code?.label || __( 'Postal code', 'seo-maestro' ) }}</label>
+                    <input
+                      v-if="values.local_seo"
+                      v-model="values.local_seo.postal_code"
+                      type="text"
+                      class="input"
+                      :placeholder="fieldPlaceholder('postal_code', schema.local_seo.fields.postal_code)"
+                    />
+                  </div>
+                </div>
+
+                <!-- Country (narrow) -->
+                <Field
+                  v-if="schema.local_seo.fields.address_country"
+                  :label="schema.local_seo.fields.address_country.label"
+                >
+                  <input
+                    v-if="values.local_seo"
+                    v-model="values.local_seo.address_country"
+                    type="text"
+                    class="input"
+                    style="max-width: 120px;"
+                    :placeholder="fieldPlaceholder('address_country', schema.local_seo.fields.address_country)"
+                  />
+                </Field>
+
+                <!-- Phone -->
+                <Field
+                  v-if="schema.local_seo.fields.telephone"
+                  :label="schema.local_seo.fields.telephone.label"
+                >
+                  <input
+                    v-if="values.local_seo"
+                    v-model="values.local_seo.telephone"
+                    type="tel"
+                    class="input"
+                    :placeholder="fieldPlaceholder('telephone', schema.local_seo.fields.telephone)"
+                  />
+                </Field>
+
+                <!-- Email -->
+                <Field
+                  v-if="schema.local_seo.fields.email"
+                  :label="schema.local_seo.fields.email.label"
+                >
+                  <input
+                    v-if="values.local_seo"
+                    v-model="values.local_seo.email"
+                    type="email"
+                    class="input"
+                    :placeholder="fieldPlaceholder('email', schema.local_seo.fields.email)"
+                  />
+                </Field>
+
+                <!-- Conditional: hospitality-style fields (price range, opening hours) -->
+                <Field
+                  v-if="schema.local_seo.fields.price_range && localSeoShows('price_range')"
+                  :label="schema.local_seo.fields.price_range.label"
+                  :hint="schema.local_seo.fields.price_range.help || __( 'How expensive is this business?', 'seo-maestro' )"
+                >
+                  <select
+                    v-if="values.local_seo"
+                    v-model="values.local_seo.price_range"
+                    class="select"
+                    style="max-width: 200px;"
+                  >
+                    <option value="">— Not set —</option>
+                    <option
+                      v-for="opt in (schema.local_seo.fields.price_range.options || [])"
+                      :key="opt.value"
+                      :value="opt.value"
+                    >{{ opt.label }}</option>
+                  </select>
+                </Field>
+
+                <!-- Additional details (collapsible-ish: shown when business_type is set) -->
+                <details v-if="values.local_seo" class="local-seo__more">
+                  <summary>{{ __( 'Additional details', 'seo-maestro' ) }}</summary>
+                  <div style="margin-top: 12px;">
+                    <Field
+                      v-if="schema.local_seo.fields.legal_name"
+                      :label="schema.local_seo.fields.legal_name.label"
+                      :hint="__( 'Registered company name (if different from business name).', 'seo-maestro' )"
+                    >
+                      <input
+                        v-model="values.local_seo.legal_name"
+                        type="text"
+                        class="input"
+                        :placeholder="fieldPlaceholder('legal_name', schema.local_seo.fields.legal_name)"
+                      />
+                    </Field>
+                    <Field
+                      v-if="schema.local_seo.fields.description"
+                      :label="schema.local_seo.fields.description.label"
+                    >
+                      <input
+                        v-model="values.local_seo.description"
+                        type="text"
+                        class="input"
+                        :placeholder="fieldPlaceholder('description', schema.local_seo.fields.description)"
+                      />
+                    </Field>
+                    <Field
+                      v-if="schema.local_seo.fields.website"
+                      :label="schema.local_seo.fields.website.label"
+                    >
+                      <input
+                        v-model="values.local_seo.website"
+                        type="url"
+                        class="input"
+                        :placeholder="fieldPlaceholder('website', schema.local_seo.fields.website)"
+                      />
+                    </Field>
+                    <div v-if="schema.local_seo.fields.geo_latitude || schema.local_seo.fields.geo_longitude" class="local-seo__row2">
+                      <div class="local-seo__col">
+                        <label class="local-seo__col-label">{{ __( 'Latitude', 'seo-maestro' ) }}</label>
+                        <input
+                          v-model="values.local_seo.geo_latitude"
+                          type="text"
+                          class="input"
+                          :placeholder="fieldPlaceholder('geo_latitude', schema.local_seo.fields.geo_latitude)"
+                        />
+                      </div>
+                      <div class="local-seo__col">
+                        <label class="local-seo__col-label">{{ __( 'Longitude', 'seo-maestro' ) }}</label>
+                        <input
+                          v-model="values.local_seo.geo_longitude"
+                          type="text"
+                          class="input"
+                          :placeholder="fieldPlaceholder('geo_longitude', schema.local_seo.fields.geo_longitude)"
+                        />
+                      </div>
+                    </div>
+                    <Field
+                      v-if="schema.local_seo.fields.opening_hours"
+                      :label="schema.local_seo.fields.opening_hours.label"
+                      :hint="__( 'One per line, e.g. Mo-Fr 09:00-18:00', 'seo-maestro' )"
+                    >
+                      <textarea
+                        :value="Array.isArray(values.local_seo.opening_hours) ? values.local_seo.opening_hours.join('\n') : (values.local_seo.opening_hours || '')"
+                        class="input"
+                        rows="4"
+                        placeholder="Mo-Fr 09:00-18:00&#10;Sa 10:00-14:00"
+                        @input="values.local_seo.opening_hours = $event.target.value.split('\n').filter(l => l.trim() !== '')"
+                      />
+                    </Field>
+                    <Field
+                      v-if="schema.local_seo.fields.same_as"
+                      :label="schema.local_seo.fields.same_as.label"
+                      :hint="__( 'One URL per line.', 'seo-maestro' )"
+                    >
+                      <textarea
+                        :value="Array.isArray(values.local_seo.same_as) ? values.local_seo.same_as.join('\n') : (values.local_seo.same_as || '')"
+                        class="input"
+                        rows="3"
+                        placeholder="https://twitter.com/your-handle&#10;https://www.facebook.com/your-page"
+                        @input="values.local_seo.same_as = $event.target.value.split('\n').filter(l => l.trim() !== '')"
+                      />
+                    </Field>
+                  </div>
+                </details>
+              </div>
+            </template>
+
+            <!-- All other sections: schema-driven settings form -->
+            <template v-else>
+            <!-- SERP preview (titles group only) -->
+            <SerpPreview
+              v-if="activeGroup === 'titles'"
+              :title="serpTitle"
+              :description="serpDesc"
+              :url="serpUrl"
+              style="margin-bottom: 20px;"
+            />
+
+            <!-- Fields card -->
+            <div class="card">
+              <template
+                v-for="(field, fieldKey) in activeFields.normal"
+                :key="fieldKey"
+              >
+                <!-- Boolean -->
+                <Field v-if="field.type === 'boolean'" :label="field.label" :hint="field.help || field.hint || ''">
+                  <Toggle
+                    v-if="values[activeGroup]"
+                    v-model="values[activeGroup][fieldKey]"
+                  />
+                </Field>
+
+                <!-- Select -->
+                <Field v-else-if="field.type === 'select'" :label="field.label" :hint="field.help || field.hint || ''">
+                  <select
+                    v-if="values[activeGroup]"
+                    v-model="values[activeGroup][fieldKey]"
+                    class="select"
+                  >
+                    <option
+                      v-for="opt in (field.options || [])"
+                      :key="opt.value ?? opt"
+                      :value="opt.value ?? opt"
+                    >
+                      {{ opt.label ?? opt }}
+                    </option>
+                  </select>
+                </Field>
+
+                <!-- Multiselect -->
+                <Field v-else-if="field.type === 'multiselect'" :label="field.label" :hint="field.help || field.hint || ''">
+                  <a-select
+                    v-if="values[activeGroup]"
+                    v-model:value="values[activeGroup][fieldKey]"
+                    mode="multiple"
+                    :options="multiselectOptions(field)"
+                    :field-names="{ label: 'label', value: 'value' }"
+                    :placeholder="__( 'Select values…', 'seo-maestro' )"
+                    allow-clear
+                    style="width: 100%;"
+                  />
+                </Field>
+
+                <!-- Password -->
+                <Field v-else-if="field.type === 'password'" :label="field.label" :hint="field.help || field.hint || ''">
+                  <div v-if="values[activeGroup]">
+                    <div style="position: relative; display: flex; align-items: center;">
+                      <input
+                        v-model="values[activeGroup][fieldKey]"
+                        :type="showPassword[activeGroup + '.' + fieldKey] ? 'text' : 'password'"
+                        class="input"
+                        style="padding-right: 48px;"
+                        :placeholder="fieldPlaceholder(fieldKey, field)"
+                      />
+                      <button
+                        type="button"
+                        class="btn btn--sm btn--ghost"
+                        style="position: absolute; right: 6px;"
+                        :aria-label="showPassword[activeGroup + '.' + fieldKey] ? __( 'Hide', 'seo-maestro' ) : __( 'Show', 'seo-maestro' )"
+                        @click="togglePasswordVisibility(activeGroup + '.' + fieldKey)"
+                      >
+                        {{ showPassword[activeGroup + '.' + fieldKey] ? __( 'Hide', 'seo-maestro' ) : __( 'Show', 'seo-maestro' ) }}
+                      </button>
+                    </div>
+
+                    <!-- Strength bar -->
+                    <div
+                      v-if="values[activeGroup][fieldKey] && passwordStrength(values[activeGroup][fieldKey]).label"
+                      style="margin-top: 8px;"
+                    >
+                      <div class="bar" style="height: 4px; margin-bottom: 4px;">
+                        <div
+                          class="bar__fill"
+                          :style="{
+                            width: passwordStrength(values[activeGroup][fieldKey]).width,
+                            background: passwordStrength(values[activeGroup][fieldKey]).color,
+                          }"
+                        />
+                      </div>
+                      <div style="display: flex; justify-content: space-between; font-size: 11.5px;">
+                        <span class="dim">{{ __( 'Strength', 'seo-maestro' ) }}</span>
+                        <span :style="{ color: passwordStrength(values[activeGroup][fieldKey]).color, fontWeight: 600 }">
+                          {{ passwordStrength(values[activeGroup][fieldKey]).label }}
+                        </span>
+                      </div>
+                    </div>
+
+                    <!-- Test key button (OpenAI key only) -->
+                    <div v-if="activeGroup === 'api' && fieldKey === 'openai_key'" style="margin-top: 10px; display: flex; align-items: center; gap: 10px;">
+                      <button
+                        type="button"
+                        class="btn btn--sm"
+                        :disabled="testingKey"
+                        @click="testApiKey(activeGroup, fieldKey)"
+                      >
+                        {{ testingKey ? __( 'Testing…', 'seo-maestro' ) : __( 'Test key', 'seo-maestro' ) }}
+                      </button>
+                      <span
+                        v-if="testKeyResult"
+                        :style="{ fontSize: '12.5px', color: testKeyResult.success ? 'var(--green)' : 'var(--red)' }"
+                      >
+                        {{ testKeyResult.message }}
+                      </span>
+                    </div>
+                  </div>
+                </Field>
+
+                <!-- Array (textarea, one per line) -->
+                <Field v-else-if="field.type === 'array'" :label="field.label" :hint="field.help || field.hint || ''">
+                  <textarea
+                    v-if="values[activeGroup]"
+                    :value="Array.isArray(values[activeGroup][fieldKey]) ? values[activeGroup][fieldKey].join('\n') : (values[activeGroup][fieldKey] || '')"
+                    class="input"
+                    rows="4"
+                    :placeholder="fieldPlaceholder(fieldKey, field)"
+                    @input="values[activeGroup][fieldKey] = $event.target.value.split('\n').filter(l => l.trim() !== '')"
+                  />
+                </Field>
+
+                <!-- Integer -->
+                <Field v-else-if="field.type === 'integer'" :label="field.label" :hint="field.help || field.hint || ''">
+                  <input
+                    v-if="values[activeGroup]"
+                    v-model.number="values[activeGroup][fieldKey]"
+                    type="number"
+                    class="input"
+                    style="max-width: 160px;"
+                    :placeholder="fieldPlaceholder(fieldKey, field)"
+                  />
+                </Field>
+
+                <!-- String (default) -->
+                <Field v-else :label="field.label" :hint="field.help || field.hint || ''">
+                  <input
+                    v-if="values[activeGroup]"
+                    v-model="values[activeGroup][fieldKey]"
+                    type="text"
+                    class="input"
+                    :placeholder="fieldPlaceholder(fieldKey, field)"
+                  />
+                </Field>
+              </template>
+            </div>
+
+            <!-- Danger zone — destructive settings rendered separately with a red accent -->
+            <div v-if="Object.keys(activeFields.danger).length" class="card danger-zone">
+              <div class="danger-zone__head">
+                <Icon name="warn" :size="18" />
+                <div>
+                  <div class="h3">{{ __( 'Danger zone', 'seo-maestro' ) }}</div>
+                  <div class="dim" style="font-size: 12.5px;">{{ __( 'Irreversible actions — double-check before changing.', 'seo-maestro' ) }}</div>
+                </div>
+              </div>
+              <template
+                v-for="(field, fieldKey) in activeFields.danger"
+                :key="fieldKey"
+              >
+                <Field v-if="field.type === 'boolean'" :label="field.label" :hint="field.help || field.hint || ''">
+                  <Toggle v-if="values[activeGroup]" v-model="values[activeGroup][fieldKey]" />
+                </Field>
+                <Field v-else-if="field.type === 'select'" :label="field.label" :hint="field.help || field.hint || ''">
+                  <select v-if="values[activeGroup]" v-model="values[activeGroup][fieldKey]" class="select">
+                    <option v-for="opt in (field.options || [])" :key="opt.value ?? opt" :value="opt.value ?? opt">{{ opt.label ?? opt }}</option>
+                  </select>
+                </Field>
+                <Field v-else-if="field.type === 'integer'" :label="field.label" :hint="field.help || field.hint || ''">
+                  <input v-if="values[activeGroup]" v-model.number="values[activeGroup][fieldKey]" type="number" class="input" style="max-width: 160px;" :placeholder="fieldPlaceholder(fieldKey, field)" />
+                </Field>
+                <Field v-else :label="field.label" :hint="field.help || field.hint || ''">
+                  <input v-if="values[activeGroup]" v-model="values[activeGroup][fieldKey]" type="text" class="input" :placeholder="fieldPlaceholder(fieldKey, field)" />
+                </Field>
+              </template>
+            </div>
+            </template>
+          </div>
+
+          <div v-else class="dim" style="padding: 24px;">{{ __( 'Select a section from the sidebar.', 'seo-maestro' ) }}</div>
+        </div>
+    </template>
+  </div>
+</template>
+
+<style scoped>
+/* Danger zone — subtle red accent for destructive settings. White surface
+   with a thin red border + soft red header strip; mirrors GitHub's pattern. */
+.danger-zone {
+  margin-top: 24px;
+  border: 1px solid rgba(222, 17, 53, 0.35);
+  background: var(--surface);
+  padding: 0;
+  overflow: hidden;
+}
+
+.danger-zone__head {
+  display: flex;
+  align-items: flex-start;
+  gap: 12px;
+  padding: 14px 22px;
+  background: rgba(222, 17, 53, 0.04);
+  border-bottom: 1px solid rgba(222, 17, 53, 0.18);
+}
+
+.danger-zone__head :deep(svg) {
+  color: var(--red);
+  flex-shrink: 0;
+  margin-top: 2px;
+}
+
+.danger-zone__head .h3 {
+  color: var(--red);
+  font-weight: 600;
+}
+
+.danger-zone > .field {
+  padding-left: 22px;
+  padding-right: 22px;
+}
+
+/* Subnav item icon + label flex layout */
+.subnav__item-label {
+  display: inline-flex;
+  align-items: center;
+  gap: 10px;
+}
+
+.subnav__item-label :deep(svg) {
+  flex-shrink: 0;
+  opacity: 0.7;
+}
+
+.subnav__item.is-active .subnav__item-label :deep(svg) {
+  opacity: 1;
+}
+
+/* Local SEO custom layout */
+.local-seo__row3 {
+  display: grid;
+  grid-template-columns: 1fr 1fr 1fr;
+  gap: 14px;
+  padding: 14px 0;
+  border-bottom: 1px dashed var(--line);
+}
+
+.local-seo__row2 {
+  display: grid;
+  grid-template-columns: 1fr 1fr;
+  gap: 14px;
+  padding: 14px 0;
+  border-bottom: 1px dashed var(--line);
+}
+
+.local-seo__col {
+  display: flex;
+  flex-direction: column;
+  gap: 6px;
+}
+
+.local-seo__col-label {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ink);
+}
+
+.local-seo__more {
+  margin-top: 18px;
+  padding-top: 16px;
+  border-top: 1px solid var(--line);
+}
+
+.local-seo__more summary {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ink-2);
+  cursor: pointer;
+  padding: 4px 0;
+  user-select: none;
+}
+
+.local-seo__more[open] summary {
+  color: var(--ink);
+}
+
+/* Dirty banner */
+.settings-dirty-banner {
+  position: sticky;
+  top: 0;
+  z-index: 10;
   display: flex;
   align-items: center;
   justify-content: space-between;
-  padding: var(--seo-space-3) var(--seo-space-4);
-  margin-bottom: var(--seo-space-4);
-  background: var(--seo-warning-light);
-  border: 1px solid var(--seo-warning);
-  border-radius: var(--seo-radius-md);
-  font-size: var(--seo-font-size-base);
-  font-weight: var(--seo-font-weight-medium);
-  color: var(--seo-gray-800);
+  gap: 12px;
+  padding: 10px 18px;
+  background: var(--surface);
+  border-bottom: 1px solid var(--line);
+  box-shadow: var(--shadow-sm);
+  margin-bottom: 20px;
+  border-radius: var(--radius-sm);
 }
 
-.unsaved-banner-actions {
+.settings-dirty-banner__error {
+  color: var(--red);
+}
+
+/* Layout with banner pushes content down */
+.settings-layout--dirty {
+  margin-top: 0;
+}
+
+/* Loading skeleton */
+.settings-skeleton {
+  display: grid;
+  grid-template-columns: 280px 1fr;
+  gap: 28px;
+}
+
+.settings-skeleton__sidebar {
   display: flex;
-  gap: var(--seo-space-2);
+  flex-direction: column;
+  gap: 8px;
+  padding: 14px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius);
 }
 
+.settings-skeleton__item {
+  height: 32px;
+  background: var(--surface-2);
+  border-radius: var(--radius-sm);
+  animation: shimmer 1.4s infinite;
+}
+
+.settings-skeleton__main {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+}
+
+.settings-skeleton__title {
+  height: 40px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  animation: shimmer 1.4s infinite;
+}
+
+.settings-skeleton__row {
+  height: 56px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  animation: shimmer 1.4s infinite;
+}
+
+@keyframes shimmer {
+  0%   { opacity: 1; }
+  50%  { opacity: 0.5; }
+  100% { opacity: 1; }
+}
+
+/* Subnav */
+.settings-subnav {
+  min-width: 0;
+}
+
+/* Content */
+.settings-content {
+  min-width: 0;
+}
+
+/* Banner slide transition */
 .slide-down-enter-active,
 .slide-down-leave-active {
-  transition: opacity 0.25s cubic-bezier(0.16, 1, 0.3, 1),
-              transform 0.25s cubic-bezier(0.16, 1, 0.3, 1);
+  transition: opacity 0.2s ease, transform 0.2s ease;
 }
 .slide-down-enter-from,
 .slide-down-leave-to {
   opacity: 0;
-  transform: translateY(-8px);
+  transform: translateY(-6px);
 }
 
 @media (prefers-reduced-motion: reduce) {
   .slide-down-enter-active,
   .slide-down-leave-active {
     transition: none;
-  }
-}
-
-/* Accordion sidebar */
-.seo-sidebar-collapse {
-  background: transparent;
-}
-
-.seo-sidebar-collapse :deep(.ant-collapse-item) {
-  border: none;
-  border-bottom: 1px solid var(--seo-gray-100);
-}
-
-.seo-sidebar-collapse :deep(.ant-collapse-item:last-child) {
-  border-bottom: none;
-}
-
-.seo-sidebar-collapse :deep(.ant-collapse-header) {
-  padding: var(--seo-space-2) var(--seo-space-3);
-  display: flex;
-  align-items: center;
-  gap: var(--seo-space-2);
-  font-weight: var(--seo-font-weight-medium);
-  color: var(--seo-gray-700);
-}
-
-.seo-sidebar-collapse :deep(.ant-collapse-content-box) {
-  padding: 0;
-}
-
-.seo-sidebar-group-title {
-  flex: 1;
-}
-
-.seo-sidebar-group-badge {
-  margin-left: auto;
-  margin-right: var(--seo-space-5);
-}
-
-.seo-sidebar-section-list {
-  list-style: none;
-  margin: 0;
-  padding: var(--seo-space-1) 0;
-}
-
-.seo-sidebar-section-item {
-  padding: var(--seo-space-2) var(--seo-space-5);
-  cursor: pointer;
-  border-radius: var(--seo-radius-md);
-  margin: 1px var(--seo-space-2);
-  font-size: var(--seo-font-size-base);
-  color: var(--seo-gray-700);
-  transition: background-color 0.15s ease, color 0.15s ease;
-}
-
-.seo-sidebar-section-item:hover {
-  background: var(--seo-gray-50);
-  color: var(--seo-gray-900);
-}
-
-.seo-sidebar-section-item--active {
-  background: var(--seo-primary-light, #e6f4ff);
-  color: var(--seo-primary, #1677ff);
-  font-weight: var(--seo-font-weight-medium);
-}
-
-/* Mobile tabs */
-.settings-tabs-mobile {
-  display: none;
-  margin-bottom: var(--seo-space-4);
-}
-
-/* Desktop sidebar */
-.settings-sidebar-desktop {
-  display: block;
-}
-
-.settings-card {
-  margin-bottom: 0;
-  transition: box-shadow 0.3s ease;
-}
-
-.settings-card--saved {
-  box-shadow: 0 0 0 2px var(--seo-success);
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .settings-card {
-    transition: none;
-  }
-}
-
-.section-description {
-  color: var(--seo-gray-500);
-  margin-bottom: var(--seo-space-6);
-  line-height: var(--seo-line-height-relaxed);
-}
-
-/* Password strength indicator */
-.password-strength {
-  display: flex;
-  align-items: center;
-  gap: var(--seo-space-2);
-  margin-top: var(--seo-space-2);
-}
-
-.password-strength-bar {
-  flex: 1;
-  height: 4px;
-  background: var(--seo-gray-200);
-  border-radius: var(--seo-radius-sm);
-  overflow: hidden;
-}
-
-.password-strength-fill {
-  height: 100%;
-  border-radius: var(--seo-radius-sm);
-  transition: width var(--seo-transition-normal), background-color var(--seo-transition-normal);
-}
-
-.password-strength-label {
-  font-size: var(--seo-font-size-xs);
-  font-weight: var(--seo-font-weight-medium);
-  flex-shrink: 0;
-}
-
-@media (prefers-reduced-motion: reduce) {
-  .password-strength-fill {
-    transition: none;
-  }
-}
-
-/* Responsive */
-@media (max-width: 782px) {
-  .unsaved-banner {
-    flex-direction: column;
-    gap: var(--seo-space-3);
-    text-align: center;
-  }
-
-  .settings-sidebar-desktop {
-    display: none;
-  }
-
-  .settings-tabs-mobile {
-    display: block;
-  }
-
-  .seo-settings-layout {
-    flex-direction: column;
-  }
-
-  .seo-settings-content {
-    padding: 0;
   }
 }
 </style>

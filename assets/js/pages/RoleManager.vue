@@ -1,79 +1,12 @@
-<template>
-  <div class="role-manager">
-    <a-spin :spinning="loading">
-      <div class="seo-card">
-        <div class="seo-card-header seo-flex-between">
-          <span>Role Manager</span>
-          <a-input
-            v-if="!loading && roleSlugs.length"
-            v-model:value="search"
-            placeholder="Filter roles..."
-            allow-clear
-            class="seo-filter-input"
-          >
-            <template #prefix><SearchOutlined /></template>
-          </a-input>
-        </div>
-        <div class="seo-card-body">
-          <p class="seo-description seo-mb-4">
-            Control which roles have access to which SEO Maestro areas. Administrators always have Role Manager access.
-          </p>
-          <template v-if="!loading && roleSlugs.length">
-            <div class="role-manager-actions seo-flex seo-gap-2 seo-mb-4">
-              <a-button type="primary" :disabled="!dirty" :loading="saving" @click="save">
-                Save
-              </a-button>
-              <a-button :loading="saving" @click="resetToDefaults">
-                Reset to defaults
-              </a-button>
-            </div>
-            <a-table
-              :columns="tableColumns"
-              :data-source="filteredRoles"
-              :pagination="false"
-              row-key="slug"
-              :scroll="{ x: 'max-content' }"
-              size="middle"
-              aria-label="Role capabilities matrix"
-            >
-              <template #bodyCell="{ column, record }">
-                <template v-if="column.key === 'role'">
-                  <span class="seo-font-medium">{{ record.name }}</span>
-                </template>
-                <template v-else>
-                  <span class="seo-flex-center seo-gap-1 seo-justify-center">
-                    <a-checkbox
-                      :checked="hasCap(record.slug, column.key)"
-                      :disabled="isRoleManagerCapForAdministrator(record.slug, column.key)"
-                      @change="(e) => toggleCap(record.slug, column.key, e.target.checked)"
-                    />
-                    <a-tooltip v-if="isRoleManagerCapForAdministrator(record.slug, column.key)" title="Administrators always have Role Manager access (locked)">
-                      <LockOutlined class="locked-icon" aria-label="Locked: Administrators always have Role Manager access" />
-                    </a-tooltip>
-                  </span>
-                </template>
-              </template>
-            </a-table>
-          </template>
-          <div v-else-if="!loading" class="seo-empty-state">
-            <div class="seo-empty-state-icon">
-              <TeamOutlined />
-            </div>
-            <div class="seo-empty-state-title">No roles available</div>
-            <div class="seo-empty-state-text">No roles or capabilities to display.</div>
-          </div>
-        </div>
-      </div>
-    </a-spin>
-  </div>
-</template>
-
 <script setup>
 import { ref, reactive, onMounted, computed } from 'vue'
+import { __, sprintf, _n } from '@wordpress/i18n'
 import api from '@/js/api'
 import { message, Modal } from 'ant-design-vue'
-import { SearchOutlined, TeamOutlined, LockOutlined, ExclamationCircleOutlined } from '@ant-design/icons-vue'
 import { createVNode } from 'vue'
+import { ExclamationCircleOutlined } from '@ant-design/icons-vue'
+import Icon from '@/js/components/ui/Icon.vue'
+import cx from '@/js/components/ui/cx.js'
 
 const roles = ref({})
 const capabilities = ref({})
@@ -85,26 +18,6 @@ const search = ref('')
 
 const roleSlugs = computed(() => Object.keys(roles.value))
 const capabilitySlugs = computed(() => Object.keys(capabilities.value))
-
-const tableColumns = computed(() => {
-  const cols = [
-    {
-      title: 'Role',
-      key: 'role',
-      fixed: 'left',
-      width: 160,
-    },
-  ]
-  capabilitySlugs.value.forEach((capSlug) => {
-    cols.push({
-      title: capabilities.value[capSlug] || capSlug,
-      key: capSlug,
-      align: 'center',
-      width: 120,
-    })
-  })
-  return cols
-})
 
 const filteredRoles = computed(() => {
   const q = search.value.toLowerCase().trim()
@@ -121,7 +34,7 @@ function hasCap(roleSlug, capSlug) {
   return Array.isArray(caps) && caps.includes(capSlug)
 }
 
-function isRoleManagerCapForAdministrator(roleSlug, capSlug) {
+function isLockedAdminCap(roleSlug, capSlug) {
   return roleSlug === 'administrator' && capSlug === 'seo_maestro_role_manager'
 }
 
@@ -150,8 +63,7 @@ async function fetchData() {
     })
     dirty.value = false
   } catch (e) {
-    console.error(e)
-    message.error('Failed to load role manager data')
+    message.error( __( 'Failed to load role manager data', 'seo-maestro' ) )
   } finally {
     loading.value = false
   }
@@ -166,10 +78,10 @@ async function save() {
       payload[slug] = Array.isArray(data[slug]) ? data[slug] : []
     })
     await api.post('/role-manager', { settings: payload })
-    message.success('Capabilities updated')
+    message.success( __( 'Capabilities updated', 'seo-maestro' ) )
     await fetchData()
   } catch (e) {
-    message.error(e.response?.data?.message || 'Failed to save')
+    message.error(e.response?.data?.message || __( 'Failed to save', 'seo-maestro' ) )
   } finally {
     saving.value = false
   }
@@ -177,21 +89,21 @@ async function save() {
 
 function resetToDefaults() {
   Modal.confirm({
-    title: 'Reset to Defaults',
+    title: __( 'Reset to defaults', 'seo-maestro' ),
     icon: createVNode(ExclamationCircleOutlined),
-    content: 'Reset all roles to default capabilities? This cannot be undone.',
-    okText: 'Reset',
+    content: __( 'Reset all roles to default capabilities? This cannot be undone.', 'seo-maestro' ),
+    okText: __( 'Reset', 'seo-maestro' ),
     okType: 'danger',
     onOk() {
       saving.value = true
       return api
         .post('/role-manager', { isReset: true })
         .then(async () => {
-          message.success('Reset to defaults')
+          message.success( __( 'Reset to defaults', 'seo-maestro' ) )
           await fetchData()
         })
         .catch((e) => {
-          message.error(e.response?.data?.message || 'Failed to reset')
+          message.error(e.response?.data?.message || __( 'Failed to reset', 'seo-maestro' ) )
         })
         .finally(() => {
           saving.value = false
@@ -203,13 +115,195 @@ function resetToDefaults() {
 onMounted(fetchData)
 </script>
 
+<template>
+  <div class="card role-manager-card">
+    <!-- Loading state -->
+    <div v-if="loading" class="role-manager__loading dim">{{ __( 'Loading roles…', 'seo-maestro' ) }}</div>
+
+    <!-- Empty state -->
+    <div v-else-if="!roleSlugs.length" class="role-manager__empty">
+      <div class="dim" style="margin-bottom: 4px;">{{ __( 'No roles available', 'seo-maestro' ) }}</div>
+      <div class="dim" style="font-size: 12.5px;">{{ __( 'No roles or capabilities to display.', 'seo-maestro' ) }}</div>
+    </div>
+
+    <!-- Loaded -->
+    <template v-else>
+      <div class="role-manager__head">
+        <div class="role-manager__filter">
+          <Icon name="search" :size="14" />
+          <input
+            v-model="search"
+            type="text"
+            class="role-manager__input"
+            placeholder="Filter roles…"
+          />
+        </div>
+        <div class="role-manager__actions">
+          <button
+            type="button"
+            class="btn btn--ghost btn--sm"
+            :disabled="saving"
+            @click="resetToDefaults"
+          >
+            Reset to defaults
+          </button>
+          <button
+            type="button"
+            :class="cx('btn', 'btn--primary', 'btn--sm')"
+            :disabled="!dirty || saving"
+            @click="save"
+          >
+            <span v-if="saving">Saving…</span>
+            <span v-else>Save</span>
+          </button>
+        </div>
+      </div>
+
+      <div class="role-manager__table-wrap">
+        <table class="table">
+          <thead>
+            <tr>
+              <th class="role-manager__col-role">Role</th>
+              <th
+                v-for="capSlug in capabilitySlugs"
+                :key="capSlug"
+                class="role-manager__col-cap"
+              >
+                {{ capabilities[capSlug] || capSlug }}
+              </th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="role in filteredRoles" :key="role.slug">
+              <td class="role-manager__role-cell">{{ role.name }}</td>
+              <td
+                v-for="capSlug in capabilitySlugs"
+                :key="capSlug"
+                class="role-manager__cell"
+              >
+                <label class="role-manager__cap" :title="isLockedAdminCap(role.slug, capSlug) ? 'Administrators always have Role Manager access (locked)' : ''">
+                  <input
+                    type="checkbox"
+                    :checked="hasCap(role.slug, capSlug)"
+                    :disabled="isLockedAdminCap(role.slug, capSlug)"
+                    @change="(e) => toggleCap(role.slug, capSlug, e.target.checked)"
+                  />
+                  <Icon
+                    v-if="isLockedAdminCap(role.slug, capSlug)"
+                    name="shield"
+                    :size="12"
+                  />
+                </label>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+    </template>
+  </div>
+</template>
+
 <style scoped>
-.role-manager {
+.role-manager-card {
   padding: 0;
+  overflow: hidden;
 }
 
-.locked-icon {
-  color: var(--seo-gray-400);
-  font-size: 12px;
+.role-manager__loading,
+.role-manager__empty {
+  padding: 32px 24px;
+  text-align: center;
+}
+
+.role-manager__head {
+  display: flex;
+  align-items: center;
+  justify-content: space-between;
+  gap: 12px;
+  padding: 16px 22px;
+  border-bottom: 1px solid var(--line);
+  background: var(--surface);
+}
+
+.role-manager__filter {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+  background: var(--surface);
+  border: 1px solid var(--line);
+  border-radius: var(--radius-sm);
+  padding: 6px 10px;
+  color: var(--ink-3);
+  min-width: 220px;
+}
+
+.role-manager__input {
+  border: 0;
+  background: transparent;
+  outline: none;
+  flex: 1;
+  font-size: 13px;
+  color: var(--ink);
+}
+
+.role-manager__input::placeholder {
+  color: var(--ink-3);
+}
+
+.role-manager__actions {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.role-manager__table-wrap {
+  overflow-x: auto;
+  padding: 4px 22px 22px;
+}
+
+.role-manager__col-role {
+  position: sticky;
+  left: 0;
+  background: var(--surface);
+  z-index: 2;
+  min-width: 140px;
+}
+
+.role-manager__col-cap {
+  text-align: center;
+  min-width: 110px;
+}
+
+.role-manager__role-cell {
+  font-weight: var(--font-medium);
+  color: var(--ink);
+  position: sticky;
+  left: 0;
+  background: var(--surface);
+  z-index: 1;
+}
+
+.role-manager__cell {
+  text-align: center;
+}
+
+.role-manager__cap {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  gap: 6px;
+  cursor: pointer;
+}
+
+.role-manager__cap input[type="checkbox"] {
+  width: 16px;
+  height: 16px;
+  cursor: pointer;
+  accent-color: var(--accent);
+}
+
+.role-manager__cap input[type="checkbox"]:disabled {
+  cursor: not-allowed;
+  opacity: 0.5;
 }
 </style>
