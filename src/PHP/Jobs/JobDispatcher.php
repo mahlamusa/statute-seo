@@ -48,6 +48,7 @@ class JobDispatcher {
         'statute-seo-scores',
         'statute-seo-maintenance',
         'statute-seo-broken-links',
+        'statute-seo-gsc',
         self::GROUP_EMAIL_REPORTS,
     );
 

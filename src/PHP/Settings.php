@@ -63,6 +63,7 @@ class Settings {
             'crawl_optimization' => self::get_crawl_optimization_schema(),
             'email_reports'      => self::get_email_reports_schema(),
             'broken_links'       => self::get_broken_links_schema(),
+            'search_console'     => self::get_search_console_schema(),
             'modules'            => array(
                 'label'       => __( 'Modules', 'statute-seo' ),
                 'description' => __( 'Enabled modules', 'statute-seo' ),
@@ -1081,6 +1082,33 @@ class Settings {
                     'help'    => __( 'How long a URL\'s last check is reused before being rechecked, regardless of which post links to it.', 'statute-seo' ),
                     'type'    => 'integer',
                     'default' => 7,
+                ),
+            ),
+        );
+    }
+
+    /**
+     * Search Console group schema.
+     *
+     * Connection state (account email, selected property) is *not* in
+     * Settings — it lives in the standalone `statute_seo_gsc_connection`
+     * option managed by GscService. Settings here only covers user-tunable
+     * behaviour like the cache window.
+     *
+     * @since 1.0.0
+     *
+     * @return array{label: string, description: string, fields: array}
+     */
+    private static function get_search_console_schema() {
+        return array(
+            'label'       => __( 'Search Console', 'statute-seo' ),
+            'description' => __( 'Connect Google Search Console to surface clicks, impressions, and index coverage inside WordPress.', 'statute-seo' ),
+            'fields'      => array(
+                'cache_duration_hours' => array(
+                    'label'   => __( 'Cache duration (hours)', 'statute-seo' ),
+                    'help'    => __( 'How long fetched search-performance data is reused before requesting fresh numbers from Search Console.', 'statute-seo' ),
+                    'type'    => 'integer',
+                    'default' => 12,
                 ),
             ),
         );

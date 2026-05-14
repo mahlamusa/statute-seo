@@ -22,37 +22,42 @@ class Admin {
      * @var array<string, array{mount_id: string, handle: string, file: string}>
      */
     private $page_apps = array(
-        'statute-seo'              => array(
+        'statute-seo'                => array(
             'mount_id' => 'statute-seo-dashboard',
             'handle'   => 'statute-seo-dashboard',
             'file'     => 'dashboard.min.js',
         ),
-        'statute-seo-onboarding'   => array(
+        'statute-seo-onboarding'     => array(
             'mount_id' => 'statute-seo-onboarding',
             'handle'   => 'statute-seo-onboarding',
             'file'     => 'onboarding.min.js',
         ),
-        'statute-seo-site-auditor' => array(
+        'statute-seo-site-auditor'   => array(
             'mount_id'  => 'statute-seo-site-auditor',
             'handle'    => 'statute-seo-site-auditor',
             'file'      => 'site-auditor.min.js',
             'css_files' => array( 'SiteAuditor.min.css' ),
         ),
-        'statute-seo-modules'      => array(
+        'statute-seo-modules'        => array(
             'mount_id' => 'statute-seo-modules',
             'handle'   => 'statute-seo-modules',
             'file'     => 'modules.min.js',
         ),
-        'statute-seo-status-tools' => array(
+        'statute-seo-status-tools'   => array(
             'mount_id'  => 'statute-seo-status-tools',
             'handle'    => 'statute-seo-status-tools',
             'file'      => 'status-tools.min.js',
             'css_files' => array( 'status-tools.min.css', 'SiteAuditor.min.css' ),
         ),
-        'statute-seo-settings'     => array(
+        'statute-seo-settings'       => array(
             'mount_id' => 'statute-seo-settings',
             'handle'   => 'statute-seo-settings',
             'file'     => 'settings.min.js',
+        ),
+        'statute-seo-search-console' => array(
+            'mount_id' => 'statute-seo-search-console',
+            'handle'   => 'statute-seo-search-console',
+            'file'     => 'search-console.min.js',
         ),
     );
 
@@ -123,23 +128,30 @@ class Admin {
 
         add_submenu_page(
             'statute-seo',
-            __( 'Titles & Settings', 'statute-seo' ),
-            __( 'Titles & Settings', 'statute-seo' ),
+            __( 'Search Console', 'statute-seo' ),
+            __( 'Search Console', 'statute-seo' ),
+            'manage_options',
+            'statute-seo-search-console',
+            array( $this, 'render_app' )
+        );
+
+        add_submenu_page(
+            'statute-seo',
+            __( 'Status & Tools', 'statute-seo' ),
+            __( 'Status & Tools', 'statute-seo' ),
+            'statute_seo_status_tools',
+            'statute-seo-status-tools',
+            array( $this, 'render_app' )
+        );
+
+        add_submenu_page(
+            'statute-seo',
+            __( 'Settings', 'statute-seo' ),
+            __( 'Settings', 'statute-seo' ),
             'manage_options',
             'statute-seo-settings',
             array( $this, 'render_app' )
         );
-
-        if ( ModuleRegistry::is_enabled( 'seo-analysis' ) ) {
-            add_submenu_page(
-                'statute-seo',
-                __( 'Status & Tools', 'statute-seo' ),
-                __( 'Status & Tools', 'statute-seo' ),
-                'statute_seo_status_tools',
-                'statute-seo-status-tools',
-                array( $this, 'render_app' )
-            );
-        }
 
         // Hidden onboarding page (no parent = not in sidebar menu).
         add_submenu_page(

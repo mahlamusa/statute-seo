@@ -35,6 +35,7 @@ class Database {
     public static function install(): void {
         self::create_404_logs_table();
         self::create_broken_links_table();
+        self::create_gsc_cache_table();
     }
 
     /**
@@ -136,6 +137,49 @@ class Database {
     public static function get_broken_links_table(): string {
         global $wpdb;
         return $wpdb->prefix . 'statute_seo_broken_links';
+    }
+
+    /**
+     * Create or upgrade the Google Search Console cache table.
+     *
+     * Stores opaque JSON-encoded payloads keyed by a sha1 of the query
+     * parameters (property + dimension + date range). dbDelta() keeps
+     * add-column / add-index changes idempotent across activations.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    private static function create_gsc_cache_table(): void {
+        global $wpdb;
+
+        $table_name      = $wpdb->prefix . 'statute_seo_gsc_cache';
+        $charset_collate = $wpdb->get_charset_collate();
+
+        $sql = "CREATE TABLE $table_name (
+            id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+            cache_key char(40) NOT NULL,
+            payload longtext NOT NULL,
+            expires_at datetime NOT NULL,
+            PRIMARY KEY  (id),
+            UNIQUE KEY cache_key (cache_key),
+            KEY expires_at (expires_at)
+        ) $charset_collate;";
+
+        require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+        dbDelta( $sql );
+    }
+
+    /**
+     * Get the GSC cache table name.
+     *
+     * @since 1.0.0
+     *
+     * @return string
+     */
+    public static function get_gsc_cache_table(): string {
+        global $wpdb;
+        return $wpdb->prefix . 'statute_seo_gsc_cache';
     }
 
     /**

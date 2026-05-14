@@ -267,6 +267,122 @@ class ApiClient {
     }
 
     /**
+     * Request a Google Search Console OAuth authorize URL from Connect.
+     *
+     * The return_url is where the browser is sent after the user grants
+     * (or denies) Google consent. Connect bounces back with
+     * `statute_gsc=1&session=...` appended.
+     *
+     * @since 1.0.0
+     *
+     * @param string $return_url Absolute admin URL on the WP site.
+     *
+     * @return array<string, mixed>|WP_Error Response body or error.
+     */
+    public function gsc_auth_url( string $return_url ): array|WP_Error {
+        return $this->request(
+            'POST',
+            $this->get_base_url() . '/v1/gsc/auth-url',
+            array( 'return_url' => $return_url )
+        );
+    }
+
+    /**
+     * Exchange a one-shot session token for the connected account + properties.
+     *
+     * @since 1.0.0
+     *
+     * @param string $session Session token issued by Connect after consent.
+     *
+     * @return array<string, mixed>|WP_Error Response body or error.
+     */
+    public function gsc_exchange_session( string $session ): array|WP_Error {
+        return $this->request(
+            'POST',
+            $this->get_base_url() . '/v1/gsc/exchange-session',
+            array( 'session' => $session )
+        );
+    }
+
+    /**
+     * Persist the user's chosen GSC property on the Connect side.
+     *
+     * @since 1.0.0
+     *
+     * @param string $site_url The selected property (URL-prefix or sc-domain).
+     *
+     * @return array<string, mixed>|WP_Error Response body or error.
+     */
+    public function gsc_select_property( string $site_url ): array|WP_Error {
+        return $this->request(
+            'POST',
+            $this->get_base_url() . '/v1/gsc/property',
+            array( 'site_url' => $site_url )
+        );
+    }
+
+    /**
+     * Proxy a Google Search Console API call through Connect.
+     *
+     * Connect resolves the Google access token for the account, refreshes
+     * if needed, and forwards the request to Google. Returns Google's
+     * response verbatim.
+     *
+     * @since 1.0.0
+     *
+     * @param string               $endpoint Allowlisted GSC endpoint name (e.g. webmasters.searchanalytics.query).
+     * @param array<string, mixed> $params   Endpoint-specific parameters.
+     *
+     * @return array<string, mixed>|WP_Error Response body or error.
+     */
+    public function gsc_proxy( string $endpoint, array $params = array() ): array|WP_Error {
+        return $this->request(
+            'POST',
+            $this->get_base_url() . '/v1/gsc/proxy',
+            array(
+                'endpoint' => $endpoint,
+                'params'   => $params,
+            )
+        );
+    }
+
+    /**
+     * Revoke the GSC connection for this account on Connect.
+     *
+     * Connect calls Google's revoke endpoint and removes the stored
+     * refresh token. The plugin still needs to clear its own option
+     * (`statute_seo_gsc_connection`) and cache table after this returns.
+     *
+     * @since 1.0.0
+     *
+     * @return array<string, mixed>|WP_Error Response body or error.
+     */
+    public function gsc_disconnect(): array|WP_Error {
+        return $this->request(
+            'POST',
+            $this->get_base_url() . '/v1/gsc/disconnect'
+        );
+    }
+
+    /**
+     * Fetch the cached index-coverage summary maintained on Connect.
+     *
+     * Connect samples Google's URL Inspection API on a daily budget and
+     * returns the latest snapshot. May 404 when no snapshot has been
+     * computed yet for a newly-connected site.
+     *
+     * @since 1.0.0
+     *
+     * @return array<string, mixed>|WP_Error Response body or error.
+     */
+    public function gsc_coverage(): array|WP_Error {
+        return $this->request(
+            'GET',
+            $this->get_base_url() . '/v1/gsc/coverage'
+        );
+    }
+
+    /**
      * Execute a signed HTTP request against the cloud API.
      *
      * Handles token refresh on 401 (once per call) and sets the unreachable

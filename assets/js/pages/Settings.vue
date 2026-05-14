@@ -33,7 +33,7 @@ const NAV_GROUPS = [
   {
     key: 'tools',
     label: 'Tools',
-    sections: ['404_monitor', 'broken_links', 'instant_indexing', 'crawl_optimization', 'email_reports'],
+    sections: ['404_monitor', 'broken_links', 'search_console', 'instant_indexing', 'crawl_optimization', 'email_reports'],
   },
   {
     key: 'integrations',
@@ -80,6 +80,7 @@ const SECTION_ICONS = {
   local_seo:        'compass',
   '404_monitor':    'warn',
   broken_links:     'link',
+  search_console:   'compass',
   instant_indexing: 'bolt',
   crawl_optimization: 'filter',
   email_reports:    'mail',
