@@ -33,7 +33,7 @@ const NAV_GROUPS = [
   {
     key: 'tools',
     label: 'Tools',
-    sections: ['404_monitor', 'instant_indexing', 'crawl_optimization'],
+    sections: ['404_monitor', 'instant_indexing', 'crawl_optimization', 'email_reports'],
   },
   {
     key: 'integrations',
@@ -81,6 +81,7 @@ const SECTION_ICONS = {
   '404_monitor':    'warn',
   instant_indexing: 'bolt',
   crawl_optimization: 'filter',
+  email_reports:    'mail',
   woocommerce:      'plug',
   web_stories:      'music',
   acf:              'tag',
@@ -199,6 +200,10 @@ const showPassword = reactive({})
 // Test-key state for openai_key
 const testingKey = ref(false)
 const testKeyResult = ref(null) // { success: bool, message: string } | null
+
+// Test-email state for the email_reports group (spec 044).
+const testingEmail = ref(false)
+const testEmailResult = ref(null) // { success: bool, message: string } | null
 
 // ---------------------------------------------------------------------------
 // Derived
@@ -624,6 +629,31 @@ async function testApiKey(groupId, fieldKey) {
 }
 
 /**
+ * Email Reports — trigger an immediate one-off send of the report to the
+ * current admin for previewing layout and content.
+ *
+ * @returns {Promise<void>}
+ */
+async function sendTestEmail() {
+  testingEmail.value = true
+  testEmailResult.value = null
+  try {
+    const { data } = await api.post('/settings/test-email', {})
+    testEmailResult.value = {
+      success: !!data.success,
+      message: data.message || (data.success ? __( 'Test email sent.', 'statute-seo' ) : __( 'Sending failed.', 'statute-seo' )),
+    }
+  } catch (e) {
+    testEmailResult.value = {
+      success: false,
+      message: e.response?.data?.message || __( 'Request failed.', 'statute-seo' ),
+    }
+  } finally {
+    testingEmail.value = false
+  }
+}
+
+/**
  * Crawl Optimization — set every field flagged `recommended: true` in the
  * schema to ON. Stays dirty until the user clicks Save so the diff is
  * reviewable. Which fields are recommended lives in the PHP schema; keep
@@ -1029,6 +1059,36 @@ onUnmounted(() => {
                 @click="enableRecommendedCrawlOptimization"
               >
                 {{ __( 'Enable recommended', 'statute-seo' ) }}
+              </button>
+            </div>
+
+            <div
+              v-if="activeGroup === 'email_reports'"
+              class="crawl-recommend"
+            >
+              <div>
+                <div style="font-weight: 600; font-size: 13.5px;">
+                  {{ __( 'Send a test email', 'statute-seo' ) }}
+                </div>
+                <div class="dim" style="font-size: 12.5px; margin-top: 2px;">
+                  {{ __( 'Sends a sample report to your account email so you can preview the layout. Settings need not be enabled.', 'statute-seo' ) }}
+                </div>
+                <div
+                  v-if="testEmailResult"
+                  style="font-size: 12.5px; margin-top: 6px;"
+                  :style="{ color: testEmailResult.success ? 'var(--green)' : 'var(--red)' }"
+                >
+                  {{ testEmailResult.message }}
+                </div>
+              </div>
+              <button
+                type="button"
+                class="btn btn--primary btn--sm"
+                :disabled="testingEmail"
+                @click="sendTestEmail"
+              >
+                <span v-if="testingEmail">{{ __( 'Sending…', 'statute-seo' ) }}</span>
+                <span v-else>{{ __( 'Send test email', 'statute-seo' ) }}</span>
               </button>
             </div>
 

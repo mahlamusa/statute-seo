@@ -25,11 +25,18 @@ namespace StatuteSeo\Jobs;
 class JobDispatcher {
 
     /**
+     * Action Scheduler group for periodic email-report jobs (spec 044).
+     *
+     * @since 1.0.0
+     */
+    public const GROUP_EMAIL_REPORTS = 'statute-seo-email-reports';
+
+    /**
      * Action Scheduler groups owned by this plugin.
      *
-     * Single source of truth for the four per-subsystem buckets. Consumed by
-     * the deactivation handler, uninstall.php, and RetryHandler — adding a
-     * new group requires editing this constant only.
+     * Single source of truth for the per-subsystem buckets. Consumed by the
+     * deactivation handler, uninstall.php, and RetryHandler — adding a new
+     * group requires editing this constant only.
      *
      * @since 1.0.0
      *
@@ -40,6 +47,7 @@ class JobDispatcher {
         'statute-seo-indexnow',
         'statute-seo-scores',
         'statute-seo-maintenance',
+        self::GROUP_EMAIL_REPORTS,
     );
 
     /**
@@ -155,18 +163,24 @@ class JobDispatcher {
      * No-op if a pending action already exists for the same hook+args+group,
      * which makes this safe to call on every activation.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Added $first_run_timestamp so callers that need a specific
+     *              first-fire wall-clock time (email reports, snapshots tied
+     *              to a configured hour) avoid reaching for as_*() directly.
      *
-     * @param RecurringJobInterface $job Recurring job to schedule.
+     * @param RecurringJobInterface $job                 Recurring job to schedule.
+     * @param int|null              $first_run_timestamp Optional unix timestamp for the first fire. When null, falls back to time() + $job->get_initial_delay_seconds().
      *
      * @return void
      */
-    public static function recurring( RecurringJobInterface $job ): void {
+    public static function recurring( RecurringJobInterface $job, ?int $first_run_timestamp = null ): void {
         if ( as_has_scheduled_action( $job->get_hook(), $job->get_args(), $job->get_group() ) ) {
             return;
         }
+        $first_run = null === $first_run_timestamp
+            ? time() + $job->get_initial_delay_seconds()
+            : $first_run_timestamp;
         as_schedule_recurring_action(
-            time() + $job->get_initial_delay_seconds(),
+            $first_run,
             $job->get_interval_seconds(),
             $job->get_hook(),
             $job->get_args(),

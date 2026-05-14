@@ -24,7 +24,10 @@ use StatuteSeo\REST\SiteAuditController;
 use StatuteSeo\Audit\AuditEngine;
 use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\Connector;
+use StatuteSeo\Email\UnsubscribeHandler;
 use StatuteSeo\Services\MigrationService;
+use StatuteSeo\Jobs\EmailReportJob;
+use StatuteSeo\Jobs\EmailReportRetryJob;
 use StatuteSeo\Jobs\HourlyMaintenanceJob;
 use StatuteSeo\Jobs\IndexNowBatchSubmitJob;
 use StatuteSeo\Jobs\JobDispatcher;
@@ -321,7 +324,19 @@ class Plugin {
         JobDispatcher::register( new IndexNowBatchSubmitJob() );
         JobDispatcher::register( new RecordScoreSnapshotJob() );
         JobDispatcher::register( new HourlyMaintenanceJob() );
+        JobDispatcher::register( new EmailReportJob() );
+        JobDispatcher::register( new EmailReportRetryJob() );
         ( new RetryHandler() )->register();
+
+        // Public unsubscribe endpoint for email-report recipients (spec 044).
+        ( new UnsubscribeHandler() )->register_hooks();
+
+        // React to email_reports settings changes (enable/disable + reschedule).
+        // Cover both first-write (add_option) and updates (update_option) so a
+        // fresh install that toggles email_reports on for the first time still
+        // schedules the recurring action.
+        add_action( 'update_option_' . Settings::OPTION_KEY, array( $this, 'on_settings_update' ), 10, 2 );
+        add_action( 'add_option_' . Settings::OPTION_KEY, array( $this, 'on_settings_add' ), 10, 2 );
 
         // IndexNow auto-submit on post status transition.
         add_action( 'transition_post_status', array( $this, 'on_post_status_transition' ), 10, 3 );
@@ -520,5 +535,135 @@ class Plugin {
         $url     = get_permalink( $post->ID );
         $service = new IndexNowService();
         $service->queue_url_for_submission( $url );
+    }
+
+    /**
+     * React to writes against the plugin's main settings option.
+     *
+     * Currently only the email_reports group needs side-effects on save —
+     * specifically, enabling or rescheduling the Action Scheduler recurring
+     * job that drives summary emails. Changes to other groups are ignored.
+     *
+     * @since 1.0.0 Added for spec 044 (email summary reports).
+     *
+     * @param mixed $old_value Previous option value (may be array or empty string).
+     * @param mixed $new_value Updated option value.
+     *
+     * @return void
+     */
+    public function on_settings_update( $old_value, $new_value ): void {
+        $old_group = is_array( $old_value ) && isset( $old_value['email_reports'] ) && is_array( $old_value['email_reports'] )
+            ? $old_value['email_reports']
+            : array();
+        $new_group = is_array( $new_value ) && isset( $new_value['email_reports'] ) && is_array( $new_value['email_reports'] )
+            ? $new_value['email_reports']
+            : array();
+
+        if ( ! $this->email_reports_schedule_dirty( $old_group, $new_group ) ) {
+            return;
+        }
+
+        $this->reschedule_email_report( $new_group );
+    }
+
+    /**
+     * React to the first creation of the plugin settings option.
+     *
+     * `update_option` does not fire when an option is first written via
+     * `add_option`; this companion handler ensures the email-reports schedule
+     * is wired up on fresh installs that toggle the feature on before any
+     * other settings save.
+     *
+     * @since 1.0.0
+     *
+     * @param string $option Option name (unused — bound by hook name).
+     * @param mixed  $value  Newly created option value.
+     *
+     * @return void
+     */
+    public function on_settings_add( $option, $value ): void {
+        unset( $option );
+        $new_group = is_array( $value ) && isset( $value['email_reports'] ) && is_array( $value['email_reports'] )
+            ? $value['email_reports']
+            : array();
+        if ( empty( $new_group['enabled'] ) ) {
+            return;
+        }
+        $this->reschedule_email_report( $new_group );
+    }
+
+    /**
+     * Unschedule any pending email-report action and reschedule per settings.
+     *
+     * @since 1.0.0
+     *
+     * @param array $settings Updated email_reports settings group.
+     *
+     * @return void
+     */
+    private function reschedule_email_report( array $settings ): void {
+        $job = new EmailReportJob();
+        JobDispatcher::unschedule_all_for_hook( $job );
+
+        if ( empty( $settings['enabled'] ) ) {
+            return;
+        }
+
+        JobDispatcher::recurring( $job, $this->compute_email_report_first_run( $settings ) );
+    }
+
+    /**
+     * Whether any schedule-relevant field in email_reports changed.
+     *
+     * @since 1.0.0
+     *
+     * @param array $old     Previous email_reports values.
+     * @param array $updated Updated email_reports values.
+     *
+     * @return bool
+     */
+    private function email_reports_schedule_dirty( array $old, array $updated ): bool {
+        $watch = array( 'enabled', 'frequency', 'send_day_of_week', 'send_hour' );
+        foreach ( $watch as $key ) {
+            $a = $old[ $key ] ?? null;
+            $b = $updated[ $key ] ?? null;
+            if ( $a !== $b ) {
+                return true;
+            }
+        }
+        return false;
+    }
+
+    /**
+     * Compute the unix timestamp of the next email-report send.
+     *
+     * Lands on the configured ISO day-of-week (1=Mon..7=Sun) at the configured
+     * hour in the site's timezone. If the candidate time today has already
+     * passed, the schedule rolls forward by 7 days.
+     *
+     * @since 1.0.0
+     *
+     * @param array $settings email_reports settings group.
+     *
+     * @return int Unix timestamp suitable for as_schedule_recurring_action().
+     */
+    private function compute_email_report_first_run( array $settings ): int {
+        $target_dow  = max( 1, min( 7, (int) ( $settings['send_day_of_week'] ?? 1 ) ) );
+        $target_hour = max( 0, min( 23, (int) ( $settings['send_hour'] ?? 9 ) ) );
+
+        try {
+            $tz        = wp_timezone();
+            $now       = new \DateTimeImmutable( 'now', $tz );
+            $candidate = $now->setTime( $target_hour, 0, 0 );
+        } catch ( \Exception $e ) {
+            return time() + HOUR_IN_SECONDS;
+        }
+
+        $current_dow = (int) $candidate->format( 'N' );
+        $days_ahead  = ( $target_dow - $current_dow + 7 ) % 7;
+        if ( 0 === $days_ahead && $candidate <= $now ) {
+            $days_ahead = 7;
+        }
+        return $candidate->modify( "+{$days_ahead} days" )->getTimestamp();
     }
 }

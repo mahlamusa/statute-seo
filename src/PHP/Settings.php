@@ -61,6 +61,7 @@ class Settings {
             'web_stories'        => self::get_web_stories_schema(),
             'instant_indexing'   => self::get_instant_indexing_schema(),
             'crawl_optimization' => self::get_crawl_optimization_schema(),
+            'email_reports'      => self::get_email_reports_schema(),
             'modules'            => array(
                 'label'       => __( 'Modules', 'statute-seo' ),
                 'description' => __( 'Enabled modules', 'statute-seo' ),
@@ -1227,6 +1228,89 @@ class Settings {
     }
 
     /**
+     * Email Reports group schema.
+     *
+     * Configures the periodic SEO summary email (spec 044). Recipients receive
+     * a digest of site audit score, 404 counts, top pages, and recent issues
+     * on either a weekly or monthly cadence. Scheduling is triggered by
+     * Plugin::on_settings_update() when this group changes.
+     *
+     * @since 1.0.0 Added for spec 044.
+     *
+     * @return array{label: string, description: string, fields: array}
+     */
+    private static function get_email_reports_schema() {
+        return array(
+            'label'       => __( 'Email Reports', 'statute-seo' ),
+            'description' => __( 'Periodic SEO health summaries delivered by email.', 'statute-seo' ),
+            'fields'      => array(
+                'enabled'             => array(
+                    'label'   => __( 'Enable email reports', 'statute-seo' ),
+                    'help'    => __( 'When on, a recurring SEO summary email is sent to every configured recipient on the chosen schedule.', 'statute-seo' ),
+                    'type'    => 'boolean',
+                    'default' => false,
+                ),
+                'frequency'           => array(
+                    'label'   => __( 'Frequency', 'statute-seo' ),
+                    'help'    => __( 'How often the report runs. Weekly sends every 7 days; monthly sends every 30 days.', 'statute-seo' ),
+                    'type'    => 'select',
+                    'default' => 'weekly',
+                    'options' => array(
+                        'weekly'  => __( 'Weekly', 'statute-seo' ),
+                        'monthly' => __( 'Monthly', 'statute-seo' ),
+                    ),
+                ),
+                'recipients'          => array(
+                    'label'     => __( 'Recipients', 'statute-seo' ),
+                    'help'      => __( 'Email addresses that receive the report. One per line. Invalid addresses are dropped on save.', 'statute-seo' ),
+                    'type'      => 'array',
+                    'item_type' => 'email',
+                    'default'   => array(),
+                ),
+                'send_day_of_week'    => array(
+                    'label'   => __( 'Send day', 'statute-seo' ),
+                    'help'    => __( 'Day of the week the report is sent. Applies to both weekly and monthly schedules (first run lands on this day).', 'statute-seo' ),
+                    'type'    => 'select',
+                    'default' => '1',
+                    'options' => array(
+                        '1' => __( 'Monday', 'statute-seo' ),
+                        '2' => __( 'Tuesday', 'statute-seo' ),
+                        '3' => __( 'Wednesday', 'statute-seo' ),
+                        '4' => __( 'Thursday', 'statute-seo' ),
+                        '5' => __( 'Friday', 'statute-seo' ),
+                        '6' => __( 'Saturday', 'statute-seo' ),
+                        '7' => __( 'Sunday', 'statute-seo' ),
+                    ),
+                ),
+                'send_hour'           => array(
+                    'label'   => __( 'Send hour (24h, site timezone)', 'statute-seo' ),
+                    'help'    => __( 'Hour of the day the report runs, in the site timezone. Use 0 for midnight and 23 for 11pm.', 'statute-seo' ),
+                    'type'    => 'integer',
+                    'default' => 9,
+                ),
+                'include_audit_score' => array(
+                    'label'   => __( 'Include audit score', 'statute-seo' ),
+                    'help'    => __( 'When on, the email shows the latest site-wide health score and its change since the previous report.', 'statute-seo' ),
+                    'type'    => 'boolean',
+                    'default' => true,
+                ),
+                'include_404_count'   => array(
+                    'label'   => __( 'Include 404 count', 'statute-seo' ),
+                    'help'    => __( 'When on, the email shows the number of unresolved 404 errors logged since the previous report.', 'statute-seo' ),
+                    'type'    => 'boolean',
+                    'default' => true,
+                ),
+                'include_top_pages'   => array(
+                    'label'   => __( 'Include top pages', 'statute-seo' ),
+                    'help'    => __( 'When on, the email lists the five highest-scoring pages by SEO score.', 'statute-seo' ),
+                    'type'    => 'boolean',
+                    'default' => true,
+                ),
+            ),
+        );
+    }
+
+    /**
      * Default values as nested structure: group_id => [ field_key => default ].
      *
      * @return array<string, array<string, mixed>>
@@ -1480,12 +1564,16 @@ class Settings {
     /**
      * Sanitize a single field value by type.
      *
+     * @since 1.0.0 Added 'item_type' => 'email' handling for array fields (spec 044).
+     *
      * @param string $key   Field key.
      * @param mixed  $value Raw value from request.
-     * @param array  $field Schema field config (type, default, options).
+     * @param array  $field Schema field config (type, default, options, item_type).
+     *
      * @return mixed Sanitized value.
      */
     public static function sanitize_field( $key, $value, array $field ) {
+        unset( $key ); // Field key currently unused; kept for signature stability.
         $type = isset( $field['type'] ) ? $field['type'] : 'string';
         switch ( $type ) {
             case 'boolean':
@@ -1495,9 +1583,20 @@ class Settings {
             case 'multiselect':
             case 'array':
                 if ( ! is_array( $value ) ) {
-                    return is_string( $value ) ? array_map( 'sanitize_text_field', array_filter( explode( ',', $value ) ) ) : array();
+                    $value = is_string( $value ) ? array_filter( array_map( 'trim', explode( ',', $value ) ) ) : array();
                 }
-                return array_map( 'sanitize_text_field', array_values( $value ) );
+                $items = array_values( $value );
+                if ( isset( $field['item_type'] ) && 'email' === $field['item_type'] ) {
+                    $emails = array();
+                    foreach ( $items as $item ) {
+                        $email = sanitize_email( is_string( $item ) ? $item : '' );
+                        if ( '' !== $email && is_email( $email ) ) {
+                            $emails[] = $email;
+                        }
+                    }
+                    return array_values( array_unique( $emails ) );
+                }
+                return array_map( 'sanitize_text_field', $items );
             case 'select':
             case 'password':
             default:
