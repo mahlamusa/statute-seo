@@ -18,6 +18,7 @@ use StatuteSeo\REST\LogsController;
 use StatuteSeo\REST\MigrationController;
 use StatuteSeo\REST\BrokenLinksController;
 use StatuteSeo\REST\GscController;
+use StatuteSeo\REST\RedirectionsController;
 use StatuteSeo\REST\RobotsTxtController;
 use StatuteSeo\REST\RoleManagerController;
 use StatuteSeo\REST\SettingsController;
@@ -33,6 +34,7 @@ use StatuteSeo\Services\MigrationService;
 use StatuteSeo\Jobs\BrokenLinkCheckPostJob;
 use StatuteSeo\Jobs\BrokenLinkScanJob;
 use StatuteSeo\Jobs\GscSyncJob;
+use StatuteSeo\Jobs\RedirectHitsPruneJob;
 use StatuteSeo\Jobs\EmailReportJob;
 use StatuteSeo\Jobs\EmailReportRetryJob;
 use StatuteSeo\Jobs\HourlyMaintenanceJob;
@@ -62,6 +64,7 @@ use StatuteSeo\Frontend\WooCommerce;
 use StatuteSeo\Frontend\RichSnippet;
 use StatuteSeo\Frontend\LocalSeo;
 use StatuteSeo\Frontend\Monitor404;
+use StatuteSeo\Services\RedirectionService;
 use StatuteSeo\Frontend\ImageSeo;
 use StatuteSeo\Frontend\CategoryBase;
 use StatuteSeo\Frontend\CrawlOptimization;
@@ -297,6 +300,13 @@ class Plugin {
             $monitor_404->register_hooks();
         }
 
+        if ( ModuleRegistry::is_enabled( 'redirections' ) ) {
+            $redirections = new RedirectionService();
+            $redirections->register_hooks();
+            add_action( 'post_updated', array( $redirections, 'on_post_updated' ), 10, 3 );
+            add_action( 'before_delete_post', array( $redirections, 'on_before_delete_post' ), 10, 1 );
+        }
+
         // LLM txt output (runs on frontend, not just admin).
         $llms_txt_output = new LlmsTxtOutput();
         $llms_txt_output->register_hooks();
@@ -336,6 +346,7 @@ class Plugin {
         JobDispatcher::register( new BrokenLinkCheckPostJob() );
         JobDispatcher::register( new BrokenLinkScanJob() );
         JobDispatcher::register( new GscSyncJob() );
+        JobDispatcher::register( new RedirectHitsPruneJob() );
         ( new RetryHandler() )->register();
 
         // Ensure the daily broken-link scan is scheduled whenever the feature
@@ -345,6 +356,10 @@ class Plugin {
         // user to save settings.
         if ( (bool) Settings::get( 'broken_links', 'enabled', true ) ) {
             JobDispatcher::recurring( new BrokenLinkScanJob() );
+        }
+
+        if ( ModuleRegistry::is_enabled( 'redirections' ) && (bool) Settings::get( 'redirections', 'log_hits', true ) ) {
+            JobDispatcher::recurring( new RedirectHitsPruneJob() );
         }
 
         // Schedule the daily Search Console cache pre-warm whenever the user
@@ -398,6 +413,7 @@ class Plugin {
             new ImportExportController(),
             new BrokenLinksController(),
             new GscController(),
+            new RedirectionsController(),
         );
         foreach ( $controllers as $controller ) {
             if ( method_exists( $controller, 'register_routes' ) ) {
@@ -694,6 +710,12 @@ class Plugin {
             : array();
         if ( (bool) ( $old_broken['enabled'] ?? false ) !== (bool) ( $new_broken['enabled'] ?? false ) ) {
             $this->reschedule_broken_link_scan( (bool) ( $new_broken['enabled'] ?? false ) );
+        }
+
+        $old_redirections = is_array( $old_value ) && isset( $old_value['redirections'] ) ? $old_value['redirections'] : array();
+        $new_redirections = is_array( $new_value ) && isset( $new_value['redirections'] ) ? $new_value['redirections'] : array();
+        if ( $old_redirections !== $new_redirections ) {
+            RedirectionService::clear_cache();
         }
     }
 

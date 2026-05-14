@@ -118,6 +118,15 @@ class ModuleRegistry {
                 'has_settings' => true,
                 'settings_url' => 'admin.php?page=statute-seo-settings#rich_snippet',
             ),
+            'redirections'     => array(
+                'title'        => __( 'Redirections', 'statute-seo' ),
+                'description'  => __( 'Manage URL redirects, auto-redirect slug changes, and convert 404s into redirects.', 'statute-seo' ),
+                'icon'         => 'swap',
+                'is_featured'  => true,
+                'has_settings' => true,
+                'settings_url' => 'admin.php?page=statute-seo-settings#redirections',
+                'affects_menu' => true,
+            ),
             'role-manager'     => array(
                 'title'        => __( 'Role Manager', 'statute-seo' ),
                 'description'  => __( 'Control which roles can access Statute SEO features.', 'statute-seo' ),

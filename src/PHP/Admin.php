@@ -59,6 +59,11 @@ class Admin {
             'handle'   => 'statute-seo-search-console',
             'file'     => 'search-console.min.js',
         ),
+        'statute-seo-redirections'   => array(
+            'mount_id' => 'statute-seo-redirections',
+            'handle'   => 'statute-seo-redirections',
+            'file'     => 'redirections.min.js',
+        ),
     );
 
     /**
@@ -134,6 +139,17 @@ class Admin {
             'statute-seo-search-console',
             array( $this, 'render_app' )
         );
+
+        if ( ModuleRegistry::is_enabled( 'redirections' ) ) {
+            add_submenu_page(
+                'statute-seo',
+                __( 'Redirections', 'statute-seo' ),
+                __( 'Redirections', 'statute-seo' ),
+                'manage_options',
+                'statute-seo-redirections',
+                array( $this, 'render_app' )
+            );
+        }
 
         add_submenu_page(
             'statute-seo',
@@ -288,6 +304,7 @@ class Admin {
                 'instantIndexing' => ModuleRegistry::is_enabled( 'instant-indexing' ),
                 'monitor404'      => ModuleRegistry::is_enabled( '404-monitor' ),
                 'roleManager'     => ModuleRegistry::is_enabled( 'role-manager' ),
+                'redirections'    => ModuleRegistry::is_enabled( 'redirections' ),
             ),
         );
 

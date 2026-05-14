@@ -4,8 +4,13 @@ namespace StatuteSeo;
 use StatuteSeo\Services\ModuleRegistry;
 
 /**
- * Nested settings schema and get/set. Single storage model: option[group_id][field_key] = value.
+ * Nested settings schema and get/set.
+ *
+ * Single storage model: option[group_id][field_key] = value.
  * No flat keys; no backward compatibility.
+ *
+ * @since 1.0.0
+ * @since 1.0.0 Added redirections schema group (spec 047).
  */
 class Settings {
 
@@ -64,6 +69,7 @@ class Settings {
             'email_reports'      => self::get_email_reports_schema(),
             'broken_links'       => self::get_broken_links_schema(),
             'search_console'     => self::get_search_console_schema(),
+            'redirections'       => self::get_redirections_schema(),
             'modules'            => array(
                 'label'       => __( 'Modules', 'statute-seo' ),
                 'description' => __( 'Enabled modules', 'statute-seo' ),
@@ -1109,6 +1115,60 @@ class Settings {
                     'help'    => __( 'How long fetched search-performance data is reused before requesting fresh numbers from Search Console.', 'statute-seo' ),
                     'type'    => 'integer',
                     'default' => 12,
+                ),
+            ),
+        );
+    }
+
+    /**
+     * Redirections group schema.
+     *
+     * Settings consumed by RedirectionService and the redirect processing pipeline.
+     *
+     * @since 1.0.0
+     *
+     * @return array{label: string, description: string, fields: array}
+     */
+    private static function get_redirections_schema() {
+        return array(
+            'label'       => __( 'Redirections', 'statute-seo' ),
+            'description' => __( 'Manage URL redirects, auto-redirect on slug changes, and 404 promotion.', 'statute-seo' ),
+            'fields'      => array(
+                'enabled'                    => array(
+                    'label'   => __( 'Enable redirections', 'statute-seo' ),
+                    'help'    => __( 'Master switch for redirect processing. Disable to bypass without losing stored rules.', 'statute-seo' ),
+                    'type'    => 'boolean',
+                    'default' => true,
+                ),
+                'auto_redirect_slug_changes' => array(
+                    'label'   => __( 'Auto-redirect slug changes', 'statute-seo' ),
+                    'help'    => __( 'When a published post slug changes, create a 301 from the old URL to the new one.', 'statute-seo' ),
+                    'type'    => 'boolean',
+                    'default' => true,
+                ),
+                'auto_redirect_deleted'      => array(
+                    'label'   => __( 'Auto-redirect deleted posts', 'statute-seo' ),
+                    'help'    => __( 'When a post is permanently deleted, create a 301 from its URL to the homepage.', 'statute-seo' ),
+                    'type'    => 'boolean',
+                    'default' => false,
+                ),
+                'log_hits'                   => array(
+                    'label'   => __( 'Log redirect hits', 'statute-seo' ),
+                    'help'    => __( 'Record each redirect access (hashed IP, user agent, referer) for analytics.', 'statute-seo' ),
+                    'type'    => 'boolean',
+                    'default' => true,
+                ),
+                'log_retention_days'         => array(
+                    'label'   => __( 'Hit-log retention (days)', 'statute-seo' ),
+                    'help'    => __( 'Older hit-log entries are pruned daily by a background job.', 'statute-seo' ),
+                    'type'    => 'integer',
+                    'default' => 30,
+                ),
+                'cache_redirects'            => array(
+                    'label'   => __( 'Cache active redirect list', 'statute-seo' ),
+                    'help'    => __( 'Cache the active redirect list in a transient (1-hour TTL) to avoid DB queries on every request.', 'statute-seo' ),
+                    'type'    => 'boolean',
+                    'default' => true,
                 ),
             ),
         );

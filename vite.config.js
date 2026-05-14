@@ -38,6 +38,7 @@ export default defineConfig({
         settings: path.resolve(__dirname, 'assets/js/entries/settings.js'),
         onboarding: path.resolve(__dirname, 'assets/js/entries/onboarding.js'),
         'search-console': path.resolve(__dirname, 'assets/js/entries/search-console.js'),
+        redirections: path.resolve(__dirname, 'assets/js/entries/redirections.js'),
         'statute-seo-drawer': path.resolve(__dirname, 'assets/js/seo-drawer/main.js'),
       },
       output: {

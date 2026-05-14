@@ -29,6 +29,7 @@ class Database {
      * stable schema.
      *
      * @since 1.0.0
+     * @since 1.0.0 Added redirections + redirect_hits tables (spec 047).
      *
      * @return void
      */
@@ -36,6 +37,8 @@ class Database {
         self::create_404_logs_table();
         self::create_broken_links_table();
         self::create_gsc_cache_table();
+        self::create_redirections_table();
+        self::create_redirect_hits_table();
     }
 
     /**
@@ -180,6 +183,104 @@ class Database {
     public static function get_gsc_cache_table(): string {
         global $wpdb;
         return $wpdb->prefix . 'statute_seo_gsc_cache';
+    }
+
+    /**
+     * Create or upgrade the redirections table.
+     *
+     * Stores one row per managed URL redirect (spec 047). source_hash is a
+     * sha1 of source_url so the UNIQUE key works regardless of charset/length
+     * limits — varchar(2048) cannot be indexed directly under utf8mb4 even
+     * with the 191-char prefix workaround. dbDelta() keeps add-column /
+     * add-index changes idempotent across activations.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    private static function create_redirections_table(): void {
+        global $wpdb;
+
+        $table_name      = $wpdb->prefix . 'statute_seo_redirections';
+        $charset_collate = $wpdb->get_charset_collate();
+
+        $sql = "CREATE TABLE $table_name (
+            id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+            source_url varchar(2048) NOT NULL,
+            source_hash char(40) NOT NULL,
+            target_url varchar(2048) DEFAULT NULL,
+            header_code smallint(5) unsigned NOT NULL DEFAULT 301,
+            status varchar(20) NOT NULL DEFAULT 'active',
+            position int(10) unsigned NOT NULL DEFAULT 0,
+            hits int(10) unsigned NOT NULL DEFAULT 0,
+            created_at datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
+            last_accessed datetime DEFAULT NULL,
+            PRIMARY KEY  (id),
+            UNIQUE KEY source_hash (source_hash),
+            KEY status (status),
+            KEY position (position)
+        ) $charset_collate;";
+
+        require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+        dbDelta( $sql );
+    }
+
+    /**
+     * Get the redirections table name.
+     *
+     * @since 1.0.0
+     *
+     * @return string
+     */
+    public static function get_redirections_table(): string {
+        global $wpdb;
+        return $wpdb->prefix . 'statute_seo_redirections';
+    }
+
+    /**
+     * Create or upgrade the redirect hits table.
+     *
+     * One row per individual redirect hit so admins can see the access trail
+     * for a redirect. IP is stored hashed (wp_hash) for privacy; the row is
+     * pruned by RedirectHitsPruneJob after the configured retention window.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    private static function create_redirect_hits_table(): void {
+        global $wpdb;
+
+        $table_name      = $wpdb->prefix . 'statute_seo_redirect_hits';
+        $charset_collate = $wpdb->get_charset_collate();
+
+        $sql = "CREATE TABLE $table_name (
+            id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+            redirect_id bigint(20) unsigned NOT NULL,
+            ip_hash varchar(64) NOT NULL,
+            user_agent varchar(500) DEFAULT NULL,
+            referer varchar(2048) DEFAULT NULL,
+            created_at datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY  (id),
+            KEY redirect_id (redirect_id),
+            KEY created_at (created_at)
+        ) $charset_collate;";
+
+        require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+        dbDelta( $sql );
+    }
+
+    /**
+     * Get the redirect hits table name.
+     *
+     * @since 1.0.0
+     *
+     * @return string
+     */
+    public static function get_redirect_hits_table(): string {
+        global $wpdb;
+        return $wpdb->prefix . 'statute_seo_redirect_hits';
     }
 
     /**

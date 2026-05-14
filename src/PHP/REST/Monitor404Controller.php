@@ -1,19 +1,35 @@
 <?php
+/**
+ * REST endpoints for the 404 Monitor module.
+ *
+ * @package StatuteSeo\REST
+ * @since   1.0.0
+ */
+
 namespace StatuteSeo\REST;
 
 use StatuteSeo\Database;
 use StatuteSeo\Frontend\Monitor404;
+use StatuteSeo\Services\ModuleRegistry;
+use StatuteSeo\Services\RedirectionService;
+use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
 
 /**
  * REST endpoints for the 404 Monitor module.
+ *
+ * @since 1.0.0
  */
 class Monitor404Controller {
 
     /**
      * Register all 404 Monitor routes.
+     *
+     * @since 1.0.0
+     *
+     * @return void
      */
     public function register_routes(): void {
         register_rest_route(
@@ -160,6 +176,33 @@ class Monitor404Controller {
                 'methods'             => WP_REST_Server::READABLE,
                 'callback'            => array( $this, 'get_stats' ),
                 'permission_callback' => array( $this, 'check_permission' ),
+            )
+        );
+
+        register_rest_route(
+            'statute-seo/v1',
+            '/404-monitor/(?P<id>\d+)/promote-to-redirect',
+            array(
+                'methods'             => WP_REST_Server::CREATABLE,
+                'callback'            => array( $this, 'promote_to_redirect' ),
+                'permission_callback' => array( $this, 'check_permission' ),
+                'args'                => array(
+                    'id'          => array(
+                        'type'              => 'integer',
+                        'required'          => true,
+                        'sanitize_callback' => 'absint',
+                    ),
+                    'target_url'  => array(
+                        'type'              => 'string',
+                        'required'          => true,
+                        'sanitize_callback' => 'esc_url_raw',
+                    ),
+                    'header_code' => array(
+                        'type'    => 'integer',
+                        'default' => 301,
+                        'enum'    => array( 301, 302, 307, 410, 451 ),
+                    ),
+                ),
             )
         );
     }
@@ -483,7 +526,73 @@ class Monitor404Controller {
     }
 
     /**
+     * Promote a 404 log entry to a live redirect in the redirections table.
+     *
+     * Creates a new redirect via RedirectionService then marks the log row as
+     * redirected so the 404 monitor reflects the action immediately.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_REST_Request $request REST request containing id, target_url, header_code.
+     *
+     * @return WP_REST_Response|WP_Error 201 response with redirect_id on success, WP_Error on failure.
+     */
+    public function promote_to_redirect( WP_REST_Request $request ) {
+        if ( ! ModuleRegistry::is_enabled( 'redirections' ) ) {
+            return new WP_Error( 'module_disabled', __( 'Redirections module is not enabled.', 'statute-seo' ), array( 'status' => 400 ) );
+        }
+
+        global $wpdb;
+        $table = Database::get_404_logs_table();
+        $id    = (int) $request->get_param( 'id' );
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        $log_row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d", $id ), ARRAY_A );
+        if ( ! $log_row ) {
+            return new WP_Error( 'not_found', __( '404 log entry not found.', 'statute-seo' ), array( 'status' => 404 ) );
+        }
+
+        $service = new RedirectionService();
+        $result  = $service->create(
+            array(
+                'source_url'  => (string) $log_row['uri'],
+                'target_url'  => (string) $request->get_param( 'target_url' ),
+                'header_code' => (int) $request->get_param( 'header_code' ),
+                'status'      => 'active',
+            )
+        );
+
+        if ( is_wp_error( $result ) ) {
+            return $result;
+        }
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        $wpdb->update(
+            $table,
+            array(
+                'status'        => 'redirected',
+                'redirect_to'   => (string) $request->get_param( 'target_url' ),
+                'redirect_type' => (int) $request->get_param( 'header_code' ),
+                'updated_at'    => current_time( 'mysql' ),
+            ),
+            array( 'id' => $id ),
+            array( '%s', '%s', '%d', '%s' ),
+            array( '%d' )
+        );
+
+        return new WP_REST_Response(
+            array(
+                'success'     => true,
+                'redirect_id' => (int) $result,
+            ),
+            201
+        );
+    }
+
+    /**
      * Permission check: manage_options required.
+     *
+     * @since 1.0.0
      *
      * @return bool
      */

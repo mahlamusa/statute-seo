@@ -1,0 +1,892 @@
+<?php
+/**
+ * Redirection service.
+ *
+ * @package StatuteSeo\Services
+ * @since   1.0.0
+ */
+
+namespace StatuteSeo\Services;
+
+use StatuteSeo\Database;
+use StatuteSeo\Settings;
+use WP_Error;
+
+/**
+ * Handles CRUD, matching, hit-logging, and bulk operations for redirects.
+ *
+ * Reads/writes the {prefix}statute_seo_redirections and
+ * {prefix}statute_seo_redirect_hits tables. The class is stateless; every
+ * method works directly via the global $wpdb.
+ *
+ * @since 1.0.0
+ */
+class RedirectionService {
+
+    /**
+     * Transient key for the cached active-redirect list.
+     *
+     * @since 1.0.0
+     */
+    const CACHE_KEY = 'statute_seo_redirections_cache';
+
+    /**
+     * Cache TTL in seconds (1 hour).
+     *
+     * @since 1.0.0
+     */
+    const CACHE_TTL = HOUR_IN_SECONDS;
+
+    /**
+     * Valid HTTP redirect and gone codes.
+     *
+     * @since 1.0.0
+     */
+    const VALID_CODES = array( 301, 302, 307, 410, 451 );
+
+    /**
+     * Codes that send the visitor to a target URL.
+     *
+     * @since 1.0.0
+     */
+    const REDIRECT_CODES = array( 301, 302, 307 );
+
+    /**
+     * Wire request and post lifecycle hooks.
+     *
+     * The post_updated and before_delete_post hooks are registered by Wave 3A.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function register_hooks(): void {
+        add_action( 'template_redirect', array( $this, 'process_redirect' ), 1 );
+    }
+
+    /**
+     * Evaluate the current request URI against stored redirect rules.
+     *
+     * Runs on every frontend request. Guards against admin context.
+     * For 301/302/307 performs wp_safe_redirect() (or wp_redirect() when the
+     * target host differs from the site host). For 410/451 sends the status
+     * header with no-cache headers.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function process_redirect(): void {
+        if ( is_admin() ) {
+            return;
+        }
+
+        if ( ! (bool) Settings::get( 'redirections', 'enabled', true ) ) {
+            return;
+        }
+
+        $raw_uri = isset( $_SERVER['REQUEST_URI'] ) ? wp_unslash( $_SERVER['REQUEST_URI'] ) : '';
+        $uri     = esc_url_raw( (string) $raw_uri );
+
+        $path = (string) wp_parse_url( $uri, PHP_URL_PATH );
+        if ( '' === $path ) {
+            return;
+        }
+
+        $match = $this->find_match( $path );
+        if ( null === $match ) {
+            return;
+        }
+
+        $code = (int) $match['header_code'];
+
+        $this->increment_hits( (int) $match['id'] );
+
+        if ( (bool) Settings::get( 'redirections', 'log_hits', true ) ) {
+            $ip      = isset( $_SERVER['REMOTE_ADDR'] ) ? (string) $_SERVER['REMOTE_ADDR'] : '';
+            $ua      = isset( $_SERVER['HTTP_USER_AGENT'] ) ? (string) $_SERVER['HTTP_USER_AGENT'] : '';
+            $referer = isset( $_SERVER['HTTP_REFERER'] ) ? (string) $_SERVER['HTTP_REFERER'] : '';
+            $this->log_hit( (int) $match['id'], $ip, $ua, $referer );
+        }
+
+        if ( in_array( $code, self::REDIRECT_CODES, true ) ) {
+            $target      = (string) $match['target_url'];
+            $target_host = (string) wp_parse_url( $target, PHP_URL_HOST );
+            $site_host   = (string) wp_parse_url( home_url(), PHP_URL_HOST );
+
+            if ( '' !== $target_host && $target_host !== $site_host ) {
+                // phpcs:ignore WordPress.Security.SafeRedirect.wp_redirect_wp_redirect -- External target; wp_safe_redirect blocks external hosts.
+                wp_redirect( $target, $code );
+            } else {
+                wp_safe_redirect( $target, $code );
+            }
+            exit;
+        }
+
+        status_header( $code );
+        nocache_headers();
+        exit;
+    }
+
+    /**
+     * Find the first active redirect matching a given URI path.
+     *
+     * Comparison is case-insensitive on the path portion. Both the stored
+     * source_url and the request URI are normalised by stripping and then
+     * re-adding a trailing slash so that /foo and /foo/ resolve to the same
+     * rule.
+     *
+     * @since 1.0.0
+     *
+     * @param string $uri Request URI path.
+     *
+     * @return array|null Redirect row as an associative array, or null when no rule matches.
+     */
+    public function find_match( string $uri ): ?array {
+        $redirects = $this->get_cached_redirects();
+        if ( empty( $redirects ) ) {
+            return null;
+        }
+
+        $without_slash = strtolower( rtrim( $uri, '/' ) );
+        $with_slash    = $without_slash . '/';
+
+        foreach ( $redirects as $row ) {
+            $stored = strtolower( rtrim( (string) $row['source_url'], '/' ) );
+            if ( $without_slash === $stored || rtrim( $with_slash, '/' ) === $stored ) {
+                return $row;
+            }
+        }
+
+        return null;
+    }
+
+    /**
+     * Return the active redirect list, reading from a transient when caching is on.
+     *
+     * @since 1.0.0
+     *
+     * @return array List of active redirect rows as associative arrays.
+     */
+    public function get_cached_redirects(): array {
+        $table = Database::get_redirections_table();
+        if ( ! Database::table_exists( $table ) ) {
+            return array();
+        }
+
+        $use_cache = (bool) Settings::get( 'redirections', 'cache_redirects', true );
+
+        if ( $use_cache ) {
+            $cached = get_transient( self::CACHE_KEY );
+            if ( is_array( $cached ) ) {
+                return $cached;
+            }
+        }
+
+        global $wpdb;
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table from internal helper.
+        $rows = (array) $wpdb->get_results( $wpdb->prepare( "SELECT id, source_url, target_url, header_code, status, position FROM {$table} WHERE status = %s ORDER BY position ASC, id ASC", 'active' ), ARRAY_A );
+
+        if ( $use_cache ) {
+            set_transient( self::CACHE_KEY, $rows, self::CACHE_TTL );
+        }
+
+        return $rows;
+    }
+
+    /**
+     * Delete the active-redirect transient cache.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public static function clear_cache(): void {
+        delete_transient( self::CACHE_KEY );
+    }
+
+    /**
+     * Create a new redirect rule.
+     *
+     * Required fields: source_url, header_code. target_url is required unless
+     * header_code is 410 or 451. source_url must start with '/'. source_hash
+     * is computed from source_url and must be unique.
+     *
+     * @since 1.0.0
+     *
+     * @param array $data Redirect data (source_url, target_url, header_code, status, position).
+     *
+     * @return int|WP_Error Inserted row ID on success, WP_Error on failure.
+     */
+    public function create( array $data ): int|WP_Error {
+        $validation = $this->validate_data( $data, false );
+        if ( is_wp_error( $validation ) ) {
+            return $validation;
+        }
+
+        $source_url  = (string) $data['source_url'];
+        $source_hash = sha1( $source_url );
+        $target_url  = isset( $data['target_url'] ) ? esc_url_raw( (string) $data['target_url'] ) : '';
+        $header_code = (int) $data['header_code'];
+        $status      = isset( $data['status'] ) ? sanitize_text_field( (string) $data['status'] ) : 'active';
+        $position    = isset( $data['position'] ) ? (int) $data['position'] : 0;
+
+        global $wpdb;
+
+        $table = Database::get_redirections_table();
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- $wpdb->insert is the higher-level safe wrapper.
+        $inserted = $wpdb->insert(
+            $table,
+            array(
+                'source_url'  => $source_url,
+                'source_hash' => $source_hash,
+                'target_url'  => $target_url,
+                'header_code' => $header_code,
+                'status'      => $status,
+                'position'    => $position,
+            ),
+            array( '%s', '%s', '%s', '%d', '%s', '%d' )
+        );
+
+        if ( false === $inserted ) {
+            if ( $wpdb->last_error && false !== strpos( $wpdb->last_error, 'Duplicate' ) ) {
+                return new WP_Error( 'duplicate_source', __( 'A redirect with this source URL already exists.', 'statute-seo' ) );
+            }
+            return new WP_Error( 'db_error', __( 'Could not insert redirect.', 'statute-seo' ) );
+        }
+
+        self::clear_cache();
+
+        return (int) $wpdb->insert_id;
+    }
+
+    /**
+     * Update an existing redirect rule.
+     *
+     * Only validates fields actually present in $data. If source_url changes,
+     * source_hash is recomputed. updated_at is set to current MySQL time.
+     *
+     * @since 1.0.0
+     *
+     * @param int   $id   Row ID.
+     * @param array $data Fields to update.
+     *
+     * @return bool|WP_Error True on success, WP_Error on validation or DB failure.
+     */
+    public function update( int $id, array $data ): bool|WP_Error {
+        if ( $id <= 0 ) {
+            return new WP_Error( 'invalid_id', __( 'Invalid redirect ID.', 'statute-seo' ) );
+        }
+
+        $validation = $this->validate_data( $data, true );
+        if ( is_wp_error( $validation ) ) {
+            return $validation;
+        }
+
+        $update = array();
+        $format = array();
+
+        if ( isset( $data['source_url'] ) ) {
+            $update['source_url']  = (string) $data['source_url'];
+            $update['source_hash'] = sha1( $update['source_url'] );
+            $format[]              = '%s';
+            $format[]              = '%s';
+        }
+
+        if ( isset( $data['target_url'] ) ) {
+            $update['target_url'] = esc_url_raw( (string) $data['target_url'] );
+            $format[]             = '%s';
+        }
+
+        if ( isset( $data['header_code'] ) ) {
+            $update['header_code'] = (int) $data['header_code'];
+            $format[]              = '%d';
+        }
+
+        if ( isset( $data['status'] ) ) {
+            $update['status'] = sanitize_text_field( (string) $data['status'] );
+            $format[]         = '%s';
+        }
+
+        if ( isset( $data['position'] ) ) {
+            $update['position'] = (int) $data['position'];
+            $format[]           = '%d';
+        }
+
+        if ( empty( $update ) ) {
+            return true;
+        }
+
+        $update['updated_at'] = current_time( 'mysql' );
+        $format[]             = '%s';
+
+        global $wpdb;
+
+        $table = Database::get_redirections_table();
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- $wpdb->update is the higher-level safe wrapper.
+        $result = $wpdb->update( $table, $update, array( 'id' => $id ), $format, array( '%d' ) );
+
+        if ( false === $result ) {
+            return new WP_Error( 'db_error', __( 'Could not update redirect.', 'statute-seo' ) );
+        }
+
+        self::clear_cache();
+
+        return true;
+    }
+
+    /**
+     * Hard-delete a redirect rule and its hit log entries.
+     *
+     * @since 1.0.0
+     *
+     * @param int $id Row ID to delete.
+     *
+     * @return bool True on success, false on failure.
+     */
+    public function delete( int $id ): bool {
+        if ( $id <= 0 ) {
+            return false;
+        }
+
+        global $wpdb;
+
+        $hits_table = Database::get_redirect_hits_table();
+        if ( Database::table_exists( $hits_table ) ) {
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- $wpdb->delete is the higher-level safe wrapper.
+            $wpdb->delete( $hits_table, array( 'redirect_id' => $id ), array( '%d' ) );
+        }
+
+        $table = Database::get_redirections_table();
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- $wpdb->delete is the higher-level safe wrapper.
+        $result = (bool) $wpdb->delete( $table, array( 'id' => $id ), array( '%d' ) );
+
+        if ( $result ) {
+            self::clear_cache();
+        }
+
+        return $result;
+    }
+
+    /**
+     * Retrieve a single redirect row by ID.
+     *
+     * @since 1.0.0
+     *
+     * @param int $id Row ID.
+     *
+     * @return array|null Row as an associative array, or null when not found.
+     */
+    public function get( int $id ): ?array {
+        if ( $id <= 0 ) {
+            return null;
+        }
+
+        global $wpdb;
+
+        $table = Database::get_redirections_table();
+        if ( ! Database::table_exists( $table ) ) {
+            return null;
+        }
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table from internal helper.
+        $row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d", $id ), ARRAY_A );
+
+        return is_array( $row ) ? $row : null;
+    }
+
+    /**
+     * List redirect rules with optional filtering and pagination.
+     *
+     * Filters: 'status' (string), 'header_code' (int), 'search' (string LIKE
+     * against source_url and target_url).
+     *
+     * @since 1.0.0
+     *
+     * @param array $filters  Optional filters (status, header_code, search).
+     * @param int   $page     1-based page number.
+     * @param int   $per_page Rows per page.
+     *
+     * @return array{rows: array, total: int, page: int, per_page: int}
+     */
+    public function list( array $filters = array(), int $page = 1, int $per_page = 20 ): array {
+        global $wpdb;
+
+        $table = Database::get_redirections_table();
+        if ( ! Database::table_exists( $table ) ) {
+            return array(
+                'rows'     => array(),
+                'total'    => 0,
+                'page'     => $page,
+                'per_page' => $per_page,
+            );
+        }
+
+        $where = array();
+        $args  = array();
+
+        if ( ! empty( $filters['status'] ) ) {
+            $where[] = 'status = %s';
+            $args[]  = sanitize_text_field( (string) $filters['status'] );
+        }
+
+        if ( ! empty( $filters['header_code'] ) ) {
+            $where[] = 'header_code = %d';
+            $args[]  = (int) $filters['header_code'];
+        }
+
+        if ( ! empty( $filters['search'] ) ) {
+            $like    = '%' . $wpdb->esc_like( sanitize_text_field( (string) $filters['search'] ) ) . '%';
+            $where[] = '(source_url LIKE %s OR target_url LIKE %s)';
+            $args[]  = $like;
+            $args[]  = $like;
+        }
+
+        $where_sql = empty( $where ) ? '' : 'WHERE ' . implode( ' AND ', $where );
+
+        $page     = max( 1, $page );
+        $per_page = max( 1, $per_page );
+        $offset   = ( $page - 1 ) * $per_page;
+
+        $count_args = $args;
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Table from internal helper; WHERE clause and arg count are built dynamically from safe inputs.
+        $total = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} {$where_sql}", $count_args ) );
+
+        $row_args = array_merge( $args, array( $per_page, $offset ) );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Table from internal helper; WHERE clause and arg count are built dynamically from safe inputs.
+        $rows = (array) $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} {$where_sql} ORDER BY position ASC, id DESC LIMIT %d OFFSET %d", $row_args ), ARRAY_A );
+
+        return array(
+            'rows'     => $rows,
+            'total'    => $total,
+            'page'     => $page,
+            'per_page' => $per_page,
+        );
+    }
+
+    /**
+     * Check whether a redirect with the given source URL already exists.
+     *
+     * @since 1.0.0
+     *
+     * @param string $source_url Source URL to check.
+     *
+     * @return bool True when a matching row exists.
+     */
+    public function exists( string $source_url ): bool {
+        global $wpdb;
+
+        $table = Database::get_redirections_table();
+        if ( ! Database::table_exists( $table ) ) {
+            return false;
+        }
+
+        $hash = sha1( $source_url );
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table from internal helper.
+        $count = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE source_hash = %s", $hash ) );
+
+        return $count > 0;
+    }
+
+    /**
+     * Perform a bulk action on multiple redirect rows.
+     *
+     * Valid actions: activate (set status=active), deactivate (set
+     * status=inactive), delete (hard delete + drop hits).
+     *
+     * @since 1.0.0
+     *
+     * @param string $action One of activate|deactivate|delete.
+     * @param int[]  $ids    Row IDs to act on.
+     *
+     * @return int Number of rows affected.
+     */
+    public function bulk_action( string $action, array $ids ): int {
+        if ( ! in_array( $action, array( 'activate', 'deactivate', 'delete' ), true ) ) {
+            return 0;
+        }
+
+        $ids = array_values( array_unique( array_filter( array_map( 'intval', $ids ) ) ) );
+        if ( empty( $ids ) ) {
+            return 0;
+        }
+
+        global $wpdb;
+
+        $table        = Database::get_redirections_table();
+        $placeholders = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
+
+        if ( 'delete' === $action ) {
+            $hits_table = Database::get_redirect_hits_table();
+            if ( Database::table_exists( $hits_table ) ) {
+                // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Table from internal helper; IN placeholders are generated dynamically from integer-cast IDs.
+                $wpdb->query( $wpdb->prepare( "DELETE FROM {$hits_table} WHERE redirect_id IN ({$placeholders})", $ids ) );
+            }
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Table from internal helper; IN placeholders are generated dynamically from integer-cast IDs.
+            $affected = (int) $wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE id IN ({$placeholders})", $ids ) );
+        } else {
+            $new_status = 'activate' === $action ? 'active' : 'inactive';
+            $args       = array_merge( array( $new_status ), $ids );
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table from internal helper; placeholders generated from integer-cast IDs.
+            $affected = (int) $wpdb->query( $wpdb->prepare( "UPDATE {$table} SET status = %s WHERE id IN ({$placeholders})", $args ) );
+        }
+
+        self::clear_cache();
+
+        return $affected;
+    }
+
+    /**
+     * Increment the hit counter and update last_accessed for a redirect.
+     *
+     * Does not clear the cache because the cached row does not carry hit counts.
+     *
+     * @since 1.0.0
+     *
+     * @param int $id Redirect row ID.
+     *
+     * @return void
+     */
+    public function increment_hits( int $id ): void {
+        if ( $id <= 0 ) {
+            return;
+        }
+
+        global $wpdb;
+
+        $table = Database::get_redirections_table();
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table from internal helper.
+        $wpdb->query( $wpdb->prepare( "UPDATE {$table} SET hits = hits + 1, last_accessed = NOW() WHERE id = %d", $id ) );
+    }
+
+    /**
+     * Record a single redirect access in the hits table.
+     *
+     * Gated by the log_hits setting. IP is stored as a wp_hash() digest.
+     * user_agent is truncated to 500 chars; referer to 2048 chars.
+     *
+     * @since 1.0.0
+     *
+     * @param int    $id      Redirect row ID.
+     * @param string $ip      Visitor IP address (stored hashed).
+     * @param string $ua      User agent string.
+     * @param string $referer HTTP referer header value.
+     *
+     * @return void
+     */
+    public function log_hit( int $id, string $ip, string $ua, string $referer ): void {
+        if ( ! (bool) Settings::get( 'redirections', 'log_hits', true ) ) {
+            return;
+        }
+
+        if ( $id <= 0 ) {
+            return;
+        }
+
+        $hits_table = Database::get_redirect_hits_table();
+        if ( ! Database::table_exists( $hits_table ) ) {
+            return;
+        }
+
+        $ip_hash    = wp_hash( $ip );
+        $user_agent = substr( sanitize_text_field( $ua ), 0, 500 );
+        $referer    = substr( esc_url_raw( $referer ), 0, 2048 );
+
+        global $wpdb;
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- $wpdb->insert is the higher-level safe wrapper.
+        $wpdb->insert(
+            $hits_table,
+            array(
+                'redirect_id' => $id,
+                'ip_hash'     => $ip_hash,
+                'user_agent'  => $user_agent,
+                'referer'     => $referer,
+            ),
+            array( '%d', '%s', '%s', '%s' )
+        );
+    }
+
+    /**
+     * Retrieve paginated hit-log entries for a redirect.
+     *
+     * @since 1.0.0
+     *
+     * @param int $redirect_id Redirect row ID.
+     * @param int $page        1-based page number.
+     * @param int $per_page    Rows per page.
+     *
+     * @return array{rows: array, total: int, page: int, per_page: int}
+     */
+    public function get_hits( int $redirect_id, int $page = 1, int $per_page = 20 ): array {
+        global $wpdb;
+
+        $hits_table = Database::get_redirect_hits_table();
+        $empty      = array(
+            'rows'     => array(),
+            'total'    => 0,
+            'page'     => $page,
+            'per_page' => $per_page,
+        );
+
+        if ( ! Database::table_exists( $hits_table ) ) {
+            return $empty;
+        }
+
+        $page     = max( 1, $page );
+        $per_page = max( 1, $per_page );
+        $offset   = ( $page - 1 ) * $per_page;
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table from internal helper.
+        $total = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$hits_table} WHERE redirect_id = %d", $redirect_id ) );
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table from internal helper.
+        $rows = (array) $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$hits_table} WHERE redirect_id = %d ORDER BY created_at DESC LIMIT %d OFFSET %d", $redirect_id, $per_page, $offset ), ARRAY_A );
+
+        return array(
+            'rows'     => $rows,
+            'total'    => $total,
+            'page'     => $page,
+            'per_page' => $per_page,
+        );
+    }
+
+    /**
+     * Delete hit-log entries older than the given number of days.
+     *
+     * @since 1.0.0
+     *
+     * @param int $days Entries older than this many days are removed. No-op when <= 0.
+     *
+     * @return int Number of rows deleted.
+     */
+    public function prune_hits( int $days ): int {
+        if ( $days <= 0 ) {
+            return 0;
+        }
+
+        global $wpdb;
+
+        $hits_table = Database::get_redirect_hits_table();
+        if ( ! Database::table_exists( $hits_table ) ) {
+            return 0;
+        }
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table from internal helper.
+        return (int) $wpdb->query( $wpdb->prepare( "DELETE FROM {$hits_table} WHERE created_at < NOW() - INTERVAL %d DAY", $days ) );
+    }
+
+    /**
+     * Create a 301 redirect when a published post's slug changes.
+     *
+     * Fires on the post_updated hook. Skips when auto_redirect_slug_changes is
+     * off, when the post is not published, or when the slug did not change.
+     *
+     * @since 1.0.0
+     *
+     * @param int      $post_id     Post ID.
+     * @param \WP_Post $post_after  Post object after the update.
+     * @param \WP_Post $post_before Post object before the update.
+     *
+     * @return void
+     */
+    public function on_post_updated( int $post_id, $post_after, $post_before ): void {
+        if ( ! (bool) Settings::get( 'redirections', 'auto_redirect_slug_changes', true ) ) {
+            return;
+        }
+
+        if ( 'publish' !== $post_after->post_status ) {
+            return;
+        }
+
+        if ( $post_before->post_name === $post_after->post_name ) {
+            return;
+        }
+
+        $old_url = get_permalink( $post_before );
+        $new_url = get_permalink( $post_after );
+
+        if ( empty( $old_url ) || empty( $new_url ) || $old_url === $new_url ) {
+            return;
+        }
+
+        $old_path = (string) wp_parse_url( $old_url, PHP_URL_PATH );
+        if ( '' === $old_path || $this->exists( $old_path ) ) {
+            return;
+        }
+
+        $this->create(
+            array(
+                'source_url'  => $old_path,
+                'target_url'  => $new_url,
+                'header_code' => 301,
+                'status'      => 'active',
+            )
+        );
+    }
+
+    /**
+     * Create a 301 redirect to the homepage when a post is permanently deleted.
+     *
+     * Fires on the before_delete_post hook. Skipped when auto_redirect_deleted
+     * is off, when the post is a revision, or when the post is an auto-draft.
+     *
+     * @since 1.0.0
+     *
+     * @param int $post_id Post ID about to be deleted.
+     *
+     * @return void
+     */
+    public function on_before_delete_post( int $post_id ): void {
+        if ( ! (bool) Settings::get( 'redirections', 'auto_redirect_deleted', false ) ) {
+            return;
+        }
+
+        if ( wp_is_post_revision( $post_id ) ) {
+            return;
+        }
+
+        $post = get_post( $post_id );
+        if ( ! $post || 'auto-draft' === $post->post_status ) {
+            return;
+        }
+
+        $url  = get_permalink( $post_id );
+        $path = '' !== (string) $url ? (string) wp_parse_url( $url, PHP_URL_PATH ) : '';
+
+        if ( '' === $path || $this->exists( $path ) ) {
+            return;
+        }
+
+        $this->create(
+            array(
+                'source_url'  => $path,
+                'target_url'  => '/',
+                'header_code' => 301,
+                'status'      => 'active',
+            )
+        );
+    }
+
+    /**
+     * Bulk-import redirect rows from an array.
+     *
+     * Each row must have at minimum source_url and header_code (plus
+     * target_url unless header_code is 410 or 451). Duplicates are silently
+     * skipped and counted.
+     *
+     * @since 1.0.0
+     *
+     * @param array $rows List of redirect data arrays to import.
+     *
+     * @return array{created: int, skipped: int, errors: array}
+     */
+    public function import( array $rows ): array {
+        $result = array(
+            'created' => 0,
+            'skipped' => 0,
+            'errors'  => array(),
+        );
+
+        foreach ( $rows as $index => $row ) {
+            $created = $this->create( (array) $row );
+
+            if ( is_wp_error( $created ) ) {
+                if ( 'duplicate_source' === $created->get_error_code() ) {
+                    ++$result['skipped'];
+                } else {
+                    $result['errors'][] = array(
+                        'row_index' => $index,
+                        'message'   => $created->get_error_message(),
+                    );
+                }
+                continue;
+            }
+
+            ++$result['created'];
+        }
+
+        return $result;
+    }
+
+    /**
+     * Export all redirect rows as plain arrays suitable for JSON encoding.
+     *
+     * Includes: source_url, target_url, header_code, status, position.
+     * Excludes: id, hits, timestamps.
+     *
+     * @since 1.0.0
+     *
+     * @return array List of redirect data arrays.
+     */
+    public function export(): array {
+        global $wpdb;
+
+        $table = Database::get_redirections_table();
+        if ( ! Database::table_exists( $table ) ) {
+            return array();
+        }
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table from internal helper.
+        $rows = (array) $wpdb->get_results( "SELECT source_url, target_url, header_code, status, position FROM {$table} ORDER BY position ASC, id ASC", ARRAY_A );
+
+        return array_map(
+            static function ( $row ) {
+                return array(
+                    'source_url'  => (string) $row['source_url'],
+                    'target_url'  => null === $row['target_url'] ? '' : (string) $row['target_url'],
+                    'header_code' => (int) $row['header_code'],
+                    'status'      => (string) $row['status'],
+                    'position'    => (int) $row['position'],
+                );
+            },
+            $rows
+        );
+    }
+
+    /**
+     * Validate redirect data for create or update operations.
+     *
+     * @since 1.0.0
+     *
+     * @param array $data      Data to validate.
+     * @param bool  $is_update When true, only validates fields present in $data.
+     *
+     * @return true|WP_Error True when valid, WP_Error otherwise.
+     */
+    private function validate_data( array $data, bool $is_update ): bool|WP_Error {
+        if ( ! $is_update || isset( $data['source_url'] ) ) {
+            if ( empty( $data['source_url'] ) ) {
+                return new WP_Error( 'invalid_source', __( 'source_url is required.', 'statute-seo' ) );
+            }
+            if ( '/' !== substr( (string) $data['source_url'], 0, 1 ) ) {
+                return new WP_Error( 'invalid_source', __( 'source_url must start with /.', 'statute-seo' ) );
+            }
+        }
+
+        if ( ! $is_update || isset( $data['header_code'] ) ) {
+            if ( empty( $data['header_code'] ) ) {
+                return new WP_Error( 'invalid_code', __( 'header_code is required.', 'statute-seo' ) );
+            }
+            if ( ! in_array( (int) $data['header_code'], self::VALID_CODES, true ) ) {
+                return new WP_Error( 'invalid_code', __( 'header_code must be one of 301, 302, 307, 410, 451.', 'statute-seo' ) );
+            }
+        }
+
+        $code            = isset( $data['header_code'] ) ? (int) $data['header_code'] : 0;
+        $requires_target = ! in_array( $code, array( 410, 451 ), true );
+
+        if ( $requires_target && ( ! $is_update || isset( $data['target_url'] ) ) ) {
+            if ( ! $is_update && empty( $data['target_url'] ) ) {
+                return new WP_Error( 'invalid_target', __( 'target_url is required for this header code.', 'statute-seo' ) );
+            }
+        }
+
+        return true;
+    }
+}

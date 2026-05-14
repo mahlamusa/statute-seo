@@ -33,7 +33,7 @@ const NAV_GROUPS = [
   {
     key: 'tools',
     label: 'Tools',
-    sections: ['404_monitor', 'broken_links', 'search_console', 'instant_indexing', 'crawl_optimization', 'email_reports'],
+    sections: ['404_monitor', 'broken_links', 'search_console', 'instant_indexing', 'crawl_optimization', 'email_reports', 'redirections'],
   },
   {
     key: 'integrations',
@@ -58,11 +58,12 @@ const SYNTHETIC_SECTIONS = {
 // schema returns them — users can disable those modules but the settings
 // section stays reachable.
 const MODULE_GATED_SECTIONS = {
-  woocommerce: 'woocommerce',
-  acf:         'acf',
-  bbpress:     'bbpress',
-  buddypress:  'buddypress',
-  web_stories: 'web-stories',
+  woocommerce:  'woocommerce',
+  acf:          'acf',
+  bbpress:      'bbpress',
+  buddypress:   'buddypress',
+  web_stories:  'web-stories',
+  redirections: 'redirections',
 }
 
 // Section id → Icon name (from the project icon set).

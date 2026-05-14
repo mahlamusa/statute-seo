@@ -153,6 +153,14 @@
                     <span class="dim" style="font-size: 12.5px;">{{ formatDate(log.created_at) }}</span>
                   </td>
                   <td style="text-align: right;">
+                    <button
+                      v-if="redirectionsEnabled"
+                      class="btn btn--ghost btn--sm"
+                      :title="__( 'Promote to Redirect', 'statute-seo' )"
+                      @click="openPromoteModal(log)"
+                    >
+                      <Icon name="bolt" :size="12" />
+                    </button>
                     <button class="btn btn--ghost btn--sm" :title="__( 'Set redirect', 'statute-seo' )" @click="openRedirectModal(log)">
                       <Icon name="link" :size="12" />
                     </button>
@@ -303,6 +311,30 @@
       </Field>
     </a-modal>
 
+    <!-- Promote to Redirect Modal (redirections module) -->
+    <a-modal
+      v-model:open="promoteModalVisible"
+      :title="__( 'Promote to Redirect', 'statute-seo' )"
+      :confirm-loading="promoteSaving"
+      @ok="executePromote"
+    >
+      <Field :label="__( 'From URI', 'statute-seo' )" style="margin-bottom: 16px;">
+        <input :value="promoteTarget?.uri" class="input" disabled />
+      </Field>
+      <Field :label="__( 'Target URL', 'statute-seo' )" :hint="__( 'Absolute or root-relative URL.', 'statute-seo' )" style="margin-bottom: 16px;">
+        <input v-model="promoteTargetUrl" class="input" placeholder="https://example.com/target-page" />
+      </Field>
+      <Field :label="__( 'HTTP Code', 'statute-seo' )">
+        <select v-model.number="promoteCode" class="select">
+          <option :value="301">{{ __( '301 — Permanent', 'statute-seo' ) }}</option>
+          <option :value="302">{{ __( '302 — Temporary', 'statute-seo' ) }}</option>
+          <option :value="307">{{ __( '307 — Temporary (preserve method)', 'statute-seo' ) }}</option>
+          <option :value="410">{{ __( '410 — Gone', 'statute-seo' ) }}</option>
+          <option :value="451">{{ __( '451 — Unavailable for legal reasons', 'statute-seo' ) }}</option>
+        </select>
+      </Field>
+    </a-modal>
+
   </div>
 </template>
 
@@ -316,6 +348,8 @@ import Icon from '@/js/components/ui/Icon.vue'
 import Field from '@/js/components/ui/Field.vue'
 
 const config = window.statuteSeoConfig || {}
+
+const redirectionsEnabled = Boolean(config.modules?.redirections)
 
 const activeTab = ref('logs')
 
@@ -541,6 +575,42 @@ async function clearAll() {
     fetchStats()
   } catch (e) {
     message.error( __( 'Failed to clear logs.', 'statute-seo' ) )
+  }
+}
+
+// Promote to redirect (redirections module)
+const promoteModalVisible = ref(false)
+const promoteTarget = ref(null)
+const promoteTargetUrl = ref('')
+const promoteCode = ref(301)
+const promoteSaving = ref(false)
+
+function openPromoteModal(record) {
+  promoteTarget.value = record
+  promoteTargetUrl.value = ''
+  promoteCode.value = 301
+  promoteModalVisible.value = true
+}
+
+async function executePromote() {
+  if (!promoteTargetUrl.value && ![410, 451].includes(promoteCode.value)) {
+    message.warning( __( 'Please enter a target URL.', 'statute-seo' ) )
+    return
+  }
+  promoteSaving.value = true
+  try {
+    await api.post(`404-monitor/${promoteTarget.value.id}/promote-to-redirect`, {
+      target_url: promoteTargetUrl.value,
+      header_code: promoteCode.value,
+    })
+    message.success( __( 'Promoted to redirect.', 'statute-seo' ) )
+    promoteModalVisible.value = false
+    fetchLogs()
+    fetchStats()
+  } catch (e) {
+    message.error( e.response?.data?.message || __( 'Failed to promote.', 'statute-seo' ) )
+  } finally {
+    promoteSaving.value = false
   }
 }
 
