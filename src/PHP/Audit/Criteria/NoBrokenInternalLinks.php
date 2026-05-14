@@ -1,17 +1,32 @@
 <?php
+/**
+ * NoBrokenInternalLinks — audit criterion backed by the broken-link table.
+ *
+ * @package StatuteSeo\Audit\Criteria
+ * @since   1.0.0
+ */
+
 namespace StatuteSeo\Audit\Criteria;
 
-use WP_Post;
 use StatuteSeo\Audit\AuditContext;
 use StatuteSeo\Audit\CriterionResult;
+use StatuteSeo\Services\BrokenLinkService;
+use StatuteSeo\Settings;
+use WP_Post;
 
 /**
- * Checks that all internal links in the post return 2xx or 3xx responses.
+ * Checks that the post has no recorded broken links.
  *
- * Uses HEAD requests with 24h transient caching per URL. On timeout, returns
- * info (excluded from score).
+ * Reads from the {prefix}statute_seo_broken_links table populated by the
+ * broken-link detection service rather than performing live HEAD requests
+ * during the audit run — that keeps the audit pipeline fast and gives the
+ * editor a single source of truth.
  *
- * @since 1.0.0 Added as part of audit engine redesign.
+ * The class name and criterion id (`no_broken_internal_links`) are kept for
+ * audit-history continuity; under the hood it now reports on both internal
+ * and external links when `broken_links.check_external` is enabled.
+ *
+ * @since 1.0.0
  */
 final class NoBrokenInternalLinks extends AbstractCriterion {
 
@@ -49,62 +64,34 @@ final class NoBrokenInternalLinks extends AbstractCriterion {
     }
 
     /**
-     * Evaluate whether all internal links are functional.
+     * Report based on persisted broken-link rows for the post.
      *
      * @since 1.0.0
      *
      * @param WP_Post      $post Post to evaluate.
-     * @param AuditContext $ctx  Audit context.
+     * @param AuditContext $ctx  Audit context (unused; kept for signature compatibility).
      *
      * @return CriterionResult
      */
     public function evaluate( WP_Post $post, AuditContext $ctx ): CriterionResult {
-        if ( ! preg_match_all( '/<a[^>]+href=["\']([^"\'#][^"\']*)["\'][^>]*>/i', $ctx->content_html, $matches ) ) {
-            return $this->pass( __( 'No internal links found to check.', 'statute-seo' ) );
+        unset( $ctx );
+
+        if ( ! (bool) Settings::get( 'broken_links', 'enabled', true ) ) {
+            return $this->info( __( 'Broken link detection is disabled in Settings.', 'statute-seo' ) );
         }
 
-        $home      = rtrim( home_url(), '/' );
-        $urls      = array_unique( $matches[1] );
-        $broken    = array();
-        $timed_out = false;
+        $count = ( new BrokenLinkService() )->get_broken_count( (int) $post->ID );
 
-        foreach ( $urls as $url ) {
-            // Resolve relative URLs.
-            if ( str_starts_with( $url, '/' ) ) {
-                $url = $home . $url;
-            }
-
-            // Only check internal links.
-            if ( ! str_starts_with( $url, $home ) ) {
-                continue;
-            }
-
-            $head = $ctx->head( $url );
-
-            if ( -1 === $head['code'] ) {
-                $timed_out = true;
-                continue;
-            }
-
-            if ( $head['code'] >= 400 ) {
-                $broken[] = $url;
-            }
-        }
-
-        if ( ! empty( $broken ) ) {
+        if ( $count > 0 ) {
             return $this->fail(
                 sprintf(
                     /* translators: %d is the number of broken links */
-                    __( '%d internal link(s) return a 4xx/5xx error.', 'statute-seo' ),
-                    count( $broken )
+                    _n( '%d link returns a 4xx/5xx error.', '%d links return a 4xx/5xx error.', $count, 'statute-seo' ),
+                    $count
                 )
             );
         }
 
-        if ( $timed_out ) {
-            return $this->info( __( 'Some internal links could not be reached within the timeout.', 'statute-seo' ) );
-        }
-
-        return $this->pass( __( 'All internal links are functional.', 'statute-seo' ) );
+        return $this->pass( __( 'All links are functional.', 'statute-seo' ) );
     }
 }

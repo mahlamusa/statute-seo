@@ -3,24 +3,38 @@ namespace StatuteSeo;
 
 /**
  * Handles custom database table creation and management.
+ *
+ * @since 1.0.0
  */
 class Database {
 
     /**
      * Current database schema version.
+     *
+     * Kept at 1.0 during plugin development — dev data is disposable and
+     * dbDelta() runs idempotently on every activation, so no upgrade gating
+     * is needed yet.
+     *
+     * @since 1.0.0
      */
     const SCHEMA_VERSION = '1.0';
 
     /**
-     * Create custom tables and run migrations.
+     * Create custom tables on activation.
+     *
+     * Runs every create_*_table() helper unconditionally on every activation
+     * during the v1.0.0 development phase. dbDelta() handles add-column /
+     * add-index changes idempotently, so this is safe to repeat. A
+     * version-gated upgrade path can be added here once the plugin ships a
+     * stable schema.
+     *
+     * @since 1.0.0
+     *
+     * @return void
      */
     public static function install(): void {
-        $current_version = get_option( 'statute_seo_db_version', '0' );
-
-        if ( version_compare( $current_version, self::SCHEMA_VERSION, '<' ) ) {
-            self::create_404_logs_table();
-            update_option( 'statute_seo_db_version', self::SCHEMA_VERSION );
-        }
+        self::create_404_logs_table();
+        self::create_broken_links_table();
     }
 
     /**
@@ -71,6 +85,116 @@ class Database {
     public static function get_404_logs_table(): string {
         global $wpdb;
         return $wpdb->prefix . 'statute_seo_404_logs';
+    }
+
+    /**
+     * Create or upgrade the broken links table.
+     *
+     * Stores one row per (post_id, url) pair flagged as broken by the broken
+     * link detection service. Uses dbDelta() so additive schema tweaks stay
+     * idempotent on activation. The url_hash column carries a sha1 of the
+     * URL so the (post_id, url_hash) composite stays indexable even when
+     * url itself exceeds index length limits on utf8mb4.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    private static function create_broken_links_table(): void {
+        global $wpdb;
+
+        $table_name      = $wpdb->prefix . 'statute_seo_broken_links';
+        $charset_collate = $wpdb->get_charset_collate();
+
+        $sql = "CREATE TABLE $table_name (
+            id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+            post_id bigint(20) unsigned NOT NULL,
+            url_hash char(40) NOT NULL,
+            url varchar(2048) NOT NULL,
+            status_code smallint(5) unsigned DEFAULT NULL,
+            error_message varchar(500) DEFAULT NULL,
+            first_detected datetime NOT NULL,
+            last_checked datetime NOT NULL,
+            is_resolved tinyint(1) NOT NULL DEFAULT 0,
+            PRIMARY KEY  (id),
+            UNIQUE KEY post_url (post_id, url_hash),
+            KEY is_resolved (is_resolved),
+            KEY last_checked (last_checked)
+        ) $charset_collate;";
+
+        require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+        dbDelta( $sql );
+    }
+
+    /**
+     * Get the broken links table name.
+     *
+     * @since 1.0.0
+     *
+     * @return string
+     */
+    public static function get_broken_links_table(): string {
+        global $wpdb;
+        return $wpdb->prefix . 'statute_seo_broken_links';
+    }
+
+    /**
+     * Get the most recent last_checked timestamp recorded for a post.
+     *
+     * Returns null when the post has never been scanned. Used by the broken
+     * link scan job to pick the least-recently-checked posts first and by
+     * the save_post drain to debounce rapid resaves.
+     *
+     * @since 1.0.0
+     *
+     * @param int $post_id Post ID to look up.
+     *
+     * @return string|null MySQL datetime string, or null when unknown.
+     */
+    public static function last_checked_for_post( int $post_id ): ?string {
+        $map = self::last_checked_for_posts( array( $post_id ) );
+        return $map[ $post_id ] ?? null;
+    }
+
+    /**
+     * Bulk-fetch the most recent last_checked timestamp for many posts.
+     *
+     * Single SQL round-trip indexed on the table's UNIQUE (post_id, url_hash)
+     * key. Returns a map of post_id => MySQL datetime string for posts that
+     * have at least one row. Posts with no rows are absent from the result.
+     *
+     * Avoids the N×SELECT MAX pattern that would otherwise hit on the
+     * shutdown drain when many posts are saved at once.
+     *
+     * @since 1.0.0
+     *
+     * @param int[] $post_ids Post IDs to look up.
+     *
+     * @return array<int, string> post_id => MySQL datetime string.
+     */
+    public static function last_checked_for_posts( array $post_ids ): array {
+        global $wpdb;
+
+        $ids = array_values( array_unique( array_filter( array_map( 'intval', $post_ids ) ) ) );
+        if ( empty( $ids ) ) {
+            return array();
+        }
+
+        $table = self::get_broken_links_table();
+        if ( ! self::table_exists( $table ) ) {
+            return array();
+        }
+
+        $placeholders = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table from internal helper; placeholders generated from integer-cast IDs.
+        $rows = (array) $wpdb->get_results( $wpdb->prepare( "SELECT post_id, MAX(last_checked) AS last_checked FROM {$table} WHERE post_id IN ({$placeholders}) GROUP BY post_id", $ids ), ARRAY_A );
+
+        $out = array();
+        foreach ( $rows as $row ) {
+            $out[ (int) $row['post_id'] ] = (string) $row['last_checked'];
+        }
+        return $out;
     }
 
     /**

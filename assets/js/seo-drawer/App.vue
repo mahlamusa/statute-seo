@@ -76,6 +76,7 @@
                     <SocialTab   v-if="activeTab === 'social'"   class="fade-in" />
                     <AdvancedTab v-if="activeTab === 'advanced'" class="fade-in" />
                     <SchemaTab   v-if="activeTab === 'schema'"   class="fade-in" />
+                    <LinksTab    v-if="activeTab === 'links'"    class="fade-in" />
                     <AiTab       v-if="activeTab === 'ai'"       class="fade-in" />
                 </template>
             </div>
@@ -126,6 +127,7 @@ import SocialTab   from './tabs/SocialTab.vue'
 import AdvancedTab from './tabs/AdvancedTab.vue'
 import SchemaTab   from './tabs/SchemaTab.vue'
 import AiTab       from './tabs/AiTab.vue'
+import LinksTab    from './tabs/LinksTab.vue'
 
 message.config({ top: '40px' })
 
@@ -137,6 +139,7 @@ const TABS = [
     { id: 'social',   label: __( 'Social',   'statute-seo' ), icon: 'image' },
     { id: 'advanced', label: __( 'Advanced', 'statute-seo' ), icon: 'code' },
     { id: 'schema',   label: __( 'Schema',   'statute-seo' ), icon: 'code',  postOnly: true },
+    { id: 'links',    label: __( 'Links',    'statute-seo' ), icon: 'arrow-right', postOnly: true },
     { id: 'ai',       label: __( 'AI',       'statute-seo' ), icon: 'wand',  postOnly: true, badge: __( 'Pro', 'statute-seo' ) },
 ]
 

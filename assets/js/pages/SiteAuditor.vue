@@ -388,6 +388,50 @@
 
       </template>
 
+      <!-- Pages with broken links — independent of audit findings. -->
+      <div class="card" style="margin-top: 24px;">
+        <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px;">
+          <div class="h3">{{ __( 'Pages with broken links', 'statute-seo' ) }}</div>
+          <button class="btn btn--ghost btn--sm" type="button" @click="loadBrokenLinkPages">
+            <Icon name="refresh" :size="13" />
+            {{ __( 'Refresh', 'statute-seo' ) }}
+          </button>
+        </div>
+
+        <div v-if="!brokenLinks.enabled" class="dim" style="padding: 12px 0;">
+          {{ __( 'Broken link detection is disabled. Enable it under Settings → Broken Link Detection to populate this list.', 'statute-seo' ) }}
+        </div>
+        <div v-else-if="brokenLinks.loading" class="dim" style="padding: 12px 0;">
+          <Icon name="refresh" :size="12" />
+          {{ __( 'Loading…', 'statute-seo' ) }}
+        </div>
+        <div v-else-if="brokenLinks.pages.length === 0" class="dim" style="padding: 12px 0;">
+          {{ __( 'No broken links recorded yet. Save a post or wait for the daily scan to populate this list.', 'statute-seo' ) }}
+        </div>
+        <table v-else class="audit-table">
+          <thead>
+            <tr>
+              <th>{{ __( 'Page', 'statute-seo' ) }}</th>
+              <th style="width: 140px; text-align: right;">{{ __( 'Broken links', 'statute-seo' ) }}</th>
+              <th style="width: 90px;"></th>
+            </tr>
+          </thead>
+          <tbody>
+            <tr v-for="row in brokenLinks.pages" :key="row.post_id">
+              <td>{{ row.title }}</td>
+              <td style="text-align: right;">
+                <Pill tone="red">{{ row.broken_count }}</Pill>
+              </td>
+              <td>
+                <a :href="row.edit_url" class="btn btn--ghost btn--sm">
+                  {{ __( 'Edit', 'statute-seo' ) }}
+                </a>
+              </td>
+            </tr>
+          </tbody>
+        </table>
+      </div>
+
     </div>
 </template>
 
@@ -449,6 +493,16 @@ const expandedSet = reactive(new Set())
 const showAllSet = reactive(new Set())
 
 let pollTimer = null
+
+/**
+ * Broken-link summary state for the "Pages with broken links" widget.
+ * Independent of the audit findings so it stays visible even when no audit has run.
+ */
+const brokenLinks = reactive({
+  enabled: false,
+  loading: false,
+  pages: [],
+})
 
 // ---------------------------------------------------------------------------
 // Computed
@@ -756,6 +810,24 @@ async function retryLoad() {
   }
 }
 
+/**
+ * Load the top-N pages with broken links for the SiteAuditor widget.
+ *
+ * @since 1.0.0
+ */
+async function loadBrokenLinkPages() {
+  brokenLinks.loading = true
+  try {
+    const { data } = await api.get('/broken-links/dashboard', { params: { limit: 10 } })
+    brokenLinks.enabled = !!(data && data.enabled)
+    brokenLinks.pages = (data && Array.isArray(data.pages)) ? data.pages : []
+  } catch {
+    brokenLinks.pages = []
+  } finally {
+    brokenLinks.loading = false
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Lifecycle
 // ---------------------------------------------------------------------------
@@ -775,6 +847,7 @@ async function fetchScoreHistory() {
 }
 
 onMounted(async () => {
+  loadBrokenLinkPages()
   try {
     await Promise.all([fetchStatus(), fetchResults(), fetchScoreHistory()])
     if (status.value.state === 'running') {

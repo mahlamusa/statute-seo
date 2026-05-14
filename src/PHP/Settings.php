@@ -62,6 +62,7 @@ class Settings {
             'instant_indexing'   => self::get_instant_indexing_schema(),
             'crawl_optimization' => self::get_crawl_optimization_schema(),
             'email_reports'      => self::get_email_reports_schema(),
+            'broken_links'       => self::get_broken_links_schema(),
             'modules'            => array(
                 'label'       => __( 'Modules', 'statute-seo' ),
                 'description' => __( 'Enabled modules', 'statute-seo' ),
@@ -1037,6 +1038,49 @@ class Settings {
                     'help'    => __( 'The 404 log is automatically pruned once it exceeds this number of entries, keeping the database lean.', 'statute-seo' ),
                     'type'    => 'integer',
                     'default' => 1000,
+                ),
+            ),
+        );
+    }
+
+    /**
+     * Broken Link Detection group schema.
+     *
+     * Settings consumed by the broken link detection service and the daily
+     * background scan job introduced in spec 045.
+     *
+     * @since 1.0.0
+     *
+     * @return array{label: string, description: string, fields: array}
+     */
+    private static function get_broken_links_schema() {
+        return array(
+            'label'       => __( 'Broken Link Detection', 'statute-seo' ),
+            'description' => __( 'Detect 404s and other broken links inside post content and surface them in the editor.', 'statute-seo' ),
+            'fields'      => array(
+                'enabled'         => array(
+                    'label'   => __( 'Enable broken link detection', 'statute-seo' ),
+                    'help'    => __( 'When on, links inside post content are checked on save and a daily background scan walks older posts.', 'statute-seo' ),
+                    'type'    => 'boolean',
+                    'default' => true,
+                ),
+                'check_external'  => array(
+                    'label'   => __( 'Check external links', 'statute-seo' ),
+                    'help'    => __( 'When on, links pointing to other domains are checked alongside internal links.', 'statute-seo' ),
+                    'type'    => 'boolean',
+                    'default' => true,
+                ),
+                'posts_per_batch' => array(
+                    'label'   => __( 'Posts scanned per daily batch', 'statute-seo' ),
+                    'help'    => __( 'Upper bound on posts the daily scan processes in a single run. Lower this on slower hosts.', 'statute-seo' ),
+                    'type'    => 'integer',
+                    'default' => 50,
+                ),
+                'cache_days'      => array(
+                    'label'   => __( 'URL result cache (days)', 'statute-seo' ),
+                    'help'    => __( 'How long a URL\'s last check is reused before being rechecked, regardless of which post links to it.', 'statute-seo' ),
+                    'type'    => 'integer',
+                    'default' => 7,
                 ),
             ),
         );

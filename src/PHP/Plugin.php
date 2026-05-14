@@ -16,6 +16,7 @@ use StatuteSeo\REST\DashboardController;
 use StatuteSeo\REST\ImportExportController;
 use StatuteSeo\REST\LogsController;
 use StatuteSeo\REST\MigrationController;
+use StatuteSeo\REST\BrokenLinksController;
 use StatuteSeo\REST\RobotsTxtController;
 use StatuteSeo\REST\RoleManagerController;
 use StatuteSeo\REST\SettingsController;
@@ -25,7 +26,10 @@ use StatuteSeo\Audit\AuditEngine;
 use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\Connector;
 use StatuteSeo\Email\UnsubscribeHandler;
+use StatuteSeo\Services\BrokenLinkService;
 use StatuteSeo\Services\MigrationService;
+use StatuteSeo\Jobs\BrokenLinkCheckPostJob;
+use StatuteSeo\Jobs\BrokenLinkScanJob;
 use StatuteSeo\Jobs\EmailReportJob;
 use StatuteSeo\Jobs\EmailReportRetryJob;
 use StatuteSeo\Jobs\HourlyMaintenanceJob;
@@ -326,7 +330,22 @@ class Plugin {
         JobDispatcher::register( new HourlyMaintenanceJob() );
         JobDispatcher::register( new EmailReportJob() );
         JobDispatcher::register( new EmailReportRetryJob() );
+        JobDispatcher::register( new BrokenLinkCheckPostJob() );
+        JobDispatcher::register( new BrokenLinkScanJob() );
         ( new RetryHandler() )->register();
+
+        // Ensure the daily broken-link scan is scheduled whenever the feature
+        // is enabled. JobDispatcher::recurring is idempotent (no-op if already
+        // scheduled), so this is safe to call on every boot and means fresh
+        // installs pick up the default-on schedule without waiting for the
+        // user to save settings.
+        if ( (bool) Settings::get( 'broken_links', 'enabled', true ) ) {
+            JobDispatcher::recurring( new BrokenLinkScanJob() );
+        }
+
+        // Drop broken-link rows when a post is deleted so the editor and
+        // SiteAuditor widget don't surface orphaned entries.
+        add_action( 'delete_post', array( $this, 'on_post_deleted' ) );
 
         // Public unsubscribe endpoint for email-report recipients (spec 044).
         ( new UnsubscribeHandler() )->register_hooks();
@@ -364,6 +383,7 @@ class Plugin {
             new RealtimeController(),
             new RobotsTxtController(),
             new ImportExportController(),
+            new BrokenLinksController(),
         );
         foreach ( $controllers as $controller ) {
             if ( method_exists( $controller, 'register_routes' ) ) {
@@ -473,7 +493,16 @@ class Plugin {
         $audit_ids                    = self::$pending_audit_post_ids;
         self::$pending_audit_post_ids = array();
 
-        $audit_ids = array_unique( array_map( 'intval', $audit_ids ) );
+        $audit_ids                = array_unique( array_map( 'intval', $audit_ids ) );
+        $broken_links_enabled     = (bool) Settings::get( 'broken_links', 'enabled', true );
+        $broken_links_debounce_ts = time() - HOUR_IN_SECONDS;
+        // Fetch all last_checked timestamps up front so a bulk save (e.g.
+        // 200-row publish) doesn't issue 200 MAX(last_checked) queries on
+        // shutdown.
+        $last_checked_map = $broken_links_enabled
+            ? Database::last_checked_for_posts( $audit_ids )
+            : array();
+
         foreach ( $audit_ids as $post_id ) {
             if ( ! $post_id ) {
                 continue;
@@ -492,7 +521,48 @@ class Plugin {
                     )
                 );
             }
+
+            if ( ! $broken_links_enabled ) {
+                continue;
+            }
+
+            $last_checked = $last_checked_map[ $post_id ] ?? null;
+            if ( null !== $last_checked && strtotime( $last_checked . ' UTC' ) > $broken_links_debounce_ts ) {
+                Logger::log( 'broken_links', 'skipped_recent', array( 'post_id' => $post_id ) );
+                continue;
+            }
+
+            try {
+                JobDispatcher::async_unchecked( new BrokenLinkCheckPostJob( $post_id ) );
+                Logger::log( 'broken_links', 'save_post', array( 'post_id' => $post_id ) );
+            } catch ( Throwable $e ) {
+                Logger::log(
+                    'broken_links',
+                    'error',
+                    array(
+                        'post_id' => $post_id,
+                        'message' => $e->getMessage(),
+                    )
+                );
+            }
         }
+    }
+
+    /**
+     * Drop broken-link rows when a post is permanently deleted.
+     *
+     * @since 1.0.0
+     *
+     * @param int $post_id Deleted post ID.
+     *
+     * @return void
+     */
+    public function on_post_deleted( $post_id ): void {
+        $post_id = (int) $post_id;
+        if ( $post_id <= 0 ) {
+            return;
+        }
+        ( new BrokenLinkService() )->cleanup_for_post( $post_id );
     }
 
     /**
@@ -559,11 +629,19 @@ class Plugin {
             ? $new_value['email_reports']
             : array();
 
-        if ( ! $this->email_reports_schedule_dirty( $old_group, $new_group ) ) {
-            return;
+        if ( $this->email_reports_schedule_dirty( $old_group, $new_group ) ) {
+            $this->reschedule_email_report( $new_group );
         }
 
-        $this->reschedule_email_report( $new_group );
+        $old_broken = is_array( $old_value ) && isset( $old_value['broken_links'] ) && is_array( $old_value['broken_links'] )
+            ? $old_value['broken_links']
+            : array();
+        $new_broken = is_array( $new_value ) && isset( $new_value['broken_links'] ) && is_array( $new_value['broken_links'] )
+            ? $new_value['broken_links']
+            : array();
+        if ( (bool) ( $old_broken['enabled'] ?? false ) !== (bool) ( $new_broken['enabled'] ?? false ) ) {
+            $this->reschedule_broken_link_scan( (bool) ( $new_broken['enabled'] ?? false ) );
+        }
     }
 
     /**
@@ -583,13 +661,39 @@ class Plugin {
      */
     public function on_settings_add( $option, $value ): void {
         unset( $option );
-        $new_group = is_array( $value ) && isset( $value['email_reports'] ) && is_array( $value['email_reports'] )
+        $email_group = is_array( $value ) && isset( $value['email_reports'] ) && is_array( $value['email_reports'] )
             ? $value['email_reports']
             : array();
-        if ( empty( $new_group['enabled'] ) ) {
+        if ( ! empty( $email_group['enabled'] ) ) {
+            $this->reschedule_email_report( $email_group );
+        }
+
+        $broken_group = is_array( $value ) && isset( $value['broken_links'] ) && is_array( $value['broken_links'] )
+            ? $value['broken_links']
+            : array();
+        if ( ! empty( $broken_group['enabled'] ) ) {
+            $this->reschedule_broken_link_scan( true );
+        }
+    }
+
+    /**
+     * Schedule or unschedule the daily broken-link scan based on the toggle.
+     *
+     * @since 1.0.0
+     *
+     * @param bool $enabled Whether the broken-links feature is on.
+     *
+     * @return void
+     */
+    private function reschedule_broken_link_scan( bool $enabled ): void {
+        $job = new BrokenLinkScanJob();
+        JobDispatcher::unschedule_all_for_hook( $job );
+
+        if ( ! $enabled ) {
             return;
         }
-        $this->reschedule_email_report( $new_group );
+
+        JobDispatcher::recurring( $job );
     }
 
     /**

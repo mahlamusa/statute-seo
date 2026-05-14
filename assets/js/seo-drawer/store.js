@@ -4,7 +4,15 @@
  * @since 1.0.0
  */
 import { defineStore } from 'pinia'
-import { fetchObject, fetchPostScore, previewAudit, saveObject } from './api'
+import {
+    enqueueBrokenLinksCheck,
+    fetchBrokenLinks,
+    fetchObject,
+    fetchPostScore,
+    previewAudit,
+    recheckBrokenLink,
+    saveObject,
+} from './api'
 
 const EMPTY_FIELDS = () => ({
     _statute_seo_title: '',
@@ -47,6 +55,14 @@ export const useDrawerStore = defineStore('statuteSeoDrawer', {
         auditing: false,
         dirtyKeys: [],
         _auditTimer: null,
+        brokenLinks: {
+            enabled: false,
+            loading: false,
+            queued: false,
+            items: [],
+            error: '',
+            recheckingId: 0,
+        },
     }),
     getters: {
         dirty: (state) => state.dirtyKeys.length > 0,
@@ -179,6 +195,59 @@ export const useDrawerStore = defineStore('statuteSeoDrawer', {
                 // network blip to confuse the user mid-edit.
             } finally {
                 this.auditing = false
+            }
+        },
+        async loadBrokenLinks() {
+            if (!this.activeObject || this.activeObject.type !== 'post') return
+            this.brokenLinks.loading = true
+            this.brokenLinks.error = ''
+            try {
+                const data = await fetchBrokenLinks(this.activeObject.id)
+                this.brokenLinks.enabled = !!data.enabled
+                this.brokenLinks.items = Array.isArray(data.links) ? data.links : []
+            } catch (err) {
+                this.brokenLinks.error = err.message || 'Failed to load broken links.'
+            } finally {
+                this.brokenLinks.loading = false
+            }
+        },
+        async recheckAllBrokenLinks() {
+            if (!this.activeObject || this.activeObject.type !== 'post') return
+            this.brokenLinks.queued = true
+            this.brokenLinks.error = ''
+            try {
+                await enqueueBrokenLinksCheck(this.activeObject.id)
+            } catch (err) {
+                this.brokenLinks.error = err.message || 'Failed to queue recheck.'
+                this.brokenLinks.queued = false
+            }
+        },
+        async recheckOneBrokenLink(linkId) {
+            const id = Number(linkId)
+            if (!id) return
+            this.brokenLinks.recheckingId = id
+            this.brokenLinks.error = ''
+            try {
+                const payload = await recheckBrokenLink(id)
+                const result = payload && payload.result ? payload.result : null
+                if (result && result.resolved) {
+                    this.brokenLinks.items = this.brokenLinks.items.filter((row) => row.id !== id)
+                } else if (result) {
+                    this.brokenLinks.items = this.brokenLinks.items.map((row) =>
+                        row.id === id
+                            ? {
+                                ...row,
+                                status_code: result.status_code,
+                                error_message: result.error_message,
+                                last_checked: result.last_checked || row.last_checked,
+                            }
+                            : row,
+                    )
+                }
+            } catch (err) {
+                this.brokenLinks.error = err.message || 'Recheck failed.'
+            } finally {
+                this.brokenLinks.recheckingId = 0
             }
         },
         async save() {

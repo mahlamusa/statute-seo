@@ -47,6 +47,7 @@ class JobDispatcher {
         'statute-seo-indexnow',
         'statute-seo-scores',
         'statute-seo-maintenance',
+        'statute-seo-broken-links',
         self::GROUP_EMAIL_REPORTS,
     );
 

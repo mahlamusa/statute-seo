@@ -137,6 +137,69 @@ export async function runPostAudit(postId) {
 }
 
 /**
+ * Fetch broken-link entries for a post.
+ *
+ * @since 1.0.0
+ *
+ * @param {number} postId Post ID.
+ * @returns {Promise<{enabled: boolean, post_id: number, count: number, links: Array}>}
+ */
+export async function fetchBrokenLinks(postId) {
+    const res = await fetch(`${restUrl()}broken-links/post/${postId}`, {
+        credentials: 'same-origin',
+        headers: { 'X-WP-Nonce': nonce() },
+    })
+    if (!res.ok) {
+        throw new Error(`Broken-link fetch failed: ${res.status}`)
+    }
+    return res.json()
+}
+
+/**
+ * Enqueue an async per-post broken-link recheck.
+ *
+ * @since 1.0.0
+ *
+ * @param {number} postId Post ID.
+ * @returns {Promise<Object>}
+ */
+export async function enqueueBrokenLinksCheck(postId) {
+    const res = await fetch(`${restUrl()}broken-links/post/${postId}/check`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'X-WP-Nonce': nonce() },
+    })
+    const payload = await res.json().catch(() => ({}))
+    if (!res.ok) {
+        const msg = payload && payload.message ? payload.message : `Broken-link recheck failed: ${res.status}`
+        throw new Error(msg)
+    }
+    return payload
+}
+
+/**
+ * Synchronously recheck a single broken-link row.
+ *
+ * @since 1.0.0
+ *
+ * @param {number} linkId Broken-link row ID.
+ * @returns {Promise<Object>}
+ */
+export async function recheckBrokenLink(linkId) {
+    const res = await fetch(`${restUrl()}broken-links/${linkId}/recheck`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'X-WP-Nonce': nonce() },
+    })
+    const payload = await res.json().catch(() => ({}))
+    if (!res.ok) {
+        const msg = payload && payload.message ? payload.message : `Broken-link recheck failed: ${res.status}`
+        throw new Error(msg)
+    }
+    return payload
+}
+
+/**
  * Queue whole-post AI optimization.
  *
  * @param {number} postId Post ID.
