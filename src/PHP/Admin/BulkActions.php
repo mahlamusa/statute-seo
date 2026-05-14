@@ -119,9 +119,11 @@ class BulkActions {
      * @return void
      */
     public function show_admin_notice(): void {
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only display flag set by handle_audit_action() on the redirect URL we control; absint() below caps untrusted input. No state change.
         if ( ! isset( $_GET['statute_seo_audited'] ) ) {
             return;
         }
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- See above; value is sanitized via absint() and escaped via esc_html() at render.
         $count = absint( $_GET['statute_seo_audited'] );
         if ( $count <= 0 ) {
             return;

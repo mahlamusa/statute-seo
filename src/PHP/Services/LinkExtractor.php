@@ -85,7 +85,7 @@ class LinkExtractor {
     private static function classify_url( string $url, string $site_host ): string {
         $url = trim( $url );
 
-        // Ignored protocols or empty hrefs
+        // Ignored protocols or empty hrefs.
         if ( '' === $url || '#' === $url[0] ) {
             return 'ignored';
         }
@@ -96,9 +96,9 @@ class LinkExtractor {
 
         $parsed_host = wp_parse_url( $url, PHP_URL_HOST );
 
-        // Relative URLs have no host, treat as internal
+        // Relative URLs have no host, treat as internal.
         if ( ! $parsed_host ) {
-            // If it's protocol-relative like //example.com, parse again
+            // If it's protocol-relative like //example.com, parse again.
             if ( str_starts_with( $url, '//' ) ) {
                 $parsed_host = wp_parse_url( 'http:' . $url, PHP_URL_HOST );
                 if ( ! $parsed_host ) {
@@ -109,12 +109,12 @@ class LinkExtractor {
             }
         }
 
-        // Case-insensitive host comparison
+        // Case-insensitive host comparison.
         if ( strtolower( (string) $parsed_host ) === strtolower( $site_host ) ) {
             return 'internal';
         }
 
-        // www. prefix check (if site_host lacks it, but url has it, or vice versa)
+        // The www. prefix check (if site_host lacks it, but url has it, or vice versa).
         if ( ltrim( strtolower( (string) $parsed_host ), 'www.' ) === ltrim( strtolower( $site_host ), 'www.' ) ) {
             return 'internal';
         }

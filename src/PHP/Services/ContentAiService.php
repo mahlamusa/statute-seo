@@ -1,0 +1,232 @@
+<?php
+/**
+ * Content AI service.
+ *
+ * @package StatuteSeo\Services
+ * @since   1.0.0
+ */
+
+namespace StatuteSeo\Services;
+
+use StatuteSeo\Cloud\ApiClient;
+use StatuteSeo\Cloud\JobReceipt;
+use StatuteSeo\Cloud\Jobs\AiCacheHandler;
+use StatuteSeo\Cloud\Jobs\AnalyzeReadabilityHandler;
+use StatuteSeo\Cloud\Jobs\GenerateMetaHandler;
+use StatuteSeo\Cloud\Jobs\SuggestKeywordsHandler;
+use StatuteSeo\Settings;
+use StatuteSeo\Utils\Sanitizer;
+use WP_Error;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Caching wrapper around the Statute Cloud content-AI endpoints (spec 049).
+ *
+ * Each public method derives a SHA-256 fingerprint of the inputs that should
+ * invalidate the cache (post content, focus keywords, tone, language) and
+ * asks the matching handler for a stored result. On hit, the cached payload
+ * is returned immediately. On miss, an async job is submitted via ApiClient
+ * and the resulting JobReceipt is surfaced. The webhook handler persists
+ * the result under the same content hash when the cloud completes.
+ *
+ * @since 1.0.0 Added as part of spec 049 (Content AI Suggestions).
+ */
+class ContentAiService {
+
+    /**
+     * Cloud API client used to submit jobs.
+     *
+     * @since 1.0.0
+     *
+     * @var ApiClient
+     */
+    private ApiClient $api_client;
+
+    /**
+     * Constructor.
+     *
+     * @since 1.0.0
+     *
+     * @param ApiClient $api_client Cloud API client. Inject the shared client from the controller.
+     */
+    public function __construct( ApiClient $api_client ) {
+        $this->api_client = $api_client;
+    }
+
+    /**
+     * Generate or fetch cached SEO meta suggestions for a post.
+     *
+     * @since 1.0.0
+     *
+     * @param int $post_id The post to generate suggestions for.
+     *
+     * @return array{cached: bool, hash: string, data?: array, receipt?: JobReceipt}|WP_Error
+     */
+    public function generate_meta( int $post_id ) {
+        return $this->dispatch_ai( $post_id, GenerateMetaHandler::class, 'generate_meta' );
+    }
+
+    /**
+     * Generate or fetch cached related-keyword suggestions for a post.
+     *
+     * @since 1.0.0
+     *
+     * @param int $post_id The post to generate suggestions for.
+     *
+     * @return array{cached: bool, hash: string, data?: array, receipt?: JobReceipt}|WP_Error
+     */
+    public function suggest_keywords( int $post_id ) {
+        return $this->dispatch_ai( $post_id, SuggestKeywordsHandler::class, 'suggest_keywords' );
+    }
+
+    /**
+     * Run or fetch cached readability analysis for a post.
+     *
+     * @since 1.0.0
+     *
+     * @param int $post_id The post to analyze.
+     *
+     * @return array{cached: bool, hash: string, data?: array, receipt?: JobReceipt}|WP_Error
+     */
+    public function analyze_readability( int $post_id ) {
+        return $this->dispatch_ai( $post_id, AnalyzeReadabilityHandler::class, 'analyze_readability' );
+    }
+
+    /**
+     * Compute a stable SHA-256 fingerprint of the cache inputs for a post.
+     *
+     * Exposed publicly to keep the hashing rule discoverable to tests and to
+     * the cloud team. Internally most callers should use {@see dispatch_ai()}
+     * which already computes the hash once per request.
+     *
+     * @since 1.0.0
+     *
+     * @param int    $post_id Post ID (used to look up focus keywords).
+     * @param string $content Raw post content.
+     *
+     * @return string 64-character hex SHA-256 hash.
+     */
+    public function content_hash( int $post_id, string $content ): string {
+        return $this->content_hash_from( $content, $this->build_context( $post_id ) );
+    }
+
+    /**
+     * Shared cache-or-submit pipeline for the three AI endpoints.
+     *
+     * @since 1.0.0
+     *
+     * @param int    $post_id       Target post.
+     * @param string $handler_class Class name of a concrete {@see AiCacheHandler}. Must be a class-string.
+     * @param string $api_method    ApiClient method name to invoke on a cache miss.
+     *
+     * @return array{cached: bool, hash: string, data?: array, receipt?: JobReceipt}|WP_Error
+     */
+    private function dispatch_ai( int $post_id, string $handler_class, string $api_method ) {
+        $post = get_post( $post_id );
+        if ( ! $post ) {
+            return new WP_Error( 'post_not_found', __( 'Post not found.', 'statute-seo' ), array( 'status' => 404 ) );
+        }
+
+        $context = $this->build_context( $post_id );
+        $hash    = $this->content_hash_from( $post->post_content, $context );
+
+        $cached = $handler_class::get_cached( $post_id, $hash );
+        if ( null !== $cached ) {
+            return array(
+                'cached' => true,
+                'hash'   => $hash,
+                'data'   => $cached,
+            );
+        }
+
+        $receipt = $this->api_client->{$api_method}( $post_id, $hash, $context );
+        if ( is_wp_error( $receipt ) ) {
+            return $receipt;
+        }
+
+        return array(
+            'cached'  => false,
+            'hash'    => $hash,
+            'receipt' => $receipt,
+        );
+    }
+
+    /**
+     * Build the context payload used both as the cache-hash input and as the
+     * request body sent alongside the job submission.
+     *
+     * Includes every Content AI setting that should invalidate cached results
+     * when the user changes it. The cloud is responsible for translating these
+     * fields into provider-appropriate prompts and sampling parameters
+     * (Gemini, GPT-4o, Anthropic).
+     *
+     * @since 1.0.0
+     * @since 1.0.0 Added creativity, audience, reading_level, brand_voice,
+     *              required_terms, avoid_terms, suggestion_count,
+     *              length_preference, include_emoji (spec 049 follow-up).
+     *
+     * @param int $post_id Post ID.
+     *
+     * @return array<string, mixed> Context payload.
+     */
+    private function build_context( int $post_id ): array {
+        return array(
+            'focus_keywords'    => (array) get_post_meta( $post_id, '_statute_seo_focus_keywords', true ),
+            'tone'              => (string) Settings::get( 'content_ai', 'tone', 'professional' ),
+            'language'          => (string) Settings::get( 'content_ai', 'language', 'auto' ),
+            'creativity'        => (string) Settings::get( 'content_ai', 'creativity', 'balanced' ),
+            'audience'          => Sanitizer::truncate( trim( (string) Settings::get( 'content_ai', 'audience', '' ) ), 300 ),
+            'reading_level'     => (string) Settings::get( 'content_ai', 'reading_level', 'general' ),
+            'brand_voice'       => Sanitizer::truncate( trim( (string) Settings::get( 'content_ai', 'brand_voice', '' ) ), 500 ),
+            'required_terms'    => self::split_terms( (string) Settings::get( 'content_ai', 'required_terms', '' ), 10 ),
+            'avoid_terms'       => self::split_terms( (string) Settings::get( 'content_ai', 'avoid_terms', '' ), 20 ),
+            'suggestion_count'  => max( 3, min( 10, (int) Settings::get( 'content_ai', 'suggestion_count', 3 ) ) ),
+            'length_preference' => (string) Settings::get( 'content_ai', 'length_preference', 'balanced' ),
+            'include_emoji'     => (bool) Settings::get( 'content_ai', 'include_emoji', false ),
+        );
+    }
+
+    /**
+     * Split a comma-separated settings string into a clean, capped array.
+     *
+     * Trims each entry, drops empties, deduplicates, and caps at $limit. Built
+     * on {@see Sanitizer::string_list()} so all list-shaped settings flow
+     * through one sanitizer.
+     *
+     * @since 1.0.0
+     *
+     * @param string $value Raw comma-separated string from the settings textarea.
+     * @param int    $limit Maximum number of entries to retain.
+     *
+     * @return array<int, string>
+     */
+    private static function split_terms( string $value, int $limit ): array {
+        if ( '' === trim( $value ) ) {
+            return array();
+        }
+        return Sanitizer::string_list( array_map( 'trim', explode( ',', $value ) ), $limit );
+    }
+
+    /**
+     * Derive the cache hash from a content string and an already-computed context.
+     *
+     * Kept separate from {@see build_context()} so the dispatcher can read
+     * focus keywords and settings exactly once per request. Every field in
+     * the context contributes to the hash so any tuning change invalidates
+     * previously cached suggestions.
+     *
+     * @since 1.0.0
+     * @since 1.0.0 Hashes the full context (not just focus_keywords + tone +
+     *              language) so new AI tuning settings invalidate the cache
+     *              when changed.
+     *
+     * @param string               $content Raw post content.
+     * @param array<string, mixed> $context Pre-built context.
+     *
+     * @return string 64-character hex SHA-256 hash.
+     */
+    private function content_hash_from( string $content, array $context ): string {
+        return hash( 'sha256', $content . '|' . wp_json_encode( $context ) );
+    }
+}

@@ -8,6 +8,9 @@
 
 namespace StatuteSeo\Cloud;
 
+use StatuteSeo\Cloud\Jobs\AnalyzeReadabilityHandler;
+use StatuteSeo\Cloud\Jobs\GenerateMetaHandler;
+use StatuteSeo\Cloud\Jobs\SuggestKeywordsHandler;
 use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
@@ -256,6 +259,96 @@ class ApiClient {
     }
 
     /**
+     * Enqueue an AI meta-generation job for a post.
+     *
+     * @since 1.0.0 Added as part of spec 049 (Content AI Suggestions).
+     *
+     * @param int                  $post_id      The post to generate meta for.
+     * @param string               $content_hash SHA-256 hash of the inputs used to derive the cache key.
+     * @param array<string, mixed> $context      Additional context (focus_keywords, tone, language) for the cloud.
+     *
+     * @return JobReceipt|WP_Error The job receipt or a WP_Error on failure.
+     */
+    public function generate_meta( int $post_id, string $content_hash, array $context = array() ): JobReceipt|WP_Error {
+        return $this->submit_ai_job( 'generate-meta', GenerateMetaHandler::TYPE, $post_id, $content_hash, $context );
+    }
+
+    /**
+     * Enqueue an AI related-keyword suggestion job for a post.
+     *
+     * @since 1.0.0 Added as part of spec 049 (Content AI Suggestions).
+     *
+     * @param int                  $post_id      The post to analyze.
+     * @param string               $content_hash SHA-256 hash of the inputs used to derive the cache key.
+     * @param array<string, mixed> $context      Additional context (focus_keywords, tone, language) for the cloud.
+     *
+     * @return JobReceipt|WP_Error The job receipt or a WP_Error on failure.
+     */
+    public function suggest_keywords( int $post_id, string $content_hash, array $context = array() ): JobReceipt|WP_Error {
+        return $this->submit_ai_job( 'suggest-keywords', SuggestKeywordsHandler::TYPE, $post_id, $content_hash, $context );
+    }
+
+    /**
+     * Enqueue an AI readability analysis job for a post.
+     *
+     * @since 1.0.0 Added as part of spec 049 (Content AI Suggestions).
+     *
+     * @param int                  $post_id      The post to analyze.
+     * @param string               $content_hash SHA-256 hash of the inputs used to derive the cache key.
+     * @param array<string, mixed> $context      Additional context (focus_keywords, tone, language) for the cloud.
+     *
+     * @return JobReceipt|WP_Error The job receipt or a WP_Error on failure.
+     */
+    public function analyze_readability( int $post_id, string $content_hash, array $context = array() ): JobReceipt|WP_Error {
+        return $this->submit_ai_job( 'analyze-readability', AnalyzeReadabilityHandler::TYPE, $post_id, $content_hash, $context );
+    }
+
+    /**
+     * Submit any Content AI job to the cloud and record the receipt.
+     *
+     * Shared boilerplate for {@see generate_meta()}, {@see suggest_keywords()},
+     * and {@see analyze_readability()}. The supplied $content_hash is echoed
+     * back in the webhook payload so the local cache can be keyed correctly,
+     * and is also stashed on the pending-job record as a fallback for the
+     * webhook dispatcher.
+     *
+     * @since 1.0.0 Added as part of spec 049 (Content AI Suggestions).
+     *
+     * @param string               $endpoint     URL segment under /v1/jobs (e.g. 'generate-meta').
+     * @param string               $type         Job-type slug used by WebhookReceiver to route the callback.
+     * @param int                  $post_id      Target post ID.
+     * @param string               $content_hash Content hash used as the cache key.
+     * @param array<string, mixed> $context      Additional context fields sent to the cloud.
+     *
+     * @return JobReceipt|WP_Error
+     */
+    private function submit_ai_job( string $endpoint, string $type, int $post_id, string $content_hash, array $context ): JobReceipt|WP_Error {
+        $result = $this->request(
+            'POST',
+            $this->get_base_url() . '/v1/jobs/' . $endpoint,
+            array(
+                'post_id'      => $post_id,
+                'content_hash' => $content_hash,
+                'context'      => $context,
+            )
+        );
+
+        if ( is_wp_error( $result ) ) {
+            return $result;
+        }
+
+        $receipt = $this->parse_receipt( $result );
+        $this->store_pending_job(
+            $receipt->job_id,
+            $post_id,
+            $type,
+            array( 'content_hash' => $content_hash )
+        );
+
+        return $receipt;
+    }
+
+    /**
      * Check whether the cloud is marked as unreachable.
      *
      * @since 1.0.0
@@ -484,14 +577,17 @@ class ApiClient {
      * Persist a job receipt to the pending-jobs option for later webhook lookup.
      *
      * @since 1.0.0
+     * @since 1.0.0 Added $extra parameter so content-AI jobs can attach a content_hash
+     *              the webhook handler can use as a cache key (spec 049).
      *
-     * @param string $job_id       Job ID from the cloud.
-     * @param int    $post_id      Related post ID (0 for non-post jobs).
-     * @param string $type         Job type slug.
+     * @param string               $job_id  Job ID from the cloud.
+     * @param int                  $post_id Related post ID (0 for non-post jobs).
+     * @param string               $type    Job type slug.
+     * @param array<string, mixed> $extra   Optional additional fields merged into the record (e.g. content_hash).
      *
      * @return void
      */
-    private function store_pending_job( string $job_id, int $post_id, string $type ): void {
+    private function store_pending_job( string $job_id, int $post_id, string $type, array $extra = array() ): void {
         if ( '' === $job_id ) {
             return;
         }
@@ -501,10 +597,13 @@ class ApiClient {
             $jobs = array();
         }
 
-        $jobs[ $job_id ] = array(
-            'post_id'      => $post_id,
-            'type'         => $type,
-            'submitted_at' => time(),
+        $jobs[ $job_id ] = array_merge(
+            $extra,
+            array(
+                'post_id'      => $post_id,
+                'type'         => $type,
+                'submitted_at' => time(),
+            )
         );
 
         update_option( self::PENDING_JOBS_OPTION, $jobs, false );
@@ -518,7 +617,8 @@ class ApiClient {
      * @return string Base URL without trailing slash.
      */
     private function get_base_url(): string {
-        $url = apply_filters( 'statute_seo_cloud_base_url', 'https://connect.statuteseo.com' );
+        $default = defined( 'STATUTE_SEO_API_BASE_URL' ) ? STATUTE_SEO_API_BASE_URL : 'https://api.statuteseo.com';
+        $url     = apply_filters( 'statute_seo_api_base_url', $default );
         return rtrim( (string) $url, '/' );
     }
 }

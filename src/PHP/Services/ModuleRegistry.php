@@ -19,7 +19,13 @@ class ModuleRegistry {
     /**
      * Get all module definitions.
      *
-     * @return array<string, array{title: string, description: string, icon: string, is_featured: bool, has_settings: bool, settings_url: string}>
+     * The optional `requires_cloud` flag marks modules that cannot be configured
+     * until the site is connected to Statute Cloud. Consumers (Modules.vue) use
+     * this to swap the "Settings" button for a "Connect" button.
+     *
+     * @since 1.0.0 Added `requires_cloud` flag as part of spec 049 (Content AI).
+     *
+     * @return array<string, array{title: string, description: string, icon: string, is_featured: bool, has_settings: bool, settings_url: string, requires_cloud?: bool, requires?: array<string, string>}>
      */
     public static function get_definitions() {
         if ( null !== self::$definitions_cache ) {
@@ -27,12 +33,13 @@ class ModuleRegistry {
         }
         self::$definitions_cache = array(
             'content-ai'       => array(
-                'title'        => __( 'Content AI', 'statute-seo' ),
-                'description'  => __( 'Use AI to optimize and write SEO-friendly content.', 'statute-seo' ),
-                'icon'         => 'robot',
-                'is_featured'  => true,
-                'has_settings' => false,
-                'settings_url' => '',
+                'title'          => __( 'Content AI', 'statute-seo' ),
+                'description'    => __( 'Connect Statute Cloud to generate AI-powered meta titles, descriptions, related keywords, and readability suggestions for your posts.', 'statute-seo' ),
+                'icon'           => 'robot',
+                'is_featured'    => true,
+                'has_settings'   => true,
+                'settings_url'   => 'admin.php?page=statute-seo-settings#content_ai',
+                'requires_cloud' => true,
             ),
             '404-monitor'      => array(
                 'title'        => __( '404 Monitor', 'statute-seo' ),

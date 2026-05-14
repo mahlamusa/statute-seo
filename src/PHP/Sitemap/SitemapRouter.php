@@ -99,12 +99,13 @@ class SitemapRouter {
     /**
      * Append Sitemap directive to robots.txt.
      *
-     * @param string $output Existing robots.txt content.
-     * @param bool   $public Whether the site is public.
+     * @param string $output    Existing robots.txt content.
+     * @param bool   $is_public Whether the site is public.
+     *
      * @return string Modified robots.txt content.
      */
-    public function add_sitemap_to_robots( string $output, $public ): string {
-        if ( $public ) {
+    public function add_sitemap_to_robots( string $output, $is_public ): string {
+        if ( $is_public ) {
             $output .= "\nSitemap: " . esc_url( home_url( '/sitemap_index.xml' ) ) . "\n";
         }
         return $output;

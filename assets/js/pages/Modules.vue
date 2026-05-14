@@ -8,6 +8,7 @@ import DotPill from '../components/ui/DotPill.vue'
 import Toggle from '../components/ui/Toggle.vue'
 import cx from '../components/ui/cx.js'
 import api from '@/js/api'
+import { startCloudOAuth } from '@/js/lib/cloudConnect'
 
 // ── State ────────────────────────────────────────────────────────────────────
 
@@ -135,6 +136,34 @@ const config = window.statuteSeoConfig || {}
 const adminUrl = config.adminUrl || '/wp-admin/'
 const migrationsHref = `${adminUrl}admin.php?page=statute-seo-status-tools&tab=migrations`
 
+// ── Statute Cloud connection state ────────────────────────────────────────────
+
+const cloudConnected = ref(Boolean(config.cloudConnected))
+const connecting = ref(null) // slug currently being connected, or null
+
+/**
+ * Start the Statute Cloud OAuth flow for a `requires_cloud` module.
+ *
+ * The cloud callback brings the user back to the module's settings page
+ * with `?cloud_connected=1`.
+ *
+ * @since 1.0.0 Added as part of spec 049 (Content AI Suggestions).
+ */
+async function onConnect(mod) {
+    if (!mod || !mod.slug) return
+    connecting.value = mod.slug
+    const returnUrl = mod.settings_url
+        ? `${adminUrl}${mod.settings_url}`
+        : `${adminUrl}admin.php?page=statute-seo-modules`
+    try {
+        await startCloudOAuth({ return_url: returnUrl })
+        // On success the helper redirects, so we never reach here.
+    } catch (err) {
+        error.value = err.message
+        connecting.value = null
+    }
+}
+
 // ── Lifecycle ─────────────────────────────────────────────────────────────────
 
 onMounted(loadAll)
@@ -250,10 +279,23 @@ onMounted(loadAll)
                 <div class="module__desc" style="margin-top: 4px;">{{ mod.description }}</div>
               </div>
 
-              <!-- Foot: Active dot pill + settings link (only when module is active) -->
+              <!-- Foot: Connect / Settings + active state. requires_cloud modules show
+                   a Connect button instead of Settings until the site is connected. -->
               <div class="module__foot">
+                <button
+                  v-if="mod.enabled && mod.requires_cloud && !cloudConnected"
+                  type="button"
+                  class="btn btn--accent btn--sm"
+                  :disabled="connecting === mod.slug"
+                  @click="onConnect(mod)"
+                >
+                  <Icon name="plug" :size="11" />
+                  {{ connecting === mod.slug
+                    ? __( 'Opening Statute Cloud…', 'statute-seo' )
+                    : __( 'Connect Statute Cloud', 'statute-seo' ) }}
+                </button>
                 <a
-                  v-if="mod.enabled && mod.has_settings && mod.settings_url"
+                  v-else-if="mod.enabled && mod.has_settings && mod.settings_url"
                   :href="mod.settings_url"
                   class="btn btn--ghost btn--sm"
                   style="padding: 4px 0;"

@@ -53,6 +53,10 @@ class ImageSeo {
 
     /**
      * Process the_content filter.
+     *
+     * @param string $content Post content HTML.
+     *
+     * @return string
      */
     public function filter_content( string $content ): string {
         $post_id = get_the_ID();
@@ -61,6 +65,11 @@ class ImageSeo {
 
     /**
      * Process post_thumbnail_html filter.
+     *
+     * @param string $html    Thumbnail HTML.
+     * @param int    $post_id Post ID.
+     *
+     * @return string
      */
     public function filter_thumbnail( string $html, int $post_id ): string {
         return $post_id ? $this->add_missing_attributes( $html, $post_id ) : $html;
@@ -68,6 +77,10 @@ class ImageSeo {
 
     /**
      * Process woocommerce_single_product_image_thumbnail_html filter.
+     *
+     * @param string $html WooCommerce product image HTML.
+     *
+     * @return string
      */
     public function filter_woocommerce_image( string $html ): string {
         $post_id = get_the_ID();
@@ -79,6 +92,11 @@ class ImageSeo {
      *
      * Uses placeholder replacement to safely skip script/style content,
      * then restores it unchanged after processing images.
+     *
+     * @param string $content HTML content to scan.
+     * @param int    $post_id Post ID providing context for variable replacement.
+     *
+     * @return string
      */
     private function process_html( string $content, int $post_id ): string {
         if ( '' === $content ) {
@@ -128,6 +146,11 @@ class ImageSeo {
      *
      * Only adds attributes if completely missing. Empty attributes like alt=""
      * are preserved to respect intentional markup for decorative images.
+     *
+     * @param string $html    The <img> tag HTML.
+     * @param int    $post_id Post ID providing context for variable replacement.
+     *
+     * @return string
      */
     private function add_missing_attributes( string $html, int $post_id ): string {
         $settings = $this->get_settings();
@@ -154,6 +177,11 @@ class ImageSeo {
 
     /**
      * Check if an attribute exists on an <img> tag.
+     *
+     * @param string $html The <img> tag HTML.
+     * @param string $attr Attribute name to look for.
+     *
+     * @return bool
      */
     private function has_attribute( string $html, string $attr ): bool {
         return (bool) preg_match( '/\s' . preg_quote( $attr, '/' ) . '\s*=\s*["\'][^"\']*["\']/', $html );
@@ -161,6 +189,12 @@ class ImageSeo {
 
     /**
      * Inject an attribute into an <img> tag.
+     *
+     * @param string $img_tag   The <img> tag HTML.
+     * @param string $attr_name Attribute to inject (e.g. `alt`).
+     * @param string $value     Raw attribute value; escaped before injection.
+     *
+     * @return string
      */
     private function inject_attribute( string $img_tag, string $attr_name, string $value ): string {
         $escaped = esc_attr( $value );
@@ -174,6 +208,8 @@ class ImageSeo {
 
     /**
      * Get cached settings for image SEO.
+     *
+     * @return array{add_alt: bool, alt_format: string, add_title: bool, title_format: string}
      */
     private function get_settings(): array {
         if ( null === $this->settings ) {
@@ -189,6 +225,10 @@ class ImageSeo {
 
     /**
      * Get cached post data for variable replacement.
+     *
+     * @param int $post_id Post ID.
+     *
+     * @return array{title: string, category: string, sitename: string}
      */
     private function get_post_data( int $post_id ): array {
         if ( ! isset( $this->post_data_cache[ $post_id ] ) ) {
@@ -203,6 +243,12 @@ class ImageSeo {
 
     /**
      * Replace %variables% in format strings.
+     *
+     * @param string $format    Format string with %title%/%filename%/%category%/%sitename% placeholders.
+     * @param array  $post_data Post context as returned by {@see get_post_data()}.
+     * @param string $filename  Image filename (without path or extension).
+     *
+     * @return string
      */
     private function replace_variables( string $format, array $post_data, string $filename ): string {
         $replacements = array(
@@ -219,6 +265,10 @@ class ImageSeo {
      * Extract the image filename (without extension) from an <img> tag.
      *
      * Checks lazy-load attributes first, then falls back to src.
+     *
+     * @param string $img_tag The <img> tag HTML.
+     *
+     * @return string Readable filename, or empty string when none found.
      */
     private function extract_filename( string $img_tag ): string {
         foreach ( self::LAZY_ATTRS as $attr ) {
@@ -248,6 +298,10 @@ class ImageSeo {
      * Extract filename without path or extension from a URL.
      *
      * Converts hyphens/underscores to spaces for readable alt text.
+     *
+     * @param string $url Image URL or path.
+     *
+     * @return string
      */
     private function filename_from_url( string $url ): string {
         $path = wp_parse_url( $url, PHP_URL_PATH );
@@ -262,6 +316,10 @@ class ImageSeo {
 
     /**
      * Get the name of the first category assigned to a post.
+     *
+     * @param int $post_id Post ID.
+     *
+     * @return string
      */
     private function get_first_category( int $post_id ): string {
         $categories = get_the_category( $post_id );

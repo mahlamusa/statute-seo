@@ -5,7 +5,7 @@ use StatuteSeo\Settings;
 use WP_Post;
 
 /**
- * bbPress SEO integration.
+ * BbPress SEO integration.
  */
 class BbPress {
 
@@ -39,7 +39,11 @@ class BbPress {
         } elseif ( bbp_is_single_user() ) {
             $parts['title'] = bbp_get_user_display_name( bbp_get_user_id() );
         } elseif ( bbp_is_topic_tag() ) {
-            $parts['title'] = sprintf( __( 'Topic Tag: %s', 'statute-seo' ), bbp_get_topic_tag_name() );
+            $parts['title'] = sprintf(
+                /* translators: %s: bbPress topic tag name. */
+                __( 'Topic Tag: %s', 'statute-seo' ),
+                bbp_get_topic_tag_name()
+            );
         }
 
         return $parts;

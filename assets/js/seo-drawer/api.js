@@ -200,21 +200,68 @@ export async function recheckBrokenLink(linkId) {
 }
 
 /**
- * Queue whole-post AI optimization.
+ * Internal helper for the Content AI endpoints (spec 049).
+ *
+ * Each AI endpoint accepts a `post_id` and responds with either a cached
+ * payload (200) or an async job receipt (202). Callers should treat both
+ * shapes as success and branch on the `cached` flag.
+ *
+ * @since 1.0.0
+ *
+ * @param {string} path  Endpoint segment (e.g. 'generate-meta').
+ * @param {number} postId Post ID.
+ * @returns {Promise<{success: boolean, cached: boolean, hash: string, data?: Object, job_id?: string, message?: string}>}
+ */
+async function postContentAi(path, postId) {
+    const res = await fetch(`${restUrl()}ai/${path}`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-WP-Nonce': nonce(),
+        },
+        body: JSON.stringify({ post_id: postId }),
+    })
+    const payload = await res.json().catch(() => ({}))
+    if (!res.ok) {
+        const msg = payload && payload.message ? payload.message : `Request failed: ${res.status}`
+        throw new Error(msg)
+    }
+    return payload
+}
+
+/**
+ * Generate (or fetch cached) SEO meta suggestions for a post.
+ *
+ * @since 1.0.0 Added as part of spec 049 (Content AI Suggestions).
  *
  * @param {number} postId Post ID.
  * @returns {Promise<Object>}
  */
-export async function optimizePost(postId) {
-    const res = await fetch(`${restUrl()}posts/${postId}/optimize`, {
-        method: 'POST',
-        credentials: 'same-origin',
-        headers: { 'X-WP-Nonce': nonce() },
-    })
-    const payload = await res.json().catch(() => ({}))
-    if (!res.ok) {
-        const msg = payload && payload.message ? payload.message : `Optimize failed: ${res.status}`
-        throw new Error(msg)
-    }
-    return payload
+export async function generateMeta(postId) {
+    return postContentAi('generate-meta', postId)
+}
+
+/**
+ * Suggest (or fetch cached) related/LSI/question keywords for a post.
+ *
+ * @since 1.0.0 Added as part of spec 049 (Content AI Suggestions).
+ *
+ * @param {number} postId Post ID.
+ * @returns {Promise<Object>}
+ */
+export async function suggestKeywords(postId) {
+    return postContentAi('keywords', postId)
+}
+
+/**
+ * Analyze (or fetch cached) readability for a post.
+ *
+ * @since 1.0.0 Added as part of spec 049 (Content AI Suggestions).
+ *
+ * @param {number} postId Post ID.
+ * @returns {Promise<Object>}
+ */
+export async function analyzeReadability(postId) {
+    return postContentAi('readability', postId)
 }

@@ -21,7 +21,7 @@ abstract class AbstractCriterion implements CriterionInterface {
      * @return int Effective weight.
      */
     protected function weight(): int {
-        $weights = apply_filters( 'statute_seo/audit/criterion_weights', array() );
+        $weights = apply_filters( 'statute_seo_audit_criterion_weights', array() );
         if ( is_array( $weights ) && isset( $weights[ $this->get_id() ] ) ) {
             return (int) $weights[ $this->get_id() ];
         }

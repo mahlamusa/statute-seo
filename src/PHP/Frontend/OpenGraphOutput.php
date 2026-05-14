@@ -80,8 +80,13 @@ class OpenGraphOutput {
                 $user_name              = bp_get_displayed_user_fullname();
                 $tags['og:type']        = 'profile';
                 $tags['og:title']       = $user_name;
-                $tags['og:description'] = sprintf( __( 'View %1$s profile on %2$s.', 'statute-seo' ), $user_name, $tags['og:site_name'] );
-                $tags['og:url']         = bp_core_get_user_domain( bp_displayed_user_id() );
+                $tags['og:description'] = sprintf(
+                    /* translators: 1: BuddyPress user full name, 2: site name. */
+                    __( 'View %1$s profile on %2$s.', 'statute-seo' ),
+                    $user_name,
+                    $tags['og:site_name']
+                );
+                $tags['og:url'] = bp_core_get_user_domain( bp_displayed_user_id() );
                 return $tags;
             } elseif ( ( bp_is_group() || bp_is_group_home() || groups_get_current_group() ) && ! bp_is_groups_directory() ) {
                 $group = groups_get_current_group();

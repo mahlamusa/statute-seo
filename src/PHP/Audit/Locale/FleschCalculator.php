@@ -128,7 +128,8 @@ final class FleschCalculator {
      *
      * @return int Estimated syllable count.
      */
-    public function count_syllables( string $text, string $lang ): int {
+    public function count_syllables( string $text, string $lang ): int { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- $lang reserved for future per-language syllable rules.
+        unset( $lang );
         $words     = preg_split( '/\s+/u', trim( $text ), -1, PREG_SPLIT_NO_EMPTY );
         $syllables = 0;
         if ( ! is_array( $words ) ) {

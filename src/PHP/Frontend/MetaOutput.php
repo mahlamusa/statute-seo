@@ -248,6 +248,7 @@ class MetaOutput {
             '%sitename%'    => get_bloginfo( 'name' ),
             '%sitedesc%'    => get_bloginfo( 'description' ),
             '%sep%'         => Settings::get( 'titles', 'title_separator', '-' ),
+            /* translators: %d: pagination number (current page in a paginated archive). */
             '%page%'        => is_paged() ? sprintf( __( 'Page %d', 'statute-seo' ), get_query_var( 'paged' ) ) : '',
             '%searchquery%' => is_search() ? get_search_query() : '',
             '%title%'       => get_the_title( $post_id ),
@@ -326,7 +327,12 @@ class MetaOutput {
             if ( bp_is_user() || bp_displayed_user_id() ) {
                 $description = Settings::get( 'buddypress', 'member_description', '' );
                 if ( empty( $description ) ) {
-                    $description = sprintf( __( 'View %1$s profile on %2$s.', 'statute-seo' ), bp_get_displayed_user_fullname(), get_bloginfo( 'name' ) );
+                    $description = sprintf(
+                        /* translators: 1: BuddyPress user full name, 2: site name. */
+                        __( 'View %1$s profile on %2$s.', 'statute-seo' ),
+                        bp_get_displayed_user_fullname(),
+                        get_bloginfo( 'name' )
+                    );
                 }
             } elseif ( ( bp_is_group() || bp_is_group_home() || groups_get_current_group() ) && ! bp_is_groups_directory() ) {
                 $description = Settings::get( 'buddypress', 'group_description', '' );
@@ -419,8 +425,9 @@ class MetaOutput {
             }
         }
 
+        // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedIf -- Intentional no-op; BuddyPress block above already set $canonical and the elseif chain below must not overwrite it.
         if ( ! empty( $canonical ) ) {
-            // BuddyPress already set the canonical.
+            // Intentionally empty.
         } elseif ( is_front_page() ) {
             $canonical = home_url( '/' );
         } elseif ( is_singular() ) {

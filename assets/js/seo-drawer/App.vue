@@ -116,7 +116,7 @@
 <script setup>
 import { computed, ref, watch, onMounted, onUnmounted } from 'vue'
 import { __ } from '@wordpress/i18n'
-import { message } from 'ant-design-vue'
+import { configureMessage } from '@/js/lib/configureMessage'
 import { useDrawerStore } from './store'
 import { OBJECT_TYPES } from './constants'
 import Ring    from '@/js/components/ui/Ring.vue'
@@ -129,7 +129,7 @@ import SchemaTab   from './tabs/SchemaTab.vue'
 import AiTab       from './tabs/AiTab.vue'
 import LinksTab    from './tabs/LinksTab.vue'
 
-message.config({ top: '40px' })
+configureMessage()
 
 const store = useDrawerStore()
 const activeTab = ref('general')
@@ -140,7 +140,7 @@ const TABS = [
     { id: 'advanced', label: __( 'Advanced', 'statute-seo' ), icon: 'code' },
     { id: 'schema',   label: __( 'Schema',   'statute-seo' ), icon: 'code',  postOnly: true },
     { id: 'links',    label: __( 'Links',    'statute-seo' ), icon: 'arrow-right', postOnly: true },
-    { id: 'ai',       label: __( 'AI',       'statute-seo' ), icon: 'wand',  postOnly: true, badge: __( 'Pro', 'statute-seo' ) },
+    { id: 'ai',       label: __( 'AI',       'statute-seo' ), icon: 'wand',  postOnly: true },
 ]
 
 const isPost = computed(() => store.activeObject?.type === OBJECT_TYPES.POST)

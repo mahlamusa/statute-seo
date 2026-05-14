@@ -69,7 +69,12 @@ class TwitterCardOutput {
             if ( ( bp_is_user() || bp_displayed_user_id() ) && bp_displayed_user_id() ) {
                 $user_name                   = bp_get_displayed_user_fullname();
                 $tags['twitter:title']       = $user_name;
-                $tags['twitter:description'] = sprintf( __( 'View %1$s profile on %2$s.', 'statute-seo' ), $user_name, get_bloginfo( 'name' ) );
+                $tags['twitter:description'] = sprintf(
+                    /* translators: 1: BuddyPress user full name, 2: site name. */
+                    __( 'View %1$s profile on %2$s.', 'statute-seo' ),
+                    $user_name,
+                    get_bloginfo( 'name' )
+                );
                 return $tags;
             } elseif ( ( bp_is_group() || bp_is_group_home() || groups_get_current_group() ) && ! bp_is_groups_directory() ) {
                 $group = groups_get_current_group();

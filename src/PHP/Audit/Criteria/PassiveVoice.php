@@ -64,7 +64,7 @@ final class PassiveVoice extends AbstractCriterion {
         }
 
         $patterns  = $this->load_locale_words( 'PassiveVoicePatterns', $ctx->lang );
-        $patterns  = apply_filters( 'statute_seo/audit/passive_voice_patterns/' . $ctx->lang, $patterns );
+        $patterns  = apply_filters( 'statute_seo_audit_passive_voice_patterns_' . $ctx->lang, $patterns );
         $sentences = preg_split( '/(?<=[.!?])\s+/u', trim( $ctx->content_text ), -1, PREG_SPLIT_NO_EMPTY );
         $sentences = is_array( $sentences ) ? $sentences : array();
         $total     = count( $sentences );

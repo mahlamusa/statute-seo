@@ -8,10 +8,13 @@
 
 namespace StatuteSeo\Cloud;
 
+use StatuteSeo\Cloud\Jobs\AnalyzeReadabilityHandler;
 use StatuteSeo\Cloud\Jobs\AuditJobHandler;
 use StatuteSeo\Cloud\Jobs\BulkOptimizeHandler;
+use StatuteSeo\Cloud\Jobs\GenerateMetaHandler;
 use StatuteSeo\Cloud\Jobs\KeywordResearchHandler;
 use StatuteSeo\Cloud\Jobs\OptimizeJobHandler;
+use StatuteSeo\Cloud\Jobs\SuggestKeywordsHandler;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
@@ -194,8 +197,9 @@ final class WebhookReceiver {
      * @return void
      */
     private function dispatch( array $job, array $payload ): void {
-        $type    = $job['type'] ?? '';
-        $post_id = (int) ( $job['post_id'] ?? 0 );
+        $type         = $job['type'] ?? '';
+        $post_id      = (int) ( $job['post_id'] ?? 0 );
+        $content_hash = isset( $job['content_hash'] ) ? (string) $job['content_hash'] : '';
 
         switch ( $type ) {
             case 'audit':
@@ -213,6 +217,18 @@ final class WebhookReceiver {
             case 'keyword_research':
                 $user_id = get_current_user_id();
                 KeywordResearchHandler::handle( $user_id > 0 ? $user_id : 1, $payload );
+                break;
+
+            case GenerateMetaHandler::TYPE:
+                GenerateMetaHandler::handle( $post_id, $payload, $content_hash );
+                break;
+
+            case SuggestKeywordsHandler::TYPE:
+                SuggestKeywordsHandler::handle( $post_id, $payload, $content_hash );
+                break;
+
+            case AnalyzeReadabilityHandler::TYPE:
+                AnalyzeReadabilityHandler::handle( $post_id, $payload, $content_hash );
                 break;
 
             default:

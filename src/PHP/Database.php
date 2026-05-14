@@ -332,7 +332,7 @@ class Database {
 
         $placeholders = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
 
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table from internal helper; placeholders generated from integer-cast IDs.
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Table from internal helper; $placeholders is array_fill() of literal '%d' strings; $ids is an array of integers.
         $rows = (array) $wpdb->get_results( $wpdb->prepare( "SELECT post_id, MAX(last_checked) AS last_checked FROM {$table} WHERE post_id IN ({$placeholders}) GROUP BY post_id", $ids ), ARRAY_A );
 
         $out = array();

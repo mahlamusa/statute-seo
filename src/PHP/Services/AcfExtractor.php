@@ -64,7 +64,7 @@ class AcfExtractor {
      * @return string Extracted plain text.
      */
     public static function extract_from_field( array $field, $value ): string {
-        if ( empty( $value ) && $value !== '0' && $value !== 0 ) {
+        if ( empty( $value ) && '0' !== $value && 0 !== $value ) {
             return '';
         }
 

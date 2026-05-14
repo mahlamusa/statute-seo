@@ -709,7 +709,8 @@ class ContentController {
      * @param WP_REST_Request $request Request object.
      * @return WP_REST_Response
      */
-    public function get_bulk_status( WP_REST_Request $request ) {
+    public function get_bulk_status( WP_REST_Request $request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST callback signature; user derived from session.
+        unset( $request );
         $user_id   = get_current_user_id();
         $bulk_data = get_transient( 'statute_seo_bulk_' . $user_id );
 
@@ -757,7 +758,8 @@ class ContentController {
      * @param WP_REST_Request $request Request object.
      * @return WP_REST_Response
      */
-    public function cancel_bulk_optimize( WP_REST_Request $request ) {
+    public function cancel_bulk_optimize( WP_REST_Request $request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST callback signature; user derived from session.
+        unset( $request );
         $user_id   = get_current_user_id();
         $bulk_data = get_transient( 'statute_seo_bulk_' . $user_id );
 

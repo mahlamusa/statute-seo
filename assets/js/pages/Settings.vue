@@ -7,8 +7,10 @@ import SerpPreview from '@/js/components/SerpPreview.vue'
 import Field from '@/js/components/ui/Field.vue'
 import Toggle from '@/js/components/ui/Toggle.vue'
 import Icon from '@/js/components/ui/Icon.vue'
+import Pill from '@/js/components/ui/Pill.vue'
 import cx from '@/js/components/ui/cx.js'
 import api from '@/js/api'
+import { startCloudOAuth } from '@/js/lib/cloudConnect'
 import RoleManager from '@/js/pages/RoleManager.vue'
 
 // Synthetic sub-section id for the embedded Role Manager. Not part of the
@@ -18,78 +20,17 @@ const PERMISSIONS_KEY = 'permissions'
 // ---------------------------------------------------------------------------
 // Subnav structure — "modules" intentionally excluded (has its own page).
 // ---------------------------------------------------------------------------
-const NAV_GROUPS = [
-  {
-    key: 'core',
-    label: 'Core',
-    // 'api' was removed when AI features moved to the Statute Cloud connector.
-    sections: ['general', 'titles', 'optimization', PERMISSIONS_KEY],
-  },
-  {
-    key: 'output',
-    label: 'Output',
-    sections: ['sitemap', 'llms_txt', 'image_seo', 'rich_snippet'],
-  },
-  {
-    key: 'tools',
-    label: 'Tools',
-    sections: ['404_monitor', 'broken_links', 'search_console', 'instant_indexing', 'crawl_optimization', 'email_reports', 'redirections'],
-  },
-  {
-    key: 'integrations',
-    label: 'Integrations',
-    sections: ['woocommerce', 'local_seo', 'web_stories', 'acf', 'bbpress', 'buddypress'],
-  },
-]
-
 // Synthetic section metadata for the embedded Role Manager — not in the
-// API schema but rendered alongside real settings sections.
+// PHP schema but rendered alongside real settings sections. Synthetics are
+// the carve-out for Vue components that don't correspond to a settings group.
 const SYNTHETIC_SECTIONS = {
   [PERMISSIONS_KEY]: {
     label: 'Permissions',
     description: 'Control which roles can access Statute SEO features. Administrators always retain Role Manager access.',
+    icon: 'shield',
+    nav_group: 'core',
     enabled: () => Boolean(window.statuteSeoConfig?.modules?.roleManager),
   },
-}
-
-// Integration sections that require a third-party plugin. Hidden from the
-// sub-nav unless the corresponding module is enabled (user_enabled AND
-// dependencies_met). Non-integration sections always show whenever the
-// schema returns them — users can disable those modules but the settings
-// section stays reachable.
-const MODULE_GATED_SECTIONS = {
-  woocommerce:  'woocommerce',
-  acf:          'acf',
-  bbpress:      'bbpress',
-  buddypress:   'buddypress',
-  web_stories:  'web-stories',
-  redirections: 'redirections',
-}
-
-// Section id → Icon name (from the project icon set).
-const SECTION_ICONS = {
-  general:          'settings',
-  titles:           'tag',
-  api:              'code',
-  optimization:     'wand',
-  modules:          'grid',
-  [PERMISSIONS_KEY]: 'shield',
-  sitemap:          'map',
-  llms_txt:         'spark',
-  image_seo:        'image',
-  rich_snippet:     'code',
-  local_seo:        'compass',
-  '404_monitor':    'warn',
-  broken_links:     'link',
-  search_console:   'compass',
-  instant_indexing: 'bolt',
-  crawl_optimization: 'filter',
-  email_reports:    'mail',
-  woocommerce:      'plug',
-  web_stories:      'music',
-  acf:              'tag',
-  bbpress:          'log',
-  buddypress:       'home',
 }
 
 // Field key → placeholder text. Schema-level fallback when no explicit
@@ -179,6 +120,12 @@ const FIELD_PLACEHOLDERS = {
   openai_api_key:             'sk-…',
   openai_key:                 'sk-…',
   rate_limit:                 '10',
+  // content_ai
+  audience:                   'e.g. small-business owners researching invoicing tools',
+  brand_voice:                'e.g. Direct and technical. Lead with the benefit, never with adjectives.',
+  required_terms:             'e.g. wholesale, B2B, distributor',
+  avoid_terms:                'e.g. cheap, free trial, vendor-name-to-avoid',
+  suggestion_count:           '3',
   // generic
   custom_canonical:           'https://example.com/canonical-url',
 }
@@ -187,10 +134,10 @@ const FIELD_PLACEHOLDERS = {
 // State
 // ---------------------------------------------------------------------------
 const schema = ref({})
+const navGroups = ref([])
 const values = reactive({})
 const originalValues = ref({})
 const postTypeOptions = ref([])
-const moduleStatus = ref({})
 const loading = ref(true)
 const loadError = ref(false)
 const saving = ref(false)
@@ -228,12 +175,25 @@ const breadcrumbTrail = computed(() => [
 ])
 
 /**
- * Whether a module-gated section is currently visible in the sub-nav.
+ * Resolve the nav-group key a section belongs to, preferring the PHP schema
+ * declaration. Synthetic sections (e.g. Permissions) fall back to their own
+ * declared nav_group.
  *
- * Visibility rules:
- *  - Section not module-gated → visible if its schema is present.
- *  - Module-gated section → visible only when the module is enabled
- *    (user_enabled AND dependencies_met).
+ * @param {string} sectionId The section key.
+ * @returns {string} Nav group key, defaults to 'core'.
+ */
+function sectionNavGroup(sectionId) {
+  if (SYNTHETIC_SECTIONS[sectionId]) return SYNTHETIC_SECTIONS[sectionId].nav_group || 'core'
+  return schema.value[sectionId]?.nav_group || 'core'
+}
+
+/**
+ * Whether a section is currently visible in the sub-nav.
+ *
+ * Visibility is server-derived: PHP sets `is_hidden` per section based on
+ * the module-enabled state, so the Vue admin just respects that flag. Cloud
+ * gating does NOT hide the section — the body renders a connect card on the
+ * section itself so the user can land on it and complete the connection.
  *
  * @param {string} sectionId The section key.
  * @returns {boolean}
@@ -242,42 +202,39 @@ function isSectionAvailable(sectionId) {
   if (SYNTHETIC_SECTIONS[sectionId]) {
     return SYNTHETIC_SECTIONS[sectionId].enabled()
   }
-  if (!schema.value[sectionId]) return false
-  const moduleSlug = MODULE_GATED_SECTIONS[sectionId]
-  if (moduleSlug) {
-    return Boolean(moduleStatus.value[moduleSlug])
-  }
-  return true
+  const section = schema.value[sectionId]
+  if (!section) return false
+  return ! section.is_hidden
 }
 
 /**
- * Available subnav groups filtered to only sections that should appear.
+ * Available sub-nav groups assembled from the PHP nav_groups response and
+ * the schema's per-section nav_group declarations. Empty groups are dropped.
  *
- * @returns {Array} Filtered nav group objects.
+ * @returns {Array<{ key: string, label: string, sections: Array<string> }>}
  */
 const availableNavGroups = computed(() => {
-  return NAV_GROUPS.map((g) => ({
-    ...g,
-    sections: g.sections.filter(isSectionAvailable),
-  })).filter((g) => g.sections.length > 0)
-})
+  const groups = Array.isArray(navGroups.value) && navGroups.value.length
+    ? navGroups.value
+    : [{ key: 'core', label: __( 'Settings', 'statute-seo' ) }]
 
-/**
- * Translated labels for nav groups, keyed by group key.
- *
- * Defined as a function so translation runs after WP i18n is set up,
- * not at module evaluation time.
- *
- * @returns {Object} Map of group key to translated label.
- */
-function navGroupLabels() {
-  return {
-    core:         __( 'Core', 'statute-seo' ),
-    output:       __( 'Output', 'statute-seo' ),
-    tools:        __( 'Tools', 'statute-seo' ),
-    integrations: __( 'Integrations', 'statute-seo' ),
-  }
-}
+  // Collect every candidate section: real schema groups + synthetics.
+  const candidates = []
+  Object.keys(schema.value || {}).forEach((id) => {
+    if (schema.value[id]?.nav_group) candidates.push(id)
+  })
+  Object.keys(SYNTHETIC_SECTIONS).forEach((id) => {
+    if (!candidates.includes(id)) candidates.push(id)
+  })
+
+  return groups
+    .map((g) => ({
+      key: g.key,
+      label: g.label,
+      sections: candidates.filter((id) => sectionNavGroup(id) === g.key && isSectionAvailable(id)),
+    }))
+    .filter((g) => g.sections.length > 0)
+})
 
 /**
  * Display label for a subnav section (real or synthetic).
@@ -286,10 +243,7 @@ function navGroupLabels() {
  * @returns {string} Human-readable section label.
  */
 function sectionLabel(sectionId) {
-  const syntheticLabels = {
-    [PERMISSIONS_KEY]: __( 'Permissions', 'statute-seo' ),
-  }
-  if (syntheticLabels[sectionId]) return syntheticLabels[sectionId]
+  if (SYNTHETIC_SECTIONS[sectionId]) return SYNTHETIC_SECTIONS[sectionId].label
   return schema.value[sectionId]?.label || sectionId
 }
 
@@ -300,10 +254,7 @@ function sectionLabel(sectionId) {
  * @returns {string} Description text.
  */
 function sectionDescription(sectionId) {
-  const syntheticDescriptions = {
-    [PERMISSIONS_KEY]: __( 'Control which roles can access Statute SEO features. Administrators always retain Role Manager access.', 'statute-seo' ),
-  }
-  if (syntheticDescriptions[sectionId]) return syntheticDescriptions[sectionId]
+  if (SYNTHETIC_SECTIONS[sectionId]) return SYNTHETIC_SECTIONS[sectionId].description
   return schema.value[sectionId]?.description || ''
 }
 
@@ -311,22 +262,24 @@ function sectionDescription(sectionId) {
  * Parent nav-group label for a section (used as the eyebrow above the title).
  *
  * @param {string} sectionId The section key.
- * @returns {string} Parent group label (e.g. "Core", "Output") or "Settings".
+ * @returns {string} Parent group label or "Settings" if unknown.
  */
 function groupKicker(sectionId) {
-  const parent = NAV_GROUPS.find((g) => g.sections.includes(sectionId))
-  if (!parent) return __( 'Settings', 'statute-seo' )
-  return navGroupLabels()[parent.key] || parent.label
+  const groupKey = sectionNavGroup(sectionId)
+  const group = (navGroups.value || []).find((g) => g.key === groupKey)
+  return group?.label || __( 'Settings', 'statute-seo' )
 }
 
 /**
- * Resolve an Icon name for a given section id (subnav).
+ * Resolve an Icon name for a given section id (subnav). Reads from the
+ * schema's per-section `icon` first, then synthetic, with a generic fallback.
  *
  * @param {string} sectionId The section key.
- * @returns {string} Icon name (defaults to 'settings').
+ * @returns {string} Icon name.
  */
 function sectionIcon(sectionId) {
-  return SECTION_ICONS[sectionId] || 'settings'
+  if (SYNTHETIC_SECTIONS[sectionId]) return SYNTHETIC_SECTIONS[sectionId].icon || 'settings'
+  return schema.value[sectionId]?.icon || 'settings'
 }
 
 /**
@@ -433,6 +386,34 @@ const onboardingUrl = computed(() => {
   return adminUrl.replace(/\/?$/, '/') + 'admin.php?page=statute-seo-onboarding'
 })
 
+// ── Statute Cloud connection (gates the Content AI settings section) ──────────
+
+const cloudConnected = ref(Boolean(window.statuteSeoConfig?.cloudConnected))
+const cloudConnecting = ref(false)
+const cloudConnectError = ref('')
+
+/**
+ * Start the Statute Cloud OAuth flow and redirect back to the active settings
+ * section once the user has authorized. Used by the cloud-gated section card.
+ *
+ * @since 1.0.0 Added as part of spec 049 (Content AI Suggestions).
+ *
+ * @returns {Promise<void>}
+ */
+async function onConnectCloud() {
+  cloudConnecting.value = true
+  cloudConnectError.value = ''
+  const adminUrl = window.statuteSeoConfig?.adminUrl || '/wp-admin/'
+  const returnUrl = `${adminUrl.replace(/\/?$/, '/')}admin.php?page=statute-seo-settings#${activeGroup.value}`
+  try {
+    await startCloudOAuth({ return_url: returnUrl })
+    // On success the helper redirects; we never reach here.
+  } catch (e) {
+    cloudConnectError.value = e.message
+    cloudConnecting.value = false
+  }
+}
+
 // ---------------------------------------------------------------------------
 // Data loading
 // ---------------------------------------------------------------------------
@@ -449,16 +430,13 @@ async function loadSettings() {
     const { data } = await api.get('/settings')
     schema.value = data.schema || {}
     postTypeOptions.value = data.post_type_options || []
+    navGroups.value = Array.isArray(data.nav_groups) ? data.nav_groups : []
 
-    // Build slug → enabled lookup from the module registry returned alongside
-    // settings so the sub-nav can hide sections whose underlying module/plugin
-    // isn't active.
-    const status = {}
-    const registry = Array.isArray(data.module_registry) ? data.module_registry : []
-    registry.forEach((mod) => {
-      status[mod.slug] = Boolean(mod.enabled)
-    })
-    moduleStatus.value = status
+    // Cloud connection state is authoritative on the server; reuse here so the
+    // gating card renders correctly on first paint and after a connect callback.
+    if (typeof data.cloud_connected === 'boolean') {
+      cloudConnected.value = data.cloud_connected
+    }
 
     const raw = data.values || {}
     Object.keys(schema.value).forEach((groupId) => {
@@ -770,7 +748,7 @@ onUnmounted(() => {
           <div class="card settings-subnav" style="padding: 14px; position: sticky; top: 90px; align-self: start;">
             <nav class="subnav" aria-label="Settings sections">
               <template v-for="group in availableNavGroups" :key="group.key">
-                <div class="subnav__group">{{ navGroupLabels()[group.key] || group.label }}</div>
+                <div class="subnav__group">{{ group.label }}</div>
                 <button
                   v-for="sectionId in group.sections"
                   :key="sectionId"
@@ -1033,6 +1011,38 @@ onUnmounted(() => {
               </div>
             </template>
 
+            <!-- Cloud-gated section: any settings group whose PHP schema sets
+                 gated_by_cloud=true renders a connect-required card instead of
+                 the form until the site is connected to Statute Cloud. Generic
+                 so Pro plugins can reuse the gating without writing Vue. -->
+            <template v-else-if="schema[activeGroup]?.gated_by_cloud && !cloudConnected">
+              <div class="card card--lg" style="text-align: center; padding: 56px 36px;">
+                <Pill tone="gold" style="display: inline-flex; margin-bottom: 16px;">
+                  {{ __( 'Cloud connection required', 'statute-seo' ) }}
+                </Pill>
+                <div class="h2" style="margin: 12px 0 8px;">
+                  {{ sprintf( __( 'Connect Statute Cloud to use %s', 'statute-seo' ), sectionLabel(activeGroup) ) }}
+                </div>
+                <p class="dim" style="max-width: 560px; margin: 0 auto 24px; font-size: 14px;">
+                  {{ __( 'This section sends data to Statute Cloud. Connecting authenticates your site, manages AI provider credentials for you, and meters credit usage. No keys to copy or rotate.', 'statute-seo' ) }}
+                </p>
+                <button
+                  class="btn btn--accent"
+                  type="button"
+                  :disabled="cloudConnecting"
+                  @click="onConnectCloud"
+                >
+                  <Icon v-if="cloudConnecting" name="refresh" :size="13" />
+                  {{ cloudConnecting
+                    ? __( 'Opening Statute Cloud…', 'statute-seo' )
+                    : __( 'Connect Statute Cloud', 'statute-seo' ) }}
+                </button>
+                <p v-if="cloudConnectError" class="dim" style="margin-top: 14px; color: var(--red); font-size: 12.5px;">
+                  {{ cloudConnectError }}
+                </p>
+              </div>
+            </template>
+
             <!-- All other sections: schema-driven settings form -->
             <template v-else>
             <!-- SERP preview (titles group only) -->
@@ -1213,6 +1223,17 @@ onUnmounted(() => {
                     rows="4"
                     :placeholder="fieldPlaceholder(fieldKey, field)"
                     @input="values[activeGroup][fieldKey] = $event.target.value.split('\n').filter(l => l.trim() !== '')"
+                  />
+                </Field>
+
+                <!-- Textarea (free-text, persisted verbatim) -->
+                <Field v-else-if="field.type === 'textarea'" :label="field.label" :hint="field.help || field.hint || ''">
+                  <textarea
+                    v-if="values[activeGroup]"
+                    v-model="values[activeGroup][fieldKey]"
+                    class="input"
+                    rows="3"
+                    :placeholder="fieldPlaceholder(fieldKey, field)"
                   />
                 </Field>
 

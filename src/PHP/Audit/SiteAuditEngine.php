@@ -254,7 +254,7 @@ class SiteAuditEngine {
          * @param array<int, string> $resolved Sanitized post type slugs.
          * @param array<int, string> $configured Raw setting value.
          */
-        $resolved = (array) apply_filters( 'statute_seo/site_audit/post_types', $resolved, $configured );
+        $resolved = (array) apply_filters( 'statute_seo_site_audit_post_types', $resolved, $configured );
 
         if ( empty( $resolved ) ) {
             $resolved = array( 'post', 'page' );

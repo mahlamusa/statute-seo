@@ -63,7 +63,7 @@ final class TitleSentiment extends AbstractCriterion {
         }
 
         $words = $this->load_locale_words( 'SentimentWords', $ctx->lang );
-        $words = apply_filters( 'statute_seo/audit/sentiment_words/' . $ctx->lang, $words );
+        $words = apply_filters( 'statute_seo_audit_sentiment_words_' . $ctx->lang, $words );
 
         foreach ( (array) $words as $word ) {
             if ( preg_match( '/\b' . preg_quote( (string) $word, '/' ) . '\b/iu', $ctx->seo_title ) ) {

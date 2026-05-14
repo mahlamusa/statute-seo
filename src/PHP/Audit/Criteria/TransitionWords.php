@@ -64,7 +64,7 @@ final class TransitionWords extends AbstractCriterion {
         }
 
         $words     = $this->load_locale_words( 'TransitionWords', $ctx->lang );
-        $words     = apply_filters( 'statute_seo/audit/transition_words/' . $ctx->lang, $words );
+        $words     = apply_filters( 'statute_seo_audit_transition_words_' . $ctx->lang, $words );
         $sentences = preg_split( '/(?<=[.!?])\s+/u', trim( $ctx->content_text ), -1, PREG_SPLIT_NO_EMPTY );
         $sentences = is_array( $sentences ) ? $sentences : array();
         $total     = count( $sentences );

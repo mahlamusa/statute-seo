@@ -81,7 +81,8 @@ class OAuthClient {
 
         set_transient( self::VERIFIER_TRANSIENT . $state, $code_verifier, 600 );
 
-        $base_url = apply_filters( 'statute_seo_cloud_base_url', 'https://connect.statuteseo.com' );
+        $default_base = defined( 'STATUTE_SEO_OAUTH_BASE_URL' ) ? STATUTE_SEO_OAUTH_BASE_URL : 'https://connect.statuteseo.com';
+        $base_url     = apply_filters( 'statute_seo_oauth_base_url', $default_base );
         // The mock cloud exposes authorize under /oauth/authorize (no /v1 prefix).
         $base_url = rtrim( $base_url, '/' );
 
@@ -118,9 +119,10 @@ class OAuthClient {
         }
         delete_transient( self::VERIFIER_TRANSIENT . $state );
 
-        $base_url  = apply_filters( 'statute_seo_cloud_base_url', 'https://connect.statuteseo.com' );
-        $base_url  = rtrim( $base_url, '/' );
-        $token_url = $base_url . '/oauth/token';
+        $default_base = defined( 'STATUTE_SEO_OAUTH_BASE_URL' ) ? STATUTE_SEO_OAUTH_BASE_URL : 'https://connect.statuteseo.com';
+        $base_url     = apply_filters( 'statute_seo_oauth_base_url', $default_base );
+        $base_url     = rtrim( $base_url, '/' );
+        $token_url    = $base_url . '/oauth/token';
 
         $response = wp_remote_post(
             $token_url,
@@ -191,9 +193,10 @@ class OAuthClient {
      * @return Account|WP_Error Updated account or WP_Error on failure.
      */
     public function refresh_token( Account $account ): Account|WP_Error {
-        $base_url  = apply_filters( 'statute_seo_cloud_base_url', 'https://connect.statuteseo.com' );
-        $base_url  = rtrim( $base_url, '/' );
-        $token_url = $base_url . '/oauth/token';
+        $default_base = defined( 'STATUTE_SEO_OAUTH_BASE_URL' ) ? STATUTE_SEO_OAUTH_BASE_URL : 'https://connect.statuteseo.com';
+        $base_url     = apply_filters( 'statute_seo_oauth_base_url', $default_base );
+        $base_url     = rtrim( $base_url, '/' );
+        $token_url    = $base_url . '/oauth/token';
 
         $response = wp_remote_post(
             $token_url,

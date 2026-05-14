@@ -83,32 +83,10 @@ final class Connector {
      * @return void
      */
     public function register_hooks(): void {
-        // Default cloud base URL — the statute-connect mock plugin overrides
-        // this at priority 20 when active, redirecting calls to the local mock.
-        add_filter( 'statute_seo_cloud_base_url', array( $this, 'default_base_url' ), 5 );
-
         add_action( 'rest_api_init', array( $this, 'register_rest_routes' ) );
 
         // Handle the OAuth callback that arrives in the admin URL query string.
         add_action( 'admin_init', array( $this, 'maybe_handle_oauth_callback' ) );
-    }
-
-    /**
-     * Provide the production cloud base URL as the filter default.
-     *
-     * Other plugins (e.g. statute-connect) may override this at a higher
-     * priority to redirect calls to a local mock for development.
-     *
-     * @since 1.0.0
-     *
-     * @param string $url Current base URL.
-     *
-     * @return string The production base URL when no override is applied.
-     */
-    public function default_base_url( string $url ): string {
-        // Return the value unchanged; if no other filter has run, this
-        // provides the starting value from apply_filters().
-        return $url;
     }
 
     /**
@@ -193,7 +171,8 @@ final class Connector {
         $account = $this->store->get_account();
         if ( $account ) {
             // Best-effort token revocation; errors are intentionally ignored.
-            $base_url = apply_filters( 'statute_seo_cloud_base_url', 'https://connect.statuteseo.com' );
+            $default_base = defined( 'STATUTE_SEO_OAUTH_BASE_URL' ) ? STATUTE_SEO_OAUTH_BASE_URL : 'https://connect.statuteseo.com';
+            $base_url     = apply_filters( 'statute_seo_oauth_base_url', $default_base );
             wp_remote_post(
                 rtrim( (string) $base_url, '/' ) . '/oauth/revoke',
                 array(

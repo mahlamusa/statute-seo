@@ -238,22 +238,24 @@ class Monitor404Controller {
             $values[] = $like;
         }
 
-        $offset = ( $page - 1 ) * $per_page;
+        $offset       = ( $page - 1 ) * $per_page;
+        $replacements = array_merge( $values, array( $per_page, $offset ) );
 
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- $table is from Database::get_404_logs_table() (internal); $where only contains literal SQL fragments with %s placeholders for $values; $orderby/$order are whitelisted via in_array() above. Custom table, no caching layer.
         $total = (int) $wpdb->get_var(
             empty( $values )
                 ? "SELECT COUNT(*) FROM {$table} WHERE {$where}"
                 : $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE {$where}", $values )
         );
 
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
         $logs = $wpdb->get_results(
-            empty( $values )
-                ? $wpdb->prepare( "SELECT * FROM {$table} WHERE {$where} ORDER BY {$orderby} {$order} LIMIT %d OFFSET %d", $per_page, $offset )
-                : $wpdb->prepare( "SELECT * FROM {$table} WHERE {$where} ORDER BY {$orderby} {$order} LIMIT %d OFFSET %d", array_merge( $values, array( $per_page, $offset ) ) ),
+            $wpdb->prepare(
+                "SELECT * FROM {$table} WHERE {$where} ORDER BY {$orderby} {$order} LIMIT %d OFFSET %d",
+                $replacements
+            ),
             ARRAY_A
         );
+        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
 
         return new WP_REST_Response(
             array(
@@ -421,32 +423,35 @@ class Monitor404Controller {
                         400
                     );
                 }
-                // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+                // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- $table is internal; $placeholders is built from array_fill() with literal '%d' strings, $ids are passed through array_map('absint') above. Custom table, no caching.
                 $wpdb->query(
                     $wpdb->prepare(
                         "UPDATE {$table} SET status = 'redirected', redirect_to = %s, redirect_type = %d, updated_at = %s WHERE id IN ({$placeholders})",
                         array_merge( array( $redirect_to, $redirect_type, current_time( 'mysql' ) ), $ids )
                     )
                 );
+                // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
                 $message = __( 'Redirects created.', 'statute-seo' );
                 break;
 
             case 'ignore':
-                // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+                // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- $table is internal; $placeholders is built from array_fill() with literal '%d' strings, $ids validated as integers above.
                 $wpdb->query(
                     $wpdb->prepare(
                         "UPDATE {$table} SET status = 'ignored', updated_at = %s WHERE id IN ({$placeholders})",
                         array_merge( array( current_time( 'mysql' ) ), $ids )
                     )
                 );
+                // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
                 $message = __( 'Log entries ignored.', 'statute-seo' );
                 break;
 
             case 'delete':
-                // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+                // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- $table is internal; $placeholders is built from array_fill() with literal '%d' strings, $ids validated as integers above.
                 $wpdb->query(
                     $wpdb->prepare( "DELETE FROM {$table} WHERE id IN ({$placeholders})", $ids )
                 );
+                // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
                 $message = __( 'Log entries deleted.', 'statute-seo' );
                 break;
 
@@ -481,8 +486,9 @@ class Monitor404Controller {
 
         $table = Database::get_404_logs_table();
 
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $table is internal; TRUNCATE cannot be prepared (no placeholders). Custom table, no cache.
         $wpdb->query( "TRUNCATE TABLE {$table}" );
+        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
         Monitor404::clear_redirect_cache();
 
@@ -505,14 +511,14 @@ class Monitor404Controller {
 
         $table = Database::get_404_logs_table();
 
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $table is internal; queries have no user input. Custom table, no cache.
         $row = $wpdb->get_row(
             "SELECT COUNT(*) as total, SUM(status = 'active') as active, SUM(status = 'redirected') as redirected FROM {$table}",
             ARRAY_A
         );
 
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
         $top_uris = $wpdb->get_results( "SELECT uri, hits FROM {$table} WHERE status = 'active' ORDER BY hits DESC LIMIT 5", ARRAY_A );
+        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
         return new WP_REST_Response(
             array(

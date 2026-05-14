@@ -17,6 +17,7 @@ use StatuteSeo\REST\ImportExportController;
 use StatuteSeo\REST\LogsController;
 use StatuteSeo\REST\MigrationController;
 use StatuteSeo\REST\BrokenLinksController;
+use StatuteSeo\REST\ContentAiController;
 use StatuteSeo\REST\GscController;
 use StatuteSeo\REST\RedirectionsController;
 use StatuteSeo\REST\RobotsTxtController;
@@ -422,6 +423,7 @@ class Plugin {
             new BrokenLinksController(),
             new GscController(),
             new RedirectionsController(),
+            new ContentAiController(),
         );
         foreach ( $controllers as $controller ) {
             if ( method_exists( $controller, 'register_routes' ) ) {

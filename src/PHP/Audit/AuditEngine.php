@@ -166,7 +166,7 @@ final class AuditEngine {
          *
          * @param string[] $classes Default list of criterion class names.
          */
-        $classes = (array) apply_filters( 'statute_seo/audit/criteria', self::DEFAULT_CRITERIA );
+        $classes = (array) apply_filters( 'statute_seo_audit_criteria', self::DEFAULT_CRITERIA );
 
         $instances = array();
         foreach ( $classes as $class ) {

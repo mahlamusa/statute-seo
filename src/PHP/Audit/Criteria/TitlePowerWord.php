@@ -63,7 +63,7 @@ final class TitlePowerWord extends AbstractCriterion {
         }
 
         $words = $this->load_locale_words( 'PowerWords', $ctx->lang );
-        $words = apply_filters( 'statute_seo/audit/power_words/' . $ctx->lang, $words );
+        $words = apply_filters( 'statute_seo_audit_power_words_' . $ctx->lang, $words );
 
         $count = 0;
         foreach ( (array) $words as $word ) {

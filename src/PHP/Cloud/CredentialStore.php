@@ -35,6 +35,18 @@ class CredentialStore {
     private const OPTION_KEY = 'statute_seo_cloud_account';
 
     /**
+     * Per-request memo for {@see is_connected()} so repeated calls within one
+     * request only read the WordPress option once. Invalidated whenever the
+     * account is written or cleared via {@see save_account()} / {@see disconnect()}.
+     *
+     * @since 1.0.0 Added so REST + admin asset enqueue + Vue settings payload
+     *              don't each pay a get_option() round trip.
+     *
+     * @var bool|null
+     */
+    private static $is_connected_cache = null;
+
+    /**
      * Retrieve the stored account, decrypting tokens.
      *
      * Returns null when not connected or when any encrypted field fails to
@@ -104,6 +116,7 @@ class CredentialStore {
         );
 
         update_option( self::OPTION_KEY, $data, false );
+        self::$is_connected_cache = true;
     }
 
     /**
@@ -115,6 +128,7 @@ class CredentialStore {
      */
     public function disconnect(): void {
         delete_option( self::OPTION_KEY );
+        self::$is_connected_cache = false;
     }
 
     /**
@@ -125,7 +139,11 @@ class CredentialStore {
      * @return bool True when connected.
      */
     public function is_connected(): bool {
-        $raw = get_option( self::OPTION_KEY, array() );
-        return is_array( $raw ) && ! empty( $raw['connected'] );
+        if ( null !== self::$is_connected_cache ) {
+            return self::$is_connected_cache;
+        }
+        $raw                      = get_option( self::OPTION_KEY, array() );
+        self::$is_connected_cache = is_array( $raw ) && ! empty( $raw['connected'] );
+        return self::$is_connected_cache;
     }
 }

@@ -1,6 +1,7 @@
 <?php
 namespace StatuteSeo;
 
+use StatuteSeo\Cloud\CredentialStore;
 use StatuteSeo\Services\ModuleRegistry;
 
 /**
@@ -300,6 +301,7 @@ class Admin {
                 'name' => isset( $current_user->display_name ) ? (string) $current_user->display_name : '',
             ),
             'trackedPostTypes' => $this->get_tracked_post_types(),
+            'cloudConnected'   => ( new CredentialStore() )->is_connected(),
             'modules'          => array(
                 'instantIndexing' => ModuleRegistry::is_enabled( 'instant-indexing' ),
                 'monitor404'      => ModuleRegistry::is_enabled( '404-monitor' ),

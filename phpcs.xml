@@ -25,17 +25,19 @@
         <exclude name="WordPress.NamingConventions.ValidFunctionName"/>
     </rule>
 
-    <!-- Custom capabilities used by plugin. -->
+    <!-- Custom capabilities registered by the plugin (see RoleManager). The
+         legacy seo_maestro_* names were renamed to statute_seo_* during the
+         rebrand. Keep this list in sync with values passed to current_user_can()
+         in src/PHP/. -->
     <rule ref="WordPress.WP.Capabilities">
       <properties>
         <property name="custom_capabilities" type="array">
-          <element value="manage_options"/>
-          <element value="seo_maestro_dashboard"/>
-          <element value="seo_maestro_optimizer"/>
-          <element value="seo_maestro_site_auditor"/>
-          <element value="seo_maestro_status_tools"/>
-          <element value="seo_maestro_role_manager"/>
-          <element value="seo_maestro_settings"/>
+          <element value="statute_seo_dashboard"/>
+          <element value="statute_seo_optimizer"/>
+          <element value="statute_seo_role_manager"/>
+          <element value="statute_seo_settings"/>
+          <element value="statute_seo_site_auditor"/>
+          <element value="statute_seo_status_tools"/>
         </property>
       </properties>
     </rule>

@@ -1,172 +1,350 @@
 <template>
     <div class="dtab">
 
-        <!-- Feature / hero card -->
-        <section class="dcard dcard--feature">
-            <div class="dcard__feature-icon">
-                <Icon name="wand" :size="20" />
-            </div>
-            <div class="dcard__feature-body">
-                <div class="eyebrow">{{ __( 'Content AI', 'statute-seo' ) }}</div>
-                <h2 class="dh2">{{ __( 'Write SEO copy from the post', 'statute-seo' ) }}</h2>
-                <p class="dim" style="margin-top: 6px; font-size: 13.5px; line-height: 1.5;">
-                    {{ __( "We'll read the post body and suggest a focus keyword, an SEO title, and a meta description that match the page intent.", 'statute-seo' ) }}
-                </p>
-            </div>
-            <div class="dcard__feature-cta">
-                <button
-                    type="button"
-                    class="btn btn--accent"
-                    :disabled="busy || !postId"
-                    @click="onGenerate"
-                >
-                    <Icon :name="busy ? 'refresh' : 'bolt'" :size="12" />
-                    {{ busy ? __( 'Generating…', 'statute-seo' ) : __( 'Generate SEO copy', 'statute-seo' ) }}
-                </button>
-                <div v-if="errorMsg" class="dim" style="font-size: 11.5px; margin-top: 8px; color: var(--red);">
-                    {{ errorMsg }}
-                </div>
-            </div>
-        </section>
-
-        <!-- Suggestion card — shown when we have a result -->
-        <section v-if="hasPreview" class="dcard">
-            <div class="dcard__head">
-                <div>
-                    <div class="eyebrow">{{ suggestionEyebrow }}</div>
-                    <h2 class="dh2">{{ __( 'Apply the suggestion?', 'statute-seo' ) }}</h2>
-                </div>
-                <DotPill tone="green">
-                    <Icon name="check" :size="10" />
-                    {{ __( 'Ready', 'statute-seo' ) }}
-                </DotPill>
-            </div>
-            <Field :label="__( 'Suggested title', 'statute-seo' )">
-                <input
-                    class="input"
-                    type="text"
-                    :value="afterPreview.title"
-                    @input="afterPreview.title = $event.target.value"
-                />
-            </Field>
-            <Field :label="__( 'Suggested description', 'statute-seo' )">
-                <textarea
-                    class="input"
-                    rows="3"
-                    :value="afterPreview.meta_description"
-                    @input="afterPreview.meta_description = $event.target.value"
-                />
-            </Field>
-            <Field v-if="suggestedKeywords.length > 0" :label="__( 'Suggested keywords', 'statute-seo' )">
-                <div class="row" style="flex-wrap: wrap; gap: 6px;">
-                    <Tag v-for="(kw, i) in suggestedKeywords" :key="i">{{ kw }}</Tag>
-                </div>
-            </Field>
-            <div class="row" style="justify-content: flex-end; margin-top: 12px; padding-top: 12px; border-top: 1px solid var(--line);">
-                <button type="button" class="btn btn--sm" @click="discardSuggestion">
-                    {{ __( 'Discard', 'statute-seo' ) }}
-                </button>
-                <button type="button" class="btn btn--sm btn--accent" @click="applySuggestion">
-                    <Icon name="check" :size="11" />
-                    {{ __( 'Apply to fields', 'statute-seo' ) }}
-                </button>
-            </div>
-        </section>
-
-        <!-- Recent activity log -->
+        <!-- Section 1: Generate meta -->
         <section class="dcard">
             <div class="dcard__head">
                 <div>
-                    <div class="eyebrow">{{ __( 'Recent', 'statute-seo' ) }}</div>
-                    <h2 class="dh2">{{ __( 'Activity', 'statute-seo' ) }}</h2>
+                    <div class="eyebrow">{{ __( 'Content AI', 'statute-seo' ) }}</div>
+                    <h2 class="dh2">{{ __( 'Generate meta title and description', 'statute-seo' ) }}</h2>
+                    <p class="dim" style="margin-top: 6px; font-size: 13px; line-height: 1.5;">
+                        {{ __( 'Ask Statute Cloud for a few candidate SEO titles and meta descriptions. Results are cached against the current content.', 'statute-seo' ) }}
+                    </p>
                 </div>
             </div>
-            <div class="ai-log">
-                <div
-                    v-for="(entry, i) in activityLog"
-                    :key="i"
-                    class="ai-log__row"
+            <div class="row" style="gap: 8px; flex-wrap: wrap;">
+                <button
+                    type="button"
+                    class="btn btn--accent"
+                    :disabled="meta.busy || !postId"
+                    @click="onGenerateMeta"
                 >
-                    <DotPill :tone="entry.tone">{{ entry.when }}</DotPill>
-                    <span>{{ entry.what }}</span>
-                </div>
+                    <Icon :name="meta.busy ? 'refresh' : 'bolt'" :size="12" />
+                    {{ meta.busy ? __( 'Generating…', 'statute-seo' ) : __( 'Generate meta', 'statute-seo' ) }}
+                </button>
+                <DotPill v-if="meta.queued" tone="neutral">
+                    <Icon name="refresh" :size="10" />
+                    {{ __( 'Queued — re-click in a few seconds', 'statute-seo' ) }}
+                </DotPill>
+                <DotPill v-else-if="meta.cached" tone="green">
+                    <Icon name="check" :size="10" />
+                    {{ __( 'Cached', 'statute-seo' ) }}
+                </DotPill>
+            </div>
+            <div v-if="meta.error" class="dim" style="font-size: 12px; margin-top: 8px; color: var(--red);">
+                {{ meta.error }}
+            </div>
+
+            <div v-if="meta.data" style="margin-top: 14px;">
+                <Field :label="__( 'Suggested titles', 'statute-seo' )">
+                    <ul class="ai-list">
+                        <li
+                            v-for="(title, i) in meta.data.titles"
+                            :key="`t-${i}`"
+                            class="ai-list__row"
+                        >
+                            <span class="ai-list__text">{{ title }}</span>
+                            <button type="button" class="btn btn--sm" @click="applyTitle(title)">
+                                <Icon name="check" :size="11" />
+                                {{ __( 'Apply', 'statute-seo' ) }}
+                            </button>
+                        </li>
+                    </ul>
+                </Field>
+
+                <Field :label="__( 'Suggested descriptions', 'statute-seo' )">
+                    <ul class="ai-list">
+                        <li
+                            v-for="(desc, i) in meta.data.descriptions"
+                            :key="`d-${i}`"
+                            class="ai-list__row"
+                        >
+                            <span class="ai-list__text">{{ desc }}</span>
+                            <button type="button" class="btn btn--sm" @click="applyDescription(desc)">
+                                <Icon name="check" :size="11" />
+                                {{ __( 'Apply', 'statute-seo' ) }}
+                            </button>
+                        </li>
+                    </ul>
+                </Field>
             </div>
         </section>
+
+        <!-- Section 2: Related keywords -->
+        <section class="dcard">
+            <div class="dcard__head">
+                <div>
+                    <div class="eyebrow">{{ __( 'Keywords', 'statute-seo' ) }}</div>
+                    <h2 class="dh2">{{ __( 'Related, LSI, and question keywords', 'statute-seo' ) }}</h2>
+                    <p class="dim" style="margin-top: 6px; font-size: 13px; line-height: 1.5;">
+                        {{ __( 'Find semantically related terms, LSI keywords, and question-format queries to broaden coverage.', 'statute-seo' ) }}
+                    </p>
+                </div>
+            </div>
+            <div class="row" style="gap: 8px; flex-wrap: wrap;">
+                <button
+                    type="button"
+                    class="btn btn--accent"
+                    :disabled="keywords.busy || !postId"
+                    @click="onSuggestKeywords"
+                >
+                    <Icon :name="keywords.busy ? 'refresh' : 'bolt'" :size="12" />
+                    {{ keywords.busy ? __( 'Suggesting…', 'statute-seo' ) : __( 'Suggest keywords', 'statute-seo' ) }}
+                </button>
+                <DotPill v-if="keywords.queued" tone="neutral">
+                    <Icon name="refresh" :size="10" />
+                    {{ __( 'Queued — re-click in a few seconds', 'statute-seo' ) }}
+                </DotPill>
+                <DotPill v-else-if="keywords.cached" tone="green">
+                    <Icon name="check" :size="10" />
+                    {{ __( 'Cached', 'statute-seo' ) }}
+                </DotPill>
+            </div>
+            <div v-if="keywords.error" class="dim" style="font-size: 12px; margin-top: 8px; color: var(--red);">
+                {{ keywords.error }}
+            </div>
+
+            <div v-if="keywords.data" style="margin-top: 14px;">
+                <Field
+                    v-if="keywords.data.related_keywords && keywords.data.related_keywords.length"
+                    :label="__( 'Related', 'statute-seo' )"
+                >
+                    <div class="row" style="flex-wrap: wrap; gap: 6px;">
+                        <button
+                            v-for="(kw, i) in keywords.data.related_keywords"
+                            :key="`r-${i}`"
+                            type="button"
+                            class="tag-action"
+                            @click="addFocusKeyword(kw)"
+                        >
+                            <Tag>{{ kw }}</Tag>
+                            <Icon name="check" :size="10" />
+                        </button>
+                    </div>
+                </Field>
+
+                <Field
+                    v-if="keywords.data.lsi_keywords && keywords.data.lsi_keywords.length"
+                    :label="__( 'LSI', 'statute-seo' )"
+                >
+                    <div class="row" style="flex-wrap: wrap; gap: 6px;">
+                        <button
+                            v-for="(kw, i) in keywords.data.lsi_keywords"
+                            :key="`l-${i}`"
+                            type="button"
+                            class="tag-action"
+                            @click="addFocusKeyword(kw)"
+                        >
+                            <Tag>{{ kw }}</Tag>
+                            <Icon name="check" :size="10" />
+                        </button>
+                    </div>
+                </Field>
+
+                <Field
+                    v-if="keywords.data.questions && keywords.data.questions.length"
+                    :label="__( 'Questions', 'statute-seo' )"
+                >
+                    <ul class="ai-list">
+                        <li
+                            v-for="(q, i) in keywords.data.questions"
+                            :key="`q-${i}`"
+                            class="ai-list__row"
+                        >
+                            <span class="ai-list__text">{{ q }}</span>
+                        </li>
+                    </ul>
+                </Field>
+            </div>
+        </section>
+
+        <!-- Section 3: Readability -->
+        <section class="dcard">
+            <div class="dcard__head">
+                <div>
+                    <div class="eyebrow">{{ __( 'Readability', 'statute-seo' ) }}</div>
+                    <h2 class="dh2">{{ __( 'Paragraph-level analysis', 'statute-seo' ) }}</h2>
+                    <p class="dim" style="margin-top: 6px; font-size: 13px; line-height: 1.5;">
+                        {{ __( 'Spot long sentences, passive voice, and missed keyword placements — with rewrite suggestions where possible.', 'statute-seo' ) }}
+                    </p>
+                </div>
+                <ScoreChip v-if="readability.data && readability.data.score !== null" :score="readability.data.score" />
+            </div>
+            <div class="row" style="gap: 8px; flex-wrap: wrap;">
+                <button
+                    type="button"
+                    class="btn btn--accent"
+                    :disabled="readability.busy || !postId"
+                    @click="onAnalyzeReadability"
+                >
+                    <Icon :name="readability.busy ? 'refresh' : 'bolt'" :size="12" />
+                    {{ readability.busy ? __( 'Analyzing…', 'statute-seo' ) : __( 'Analyze readability', 'statute-seo' ) }}
+                </button>
+                <DotPill v-if="readability.queued" tone="neutral">
+                    <Icon name="refresh" :size="10" />
+                    {{ __( 'Queued — re-click in a few seconds', 'statute-seo' ) }}
+                </DotPill>
+                <DotPill v-else-if="readability.cached" tone="green">
+                    <Icon name="check" :size="10" />
+                    {{ __( 'Cached', 'statute-seo' ) }}
+                </DotPill>
+            </div>
+            <div v-if="readability.error" class="dim" style="font-size: 12px; margin-top: 8px; color: var(--red);">
+                {{ readability.error }}
+            </div>
+
+            <div v-if="readability.data" style="margin-top: 14px;">
+                <p v-if="readability.data.summary" class="dim" style="font-size: 13px; line-height: 1.5;">
+                    {{ readability.data.summary }}
+                </p>
+
+                <ul v-if="readability.data.paragraphs && readability.data.paragraphs.length" class="ai-log" style="margin-top: 10px;">
+                    <li
+                        v-for="(p, i) in readability.data.paragraphs"
+                        :key="`p-${i}`"
+                        class="ai-log__row"
+                        style="flex-direction: column; align-items: stretch; gap: 6px;"
+                    >
+                        <div class="row" style="justify-content: space-between; gap: 8px;">
+                            <DotPill :tone="severityTone(p.severity)">
+                                {{ severityLabel(p.severity) }}
+                            </DotPill>
+                            <span class="dim" style="font-size: 11.5px;">¶ {{ p.index + 1 }}</span>
+                        </div>
+                        <div style="font-size: 13px;">{{ p.issue }}</div>
+                        <div v-if="p.excerpt" class="dim" style="font-size: 12px; font-style: italic;">
+                            “{{ p.excerpt }}”
+                        </div>
+                        <div v-if="p.suggestion" style="font-size: 12.5px;">
+                            <strong>{{ __( 'Try:', 'statute-seo' ) }}</strong> {{ p.suggestion }}
+                        </div>
+                    </li>
+                </ul>
+            </div>
+        </section>
+
     </div>
 </template>
 
 <script setup>
-import { computed, reactive, ref } from 'vue'
+import { computed, reactive } from 'vue'
 import { __ } from '@wordpress/i18n'
 import { useDrawerStore } from '../store'
-import { optimizePost } from '../api'
-import DotPill from '@/js/components/ui/DotPill.vue'
-import Field   from '@/js/components/ui/Field.vue'
-import Icon    from '@/js/components/ui/Icon.vue'
-import Tag     from '@/js/components/ui/Tag.vue'
+import { generateMeta, suggestKeywords, analyzeReadability } from '../api'
+import DotPill   from '@/js/components/ui/DotPill.vue'
+import Field     from '@/js/components/ui/Field.vue'
+import Icon      from '@/js/components/ui/Icon.vue'
+import Tag       from '@/js/components/ui/Tag.vue'
+import ScoreChip from '@/js/components/ui/ScoreChip.vue'
 
 const store = useDrawerStore()
-
-const busy        = ref(false)
-const errorMsg    = ref('')
-const afterPreview = reactive({ title: '', meta_description: '', keywords: [] })
-const hasPreview  = ref(false)
-
 const postId = computed(() => store.activeObject?.id || 0)
 
-const suggestionEyebrow = computed(() => {
-    /* translators: time label shown in suggestion card eyebrow, e.g. "Suggestion · 2:30 PM" */
-    const time = new Date().toLocaleTimeString([], { hour: '2-digit', minute: '2-digit' })
-    return `${__( 'Suggestion', 'statute-seo' )} · ${time}`
-})
+const meta        = reactive({ busy: false, error: '', queued: false, cached: false, data: null })
+const keywords    = reactive({ busy: false, error: '', queued: false, cached: false, data: null })
+const readability = reactive({ busy: false, error: '', queued: false, cached: false, data: null })
 
-const suggestedKeywords = computed(() => {
-    const kws = afterPreview.keywords
-    if (Array.isArray(kws)) return kws
-    if (typeof kws === 'string' && kws) return kws.split(',').map((s) => s.trim()).filter(Boolean)
-    return []
-})
+function severityTone(severity) {
+    if (severity === 'high' || severity === 'error') return 'red'
+    if (severity === 'medium' || severity === 'warn') return 'amber'
+    return 'neutral'
+}
 
-async function onGenerate() {
-    busy.value    = true
-    errorMsg.value = ''
-    hasPreview.value = false
+function severityLabel(severity) {
+    switch (severity) {
+        case 'high':   return __( 'High', 'statute-seo' )
+        case 'medium': return __( 'Medium', 'statute-seo' )
+        case 'low':    return __( 'Low', 'statute-seo' )
+        case 'error':  return __( 'Error', 'statute-seo' )
+        case 'warn':   return __( 'Warning', 'statute-seo' )
+        default:       return __( 'Info', 'statute-seo' )
+    }
+}
+
+async function runSection(section, fn) {
+    section.busy   = true
+    section.error  = ''
+    section.queued = false
+    section.cached = false
     try {
-        const result = await optimizePost(postId.value)
-        if (result && result.after) {
-            afterPreview.title            = result.after.title || ''
-            afterPreview.meta_description = result.after.meta_description || ''
-            afterPreview.keywords         = result.after.focus_keywords || []
-            hasPreview.value = true
+        const result = await fn(postId.value)
+        if (result.cached) {
+            section.cached = true
+            section.data   = result.data || null
+        } else {
+            section.queued = true
         }
     } catch (err) {
-        errorMsg.value = err.message || __( 'Optimization failed.', 'statute-seo' )
+        section.error = err.message || __( 'Request failed.', 'statute-seo' )
     } finally {
-        busy.value = false
+        section.busy = false
     }
 }
 
-function applySuggestion() {
-    if (afterPreview.title) store.update('_statute_seo_title', afterPreview.title)
-    if (afterPreview.meta_description) store.update('_statute_seo_meta_description', afterPreview.meta_description)
-    if (suggestedKeywords.value.length > 0) {
-        store.update('_statute_seo_focus_keywords', suggestedKeywords.value.slice(0, 5))
-    }
-    discardSuggestion()
+function onGenerateMeta() {
+    return runSection(meta, generateMeta)
 }
 
-function discardSuggestion() {
-    hasPreview.value = false
-    afterPreview.title = ''
-    afterPreview.meta_description = ''
-    afterPreview.keywords = []
+function onSuggestKeywords() {
+    return runSection(keywords, suggestKeywords)
 }
 
-// Placeholder activity log — shown when no live log is available.
-const activityLog = [
-    { when: __( '2m ago', 'statute-seo' ),    what: __( 'Generated title + description', 'statute-seo' ), tone: 'green' },
-    { when: __( '1h ago', 'statute-seo' ),    what: __( 'Suggested 3 focus keywords', 'statute-seo' ),    tone: 'green' },
-    { when: __( 'yesterday', 'statute-seo' ), what: __( 'Optimised internal links', 'statute-seo' ),       tone: 'neutral' },
-]
+function onAnalyzeReadability() {
+    return runSection(readability, analyzeReadability)
+}
+
+function applyTitle(title) {
+    if (title) store.update('_statute_seo_title', title)
+}
+
+function applyDescription(desc) {
+    if (desc) store.update('_statute_seo_meta_description', desc)
+}
+
+function addFocusKeyword(keyword) {
+    if (!keyword) return
+    const current = Array.isArray(store.fields._statute_seo_focus_keywords)
+        ? store.fields._statute_seo_focus_keywords.slice()
+        : []
+    if (current.includes(keyword)) return
+    if (current.length >= 5) return
+    current.push(keyword)
+    store.update('_statute_seo_focus_keywords', current)
+}
 </script>
 
+<style scoped>
+.ai-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+}
+.ai-list__row {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 8px 10px;
+    background: var(--bg-soft, #f7f7f8);
+    border: 1px solid var(--line, #e4e4e7);
+    border-radius: 6px;
+    font-size: 13px;
+}
+.ai-list__text {
+    flex: 1;
+    line-height: 1.4;
+}
+.tag-action {
+    appearance: none;
+    background: transparent;
+    border: 0;
+    padding: 0;
+    cursor: pointer;
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+}
+</style>

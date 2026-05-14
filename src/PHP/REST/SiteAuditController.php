@@ -91,7 +91,8 @@ class SiteAuditController {
      * @param WP_REST_Request $request Request object.
      * @return WP_REST_Response
      */
-    public function run_audit( WP_REST_Request $request ) {
+    public function run_audit( WP_REST_Request $request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST callback signature.
+        unset( $request );
         $result = $this->service->start_audit();
         $code   = $result['success'] ? 202 : 409;
         return new WP_REST_Response( $result, $code );
@@ -103,7 +104,8 @@ class SiteAuditController {
      * @param WP_REST_Request $request Request object.
      * @return WP_REST_Response
      */
-    public function get_results( WP_REST_Request $request ) {
+    public function get_results( WP_REST_Request $request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST callback signature.
+        unset( $request );
         return new WP_REST_Response( $this->service->get_results(), 200 );
     }
 
@@ -113,7 +115,8 @@ class SiteAuditController {
      * @param WP_REST_Request $request Request object.
      * @return WP_REST_Response
      */
-    public function get_status( WP_REST_Request $request ) {
+    public function get_status( WP_REST_Request $request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST callback signature.
+        unset( $request );
         return new WP_REST_Response( $this->service->get_status(), 200 );
     }
 
@@ -124,7 +127,8 @@ class SiteAuditController {
      * @param WP_REST_Request $request Request object.
      * @return WP_REST_Response
      */
-    public function process_next_batch( WP_REST_Request $request ) {
+    public function process_next_batch( WP_REST_Request $request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST callback signature.
+        unset( $request );
         $status = $this->service->get_status();
 
         if ( 'running' !== $status['state'] ) {
@@ -160,7 +164,8 @@ class SiteAuditController {
      * @param WP_REST_Request $request Request object.
      * @return WP_REST_Response
      */
-    public function cancel_audit( WP_REST_Request $request ) {
+    public function cancel_audit( WP_REST_Request $request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST callback signature.
+        unset( $request );
         $result = $this->service->cancel_audit();
         $code   = $result['success'] ? 200 : 409;
         return new WP_REST_Response( $result, $code );
@@ -172,7 +177,8 @@ class SiteAuditController {
      * @param WP_REST_Request $_request Request object.
      * @return bool
      */
-    public function check_permission( WP_REST_Request $_request ) {
+    public function check_permission( WP_REST_Request $_request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST permission_callback signature.
+        unset( $_request );
         return current_user_can( 'statute_seo_site_auditor' ) || current_user_can( 'manage_options' );
     }
 }

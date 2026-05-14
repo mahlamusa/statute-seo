@@ -203,7 +203,7 @@ class LocalSeo {
                 continue;
             }
 
-            // Check for 24h (00:00-23:59).
+            // The 24-hour case is `opens=00:00` and `closes=23:59`.
             if ( '00:00' === $opens && '23:59' === $closes ) {
                 $spec[] = array(
                     '@type'     => 'OpeningHoursSpecification',

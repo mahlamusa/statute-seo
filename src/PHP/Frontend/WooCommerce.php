@@ -308,7 +308,6 @@ class WooCommerce {
             'meta_compare' => '>',
         );
 
-        /** @var WP_Comment[] $comments */
         $comments = get_comments( $args );
 
         foreach ( $comments as $comment ) {

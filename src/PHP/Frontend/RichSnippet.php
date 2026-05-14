@@ -453,8 +453,10 @@ class RichSnippet {
     /**
      * Validate required fields for a schema type.
      *
-     * @param string $type Schema type.
-     * @param array  $data Schema data.
+     * @param string $type    Schema type.
+     * @param array  $data    Schema data.
+     * @param int    $post_id Post ID (used to fall back to the featured image when no `image` field is set).
+     *
      * @return array Array of missing field names.
      */
     public static function validate_schema_data( $type, $data, $post_id = 0 ): array {
@@ -490,6 +492,11 @@ class RichSnippet {
 
     /**
      * Build Recipe schema.
+     *
+     * @param array   $data Schema data fields.
+     * @param WP_Post $post Post object.
+     *
+     * @return array
      */
     private function build_recipe_schema( array $data, WP_Post $post ): array {
         $schema = array(
@@ -529,6 +536,11 @@ class RichSnippet {
 
     /**
      * Build HowTo schema.
+     *
+     * @param array   $data Schema data fields.
+     * @param WP_Post $post Post object.
+     *
+     * @return array
      */
     private function build_howto_schema( array $data, WP_Post $post ): array {
         $schema = array(
@@ -564,8 +576,14 @@ class RichSnippet {
 
     /**
      * Build FAQ schema.
+     *
+     * @param array   $data Schema data fields.
+     * @param WP_Post $post Post object.
+     *
+     * @return array
      */
-    private function build_faq_schema( array $data, WP_Post $post ): array {
+    private function build_faq_schema( array $data, WP_Post $post ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- Uniform builder signature; FAQ entity is fully derived from $data.
+        unset( $post );
         $questions = $this->get_faq_repeater( $data, 'mainEntity' );
         if ( empty( $questions ) ) {
             return array();
@@ -579,6 +597,11 @@ class RichSnippet {
 
     /**
      * Build Course schema.
+     *
+     * @param array   $data Schema data fields.
+     * @param WP_Post $post Post object.
+     *
+     * @return array
      */
     private function build_course_schema( array $data, WP_Post $post ): array {
         $schema = array(
@@ -600,6 +623,11 @@ class RichSnippet {
 
     /**
      * Build Event schema.
+     *
+     * @param array   $data Schema data fields.
+     * @param WP_Post $post Post object.
+     *
+     * @return array
      */
     private function build_event_schema( array $data, WP_Post $post ): array {
         $schema = array(
@@ -627,8 +655,14 @@ class RichSnippet {
 
     /**
      * Build Review schema.
+     *
+     * @param array   $data Schema data fields.
+     * @param WP_Post $post Post object.
+     *
+     * @return array
      */
-    private function build_review_schema( array $data, WP_Post $post ): array {
+    private function build_review_schema( array $data, WP_Post $post ): array { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- Uniform builder signature; Review entity is fully derived from $data.
+        unset( $post );
         $schema = array(
             '@type'         => 'Review',
             'itemReviewed'  => $this->get_field( $data, 'itemReviewed', '' ),
@@ -643,6 +677,11 @@ class RichSnippet {
 
     /**
      * Build Person schema.
+     *
+     * @param array   $data Schema data fields.
+     * @param WP_Post $post Post object.
+     *
+     * @return array
      */
     private function build_person_schema( array $data, WP_Post $post ): array {
         $schema = array(
@@ -666,6 +705,11 @@ class RichSnippet {
 
     /**
      * Build LocalBusiness schema.
+     *
+     * @param array   $data Schema data fields.
+     * @param WP_Post $post Post object.
+     *
+     * @return array
      */
     private function build_local_business_schema( array $data, WP_Post $post ): array {
         $schema = array(
@@ -690,6 +734,11 @@ class RichSnippet {
 
     /**
      * Build SoftwareApplication schema.
+     *
+     * @param array   $data Schema data fields.
+     * @param WP_Post $post Post object.
+     *
+     * @return array
      */
     private function build_software_application_schema( array $data, WP_Post $post ): array {
         $schema = array(
@@ -711,14 +760,26 @@ class RichSnippet {
 
     /**
      * Get a text field value.
+     *
+     * @param array  $data          Schema data array.
+     * @param string $key           Field key.
+     * @param mixed  $default_value Default value when missing or empty.
+     *
+     * @return mixed
      */
-    private function get_field( array $data, $key, $default = '' ) {
+    private function get_field( array $data, $key, $default_value = '' ) {
         $value = isset( $data[ $key ] ) ? $data[ $key ] : '';
-        return is_string( $value ) && '' !== $value ? $value : $default;
+        return is_string( $value ) && '' !== $value ? $value : $default_value;
     }
 
     /**
      * Get an image URL from attachment ID or post featured image.
+     *
+     * @param array  $data    Schema data array.
+     * @param string $key     Field key.
+     * @param int    $post_id Post ID to use for the featured-image fallback.
+     *
+     * @return string Image URL, or empty string when none found.
      */
     private function get_image_url( array $data, $key, $post_id ) {
         $attachment_id = intval( $this->get_field( $data, $key, 0 ) );
@@ -734,6 +795,11 @@ class RichSnippet {
 
     /**
      * Get a duration in ISO 8601 PT format.
+     *
+     * @param array  $data Schema data array.
+     * @param string $key  Field key.
+     *
+     * @return string ISO 8601 duration prefixed with `PT`.
      */
     private function get_duration( array $data, $key ) {
         $value = $this->get_field( $data, $key, '' );
@@ -745,6 +811,11 @@ class RichSnippet {
 
     /**
      * Get a datetime in ISO 8601 format.
+     *
+     * @param array  $data Schema data array.
+     * @param string $key  Field key.
+     *
+     * @return string ISO 8601 datetime, or empty string on parse failure.
      */
     private function get_datetime( array $data, $key ) {
         $value = $this->get_field( $data, $key, '' );
@@ -757,6 +828,11 @@ class RichSnippet {
 
     /**
      * Get a date in ISO 8601 format.
+     *
+     * @param array  $data Schema data array.
+     * @param string $key  Field key.
+     *
+     * @return string ISO 8601 date (YYYY-MM-DD), or empty string on parse failure.
      */
     private function get_date( array $data, $key ) {
         $value = $this->get_field( $data, $key, '' );
@@ -769,6 +845,11 @@ class RichSnippet {
 
     /**
      * Get a rating value clamped to min/max.
+     *
+     * @param array  $data Schema data array.
+     * @param string $key  Field key (used to read min/max bounds from the Review schema definition).
+     *
+     * @return float Rating clamped to [min, max].
      */
     private function get_rating( array $data, $key ) {
         $value  = floatval( $this->get_field( $data, $key, 0 ) );
@@ -781,6 +862,11 @@ class RichSnippet {
 
     /**
      * Get a repeater text array.
+     *
+     * @param array  $data Schema data array.
+     * @param string $key  Field key.
+     *
+     * @return array<int, string> Sanitized non-empty strings.
      */
     private function get_repeater( array $data, $key ): array {
         $value = isset( $data[ $key ] ) ? $data[ $key ] : array();
@@ -792,6 +878,11 @@ class RichSnippet {
 
     /**
      * Get a step repeater array (items with name/text/image).
+     *
+     * @param array  $data Schema data array.
+     * @param string $key  Field key.
+     *
+     * @return array<int, array<string, mixed>> HowToStep entries.
      */
     private function get_step_repeater( array $data, $key ): array {
         $value = isset( $data[ $key ] ) ? $data[ $key ] : array();
@@ -824,6 +915,11 @@ class RichSnippet {
 
     /**
      * Get FAQ repeater (Question/Answer pairs).
+     *
+     * @param array  $data Schema data array.
+     * @param string $key  Field key.
+     *
+     * @return array<int, array<string, mixed>> Question/Answer entries.
      */
     private function get_faq_repeater( array $data, $key ): array {
         $value = isset( $data[ $key ] ) ? $data[ $key ] : array();
@@ -854,6 +950,10 @@ class RichSnippet {
 
     /**
      * Get nutrition object schema.
+     *
+     * @param array $data Schema data array.
+     *
+     * @return array<string, mixed> NutritionInformation entity.
      */
     private function get_nutrition( array $data ): array {
         $value = isset( $data['nutrition'] ) ? $data['nutrition'] : array();
@@ -874,6 +974,11 @@ class RichSnippet {
 
     /**
      * Get offer object schema.
+     *
+     * @param array  $data Schema data array.
+     * @param string $key  Field key.
+     *
+     * @return array<string, mixed> Offer entity.
      */
     private function get_offer( array $data, $key ): array {
         $value = isset( $data[ $key ] ) ? $data[ $key ] : array();

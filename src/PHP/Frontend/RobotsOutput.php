@@ -108,9 +108,11 @@ class RobotsOutput {
             $directives = array_merge( $directives, $advanced_global );
         }
 
-        // Skip standard page detection for BuddyPress virtual pages to avoid conflicts.
+        // Skip standard page detection for BuddyPress virtual pages to avoid
+        // conflicts — BP handled the directives already in the block above.
+        // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedIf -- Intentional no-op; the elseif chain below must not fire when BP is virtual.
         if ( $is_bp_virtual_page ) {
-            // Do nothing, we already handled it.
+            // Intentionally empty.
         } elseif ( is_front_page() ) {
             $homepage_robots = Settings::get( 'titles', 'homepage_robots', array() );
             if ( is_array( $homepage_robots ) && ! empty( $homepage_robots ) ) {

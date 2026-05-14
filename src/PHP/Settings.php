@@ -1,6 +1,7 @@
 <?php
 namespace StatuteSeo;
 
+use StatuteSeo\Cloud\CredentialStore;
 use StatuteSeo\Services\ModuleRegistry;
 
 /**
@@ -19,12 +20,224 @@ class Settings {
     const MASK_PLACEHOLDER = '********';
 
     /**
+     * Per-request caches so the schema, nav metadata, and nav groups are built
+     * (with translations and filter calls) at most once per request.
+     *
+     * @since 1.0.0 Added so get_schema()/get_nav_metadata()/get_nav_groups()
+     *              don't re-run their array literals and apply_filters() calls
+     *              on every internal lookup.
+     *
+     * @var array<string, mixed>|null
+     */
+    private static $schema_cache = null;
+
+    /**
+     * Per-request cache for {@see get_nav_metadata()}.
+     *
+     * @since 1.0.0
+     *
+     * @var array<string, array>|null
+     */
+    private static $nav_metadata_cache = null;
+
+    /**
+     * Per-request cache for {@see get_nav_groups()}.
+     *
+     * @since 1.0.0
+     *
+     * @var array<int, array{key: string, label: string}>|null
+     */
+    private static $nav_groups_cache = null;
+
+    /**
+     * Ordered list of sub-nav groups exposed in the Settings admin page.
+     *
+     * The Vue admin reads this verbatim to render the sub-nav sidebar; PHP is
+     * the single source of truth for grouping and ordering. Add-on plugins can
+     * filter `statute_seo_settings_nav_groups` to register new groups.
+     *
+     * @since 1.0.0 Promoted from a Vue-only constant so add-on plugins can
+     *              register new settings groups without writing Vue code.
+     *
+     * @return array<int, array{key: string, label: string}>
+     */
+    public static function get_nav_groups() {
+        if ( null !== self::$nav_groups_cache ) {
+            return self::$nav_groups_cache;
+        }
+
+        $groups = array(
+            array(
+                'key'   => 'core',
+                'label' => __( 'Core', 'statute-seo' ),
+            ),
+            array(
+                'key'   => 'output',
+                'label' => __( 'Output', 'statute-seo' ),
+            ),
+            array(
+                'key'   => 'tools',
+                'label' => __( 'Tools', 'statute-seo' ),
+            ),
+            array(
+                'key'   => 'integrations',
+                'label' => __( 'Integrations', 'statute-seo' ),
+            ),
+        );
+
+        self::$nav_groups_cache = apply_filters( 'statute_seo_settings_nav_groups', $groups );
+        return self::$nav_groups_cache;
+    }
+
+    /**
+     * Per-group nav metadata applied to every settings group at schema build time.
+     *
+     * Each entry declares:
+     *   - `nav_group`         — which sub-nav group renders the section (key from {@see get_nav_groups()}).
+     *   - `icon`              — icon slug rendered next to the sub-nav label.
+     *   - `gated_by_module`   — optional; section is hidden when this module slug is not enabled.
+     *   - `gated_by_cloud`    — optional; section is gated behind a Statute Cloud connection.
+     *
+     * Groups without an entry here are still saveable via REST but do not appear
+     * in the sub-nav (matches the historical behavior for internal-only groups
+     * like `modules`).
+     *
+     * @since 1.0.0 Added so the schema (not Vue) decides sub-nav placement.
+     *
+     * @return array<string, array{nav_group: string, icon: string, gated_by_module?: string, gated_by_cloud?: bool}>
+     */
+    public static function get_nav_metadata() {
+        if ( null !== self::$nav_metadata_cache ) {
+            return self::$nav_metadata_cache;
+        }
+
+        $metadata = array(
+            'general'            => array(
+                'nav_group' => 'core',
+                'icon'      => 'settings',
+            ),
+            'titles'             => array(
+                'nav_group' => 'core',
+                'icon'      => 'tag',
+            ),
+            'optimization'       => array(
+                'nav_group' => 'core',
+                'icon'      => 'wand',
+            ),
+            'social'             => array(
+                'nav_group' => 'output',
+                'icon'      => 'image',
+            ),
+            'sitemap'            => array(
+                'nav_group' => 'output',
+                'icon'      => 'map',
+            ),
+            'llms_txt'           => array(
+                'nav_group' => 'output',
+                'icon'      => 'spark',
+            ),
+            'image_seo'          => array(
+                'nav_group' => 'output',
+                'icon'      => 'image',
+            ),
+            'rich_snippet'       => array(
+                'nav_group' => 'output',
+                'icon'      => 'code',
+            ),
+            'content_ai'         => array(
+                'nav_group'       => 'tools',
+                'icon'            => 'wand',
+                'gated_by_module' => 'content-ai',
+                'gated_by_cloud'  => true,
+            ),
+            '404_monitor'        => array(
+                'nav_group'       => 'tools',
+                'icon'            => 'warn',
+                'gated_by_module' => '404-monitor',
+            ),
+            'broken_links'       => array(
+                'nav_group'       => 'tools',
+                'icon'            => 'link',
+                'gated_by_module' => 'broken-links',
+            ),
+            'search_console'     => array(
+                'nav_group'       => 'tools',
+                'icon'            => 'compass',
+                'gated_by_module' => 'search-console',
+            ),
+            'instant_indexing'   => array(
+                'nav_group'       => 'tools',
+                'icon'            => 'bolt',
+                'gated_by_module' => 'instant-indexing',
+            ),
+            'crawl_optimization' => array(
+                'nav_group' => 'tools',
+                'icon'      => 'filter',
+            ),
+            'email_reports'      => array(
+                'nav_group'       => 'tools',
+                'icon'            => 'mail',
+                'gated_by_module' => 'email-reports',
+            ),
+            'redirections'       => array(
+                'nav_group'       => 'tools',
+                'icon'            => 'link',
+                'gated_by_module' => 'redirections',
+            ),
+            'woocommerce'        => array(
+                'nav_group'       => 'integrations',
+                'icon'            => 'plug',
+                'gated_by_module' => 'woocommerce',
+            ),
+            'local_seo'          => array(
+                'nav_group' => 'integrations',
+                'icon'      => 'compass',
+            ),
+            'web_stories'        => array(
+                'nav_group'       => 'integrations',
+                'icon'            => 'music',
+                'gated_by_module' => 'web-stories',
+            ),
+            'acf'                => array(
+                'nav_group'       => 'integrations',
+                'icon'            => 'tag',
+                'gated_by_module' => 'acf',
+            ),
+            'bbpress'            => array(
+                'nav_group'       => 'integrations',
+                'icon'            => 'log',
+                'gated_by_module' => 'bbpress',
+            ),
+            'buddypress'         => array(
+                'nav_group'       => 'integrations',
+                'icon'            => 'home',
+                'gated_by_module' => 'buddypress',
+            ),
+        );
+
+        self::$nav_metadata_cache = apply_filters( 'statute_seo_settings_nav_metadata', $metadata );
+        return self::$nav_metadata_cache;
+    }
+
+    /**
      * Nested schema: group_id => [ 'label', 'description'?, 'fields' => [ field_key => [ 'label', 'type', 'default', 'options'? ] ] ].
      *
-     * @return array<string, array{label: string, description?: string, fields: array}>
+     * Nav metadata (sub-nav placement, icon, gating) is merged in from
+     * {@see get_nav_metadata()} so each helper method can stay focused on its
+     * fields. Groups without metadata are still saveable but do not appear in
+     * the sub-nav.
+     *
+     * @since 1.0.0 Merged nav metadata into every group return shape so the
+     *              Vue admin can render the sub-nav directly from the schema.
+     *
+     * @return array<string, array{label: string, description?: string, fields: array, nav_group?: string, icon?: string, gated_by_module?: string, gated_by_cloud?: bool}>
      */
     public static function get_schema() {
-        return array(
+        if ( null !== self::$schema_cache ) {
+            return self::$schema_cache;
+        }
+
+        $schema = array(
             // The 'api' / API Keys group was removed when AI features moved to
             // the Statute Cloud connector. Tokens are stored encrypted via the
             // OAuth flow now; users never paste raw API keys.
@@ -70,6 +283,7 @@ class Settings {
             'broken_links'       => self::get_broken_links_schema(),
             'search_console'     => self::get_search_console_schema(),
             'redirections'       => self::get_redirections_schema(),
+            'content_ai'         => self::get_content_ai_schema(),
             'modules'            => array(
                 'label'       => __( 'Modules', 'statute-seo' ),
                 'description' => __( 'Enabled modules', 'statute-seo' ),
@@ -175,6 +389,17 @@ class Settings {
                 ),
             ),
         );
+
+        $nav_metadata = self::get_nav_metadata();
+        foreach ( $schema as $group_id => &$group ) {
+            if ( isset( $nav_metadata[ $group_id ] ) ) {
+                $group = array_merge( $group, $nav_metadata[ $group_id ] );
+            }
+        }
+        unset( $group );
+
+        self::$schema_cache = $schema;
+        return self::$schema_cache;
     }
 
     /**
@@ -1175,6 +1400,191 @@ class Settings {
     }
 
     /**
+     * Content AI group schema.
+     *
+     * Preferences consumed when calling Statute Cloud AI endpoints for meta
+     * generation, related-keyword suggestions, and readability analysis. All
+     * fields are provider-agnostic — the cloud translates them per-provider
+     * (Gemini, GPT-4o, Anthropic) into the appropriate prompt instructions
+     * and sampling parameters.
+     *
+     * @since 1.0.0 Added as part of spec 049 (Content AI Suggestions).
+     * @since 1.0.0 Added creativity, audience, reading_level, brand_voice,
+     *              required_terms, avoid_terms, suggestion_count,
+     *              length_preference, include_emoji (spec 049 follow-up).
+     *
+     * @return array{label: string, description: string, fields: array}
+     */
+    private static function get_content_ai_schema() {
+        return array(
+            'label'       => __( 'Content AI', 'statute-seo' ),
+            'description' => __( 'AI writing preferences. Suggestions are generated by Statute Cloud and may consume account credits.', 'statute-seo' ),
+            'fields'      => array(
+                'tone'              => array(
+                    'label'   => __( 'Tone', 'statute-seo' ),
+                    'help'    => __( 'Default tone applied when generating AI meta and content suggestions.', 'statute-seo' ),
+                    'type'    => 'select',
+                    'default' => 'professional',
+                    'options' => array(
+                        array(
+                            'value' => 'professional',
+                            'label' => __( 'Professional', 'statute-seo' ),
+                        ),
+                        array(
+                            'value' => 'conversational',
+                            'label' => __( 'Conversational', 'statute-seo' ),
+                        ),
+                        array(
+                            'value' => 'casual',
+                            'label' => __( 'Casual', 'statute-seo' ),
+                        ),
+                        array(
+                            'value' => 'academic',
+                            'label' => __( 'Academic', 'statute-seo' ),
+                        ),
+                    ),
+                ),
+                'language'          => array(
+                    'label'   => __( 'Language', 'statute-seo' ),
+                    'help'    => __( 'Language used when generating suggestions. Auto detects from the post content.', 'statute-seo' ),
+                    'type'    => 'select',
+                    'default' => 'auto',
+                    'options' => array(
+                        array(
+                            'value' => 'auto',
+                            'label' => __( 'Auto-detect', 'statute-seo' ),
+                        ),
+                        array(
+                            'value' => 'en',
+                            'label' => __( 'English', 'statute-seo' ),
+                        ),
+                        array(
+                            'value' => 'es',
+                            'label' => __( 'Spanish', 'statute-seo' ),
+                        ),
+                        array(
+                            'value' => 'fr',
+                            'label' => __( 'French', 'statute-seo' ),
+                        ),
+                        array(
+                            'value' => 'de',
+                            'label' => __( 'German', 'statute-seo' ),
+                        ),
+                        array(
+                            'value' => 'pt',
+                            'label' => __( 'Portuguese', 'statute-seo' ),
+                        ),
+                    ),
+                ),
+                'creativity'        => array(
+                    'label'   => __( 'Creativity', 'statute-seo' ),
+                    'help'    => __( 'Controls how varied AI output is. Conservative stays close to the source; experimental takes more chances. Cloud maps this to the underlying model temperature.', 'statute-seo' ),
+                    'type'    => 'select',
+                    'default' => 'balanced',
+                    'options' => array(
+                        array(
+                            'value' => 'conservative',
+                            'label' => __( 'Conservative — stay close to the content', 'statute-seo' ),
+                        ),
+                        array(
+                            'value' => 'balanced',
+                            'label' => __( 'Balanced — a mix of safe and novel options', 'statute-seo' ),
+                        ),
+                        array(
+                            'value' => 'creative',
+                            'label' => __( 'Creative — push for fresh angles', 'statute-seo' ),
+                        ),
+                        array(
+                            'value' => 'experimental',
+                            'label' => __( 'Experimental — maximum variation', 'statute-seo' ),
+                        ),
+                    ),
+                ),
+                'audience'          => array(
+                    'label'   => __( 'Target audience', 'statute-seo' ),
+                    'help'    => __( 'Who the content is for. Example: "small-business owners researching invoicing tools". Sent to the model as part of the system prompt.', 'statute-seo' ),
+                    'type'    => 'string',
+                    'default' => '',
+                ),
+                'reading_level'     => array(
+                    'label'   => __( 'Reading level', 'statute-seo' ),
+                    'help'    => __( 'How accessible the AI should make the writing. Lower levels use shorter sentences and simpler words.', 'statute-seo' ),
+                    'type'    => 'select',
+                    'default' => 'general',
+                    'options' => array(
+                        array(
+                            'value' => 'simple',
+                            'label' => __( 'Simple — broad reach, short sentences', 'statute-seo' ),
+                        ),
+                        array(
+                            'value' => 'general',
+                            'label' => __( 'General adult — newsroom default', 'statute-seo' ),
+                        ),
+                        array(
+                            'value' => 'accessible',
+                            'label' => __( 'Accessible expert — friendly but informed', 'statute-seo' ),
+                        ),
+                        array(
+                            'value' => 'expert',
+                            'label' => __( 'Expert — assume domain knowledge', 'statute-seo' ),
+                        ),
+                    ),
+                ),
+                'brand_voice'       => array(
+                    'label'   => __( 'Brand voice', 'statute-seo' ),
+                    'help'    => __( 'Free-text style guidance (max 500 characters). Example: "Direct, technical, no marketing fluff. Lead with the benefit, never with adjectives."', 'statute-seo' ),
+                    'type'    => 'textarea',
+                    'default' => '',
+                ),
+                'required_terms'    => array(
+                    'label'   => __( 'Required terms', 'statute-seo' ),
+                    'help'    => __( 'Comma-separated terms the AI should try to incorporate when relevant (max 10). Useful for brand names, product names, and target keywords.', 'statute-seo' ),
+                    'type'    => 'textarea',
+                    'default' => '',
+                ),
+                'avoid_terms'       => array(
+                    'label'   => __( 'Avoid terms', 'statute-seo' ),
+                    'help'    => __( 'Comma-separated terms the AI must never use (max 20). Useful for blocking competitor names, off-brand phrasing, or banned wording.', 'statute-seo' ),
+                    'type'    => 'textarea',
+                    'default' => '',
+                ),
+                'suggestion_count'  => array(
+                    'label'   => __( 'Suggestions per request', 'statute-seo' ),
+                    'help'    => __( 'How many title and description variants to return per Generate Meta click (3–10). More options means more credits per request.', 'statute-seo' ),
+                    'type'    => 'integer',
+                    'default' => 3,
+                ),
+                'length_preference' => array(
+                    'label'   => __( 'Output length', 'statute-seo' ),
+                    'help'    => __( 'Hint to the model about how verbose suggestions should be. Concise favors short, punchy variants; detailed favors longer, fuller copy.', 'statute-seo' ),
+                    'type'    => 'select',
+                    'default' => 'balanced',
+                    'options' => array(
+                        array(
+                            'value' => 'concise',
+                            'label' => __( 'Concise — short and punchy', 'statute-seo' ),
+                        ),
+                        array(
+                            'value' => 'balanced',
+                            'label' => __( 'Balanced — a mix of short and long', 'statute-seo' ),
+                        ),
+                        array(
+                            'value' => 'detailed',
+                            'label' => __( 'Detailed — fuller, more descriptive copy', 'statute-seo' ),
+                        ),
+                    ),
+                ),
+                'include_emoji'     => array(
+                    'label'   => __( 'Allow emoji', 'statute-seo' ),
+                    'help'    => __( 'When on, the model may include emoji in titles and descriptions. Off by default — most SEO best practice avoids emoji in meta tags.', 'statute-seo' ),
+                    'type'    => 'boolean',
+                    'default' => false,
+                ),
+            ),
+        );
+    }
+
+    /**
      * Web Stories group schema.
      *
      * @return array{label: string, description: string, fields: array}
@@ -1599,11 +2009,31 @@ class Settings {
             $schema['bbpress']['fields']['noindex_forums']['options'] = $forum_options;
         }
 
+        $module_registry = array_values( ModuleRegistry::get_all() );
+        $enabled_modules = array();
+        foreach ( $module_registry as $module ) {
+            if ( ! empty( $module['enabled'] ) ) {
+                $enabled_modules[ $module['slug'] ] = true;
+            }
+        }
+
+        // Server-side `is_hidden` so the Vue admin shows only sections the user
+        // can actually configure. Cloud-gated sections stay visible so the user
+        // can land on them and see the connect card; only module-gated sections
+        // disappear when the module is off.
+        foreach ( $schema as $group_id => &$group_def ) {
+            $group_def['is_hidden'] = ! empty( $group_def['gated_by_module'] )
+                && empty( $enabled_modules[ $group_def['gated_by_module'] ] );
+        }
+        unset( $group_def );
+
         return array(
             'schema'            => $schema,
             'values'            => self::get_nested_values(),
             'post_type_options' => $post_type_options,
-            'module_registry'   => array_values( ModuleRegistry::get_all() ),
+            'module_registry'   => $module_registry,
+            'nav_groups'        => self::get_nav_groups(),
+            'cloud_connected'   => ( new CredentialStore() )->is_connected(),
         );
     }
 

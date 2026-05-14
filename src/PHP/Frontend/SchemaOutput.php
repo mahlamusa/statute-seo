@@ -46,7 +46,7 @@ class SchemaOutput {
         echo "\n<!-- Statute SEO: JSON-LD Schema -->\n";
         printf(
             '<script type="application/ld+json">%s</script>' . "\n",
-            $json
+            $json // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- JSON-LD payload is already safely encoded with JSON_HEX_TAG | JSON_HEX_AMP, which escape <, >, and & — the canonical way to embed JSON-LD in <script type="application/ld+json">.
         );
     }
 
@@ -81,8 +81,8 @@ class SchemaOutput {
                 // 'none' skips Article schema entirely.
                 if ( RichSnippet::is_article_type( $schema_type ) ) {
                     $graph[] = $this->get_article_schema( $post, $schema_type );
-                } elseif ( 'post' === $post->post_type && 'none' === $schema_type ) {
-                    // Default: no Article schema when user explicitly chose "none".
+                } elseif ( 'post' === $post->post_type && 'none' === $schema_type ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedElseif -- Intentional no-op: user explicitly chose "none" to suppress Article schema.
+                    // Intentionally empty.
                 } elseif ( 'post' === $post->post_type ) {
                     $graph[] = $this->get_article_schema( $post );
                 } elseif ( WebStories::is_web_story_post( $post_id ) && Settings::get( 'web_stories', 'enable_schema', true ) ) {
@@ -203,7 +203,12 @@ class SchemaOutput {
                 $user_id     = bp_displayed_user_id();
                 $name        = bp_get_displayed_user_fullname();
                 $canonical   = bp_core_get_user_domain( $user_id );
-                $description = sprintf( __( 'View %1$s profile on %2$s.', 'statute-seo' ), $name, get_bloginfo( 'name' ) );
+                $description = sprintf(
+                    /* translators: 1: BuddyPress user full name, 2: site name. */
+                    __( 'View %1$s profile on %2$s.', 'statute-seo' ),
+                    $name,
+                    get_bloginfo( 'name' )
+                );
             } elseif ( bp_is_group() && ! bp_is_groups_directory() ) {
                 $group = groups_get_current_group();
                 if ( $group ) {
@@ -232,6 +237,8 @@ class SchemaOutput {
      * Get Article/BlogPosting schema for single posts.
      *
      * @param WP_Post $post Post object.
+     * @param string  $type Optional override for the schema `@type` (e.g. `BlogPosting`, `NewsArticle`).
+     *
      * @return array
      */
     private function get_article_schema( $post, $type = '' ) {

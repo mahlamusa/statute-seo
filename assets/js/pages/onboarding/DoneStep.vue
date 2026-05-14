@@ -121,6 +121,7 @@ import { ref, computed, onMounted } from 'vue'
 import { __, sprintf, _n } from '@wordpress/i18n'
 import Icon from '@/js/components/ui/Icon.vue'
 import api from '@/js/api'
+import { startCloudOAuth } from '@/js/lib/cloudConnect'
 
 defineProps({
   settings: { type: Object, default: () => ({}) },
@@ -167,15 +168,10 @@ async function startConnect() {
   connecting.value = true
   error.value = ''
   try {
-    const { data } = await api.post('/cloud/connect', { return_page: 'statute-seo-onboarding' })
-    if (data && data.authorize_url) {
-      window.location.href = data.authorize_url
-      return
-    }
-    error.value = __( 'Could not get an authorization URL from Statute Cloud. Please try again.', 'statute-seo' )
+    await startCloudOAuth({ return_page: 'statute-seo-onboarding' })
+    // On success the helper redirects; we never reach here.
   } catch (e) {
-    error.value = e?.response?.data?.message || __( 'Could not start the connection flow.', 'statute-seo' )
-  } finally {
+    error.value = e.message
     connecting.value = false
   }
 }

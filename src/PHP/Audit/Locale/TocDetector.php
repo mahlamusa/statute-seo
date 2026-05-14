@@ -60,7 +60,7 @@ final class TocDetector {
 
         // Locale-aware heading phrase match.
         $phrases = self::PHRASES[ $lang ] ?? self::PHRASES['en'];
-        $phrases = apply_filters( 'statute_seo/audit/toc_phrases/' . $lang, $phrases );
+        $phrases = apply_filters( 'statute_seo_audit_toc_phrases_' . $lang, $phrases );
         foreach ( (array) $phrases as $phrase ) {
             // Match phrase inside any heading tag.
             if ( preg_match( '/<h[1-6][^>]*>[^<]*' . preg_quote( (string) $phrase, '/' ) . '[^<]*<\/h[1-6]>/i', $html ) ) {

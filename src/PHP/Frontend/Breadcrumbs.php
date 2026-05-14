@@ -37,10 +37,11 @@ class Breadcrumbs {
     /**
      * Render the breadcrumb trail HTML.
      *
-     * @param bool $echo Whether to echo or return. Default false (return).
+     * @param bool $print_output Whether to echo or return. Default false (return).
+     *
      * @return string HTML output.
      */
-    public function render( $echo = false ) {
+    public function render( $print_output = false ) {
         if ( ! Settings::get( 'general', 'breadcrumbs', true ) ) {
             return '';
         }
@@ -72,7 +73,7 @@ class Breadcrumbs {
             . implode( $separator_html, $parts )
             . '</nav>';
 
-        if ( $echo ) {
+        if ( $print_output ) {
             echo $html; // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- escaped above.
         }
 
@@ -268,7 +269,7 @@ class Breadcrumbs {
          *
          * @param array $items Breadcrumb items, each with 'name' and 'url' keys.
          */
-        $items = apply_filters( 'statute_seo/breadcrumbs/items', $items );
+        $items = apply_filters( 'statute_seo_breadcrumbs_items', $items );
 
         $cache = $items;
         return $cache;

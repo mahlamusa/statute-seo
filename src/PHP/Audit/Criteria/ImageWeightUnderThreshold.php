@@ -78,7 +78,7 @@ final class ImageWeightUnderThreshold extends AbstractCriterion {
      */
     public function evaluate( WP_Post $post, AuditContext $ctx ): CriterionResult {
         $thresholds = apply_filters(
-            'statute_seo/audit/image_weight_threshold',
+            'statute_seo_audit_image_weight_threshold',
             array(
                 'pass' => self::THRESHOLD_PASS,
                 'warn' => self::THRESHOLD_WARN,
