@@ -27,6 +27,10 @@ class SitemapGenerator {
     /**
      * Generate a post type sitemap.
      *
+     * @since 1.0.0 Added type/object_id to each URL row so the
+     *              `statute_seo_sitemap_url_entry` filter can attach
+     *              hreflang alternates for multilingual sites.
+     *
      * @param string $post_type Post type slug.
      * @param int    $page      Page number (1-based).
      * @return string XML string.
@@ -70,8 +74,10 @@ class SitemapGenerator {
         $urls = array();
         foreach ( $posts as $post ) {
             $url_data = array(
-                'loc'     => get_permalink( $post ),
-                'lastmod' => gmdate( 'c', strtotime( $post->post_modified_gmt ) ),
+                'loc'       => get_permalink( $post ),
+                'lastmod'   => gmdate( 'c', strtotime( $post->post_modified_gmt ) ),
+                'type'      => 'post',
+                'object_id' => (int) $post->ID,
             );
 
             if ( $include_images ) {
@@ -132,8 +138,11 @@ class SitemapGenerator {
             }
 
             $urls[] = array(
-                'loc'     => $link,
-                'lastmod' => $taxonomy_lastmod,
+                'loc'       => $link,
+                'lastmod'   => $taxonomy_lastmod,
+                'type'      => 'term',
+                'object_id' => (int) $term->term_id,
+                'taxonomy'  => (string) $term->taxonomy,
             );
         }
 
@@ -168,8 +177,10 @@ class SitemapGenerator {
             }
 
             $urls[] = array(
-                'loc'     => get_author_posts_url( $user->ID ),
-                'lastmod' => $this->get_author_lastmod( $user->ID ),
+                'loc'       => get_author_posts_url( $user->ID ),
+                'lastmod'   => $this->get_author_lastmod( $user->ID ),
+                'type'      => 'author',
+                'object_id' => (int) $user->ID,
             );
         }
 
@@ -292,22 +303,88 @@ class SitemapGenerator {
     /**
      * Build a urlset XML document from URL data.
      *
-     * @param array<int, array{loc: string, lastmod: string, images?: array}> $urls URL entries.
-     * @param bool                                                            $include_images Whether to include image namespace and elements.
+     * Applies two filters so external modules (notably the multilingual
+     * service) can extend the output without forking the generator:
+     *
+     *   - `statute_seo_sitemap_namespaces` — keyed array of extra XML
+     *     namespace prefixes (e.g. `xhtml` => `http://www.w3.org/1999/xhtml`)
+     *     rendered on the `<urlset>` open tag.
+     *   - `statute_seo_sitemap_url_entry` — per-URL filter receiving the
+     *     entry array and a `$context` describing `type` (post/term/author)
+     *     plus the `object_id`. May set an `alternates` key mapping locale
+     *     to URL; each alternate is rendered as an `<xhtml:link>` node.
+     *
+     * @since 1.0.0 Added `statute_seo_sitemap_namespaces` and
+     *              `statute_seo_sitemap_url_entry` filter hooks plus
+     *              hreflang alternate rendering.
+     *
+     * @param array<int, array<string, mixed>> $urls           URL entries.
+     * @param bool                             $include_images Whether to include image namespace and elements.
+     *
      * @return string XML string.
      */
     private function build_urlset_xml( array $urls, bool $include_images ): string {
+        $namespaces = array();
+        if ( $include_images ) {
+            $namespaces['image'] = self::XMLNS_IMAGE;
+        }
+
+        /**
+         * Filter extra XML namespaces on the `<urlset>` open tag.
+         *
+         * @since 1.0.0
+         *
+         * @param array<string, string> $namespaces Map of `prefix => uri`.
+         */
+        $namespaces = apply_filters( 'statute_seo_sitemap_namespaces', $namespaces );
+        if ( ! is_array( $namespaces ) ) {
+            $namespaces = array();
+        }
+
         $xml  = '<?xml version="1.0" encoding="UTF-8"?>' . "\n";
         $xml .= '<urlset xmlns="' . self::XMLNS . '"';
-        if ( $include_images ) {
-            $xml .= ' xmlns:image="' . self::XMLNS_IMAGE . '"';
+        foreach ( $namespaces as $prefix => $uri ) {
+            if ( ! is_string( $prefix ) || '' === $prefix || ! is_string( $uri ) || '' === $uri ) {
+                continue;
+            }
+            $xml .= ' xmlns:' . esc_attr( $prefix ) . '="' . esc_url( $uri ) . '"';
         }
         $xml .= '>' . "\n";
 
         foreach ( $urls as $url ) {
+            $context = array(
+                'type'      => isset( $url['type'] ) ? (string) $url['type'] : '',
+                'object_id' => isset( $url['object_id'] ) ? (int) $url['object_id'] : 0,
+                'taxonomy'  => isset( $url['taxonomy'] ) ? (string) $url['taxonomy'] : '',
+            );
+
+            /**
+             * Filter a single sitemap URL entry before rendering.
+             *
+             * @since 1.0.0
+             *
+             * @param array<string, mixed> $url     URL entry array.
+             * @param array<string, mixed> $context Context: `type`, `object_id`, `taxonomy`.
+             */
+            $url = apply_filters( 'statute_seo_sitemap_url_entry', $url, $context );
+            if ( ! is_array( $url ) || empty( $url['loc'] ) ) {
+                continue;
+            }
+
             $xml .= "\t<url>\n";
             $xml .= "\t\t<loc>" . esc_url( $url['loc'] ) . "</loc>\n";
-            $xml .= "\t\t<lastmod>" . htmlspecialchars( $url['lastmod'], ENT_XML1, 'UTF-8' ) . "</lastmod>\n";
+            if ( ! empty( $url['lastmod'] ) ) {
+                $xml .= "\t\t<lastmod>" . htmlspecialchars( (string) $url['lastmod'], ENT_XML1, 'UTF-8' ) . "</lastmod>\n";
+            }
+
+            if ( ! empty( $url['alternates'] ) && is_array( $url['alternates'] ) ) {
+                foreach ( $url['alternates'] as $locale => $href ) {
+                    if ( ! is_string( $locale ) || '' === $locale || ! is_string( $href ) || '' === $href ) {
+                        continue;
+                    }
+                    $xml .= "\t\t<xhtml:link rel=\"alternate\" hreflang=\"" . esc_attr( $locale ) . '" href="' . esc_url( $href ) . "\" />\n";
+                }
+            }
 
             if ( $include_images && ! empty( $url['images'] ) ) {
                 foreach ( $url['images'] as $image ) {

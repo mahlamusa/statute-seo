@@ -70,6 +70,7 @@ use StatuteSeo\Frontend\CategoryBase;
 use StatuteSeo\Frontend\CrawlOptimization;
 use StatuteSeo\Frontend\LlmsTxtOutput;
 use StatuteSeo\Frontend\IndexNowKeyFile;
+use StatuteSeo\Multilingual\MultilingualService;
 use StatuteSeo\REST\InstantIndexingController;
 use StatuteSeo\REST\Monitor404Controller;
 use StatuteSeo\REST\ModulesController;
@@ -306,6 +307,13 @@ class Plugin {
             add_action( 'post_updated', array( $redirections, 'on_post_updated' ), 10, 3 );
             add_action( 'before_delete_post', array( $redirections, 'on_before_delete_post' ), 10, 1 );
         }
+
+        // Multilingual hreflang + sitemap xhtml:link. Always-on; the service
+        // detects active translation plugins (WPML/Polylang/MultilingualPress/
+        // qTranslate-XT/Bogo/TranslatePress/Weglot/GTranslate/Linguise) at
+        // request time and no-ops when none are present.
+        $multilingual = new MultilingualService();
+        $multilingual->register_hooks();
 
         // LLM txt output (runs on frontend, not just admin).
         $llms_txt_output = new LlmsTxtOutput();

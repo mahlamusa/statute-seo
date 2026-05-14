@@ -1,0 +1,118 @@
+<?php
+/**
+ * Multilingual provider interface.
+ *
+ * @package StatuteSeo\Multilingual
+ * @since   1.0.0
+ */
+
+namespace StatuteSeo\Multilingual;
+
+/**
+ * Contract every multilingual provider must implement.
+ *
+ * A provider is a thin bridge over a specific translation plugin (WPML,
+ * Polylang, TranslatePress, etc). The orchestrator queries `is_active()`
+ * to pick the right provider, then asks for translations of the current
+ * object so hreflang tags and sitemap xhtml:link nodes can be emitted.
+ *
+ * Tier-1 providers (separate post-per-language) return real translation
+ * URLs. Tier-2 providers (frontend-only translators like TranslatePress,
+ * Weglot, GTranslate, Linguise) signal `owns_hreflang() === true` so the
+ * orchestrator stays out of their way.
+ *
+ * @since 1.0.0
+ */
+interface ProviderInterface {
+
+    /**
+     * Whether the underlying translation plugin is currently active.
+     *
+     * Cheap detection only (function_exists / defined / class_exists).
+     * Never instantiates remote APIs or hits the database.
+     *
+     * @since 1.0.0
+     *
+     * @return bool True when the provider can produce translations.
+     */
+    public function is_active(): bool;
+
+    /**
+     * Stable machine slug for this provider.
+     *
+     * Used in filters, priority arrays, and debug logging. Lowercase,
+     * dash-separated. Examples: `polylang`, `wpml`, `translatepress`.
+     *
+     * @since 1.0.0
+     *
+     * @return string Provider slug.
+     */
+    public function get_slug(): string;
+
+    /**
+     * Whether the provider already emits its own hreflang tags.
+     *
+     * Frontend-translator plugins (TranslatePress, Weglot, GTranslate,
+     * Linguise) inject hreflang themselves. When true, the orchestrator
+     * MUST NOT emit hreflang or xhtml:link nodes — doing so would create
+     * duplicates.
+     *
+     * @since 1.0.0
+     *
+     * @return bool True when the provider owns hreflang output.
+     */
+    public function owns_hreflang(): bool;
+
+    /**
+     * BCP-47 locale of the currently rendered request.
+     *
+     * Example: `en-US`, `fr-FR`. Returns the site's default locale when
+     * the provider cannot determine the current language.
+     *
+     * @since 1.0.0
+     *
+     * @return string BCP-47 locale.
+     */
+    public function get_current_language(): string;
+
+    /**
+     * BCP-47 locale of the site's default language.
+     *
+     * Used to resolve the `x-default` hreflang link target.
+     *
+     * @since 1.0.0
+     *
+     * @return string BCP-47 locale.
+     */
+    public function get_default_language(): string;
+
+    /**
+     * All translations of a post keyed by BCP-47 locale.
+     *
+     * Includes the current language entry. Returns an empty array when
+     * the post has no translations, the provider is inactive, or the
+     * provider owns its own hreflang output.
+     *
+     * @since 1.0.0
+     *
+     * @param int $post_id Post ID to look up translations for.
+     *
+     * @return array<string, string> Map of `locale => permalink`.
+     */
+    public function get_translations( int $post_id ): array;
+
+    /**
+     * All translations of a term keyed by BCP-47 locale.
+     *
+     * Same semantics as `get_translations()` but for category, tag, or
+     * custom-taxonomy terms.
+     *
+     * @since 1.0.0
+     *
+     * @param int    $term_id  Term ID.
+     * @param string $taxonomy Taxonomy slug (some providers need it).
+     *
+     * @return array<string, string> Map of `locale => term link`.
+     */
+    public function get_term_translations( int $term_id, string $taxonomy ): array;
+}
