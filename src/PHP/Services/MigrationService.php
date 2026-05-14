@@ -1,154 +1,203 @@
 <?php
+/**
+ * MigrationService — detect competitor SEO plugins and route migrations.
+ *
+ * @package StatuteSeo\Services
+ * @since   1.0.0
+ */
+
 namespace StatuteSeo\Services;
 
 /**
- * Detect and migrate data from other SEO plugins (Yoast, Rank Math, All in One SEO).
+ * Façade in front of the per-plugin migration services.
+ *
+ * This class is responsible for two things:
+ *
+ *   1. Detecting which competitor SEO plugins are installed (and how many of their
+ *      meta-bearing posts are present) so the admin UI can list them.
+ *   2. Dispatching synchronous migrations for plugins that don't need a phased run.
+ *      `MigratePluginDataJob` is the canonical entry point for the asynchronous,
+ *      multi-phase flow; this façade is kept for the legacy sync path used by tests
+ *      and certain CLI scripts.
+ *
+ * @since 1.0.0
  */
 class MigrationService {
 
     /**
+     * Catalog of supported competitor SEO plugins.
+     *
+     * The post meta keys here are used purely to count posts for the detection UI;
+     * the canonical meta lists live in each per-plugin migration service.
+     *
+     * @since 1.0.0
+     *
+     * @var array<string, array{file: string, name: string, key: string, meta_keys: string[]}>
+     */
+    private static array $catalog = array(
+        'yoast'    => array(
+            'file'      => 'wordpress-seo/wp-seo.php',
+            'name'      => 'Yoast SEO',
+            'key'       => 'yoast',
+            'meta_keys' => array( '_yoast_wpseo_title', '_yoast_wpseo_metadesc', '_yoast_wpseo_focuskw' ),
+        ),
+        'rankmath' => array(
+            'file'      => 'seo-by-rank-math/rank-math.php',
+            'name'      => 'Rank Math',
+            'key'       => 'rankmath',
+            'meta_keys' => array( 'rank_math_title', 'rank_math_description', 'rank_math_focus_keyword' ),
+        ),
+        'aio'      => array(
+            'file'      => 'all-in-one-seo-pack/all_in_one_seo_pack.php',
+            'name'      => 'All in One SEO',
+            'key'       => 'aio',
+            'meta_keys' => array( '_aioseo_title', '_aioseo_description' ),
+        ),
+        'surerank' => array(
+            'file'      => 'surerank/surerank.php',
+            'name'      => 'SureRank',
+            'key'       => 'surerank',
+            'meta_keys' => array( 'surerank_settings_general', 'surerank_settings_social' ),
+        ),
+        'seopress' => array(
+            'file'      => 'wp-seopress/seopress.php',
+            'name'      => 'SEOPress',
+            'key'       => 'seopress',
+            'meta_keys' => array( '_seopress_titles_title', '_seopress_titles_desc' ),
+        ),
+    );
+
+    /**
+     * Transient key used to cache the detection result between requests.
+     *
+     * @since 1.0.0
+     */
+    private const DETECTION_TRANSIENT = 'statute_seo_migration_detection';
+
+    /**
      * Detect installed SEO plugins that can be migrated.
      *
-     * @return array<int, array{name: string, key: string, file: string, active: bool}>
+     * Returns one entry per installed plugin (active or not) so the UI can offer
+     * "Migrate" even when the source has been deactivated. The `post_count` field
+     * carries the number of distinct posts that have at least one of the source
+     * plugin's meta keys — used by the onboarding step to show "150 posts detected".
+     *
+     * For AIOSEO, the count additionally inspects the `wp_aioseo_posts` table so
+     * AIOSEO Lite installs (which write to the table, not postmeta) still report
+     * accurate numbers.
+     *
+     * The detection result is cached in a transient (5 minute TTL) because the
+     * post-count COUNT(DISTINCT) on `wp_postmeta` is non-trivial on large sites
+     * and the Status & Tools page re-loads on every navigation. Pass `$force = true`
+     * to bypass the cache (used by the UI's explicit "Rescan" button).
+     *
+     * @since 1.0.0
+     *
+     * @param bool $force When true, bypasses the transient and recomputes the result.
+     *
+     * @return array<int, array{name: string, key: string, file: string, active: bool, post_count: int}>
      */
-    public static function detect_installed_plugins() {
+    public static function detect_installed_plugins( bool $force = false ): array {
+        if ( ! $force ) {
+            $cached = get_transient( self::DETECTION_TRANSIENT );
+            if ( is_array( $cached ) ) {
+                return $cached;
+            }
+        }
+
         if ( ! function_exists( 'get_plugins' ) ) {
             require_once ABSPATH . 'wp-admin/includes/plugin.php';
         }
-        $all     = get_plugins();
-        $targets = array(
-            'wordpress-seo/wp-seo.php'                    => array(
-                'name' => 'Yoast SEO',
-                'key'  => 'yoast',
-            ),
-            'seo-by-rank-math/rank-math.php'              => array(
-                'name' => 'Rank Math',
-                'key'  => 'rankmath',
-            ),
-            'all-in-one-seo-pack/all_in_one_seo_pack.php' => array(
-                'name' => 'All in One SEO',
-                'key'  => 'aio',
-            ),
-            'surerank/surerank.php'                       => array(
-                'name' => 'SureRank',
-                'key'  => 'surerank',
-            ),
-        );
-
+        $all       = get_plugins();
         $installed = array();
-        foreach ( $targets as $file => $info ) {
-            if ( isset( $all[ $file ] ) ) {
-                $installed[] = array(
-                    'name'   => $info['name'],
-                    'key'    => $info['key'],
-                    'file'   => $file,
-                    'active' => is_plugin_active( $file ),
-                );
+        foreach ( self::$catalog as $info ) {
+            if ( ! isset( $all[ $info['file'] ] ) ) {
+                continue;
             }
+            $installed[] = array(
+                'name'       => $info['name'],
+                'key'        => $info['key'],
+                'file'       => $info['file'],
+                'active'     => is_plugin_active( $info['file'] ),
+                'post_count' => self::count_posts_for( $info['key'] ),
+            );
         }
+
+        set_transient( self::DETECTION_TRANSIENT, $installed, 5 * MINUTE_IN_SECONDS );
         return $installed;
     }
 
     /**
-     * Migrate SEO data from another plugin into our meta keys.
+     * Synchronous migration entry point.
      *
-     * For rankmath, use RankMathMigrationService (settings first, then content meta) via MigratePluginDataJob.
+     * Provided for tests and for any caller that wants a blocking migration without
+     * going through Action Scheduler. Most callers should dispatch
+     * {@see \StatuteSeo\Jobs\MigratePluginDataJob} instead.
      *
-     * @param string $plugin_key Plugin key (yoast, rankmath, aio).
-     * @return int Number of posts migrated.
+     * History recording is the responsibility of the dispatching job, not this
+     * method — calling this directly will not write to `statute_seo_migration_history`.
+     *
+     * @since 1.0.0
+     *
+     * @param string $plugin_key Source plugin key.
+     *
+     * @return int Number of posts migrated. 0 when the key is unknown.
      */
-    public static function migrate_from( $plugin_key ) {
-        if ( 'rankmath' === $plugin_key || 'surerank' === $plugin_key ) {
-            return 0;
+    public static function migrate_from( string $plugin_key ): int {
+        switch ( $plugin_key ) {
+            case 'yoast':
+                $result = YoastMigrationService::migrate_content_meta();
+                return (int) ( $result['migrated'] ?? 0 );
+            case 'aio':
+                $result = AioseoMigrationService::migrate_content_meta();
+                return (int) ( $result['migrated'] ?? 0 );
+            case 'seopress':
+                $result = SEOPressMigrationService::migrate_content_meta();
+                return (int) ( $result['migrated'] ?? 0 );
+            case 'rankmath':
+            case 'surerank':
+                // Phased services — only the job orchestrator can run these correctly.
+                return 0;
+            default:
+                return 0;
         }
-        $mapping = self::get_meta_mapping( $plugin_key );
-        if ( ! $mapping ) {
-            return 0;
-        }
+    }
 
+    /**
+     * Count distinct posts that carry at least one meta key from a plugin's signature set.
+     *
+     * @since 1.0.0
+     *
+     * @param string $plugin_key Plugin key in {@see $catalog}.
+     *
+     * @return int Number of distinct posts with at least one matching meta key.
+     */
+    private static function count_posts_for( string $plugin_key ): int {
         global $wpdb;
-        $keys = array_values( array_filter( $mapping ) );
-        if ( empty( $keys ) ) {
+
+        if ( ! isset( self::$catalog[ $plugin_key ] ) ) {
             return 0;
         }
+        $meta_keys = self::$catalog[ $plugin_key ]['meta_keys'];
+        if ( empty( $meta_keys ) ) {
+            return 0;
+        }
+        $placeholders = implode( ',', array_fill( 0, count( $meta_keys ), '%s' ) );
+        $sql          = "SELECT COUNT(DISTINCT post_id) FROM {$wpdb->postmeta} WHERE meta_key IN ($placeholders)"; // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- $placeholders built locally from %s tokens; $meta_keys are the only replacements.
+        $count        = (int) $wpdb->get_var( $wpdb->prepare( $sql, $meta_keys ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
 
-        $in_clause = implode( ',', array_fill( 0, count( $keys ), '%s' ) );
-        $query     = "SELECT DISTINCT post_id FROM {$wpdb->postmeta} WHERE meta_key IN ($in_clause)";
-        $ids       = $wpdb->get_col( $wpdb->prepare( $query, ...$keys ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Dynamic IN.
-
-        $migrated = 0;
-        foreach ( (array) $ids as $post_id ) {
-            if ( self::migrate_post( (int) $post_id, $plugin_key, $mapping ) ) {
-                ++$migrated;
+        // AIOSEO Lite stores data in its own table and may have no postmeta at all.
+        if ( 'aio' === $plugin_key ) {
+            $table = $wpdb->prefix . 'aioseo_posts';
+            $found = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) );
+            if ( is_string( $found ) && $found === $table ) {
+                $table_count = (int) $wpdb->get_var( "SELECT COUNT(DISTINCT post_id) FROM `{$table}`" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery
+                if ( $table_count > $count ) {
+                    $count = $table_count;
+                }
             }
         }
 
-        $history   = get_option( 'statute_seo_migration_history', array() );
-        $history[] = array(
-            'plugin_key' => $plugin_key,
-            'date'       => current_time( 'mysql' ),
-            'count'      => $migrated,
-        );
-        update_option( 'statute_seo_migration_history', array_slice( $history, -50 ) );
-
-        return $migrated;
-    }
-
-    /**
-     * Migrate one post's meta from source plugin to our keys.
-     *
-     * @param int    $post_id    Post ID.
-     * @param string $plugin_key Source plugin key.
-     * @param array  $mapping    Meta key mapping.
-     * @return bool
-     */
-    private static function migrate_post( $post_id, $plugin_key, $mapping ) {
-        $title = isset( $mapping['title'] ) ? get_post_meta( $post_id, $mapping['title'], true ) : '';
-        $desc  = isset( $mapping['description'] ) ? get_post_meta( $post_id, $mapping['description'], true ) : '';
-        $kw    = isset( $mapping['keywords'] ) && $mapping['keywords'] ? get_post_meta( $post_id, $mapping['keywords'], true ) : '';
-
-        update_post_meta( $post_id, '_statute_seo_migrated_from', $plugin_key );
-        update_post_meta( $post_id, '_statute_seo_original_title', $title );
-        update_post_meta( $post_id, '_statute_seo_original_description', $desc );
-
-        if ( $title ) {
-            update_post_meta( $post_id, '_statute_seo_title', $title );
-        }
-        if ( $desc ) {
-            update_post_meta( $post_id, '_statute_seo_meta_description', $desc );
-        }
-        if ( $kw ) {
-            $arr = is_array( $kw ) ? $kw : array_map( 'trim', explode( ',', $kw ) );
-            update_post_meta( $post_id, '_statute_seo_focus_keywords', array_slice( $arr, 0, 5 ) );
-        }
-
-        return true;
-    }
-
-    /**
-     * Get meta key mapping for a plugin.
-     *
-     * @param string $plugin_key Plugin key.
-     * @return array{title?: string, description?: string, keywords?: string}|null
-     */
-    private static function get_meta_mapping( $plugin_key ) {
-        $map = array(
-            'yoast'    => array(
-                'title'       => '_yoast_wpseo_title',
-                'description' => '_yoast_wpseo_metadesc',
-                'keywords'    => '_yoast_wpseo_focuskw',
-            ),
-            'rankmath' => array(
-                'title'       => 'rank_math_title',
-                'description' => 'rank_math_description',
-                'keywords'    => 'rank_math_focus_keyword',
-            ),
-            'aio'      => array(
-                'title'       => '_aio_seo_title',
-                'description' => '_aio_seo_description',
-                'keywords'    => '',
-            ),
-        );
-        return $map[ $plugin_key ] ?? null;
+        return $count;
     }
 }

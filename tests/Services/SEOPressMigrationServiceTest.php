@@ -1,0 +1,167 @@
+<?php
+/**
+ * SEOPressMigrationServiceTest — guard the SEOPress-specific value transformations.
+ *
+ * @package StatuteSeo\Tests
+ * @since   1.0.0
+ */
+
+namespace StatuteSeo\Tests\Services;
+
+use PHPUnit\Framework\TestCase;
+use Brain\Monkey;
+use Brain\Monkey\Functions;
+use StatuteSeo\Services\SEOPressMigrationService;
+
+/**
+ * @covers \StatuteSeo\Services\SEOPressMigrationService
+ */
+class SEOPressMigrationServiceTest extends TestCase {
+
+    /**
+     * In-memory postmeta store keyed by `post_id.meta_key`.
+     *
+     * @since 1.0.0
+     *
+     * @var array<string, mixed>
+     */
+    private array $post_meta = array();
+
+    /**
+     * Captures values handed to update_post_meta.
+     *
+     * @since 1.0.0
+     *
+     * @var array<string, mixed>
+     */
+    private array $written_meta = array();
+
+    /**
+     * @return void
+     */
+    protected function setUp(): void {
+        parent::setUp();
+        Monkey\setUp();
+        $this->post_meta    = array();
+        $this->written_meta = array();
+
+        Functions\when( 'get_post_meta' )->alias(
+            function ( $post_id, $key, $single = false ) {
+                $stored = $this->post_meta[ $post_id . '.' . $key ] ?? '';
+                return $single ? $stored : array( $stored );
+            }
+        );
+        Functions\when( 'update_post_meta' )->alias(
+            function ( $post_id, $key, $value ) {
+                $this->written_meta[ $post_id . '.' . $key ] = $value;
+                $this->post_meta[ $post_id . '.' . $key ]    = $value;
+                return true;
+            }
+        );
+        Functions\when( 'get_term_meta' )->justReturn( '' );
+        Functions\when( 'update_term_meta' )->justReturn( true );
+
+        $wpdb           = \Mockery::mock();
+        $wpdb->postmeta = 'wp_postmeta';
+        $wpdb->termmeta = 'wp_termmeta';
+        $wpdb->shouldReceive( 'prepare' )->andReturnUsing(
+            static function ( $sql ) {
+                return $sql;
+            }
+        );
+        $wpdb->shouldReceive( 'get_col' )->andReturn( array( 7 ) );
+        $wpdb->shouldReceive( 'get_results' )->andReturn( array() );
+        $GLOBALS['wpdb'] = $wpdb;
+    }
+
+    /**
+     * @return void
+     */
+    protected function tearDown(): void {
+        \Mockery::close();
+        unset( $GLOBALS['wpdb'] );
+        Monkey\tearDown();
+        parent::tearDown();
+    }
+
+    /**
+     * @return void
+     */
+    public function test_robots_index_yes_writes_noindex_true(): void {
+        $this->post_meta['7._seopress_robots_index'] = 'yes';
+
+        SEOPressMigrationService::migrate_content_meta();
+
+        $this->assertTrue( $this->written_meta['7._statute_seo_robots_noindex'] ?? null );
+    }
+
+    /**
+     * @return void
+     */
+    public function test_robots_index_not_yes_is_ignored(): void {
+        $this->post_meta['7._seopress_robots_index'] = '1';
+
+        SEOPressMigrationService::migrate_content_meta();
+
+        $this->assertArrayNotHasKey( '7._statute_seo_robots_noindex', $this->written_meta );
+    }
+
+    /**
+     * @return void
+     */
+    public function test_robots_follow_yes_writes_nofollow_true(): void {
+        $this->post_meta['7._seopress_robots_follow'] = 'yes';
+
+        SEOPressMigrationService::migrate_content_meta();
+
+        $this->assertTrue( $this->written_meta['7._statute_seo_robots_nofollow'] ?? null );
+    }
+
+    /**
+     * @return void
+     */
+    public function test_analysis_target_kw_splits_comma_separated_into_array(): void {
+        $this->post_meta['7._seopress_analysis_target_kw'] = 'foo, bar, baz';
+
+        SEOPressMigrationService::migrate_content_meta();
+
+        $this->assertSame(
+            array( 'foo', 'bar', 'baz' ),
+            $this->written_meta['7._statute_seo_focus_keywords'] ?? null
+        );
+    }
+
+    /**
+     * @return void
+     */
+    public function test_primary_cat_writes_primary_term_category_with_int(): void {
+        $this->post_meta['7._seopress_robots_primary_cat'] = '99';
+
+        SEOPressMigrationService::migrate_content_meta();
+
+        $this->assertSame( 99, $this->written_meta['7._statute_seo_primary_term_category'] ?? null );
+    }
+
+    /**
+     * @return void
+     */
+    public function test_title_is_migrated_when_target_empty(): void {
+        $this->post_meta['7._seopress_titles_title'] = 'My SEO title';
+
+        SEOPressMigrationService::migrate_content_meta();
+
+        $this->assertSame( 'My SEO title', $this->written_meta['7._statute_seo_title'] ?? null );
+    }
+
+    /**
+     * @return void
+     */
+    public function test_title_is_skipped_when_statute_already_has_value(): void {
+        $this->post_meta['7._seopress_titles_title'] = 'My SEO title';
+        $this->post_meta['7._statute_seo_title']     = 'Existing';
+
+        SEOPressMigrationService::migrate_content_meta();
+
+        $this->assertSame( 'Existing', $this->post_meta['7._statute_seo_title'] );
+    }
+}

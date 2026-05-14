@@ -1,4 +1,11 @@
 <?php
+/**
+ * MigrationServiceTest — covers detection façade behaviour.
+ *
+ * @package StatuteSeo\Tests
+ * @since   1.0.0
+ */
+
 namespace StatuteSeo\Tests\Services;
 
 use PHPUnit\Framework\TestCase;
@@ -11,17 +18,51 @@ use StatuteSeo\Services\MigrationService;
  */
 class MigrationServiceTest extends TestCase {
 
+    /**
+     * Bootstrap Brain Monkey for each test.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
     protected function setUp(): void {
         parent::setUp();
         Monkey\setUp();
+
+        Functions\when( 'get_transient' )->justReturn( false );
+        Functions\when( 'set_transient' )->justReturn( true );
+
+        $wpdb           = \Mockery::mock();
+        $wpdb->postmeta = 'wp_postmeta';
+        $wpdb->prefix   = 'wp_';
+        $wpdb->shouldReceive( 'prepare' )->andReturnUsing(
+            static function ( $query ) {
+                return $query;
+            }
+        );
+        $wpdb->shouldReceive( 'get_var' )->andReturn( '0' );
+        $wpdb->shouldReceive( 'get_col' )->andReturn( array() );
+        $GLOBALS['wpdb'] = $wpdb;
     }
 
+    /**
+     * Reset Brain Monkey and Mockery state.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
     protected function tearDown(): void {
+        \Mockery::close();
+        unset( $GLOBALS['wpdb'] );
         Monkey\tearDown();
         parent::tearDown();
     }
 
-    public function test_detect_installed_plugins_returns_empty_when_none_installed(): void {
+    /**
+     * @return void
+     */
+    public function test_detect_returns_empty_when_no_plugins_installed(): void {
         Functions\when( 'get_plugins' )->justReturn( array() );
         Functions\when( 'is_plugin_active' )->justReturn( false );
 
@@ -30,99 +71,88 @@ class MigrationServiceTest extends TestCase {
         $this->assertEmpty( $result );
     }
 
-    public function test_detect_installed_plugins_returns_yoast_when_present(): void {
-        Functions\when( 'get_plugins' )->justReturn( array(
-            'wordpress-seo/wp-seo.php' => array( 'Name' => 'Yoast SEO' ),
-        ) );
+    /**
+     * @return void
+     */
+    public function test_detect_returns_yoast_with_post_count_field(): void {
+        Functions\when( 'get_plugins' )->justReturn(
+            array(
+                'wordpress-seo/wp-seo.php' => array( 'Name' => 'Yoast SEO' ),
+            )
+        );
         Functions\when( 'is_plugin_active' )->justReturn( true );
 
         $result = MigrationService::detect_installed_plugins();
         $this->assertCount( 1, $result );
         $this->assertSame( 'yoast', $result[0]['key'] );
         $this->assertTrue( $result[0]['active'] );
+        $this->assertArrayHasKey( 'post_count', $result[0] );
+        $this->assertIsInt( $result[0]['post_count'] );
     }
 
-    public function test_detect_installed_plugins_returns_multiple_plugins(): void {
-        Functions\when( 'get_plugins' )->justReturn( array(
-            'wordpress-seo/wp-seo.php'                    => array( 'Name' => 'Yoast SEO' ),
-            'seo-by-rank-math/rank-math.php'              => array( 'Name' => 'Rank Math' ),
-            'all-in-one-seo-pack/all_in_one_seo_pack.php' => array( 'Name' => 'All in One SEO' ),
-        ) );
-        Functions\when( 'is_plugin_active' )->alias( function ( $file ) {
-            return $file === 'wordpress-seo/wp-seo.php';
-        } );
+    /**
+     * @return void
+     */
+    public function test_detect_returns_seopress_when_present(): void {
+        Functions\when( 'get_plugins' )->justReturn(
+            array(
+                'wp-seopress/seopress.php' => array( 'Name' => 'SEOPress' ),
+            )
+        );
+        Functions\when( 'is_plugin_active' )->justReturn( true );
 
         $result = MigrationService::detect_installed_plugins();
-        $this->assertCount( 3, $result );
-        $keys = array_column( $result, 'key' );
+        $this->assertCount( 1, $result );
+        $this->assertSame( 'seopress', $result[0]['key'] );
+        $this->assertSame( 'SEOPress', $result[0]['name'] );
+    }
+
+    /**
+     * @return void
+     */
+    public function test_detect_returns_all_five_competitors_when_all_present(): void {
+        Functions\when( 'get_plugins' )->justReturn(
+            array(
+                'wordpress-seo/wp-seo.php'       => array( 'Name' => 'Yoast SEO' ),
+                'seo-by-rank-math/rank-math.php' => array( 'Name' => 'Rank Math' ),
+                'all-in-one-seo-pack/all_in_one_seo_pack.php' => array( 'Name' => 'All in One SEO' ),
+                'surerank/surerank.php'          => array( 'Name' => 'SureRank' ),
+                'wp-seopress/seopress.php'       => array( 'Name' => 'SEOPress' ),
+            )
+        );
+        Functions\when( 'is_plugin_active' )->justReturn( true );
+
+        $result = MigrationService::detect_installed_plugins();
+        $keys   = array_column( $result, 'key' );
+        $this->assertCount( 5, $result );
         $this->assertContains( 'yoast', $keys );
         $this->assertContains( 'rankmath', $keys );
         $this->assertContains( 'aio', $keys );
+        $this->assertContains( 'surerank', $keys );
+        $this->assertContains( 'seopress', $keys );
     }
 
-    public function test_migrate_from_rankmath_returns_zero(): void {
-        $result = MigrationService::migrate_from( 'rankmath' );
-        $this->assertSame( 0, $result );
-    }
-
+    /**
+     * @return void
+     */
     public function test_migrate_from_unknown_plugin_returns_zero(): void {
         $result = MigrationService::migrate_from( 'unknown_plugin' );
         $this->assertSame( 0, $result );
     }
 
-    public function test_migrate_from_yoast_processes_posts(): void {
-        $mock_wpdb       = new \stdClass();
-        $mock_wpdb->postmeta = 'wp_postmeta';
-        $mock_wpdb->posts    = 'wp_posts';
-        $GLOBALS['wpdb'] = $mock_wpdb;
-
-        $mock_wpdb->get_col = function () {
-            return array( '1', '2' );
-        };
-
-        // Mock wpdb->get_col to return post IDs.
-        $mock_wpdb = \Mockery::mock( 'wpdb' );
-        $mock_wpdb->postmeta = 'wp_postmeta';
-        $mock_wpdb->shouldReceive( 'prepare' )->andReturn( 'SELECT DISTINCT post_id FROM wp_postmeta WHERE meta_key IN (...)' );
-        $mock_wpdb->shouldReceive( 'get_col' )->andReturn( array( '10', '20' ) );
-        $GLOBALS['wpdb'] = $mock_wpdb;
-
-        Functions\when( 'get_post_meta' )->justReturn( 'Test SEO Title' );
-        Functions\when( 'update_post_meta' )->justReturn( true );
-        Functions\when( 'get_option' )->justReturn( array() );
-        Functions\when( 'update_option' )->justReturn( true );
-        Functions\when( 'current_time' )->justReturn( '2026-03-23 10:00:00' );
-
-        $result = MigrationService::migrate_from( 'yoast' );
-        $this->assertSame( 2, $result );
-
-        unset( $GLOBALS['wpdb'] );
+    /**
+     * @return void
+     */
+    public function test_migrate_from_rankmath_returns_zero_because_phased(): void {
+        $result = MigrationService::migrate_from( 'rankmath' );
+        $this->assertSame( 0, $result );
     }
 
-    public function test_migrate_from_aio_handles_empty_keywords(): void {
-        $mock_wpdb = \Mockery::mock( 'wpdb' );
-        $mock_wpdb->postmeta = 'wp_postmeta';
-        $mock_wpdb->shouldReceive( 'prepare' )->andReturn( 'query' );
-        $mock_wpdb->shouldReceive( 'get_col' )->andReturn( array( '5' ) );
-        $GLOBALS['wpdb'] = $mock_wpdb;
-
-        Functions\when( 'get_post_meta' )->alias( function ( $post_id, $key, $single ) {
-            if ( $key === '_aio_seo_title' ) {
-                return 'AIO Title';
-            }
-            if ( $key === '_aio_seo_description' ) {
-                return 'AIO Desc';
-            }
-            return '';
-        } );
-        Functions\when( 'update_post_meta' )->justReturn( true );
-        Functions\when( 'get_option' )->justReturn( array() );
-        Functions\when( 'update_option' )->justReturn( true );
-        Functions\when( 'current_time' )->justReturn( '2026-03-23 10:00:00' );
-
-        $result = MigrationService::migrate_from( 'aio' );
-        $this->assertSame( 1, $result );
-
-        unset( $GLOBALS['wpdb'] );
+    /**
+     * @return void
+     */
+    public function test_migrate_from_surerank_returns_zero_because_phased(): void {
+        $result = MigrationService::migrate_from( 'surerank' );
+        $this->assertSame( 0, $result );
     }
 }

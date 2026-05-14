@@ -5,7 +5,7 @@
     <div class="card" style="margin-bottom: 24px;">
       <div class="card__head">
         <h2 class="h2">{{ __( 'Detected SEO Plugins', 'statute-seo' ) }}</h2>
-        <button class="btn btn--ghost btn--sm" :disabled="detecting" @click="detect">
+        <button class="btn btn--ghost btn--sm" :disabled="detecting" @click="detect({ force: true })">
           <a-spin v-if="detecting" :size="'small'" style="margin-right: 6px;" />
           {{ __( 'Rescan', 'statute-seo' ) }}
         </button>
@@ -77,17 +77,20 @@
       <template v-if="history.length">
         <div class="audit-list">
           <div v-for="entry in history" :key="entry.date" class="issue">
-            <div class="issue__sev issue__sev--ok">
-              <Icon name="check" :size="16" />
+            <div class="issue__sev" style="background: transparent; border: none; padding: 0;">
+              <img
+                v-if="pluginLogo(entry.plugin_key)"
+                :src="pluginLogo(entry.plugin_key)"
+                :alt="pluginDisplayName(entry) + ' logo'"
+                class="plugin-logo plugin-logo--small"
+              />
+              <div v-else class="plugin-logo plugin-logo--small plugin-logo--placeholder">
+                {{ pluginDisplayName(entry).charAt(0).toUpperCase() }}
+              </div>
             </div>
             <div style="flex: 1;">
-              <div class="issue__title">{{ entry.plugin_key }}</div>
-              <div class="issue__desc">
-                {{
-                  /* translators: %d: number of posts migrated */
-                  sprintf( _n( '%d post migrated', '%d posts migrated', entry.count, 'statute-seo' ), entry.count )
-                }}
-              </div>
+              <div class="issue__title">{{ pluginDisplayName(entry) }}</div>
+              <div class="issue__desc">{{ historySummary(entry) }}</div>
             </div>
             <span class="dim" style="font-size: 12.5px; white-space: nowrap;">{{ entry.date }}</span>
           </div>
@@ -113,8 +116,22 @@
         {{ __( 'Are you sure you want to migrate data from', 'statute-seo' ) }}
         <strong>{{ confirmPlugin?.name }}</strong>?
       </p>
-      <p class="dim" style="font-size: 13px;">
-        {{ __( 'This will import SEO metadata into Statute SEO. Existing Statute SEO data for affected posts will be overwritten.', 'statute-seo' ) }}
+      <div class="migration-options">
+        <a-checkbox v-model:checked="migrateData">
+          <strong>{{ __( 'Migrate post and term data', 'statute-seo' ) }}</strong>
+          <div class="dim" style="font-size: 12.5px;">
+            {{ __( 'Imports titles, descriptions, social meta, robots directives, canonical URLs, and primary categories per post and term.', 'statute-seo' ) }}
+          </div>
+        </a-checkbox>
+        <a-checkbox v-model:checked="migrateSettings">
+          <strong>{{ __( 'Migrate plugin settings', 'statute-seo' ) }}</strong>
+          <div class="dim" style="font-size: 12.5px;">
+            {{ __( 'Imports title separator, title and description templates, social defaults, and webmaster verification codes.', 'statute-seo' ) }}
+          </div>
+        </a-checkbox>
+      </div>
+      <p class="dim" style="font-size: 13px; margin-top: 12px;">
+        {{ __( 'Statute SEO fields that already have values are preserved — only empty fields receive migrated data.', 'statute-seo' ) }}
       </p>
     </a-modal>
 
@@ -123,7 +140,7 @@
 
 <script setup>
 import { __, sprintf, _n } from '@wordpress/i18n'
-import { ref, computed, onMounted } from 'vue'
+import { ref, computed, onMounted, onBeforeUnmount } from 'vue'
 import api from '@/js/api'
 import { message } from 'ant-design-vue'
 import {
@@ -135,6 +152,9 @@ import {
 import Pill from '@/js/components/ui/Pill.vue'
 import Icon from '@/js/components/ui/Icon.vue'
 import Bar from '@/js/components/ui/Bar.vue'
+import { usePluginLogos } from '@/js/composables/usePluginLogos'
+
+const { pluginLogo, pluginDisplayName } = usePluginLogos()
 
 const plugins = ref([])
 const history = ref([])
@@ -144,29 +164,25 @@ const migrating = ref(null)
 const migrationProgress = ref(0)
 const confirmVisible = ref(false)
 const confirmPlugin = ref(null)
+const migrateData = ref(true)
+const migrateSettings = ref(true)
+let progressInterval = null
 
 // Only show active plugins (migration only makes sense for active ones).
 const activePlugins = computed(() => plugins.value.filter(p => p.active))
 
-const pluginsUrl = (window.statuteSeoConfig?.pluginsUrl || '/wp-content/plugins/')
-
-// Falls back to a generated initial-letter avatar (see template) for sources
-// without a stable static logo path.
-const logoMap = {
-  rankmath: pluginsUrl + 'seo-by-rank-math/assets/admin/img/logo.svg',
-  yoast: pluginsUrl + 'wordpress-seo/packages/yoast-seo-integration/assets/logo.svg',
-  aio: pluginsUrl + 'all-in-one-seo-pack/app/Common/Assets/images/aioseo-logo.svg',
+function confirmMigration(plugin) {
+  confirmPlugin.value = plugin
+  migrateData.value = true
+  migrateSettings.value = true
+  confirmVisible.value = true
 }
 
-function pluginLogo(key) {
-  return logoMap[key] || ''
-}
-
-async function detect() {
+async function detect({ force = false } = {}) {
   detecting.value = true
   detectError.value = false
   try {
-    const { data } = await api.post('/migrations/detect')
+    const { data } = await api.post('/migrations/detect', { force })
     plugins.value = data.plugins || []
   } catch (e) {
     detectError.value = true
@@ -176,39 +192,73 @@ async function detect() {
   }
 }
 
-function confirmMigration(plugin) {
-  confirmPlugin.value = plugin
-  confirmVisible.value = true
+function stopProgressAnimation() {
+  if (progressInterval) {
+    clearInterval(progressInterval)
+    progressInterval = null
+  }
 }
 
 async function executeMigration() {
   const pluginKey = confirmPlugin.value?.key
   if (!pluginKey) return
+  if (!migrateData.value && !migrateSettings.value) {
+    message.warning( __( 'Select at least one migration option.', 'statute-seo' ) )
+    return
+  }
   confirmVisible.value = false
   migrating.value = pluginKey
   migrationProgress.value = 0
 
-  // Simulate progress animation
-  const progressInterval = setInterval(() => {
+  stopProgressAnimation()
+  progressInterval = setInterval(() => {
     if (migrationProgress.value < 90) {
       migrationProgress.value += Math.random() * 15
     }
   }, 500)
 
   try {
-    await api.post('/migrations/start', { plugin_key: pluginKey })
+    await api.post('/migrations/start', {
+      plugin_key: pluginKey,
+      migrate_data: migrateData.value,
+      migrate_settings: migrateSettings.value,
+    })
     migrationProgress.value = 100
-    message.success( __( 'Migration completed', 'statute-seo' ) )
+    message.success( __( 'Migration queued', 'statute-seo' ) )
     loadStatus()
   } catch (e) {
     message.error( e.response?.data?.message || __( 'Migration failed', 'statute-seo' ) )
   } finally {
-    clearInterval(progressInterval)
+    stopProgressAnimation()
     setTimeout(() => {
       migrating.value = null
       migrationProgress.value = 0
     }, 1000)
   }
+}
+
+function historySummary(entry) {
+  const parts = []
+  const posts = Number(entry.posts_migrated ?? entry.count ?? 0)
+  if (posts > 0) {
+    parts.push( sprintf( _n( '%d post', '%d posts', posts, 'statute-seo' ), posts ) )
+  }
+  const terms = Number(entry.terms_migrated ?? 0)
+  if (terms > 0) {
+    parts.push( sprintf( _n( '%d term', '%d terms', terms, 'statute-seo' ), terms ) )
+  }
+  const settings = Number(entry.settings_migrated ?? 0)
+  if (settings > 0) {
+    parts.push( sprintf( _n( '%d setting', '%d settings', settings, 'statute-seo' ), settings ) )
+  }
+  const redirects = Number(entry.redirects_migrated ?? 0)
+  if (redirects > 0) {
+    parts.push( sprintf( _n( '%d redirect', '%d redirects', redirects, 'statute-seo' ), redirects ) )
+  }
+  if (parts.length === 0) {
+    return __( 'Nothing migrated.', 'statute-seo' )
+  }
+  return sprintf( __( '%s migrated.', 'statute-seo' ), parts.join(', ') )
 }
 
 async function loadStatus() {
@@ -224,6 +274,10 @@ onMounted(() => {
   detect()
   loadStatus()
 })
+
+onBeforeUnmount(() => {
+  stopProgressAnimation()
+})
 </script>
 
 <style scoped>
@@ -238,12 +292,15 @@ onMounted(() => {
   border-radius: var(--radius-sm);
 }
 
+.plugin-logo--small {
+  width: 28px;
+  height: 28px;
+}
+
 .plugin-logo--placeholder {
   display: inline-flex;
   align-items: center;
   justify-content: center;
-  width: 40px;
-  height: 40px;
   background: var(--accent);
   color: #fff;
   font-weight: 600;
@@ -251,7 +308,29 @@ onMounted(() => {
   border-radius: var(--radius-sm);
 }
 
+.plugin-logo--small.plugin-logo--placeholder {
+  font-size: 13px;
+}
+
 .migration-progress {
   margin-top: 8px;
+}
+
+.migration-options {
+  display: flex;
+  flex-direction: column;
+  gap: 12px;
+  margin-top: 14px;
+  padding: 12px 14px;
+  background: var(--surface-2, #f6f7fa);
+  border-radius: var(--radius-sm);
+}
+
+.migration-options :deep(.ant-checkbox-wrapper) {
+  align-items: flex-start;
+}
+
+.migration-options :deep(.ant-checkbox-wrapper) > span:last-child {
+  display: block;
 }
 </style>

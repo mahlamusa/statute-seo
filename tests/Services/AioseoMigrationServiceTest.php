@@ -1,0 +1,231 @@
+<?php
+/**
+ * AioseoMigrationServiceTest — guards the dual postmeta + table data path.
+ *
+ * @package StatuteSeo\Tests
+ * @since   1.0.0
+ */
+
+namespace StatuteSeo\Tests\Services;
+
+use PHPUnit\Framework\TestCase;
+use Brain\Monkey;
+use Brain\Monkey\Functions;
+use StatuteSeo\Services\AioseoMigrationService;
+
+/**
+ * @covers \StatuteSeo\Services\AioseoMigrationService
+ */
+class AioseoMigrationServiceTest extends TestCase {
+
+    /**
+     * In-memory postmeta store keyed by `post_id.meta_key`.
+     *
+     * @since 1.0.0
+     *
+     * @var array<string, mixed>
+     */
+    private array $post_meta = array();
+
+    /**
+     * Captures the third arg passed to update_post_meta.
+     *
+     * @since 1.0.0
+     *
+     * @var array<string, mixed>
+     */
+    private array $written_meta = array();
+
+    /**
+     * @return void
+     */
+    protected function setUp(): void {
+        parent::setUp();
+        Monkey\setUp();
+        $this->post_meta    = array();
+        $this->written_meta = array();
+
+        Functions\when( 'get_post_meta' )->alias(
+            function ( $post_id, $key, $single = false ) {
+                $stored = $this->post_meta[ $post_id . '.' . $key ] ?? '';
+                return $single ? $stored : array( $stored );
+            }
+        );
+        Functions\when( 'update_post_meta' )->alias(
+            function ( $post_id, $key, $value ) {
+                $this->written_meta[ $post_id . '.' . $key ] = $value;
+                $this->post_meta[ $post_id . '.' . $key ]    = $value;
+                return true;
+            }
+        );
+        Functions\when( 'get_term_meta' )->justReturn( '' );
+        Functions\when( 'update_term_meta' )->justReturn( true );
+    }
+
+    /**
+     * @return void
+     */
+    protected function tearDown(): void {
+        \Mockery::close();
+        unset( $GLOBALS['wpdb'] );
+        Monkey\tearDown();
+        parent::tearDown();
+    }
+
+    private function mock_wpdb_no_table(): void {
+        $wpdb           = \Mockery::mock();
+        $wpdb->postmeta = 'wp_postmeta';
+        $wpdb->termmeta = 'wp_termmeta';
+        $wpdb->prefix   = 'wp_';
+        $wpdb->shouldReceive( 'prepare' )->andReturnUsing(
+            static function ( $sql ) {
+                return $sql;
+            }
+        );
+        $wpdb->shouldReceive( 'get_var' )->andReturn( null );
+        $wpdb->shouldReceive( 'get_col' )->andReturn( array( 11 ) );
+        $wpdb->shouldReceive( 'get_results' )->andReturn( array() );
+        $GLOBALS['wpdb'] = $wpdb;
+    }
+
+    private function mock_wpdb_with_table_row( array $row ): void {
+        $wpdb           = \Mockery::mock();
+        $wpdb->postmeta = 'wp_postmeta';
+        $wpdb->termmeta = 'wp_termmeta';
+        $wpdb->prefix   = 'wp_';
+        $wpdb->shouldReceive( 'prepare' )->andReturnUsing(
+            static function ( $sql ) {
+                return $sql;
+            }
+        );
+        // Three get_var calls used: in collect_post_ids_from_table (SHOW TABLES)
+        // and fetch_table_rows (SHOW TABLES) and again for AIOSEO Lite branches.
+        $wpdb->shouldReceive( 'get_var' )->andReturn( 'wp_aioseo_posts' );
+        $wpdb->shouldReceive( 'get_col' )->andReturnUsing(
+            static function ( $sql ) {
+                if ( false !== strpos( (string) $sql, 'aioseo_posts' ) ) {
+                    return array( 11 );
+                }
+                return array();
+            }
+        );
+        $wpdb->shouldReceive( 'get_results' )->andReturn( array( $row ) );
+        $GLOBALS['wpdb'] = $wpdb;
+    }
+
+    /**
+     * @return void
+     */
+    public function test_postmeta_path_migrates_aioseo_title_when_target_empty(): void {
+        $this->mock_wpdb_no_table();
+        $this->post_meta['11._aioseo_title'] = 'AIO Title';
+
+        AioseoMigrationService::migrate_content_meta();
+
+        $this->assertSame( 'AIO Title', $this->written_meta['11._statute_seo_title'] ?? null );
+    }
+
+    /**
+     * @return void
+     */
+    public function test_table_path_writes_title_when_postmeta_missing(): void {
+        $this->mock_wpdb_with_table_row(
+            array(
+                'post_id'     => 11,
+                'title'       => 'Table Title',
+                'description' => 'Table Desc',
+            )
+        );
+
+        AioseoMigrationService::migrate_content_meta();
+
+        $this->assertSame( 'Table Title', $this->written_meta['11._statute_seo_title'] ?? null );
+        $this->assertSame( 'Table Desc', $this->written_meta['11._statute_seo_meta_description'] ?? null );
+    }
+
+    /**
+     * @return void
+     */
+    public function test_table_path_keyphrases_json_is_extracted_into_array(): void {
+        $payload = wp_json_encode_or_serialize(
+            array(
+                'focus'      => array( 'keyphrase' => 'primary' ),
+                'additional' => array(
+                    array( 'keyphrase' => 'secondary' ),
+                    array( 'keyphrase' => 'tertiary' ),
+                ),
+            )
+        );
+        $this->mock_wpdb_with_table_row(
+            array(
+                'post_id'    => 11,
+                'keyphrases' => $payload,
+            )
+        );
+
+        AioseoMigrationService::migrate_content_meta();
+
+        $written = $this->written_meta['11._statute_seo_focus_keywords'] ?? null;
+        $this->assertSame( array( 'primary', 'secondary', 'tertiary' ), $written );
+    }
+
+    /**
+     * @return void
+     */
+    public function test_robots_noindex_in_table_writes_statute_noindex_true(): void {
+        $this->mock_wpdb_with_table_row(
+            array(
+                'post_id'        => 11,
+                'robots_noindex' => 1,
+            )
+        );
+
+        AioseoMigrationService::migrate_content_meta();
+
+        $this->assertTrue( $this->written_meta['11._statute_seo_robots_noindex'] ?? null );
+    }
+
+    /**
+     * @return void
+     */
+    public function test_missing_table_yields_no_table_path_writes(): void {
+        $this->mock_wpdb_no_table();
+        $this->post_meta['11._aioseo_title'] = 'Has Postmeta';
+
+        AioseoMigrationService::migrate_content_meta();
+
+        // Postmeta-side title was written, but no table fields appeared.
+        $this->assertSame( 'Has Postmeta', $this->written_meta['11._statute_seo_title'] ?? null );
+        $this->assertArrayNotHasKey( '11._statute_seo_robots_noindex', $this->written_meta );
+    }
+
+    /**
+     * @return void
+     */
+    public function test_keywords_postmeta_comma_separated_string_is_parsed(): void {
+        $this->mock_wpdb_no_table();
+        $this->post_meta['11._aioseo_keywords'] = 'alpha, beta, gamma';
+
+        AioseoMigrationService::migrate_content_meta();
+
+        $this->assertSame(
+            array( 'alpha', 'beta', 'gamma' ),
+            $this->written_meta['11._statute_seo_focus_keywords'] ?? null
+        );
+    }
+}
+
+if ( ! function_exists( __NAMESPACE__ . '\\wp_json_encode_or_serialize' ) ) {
+    /**
+     * Local helper to keep tests independent of the WordPress json_encode wrapper.
+     *
+     * @since 1.0.0
+     *
+     * @param mixed $value Value to encode.
+     *
+     * @return string JSON string.
+     */
+    function wp_json_encode_or_serialize( $value ): string {
+        return (string) json_encode( $value ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode
+    }
+}

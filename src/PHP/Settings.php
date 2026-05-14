@@ -50,6 +50,7 @@ class Settings {
             ),
             'titles'             => self::get_titles_schema(),
             'general'            => self::get_general_schema(),
+            'social'             => self::get_social_schema(),
             'sitemap'            => self::get_sitemap_schema(),
             'llms_txt'           => self::get_llms_txt_schema(),
             'image_seo'          => self::get_image_seo_schema(),
@@ -332,6 +333,80 @@ class Settings {
                     'type'    => 'string',
                     'default' => 'summary_large_image',
                 ),
+                'post_title_template'        => array(
+                    'label'   => 'Post title template',
+                    'help'    => 'Template used to build the SEO title on single post URLs when the post has no custom Statute SEO title. Variables: %title%, %sitename%, %sep%.',
+                    'type'    => 'string',
+                    'default' => $default_str,
+                ),
+                'post_description_template'  => array(
+                    'label'   => 'Post description template',
+                    'help'    => 'Template used to build the meta description on single posts when no custom description is set. Variables: %excerpt%, %title%, %sitename%.',
+                    'type'    => 'string',
+                    'default' => $default_str,
+                ),
+                'page_title_template'        => array(
+                    'label'   => 'Page title template',
+                    'help'    => 'Template used to build the SEO title on standalone pages when no custom title is set.',
+                    'type'    => 'string',
+                    'default' => $default_str,
+                ),
+                'page_description_template'  => array(
+                    'label'   => 'Page description template',
+                    'help'    => 'Template used to build the meta description on standalone pages when no custom description is set.',
+                    'type'    => 'string',
+                    'default' => $default_str,
+                ),
+            ),
+        );
+    }
+
+    /**
+     * Social group schema.
+     *
+     * Stores site-wide social presence defaults: profile URLs, fallback OG image,
+     * and homepage OG overrides. Per-post social meta is stored on the post itself
+     * via the `_statute_seo_facebook_*` / `_statute_seo_twitter_*` meta keys.
+     *
+     * @since 1.0.0 Added to back competitor migration (spec 043).
+     *
+     * @return array{label: string, fields: array}
+     */
+    private static function get_social_schema() {
+        $default_str = '';
+        return array(
+            'label'  => __( 'Social', 'statute-seo' ),
+            'fields' => array(
+                'default_og_image'        => array(
+                    'label'   => 'Default OG image',
+                    'help'    => 'URL of the fallback Open Graph image used when a post has no featured image and no custom OG image.',
+                    'type'    => 'string',
+                    'default' => $default_str,
+                ),
+                'homepage_og_title'       => array(
+                    'label'   => 'Homepage OG title',
+                    'help'    => 'Open Graph title for the front page when shared on social networks. Falls back to the homepage SEO title when empty.',
+                    'type'    => 'string',
+                    'default' => $default_str,
+                ),
+                'homepage_og_description' => array(
+                    'label'   => 'Homepage OG description',
+                    'help'    => 'Open Graph description for the front page when shared on social networks. Falls back to the homepage meta description when empty.',
+                    'type'    => 'string',
+                    'default' => $default_str,
+                ),
+                'facebook_url'            => array(
+                    'label'   => 'Facebook page URL',
+                    'help'    => 'Full URL to this site\'s Facebook page or profile. Used in schema markup for the organization.',
+                    'type'    => 'string',
+                    'default' => $default_str,
+                ),
+                'twitter_username'        => array(
+                    'label'   => 'Twitter (X) username',
+                    'help'    => 'The Twitter (X) handle for this site, without the leading @ symbol. Used in Twitter card meta.',
+                    'type'    => 'string',
+                    'default' => $default_str,
+                ),
             ),
         );
     }
@@ -404,6 +479,24 @@ class Settings {
                 'bing_verify'               => array(
                     'label'   => 'Bing verification',
                     'help'    => 'Paste the meta tag content value from Bing Webmaster Tools to verify site ownership. Only the content attribute value is needed.',
+                    'type'    => 'string',
+                    'default' => $default_str,
+                ),
+                'yandex_verify'             => array(
+                    'label'   => 'Yandex verification',
+                    'help'    => 'Paste the meta tag content value from Yandex Webmaster to verify site ownership. Only the content attribute value is needed.',
+                    'type'    => 'string',
+                    'default' => $default_str,
+                ),
+                'baidu_verify'              => array(
+                    'label'   => 'Baidu verification',
+                    'help'    => 'Paste the meta tag content value from Baidu Webmaster Tools to verify site ownership. Only the content attribute value is needed.',
+                    'type'    => 'string',
+                    'default' => $default_str,
+                ),
+                'pinterest_verify'          => array(
+                    'label'   => 'Pinterest verification',
+                    'help'    => 'Paste the meta tag content value from Pinterest site verification to verify site ownership. Only the content attribute value is needed.',
                     'type'    => 'string',
                     'default' => $default_str,
                 ),

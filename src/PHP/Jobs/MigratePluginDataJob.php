@@ -9,23 +9,32 @@
 namespace StatuteSeo\Jobs;
 
 use Exception;
-use StatuteSeo\Services\MigrationService;
+use StatuteSeo\Services\AioseoMigrationService;
 use StatuteSeo\Services\RankMathMigrationService;
+use StatuteSeo\Services\SEOPressMigrationService;
 use StatuteSeo\Services\SureRankMigrationService;
+use StatuteSeo\Services\YoastMigrationService;
 use StatuteSeo\Utils\Logger;
 
 /**
  * Background job: migrate SEO data from another plugin.
  *
- * For Rank Math and SureRank: runs settings migration first, then content meta
- * (posts, terms, users, redirects). Other source plugins use the simple
- * MigrationService::migrate_from path.
+ * Every competitor flows through this job. The job has three phases:
+ *
+ *   1. Plugin-level settings (title separator, social defaults, webmaster verification
+ *      codes, sitemap config). Skipped when the caller passes `$migrate_settings = false`.
+ *   2. Per-post / per-term / per-user meta and any extras (Rank Math redirections,
+ *      SureRank robots.txt). Skipped when the caller passes `$migrate_data = false`.
+ *   3. History recording — always runs, with per-phase counters in the entry so the
+ *      UI can show "150 posts, 25 terms, 18 settings migrated".
  *
  * Failures are caught and logged rather than thrown, because migrations are
- * non-idempotent — auto-retry by Action Scheduler could double-write meta or
- * leave a half-finished migration in an inconsistent state.
+ * non-idempotent — auto-retry by Action Scheduler could double-write meta or leave a
+ * half-finished migration in an inconsistent state.
  *
  * @since 1.0.0 Refactored onto JobInterface/AbstractJob.
+ * @since 1.0.0 Added per-plugin services for Yoast / AIOSEO / SEOPress and the
+ *              $migrate_data / $migrate_settings flags (spec 043).
  */
 class MigratePluginDataJob extends AbstractJob {
 
@@ -39,14 +48,36 @@ class MigratePluginDataJob extends AbstractJob {
     private string $plugin_key = '';
 
     /**
+     * Whether to migrate per-post / per-term content meta.
+     *
+     * @since 1.0.0
+     *
+     * @var bool
+     */
+    private bool $migrate_data = true;
+
+    /**
+     * Whether to migrate plugin-level settings.
+     *
+     * @since 1.0.0
+     *
+     * @var bool
+     */
+    private bool $migrate_settings = true;
+
+    /**
      * Construct a job instance for dispatch.
      *
      * @since 1.0.0
      *
-     * @param string $plugin_key Source plugin key (yoast, rankmath, surerank, aio, ...).
+     * @param string $plugin_key       Source plugin key (yoast, rankmath, surerank, aio, seopress).
+     * @param bool   $migrate_data     Whether to migrate per-post / per-term meta.
+     * @param bool   $migrate_settings Whether to migrate plugin-wide settings.
      */
-    public function __construct( string $plugin_key = '' ) {
-        $this->plugin_key = $plugin_key;
+    public function __construct( string $plugin_key = '', bool $migrate_data = true, bool $migrate_settings = true ) {
+        $this->plugin_key       = $plugin_key;
+        $this->migrate_data     = $migrate_data;
+        $this->migrate_settings = $migrate_settings;
     }
 
     /**
@@ -74,12 +105,12 @@ class MigratePluginDataJob extends AbstractJob {
     /**
      * Arguments for this job instance.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Extended from `[plugin_key]` to `[plugin_key, migrate_data, migrate_settings]`.
      *
-     * @return array<int, string>
+     * @return array<int, mixed>
      */
     public function get_args(): array {
-        return array( $this->plugin_key );
+        return array( $this->plugin_key, $this->migrate_data, $this->migrate_settings );
     }
 
     /**
@@ -87,34 +118,42 @@ class MigratePluginDataJob extends AbstractJob {
      *
      * @since 1.0.0
      *
-     * @param mixed ...$args Variadic [plugin_key] from Action Scheduler.
+     * @param mixed ...$args Variadic [plugin_key, migrate_data, migrate_settings] from Action Scheduler.
      *
      * @return void
      */
     public function handle( ...$args ): void {
-        $plugin_key = isset( $args[0] ) ? (string) $args[0] : '';
+        $plugin_key             = isset( $args[0] ) ? (string) $args[0] : '';
+        $this->migrate_data     = isset( $args[1] ) ? (bool) $args[1] : true;
+        $this->migrate_settings = isset( $args[2] ) ? (bool) $args[2] : true;
 
         try {
-            if ( 'rankmath' === $plugin_key ) {
-                $this->run_rank_math();
-                return;
+            switch ( $plugin_key ) {
+                case 'yoast':
+                    $this->run_yoast();
+                    return;
+                case 'aio':
+                    $this->run_aioseo();
+                    return;
+                case 'seopress':
+                    $this->run_seopress();
+                    return;
+                case 'rankmath':
+                    $this->run_rank_math();
+                    return;
+                case 'surerank':
+                    $this->run_surerank();
+                    return;
+                default:
+                    Logger::log(
+                        'migrate',
+                        'error',
+                        array(
+                            'plugin_key' => $plugin_key,
+                            'message'    => 'Unknown plugin key',
+                        )
+                    );
             }
-            if ( 'surerank' === $plugin_key ) {
-                $this->run_surerank();
-                return;
-            }
-            // MigrationService::migrate_from() writes its own history entry —
-            // do not record again here or every Yoast/AIOSEO migration ends up
-            // with two duplicate rows in statute_seo_migration_history.
-            $count = MigrationService::migrate_from( $plugin_key );
-            Logger::log(
-                'migrate',
-                'success',
-                array(
-                    'plugin_key' => $plugin_key,
-                    'count'      => $count,
-                )
-            );
         } catch ( Exception $e ) {
             Logger::log(
                 'migrate',
@@ -128,64 +167,127 @@ class MigratePluginDataJob extends AbstractJob {
     }
 
     /**
-     * Two-phase Rank Math migration: settings first, then post meta, term meta, user meta.
+     * Yoast migration: settings → posts → terms.
      *
      * @since 1.0.0
      *
      * @return void
      */
+    private function run_yoast(): void {
+        $settings_count = $this->migrate_settings ? YoastMigrationService::migrate_settings() : 0;
+        $phases         = array();
+        if ( $this->migrate_data ) {
+            $phases['posts'] = YoastMigrationService::migrate_content_meta();
+            $phases['terms'] = YoastMigrationService::migrate_term_meta();
+        }
+        $this->finalize_phased_migration( 'yoast', $phases, $settings_count );
+    }
+
+    /**
+     * AIOSEO migration: settings → posts (postmeta + aioseo_posts table) → terms.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    private function run_aioseo(): void {
+        $settings_count = $this->migrate_settings ? AioseoMigrationService::migrate_settings() : 0;
+        $phases         = array();
+        if ( $this->migrate_data ) {
+            $phases['posts'] = AioseoMigrationService::migrate_content_meta();
+            $phases['terms'] = AioseoMigrationService::migrate_term_meta();
+        }
+        $this->finalize_phased_migration( 'aio', $phases, $settings_count );
+    }
+
+    /**
+     * SEOPress migration: settings → posts → terms.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    private function run_seopress(): void {
+        $settings_count = $this->migrate_settings ? SEOPressMigrationService::migrate_settings() : 0;
+        $phases         = array();
+        if ( $this->migrate_data ) {
+            $phases['posts'] = SEOPressMigrationService::migrate_content_meta();
+            $phases['terms'] = SEOPressMigrationService::migrate_term_meta();
+        }
+        $this->finalize_phased_migration( 'seopress', $phases, $settings_count );
+    }
+
+    /**
+     * Two-phase Rank Math migration: settings first, then post meta, term meta, user meta.
+     *
+     * @since 1.0.0 Added $migrate_data / $migrate_settings flags.
+     *
+     * @return void
+     */
     private function run_rank_math(): void {
-        RankMathMigrationService::migrate_settings();
-        RankMathMigrationService::migrate_role_capabilities();
-        $this->finalize_phased_migration(
-            'rankmath',
-            array(
+        $settings_count = 0;
+        if ( $this->migrate_settings ) {
+            RankMathMigrationService::migrate_settings();
+            RankMathMigrationService::migrate_role_capabilities();
+            $settings_count = 1; // Phased services do bulk writes; treat as one settings event.
+        }
+        $phases = array();
+        if ( $this->migrate_data ) {
+            $phases = array(
                 'posts'     => RankMathMigrationService::migrate_content_meta(),
                 'terms'     => RankMathMigrationService::migrate_term_meta(),
                 'users'     => RankMathMigrationService::migrate_user_meta(),
                 'redirects' => RankMathMigrationService::migrate_redirections_and_404s(),
-            )
-        );
+            );
+        }
+        $this->finalize_phased_migration( 'rankmath', $phases, $settings_count );
     }
 
     /**
      * Multi-phase SureRank migration: settings, robots.txt, posts, terms, users, redirections.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Added $migrate_data / $migrate_settings flags.
      *
      * @return void
      */
     private function run_surerank(): void {
-        SureRankMigrationService::migrate_settings();
-        SureRankMigrationService::migrate_robots_txt();
-        $this->finalize_phased_migration(
-            'surerank',
-            array(
+        $settings_count = 0;
+        if ( $this->migrate_settings ) {
+            SureRankMigrationService::migrate_settings();
+            SureRankMigrationService::migrate_robots_txt();
+            $settings_count = 1;
+        }
+        $phases = array();
+        if ( $this->migrate_data ) {
+            $phases = array(
                 'posts'     => SureRankMigrationService::migrate_content_meta(),
                 'terms'     => SureRankMigrationService::migrate_term_meta(),
                 'users'     => SureRankMigrationService::migrate_user_meta(),
                 'redirects' => SureRankMigrationService::migrate_redirections(),
-            )
-        );
+            );
+        }
+        $this->finalize_phased_migration( 'surerank', $phases, $settings_count );
     }
 
     /**
      * Record history and emit a success log entry for a multi-phase migration.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Added the $settings_count argument so the history entry can show
+     *              "18 settings migrated" alongside post and term counters.
      *
-     * @param string                                          $plugin_key Source plugin key.
-     * @param array<string, array{migrated: int, total: int}> $phases     Per-phase counters keyed by phase name (posts/terms/users/redirects).
+     * @param string                                          $plugin_key     Source plugin key.
+     * @param array<string, array{migrated: int, total: int}> $phases         Per-phase counters keyed by phase name (posts/terms/users/redirects).
+     * @param int                                             $settings_count Number of plugin-level settings written.
      *
      * @return void
      */
-    private function finalize_phased_migration( string $plugin_key, array $phases ): void {
+    private function finalize_phased_migration( string $plugin_key, array $phases, int $settings_count = 0 ): void {
         $total_migrated = 0;
         $total_items    = 0;
         $extra          = array();
         $log_summary    = array(
             'plugin_key' => $plugin_key,
-            'settings'   => true,
+            'settings'   => $settings_count,
         );
         foreach ( $phases as $name => $result ) {
             $migrated = (int) ( $result['migrated'] ?? 0 );
@@ -197,8 +299,12 @@ class MigratePluginDataJob extends AbstractJob {
             $extra[ $name . '_total' ]    = $total;
             $log_summary[ $name ]         = $migrated . '/' . $total;
         }
-        $extra = array( 'total' => $total_items ) + $extra;
+        $extra                      = array( 'total' => $total_items ) + $extra;
+        $extra['settings_migrated'] = $settings_count;
         $this->record_history( $plugin_key, $total_migrated, $extra );
+        // Post-counts in the detection cache are now stale — drop it so the next
+        // Status & Tools page load reflects the fresh state.
+        delete_transient( 'statute_seo_migration_detection' );
         Logger::log( 'migrate', 'success', $log_summary );
     }
 

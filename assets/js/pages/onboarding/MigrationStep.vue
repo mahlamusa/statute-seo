@@ -17,8 +17,16 @@
 
     <div v-else-if="detectedPlugins.length" class="audit-list">
       <div v-for="plugin in detectedPlugins" :key="plugin.key" class="issue">
-        <div class="issue__sev" :style="{ background: 'var(--surface-2)' }">
-          <Icon name="plug" :size="16" />
+        <div class="issue__sev" style="background: transparent; border: none; padding: 0;">
+          <img
+            v-if="pluginLogo(plugin.key)"
+            :src="pluginLogo(plugin.key)"
+            :alt="plugin.name + ' logo'"
+            class="onboarding-plugin-logo"
+          />
+          <div v-else class="onboarding-plugin-logo onboarding-plugin-logo--placeholder">
+            {{ plugin.name.charAt(0).toUpperCase() }}
+          </div>
         </div>
         <div style="flex: 1; min-width: 0;">
           <div class="issue__title" style="display: flex; align-items: center; gap: 8px;">
@@ -66,6 +74,25 @@
   </div>
 </template>
 
+<style scoped>
+.onboarding-plugin-logo {
+  width: 32px;
+  height: 32px;
+  object-fit: contain;
+  border-radius: var(--radius-sm);
+}
+
+.onboarding-plugin-logo--placeholder {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  background: var(--accent);
+  color: #fff;
+  font-weight: 600;
+  font-size: 14px;
+}
+</style>
+
 <script setup>
 import { ref, reactive, onMounted } from 'vue'
 import { __, sprintf } from '@wordpress/i18n'
@@ -74,7 +101,9 @@ import api from '@/js/api'
 import Pill from '@/js/components/ui/Pill.vue'
 import Bar from '@/js/components/ui/Bar.vue'
 import Icon from '@/js/components/ui/Icon.vue'
+import { usePluginLogos } from '@/js/composables/usePluginLogos'
 
+const { pluginLogo } = usePluginLogos()
 const emit = defineEmits(['next', 'back', 'skip'])
 
 const loading = ref(true)
