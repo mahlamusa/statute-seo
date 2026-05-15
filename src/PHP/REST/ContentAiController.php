@@ -10,6 +10,7 @@ namespace StatuteSeo\REST;
 
 use StatuteSeo\Plugin;
 use StatuteSeo\Services\ContentAiService;
+use StatuteSeo\Services\ModuleRegistry;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -92,15 +93,20 @@ class ContentAiController {
     }
 
     /**
-     * Permission callback — must be able to edit the target post.
+     * Permission callback — module must be enabled and the user must be able
+     * to edit the target post.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Reject when the Content AI module is disabled so the REST
+     *              surface mirrors the hidden drawer tab and settings section.
      *
      * @param WP_REST_Request $request Incoming REST request.
      *
-     * @return bool True when the current user can edit the post.
+     * @return bool True when the module is enabled and the user can edit the post.
      */
     public function check_permission( WP_REST_Request $request ): bool {
+        if ( ! ModuleRegistry::is_enabled( 'content-ai' ) ) {
+            return false;
+        }
         $post_id = (int) $request->get_param( 'post_id' );
         if ( $post_id < 1 ) {
             return false;

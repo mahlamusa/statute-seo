@@ -24,9 +24,13 @@ class Admin {
      */
     private $page_apps = array(
         'statute-seo'                => array(
-            'mount_id' => 'statute-seo-dashboard',
-            'handle'   => 'statute-seo-dashboard',
-            'file'     => 'dashboard.min.js',
+            'mount_id'  => 'statute-seo-dashboard',
+            'handle'    => 'statute-seo-dashboard',
+            'file'      => 'dashboard.min.js',
+            // `Tag.min.css` is the Vite-extracted CSS chunk for the shared
+            // ScoreChip / Tag components imported by the dashboard. Without it
+            // the score-chip in the "Pages, by score" table renders unstyled.
+            'css_files' => array( 'dashboard.min.css', 'Tag.min.css' ),
         ),
         'statute-seo-onboarding'     => array(
             'mount_id' => 'statute-seo-onboarding',
@@ -338,7 +342,8 @@ class Admin {
      * trigger button (post lists, term lists, user list, classic editor,
      * block editor) plus the block editor assets hook.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Pass `modules.contentAi` so the drawer can hide the AI tab
+     *              when the Content AI module is disabled.
      *
      * @param string $hook Current admin screen hook (unused — gating uses $pagenow).
      *
@@ -477,6 +482,9 @@ class Admin {
                 'descriptionMax'    => 160,
                 'schemaTypeOptions' => $schema_options,
                 'homeUrl'           => home_url( '/' ),
+                'modules'           => array(
+                    'contentAi' => ModuleRegistry::is_enabled( 'content-ai' ),
+                ),
                 'siteName'          => get_bloginfo( 'name', 'display' ),
                 'i18n'              => array(
                     'SEO settings'                       => __( 'SEO settings', 'statute-seo' ),
