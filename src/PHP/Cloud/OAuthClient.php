@@ -33,13 +33,17 @@ class OAuthClient {
     private const VERIFIER_TRANSIENT = 'statute_seo_oauth_verifier_';
 
     /**
-     * OAuth client_id sent to Statute Cloud.
+     * OAuth client_id sent to Statute Cloud. Matches the logical alias
+     * registered in Connect's `config/statute.php` `public_clients`
+     * map; Connect's `ResolveOauthClientAlias` middleware translates
+     * this string to the actual `oauth_clients.id` bigint before
+     * Passport sees the request.
      *
      * @since 1.0.0
      *
      * @var string
      */
-    private const CLIENT_ID = 'statute-wp';
+    private const CLIENT_ID = 'statute-seo';
 
     /**
      * Credential store used to persist the account after token exchange.
@@ -65,38 +69,57 @@ class OAuthClient {
      * Begin the authorization flow.
      *
      * Generates a PKCE code_verifier + code_challenge pair, stores the
-     * verifier in a 10-minute transient keyed by state nonce, and returns
-     * the full authorization URL to redirect the browser to.
+     * verifier AND the chosen redirect_uri in a 10-minute transient
+     * keyed by the state nonce, and returns the full authorization URL
+     * to redirect the browser to. The redirect_uri must be persisted
+     * because OAuth 2.0 (RFC 6749 §4.1.3) requires the token-exchange
+     * step to re-supply the same value the authorization step used.
+     *
+     * The Statute Cloud also expects a `site_url` query param so the
+     * resulting access token can be bound to a specific Site at the
+     * consent step (one OAuth grant = one site enrollment).
      *
      * @since 1.0.0
      *
      * @param string $redirect_uri The admin URL the cloud will redirect back to.
+     * @param string $site_url     The WordPress site URL (e.g. home_url('/')) being connected.
      *
      * @return string The authorization URL to redirect the browser to.
      */
-    public function start_authorization_flow( string $redirect_uri ): string {
+    public function start_authorization_flow( string $redirect_uri, string $site_url = '' ): string {
         $code_verifier  = $this->generate_code_verifier();
         $code_challenge = $this->derive_code_challenge( $code_verifier );
         $state          = bin2hex( random_bytes( 16 ) );
 
-        set_transient( self::VERIFIER_TRANSIENT . $state, $code_verifier, 600 );
+        // Store the verifier AND redirect_uri so handle_callback() can
+        // resupply the redirect_uri verbatim in the token request.
+        set_transient(
+            self::VERIFIER_TRANSIENT . $state,
+            array(
+                'verifier'     => $code_verifier,
+                'redirect_uri' => $redirect_uri,
+            ),
+            600
+        );
 
         $default_base = defined( 'STATUTE_SEO_OAUTH_BASE_URL' ) ? STATUTE_SEO_OAUTH_BASE_URL : 'https://connect.statuteseo.com';
         $base_url     = apply_filters( 'statute_seo_oauth_base_url', $default_base );
-        // The mock cloud exposes authorize under /oauth/authorize (no /v1 prefix).
-        $base_url = rtrim( $base_url, '/' );
+        $base_url     = rtrim( $base_url, '/' );
 
-        return add_query_arg(
-            array(
-                'response_type'         => 'code',
-                'client_id'             => self::CLIENT_ID,
-                'redirect_uri'          => rawurlencode( $redirect_uri ),
-                'code_challenge'        => $code_challenge,
-                'code_challenge_method' => 'S256',
-                'state'                 => $state,
-            ),
-            $base_url . '/oauth/authorize'
+        $query = array(
+            'response_type'         => 'code',
+            'client_id'             => self::CLIENT_ID,
+            'redirect_uri'          => rawurlencode( $redirect_uri ),
+            'code_challenge'        => $code_challenge,
+            'code_challenge_method' => 'S256',
+            'state'                 => $state,
         );
+
+        if ( $site_url !== '' ) {
+            $query['site_url'] = $site_url;
+        }
+
+        return add_query_arg( $query, $base_url . '/oauth/authorize' );
     }
 
     /**
@@ -113,11 +136,14 @@ class OAuthClient {
      * @return Account|WP_Error The connected account or a WP_Error on failure.
      */
     public function handle_callback( string $code, string $state ): Account|WP_Error {
-        $code_verifier = get_transient( self::VERIFIER_TRANSIENT . $state );
-        if ( false === $code_verifier ) {
+        $stored = get_transient( self::VERIFIER_TRANSIENT . $state );
+        if ( ! is_array( $stored ) || ! isset( $stored['verifier'], $stored['redirect_uri'] ) ) {
             return new WP_Error( 'invalid_state', __( 'OAuth state mismatch or expired. Please try connecting again.', 'statute-seo' ) );
         }
         delete_transient( self::VERIFIER_TRANSIENT . $state );
+
+        $code_verifier = (string) $stored['verifier'];
+        $redirect_uri  = (string) $stored['redirect_uri'];
 
         $default_base = defined( 'STATUTE_SEO_OAUTH_BASE_URL' ) ? STATUTE_SEO_OAUTH_BASE_URL : 'https://connect.statuteseo.com';
         $base_url     = apply_filters( 'statute_seo_oauth_base_url', $default_base );
@@ -137,6 +163,9 @@ class OAuthClient {
                         'grant_type'    => 'authorization_code',
                         'client_id'     => self::CLIENT_ID,
                         'code'          => $code,
+                        // RFC 6749 §4.1.3 — token request MUST include the
+                        // same redirect_uri that was used at /oauth/authorize.
+                        'redirect_uri'  => $redirect_uri,
                         'code_verifier' => $code_verifier,
                     )
                 ),

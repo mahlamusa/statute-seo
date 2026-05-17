@@ -150,7 +150,8 @@ final class Connector {
         }
 
         $redirect_uri  = admin_url( 'admin.php?page=' . $return_page . '&statute_cloud_oauth=1' );
-        $authorize_url = $this->oauth->start_authorization_flow( $redirect_uri );
+        $site_url      = (string) home_url( '/' );
+        $authorize_url = $this->oauth->start_authorization_flow( $redirect_uri, $site_url );
 
         return new WP_REST_Response(
             array( 'authorize_url' => $authorize_url ),
