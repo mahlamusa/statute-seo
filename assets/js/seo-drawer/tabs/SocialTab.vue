@@ -163,9 +163,16 @@ const siteDomain = computed(() => {
 })
 
 const fallbackTitle = computed(
-    () => store.fields._statute_seo_title || store.objectLabel || '',
+    () => store.fields._statute_seo_title
+        || store.defaults?._statute_seo_title
+        || store.objectLabel
+        || '',
 )
-const fallbackDesc = computed(() => store.fields._statute_seo_meta_description || '')
+const fallbackDesc = computed(
+    () => store.fields._statute_seo_meta_description
+        || store.defaults?._statute_seo_meta_description
+        || '',
+)
 
 const previewTitle = computed(() => {
     if (previewNetwork.value === 'tw') {

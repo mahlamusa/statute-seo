@@ -405,145 +405,251 @@ class Settings {
     /**
      * Titles group schema (Rank Math field ids). Dynamic pt_* / tax_* keys are preserved on save.
      *
-     * @return array{label: string, fields: array}
+     * Fields carry a `section` key matching one of the `sections` slugs so the
+     * Vue Settings page can render the group as multiple cards in a deliberate
+     * order (posts and pages first, then homepage, then site-wide formatting,
+     * indexing, archives, and special pages). Template-style fields also carry
+     * a `variables` list describing the chips the TemplateEditor offers.
+     *
+     * @since 1.0.0 Split into ordered sections and annotated template fields
+     *              with `variables` so the chip-based editor knows what to
+     *              offer.
+     *
+     * @return array{label: string, sections: array, fields: array}
      */
     private static function get_titles_schema() {
         $default_str = '';
         $default_arr = array();
+
+        // %sep% is offered as a regular chip so the editor renders it
+        // visually rather than leaving the literal `%sep%` token as plain
+        // text between other chips. It still resolves to the global
+        // title-separator setting at render time.
+        $sep_var        = array(
+            'name'  => 'sep',
+            'label' => __( 'Separator', 'statute-seo' ),
+        );
+        $post_vars      = array(
+            array(
+                'name'  => 'title',
+                'label' => __( 'Post title', 'statute-seo' ),
+            ),
+            $sep_var,
+            array(
+                'name'  => 'sitename',
+                'label' => __( 'Site name', 'statute-seo' ),
+            ),
+        );
+        $post_desc_vars = array(
+            array(
+                'name'  => 'excerpt',
+                'label' => __( 'Excerpt', 'statute-seo' ),
+            ),
+            array(
+                'name'  => 'title',
+                'label' => __( 'Post title', 'statute-seo' ),
+            ),
+            array(
+                'name'  => 'sitename',
+                'label' => __( 'Site name', 'statute-seo' ),
+            ),
+        );
+        $page_vars      = $post_vars;
+        $page_desc_vars = $post_desc_vars;
+        $homepage_vars  = array(
+            array(
+                'name'  => 'sitename',
+                'label' => __( 'Site name', 'statute-seo' ),
+            ),
+            $sep_var,
+            array(
+                'name'  => 'tagline',
+                'label' => __( 'Tagline', 'statute-seo' ),
+            ),
+        );
+        $author_vars    = array(
+            array(
+                'name'  => 'user_name',
+                'label' => __( 'Author name', 'statute-seo' ),
+            ),
+            $sep_var,
+            array(
+                'name'  => 'sitename',
+                'label' => __( 'Site name', 'statute-seo' ),
+            ),
+        );
+        $date_vars      = array(
+            array(
+                'name'  => 'date',
+                'label' => __( 'Date', 'statute-seo' ),
+            ),
+            $sep_var,
+            array(
+                'name'  => 'sitename',
+                'label' => __( 'Site name', 'statute-seo' ),
+            ),
+        );
+        $error_vars     = array(
+            array(
+                'name'  => 'sitename',
+                'label' => __( 'Site name', 'statute-seo' ),
+            ),
+        );
+        $search_vars    = array(
+            array(
+                'name'  => 'search_query',
+                'label' => __( 'Search query', 'statute-seo' ),
+            ),
+            $sep_var,
+            array(
+                'name'  => 'sitename',
+                'label' => __( 'Site name', 'statute-seo' ),
+            ),
+        );
+
         return array(
-            'label'  => __( 'Titles & Meta', 'statute-seo' ),
-            'fields' => array(
-                'robots_global'              => array(
-                    'label'   => 'Default robots meta',
-                    'help'    => 'Default value for the robots meta tag emitted in every page\'s head. This is a per-page directive, separate from the site-wide /robots.txt file edited under Status > Tools > Robots.txt.',
-                    'type'    => 'string',
-                    'default' => $default_str,
+            'label'    => __( 'Titles & Meta', 'statute-seo' ),
+            'sections' => array(
+                'posts'         => array(
+                    'label'       => __( 'Posts', 'statute-seo' ),
+                    'description' => __( 'Templates used for individual blog posts when no per-post SEO title or description is set.', 'statute-seo' ),
                 ),
-                'advanced_robots_global'     => array(
-                    'label'   => 'Advanced robots meta',
-                    'help'    => 'Extra robots-meta directives applied site-wide, one per line. These are per-page meta tags, not entries in /robots.txt.',
-                    'type'    => 'array',
-                    'default' => $default_arr,
+                'pages'         => array(
+                    'label'       => __( 'Pages', 'statute-seo' ),
+                    'description' => __( 'Templates used for standalone pages when no per-page SEO title or description is set.', 'statute-seo' ),
                 ),
-                'noindex_empty_taxonomies'   => array(
-                    'label'   => 'Noindex empty taxonomies',
-                    'help'    => 'When on, category and tag archive pages with no published posts carry a noindex directive, keeping thin pages out of search results.',
-                    'type'    => 'boolean',
-                    'default' => false,
+                'homepage'      => array(
+                    'label'       => __( 'Homepage', 'statute-seo' ),
+                    'description' => __( 'SEO settings for your front page — the most-visited URL on most sites.', 'statute-seo' ),
                 ),
-                'title_separator'            => array(
-                    'label'   => 'Title separator',
-                    'help'    => 'The character placed between the page title and site name in the browser tab, for example "My Post - My Site".',
-                    'type'    => 'string',
-                    'default' => '-',
+                'site_identity' => array(
+                    'label'       => __( 'Site identity & title formatting', 'statute-seo' ),
+                    'description' => __( 'Site name, brand identity, and global title formatting rules that apply across the entire site.', 'statute-seo' ),
                 ),
-                'rewrite_title'              => array(
-                    'label'   => 'Rewrite title',
-                    'help'    => 'When on, Statute SEO replaces the default WordPress title with the format you configure here.',
-                    'type'    => 'boolean',
-                    'default' => true,
+                'indexing'      => array(
+                    'label'       => __( 'Indexing & robots', 'statute-seo' ),
+                    'description' => __( 'Tell search engines which parts of the site to crawl and index. Misconfiguration here can hide the entire site from Google.', 'statute-seo' ),
                 ),
-                'capitalize_titles'          => array(
-                    'label'   => 'Capitalize titles',
-                    'help'    => 'When on, each word in automatically generated titles is capitalized (title case).',
-                    'type'    => 'boolean',
-                    'default' => false,
+                'archives'      => array(
+                    'label'       => __( 'Archive pages', 'statute-seo' ),
+                    'description' => __( 'Author and date-based archive listing pages.', 'statute-seo' ),
                 ),
+                'special_pages' => array(
+                    'label'       => __( 'Special pages', 'statute-seo' ),
+                    'description' => __( '404 error and internal search results pages.', 'statute-seo' ),
+                ),
+            ),
+            'fields'   => array(
+
+                // ── Posts ────────────────────────────────────────────────────
+                'post_title_template'        => array(
+                    'label'     => 'Post title template',
+                    'help'      => 'Template used to build the SEO title on single post URLs when the post has no custom Statute SEO title.',
+                    'type'      => 'string',
+                    'default'   => '%title% %sep% %sitename%',
+                    'section'   => 'posts',
+                    'variables' => $post_vars,
+                ),
+                'post_description_template'  => array(
+                    'label'     => 'Post description template',
+                    'help'      => 'Template used to build the meta description on single posts when no custom description is set.',
+                    'type'      => 'string',
+                    'default'   => '%excerpt%',
+                    'section'   => 'posts',
+                    'variables' => $post_desc_vars,
+                ),
+
+                // ── Pages ────────────────────────────────────────────────────
+                'page_title_template'        => array(
+                    'label'     => 'Page title template',
+                    'help'      => 'Template used to build the SEO title on standalone pages when no custom title is set.',
+                    'type'      => 'string',
+                    'default'   => '%title% %sep% %sitename%',
+                    'section'   => 'pages',
+                    'variables' => $page_vars,
+                ),
+                'page_description_template'  => array(
+                    'label'     => 'Page description template',
+                    'help'      => 'Template used to build the meta description on standalone pages when no custom description is set.',
+                    'type'      => 'string',
+                    'default'   => '%excerpt%',
+                    'section'   => 'pages',
+                    'variables' => $page_desc_vars,
+                ),
+
+                // ── Homepage ─────────────────────────────────────────────────
                 'homepage_title'             => array(
-                    'label'   => 'Homepage title',
-                    'help'    => 'The SEO title shown in browser tabs and search results for your front page. Leave blank to use the WordPress site title.',
-                    'type'    => 'string',
-                    'default' => $default_str,
+                    'label'     => 'Homepage title',
+                    'help'      => 'The SEO title shown in browser tabs and search results for your front page. Leave blank to use the WordPress site title.',
+                    'type'      => 'string',
+                    'default'   => $default_str,
+                    'section'   => 'homepage',
+                    'variables' => $homepage_vars,
                 ),
                 'homepage_description'       => array(
                     'label'   => 'Homepage description',
                     'help'    => 'The meta description for your front page. Appears in search result snippets; aim for 120-160 characters.',
                     'type'    => 'string',
                     'default' => $default_str,
+                    'section' => 'homepage',
                 ),
                 'homepage_custom_robots'     => array(
                     'label'   => 'Homepage custom robots',
                     'help'    => 'Custom robots meta value applied only to the front page, overriding the site-wide default.',
                     'type'    => 'string',
                     'default' => $default_str,
+                    'section' => 'homepage',
                 ),
                 'homepage_robots'            => array(
                     'label'   => 'Homepage robots',
                     'help'    => 'Robots directives for the front page, one per line. These override the global robots setting only for the homepage.',
                     'type'    => 'array',
                     'default' => $default_arr,
+                    'section' => 'homepage',
                 ),
                 'homepage_advanced_robots'   => array(
                     'label'   => 'Homepage advanced robots',
                     'help'    => 'Advanced robots directives for the front page, one per line, such as max-snippet or max-image-preview.',
                     'type'    => 'array',
                     'default' => $default_arr,
+                    'section' => 'homepage',
                 ),
-                'disable_author_archives'    => array(
-                    'label'   => 'Disable author archives',
-                    'help'    => 'When on, author archive pages redirect to the homepage so search engines do not index thin author listing pages.',
-                    'type'    => 'boolean',
-                    'default' => false,
-                ),
-                'url_author_base'            => array(
-                    'label'   => 'Author base',
-                    'help'    => 'The URL segment used for author archive pages, for example "author" produces /author/username/.',
-                    'type'    => 'string',
-                    'default' => 'author',
-                ),
-                'author_archive_title'       => array(
-                    'label'   => 'Author archive title',
-                    'help'    => 'Template for the browser title on author archive pages. Use variables like %user_name% and %sitename%.',
+
+                // ── Site identity & title formatting ─────────────────────────
+                'website_name'               => array(
+                    'label'   => 'Website name',
+                    'help'    => 'The official name of this website used in schema markup and the knowledge graph. Defaults to the WordPress site title.',
                     'type'    => 'string',
                     'default' => $default_str,
+                    'section' => 'site_identity',
                 ),
-                'author_archive_description' => array(
-                    'label'   => 'Author archive description',
-                    'help'    => 'Default meta description for author archive pages when the author has no biography.',
+                'title_separator'            => array(
+                    'label'   => 'Title separator',
+                    'help'    => 'The character placed between the page title and site name in the browser tab, for example "My Post - My Site".',
                     'type'    => 'string',
-                    'default' => $default_str,
+                    'default' => '-',
+                    'section' => 'site_identity',
                 ),
-                'disable_date_archives'      => array(
-                    'label'   => 'Disable date archives',
-                    'help'    => 'When on, date-based archive pages redirect to the homepage, preventing duplicate content from yearly and monthly URLs.',
-                    'type'    => 'boolean',
-                    'default' => false,
-                ),
-                'date_archive_title'         => array(
-                    'label'   => 'Date archive title',
-                    'help'    => 'Template for the browser title on date archive pages such as /2024/01/. Use %date% and %sitename%.',
-                    'type'    => 'string',
-                    'default' => $default_str,
-                ),
-                '404_title'                  => array(
-                    'label'   => '404 title',
-                    'help'    => 'The browser title shown on your 404 error page. Use %sitename% to include the site name.',
-                    'type'    => 'string',
-                    'default' => $default_str,
-                ),
-                'search_title'               => array(
-                    'label'   => 'Search title',
-                    'help'    => 'Template for the browser title on search results pages. Use %search_query% to include the search term.',
-                    'type'    => 'string',
-                    'default' => $default_str,
-                ),
-                'noindex_search'             => array(
-                    'label'   => 'Noindex search',
-                    'help'    => 'When on, internal search result pages carry a noindex directive so they do not appear in search engines.',
+                'rewrite_title'              => array(
+                    'label'   => 'Rewrite title',
+                    'help'    => 'When on, Statute SEO replaces the default WordPress title with the format you configure here.',
                     'type'    => 'boolean',
                     'default' => true,
+                    'section' => 'site_identity',
                 ),
-                'noindex_paginated_pages'    => array(
-                    'label'   => 'Noindex paginated pages',
-                    'help'    => 'When on, page 2 and beyond of archive or post pagination carry a noindex directive.',
+                'capitalize_titles'          => array(
+                    'label'   => 'Capitalize titles',
+                    'help'    => 'When on, each word in automatically generated titles is capitalized (title case).',
                     'type'    => 'boolean',
                     'default' => false,
+                    'section' => 'site_identity',
                 ),
                 'knowledgegraph_type'        => array(
                     'label'   => 'Knowledge graph type',
                     'help'    => 'Whether this site represents a Person or an Organization in the Google knowledge graph and schema output.',
                     'type'    => 'select',
                     'default' => 'Organization',
+                    'section' => 'site_identity',
                     'options' => array(
                         array(
                             'value' => 'Organization',
@@ -555,41 +661,113 @@ class Settings {
                         ),
                     ),
                 ),
-                'website_name'               => array(
-                    'label'   => 'Website name',
-                    'help'    => 'The official name of this website used in schema markup and the knowledge graph. Defaults to the WordPress site title.',
-                    'type'    => 'string',
-                    'default' => $default_str,
-                ),
                 'twitter_card_type'          => array(
                     'label'   => 'Twitter card type',
                     'help'    => 'The Twitter (X) card style used when pages are shared. "summary_large_image" shows a full-width image above the description.',
                     'type'    => 'string',
                     'default' => 'summary_large_image',
+                    'section' => 'site_identity',
                 ),
-                'post_title_template'        => array(
-                    'label'   => 'Post title template',
-                    'help'    => 'Template used to build the SEO title on single post URLs when the post has no custom Statute SEO title. Variables: %title%, %sitename%, %sep%.',
+
+                // ── Indexing & robots ───────────────────────────────────────
+                'robots_global'              => array(
+                    'label'   => 'Default robots meta',
+                    'help'    => 'Default value for the robots meta tag emitted in every page\'s head. This is a per-page directive, separate from the site-wide /robots.txt file edited under Status > Tools > Robots.txt.',
                     'type'    => 'string',
                     'default' => $default_str,
+                    'section' => 'indexing',
                 ),
-                'post_description_template'  => array(
-                    'label'   => 'Post description template',
-                    'help'    => 'Template used to build the meta description on single posts when no custom description is set. Variables: %excerpt%, %title%, %sitename%.',
+                'advanced_robots_global'     => array(
+                    'label'   => 'Advanced robots meta',
+                    'help'    => 'Extra robots-meta directives applied site-wide, one per line. These are per-page meta tags, not entries in /robots.txt.',
+                    'type'    => 'array',
+                    'default' => $default_arr,
+                    'section' => 'indexing',
+                ),
+                'noindex_empty_taxonomies'   => array(
+                    'label'   => 'Noindex empty taxonomies',
+                    'help'    => 'When on, category and tag archive pages with no published posts carry a noindex directive, keeping thin pages out of search results.',
+                    'type'    => 'boolean',
+                    'default' => false,
+                    'section' => 'indexing',
+                ),
+                'noindex_search'             => array(
+                    'label'   => 'Noindex search',
+                    'help'    => 'When on, internal search result pages carry a noindex directive so they do not appear in search engines.',
+                    'type'    => 'boolean',
+                    'default' => true,
+                    'section' => 'indexing',
+                ),
+                'noindex_paginated_pages'    => array(
+                    'label'   => 'Noindex paginated pages',
+                    'help'    => 'When on, page 2 and beyond of archive or post pagination carry a noindex directive.',
+                    'type'    => 'boolean',
+                    'default' => false,
+                    'section' => 'indexing',
+                ),
+
+                // ── Archive pages ────────────────────────────────────────────
+                'disable_author_archives'    => array(
+                    'label'   => 'Disable author archives',
+                    'help'    => 'When on, author archive pages redirect to the homepage so search engines do not index thin author listing pages.',
+                    'type'    => 'boolean',
+                    'default' => false,
+                    'section' => 'archives',
+                ),
+                'url_author_base'            => array(
+                    'label'   => 'Author base',
+                    'help'    => 'The URL segment used for author archive pages, for example "author" produces /author/username/.',
+                    'type'    => 'string',
+                    'default' => 'author',
+                    'section' => 'archives',
+                ),
+                'author_archive_title'       => array(
+                    'label'     => 'Author archive title',
+                    'help'      => 'Template for the browser title on author archive pages.',
+                    'type'      => 'string',
+                    'default'   => $default_str,
+                    'section'   => 'archives',
+                    'variables' => $author_vars,
+                ),
+                'author_archive_description' => array(
+                    'label'   => 'Author archive description',
+                    'help'    => 'Default meta description for author archive pages when the author has no biography.',
                     'type'    => 'string',
                     'default' => $default_str,
+                    'section' => 'archives',
                 ),
-                'page_title_template'        => array(
-                    'label'   => 'Page title template',
-                    'help'    => 'Template used to build the SEO title on standalone pages when no custom title is set.',
-                    'type'    => 'string',
-                    'default' => $default_str,
+                'disable_date_archives'      => array(
+                    'label'   => 'Disable date archives',
+                    'help'    => 'When on, date-based archive pages redirect to the homepage, preventing duplicate content from yearly and monthly URLs.',
+                    'type'    => 'boolean',
+                    'default' => false,
+                    'section' => 'archives',
                 ),
-                'page_description_template'  => array(
-                    'label'   => 'Page description template',
-                    'help'    => 'Template used to build the meta description on standalone pages when no custom description is set.',
-                    'type'    => 'string',
-                    'default' => $default_str,
+                'date_archive_title'         => array(
+                    'label'     => 'Date archive title',
+                    'help'      => 'Template for the browser title on date archive pages such as /2024/01/.',
+                    'type'      => 'string',
+                    'default'   => $default_str,
+                    'section'   => 'archives',
+                    'variables' => $date_vars,
+                ),
+
+                // ── Special pages ────────────────────────────────────────────
+                '404_title'                  => array(
+                    'label'     => '404 title',
+                    'help'      => 'The browser title shown on your 404 error page.',
+                    'type'      => 'string',
+                    'default'   => $default_str,
+                    'section'   => 'special_pages',
+                    'variables' => $error_vars,
+                ),
+                'search_title'               => array(
+                    'label'     => 'Search title',
+                    'help'      => 'Template for the browser title on search results pages.',
+                    'type'      => 'string',
+                    'default'   => $default_str,
+                    'section'   => 'special_pages',
+                    'variables' => $search_vars,
                 ),
             ),
         );

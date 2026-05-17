@@ -1,6 +1,8 @@
 <?php
 namespace StatuteSeo\Admin;
 
+use StatuteSeo\Utils\ScoreBands;
+
 /**
  * Shared renderer for the Statute SEO "score chip" — a small status pill
  * with an inline SVG ring, a number, and a band label ("Excellent", "Good",
@@ -19,7 +21,8 @@ namespace StatuteSeo\Admin;
  * Posts expose a real 0–100 score; users and terms do not (the audit engine
  * is post-only), so for those the chip renders in a neutral "SEO" state.
  *
- * @since 1.0.0
+ * @since 1.0.0 Score band mapping delegated to {@see ScoreBands} so the JS
+ *              chip rebuilt by the lazy hydration entry stays in sync.
  */
 class ScoreChipRenderer {
 
@@ -185,53 +188,20 @@ class ScoreChipRenderer {
     /**
      * Map a 0-100 SEO score to its visual band (label + soft bg + ink tone).
      *
-     * @since 1.0.0 Unified across posts (audit score) and users/terms
-     *              (meta-completeness score); same bands either way.
+     * @since 1.0.0 Delegates to {@see ScoreBands::classify()} so the JS chip
+     *              rebuilt during lazy list-table hydration uses the same
+     *              thresholds and labels as the server-rendered chip.
      *
      * @param int|null $score 0-100 numeric score, null when no metric ran.
      *
      * @return array{label: string, tone: string, soft: string}
      */
     private function score_band( $score ): array {
-        if ( null === $score ) {
-            return array(
-                'label' => __( 'No data', 'statute-seo' ),
-                'tone'  => 'var(--ink-3, #7d8290)',
-                'soft'  => 'var(--surface-2, #f0f0f1)',
-            );
-        }
-        if ( $score >= 90 ) {
-            return array(
-                'label' => __( 'Excellent', 'statute-seo' ),
-                'tone'  => 'var(--green, #1f8a5b)',
-                'soft'  => 'color-mix(in oklab, var(--green, #1f8a5b) 10%, transparent)',
-            );
-        }
-        if ( $score >= 70 ) {
-            return array(
-                'label' => __( 'Good', 'statute-seo' ),
-                'tone'  => 'var(--green, #1f8a5b)',
-                'soft'  => 'color-mix(in oklab, var(--green, #1f8a5b) 8%, transparent)',
-            );
-        }
-        if ( $score >= 50 ) {
-            return array(
-                'label' => __( 'Needs work', 'statute-seo' ),
-                'tone'  => 'var(--gold, #c89020)',
-                'soft'  => 'color-mix(in oklab, var(--gold, #c89020) 12%, transparent)',
-            );
-        }
-        if ( $score >= 30 ) {
-            return array(
-                'label' => __( 'Poor', 'statute-seo' ),
-                'tone'  => '#d97a2b',
-                'soft'  => 'color-mix(in oklab, #d97a2b 12%, transparent)',
-            );
-        }
+        $classification = ScoreBands::classify( $score );
         return array(
-            'label' => __( 'Critical', 'statute-seo' ),
-            'tone'  => 'var(--red, #c83a3a)',
-            'soft'  => 'color-mix(in oklab, var(--red, #c83a3a) 12%, transparent)',
+            'label' => $classification['label'],
+            'tone'  => $classification['tone'],
+            'soft'  => $classification['soft'],
         );
     }
 }

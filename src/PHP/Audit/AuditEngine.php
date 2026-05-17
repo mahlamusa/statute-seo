@@ -119,13 +119,13 @@ final class AuditEngine {
      *
      * @return array{error?: string, score?: int, criteria?: array, audited_at?: int, engine_version?: string, score_breakdown?: array} Audit result or error.
      */
-    public function run_quick_audit( int $post_id ): array {
+    public function run_quick_audit( int $post_id, array $meta_overrides = array() ): array {
         $post = get_post( $post_id );
         if ( ! $post instanceof WP_Post ) {
             return array( 'error' => 'Post not found' );
         }
 
-        $context = new AuditContext( $post );
+        $context = new AuditContext( $post, $meta_overrides );
         $results = array();
         foreach ( $this->resolve_criteria() as $criterion ) {
             $results[] = $criterion->evaluate( $post, $context );

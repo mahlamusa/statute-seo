@@ -1,0 +1,139 @@
+<?php
+/**
+ * Tests for TitleTemplate.
+ *
+ * @package StatuteSeo\Tests\Utils
+ * @since   1.0.0
+ */
+
+namespace {
+    if ( ! class_exists( 'WP_Post' ) ) {
+        class WP_Post {
+            public $post_type;
+            public $post_title;
+            public $post_content;
+            public $post_excerpt;
+            public function __construct( $post = null ) {
+                if ( $post ) {
+                    foreach ( get_object_vars( $post ) as $key => $value ) {
+                        $this->$key = $value;
+                    }
+                }
+            }
+        }
+    }
+}
+
+namespace StatuteSeo\Tests\Utils {
+
+use Brain\Monkey;
+use Brain\Monkey\Functions;
+use Mockery;
+use PHPUnit\Framework\TestCase;
+use StatuteSeo\Utils\TitleTemplate;
+use stdClass;
+use WP_Post;
+
+/**
+ * TitleTemplate test suite.
+ *
+ * @covers \StatuteSeo\Utils\TitleTemplate
+ */
+class TitleTemplateTest extends TestCase {
+
+    /**
+     * Set up Brain\Monkey.
+     *
+     * @return void
+     */
+    protected function setUp(): void {
+        parent::setUp();
+        Monkey\setUp();
+        Functions\when( '__' )->returnArg();
+        Functions\when( 'get_bloginfo' )->justReturn( 'Test Site Name' );
+        Functions\when( 'strip_shortcodes' )->returnArg();
+        Functions\when( 'wp_strip_all_tags' )->returnArg();
+        Functions\when( 'wp_trim_words' )->returnArg();
+    }
+
+    /**
+     * Tear down Brain\Monkey.
+     *
+     * @return void
+     */
+    protected function tearDown(): void {
+        Monkey\tearDown();
+        parent::tearDown();
+    }
+
+    /**
+     * Resolving titles works correctly.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_resolve_title(): void {
+        $post = new WP_Post( new stdClass() );
+        $post->post_type = 'post';
+        $post->post_title = 'My Test Post';
+
+        $settings = Mockery::mock( 'alias:\StatuteSeo\Settings' );
+        $settings->shouldReceive( 'get_group' )->with( 'titles' )->andReturn( array(
+            'post_title_template' => '%title% %sep% %sitename%'
+        ) );
+        $settings->shouldReceive( 'get' )->andReturnUsing( function( $group, $key, $default ) {
+            if ( 'title_separator' === $key ) {
+                return '-';
+            }
+            if ( 'website_name' === $key ) {
+                return 'Test Site Name';
+            }
+            return $default;
+        } );
+
+        $resolved = TitleTemplate::resolve_title( $post );
+        $this->assertSame( 'My Test Post - Test Site Name', $resolved );
+    }
+
+    /**
+     * Resolving description works correctly.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_resolve_description(): void {
+        $post = new WP_Post( new stdClass() );
+        $post->post_type = 'post';
+        $post->post_title = 'My Test Post';
+        $post->post_content = 'This is my post content.';
+        $post->post_excerpt = '';
+
+        $settings = Mockery::mock( 'alias:\StatuteSeo\Settings' );
+        $settings->shouldReceive( 'get_group' )->with( 'titles' )->andReturn( array(
+            'post_description_template' => '%excerpt%'
+        ) );
+        $settings->shouldReceive( 'get' )->andReturn( '' );
+
+        $resolved = TitleTemplate::resolve_description( $post );
+        $this->assertSame( 'This is my post content.', $resolved );
+    }
+
+    /**
+     * Replace placeholders works directly.
+     *
+     * @return void
+     */
+    public function test_replace_placeholders(): void {
+        $template = 'Hello %name%';
+        $vars = array( 'name' => 'World' );
+
+        $resolved = TitleTemplate::replace_placeholders( $template, $vars );
+        $this->assertSame( 'Hello World', $resolved );
+    }
+}
+
+}

@@ -48,6 +48,14 @@ export const useDrawerStore = defineStore('statuteSeoDrawer', {
         objectLabel: '',
         objectUrl: '',
         fields: EMPTY_FIELDS(),
+        /**
+         * Resolved global-template defaults the server suggests for a post
+         * with no per-post SEO meta. Keyed by the same meta keys as `fields`,
+         * but populated only for the keys we have templates for (currently
+         * title + meta description). Used by tabs as placeholders / preview
+         * fallbacks so the drawer reflects what the frontend would emit.
+         */
+        defaults: {},
         score: null,
         // Section-keyed map of criterion entries: { basic_seo: [{id,label,status,message,weight}], ... }
         criteria: {},
@@ -123,6 +131,9 @@ export const useDrawerStore = defineStore('statuteSeoDrawer', {
                 this.fields = data && data.fields
                     ? { ...EMPTY_FIELDS(), ...data.fields }
                     : EMPTY_FIELDS()
+                this.defaults = data && data.defaults && typeof data.defaults === 'object'
+                    ? data.defaults
+                    : {}
                 this.objectLabel = data && data.label ? data.label : ''
                 this.objectUrl = data && data.url ? data.url : ''
                 this.score = scoreData && typeof scoreData.score === 'number'
@@ -143,6 +154,7 @@ export const useDrawerStore = defineStore('statuteSeoDrawer', {
                 }
             } catch (err) {
                 this.fields = EMPTY_FIELDS()
+                this.defaults = {}
                 this.error = err.message || 'Failed to load data.'
             } finally {
                 this.loading = false

@@ -32,7 +32,7 @@
                 class="input"
                 type="text"
                 :value="store.fields._statute_seo_title"
-                :placeholder="store.objectLabel"
+                :placeholder="titlePlaceholder"
                 @input="store.update('_statute_seo_title', $event.target.value)"
             />
             <Bar :value="titleBarValue" :tone="titleTone" />
@@ -57,6 +57,7 @@
                 class="input"
                 rows="3"
                 :value="store.fields._statute_seo_meta_description"
+                :placeholder="descPlaceholder"
                 @input="store.update('_statute_seo_meta_description', $event.target.value)"
             />
             <Bar :value="descBarValue" :tone="descTone" />
@@ -158,11 +159,27 @@ const descTone     = computed(() => TONE_MAP[descState.value])
 const titleBarValue = computed(() => Math.min(100, (titleLen.value / titleMax) * 100))
 const descBarValue  = computed(() => Math.min(100, (descLen.value / descMax) * 100))
 
+/**
+ * Resolved global title template (e.g. "Hello World - My Site"). Surfaced
+ * by the server alongside the post settings so the drawer can show what the
+ * frontend would emit when no per-post SEO title is set.
+ */
+const defaultTitle = computed(() => store.defaults?._statute_seo_title || '')
+const defaultDesc  = computed(() => store.defaults?._statute_seo_meta_description || '')
+
+const titlePlaceholder = computed(() => defaultTitle.value || store.objectLabel || '')
+const descPlaceholder  = computed(() => defaultDesc.value || '')
+
 const previewTitle = computed(
-    () => store.fields._statute_seo_title || store.objectLabel || __( '(no title)', 'statute-seo' ),
+    () => store.fields._statute_seo_title
+        || defaultTitle.value
+        || store.objectLabel
+        || __( '(no title)', 'statute-seo' ),
 )
 const previewDesc = computed(
-    () => store.fields._statute_seo_meta_description || __( 'No meta description set.', 'statute-seo' ),
+    () => store.fields._statute_seo_meta_description
+        || defaultDesc.value
+        || __( 'No meta description set.', 'statute-seo' ),
 )
 const previewUrl = computed(() => store.objectUrl || config.homeUrl || '')
 

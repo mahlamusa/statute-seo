@@ -82,6 +82,7 @@ class Admin {
         add_action( 'admin_menu', array( $this, 'register_menu' ) );
         add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_assets' ), 10 );
         add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_drawer' ), 11 );
+        add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_list_table_scores' ), 12 );
         add_action( 'enqueue_block_editor_assets', array( $this, 'enqueue_drawer' ) );
         add_filter( 'script_loader_tag', array( $this, 'script_module_type' ), 10, 3 );
         add_action( 'admin_init', array( $this, 'maybe_redirect_to_onboarding' ) );
@@ -530,6 +531,67 @@ class Admin {
     }
 
     /**
+     * Enqueue the list-table score hydration entry on the Posts/Pages list.
+     *
+     * The Posts list table emits a placeholder span for every row's SEO Score
+     * cell; this script batches the un-scored IDs into a single POST to
+     * `/statute-seo/v1/checks/page` and rebuilds the {@see ScoreChipRenderer}
+     * markup in place as the response arrives. Gated to `edit.php` for any
+     * post type tracked via the optimization settings, so we don't bundle it
+     * on screens that have no placeholders to hydrate.
+     *
+     * @since 1.0.0 Added for the lazy SEO evaluation engine (spec 050).
+     *
+     * @param string $hook Current admin screen hook.
+     *
+     * @return void
+     */
+    public function enqueue_list_table_scores( string $hook ): void {
+        if ( 'edit.php' !== $hook ) {
+            return;
+        }
+
+        $screen = function_exists( 'get_current_screen' ) ? get_current_screen() : null;
+        if ( ! $screen || empty( $screen->post_type ) ) {
+            return;
+        }
+
+        $tracked = $this->get_tracked_post_types();
+        if ( ! in_array( $screen->post_type, $tracked, true ) ) {
+            return;
+        }
+
+        $script_path = STATUTE_SEO_DIR . '/assets/dist/js/list-table-scores.min.js';
+        if ( ! file_exists( $script_path ) ) {
+            return;
+        }
+
+        wp_enqueue_script(
+            'statute-seo-list-table-scores',
+            STATUTE_SEO_URL . 'assets/dist/js/list-table-scores.min.js',
+            array( 'wp-i18n' ),
+            STATUTE_SEO_VERSION,
+            true
+        );
+
+        wp_set_script_translations(
+            'statute-seo-list-table-scores',
+            'statute-seo',
+            STATUTE_SEO_DIR . '/languages'
+        );
+
+        wp_localize_script(
+            'statute-seo-list-table-scores',
+            'statuteSeoLazyChecks',
+            array(
+                'restUrl'   => rest_url( 'statute-seo/v1/' ),
+                'nonce'     => wp_create_nonce( 'wp_rest' ),
+                'batchSize' => 40,
+            )
+        );
+    }
+
+    /**
      * Redirect first-time admins to the onboarding wizard.
      */
     public function maybe_redirect_to_onboarding(): void {
@@ -729,6 +791,7 @@ CSS;
         unset( $src );
         $module_handles   = array_column( $this->page_apps, 'handle' );
         $module_handles[] = 'statute-seo-drawer';
+        $module_handles[] = 'statute-seo-list-table-scores';
         if ( ! in_array( $handle, $module_handles, true ) ) {
             return $tag;
         }

@@ -2,7 +2,7 @@
 namespace StatuteSeo\Admin;
 
 use StatuteSeo\Settings;
-use WP_Post;
+use StatuteSeo\Utils\TitleTemplate;
 use WP_Query;
 
 /**
@@ -114,48 +114,6 @@ class PostListTableColumns {
     }
 
     /**
-     * Replace title template placeholders with values from post and settings.
-     *
-     * @param string  $template Template string (e.g. %title% %sep% %sitename%).
-     * @param WP_Post $post     Post object.
-     * @return string Formatted title.
-     */
-    private function format_title_from_template( string $template, WP_Post $post ): string {
-        $sep      = Settings::get( 'titles', 'title_separator', '-' );
-        $sitename = Settings::get( 'titles', 'website_name', '' );
-        if ( '' === $sitename ) {
-            $sitename = get_bloginfo( 'name', 'display' );
-        }
-        $title   = $post->post_title ? $post->post_title : __( '(no title)', 'statute-seo' );
-        $replace = array(
-            '%title%'    => $title,
-            '%sep%'      => $sep,
-            '%sitename%' => $sitename,
-        );
-        return str_replace( array_keys( $replace ), array_values( $replace ), $template );
-    }
-
-    /**
-     * Replace description template placeholders with values from post and settings.
-     *
-     * @param string  $template Template string (e.g. %excerpt%).
-     * @param WP_Post $post     Post object.
-     * @return string Formatted description.
-     */
-    private function format_description_from_template( string $template, WP_Post $post ): string {
-        if ( $post->post_excerpt && trim( $post->post_excerpt ) !== '' ) {
-            $excerpt = wp_strip_all_tags( strip_shortcodes( $post->post_excerpt ) );
-        } else {
-            $content = strip_shortcodes( $post->post_content );
-            $excerpt = wp_trim_words( wp_strip_all_tags( $content ), 30 );
-        }
-        $replace = array(
-            '%excerpt%' => $excerpt,
-        );
-        return str_replace( array_keys( $replace ), array_values( $replace ), $template );
-    }
-
-    /**
      * Output SEO Details cell: score, keyword, schema.
      *
      * The trigger button for opening the drawer lives in the SEO Score column
@@ -187,33 +145,43 @@ class PostListTableColumns {
     }
 
     /**
-     * Output SEO Title cell: custom title or template fallback.
+     * Output SEO Title cell: custom title or global template fallback.
+     *
+     * @since 1.0.0 Delegates template resolution to {@see TitleTemplate} so the
+     *              cell, the drawer placeholder, and the frontend MetaOutput all
+     *              read from the same source.
      *
      * @param int    $post_id   Post ID.
-     * @param string $post_type Post type.
+     * @param string $post_type Post type (kept in the signature for the parent
+     *                          custom-column dispatch — resolution happens via
+     *                          the post object inside TitleTemplate).
      */
-    private function render_title( int $post_id, string $post_type ): void {
+    private function render_title( int $post_id, string $post_type ): void { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- Dispatch signature.
+        unset( $post_type );
         $title = get_post_meta( $post_id, '_statute_seo_title', true );
         if ( is_string( $title ) && '' !== $title ) {
             echo esc_html( $title );
             return;
         }
-        $titles   = Settings::get_group( 'titles' );
-        $key      = 'pt_' . $post_type . '_title';
-        $template = isset( $titles[ $key ] ) && is_string( $titles[ $key ] ) && '' !== $titles[ $key ]
-            ? $titles[ $key ]
-            : '%title% %sep% %sitename%';
-        $post     = get_post( $post_id );
-        echo esc_html( $post ? $this->format_title_from_template( $template, $post ) : $template );
+        $post = get_post( $post_id );
+        if ( ! $post ) {
+            return;
+        }
+        echo esc_html( TitleTemplate::resolve_title( $post ) );
     }
 
     /**
-     * Output SEO Description cell: custom description or template fallback, truncated.
+     * Output SEO Description cell: custom description or global template fallback, truncated.
+     *
+     * @since 1.0.0 Delegates template resolution to {@see TitleTemplate}.
      *
      * @param int    $post_id   Post ID.
-     * @param string $post_type Post type.
+     * @param string $post_type Post type (kept in the signature for the parent
+     *                          custom-column dispatch — resolution happens via
+     *                          the post object inside TitleTemplate).
      */
-    private function render_desc( int $post_id, string $post_type ): void {
+    private function render_desc( int $post_id, string $post_type ): void { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- Dispatch signature.
+        unset( $post_type );
         $desc = get_post_meta( $post_id, '_statute_seo_meta_description', true );
         if ( is_string( $desc ) && '' !== $desc ) {
             $display = mb_strlen( $desc ) > self::DESC_TRUNCATE
@@ -222,13 +190,11 @@ class PostListTableColumns {
             echo esc_html( $display );
             return;
         }
-        $titles    = Settings::get_group( 'titles' );
-        $key       = 'pt_' . $post_type . '_description';
-        $template  = isset( $titles[ $key ] ) && is_string( $titles[ $key ] ) && '' !== $titles[ $key ]
-            ? $titles[ $key ]
-            : '%excerpt%';
-        $post      = get_post( $post_id );
-        $formatted = $post ? $this->format_description_from_template( $template, $post ) : $template;
+        $post = get_post( $post_id );
+        if ( ! $post ) {
+            return;
+        }
+        $formatted = TitleTemplate::resolve_description( $post );
         $display   = mb_strlen( $formatted ) > self::DESC_TRUNCATE
             ? mb_substr( $formatted, 0, self::DESC_TRUNCATE ) . '…'
             : $formatted;
@@ -243,14 +209,30 @@ class PostListTableColumns {
      * work", "Poor", "Critical", "No data"). The whole chip is the drawer
      * trigger for that row when the user can edit the post.
      *
+     * The chip is wrapped in a hydration container so the list-table-scores
+     * JS entry can batch un-scored rows into a single REST call against
+     * `/statute-seo/v1/checks/page`. Posts with a cached score render
+     * immediately (no flash); posts without one start as the neutral "No
+     * data" chip and update asynchronously.
+     *
      * @since 1.0.0 Rendered as a status chip mirroring the dashboard component.
+     * @since 1.0.0 Wrapped chip in hydration container for the lazy-evaluation engine.
      *
      * @param int $post_id Post ID.
      *
      * @return void
      */
     private function render_score( int $post_id ): void {
-        $can_edit = current_user_can( 'edit_post', $post_id );
-        echo ( new ScoreChipRenderer() )->render( $post_id, 'post', $can_edit ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Renderer returns pre-escaped HTML.
+        $can_edit      = current_user_can( 'edit_post', $post_id );
+        $stored_score  = get_post_meta( $post_id, '_statute_seo_score', true );
+        $needs_hydrate = ( '' === $stored_score || ! is_numeric( $stored_score ) ) ? '1' : '0';
+        $renderer_html = ( new ScoreChipRenderer() )->render( $post_id, 'post', $can_edit );
+
+        printf(
+            '<span class="statute-seo-page-score" data-id="%1$d" data-type="post" data-needs-hydration="%2$s">%3$s</span>',
+            (int) $post_id,
+            esc_attr( $needs_hydrate ),
+            $renderer_html // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Renderer returns pre-escaped HTML.
+        );
     }
 }

@@ -5,6 +5,7 @@ import { message } from 'ant-design-vue'
 import AppTopbar from '@/js/components/AppTopbar.vue'
 import SerpPreview from '@/js/components/SerpPreview.vue'
 import Field from '@/js/components/ui/Field.vue'
+import TemplateEditor from '@/js/components/ui/TemplateEditor.vue'
 import Toggle from '@/js/components/ui/Toggle.vue'
 import Icon from '@/js/components/ui/Icon.vue'
 import Pill from '@/js/components/ui/Pill.vue'
@@ -369,6 +370,64 @@ const activeFields = computed(() => {
   return { normal, danger }
 })
 
+/**
+ * Non-danger fields for the active group, grouped into ordered sections.
+ *
+ * When the group declares a `sections` map (currently only "titles"), each
+ * non-danger field with a `section` slug lands in its declared bucket and
+ * the buckets render in the order the schema lists them. Fields without a
+ * section, or groups with no `sections` map, fall back to a single
+ * unlabelled section so legacy groups render the same flat card they
+ * always have.
+ *
+ * @returns {Array<{key: string, label: string, description: string, fields: object}>}
+ */
+const activeSections = computed(() => {
+  const group = schema.value[activeGroup.value]
+  const normal = activeFields.value.normal
+  const sectionsMap = group?.sections
+  if (!sectionsMap || typeof sectionsMap !== 'object') {
+    return [{ key: '_default', label: '', description: '', fields: normal }]
+  }
+
+  const buckets = {}
+  for (const [secKey, secMeta] of Object.entries(sectionsMap)) {
+    buckets[secKey] = {
+      key: secKey,
+      label: secMeta?.label || '',
+      description: secMeta?.description || '',
+      fields: {},
+    }
+  }
+  // Trailing bucket for fields whose `section` doesn't match any declared key —
+  // unusual, but keeps them visible rather than silently dropping them.
+  buckets._uncategorized = { key: '_uncategorized', label: '', description: '', fields: {} }
+
+  for (const [fieldKey, field] of Object.entries(normal)) {
+    const sec = field?.section && buckets[field.section] ? field.section : '_uncategorized'
+    buckets[sec].fields[fieldKey] = field
+  }
+
+  const out = []
+  for (const secKey of Object.keys(sectionsMap)) {
+    if (Object.keys(buckets[secKey].fields).length > 0) out.push(buckets[secKey])
+  }
+  if (Object.keys(buckets._uncategorized.fields).length > 0) out.push(buckets._uncategorized)
+  return out
+})
+
+/**
+ * Per-variable chip text overrides passed into TemplateEditor. The `sep`
+ * variable would otherwise render its label ("Separator") inside the
+ * chip; surfacing the live title-separator value (e.g. `-`) instead is
+ * far more readable when scanning a template at a glance.
+ *
+ * @returns {Object<string, string>}
+ */
+const templatePreviewValues = computed(() => ({
+  sep: values?.titles?.title_separator || '-',
+}))
+
 // SERP preview — live-bound to titles group fields.
 const serpTitle = computed(() => {
   if (!values.titles) return ''
@@ -444,7 +503,20 @@ async function loadSettings() {
       const groupRaw = raw[groupId] || {}
       values[groupId] = {}
       Object.keys(fields).forEach((fieldKey) => {
-        values[groupId][fieldKey] = groupRaw[fieldKey] ?? fields[fieldKey].default
+        const stored = groupRaw[fieldKey]
+        const fallback = fields[fieldKey].default
+        // Template fields (those declaring `variables`) need a value to be
+        // useful — an empty stored string was saved before defaults existed,
+        // so we treat it as "no value, use the schema default" so the chip
+        // editor renders the default tags on first paint. Other fields keep
+        // the nullish-only check so a legitimately-cleared string isn't
+        // overwritten by the default.
+        const isTemplate = Array.isArray(fields[fieldKey].variables) && fields[fieldKey].variables.length > 0
+        if (isTemplate && (stored === undefined || stored === null || stored === '')) {
+          values[groupId][fieldKey] = fallback
+        } else {
+          values[groupId][fieldKey] = stored ?? fallback
+        }
       })
     })
     snapshotValues()
@@ -1105,14 +1177,35 @@ onUnmounted(() => {
               </button>
             </div>
 
-            <!-- Fields card -->
-            <div class="card">
+            <!-- Fields cards — one per section when the group declares
+                 sections, otherwise a single card containing every field. -->
+            <div
+              v-for="sec in activeSections"
+              :key="sec.key"
+              class="card settings-section-card"
+            >
+              <header v-if="sec.label" class="settings-section-card__head">
+                <h3 class="settings-section-card__title">{{ sec.label }}</h3>
+                <p v-if="sec.description" class="settings-section-card__desc">{{ sec.description }}</p>
+              </header>
               <template
-                v-for="(field, fieldKey) in activeFields.normal"
+                v-for="(field, fieldKey) in sec.fields"
                 :key="fieldKey"
               >
+                <!-- Template (tag-style multi-select editor) -->
+                <Field v-if="Array.isArray(field.variables) && field.variables.length" :label="field.label" :hint="field.help || field.hint || ''">
+                  <TemplateEditor
+                    v-if="values[activeGroup]"
+                    v-model="values[activeGroup][fieldKey]"
+                    :variables="field.variables"
+                    :preview-values="templatePreviewValues"
+                    :placeholder="fieldPlaceholder(fieldKey, field)"
+                    :aria-label="field.label"
+                  />
+                </Field>
+
                 <!-- Boolean -->
-                <Field v-if="field.type === 'boolean'" :label="field.label" :hint="field.help || field.hint || ''">
+                <Field v-else-if="field.type === 'boolean'" :label="field.label" :hint="field.help || field.hint || ''">
                   <Toggle
                     v-if="values[activeGroup]"
                     v-model="values[activeGroup][fieldKey]"
@@ -1301,6 +1394,33 @@ onUnmounted(() => {
 </template>
 
 <style scoped>
+/* Settings section header — small heading + helper copy that introduces a
+   group of related fields. Mirrors the visual weight of the regular card
+   header but is keyed off the schema's `sections` map. */
+.settings-section-card {
+  margin-bottom: 18px;
+}
+.settings-section-card + .settings-section-card {
+  margin-top: 0;
+}
+.settings-section-card__head {
+  margin: -4px 0 14px;
+  padding-bottom: 12px;
+  border-bottom: 1px solid var(--line, #e4e4e7);
+}
+.settings-section-card__title {
+  margin: 0;
+  font-size: 15px;
+  font-weight: 600;
+  color: var(--ink-1, #18181b);
+}
+.settings-section-card__desc {
+  margin: 4px 0 0;
+  font-size: 12.5px;
+  line-height: 1.5;
+  color: var(--ink-3, #7d8290);
+}
+
 /* Danger zone — subtle red accent for destructive settings. White surface
    with a thin red border + soft red header strip; mirrors GitHub's pattern. */
 .danger-zone {

@@ -14,6 +14,7 @@ use StatuteSeo\REST\TermSettingsController;
 use StatuteSeo\REST\UserSettingsController;
 use StatuteSeo\REST\DashboardController;
 use StatuteSeo\REST\ImportExportController;
+use StatuteSeo\REST\LazyChecksController;
 use StatuteSeo\REST\LogsController;
 use StatuteSeo\REST\MigrationController;
 use StatuteSeo\REST\BrokenLinksController;
@@ -358,24 +359,11 @@ class Plugin {
         JobDispatcher::register( new RedirectHitsPruneJob() );
         ( new RetryHandler() )->register();
 
-        // Ensure the daily broken-link scan is scheduled whenever the feature
-        // is enabled. JobDispatcher::recurring is idempotent (no-op if already
-        // scheduled), so this is safe to call on every boot and means fresh
-        // installs pick up the default-on schedule without waiting for the
-        // user to save settings.
-        if ( (bool) Settings::get( 'broken_links', 'enabled', true ) ) {
-            JobDispatcher::recurring( new BrokenLinkScanJob() );
-        }
-
-        if ( ModuleRegistry::is_enabled( 'redirections' ) && (bool) Settings::get( 'redirections', 'log_hits', true ) ) {
-            JobDispatcher::recurring( new RedirectHitsPruneJob() );
-        }
-
-        // Schedule the daily Search Console cache pre-warm whenever the user
-        // is connected. Same idempotency reasoning as above.
-        if ( ( new GscService() )->is_connected() ) {
-            JobDispatcher::recurring( new GscSyncJob() );
-        }
+        // Action Scheduler data store is not fully initialized until the 'init'
+        // hook. Scheduling these jobs directly on plugins_loaded will trigger
+        // a doing_it_wrong notice. We defer their scheduling until 'init'.
+        // This also prevents early textdomain loading triggered by Settings::get().
+        add_action( 'init', array( $this, 'schedule_recurring_jobs' ) );
 
         // Drop broken-link rows when a post is deleted so the editor and
         // SiteAuditor widget don't surface orphaned entries.
@@ -399,7 +387,37 @@ class Plugin {
     }
 
     /**
+     * Schedule recurring jobs that depend on Action Scheduler being fully initialized.
+     * 
+     * @since 1.0.0
+     * 
+     * @return void
+     */
+    public function schedule_recurring_jobs(): void {
+        // Ensure the daily broken-link scan is scheduled whenever the feature
+        // is enabled. JobDispatcher::recurring is idempotent (no-op if already
+        // scheduled), so this is safe to call on every boot and means fresh
+        // installs pick up the default-on schedule without waiting for the
+        // user to save settings.
+        if ( (bool) Settings::get( 'broken_links', 'enabled', true ) ) {
+            JobDispatcher::recurring( new BrokenLinkScanJob() );
+        }
+
+        if ( ModuleRegistry::is_enabled( 'redirections' ) && (bool) Settings::get( 'redirections', 'log_hits', true ) ) {
+            JobDispatcher::recurring( new RedirectHitsPruneJob() );
+        }
+
+        // Schedule the daily Search Console cache pre-warm whenever the user
+        // is connected. Same idempotency reasoning as above.
+        if ( ( new GscService() )->is_connected() ) {
+            JobDispatcher::recurring( new GscSyncJob() );
+        }
+    }
+
+    /**
      * Register REST API controllers.
+     *
+     * @since 1.0.0 Added LazyChecksController for list-table score hydration.
      */
     public function register_rest_routes(): void {
         $controllers = array(
@@ -424,6 +442,7 @@ class Plugin {
             new GscController(),
             new RedirectionsController(),
             new ContentAiController(),
+            new LazyChecksController(),
         );
         foreach ( $controllers as $controller ) {
             if ( method_exists( $controller, 'register_routes' ) ) {
@@ -510,6 +529,10 @@ class Plugin {
         if ( ! in_array( $post->post_type, $types, true ) ) {
             return;
         }
+
+        // T4.1 Cache invalidation: clear old audit data so list tables don't show
+        // stale scores before the async job completes.
+        delete_post_meta( $post_id, '_statute_seo_audit_data' );
 
         // Defer audit to shutdown so the save response is sent first.
         self::$pending_audit_post_ids[] = $post_id;

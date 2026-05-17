@@ -67,11 +67,86 @@ if ( ! class_exists( 'WP_REST_Response' ) ) {
     }
 }
 
+// phpcs:disable Generic.Files.OneObjectStructurePerFile.MultipleFound
+// Stub WP_Error for unit tests that construct one directly.
+if ( ! class_exists( 'WP_Error' ) ) {
+    /**
+     * Minimal WP_Error stand-in for unit tests.
+     *
+     * @since 1.0.0
+     */
+    class WP_Error {
+        /**
+         * Error code.
+         *
+         * @var string
+         */
+        private $code;
+
+        /**
+         * Error message.
+         *
+         * @var string
+         */
+        private $message;
+
+        /**
+         * Error data payload.
+         *
+         * @var mixed
+         */
+        private $data;
+
+        /**
+         * Build a stub error.
+         *
+         * @param string $code    Error code.
+         * @param string $message Error message.
+         * @param mixed  $data    Optional data payload.
+         */
+        public function __construct( $code = '', $message = '', $data = '' ) {
+            $this->code    = $code;
+            $this->message = $message;
+            $this->data    = $data;
+        }
+
+        /**
+         * Return the error code.
+         *
+         * @return string
+         */
+        public function get_error_code() {
+            return $this->code;
+        }
+
+        /**
+         * Return the error message.
+         *
+         * @return string
+         */
+        public function get_error_message() {
+            return $this->message;
+        }
+
+        /**
+         * Return the error data payload.
+         *
+         * @return mixed
+         */
+        public function get_error_data() {
+            return $this->data;
+        }
+    }
+}
+
 if ( getenv( 'WP_TESTS_DIR' ) ) {
     $tests_dir = getenv( 'WP_TESTS_DIR' );
     require_once $tests_dir . '/includes/functions.php';
-    tests_add_filter( 'muplugins_loaded', function () use ( $plugin_dir ) {
+    tests_add_filter(
+        'muplugins_loaded',
+        function () use ( $plugin_dir ) {
         require $plugin_dir . '/statute-seo.php';
-    } );
+        }
+    );
     require_once $tests_dir . '/includes/bootstrap.php';
 }

@@ -2,6 +2,7 @@
 namespace StatuteSeo\REST;
 
 use StatuteSeo\Audit\AuditEngine;
+use StatuteSeo\Utils\TitleTemplate;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
@@ -85,9 +86,12 @@ class PostSettingsController {
     }
 
     /**
-     * Return SEO field values for a single post, plus display label and URL.
+     * Return SEO field values for a single post, plus display label, URL, and
+     * the resolved global title/description templates for placeholder display.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Added `defaults` payload so the drawer can render the
+     *              resolved global template as input placeholders when a post
+     *              has no custom SEO title/description set.
      *
      * @param WP_REST_Request $request Request with `id` URL param.
      *
@@ -107,9 +111,13 @@ class PostSettingsController {
 
         return new WP_REST_Response(
             array(
-                'fields' => $fields,
-                'label'  => $post->post_title,
-                'url'    => get_permalink( $post_id ),
+                'fields'   => $fields,
+                'label'    => $post->post_title,
+                'url'      => get_permalink( $post_id ),
+                'defaults' => array(
+                    '_statute_seo_title'            => TitleTemplate::resolve_title( $post ),
+                    '_statute_seo_meta_description' => TitleTemplate::resolve_description( $post ),
+                ),
             ),
             200
         );

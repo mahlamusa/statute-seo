@@ -1,6 +1,7 @@
 <script setup>
 import { ref, computed, onMounted } from 'vue'
 import { __, sprintf, _n } from '@wordpress/i18n'
+import { message } from 'ant-design-vue'
 import AppTopbar from '@/js/components/AppTopbar.vue'
 import Ring from '@/js/components/ui/Ring.vue'
 import Bar from '@/js/components/ui/Bar.vue'
@@ -377,13 +378,31 @@ function selectPeriod(period) {
   fetchHistory()
 }
 
+/**
+ * Kick off a site-wide audit and hand the user off to the Site Auditor
+ * page where progress streams live. Without the redirect the dashboard
+ * sits silently after the click — the audit IS started server-side, but
+ * the user gets zero feedback that anything happened.
+ *
+ * @since 1.0.0 Added toast feedback + redirect to the Site Auditor page
+ *              so the dashboard's "Run new audit" button actually feels
+ *              responsive.
+ *
+ * @returns {Promise<void>}
+ */
 async function runAudit() {
   if (auditRunning.value) return
   auditRunning.value = true
   try {
     await api.post('/site-audit/run')
-  } finally {
+    message.success(__( 'Audit started — opening Site Auditor…', 'statute-seo' ))
+    // Redirect so the user sees the live progress; the auditor page has
+    // its own polling loop wired to fetch status updates.
+    window.location.href = auditUrl()
+  } catch (err) {
     auditRunning.value = false
+    const msg = err?.response?.data?.message || err?.message || __( 'Failed to start audit.', 'statute-seo' )
+    message.error(msg)
   }
 }
 

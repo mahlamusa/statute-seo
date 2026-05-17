@@ -1,0 +1,205 @@
+<?php
+namespace StatuteSeo\Utils;
+
+use StatuteSeo\Settings;
+use WP_Post;
+
+/**
+ * Shared resolver for the global SEO title/description templates.
+ *
+ * Reads the post-type-specific template from the `titles` settings group
+ * ({@see \StatuteSeo\Settings}) — schema defaults kick in when the admin
+ * hasn't customised the template — and resolves the placeholders against a
+ * real WP_Post. Used by:
+ *
+ * - {@see \StatuteSeo\Admin\PostListTableColumns} for the SEO Title/Desc
+ *   cells when a post has no custom meta.
+ * - {@see \StatuteSeo\REST\PostSettingsController} to surface the resolved
+ *   values to the SEO drawer as placeholder defaults.
+ *
+ * Centralising the lookup means the drawer placeholder, the list-table cell,
+ * and any future consumer all see the same value the frontend will emit when
+ * no per-post meta exists.
+ *
+ * @since 1.0.0
+ */
+final class TitleTemplate {
+
+    /**
+     * Resolve the SEO title template for a post.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_Post $post Post to resolve against.
+     *
+     * @return string Resolved title with placeholders substituted. Never empty
+     *                — falls back to the post title when the template would
+     *                produce an empty string.
+     */
+    public static function resolve_title( WP_Post $post ): string {
+        $template = self::title_template_for_post_type( $post->post_type );
+        $resolved = self::replace_placeholders( $template, self::title_vars( $post ) );
+        return self::trim_separators( $resolved );
+    }
+
+    /**
+     * Resolve the meta description template for a post.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_Post $post Post to resolve against.
+     *
+     * @return string Resolved description with placeholders substituted.
+     */
+    public static function resolve_description( WP_Post $post ): string {
+        $template = self::description_template_for_post_type( $post->post_type );
+        return self::replace_placeholders( $template, self::description_vars( $post ) );
+    }
+
+    /**
+     * Substitute %title% / %sitename% / %sep% / %excerpt% in a template.
+     *
+     * Exposed publicly so callers can resolve ad-hoc templates without
+     * re-reading settings (e.g. preview tooling in admin pages).
+     *
+     * @since 1.0.0
+     *
+     * @param string                $template Template string.
+     * @param array<string, string> $vars     Map of placeholder => value (without the surrounding %s).
+     *
+     * @return string Template with placeholders replaced.
+     */
+    public static function replace_placeholders( string $template, array $vars ): string {
+        if ( '' === $template ) {
+            return '';
+        }
+        $search  = array();
+        $replace = array();
+        foreach ( $vars as $key => $value ) {
+            $search[]  = '%' . $key . '%';
+            $replace[] = (string) $value;
+        }
+        return str_replace( $search, $replace, $template );
+    }
+
+    /**
+     * Look up the title template for a post type, falling back through the
+     * settings schema defaults to the universal `%title% %sep% %sitename%`.
+     *
+     * @since 1.0.0
+     *
+     * @param string $post_type Post type slug.
+     *
+     * @return string Non-empty template string.
+     */
+    private static function title_template_for_post_type( string $post_type ): string {
+        $titles = Settings::get_group( 'titles' );
+        $key    = $post_type . '_title_template';
+        if ( isset( $titles[ $key ] ) && is_string( $titles[ $key ] ) && '' !== $titles[ $key ] ) {
+            return $titles[ $key ];
+        }
+        if ( isset( $titles['post_title_template'] ) && is_string( $titles['post_title_template'] ) && '' !== $titles['post_title_template'] ) {
+            return $titles['post_title_template'];
+        }
+        return '%title% %sep% %sitename%';
+    }
+
+    /**
+     * Look up the description template for a post type, falling back through
+     * the settings schema defaults to a plain `%excerpt%`.
+     *
+     * @since 1.0.0
+     *
+     * @param string $post_type Post type slug.
+     *
+     * @return string Non-empty template string.
+     */
+    private static function description_template_for_post_type( string $post_type ): string {
+        $titles = Settings::get_group( 'titles' );
+        $key    = $post_type . '_description_template';
+        if ( isset( $titles[ $key ] ) && is_string( $titles[ $key ] ) && '' !== $titles[ $key ] ) {
+            return $titles[ $key ];
+        }
+        if ( isset( $titles['post_description_template'] ) && is_string( $titles['post_description_template'] ) && '' !== $titles['post_description_template'] ) {
+            return $titles['post_description_template'];
+        }
+        return '%excerpt%';
+    }
+
+    /**
+     * Build the placeholder map for title resolution.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_Post $post Post to resolve against.
+     *
+     * @return array<string, string>
+     */
+    private static function title_vars( WP_Post $post ): array {
+        $sitename = Settings::get( 'titles', 'website_name', '' );
+        if ( '' === $sitename ) {
+            $sitename = get_bloginfo( 'name', 'display' );
+        }
+        $sep   = Settings::get( 'titles', 'title_separator', '-' );
+        $title = '' !== $post->post_title ? $post->post_title : __( '(no title)', 'statute-seo' );
+        return array(
+            'title'    => $title,
+            'sep'      => $sep,
+            'sitename' => $sitename,
+        );
+    }
+
+    /**
+     * Build the placeholder map for description resolution.
+     *
+     * Falls back to a trimmed post-content excerpt when the post itself has
+     * no `post_excerpt` set, mirroring what WordPress core does for feed
+     * descriptions.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_Post $post Post to resolve against.
+     *
+     * @return array<string, string>
+     */
+    private static function description_vars( WP_Post $post ): array {
+        if ( '' !== trim( (string) $post->post_excerpt ) ) {
+            $excerpt = wp_strip_all_tags( strip_shortcodes( $post->post_excerpt ) );
+        } else {
+            $excerpt = wp_trim_words( wp_strip_all_tags( strip_shortcodes( $post->post_content ) ), 30 );
+        }
+        $sitename = Settings::get( 'titles', 'website_name', '' );
+        if ( '' === $sitename ) {
+            $sitename = get_bloginfo( 'name', 'display' );
+        }
+        return array(
+            'excerpt'  => $excerpt,
+            'title'    => $post->post_title,
+            'sitename' => $sitename,
+        );
+    }
+
+    /**
+     * Collapse leading/trailing separator noise left behind by empty variables.
+     *
+     * For example, a template of `%title% %sep% %sitename%` with an empty
+     * sitename would otherwise resolve to `Hello world  -  ` with the dangling
+     * separator. We trim that down to a clean `Hello world`.
+     *
+     * @since 1.0.0
+     *
+     * @param string $value Resolved string.
+     *
+     * @return string
+     */
+    private static function trim_separators( string $value ): string {
+        $sep   = (string) Settings::get( 'titles', 'title_separator', '-' );
+        $value = preg_replace( '/\s+/', ' ', $value );
+        if ( '' === $sep ) {
+            return trim( $value );
+        }
+        $quoted = preg_quote( $sep, '/' );
+        $value  = preg_replace( '/^(?:\s*' . $quoted . '\s*)+|(?:\s*' . $quoted . '\s*)+$/', '', (string) $value );
+        return trim( (string) $value );
+    }
+}
