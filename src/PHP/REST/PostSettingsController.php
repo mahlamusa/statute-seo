@@ -109,14 +109,22 @@ class PostSettingsController {
             $fields[ $key ] = get_post_meta( $post_id, $key, true );
         }
 
+        $thumbnail_id = get_post_thumbnail_id( $post_id );
+        $featured_image_url = $thumbnail_id ? wp_get_attachment_image_url( $thumbnail_id, 'full' ) : '';
+
         return new WP_REST_Response(
             array(
-                'fields'   => $fields,
-                'label'    => $post->post_title,
-                'url'      => get_permalink( $post_id ),
-                'defaults' => array(
+                'fields'    => $fields,
+                'label'     => $post->post_title,
+                'url'       => get_permalink( $post_id ),
+                'defaults'  => array(
                     '_statute_seo_title'            => TitleTemplate::resolve_title( $post ),
                     '_statute_seo_meta_description' => TitleTemplate::resolve_description( $post ),
+                    'featured_image'                => $featured_image_url ? $featured_image_url : '',
+                ),
+                'templates' => array(
+                    '_statute_seo_title'            => TitleTemplate::get_title_template( $post->post_type ),
+                    '_statute_seo_meta_description' => TitleTemplate::get_description_template( $post->post_type ),
                 ),
             ),
             200

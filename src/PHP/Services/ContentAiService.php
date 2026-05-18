@@ -29,8 +29,7 @@ defined( 'ABSPATH' ) || exit;
  * is returned immediately. On miss, an async job is submitted via ApiClient
  * and the resulting JobReceipt is surfaced. The webhook handler persists
  * the result under the same content hash when the cloud completes.
- *
- * @since 1.0.0 Added as part of spec 049 (Content AI Suggestions).
+ * @since 1.0.0
  */
 class ContentAiService {
 
@@ -59,12 +58,13 @@ class ContentAiService {
      *
      * @since 1.0.0
      *
-     * @param int $post_id The post to generate suggestions for.
+     * @param int   $post_id   The post to generate suggestions for.
+     * @param array $overrides Optional draft overrides.
      *
      * @return array{cached: bool, hash: string, data?: array, receipt?: JobReceipt}|WP_Error
      */
-    public function generate_meta( int $post_id ) {
-        return $this->dispatch_ai( $post_id, GenerateMetaHandler::class, 'generate_meta' );
+    public function generate_meta( int $post_id, array $overrides = array() ) {
+        return $this->dispatch_ai( $post_id, GenerateMetaHandler::class, 'generate_meta', $overrides );
     }
 
     /**
@@ -72,12 +72,13 @@ class ContentAiService {
      *
      * @since 1.0.0
      *
-     * @param int $post_id The post to generate suggestions for.
+     * @param int   $post_id   The post to generate suggestions for.
+     * @param array $overrides Optional draft overrides.
      *
      * @return array{cached: bool, hash: string, data?: array, receipt?: JobReceipt}|WP_Error
      */
-    public function suggest_keywords( int $post_id ) {
-        return $this->dispatch_ai( $post_id, SuggestKeywordsHandler::class, 'suggest_keywords' );
+    public function suggest_keywords( int $post_id, array $overrides = array() ) {
+        return $this->dispatch_ai( $post_id, SuggestKeywordsHandler::class, 'suggest_keywords', $overrides );
     }
 
     /**
@@ -85,12 +86,13 @@ class ContentAiService {
      *
      * @since 1.0.0
      *
-     * @param int $post_id The post to analyze.
+     * @param int   $post_id   The post to analyze.
+     * @param array $overrides Optional draft overrides.
      *
      * @return array{cached: bool, hash: string, data?: array, receipt?: JobReceipt}|WP_Error
      */
-    public function analyze_readability( int $post_id ) {
-        return $this->dispatch_ai( $post_id, AnalyzeReadabilityHandler::class, 'analyze_readability' );
+    public function analyze_readability( int $post_id, array $overrides = array() ) {
+        return $this->dispatch_ai( $post_id, AnalyzeReadabilityHandler::class, 'analyze_readability', $overrides );
     }
 
     /**
@@ -119,25 +121,30 @@ class ContentAiService {
      * @param int    $post_id       Target post.
      * @param string $handler_class Class name of a concrete {@see AiCacheHandler}. Must be a class-string.
      * @param string $api_method    ApiClient method name to invoke on a cache miss.
+     * @param array  $overrides     Optional editor draft overrides.
      *
      * @return array{cached: bool, hash: string, data?: array, receipt?: JobReceipt}|WP_Error
      */
-    private function dispatch_ai( int $post_id, string $handler_class, string $api_method ) {
+    private function dispatch_ai( int $post_id, string $handler_class, string $api_method, array $overrides = array() ) {
         $post = get_post( $post_id );
         if ( ! $post ) {
             return new WP_Error( 'post_not_found', __( 'Post not found.', 'statute-seo' ), array( 'status' => 404 ) );
         }
 
-        $context = $this->build_context( $post_id );
-        $hash    = $this->content_hash_from( $post->post_content, $context );
+        $content = isset( $overrides['post_content'] ) ? (string) $overrides['post_content'] : $post->post_content;
+        $context = $this->build_context( $post_id, $overrides );
+        $hash    = $this->content_hash_from( $content, $context );
 
-        $cached = $handler_class::get_cached( $post_id, $hash );
-        if ( null !== $cached ) {
-            return array(
-                'cached' => true,
-                'hash'   => $hash,
-                'data'   => $cached,
-            );
+        $force = ! empty( $overrides['force'] );
+        if ( ! $force ) {
+            $cached = $handler_class::get_cached( $post_id, $hash );
+            if ( null !== $cached ) {
+                return array(
+                    'cached' => true,
+                    'hash'   => $hash,
+                    'data'   => $cached,
+                );
+            }
         }
 
         $receipt = $this->api_client->{$api_method}( $post_id, $hash, $context );
@@ -162,17 +169,17 @@ class ContentAiService {
      * (Gemini, GPT-4o, Anthropic).
      *
      * @since 1.0.0
-     * @since 1.0.0 Added creativity, audience, reading_level, brand_voice,
-     *              required_terms, avoid_terms, suggestion_count,
-     *              length_preference, include_emoji (spec 049 follow-up).
      *
-     * @param int $post_id Post ID.
+     * @param int   $post_id   Post ID.
+     * @param array $overrides Optional draft overrides.
      *
      * @return array<string, mixed> Context payload.
      */
-    private function build_context( int $post_id ): array {
-        return array(
-            'focus_keywords'    => (array) get_post_meta( $post_id, '_statute_seo_focus_keywords', true ),
+    private function build_context( int $post_id, array $overrides = array() ): array {
+        $focus_keywords = isset( $overrides['focus_keywords'] ) ? (array) $overrides['focus_keywords'] : (array) get_post_meta( $post_id, '_statute_seo_focus_keywords', true );
+
+        $context = array(
+            'focus_keywords'    => $focus_keywords,
             'tone'              => (string) Settings::get( 'content_ai', 'tone', 'professional' ),
             'language'          => (string) Settings::get( 'content_ai', 'language', 'auto' ),
             'creativity'        => (string) Settings::get( 'content_ai', 'creativity', 'balanced' ),
@@ -185,7 +192,23 @@ class ContentAiService {
             'length_preference' => (string) Settings::get( 'content_ai', 'length_preference', 'balanced' ),
             'include_emoji'     => (bool) Settings::get( 'content_ai', 'include_emoji', false ),
         );
+
+        if ( isset( $overrides['post_title'] ) && is_scalar( $overrides['post_title'] ) ) {
+            $context['title'] = (string) $overrides['post_title'];
+        }
+        if ( isset( $overrides['post_slug'] ) && is_scalar( $overrides['post_slug'] ) ) {
+            $context['slug'] = (string) $overrides['post_slug'];
+        }
+        if ( isset( $overrides['post_content'] ) && is_scalar( $overrides['post_content'] ) ) {
+            $context['content'] = (string) $overrides['post_content'];
+        }
+        if ( ! empty( $overrides['force'] ) ) {
+            $context['force'] = true;
+        }
+
+        return $context;
     }
+
 
     /**
      * Split a comma-separated settings string into a clean, capped array.
@@ -217,9 +240,6 @@ class ContentAiService {
      * previously cached suggestions.
      *
      * @since 1.0.0
-     * @since 1.0.0 Hashes the full context (not just focus_keywords + tone +
-     *              language) so new AI tuning settings invalidate the cache
-     *              when changed.
      *
      * @param string               $content Raw post content.
      * @param array<string, mixed> $context Pre-built context.

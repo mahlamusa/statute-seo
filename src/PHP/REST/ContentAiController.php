@@ -29,7 +29,7 @@ defined( 'ABSPATH' ) || exit;
  *   - 200 { cached: true, hash, data: {...} } when a cached result exists.
  *   - 202 { cached: false, hash, job_id, message } when an async job was queued.
  *
- * @since 1.0.0 Added as part of spec 049 (Content AI Suggestions).
+ * @since 1.0.0
  */
 class ContentAiController {
 
@@ -51,10 +51,39 @@ class ContentAiController {
      */
     public function register_routes(): void {
         $shared_args = array(
-            'post_id' => array(
+            'post_id'        => array(
                 'type'              => 'integer',
                 'required'          => true,
                 'sanitize_callback' => 'absint',
+            ),
+            'post_title'     => array(
+                'type'              => 'string',
+                'required'          => false,
+                'sanitize_callback' => 'sanitize_text_field',
+            ),
+            'post_content'   => array(
+                'type'              => 'string',
+                'required'          => false,
+                'sanitize_callback' => 'wp_kses_post',
+            ),
+            'post_slug'      => array(
+                'type'              => 'string',
+                'required'          => false,
+                'sanitize_callback' => function( $slug ) {
+                    return sanitize_title( (string) $slug );
+                },
+            ),
+            'focus_keywords' => array(
+                'type'     => 'array',
+                'required' => false,
+                'items'    => array(
+                    'type' => 'string',
+                ),
+            ),
+            'force'          => array(
+                'type'              => 'boolean',
+                'required'          => false,
+                'sanitize_callback' => 'rest_sanitize_boolean',
             ),
         );
 
@@ -96,8 +125,7 @@ class ContentAiController {
      * Permission callback — module must be enabled and the user must be able
      * to edit the target post.
      *
-     * @since 1.0.0 Reject when the Content AI module is disabled so the REST
-     *              surface mirrors the hidden drawer tab and settings section.
+     * @since 1.0.0
      *
      * @param WP_REST_Request $request Incoming REST request.
      *
@@ -124,7 +152,7 @@ class ContentAiController {
      * @return WP_REST_Response
      */
     public function generate_meta( WP_REST_Request $request ): WP_REST_Response {
-        return $this->dispatch( (int) $request->get_param( 'post_id' ), 'generate_meta' );
+        return $this->dispatch( $request, 'generate_meta' );
     }
 
     /**
@@ -137,7 +165,7 @@ class ContentAiController {
      * @return WP_REST_Response
      */
     public function suggest_keywords( WP_REST_Request $request ): WP_REST_Response {
-        return $this->dispatch( (int) $request->get_param( 'post_id' ), 'suggest_keywords' );
+        return $this->dispatch( $request, 'suggest_keywords' );
     }
 
     /**
@@ -150,7 +178,7 @@ class ContentAiController {
      * @return WP_REST_Response
      */
     public function analyze_readability( WP_REST_Request $request ): WP_REST_Response {
-        return $this->dispatch( (int) $request->get_param( 'post_id' ), 'analyze_readability' );
+        return $this->dispatch( $request, 'analyze_readability' );
     }
 
     /**
@@ -158,15 +186,33 @@ class ContentAiController {
      *
      * @since 1.0.0
      *
-     * @param int    $post_id Post ID.
-     * @param string $method  Service method name (generate_meta | suggest_keywords | analyze_readability).
+     * @param WP_REST_Request $request Incoming REST request.
+     * @param string          $method  Service method name (generate_meta | suggest_keywords | analyze_readability).
      *
      * @return WP_REST_Response
      */
-    private function dispatch( int $post_id, string $method ): WP_REST_Response {
+    private function dispatch( WP_REST_Request $request, string $method ): WP_REST_Response {
+        $post_id = (int) $request->get_param( 'post_id' );
         $service = new ContentAiService( Plugin::get_instance()->get_cloud_api() );
 
-        $result = $service->{$method}( $post_id );
+        $overrides = array();
+        if ( $request->has_param( 'post_title' ) ) {
+            $overrides['post_title'] = $request->get_param( 'post_title' );
+        }
+        if ( $request->has_param( 'post_content' ) ) {
+            $overrides['post_content'] = $request->get_param( 'post_content' );
+        }
+        if ( $request->has_param( 'post_slug' ) ) {
+            $overrides['post_slug'] = $request->get_param( 'post_slug' );
+        }
+        if ( $request->has_param( 'focus_keywords' ) ) {
+            $overrides['focus_keywords'] = $request->get_param( 'focus_keywords' );
+        }
+        if ( $request->has_param( 'force' ) ) {
+            $overrides['force'] = (bool) $request->get_param( 'force' );
+        }
+
+        $result = $service->{$method}( $post_id, $overrides );
 
         if ( is_wp_error( $result ) ) {
             return $this->error_response( $result );

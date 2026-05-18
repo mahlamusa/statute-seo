@@ -343,4 +343,54 @@ class ContentAiServiceTest extends TestCase {
         $this->assertFalse( $result['cached'] );
         $this->assertSame( $receipt, $result['receipt'] );
     }
+
+    /**
+     * Generate-meta should support valid overrides and safely ignore non-scalar ones to avoid crash.
+     *
+     * @return void
+     */
+    public function test_generate_meta_handles_overrides_correctly(): void {
+        Functions\when( 'get_post' )->justReturn( $this->fake_post( 7, 'Hello.' ) );
+        Functions\when( 'get_post_meta' )->justReturn( '' );
+        Functions\when( 'get_option' )->justReturn(
+            array(
+                'content_ai' => array(
+                    'tone'     => 'professional',
+                    'language' => 'auto',
+                ),
+            )
+        );
+
+        $receipt = new JobReceipt( 'job-abc', 'queued', 10 );
+
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'generate_meta' )
+            ->once()
+            ->with(
+                7,
+                Mockery::type( 'string' ),
+                Mockery::on(
+                    function( $context ) {
+                        return $context['title'] === 'Custom Title' &&
+                            $context['slug'] === 'custom-slug' &&
+                            ! isset( $context['content'] );
+                    }
+                )
+            )
+            ->andReturn( $receipt );
+
+        $service = new ContentAiService( $api );
+        
+        // Pass a mix of valid string overrides, and an invalid non-scalar WP_REST_Request override
+        $dummy_request = Mockery::mock( 'WP_REST_Request' );
+        $overrides = array(
+            'post_title'   => 'Custom Title',
+            'post_slug'    => 'custom-slug',
+            'post_content' => $dummy_request, // non-scalar should be ignored
+        );
+        $result = $service->generate_meta( 7, $overrides );
+
+        $this->assertFalse( $result['cached'] );
+        $this->assertSame( $receipt, $result['receipt'] );
+    }
 }

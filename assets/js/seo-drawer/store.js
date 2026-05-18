@@ -56,6 +56,7 @@ export const useDrawerStore = defineStore('statuteSeoDrawer', {
          * fallbacks so the drawer reflects what the frontend would emit.
          */
         defaults: {},
+        templates: {},
         score: null,
         // Section-keyed map of criterion entries: { basic_seo: [{id,label,status,message,weight}], ... }
         criteria: {},
@@ -134,6 +135,9 @@ export const useDrawerStore = defineStore('statuteSeoDrawer', {
                 this.defaults = data && data.defaults && typeof data.defaults === 'object'
                     ? data.defaults
                     : {}
+                this.templates = data && data.templates && typeof data.templates === 'object'
+                    ? data.templates
+                    : {}
                 this.objectLabel = data && data.label ? data.label : ''
                 this.objectUrl = data && data.url ? data.url : ''
                 this.score = scoreData && typeof scoreData.score === 'number'
@@ -155,6 +159,7 @@ export const useDrawerStore = defineStore('statuteSeoDrawer', {
             } catch (err) {
                 this.fields = EMPTY_FIELDS()
                 this.defaults = {}
+                this.templates = {}
                 this.error = err.message || 'Failed to load data.'
             } finally {
                 this.loading = false

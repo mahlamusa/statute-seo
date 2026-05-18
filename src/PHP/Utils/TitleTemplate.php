@@ -83,6 +83,32 @@ final class TitleTemplate {
     }
 
     /**
+     * Get the raw title template for a post type.
+     *
+     * @since 1.0.0
+     *
+     * @param string $post_type Post type slug.
+     *
+     * @return string
+     */
+    public static function get_title_template( string $post_type ): string {
+        return self::title_template_for_post_type( $post_type );
+    }
+
+    /**
+     * Get the raw description template for a post type.
+     *
+     * @since 1.0.0
+     *
+     * @param string $post_type Post type slug.
+     *
+     * @return string
+     */
+    public static function get_description_template( string $post_type ): string {
+        return self::description_template_for_post_type( $post_type );
+    }
+
+    /**
      * Look up the title template for a post type, falling back through the
      * settings schema defaults to the universal `%title% %sep% %sitename%`.
      *

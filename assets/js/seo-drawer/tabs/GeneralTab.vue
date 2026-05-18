@@ -23,9 +23,28 @@
                     <div class="eyebrow">{{ __( 'Title tag', 'statute-seo' ) }}</div>
                     <h2 class="dh2">{{ __( 'SEO title', 'statute-seo' ) }}</h2>
                 </div>
-                <div :class="['counter', `counter--${titleState}`]">
-                    <span class="mono">{{ titleLen }}</span>
-                    <small>/ {{ titleMax }}</small>
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <!-- Magic Deck Indicator -->
+                    <span v-if="decks._statute_seo_title.suggestions.length > 0" class="ai-deck-indicator">
+                        <Icon name="check" :size="10" />
+                        {{ decks._statute_seo_title.currentIndex + 1 }}/{{ decks._statute_seo_title.suggestions.length }}
+                    </span>
+                    <!-- Generate with AI button -->
+                    <button
+                        v-if="isContentAiEnabled"
+                        type="button"
+                        class="btn-ai-gen"
+                        :disabled="decks._statute_seo_title.busy"
+                        @click="handleGenerate('_statute_seo_title')"
+                    >
+                        <Icon :name="decks._statute_seo_title.busy ? 'refresh' : 'bolt'" :size="10" />
+                        {{ decks._statute_seo_title.busy ? __( 'Generating…', 'statute-seo' ) : (decks._statute_seo_title.suggestions.length > 0 && decks._statute_seo_title.currentIndex >= decks._statute_seo_title.suggestions.length - 1 ? __( 'Regenerate', 'statute-seo' ) : __( 'Generate with AI', 'statute-seo' )) }}
+                    </button>
+                    <!-- Counter -->
+                    <div :class="['counter', `counter--${titleState}`]">
+                        <span class="mono">{{ titleLen }}</span>
+                        <small>/ {{ titleMax }}</small>
+                    </div>
                 </div>
             </div>
             <input
@@ -35,6 +54,9 @@
                 :placeholder="titlePlaceholder"
                 @input="store.update('_statute_seo_title', $event.target.value)"
             />
+            <div v-if="decks._statute_seo_title.error" class="dim" style="font-size: 11px; margin-top: 4px; color: var(--red);">
+                {{ decks._statute_seo_title.error }}
+            </div>
             <Bar :value="titleBarValue" :tone="titleTone" />
             <div class="hint">
                 {{ __( 'Use the focus keyword early. Aim for 40–60 characters.', 'statute-seo' ) }}
@@ -48,9 +70,28 @@
                     <div class="eyebrow">{{ __( 'Meta description', 'statute-seo' ) }}</div>
                     <h2 class="dh2">{{ __( 'Snippet copy', 'statute-seo' ) }}</h2>
                 </div>
-                <div :class="['counter', `counter--${descState}`]">
-                    <span class="mono">{{ descLen }}</span>
-                    <small>/ {{ descMax }}</small>
+                <div style="display: flex; align-items: center; gap: 8px;">
+                    <!-- Magic Deck Indicator -->
+                    <span v-if="decks._statute_seo_meta_description.suggestions.length > 0" class="ai-deck-indicator">
+                        <Icon name="check" :size="10" />
+                        {{ decks._statute_seo_meta_description.currentIndex + 1 }}/{{ decks._statute_seo_meta_description.suggestions.length }}
+                    </span>
+                    <!-- Generate with AI button -->
+                    <button
+                        v-if="isContentAiEnabled"
+                        type="button"
+                        class="btn-ai-gen"
+                        :disabled="decks._statute_seo_meta_description.busy"
+                        @click="handleGenerate('_statute_seo_meta_description')"
+                    >
+                        <Icon :name="decks._statute_seo_meta_description.busy ? 'refresh' : 'bolt'" :size="10" />
+                        {{ decks._statute_seo_meta_description.busy ? __( 'Generating…', 'statute-seo' ) : (decks._statute_seo_meta_description.suggestions.length > 0 && decks._statute_seo_meta_description.currentIndex >= decks._statute_seo_meta_description.suggestions.length - 1 ? __( 'Regenerate', 'statute-seo' ) : __( 'Generate with AI', 'statute-seo' )) }}
+                    </button>
+                    <!-- Counter -->
+                    <div :class="['counter', `counter--${descState}`]">
+                        <span class="mono">{{ descLen }}</span>
+                        <small>/ {{ descMax }}</small>
+                    </div>
                 </div>
             </div>
             <textarea
@@ -60,6 +101,9 @@
                 :placeholder="descPlaceholder"
                 @input="store.update('_statute_seo_meta_description', $event.target.value)"
             />
+            <div v-if="decks._statute_seo_meta_description.error" class="dim" style="font-size: 11px; margin-top: 4px; color: var(--red);">
+                {{ decks._statute_seo_meta_description.error }}
+            </div>
             <Bar :value="descBarValue" :tone="descTone" />
         </section>
 
@@ -121,13 +165,110 @@
 </template>
 
 <script setup>
-import { computed, ref } from 'vue'
+import { computed, ref, reactive } from 'vue'
 import { __ } from '@wordpress/i18n'
 import { useDrawerStore } from '../store'
+import { generateMeta } from '../api'
 import AuditChecklist from '../components/AuditChecklist.vue'
 import Bar  from '@/js/components/ui/Bar.vue'
 import Icon from '@/js/components/ui/Icon.vue'
 import Tag  from '@/js/components/ui/Tag.vue'
+
+const enabledModules = (window.statuteSeoDrawer && window.statuteSeoDrawer.modules) || {}
+const isContentAiEnabled = computed(() => isPost.value && !!enabledModules['contentAi'])
+const postId = computed(() => store.activeObject?.id || 0)
+
+const decks = reactive({
+    _statute_seo_title: {
+        suggestions: [],
+        currentIndex: -1,
+        busy: false,
+        error: '',
+    },
+    _statute_seo_meta_description: {
+        suggestions: [],
+        currentIndex: -1,
+        busy: false,
+        error: '',
+    }
+})
+
+function getGutenbergDraft() {
+    if (typeof window.wp !== 'undefined' && window.wp.data && typeof window.wp.data.select === 'function') {
+        const select = window.wp.data.select('core/editor')
+        if (select) {
+            return {
+                post_title: select.getCurrentPostAttribute('title') || '',
+                post_content: select.getCurrentPostAttribute('content') || '',
+                post_slug: select.getCurrentPostAttribute('slug') || '',
+            }
+        }
+    }
+    return {
+        post_title: '',
+        post_content: '',
+        post_slug: '',
+    }
+}
+
+async function handleGenerate(field) {
+    const deck = decks[field]
+    const isTitle = field === '_statute_seo_title'
+    
+    const draft = getGutenbergDraft()
+    const focusKws = keywords.value.join(', ')
+    
+    const overrides = {
+        post_title: draft.post_title,
+        post_content: draft.post_content,
+        post_slug: draft.post_slug,
+        focus_keywords: focusKws,
+    }
+
+    // Check if we need to call the API
+    const needsApiCall = deck.suggestions.length === 0 || deck.currentIndex >= deck.suggestions.length - 1
+    
+    if (needsApiCall) {
+        deck.busy = true
+        deck.error = ''
+        try {
+            const useForce = deck.suggestions.length > 0 // Force if we are regenerating/cycling again
+            if (useForce) {
+                overrides.force = true
+            }
+            
+            const result = await generateMeta(postId.value, overrides)
+            
+            // Populating both if they are empty, otherwise update the specific one or both
+            if (result && result.data) {
+                decks._statute_seo_title.suggestions = result.data.titles || []
+                decks._statute_seo_meta_description.suggestions = result.data.descriptions || []
+                
+                decks._statute_seo_title.currentIndex = 0
+                decks._statute_seo_meta_description.currentIndex = 0
+                
+                // Apply the first suggestion to the active field
+                const currentSuggestions = isTitle ? result.data.titles : result.data.descriptions
+                if (currentSuggestions && currentSuggestions.length > 0) {
+                    store.update(field, currentSuggestions[0])
+                }
+            } else if (result && result.queued) {
+                deck.error = __( 'Generation queued. Please try again in a few seconds.', 'statute-seo' )
+            }
+        } catch (err) {
+            deck.error = err.message || __( 'Failed to generate.', 'statute-seo' )
+        } finally {
+            deck.busy = false
+        }
+    } else {
+        // We have remaining suggestions in the pool, just cycle to the next one!
+        deck.currentIndex++
+        const nextVal = deck.suggestions[deck.currentIndex]
+        if (nextVal) {
+            store.update(field, nextVal)
+        }
+    }
+}
 
 const store  = useDrawerStore()
 const config = window.statuteSeoDrawer || {}
@@ -167,8 +308,8 @@ const descBarValue  = computed(() => Math.min(100, (descLen.value / descMax) * 1
 const defaultTitle = computed(() => store.defaults?._statute_seo_title || '')
 const defaultDesc  = computed(() => store.defaults?._statute_seo_meta_description || '')
 
-const titlePlaceholder = computed(() => defaultTitle.value || store.objectLabel || '')
-const descPlaceholder  = computed(() => defaultDesc.value || '')
+const titlePlaceholder = computed(() => store.templates?._statute_seo_title || defaultTitle.value || store.objectLabel || '')
+const descPlaceholder  = computed(() => store.templates?._statute_seo_meta_description || defaultDesc.value || '')
 
 const previewTitle = computed(
     () => store.fields._statute_seo_title
@@ -272,3 +413,45 @@ function onKeywordBlur() {
     commitDraft()
 }
 </script>
+
+<style scoped>
+.btn-ai-gen {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 5px 10px;
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--gold);
+    background: var(--accent);
+    border: 1px solid var(--accent);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    transition: all 0.2s ease;
+    box-shadow: var(--shadow-sm);
+    line-height: 1.4;
+}
+.btn-ai-gen:hover:not(:disabled) {
+    transform: translateY(-1px);
+    filter: brightness(1.12);
+    box-shadow: var(--shadow);
+}
+.btn-ai-gen:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+    box-shadow: none;
+}
+.ai-deck-indicator {
+    font-size: 13.5px;
+    font-weight: 600;
+    color: var(--accent);
+    background: var(--gold-soft);
+    border: 1px solid var(--line-2);
+    padding: 5px 10px;
+    border-radius: var(--radius-sm);
+    display: inline-flex;
+    align-items: center;
+    gap: 2px;
+    line-height: 1.4;
+}
+</style>

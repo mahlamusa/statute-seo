@@ -78,7 +78,7 @@
                     class="input"
                     type="url"
                     :value="store.fields._statute_seo_facebook_image"
-                    placeholder="https://…"
+                    :placeholder="featuredImage || 'https://…'"
                     @input="store.update('_statute_seo_facebook_image', $event.target.value)"
                 />
             </Field>
@@ -129,7 +129,7 @@
                     class="input"
                     type="url"
                     :value="store.fields._statute_seo_twitter_image"
-                    placeholder="https://…"
+                    :placeholder="featuredImage || 'https://…'"
                     @input="store.update('_statute_seo_twitter_image', $event.target.value)"
                 />
             </Field>
@@ -188,9 +188,11 @@ const previewDesc = computed(() => {
     return store.fields._statute_seo_facebook_description || fallbackDesc.value || __( '(no description)', 'statute-seo' )
 })
 
+const featuredImage = computed(() => store.defaults?.featured_image || '')
+
 const previewImage = computed(() => {
-    if (previewNetwork.value === 'tw') return store.fields._statute_seo_twitter_image || ''
-    return store.fields._statute_seo_facebook_image || ''
+    if (previewNetwork.value === 'tw') return store.fields._statute_seo_twitter_image || featuredImage.value || ''
+    return store.fields._statute_seo_facebook_image || featuredImage.value || ''
 })
 
 const previewHeading = computed(() => {

@@ -545,6 +545,20 @@ class ApiClient {
         }
 
         if ( $status >= 400 ) {
+            $body_content = wp_remote_retrieve_body( $response );
+            $decoded      = json_decode( $body_content, true );
+            if ( is_array( $decoded ) ) {
+                if ( ! empty( $decoded['error'] ) && is_array( $decoded['error'] ) && ! empty( $decoded['error']['message'] ) ) {
+                    return new WP_Error( 'api_error', (string) $decoded['error']['message'] );
+                }
+                if ( ! empty( $decoded['message'] ) && is_string( $decoded['message'] ) ) {
+                    return new WP_Error( 'api_error', $decoded['message'] );
+                }
+                if ( ! empty( $decoded['error'] ) && is_string( $decoded['error'] ) ) {
+                    $friendly_err = ucwords( str_replace( '_', ' ', $decoded['error'] ) );
+                    return new WP_Error( 'api_error', $friendly_err );
+                }
+            }
             return new WP_Error( 'api_error', __( 'Statute Cloud returned an error.', 'statute-seo' ) );
         }
 

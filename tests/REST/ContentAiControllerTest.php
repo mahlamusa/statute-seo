@@ -31,6 +31,11 @@ class ContentAiControllerTest extends TestCase {
         Monkey\setUp();
         Functions\when( '__' )->returnArg();
         Functions\when( 'sanitize_text_field' )->returnArg();
+        Functions\when( 'get_option' )->justReturn( array(
+            'modules' => array(
+                'enabled' => array( 'content-ai' ),
+            ),
+        ) );
     }
 
     /**
@@ -123,5 +128,39 @@ class ContentAiControllerTest extends TestCase {
 
         $controller = new ContentAiController();
         $this->assertFalse( $controller->check_permission( $request ) );
+    }
+
+    /**
+     * The post_slug sanitize callback should successfully sanitize a title string,
+     * and should be wrapped in a closure to avoid passing the request object to sanitize_title.
+     *
+     * @return void
+     */
+    public function test_post_slug_sanitize_callback(): void {
+        $controller = new ContentAiController();
+        $registered = array();
+        Functions\expect( 'register_rest_route' )->andReturnUsing(
+            function ( $rest_namespace, $route, $args ) use ( &$registered ) {
+                $registered[ $route ] = $args;
+            }
+        );
+
+        Functions\expect( 'sanitize_title' )
+            ->once()
+            ->with( 'Hello World' )
+            ->andReturn( 'hello-world' );
+
+        $controller->register_routes();
+
+        $args = $registered['/ai/generate-meta']['args'] ?? array();
+        $this->assertArrayHasKey( 'post_slug', $args );
+        $this->assertIsCallable( $args['post_slug']['sanitize_callback'] );
+
+        $sanitize = $args['post_slug']['sanitize_callback'];
+        // Even if called with multiple arguments (simulating WP_REST_Server),
+        // it should only forward the first string argument to sanitize_title.
+        $dummy_request = Mockery::mock( 'WP_REST_Request' );
+        $result = $sanitize( 'Hello World', $dummy_request, 'post_slug' );
+        $this->assertSame( 'hello-world', $result );
     }
 }

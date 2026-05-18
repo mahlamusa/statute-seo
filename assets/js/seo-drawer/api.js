@@ -210,9 +210,10 @@ export async function recheckBrokenLink(linkId) {
  *
  * @param {string} path  Endpoint segment (e.g. 'generate-meta').
  * @param {number} postId Post ID.
+ * @param {Object} [overrides] Optional draft overrides (e.g. post_title, post_content, force).
  * @returns {Promise<{success: boolean, cached: boolean, hash: string, data?: Object, job_id?: string, message?: string}>}
  */
-async function postContentAi(path, postId) {
+async function postContentAi(path, postId, overrides = {}) {
     const res = await fetch(`${restUrl()}ai/${path}`, {
         method: 'POST',
         credentials: 'same-origin',
@@ -220,9 +221,12 @@ async function postContentAi(path, postId) {
             'Content-Type': 'application/json',
             'X-WP-Nonce': nonce(),
         },
-        body: JSON.stringify({ post_id: postId }),
+        body: JSON.stringify({
+            post_id: postId,
+            ...overrides
+        }),
     })
-    const payload = await res.json().catch(() => ({}))
+    const payload = await res.json().catch(function() { return {} })
     if (!res.ok) {
         const msg = payload && payload.message ? payload.message : `Request failed: ${res.status}`
         throw new Error(msg)
@@ -233,35 +237,38 @@ async function postContentAi(path, postId) {
 /**
  * Generate (or fetch cached) SEO meta suggestions for a post.
  *
- * @since 1.0.0 Added as part of spec 049 (Content AI Suggestions).
+ * @since 1.0.0
  *
  * @param {number} postId Post ID.
+ * @param {Object} [overrides] Optional draft overrides.
  * @returns {Promise<Object>}
  */
-export async function generateMeta(postId) {
-    return postContentAi('generate-meta', postId)
+export async function generateMeta(postId, overrides = {}) {
+    return postContentAi('generate-meta', postId, overrides)
 }
 
 /**
  * Suggest (or fetch cached) related/LSI/question keywords for a post.
  *
- * @since 1.0.0 Added as part of spec 049 (Content AI Suggestions).
+ * @since 1.0.0
  *
  * @param {number} postId Post ID.
+ * @param {Object} [overrides] Optional draft overrides.
  * @returns {Promise<Object>}
  */
-export async function suggestKeywords(postId) {
-    return postContentAi('keywords', postId)
+export async function suggestKeywords(postId, overrides = {}) {
+    return postContentAi('keywords', postId, overrides)
 }
 
 /**
  * Analyze (or fetch cached) readability for a post.
  *
- * @since 1.0.0 Added as part of spec 049 (Content AI Suggestions).
+ * @since 1.0.0
  *
  * @param {number} postId Post ID.
+ * @param {Object} [overrides] Optional draft overrides.
  * @returns {Promise<Object>}
  */
-export async function analyzeReadability(postId) {
-    return postContentAi('readability', postId)
+export async function analyzeReadability(postId, overrides = {}) {
+    return postContentAi('readability', postId, overrides)
 }
