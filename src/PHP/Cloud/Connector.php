@@ -8,6 +8,12 @@
 
 namespace StatuteSeo\Cloud;
 
+use StatuteSeo\Cloud\Hub\HubClient;
+use StatuteSeo\Cloud\Hub\HubStore;
+use StatuteSeo\Cloud\Hub\ProInstaller;
+use StatuteSeo\Cloud\Hub\ProOfferStore;
+use StatuteSeo\Jobs\HubHeartbeatJob;
+use StatuteSeo\Jobs\JobDispatcher;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
@@ -64,15 +70,55 @@ final class Connector {
     private WebhookReceiver $webhook;
 
     /**
+     * SEO Hub membership state store.
+     *
+     * @since 1.0.0
+     *
+     * @var HubStore
+     */
+    private HubStore $hub_store;
+
+    /**
+     * SEO Hub telemetry client.
+     *
+     * @since 1.0.0
+     *
+     * @var HubClient
+     */
+    private HubClient $hub_client;
+
+    /**
+     * Pending Pro offer store.
+     *
+     * @since 1.0.0
+     *
+     * @var ProOfferStore
+     */
+    private ProOfferStore $pro_offers;
+
+    /**
+     * One-click Pro installer.
+     *
+     * @since 1.0.0
+     *
+     * @var ProInstaller
+     */
+    private ProInstaller $pro_installer;
+
+    /**
      * Constructor; builds the full dependency graph.
      *
      * @since 1.0.0
      */
     public function __construct() {
-        $this->store      = new CredentialStore();
-        $this->oauth      = new OAuthClient( $this->store );
-        $this->api_client = new ApiClient( $this->store, $this->oauth );
-        $this->webhook    = new WebhookReceiver( $this->store );
+        $this->store         = new CredentialStore();
+        $this->oauth         = new OAuthClient( $this->store );
+        $this->api_client    = new ApiClient( $this->store, $this->oauth );
+        $this->webhook       = new WebhookReceiver( $this->store );
+        $this->hub_store     = new HubStore();
+        $this->hub_client    = new HubClient( $this->store, $this->hub_store );
+        $this->pro_offers    = new ProOfferStore();
+        $this->pro_installer = new ProInstaller( $this->store, $this->pro_offers );
     }
 
     /**
@@ -87,6 +133,10 @@ final class Connector {
 
         // Handle the OAuth callback that arrives in the admin URL query string.
         add_action( 'admin_init', array( $this, 'maybe_handle_oauth_callback' ) );
+
+        // Pro provisioning offer: admin notice + one-click install handler.
+        add_action( 'admin_notices', array( $this, 'maybe_render_pro_offer_notice' ) );
+        add_action( 'admin_post_statute_seo_install_pro', array( $this, 'handle_install_pro' ) );
     }
 
     /**
@@ -127,6 +177,66 @@ final class Connector {
             array(
                 'methods'             => WP_REST_Server::READABLE,
                 'callback'            => array( $this, 'rest_get_account' ),
+                'permission_callback' => array( $this, 'require_manage_options' ),
+            )
+        );
+
+        register_rest_route(
+            'statute-seo/v1',
+            '/cloud/hub',
+            array(
+                'methods'             => WP_REST_Server::READABLE,
+                'callback'            => array( $this, 'rest_hub_status' ),
+                'permission_callback' => array( $this, 'require_manage_options' ),
+            )
+        );
+
+        register_rest_route(
+            'statute-seo/v1',
+            '/cloud/hub/enable',
+            array(
+                'methods'             => WP_REST_Server::CREATABLE,
+                'callback'            => array( $this, 'rest_hub_enable' ),
+                'permission_callback' => array( $this, 'require_manage_options' ),
+            )
+        );
+
+        register_rest_route(
+            'statute-seo/v1',
+            '/cloud/hub/disable',
+            array(
+                'methods'             => WP_REST_Server::CREATABLE,
+                'callback'            => array( $this, 'rest_hub_disable' ),
+                'permission_callback' => array( $this, 'require_manage_options' ),
+            )
+        );
+
+        register_rest_route(
+            'statute-seo/v1',
+            '/cloud/pro',
+            array(
+                'methods'             => WP_REST_Server::READABLE,
+                'callback'            => array( $this, 'rest_pro_status' ),
+                'permission_callback' => array( $this, 'require_manage_options' ),
+            )
+        );
+
+        register_rest_route(
+            'statute-seo/v1',
+            '/cloud/pro/install',
+            array(
+                'methods'             => WP_REST_Server::CREATABLE,
+                'callback'            => array( $this, 'rest_pro_install' ),
+                'permission_callback' => array( $this, 'require_manage_options' ),
+            )
+        );
+
+        register_rest_route(
+            'statute-seo/v1',
+            '/cloud/pro/dismiss',
+            array(
+                'methods'             => WP_REST_Server::CREATABLE,
+                'callback'            => array( $this, 'rest_pro_dismiss' ),
                 'permission_callback' => array( $this, 'require_manage_options' ),
             )
         );
@@ -229,6 +339,198 @@ final class Connector {
             ),
             200
         );
+    }
+
+    /**
+     * Return current SEO Hub membership status for the admin UI.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_REST_Request $request Unused; no parameters needed.
+     *
+     * @return WP_REST_Response Hub membership status response.
+     */
+    public function rest_hub_status( WP_REST_Request $request ): WP_REST_Response { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found
+        return new WP_REST_Response(
+            array(
+                'cloud_connected'   => null !== $this->store->get_account(),
+                'enabled'           => $this->hub_store->is_enabled(),
+                'registered'        => $this->hub_store->is_registered(),
+                'site_id'           => $this->hub_store->get_site_id(),
+                'last_heartbeat_at' => $this->hub_store->get_last_heartbeat_at(),
+            ),
+            200
+        );
+    }
+
+    /**
+     * Opt this site into read-only Hub membership.
+     *
+     * Requires a connected cloud account. Registers with the Hub (exchanging
+     * the token for a per-site secret) and sends a first heartbeat so the
+     * site appears in the agency dashboard immediately.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_REST_Request $request Unused; no parameters needed.
+     *
+     * @return WP_REST_Response|WP_Error Status response or error.
+     */
+    public function rest_hub_enable( WP_REST_Request $request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found
+        if ( null === $this->store->get_account() ) {
+            return new WP_Error(
+                'statute_seo_hub_not_connected',
+                __( 'Connect a Statute SEO cloud account before joining the Hub.', 'statute-seo' ),
+                array( 'status' => 409 )
+            );
+        }
+
+        $registration = $this->hub_client->register();
+        if ( is_wp_error( $registration ) ) {
+            return $registration;
+        }
+
+        // First heartbeat is best-effort; membership is already active.
+        $this->hub_client->heartbeat();
+
+        // Schedule the daily heartbeat immediately (idempotent).
+        JobDispatcher::recurring( new HubHeartbeatJob() );
+
+        return $this->rest_hub_status( $request );
+    }
+
+    /**
+     * Opt this site out of Hub membership and forget all Hub state.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_REST_Request $request Unused; no parameters needed.
+     *
+     * @return WP_REST_Response Status response.
+     */
+    public function rest_hub_disable( WP_REST_Request $request ): WP_REST_Response {
+        $this->hub_store->clear();
+        JobDispatcher::unschedule( new HubHeartbeatJob() );
+
+        return $this->rest_hub_status( $request );
+    }
+
+    /**
+     * Return the pending Pro offer status for the admin UI.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_REST_Request $request Unused; no parameters needed.
+     *
+     * @return WP_REST_Response Pro offer status response.
+     */
+    public function rest_pro_status( WP_REST_Request $request ): WP_REST_Response { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found
+        $offer = $this->pro_offers->get();
+
+        return new WP_REST_Response(
+            array(
+                'offer_pending' => null !== $offer,
+                'version'       => null !== $offer ? (string) $offer['version'] : '',
+            ),
+            200
+        );
+    }
+
+    /**
+     * Install Pro from the pending offer (one-click).
+     *
+     * @since 1.0.0
+     *
+     * @param WP_REST_Request $request Unused; no parameters needed.
+     *
+     * @return WP_REST_Response|WP_Error Result response or error.
+     */
+    public function rest_pro_install( WP_REST_Request $request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found
+        $result = $this->pro_installer->install();
+        if ( is_wp_error( $result ) ) {
+            return $result;
+        }
+
+        return new WP_REST_Response( $result, 200 );
+    }
+
+    /**
+     * Dismiss the pending Pro offer without installing.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_REST_Request $request Unused; no parameters needed.
+     *
+     * @return WP_REST_Response Success response.
+     */
+    public function rest_pro_dismiss( WP_REST_Request $request ): WP_REST_Response { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found
+        $this->pro_offers->clear();
+
+        return new WP_REST_Response( array( 'dismissed' => true ), 200 );
+    }
+
+    /**
+     * Render the admin notice offering a one-click Pro install.
+     *
+     * Shown only to capable admins when an offer is pending. The install is
+     * triggered by an explicit button submit (admin-post + nonce), never
+     * automatically.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function maybe_render_pro_offer_notice(): void {
+        if ( ! current_user_can( 'manage_options' ) || ! $this->pro_offers->has() ) {
+            return;
+        }
+
+        $offer   = $this->pro_offers->get();
+        $version = null !== $offer ? (string) $offer['version'] : '';
+        $action  = admin_url( 'admin-post.php' );
+
+        echo '<div class="notice notice-info"><p>';
+        echo esc_html__( 'Your agency has made Statute SEO Pro available for this site.', 'statute-seo' );
+        if ( '' !== $version ) {
+            echo ' ' . esc_html( sprintf( /* translators: %s: Pro version. */ __( 'Version %s.', 'statute-seo' ), $version ) );
+        }
+        echo '</p><p>';
+        echo '<form method="post" action="' . esc_url( $action ) . '" style="display:inline;">';
+        echo '<input type="hidden" name="action" value="statute_seo_install_pro" />';
+        wp_nonce_field( 'statute_seo_install_pro' );
+        echo '<button type="submit" class="button button-primary">' . esc_html__( 'Install Pro', 'statute-seo' ) . '</button>';
+        echo '</form>';
+        echo '</p></div>';
+    }
+
+    /**
+     * Handle the one-click Pro install form submission.
+     *
+     * Verifies capability + nonce, runs the installer, and redirects back to
+     * the dashboard with a status flag.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function handle_install_pro(): void {
+        if ( ! current_user_can( 'manage_options' ) ) {
+            wp_die( esc_html__( 'You are not allowed to install plugins.', 'statute-seo' ), '', array( 'response' => 403 ) );
+        }
+
+        check_admin_referer( 'statute_seo_install_pro' );
+
+        $result   = $this->pro_installer->install();
+        $redirect = admin_url( 'admin.php?page=statute-seo' );
+
+        if ( is_wp_error( $result ) ) {
+            $redirect = add_query_arg( 'pro_install_error', rawurlencode( $result->get_error_message() ), $redirect );
+        } else {
+            $redirect = add_query_arg( 'pro_installed', '1', $redirect );
+        }
+
+        wp_safe_redirect( $redirect );
+        exit;
     }
 
     /**

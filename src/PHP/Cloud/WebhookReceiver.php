@@ -15,6 +15,7 @@ use StatuteSeo\Cloud\Jobs\GenerateMetaHandler;
 use StatuteSeo\Cloud\Jobs\KeywordResearchHandler;
 use StatuteSeo\Cloud\Jobs\OptimizeJobHandler;
 use StatuteSeo\Cloud\Jobs\SuggestKeywordsHandler;
+use StatuteSeo\Cloud\Hub\ProOfferStore;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
@@ -172,18 +173,62 @@ final class WebhookReceiver {
         }
 
         $jobs = get_option( ApiClient::PENDING_JOBS_OPTION, array() );
-        if ( ! is_array( $jobs ) || ! isset( $jobs[ $job_id ] ) ) {
-            return new WP_REST_Response( array( 'error' => 'Unknown job' ), 404 );
+        if ( is_array( $jobs ) && isset( $jobs[ $job_id ] ) ) {
+            $job = $jobs[ $job_id ];
+            $this->dispatch( $job, $payload );
+
+            // Remove from pending.
+            unset( $jobs[ $job_id ] );
+            update_option( ApiClient::PENDING_JOBS_OPTION, $jobs, false );
+
+            return new WP_REST_Response( array( 'ok' => true ), 200 );
         }
 
-        $job = $jobs[ $job_id ];
-        $this->dispatch( $job, $payload );
+        // No pending job for this id: it may be a Hub server-initiated event
+        // (e.g. a Pro provisioning offer) whose type is declared in the
+        // payload rather than tied to a job the plugin started.
+        if ( $this->handle_server_event( $payload ) ) {
+            return new WP_REST_Response( array( 'ok' => true ), 200 );
+        }
 
-        // Remove from pending.
-        unset( $jobs[ $job_id ] );
-        update_option( ApiClient::PENDING_JOBS_OPTION, $jobs, false );
+        return new WP_REST_Response( array( 'error' => 'Unknown job' ), 404 );
+    }
 
-        return new WP_REST_Response( array( 'ok' => true ), 200 );
+    /**
+     * Handle a Hub server-initiated event declared by the payload `type`.
+     *
+     * These are not jobs the plugin started, so there is no pending record.
+     * The foundation handles `provision_pro_offer`; other event types are
+     * offered to extensions (e.g. the Pro plugin) via a filter.
+     *
+     * @since 1.0.0
+     *
+     * @param array<string, mixed> $payload The webhook payload.
+     *
+     * @return bool True when the event was handled.
+     */
+    private function handle_server_event( array $payload ): bool {
+        $type = isset( $payload['type'] ) ? (string) $payload['type'] : '';
+        if ( '' === $type ) {
+            return false;
+        }
+
+        if ( 'provision_pro_offer' === $type ) {
+            ( new ProOfferStore() )->save( $payload );
+            do_action( 'statute_seo_hub_pro_offer_received', $payload );
+            return true;
+        }
+
+        /**
+         * Filter handling of an unrecognized Hub server event.
+         *
+         * @since 1.0.0
+         *
+         * @param bool                 $handled Whether the event was handled.
+         * @param string               $type    The event type.
+         * @param array<string, mixed> $payload The webhook payload.
+         */
+        return (bool) apply_filters( 'statute_seo_hub_server_event', false, $type, $payload );
     }
 
     /**

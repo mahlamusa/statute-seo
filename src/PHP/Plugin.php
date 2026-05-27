@@ -29,6 +29,7 @@ use StatuteSeo\REST\SiteAuditController;
 use StatuteSeo\Audit\AuditEngine;
 use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\Connector;
+use StatuteSeo\Cloud\Hub\HubStore;
 use StatuteSeo\Email\UnsubscribeHandler;
 use StatuteSeo\Services\BrokenLinkService;
 use StatuteSeo\Services\GscService;
@@ -36,6 +37,7 @@ use StatuteSeo\Services\MigrationService;
 use StatuteSeo\Jobs\BrokenLinkCheckPostJob;
 use StatuteSeo\Jobs\BrokenLinkScanJob;
 use StatuteSeo\Jobs\GscSyncJob;
+use StatuteSeo\Jobs\HubHeartbeatJob;
 use StatuteSeo\Jobs\RedirectHitsPruneJob;
 use StatuteSeo\Jobs\EmailReportJob;
 use StatuteSeo\Jobs\EmailReportRetryJob;
@@ -356,6 +358,7 @@ class Plugin {
         JobDispatcher::register( new BrokenLinkCheckPostJob() );
         JobDispatcher::register( new BrokenLinkScanJob() );
         JobDispatcher::register( new GscSyncJob() );
+        JobDispatcher::register( new HubHeartbeatJob() );
         JobDispatcher::register( new RedirectHitsPruneJob() );
         ( new RetryHandler() )->register();
 
@@ -388,9 +391,9 @@ class Plugin {
 
     /**
      * Schedule recurring jobs that depend on Action Scheduler being fully initialized.
-     * 
+     *
      * @since 1.0.0
-     * 
+     *
      * @return void
      */
     public function schedule_recurring_jobs(): void {
@@ -411,6 +414,12 @@ class Plugin {
         // is connected. Same idempotency reasoning as above.
         if ( ( new GscService() )->is_connected() ) {
             JobDispatcher::recurring( new GscSyncJob() );
+        }
+
+        // Schedule the daily Hub heartbeat whenever the admin has opted into
+        // read-only Hub membership. Same idempotency reasoning as above.
+        if ( ( new HubStore() )->is_enabled() ) {
+            JobDispatcher::recurring( new HubHeartbeatJob() );
         }
     }
 
