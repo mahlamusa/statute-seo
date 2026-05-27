@@ -48,19 +48,44 @@ class ModulesController {
     }
 
     /**
-     * Return all modules with their enabled state.
+     * Return all grid-managed modules with their enabled state.
+     *
+     * @since 1.0.0 Excludes content-ai, which is managed on the Connections page.
      *
      * @param WP_REST_Request $_request Request object.
+     *
      * @return WP_REST_Response
      */
     public function get_modules( WP_REST_Request $_request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
-        return new WP_REST_Response( array_values( ModuleRegistry::get_all() ), 200 );
+        return new WP_REST_Response( $this->grid_modules(), 200 );
+    }
+
+    /**
+     * Modules shown in the Modules grid.
+     *
+     * Content AI is a Statute Cloud capability surfaced on the Connections
+     * page rather than the Modules grid, so it is removed from the list. The
+     * module itself is untouched — it stays toggleable by slug and
+     * ModuleRegistry::is_enabled( 'content-ai' ) is unaffected.
+     *
+     * @since 1.0.0
+     *
+     * @return array<int, array<string, mixed>>
+     */
+    private function grid_modules(): array {
+        $modules = ModuleRegistry::get_all();
+        unset( $modules['content-ai'] );
+
+        return array_values( $modules );
     }
 
     /**
      * Toggle a module on or off.
      *
+     * @since 1.0.0 Returns the grid module list (content-ai excluded).
+     *
      * @param WP_REST_Request $request Request with module and enabled params.
+     *
      * @return WP_REST_Response
      */
     public function toggle_module( WP_REST_Request $request ) {
@@ -82,7 +107,7 @@ class ModulesController {
         return new WP_REST_Response(
             array(
                 'success' => true,
-                'modules' => array_values( ModuleRegistry::get_all() ),
+                'modules' => $this->grid_modules(),
             ),
             200
         );

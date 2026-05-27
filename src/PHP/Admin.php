@@ -59,6 +59,11 @@ class Admin {
             'handle'   => 'statute-seo-settings',
             'file'     => 'settings.min.js',
         ),
+        'statute-seo-connections'    => array(
+            'mount_id' => 'statute-seo-connections',
+            'handle'   => 'statute-seo-connections',
+            'file'     => 'connections.min.js',
+        ),
         'statute-seo-search-console' => array(
             'mount_id' => 'statute-seo-search-console',
             'handle'   => 'statute-seo-search-console',
@@ -114,6 +119,15 @@ class Admin {
             __( 'Dashboard', 'statute-seo' ),
             'manage_options',
             'statute-seo',
+            array( $this, 'render_app' )
+        );
+
+        add_submenu_page(
+            'statute-seo',
+            __( 'Connections', 'statute-seo' ),
+            __( 'Connections', 'statute-seo' ),
+            'manage_options',
+            'statute-seo-connections',
             array( $this, 'render_app' )
         );
 
@@ -312,6 +326,7 @@ class Admin {
                 'monitor404'      => ModuleRegistry::is_enabled( '404-monitor' ),
                 'roleManager'     => ModuleRegistry::is_enabled( 'role-manager' ),
                 'redirections'    => ModuleRegistry::is_enabled( 'redirections' ),
+                'contentAi'       => ModuleRegistry::is_enabled( 'content-ai' ),
             ),
         );
 

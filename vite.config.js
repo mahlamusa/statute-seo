@@ -36,6 +36,7 @@ export default defineConfig({
         'status-tools': path.resolve(__dirname, 'assets/js/entries/status-tools.js'),
         modules: path.resolve(__dirname, 'assets/js/entries/modules.js'),
         settings: path.resolve(__dirname, 'assets/js/entries/settings.js'),
+        connections: path.resolve(__dirname, 'assets/js/entries/connections.js'),
         onboarding: path.resolve(__dirname, 'assets/js/entries/onboarding.js'),
         'search-console': path.resolve(__dirname, 'assets/js/entries/search-console.js'),
         redirections: path.resolve(__dirname, 'assets/js/entries/redirections.js'),
