@@ -291,8 +291,8 @@ onMounted(loadAll)
                 >
                   <Icon name="plug" :size="11" />
                   {{ connecting === mod.slug
-                    ? __( 'Opening Statute Cloud…', 'statute-seo' )
-                    : __( 'Connect Statute Cloud', 'statute-seo' ) }}
+                    ? __( 'Opening the Statute SEO Hub…', 'statute-seo' )
+                    : __( 'Connect to the Statute SEO Hub', 'statute-seo' ) }}
                 </button>
                 <a
                   v-else-if="mod.enabled && mod.has_settings && mod.settings_url"

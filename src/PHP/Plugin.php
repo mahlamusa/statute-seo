@@ -29,7 +29,7 @@ use StatuteSeo\REST\SiteAuditController;
 use StatuteSeo\Audit\AuditEngine;
 use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\Connector;
-use StatuteSeo\Cloud\Hub\HubStore;
+use StatuteSeo\Cloud\CredentialStore;
 use StatuteSeo\Email\UnsubscribeHandler;
 use StatuteSeo\Services\BrokenLinkService;
 use StatuteSeo\Services\GscService;
@@ -416,9 +416,11 @@ class Plugin {
             JobDispatcher::recurring( new GscSyncJob() );
         }
 
-        // Schedule the daily Hub heartbeat whenever the admin has opted into
-        // read-only Hub membership. Same idempotency reasoning as above.
-        if ( ( new HubStore() )->is_enabled() ) {
+        // Schedule the daily Hub heartbeat whenever the site is connected to
+        // Statute Cloud — connecting is membership in the SEO Hub. Same
+        // idempotency reasoning as above; the job self-registers if a
+        // connected site has no shared secret yet.
+        if ( ( new CredentialStore() )->is_connected() ) {
             JobDispatcher::recurring( new HubHeartbeatJob() );
         }
     }

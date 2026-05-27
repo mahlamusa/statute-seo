@@ -6,7 +6,7 @@
         <div class="card card--lg" style="margin-bottom: 24px;">
             <div class="h2" style="margin-bottom: 6px;">{{ __( 'Connections', 'statute-seo' ) }}</div>
             <p class="dim" style="margin: 0; font-size: 14px;">
-                {{ __( 'One place to connect Statute SEO to the cloud, Google Search Console, and the SEO Hub. Statute Cloud is the foundation — Search Console and the Hub build on it.', 'statute-seo' ) }}
+                {{ __( 'Connect this site to the Statute SEO Hub — one place to manage SEO across your fleet of sites: health monitoring, AI, and Search Console, from hub.statuteseo.com.', 'statute-seo' ) }}
             </p>
         </div>
 
@@ -57,13 +57,13 @@
                 </div>
             </div>
 
-            <!-- Statute Cloud -->
+            <!-- Statute SEO Hub (the one connection) -->
             <div class="card card--lg" style="margin-bottom: 20px;">
                 <div class="connections__row">
                     <div>
                         <div class="connections__title">
-                            <Icon name="cloud" :size="16" />
-                            <span class="h3">{{ __( 'Statute Cloud', 'statute-seo' ) }}</span>
+                            <Icon name="globe" :size="16" />
+                            <span class="h3">{{ __( 'Statute SEO Hub', 'statute-seo' ) }}</span>
                             <Pill :tone="cloud.connected ? 'green' : 'gold'">
                                 {{ cloud.connected ? __( 'Connected', 'statute-seo' ) : __( 'Not connected', 'statute-seo' ) }}
                             </Pill>
@@ -74,23 +74,29 @@
                                 {{ cloud.email }}<template v-if="cloud.plan"> · {{ cloud.plan }}</template><template v-if="cloud.credit_balance !== null && cloud.credit_balance !== undefined"> · {{ sprintf( __( '%d credits', 'statute-seo' ), cloud.credit_balance ) }}</template>
                             </template>
                             <template v-else>
-                                {{ __( 'Authenticate your site for AI features, Search Console, and the SEO Hub. No keys to copy or rotate.', 'statute-seo' ) }}
+                                {{ __( 'Connect to register this site in your Hub. You get read-only health monitoring across your fleet, plus AI and Search Console — no keys to copy or rotate.', 'statute-seo' ) }}
                             </template>
+                        </p>
+                        <p v-if="cloud.connected" class="dim connections__substatus">
+                            <Icon name="shield" :size="12" />
+                            {{ hub.registered
+                                ? sprintf( __( 'In your SEO Hub · read-only health · last heartbeat %s', 'statute-seo' ), fmtDate( hub.last_heartbeat_at ) )
+                                : __( 'In your SEO Hub · read-only health · first sync shortly', 'statute-seo' ) }}
                         </p>
                     </div>
                     <div class="connections__actions">
-                        <button v-if="!cloud.connected" class="btn btn--accent" type="button" :disabled="busy.cloud" @click="onConnectCloud">
+                        <button v-if="!cloud.connected" class="btn btn--accent" type="button" :disabled="busy.cloud" @click="onConnect">
                             <Icon v-if="busy.cloud" name="refresh" :size="13" />
-                            {{ busy.cloud ? __( 'Opening Statute Cloud…', 'statute-seo' ) : __( 'Connect', 'statute-seo' ) }}
+                            {{ busy.cloud ? __( 'Opening the Hub…', 'statute-seo' ) : __( 'Connect to the Hub', 'statute-seo' ) }}
                         </button>
-                        <button v-else class="btn btn--ghost btn--sm" type="button" :disabled="busy.cloud" @click="onDisconnectCloud">
+                        <button v-else class="btn btn--ghost btn--sm" type="button" :disabled="busy.cloud" @click="onDisconnect">
                             {{ busy.cloud ? __( 'Working…', 'statute-seo' ) : __( 'Disconnect', 'statute-seo' ) }}
                         </button>
                     </div>
                 </div>
             </div>
 
-            <!-- Content AI (a Statute Cloud capability) -->
+            <!-- Content AI (a Hub capability) -->
             <div class="card card--lg" style="margin-bottom: 20px;">
                 <div class="connections__row">
                     <div>
@@ -100,15 +106,15 @@
                             <Pill :tone="contentAi.enabled ? 'green' : 'gold'">
                                 {{ contentAi.enabled ? __( 'On', 'statute-seo' ) : __( 'Off', 'statute-seo' ) }}
                             </Pill>
-                            <Pill v-if="!cloud.connected" tone="gold">{{ __( 'Requires Statute Cloud', 'statute-seo' ) }}</Pill>
+                            <Pill v-if="!cloud.connected" tone="gold">{{ __( 'Requires the Hub', 'statute-seo' ) }}</Pill>
                         </div>
                         <p class="dim connections__desc">
-                            {{ __( 'Generate AI-powered meta titles, descriptions, related keywords, and readability suggestions for your posts. Powered by Statute Cloud.', 'statute-seo' ) }}
+                            {{ __( 'Generate AI-powered meta titles, descriptions, related keywords, and readability suggestions for your posts. Powered by the Statute SEO Hub.', 'statute-seo' ) }}
                         </p>
                     </div>
                     <div class="connections__actions">
                         <span v-if="!cloud.connected" class="dim" style="font-size: 12.5px;">
-                            {{ __( 'Connect Statute Cloud to enable.', 'statute-seo' ) }}
+                            {{ __( 'Connect to enable.', 'statute-seo' ) }}
                         </span>
                         <template v-else>
                             <a v-if="contentAi.enabled" class="btn btn--ghost btn--sm" :href="contentAiSettingsUrl">{{ __( 'Settings', 'statute-seo' ) }}</a>
@@ -129,8 +135,8 @@
                 </div>
             </div>
 
-            <!-- Google Search Console -->
-            <div class="card card--lg" style="margin-bottom: 20px;">
+            <!-- Google Search Console (a Hub capability; needs a Google grant) -->
+            <div class="card card--lg">
                 <div class="connections__row">
                     <div>
                         <div class="connections__title">
@@ -145,14 +151,14 @@
                                 {{ gsc.account_email }}<template v-if="gsc.property"> · {{ gsc.property }}</template>
                             </template>
                             <template v-else>
-                                {{ __( 'Surface clicks, impressions, top queries and index coverage from your Search Console property inside WordPress.', 'statute-seo' ) }}
+                                {{ __( 'Authorize Google to surface clicks, impressions, top queries and index coverage inside WordPress.', 'statute-seo' ) }}
                             </template>
                         </p>
                     </div>
                     <div class="connections__actions">
                         <button v-if="!gsc.connected" class="btn btn--accent" type="button" :disabled="busy.gsc" @click="onConnectGsc">
                             <Icon v-if="busy.gsc" name="refresh" :size="13" />
-                            {{ busy.gsc ? __( 'Opening Google…', 'statute-seo' ) : __( 'Connect', 'statute-seo' ) }}
+                            {{ busy.gsc ? __( 'Opening Google…', 'statute-seo' ) : __( 'Connect Google', 'statute-seo' ) }}
                         </button>
                         <template v-else>
                             <a class="btn btn--ghost btn--sm" :href="searchConsoleUrl">{{ __( 'Manage', 'statute-seo' ) }}</a>
@@ -160,47 +166,6 @@
                                 {{ busy.gsc ? __( 'Working…', 'statute-seo' ) : __( 'Disconnect', 'statute-seo' ) }}
                             </button>
                         </template>
-                    </div>
-                </div>
-            </div>
-
-            <!-- SEO Hub -->
-            <div class="card card--lg">
-                <div class="connections__row">
-                    <div>
-                        <div class="connections__title">
-                            <Icon name="globe" :size="16" />
-                            <span class="h3">{{ __( 'SEO Hub', 'statute-seo' ) }}</span>
-                            <Pill :tone="hub.enabled ? 'green' : 'gold'">
-                                {{ hub.enabled ? __( 'Member', 'statute-seo' ) : __( 'Not a member', 'statute-seo' ) }}
-                            </Pill>
-                        </div>
-                        <p class="dim connections__desc">
-                            <template v-if="!cloud.connected">
-                                {{ __( 'Connect Statute Cloud first to join the SEO Hub.', 'statute-seo' ) }}
-                            </template>
-                            <template v-else-if="hub.enabled">
-                                {{ sprintf( __( 'This site sends a read-only daily health heartbeat to the Hub. Last heartbeat: %s.', 'statute-seo' ), fmtDate( hub.last_heartbeat_at ) ) }}
-                            </template>
-                            <template v-else>
-                                {{ __( 'Join the SEO Hub so your agency can monitor this site read-only. Configuration sync stays a Pro capability.', 'statute-seo' ) }}
-                            </template>
-                        </p>
-                    </div>
-                    <div class="connections__actions">
-                        <button
-                            v-if="!hub.enabled"
-                            class="btn btn--accent"
-                            type="button"
-                            :disabled="busy.hub || !cloud.connected"
-                            @click="onToggleHub(true)"
-                        >
-                            <Icon v-if="busy.hub" name="refresh" :size="13" />
-                            {{ busy.hub ? __( 'Joining…', 'statute-seo' ) : __( 'Join Hub', 'statute-seo' ) }}
-                        </button>
-                        <button v-else class="btn btn--ghost btn--sm" type="button" :disabled="busy.hub" @click="onToggleHub(false)">
-                            {{ busy.hub ? __( 'Working…', 'statute-seo' ) : __( 'Leave Hub', 'statute-seo' ) }}
-                        </button>
                     </div>
                 </div>
             </div>
@@ -217,7 +182,7 @@ import AppTopbar from '@/js/components/AppTopbar.vue'
 import Icon from '@/js/components/ui/Icon.vue'
 import Pill from '@/js/components/ui/Pill.vue'
 import { startCloudOAuth } from '@/js/lib/cloudConnect'
-import { fetchHubStatus, enableHubMembership, disableHubMembership } from '@/js/lib/hubMembership'
+import { fetchHubStatus } from '@/js/lib/hubMembership'
 import { fetchProStatus, installPro, dismissProOffer } from '@/js/lib/proOffer'
 
 defineProps({
@@ -229,11 +194,11 @@ const error = ref('')
 
 const cloud = reactive({ connected: false, email: '', plan: '', credit_balance: null, unreachable: false })
 const gsc = reactive({ connected: false, account_email: '', property: null })
-const hub = reactive({ cloud_connected: false, enabled: false, registered: false, site_id: '', last_heartbeat_at: 0 })
+const hub = reactive({ registered: false, last_heartbeat_at: 0 })
 const pro = reactive({ offer_pending: false, version: '' })
 const contentAi = reactive({ enabled: Boolean(window.statuteSeoConfig?.modules?.contentAi) })
 
-const busy = reactive({ cloud: false, gsc: false, hub: false, pro: false, contentAi: false })
+const busy = reactive({ cloud: false, gsc: false, pro: false, contentAi: false })
 
 const adminUrl = (window.statuteSeoConfig?.adminUrl || '/wp-admin/').replace(/\/?$/, '/')
 const connectionsUrl = `${adminUrl}admin.php?page=statute-seo-connections`
@@ -269,7 +234,7 @@ async function loadAll() {
     }
 }
 
-async function onConnectCloud() {
+async function onConnect() {
     busy.cloud = true
     try {
         await startCloudOAuth({ return_url: connectionsUrl })
@@ -279,11 +244,11 @@ async function onConnectCloud() {
     }
 }
 
-async function onDisconnectCloud() {
+async function onDisconnect() {
     busy.cloud = true
     try {
         await api.post('/cloud/disconnect')
-        message.success( __( 'Disconnected from Statute Cloud.', 'statute-seo' ) )
+        message.success( __( 'Disconnected from the Statute SEO Hub.', 'statute-seo' ) )
         await loadAll()
     } catch (e) {
         message.error(e?.response?.data?.message || __( 'Could not disconnect.', 'statute-seo' ))
@@ -321,16 +286,16 @@ async function onDisconnectGsc() {
     }
 }
 
-async function onToggleHub(next) {
-    busy.hub = true
+async function onToggleContentAi(next) {
+    busy.contentAi = true
     try {
-        const data = next ? await enableHubMembership() : await disableHubMembership()
-        Object.assign(hub, data)
-        message.success(next ? __( 'Joined the SEO Hub.', 'statute-seo' ) : __( 'Left the SEO Hub.', 'statute-seo' ))
+        await api.post('/modules/toggle', { module: 'content-ai', enabled: next })
+        contentAi.enabled = next
+        message.success(next ? __( 'Content AI enabled.', 'statute-seo' ) : __( 'Content AI disabled.', 'statute-seo' ))
     } catch (e) {
-        message.error(e.message)
+        message.error(e?.response?.data?.message || __( 'Could not update Content AI.', 'statute-seo' ))
     } finally {
-        busy.hub = false
+        busy.contentAi = false
     }
 }
 
@@ -357,19 +322,6 @@ async function onDismissPro() {
         message.error(e.message)
     } finally {
         busy.pro = false
-    }
-}
-
-async function onToggleContentAi(next) {
-    busy.contentAi = true
-    try {
-        await api.post('/modules/toggle', { module: 'content-ai', enabled: next })
-        contentAi.enabled = next
-        message.success(next ? __( 'Content AI enabled.', 'statute-seo' ) : __( 'Content AI disabled.', 'statute-seo' ))
-    } catch (e) {
-        message.error(e?.response?.data?.message || __( 'Could not update Content AI.', 'statute-seo' ))
-    } finally {
-        busy.contentAi = false
     }
 }
 
@@ -415,6 +367,15 @@ onMounted(loadAll)
     margin: 0;
     font-size: 13px;
     max-width: 620px;
+}
+
+.connections__substatus {
+    display: flex;
+    align-items: center;
+    gap: 6px;
+    margin: 8px 0 0;
+    font-size: 12.5px;
+    color: var(--green, #2e7d32);
 }
 
 .connections__actions {

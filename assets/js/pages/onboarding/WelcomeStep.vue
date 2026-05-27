@@ -3,7 +3,7 @@
     <div class="eyebrow" style="margin-bottom: 8px;">{{ __( 'Welcome to Statute SEO', 'statute-seo' ) }}</div>
     <h1 class="h1" style="margin-bottom: 12px;">{{ __( "Let's get your site set up for search.", 'statute-seo' ) }}</h1>
     <p class="dim" style="font-size: 14.5px; line-height: 1.6;">
-      {{ __( "We'll walk you through a few quick steps: picking which post types to optimize, importing data from another SEO plugin if you have one, and (optionally) connecting Statute Cloud for AI features.", 'statute-seo' ) }}
+      {{ __( "We'll walk you through a few quick steps: picking which post types to optimize, importing data from another SEO plugin if you have one, and (optionally) connecting to the Statute SEO Hub for AI features.", 'statute-seo' ) }}
     </p>
 
     <div class="welcome-step__features">

@@ -115,7 +115,7 @@ class OAuthClient {
             'state'                 => $state,
         );
 
-        if ( $site_url !== '' ) {
+        if ( '' !== $site_url ) {
             $query['site_url'] = $site_url;
         }
 
@@ -205,6 +205,19 @@ class OAuthClient {
         );
 
         $this->store->save_account( $account );
+
+        /**
+         * Fires after a successful Statute Cloud token exchange.
+         *
+         * Connecting to Statute Cloud is joining the Statute SEO Hub, so
+         * listeners use the decoded response (which carries site_id +
+         * hub_shared_secret) to register the site for read-only telemetry.
+         *
+         * @since 1.0.0
+         *
+         * @param array<string, mixed> $body The decoded token-exchange response.
+         */
+        do_action( 'statute_seo_cloud_connected', $body );
 
         return $account;
     }

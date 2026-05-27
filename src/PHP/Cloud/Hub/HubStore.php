@@ -37,18 +37,6 @@ class HubStore {
     private const OPTION_KEY = 'statute_seo_hub';
 
     /**
-     * Whether the admin has opted into Hub membership.
-     *
-     * @since 1.0.0
-     *
-     * @return bool
-     */
-    public function is_enabled(): bool {
-        $raw = get_option( self::OPTION_KEY, array() );
-        return is_array( $raw ) && ! empty( $raw['enabled'] );
-    }
-
-    /**
      * Whether the site has completed Hub registration (has a site id +
      * shared secret).
      *
@@ -104,22 +92,6 @@ class HubStore {
     }
 
     /**
-     * Mark the admin opt-in flag without altering registration data.
-     *
-     * @since 1.0.0
-     *
-     * @param bool $enabled Whether Hub membership is enabled.
-     *
-     * @return void
-     */
-    public function set_enabled( bool $enabled ): void {
-        $raw            = get_option( self::OPTION_KEY, array() );
-        $raw            = is_array( $raw ) ? $raw : array();
-        $raw['enabled'] = $enabled;
-        update_option( self::OPTION_KEY, $raw, false );
-    }
-
-    /**
      * Persist registration credentials returned by the Hub.
      *
      * @since 1.0.0
@@ -132,7 +104,6 @@ class HubStore {
     public function save_registration( string $site_id, string $shared_secret ): void {
         $raw                  = get_option( self::OPTION_KEY, array() );
         $raw                  = is_array( $raw ) ? $raw : array();
-        $raw['enabled']       = true;
         $raw['site_id']       = $site_id;
         $raw['shared_secret'] = Encryption::encrypt( $shared_secret );
         $raw['registered_at'] = time();

@@ -16,10 +16,10 @@ use StatuteSeo\Utils\Logger;
 /**
  * Recurring background job that sends one health heartbeat per day.
  *
- * Runs only when the admin has opted into Hub membership. Self-healing: if
- * the site is enabled but not yet registered (or lost its secret), it
- * re-registers before sending the heartbeat. Skips entirely when Hub
- * membership is off, so it is safe to keep registered unconditionally.
+ * Runs whenever the site is connected to Statute Cloud — connecting is
+ * membership in the SEO Hub. Self-healing: a connected site that has no
+ * shared secret yet re-registers before sending the heartbeat. Skips entirely
+ * when the site is not connected, so it is safe to keep registered.
  *
  * Telemetry flows UP only; this job never receives config. Config sync is a
  * Pro capability that extends this foundation.
@@ -91,12 +91,17 @@ class HubHeartbeatJob extends AbstractJob implements RecurringJobInterface {
     public function handle( ...$args ): void {
         unset( $args );
 
-        $hub = new HubStore();
-        if ( ! $hub->is_enabled() ) {
+        // Connecting to Statute Cloud IS membership in the SEO Hub, so the
+        // heartbeat runs whenever the site is connected. A connected site that
+        // has no shared secret yet (e.g. connected before the one-connection
+        // model) self-registers below.
+        $credentials = new CredentialStore();
+        if ( ! $credentials->is_connected() ) {
             return;
         }
 
-        $client = new HubClient( new CredentialStore(), $hub );
+        $hub    = new HubStore();
+        $client = new HubClient( $credentials, $hub );
 
         $this->with_lock(
             'statute_seo_hub_heartbeat_lock',

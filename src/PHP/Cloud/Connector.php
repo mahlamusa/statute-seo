@@ -134,9 +134,45 @@ final class Connector {
         // Handle the OAuth callback that arrives in the admin URL query string.
         add_action( 'admin_init', array( $this, 'maybe_handle_oauth_callback' ) );
 
+        // Connecting to Statute Cloud joins the SEO Hub: register the site for
+        // read-only telemetry as soon as the token exchange completes.
+        add_action( 'statute_seo_cloud_connected', array( $this, 'on_cloud_connected' ) );
+
         // Pro provisioning offer: admin notice + one-click install handler.
         add_action( 'admin_notices', array( $this, 'maybe_render_pro_offer_notice' ) );
         add_action( 'admin_post_statute_seo_install_pro', array( $this, 'handle_install_pro' ) );
+    }
+
+    /**
+     * React to a successful Statute Cloud connection by joining the SEO Hub.
+     *
+     * Persists the per-site shared secret returned at token exchange, schedules
+     * the daily heartbeat, and sends a first heartbeat so the site appears in
+     * the agency's Hub immediately. Read-only telemetry is automatic — there is
+     * no separate opt-in.
+     *
+     * @since 1.0.0
+     *
+     * @param array<string, mixed> $body The decoded token-exchange response.
+     *
+     * @return void
+     */
+    public function on_cloud_connected( array $body ): void {
+        $site_id    = isset( $body['site_id'] ) ? (string) $body['site_id'] : '';
+        $hub_secret = isset( $body['hub_shared_secret'] ) ? (string) $body['hub_shared_secret'] : '';
+
+        if ( '' !== $site_id && '' !== $hub_secret ) {
+            $this->hub_store->save_registration( $site_id, $hub_secret );
+        }
+
+        // Schedule the daily heartbeat (idempotent) and send one now. When the
+        // secret was not supplied (older Connect), the job self-registers on
+        // its first run.
+        JobDispatcher::recurring( new HubHeartbeatJob() );
+
+        if ( $this->hub_store->is_registered() ) {
+            $this->hub_client->heartbeat();
+        }
     }
 
     /**
@@ -187,26 +223,6 @@ final class Connector {
             array(
                 'methods'             => WP_REST_Server::READABLE,
                 'callback'            => array( $this, 'rest_hub_status' ),
-                'permission_callback' => array( $this, 'require_manage_options' ),
-            )
-        );
-
-        register_rest_route(
-            'statute-seo/v1',
-            '/cloud/hub/enable',
-            array(
-                'methods'             => WP_REST_Server::CREATABLE,
-                'callback'            => array( $this, 'rest_hub_enable' ),
-                'permission_callback' => array( $this, 'require_manage_options' ),
-            )
-        );
-
-        register_rest_route(
-            'statute-seo/v1',
-            '/cloud/hub/disable',
-            array(
-                'methods'             => WP_REST_Server::CREATABLE,
-                'callback'            => array( $this, 'rest_hub_disable' ),
                 'permission_callback' => array( $this, 'require_manage_options' ),
             )
         );
@@ -299,6 +315,11 @@ final class Connector {
 
         $this->store->disconnect();
 
+        // Leaving Statute Cloud leaves the SEO Hub: forget the hub secret and
+        // stop the heartbeat. One disconnect tears down everything.
+        $this->hub_store->clear();
+        JobDispatcher::unschedule( new HubHeartbeatJob() );
+
         return new WP_REST_Response( array( 'disconnected' => true ), 200 );
     }
 
@@ -354,65 +375,12 @@ final class Connector {
         return new WP_REST_Response(
             array(
                 'cloud_connected'   => null !== $this->store->get_account(),
-                'enabled'           => $this->hub_store->is_enabled(),
                 'registered'        => $this->hub_store->is_registered(),
                 'site_id'           => $this->hub_store->get_site_id(),
                 'last_heartbeat_at' => $this->hub_store->get_last_heartbeat_at(),
             ),
             200
         );
-    }
-
-    /**
-     * Opt this site into read-only Hub membership.
-     *
-     * Requires a connected cloud account. Registers with the Hub (exchanging
-     * the token for a per-site secret) and sends a first heartbeat so the
-     * site appears in the agency dashboard immediately.
-     *
-     * @since 1.0.0
-     *
-     * @param WP_REST_Request $request Unused; no parameters needed.
-     *
-     * @return WP_REST_Response|WP_Error Status response or error.
-     */
-    public function rest_hub_enable( WP_REST_Request $request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found
-        if ( null === $this->store->get_account() ) {
-            return new WP_Error(
-                'statute_seo_hub_not_connected',
-                __( 'Connect a Statute SEO cloud account before joining the Hub.', 'statute-seo' ),
-                array( 'status' => 409 )
-            );
-        }
-
-        $registration = $this->hub_client->register();
-        if ( is_wp_error( $registration ) ) {
-            return $registration;
-        }
-
-        // First heartbeat is best-effort; membership is already active.
-        $this->hub_client->heartbeat();
-
-        // Schedule the daily heartbeat immediately (idempotent).
-        JobDispatcher::recurring( new HubHeartbeatJob() );
-
-        return $this->rest_hub_status( $request );
-    }
-
-    /**
-     * Opt this site out of Hub membership and forget all Hub state.
-     *
-     * @since 1.0.0
-     *
-     * @param WP_REST_Request $request Unused; no parameters needed.
-     *
-     * @return WP_REST_Response Status response.
-     */
-    public function rest_hub_disable( WP_REST_Request $request ): WP_REST_Response {
-        $this->hub_store->clear();
-        JobDispatcher::unschedule( new HubHeartbeatJob() );
-
-        return $this->rest_hub_status( $request );
     }
 
     /**

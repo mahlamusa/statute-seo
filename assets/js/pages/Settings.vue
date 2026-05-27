@@ -1093,10 +1093,10 @@ onUnmounted(() => {
                   {{ __( 'Cloud connection required', 'statute-seo' ) }}
                 </Pill>
                 <div class="h2" style="margin: 12px 0 8px;">
-                  {{ sprintf( __( 'Connect Statute Cloud to use %s', 'statute-seo' ), sectionLabel(activeGroup) ) }}
+                  {{ sprintf( __( 'Connect to the Statute SEO Hub to use %s', 'statute-seo' ), sectionLabel(activeGroup) ) }}
                 </div>
                 <p class="dim" style="max-width: 560px; margin: 0 auto 24px; font-size: 14px;">
-                  {{ __( 'This section sends data to Statute Cloud. Connecting authenticates your site, manages AI provider credentials for you, and meters credit usage. No keys to copy or rotate.', 'statute-seo' ) }}
+                  {{ __( 'This section sends data to the Statute SEO Hub. Connecting authenticates your site, manages AI provider credentials for you, and meters credit usage. No keys to copy or rotate.', 'statute-seo' ) }}
                 </p>
                 <button
                   class="btn btn--accent"
@@ -1106,8 +1106,8 @@ onUnmounted(() => {
                 >
                   <Icon v-if="cloudConnecting" name="refresh" :size="13" />
                   {{ cloudConnecting
-                    ? __( 'Opening Statute Cloud…', 'statute-seo' )
-                    : __( 'Connect Statute Cloud', 'statute-seo' ) }}
+                    ? __( 'Opening the Statute SEO Hub…', 'statute-seo' )
+                    : __( 'Connect to the Statute SEO Hub', 'statute-seo' ) }}
                 </button>
                 <p v-if="cloudConnectError" class="dim" style="margin-top: 14px; color: var(--red); font-size: 12.5px;">
                   {{ cloudConnectError }}

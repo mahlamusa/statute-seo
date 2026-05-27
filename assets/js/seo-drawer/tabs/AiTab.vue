@@ -8,7 +8,7 @@
                     <div class="eyebrow">{{ __( 'Content AI', 'statute-seo' ) }}</div>
                     <h2 class="dh2">{{ __( 'Generate meta title and description', 'statute-seo' ) }}</h2>
                     <p class="dim" style="margin-top: 6px; font-size: 13px; line-height: 1.5;">
-                        {{ __( 'Ask Statute Cloud for a few candidate SEO titles and meta descriptions. Results are cached against the current content.', 'statute-seo' ) }}
+                        {{ __( 'Ask the Statute SEO Hub for a few candidate SEO titles and meta descriptions. Results are cached against the current content.', 'statute-seo' ) }}
                     </p>
                 </div>
             </div>

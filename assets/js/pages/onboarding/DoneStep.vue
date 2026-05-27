@@ -26,7 +26,7 @@
           <Icon name="check" :size="18" />
         </div>
         <div class="connect-state__body">
-          <div class="connect-state__title">{{ __( 'Connected to Statute Cloud', 'statute-seo' ) }}</div>
+          <div class="connect-state__title">{{ __( 'Connected to the Statute SEO Hub', 'statute-seo' ) }}</div>
           <div class="connect-state__meta">
             <span v-if="account.email">{{ account.email }}</span>
             <span v-if="account.plan" class="connect-state__plan">
@@ -50,7 +50,7 @@
               @click="startConnect"
             >
               <Icon name="refresh" :size="12" />
-              {{ connecting ? __( 'Opening cloud…', 'statute-seo' ) : __( 'Reconnect', 'statute-seo' ) }}
+              {{ connecting ? __( 'Opening the Hub…', 'statute-seo' ) : __( 'Reconnect', 'statute-seo' ) }}
             </button>
             <button
               type="button"
@@ -66,9 +66,9 @@
 
       <div v-else class="connect-card">
         <div class="connect-card__head">
-          <div class="connect-card__title">{{ __( 'Connect Statute Cloud', 'statute-seo' ) }}</div>
+          <div class="connect-card__title">{{ __( 'Connect to the Statute SEO Hub', 'statute-seo' ) }}</div>
           <div class="connect-card__sub dim">
-            {{ __( 'Optional — unlock AI optimization, keyword research, and bulk content generation. 100 free credits included.', 'statute-seo' ) }}
+            {{ __( 'Optional — manage SEO across your fleet, and unlock AI optimization, keyword research, and bulk content generation. 100 free credits included.', 'statute-seo' ) }}
           </div>
         </div>
 
@@ -82,7 +82,7 @@
           >
             <Icon v-if="connecting" name="refresh" :size="13" />
             <Icon v-else name="link" :size="13" />
-            {{ connecting ? __( 'Opening cloud…', 'statute-seo' ) : __( 'Connect Statute Cloud', 'statute-seo' ) }}
+            {{ connecting ? __( 'Opening the Hub…', 'statute-seo' ) : __( 'Connect to the Statute SEO Hub', 'statute-seo' ) }}
           </button>
           <span class="dim done-step__skip-hint">
             {{ __( "You can also connect later from Settings.", 'statute-seo' ) }}
