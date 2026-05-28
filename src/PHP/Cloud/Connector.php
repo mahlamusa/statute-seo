@@ -268,21 +268,46 @@ final class Connector {
      * @return WP_REST_Response Response containing the authorization URL.
      */
     public function rest_connect( WP_REST_Request $request ): WP_REST_Response {
-        $return_page = sanitize_key( (string) $request->get_param( 'return_page' ) );
-        if ( '' === $return_page || 0 !== strpos( $return_page, 'statute-seo' ) ) {
-            // Only allow Statute SEO admin pages as return targets; default
-            // to the Dashboard for everything else.
-            $return_page = 'statute-seo';
-        }
-
-        $redirect_uri  = admin_url( 'admin.php?page=' . $return_page . '&statute_cloud_oauth=1' );
+        // The OAuth redirect_uri is a single, stable callback URL so the client
+        // only ever needs one registered redirect. Where to send the admin
+        // once the callback finishes travels separately as `return_to`, so any
+        // screen can start the flow and land the user back on itself.
+        $redirect_uri  = admin_url( 'admin.php?page=statute-seo&statute_cloud_oauth=1' );
+        $return_to     = $this->resolve_return_to( $request );
         $site_url      = (string) home_url( '/' );
-        $authorize_url = $this->oauth->start_authorization_flow( $redirect_uri, $site_url );
+        $authorize_url = $this->oauth->start_authorization_flow( $redirect_uri, $site_url, $return_to );
 
         return new WP_REST_Response(
             array( 'authorize_url' => $authorize_url ),
             200
         );
+    }
+
+    /**
+     * Resolve where to send the admin after the OAuth callback completes.
+     *
+     * Accepts an absolute `return_url` (must be a same-site admin URL) or a
+     * `return_page` slug; defaults to the Connections screen. Only same-site
+     * admin targets are honoured to prevent open redirects.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_REST_Request $request The connect request.
+     *
+     * @return string An absolute admin URL.
+     */
+    private function resolve_return_to( WP_REST_Request $request ): string {
+        $return_url = (string) $request->get_param( 'return_url' );
+        if ( '' !== $return_url && 0 === strpos( $return_url, admin_url() ) ) {
+            return $return_url;
+        }
+
+        $return_page = sanitize_key( (string) $request->get_param( 'return_page' ) );
+        if ( '' === $return_page || 0 !== strpos( $return_page, 'statute-seo' ) ) {
+            $return_page = 'statute-seo-connections';
+        }
+
+        return admin_url( 'admin.php?page=' . $return_page );
     }
 
     /**
@@ -532,14 +557,14 @@ final class Connector {
 
         $result = $this->oauth->handle_callback( $code, $state );
 
-        // Redirect back to whichever Statute SEO page kicked off the OAuth
-        // flow — falls back to the Dashboard for unknown / missing pages.
-        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display-only read of the admin page slug.
-        $return_page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( (string) $_GET['page'] ) ) : 'statute-seo';
-        if ( 0 !== strpos( $return_page, 'statute-seo' ) ) {
-            $return_page = 'statute-seo';
-        }
-        $redirect = admin_url( 'admin.php?page=' . $return_page );
+        // The callback always lands on the fixed page=statute-seo URL; the
+        // screen that started the flow travelled in the state transient and is
+        // now available via get_return_to(). Fall back to the Connections
+        // screen, and only honour same-site admin targets.
+        $return_to = $this->oauth->get_return_to();
+        $redirect  = ( '' !== $return_to && 0 === strpos( $return_to, admin_url() ) )
+            ? $return_to
+            : admin_url( 'admin.php?page=statute-seo-connections' );
 
         if ( is_wp_error( $result ) ) {
             $redirect = add_query_arg( 'cloud_error', rawurlencode( $result->get_error_message() ), $redirect );

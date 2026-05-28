@@ -55,6 +55,16 @@ class OAuthClient {
     private CredentialStore $store;
 
     /**
+     * Admin URL to return the user to after a successful callback, captured
+     * from the state transient during handle_callback().
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    private string $return_to = '';
+
+    /**
      * Constructor.
      *
      * @since 1.0.0
@@ -63,6 +73,17 @@ class OAuthClient {
      */
     public function __construct( CredentialStore $store ) {
         $this->store = $store;
+    }
+
+    /**
+     * The admin URL to return to after the last handled callback, if any.
+     *
+     * @since 1.0.0
+     *
+     * @return string Empty string when none was stored.
+     */
+    public function get_return_to(): string {
+        return $this->return_to;
     }
 
     /**
@@ -83,21 +104,27 @@ class OAuthClient {
      *
      * @param string $redirect_uri The admin URL the cloud will redirect back to.
      * @param string $site_url     The WordPress site URL (e.g. home_url('/')) being connected.
+     * @param string $return_to    Admin URL to send the user back to after the callback completes.
      *
      * @return string The authorization URL to redirect the browser to.
      */
-    public function start_authorization_flow( string $redirect_uri, string $site_url = '' ): string {
+    public function start_authorization_flow( string $redirect_uri, string $site_url = '', string $return_to = '' ): string {
         $code_verifier  = $this->generate_code_verifier();
         $code_challenge = $this->derive_code_challenge( $code_verifier );
         $state          = bin2hex( random_bytes( 16 ) );
 
-        // Store the verifier AND redirect_uri so handle_callback() can
-        // resupply the redirect_uri verbatim in the token request.
+        // Store the verifier + the (fixed) redirect_uri so handle_callback()
+        // can resupply the redirect_uri verbatim in the token request, plus
+        // the admin URL to send the user back to once the callback completes.
+        // Keeping the return destination here (not in the OAuth redirect_uri)
+        // means one stable redirect_uri is registered for the client while the
+        // user still lands back on whichever screen started the connect.
         set_transient(
             self::VERIFIER_TRANSIENT . $state,
             array(
                 'verifier'     => $code_verifier,
                 'redirect_uri' => $redirect_uri,
+                'return_to'    => $return_to,
             ),
             600
         );
@@ -142,8 +169,9 @@ class OAuthClient {
         }
         delete_transient( self::VERIFIER_TRANSIENT . $state );
 
-        $code_verifier = (string) $stored['verifier'];
-        $redirect_uri  = (string) $stored['redirect_uri'];
+        $code_verifier   = (string) $stored['verifier'];
+        $redirect_uri    = (string) $stored['redirect_uri'];
+        $this->return_to = isset( $stored['return_to'] ) ? (string) $stored['return_to'] : '';
 
         $default_base = defined( 'STATUTE_SEO_OAUTH_BASE_URL' ) ? STATUTE_SEO_OAUTH_BASE_URL : 'https://connect.statuteseo.com';
         $base_url     = apply_filters( 'statute_seo_oauth_base_url', $default_base );
