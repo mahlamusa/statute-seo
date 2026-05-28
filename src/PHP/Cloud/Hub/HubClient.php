@@ -9,6 +9,7 @@ namespace StatuteSeo\Cloud\Hub;
 
 use StatuteSeo\Cloud\CredentialStore;
 use StatuteSeo\Services\ModuleRegistry;
+use StatuteSeo\Services\ScoreHistoryService;
 use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
@@ -209,15 +210,13 @@ class HubClient {
      * @return array<string, mixed>
      */
     private function build_telemetry(): array {
-        $modules       = ModuleRegistry::get_all();
-        $modules_total = count( $modules );
-        $with_errors   = 0;
+        $modules = ModuleRegistry::get_all();
 
-        foreach ( $modules as $module ) {
-            if ( ! empty( $module['user_enabled'] ) && empty( $module['dependencies_met'] ) ) {
-                ++$with_errors;
-            }
-        }
+        // Count only effectively-active modules (enabled AND dependencies
+        // met). A module toggled on without its integration plugin installed
+        // is dormant — its effective `enabled` is false — so it is neither
+        // active nor an error.
+        $active = array_filter( $modules, static fn ( array $module ): bool => ! empty( $module['enabled'] ) );
 
         /**
          * Filter the Hub heartbeat health data.
@@ -229,13 +228,16 @@ class HubClient {
         $data = apply_filters(
             'statute_seo_hub_heartbeat_data',
             array(
-                'modules_total'           => $modules_total,
-                'modules_with_errors'     => $with_errors,
+                'modules_total'           => count( $active ),
+                // The free plugin has no per-module runtime error signal;
+                // Pro enriches this via the filter above.
+                'modules_with_errors'     => 0,
                 'errors_24h'              => 0,
                 'avg_response_ms'         => null,
                 'behind_versions'         => 0,
                 'license_expires_in_days' => null,
                 'critical_issues_count'   => 0,
+                'seo_score'               => $this->current_seo_score(),
             )
         );
 
@@ -244,6 +246,27 @@ class HubClient {
             'plugin_version' => STATUTE_SEO_VERSION,
             'data'           => is_array( $data ) ? $data : array(),
         );
+    }
+
+    /**
+     * The site's latest average SEO score, or null when no snapshot exists.
+     *
+     * Read from the rolling score-history snapshots so the Hub can surface
+     * each site's content SEO score alongside operational health.
+     *
+     * @since 1.0.0
+     *
+     * @return int|null
+     */
+    private function current_seo_score(): ?int {
+        $series = ScoreHistoryService::get_series( 1 );
+        if ( empty( $series ) ) {
+            return null;
+        }
+
+        $latest = end( $series );
+
+        return isset( $latest['avg_score'] ) ? (int) $latest['avg_score'] : null;
     }
 
     /**
