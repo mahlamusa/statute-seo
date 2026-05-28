@@ -71,7 +71,7 @@
                         </div>
                         <p class="dim connections__desc">
                             <template v-if="cloud.connected">
-                                {{ cloud.email }}<template v-if="cloud.plan"> · {{ cloud.plan }}</template><template v-if="cloud.credit_balance !== null && cloud.credit_balance !== undefined"> · {{ sprintf( __( '%d credits', 'statute-seo' ), cloud.credit_balance ) }}</template>
+                                {{ cloud.email }}<template v-if="cloud.plan"> · {{ cloud.plan }}</template>
                             </template>
                             <template v-else>
                                 {{ __( 'Connect to register this site in your Hub. You get read-only health monitoring across your fleet, plus AI and Search Console — no keys to copy or rotate.', 'statute-seo' ) }}
@@ -107,6 +107,9 @@
                                 {{ contentAi.enabled ? __( 'On', 'statute-seo' ) : __( 'Off', 'statute-seo' ) }}
                             </Pill>
                             <Pill v-if="!cloud.connected" tone="gold">{{ __( 'Requires the Hub', 'statute-seo' ) }}</Pill>
+                            <Pill v-else-if="cloud.credit_balance !== null && cloud.credit_balance !== undefined" tone="gray">
+                                {{ sprintf( __( '%d credits', 'statute-seo' ), cloud.credit_balance ) }}
+                            </Pill>
                         </div>
                         <p class="dim connections__desc">
                             {{ __( 'Generate AI-powered meta titles, descriptions, related keywords, and readability suggestions for your posts. Powered by the Statute SEO Hub.', 'statute-seo' ) }}
