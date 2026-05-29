@@ -57,8 +57,12 @@ site auditor, and provide a standalone per-post refresh action.
 
 6. **`PageSpeedModule`.** `src/PHP/Modules/PageSpeedModule.php` — module
    entry point registered in the plugin's module registry:
-   - `persist_cwv($post_id, $pagespeed_block)` (static or instance) —
-     sanitizes and writes `_statute_seo_cwv_data` post meta.
+   - `persist_cwv($post_id, $block)` (static or instance) — the single
+     sink for both the direct webhook (`$payload['result']`) and the
+     enriched path (`$enrichments['pagespeed']`, with optional `status`).
+     Stores **both** `mobile` + `desktop` with C15 §4 field names
+     verbatim, sanitizes, and writes `_statute_seo_cwv_data` post meta.
+     See spec §0/§5/§6 for the canonical cross-repo contract.
    - Hooks `statute_seo_audit_enrichments_received` at priority 10 to
      call `persist_cwv`.
    - Registers `PageSpeedAnalyzedHandler` as the handler for

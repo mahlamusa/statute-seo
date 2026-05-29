@@ -9,6 +9,41 @@
 
 ---
 
+## 0. Cross-repo contract alignment (2026-05-29)
+
+This spec is the **consumer** half of the PageSpeed feature; statute-connect
+`C15-pagespeed-proxy` is the **producer**. The two were aligned field-by-field
+on 2026-05-29. The canonical contract — identical in both specs — is:
+
+- **Submit (to Connect):** `POST /v1/jobs/pagespeed-analyze` — body
+  `{ url, strategies: ["mobile","desktop"], post_id }`, sent by
+  `ApiClient::pagespeed_analyze( string $url, int $post_id )`. The
+  pending-job `type` stored locally is `pagespeed_analyzed`.
+- **Webhook `type` received:** `pagespeed_analyzed` (the string
+  `WebhookReceiver::dispatch()` switches on). Connect's internal job
+  name `pagespeed_analyze` never appears on the wire.
+- **Webhook envelope:** `{ job_id, type: "pagespeed_analyzed", post_id,
+  url, result }`, error variant `{ …, error: { code, message } }`.
+- **`result` shape (the model):** `{ analyzed_at, mobile: <per-strategy>,
+  desktop: <per-strategy> }`. Connect always delivers **both**
+  strategies. Per-strategy keys are defined by C15 §4 and stored
+  verbatim — no renames. See §5.
+- **Storage:** `_statute_seo_cwv_data` mirrors the producer and stores
+  **both** strategies (§5). The drawer and auditor render `mobile`;
+  `desktop` is retained for the Pro toggle.
+- **Two delivery paths, one shape:** the direct `pagespeed_analyzed`
+  webhook delivers `result`; C17's enriched audit delivers the same
+  shape under `result.enrichments.pagespeed` with an added top-level
+  `status`. `PageSpeedModule::persist_cwv()` accepts both (status
+  optional). See §6.
+- **429 forwarded verbatim:** `{ code: 'pagespeed_daily_limit_reached',
+  message, retry_after, limit, plan }` (§11).
+
+Status stays **Not started** — this is a pre-implementation alignment
+pass, not the build.
+
+---
+
 ## 0. Design tenet
 
 **CWV are part of the audit, not a separate feature.**
@@ -112,9 +147,10 @@ yet — run a cloud audit to analyse Core Web Vitals." `na` criteria are
 excluded from the score formula (spec 039 §1.1), so missing CWV data
 does not penalise the score.
 
-**Data source:** Criteria read from `_statute_seo_cwv_data` post meta
-(§5). They do **not** trigger a PSI fetch themselves — that is the job
-system's concern.
+**Data source:** Criteria read the mobile strategy's lab data —
+`_statute_seo_cwv_data['mobile']['lab_data']` (`lcp_ms`, `cls`,
+`inp_ms`) — from post meta (§5). They do **not** trigger a PSI fetch
+themselves — that is the job system's concern.
 
 **Thresholds are filterable:**
 
@@ -135,33 +171,55 @@ apply_filters( 'statute_seo_cwv_thresholds', [
 
 **Key:** `_statute_seo_cwv_data`
 
-**Value** (stored as serialized array):
+**Value** (stored as serialized array). It mirrors Connect's `result`
+object (C15 §4): a top-level envelope plus **both** strategies, each
+using the per-strategy shape verbatim — same keys, no renames:
 
 ```php
 [
-    'analyzed_at'   => '2026-05-28T10:00:00Z',  // ISO-8601, from webhook
-    'received_at'   => '2026-05-28T10:00:05Z',  // current_time('mysql', true)
-    'strategy'      => 'mobile',                 // v1 always 'mobile'
+    'analyzed_at' => '2026-05-28T10:00:00Z',  // ISO-8601, from webhook result
+    'received_at' => '2026-05-28T10:00:05Z',  // current_time('mysql', true)
+    'mobile'  => [ /* per-strategy shape (below) */ ],
+    'desktop' => [ /* per-strategy shape (below) */ ],
+]
+```
+
+**Per-strategy shape** (identical for `mobile` and `desktop`, mirrors
+C15 §4):
+
+```php
+[
     'performance_score' => 72,
-    'lab_data'      => [
-        'lcp_ms'    => 3200,
-        'cls'       => 0.08,
-        'inp_ms'    => 180,
-        'fcp_ms'    => 1800,
-        'ttfb_ms'   => 620,
+    'lab_data'  => [
+        'lcp_ms'         => 3200,
+        'cls'            => 0.08,
+        'inp_ms'         => 180,
+        'fcp_ms'         => 1800,
+        'ttfb_ms'        => 620,
+        'speed_index_ms' => 3100,
     ],
-    'field_data'    => [
+    'field_data' => [
         'available'   => true,
         'lcp_p75_ms'  => 3800,
         'cls_p75'     => 0.09,
         'inp_p75_ms'  => 210,
+        'fcp_p75_ms'  => 2100,
     ],
     'opportunities' => [
-        [ 'id' => 'render-blocking-resources', 'title' => '...', 'savings_ms' => 450 ],
+        [ 'id' => 'render-blocking-resources', 'title' => '...', 'savings_ms' => 450, 'display_value' => '...' ],
     ],
 ]
 ```
 
+- **Both strategies are stored** (Connect always delivers both). The
+  editor drawer and site auditor render `mobile` by default; `desktop`
+  is retained for the Pro mobile/desktop toggle. This resolves the
+  earlier §3 ↔ §5 mismatch ("desktop data is stored").
+- The CWV audit criteria (§4) read `_statute_seo_cwv_data['mobile']
+  ['lab_data']`.
+- Connect's `diagnostics[]` array (C15 §4) is **not** persisted in v1 —
+  the consumer UI does not use it (documented, intentional divergence;
+  all other keys are stored verbatim).
 - Value is overwritten on each fresh webhook delivery (no versioning in
   v1 — consistent with spec 053's approach for external audit meta).
 - All fields are sanitized on write:
@@ -175,6 +233,19 @@ apply_filters( 'statute_seo_cwv_thresholds', [
 ---
 
 ## 6. Webhook handling
+
+Both delivery paths converge on a single sink,
+`PageSpeedModule::persist_cwv( int $post_id, array $block )`, which writes
+the §5 meta (both strategies). The two paths differ only in where the
+normalized block comes from:
+
+- **Direct path (§6.2):** `$block = $payload['result']` — shape
+  `{ analyzed_at, mobile, desktop }` (no `status`).
+- **Enriched path (§6.1):** `$block = $result['enrichments']['pagespeed']`
+  — the same shape plus a top-level `status`.
+
+`persist_cwv()` treats `status` as optional, copies `mobile` + `desktop`
+verbatim (sanitized per §5), and stamps `received_at`.
 
 ### 6.1 Enriched audit path (C17)
 
@@ -375,7 +446,9 @@ POST /wp-json/statute-seo/v1/posts/{id}/pagespeed-refresh
   success.
 - Returns `400 cloud_not_connected` if Cloud is not connected.
 - Returns `429` if the C15 rate limit response is forwarded from
-  Connect.
+  Connect — the body is passed through verbatim:
+  `{ code: 'pagespeed_daily_limit_reached', message, retry_after, limit,
+  plan }` (C15 §3).
 
 The editor drawer's "Refresh ↺" button calls this endpoint. The site
 auditor's bulk refresh uses the same endpoint per-post.
@@ -388,7 +461,9 @@ auditor's bulk refresh uses the same endpoint per-post.
    `"enrichments": ["pagespeed"]` in the request body.
 2. Receiving an `audit_complete` webhook with
    `result.enrichments.pagespeed.status = 'complete'` persists correct
-   CWV data to `_statute_seo_cwv_data` on the target post.
+   CWV data to `_statute_seo_cwv_data` on the target post, storing
+   **both** `mobile` and `desktop` strategies with field names identical
+   to Connect's C15 §4 result (no renames; `diagnostics` excluded per §5).
 3. The three CWV criteria (`cwv_lcp_pass`, `cwv_cls_pass`,
    `cwv_inp_pass`) return `pass`, `warning`, or `fail` based on stored
    meta, and `na` when no meta exists.

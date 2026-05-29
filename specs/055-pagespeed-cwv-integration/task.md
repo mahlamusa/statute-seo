@@ -15,7 +15,7 @@
 ## CWV audit criteria
 - [ ] `src/PHP/Audit/Criteria/CwvLcpPass.php`:
   - Implements `CriterionInterface`. ID: `cwv_lcp_pass`. Weight: 8. Section: `technical`.
-  - Reads `_statute_seo_cwv_data` meta; returns `na` when absent.
+  - Reads `_statute_seo_cwv_data['mobile']['lab_data']`; returns `na` when the meta or the mobile lab value is absent.
   - Thresholds from `apply_filters('statute_seo_cwv_thresholds', [...])`: good ≤ 2500 ms, warning ≤ 4000 ms, fail > 4000 ms.
   - Note text template per spec §4 status table.
   - PHPDoc on class and `evaluate()` method.
@@ -63,8 +63,16 @@
   - `add_action( 'before_delete_post', [ $this, 'delete_cwv_meta' ] )`.
   - REST route registration (`pagespeed-refresh` endpoint).
 - [ ] `on_enrichments_received( int $post_id, array $enrichments )`: checks `$enrichments['pagespeed']['status'] === 'complete'`; calls `self::persist_cwv( $post_id, $enrichments['pagespeed'] )`; logs other statuses at info level without overwriting.
-- [ ] `persist_cwv( int $post_id, array $pagespeed_block )`:
-  - Sanitizes each field: numeric fields via `absint()` / `floatval()` with range validation; strings via `sanitize_text_field()`; opportunities limited to top 5 items.
+- [ ] `persist_cwv( int $post_id, array $block )` — `$block` is either
+  `$payload['result']` (direct path) or `$enrichments['pagespeed']`
+  (enriched path; carries an extra optional `status`):
+  - Stores **both** `mobile` and `desktop` strategies (C15 always
+    delivers both), field names verbatim from C15 §4 — no renames.
+  - Sanitizes each field: numeric via `absint()` / `floatval()` with
+    range validation; strings via `sanitize_text_field()`; `opportunities`
+    limited to top 5 items per strategy; `diagnostics` not persisted (v1).
+  - Stamps top-level `analyzed_at` (from block) + `received_at`
+    (`current_time('mysql', true)`).
   - Writes `_statute_seo_cwv_data` via `update_post_meta()`.
 - [ ] `delete_cwv_meta( int $post_id )`: deletes `_statute_seo_cwv_data`.
 - [ ] PHPDoc on all public methods.
@@ -101,7 +109,7 @@
 - [ ] Unit test: `CwvInpPass` — pass (INP ≤ 200), warning (201–500), fail (> 500), na.
 - [ ] Unit test: na criteria do not alter score formula output (score is same as without them).
 - [ ] Unit test: `PageSpeedAnalyzedHandler::handle()` — success path: meta written, action fired. Error payload: existing meta NOT overwritten, action NOT fired. Missing `post_id`: returns false. Malformed payload (no `result` and no `error`): returns false.
-- [ ] Unit test: `PageSpeedModule::persist_cwv()` — numeric fields sanitized; opportunities capped at 5 items; string fields sanitized.
+- [ ] Unit test: `PageSpeedModule::persist_cwv()` — stores both `mobile` and `desktop` with C15 §4 field names verbatim; numeric fields sanitized; opportunities capped at 5 items; string fields sanitized; `diagnostics` not persisted.
 - [ ] Integration test: `AuditJobHandler` — webhook with `enrichments.pagespeed.status = 'complete'` triggers `statute_seo_audit_enrichments_received`; meta written. Webhook with `status = 'timeout'` does NOT overwrite existing meta.
 - [ ] Integration test: `pagespeed-refresh` REST endpoint — connected + valid post → 202. Not connected → 400. Unauthenticated → 401/403.
 - [ ] Integration test: `ApiClient::audit()` request body includes `enrichments: ['pagespeed']` when Cloud connected.
