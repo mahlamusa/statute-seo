@@ -3,7 +3,7 @@
 > **Priority:** P2 — FUNCTIONAL (Hub visibility uplift)
 > **Effort:** Small–Medium | **Est.:** 2–3 days
 > **Tier:** Free (foundation) — Hub renders the new fields
-> **Status:** In progress
+> **Status:** Implemented
 > **Paired with:** statute-connect spec `C14-hub-audit-telemetry-receive`
 
 ---
