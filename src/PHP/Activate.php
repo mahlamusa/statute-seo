@@ -70,13 +70,15 @@ class Activate {
     }
 
     /**
-     * Remove legacy OpenAI, Ahrefs, SEMrush, Moz, and audit-service options.
+     * Remove legacy OpenAI and audit-service options.
      *
      * Idempotent — safe to re-run on every activation. Deletes the encrypted
-     * OpenAI key option, strips legacy API key fields from the settings option,
-     * and cancels any pending OptimizeContentJob Action Scheduler actions.
+     * OpenAI key option and strips legacy API key fields from the settings
+     * option.
      *
      * @since 1.0.0 Added as part of Phase B cloud connector (spec 039 section 4.2).
+     * @since 1.0.0 Removed third-party SEO-data API-key cleanup entries (spec 053 §4.6);
+     *              orphan option rows on stray dev installs are accepted as harmless.
      *
      * @return void
      */
@@ -89,7 +91,7 @@ class Activate {
         if ( is_array( $settings ) ) {
             $changed = false;
 
-            $api_keys_to_remove = array( 'openai_api_key', 'openai_model', 'rate_limit', 'ahrefs_api_key', 'semrush_api_key', 'moz_api_key' );
+            $api_keys_to_remove = array( 'openai_api_key', 'openai_model', 'rate_limit' );
             if ( isset( $settings['api'] ) && is_array( $settings['api'] ) ) {
                 foreach ( $api_keys_to_remove as $key ) {
                     if ( array_key_exists( $key, $settings['api'] ) ) {

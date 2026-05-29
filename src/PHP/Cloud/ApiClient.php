@@ -230,30 +230,45 @@ class ApiClient {
     }
 
     /**
-     * Enqueue an external audit job via Statute Cloud (pro feature).
+     * Enqueue a service-agnostic cloud audit job via Statute Connect.
      *
-     * @since 1.0.0
+     * Connect performs all third-party provider routing internally
+     * (statute-connect spec C13-cloud-audit-routing); the plugin sees a
+     * single endpoint, a single job type (`cloud_audit`), and a single
+     * normalised webhook payload. Callers MUST NOT attempt to select a
+     * provider — Connect is the sole authority.
      *
-     * @param string               $service One of: ahrefs, semrush, moz.
-     * @param array<string, mixed> $params  Audit parameters.
+     * Submission body mirrors C13 section 4.2:
+     *   - site_url (required string URL)
+     *   - post_id  (optional int; defaults to 0 for site-level audits)
+     *   - options  (optional array; depth | include_backlinks | max_keywords)
      *
-     * @return JobReceipt|WP_Error The job receipt or a WP_Error on failure.
+     * On HTTP 202 the receipt is parsed and a pending-job row is stored
+     * under type `cloud_audit` so the webhook receiver can route the
+     * eventual callback. On any non-2xx response the WP_Error carries the
+     * HTTP status code and the API error code in its data payload so the
+     * caller can branch on the C13-documented error envelope (422
+     * validation, 426 plan_upgrade_required, 429 rate-limit / credit
+     * depletion, 503 no_provider_available transient).
+     *
+     * @since 1.0.0 Added as part of spec 053 (Cloud Audit Reception).
+     *
+     * @param array<string, mixed> $params Submission body (see method docblock).
+     *
+     * @return JobReceipt|WP_Error Receipt on success, WP_Error on failure.
      */
-    public function external_audit( string $service, array $params = array() ): JobReceipt|WP_Error {
-        $allowed = array( 'ahrefs', 'semrush', 'moz' );
-        if ( ! in_array( $service, $allowed, true ) ) {
-            return new WP_Error( 'invalid_service', __( 'Invalid external audit service.', 'statute-seo' ) );
-        }
+    public function cloud_audit( array $params ): JobReceipt|WP_Error {
+        $post_id = isset( $params['post_id'] ) ? (int) $params['post_id'] : 0;
 
         $base_url = $this->get_base_url();
-        $result   = $this->request( 'POST', $base_url . '/v1/external/' . $service, $params );
+        $result   = $this->request( 'POST', $base_url . '/v1/audit', $params );
 
         if ( is_wp_error( $result ) ) {
             return $result;
         }
 
         $receipt = $this->parse_receipt( $result );
-        $this->store_pending_job( $receipt->job_id, 0, 'external_' . $service );
+        $this->store_pending_job( $receipt->job_id, $post_id, 'cloud_audit' );
 
         return $receipt;
     }
@@ -479,21 +494,36 @@ class ApiClient {
      * Execute a signed HTTP request against the cloud API.
      *
      * Handles token refresh on 401 (once per call) and sets the unreachable
-     * transient on network failures or 5xx responses.
+     * transient on network failures or 5xx responses. WP_Errors raised from
+     * an HTTP-status response (>= 400, including 426 / 5xx) carry a
+     * structured data payload with `status` (int HTTP status code) and,
+     * when the body decoded to JSON containing one, `code` (the API-side
+     * error code string) — so callers like cloud_audit() can branch on the
+     * documented 422 / 426 / 429 / 503 envelopes. Transport-level errors
+     * (`not_connected`, `cloud_unreachable` from a wp_remote_request
+     * failure, `invalid_response`) are left bare so existing controller
+     * error-status fallback maps (ContentAiController::ERROR_STATUS_MAP,
+     * GscController::wp_error_status) still resolve the correct HTTP status.
      *
      * @since 1.0.0
+     * @since 1.0.0 Attaches HTTP status + API error code to WP_Errors raised from
+     *              HTTP-status responses only (>= 400); transport-level errors are
+     *              left bare so controller fallback maps still resolve (spec 053).
      *
-     * @param string               $method  HTTP method (GET | POST).
-     * @param string               $url     Full request URL.
-     * @param array<string, mixed> $body    Request body (JSON-encoded for POST).
-     * @param bool                 $retry   Whether this is a retry after token refresh.
+     * @param string               $method HTTP method (GET | POST).
+     * @param string               $url    Full request URL.
+     * @param array<string, mixed> $body   Request body (JSON-encoded for POST).
+     * @param bool                 $retry  Whether this is a retry after token refresh.
      *
      * @return array<string, mixed>|WP_Error Decoded response body or error.
      */
     private function request( string $method, string $url, array $body = array(), bool $retry = false ): array|WP_Error {
         $account = $this->store->get_account();
         if ( ! $account ) {
-            return new WP_Error( 'not_connected', __( 'Statute Cloud is not connected.', 'statute-seo' ) );
+            return new WP_Error(
+                'not_connected',
+                __( 'Statute Cloud is not connected.', 'statute-seo' )
+            );
         }
 
         $args = array(
@@ -524,15 +554,39 @@ class ApiClient {
 
         if ( $status >= 500 ) {
             set_transient( self::UNREACHABLE_TRANSIENT, 1, 5 * MINUTE_IN_SECONDS );
+
+            $body_content = wp_remote_retrieve_body( $response );
+            $decoded      = json_decode( $body_content, true );
+            $api_code     = ( is_array( $decoded ) && isset( $decoded['code'] ) && is_string( $decoded['code'] ) )
+                ? $decoded['code']
+                : '';
+
             return new WP_Error(
                 'cloud_unreachable',
-                __( 'Statute Cloud unreachable — retry in 5 min. Check status at status.statuteseo.com.', 'statute-seo' )
+                __( 'Statute Cloud unreachable — retry in 5 min. Check status at status.statuteseo.com.', 'statute-seo' ),
+                array(
+                    'status' => $status,
+                    'code'   => $api_code,
+                )
             );
         }
 
-        // Handle 426 Upgrade Required — outdated connector.
+        // Handle 426 Upgrade Required — outdated connector or plan-tier gate.
         if ( 426 === $status ) {
-            return new WP_Error( 'upgrade_required', __( 'Please update Statute SEO to use the latest cloud features.', 'statute-seo' ) );
+            $body_content = wp_remote_retrieve_body( $response );
+            $decoded      = json_decode( $body_content, true );
+            $api_code     = ( is_array( $decoded ) && isset( $decoded['code'] ) && is_string( $decoded['code'] ) )
+                ? $decoded['code']
+                : '';
+
+            return new WP_Error(
+                'upgrade_required',
+                __( 'Please update Statute SEO to use the latest cloud features.', 'statute-seo' ),
+                array(
+                    'status' => 426,
+                    'code'   => $api_code,
+                )
+            );
         }
 
         // Auto-refresh token on 401, but only once.
@@ -547,24 +601,43 @@ class ApiClient {
         if ( $status >= 400 ) {
             $body_content = wp_remote_retrieve_body( $response );
             $decoded      = json_decode( $body_content, true );
+            $api_code     = '';
+            $message      = __( 'Statute Cloud returned an error.', 'statute-seo' );
+
             if ( is_array( $decoded ) ) {
+                if ( isset( $decoded['code'] ) && is_string( $decoded['code'] ) ) {
+                    $api_code = $decoded['code'];
+                } elseif ( ! empty( $decoded['error'] ) && is_array( $decoded['error'] ) && isset( $decoded['error']['code'] ) && is_string( $decoded['error']['code'] ) ) {
+                    $api_code = $decoded['error']['code'];
+                } elseif ( ! empty( $decoded['error'] ) && is_string( $decoded['error'] ) ) {
+                    $api_code = $decoded['error'];
+                }
+
                 if ( ! empty( $decoded['error'] ) && is_array( $decoded['error'] ) && ! empty( $decoded['error']['message'] ) ) {
-                    return new WP_Error( 'api_error', (string) $decoded['error']['message'] );
-                }
-                if ( ! empty( $decoded['message'] ) && is_string( $decoded['message'] ) ) {
-                    return new WP_Error( 'api_error', $decoded['message'] );
-                }
-                if ( ! empty( $decoded['error'] ) && is_string( $decoded['error'] ) ) {
-                    $friendly_err = ucwords( str_replace( '_', ' ', $decoded['error'] ) );
-                    return new WP_Error( 'api_error', $friendly_err );
+                    $message = (string) $decoded['error']['message'];
+                } elseif ( ! empty( $decoded['message'] ) && is_string( $decoded['message'] ) ) {
+                    $message = $decoded['message'];
+                } elseif ( ! empty( $decoded['error'] ) && is_string( $decoded['error'] ) ) {
+                    $message = ucwords( str_replace( '_', ' ', $decoded['error'] ) );
                 }
             }
-            return new WP_Error( 'api_error', __( 'Statute Cloud returned an error.', 'statute-seo' ) );
+
+            return new WP_Error(
+                'api_error',
+                $message,
+                array(
+                    'status' => $status,
+                    'code'   => $api_code,
+                )
+            );
         }
 
         $decoded = json_decode( wp_remote_retrieve_body( $response ), true );
         if ( ! is_array( $decoded ) ) {
-            return new WP_Error( 'invalid_response', __( 'Statute Cloud returned an unexpected response.', 'statute-seo' ) );
+            return new WP_Error(
+                'invalid_response',
+                __( 'Statute Cloud returned an unexpected response.', 'statute-seo' )
+            );
         }
 
         return $decoded;

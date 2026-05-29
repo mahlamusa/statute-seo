@@ -11,6 +11,7 @@ namespace StatuteSeo\Cloud;
 use StatuteSeo\Cloud\Jobs\AnalyzeReadabilityHandler;
 use StatuteSeo\Cloud\Jobs\AuditJobHandler;
 use StatuteSeo\Cloud\Jobs\BulkOptimizeHandler;
+use StatuteSeo\Cloud\Jobs\CloudAuditHandler;
 use StatuteSeo\Cloud\Jobs\GenerateMetaHandler;
 use StatuteSeo\Cloud\Jobs\KeywordResearchHandler;
 use StatuteSeo\Cloud\Jobs\OptimizeJobHandler;
@@ -229,6 +230,18 @@ final class WebhookReceiver {
 
             case AnalyzeReadabilityHandler::TYPE:
                 AnalyzeReadabilityHandler::handle( $post_id, $payload, $content_hash );
+                break;
+
+            case 'cloud_audit':
+                /*
+                 * Service-agnostic cloud audit reception (spec 053). Connect
+                 * does the provider routing; the plugin sees a single job
+                 * type and a normalised payload. The pending-job row is
+                 * removed unconditionally by the caller (handle()) after
+                 * this arm returns, so this arm just delegates and breaks
+                 * — matching the cleanup pattern of every other branch.
+                 */
+                CloudAuditHandler::handle( $post_id, $payload );
                 break;
 
             default:

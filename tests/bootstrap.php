@@ -67,6 +67,43 @@ if ( ! class_exists( 'WP_REST_Response' ) ) {
     }
 }
 
+// Stub WP_REST_Request for unit tests so callers that type-hint the
+// real class can be exercised with lightweight payload doubles.
+if ( ! class_exists( 'WP_REST_Request' ) ) {
+    // phpcs:ignore Generic.Files.OneObjectStructurePerFile.MultipleFound
+    class WP_REST_Request {
+        protected $params      = array();
+        protected $json_params = array();
+        protected $headers     = array();
+        protected $body        = '';
+
+        public function set_param( $key, $value ) {
+            $this->params[ $key ] = $value;
+        }
+        public function get_param( $key ) {
+            return $this->params[ $key ] ?? '';
+        }
+        public function set_json_params( array $params ) {
+            $this->json_params = $params;
+        }
+        public function get_json_params() {
+            return $this->json_params;
+        }
+        public function set_header( $name, $value ) {
+            $this->headers[ strtolower( $name ) ] = $value;
+        }
+        public function get_header( $name ) {
+            return $this->headers[ strtolower( $name ) ] ?? '';
+        }
+        public function set_body( $body ) {
+            $this->body = (string) $body;
+        }
+        public function get_body() {
+            return $this->body;
+        }
+    }
+}
+
 // phpcs:disable Generic.Files.OneObjectStructurePerFile.MultipleFound
 // Stub WP_Error for unit tests that construct one directly.
 if ( ! class_exists( 'WP_Error' ) ) {
