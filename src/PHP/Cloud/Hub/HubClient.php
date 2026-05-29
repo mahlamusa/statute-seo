@@ -1,0 +1,346 @@
+<?php
+/**
+ * Hub heartbeat client.
+ *
+ * @package StatuteSeo\Cloud\Hub
+ * @since   1.0.0
+ */
+
+namespace StatuteSeo\Cloud\Hub;
+
+use StatuteSeo\Cloud\CredentialStore;
+use StatuteSeo\Database;
+use StatuteSeo\Services\ScoreHistoryService;
+use WP_Error;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Sends daily hub heartbeat telemetry to the Statute Hub.
+ *
+ * Handles site enrollment (obtaining site_id and shared_secret from the hub),
+ * assembles telemetry from locally-computed SEO aggregates, signs each request
+ * with HMAC-SHA256, and POSTs to the hub heartbeat endpoint.
+ *
+ * On a 404 response that indicates the site record was dropped, re-enrollment
+ * is attempted once before returning a WP_Error.
+ *
+ * @since 1.0.0 Added as part of spec 054 (richer audit telemetry / hub heartbeat).
+ */
+class HubClient {
+
+    /**
+     * Request timeout in seconds.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    private const TIMEOUT = 10;
+
+    /**
+     * Cloud credential store (source of Account / bearer token).
+     *
+     * @since 1.0.0
+     *
+     * @var CredentialStore
+     */
+    private CredentialStore $store;
+
+    /**
+     * Hub enrollment credential store.
+     *
+     * @since 1.0.0
+     *
+     * @var HubCredentials
+     */
+    private HubCredentials $hub_credentials;
+
+    /**
+     * HMAC request signer.
+     *
+     * @since 1.0.0
+     *
+     * @var HubSigner
+     */
+    private HubSigner $signer;
+
+    /**
+     * Constructor.
+     *
+     * @since 1.0.0
+     *
+     * @param CredentialStore $store           Cloud credential store.
+     * @param HubCredentials  $hub_credentials Hub enrollment credential store.
+     * @param HubSigner       $signer          HMAC request signer.
+     */
+    public function __construct( CredentialStore $store, HubCredentials $hub_credentials, HubSigner $signer ) {
+        $this->store           = $store;
+        $this->hub_credentials = $hub_credentials;
+        $this->signer          = $signer;
+    }
+
+    /**
+     * Build the telemetry data payload for the heartbeat.
+     *
+     * Reads from the latest ScoreHistoryService snapshot (if available) and
+     * counts unresolved broken links from the database. All five fields are
+     * nullable: a missing snapshot yields null for the four snapshot-derived
+     * fields; a missing broken-links table yields null for broken_links_count.
+     *
+     * @since 1.0.0
+     *
+     * @return array{seo_score: int|null, missing_meta_count: int|null, low_score_count: int|null, posts_with_audits: int|null, broken_links_count: int|null} Telemetry data.
+     */
+    public function build_telemetry(): array {
+        $series = ScoreHistoryService::get_series( 1 );
+        $latest = $series ? end( $series ) : null;
+
+        // Map each telemetry field to its source key in the score snapshot.
+        $snapshot_map = array(
+            'seo_score'          => 'avg_score',
+            'missing_meta_count' => 'missing_meta',
+            'low_score_count'    => 'low_score',
+            'posts_with_audits'  => 'posts_audited',
+        );
+
+        $telemetry = array();
+        foreach ( $snapshot_map as $field => $snapshot_key ) {
+            $telemetry[ $field ] = ( is_array( $latest ) && isset( $latest[ $snapshot_key ] ) && is_numeric( $latest[ $snapshot_key ] ) )
+                ? (int) $latest[ $snapshot_key ]
+                : null;
+        }
+
+        $telemetry['broken_links_count'] = $this->count_broken_links();
+
+        return $telemetry;
+    }
+
+    /**
+     * Enroll this site with the hub if not already enrolled.
+     *
+     * POSTs to {hub}/sites/register with a Bearer token and the site's basic
+     * info. On success the returned site_id and shared_secret are persisted via
+     * HubCredentials. Idempotent: no-op when already enrolled.
+     *
+     * @since 1.0.0
+     *
+     * @return bool|WP_Error True on success (or already enrolled), WP_Error on failure.
+     */
+    public function enroll(): bool|WP_Error {
+        if ( $this->hub_credentials->is_enrolled() ) {
+            return true;
+        }
+
+        $account = $this->store->get_account();
+        if ( ! $account ) {
+            return new WP_Error(
+                'not_connected',
+                __( 'Statute Cloud is not connected.', 'statute-seo' )
+            );
+        }
+
+        $body = wp_json_encode(
+            array(
+                'site_name'      => get_bloginfo( 'name' ),
+                'wp_version'     => get_bloginfo( 'version' ),
+                'plugin_version' => defined( 'STATUTE_SEO_VERSION' ) ? STATUTE_SEO_VERSION : '',
+            )
+        );
+
+        $response = wp_remote_post(
+            $this->get_hub_base_url() . '/sites/register',
+            array(
+                'timeout' => self::TIMEOUT,
+                'headers' => array(
+                    'Authorization' => 'Bearer ' . $account->get_access_token(),
+                    'Content-Type'  => 'application/json',
+                ),
+                'body'    => $body,
+            )
+        );
+
+        if ( is_wp_error( $response ) ) {
+            return new WP_Error(
+                'hub_unreachable',
+                __( 'Hub enrollment failed: could not reach the hub.', 'statute-seo' )
+            );
+        }
+
+        $status = (int) wp_remote_retrieve_response_code( $response );
+        if ( $status < 200 || $status >= 300 ) {
+            return new WP_Error(
+                'hub_enrollment_failed',
+                sprintf(
+                    /* translators: %d: HTTP status code */
+                    __( 'Hub enrollment failed with status %d.', 'statute-seo' ),
+                    $status
+                )
+            );
+        }
+
+        $decoded = json_decode( wp_remote_retrieve_body( $response ), true );
+        if ( ! is_array( $decoded ) || empty( $decoded['site_id'] ) || empty( $decoded['shared_secret'] ) ) {
+            return new WP_Error(
+                'hub_invalid_response',
+                __( 'Hub enrollment returned an unexpected response.', 'statute-seo' )
+            );
+        }
+
+        $this->hub_credentials->save(
+            (string) $decoded['site_id'],
+            (string) $decoded['shared_secret']
+        );
+
+        return true;
+    }
+
+    /**
+     * Send a heartbeat telemetry payload to the hub.
+     *
+     * No-op when the cloud account is not connected. Auto-enrolls if not yet
+     * enrolled. On a 404 (site record dropped), re-enrolls once and retries.
+     * Returns WP_Error on unrecoverable failure; never throws.
+     *
+     * @since 1.0.0
+     *
+     * @return bool|WP_Error True on success, WP_Error on failure.
+     */
+    public function send_heartbeat(): bool|WP_Error {
+        if ( ! $this->store->is_connected() ) {
+            return true;
+        }
+
+        if ( ! $this->hub_credentials->is_enrolled() ) {
+            $enrolled = $this->enroll();
+            if ( is_wp_error( $enrolled ) ) {
+                return $enrolled;
+            }
+        }
+
+        return $this->do_heartbeat( false );
+    }
+
+    /**
+     * Execute the heartbeat HTTP request, optionally re-enrolling on 404.
+     *
+     * @since 1.0.0
+     *
+     * @param bool $is_retry True when this is a re-attempt after re-enrollment.
+     *
+     * @return bool|WP_Error True on success, WP_Error on failure.
+     */
+    private function do_heartbeat( bool $is_retry ): bool|WP_Error {
+        $account = $this->store->get_account();
+        if ( ! $account ) {
+            return new WP_Error(
+                'not_connected',
+                __( 'Statute Cloud is not connected.', 'statute-seo' )
+            );
+        }
+
+        $site_id = $this->hub_credentials->get_site_id();
+        $secret  = $this->hub_credentials->get_shared_secret();
+
+        if ( null === $site_id || null === $secret ) {
+            return new WP_Error(
+                'hub_not_enrolled',
+                __( 'Hub enrollment data is missing.', 'statute-seo' )
+            );
+        }
+
+        $payload = array(
+            'wp_version'     => get_bloginfo( 'version' ),
+            'plugin_version' => defined( 'STATUTE_SEO_VERSION' ) ? STATUTE_SEO_VERSION : '',
+            'data'           => $this->build_telemetry(),
+        );
+
+        $body    = wp_json_encode( $payload );
+        $headers = $this->signer->sign( $body, $secret );
+
+        $response = wp_remote_post(
+            $this->get_hub_base_url() . '/sites/' . rawurlencode( $site_id ) . '/heartbeat',
+            array(
+                'timeout' => self::TIMEOUT,
+                'headers' => array(
+                    'Authorization'           => 'Bearer ' . $account->get_access_token(),
+                    'Content-Type'            => 'application/json',
+                    'X-Statute-Hub-Timestamp' => (string) $headers['timestamp'],
+                    'X-Statute-Hub-Nonce'     => $headers['nonce'],
+                    'X-Statute-Hub-Sig'       => $headers['signature'],
+                ),
+                'body'    => $body,
+            )
+        );
+
+        if ( is_wp_error( $response ) ) {
+            return new WP_Error(
+                'hub_unreachable',
+                __( 'Hub heartbeat failed: could not reach the hub.', 'statute-seo' )
+            );
+        }
+
+        $status = (int) wp_remote_retrieve_response_code( $response );
+
+        // Site record dropped — re-enroll once and retry.
+        if ( 404 === $status && ! $is_retry ) {
+            $this->hub_credentials->clear();
+            $enrolled = $this->enroll();
+            if ( is_wp_error( $enrolled ) ) {
+                return $enrolled;
+            }
+            return $this->do_heartbeat( true );
+        }
+
+        if ( $status < 200 || $status >= 300 ) {
+            return new WP_Error(
+                'hub_heartbeat_failed',
+                sprintf(
+                    /* translators: %d: HTTP status code */
+                    __( 'Hub heartbeat failed with status %d.', 'statute-seo' ),
+                    $status
+                )
+            );
+        }
+
+        return true;
+    }
+
+    /**
+     * Count unresolved (broken) links from the broken-links table.
+     *
+     * Returns null when the table does not exist (e.g. older install that
+     * has never run the activation hook). Uses $wpdb->prepare() for the
+     * is_resolved value.
+     *
+     * @since 1.0.0
+     *
+     * @return int|null Count of rows with is_resolved = 0, or null when the table is absent.
+     */
+    private function count_broken_links(): ?int {
+        $table = Database::get_broken_links_table();
+        if ( ! Database::table_exists( $table ) ) {
+            return null;
+        }
+
+        global $wpdb;
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table name from internal helper; value prepared below.
+        $count = $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE is_resolved = %d", 0 ) );
+        return null !== $count ? (int) $count : null;
+    }
+
+    /**
+     * Return the hub base URL, filterable for test overrides.
+     *
+     * Defaults to STATUTE_SEO_API_BASE_URL . '/hub/v1'.
+     *
+     * @since 1.0.0
+     *
+     * @return string Hub base URL without trailing slash.
+     */
+    private function get_hub_base_url(): string {
+        $default = ( defined( 'STATUTE_SEO_API_BASE_URL' ) ? STATUTE_SEO_API_BASE_URL : 'https://api.statuteseo.com' ) . '/hub/v1';
+        $url     = apply_filters( 'statute_seo_hub_base_url', $default );
+        return rtrim( (string) $url, '/' );
+    }
+}

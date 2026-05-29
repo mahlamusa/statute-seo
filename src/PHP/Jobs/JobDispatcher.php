@@ -38,7 +38,7 @@ class JobDispatcher {
      * deactivation handler, uninstall.php, and RetryHandler — adding a new
      * group requires editing this constant only.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Added statute-seo-hub group for hub heartbeat jobs.
      *
      * @var string[]
      */
@@ -49,6 +49,7 @@ class JobDispatcher {
         'statute-seo-maintenance',
         'statute-seo-broken-links',
         'statute-seo-gsc',
+        'statute-seo-hub',
         self::GROUP_EMAIL_REPORTS,
     );
 

@@ -1,127 +1,149 @@
-# 054 — Richer Hub Audit Telemetry (missing meta / low score / posts / broken links)
+# 054 — Hub Audit Telemetry Sender (seo_score / missing meta / low score / posts / broken links)
 
 > **Priority:** P2 — FUNCTIONAL (Hub visibility uplift)
-> **Effort:** Small | **Est.:** 1–2 days
+> **Effort:** Small–Medium | **Est.:** 2–3 days
 > **Tier:** Free (foundation) — Hub renders the new fields
-> **Status:** Not started
+> **Status:** In progress
 > **Paired with:** statute-connect spec `C14-hub-audit-telemetry-receive`
 
 ---
 
-## 0. Design tenet
+## 0. Reconciliation note (2026-05-29)
 
-**Send what the agency needs to triage; do not invent metrics we
-don't already compute.** The plugin already computes audit
-aggregates and tracks broken links — heartbeat just dumps one
-number and discards the rest. Sending the existing aggregates is
-cheap, backward-compatible (new fields are nullable), and
-immediately lifts what an agency can see in the Hub.
+This spec was originally scaffolded as "extend an existing
+`HubClient::build_telemetry()` (lines ~213-230) that already sends
+`seo_score`." Verification against the live code found that **no hub
+heartbeat sender exists** — there is no `src/PHP/Cloud/Hub/` directory,
+no `HubClient`, no `build_telemetry()`, and no scheduled heartbeat. The
+prerequisite "hub membership foundation" spec (referenced as `052`) was
+never written. This spec therefore now **includes building the sender
+foundation** (enrollment, credential storage, outbound HMAC signing, the
+`HubClient`, and a daily job) in addition to the telemetry payload.
 
-Paired with statute-connect's `C14-hub-audit-telemetry-receive`,
-which accepts, stores, and displays the new fields.
+Two further corrections from the code:
+- The broken-links table has **no `status` column**. Broken links are
+  rows where `is_resolved = 0` (tinyint). The count query is
+  `SELECT COUNT(*) … WHERE is_resolved = 0`, not `status = 'broken'`.
+- The heartbeat must carry `seo_score` itself (sourced from the latest
+  `ScoreHistoryService` snapshot `avg_score`) — Connect's `C14` adds the
+  whole SEO-audit axis, `seo_score` included.
+
+Reused unchanged: the OAuth cloud-account infra (`CredentialStore`,
+`ApiClient`, `Account`, `OAuthClient`, `Encryption`), the Action
+Scheduler job framework (`AbstractJob` + `RecurringJobInterface` +
+`JobDispatcher`), `ScoreHistoryService`, and `Database::table_exists()`.
 
 ---
 
 ## 1. Problem
 
-`src/PHP/Cloud/Hub/HubClient.php:213-230` `build_telemetry()`
-currently sends a single field: `seo_score`. Meanwhile:
-
-- `src/PHP/Services/ScoreHistoryService.php:17-50` `record_snapshot()`
-  already computes per-snapshot aggregates:
-  - `avg_score`,
-  - `posts_audited`,
-  - `missing_meta`,
-  - `low_score`.
-- The plugin has a `statute_seo_broken_links` table whose `status`
-  column tracks broken vs OK links — count is never aggregated to
-  the Hub.
-
-Net effect: the agency sees a single score per site. They cannot
-spot a site with 200 missing meta descriptions, a sudden spike in
-low-score posts, or a broken-link backlog from the Hub. They have
-to open every site individually.
-
-Connect's `C14-hub-audit-telemetry-receive` ships the receiving
-side; this spec ships the sending side. Older Connect versions that
-don't yet understand the new fields ignore them (the four new keys
-are nullable / additive).
+`ScoreHistoryService::record_snapshot()` already computes per-snapshot
+aggregates (`avg_score`, `posts_audited`, `missing_meta`, `low_score`),
+and the `statute_seo_broken_links` table tracks broken vs resolved
+links — but none of this is ever sent to the Hub, because **the plugin
+has no hub heartbeat sender at all**. Connect's
+`C14-hub-audit-telemetry-receive` ships the receiving side; this spec
+ships the sender (foundation + payload). Older Connect versions that
+don't understand the new fields ignore them (the fields are nullable /
+additive).
 
 ---
 
 ## 2. Goals
 
-- Extend `HubClient::build_telemetry()` to include four additional
-  fields from already-computed sources:
-  - `missing_meta_count` — from the latest `ScoreHistoryService`
-    snapshot.
-  - `low_score_count` — same source.
-  - `posts_with_audits` — same source (`posts_audited`).
-  - `broken_links_count` — `SELECT COUNT(*) FROM
-    {$wpdb->prefix}statute_seo_broken_links WHERE status = 'broken'`.
-- All four fields are nullable in the payload — a Connect deployment
-  that does not yet implement C14 ignores them harmlessly.
-- No schema changes. No new option keys. No new computations — just
-  surface what already exists.
+- Build a hub heartbeat sender (foundation): enroll the site with the
+  Hub to obtain a `site_id` + `shared_secret`, store them encrypted,
+  and POST a signed daily heartbeat.
+- Send a telemetry `data` payload containing five fields from
+  already-computed sources:
+  - `seo_score` — latest `ScoreHistoryService` snapshot `avg_score`.
+  - `missing_meta_count` — snapshot `missing_meta`.
+  - `low_score_count` — snapshot `low_score`.
+  - `posts_with_audits` — snapshot `posts_audited`.
+  - `broken_links_count` — `COUNT(*) FROM
+    {$wpdb->prefix}statute_seo_broken_links WHERE is_resolved = 0`.
+- All five fields are nullable — a Connect deployment that does not yet
+  implement C14 ignores them harmlessly.
+- No new audit computations — just surface what already exists.
 
 ## 3. Non-goals
 
 - Computing new audit metrics (only surface existing ones).
-- Real-time telemetry pushes (heartbeat cadence is unchanged —
-  daily).
+- Real-time telemetry pushes (heartbeat cadence is daily).
 - Per-post detail in the heartbeat (aggregates only).
-- A Pro-only metrics tier (this is foundation; Pro may add deeper
-  context later).
-- Migration / backfill of historical snapshots (we send the latest
-  snapshot's aggregates; sites with no snapshot send `null` for the
-  three snapshot-derived fields).
+- A Pro-only metrics tier (this is foundation).
+- Migration / backfill of historical snapshots.
 
 ---
 
 ## 4. Scope
 
-### 4.1 Extend `build_telemetry()`
+### 4.1 Hub base + transport
 
-- File: `src/PHP/Cloud/Hub/HubClient.php`.
-- Method: `build_telemetry()` (lines ~213-230).
-- Add four new keys to the returned array:
-  - `missing_meta_count`,
-  - `low_score_count`,
-  - `posts_with_audits`,
-  - `broken_links_count`.
-- All four default to `null` if their source is unavailable (e.g. no
-  snapshot exists yet; broken-links table missing on an old install).
+- Reuse `STATUTE_SEO_API_BASE_URL` (`https://api.statuteseo.com`); the
+  hub base is `{api}/hub/v1`, overridable via a `statute_seo_hub_base_url`
+  filter for tests.
+- POST via `wp_remote_post` / `wp_remote_request` following the
+  `ApiClient` conventions (timeout, JSON encoding, error handling).
 
-### 4.2 Snapshot-derived fields
+### 4.2 Enrollment + credential storage
 
-- Pull the latest snapshot via `ScoreHistoryService` (or whatever
-  read API exposes it — confirm during implementation).
-- Map snapshot keys to telemetry keys:
-  - `missing_meta` → `missing_meta_count`,
-  - `low_score` → `low_score_count`,
-  - `posts_audited` → `posts_with_audits`.
-- Cast each to `(int)`; missing or non-numeric → `null`.
+- `HubCredentials` stores `site_id` + `shared_secret` in a dedicated
+  option (`statute_seo_hub_site`); the secret is encrypted via
+  `Encryption::encrypt()`.
+- `HubClient::enroll()` — when the cloud account is connected and the
+  site is not yet enrolled, `POST {hub}/sites/register` with the OAuth
+  bearer token, parse `site_id` + `shared_secret` (returned once), and
+  store them. Idempotent.
 
-### 4.3 Broken-links count
+### 4.3 Outbound HMAC signing (must match Connect's `VerifySiteHmac`)
+
+- `timestamp = time()`; `nonce = bin2hex(random_bytes(8))`.
+- `signature = 'sha256=' . hash_hmac('sha256',
+  "{timestamp}.{nonce}.{body}", $shared_secret)`.
+- Headers: `X-Statute-Hub-Sig`, `X-Statute-Hub-Timestamp`,
+  `X-Statute-Hub-Nonce`, plus `Authorization: Bearer <access_token>`.
+- The `{body}` signed MUST be byte-identical to the body POSTed (encode
+  once with `wp_json_encode`, sign that exact string).
+
+### 4.4 Telemetry payload — `build_telemetry()`
+
+Returns the `data` array with the five fields. Each value `(int)` or
+`null` when its source is unavailable:
+- Snapshot-derived: read the latest snapshot via
+  `ScoreHistoryService::get_series(1)` then `end()`; map
+  `avg_score → seo_score`, `missing_meta → missing_meta_count`,
+  `low_score → low_score_count`, `posts_audited → posts_with_audits`;
+  `(int)` each, or `null` if no snapshot.
+- `broken_links_count`: see §4.5.
+
+### 4.5 Broken-links count
 
 - Direct query against `{$wpdb->prefix}statute_seo_broken_links`:
   ```sql
   SELECT COUNT(*) FROM {$wpdb->prefix}statute_seo_broken_links
-   WHERE status = 'broken'
+   WHERE is_resolved = %d
   ```
-- Use `$wpdb->prepare()` for the `status` value (even though it is a
-  constant — defensive habit + phpcs-friendly).
-- If the table does not exist (older install / fresh activation
-  before the table was created), send `null`. Wrap in a quick
-  `SHOW TABLES LIKE` guard or trap the wpdb error.
+  with `%d = 0`.
+- Guard with `Database::table_exists( Database::get_broken_links_table() )`.
+  If the table does not exist → `null` (not fatal).
+- Use `$wpdb->prepare()` for the `is_resolved` value.
 
-### 4.4 Backward compatibility
+### 4.6 Scheduling
 
-- All four new keys are nullable / additive.
-- The wire contract version (`heartbeat_version` or equivalent, if
-  present in current payload) is unchanged.
-- A Connect deployment without `C14-hub-audit-telemetry-receive`
-  ignores unknown keys; nothing breaks.
+- `HubHeartbeatJob` (`extends AbstractJob implements
+  RecurringJobInterface`): hook `statute_seo_hub_heartbeat`, group
+  `statute-seo-hub` (added to `JobDispatcher::PLUGIN_GROUPS`), interval
+  `DAY_IN_SECONDS`, initial delay `HOUR_IN_SECONDS`. `handle()` runs
+  under `with_lock()` and calls `HubClient::send_heartbeat()`.
+- Registered in `Plugin::register_hooks()`; scheduled in
+  `Plugin::schedule_recurring_jobs()` only when the cloud account is
+  connected.
+
+### 4.7 Backward compatibility
+
+- All five fields are nullable / additive; the wire shape is otherwise
+  unchanged. A Connect deployment without C14 ignores unknown keys.
 
 ---
 
@@ -137,81 +159,75 @@ are nullable / additive).
 
 ## 6. Acceptance criteria
 
-1. `build_telemetry()` returns a payload containing the existing
-   `seo_score` field PLUS the four new fields.
-2. When the latest snapshot is available, the three snapshot-derived
-   fields are populated with the snapshot's values cast to `int`.
-3. When no snapshot exists yet, the three snapshot-derived fields are
-   `null` in the payload (the heartbeat still posts).
-4. `broken_links_count` reflects the row count from
-   `{$wpdb->prefix}statute_seo_broken_links` where `status = 'broken'`.
+1. `build_telemetry()` returns a `data` payload with the five fields.
+2. When the latest snapshot is available, the four snapshot-derived
+   fields (`seo_score`, `missing_meta_count`, `low_score_count`,
+   `posts_with_audits`) are populated with the snapshot's values cast to
+   `int`.
+3. When no snapshot exists yet, those four fields are `null` (the
+   heartbeat still posts).
+4. `broken_links_count` reflects the row count where `is_resolved = 0`.
    Missing table → `null`.
-5. **Integration test:** an HTTP integration test (capturing the
-   heartbeat request payload) asserts all four new keys are present
-   in the body.
-6. Older Connect deployments that do not implement C14 still accept
-   the heartbeat without error (smoke-tested manually or with a
-   mocked endpoint that ignores extra keys).
-7. phpcs green (WordPress-Core + WordPress-Docs); phpunit green; no
+5. `HubSigner::sign()` produces `'sha256=' . hash_hmac('sha256',
+   "{timestamp}.{nonce}.{body}", $secret)` — golden-vector test matches
+   Connect's `HmacSigner` / `VerifySiteHmac` exactly.
+6. **Integration test:** capture the heartbeat request — the body
+   contains all five `data.*` keys and the three HMAC headers
+   (`X-Statute-Hub-Sig` starts with `sha256=`, timestamp, nonce) plus
+   the Bearer header are present.
+7. Older Connect deployments that do not implement C14 still accept the
+   heartbeat (additive nullable fields).
+8. phpcs green (WordPress-Core + WordPress-Docs); phpunit green; no
    fatals on WP 6.x / PHP 8.x.
 
 ---
 
 ## 7. Compliance / safety
 
-- Read-only operation: no new data is computed, written, or exposed
-  beyond what the plugin already tracks locally.
-- The broken-links query uses `$wpdb->prepare()` for any non-
-  literal value.
-- No PII surfaced: counts only, no URLs / post titles / user data.
-- Same daily cadence — no extra HTTP volume.
+- Read-only on the local data: no new data computed or written beyond
+  what the plugin already tracks; the broken-links query uses
+  `$wpdb->prepare()`.
+- No PII surfaced: counts + a score only — no URLs / titles / user data.
+- The `shared_secret` is stored encrypted (`Encryption::encrypt()`).
+- Same daily cadence — no extra HTTP volume beyond one heartbeat/day.
 
 ---
 
 ## 8. Risk areas
 
-- **Connect not yet shipping C14.** Extra keys must be harmless to
-  older Connect versions. Mitigation: nullable + additive; smoke-
-  test against a mocked old endpoint.
-- **Snapshot read performance.** `ScoreHistoryService` reads the
-  latest snapshot — already optimised for the dashboard. Confirm
-  the heartbeat path uses the same cached read, not a fresh
-  computation.
-- **Broken-links table missing.** Older installs may not have run
-  the activation hook that creates the table. The query MUST
-  defend with a table-exists check; failure → `null`, not fatal.
-- **Heartbeat payload bloat.** Four extra integers is negligible
-  (well under any reasonable wire-size threshold).
+- **Connect not yet shipping C14.** Additive nullable fields; smoke-test
+  against a mock that returns 2xx on extras.
+- **Snapshot read performance.** Reads `ScoreHistoryService`'s cached
+  latest snapshot (option-backed), not a recompute.
+- **Broken-links table missing.** Table-existence guard → `null`.
+- **HMAC body mismatch.** Sign the exact `wp_json_encode` output that is
+  posted; covered by the integration + golden-vector tests.
+- **Heartbeat payload bloat.** Five integers — negligible.
 
 ---
 
-## 9. Open questions
+## 9. Open questions (resolved)
 
-1. Does `ScoreHistoryService` expose a "get latest snapshot" read
-   API, or do we need a small wrapper? (Spec assumes there is one;
-   confirm during implementation.)
-2. Should we send `broken_links_count` even when the broken-links
-   module / feature is disabled? (Spec defaults to "yes" — the count
-   is a fact about the database, not the module state; an agency
-   may want to see the legacy backlog.)
-3. Do we want a `telemetry_version` bump in the payload to signal
-   the new fields to downstream consumers? (Spec defaults to "no" —
-   additive nullable fields don't require a version bump.)
+1. **Latest-snapshot read API.** `ScoreHistoryService::get_series(1)` +
+   `end()`.
+2. **Send `broken_links_count` when the module is disabled?** Yes — it
+   is a fact about the database, not module state.
+3. **`telemetry_version` bump?** No — additive nullable fields.
 
 ---
 
 ## 10. Deliverables
 
-- `HubClient::build_telemetry()` extended with `missing_meta_count`,
-  `low_score_count`, `posts_with_audits`, `broken_links_count` — all
-  nullable.
-- Broken-links count helper (table-existence guarded, `$wpdb->prepare`).
-- PHPUnit coverage:
-  - all four fields populated when sources exist,
-  - snapshot-derived fields `null` when no snapshot exists,
-  - `broken_links_count` `null` when table missing,
-  - existing `seo_score` field unchanged in shape and value.
-- HTTP integration test asserting the heartbeat request body
-  contains the four new keys.
-- Reference statute-connect spec `C14-hub-audit-telemetry-receive`
-  in deliverables / ship-notes so the receiving side is paired.
+- `src/PHP/Cloud/Hub/HubCredentials.php` — encrypted `site_id` +
+  `shared_secret` storage.
+- `src/PHP/Cloud/Hub/HubSigner.php` — outbound HMAC matching Connect.
+- `src/PHP/Cloud/Hub/HubClient.php` — `enroll()`, `build_telemetry()`
+  (five nullable fields), `send_heartbeat()` (Bearer + HMAC).
+- `src/PHP/Jobs/HubHeartbeatJob.php` — daily recurring job; group added
+  to `JobDispatcher::PLUGIN_GROUPS`.
+- `Plugin.php` wiring (service init + job register + schedule).
+- PHPUnit coverage: five fields populated; snapshot-derived `null` when
+  no snapshot; `broken_links_count` `null` when table missing;
+  `HubSigner` golden-vector; HTTP integration asserting the five keys +
+  three HMAC headers in the request.
+- Reference statute-connect spec `C14-hub-audit-telemetry-receive`.

@@ -29,6 +29,10 @@ use StatuteSeo\REST\SiteAuditController;
 use StatuteSeo\Audit\AuditEngine;
 use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\Connector;
+use StatuteSeo\Cloud\CredentialStore;
+use StatuteSeo\Cloud\Hub\HubClient;
+use StatuteSeo\Cloud\Hub\HubCredentials;
+use StatuteSeo\Cloud\Hub\HubSigner;
 use StatuteSeo\Email\UnsubscribeHandler;
 use StatuteSeo\Services\BrokenLinkService;
 use StatuteSeo\Services\GscService;
@@ -36,6 +40,7 @@ use StatuteSeo\Services\MigrationService;
 use StatuteSeo\Jobs\BrokenLinkCheckPostJob;
 use StatuteSeo\Jobs\BrokenLinkScanJob;
 use StatuteSeo\Jobs\GscSyncJob;
+use StatuteSeo\Jobs\HubHeartbeatJob;
 use StatuteSeo\Jobs\RedirectHitsPruneJob;
 use StatuteSeo\Jobs\EmailReportJob;
 use StatuteSeo\Jobs\EmailReportRetryJob;
@@ -111,6 +116,15 @@ class Plugin {
      * @var Connector
      */
     private Connector $cloud_connector;
+
+    /**
+     * Hub heartbeat client (enrollment + telemetry).
+     *
+     * @since 1.0.0 Added as part of spec 054 (richer audit telemetry / hub heartbeat).
+     *
+     * @var HubClient
+     */
+    private HubClient $hub_client;
 
     /**
      * Per-post on-site audit engine.
@@ -357,6 +371,7 @@ class Plugin {
         JobDispatcher::register( new BrokenLinkScanJob() );
         JobDispatcher::register( new GscSyncJob() );
         JobDispatcher::register( new RedirectHitsPruneJob() );
+        JobDispatcher::register( new HubHeartbeatJob( $this->hub_client ) );
         ( new RetryHandler() )->register();
 
         // Action Scheduler data store is not fully initialized until the 'init'
@@ -388,9 +403,9 @@ class Plugin {
 
     /**
      * Schedule recurring jobs that depend on Action Scheduler being fully initialized.
-     * 
+     *
      * @since 1.0.0
-     * 
+     *
      * @return void
      */
     public function schedule_recurring_jobs(): void {
@@ -411,6 +426,12 @@ class Plugin {
         // is connected. Same idempotency reasoning as above.
         if ( ( new GscService() )->is_connected() ) {
             JobDispatcher::recurring( new GscSyncJob() );
+        }
+
+        // Schedule the daily hub heartbeat only when the cloud account is connected.
+        $store = new CredentialStore();
+        if ( $store->is_connected() ) {
+            JobDispatcher::recurring( new HubHeartbeatJob( $this->hub_client ) );
         }
     }
 
@@ -455,6 +476,7 @@ class Plugin {
      * Instantiate service classes.
      *
      * @since 1.0.0 Replaced OpenAIService with Cloud\Connector.
+     * @since 1.0.0 Added HubClient wiring for spec 054 hub heartbeat.
      *
      * @return void
      */
@@ -462,6 +484,9 @@ class Plugin {
         $this->cloud_connector   = new Connector();
         $this->audit_service     = new AuditEngine();
         $this->migration_service = new MigrationService();
+
+        $store            = new CredentialStore();
+        $this->hub_client = new HubClient( $store, new HubCredentials(), new HubSigner() );
     }
 
     /**
