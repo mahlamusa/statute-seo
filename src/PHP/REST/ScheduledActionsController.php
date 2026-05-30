@@ -36,7 +36,7 @@ class ScheduledActionsController {
     /**
      * Register routes.
      *
-     * @since 1.0.0 Added single cancel/delete and bulk run/cancel/delete endpoints.
+     * @since 1.0.0
      */
     public function register_routes(): void {
         register_rest_route(
@@ -162,7 +162,7 @@ class ScheduledActionsController {
     /**
      * Run a single scheduled action immediately.
      *
-     * @since 1.0.0 Refactored to share implementation with cancel/delete.
+     * @since 1.0.0
      *
      * @param WP_REST_Request $request Request with `id` integer param.
      *

@@ -8,7 +8,7 @@ use StatuteSeo\Audit\CriterionResult;
 /**
  * Checks whether any image alt text contains the focus keyword.
  *
- * @since 1.0.0 Added as part of audit engine redesign.
+ * @since 1.0.0
  */
 final class ImageAltFocusKeyword extends AbstractCriterion {
 

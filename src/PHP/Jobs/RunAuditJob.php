@@ -18,8 +18,7 @@ use StatuteSeo\Utils\Logger;
  * The legacy AI webhook dispatch was removed in Phase B; AI audit results now
  * arrive via the Statute Cloud webhook callback handled by Cloud\WebhookReceiver.
  *
- * @since 1.0.0 Refactored onto JobInterface/AbstractJob; handler is now an
- *              instance method (handle()), not a static execute().
+ * @since 1.0.0
  */
 class RunAuditJob extends AbstractJob {
 

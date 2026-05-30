@@ -17,8 +17,7 @@ class Sanitizer {
      * normalized the input. Useful for trimming free-text settings after
      * `sanitize_text_field()` / `sanitize_textarea_field()`.
      *
-     * @since 1.0.0 Extracted from {@see title()} and {@see meta_description()}
-     *              so callers can truncate without pre-sanitizing again.
+     * @since 1.0.0
      *
      * @param string $value Raw value.
      * @param int    $max   Maximum character length.
@@ -68,7 +67,7 @@ class Sanitizer {
      * Each entry is passed through `sanitize_text_field()`, empties are dropped, the
      * list is optionally deduplicated, and capped at $limit. Non-array inputs return [].
      *
-     * @since 1.0.0 Added as part of spec 049 (Content AI Suggestions).
+     * @since 1.0.0
      *
      * @param mixed $items  Expected to be an array of strings; any other input returns [].
      * @param int   $limit  Maximum number of entries to retain.

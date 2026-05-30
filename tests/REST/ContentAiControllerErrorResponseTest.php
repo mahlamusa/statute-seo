@@ -20,7 +20,7 @@ use WP_REST_Response;
  * Pins the contract that ContentAiController::error_response() depends on for
  * resolving HTTP status codes from WP_Errors raised by ApiClient::request().
  *
- * Regression guard for spec 053: ApiClient transport-level WP_Errors
+ * Regression guard: ApiClient transport-level WP_Errors
  * (`not_connected`, `cloud_unreachable` from a network failure,
  * `invalid_response`) MUST be left bare — i.e. without a `data['status']`
  * key — so this controller's ERROR_STATUS_MAP fallback continues to assign

@@ -21,7 +21,7 @@ defined( 'ABSPATH' ) || exit;
  * for deterministic unit-testing; production code relies on the defaults
  * (time() and random_bytes).
  *
- * @since 1.0.0 Added as part of spec 054 (richer audit telemetry / hub heartbeat).
+ * @since 1.0.0
  */
 class HubSigner {
 

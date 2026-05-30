@@ -17,9 +17,7 @@ use WP_REST_Server;
 /**
  * REST endpoints for content (posts) listing, audit, and optimize.
  *
- * @since 1.0.0 Updated get_seo_score, format_post, and export_posts to read
- *              score and auditedAt from the v1.7 _statute_seo_audit_data shape.
- *              Removed references to legacy _statute_seo_last_audit and findings.
+ * @since 1.0.0
  */
 class ContentController {
 
@@ -339,7 +337,7 @@ class ContentController {
      * in the v1.7 shape. The Vue drawer store reads only the `score` key; the
      * additional fields are provided for completeness.
      *
-     * @since 1.0.0 Updated to read score from _statute_seo_audit_data (new shape).
+     * @since 1.0.0
      *
      * @param WP_REST_Request $request Request with id param.
      *
@@ -506,7 +504,7 @@ class ContentController {
      * field values. The audit runs as if those meta values were stored, but
      * NO database writes happen.
      *
-     * @since 1.0.0 Added so the drawer can do RankMath-style real-time scoring.
+     * @since 1.0.0
      *
      * @param WP_REST_Request $request Request with id param + JSON body.
      *
@@ -551,7 +549,7 @@ class ContentController {
      *
      * Returns a job receipt immediately; actual results arrive via webhook.
      *
-     * @since 1.0.0 Reimplemented via Statute Cloud ApiClient (removes OptimizeContentJob).
+     * @since 1.0.0
      *
      * @param WP_REST_Request $request Request with id param.
      *
@@ -651,7 +649,7 @@ class ContentController {
     /**
      * Queue a Statute Cloud bulk optimization job for multiple posts.
      *
-     * @since 1.0.0 Reimplemented via Statute Cloud ApiClient.
+     * @since 1.0.0
      *
      * @param WP_REST_Request $request Request with post_ids array.
      *
@@ -942,7 +940,7 @@ class ContentController {
      * _statute_seo_audit_data. The legacy _statute_seo_last_audit meta is
      * no longer read — auditedAt is the canonical timestamp.
      *
-     * @since 1.0.0 Updated to use auditedAt from _statute_seo_audit_data.
+     * @since 1.0.0
      *
      * @param WP_Post $post Post object.
      *
@@ -998,7 +996,7 @@ class ContentController {
      * Used to safely surface single-string post meta values (titles, descriptions,
      * keywords) in REST responses without using disallowed short ternaries.
      *
-     * @since 1.0.0 Added to satisfy WordPress phpcs short-ternary rule.
+     * @since 1.0.0
      *
      * @param mixed $value The candidate value.
      *

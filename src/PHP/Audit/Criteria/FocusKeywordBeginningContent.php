@@ -11,7 +11,7 @@ use StatuteSeo\Audit\CriterionResult;
  * Uses the first 50 characters of plain-text content as a proxy, matching
  * the original AuditService behaviour.
  *
- * @since 1.0.0 Added as part of audit engine redesign.
+ * @since 1.0.0
  */
 final class FocusKeywordBeginningContent extends AbstractCriterion {
 

@@ -11,7 +11,7 @@ use StatuteSeo\Audit\CriterionResult;
  * Reads the post-level _statute_seo_robots_noindex meta. Does not perform
  * an HTTP request — the robots setting is already in wp_options / post meta.
  *
- * @since 1.0.0 Added as part of audit engine redesign.
+ * @since 1.0.0
  */
 final class RobotsNotNoindex extends AbstractCriterion {
 

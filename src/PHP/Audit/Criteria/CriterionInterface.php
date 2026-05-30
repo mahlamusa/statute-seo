@@ -11,7 +11,7 @@ use StatuteSeo\Audit\CriterionResult;
  * Each class evaluates one criterion against a post and returns a
  * CriterionResult value object.
  *
- * @since 1.0.0 Added as part of audit engine redesign.
+ * @since 1.0.0
  */
 interface CriterionInterface {
 

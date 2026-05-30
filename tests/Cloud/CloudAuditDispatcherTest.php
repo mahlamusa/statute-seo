@@ -21,7 +21,7 @@ use WP_REST_Request;
 
 /**
  * Drives WebhookReceiver::handle() end-to-end through the dispatcher to
- * confirm the spec-053 routing + cleanup contract.
+ * confirm the routing + cleanup contract.
  *
  * @covers \StatuteSeo\Cloud\WebhookReceiver
  */
@@ -154,7 +154,7 @@ class CloudAuditDispatcherTest extends TestCase {
         $this->assertSame( 200, $response->get_status() );
         $this->assertSame( array( 'ok' => true ), $response->get_data() );
 
-        // Handler wrote the post meta under the spec-053 key.
+        // Handler wrote the post meta under the documented key.
         $this->assertCount( 1, $this->captured_meta );
         $this->assertSame( CloudAuditHandler::POST_META_KEY, $this->captured_meta[0]['key'] );
         $this->assertSame( 42, $this->captured_meta[0]['post_id'] );

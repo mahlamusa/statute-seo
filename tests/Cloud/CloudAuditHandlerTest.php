@@ -15,8 +15,7 @@ use PHPUnit\Framework\TestCase;
 use StatuteSeo\Cloud\Jobs\CloudAuditHandler;
 
 /**
- * Covers the normalised cloud-audit payload reception handler introduced
- * by spec 053.
+ * Covers the normalised cloud-audit payload reception handler.
  *
  * @covers \StatuteSeo\Cloud\Jobs\CloudAuditHandler
  */
@@ -88,7 +87,7 @@ class CloudAuditHandlerTest extends TestCase {
     }
 
     /**
-     * Build a representative normalised payload matching C13 §4.7.
+     * Build a representative normalised payload.
      *
      * @return array<string, mixed>
      */
@@ -244,7 +243,7 @@ class CloudAuditHandlerTest extends TestCase {
     /**
      * Malformed but non-forbidden payloads (e.g. missing summary) are
      * persisted as-is — the handler is permissive on unknown extra keys
-     * and on missing optional fields per spec §8.
+     * and on missing optional fields.
      *
      * @return void
      */

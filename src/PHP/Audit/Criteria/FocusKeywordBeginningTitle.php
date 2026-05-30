@@ -8,7 +8,7 @@ use StatuteSeo\Audit\CriterionResult;
 /**
  * Checks whether the focus keyword appears in the first 20 characters of the title.
  *
- * @since 1.0.0 Added as part of audit engine redesign.
+ * @since 1.0.0
  */
 final class FocusKeywordBeginningTitle extends AbstractCriterion {
 

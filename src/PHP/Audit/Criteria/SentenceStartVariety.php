@@ -10,7 +10,7 @@ use StatuteSeo\Audit\CriterionResult;
  *
  * Pass: no group of 3+ | warning: exactly one group of 3 | fail: any group of 4+ or multiple groups of 3.
  *
- * @since 1.0.0 Added as part of audit engine redesign.
+ * @since 1.0.0
  */
 final class SentenceStartVariety extends AbstractCriterion {
 

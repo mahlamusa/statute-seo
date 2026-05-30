@@ -11,7 +11,7 @@ use StatuteSeo\Audit\CriterionResult;
  * Fetches the rendered page HTML and extracts the <link rel="canonical"> tag,
  * comparing it to the post's permalink.
  *
- * @since 1.0.0 Added as part of audit engine redesign.
+ * @since 1.0.0
  */
 final class CanonicalSelfReferential extends AbstractCriterion {
 

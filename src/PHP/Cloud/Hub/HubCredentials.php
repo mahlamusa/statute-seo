@@ -19,7 +19,7 @@ defined( 'ABSPATH' ) || exit;
  * decrypted on read. Both values live in a single WordPress option so
  * one DB read hydrates the full enrollment state.
  *
- * @since 1.0.0 Added as part of spec 054 (richer audit telemetry / hub heartbeat).
+ * @since 1.0.0
  */
 class HubCredentials {
 

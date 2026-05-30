@@ -17,7 +17,7 @@ use StatuteSeo\Cloud\Hub\HubClient;
  * lock to prevent overlapping runs when a worker is slow. Delegates all
  * telemetry assembly and HTTP logic to HubClient::send_heartbeat().
  *
- * @since 1.0.0 Added as part of spec 054 (richer audit telemetry / hub heartbeat).
+ * @since 1.0.0
  */
 class HubHeartbeatJob extends AbstractJob implements RecurringJobInterface {
 

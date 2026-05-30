@@ -25,7 +25,7 @@ defined( 'ABSPATH' ) || exit;
  * network errors or 5xx responses a 5-minute "cloud unreachable" transient is
  * set so the UI can show a meaningful error without hammering the cloud.
  *
- * @since 1.0.0 Added as part of Phase B cloud connector.
+ * @since 1.0.0
  */
 class ApiClient {
 
@@ -48,7 +48,7 @@ class ApiClient {
     public const PENDING_JOBS_OPTION = 'statute_seo_pending_jobs';
 
     /**
-     * Request timeout in seconds (spec section 2.5: fail-closed at 5s).
+     * Request timeout in seconds (fail-closed at 5s).
      *
      * @since 1.0.0
      *
@@ -232,13 +232,13 @@ class ApiClient {
     /**
      * Enqueue a service-agnostic cloud audit job via Statute Connect.
      *
-     * Connect performs all third-party provider routing internally
-     * (statute-connect spec C13-cloud-audit-routing); the plugin sees a
+     * Connect performs all third-party provider routing internally;
+     * the plugin sees a
      * single endpoint, a single job type (`cloud_audit`), and a single
      * normalised webhook payload. Callers MUST NOT attempt to select a
      * provider — Connect is the sole authority.
      *
-     * Submission body mirrors C13 section 4.2:
+     * Submission body:
      *   - site_url (required string URL)
      *   - post_id  (optional int; defaults to 0 for site-level audits)
      *   - options  (optional array; depth | include_backlinks | max_keywords)
@@ -247,11 +247,11 @@ class ApiClient {
      * under type `cloud_audit` so the webhook receiver can route the
      * eventual callback. On any non-2xx response the WP_Error carries the
      * HTTP status code and the API error code in its data payload so the
-     * caller can branch on the C13-documented error envelope (422
+     * caller can branch on the documented error envelope (422
      * validation, 426 plan_upgrade_required, 429 rate-limit / credit
      * depletion, 503 no_provider_available transient).
      *
-     * @since 1.0.0 Added as part of spec 053 (Cloud Audit Reception).
+     * @since 1.0.0
      *
      * @param array<string, mixed> $params Submission body (see method docblock).
      *
@@ -276,7 +276,7 @@ class ApiClient {
     /**
      * Enqueue an AI meta-generation job for a post.
      *
-     * @since 1.0.0 Added as part of spec 049 (Content AI Suggestions).
+     * @since 1.0.0
      *
      * @param int                  $post_id      The post to generate meta for.
      * @param string               $content_hash SHA-256 hash of the inputs used to derive the cache key.
@@ -291,7 +291,7 @@ class ApiClient {
     /**
      * Enqueue an AI related-keyword suggestion job for a post.
      *
-     * @since 1.0.0 Added as part of spec 049 (Content AI Suggestions).
+     * @since 1.0.0
      *
      * @param int                  $post_id      The post to analyze.
      * @param string               $content_hash SHA-256 hash of the inputs used to derive the cache key.
@@ -306,7 +306,7 @@ class ApiClient {
     /**
      * Enqueue an AI readability analysis job for a post.
      *
-     * @since 1.0.0 Added as part of spec 049 (Content AI Suggestions).
+     * @since 1.0.0
      *
      * @param int                  $post_id      The post to analyze.
      * @param string               $content_hash SHA-256 hash of the inputs used to derive the cache key.
@@ -327,7 +327,7 @@ class ApiClient {
      * and is also stashed on the pending-job record as a fallback for the
      * webhook dispatcher.
      *
-     * @since 1.0.0 Added as part of spec 049 (Content AI Suggestions).
+     * @since 1.0.0
      *
      * @param string               $endpoint     URL segment under /v1/jobs (e.g. 'generate-meta').
      * @param string               $type         Job-type slug used by WebhookReceiver to route the callback.
@@ -506,9 +506,6 @@ class ApiClient {
      * GscController::wp_error_status) still resolve the correct HTTP status.
      *
      * @since 1.0.0
-     * @since 1.0.0 Attaches HTTP status + API error code to WP_Errors raised from
-     *              HTTP-status responses only (>= 400); transport-level errors are
-     *              left bare so controller fallback maps still resolve (spec 053).
      *
      * @param string               $method HTTP method (GET | POST).
      * @param string               $url    Full request URL.
@@ -664,8 +661,6 @@ class ApiClient {
      * Persist a job receipt to the pending-jobs option for later webhook lookup.
      *
      * @since 1.0.0
-     * @since 1.0.0 Added $extra parameter so content-AI jobs can attach a content_hash
-     *              the webhook handler can use as a cache key (spec 049).
      *
      * @param string               $job_id  Job ID from the cloud.
      * @param int                  $post_id Related post ID (0 for non-post jobs).

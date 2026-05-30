@@ -11,7 +11,6 @@ use StatuteSeo\Services\ModuleRegistry;
  * No flat keys; no backward compatibility.
  *
  * @since 1.0.0
- * @since 1.0.0 Added redirections schema group (spec 047).
  */
 class Settings {
 
@@ -23,9 +22,7 @@ class Settings {
      * Per-request caches so the schema, nav metadata, and nav groups are built
      * (with translations and filter calls) at most once per request.
      *
-     * @since 1.0.0 Added so get_schema()/get_nav_metadata()/get_nav_groups()
-     *              don't re-run their array literals and apply_filters() calls
-     *              on every internal lookup.
+     * @since 1.0.0
      *
      * @var array<string, mixed>|null
      */
@@ -56,8 +53,7 @@ class Settings {
      * the single source of truth for grouping and ordering. Add-on plugins can
      * filter `statute_seo_settings_nav_groups` to register new groups.
      *
-     * @since 1.0.0 Promoted from a Vue-only constant so add-on plugins can
-     *              register new settings groups without writing Vue code.
+     * @since 1.0.0
      *
      * @return array<int, array{key: string, label: string}>
      */
@@ -102,7 +98,7 @@ class Settings {
      * in the sub-nav (matches the historical behavior for internal-only groups
      * like `modules`).
      *
-     * @since 1.0.0 Added so the schema (not Vue) decides sub-nav placement.
+     * @since 1.0.0
      *
      * @return array<string, array{nav_group: string, icon: string, gated_by_module?: string, gated_by_cloud?: bool}>
      */
@@ -227,8 +223,7 @@ class Settings {
      * fields. Groups without metadata are still saveable but do not appear in
      * the sub-nav.
      *
-     * @since 1.0.0 Merged nav metadata into every group return shape so the
-     *              Vue admin can render the sub-nav directly from the schema.
+     * @since 1.0.0
      *
      * @return array<string, array{label: string, description?: string, fields: array, nav_group?: string, icon?: string, gated_by_module?: string, gated_by_cloud?: bool}>
      */
@@ -411,9 +406,7 @@ class Settings {
      * indexing, archives, and special pages). Template-style fields also carry
      * a `variables` list describing the chips the TemplateEditor offers.
      *
-     * @since 1.0.0 Split into ordered sections and annotated template fields
-     *              with `variables` so the chip-based editor knows what to
-     *              offer.
+     * @since 1.0.0
      *
      * @return array{label: string, sections: array, fields: array}
      */
@@ -780,7 +773,7 @@ class Settings {
      * and homepage OG overrides. Per-post social meta is stored on the post itself
      * via the `_statute_seo_facebook_*` / `_statute_seo_twitter_*` meta keys.
      *
-     * @since 1.0.0 Added to back competitor migration (spec 043).
+     * @since 1.0.0
      *
      * @return array{label: string, fields: array}
      */
@@ -1457,7 +1450,7 @@ class Settings {
      * Broken Link Detection group schema.
      *
      * Settings consumed by the broken link detection service and the daily
-     * background scan job introduced in spec 045.
+     * background scan job.
      *
      * @since 1.0.0
      *
@@ -1586,10 +1579,7 @@ class Settings {
      * (Gemini, GPT-4o, Anthropic) into the appropriate prompt instructions
      * and sampling parameters.
      *
-     * @since 1.0.0 Added as part of spec 049 (Content AI Suggestions).
-     * @since 1.0.0 Added creativity, audience, reading_level, brand_voice,
-     *              required_terms, avoid_terms, suggestion_count,
-     *              length_preference, include_emoji (spec 049 follow-up).
+     * @since 1.0.0
      *
      * @return array{label: string, description: string, fields: array}
      */
@@ -1860,7 +1850,7 @@ class Settings {
      * and global styles are excluded because each can break sites that
      * legitimately rely on them.
      *
-     * @since 1.0.0 Added.
+     * @since 1.0.0
      *
      * @return array{label: string, description: string, fields: array}
      */
@@ -1950,12 +1940,12 @@ class Settings {
     /**
      * Email Reports group schema.
      *
-     * Configures the periodic SEO summary email (spec 044). Recipients receive
+     * Configures the periodic SEO summary email. Recipients receive
      * a digest of site audit score, 404 counts, top pages, and recent issues
      * on either a weekly or monthly cadence. Scheduling is triggered by
      * Plugin::on_settings_update() when this group changes.
      *
-     * @since 1.0.0 Added for spec 044.
+     * @since 1.0.0
      *
      * @return array{label: string, description: string, fields: array}
      */
@@ -2304,7 +2294,7 @@ class Settings {
     /**
      * Sanitize a single field value by type.
      *
-     * @since 1.0.0 Added 'item_type' => 'email' handling for array fields (spec 044).
+     * @since 1.0.0
      *
      * @param string $key   Field key.
      * @param mixed  $value Raw value from request.

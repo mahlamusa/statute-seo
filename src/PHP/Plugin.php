@@ -111,7 +111,7 @@ class Plugin {
     /**
      * Statute Cloud connector (OAuth, webhook, API client).
      *
-     * @since 1.0.0 Added as part of Phase B cloud connector.
+     * @since 1.0.0
      *
      * @var Connector
      */
@@ -120,7 +120,7 @@ class Plugin {
     /**
      * Hub heartbeat client (enrollment + telemetry).
      *
-     * @since 1.0.0 Added as part of spec 054 (richer audit telemetry / hub heartbeat).
+     * @since 1.0.0
      *
      * @var HubClient
      */
@@ -129,7 +129,7 @@ class Plugin {
     /**
      * Per-post on-site audit engine.
      *
-     * @since 1.0.0 Replaced the deleted AuditService with the redesigned AuditEngine.
+     * @since 1.0.0
      *
      * @var AuditEngine
      */
@@ -387,7 +387,7 @@ class Plugin {
         // Finalize the GSC OAuth flow when Connect bounces the browser back.
         add_action( 'admin_init', array( $this, 'maybe_handle_gsc_oauth_return' ) );
 
-        // Public unsubscribe endpoint for email-report recipients (spec 044).
+        // Public unsubscribe endpoint for email-report recipients.
         ( new UnsubscribeHandler() )->register_hooks();
 
         // React to email_reports settings changes (enable/disable + reschedule).
@@ -438,7 +438,7 @@ class Plugin {
     /**
      * Register REST API controllers.
      *
-     * @since 1.0.0 Added LazyChecksController for list-table score hydration.
+     * @since 1.0.0
      */
     public function register_rest_routes(): void {
         $controllers = array(
@@ -475,8 +475,7 @@ class Plugin {
     /**
      * Instantiate service classes.
      *
-     * @since 1.0.0 Replaced OpenAIService with Cloud\Connector.
-     * @since 1.0.0 Added HubClient wiring for spec 054 hub heartbeat.
+     * @since 1.0.0
      *
      * @return void
      */
@@ -492,7 +491,7 @@ class Plugin {
     /**
      * Get the Statute Cloud API client.
      *
-     * @since 1.0.0 Added as part of Phase B cloud connector.
+     * @since 1.0.0
      *
      * @return ApiClient The cloud API client.
      */
@@ -503,7 +502,7 @@ class Plugin {
     /**
      * Get the on-site audit engine.
      *
-     * @since 1.0.0 Returns AuditEngine (replaces deleted AuditService).
+     * @since 1.0.0
      *
      * @return AuditEngine Audit engine instance.
      */
@@ -534,9 +533,7 @@ class Plugin {
     /**
      * Queue on-site audit on post save (deferred to shutdown).
      *
-     * @since 1.0.0 Removed optimize-on-save path; AI optimization now goes
-     *              through Statute Cloud and cannot be triggered automatically
-     *              on save without user consent and cloud credits.
+     * @since 1.0.0
      *
      * @param int          $post_id Post ID.
      * @param WP_Post|null $post    Post object (null if deleted).
@@ -573,7 +570,7 @@ class Plugin {
      * the post-save response is already on its way to the browser before we
      * dispatch any background work.
      *
-     * @since 1.0.0 Migrated to JobDispatcher; transient dedup removed (AS handles it).
+     * @since 1.0.0
      *
      * @return void
      */
@@ -741,7 +738,7 @@ class Plugin {
      * specifically, enabling or rescheduling the Action Scheduler recurring
      * job that drives summary emails. Changes to other groups are ignored.
      *
-     * @since 1.0.0 Added for spec 044 (email summary reports).
+     * @since 1.0.0
      *
      * @param mixed $old_value Previous option value (may be array or empty string).
      * @param mixed $new_value Updated option value.

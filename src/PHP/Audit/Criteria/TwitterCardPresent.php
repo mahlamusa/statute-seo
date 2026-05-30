@@ -10,7 +10,7 @@ use StatuteSeo\Audit\CriterionResult;
  *
  * Image source priority: _statute_seo_twitter_image → featured image → absent.
  *
- * @since 1.0.0 Added as part of audit engine redesign.
+ * @since 1.0.0
  */
 final class TwitterCardPresent extends AbstractCriterion {
 

@@ -8,7 +8,7 @@ use StatuteSeo\Audit\CriterionResult;
 /**
  * Checks that the meta description is within the optimal 120–160 character range.
  *
- * @since 1.0.0 Added as part of audit engine redesign.
+ * @since 1.0.0
  */
 final class MetaDescriptionLength extends AbstractCriterion {
 

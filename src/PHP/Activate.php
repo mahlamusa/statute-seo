@@ -76,9 +76,7 @@ class Activate {
      * OpenAI key option and strips legacy API key fields from the settings
      * option.
      *
-     * @since 1.0.0 Added as part of Phase B cloud connector (spec 039 section 4.2).
-     * @since 1.0.0 Removed third-party SEO-data API-key cleanup entries (spec 053 §4.6);
-     *              orphan option rows on stray dev installs are accepted as harmless.
+     * @since 1.0.0
      *
      * @return void
      */
@@ -117,11 +115,11 @@ class Activate {
      * doesn't read stale or wrong-shape data left over from earlier dev
      * builds. Idempotent — safe to re-run on every activation.
      *
-     * Per spec 039 section 4.2 and 4.4: there are no public users to
+     * There are no public users to
      * migrate, so the cleanest path is to wipe legacy rows and force a
      * fresh audit on first access.
      *
-     * @since 1.0.0 Added as part of audit engine redesign.
+     * @since 1.0.0
      *
      * @return void
      */

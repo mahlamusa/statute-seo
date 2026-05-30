@@ -20,8 +20,7 @@ use StatuteSeo\Cloud\OAuthClient;
 use WP_Error;
 
 /**
- * Covers the new service-agnostic cloud audit submission method introduced
- * by spec 053.
+ * Covers the new service-agnostic cloud audit submission method.
  *
  * @covers \StatuteSeo\Cloud\ApiClient::cloud_audit
  */
@@ -254,7 +253,7 @@ class CloudAuditSubmissionTest extends TestCase {
 
     /**
      * 503 no_provider_available transient → WP_Error preserving HTTP status
-     * + API code (so callers can branch on the C13-documented case).
+     * + API code (so callers can branch on the documented case).
      *
      * @return void
      */

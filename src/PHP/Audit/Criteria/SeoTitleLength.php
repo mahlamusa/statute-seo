@@ -8,7 +8,7 @@ use StatuteSeo\Audit\CriterionResult;
 /**
  * Checks that the SEO title is within the optimal 50–60 character range.
  *
- * @since 1.0.0 Added as part of audit engine redesign.
+ * @since 1.0.0
  */
 final class SeoTitleLength extends AbstractCriterion {
 

@@ -32,7 +32,7 @@ defined( 'ABSPATH' ) || exit;
  *   2. HMAC-SHA256 signature, timestamp window (±5 min), and nonce replay check
  *      all pass against the stored webhook_secret.
  *
- * @since 1.0.0 Added as part of Phase B cloud connector.
+ * @since 1.0.0
  */
 final class WebhookReceiver {
 
@@ -234,7 +234,7 @@ final class WebhookReceiver {
 
             case 'cloud_audit':
                 /*
-                 * Service-agnostic cloud audit reception (spec 053). Connect
+                 * Service-agnostic cloud audit reception. Connect
                  * does the provider routing; the plugin sees a single job
                  * type and a normalised payload. The pending-job row is
                  * removed unconditionally by the caller (handle()) after

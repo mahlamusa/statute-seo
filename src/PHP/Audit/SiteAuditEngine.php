@@ -568,7 +568,7 @@ class SiteAuditEngine {
      * whose author archive pages are actually indexable). Reports counts of
      * missing SEO title + meta description.
      *
-     * @since 1.0.0 Added so the Site Auditor covers users, not just posts.
+     * @since 1.0.0
      *
      * @param array{critical: array, warning: array, info: array} $issues Issue bucket (mutated).
      *
@@ -632,7 +632,7 @@ class SiteAuditEngine {
      * Empty taxonomies and terms with zero posts attached are skipped — they
      * usually aren't indexed anyway.
      *
-     * @since 1.0.0 Added so the Site Auditor covers terms, not just posts.
+     * @since 1.0.0
      *
      * @param array{critical: array, warning: array, info: array} $issues Issue bucket (mutated).
      *
@@ -804,7 +804,7 @@ class SiteAuditEngine {
     /**
      * Schedule the next batch via the JobDispatcher.
      *
-     * @since 1.0.0 Migrated to JobDispatcher; WP-Cron fallback removed.
+     * @since 1.0.0
      *
      * @param int $offset Offset for this batch.
      *

@@ -17,7 +17,7 @@ defined( 'ABSPATH' ) || exit;
  * retrieve them without polling the cloud. The transient expires after
  * one hour, matching typical session lifetime.
  *
- * @since 1.0.0 Added as part of Phase B cloud connector.
+ * @since 1.0.0
  */
 final class KeywordResearchHandler {
 

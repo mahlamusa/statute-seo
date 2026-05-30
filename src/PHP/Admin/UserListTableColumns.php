@@ -66,8 +66,7 @@ class UserListTableColumns {
     /**
      * Render an "Edit SEO" chip on the user profile screen.
      *
-     * @since 1.0.0 Replaced the plain "Edit SEO" button with the unified
-     *              score chip for visual consistency with post list rows.
+     * @since 1.0.0
      *
      * @param WP_User $user User being edited.
      *

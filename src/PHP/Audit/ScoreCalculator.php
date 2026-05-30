@@ -12,7 +12,7 @@ namespace StatuteSeo\Audit;
  *
  * info and na criteria are excluded from both numerator and denominator.
  *
- * @since 1.0.0 Added as part of audit engine redesign.
+ * @since 1.0.0
  */
 final class ScoreCalculator {
 

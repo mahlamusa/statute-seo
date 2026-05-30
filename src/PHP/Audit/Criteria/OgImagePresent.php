@@ -11,7 +11,7 @@ use StatuteSeo\Audit\CriterionResult;
  * Image source priority: _statute_seo_facebook_image → featured image → absent.
  * Uses a HEAD request to check image availability and Content-Length for size.
  *
- * @since 1.0.0 Added as part of audit engine redesign.
+ * @since 1.0.0
  */
 final class OgImagePresent extends AbstractCriterion {
 

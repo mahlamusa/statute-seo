@@ -27,9 +27,7 @@ class SitemapGenerator {
     /**
      * Generate a post type sitemap.
      *
-     * @since 1.0.0 Added type/object_id to each URL row so the
-     *              `statute_seo_sitemap_url_entry` filter can attach
-     *              hreflang alternates for multilingual sites.
+     * @since 1.0.0
      *
      * @param string $post_type Post type slug.
      * @param int    $page      Page number (1-based).
@@ -314,9 +312,7 @@ class SitemapGenerator {
      *     plus the `object_id`. May set an `alternates` key mapping locale
      *     to URL; each alternate is rendered as an `<xhtml:link>` node.
      *
-     * @since 1.0.0 Added `statute_seo_sitemap_namespaces` and
-     *              `statute_seo_sitemap_url_entry` filter hooks plus
-     *              hreflang alternate rendering.
+     * @since 1.0.0
      *
      * @param array<int, array<string, mixed>> $urls           URL entries.
      * @param bool                             $include_images Whether to include image namespace and elements.

@@ -23,7 +23,7 @@ class ModuleRegistry {
      * until the site is connected to Statute Cloud. Consumers (Modules.vue) use
      * this to swap the "Settings" button for a "Connect" button.
      *
-     * @since 1.0.0 Added `requires_cloud` flag as part of spec 049 (Content AI).
+     * @since 1.0.0
      *
      * @return array<string, array{title: string, description: string, icon: string, is_featured: bool, has_settings: bool, settings_url: string, requires_cloud?: bool, requires?: array<string, string>}>
      */
@@ -196,7 +196,7 @@ class ModuleRegistry {
      *                            (derived from `requires`); used by the Modules
      *                            UI to render built-in vs. integration sections.
      *
-     * @since 1.0.0 Added `is_integration` so the UI can group modules.
+     * @since 1.0.0
      *
      * @return array<string, array>
      */
@@ -243,7 +243,7 @@ class ModuleRegistry {
     }
 
     /**
-     * Test a single requirement spec.
+     * Test a single requirement specification.
      *
      * @since 1.0.0
      *

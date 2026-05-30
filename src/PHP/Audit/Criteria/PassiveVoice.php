@@ -11,7 +11,7 @@ use StatuteSeo\Audit\CriterionResult;
  * Locale-dependent: returns na for unsupported locales.
  * pass: ≤10% | warning: 10–25% | fail: >25%
  *
- * @since 1.0.0 Added as part of audit engine redesign.
+ * @since 1.0.0
  */
 final class PassiveVoice extends AbstractCriterion {
 

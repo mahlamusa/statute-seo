@@ -11,13 +11,13 @@ namespace StatuteSeo\Cloud\Jobs;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Handles completed AI readability-analysis callbacks from Statute Cloud (spec 049).
+ * Handles completed AI readability-analysis callbacks from Statute Cloud.
  *
  * Shapes the webhook payload into an overall score plus paragraph-level
  * findings (sentence length, passive voice, keyword placement) with optional
  * suggested rewrites. Results are cached per content hash by the base class.
  *
- * @since 1.0.0 Added as part of spec 049 (Content AI Suggestions).
+ * @since 1.0.0
  */
 final class AnalyzeReadabilityHandler extends AiCacheHandler {
 

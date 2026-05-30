@@ -13,8 +13,8 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Receives a normalised cloud-audit webhook payload from Statute Connect.
  *
- * Connect performs all third-party provider routing and shape normalisation
- * (statute-connect spec C13-cloud-audit-routing). The plugin persists the
+ * Connect performs all third-party provider routing and shape normalisation.
+ * The plugin persists the
  * already-normalised payload verbatim plus a server-side received_at marker.
  * No vendor identifier, no provider-specific key, and no per-provider
  * variant exists in this code path; the boundary is a single endpoint, a
@@ -32,11 +32,11 @@ defined( 'ABSPATH' ) || exit;
  *
  * Defence-in-depth: the handler scans the payload for any of the native
  * provider-specific keys Connect's normaliser is contractually required to
- * strip (spec 053 §7). On detection, the payload is logged and skipped —
+ * strip. On detection, the payload is logged and skipped —
  * never silently stored. Connect's golden-vector test is the primary
  * enforcement; this is the belt-and-suspenders backstop.
  *
- * @since 1.0.0 Added as part of spec 053 (Cloud Audit Reception).
+ * @since 1.0.0
  */
 final class CloudAuditHandler {
 

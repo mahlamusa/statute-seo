@@ -8,7 +8,7 @@ use StatuteSeo\Audit\CriterionResult;
 /**
  * Checks whether the focus keyword appears in any H2–H4 subheading.
  *
- * @since 1.0.0 Added as part of audit engine redesign.
+ * @since 1.0.0
  */
 final class FocusKeywordInSubheadings extends AbstractCriterion {
 

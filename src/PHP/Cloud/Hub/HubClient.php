@@ -25,7 +25,7 @@ defined( 'ABSPATH' ) || exit;
  * On a 404 response that indicates the site record was dropped, re-enrollment
  * is attempted once before returning a WP_Error.
  *
- * @since 1.0.0 Added as part of spec 054 (richer audit telemetry / hub heartbeat).
+ * @since 1.0.0
  */
 class HubClient {
 
