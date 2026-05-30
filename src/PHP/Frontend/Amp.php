@@ -31,7 +31,7 @@ class Amp {
         /**
          * Action to output all Statute SEO meta tags in the document head.
          *
-         * @since 1.2.0
+         * @since 1.0.0
          */
         do_action( 'statute_seo_head' );
     }
