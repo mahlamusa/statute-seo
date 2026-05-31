@@ -98,7 +98,7 @@ class RobotsTxtEditor {
      * feature is serving `/llms.txt`. Used as the editor placeholder and
      * as the seed value when the user opens the editor for the first time.
      *
-     * @since 1.0.0 Added conditional `Llms-Txt:` directive.
+     * @since 1.0.0
      *
      * @return string
      */

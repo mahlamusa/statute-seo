@@ -15,7 +15,7 @@ class DashboardController {
     /**
      * Register dashboard routes.
      *
-     * @since 1.0.0 Added /dashboard/score-history route.
+     * @since 1.0.0
      *
      * @return void
      */
@@ -71,8 +71,7 @@ class DashboardController {
     /**
      * Return aggregate stats for the dashboard hero card.
      *
-     * @since 1.0.0 Dropped the `recent` field; the Logs page is the
-     *              single source of truth for activity.
+     * @since 1.0.0
      *
      * @param WP_REST_Request $_request Request object (unused).
      *

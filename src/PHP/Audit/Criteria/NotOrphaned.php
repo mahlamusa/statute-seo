@@ -11,7 +11,7 @@ use StatuteSeo\Audit\CriterionResult;
  * Posts published within the last 30 days are excluded (info status) — new
  * posts often haven't been linked yet.
  *
- * @since 1.0.0 Added as part of audit engine redesign.
+ * @since 1.0.0
  */
 final class NotOrphaned extends AbstractCriterion {
 

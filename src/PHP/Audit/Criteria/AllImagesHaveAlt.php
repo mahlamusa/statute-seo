@@ -8,7 +8,7 @@ use StatuteSeo\Audit\CriterionResult;
 /**
  * Checks that all images in the post content have non-empty alt text.
  *
- * @since 1.0.0 Added as part of audit engine redesign.
+ * @since 1.0.0
  */
 final class AllImagesHaveAlt extends AbstractCriterion {
 

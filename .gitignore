@@ -11,3 +11,4 @@ composer.lock
 *.png
 *.yaml
 auth.json
+.phpunit.result.cache

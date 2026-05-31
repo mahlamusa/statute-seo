@@ -72,7 +72,7 @@ class MigrationController {
     /**
      * Detect installed SEO plugins that can be migrated.
      *
-     * @since 1.0.0 Accepts a `force` flag that bypasses the detection transient (spec 043).
+     * @since 1.0.0
      *
      * @param WP_REST_Request $request Request, optionally carrying a `force` boolean.
      *
@@ -87,7 +87,7 @@ class MigrationController {
     /**
      * Start migration from a plugin (by plugin_key).
      *
-     * @since 1.0.0 Added migrate_data and migrate_settings params (spec 043).
+     * @since 1.0.0
      *
      * @param WP_REST_Request $request Request with plugin_key (required) and optional migrate_data / migrate_settings flags.
      *

@@ -11,7 +11,7 @@ use StatuteSeo\Audit\CriterionResult;
  * Fetches the rendered post URL (using ?statute_seo_audit=1 to bypass caches)
  * and parses all <script type="application/ld+json"> blocks.
  *
- * @since 1.0.0 Added as part of audit engine redesign.
+ * @since 1.0.0
  */
 final class SchemaJsonldValid extends AbstractCriterion {
 

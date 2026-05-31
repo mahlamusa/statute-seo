@@ -21,9 +21,9 @@ defined( 'ABSPATH' ) || exit;
  * via RealtimeService so the open editor sidebar updates without a page reload.
  *
  * The mapping table is a direct port of the deleted AiAuditMapper class; the
- * logic lives here inline per spec section 4 (no aliases or wrapper classes).
+ * logic lives here inline (no aliases or wrapper classes).
  *
- * @since 1.0.0 Added as part of Phase B cloud connector; ports AiAuditMapper inline.
+ * @since 1.0.0
  */
 final class AuditJobHandler {
 

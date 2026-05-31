@@ -23,7 +23,7 @@ defined( 'ABSPATH' ) || exit;
  *   - The WebhookReceiver REST callback route.
  *   - Admin REST endpoints for connect / disconnect / account status.
  *
- * @since 1.0.0 Added as part of Phase B cloud connector.
+ * @since 1.0.0
  */
 final class Connector {
 

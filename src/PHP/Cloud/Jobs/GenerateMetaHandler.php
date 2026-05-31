@@ -13,13 +13,13 @@ use StatuteSeo\Utils\Sanitizer;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Handles completed AI meta-generation job callbacks from Statute Cloud (spec 049).
+ * Handles completed AI meta-generation job callbacks from Statute Cloud.
  *
  * Shapes the webhook payload into a list of candidate SEO titles and meta
  * descriptions. The base class persists the result keyed by the latest
  * content hash so subsequent identical requests hit the cache.
  *
- * @since 1.0.0 Added as part of spec 049 (Content AI Suggestions).
+ * @since 1.0.0
  */
 final class GenerateMetaHandler extends AiCacheHandler {
 

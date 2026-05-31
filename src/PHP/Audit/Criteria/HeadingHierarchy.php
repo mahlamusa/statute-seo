@@ -10,7 +10,7 @@ use StatuteSeo\Audit\CriterionResult;
  *
  * A skip occurs when a heading level increases by more than 1 (e.g., H2 → H4).
  *
- * @since 1.0.0 Added as part of audit engine redesign.
+ * @since 1.0.0
  */
 final class HeadingHierarchy extends AbstractCriterion {
 

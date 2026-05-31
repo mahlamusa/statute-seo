@@ -11,7 +11,7 @@ use StatuteSeo\Audit\CriterionResult;
  * If no hreflang tags are emitted, this criterion passes (single-language
  * sites do not need them). Only fails on explicitly invalid codes.
  *
- * @since 1.0.0 Added as part of audit engine redesign.
+ * @since 1.0.0
  */
 final class HreflangValidOrAbsent extends AbstractCriterion {
 

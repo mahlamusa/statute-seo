@@ -15,7 +15,7 @@ class SiteAuditController {
     /**
      * Site-wide audit engine instance.
      *
-     * @since 1.0.0 Swapped from deleted SiteAuditService to SiteAuditEngine.
+     * @since 1.0.0
      *
      * @var SiteAuditEngine
      */

@@ -7,18 +7,14 @@ use StatuteSeo\Services\ModuleRegistry;
 /**
  * Admin menu and asset registration for Statute SEO.
  *
- * @since 1.0.0 Replaced the legacy admin menu with the redesigned 5-screen
- *              shell: Dashboard, Site Auditor, Modules, Titles & Settings,
- *              Status & Tools. Role Manager is folded into Titles & Settings
- *              as the Permissions sub-section (no longer a separate page).
+ * @since 1.0.0
  */
 class Admin {
 
     /**
      * Map admin page slug to mount ID and script handle/file.
      *
-     * @since 1.0.0 Added statute-seo-site-auditor and statute-seo-modules
-     *              entries for the redesigned 5-screen app shell.
+     * @since 1.0.0
      *
      * @var array<string, array{mount_id: string, handle: string, file: string}>
      */
@@ -74,7 +70,7 @@ class Admin {
     /**
      * Register admin_menu and admin_enqueue_scripts hooks.
      *
-     * @since 1.0.0 Replaced the React PluginSidebar enqueue with the universal Vue drawer enqueue.
+     * @since 1.0.0
      *
      * @return void
      */
@@ -91,9 +87,7 @@ class Admin {
     /**
      * Register all admin menu pages.
      *
-     * @since 1.0.0 Added Site Auditor and Modules as dedicated submenu pages,
-     *              renamed Settings to "Titles & Settings", and reordered the
-     *              submenu to match the redesigned 5-screen app shell.
+     * @since 1.0.0
      *
      * @return void
      */
@@ -201,9 +195,7 @@ class Admin {
     /**
      * Enqueue the Vue app script for the current plugin admin page only.
      *
-     * @since 1.0.0 Added modules flags to statuteSeoConfig so Status & Tools
-     *              can gate tabs. Added currentUser so the redesigned app
-     *              shell rail footer can render the user's initials and name.
+     * @since 1.0.0
      *
      * @param string $hook Current admin screen hook.
      *
@@ -343,8 +335,7 @@ class Admin {
      * trigger button (post lists, term lists, user list, classic editor,
      * block editor) plus the block editor assets hook.
      *
-     * @since 1.0.0 Pass `modules.contentAi` so the drawer can hide the AI tab
-     *              when the Content AI module is disabled.
+     * @since 1.0.0
      *
      * @param string $hook Current admin screen hook (unused — gating uses $pagenow).
      *
@@ -540,7 +531,7 @@ class Admin {
      * post type tracked via the optimization settings, so we don't bundle it
      * on screens that have no placeholders to hydrate.
      *
-     * @since 1.0.0 Added for the lazy SEO evaluation engine (spec 050).
+     * @since 1.0.0
      *
      * @param string $hook Current admin screen hook.
      *
@@ -663,13 +654,12 @@ class Admin {
      * rewrites or plugin install path. Injected via wp_add_inline_style()
      * onto the design-system + drawer stylesheet handles.
      *
-     * Three families are bundled (Latin subset, weights per design spec):
+     * Three families are bundled (Latin subset, weights per the design system):
      *   - Playfair Display 500/500-italic/600/700  — display headings
      *   - Inter 400/500/600/700                    — body text
      *   - JetBrains Mono 400/500/600               — numbers + code
      *
-     * @since 1.0.0 Statute SEO rebrand: ship self-hosted fonts so wp-admin
-     *              never makes a fonts.googleapis.com request (privacy/EU).
+     * @since 1.0.0
      *
      * @return string Complete @font-face CSS, ready to inject.
      */
@@ -779,7 +769,7 @@ CSS;
     /**
      * Add type="module" to the app script so ESM (import/export) is accepted.
      *
-     * @since 1.0.0 Added the universal drawer handle to the module-type list.
+     * @since 1.0.0
      *
      * @param string $tag    Script tag.
      * @param string $handle Handle.

@@ -8,7 +8,7 @@ use StatuteSeo\Audit\CriterionResult;
 /**
  * Checks whether the post slug is within the recommended 60-character limit.
  *
- * @since 1.0.0 Added as part of audit engine redesign.
+ * @since 1.0.0
  */
 final class UrlLength extends AbstractCriterion {
 

@@ -17,7 +17,7 @@ defined( 'ABSPATH' ) || exit;
  * option. Tokens are already decrypted by CredentialStore before being passed
  * to the constructor.
  *
- * @since 1.0.0 Added as part of Phase B cloud connector.
+ * @since 1.0.0
  */
 final class Account {
 

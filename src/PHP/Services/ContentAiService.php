@@ -21,7 +21,7 @@ use WP_Error;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Caching wrapper around the Statute Cloud content-AI endpoints (spec 049).
+ * Caching wrapper around the Statute Cloud content-AI endpoints.
  *
  * Each public method derives a SHA-256 fingerprint of the inputs that should
  * invalidate the cache (post content, focus keywords, tone, language) and

@@ -10,7 +10,7 @@ use StatuteSeo\Audit\CriterionResult;
  *
  * Locale-dependent: returns na for unsupported locales.
  *
- * @since 1.0.0 Added as part of audit engine redesign.
+ * @since 1.0.0
  */
 final class TitleSentiment extends AbstractCriterion {
 

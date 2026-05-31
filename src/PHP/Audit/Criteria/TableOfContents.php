@@ -12,7 +12,7 @@ use StatuteSeo\Audit\Locale\TocDetector;
  * Locale-dependent: returns na for unsupported locales when phrase detection
  * is required, but still applies the structural fallback heuristic.
  *
- * @since 1.0.0 Added as part of audit engine redesign.
+ * @since 1.0.0
  */
 final class TableOfContents extends AbstractCriterion {
 

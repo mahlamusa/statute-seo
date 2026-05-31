@@ -8,7 +8,7 @@ use StatuteSeo\Audit\CriterionResult;
 /**
  * Checks whether keyword density is in the optimal 0.8–1.5% range.
  *
- * @since 1.0.0 Added as part of audit engine redesign.
+ * @since 1.0.0
  */
 final class KeywordDensity extends AbstractCriterion {
 

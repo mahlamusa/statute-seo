@@ -15,7 +15,7 @@ use StatuteSeo\Audit\CriterionResult;
  *
  * Uses HEAD requests with 24h transient caching per URL.
  *
- * @since 1.0.0 Added as part of audit engine redesign.
+ * @since 1.0.0
  */
 final class ImageWeightUnderThreshold extends AbstractCriterion {
 

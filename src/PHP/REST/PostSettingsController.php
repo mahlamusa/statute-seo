@@ -89,9 +89,7 @@ class PostSettingsController {
      * Return SEO field values for a single post, plus display label, URL, and
      * the resolved global title/description templates for placeholder display.
      *
-     * @since 1.0.0 Added `defaults` payload so the drawer can render the
-     *              resolved global template as input placeholders when a post
-     *              has no custom SEO title/description set.
+     * @since 1.0.0
      *
      * @param WP_REST_Request $request Request with `id` URL param.
      *

@@ -18,7 +18,7 @@ use StatuteSeo\Audit\Locale\FleschCalculator;
  *
  * pass: ≥60 | warning: 30–59 | fail: <30
  *
- * @since 1.0.0 Added as part of audit engine redesign.
+ * @since 1.0.0
  */
 final class FleschReadingEase extends AbstractCriterion {
 

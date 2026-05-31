@@ -26,7 +26,7 @@ use WP_Post;
  * parties can add or remove individual criterion classes without rewiring the
  * engine itself.
  *
- * @since 1.0.0 Added as part of audit engine redesign.
+ * @since 1.0.0
  */
 final class AuditEngine {
 

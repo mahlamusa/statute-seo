@@ -15,7 +15,7 @@ class LogsController {
     /**
      * Register GET and DELETE /logs routes.
      *
-     * @since 1.0.0 Added DELETE /logs for clear/purge.
+     * @since 1.0.0
      */
     public function register_routes(): void {
         register_rest_route(

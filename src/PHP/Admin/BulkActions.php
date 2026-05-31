@@ -16,8 +16,7 @@ use StatuteSeo\Settings;
  * Registers the "Run SEO Audit" bulk action on post list tables for every
  * post type configured in Settings optimization.post_types.
  *
- * @since 1.0.0 Removed orphaned "Optimize SEO" bulk action — the
- *              statute_seo_optimize_post hook had no registered handler.
+ * @since 1.0.0
  */
 class BulkActions {
 

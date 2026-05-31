@@ -19,7 +19,7 @@ defined( 'ABSPATH' ) || exit;
  * browser redirect round-trip. Token responses are handed directly to
  * CredentialStore after decoding.
  *
- * @since 1.0.0 Added as part of Phase B cloud connector.
+ * @since 1.0.0
  */
 class OAuthClient {
 
@@ -213,7 +213,7 @@ class OAuthClient {
      * Refresh the access token using the stored refresh_token.
      *
      * Also updates the webhook_secret if a new one is returned (cloud rotates
-     * it on every token refresh per spec section 2.1).
+     * it on every token refresh).
      *
      * @since 1.0.0
      *

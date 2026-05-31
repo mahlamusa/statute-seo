@@ -7,7 +7,7 @@ namespace StatuteSeo\Audit;
  * Valid statuses: pass, warning, fail, info, na.
  * info and na are excluded from the weighted score.
  *
- * @since 1.0.0 Added as part of audit engine redesign.
+ * @since 1.0.0
  */
 final class CriterionResult {
 

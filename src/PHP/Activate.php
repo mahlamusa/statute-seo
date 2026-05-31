@@ -70,13 +70,13 @@ class Activate {
     }
 
     /**
-     * Remove legacy OpenAI, Ahrefs, SEMrush, Moz, and audit-service options.
+     * Remove legacy OpenAI and audit-service options.
      *
      * Idempotent — safe to re-run on every activation. Deletes the encrypted
-     * OpenAI key option, strips legacy API key fields from the settings option,
-     * and cancels any pending OptimizeContentJob Action Scheduler actions.
+     * OpenAI key option and strips legacy API key fields from the settings
+     * option.
      *
-     * @since 1.0.0 Added as part of Phase B cloud connector (spec 039 section 4.2).
+     * @since 1.0.0
      *
      * @return void
      */
@@ -89,7 +89,7 @@ class Activate {
         if ( is_array( $settings ) ) {
             $changed = false;
 
-            $api_keys_to_remove = array( 'openai_api_key', 'openai_model', 'rate_limit', 'ahrefs_api_key', 'semrush_api_key', 'moz_api_key' );
+            $api_keys_to_remove = array( 'openai_api_key', 'openai_model', 'rate_limit' );
             if ( isset( $settings['api'] ) && is_array( $settings['api'] ) ) {
                 foreach ( $api_keys_to_remove as $key ) {
                     if ( array_key_exists( $key, $settings['api'] ) ) {
@@ -115,11 +115,11 @@ class Activate {
      * doesn't read stale or wrong-shape data left over from earlier dev
      * builds. Idempotent — safe to re-run on every activation.
      *
-     * Per spec 039 section 4.2 and 4.4: there are no public users to
+     * There are no public users to
      * migrate, so the cleanest path is to wipe legacy rows and force a
      * fresh audit on first access.
      *
-     * @since 1.0.0 Added as part of audit engine redesign.
+     * @since 1.0.0
      *
      * @return void
      */

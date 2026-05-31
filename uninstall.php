@@ -47,6 +47,7 @@ $option_keys = array(
     'statute_seo_openai_key_encrypted',
     'statute_seo_logs',
     'statute_seo_db_version',
+    'statute_seo_hub_site',
 );
 foreach ( $option_keys as $option_key ) {
     delete_option( $option_key );

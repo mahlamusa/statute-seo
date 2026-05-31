@@ -16,7 +16,7 @@ defined( 'ABSPATH' ) || exit;
  * Iterates over per-post results in the payload and delegates each to
  * OptimizeJobHandler so post meta is updated consistently.
  *
- * @since 1.0.0 Added as part of Phase B cloud connector.
+ * @since 1.0.0
  */
 final class BulkOptimizeHandler {
 

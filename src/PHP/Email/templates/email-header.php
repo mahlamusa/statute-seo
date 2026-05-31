@@ -40,8 +40,8 @@ if ( ! defined( 'ABSPATH' ) ) {
     /* Typography: every element declares its full inline font-family stack
         (Playfair Display -> Georgia, Inter -> system sans, JetBrains Mono ->
         Consolas) so the email never makes an external Google Fonts request.
-        Same self-hosted-fonts privacy stance the rebrand spec mandates for
-        wp-admin (spec 038 §5). System fallbacks render the same hierarchy.
+        Same self-hosted-fonts privacy stance the rebrand mandates for
+        wp-admin. System fallbacks render the same hierarchy.
 
         Force the email to always render in light mode. Some clients (Apple
         Mail, Outlook) auto-invert colours under prefers-color-scheme: dark

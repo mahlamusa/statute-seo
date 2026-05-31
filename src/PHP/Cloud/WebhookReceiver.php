@@ -11,6 +11,7 @@ namespace StatuteSeo\Cloud;
 use StatuteSeo\Cloud\Jobs\AnalyzeReadabilityHandler;
 use StatuteSeo\Cloud\Jobs\AuditJobHandler;
 use StatuteSeo\Cloud\Jobs\BulkOptimizeHandler;
+use StatuteSeo\Cloud\Jobs\CloudAuditHandler;
 use StatuteSeo\Cloud\Jobs\GenerateMetaHandler;
 use StatuteSeo\Cloud\Jobs\KeywordResearchHandler;
 use StatuteSeo\Cloud\Jobs\OptimizeJobHandler;
@@ -31,7 +32,7 @@ defined( 'ABSPATH' ) || exit;
  *   2. HMAC-SHA256 signature, timestamp window (±5 min), and nonce replay check
  *      all pass against the stored webhook_secret.
  *
- * @since 1.0.0 Added as part of Phase B cloud connector.
+ * @since 1.0.0
  */
 final class WebhookReceiver {
 
@@ -229,6 +230,18 @@ final class WebhookReceiver {
 
             case AnalyzeReadabilityHandler::TYPE:
                 AnalyzeReadabilityHandler::handle( $post_id, $payload, $content_hash );
+                break;
+
+            case 'cloud_audit':
+                /*
+                 * Service-agnostic cloud audit reception. Connect
+                 * does the provider routing; the plugin sees a single job
+                 * type and a normalised payload. The pending-job row is
+                 * removed unconditionally by the caller (handle()) after
+                 * this arm returns, so this arm just delegates and breaks
+                 * — matching the cleanup pattern of every other branch.
+                 */
+                CloudAuditHandler::handle( $post_id, $payload );
                 break;
 
             default:

@@ -9,7 +9,7 @@ use StatuteSeo\Audit\CriterionResult;
  * Provides weight resolution via the statute_seo/audit/criterion_weights
  * filter and a factory method for building CriterionResult value objects.
  *
- * @since 1.0.0 Added as part of audit engine redesign.
+ * @since 1.0.0
  */
 abstract class AbstractCriterion implements CriterionInterface {
 

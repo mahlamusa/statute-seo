@@ -10,7 +10,7 @@ use StatuteSeo\Settings;
  * so the corresponding tag/script/header never reaches the response. All
  * defaults are false — installs see no change until the user opts in.
  *
- * @since 1.0.0 Added.
+ * @since 1.0.0
  */
 class CrawlOptimization {
 
@@ -65,7 +65,7 @@ class CrawlOptimization {
      * a full schema build + deep_merge_nested, so calling it eleven times
      * (one per field) was measurably wasteful on every page load.
      *
-     * @since 1.0.0 Added.
+     * @since 1.0.0
      *
      * @return void
      */
@@ -101,7 +101,7 @@ class CrawlOptimization {
      * Strip the emoji detection script, styles, related filters, and the
      * TinyMCE plugin entry.
      *
-     * @since 1.0.0 Added.
+     * @since 1.0.0
      *
      * @return void
      */
@@ -131,7 +131,7 @@ class CrawlOptimization {
      * Runs independently of the emoji removal — sites that keep emoji on but
      * want to drop the prefetch can still toggle this alone.
      *
-     * @since 1.0.0 Added.
+     * @since 1.0.0
      *
      * @return void
      */

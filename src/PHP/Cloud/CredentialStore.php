@@ -21,7 +21,7 @@ defined( 'ABSPATH' ) || exit;
  * rotated — the option is cleared entirely and the plugin re-enters the
  * disconnected state.
  *
- * @since 1.0.0 Added as part of Phase B cloud connector.
+ * @since 1.0.0
  */
 class CredentialStore {
 
@@ -39,8 +39,7 @@ class CredentialStore {
      * request only read the WordPress option once. Invalidated whenever the
      * account is written or cleared via {@see save_account()} / {@see disconnect()}.
      *
-     * @since 1.0.0 Added so REST + admin asset enqueue + Vue settings payload
-     *              don't each pay a get_option() round trip.
+     * @since 1.0.0
      *
      * @var bool|null
      */

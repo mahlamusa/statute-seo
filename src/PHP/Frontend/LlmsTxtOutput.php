@@ -359,8 +359,7 @@ class LlmsTxtOutput {
     /**
      * Append Llms-Txt directive to robots.txt when the resource is available.
      *
-     * @since 1.0.0 Routes through `is_available()` so the directive is also
-     *              kept in sync when a physical `llms.txt` is present.
+     * @since 1.0.0
      *
      * @param string $output    Existing robots.txt content.
      * @param bool   $is_public Whether the site is publicly indexable.

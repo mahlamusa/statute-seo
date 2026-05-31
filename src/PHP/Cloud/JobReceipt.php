@@ -16,7 +16,7 @@ defined( 'ABSPATH' ) || exit;
  * Returned immediately by every ApiClient method that enqueues a job. The
  * actual result arrives later via webhook callback to WebhookReceiver.
  *
- * @since 1.0.0 Added as part of Phase B cloud connector.
+ * @since 1.0.0
  */
 final class JobReceipt {
 

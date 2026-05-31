@@ -12,7 +12,7 @@ use WP_Post;
  * Warning: one run of 300-500 words without a subheading.
  * Fail: any run of 500+ words, or multiple runs of 300+.
  *
- * @since 1.0.0 Added as part of audit engine redesign.
+ * @since 1.0.0
  */
 final class SubheadingDistribution extends AbstractCriterion {
 

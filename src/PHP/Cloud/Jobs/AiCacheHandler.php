@@ -11,7 +11,7 @@ namespace StatuteSeo\Cloud\Jobs;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Shared structure for Statute Cloud AI cache handlers (spec 049).
+ * Shared structure for Statute Cloud AI cache handlers.
  *
  * Each concrete handler is responsible for shaping the webhook payload into a
  * cacheable array via {@see build_cache_value()}. The base class handles the
@@ -24,7 +24,7 @@ defined( 'ABSPATH' ) || exit;
  *   - const META_KEY — the single post-meta key used for storage.
  *   - const TYPE     — the job-type slug used by ApiClient and WebhookReceiver.
  *
- * @since 1.0.0 Added as part of spec 049 (Content AI Suggestions).
+ * @since 1.0.0
  */
 abstract class AiCacheHandler {
 

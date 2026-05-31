@@ -32,9 +32,7 @@ use StatuteSeo\Utils\Logger;
  * non-idempotent — auto-retry by Action Scheduler could double-write meta or leave a
  * half-finished migration in an inconsistent state.
  *
- * @since 1.0.0 Refactored onto JobInterface/AbstractJob.
- * @since 1.0.0 Added per-plugin services for Yoast / AIOSEO / SEOPress and the
- *              $migrate_data / $migrate_settings flags (spec 043).
+ * @since 1.0.0
  */
 class MigratePluginDataJob extends AbstractJob {
 
@@ -105,7 +103,7 @@ class MigratePluginDataJob extends AbstractJob {
     /**
      * Arguments for this job instance.
      *
-     * @since 1.0.0 Extended from `[plugin_key]` to `[plugin_key, migrate_data, migrate_settings]`.
+     * @since 1.0.0
      *
      * @return array<int, mixed>
      */
@@ -220,7 +218,7 @@ class MigratePluginDataJob extends AbstractJob {
     /**
      * Two-phase Rank Math migration: settings first, then post meta, term meta, user meta.
      *
-     * @since 1.0.0 Added $migrate_data / $migrate_settings flags.
+     * @since 1.0.0
      *
      * @return void
      */
@@ -246,7 +244,7 @@ class MigratePluginDataJob extends AbstractJob {
     /**
      * Multi-phase SureRank migration: settings, robots.txt, posts, terms, users, redirections.
      *
-     * @since 1.0.0 Added $migrate_data / $migrate_settings flags.
+     * @since 1.0.0
      *
      * @return void
      */
@@ -272,8 +270,7 @@ class MigratePluginDataJob extends AbstractJob {
     /**
      * Record history and emit a success log entry for a multi-phase migration.
      *
-     * @since 1.0.0 Added the $settings_count argument so the history entry can show
-     *              "18 settings migrated" alongside post and term counters.
+     * @since 1.0.0
      *
      * @param string                                          $plugin_key     Source plugin key.
      * @param array<string, array{migrated: int, total: int}> $phases         Per-phase counters keyed by phase name (posts/terms/users/redirects).

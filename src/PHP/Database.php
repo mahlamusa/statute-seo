@@ -29,7 +29,6 @@ class Database {
      * stable schema.
      *
      * @since 1.0.0
-     * @since 1.0.0 Added redirections + redirect_hits tables (spec 047).
      *
      * @return void
      */
@@ -50,7 +49,6 @@ class Database {
      * support EmailReportJob::count_404s_since() at scale.
      *
      * @since 1.0.0
-     * @since 1.0.0 Switched from raw CREATE TABLE to dbDelta() for idempotent upgrades.
      *
      * @return void
      */
@@ -188,7 +186,7 @@ class Database {
     /**
      * Create or upgrade the redirections table.
      *
-     * Stores one row per managed URL redirect (spec 047). source_hash is a
+     * Stores one row per managed URL redirect. source_hash is a
      * sha1 of source_url so the UNIQUE key works regardless of charset/length
      * limits — varchar(2048) cannot be indexed directly under utf8mb4 even
      * with the 191-char prefix workaround. dbDelta() keeps add-column /

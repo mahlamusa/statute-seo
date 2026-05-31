@@ -21,8 +21,7 @@ use StatuteSeo\Utils\ScoreBands;
  * Posts expose a real 0–100 score; users and terms do not (the audit engine
  * is post-only), so for those the chip renders in a neutral "SEO" state.
  *
- * @since 1.0.0 Score band mapping delegated to {@see ScoreBands} so the JS
- *              chip rebuilt by the lazy hydration entry stays in sync.
+ * @since 1.0.0
  */
 class ScoreChipRenderer {
 
@@ -93,9 +92,7 @@ class ScoreChipRenderer {
      * both SEO title and meta description are set, 50% when only one is
      * set, 0% when neither.
      *
-     * @since 1.0.0 Posts read the audit score; users and terms get a
-     *              meta-completeness score so the chip is meaningful for
-     *              non-post objects too.
+     * @since 1.0.0
      *
      * @param int    $object_id Object ID.
      * @param string $type      Object type ("post" | "user" | "term").
@@ -188,9 +185,7 @@ class ScoreChipRenderer {
     /**
      * Map a 0-100 SEO score to its visual band (label + soft bg + ink tone).
      *
-     * @since 1.0.0 Delegates to {@see ScoreBands::classify()} so the JS chip
-     *              rebuilt during lazy list-table hydration uses the same
-     *              thresholds and labels as the server-rendered chip.
+     * @since 1.0.0
      *
      * @param int|null $score 0-100 numeric score, null when no metric ran.
      *

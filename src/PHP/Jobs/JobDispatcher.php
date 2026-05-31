@@ -25,7 +25,7 @@ namespace StatuteSeo\Jobs;
 class JobDispatcher {
 
     /**
-     * Action Scheduler group for periodic email-report jobs (spec 044).
+     * Action Scheduler group for periodic email-report jobs.
      *
      * @since 1.0.0
      */
@@ -49,6 +49,7 @@ class JobDispatcher {
         'statute-seo-maintenance',
         'statute-seo-broken-links',
         'statute-seo-gsc',
+        'statute-seo-hub',
         self::GROUP_EMAIL_REPORTS,
     );
 
@@ -165,9 +166,7 @@ class JobDispatcher {
      * No-op if a pending action already exists for the same hook+args+group,
      * which makes this safe to call on every activation.
      *
-     * @since 1.0.0 Added $first_run_timestamp so callers that need a specific
-     *              first-fire wall-clock time (email reports, snapshots tied
-     *              to a configured hour) avoid reaching for as_*() directly.
+     * @since 1.0.0
      *
      * @param RecurringJobInterface $job                 Recurring job to schedule.
      * @param int|null              $first_run_timestamp Optional unix timestamp for the first fire. When null, falls back to time() + $job->get_initial_delay_seconds().

@@ -10,7 +10,7 @@ use WP_Post;
  *
  * Pass: <=25% of sentences over 20 words; warning: 25-35%; fail: >35%.
  *
- * @since 1.0.0 Added as part of audit engine redesign.
+ * @since 1.0.0
  */
 final class SentenceLength extends AbstractCriterion {
 

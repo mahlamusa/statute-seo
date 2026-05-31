@@ -11,7 +11,7 @@ namespace StatuteSeo\Audit\Locale;
  * - de  → Wiener Sachtextformel (returns 0–20; converted to 0–100 for uniform comparison)
  * - other locales → returns null so the caller can mark the criterion `na`
  *
- * @since 1.0.0 Added as part of audit engine redesign.
+ * @since 1.0.0
  */
 final class FleschCalculator {
 

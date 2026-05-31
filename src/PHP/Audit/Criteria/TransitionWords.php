@@ -11,7 +11,7 @@ use StatuteSeo\Audit\CriterionResult;
  * Locale-dependent: returns na for unsupported locales.
  * pass: ≥30% | warning: 20–29% | fail: <20%
  *
- * @since 1.0.0 Added as part of audit engine redesign.
+ * @since 1.0.0
  */
 final class TransitionWords extends AbstractCriterion {
 

@@ -147,9 +147,7 @@ class PostListTableColumns {
     /**
      * Output SEO Title cell: custom title or global template fallback.
      *
-     * @since 1.0.0 Delegates template resolution to {@see TitleTemplate} so the
-     *              cell, the drawer placeholder, and the frontend MetaOutput all
-     *              read from the same source.
+     * @since 1.0.0
      *
      * @param int    $post_id   Post ID.
      * @param string $post_type Post type (kept in the signature for the parent
@@ -173,7 +171,7 @@ class PostListTableColumns {
     /**
      * Output SEO Description cell: custom description or global template fallback, truncated.
      *
-     * @since 1.0.0 Delegates template resolution to {@see TitleTemplate}.
+     * @since 1.0.0
      *
      * @param int    $post_id   Post ID.
      * @param string $post_type Post type (kept in the signature for the parent
@@ -215,8 +213,7 @@ class PostListTableColumns {
      * immediately (no flash); posts without one start as the neutral "No
      * data" chip and update asynchronously.
      *
-     * @since 1.0.0 Rendered as a status chip mirroring the dashboard component.
-     * @since 1.0.0 Wrapped chip in hydration container for the lazy-evaluation engine.
+     * @since 1.0.0
      *
      * @param int $post_id Post ID.
      *

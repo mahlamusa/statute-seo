@@ -187,7 +187,7 @@ class SettingsController {
      * address recorded. Does not consult `email_reports.enabled` — it is a
      * preview action driven by the settings UI.
      *
-     * @since 1.0.0 Added for spec 044.
+     * @since 1.0.0
      *
      * @param WP_REST_Request $request Request with optional `email` param.
      *

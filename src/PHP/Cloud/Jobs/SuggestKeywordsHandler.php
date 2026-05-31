@@ -13,12 +13,12 @@ use StatuteSeo\Utils\Sanitizer;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Handles completed AI related-keyword suggestion callbacks from Statute Cloud (spec 049).
+ * Handles completed AI related-keyword suggestion callbacks from Statute Cloud.
  *
  * Shapes the webhook payload into three buckets — semantically related terms,
  * LSI terms, and question-format phrases — and caches them per content hash.
  *
- * @since 1.0.0 Added as part of spec 049 (Content AI Suggestions).
+ * @since 1.0.0
  */
 final class SuggestKeywordsHandler extends AiCacheHandler {
 

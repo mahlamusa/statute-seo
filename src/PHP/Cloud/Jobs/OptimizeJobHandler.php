@@ -21,7 +21,7 @@ defined( 'ABSPATH' ) || exit;
  * internal_links), writes the values to corresponding post meta keys, and
  * broadcasts a live update via RealtimeService.
  *
- * @since 1.0.0 Added as part of Phase B cloud connector.
+ * @since 1.0.0
  */
 final class OptimizeJobHandler {
 

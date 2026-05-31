@@ -133,7 +133,7 @@ class RealtimeController {
      * Send an SSE event.
      *
      * SSE wire format: `id:`, `event:`, and `data:` lines separated by newlines.
-     * $id is coerced through %d, $type through sanitize_key() (the SSE spec
+     * $id is coerced through %d, $type through sanitize_key() (the SSE protocol
      * requires the event name be an opaque identifier), and $data is encoded
      * with wp_json_encode() which escapes control chars.
      *

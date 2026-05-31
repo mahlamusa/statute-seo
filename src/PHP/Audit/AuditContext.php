@@ -9,7 +9,7 @@ use WP_Post;
  * Pre-computes expensive values once so individual criterion classes do not
  * repeat work. Also caches HTTP HEAD/GET responses across criteria.
  *
- * @since 1.0.0 Added as part of audit engine redesign.
+ * @since 1.0.0
  */
 class AuditContext {
 

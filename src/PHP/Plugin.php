@@ -29,6 +29,10 @@ use StatuteSeo\REST\SiteAuditController;
 use StatuteSeo\Audit\AuditEngine;
 use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\Connector;
+use StatuteSeo\Cloud\CredentialStore;
+use StatuteSeo\Cloud\Hub\HubClient;
+use StatuteSeo\Cloud\Hub\HubCredentials;
+use StatuteSeo\Cloud\Hub\HubSigner;
 use StatuteSeo\Email\UnsubscribeHandler;
 use StatuteSeo\Services\BrokenLinkService;
 use StatuteSeo\Services\GscService;
@@ -36,6 +40,7 @@ use StatuteSeo\Services\MigrationService;
 use StatuteSeo\Jobs\BrokenLinkCheckPostJob;
 use StatuteSeo\Jobs\BrokenLinkScanJob;
 use StatuteSeo\Jobs\GscSyncJob;
+use StatuteSeo\Jobs\HubHeartbeatJob;
 use StatuteSeo\Jobs\RedirectHitsPruneJob;
 use StatuteSeo\Jobs\EmailReportJob;
 use StatuteSeo\Jobs\EmailReportRetryJob;
@@ -106,16 +111,25 @@ class Plugin {
     /**
      * Statute Cloud connector (OAuth, webhook, API client).
      *
-     * @since 1.0.0 Added as part of Phase B cloud connector.
+     * @since 1.0.0
      *
      * @var Connector
      */
     private Connector $cloud_connector;
 
     /**
+     * Hub heartbeat client (enrollment + telemetry).
+     *
+     * @since 1.0.0
+     *
+     * @var HubClient
+     */
+    private HubClient $hub_client;
+
+    /**
      * Per-post on-site audit engine.
      *
-     * @since 1.0.0 Replaced the deleted AuditService with the redesigned AuditEngine.
+     * @since 1.0.0
      *
      * @var AuditEngine
      */
@@ -357,6 +371,7 @@ class Plugin {
         JobDispatcher::register( new BrokenLinkScanJob() );
         JobDispatcher::register( new GscSyncJob() );
         JobDispatcher::register( new RedirectHitsPruneJob() );
+        JobDispatcher::register( new HubHeartbeatJob( $this->hub_client ) );
         ( new RetryHandler() )->register();
 
         // Action Scheduler data store is not fully initialized until the 'init'
@@ -372,7 +387,7 @@ class Plugin {
         // Finalize the GSC OAuth flow when Connect bounces the browser back.
         add_action( 'admin_init', array( $this, 'maybe_handle_gsc_oauth_return' ) );
 
-        // Public unsubscribe endpoint for email-report recipients (spec 044).
+        // Public unsubscribe endpoint for email-report recipients.
         ( new UnsubscribeHandler() )->register_hooks();
 
         // React to email_reports settings changes (enable/disable + reschedule).
@@ -388,9 +403,9 @@ class Plugin {
 
     /**
      * Schedule recurring jobs that depend on Action Scheduler being fully initialized.
-     * 
+     *
      * @since 1.0.0
-     * 
+     *
      * @return void
      */
     public function schedule_recurring_jobs(): void {
@@ -412,12 +427,18 @@ class Plugin {
         if ( ( new GscService() )->is_connected() ) {
             JobDispatcher::recurring( new GscSyncJob() );
         }
+
+        // Schedule the daily hub heartbeat only when the cloud account is connected.
+        $store = new CredentialStore();
+        if ( $store->is_connected() ) {
+            JobDispatcher::recurring( new HubHeartbeatJob( $this->hub_client ) );
+        }
     }
 
     /**
      * Register REST API controllers.
      *
-     * @since 1.0.0 Added LazyChecksController for list-table score hydration.
+     * @since 1.0.0
      */
     public function register_rest_routes(): void {
         $controllers = array(
@@ -454,7 +475,7 @@ class Plugin {
     /**
      * Instantiate service classes.
      *
-     * @since 1.0.0 Replaced OpenAIService with Cloud\Connector.
+     * @since 1.0.0
      *
      * @return void
      */
@@ -462,12 +483,15 @@ class Plugin {
         $this->cloud_connector   = new Connector();
         $this->audit_service     = new AuditEngine();
         $this->migration_service = new MigrationService();
+
+        $store            = new CredentialStore();
+        $this->hub_client = new HubClient( $store, new HubCredentials(), new HubSigner() );
     }
 
     /**
      * Get the Statute Cloud API client.
      *
-     * @since 1.0.0 Added as part of Phase B cloud connector.
+     * @since 1.0.0
      *
      * @return ApiClient The cloud API client.
      */
@@ -478,7 +502,7 @@ class Plugin {
     /**
      * Get the on-site audit engine.
      *
-     * @since 1.0.0 Returns AuditEngine (replaces deleted AuditService).
+     * @since 1.0.0
      *
      * @return AuditEngine Audit engine instance.
      */
@@ -509,9 +533,7 @@ class Plugin {
     /**
      * Queue on-site audit on post save (deferred to shutdown).
      *
-     * @since 1.0.0 Removed optimize-on-save path; AI optimization now goes
-     *              through Statute Cloud and cannot be triggered automatically
-     *              on save without user consent and cloud credits.
+     * @since 1.0.0
      *
      * @param int          $post_id Post ID.
      * @param WP_Post|null $post    Post object (null if deleted).
@@ -548,7 +570,7 @@ class Plugin {
      * the post-save response is already on its way to the browser before we
      * dispatch any background work.
      *
-     * @since 1.0.0 Migrated to JobDispatcher; transient dedup removed (AS handles it).
+     * @since 1.0.0
      *
      * @return void
      */
@@ -716,7 +738,7 @@ class Plugin {
      * specifically, enabling or rescheduling the Action Scheduler recurring
      * job that drives summary emails. Changes to other groups are ignored.
      *
-     * @since 1.0.0 Added for spec 044 (email summary reports).
+     * @since 1.0.0
      *
      * @param mixed $old_value Previous option value (may be array or empty string).
      * @param mixed $new_value Updated option value.

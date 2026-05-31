@@ -8,7 +8,7 @@ namespace StatuteSeo\Audit\Locale;
  * heuristic (≥3 heading tags + ≥2 fragment anchor links) which works for any
  * locale or plugin-generated TOC blocks.
  *
- * @since 1.0.0 Added as part of audit engine redesign.
+ * @since 1.0.0
  */
 final class TocDetector {
 

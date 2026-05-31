@@ -19,7 +19,7 @@ use Throwable;
  * enqueues the next batch via the dispatcher, forming a self-extending chain
  * that terminates when all posts have been audited.
  *
- * @since 1.0.0 Refactored onto JobInterface/AbstractJob.
+ * @since 1.0.0
  */
 class SiteAuditBatchJob extends AbstractJob {
 

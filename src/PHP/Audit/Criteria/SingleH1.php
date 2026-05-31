@@ -12,7 +12,7 @@ use StatuteSeo\Audit\CriterionResult;
  * content area. An H1 inside the content would make a second H1, which is
  * problematic for SEO.
  *
- * @since 1.0.0 Added as part of audit engine redesign.
+ * @since 1.0.0
  */
 final class SingleH1 extends AbstractCriterion {
 

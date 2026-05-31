@@ -233,7 +233,7 @@ class IndexNowService {
      * JobDispatcher::single() dedups, so re-queueing within the window only
      * appends to the transient — it never schedules a duplicate batch.
      *
-     * @since 1.0.0 Migrated to JobDispatcher; WP-Cron fallback removed.
+     * @since 1.0.0
      *
      * @param string $url The URL to queue.
      *
