@@ -201,21 +201,13 @@
   text-decoration: none;
 }
 
-/* Brand mark tile: § on navy bg in gold, 38×38, 2px radius */
+/* Brand mark: Statute SEO logo image, 38×38 */
 .statute-seo-app-container .rail__logo {
   width: 38px;
   height: 38px;
-  border-radius: 2px;
-  background: var(--ink);
-  color: var(--gold);
-  display: grid;
-  place-items: center;
-  font-family: var(--serif);
-  font-weight: 700;
-  font-size: 22px;
+  object-fit: contain;
   position: relative;
   flex-shrink: 0;
-  line-height: 1;
 }
 
 /* Wordmark: "Statute" in Playfair 19px/600 */
@@ -400,16 +392,11 @@
 }
 
 .statute-seo-app-container .topbar__logo {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
+  display: inline-block;
   width: 40px;
   height: 40px;
-  font-family: var(--font-display, 'Playfair Display', Georgia, serif);
-  font-weight: 700;
-  font-size: 26px;
-  line-height: 1;
-  color: var(--gold);
+  padding: 4px;
+  object-fit: contain;
   background: color-mix(in oklab, var(--gold) 8%, transparent);
   border: 1px solid color-mix(in oklab, var(--gold) 28%, transparent);
   border-radius: var(--radius);

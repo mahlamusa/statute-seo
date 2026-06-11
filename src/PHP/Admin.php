@@ -98,7 +98,7 @@ class Admin {
             'manage_options',
             'statute-seo',
             array( $this, 'render_app' ),
-            'dashicons-shield',
+            $this->get_menu_icon(),
             25
         );
 
@@ -178,6 +178,33 @@ class Admin {
             'statute-seo-onboarding',
             array( $this, 'render_app' )
         );
+    }
+
+    /**
+     * Build the admin menu icon as a base64 SVG data URI.
+     *
+     * Inlining the logo SVG as a data URI lets WordPress core size it like
+     * a dashicon (20px, via its `.wp-menu-image.svg` rule) instead of
+     * rendering the image at its intrinsic dimensions.
+     *
+     * @since 1.0.0
+     *
+     * @return string Data URI for the menu icon, or a dashicon fallback.
+     */
+    private function get_menu_icon(): string {
+        $icon_path = STATUTE_SEO_DIR . '/assets/images/logo/statute-seo-icon.svg';
+
+        if ( ! is_readable( $icon_path ) ) {
+            return 'dashicons-shield';
+        }
+
+        $svg = file_get_contents( $icon_path ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local plugin asset, not a remote URL.
+
+        if ( false === $svg ) {
+            return 'dashicons-shield';
+        }
+
+        return 'data:image/svg+xml;base64,' . base64_encode( $svg ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Standard WP menu icon embedding.
     }
 
     /**
@@ -294,6 +321,7 @@ class Admin {
             'version'          => STATUTE_SEO_VERSION,
             'settings'         => Settings::get_all(),
             'pluginsUrl'       => plugins_url() . '/',
+            'pluginUrl'        => STATUTE_SEO_URL,
             'currentUser'      => array(
                 'name' => isset( $current_user->display_name ) ? (string) $current_user->display_name : '',
             ),

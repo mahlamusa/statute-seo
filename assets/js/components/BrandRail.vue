@@ -1,11 +1,14 @@
 <script setup>
 import { __ } from '@wordpress/i18n'
+
+const config = window.statuteSeoConfig || {}
+const logoUrl = `${config.pluginUrl || `${config.pluginsUrl || '/wp-content/plugins/'}statute-seo/`}assets/images/logo/statute-seo-icon.svg`
 </script>
 
 <template>
   <header class="rail__brand-banner">
     <div class="rail__brand">
-      <div class="rail__logo" aria-hidden="true">§</div>
+      <img class="rail__logo" :src="logoUrl" alt="" aria-hidden="true" />
       <div>
         <div class="rail__name">{{ __( 'Statute', 'statute-seo' ) }}</div>
         <div class="rail__tag">{{ __( 'THE STANDARD OF SEARCH', 'statute-seo' ) }}</div>

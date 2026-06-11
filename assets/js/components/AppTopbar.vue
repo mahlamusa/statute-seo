@@ -3,7 +3,7 @@
  * App-wide top bar.
  *
  * Two stacked rows inside one bordered surface:
- *   Row 1 — § Statute / THE STANDARD OF SEARCH on the left, action buttons
+ *   Row 1 — logo + Statute / THE STANDARD OF SEARCH on the left, action buttons
  *           (Search, Sync, Submit URLs) on the right.
  *   Row 2 — breadcrumb. Always starts at "Dashboard" (linked to the plugin
  *           home). Pages can either pass the legacy single `breadcrumbCurrent`
@@ -28,6 +28,7 @@ const props = defineProps({
 
 const config = window.statuteSeoConfig || {}
 const adminUrl = config.adminUrl || '/wp-admin/'
+const logoUrl = `${config.pluginUrl || `${config.pluginsUrl || '/wp-content/plugins/'}statute-seo/`}assets/images/logo/statute-seo-icon.svg`
 const instantIndexingEnabled = computed(() => Boolean(config.modules && config.modules.instantIndexing))
 
 const submitUrlsHref = computed(() =>
@@ -58,7 +59,7 @@ const trailSegments = computed(() => {
     <!-- Row 1: brand + actions -->
     <div class="topbar__brand-row">
       <a class="topbar__brand" :href="`${adminUrl}admin.php?page=statute-seo`">
-        <span class="topbar__logo" aria-hidden="true">§</span>
+        <img class="topbar__logo" :src="logoUrl" alt="" aria-hidden="true" />
         <span class="topbar__brand-text">
           <span class="topbar__name">{{ __( 'Statute', 'statute-seo' ) }}</span>
           <span class="topbar__tag">{{ __( 'THE STANDARD OF SEARCH', 'statute-seo' ) }}</span>
