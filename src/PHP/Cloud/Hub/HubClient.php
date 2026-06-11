@@ -153,8 +153,9 @@ class HubClient {
             array(
                 'timeout' => self::TIMEOUT,
                 'headers' => array(
-                    'Authorization' => 'Bearer ' . $account->get_access_token(),
-                    'Content-Type'  => 'application/json',
+                    'Authorization'       => 'Bearer ' . $account->get_access_token(),
+                    'Content-Type'        => 'application/json',
+                    'Statute-API-Version' => '1',
                 ),
                 'body'    => $body,
             )
@@ -265,6 +266,7 @@ class HubClient {
                 'headers' => array(
                     'Authorization'           => 'Bearer ' . $account->get_access_token(),
                     'Content-Type'            => 'application/json',
+                    'Statute-API-Version'     => '1',
                     'X-Statute-Hub-Timestamp' => (string) $headers['timestamp'],
                     'X-Statute-Hub-Nonce'     => $headers['nonce'],
                     'X-Statute-Hub-Sig'       => $headers['signature'],
@@ -332,14 +334,18 @@ class HubClient {
     /**
      * Return the hub base URL, filterable for test overrides.
      *
-     * Defaults to STATUTE_SEO_API_BASE_URL . '/hub/v1'.
+     * The hub API lives on its own subdomain in production
+     * (hub.statuteseo.com/v1/*), separate from the plugin API host.
+     * Defaults to STATUTE_SEO_HUB_BASE_URL . '/v1'. Local development
+     * (where the hub routes are path-based at {host}/hub/v1) can repoint
+     * via the `statute_seo_hub_base_url` filter.
      *
      * @since 1.0.0
      *
      * @return string Hub base URL without trailing slash.
      */
     private function get_hub_base_url(): string {
-        $default = ( defined( 'STATUTE_SEO_API_BASE_URL' ) ? STATUTE_SEO_API_BASE_URL : 'https://api.statuteseo.com' ) . '/hub/v1';
+        $default = ( defined( 'STATUTE_SEO_HUB_BASE_URL' ) ? STATUTE_SEO_HUB_BASE_URL : 'https://hub.statuteseo.com' ) . '/v1';
         $url     = apply_filters( 'statute_seo_hub_base_url', $default );
         return rtrim( (string) $url, '/' );
     }

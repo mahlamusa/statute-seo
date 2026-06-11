@@ -275,12 +275,14 @@ class HubClientTest extends TestCase {
         $this->set_wpdb_mock( 'wp_statute_seo_broken_links', false );
 
         $captured_args = null;
+        $captured_url  = null;
 
         Functions\expect( 'wp_remote_post' )
             ->once()
             ->andReturnUsing(
-                function ( $url, $args ) use ( &$captured_args ) {
+                function ( $url, $args ) use ( &$captured_args, &$captured_url ) {
                     $captured_args = $args;
+                    $captured_url  = $url;
                     return array(
                         'response' => array( 'code' => 200 ),
                         'body'     => '{}',
@@ -298,6 +300,13 @@ class HubClientTest extends TestCase {
         $this->assertTrue( $result );
         $this->assertNotNull( $captured_args );
 
+        // The hub API lives on its own subdomain at /v1 — not under the
+        // plugin API host's /hub/v1.
+        $this->assertSame(
+            'https://hub.statuteseo.com/v1/sites/site-abc/heartbeat',
+            $captured_url
+        );
+
         $body_decoded = json_decode( $captured_args['body'], true );
         $this->assertArrayHasKey( 'data', $body_decoded );
         $this->assertArrayHasKey( 'seo_score', $body_decoded['data'] );
@@ -308,6 +317,7 @@ class HubClientTest extends TestCase {
 
         $headers = $captured_args['headers'];
         $this->assertSame( 'Bearer ' . self::BEARER, $headers['Authorization'] );
+        $this->assertSame( '1', $headers['Statute-API-Version'] );
         $this->assertStringStartsWith( 'sha256=', $headers['X-Statute-Hub-Sig'] );
         $this->assertNotEmpty( $headers['X-Statute-Hub-Timestamp'] );
         $this->assertNotEmpty( $headers['X-Statute-Hub-Nonce'] );
