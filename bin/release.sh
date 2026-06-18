@@ -1,0 +1,111 @@
+#!/usr/bin/env bash
+#
+# Build a distributable Statute SEO release zip.
+#
+# Production composer dependencies are NOT tracked in git. They are built fresh
+# INTO the staging copy at package time, so the working tree is never mutated
+# (your dev dependencies stay intact) and dev packages can never leak into the
+# release. Steps:
+#   1. Vite production build -> assets/dist/.
+#   2. Regenerate the .pot.
+#   3. Stage git-tracked, non-export-ignored files (git archive HEAD).
+#   4. Overlay the freshly built assets/dist/ and the refreshed .pot.
+#   5. composer install --no-dev INTO the stage (from composer.json + lock),
+#      producing a pristine production vendor/ with an optimized autoloader.
+#   6. Replace the staged composer.json with a minimal runtime manifest and
+#      drop composer.lock.
+#   7. Zip the stage into releases/statute-seo-<version>.zip.
+
+set -euo pipefail
+
+SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )"
+ROOT="$( cd "$SCRIPT_DIR/.." &> /dev/null && pwd )"
+SLUG="statute-seo"
+TEXT_DOMAIN="statute-seo"
+STAGING="$ROOT/.release"
+STAGE_DIR="$STAGING/$SLUG"
+
+cd "$ROOT"
+
+VERSION=$(node -p "require('./package.json').version")
+ZIP="$ROOT/releases/${SLUG}-${VERSION}.zip"
+
+cleanup() {
+    [[ -d "$STAGING" ]] && rm -rf "$STAGING"
+}
+trap cleanup EXIT
+
+echo "==> Building frontend (vite)..."
+npm run build
+
+echo "==> Regenerating translations template (.pot)..."
+# Try the LocalWP wrapper first (so this works inside ~/Local Sites/), then the
+# global wp-cli, then a vendor/bin/wp if the project pulls one in.
+if command -v wpp > /dev/null 2>&1; then
+    POT_CMD="wpp"
+elif command -v wp > /dev/null 2>&1; then
+    POT_CMD="wp"
+elif [[ -x "$ROOT/vendor/bin/wp" ]]; then
+    POT_CMD="$ROOT/vendor/bin/wp"
+else
+    echo "ERROR: Neither 'wpp', 'wp', nor 'vendor/bin/wp' is available — install WP-CLI before running release." >&2
+    exit 1
+fi
+$POT_CMD i18n make-pot "$ROOT" "$ROOT/languages/${TEXT_DOMAIN}.pot" \
+    --domain="${TEXT_DOMAIN}" \
+    --slug="${SLUG}" \
+    --exclude=node_modules,vendor,assets/dist,tests,specs,.playwright-cli,.release,bin,releases
+
+echo "==> Staging release files..."
+rm -rf "$STAGING"
+mkdir -p "$STAGE_DIR"
+git archive --format=tar HEAD | tar -x -C "$STAGE_DIR"
+
+echo "==> Overlaying freshly built assets/dist/ and .pot..."
+# assets/dist/ is gitignored, so git archive won't include it; copy the freshly
+# built one into the stage.
+rm -rf "$STAGE_DIR/assets/dist"
+mkdir -p "$STAGE_DIR/assets"
+cp -R "$ROOT/assets/dist" "$STAGE_DIR/assets/dist"
+mkdir -p "$STAGE_DIR/languages"
+cp "$ROOT/languages/${TEXT_DOMAIN}.pot" "$STAGE_DIR/languages/${TEXT_DOMAIN}.pot"
+
+echo "==> Installing production composer dependencies into the stage..."
+# vendor/ is not tracked; build it fresh INSIDE the stage from composer.json +
+# composer.lock. --no-dev plus a clean target directory guarantees production-
+# only dependencies with no chance of dev packages leaking in, and never touches
+# the working tree (so phpcs/phpstan/phpunit keep working locally).
+cp "$ROOT/composer.json" "$ROOT/composer.lock" "$STAGE_DIR/"
+composer install --no-dev --optimize-autoloader --no-scripts --working-dir="$STAGE_DIR" --quiet
+
+echo "==> Writing minimal production composer.json..."
+# Plugin Check (missing_composer_json_file) flags a vendor/ shipped without a
+# composer.json. Replace the full manifest with a runtime-only one and drop the
+# lock so no dev dependencies, scripts, or tooling references ship.
+cat > "$STAGE_DIR/composer.json" <<EOF
+{
+    "name": "statute-seo/plugin",
+    "description": "Statute SEO — The Standard of Search. AI-powered SEO authority for WordPress.",
+    "type": "wordpress-plugin",
+    "license": "GPL-2.0-or-later",
+    "require": {
+        "php": ">=8.0",
+        "woocommerce/action-scheduler": "^3.8"
+    },
+    "autoload": {
+        "psr-4": {
+            "StatuteSeo\\\\": "src/PHP/"
+        }
+    }
+}
+EOF
+rm -f "$STAGE_DIR/composer.lock"
+
+echo "==> Writing zip..."
+mkdir -p "$ROOT/releases"
+rm -f "$ZIP"
+( cd "$STAGING" && zip -rq "$ZIP" "$SLUG" )
+
+echo ""
+echo "Created: $ZIP"
+echo "Size:    $(du -h "$ZIP" | cut -f1)"

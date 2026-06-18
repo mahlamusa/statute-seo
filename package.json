@@ -8,7 +8,9 @@
     "preview": "vite preview",
     "i18n:pot": "wp i18n make-pot . languages/statute-seo.pot --domain=statute-seo --exclude=node_modules,vendor,assets/dist",
     "i18n:po": "wp i18n update-po languages/statute-seo.pot languages/",
-    "fonts:copy": "bash bin/copy-fonts.sh"
+    "fonts:copy": "bash bin/copy-fonts.sh",
+    "release": "bash bin/release.sh",
+    "wporg:publish": "bash bin/wp-org-publish.sh"
   },
   "dependencies": {
     "@ant-design/icons-vue": "^6.1.0",
