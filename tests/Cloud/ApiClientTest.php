@@ -254,4 +254,79 @@ class ApiClientTest extends TestCase {
         $this->assertSame( 'api_error', $result->get_error_code() );
         $this->assertSame( 'Statute Cloud returned an error.', $result->get_error_message() );
     }
+
+    /**
+     * test_prune_stale_jobs_triggers_action
+     *
+     * @return void
+     */
+    public function test_prune_stale_jobs_triggers_action(): void {
+        $store  = Mockery::mock( CredentialStore::class );
+        $oauth  = Mockery::mock( OAuthClient::class );
+        $client = new ApiClient( $store, $oauth );
+
+        // Mock transients to not block pruning
+        Functions\when( 'get_transient' )->alias( function( $transient ) {
+            return false;
+        } );
+        Functions\when( 'set_transient' )->justReturn( true );
+
+        // Mock apply_filters for TTL
+        Functions\when( 'apply_filters' )->alias( function( $filter, $val ) {
+            if ( 'statute_seo_pending_job_ttl' === $filter ) {
+                return 3600; // 1 hour
+            }
+            return $val;
+        } );
+
+        // Mock pending jobs option
+        $now        = time();
+        $stale_time = $now - 4000; // > 3600 sec
+        $fresh_time = $now - 1000; // < 3600 sec
+
+        $jobs = array(
+            'job_stale' => array(
+                'post_id'      => 101,
+                'type'         => 'optimize',
+                'submitted_at' => $stale_time,
+            ),
+            'job_fresh' => array(
+                'post_id'      => 102,
+                'type'         => 'optimize',
+                'submitted_at' => $fresh_time,
+            ),
+        );
+
+        Functions\when( 'get_option' )->alias( function( $option, $default = array() ) use ( $jobs ) {
+            if ( 'statute_seo_pending_jobs' === $option ) {
+                return $jobs;
+            }
+            return $default;
+        } );
+
+        // We expect update_option to be called with the pruned list (only job_fresh remaining)
+        $expected_updated = array(
+            'job_fresh' => array(
+                'post_id'      => 102,
+                'type'         => 'optimize',
+                'submitted_at' => $fresh_time,
+            ),
+        );
+        Functions\expect( 'update_option' )
+            ->once()
+            ->with( 'statute_seo_pending_jobs', $expected_updated, false )
+            ->andReturn( true );
+
+        // We expect the action to be triggered for the stale job
+        Monkey\Actions\expectDone( 'statute_seo_pending_job_pruned' )
+            ->once()
+            ->with( 'job_stale', $jobs['job_stale'] );
+
+        // Invoke the private prune_stale_jobs method
+        $ref = new \ReflectionMethod( ApiClient::class, 'prune_stale_jobs' );
+        $ref->setAccessible( true );
+        $ref->invoke( $client );
+
+        $this->assertTrue( true );
+    }
 }

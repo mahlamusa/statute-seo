@@ -151,8 +151,9 @@ class HubClient {
         $response = wp_remote_post(
             $this->get_hub_base_url() . '/sites/register',
             array(
-                'timeout' => self::TIMEOUT,
-                'headers' => array(
+                'timeout'   => self::TIMEOUT,
+                'sslverify' => apply_filters( 'statute_seo_sslverify', true ),
+                'headers'   => array(
                     'Authorization'       => 'Bearer ' . $account->get_access_token(),
                     'Content-Type'        => 'application/json',
                     'Statute-API-Version' => '1',
@@ -262,8 +263,9 @@ class HubClient {
         $response = wp_remote_post(
             $this->get_hub_base_url() . '/sites/' . rawurlencode( $site_id ) . '/heartbeat',
             array(
-                'timeout' => self::TIMEOUT,
-                'headers' => array(
+                'timeout'   => self::TIMEOUT,
+                'sslverify' => apply_filters( 'statute_seo_sslverify', true ),
+                'headers'   => array(
                     'Authorization'           => 'Bearer ' . $account->get_access_token(),
                     'Content-Type'            => 'application/json',
                     'Statute-API-Version'     => '1',

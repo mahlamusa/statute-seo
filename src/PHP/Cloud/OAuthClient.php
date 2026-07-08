@@ -102,9 +102,7 @@ class OAuthClient {
             600
         );
 
-        $default_base = defined( 'STATUTE_SEO_OAUTH_BASE_URL' ) ? STATUTE_SEO_OAUTH_BASE_URL : 'https://connect.statuteseo.com';
-        $base_url     = apply_filters( 'statute_seo_oauth_base_url', $default_base );
-        $base_url     = rtrim( $base_url, '/' );
+        $base_url = $this->get_base_url();
 
         $query = array(
             'response_type'         => 'code',
@@ -145,16 +143,15 @@ class OAuthClient {
         $code_verifier = (string) $stored['verifier'];
         $redirect_uri  = (string) $stored['redirect_uri'];
 
-        $default_base = defined( 'STATUTE_SEO_OAUTH_BASE_URL' ) ? STATUTE_SEO_OAUTH_BASE_URL : 'https://connect.statuteseo.com';
-        $base_url     = apply_filters( 'statute_seo_oauth_base_url', $default_base );
-        $base_url     = rtrim( $base_url, '/' );
+        $base_url = $this->get_base_url();
         $token_url    = $base_url . '/oauth/token';
 
         $response = wp_remote_post(
             $token_url,
             array(
-                'timeout' => 15,
-                'headers' => array(
+                'timeout'   => 15,
+                'sslverify' => apply_filters( 'statute_seo_sslverify', true ),
+                'headers'   => array(
                     'Content-Type'        => 'application/json',
                     'Statute-API-Version' => '1',
                 ),
@@ -222,16 +219,15 @@ class OAuthClient {
      * @return Account|WP_Error Updated account or WP_Error on failure.
      */
     public function refresh_token( Account $account ): Account|WP_Error {
-        $default_base = defined( 'STATUTE_SEO_OAUTH_BASE_URL' ) ? STATUTE_SEO_OAUTH_BASE_URL : 'https://connect.statuteseo.com';
-        $base_url     = apply_filters( 'statute_seo_oauth_base_url', $default_base );
-        $base_url     = rtrim( $base_url, '/' );
+        $base_url  = $this->get_base_url();
         $token_url    = $base_url . '/oauth/token';
 
         $response = wp_remote_post(
             $token_url,
             array(
-                'timeout' => 15,
-                'headers' => array(
+                'timeout'   => 15,
+                'sslverify' => apply_filters( 'statute_seo_sslverify', true ),
+                'headers'   => array(
                     'Content-Type'        => 'application/json',
                     'Statute-API-Version' => '1',
                 ),
@@ -278,6 +274,19 @@ class OAuthClient {
         $this->store->save_account( $updated );
 
         return $updated;
+    }
+
+    /**
+     * Get the OAuth base URL.
+     *
+     * @since 1.0.0
+     *
+     * @return string The resolved and normalized base URL.
+     */
+    public function get_base_url(): string {
+        $default_base = defined( 'STATUTE_SEO_OAUTH_BASE_URL' ) ? STATUTE_SEO_OAUTH_BASE_URL : 'https://connect.statuteseo.com';
+        $base_url     = apply_filters( 'statute_seo_oauth_base_url', $default_base );
+        return rtrim( (string) $base_url, '/' );
     }
 
     /**

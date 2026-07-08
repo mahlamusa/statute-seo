@@ -8,6 +8,9 @@
 
 namespace StatuteSeo\Cloud;
 
+use StatuteSeo\Cloud\Hub\HubClient;
+use StatuteSeo\Cloud\Hub\HubCredentials;
+use StatuteSeo\Cloud\Hub\HubSigner;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
@@ -130,6 +133,16 @@ final class Connector {
                 'permission_callback' => array( $this, 'require_manage_options' ),
             )
         );
+
+        register_rest_route(
+            'statute-seo/v1',
+            '/cloud/sync',
+            array(
+                'methods'             => WP_REST_Server::CREATABLE,
+                'callback'            => array( $this, 'rest_sync' ),
+                'permission_callback' => array( $this, 'require_manage_options' ),
+            )
+        );
     }
 
     /**
@@ -172,10 +185,9 @@ final class Connector {
         $account = $this->store->get_account();
         if ( $account ) {
             // Best-effort token revocation; errors are intentionally ignored.
-            $default_base = defined( 'STATUTE_SEO_OAUTH_BASE_URL' ) ? STATUTE_SEO_OAUTH_BASE_URL : 'https://connect.statuteseo.com';
-            $base_url     = apply_filters( 'statute_seo_oauth_base_url', $default_base );
+            $base_url = $this->oauth->get_base_url();
             wp_remote_post(
-                rtrim( (string) $base_url, '/' ) . '/oauth/revoke',
+                $base_url . '/oauth/revoke',
                 array(
                     'timeout' => 5,
                     'headers' => array(
@@ -226,6 +238,52 @@ final class Connector {
                 'plan'           => is_array( $live ) && isset( $live['plan'] ) ? (string) $live['plan'] : $account->get_plan(),
                 'credit_balance' => is_array( $live ) && isset( $live['credit_balance'] ) ? (int) $live['credit_balance'] : null,
                 'unreachable'    => $this->api_client->is_cloud_unreachable(),
+            ),
+            200
+        );
+    }
+
+    /**
+     * Push the latest site telemetry up to the SEO Hub on demand.
+     *
+     * Wires the topbar "Sync" button to the same heartbeat the daily scheduler
+     * sends, letting an admin force an immediate sync instead of waiting for the
+     * next cron run. Requires an active cloud connection.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_REST_Request $request Unused; no parameters needed.
+     *
+     * @return WP_REST_Response Sync result with a `synced` flag.
+     */
+    public function rest_sync( WP_REST_Request $request ): WP_REST_Response { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found
+        if ( ! $this->store->is_connected() ) {
+            return new WP_REST_Response(
+                array(
+                    'synced'  => false,
+                    'message' => __( 'Connect to the SEO Hub before syncing.', 'statute-seo' ),
+                ),
+                409
+            );
+        }
+
+        $hub_client = new HubClient( $this->store, new HubCredentials(), new HubSigner() );
+        $result     = $hub_client->send_heartbeat();
+
+        if ( is_wp_error( $result ) ) {
+            return new WP_REST_Response(
+                array(
+                    'synced'  => false,
+                    'message' => $result->get_error_message(),
+                ),
+                502
+            );
+        }
+
+        return new WP_REST_Response(
+            array(
+                'synced'    => true,
+                'synced_at' => current_time( 'mysql', true ),
             ),
             200
         );

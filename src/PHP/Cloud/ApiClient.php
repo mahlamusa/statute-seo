@@ -549,9 +549,10 @@ class ApiClient {
         }
 
         $args = array(
-            'method'  => $method,
-            'timeout' => self::TIMEOUT,
-            'headers' => array(
+            'method'    => $method,
+            'timeout'   => self::TIMEOUT,
+            'sslverify' => apply_filters( 'statute_seo_sslverify', true ),
+            'headers'   => array(
                 'Authorization'       => 'Bearer ' . $account->get_access_token(),
                 'Content-Type'        => 'application/json',
                 'Statute-API-Version' => '1',
@@ -787,6 +788,7 @@ class ApiClient {
             if ( 0 === $submitted_at || ( $now - $submitted_at ) > $ttl ) {
                 unset( $jobs[ $job_id ] );
                 $pruned = true;
+                do_action( 'statute_seo_pending_job_pruned', $job_id, $job );
             }
         }
 

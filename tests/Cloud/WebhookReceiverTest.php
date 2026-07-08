@@ -1,0 +1,435 @@
+<?php
+/**
+ * Tests for WebhookReceiver.
+ *
+ * @package StatuteSeo\Tests\Cloud
+ * @since   1.0.0
+ */
+
+namespace StatuteSeo\Tests\Cloud;
+
+use Brain\Monkey;
+use Brain\Monkey\Functions;
+use Brain\Monkey\Actions;
+use PHPUnit\Framework\TestCase;
+use ReflectionMethod;
+use StatuteSeo\Cloud\Account;
+use StatuteSeo\Cloud\ApiClient;
+use StatuteSeo\Cloud\CredentialStore;
+use StatuteSeo\Cloud\WebhookReceiver;
+use WP_REST_Request;
+use WP_REST_Response;
+use WP_Error;
+
+/**
+ * Covers WebhookReceiver's Connect-envelope unwrapping contract and permissions.
+ *
+ * @covers \StatuteSeo\Cloud\WebhookReceiver
+ */
+class WebhookReceiverTest extends TestCase {
+
+    /**
+     * Set up Brain\Monkey.
+     *
+     * @return void
+     */
+    protected function setUp(): void {
+        parent::setUp();
+        Monkey\setUp();
+    }
+
+    /**
+     * Tear down Brain\Monkey.
+     *
+     * @return void
+     */
+    protected function tearDown(): void {
+        Monkey\tearDown();
+        parent::tearDown();
+    }
+
+    /**
+     * Invoke the private unwrap_result() via reflection.
+     *
+     * @param array<string, mixed> $payload Decoded webhook body.
+     *
+     * @return array<string, mixed> Unwrapped result.
+     */
+    private function unwrap( array $payload ): array {
+        $receiver = new WebhookReceiver( $this->createMock( CredentialStore::class ) );
+        $method   = new ReflectionMethod( WebhookReceiver::class, 'unwrap_result' );
+        return $method->invoke( $receiver, $payload );
+    }
+
+    /**
+     * A bulk_optimize envelope yields the inner results array.
+     *
+     * @return void
+     */
+    public function test_unwraps_enveloped_bulk_results(): void {
+        $payload = array(
+            'job_id'  => 'j1',
+            'type'    => 'bulk_optimize',
+            'post_id' => 0,
+            'result'  => array(
+                'results' => array(
+                    array(
+                        'post_id' => 5,
+                        'title'   => 'X',
+                    ),
+                ),
+            ),
+        );
+
+        $this->assertSame(
+            array(
+                'results' => array(
+                    array(
+                        'post_id' => 5,
+                        'title'   => 'X',
+                    ),
+                ),
+            ),
+            $this->unwrap( $payload )
+        );
+    }
+
+    /**
+     * An optimize envelope yields the inner field map.
+     *
+     * @return void
+     */
+    public function test_unwraps_enveloped_optimize_result(): void {
+        $payload = array(
+            'type'   => 'optimize',
+            'result' => array(
+                'title'            => 'T',
+                'meta_description' => 'D',
+            ),
+        );
+
+        $this->assertSame(
+            array(
+                'title'            => 'T',
+                'meta_description' => 'D',
+            ),
+            $this->unwrap( $payload )
+        );
+    }
+
+    /**
+     * A flat payload (no `result` key) is returned unchanged.
+     *
+     * @return void
+     */
+    public function test_falls_back_to_full_payload_when_no_envelope(): void {
+        $payload = array( 'results' => array( array( 'post_id' => 5 ) ) );
+
+        $this->assertSame( $payload, $this->unwrap( $payload ) );
+    }
+
+    /**
+     * A non-array `result` falls back to the full payload.
+     *
+     * @return void
+     */
+    public function test_falls_back_when_result_not_array(): void {
+        $payload = array(
+            'type'   => 'optimize',
+            'result' => 'oops',
+        );
+
+        $this->assertSame( $payload, $this->unwrap( $payload ) );
+    }
+
+    /**
+     * check_permission returns false when disconnected.
+     *
+     * @return void
+     */
+    public function test_check_permission_returns_false_when_disconnected(): void {
+        $store = $this->createMock( CredentialStore::class );
+        $store->method( 'is_connected' )->willReturn( false );
+
+        $receiver = new WebhookReceiver( $store );
+        $request  = $this->createMock( WP_REST_Request::class );
+
+        $this->assertFalse( $receiver->check_permission( $request ) );
+    }
+
+    /**
+     * check_permission returns false when headers are missing.
+     *
+     * @return void
+     */
+    public function test_check_permission_returns_false_when_headers_missing(): void {
+        $store = $this->createMock( CredentialStore::class );
+        $store->method( 'is_connected' )->willReturn( true );
+        
+        $account = new Account( 'acct-1', 'owner@example.test', 'pro', 'access-token', 'refresh-token', 'my-secret', 12345678, 1 );
+        $store->method( 'get_account' )->willReturn( $account );
+
+        $receiver = new WebhookReceiver( $store );
+        $request  = $this->createMock( WP_REST_Request::class );
+        $request->method( 'get_header' )->willReturn( null );
+
+        $this->assertFalse( $receiver->check_permission( $request ) );
+    }
+
+    /**
+     * check_permission returns WP_Error when nonce is replayed.
+     *
+     * @return void
+     */
+    public function test_check_permission_returns_error_on_nonce_replay(): void {
+        $store = $this->createMock( CredentialStore::class );
+        $store->method( 'is_connected' )->willReturn( true );
+        
+        $account = new Account( 'acct-1', 'owner@example.test', 'pro', 'access-token', 'refresh-token', 'my-secret', 12345678, 1 );
+        $store->method( 'get_account' )->willReturn( $account );
+
+        $receiver = new WebhookReceiver( $store );
+        $request  = $this->createMock( WP_REST_Request::class );
+        $request->method( 'get_header' )->willReturnCallback( function( $header ) {
+            return 'header-val';
+        });
+
+        Functions\when( 'sanitize_key' )->returnArg( 1 );
+        Functions\when( 'get_transient' )->alias( function( $key ) {
+            if ( 'statute_seo_webhook_nonce_header-val' === $key ) {
+                return true;
+            }
+            return false;
+        } );
+        Functions\when( '__' )->returnArg( 1 );
+
+        $result = $receiver->check_permission( $request );
+        $this->assertInstanceOf( WP_Error::class, $result );
+        $this->assertSame( 'replay_detected', $result->get_error_code() );
+    }
+
+    /**
+     * check_permission returns false when timestamp is outside tolerance.
+     *
+     * @return void
+     */
+    public function test_check_permission_returns_false_on_timestamp_drift(): void {
+        $store = $this->createMock( CredentialStore::class );
+        $store->method( 'is_connected' )->willReturn( true );
+        
+        $account = new Account( 'acct-1', 'owner@example.test', 'pro', 'access-token', 'refresh-token', 'my-secret', 12345678, 1 );
+        $store->method( 'get_account' )->willReturn( $account );
+
+        $receiver = new WebhookReceiver( $store );
+        $request  = $this->createMock( WP_REST_Request::class );
+        $request->method( 'get_header' )->willReturnCallback( function( $header ) {
+            if ( 'x-statute-timestamp' === $header ) {
+                return (string) ( time() - 400 ); // More than 5 mins
+            }
+            return 'valid-val';
+        });
+
+        Functions\when( 'sanitize_key' )->returnArg( 1 );
+        Functions\when( 'get_transient' )->justReturn( false );
+
+        $this->assertFalse( $receiver->check_permission( $request ) );
+    }
+
+    /**
+     * check_permission verifies HMAC signature correctly.
+     *
+     * @return void
+     */
+    public function test_check_permission_verifies_hmac_signature_correctly(): void {
+        $store = $this->createMock( CredentialStore::class );
+        $store->method( 'is_connected' )->willReturn( true );
+
+        $account = new Account( 'acct-1', 'owner@example.test', 'pro', 'access-token', 'refresh-token', 'my-secret', 12345678, 1 );
+        $store->method( 'get_account' )->willReturn( $account );
+
+        $timestamp = (string) time();
+        $nonce     = 'testnonce123';
+        $body      = '{"job_id":"job-1"}';
+        $expected  = 'sha256=' . hash_hmac( 'sha256', $timestamp . '.' . $nonce . '.' . $body, 'my-secret' );
+
+        $request = $this->createMock( WP_REST_Request::class );
+        $request->method( 'get_header' )->willReturnCallback( function( $header ) use ( $expected, $timestamp, $nonce ) {
+            if ( 'x-statute-signature' === $header ) {
+                return $expected;
+            }
+            if ( 'x-statute-timestamp' === $header ) {
+                return $timestamp;
+            }
+            if ( 'x-statute-nonce' === $header ) {
+                return $nonce;
+            }
+            return null;
+        });
+        $request->method( 'get_body' )->willReturn( $body );
+
+        Functions\when( 'sanitize_key' )->returnArg( 1 );
+        Functions\when( 'get_transient' )->justReturn( false );
+        
+        $set_transient_called = false;
+        Functions\when( 'set_transient' )->alias( function( $key, $value, $ttl ) use ( &$set_transient_called, $nonce ) {
+            if ( 'statute_seo_webhook_nonce_' . $nonce === $key && 1 === $value && 600 === $ttl ) {
+                $set_transient_called = true;
+            }
+            return true;
+        } );
+
+        $receiver = new WebhookReceiver( $store );
+        $result   = $receiver->check_permission( $request );
+
+        $this->assertTrue( $result );
+        $this->assertTrue( $set_transient_called );
+    }
+
+    /**
+     * check_permission returns false on invalid signature.
+     *
+     * @return void
+     */
+    public function test_check_permission_returns_false_on_invalid_signature(): void {
+        $store = $this->createMock( CredentialStore::class );
+        $store->method( 'is_connected' )->willReturn( true );
+
+        $account = new Account( 'acct-1', 'owner@example.test', 'pro', 'access-token', 'refresh-token', 'my-secret', 12345678, 1 );
+        $store->method( 'get_account' )->willReturn( $account );
+
+        $timestamp = (string) time();
+        $nonce     = 'testnonce123';
+        $body      = '{"job_id":"job-1"}';
+
+        $request = $this->createMock( WP_REST_Request::class );
+        $request->method( 'get_header' )->willReturnCallback( function( $header ) use ( $timestamp, $nonce ) {
+            if ( 'x-statute-signature' === $header ) {
+                return 'sha256=invalid-signature';
+            }
+            if ( 'x-statute-timestamp' === $header ) {
+                return $timestamp;
+            }
+            if ( 'x-statute-nonce' === $header ) {
+                return $nonce;
+            }
+            return null;
+        });
+        $request->method( 'get_body' )->willReturn( $body );
+
+        Functions\when( 'sanitize_key' )->returnArg( 1 );
+        Functions\when( 'get_transient' )->justReturn( false );
+        
+        $set_transient_called = false;
+        Functions\when( 'set_transient' )->alias( function() use ( &$set_transient_called ) {
+            $set_transient_called = true;
+            return true;
+        } );
+
+        $receiver = new WebhookReceiver( $store );
+        $result   = $receiver->check_permission( $request );
+
+        $this->assertFalse( $result );
+        $this->assertFalse( $set_transient_called );
+    }
+
+    /**
+     * handle rejects non-array payload.
+     *
+     * @return void
+     */
+    public function test_handle_rejects_non_array_payload(): void {
+        $store    = $this->createMock( CredentialStore::class );
+        $receiver = new WebhookReceiver( $store );
+
+        $request = $this->createMock( WP_REST_Request::class );
+        $request->method( 'get_param' )->with( 'job_id' )->willReturn( 'j1' );
+        $request->method( 'get_json_params' )->willReturn( null );
+
+        Functions\when( 'sanitize_text_field' )->returnArg( 1 );
+
+        $response = $receiver->handle( $request );
+        $this->assertInstanceOf( WP_REST_Response::class, $response );
+        $this->assertSame( 400, $response->get_status() );
+        $this->assertSame( array( 'error' => 'Invalid payload' ), $response->get_data() );
+    }
+
+    /**
+     * handle rejects job_id mismatch between URI param and payload.
+     *
+     * @return void
+     */
+    public function test_handle_rejects_job_id_mismatch(): void {
+        $store    = $this->createMock( CredentialStore::class );
+        $receiver = new WebhookReceiver( $store );
+
+        $request = $this->createMock( WP_REST_Request::class );
+        $request->method( 'get_param' )->with( 'job_id' )->willReturn( 'j1' );
+        $request->method( 'get_json_params' )->willReturn( array( 'job_id' => 'j2' ) );
+
+        Functions\when( 'sanitize_text_field' )->returnArg( 1 );
+
+        $response = $receiver->handle( $request );
+        $this->assertInstanceOf( WP_REST_Response::class, $response );
+        $this->assertSame( 400, $response->get_status() );
+        $this->assertSame( array( 'error' => 'Payload job_id mismatch' ), $response->get_data() );
+    }
+
+    /**
+     * handle sanitizes the error structure when error is present.
+     *
+     * @return void
+     */
+    public function test_handle_sanitizes_error_structure(): void {
+        $store    = $this->createMock( CredentialStore::class );
+        $receiver = new WebhookReceiver( $store );
+
+        $request = $this->createMock( WP_REST_Request::class );
+        $request->method( 'get_param' )->with( 'job_id' )->willReturn( 'j1' );
+        $request->method( 'get_json_params' )->willReturn( array(
+            'job_id' => 'j1',
+            'error'  => array(
+                'code'    => 'ERR-123',
+                'message' => 'Something went wrong',
+            )
+        ) );
+
+        Functions\when( 'sanitize_text_field' )->returnArg( 1 );
+        Functions\when( 'sanitize_key' )->returnArg( 1 );
+
+        // Mock job array
+        $jobs = array( 'j1' => array( 'type' => 'optimize', 'post_id' => 1 ) );
+        Functions\when( 'get_option' )->alias( function( $option, $default = array() ) use ( $jobs ) {
+            if ( ApiClient::PENDING_JOBS_OPTION === $option ) {
+                return $jobs;
+            }
+            return $default;
+        } );
+        
+        $update_option_called = false;
+        Functions\when( 'update_option' )->alias( function( $key, $value, $autoload ) use ( &$update_option_called ) {
+            if ( ApiClient::PENDING_JOBS_OPTION === $key && empty( $value ) ) {
+                $update_option_called = true;
+            }
+            return true;
+        } );
+
+        Actions\expectDone( 'statute_seo_cloud_job_failed' )
+            ->once()
+            ->with(
+                'j1',
+                array( 'type' => 'optimize', 'post_id' => 1 ),
+                array(
+                    'job_id' => 'j1',
+                    'error'  => array(
+                        'code'    => 'ERR-123',
+                        'message' => 'Something went wrong',
+                    ),
+                )
+            );
+
+        $response = $receiver->handle( $request );
+        $this->assertInstanceOf( WP_REST_Response::class, $response );
+        $this->assertSame( 200, $response->get_status() );
+        $this->assertTrue( $update_option_called );
+    }
+}

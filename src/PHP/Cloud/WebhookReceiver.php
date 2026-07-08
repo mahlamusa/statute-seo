@@ -19,6 +19,7 @@ use StatuteSeo\Cloud\Jobs\SuggestKeywordsHandler;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
+use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -153,7 +154,7 @@ final class WebhookReceiver {
         }
 
         $body        = $request->get_body();
-        $expected    = 'sha256=' . hash_hmac( 'sha256', $timestamp . '.' . $body, $secret );
+        $expected    = 'sha256=' . hash_hmac( 'sha256', $timestamp . '.' . $nonce . '.' . $body, $secret );
         $sig_matches = hash_equals( $expected, $signature );
 
         if ( ! $sig_matches ) {
@@ -186,6 +187,10 @@ final class WebhookReceiver {
             return new WP_REST_Response( array( 'error' => 'Invalid payload' ), 400 );
         }
 
+        if ( isset( $payload['job_id'] ) && (string) $payload['job_id'] !== $job_id ) {
+            return new WP_REST_Response( array( 'error' => 'Payload job_id mismatch' ), 400 );
+        }
+
         $jobs = get_option( ApiClient::PENDING_JOBS_OPTION, array() );
         if ( ! is_array( $jobs ) || ! isset( $jobs[ $job_id ] ) ) {
             return new WP_REST_Response( array( 'error' => 'Unknown job' ), 404 );
@@ -194,6 +199,18 @@ final class WebhookReceiver {
         $job = $jobs[ $job_id ];
 
         if ( isset( $payload['error'] ) ) {
+            if ( ! is_array( $payload['error'] ) ) {
+                $payload['error'] = array(
+                    'code'    => 'unknown_error',
+                    'message' => sanitize_text_field( (string) $payload['error'] ),
+                );
+            } else {
+                $payload['error'] = array(
+                    'code'    => isset( $payload['error']['code'] ) ? sanitize_key( $payload['error']['code'] ) : 'unknown_error',
+                    'message' => isset( $payload['error']['message'] ) ? sanitize_text_field( (string) $payload['error']['message'] ) : '',
+                );
+            }
+
             /**
              * Fires when Connect delivers a job-failure webhook.
              *
