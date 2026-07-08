@@ -193,31 +193,21 @@ final class WebhookReceiver {
 
         $job = $jobs[ $job_id ];
 
-        // If Connect signals a job-level failure, skip handler dispatch entirely.
-        // Acknowledging with 200 stops Connect from retrying. The pending slot is
-        // removed so the job does not accumulate as stale. The action gives the UI
-        // and extensions a hook to transition out of the "queued" polling state.
         if ( isset( $payload['error'] ) ) {
-            unset( $jobs[ $job_id ] );
-            update_option( ApiClient::PENDING_JOBS_OPTION, $jobs, false );
-
             /**
              * Fires when Connect delivers a job-failure webhook.
              *
              * @since 1.0.0
              *
              * @param string               $job_id  The job that failed.
-             * @param array<string, mixed> $job     The pending-job record (type, post_id, etc.).
-             * @param array<string, mixed> $payload The full error payload from Connect.
+             * @param array<string, mixed> $job     Pending job details.
+             * @param array<string, mixed> $payload Error payload.
              */
             do_action( 'statute_seo_cloud_job_failed', $job_id, $job, $payload );
-
-            return new WP_REST_Response( array( 'ok' => true ), 200 );
+        } else {
+            $this->dispatch( $job, $payload );
         }
 
-        $this->dispatch( $job, $payload );
-
-        // Remove from pending.
         unset( $jobs[ $job_id ] );
         update_option( ApiClient::PENDING_JOBS_OPTION, $jobs, false );
 

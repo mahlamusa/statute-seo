@@ -52,6 +52,8 @@ class CloudAuditSubmissionTest extends TestCase {
                 return json_encode( $value );
             }
         );
+        Functions\when( 'get_transient' )->justReturn( false );
+        Functions\when( 'set_transient' )->justReturn( true );
 
         $this->captured_pending_jobs = null;
     }

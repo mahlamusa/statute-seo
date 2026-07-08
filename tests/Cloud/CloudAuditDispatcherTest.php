@@ -286,4 +286,41 @@ class CloudAuditDispatcherTest extends TestCase {
         // cloud_audit hook MUST NOT have fired on this branch.
         $this->assertSame( 0, Actions\did( 'statute_seo_cloud_audit_received' ) );
     }
+
+    /**
+     * WebhookReceiver must handle error payloads by firing the failure action
+     * and removing the job from the pending option list.
+     *
+     * @return void
+     */
+    public function test_handles_error_payload_by_firing_action_and_removing_pending_row(): void {
+        $this->pending_jobs = array(
+            'job_failed_id' => array(
+                'post_id'      => 42,
+                'type'         => 'audit',
+                'submitted_at' => time(),
+            ),
+        );
+
+        $payload = array(
+            'job_id' => 'job_failed_id',
+            'error'  => array(
+                'code'    => 'ai_generation_failed',
+                'message' => 'The provider failed to generate text.',
+            ),
+        );
+
+        /* @var CredentialStore&Mockery\MockInterface $store */
+        $store    = Mockery::mock( CredentialStore::class );
+        $receiver = new WebhookReceiver( $store );
+        $request  = $this->build_request( 'job_failed_id', $payload );
+
+        $response = $receiver->handle( $request );
+
+        $this->assertSame( 200, $response->get_status() );
+        $this->assertSame( array( 'ok' => true ), $response->get_data() );
+        $this->assertArrayNotHasKey( 'job_failed_id', $this->pending_jobs );
+
+        $this->assertSame( 1, Actions\did( 'statute_seo_cloud_job_failed' ) );
+    }
 }
