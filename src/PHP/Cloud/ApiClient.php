@@ -170,20 +170,34 @@ class ApiClient {
     /**
      * Enqueue a bulk optimization job for multiple posts.
      *
-     * @since 1.0.0
+     * The cloud's bulk-optimize endpoint requires both a `post_ids` array and a
+     * parallel `posts` array carrying each post's content (post_id, title,
+     * content, focus_keywords). `post_ids` is derived from `$posts` so the two
+     * always agree.
      *
-     * @param int[]                $post_ids Array of post IDs to optimize.
-     * @param array<string, mixed> $options  Additional options for the cloud.
+     * @since 1.0.0 Now sends per-post content via $posts; was post_ids only.
+     *
+     * @param array<int, array<string, mixed>> $posts   Per-post context, each with at least
+     *                                                  a `post_id` and `content` key.
+     * @param array<string, mixed>             $options Additional options (tone, language).
      *
      * @return JobReceipt|WP_Error The job receipt or a WP_Error on failure.
      */
-    public function bulk_optimize( array $post_ids, array $options = array() ): JobReceipt|WP_Error {
+    public function bulk_optimize( array $posts, array $options = array() ): JobReceipt|WP_Error {
+        $post_ids = array();
+        foreach ( $posts as $post ) {
+            if ( isset( $post['post_id'] ) ) {
+                $post_ids[] = (int) $post['post_id'];
+            }
+        }
+
         $base_url = $this->get_base_url();
         $result   = $this->request(
             'POST',
             $base_url . '/v1/jobs/bulk-optimize',
             array(
                 'post_ids' => $post_ids,
+                'posts'    => $posts,
                 'options'  => $options,
             )
         );
@@ -674,6 +688,10 @@ class ApiClient {
             return;
         }
 
+        // Opportunistic pruning: remove stale jobs that never received a callback.
+        // The prune_stale_jobs() method is self-throttled by a transient.
+        $this->prune_stale_jobs();
+
         $jobs = get_option( self::PENDING_JOBS_OPTION, array() );
         if ( ! is_array( $jobs ) ) {
             $jobs = array();
@@ -692,6 +710,26 @@ class ApiClient {
     }
 
     /**
+     * Transient key for the pruning-lock that prevents repeated scans.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    private const PRUNE_LOCK_TRANSIENT = 'statute_seo_pending_jobs_pruned';
+
+    /**
+     * Default maximum age (in seconds) before a pending job is considered stale.
+     *
+     * Filterable via 'statute_seo_pending_job_ttl'.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    private const PENDING_JOB_TTL = 2 * HOUR_IN_SECONDS;
+
+    /**
      * Retrieve the Statute Cloud base URL (filtered by statute-connect mock when active).
      *
      * @since 1.0.0
@@ -702,5 +740,49 @@ class ApiClient {
         $default = defined( 'STATUTE_SEO_API_BASE_URL' ) ? STATUTE_SEO_API_BASE_URL : 'https://api.statuteseo.com';
         $url     = apply_filters( 'statute_seo_api_base_url', $default );
         return rtrim( (string) $url, '/' );
+    }
+
+    /**
+     * Remove pending-job rows whose submitted_at is older than the TTL.
+     *
+     * Runs with a 1-hour cooldown transient so a single slow site does not
+     * re-scan on every job submission. Jobs that lack a submitted_at field
+     * are pruned unconditionally (they are pre-1.0.0 orphans).
+     *
+     * The TTL is filterable via 'statute_seo_pending_job_ttl' so integration
+     * tests can set it to 0 and exercise the pruning path without sleeping.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    private function prune_stale_jobs(): void {
+        if ( get_transient( self::PRUNE_LOCK_TRANSIENT ) ) {
+            return;
+        }
+
+        $ttl = (int) apply_filters( 'statute_seo_pending_job_ttl', self::PENDING_JOB_TTL );
+        $now = time();
+
+        $jobs = get_option( self::PENDING_JOBS_OPTION, array() );
+        if ( ! is_array( $jobs ) || empty( $jobs ) ) {
+            set_transient( self::PRUNE_LOCK_TRANSIENT, 1, HOUR_IN_SECONDS );
+            return;
+        }
+
+        $pruned = false;
+        foreach ( $jobs as $job_id => $job ) {
+            $submitted_at = isset( $job['submitted_at'] ) ? (int) $job['submitted_at'] : 0;
+            if ( 0 === $submitted_at || ( $now - $submitted_at ) > $ttl ) {
+                unset( $jobs[ $job_id ] );
+                $pruned = true;
+            }
+        }
+
+        if ( $pruned ) {
+            update_option( self::PENDING_JOBS_OPTION, $jobs, false );
+        }
+
+        set_transient( self::PRUNE_LOCK_TRANSIENT, 1, HOUR_IN_SECONDS );
     }
 }

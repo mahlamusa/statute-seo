@@ -69,9 +69,7 @@ class ContentAiController {
             'post_slug'      => array(
                 'type'              => 'string',
                 'required'          => false,
-                'sanitize_callback' => function( $slug ) {
-                    return sanitize_title( (string) $slug );
-                },
+                'sanitize_callback' => array( $this, 'sanitize_slug' ),
             ),
             'focus_keywords' => array(
                 'type'     => 'array',
@@ -289,5 +287,23 @@ class ContentAiController {
         'not_connected'     => 503,
         'upgrade_required'  => 426,
         'post_not_found'    => 404,
+        // ApiClient::request() uses 'api_error' for all >=400 responses that are
+        // not 401 / 426 / 5xx. The data['status'] field carries the real HTTP status
+        // and is checked first in error_response(). This entry is the fallback for
+        // callers that use the map directly or when structured data is absent.
+        'api_error'         => 400,
     );
+
+    /**
+     * Sanitize a post-slug value for use as a REST API argument.
+     *
+     * @since 1.0.0
+     *
+     * @param mixed $slug Raw slug value from the request.
+     *
+     * @return string Sanitized slug.
+     */
+    public function sanitize_slug( $slug ): string {
+        return sanitize_title( (string) $slug );
+    }
 }

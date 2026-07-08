@@ -58,6 +58,12 @@ abstract class AiCacheHandler {
      * @return void
      */
     public static function handle( int $post_id, array $payload, string $content_hash ): void {
+        // Prefer the submitted hash; fall back to the hash Connect echoed back in the payload.
+        // If neither is available there is no cache key, so the result cannot be stored.
+        if ( '' === $content_hash ) {
+            $content_hash = isset( $payload['content_hash'] ) ? (string) $payload['content_hash'] : '';
+        }
+
         if ( ! get_post( $post_id ) || '' === $content_hash ) {
             return;
         }

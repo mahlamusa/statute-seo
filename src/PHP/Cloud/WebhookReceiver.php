@@ -97,15 +97,17 @@ final class WebhookReceiver {
      * Permission callback: requires a connected account AND valid HMAC signature.
      *
      * Checks nonce replay first (cheap), then timestamp window, then HMAC.
-     * Returns true only when all three pass.
+     * Returns true only when all three pass; returns a WP_Error with status 409
+     * on a nonce replay (so the REST framework sends the correct HTTP status);
+     * returns false for all other failures.
      *
      * @since 1.0.0
      *
      * @param WP_REST_Request $request The incoming REST request.
      *
-     * @return bool True when the request is authenticated.
+     * @return bool|WP_Error True when the request is authenticated; WP_Error on replay; false otherwise.
      */
-    public function check_permission( WP_REST_Request $request ): bool {
+    public function check_permission( WP_REST_Request $request ): bool|WP_Error {
         if ( ! $this->store->is_connected() ) {
             return false;
         }
@@ -124,10 +126,15 @@ final class WebhookReceiver {
         }
 
         // Replay protection: reject repeated nonces within the TTL window.
+        // A WP_Error must be returned (not false) to emit a custom HTTP status;
+        // returning false causes the REST framework to overwrite the status with 401.
         $nonce_key = 'statute_seo_webhook_nonce_' . sanitize_key( $nonce );
         if ( get_transient( $nonce_key ) ) {
-            status_header( 409 );
-            return false;
+            return new WP_Error(
+                'replay_detected',
+                __( 'Webhook nonce already used.', 'statute-seo' ),
+                array( 'status' => 409 )
+            );
         }
 
         // Timestamp window check.
@@ -137,9 +144,16 @@ final class WebhookReceiver {
             return false;
         }
 
-        // HMAC verification.
+        // HMAC verification. Fail closed on an empty secret: an empty HMAC key
+        // makes the signature trivially forgeable, so a connected account with
+        // no webhook secret must never accept callbacks.
+        $secret = $account->get_webhook_secret();
+        if ( '' === $secret ) {
+            return false;
+        }
+
         $body        = $request->get_body();
-        $expected    = 'sha256=' . hash_hmac( 'sha256', $timestamp . '.' . $body, $account->get_webhook_secret() );
+        $expected    = 'sha256=' . hash_hmac( 'sha256', $timestamp . '.' . $body, $secret );
         $sig_matches = hash_equals( $expected, $signature );
 
         if ( ! $sig_matches ) {
@@ -202,34 +216,45 @@ final class WebhookReceiver {
         $post_id      = (int) ( $job['post_id'] ?? 0 );
         $content_hash = isset( $job['content_hash'] ) ? (string) $job['content_hash'] : '';
 
+        // The AI handlers below read their fields directly, so unwrap Connect's
+        // `result` envelope here. The cloud_audit and default arms keep the full
+        // payload: CloudAuditHandler stores it verbatim.
+        $result = $this->unwrap_result( $payload );
+
         switch ( $type ) {
             case 'audit':
-                AuditJobHandler::handle( $post_id, $payload );
+                AuditJobHandler::handle( $post_id, $result );
                 break;
 
             case 'optimize':
-                OptimizeJobHandler::handle( $post_id, $payload );
+                OptimizeJobHandler::handle( $post_id, $result );
                 break;
 
             case 'bulk_optimize':
-                BulkOptimizeHandler::handle( $payload );
+                BulkOptimizeHandler::handle( $result );
                 break;
 
             case 'keyword_research':
-                $user_id = get_current_user_id();
-                KeywordResearchHandler::handle( $user_id > 0 ? $user_id : 1, $payload );
+                // Connect embeds user_id in the result payload (ProcessKeywordResearchJob::callProvider).
+                // get_current_user_id() is always 0 in an async server-to-server webhook context, so
+                // reading from the payload is the only reliable source. Fall back to 1 (admin) only
+                // when the field is genuinely absent, preserving backward compatibility with legacy payloads.
+                $user_id = isset( $result['user_id'] ) && (int) $result['user_id'] > 0
+                    ? (int) $result['user_id']
+                    : 1;
+                KeywordResearchHandler::handle( $user_id, $result );
                 break;
 
             case GenerateMetaHandler::TYPE:
-                GenerateMetaHandler::handle( $post_id, $payload, $content_hash );
+                GenerateMetaHandler::handle( $post_id, $result, $content_hash );
                 break;
 
             case SuggestKeywordsHandler::TYPE:
-                SuggestKeywordsHandler::handle( $post_id, $payload, $content_hash );
+                SuggestKeywordsHandler::handle( $post_id, $result, $content_hash );
                 break;
 
             case AnalyzeReadabilityHandler::TYPE:
-                AnalyzeReadabilityHandler::handle( $post_id, $payload, $content_hash );
+                AnalyzeReadabilityHandler::handle( $post_id, $result, $content_hash );
                 break;
 
             case 'cloud_audit':
@@ -249,5 +274,24 @@ final class WebhookReceiver {
                 do_action( 'statute_seo_cloud_job_received', $type, $post_id, $payload );
                 break;
         }
+    }
+
+    /**
+     * Unwrap Statute Connect's AI-result envelope.
+     *
+     * Connect nests every AI-job result under a top-level `result` key
+     * alongside job_id/type/post_id/content_hash (see the cloud's
+     * WebhookDispatcher::dispatchAiResult). Returns the inner result when
+     * present; otherwise returns the payload unchanged so flat shapes and
+     * direct unit-test payloads keep working.
+     *
+     * @since 1.0.0
+     *
+     * @param array<string, mixed> $payload Decoded webhook body.
+     *
+     * @return array<string, mixed> The unwrapped result, or the payload unchanged.
+     */
+    private function unwrap_result( array $payload ): array {
+        return ( isset( $payload['result'] ) && is_array( $payload['result'] ) ) ? $payload['result'] : $payload;
     }
 }
