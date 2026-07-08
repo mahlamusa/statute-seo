@@ -192,6 +192,29 @@ final class WebhookReceiver {
         }
 
         $job = $jobs[ $job_id ];
+
+        // If Connect signals a job-level failure, skip handler dispatch entirely.
+        // Acknowledging with 200 stops Connect from retrying. The pending slot is
+        // removed so the job does not accumulate as stale. The action gives the UI
+        // and extensions a hook to transition out of the "queued" polling state.
+        if ( isset( $payload['error'] ) ) {
+            unset( $jobs[ $job_id ] );
+            update_option( ApiClient::PENDING_JOBS_OPTION, $jobs, false );
+
+            /**
+             * Fires when Connect delivers a job-failure webhook.
+             *
+             * @since 1.0.0
+             *
+             * @param string               $job_id  The job that failed.
+             * @param array<string, mixed> $job     The pending-job record (type, post_id, etc.).
+             * @param array<string, mixed> $payload The full error payload from Connect.
+             */
+            do_action( 'statute_seo_cloud_job_failed', $job_id, $job, $payload );
+
+            return new WP_REST_Response( array( 'ok' => true ), 200 );
+        }
+
         $this->dispatch( $job, $payload );
 
         // Remove from pending.
@@ -258,14 +281,10 @@ final class WebhookReceiver {
                 break;
 
             case 'cloud_audit':
-                /*
-                 * Service-agnostic cloud audit reception. Connect
-                 * does the provider routing; the plugin sees a single job
-                 * type and a normalised payload. The pending-job row is
-                 * removed unconditionally by the caller (handle()) after
-                 * this arm returns, so this arm just delegates and breaks
-                 * — matching the cleanup pattern of every other branch.
-                 */
+                // CloudAuditHandler stores the full Connect envelope verbatim, so
+                // pass $payload (the raw body) not $result (the unwrapped inner value).
+                // This is an intentional divergence from the AI handler arms above,
+                // which all read from $result.
                 CloudAuditHandler::handle( $post_id, $payload );
                 break;
 

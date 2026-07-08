@@ -29,6 +29,7 @@ defined( 'ABSPATH' ) || exit;
  * is returned immediately. On miss, an async job is submitted via ApiClient
  * and the resulting JobReceipt is surfaced. The webhook handler persists
  * the result under the same content hash when the cloud completes.
+ *
  * @since 1.0.0
  */
 class ContentAiService {
@@ -126,6 +127,15 @@ class ContentAiService {
      * @return array{cached: bool, hash: string, data?: array, receipt?: JobReceipt}|WP_Error
      */
     private function dispatch_ai( int $post_id, string $handler_class, string $api_method, array $overrides = array() ) {
+        static $allowed_methods = array( 'generate_meta', 'suggest_keywords', 'analyze_readability' );
+        if ( ! in_array( $api_method, $allowed_methods, true ) ) {
+            return new WP_Error(
+                'invalid_ai_method',
+                sprintf( 'Unsupported AI method: %s', $api_method ),
+                array( 'status' => 500 )
+            );
+        }
+
         $post = get_post( $post_id );
         if ( ! $post ) {
             return new WP_Error( 'post_not_found', __( 'Post not found.', 'statute-seo' ), array( 'status' => 404 ) );
@@ -202,9 +212,10 @@ class ContentAiService {
         if ( isset( $overrides['post_content'] ) && is_scalar( $overrides['post_content'] ) ) {
             $context['content'] = (string) $overrides['post_content'];
         }
-        if ( ! empty( $overrides['force'] ) ) {
-            $context['force'] = true;
-        }
+        // Note: $overrides['force'] is intentionally NOT included in the context.
+        // It is a cache-bypass directive checked by dispatch_ai(); including it
+        // here would pollute the content hash and prevent forced results from
+        // warming the cache for subsequent non-forced requests.
 
         return $context;
     }

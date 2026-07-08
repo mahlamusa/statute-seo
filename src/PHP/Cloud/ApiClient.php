@@ -537,6 +537,17 @@ class ApiClient {
             );
         }
 
+        // Proactively refresh an expired token before sending, avoiding a wasted
+        // round-trip. The 401 auto-refresh below is preserved as a fallback for
+        // clock-skew situations where the local expiry timestamp is stale.
+        if ( ! $retry && $account->is_token_expired() ) {
+            $refreshed = $this->oauth->refresh_token( $account );
+            if ( is_wp_error( $refreshed ) ) {
+                return $refreshed;
+            }
+            $account = $refreshed;
+        }
+
         $args = array(
             'method'  => $method,
             'timeout' => self::TIMEOUT,

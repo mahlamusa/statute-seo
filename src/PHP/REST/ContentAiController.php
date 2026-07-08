@@ -292,6 +292,10 @@ class ContentAiController {
         // and is checked first in error_response(). This entry is the fallback for
         // callers that use the map directly or when structured data is absent.
         'api_error'         => 400,
+        // ApiClient::request() emits 'invalid_response' when the cloud returns a
+        // non-JSON body on an otherwise successful status. 502 (Bad Gateway) is
+        // the correct semantic: valid transport, garbled upstream payload.
+        'invalid_response'  => 502,
     );
 
     /**
