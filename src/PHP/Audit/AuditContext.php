@@ -1,6 +1,7 @@
 <?php
 namespace StatuteSeo\Audit;
 
+use StatuteSeo\Utils\TitleTemplate;
 use WP_Post;
 
 /**
@@ -102,24 +103,78 @@ class AuditContext {
     /**
      * Build context from a post, pre-computing shared values.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Added $meta_overrides so callers can score against simulated
+     *              meta (e.g. global-template title/description) when a post has
+     *              no per-post value of its own.
      *
-     * @param WP_Post $post Post to build context for.
+     * @param WP_Post              $post           Post to build context for.
+     * @param array<string, mixed> $meta_overrides Optional. Meta values keyed by
+     *                                             meta key that take precedence
+     *                                             over stored meta only when the
+     *                                             stored value is empty. Supports
+     *                                             `_statute_seo_title` and
+     *                                             `_statute_seo_meta_description`.
      */
-    public function __construct( WP_Post $post ) {
-        $this->locale       = (string) get_locale();
-        $this->lang         = substr( $this->locale, 0, 2 );
-        $seo_title          = get_post_meta( $post->ID, '_statute_seo_title', true );
-        $meta_desc          = get_post_meta( $post->ID, '_statute_seo_meta_description', true );
-        $focus_keywords     = get_post_meta( $post->ID, '_statute_seo_focus_keywords', true );
-        $this->seo_title    = is_string( $seo_title ) && '' !== $seo_title ? $seo_title : $post->post_title;
-        $this->meta_desc    = is_string( $meta_desc ) ? $meta_desc : (string) $post->post_excerpt;
+    public function __construct( WP_Post $post, array $meta_overrides = array() ) {
+        $this->locale   = (string) get_locale();
+        $this->lang     = substr( $this->locale, 0, 2 );
+        $seo_title      = get_post_meta( $post->ID, '_statute_seo_title', true );
+        $meta_desc      = get_post_meta( $post->ID, '_statute_seo_meta_description', true );
+        $focus_keywords = get_post_meta( $post->ID, '_statute_seo_focus_keywords', true );
+
+        // A per-post value always wins; the override only fills an empty gap so
+        // template-driven pages are scored against what actually renders.
+        if ( ( ! is_string( $seo_title ) || '' === $seo_title ) && ! empty( $meta_overrides['_statute_seo_title'] ) ) {
+            $seo_title = (string) $meta_overrides['_statute_seo_title'];
+        }
+        if ( ( ! is_string( $meta_desc ) || '' === $meta_desc ) && ! empty( $meta_overrides['_statute_seo_meta_description'] ) ) {
+            $meta_desc = (string) $meta_overrides['_statute_seo_meta_description'];
+        }
+
+        $effective_title = is_string( $seo_title ) && '' !== $seo_title ? $seo_title : $post->post_title;
+        $effective_desc  = is_string( $meta_desc ) ? $meta_desc : (string) $post->post_excerpt;
+
+        // Resolve %title%/%sep%/%sitename%/%excerpt% so every criterion scores
+        // the title/description that actually renders, not the literal template
+        // tokens a user may have inserted as chips in the drawer. Assigned once
+        // — seo_title/meta_desc are readonly.
+        $this->seo_title    = TitleTemplate::resolve_title_template( $effective_title, $post );
+        $this->meta_desc    = TitleTemplate::resolve_description_template( $effective_desc, $post );
         $this->focus        = $this->resolve_focus( $focus_keywords );
         $this->focus_lower  = mb_strtolower( $this->focus );
         $this->slug         = $post->post_name;
-        $this->content_html = $post->post_content;
-        $this->content_text = wp_strip_all_tags( $post->post_content );
+        $this->content_html = $this->extract_content( $post );
+        $this->content_text = wp_strip_all_tags( $this->content_html );
         $this->word_count   = str_word_count( $this->content_text );
+    }
+
+    /**
+     * Safely extract the rendered HTML content of a post, including third-party builders.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_Post $post Post to extract content from.
+     *
+     * @return string Rendered HTML content.
+     */
+    private function extract_content( WP_Post $post ): string {
+        $content = $post->post_content;
+
+        // Elementor integration: extract parsed widget HTML instead of raw shortcodes.
+        if ( class_exists( '\Elementor\Plugin' ) && 'builder' === get_post_meta( $post->ID, '_elementor_edit_mode', true ) ) {
+            $elementor = \Elementor\Plugin::$instance;
+            if ( isset( $elementor->frontend ) && is_callable( array( $elementor->frontend, 'get_builder_content_for_display' ) ) ) {
+                // Returns the fully parsed Elementor HTML.
+                $builder_content = $elementor->frontend->get_builder_content_for_display( $post->ID );
+                if ( ! empty( $builder_content ) ) {
+                    $content = $builder_content;
+                }
+            }
+        }
+
+        // Future integrations for Divi, Beaver Builder, etc. can go here.
+
+        return $content;
     }
 
     /**
