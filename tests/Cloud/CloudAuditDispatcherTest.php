@@ -55,6 +55,7 @@ class CloudAuditDispatcherTest extends TestCase {
         $self = $this;
 
         Functions\when( 'sanitize_text_field' )->returnArg();
+        Functions\when( 'sanitize_key' )->returnArg();
         Functions\when( 'current_time' )->justReturn( '2026-05-29 12:00:00' );
 
         Functions\when( 'get_option' )->alias(

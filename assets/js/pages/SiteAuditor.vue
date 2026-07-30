@@ -163,64 +163,13 @@
                 </Pill>
               </div>
               <div v-if="findings.critical.length" class="audit-list">
-                <div v-for="(issue, idx) in findings.critical" :key="'c-' + idx">
-                  <div class="issue" style="cursor: pointer;" @click="toggleExpanded('critical', idx)">
-                    <div class="issue__sev issue__sev--critical">
-                      <Icon name="warn" :size="16" />
-                    </div>
-                    <div style="min-width: 0;">
-                      <div class="issue__title">{{ issue.title }}</div>
-                      <div class="issue__desc">{{ issue.message }}</div>
-                      <div v-if="issue.posts && issue.posts.length" class="dim" style="font-size: 12px; margin-top: 4px;">
-                        {{
-                          sprintf(
-                            /* translators: %d: number of pages affected */
-                            _n( 'Affects %d item', 'Affects %d items', issue.posts.length, 'statute-seo' ),
-                            issue.posts.length,
-                          )
-                        }}
-                      </div>
-                    </div>
-                    <button class="btn btn--ghost btn--sm" @click.stop="toggleExpanded('critical', idx)">
-                      <Icon
-                        name="chevron-down"
-                        :size="14"
-                        :style="{ transform: expandedSet.has('critical:' + idx) ? 'rotate(180deg)' : 'none', transition: 'transform 0.18s' }"
-                      />
-                    </button>
-                  </div>
-                  <div
-                    v-if="expandedSet.has('critical:' + idx) && issue.posts && issue.posts.length"
-                    class="card"
-                    style="margin-top: 4px; margin-left: 52px; border-radius: 10px; padding: 14px 16px; background: var(--surface-2);"
-                  >
-                    <div
-                      v-for="post in (showAllSet.has('critical:' + idx) ? issue.posts : issue.posts.slice(0, 10))"
-                      :key="post.id"
-                      style="padding: 8px 0; border-bottom: 1px solid var(--line);"
-                    >
-                      <a v-if="post.edit" :href="post.edit" style="font-size: 13.5px; font-weight: 500; color: var(--accent); text-decoration: none;" target="_blank" rel="noopener">{{ post.title }}</a>
-                      <span v-else style="font-size: 13.5px;">{{ post.title }}</span>
-                      <div v-if="post.detail" class="dim" style="font-size: 12px; margin-top: 2px;">{{ post.detail }}</div>
-                    </div>
-                    <button
-                      v-if="issue.posts.length > 10"
-                      class="btn btn--ghost btn--sm"
-                      style="margin-top: 8px; width: 100%;"
-                      @click="toggleShowAll('critical', idx)"
-                    >
-                      {{
-                        showAllSet.has('critical:' + idx)
-                          ? __( 'Show less', 'statute-seo' )
-                          : sprintf(
-                              /* translators: %d: total number of affected pages */
-                              __( 'Show all (%d)', 'statute-seo' ),
-                              issue.posts.length,
-                            )
-                      }}
-                    </button>
-                  </div>
-                </div>
+                <AuditFinding
+                  v-for="(issue, idx) in findings.critical"
+                  :key="'c-' + idx"
+                  :issue="issue"
+                  sev="critical"
+                  icon="warn"
+                />
               </div>
               <div v-else style="padding: 10px 0;">
                 <Pill tone="green">{{ __( '0 critical issues', 'statute-seo' ) }}</Pill>
@@ -236,64 +185,13 @@
                 </Pill>
               </div>
               <div v-if="findings.warning.length" class="audit-list">
-                <div v-for="(issue, idx) in findings.warning" :key="'w-' + idx">
-                  <div class="issue" style="cursor: pointer;" @click="toggleExpanded('warning', idx)">
-                    <div class="issue__sev issue__sev--warn">
-                      <Icon name="warn" :size="16" />
-                    </div>
-                    <div style="min-width: 0;">
-                      <div class="issue__title">{{ issue.title }}</div>
-                      <div class="issue__desc">{{ issue.message }}</div>
-                      <div v-if="issue.posts && issue.posts.length" class="dim" style="font-size: 12px; margin-top: 4px;">
-                        {{
-                          sprintf(
-                            /* translators: %d: number of pages affected */
-                            _n( 'Affects %d item', 'Affects %d items', issue.posts.length, 'statute-seo' ),
-                            issue.posts.length,
-                          )
-                        }}
-                      </div>
-                    </div>
-                    <button class="btn btn--ghost btn--sm" @click.stop="toggleExpanded('warning', idx)">
-                      <Icon
-                        name="chevron-down"
-                        :size="14"
-                        :style="{ transform: expandedSet.has('warning:' + idx) ? 'rotate(180deg)' : 'none', transition: 'transform 0.18s' }"
-                      />
-                    </button>
-                  </div>
-                  <div
-                    v-if="expandedSet.has('warning:' + idx) && issue.posts && issue.posts.length"
-                    class="card"
-                    style="margin-top: 4px; margin-left: 52px; border-radius: 10px; padding: 14px 16px; background: var(--surface-2);"
-                  >
-                    <div
-                      v-for="post in (showAllSet.has('warning:' + idx) ? issue.posts : issue.posts.slice(0, 10))"
-                      :key="post.id"
-                      style="padding: 8px 0; border-bottom: 1px solid var(--line);"
-                    >
-                      <a v-if="post.edit" :href="post.edit" style="font-size: 13.5px; font-weight: 500; color: var(--accent); text-decoration: none;" target="_blank" rel="noopener">{{ post.title }}</a>
-                      <span v-else style="font-size: 13.5px;">{{ post.title }}</span>
-                      <div v-if="post.detail" class="dim" style="font-size: 12px; margin-top: 2px;">{{ post.detail }}</div>
-                    </div>
-                    <button
-                      v-if="issue.posts.length > 10"
-                      class="btn btn--ghost btn--sm"
-                      style="margin-top: 8px; width: 100%;"
-                      @click="toggleShowAll('warning', idx)"
-                    >
-                      {{
-                        showAllSet.has('warning:' + idx)
-                          ? __( 'Show less', 'statute-seo' )
-                          : sprintf(
-                              /* translators: %d: total number of affected pages */
-                              __( 'Show all (%d)', 'statute-seo' ),
-                              issue.posts.length,
-                            )
-                      }}
-                    </button>
-                  </div>
-                </div>
+                <AuditFinding
+                  v-for="(issue, idx) in findings.warning"
+                  :key="'w-' + idx"
+                  :issue="issue"
+                  sev="warn"
+                  icon="warn"
+                />
               </div>
               <div v-else style="padding: 10px 0;">
                 <Pill tone="green">{{ __( '0 warnings', 'statute-seo' ) }}</Pill>
@@ -309,64 +207,13 @@
                 </Pill>
               </div>
               <div v-if="findings.info.length" class="audit-list">
-                <div v-for="(issue, idx) in findings.info" :key="'i-' + idx">
-                  <div class="issue" style="cursor: pointer;" @click="toggleExpanded('info', idx)">
-                    <div class="issue__sev issue__sev--info">
-                      <Icon name="log" :size="16" />
-                    </div>
-                    <div style="min-width: 0;">
-                      <div class="issue__title">{{ issue.title }}</div>
-                      <div class="issue__desc">{{ issue.message }}</div>
-                      <div v-if="issue.posts && issue.posts.length" class="dim" style="font-size: 12px; margin-top: 4px;">
-                        {{
-                          sprintf(
-                            /* translators: %d: number of pages affected */
-                            _n( 'Affects %d item', 'Affects %d items', issue.posts.length, 'statute-seo' ),
-                            issue.posts.length,
-                          )
-                        }}
-                      </div>
-                    </div>
-                    <button class="btn btn--ghost btn--sm" @click.stop="toggleExpanded('info', idx)">
-                      <Icon
-                        name="chevron-down"
-                        :size="14"
-                        :style="{ transform: expandedSet.has('info:' + idx) ? 'rotate(180deg)' : 'none', transition: 'transform 0.18s' }"
-                      />
-                    </button>
-                  </div>
-                  <div
-                    v-if="expandedSet.has('info:' + idx) && issue.posts && issue.posts.length"
-                    class="card"
-                    style="margin-top: 4px; margin-left: 52px; border-radius: 10px; padding: 14px 16px; background: var(--surface-2);"
-                  >
-                    <div
-                      v-for="post in (showAllSet.has('info:' + idx) ? issue.posts : issue.posts.slice(0, 10))"
-                      :key="post.id"
-                      style="padding: 8px 0; border-bottom: 1px solid var(--line);"
-                    >
-                      <a v-if="post.edit" :href="post.edit" style="font-size: 13.5px; font-weight: 500; color: var(--accent); text-decoration: none;" target="_blank" rel="noopener">{{ post.title }}</a>
-                      <span v-else style="font-size: 13.5px;">{{ post.title }}</span>
-                      <div v-if="post.detail" class="dim" style="font-size: 12px; margin-top: 2px;">{{ post.detail }}</div>
-                    </div>
-                    <button
-                      v-if="issue.posts.length > 10"
-                      class="btn btn--ghost btn--sm"
-                      style="margin-top: 8px; width: 100%;"
-                      @click="toggleShowAll('info', idx)"
-                    >
-                      {{
-                        showAllSet.has('info:' + idx)
-                          ? __( 'Show less', 'statute-seo' )
-                          : sprintf(
-                              /* translators: %d: total number of affected pages */
-                              __( 'Show all (%d)', 'statute-seo' ),
-                              issue.posts.length,
-                            )
-                      }}
-                    </button>
-                  </div>
-                </div>
+                <AuditFinding
+                  v-for="(issue, idx) in findings.info"
+                  :key="'i-' + idx"
+                  :issue="issue"
+                  sev="info"
+                  icon="log"
+                />
               </div>
               <div v-else style="padding: 10px 0;">
                 <Pill tone="green">{{ __( '0 info items', 'statute-seo' ) }}</Pill>
@@ -445,6 +292,7 @@ import Spark from '@/js/components/ui/Spark.vue'
 import Bar from '@/js/components/ui/Bar.vue'
 import Pill from '@/js/components/ui/Pill.vue'
 import Icon from '@/js/components/ui/Icon.vue'
+import AuditFinding from '@/js/components/ui/AuditFinding.vue'
 import api from '@/js/api'
 
 // ---------------------------------------------------------------------------
@@ -480,17 +328,6 @@ const scoreHistory = ref([]) // [{ date, avgScore, postsAudited, ... }]
 const starting = ref(false)
 const cancelling = ref(false)
 const auditError = ref(false)
-
-/**
- * Per-issue expand state tracked as a reactive Set keyed "severity:idx".
- * Using a Set avoids O(n) array scans on each toggle.
- */
-const expandedSet = reactive(new Set())
-
-/**
- * Tracks which issue post-lists have "Show all" active, keyed "severity:idx".
- */
-const showAllSet = reactive(new Set())
 
 let pollTimer = null
 
@@ -667,36 +504,6 @@ function relativeTime(dateStr) {
     )
   }
   return date.toLocaleDateString()
-}
-
-/**
- * Toggles expanded state for a single issue row.
- *
- * @param {string} severity The severity group ('critical' | 'warning' | 'info').
- * @param {number} idx      Index within the severity array.
- */
-function toggleExpanded(severity, idx) {
-  const key = severity + ':' + idx
-  if (expandedSet.has(key)) {
-    expandedSet.delete(key)
-  } else {
-    expandedSet.add(key)
-  }
-}
-
-/**
- * Toggles the "show all posts" state for a single issue's post list.
- *
- * @param {string} severity The severity group.
- * @param {number} idx      Index within the severity array.
- */
-function toggleShowAll(severity, idx) {
-  const key = severity + ':' + idx
-  if (showAllSet.has(key)) {
-    showAllSet.delete(key)
-  } else {
-    showAllSet.add(key)
-  }
 }
 
 // ---------------------------------------------------------------------------

@@ -2289,6 +2289,14 @@ class Settings {
         }
 
         update_option( self::OPTION_KEY, $current );
+
+        // A change to the sitemap settings group or the module-enable list can
+        // turn the sitemap routes on or off. Flag a one-shot rewrite-rules
+        // flush so the sitemap URL resolves immediately — consumed on the next
+        // init by Plugin::maybe_flush_rewrite_rules().
+        if ( isset( $nested['sitemap'] ) || isset( $nested['modules'] ) ) {
+            update_option( 'statute_seo_flush_rewrite_rules', 1, false );
+        }
     }
 
     /**

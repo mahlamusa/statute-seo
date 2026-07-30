@@ -9,17 +9,14 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-05-13T10:57:33+00:00\n"
+"POT-Creation-Date: 2026-07-30T18:37:45+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.7.1\n"
 "X-Domain: statute-seo\n"
 
 #. Plugin Name of the plugin
-#: src/PHP/Admin.php:86
-#: src/PHP/Admin.php:87
-#: assets/js/editor-seo-panel.js:704
-#: assets/js/editor-seo-panel.js:707
-#: assets/js/editor-seo-panel.js:1099
+#: src/PHP/Admin.php:96
+#: src/PHP/Admin.php:97
 msgid "Statute SEO"
 msgstr ""
 
@@ -39,237 +36,230 @@ msgstr ""
 msgid "https://example.com"
 msgstr ""
 
-#: src/PHP/Admin.php:97
-#: src/PHP/Admin.php:98
+#: src/PHP/Admin.php:107
+#: src/PHP/Admin.php:108
 #: src/PHP/RoleManager/CapabilityManager.php:41
 msgid "Dashboard"
 msgstr ""
 
-#: src/PHP/Admin.php:107
-#: src/PHP/Admin.php:108
+#: src/PHP/Admin.php:117
+#: src/PHP/Admin.php:118
 #: src/PHP/RoleManager/CapabilityManager.php:43
-#: src/PHP/Services/ModuleRegistry.php:131
+#: src/PHP/Services/ModuleRegistry.php:147
 msgid "Site Auditor"
 msgstr ""
 
-#: src/PHP/Admin.php:117
-#: src/PHP/Admin.php:118
-#: src/PHP/Settings.php:102
-msgid "Modules"
-msgstr ""
-
-#: src/PHP/Admin.php:126
 #: src/PHP/Admin.php:127
-msgid "Titles & Settings"
+#: src/PHP/Admin.php:128
+#: src/PHP/Settings.php:283
+msgid "Modules"
 msgstr ""
 
 #: src/PHP/Admin.php:136
 #: src/PHP/Admin.php:137
+#: src/PHP/Settings.php:1506
+msgid "Search Console"
+msgstr ""
+
+#: src/PHP/Admin.php:146
+#: src/PHP/Admin.php:147
+#: src/PHP/Services/ModuleRegistry.php:129
+#: src/PHP/Settings.php:1530
+msgid "Redirections"
+msgstr ""
+
+#: src/PHP/Admin.php:156
+#: src/PHP/Admin.php:157
 #: src/PHP/RoleManager/CapabilityManager.php:44
 msgid "Status & Tools"
 msgstr ""
 
-#: src/PHP/Admin.php:147
+#: src/PHP/Admin.php:165
+#: src/PHP/Admin.php:166
+#: src/PHP/RoleManager/CapabilityManager.php:46
+msgid "Settings"
+msgstr ""
+
+#: src/PHP/Admin.php:175
 msgid "Statute SEO Setup"
 msgstr ""
 
-#: src/PHP/Admin.php:380
+#: src/PHP/Admin.php:444
 #: src/PHP/Frontend/RichSnippet.php:65
-#: assets/js/editor-seo-panel.js:597
 msgid "None"
 msgstr ""
 
-#: src/PHP/Admin.php:447
+#: src/PHP/Admin.php:517
 msgid "SEO settings"
 msgstr ""
 
-#: src/PHP/Admin.php:448
-#: src/PHP/Settings.php:386
-#: assets/js/editor-seo-panel.js:665
+#: src/PHP/Admin.php:518
+#: src/PHP/Settings.php:828
 msgid "General"
 msgstr ""
 
-#: src/PHP/Admin.php:449
-#: assets/js/editor-seo-panel.js:666
+#: src/PHP/Admin.php:519
+#: src/PHP/Settings.php:783
 msgid "Social"
 msgstr ""
 
-#: src/PHP/Admin.php:450
-#: assets/js/editor-seo-panel.js:667
+#: src/PHP/Admin.php:520
 msgid "Advanced"
 msgstr ""
 
-#: src/PHP/Admin.php:451
-#: assets/js/editor-seo-panel.js:668
+#: src/PHP/Admin.php:521
 msgid "Schema"
 msgstr ""
 
-#: src/PHP/Admin.php:452
+#: src/PHP/Admin.php:522
 msgid "AI"
 msgstr ""
 
-#: src/PHP/Admin.php:453
+#: src/PHP/Admin.php:523
 msgid "Save"
 msgstr ""
 
-#: src/PHP/Admin.php:454
+#: src/PHP/Admin.php:524
 msgid "Close"
 msgstr ""
 
-#: src/PHP/Admin.php:455
+#: src/PHP/Admin.php:525
 #: src/PHP/Admin/ClassicEditorTrigger.php:45
-#: src/PHP/Admin/TermListTableColumns.php:69
-#: src/PHP/Admin/UserListTableColumns.php:65
-#: src/PHP/Admin/UserListTableColumns.php:86
 msgid "Edit SEO"
 msgstr ""
 
-#: src/PHP/Admin.php:456
+#: src/PHP/Admin.php:526
 msgid "Post"
 msgstr ""
 
-#: src/PHP/Admin.php:457
+#: src/PHP/Admin.php:527
 msgid "Term"
 msgstr ""
 
-#: src/PHP/Admin.php:458
+#: src/PHP/Admin.php:528
 msgid "User"
 msgstr ""
 
-#: src/PHP/Admin.php:459
+#: src/PHP/Admin.php:529
 #: src/PHP/Admin/PostListTableColumns.php:82
-#: assets/js/editor-seo-panel.js:922
 msgid "SEO Title"
 msgstr ""
 
-#: src/PHP/Admin.php:460
-#: assets/js/editor-seo-panel.js:940
+#: src/PHP/Admin.php:530
 msgid "Meta Description"
 msgstr ""
 
-#: src/PHP/Admin.php:461
+#: src/PHP/Admin.php:531
 msgid "Focus Keywords"
 msgstr ""
 
-#: src/PHP/Admin.php:462
+#: src/PHP/Admin.php:532
 msgid "Facebook"
 msgstr ""
 
-#: src/PHP/Admin.php:463
+#: src/PHP/Admin.php:533
 msgid "Twitter"
 msgstr ""
 
-#: src/PHP/Admin.php:464
-#: assets/js/editor-seo-panel.js:470
+#: src/PHP/Admin.php:534
 msgid "OG Title"
 msgstr ""
 
-#: src/PHP/Admin.php:465
-#: assets/js/editor-seo-panel.js:476
+#: src/PHP/Admin.php:535
 msgid "OG Description"
 msgstr ""
 
-#: src/PHP/Admin.php:466
-#: assets/js/editor-seo-panel.js:483
+#: src/PHP/Admin.php:536
 msgid "OG Image URL"
 msgstr ""
 
-#: src/PHP/Admin.php:467
-#: assets/js/editor-seo-panel.js:503
+#: src/PHP/Admin.php:537
 msgid "Twitter Title"
 msgstr ""
 
-#: src/PHP/Admin.php:468
-#: assets/js/editor-seo-panel.js:509
+#: src/PHP/Admin.php:538
 msgid "Twitter Description"
 msgstr ""
 
-#: src/PHP/Admin.php:469
-#: assets/js/editor-seo-panel.js:516
+#: src/PHP/Admin.php:539
 msgid "Twitter Image URL"
 msgstr ""
 
-#: src/PHP/Admin.php:470
-#: assets/js/editor-seo-panel.js:558
+#: src/PHP/Admin.php:540
 msgid "Canonical URL"
 msgstr ""
 
-#: src/PHP/Admin.php:471
+#: src/PHP/Admin.php:541
 msgid "Defaults to permalink"
 msgstr ""
 
-#: src/PHP/Admin.php:472
+#: src/PHP/Admin.php:542
 msgid "noindex — hide from search engines"
 msgstr ""
 
-#: src/PHP/Admin.php:473
+#: src/PHP/Admin.php:543
 msgid "nofollow — don't follow links on this page"
 msgstr ""
 
-#: src/PHP/Admin.php:474
+#: src/PHP/Admin.php:544
 msgid "This page will not appear in search results."
 msgstr ""
 
-#: src/PHP/Admin.php:475
-#: assets/js/editor-seo-panel.js:584
+#: src/PHP/Admin.php:545
 msgid "H1 Tag"
 msgstr ""
 
-#: src/PHP/Admin.php:476
-#: assets/js/editor-seo-panel.js:589
+#: src/PHP/Admin.php:546
 msgid "Geo Target"
 msgstr ""
 
-#: src/PHP/Admin.php:477
+#: src/PHP/Admin.php:547
 msgid "Mark as pillar content"
 msgstr ""
 
-#: src/PHP/Admin.php:478
-#: assets/js/editor-seo-panel.js:640
+#: src/PHP/Admin.php:548
 msgid "Schema Type"
 msgstr ""
 
-#: src/PHP/Admin.php:479
-#: assets/js/editor-seo-panel.js:647
+#: src/PHP/Admin.php:549
 msgid "JSON-LD Preview"
 msgstr ""
 
-#: src/PHP/Admin.php:480
+#: src/PHP/Admin.php:550
 msgid "Generate SEO copy"
 msgstr ""
 
-#: src/PHP/Admin.php:481
+#: src/PHP/Admin.php:551
 msgid "Apply to fields"
 msgstr ""
 
-#: src/PHP/Admin.php:482
-#: assets/js/editor-seo-panel.js:552
+#: src/PHP/Admin.php:552
 msgid "Please enter a valid URL."
 msgstr ""
 
-#: src/PHP/Admin.php:483
+#: src/PHP/Admin.php:553
 msgid "SEO data saved"
 msgstr ""
 
-#: src/PHP/Admin/BulkActions.php:47
+#: src/PHP/Admin/BulkActions.php:82
 msgid "Optimize SEO"
 msgstr ""
 
-#: src/PHP/Admin/BulkActions.php:48
+#: src/PHP/Admin/BulkActions.php:83
 msgid "Run SEO Audit"
 msgstr ""
 
 #. translators: %d: number of posts queued
-#: src/PHP/Admin/BulkActions.php:130
-msgid "%d post queued for SEO optimization."
-msgid_plural "%d posts queued for SEO optimization."
+#: src/PHP/Admin/BulkActions.php:192
+msgid "%d post queued for SEO audit."
+msgid_plural "%d posts queued for SEO audit."
 msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: number of posts queued
-#: src/PHP/Admin/BulkActions.php:151
-msgid "%d post queued for SEO audit."
-msgid_plural "%d posts queued for SEO audit."
+#: src/PHP/Admin/BulkActions.php:247
+msgid "%d post queued for SEO optimization."
+msgid_plural "%d posts queued for SEO optimization."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -307,108 +297,932 @@ msgid "SEO Desc"
 msgstr ""
 
 #: src/PHP/Admin/PostListTableColumns.php:84
-#: assets/js/editor-seo-panel.js:332
-#: assets/js/editor-seo-panel.js:990
 msgid "SEO Score"
 msgstr ""
 
-#: src/PHP/Admin/PostListTableColumns.php:129
-msgid "(no title)"
-msgstr ""
-
-#: src/PHP/Admin/PostListTableColumns.php:176
+#: src/PHP/Admin/PostListTableColumns.php:134
 msgid "N/A"
 msgstr ""
 
-#: src/PHP/Admin/PostListTableColumns.php:177
+#: src/PHP/Admin/PostListTableColumns.php:135
 msgid "Not Set"
 msgstr ""
 
-#: src/PHP/Admin/PostListTableColumns.php:178
+#: src/PHP/Admin/PostListTableColumns.php:136
 #: src/PHP/Frontend/RichSnippet.php:66
 msgid "Article"
 msgstr ""
 
-#: src/PHP/Admin/PostListTableColumns.php:183
+#: src/PHP/Admin/PostListTableColumns.php:141
 msgid "Keyword:"
 msgstr ""
 
-#: src/PHP/Admin/PostListTableColumns.php:185
+#: src/PHP/Admin/PostListTableColumns.php:143
 msgid "Schema:"
 msgstr ""
 
 #. translators: %d: SEO score 0-100.
-#: src/PHP/Admin/PostListTableColumns.php:279
-msgid "SEO score %d. Edit SEO settings."
+#: src/PHP/Admin/ScoreChipRenderer.php:66
+msgid "SEO score %d. Open SEO drawer."
 msgstr ""
 
-#: src/PHP/Admin/PostListTableColumns.php:280
-msgid "Edit SEO settings (not audited yet)."
-msgstr ""
-
-#: src/PHP/Admin/PostListTableColumns.php:350
-msgid "No data"
-msgstr ""
-
-#: src/PHP/Admin/PostListTableColumns.php:357
-msgid "Excellent"
-msgstr ""
-
-#: src/PHP/Admin/PostListTableColumns.php:364
-msgid "Good"
-msgstr ""
-
-#: src/PHP/Admin/PostListTableColumns.php:371
-msgid "Needs work"
-msgstr ""
-
-#: src/PHP/Admin/PostListTableColumns.php:378
-msgid "Poor"
-msgstr ""
-
-#: src/PHP/Admin/PostListTableColumns.php:384
-msgid "Critical"
+#: src/PHP/Admin/ScoreChipRenderer.php:67
+msgid "Open SEO drawer."
 msgstr ""
 
 #: src/PHP/Admin/TermListTableColumns.php:41
 #: src/PHP/Admin/UserListTableColumns.php:40
-#: src/PHP/Admin/UserListTableColumns.php:84
+#: src/PHP/Admin/UserListTableColumns.php:81
 msgid "SEO"
+msgstr ""
+
+#. translators: %s is the locale string, e.g. ja_JP
+#: src/PHP/Audit/Criteria/AbstractCriterion.php:107
+msgid "Heuristic not available for %s"
+msgstr ""
+
+#: src/PHP/Audit/Criteria/AllImagesHaveAlt.php:60
+msgid "No images in content — add visual aids and alt text to boost engagement."
+msgstr ""
+
+#. translators: %d is the number of images, all with alt text
+#: src/PHP/Audit/Criteria/AllImagesHaveAlt.php:76
+msgid "All %d image has alt text."
+msgid_plural "All %d images have alt text."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d is the number of images missing alt text
+#: src/PHP/Audit/Criteria/AllImagesHaveAlt.php:86
+msgid "%d image is missing alt text."
+msgstr ""
+
+#. translators: %d is the number of images missing alt text
+#: src/PHP/Audit/Criteria/AllImagesHaveAlt.php:95
+msgid "%d images are missing alt text."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/CanonicalSelfReferential.php:64
+#: src/PHP/Audit/Criteria/HreflangValidOrAbsent.php:64
+#: src/PHP/Audit/Criteria/NotOrphaned.php:70
+#: src/PHP/Audit/Criteria/SchemaJsonldValid.php:64
+msgid "Could not determine post URL."
+msgstr ""
+
+#. translators: %s is the URL
+#: src/PHP/Audit/Criteria/CanonicalSelfReferential.php:72
+#: src/PHP/Audit/Criteria/HreflangValidOrAbsent.php:72
+#: src/PHP/Audit/Criteria/OgImagePresent.php:87
+#: src/PHP/Audit/Criteria/SchemaJsonldValid.php:72
+#: src/PHP/Audit/Criteria/TwitterCardPresent.php:85
+msgid "Could not reach %s to check"
+msgstr ""
+
+#: src/PHP/Audit/Criteria/CanonicalSelfReferential.php:80
+msgid "No canonical URL found on this page."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/CanonicalSelfReferential.php:87
+msgid "Canonical URL is self-referential."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/CanonicalSelfReferential.php:92
+msgid "Canonical points to another internal URL (intentional consolidation?)."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/CanonicalSelfReferential.php:95
+msgid "Canonical URL points off-site or is missing."
+msgstr ""
+
+#. translators: %d is the word count
+#: src/PHP/Audit/Criteria/ContentMin600Words.php:72
+msgid "Content is %d words. Good length."
+msgstr ""
+
+#. translators: %d is the word count
+#: src/PHP/Audit/Criteria/ContentMin600Words.php:82
+msgid "Content is %d words. Consider using at least 600 words."
+msgstr ""
+
+#. translators: %d is the word count
+#: src/PHP/Audit/Criteria/ContentMin600Words.php:91
+msgid "Content is %d words long. Consider using at least 600 words."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/DofollowExternalLinks.php:70
+msgid "You have DoFollow links pointing to external resources."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/DofollowExternalLinks.php:73
+msgid "Add DoFollow links pointing to external resources."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/ExternalLinks.php:62
+msgid "You link out to external resources."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/ExternalLinks.php:65
+msgid "Link out to external resources."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/FeaturedImageSet.php:60
+msgid "A featured image is set."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/FeaturedImageSet.php:65
+msgid "This post type does not support featured images."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/FeaturedImageSet.php:68
+msgid "No featured image is set. Set one to improve social sharing and appearance."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/FleschReadingEase.php:93
+msgid "Could not calculate reading ease score — content may be too short."
+msgstr ""
+
+#. translators: %s is the Flesch reading ease score
+#: src/PHP/Audit/Criteria/FleschReadingEase.php:100
+msgid "Reading ease score is %.0f — easy to read."
+msgstr ""
+
+#. translators: %s is the Flesch reading ease score
+#: src/PHP/Audit/Criteria/FleschReadingEase.php:110
+msgid "Reading ease score is %.0f — fairly difficult. Aim for 60+."
+msgstr ""
+
+#. translators: %s is the Flesch reading ease score
+#: src/PHP/Audit/Criteria/FleschReadingEase.php:119
+msgid "Reading ease score is %.0f — very hard to read. Simplify your language."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/FocusKeywordBeginningContent.php:63
+#: src/PHP/Audit/Criteria/FocusKeywordInContent.php:60
+#: src/PHP/Audit/Criteria/FocusKeywordInMetaDescription.php:60
+#: src/PHP/Audit/Criteria/FocusKeywordInTitle.php:60
+#: src/PHP/Audit/Criteria/FocusKeywordInUrl.php:60
+#: src/PHP/Audit/Criteria/FocusKeywordSet.php:63
+msgid "Set a Focus Keyword for this content."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/FocusKeywordBeginningContent.php:68
+msgid "Focus Keyword appears at the beginning of your content."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/FocusKeywordBeginningContent.php:71
+msgid "Use Focus Keyword at the beginning of your content."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/FocusKeywordBeginningTitle.php:60
+#: src/PHP/Audit/Criteria/FocusKeywordInSubheadings.php:60
+#: src/PHP/Audit/Criteria/ImageAltFocusKeyword.php:60
+#: src/PHP/Audit/Criteria/KeywordDensity.php:60
+msgid "Set a Focus Keyword."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/FocusKeywordBeginningTitle.php:65
+msgid "Focus Keyword near the beginning of SEO title."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/FocusKeywordBeginningTitle.php:68
+msgid "Use the Focus Keyword near the beginning of SEO title."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/FocusKeywordInContent.php:65
+msgid "Focus Keyword appears in the content."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/FocusKeywordInContent.php:68
+msgid "Use Focus Keyword in the content."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/FocusKeywordInMetaDescription.php:65
+msgid "Focus Keyword found in your SEO Meta Description."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/FocusKeywordInMetaDescription.php:68
+msgid "Add Focus Keyword to your SEO Meta Description."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/FocusKeywordInSubheadings.php:69
+msgid "Focus Keyword in subheading(s) like H2, H3, H4."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/FocusKeywordInSubheadings.php:72
+msgid "Use Focus Keyword in subheading(s) like H2, H3, H4."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/FocusKeywordInTitle.php:65
+msgid "Focus Keyword appears in the SEO title."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/FocusKeywordInTitle.php:68
+msgid "Add Focus Keyword to the SEO title."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/FocusKeywordInUrl.php:71
+msgid "Focus Keyword used in the URL."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/FocusKeywordInUrl.php:74
+msgid "Use Focus Keyword in the URL."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/FocusKeywordSet.php:60
+msgid "Focus Keyword is set."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/HeadingHierarchy.php:62
+msgid "No heading structure issues found."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/HeadingHierarchy.php:77
+msgid "Heading hierarchy is correct — no levels are skipped."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/HeadingHierarchy.php:81
+msgid "One heading level is skipped in the content hierarchy."
+msgstr ""
+
+#. translators: %d is the number of skipped heading levels
+#: src/PHP/Audit/Criteria/HeadingHierarchy.php:87
+msgid "%d heading levels are skipped in the content hierarchy."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/HreflangValidOrAbsent.php:78
+msgid "No hreflang tags found — none needed for single-language sites."
+msgstr ""
+
+#. translators: %s is an invalid hreflang language code
+#: src/PHP/Audit/Criteria/HreflangValidOrAbsent.php:86
+msgid "Invalid hreflang language code: %s"
+msgstr ""
+
+#: src/PHP/Audit/Criteria/HreflangValidOrAbsent.php:93
+msgid "Hreflang tags are present and use valid language codes."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/ImageAltFocusKeyword.php:76
+msgid "Image with Focus Keyword as alt text."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/ImageAltFocusKeyword.php:80
+#: src/PHP/Audit/Criteria/ImageAltFocusKeyword.php:83
+msgid "Add an image with your Focus Keyword as alt text."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/ImageWeightUnderThreshold.php:91
+msgid "No images in content — image-weight check skipped."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/ImageWeightUnderThreshold.php:122
+msgid "One or more images exceed 1MB — consider optimising."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/ImageWeightUnderThreshold.php:126
+msgid "One or more images are between 500KB and 1MB — consider optimising."
+msgstr ""
+
+#. translators: %d is the number of images, all under the threshold
+#: src/PHP/Audit/Criteria/ImageWeightUnderThreshold.php:132
+msgid "%d image is under 500KB."
+msgid_plural "All %d images are under 500KB."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/PHP/Audit/Criteria/InternalLinks.php:62
+msgid "You have internal links in your content."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/InternalLinks.php:65
+msgid "Add internal links in your content."
+msgstr ""
+
+#. translators: %s is the keyword density percentage
+#: src/PHP/Audit/Criteria/KeywordDensity.php:71
+msgid "Keyword Density is %.2f%%. Good."
+msgstr ""
+
+#. translators: %s is the keyword density percentage
+#: src/PHP/Audit/Criteria/KeywordDensity.php:81
+msgid "Keyword Density is %.2f%%. Aim for around 1%%."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/KeywordDensity.php:87
+msgid "Keyword Density is 0. Aim for around 1% Keyword Density."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/MetaDescriptionLength.php:62
+msgid "No meta description set. Write one between 120 and 160 characters."
+msgstr ""
+
+#. translators: %d is the meta description length in characters
+#: src/PHP/Audit/Criteria/MetaDescriptionLength.php:69
+msgid "Meta description is %d characters — ideal length."
+msgstr ""
+
+#. translators: %d is the meta description length in characters
+#: src/PHP/Audit/Criteria/MetaDescriptionLength.php:79
+msgid "Meta description is %d characters. Aim for 120–160 characters."
+msgstr ""
+
+#. translators: %d is the meta description length in characters
+#: src/PHP/Audit/Criteria/MetaDescriptionLength.php:88
+msgid "Meta description is %d characters. Keep it between 120 and 160 characters."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/NoBrokenInternalLinks.php:80
+#: src/PHP/REST/BrokenLinksController.php:200
+msgid "Broken link detection is disabled in Settings."
+msgstr ""
+
+#. translators: %d is the number of broken links
+#: src/PHP/Audit/Criteria/NoBrokenInternalLinks.php:89
+msgid "%d link returns a 4xx/5xx error."
+msgid_plural "%d links return a 4xx/5xx error."
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/PHP/Audit/Criteria/NoBrokenInternalLinks.php:95
+msgid "All links are functional."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/NotOrphaned.php:65
+msgid "Post is less than 30 days old — orphan check excluded."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/NotOrphaned.php:86
+msgid "Post is linked from other content."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/NotOrphaned.php:89
+msgid "No other published post links to this page. Consider adding internal links."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/OgImagePresent.php:80
+msgid "No Open Graph image is set for this post."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/OgImagePresent.php:91
+msgid "Open Graph image URL does not resolve (HTTP error)."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/OgImagePresent.php:95
+msgid "Open Graph image is larger than 2MB — slow social previews."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/OgImagePresent.php:98
+msgid "Open Graph image is present and accessible."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/PassiveVoice.php:73
+msgid "Not enough content to analyse passive voice."
+msgstr ""
+
+#. translators: %s is the percentage of passive-voice sentences
+#: src/PHP/Audit/Criteria/PassiveVoice.php:92
+msgid "%.0f%% of sentences use passive voice — well done."
+msgstr ""
+
+#. translators: %s is the percentage of passive-voice sentences
+#: src/PHP/Audit/Criteria/PassiveVoice.php:102
+msgid "%.0f%% of sentences use passive voice. Keep it under 10%%."
+msgstr ""
+
+#. translators: %s is the percentage of passive-voice sentences
+#: src/PHP/Audit/Criteria/PassiveVoice.php:111
+msgid "%.0f%% of sentences use passive voice — too many. Aim for under 10%%."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/RichMedia.php:66
+msgid "You are using rich media like images or videos."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/RichMedia.php:69
+msgid "You are not using rich media like images or videos."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/RobotsNotNoindex.php:65
+msgid "This post is set to noindex and will not be indexed by search engines."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/RobotsNotNoindex.php:68
+msgid "This post is set to index, follow."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/SchemaJsonldValid.php:78
+msgid "No JSON-LD schema blocks found on this page."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/SchemaJsonldValid.php:91
+msgid "One or more JSON-LD schema blocks are malformed."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/SchemaJsonldValid.php:94
+msgid "JSON-LD schema is present and valid."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/SentenceLength.php:65
+msgid "Too few sentences to assess length distribution."
+msgstr ""
+
+#. translators: %d is the percentage of sentences longer than 20 words
+#: src/PHP/Audit/Criteria/SentenceLength.php:81
+msgid "%d%% of sentences exceed 20 words. Good."
+msgstr ""
+
+#. translators: %d is the percentage of sentences longer than 20 words
+#: src/PHP/Audit/Criteria/SentenceLength.php:91
+msgid "%d%% of sentences exceed 20 words. Aim for 25%% or less."
+msgstr ""
+
+#. translators: %d is the percentage of sentences longer than 20 words
+#: src/PHP/Audit/Criteria/SentenceLength.php:100
+msgid "%d%% of sentences exceed 20 words. Many sentences are too long."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/SentenceStartVariety.php:65
+msgid "Too few sentences to assess start variety."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/SentenceStartVariety.php:99
+msgid "Multiple sentences begin with the same word in a row. Vary your sentence openings."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/SentenceStartVariety.php:103
+msgid "Three consecutive sentences start with the same word. Vary your sentence openings."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/SentenceStartVariety.php:106
+msgid "Good variety in sentence starting words."
+msgstr ""
+
+#. translators: %d is the title length in characters
+#: src/PHP/Audit/Criteria/SeoTitleLength.php:65
+msgid "SEO title is %d characters — ideal length."
+msgstr ""
+
+#. translators: %d is the title length in characters
+#: src/PHP/Audit/Criteria/SeoTitleLength.php:75
+msgid "SEO title is %d characters. Aim for 50–60 characters."
+msgstr ""
+
+#. translators: %d is the title length in characters
+#: src/PHP/Audit/Criteria/SeoTitleLength.php:84
+msgid "SEO title is %d characters. Keep it between 50 and 60 characters."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/ShortParagraphs.php:74
+#: src/PHP/Audit/Criteria/ShortParagraphs.php:84
+msgid "Content should use short paragraphs."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/ShortParagraphs.php:81
+msgid "You are using short paragraphs."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/SingleH1.php:69
+msgid "No H1 in content — post title is the page H1."
+msgstr ""
+
+#. translators: %d is the number of H1 tags found in content
+#: src/PHP/Audit/Criteria/SingleH1.php:75
+msgid "%d H1 tag(s) found in content. The post title is already an H1 — avoid adding more."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/SubheadingDistribution.php:64
+msgid "Content is short enough that subheadings are not required."
+msgstr ""
+
+#. translators: %d is the total word count
+#: src/PHP/Audit/Criteria/SubheadingDistribution.php:74
+msgid "Content has %d words but no subheadings. Break it up with H2 or H3 tags."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/SubheadingDistribution.php:92
+msgid "Some sections exceed 500 words without a subheading. Add subheadings."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/SubheadingDistribution.php:96
+msgid "One section is between 300 and 500 words without a subheading."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/SubheadingDistribution.php:99
+msgid "Subheadings are well distributed throughout the content."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/TableOfContents.php:82
+msgid "You appear to be using a Table of Contents."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/TableOfContents.php:85
+msgid "You don't seem to be using a Table of Contents plugin."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/TitleContainsNumber.php:60
+msgid "Your SEO title contains a number."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/TitleContainsNumber.php:63
+msgid "Your SEO title doesn't contain a number."
+msgstr ""
+
+#. translators: %d is the number of power words found
+#: src/PHP/Audit/Criteria/TitlePowerWord.php:77
+msgid "Your title contains %d power word(s). Booyah!"
+msgstr ""
+
+#: src/PHP/Audit/Criteria/TitlePowerWord.php:83
+msgid "Your title must contain 1 power word(s)."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/TitleSentiment.php:70
+msgid "Your title contains a positive or negative sentiment word."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/TitleSentiment.php:74
+msgid "Your title doesn't contain a positive or a negative sentiment word."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/TransitionWords.php:73
+msgid "No sentences found to analyse."
+msgstr ""
+
+#. translators: %s is the percentage of sentences with transition words
+#: src/PHP/Audit/Criteria/TransitionWords.php:93
+msgid "%.0f%% of sentences contain a transition word — great!"
+msgstr ""
+
+#. translators: %s is the percentage of sentences with transition words
+#: src/PHP/Audit/Criteria/TransitionWords.php:103
+msgid "%.0f%% of sentences contain a transition word. Aim for at least 30%%."
+msgstr ""
+
+#. translators: %s is the percentage of sentences with transition words
+#: src/PHP/Audit/Criteria/TransitionWords.php:112
+msgid "Only %.0f%% of sentences contain a transition word. Aim for at least 30%%."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/TwitterCardPresent.php:78
+msgid "No Twitter Card image is set for this post."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/TwitterCardPresent.php:89
+msgid "Twitter Card image URL does not resolve (HTTP error)."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/TwitterCardPresent.php:93
+msgid "Twitter Card image is larger than 2MB — slow social previews."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/TwitterCardPresent.php:96
+msgid "Twitter Card image is present and accessible."
+msgstr ""
+
+#. translators: %d is the URL length in characters
+#: src/PHP/Audit/Criteria/UrlLength.php:65
+msgid "URL is %d characters long. Kudos!"
+msgstr ""
+
+#. translators: %d is the URL length in characters
+#: src/PHP/Audit/Criteria/UrlLength.php:74
+msgid "URL is %d characters long. Consider shortening."
+msgstr ""
+
+#: src/PHP/Audit/SiteAuditEngine.php:40
+msgid "An audit is already running."
+msgstr ""
+
+#: src/PHP/Audit/SiteAuditEngine.php:59
+msgid "No published posts found."
+msgstr ""
+
+#. translators: %d is the number of posts queued for audit
+#: src/PHP/Audit/SiteAuditEngine.php:80
+msgid "Audit started for %d posts."
+msgstr ""
+
+#: src/PHP/Audit/SiteAuditEngine.php:172
+msgid "No audit is running."
+msgstr ""
+
+#: src/PHP/Audit/SiteAuditEngine.php:186
+msgid "Audit cancelled."
+msgstr ""
+
+#: src/PHP/Audit/SiteAuditEngine.php:289
+msgid "Site is not using HTTPS"
+msgstr ""
+
+#: src/PHP/Audit/SiteAuditEngine.php:290
+msgid "Your site URL does not use HTTPS. SSL is important for SEO and security."
+msgstr ""
+
+#: src/PHP/Audit/SiteAuditEngine.php:300
+msgid "XML Sitemap not found"
+msgstr ""
+
+#: src/PHP/Audit/SiteAuditEngine.php:301
+msgid "No XML sitemap is being served. A sitemap helps search engines discover your content — enable the Sitemap module under Statute SEO → Modules."
+msgstr ""
+
+#. translators: %s is the duplicate SEO title string
+#: src/PHP/Audit/SiteAuditEngine.php:335
+msgid "Shares SEO title: \"%s\""
+msgstr ""
+
+#. translators: %d is the number of posts with duplicate SEO titles
+#: src/PHP/Audit/SiteAuditEngine.php:342
+msgid "%d posts share duplicate SEO titles"
+msgstr ""
+
+#: src/PHP/Audit/SiteAuditEngine.php:343
+msgid "Multiple posts have the same SEO title, which confuses search engines."
+msgstr ""
+
+#. translators: %d is the number of posts missing a meta description
+#: src/PHP/Audit/SiteAuditEngine.php:375
+msgid "%d posts missing meta description"
+msgstr ""
+
+#: src/PHP/Audit/SiteAuditEngine.php:376
+msgid "Posts without meta descriptions may show poor snippets in search results."
+msgstr ""
+
+#. translators: %d is the number of posts missing a focus keyword
+#: src/PHP/Audit/SiteAuditEngine.php:408
+msgid "%d posts missing focus keywords"
+msgstr ""
+
+#: src/PHP/Audit/SiteAuditEngine.php:409
+msgid "Setting focus keywords helps target your content for specific search queries."
+msgstr ""
+
+#. translators: %d is the word count of the thin post
+#: src/PHP/Audit/SiteAuditEngine.php:439
+msgid "%d words"
+msgstr ""
+
+#. translators: %d is the number of posts with fewer than 300 words
+#: src/PHP/Audit/SiteAuditEngine.php:447
+msgid "%d posts with thin content (under 300 words)"
+msgstr ""
+
+#: src/PHP/Audit/SiteAuditEngine.php:448
+msgid "Short content may rank poorly. Aim for at least 300 words per post."
+msgstr ""
+
+#. translators: %d is the number of posts with images missing alt text
+#: src/PHP/Audit/SiteAuditEngine.php:486
+msgid "%d posts with images missing alt text"
+msgstr ""
+
+#: src/PHP/Audit/SiteAuditEngine.php:487
+msgid "Images without alt text hurt accessibility and image SEO."
+msgstr ""
+
+#. translators: %d is the number of posts with no internal links pointing to them
+#: src/PHP/Audit/SiteAuditEngine.php:549
+msgid "%d posts with no internal links pointing to them"
+msgstr ""
+
+#: src/PHP/Audit/SiteAuditEngine.php:550
+msgid "Orphaned content is harder for search engines and users to discover. Add internal links to these posts from other content."
+msgstr ""
+
+#. translators: %d is the number of authors missing an SEO title
+#: src/PHP/Audit/SiteAuditEngine.php:683
+msgid "%d author archive(s) missing SEO title"
+msgstr ""
+
+#: src/PHP/Audit/SiteAuditEngine.php:684
+msgid "Author archive pages without an SEO title fall back to a generic template. Set one per author to improve search appearance."
+msgstr ""
+
+#. translators: %d is the number of authors missing a meta description
+#: src/PHP/Audit/SiteAuditEngine.php:692
+msgid "%d author archive(s) missing meta description"
+msgstr ""
+
+#: src/PHP/Audit/SiteAuditEngine.php:693
+msgid "Add a meta description for each author so their archive page surfaces a useful snippet in search results."
+msgstr ""
+
+#. translators: %d is the number of terms missing an SEO title
+#: src/PHP/Audit/SiteAuditEngine.php:758
+msgid "%d taxonomy term(s) missing SEO title"
+msgstr ""
+
+#: src/PHP/Audit/SiteAuditEngine.php:759
+msgid "Term archive pages (categories, tags, custom taxonomies) without an SEO title fall back to a generic template."
+msgstr ""
+
+#. translators: %d is the number of terms missing a meta description
+#: src/PHP/Audit/SiteAuditEngine.php:767
+msgid "%d taxonomy term(s) missing meta description"
+msgstr ""
+
+#: src/PHP/Audit/SiteAuditEngine.php:768
+msgid "Add a meta description for each term so the archive page surfaces a useful snippet in search results."
+msgstr ""
+
+#: src/PHP/Cloud/ApiClient.php:536
+#: src/PHP/Cloud/Hub/HubClient.php:139
+#: src/PHP/Cloud/Hub/HubClient.php:240
+msgid "Statute Cloud is not connected."
+msgstr ""
+
+#: src/PHP/Cloud/ApiClient.php:572
+#: src/PHP/Cloud/ApiClient.php:589
+#: src/PHP/REST/ContentController.php:572
+msgid "Statute Cloud unreachable — retry in 5 min. Check status at status.statuteseo.com."
+msgstr ""
+
+#: src/PHP/Cloud/ApiClient.php:607
+msgid "Please update Statute SEO to use the latest cloud features."
+msgstr ""
+
+#: src/PHP/Cloud/ApiClient.php:628
+msgid "Statute Cloud returned an error."
+msgstr ""
+
+#: src/PHP/Cloud/ApiClient.php:662
+msgid "Statute Cloud returned an unexpected response."
+msgstr ""
+
+#: src/PHP/Cloud/Connector.php:264
+msgid "Connect to the SEO Hub before syncing."
+msgstr ""
+
+#: src/PHP/Cloud/Hub/HubClient.php:168
+msgid "Hub enrollment failed: could not reach the hub."
+msgstr ""
+
+#. translators: %d: HTTP status code
+#: src/PHP/Cloud/Hub/HubClient.php:178
+msgid "Hub enrollment failed with status %d."
+msgstr ""
+
+#: src/PHP/Cloud/Hub/HubClient.php:188
+msgid "Hub enrollment returned an unexpected response."
+msgstr ""
+
+#: src/PHP/Cloud/Hub/HubClient.php:250
+msgid "Hub enrollment data is missing."
+msgstr ""
+
+#: src/PHP/Cloud/Hub/HubClient.php:283
+msgid "Hub heartbeat failed: could not reach the hub."
+msgstr ""
+
+#. translators: %d: HTTP status code
+#: src/PHP/Cloud/Hub/HubClient.php:304
+msgid "Hub heartbeat failed with status %d."
+msgstr ""
+
+#: src/PHP/Cloud/OAuthClient.php:139
+msgid "OAuth state mismatch or expired. Please try connecting again."
+msgstr ""
+
+#. translators: %s: error message
+#: src/PHP/Cloud/OAuthClient.php:177
+msgid "Failed to contact Statute Cloud: %s"
+msgstr ""
+
+#: src/PHP/Cloud/OAuthClient.php:189
+msgid "Statute Cloud returned an unexpected response during token exchange."
+msgstr ""
+
+#. translators: %s: error message
+#: src/PHP/Cloud/OAuthClient.php:248
+msgid "Failed to refresh Statute Cloud token: %s"
+msgstr ""
+
+#: src/PHP/Cloud/OAuthClient.php:260
+msgid "Statute Cloud token refresh failed. Please reconnect."
+msgstr ""
+
+#: src/PHP/Cloud/WebhookReceiver.php:136
+msgid "Webhook nonce already used."
+msgstr ""
+
+#: src/PHP/Email/ReportTemplate.php:38
+#: src/PHP/Jobs/EmailReportJob.php:210
+msgid "Monthly Report"
+msgstr ""
+
+#: src/PHP/Email/ReportTemplate.php:39
+#: src/PHP/Jobs/EmailReportJob.php:211
+msgid "Weekly Report"
+msgstr ""
+
+#. translators: %s: site domain.
+#: src/PHP/Email/ReportTemplate.php:49
+msgid "You are receiving this email because you subscribed to Statute SEO reports for %s."
+msgstr ""
+
+#: src/PHP/Email/templates/email-footer.php:50
+msgid "Unsubscribe"
+msgstr ""
+
+#: src/PHP/Email/templates/weekly-report-body.php:72
+#: src/PHP/Utils/ScoreBands.php:91
+msgid "Critical"
+msgstr ""
+
+#: src/PHP/Email/templates/weekly-report-body.php:78
+msgid "Warning"
+msgstr ""
+
+#: src/PHP/Email/templates/weekly-report-body.php:84
+msgid "Info"
+msgstr ""
+
+#: src/PHP/Email/templates/weekly-report-body.php:103
+msgid "Authority Score"
+msgstr ""
+
+#: src/PHP/Email/templates/weekly-report-body.php:146
+msgid "New issues"
+msgstr ""
+
+#: src/PHP/Email/templates/weekly-report-body.php:161
+msgid "404 errors"
+msgstr ""
+
+#: src/PHP/Email/templates/weekly-report-body.php:181
+msgid "Top performing pages"
+msgstr ""
+
+#: src/PHP/Email/templates/weekly-report-body.php:239
+msgid "Issues to address"
+msgstr ""
+
+#. translators: %d: number of affected pages.
+#: src/PHP/Email/templates/weekly-report-body.php:269
+msgid "%d page"
+msgid_plural "%d pages"
+msgstr[0] ""
+msgstr[1] ""
+
+#: src/PHP/Email/templates/weekly-report-body.php:290
+#: src/PHP/Email/templates/weekly-report-body.php:295
+msgid "View Full Dashboard"
+msgstr ""
+
+#: src/PHP/Email/UnsubscribeHandler.php:122
+msgid "This unsubscribe link is invalid or has expired."
+msgstr ""
+
+#. translators: %s: email address that was unsubscribed.
+#: src/PHP/Email/UnsubscribeHandler.php:144
+msgid "%s has been removed from Statute SEO email reports."
+msgstr ""
+
+#: src/PHP/Email/UnsubscribeHandler.php:162
+msgid "Unsubscribed"
+msgstr ""
+
+#: src/PHP/Email/UnsubscribeHandler.php:163
+msgid "Unsubscribe failed"
 msgstr ""
 
 #: src/PHP/Frontend/BbPress.php:33
 msgid "Forums"
 msgstr ""
 
-#: src/PHP/Frontend/BbPress.php:42
+#. translators: %s: bbPress topic tag name.
+#: src/PHP/Frontend/BbPress.php:44
 msgid "Topic Tag: %s"
 msgstr ""
 
-#: src/PHP/Frontend/Breadcrumbs.php:71
+#: src/PHP/Frontend/Breadcrumbs.php:72
 msgid "Breadcrumbs"
 msgstr ""
 
-#: src/PHP/Frontend/Breadcrumbs.php:107
+#: src/PHP/Frontend/Breadcrumbs.php:108
 msgid "Home"
 msgstr ""
 
 #. translators: %s: search query
-#: src/PHP/Frontend/Breadcrumbs.php:249
+#: src/PHP/Frontend/Breadcrumbs.php:250
 msgid "Search: %s"
 msgstr ""
 
-#: src/PHP/Frontend/Breadcrumbs.php:256
+#: src/PHP/Frontend/Breadcrumbs.php:257
 msgid "Not Found"
 msgstr ""
 
-#: src/PHP/Frontend/MetaOutput.php:251
+#. translators: %d: pagination number (current page in a paginated archive).
+#: src/PHP/Frontend/MetaOutput.php:264
 msgid "Page %d"
 msgstr ""
 
-#: src/PHP/Frontend/MetaOutput.php:329
-#: src/PHP/Frontend/OpenGraphOutput.php:83
-#: src/PHP/Frontend/SchemaOutput.php:206
-#: src/PHP/Frontend/TwitterCardOutput.php:72
+#. translators: 1: BuddyPress user full name, 2: site name.
+#: src/PHP/Frontend/MetaOutput.php:344
+#: src/PHP/Frontend/OpenGraphOutput.php:93
+#: src/PHP/Frontend/SchemaOutput.php:208
+#: src/PHP/Frontend/TwitterCardOutput.php:82
 msgid "View %1$s profile on %2$s."
 msgstr ""
 
@@ -445,7 +1259,6 @@ msgid "Event"
 msgstr ""
 
 #: src/PHP/Frontend/RichSnippet.php:75
-#: assets/js/content-writer-modal.js:83
 msgid "Review"
 msgstr ""
 
@@ -534,6 +1347,7 @@ msgid "Supplies"
 msgstr ""
 
 #: src/PHP/Frontend/RichSnippet.php:165
+#: src/PHP/Settings.php:76
 msgid "Tools"
 msgstr ""
 
@@ -635,113 +1449,203 @@ msgstr ""
 msgid "Statute SEO will generate robots.txt automatically."
 msgstr ""
 
-#: src/PHP/REST/ContentController.php:445
-msgid "Audit already queued."
+#. translators: 1: site name. 2: report cadence label.
+#: src/PHP/Jobs/EmailReportJob.php:223
+msgid "%1$s — Statute SEO %2$s"
 msgstr ""
 
-#: src/PHP/REST/ContentController.php:461
+#: src/PHP/REST/BrokenLinksController.php:237
+msgid "Broken link entry not found."
+msgstr ""
+
+#: src/PHP/REST/ContentAiController.php:240
+msgid "Suggestions queued. Re-click in a few seconds to load the cached result."
+msgstr ""
+
+#: src/PHP/REST/ContentController.php:477
 msgid "Audit queued. Local results will appear shortly; AI results when the service calls back."
+msgstr ""
+
+#: src/PHP/REST/ContentController.php:583
+msgid "This post has no content to optimize."
+msgstr ""
+
+#: src/PHP/REST/ContentController.php:604
+msgid "Optimization queued. Results will appear shortly via webhook."
+msgstr ""
+
+#: src/PHP/REST/ImportExportController.php:109
+msgid "Import file exceeds the 1 MB size limit."
+msgstr ""
+
+#: src/PHP/REST/ImportExportController.php:118
+msgid "The uploaded file is not valid JSON."
+msgstr ""
+
+#: src/PHP/REST/ImportExportController.php:122
+msgid "This file was not exported from Statute SEO."
+msgstr ""
+
+#: src/PHP/REST/ImportExportController.php:126
+msgid "Export file is missing a valid settings object."
+msgstr ""
+
+#. translators: %s: group identifier from the import file.
+#: src/PHP/REST/ImportExportController.php:137
+msgid "Skipped malformed group: %s"
+msgstr ""
+
+#. translators: %s: group identifier that is not in the current schema.
+#: src/PHP/REST/ImportExportController.php:145
+msgid "Skipped unknown group: %s"
+msgstr ""
+
+#. translators: 1: field type, 2: group id, 3: field key.
+#: src/PHP/REST/ImportExportController.php:170
+msgid "Skipped field with invalid type for %1$s: %2$s.%3$s"
+msgstr ""
+
+#: src/PHP/REST/ImportExportController.php:191
+msgid "No compatible settings found in this file."
 msgstr ""
 
 #: src/PHP/REST/InstantIndexingController.php:122
 msgid "No valid URLs to submit. URLs must belong to this site."
 msgstr ""
 
+#: src/PHP/REST/LazyChecksController.php:87
+msgid "post_ids must be a non-empty array of integers."
+msgstr ""
+
 #: src/PHP/REST/ModulesController.php:76
 msgid "Invalid module slug."
 msgstr ""
 
-#: src/PHP/REST/Monitor404Controller.php:262
+#: src/PHP/REST/Monitor404Controller.php:307
 msgid "Failed to create redirect."
 msgstr ""
 
-#: src/PHP/REST/Monitor404Controller.php:273
+#: src/PHP/REST/Monitor404Controller.php:318
 msgid "Redirect created successfully."
 msgstr ""
 
-#: src/PHP/REST/Monitor404Controller.php:308
+#: src/PHP/REST/Monitor404Controller.php:353
 msgid "Log entry ignored."
 msgstr ""
 
-#: src/PHP/REST/Monitor404Controller.php:334
+#: src/PHP/REST/Monitor404Controller.php:379
 msgid "Log entry deleted."
 msgstr ""
 
-#: src/PHP/REST/Monitor404Controller.php:362
+#: src/PHP/REST/Monitor404Controller.php:407
 msgid "No log entries selected."
 msgstr ""
 
-#: src/PHP/REST/Monitor404Controller.php:376
+#: src/PHP/REST/Monitor404Controller.php:421
 msgid "Redirect URL is required."
 msgstr ""
 
-#: src/PHP/REST/Monitor404Controller.php:388
+#: src/PHP/REST/Monitor404Controller.php:434
 msgid "Redirects created."
 msgstr ""
 
-#: src/PHP/REST/Monitor404Controller.php:399
+#: src/PHP/REST/Monitor404Controller.php:446
 msgid "Log entries ignored."
 msgstr ""
 
-#: src/PHP/REST/Monitor404Controller.php:407
+#: src/PHP/REST/Monitor404Controller.php:455
 msgid "Log entries deleted."
 msgstr ""
 
-#: src/PHP/REST/Monitor404Controller.php:414
+#: src/PHP/REST/Monitor404Controller.php:462
+#: src/PHP/REST/RedirectionsController.php:300
 msgid "Invalid bulk action."
 msgstr ""
 
-#: src/PHP/REST/Monitor404Controller.php:449
+#: src/PHP/REST/Monitor404Controller.php:498
 msgid "All 404 logs cleared."
+msgstr ""
+
+#: src/PHP/REST/Monitor404Controller.php:548
+msgid "Redirections module is not enabled."
+msgstr ""
+
+#: src/PHP/REST/Monitor404Controller.php:558
+msgid "404 log entry not found."
+msgstr ""
+
+#: src/PHP/REST/RedirectionsController.php:271
+msgid "Redirection not found."
+msgstr ""
+
+#: src/PHP/REST/RedirectionsController.php:304
+msgid "No IDs provided."
+msgstr ""
+
+#: src/PHP/REST/RedirectionsController.php:345
+msgid "No rows provided for import."
 msgstr ""
 
 #: src/PHP/REST/RobotsTxtController.php:75
 msgid "A physical robots.txt file exists at the site root. Delete it before editing here."
 msgstr ""
 
-#: src/PHP/REST/ScheduledActionsController.php:178
+#: src/PHP/REST/ScheduledActionsController.php:175
 msgid "Action executed successfully."
 msgstr ""
 
-#: src/PHP/REST/ScheduledActionsController.php:195
+#: src/PHP/REST/ScheduledActionsController.php:192
 msgid "Action cancelled."
 msgstr ""
 
-#: src/PHP/REST/ScheduledActionsController.php:212
+#: src/PHP/REST/ScheduledActionsController.php:209
 msgid "Action deleted."
 msgstr ""
 
-#: src/PHP/REST/ScheduledActionsController.php:304
+#: src/PHP/REST/ScheduledActionsController.php:301
 msgid "Operation failed."
 msgstr ""
 
 #: src/PHP/REST/ScheduledActionsController.php:335
-msgid "Action Scheduler is not available."
-msgstr ""
-
-#: src/PHP/REST/ScheduledActionsController.php:346
-#: src/PHP/REST/ScheduledActionsController.php:354
+#: src/PHP/REST/ScheduledActionsController.php:343
 msgid "Action not found."
 msgstr ""
 
-#: src/PHP/REST/ScheduledActionsController.php:362
+#: src/PHP/REST/ScheduledActionsController.php:351
 msgid "This action does not belong to Statute SEO."
 msgstr ""
 
-#: src/PHP/REST/ScheduledActionsController.php:382
+#: src/PHP/REST/ScheduledActionsController.php:371
 msgid "Unknown operation."
 msgstr ""
 
-#: src/PHP/REST/SettingsController.php:125
+#: src/PHP/REST/SettingsController.php:142
 msgid "API key is required."
 msgstr ""
 
-#: src/PHP/REST/SettingsController.php:145
+#: src/PHP/REST/SettingsController.php:162
 msgid "Connection failed. Please check your network."
 msgstr ""
 
-#: src/PHP/REST/SettingsController.php:159
+#: src/PHP/REST/SettingsController.php:176
 msgid "Invalid API key. Please check and try again."
+msgstr ""
+
+#: src/PHP/REST/SettingsController.php:210
+msgid "No valid email address available."
+msgstr ""
+
+#: src/PHP/REST/SettingsController.php:242
+msgid "Test email sent."
+msgstr ""
+
+#. translators: %s: underlying mail-server error message.
+#: src/PHP/REST/SettingsController.php:251
+msgid "We could not send the test email. Your mail server reported: %s"
+msgstr ""
+
+#: src/PHP/REST/SettingsController.php:254
+msgid "We could not send the test email. Please check your site's email configuration and try again."
 msgstr ""
 
 #: src/PHP/RoleManager/CapabilityManager.php:42
@@ -749,1081 +1653,1435 @@ msgid "Content Optimizer"
 msgstr ""
 
 #: src/PHP/RoleManager/CapabilityManager.php:45
-#: src/PHP/Services/ModuleRegistry.php:122
+#: src/PHP/Services/ModuleRegistry.php:138
 msgid "Role Manager"
 msgstr ""
 
-#: src/PHP/RoleManager/CapabilityManager.php:46
-msgid "Settings"
+#: src/PHP/Services/BulkOptimizeService.php:93
+msgid "Statute Cloud unreachable — retry in 5 min."
 msgstr ""
 
-#: src/PHP/Services/AuditService.php:126
-#: src/PHP/Services/AuditService.php:127
-#: src/PHP/Services/AuditService.php:128
-#: src/PHP/Services/AuditService.php:129
-#: src/PHP/Services/AuditService.php:130
-#: src/PHP/Services/AuditService.php:244
-#: assets/js/editor-seo-panel.js:96
-msgid "Set a Focus Keyword for this content."
+#: src/PHP/Services/BulkOptimizeService.php:115
+msgid "No posts with content to optimize."
 msgstr ""
 
-#: src/PHP/Services/AuditService.php:135
-msgid "Focus Keyword appears in the SEO title."
+#: src/PHP/Services/ContentAiService.php:141
+msgid "Post not found."
 msgstr ""
 
-#: src/PHP/Services/AuditService.php:135
-#: assets/js/editor-seo-panel.js:81
-msgid "Add Focus Keyword to the SEO title."
+#: src/PHP/Services/GscService.php:121
+msgid "Connect did not return an authorize URL."
 msgstr ""
 
-#: src/PHP/Services/AuditService.php:135
-#: src/PHP/Services/AuditService.php:191
-#: src/PHP/Services/AuditService.php:207
-#: src/PHP/Services/AuditService.php:214
-#: src/PHP/Services/AuditService.php:268
-msgid "Set a Focus Keyword."
+#: src/PHP/Services/GscService.php:142
+msgid "Missing session token from Connect."
 msgstr ""
 
-#: src/PHP/Services/AuditService.php:140
-msgid "Focus Keyword found in your SEO Meta Description."
+#: src/PHP/Services/GscService.php:154
+msgid "Connect did not return an account email."
 msgstr ""
 
-#: src/PHP/Services/AuditService.php:140
-#: assets/js/editor-seo-panel.js:82
-msgid "Add Focus Keyword to your SEO Meta Description."
+#: src/PHP/Services/GscService.php:192
+#: src/PHP/Services/GscService.php:409
+msgid "Search Console is not connected."
 msgstr ""
 
-#: src/PHP/Services/AuditService.php:145
-msgid "Focus Keyword used in the URL."
+#: src/PHP/Services/GscService.php:197
+msgid "Selected property is not in the connected account."
 msgstr ""
 
-#: src/PHP/Services/AuditService.php:145
-#: assets/js/editor-seo-panel.js:83
-msgid "Use Focus Keyword in the URL."
+#: src/PHP/Services/GscService.php:284
+msgid "Search Console is not connected or no property is selected."
 msgstr ""
 
-#: src/PHP/Services/AuditService.php:150
-msgid "Focus Keyword appears at the beginning of your content."
-msgstr ""
-
-#: src/PHP/Services/AuditService.php:150
-#: assets/js/editor-seo-panel.js:84
-msgid "Use Focus Keyword at the beginning of your content."
-msgstr ""
-
-#: src/PHP/Services/AuditService.php:155
-msgid "Focus Keyword appears in the content."
-msgstr ""
-
-#: src/PHP/Services/AuditService.php:155
-#: assets/js/editor-seo-panel.js:85
-msgid "Use Focus Keyword in the content."
-msgstr ""
-
-#: src/PHP/Services/AuditService.php:161
-msgid "Content is %d words. Good length."
-msgstr ""
-
-#: src/PHP/Services/AuditService.php:163
-msgid "Content is %d words. Consider using at least 600 words."
-msgstr ""
-
-#: src/PHP/Services/AuditService.php:165
-msgid "Content is %d words long. Consider using at least 600 words."
-msgstr ""
-
-#: src/PHP/Services/AuditService.php:191
-msgid "Focus Keyword in subheading(s) like H2, H3, H4."
-msgstr ""
-
-#: src/PHP/Services/AuditService.php:191
-msgid "Use Focus Keyword in subheading(s) like H2, H3, H4."
-msgstr ""
-
-#: src/PHP/Services/AuditService.php:207
-msgid "Image with Focus Keyword as alt text."
-msgstr ""
-
-#: src/PHP/Services/AuditService.php:207
-#: assets/js/editor-seo-panel.js:90
-msgid "Add an image with your Focus Keyword as alt text."
-msgstr ""
-
-#: src/PHP/Services/AuditService.php:216
-msgid "Keyword Density is %.2f%%. Good."
-msgstr ""
-
-#: src/PHP/Services/AuditService.php:218
-msgid "Keyword Density is %.2f%%. Aim for around 1%%."
-msgstr ""
-
-#: src/PHP/Services/AuditService.php:220
-#: assets/js/editor-seo-panel.js:91
-msgid "Keyword Density is 0. Aim for around 1% Keyword Density."
-msgstr ""
-
-#: src/PHP/Services/AuditService.php:224
-msgid "URL is %d characters long. Kudos!"
-msgstr ""
-
-#: src/PHP/Services/AuditService.php:226
-msgid "URL is %d characters long. Consider shortening."
-msgstr ""
-
-#: src/PHP/Services/AuditService.php:230
-msgid "You link out to external resources."
-msgstr ""
-
-#: src/PHP/Services/AuditService.php:230
-#: assets/js/editor-seo-panel.js:93
-msgid "Link out to external resources."
-msgstr ""
-
-#: src/PHP/Services/AuditService.php:239
-msgid "You have DoFollow links pointing to external resources."
-msgstr ""
-
-#: src/PHP/Services/AuditService.php:239
-#: assets/js/editor-seo-panel.js:94
-msgid "Add DoFollow links pointing to external resources."
-msgstr ""
-
-#: src/PHP/Services/AuditService.php:242
-msgid "You have internal links in your content."
-msgstr ""
-
-#: src/PHP/Services/AuditService.php:242
-#: assets/js/editor-seo-panel.js:95
-msgid "Add internal links in your content."
-msgstr ""
-
-#: src/PHP/Services/AuditService.php:244
-msgid "Focus Keyword is set."
-msgstr ""
-
-#: src/PHP/Services/AuditService.php:246
-#: assets/js/editor-seo-panel.js:97
-msgid "Use Content AI to optimise."
-msgstr ""
-
-#: src/PHP/Services/AuditService.php:268
-msgid "Focus Keyword near the beginning of SEO title."
-msgstr ""
-
-#: src/PHP/Services/AuditService.php:268
-#: assets/js/editor-seo-panel.js:100
-msgid "Use the Focus Keyword near the beginning of SEO title."
-msgstr ""
-
-#: src/PHP/Services/AuditService.php:279
-msgid "Your title contains a positive or negative sentiment word."
-msgstr ""
-
-#: src/PHP/Services/AuditService.php:279
-#: assets/js/editor-seo-panel.js:101
-msgid "Your title doesn't contain a positive or a negative sentiment word."
-msgstr ""
-
-#: src/PHP/Services/AuditService.php:286
-msgid "Your title contains %d power word(s). Booyah!"
-msgstr ""
-
-#: src/PHP/Services/AuditService.php:286
-#: assets/js/editor-seo-panel.js:102
-msgid "Your title must contain 1 power word(s)."
-msgstr ""
-
-#: src/PHP/Services/AuditService.php:289
-msgid "Your SEO title contains a number."
-msgstr ""
-
-#: src/PHP/Services/AuditService.php:289
-#: assets/js/editor-seo-panel.js:103
-msgid "Your SEO title doesn't contain a number."
-msgstr ""
-
-#: src/PHP/Services/AuditService.php:317
-msgid "You are using short paragraphs."
-msgstr ""
-
-#: src/PHP/Services/AuditService.php:317
-#: assets/js/editor-seo-panel.js:107
-msgid "Content should use short paragraphs."
-msgstr ""
-
-#: src/PHP/Services/AuditService.php:320
-msgid "You are using rich media like images or videos."
-msgstr ""
-
-#: src/PHP/Services/AuditService.php:320
-#: assets/js/editor-seo-panel.js:108
-msgid "You are not using rich media like images or videos."
-msgstr ""
-
-#: src/PHP/Services/AuditService.php:327
-msgid "You appear to be using a Table of Contents."
-msgstr ""
-
-#: src/PHP/Services/AuditService.php:327
-#: assets/js/editor-seo-panel.js:106
-msgid "You don't seem to be using a Table of Contents plugin."
-msgstr ""
-
-#: src/PHP/Services/ModuleRegistry.php:30
+#: src/PHP/Services/ModuleRegistry.php:36
+#: src/PHP/Settings.php:1588
 msgid "Content AI"
 msgstr ""
 
-#: src/PHP/Services/ModuleRegistry.php:31
-msgid "Use AI to optimize and write SEO-friendly content."
+#: src/PHP/Services/ModuleRegistry.php:37
+msgid "Connect Statute Cloud to generate AI-powered meta titles, descriptions, related keywords, and readability suggestions for your posts."
 msgstr ""
 
-#: src/PHP/Services/ModuleRegistry.php:38
-#: src/PHP/Settings.php:948
+#: src/PHP/Services/ModuleRegistry.php:45
+#: src/PHP/Settings.php:1408
 msgid "404 Monitor"
 msgstr ""
 
-#: src/PHP/Services/ModuleRegistry.php:39
+#: src/PHP/Services/ModuleRegistry.php:46
 msgid "Monitor 404 errors on your site. Redirect visitors to working pages."
 msgstr ""
 
-#: src/PHP/Services/ModuleRegistry.php:46
+#: src/PHP/Services/ModuleRegistry.php:53
 msgid "ACF"
 msgstr ""
 
-#: src/PHP/Services/ModuleRegistry.php:47
+#: src/PHP/Services/ModuleRegistry.php:54
 msgid "Read and analyze content written in Advanced Custom Fields."
 msgstr ""
 
-#: src/PHP/Services/ModuleRegistry.php:55
+#: src/PHP/Services/ModuleRegistry.php:62
 msgid "AMP"
 msgstr ""
 
-#: src/PHP/Services/ModuleRegistry.php:56
+#: src/PHP/Services/ModuleRegistry.php:63
 msgid "Make work with AMP framework for Accelerated Mobile Pages."
 msgstr ""
 
-#: src/PHP/Services/ModuleRegistry.php:64
+#: src/PHP/Services/ModuleRegistry.php:71
 msgid "bbPress"
 msgstr ""
 
-#: src/PHP/Services/ModuleRegistry.php:65
+#: src/PHP/Services/ModuleRegistry.php:72
 msgid "Enable bbPress Forum SEO-friendly by adding SEO controls."
 msgstr ""
 
-#: src/PHP/Services/ModuleRegistry.php:73
+#: src/PHP/Services/ModuleRegistry.php:80
 msgid "BuddyPress"
 msgstr ""
 
-#: src/PHP/Services/ModuleRegistry.php:74
+#: src/PHP/Services/ModuleRegistry.php:81
 msgid "Enable BuddyPress social network SEO features."
 msgstr ""
 
-#: src/PHP/Services/ModuleRegistry.php:82
-#: src/PHP/Settings.php:586
+#: src/PHP/Services/ModuleRegistry.php:89
+#: src/PHP/Settings.php:1046
 msgid "Image SEO"
 msgstr ""
 
-#: src/PHP/Services/ModuleRegistry.php:83
+#: src/PHP/Services/ModuleRegistry.php:90
 msgid "Advanced Image SEO to add alt text and title automatically."
 msgstr ""
 
-#: src/PHP/Services/ModuleRegistry.php:90
-#: src/PHP/Settings.php:550
+#: src/PHP/Services/ModuleRegistry.php:97
+#: src/PHP/Settings.php:1010
 msgid "Instant Indexing"
 msgstr ""
 
-#: src/PHP/Services/ModuleRegistry.php:91
+#: src/PHP/Services/ModuleRegistry.php:98
 msgid "Notify search engines via IndexNow API instantly."
 msgstr ""
 
-#: src/PHP/Services/ModuleRegistry.php:98
+#: src/PHP/Services/ModuleRegistry.php:105
 msgid "Link Counter"
 msgstr ""
 
-#: src/PHP/Services/ModuleRegistry.php:99
+#: src/PHP/Services/ModuleRegistry.php:106
 msgid "Count and track internal and external links in content."
 msgstr ""
 
-#: src/PHP/Services/ModuleRegistry.php:106
-#: src/PHP/Settings.php:730
+#: src/PHP/Services/ModuleRegistry.php:113
+#: src/PHP/Settings.php:1190
 msgid "Local SEO"
 msgstr ""
 
-#: src/PHP/Services/ModuleRegistry.php:107
+#: src/PHP/Services/ModuleRegistry.php:114
 msgid "Local business schema and location-based SEO features."
 msgstr ""
 
-#: src/PHP/Services/ModuleRegistry.php:114
-#: src/PHP/Settings.php:854
+#: src/PHP/Services/ModuleRegistry.php:121
+#: src/PHP/Settings.php:1314
 msgid "Rich Snippet"
 msgstr ""
 
-#: src/PHP/Services/ModuleRegistry.php:115
+#: src/PHP/Services/ModuleRegistry.php:122
 msgid "Add structured data and schema markup to your content."
 msgstr ""
 
-#: src/PHP/Services/ModuleRegistry.php:123
+#: src/PHP/Services/ModuleRegistry.php:130
+msgid "Manage URL redirects, auto-redirect slug changes, and convert 404s into redirects."
+msgstr ""
+
+#: src/PHP/Services/ModuleRegistry.php:139
 msgid "Control which roles can access Statute SEO features."
 msgstr ""
 
-#: src/PHP/Services/ModuleRegistry.php:132
+#: src/PHP/Services/ModuleRegistry.php:148
 msgid "Site-wide SEO analysis, logs, and scheduled-job status tools."
 msgstr ""
 
-#: src/PHP/Services/ModuleRegistry.php:140
-#: src/PHP/Settings.php:485
+#: src/PHP/Services/ModuleRegistry.php:156
+#: src/PHP/Settings.php:945
 msgid "Sitemap"
 msgstr ""
 
-#: src/PHP/Services/ModuleRegistry.php:141
+#: src/PHP/Services/ModuleRegistry.php:157
 msgid "XML sitemap generation and management."
 msgstr ""
 
-#: src/PHP/Services/ModuleRegistry.php:148
+#: src/PHP/Services/ModuleRegistry.php:164
 msgid "WooCommerce"
 msgstr ""
 
-#: src/PHP/Services/ModuleRegistry.php:149
+#: src/PHP/Services/ModuleRegistry.php:165
 msgid "WooCommerce product SEO optimization."
 msgstr ""
 
-#: src/PHP/Services/ModuleRegistry.php:157
+#: src/PHP/Services/ModuleRegistry.php:173
 msgid "Web Stories"
 msgstr ""
 
-#: src/PHP/Services/ModuleRegistry.php:158
+#: src/PHP/Services/ModuleRegistry.php:174
 msgid "Google Web Stories SEO support and optimization."
 msgstr ""
 
-#. translators: %d: minutes until rate limit reset
-#: src/PHP/Services/OpenAIService.php:158
-msgid "Rate limit exceeded. Please try again in %d minutes."
+#: src/PHP/Services/RedirectionService.php:255
+msgid "A redirect with this source URL already exists."
 msgstr ""
 
-#: src/PHP/Services/SiteAuditService.php:36
-msgid "An audit is already running."
+#: src/PHP/Services/RedirectionService.php:257
+msgid "Could not insert redirect."
 msgstr ""
 
-#: src/PHP/Services/SiteAuditService.php:58
-msgid "No published posts found."
+#: src/PHP/Services/RedirectionService.php:280
+msgid "Invalid redirect ID."
 msgstr ""
 
-#: src/PHP/Services/SiteAuditService.php:78
-msgid "Audit started for %d posts."
+#: src/PHP/Services/RedirectionService.php:333
+msgid "Could not update redirect."
 msgstr ""
 
-#: src/PHP/Services/SiteAuditService.php:170
-msgid "No audit is running."
+#: src/PHP/Services/RedirectionService.php:865
+msgid "source_url is required."
 msgstr ""
 
-#: src/PHP/Services/SiteAuditService.php:185
-msgid "Audit cancelled."
+#: src/PHP/Services/RedirectionService.php:868
+msgid "source_url must start with /."
 msgstr ""
 
-#: src/PHP/Services/SiteAuditService.php:240
-msgid "Site is not using HTTPS"
+#: src/PHP/Services/RedirectionService.php:874
+msgid "header_code is required."
 msgstr ""
 
-#: src/PHP/Services/SiteAuditService.php:241
-msgid "Your site URL does not use HTTPS. SSL is important for SEO and security."
+#: src/PHP/Services/RedirectionService.php:877
+msgid "header_code must be one of 301, 302, 307, 410, 451."
 msgstr ""
 
-#: src/PHP/Services/SiteAuditService.php:259
-msgid "XML Sitemap not found"
+#: src/PHP/Services/RedirectionService.php:886
+msgid "target_url is required for this header code."
 msgstr ""
 
-#: src/PHP/Services/SiteAuditService.php:260
-msgid "No sitemap was found at %s. A sitemap helps search engines discover your content."
+#: src/PHP/Settings.php:68
+msgid "Core"
 msgstr ""
 
-#: src/PHP/Services/SiteAuditService.php:292
-msgid "Shares SEO title: \"%s\""
+#: src/PHP/Settings.php:72
+msgid "Output"
 msgstr ""
 
-#: src/PHP/Services/SiteAuditService.php:298
-msgid "%d posts share duplicate SEO titles"
+#: src/PHP/Settings.php:80
+msgid "Integrations"
 msgstr ""
 
-#: src/PHP/Services/SiteAuditService.php:299
-msgid "Multiple posts have the same SEO title, which confuses search engines."
-msgstr ""
-
-#: src/PHP/Services/SiteAuditService.php:328
-msgid "%d posts missing meta description"
-msgstr ""
-
-#: src/PHP/Services/SiteAuditService.php:329
-msgid "Posts without meta descriptions may show poor snippets in search results."
-msgstr ""
-
-#: src/PHP/Services/SiteAuditService.php:358
-msgid "%d posts missing focus keywords"
-msgstr ""
-
-#: src/PHP/Services/SiteAuditService.php:359
-msgid "Setting focus keywords helps target your content for specific search queries."
-msgstr ""
-
-#: src/PHP/Services/SiteAuditService.php:386
-msgid "%d words"
-msgstr ""
-
-#: src/PHP/Services/SiteAuditService.php:393
-msgid "%d posts with thin content (under 300 words)"
-msgstr ""
-
-#: src/PHP/Services/SiteAuditService.php:394
-msgid "Short content may rank poorly. Aim for at least 300 words per post."
-msgstr ""
-
-#: src/PHP/Services/SiteAuditService.php:429
-msgid "%d posts with images missing alt text"
-msgstr ""
-
-#: src/PHP/Services/SiteAuditService.php:430
-msgid "Images without alt text hurt accessibility and image SEO."
-msgstr ""
-
-#: src/PHP/Services/SiteAuditService.php:489
-msgid "%d posts with no internal links pointing to them"
-msgstr ""
-
-#: src/PHP/Services/SiteAuditService.php:490
-msgid "Orphaned content is harder for search engines and users to discover. Add internal links to these posts from other content."
-msgstr ""
-
-#: src/PHP/Settings.php:24
-msgid "API Keys"
-msgstr ""
-
-#: src/PHP/Settings.php:25
-msgid "Configure API keys for AI and external audit services."
-msgstr ""
-
-#: src/PHP/Settings.php:28
-msgid "OpenAI API key"
-msgstr ""
-
-#: src/PHP/Settings.php:29
-msgid "Paste your secret key from platform.openai.com. Used to power AI content optimization and meta generation."
-msgstr ""
-
-#: src/PHP/Settings.php:34
-msgid "OpenAI Model"
-msgstr ""
-
-#: src/PHP/Settings.php:35
-msgid "The OpenAI model used for all AI suggestions. GPT-4o gives the best quality; GPT-3.5 Turbo is faster and cheaper."
-msgstr ""
-
-#: src/PHP/Settings.php:58
-msgid "API calls per user per hour"
-msgstr ""
-
-#: src/PHP/Settings.php:59
-msgid "Maximum number of AI optimization requests a single user can make per hour, preventing runaway API costs."
-msgstr ""
-
-#: src/PHP/Settings.php:66
+#: src/PHP/Settings.php:240
 msgid "Optimization"
 msgstr ""
 
-#: src/PHP/Settings.php:67
+#: src/PHP/Settings.php:241
 msgid "Control how and where optimizations are applied."
 msgstr ""
 
-#: src/PHP/Settings.php:70
+#: src/PHP/Settings.php:244
 msgid "Auto-apply optimizations"
 msgstr ""
 
-#: src/PHP/Settings.php:71
+#: src/PHP/Settings.php:245
 msgid "When on, AI-suggested meta titles and descriptions are saved automatically without manual confirmation."
 msgstr ""
 
-#: src/PHP/Settings.php:76
-#: src/PHP/Settings.php:1038
+#: src/PHP/Settings.php:250
+#: src/PHP/Settings.php:1804
 msgid "Post types"
 msgstr ""
 
-#: src/PHP/Settings.php:77
+#: src/PHP/Settings.php:251
 msgid "Which post types appear in the SEO optimization queue. Only selected types will be analyzed and scored."
 msgstr ""
 
-#: src/PHP/Settings.php:83
+#: src/PHP/Settings.php:257
 msgid "Geo-targeting"
 msgstr ""
 
-#: src/PHP/Settings.php:84
+#: src/PHP/Settings.php:258
 msgid "When on, AI suggestions account for the local business location set in Local SEO, tailoring content to that region."
 msgstr ""
 
-#: src/PHP/Settings.php:103
-msgid "Enabled Rank Math–style modules (array of slugs)."
-msgstr ""
-
-#: src/PHP/Settings.php:106
+#: src/PHP/Settings.php:284
+#: src/PHP/Settings.php:287
 msgid "Enabled modules"
 msgstr ""
 
-#: src/PHP/Settings.php:107
+#: src/PHP/Settings.php:288
 msgid "List of active plugin modules, one slug per line. Disabling a module turns off all of its features site-wide."
 msgstr ""
 
-#: src/PHP/Settings.php:114
+#: src/PHP/Settings.php:295
 msgid "ACF Integration"
 msgstr ""
 
-#: src/PHP/Settings.php:115
+#: src/PHP/Settings.php:296
 msgid "Control which ACF fields are included in SEO content analysis."
 msgstr ""
 
-#: src/PHP/Settings.php:118
+#: src/PHP/Settings.php:299
 msgid "Fields to analyze"
 msgstr ""
 
-#: src/PHP/Settings.php:119
+#: src/PHP/Settings.php:300
 msgid "Which ACF custom fields are included when calculating SEO scores. Choose \"all\" or select specific fields."
 msgstr ""
 
-#: src/PHP/Settings.php:127
+#: src/PHP/Settings.php:308
 msgid "bbPress SEO"
 msgstr ""
 
-#: src/PHP/Settings.php:128
+#: src/PHP/Settings.php:309
 msgid "Control SEO settings for bbPress forums, topics, and replies."
 msgstr ""
 
-#: src/PHP/Settings.php:131
+#: src/PHP/Settings.php:312
 msgid "Forum title format"
 msgstr ""
 
-#: src/PHP/Settings.php:132
+#: src/PHP/Settings.php:313
 msgid "Template for the browser title on individual forum pages. Supports the same variables as other title format fields."
 msgstr ""
 
-#: src/PHP/Settings.php:137
+#: src/PHP/Settings.php:318
 msgid "Topic title format"
 msgstr ""
 
-#: src/PHP/Settings.php:138
+#: src/PHP/Settings.php:319
 msgid "Template for the browser title on individual topic pages. Supports topic and forum name variables."
 msgstr ""
 
-#: src/PHP/Settings.php:143
+#: src/PHP/Settings.php:324
 msgid "Noindex forums"
 msgstr ""
 
-#: src/PHP/Settings.php:144
+#: src/PHP/Settings.php:325
 msgid "Forums selected here will carry a noindex directive so search engines do not index them."
 msgstr ""
 
-#: src/PHP/Settings.php:150
+#: src/PHP/Settings.php:331
 msgid "Enable QAPage schema"
 msgstr ""
 
-#: src/PHP/Settings.php:151
+#: src/PHP/Settings.php:332
 msgid "When on, topic pages output QAPage schema markup, which can earn rich results in Google Search."
 msgstr ""
 
-#: src/PHP/Settings.php:158
+#: src/PHP/Settings.php:339
 msgid "BuddyPress SEO"
 msgstr ""
 
-#: src/PHP/Settings.php:159
+#: src/PHP/Settings.php:340
 msgid "Control SEO settings for BuddyPress members, groups, and activity."
 msgstr ""
 
-#: src/PHP/Settings.php:162
+#: src/PHP/Settings.php:343
 msgid "Member profile title"
 msgstr ""
 
-#: src/PHP/Settings.php:163
+#: src/PHP/Settings.php:344
 msgid "Template for the browser title on BuddyPress member profile pages. Supports user name and site name variables."
 msgstr ""
 
-#: src/PHP/Settings.php:168
+#: src/PHP/Settings.php:349
 msgid "Member profile description"
 msgstr ""
 
-#: src/PHP/Settings.php:169
+#: src/PHP/Settings.php:350
 msgid "Default meta description for member profile pages when no bio is available."
 msgstr ""
 
-#: src/PHP/Settings.php:174
+#: src/PHP/Settings.php:355
 msgid "Group title"
 msgstr ""
 
-#: src/PHP/Settings.php:175
+#: src/PHP/Settings.php:356
 msgid "Template for the browser title on BuddyPress group pages. Supports group name and site name variables."
 msgstr ""
 
-#: src/PHP/Settings.php:180
+#: src/PHP/Settings.php:361
 msgid "Group description"
 msgstr ""
 
-#: src/PHP/Settings.php:181
+#: src/PHP/Settings.php:362
 msgid "Default meta description for BuddyPress group pages when no group description is available."
 msgstr ""
 
-#: src/PHP/Settings.php:186
+#: src/PHP/Settings.php:367
 msgid "Noindex member profiles"
 msgstr ""
 
-#: src/PHP/Settings.php:187
+#: src/PHP/Settings.php:368
 msgid "When on, member profile pages carry a noindex directive so search engines do not index individual profiles."
 msgstr ""
 
-#: src/PHP/Settings.php:192
+#: src/PHP/Settings.php:373
 msgid "Noindex groups"
 msgstr ""
 
-#: src/PHP/Settings.php:193
+#: src/PHP/Settings.php:374
 msgid "When on, BuddyPress group pages carry a noindex directive so they are excluded from search results."
 msgstr ""
 
-#: src/PHP/Settings.php:198
+#: src/PHP/Settings.php:379
 msgid "Noindex activity streams"
 msgstr ""
 
-#: src/PHP/Settings.php:199
+#: src/PHP/Settings.php:380
 msgid "When on, activity stream pages carry a noindex directive, preventing low-value stream URLs from appearing in search results."
 msgstr ""
 
-#: src/PHP/Settings.php:217
+#: src/PHP/Settings.php:423
+#: assets/js/seo-drawer/constants.js:34
+msgid "Separator"
+msgstr ""
+
+#: src/PHP/Settings.php:428
+#: src/PHP/Settings.php:443
+msgid "Post title"
+msgstr ""
+
+#: src/PHP/Settings.php:433
+#: src/PHP/Settings.php:447
+#: src/PHP/Settings.php:455
+#: src/PHP/Settings.php:471
+#: src/PHP/Settings.php:482
+#: src/PHP/Settings.php:488
+#: src/PHP/Settings.php:499
+msgid "Site name"
+msgstr ""
+
+#: src/PHP/Settings.php:439
+msgid "Excerpt"
+msgstr ""
+
+#: src/PHP/Settings.php:460
+#: assets/js/seo-drawer/constants.js:33
+msgid "Tagline"
+msgstr ""
+
+#: src/PHP/Settings.php:466
+msgid "Author name"
+msgstr ""
+
+#: src/PHP/Settings.php:477
+msgid "Date"
+msgstr ""
+
+#: src/PHP/Settings.php:494
+msgid "Search query"
+msgstr ""
+
+#: src/PHP/Settings.php:504
 msgid "Titles & Meta"
 msgstr ""
 
-#: src/PHP/Settings.php:467
-msgid "Delete all data on uninstall"
+#: src/PHP/Settings.php:507
+msgid "Posts"
 msgstr ""
 
-#: src/PHP/Settings.php:468
-msgid "When on, all plugin settings and post meta are permanently removed when the plugin is deleted. Leave off to preserve data between reinstalls."
+#: src/PHP/Settings.php:508
+msgid "Templates used for individual blog posts when no per-post SEO title or description is set."
 msgstr ""
 
-#: src/PHP/Settings.php:551
-msgid "Submit URLs to search engines via the IndexNow protocol when content changes."
+#: src/PHP/Settings.php:511
+msgid "Pages"
 msgstr ""
 
-#: src/PHP/Settings.php:554
-msgid "Enable Instant Indexing"
+#: src/PHP/Settings.php:512
+msgid "Templates used for standalone pages when no per-page SEO title or description is set."
 msgstr ""
 
-#: src/PHP/Settings.php:555
-msgid "When on, published or updated URLs are automatically submitted to Bing, Yandex, and other IndexNow-compatible search engines."
+#: src/PHP/Settings.php:515
+msgid "Homepage"
 msgstr ""
 
-#: src/PHP/Settings.php:560
-msgid "IndexNow API key"
+#: src/PHP/Settings.php:516
+msgid "SEO settings for your front page — the most-visited URL on most sites."
 msgstr ""
 
-#: src/PHP/Settings.php:561
-msgid "Your IndexNow API key. Generate one at bing.com/indexnow and paste it here; the matching key file is created automatically."
+#: src/PHP/Settings.php:519
+msgid "Site identity & title formatting"
 msgstr ""
 
-#: src/PHP/Settings.php:566
-msgid "Auto-submit post types"
+#: src/PHP/Settings.php:520
+msgid "Site name, brand identity, and global title formatting rules that apply across the entire site."
 msgstr ""
 
-#: src/PHP/Settings.php:567
-msgid "Only URLs belonging to the selected post types are automatically submitted when published or updated."
+#: src/PHP/Settings.php:523
+msgid "Indexing & robots"
 msgstr ""
 
-#: src/PHP/Settings.php:587
-msgid "Automatically add missing alt text and title attributes. Supports title, filename, category, and site name variables."
+#: src/PHP/Settings.php:524
+msgid "Tell search engines which parts of the site to crawl and index. Misconfiguration here can hide the entire site from Google."
 msgstr ""
 
-#: src/PHP/Settings.php:590
-msgid "Add missing alt text"
+#: src/PHP/Settings.php:527
+msgid "Archive pages"
 msgstr ""
 
-#: src/PHP/Settings.php:591
-msgid "When on, images that have no alt attribute automatically receive one based on the format template below."
+#: src/PHP/Settings.php:528
+msgid "Author and date-based archive listing pages."
 msgstr ""
 
-#: src/PHP/Settings.php:596
-msgid "Alt text format"
+#: src/PHP/Settings.php:531
+msgid "Special pages"
 msgstr ""
 
-#: src/PHP/Settings.php:597
-msgid "Template used to generate missing alt text. Supports the title, filename, category, and site name variables."
-msgstr ""
-
-#: src/PHP/Settings.php:602
-msgid "Add missing title attributes"
-msgstr ""
-
-#: src/PHP/Settings.php:603
-msgid "When on, images that have no title attribute automatically receive one based on the title format template below."
-msgstr ""
-
-#: src/PHP/Settings.php:608
-msgid "Title format"
-msgstr ""
-
-#: src/PHP/Settings.php:609
-msgid "Template used to generate missing image title attributes. Supports the title, filename, category, and site name variables."
-msgstr ""
-
-#: src/PHP/Settings.php:731
-msgid "Configure your local business information for LocalBusiness schema and Google Maps integration."
-msgstr ""
-
-#: src/PHP/Settings.php:734
-msgid "Business type"
-msgstr ""
-
-#: src/PHP/Settings.php:735
-msgid "The schema.org business category used in LocalBusiness markup. Choose the type that best describes your business."
-msgstr ""
-
-#: src/PHP/Settings.php:741
-msgid "Business name"
-msgstr ""
-
-#: src/PHP/Settings.php:742
-msgid "The trading name of your business as it appears to customers, used in LocalBusiness schema markup."
-msgstr ""
-
-#: src/PHP/Settings.php:747
-msgid "Legal name"
-msgstr ""
-
-#: src/PHP/Settings.php:748
-msgid "The officially registered legal name of your business, if different from the trading name. Used in schema markup."
-msgstr ""
-
-#: src/PHP/Settings.php:753
-msgid "Business description"
-msgstr ""
-
-#: src/PHP/Settings.php:754
-msgid "A short description of what your business does, included in LocalBusiness schema markup."
-msgstr ""
-
-#: src/PHP/Settings.php:759
-msgid "Logo ID"
-msgstr ""
-
-#: src/PHP/Settings.php:760
-msgid "The WordPress media library attachment ID of your business logo, used in schema markup and the knowledge graph."
-msgstr ""
-
-#: src/PHP/Settings.php:765
-msgid "Street address"
-msgstr ""
-
-#: src/PHP/Settings.php:766
-msgid "Your business street address, included in LocalBusiness schema to help customers and search engines locate you."
-msgstr ""
-
-#: src/PHP/Settings.php:771
-msgid "City"
-msgstr ""
-
-#: src/PHP/Settings.php:772
-msgid "The city or town where your business is located, used in the schema postal address."
-msgstr ""
-
-#: src/PHP/Settings.php:777
-msgid "State/Province"
-msgstr ""
-
-#: src/PHP/Settings.php:778
-msgid "The state, province, or region where your business is located, used in the schema postal address."
-msgstr ""
-
-#: src/PHP/Settings.php:783
-msgid "Postal code"
-msgstr ""
-
-#: src/PHP/Settings.php:784
-msgid "The postal or ZIP code of your business address, used in the schema postal address."
-msgstr ""
-
-#: src/PHP/Settings.php:789
-msgid "Country code"
-msgstr ""
-
-#: src/PHP/Settings.php:790
-msgid "Two-letter ISO country code for your business location, for example US, GB, or ZA."
-msgstr ""
-
-#: src/PHP/Settings.php:795
-msgid "Phone number"
-msgstr ""
-
-#: src/PHP/Settings.php:796
-msgid "Your business phone number in international format, included in LocalBusiness schema and Google Maps panels."
-msgstr ""
-
-#: src/PHP/Settings.php:801
-#: assets/js/content-writer-modal.js:78
-msgid "Email"
-msgstr ""
-
-#: src/PHP/Settings.php:802
-msgid "The public contact email address for your business, included in LocalBusiness schema markup."
-msgstr ""
-
-#: src/PHP/Settings.php:807
-msgid "Website URL"
-msgstr ""
-
-#: src/PHP/Settings.php:808
-msgid "The primary URL of your business website, used in LocalBusiness schema. Defaults to your site URL if left blank."
-msgstr ""
-
-#: src/PHP/Settings.php:813
-msgid "Latitude"
-msgstr ""
-
-#: src/PHP/Settings.php:814
-msgid "The decimal latitude of your business location, used in geo schema markup for map integrations."
-msgstr ""
-
-#: src/PHP/Settings.php:819
-msgid "Longitude"
-msgstr ""
-
-#: src/PHP/Settings.php:820
-msgid "The decimal longitude of your business location, used in geo schema markup for map integrations."
-msgstr ""
-
-#: src/PHP/Settings.php:825
-msgid "Opening hours"
-msgstr ""
-
-#: src/PHP/Settings.php:826
-msgid "Business opening hours, one entry per line in schema.org format, for example \"Mo-Fr 09:00-17:00\"."
-msgstr ""
-
-#: src/PHP/Settings.php:831
-msgid "Price range"
-msgstr ""
-
-#: src/PHP/Settings.php:832
-msgid "Approximate price range of your business using dollar signs. Shown in schema markup and may appear in search knowledge panels."
-msgstr ""
-
-#: src/PHP/Settings.php:838
-msgid "Social profile URLs"
-msgstr ""
-
-#: src/PHP/Settings.php:839
-msgid "Your business social profile URLs, one per line. Included in schema sameAs to connect your site with social media profiles."
-msgstr ""
-
-#: src/PHP/Settings.php:855
-msgid "Control schema markup and rich snippet settings."
-msgstr ""
-
-#: src/PHP/Settings.php:858
-msgid "Default article type"
-msgstr ""
-
-#: src/PHP/Settings.php:859
-msgid "The schema.org article subtype applied to posts by default. Choose BlogPosting for blogs, NewsArticle for news sites, or TechArticle for technical content."
-msgstr ""
-
-#: src/PHP/Settings.php:882
-msgid "Enable Product schema for WooCommerce"
-msgstr ""
-
-#: src/PHP/Settings.php:883
-msgid "When on, WooCommerce product pages include Product schema markup, enabling price and availability rich results in search."
-msgstr ""
-
-#: src/PHP/Settings.php:898
-msgid "WooCommerce SEO"
-msgstr ""
-
-#: src/PHP/Settings.php:899
-msgid "Control SEO settings for WooCommerce products, categories, and shop pages."
-msgstr ""
-
-#: src/PHP/Settings.php:902
-msgid "Product title format"
-msgstr ""
-
-#: src/PHP/Settings.php:903
-msgid "Template for the browser title on WooCommerce product pages. Supports product name and site name variables."
-msgstr ""
-
-#: src/PHP/Settings.php:908
-msgid "Product description format"
-msgstr ""
-
-#: src/PHP/Settings.php:909
-msgid "Template for the meta description on product pages. Supports the product short description variable."
-msgstr ""
-
-#: src/PHP/Settings.php:914
-msgid "Category title format"
-msgstr ""
-
-#: src/PHP/Settings.php:915
-msgid "Template for the browser title on WooCommerce product category archive pages. Supports term title and site name variables."
-msgstr ""
-
-#: src/PHP/Settings.php:920
-msgid "Shop page title"
-msgstr ""
-
-#: src/PHP/Settings.php:921
-msgid "Template for the browser title on the main WooCommerce shop page. Supports the site name variable."
-msgstr ""
-
-#: src/PHP/Settings.php:926
-msgid "Enable Product schema"
+#: src/PHP/Settings.php:532
+msgid "404 error and internal search results pages."
 msgstr ""
 
 #: src/PHP/Settings.php:927
-msgid "When on, product pages include Product schema markup so search engines can display price and availability as rich results."
+msgid "Delete all data on uninstall"
 msgstr ""
 
-#: src/PHP/Settings.php:932
-msgid "Enable Product OG tags"
+#: src/PHP/Settings.php:928
+msgid "When on, all plugin settings and post meta are permanently removed when the plugin is deleted. Leave off to preserve data between reinstalls."
 msgstr ""
 
-#: src/PHP/Settings.php:933
-msgid "When on, product pages include Open Graph product tags (price, currency, availability) for richer social media sharing cards."
+#: src/PHP/Settings.php:1011
+msgid "Submit URLs to search engines via the IndexNow protocol when content changes."
 msgstr ""
 
-#: src/PHP/Settings.php:949
-msgid "Configure 404 error logging and redirect settings."
+#: src/PHP/Settings.php:1014
+msgid "Enable Instant Indexing"
 msgstr ""
 
-#: src/PHP/Settings.php:952
-msgid "Log mode"
+#: src/PHP/Settings.php:1015
+msgid "When on, published or updated URLs are automatically submitted to Bing, Yandex, and other IndexNow-compatible search engines."
 msgstr ""
 
-#: src/PHP/Settings.php:953
-msgid "Simple logs only the URL; Advanced also captures referrer, user agent, and IP address for deeper diagnosis."
+#: src/PHP/Settings.php:1020
+msgid "IndexNow API key"
 msgstr ""
 
-#: src/PHP/Settings.php:959
-msgid "Simple (URI only)"
+#: src/PHP/Settings.php:1021
+msgid "Your IndexNow API key. Generate one at bing.com/indexnow and paste it here; the matching key file is created automatically."
 msgstr ""
 
-#: src/PHP/Settings.php:963
-msgid "Advanced (full details)"
+#: src/PHP/Settings.php:1026
+msgid "Auto-submit post types"
 msgstr ""
 
-#: src/PHP/Settings.php:968
-msgid "Ignore query parameters"
+#: src/PHP/Settings.php:1027
+msgid "Only URLs belonging to the selected post types are automatically submitted when published or updated."
 msgstr ""
 
-#: src/PHP/Settings.php:969
-msgid "When on, URLs that differ only by query string are grouped as the same 404, reducing noise in the log."
+#: src/PHP/Settings.php:1047
+msgid "Automatically add missing alt text and title attributes. Supports title, filename, category, and site name variables."
 msgstr ""
 
-#: src/PHP/Settings.php:974
-msgid "Exclude patterns"
-msgstr ""
-
-#: src/PHP/Settings.php:975
-msgid "URL patterns to skip when logging 404 errors. One pattern per line; supports partial matches like /wp-admin/."
-msgstr ""
-
-#: src/PHP/Settings.php:980
-msgid "Maximum log entries"
-msgstr ""
-
-#: src/PHP/Settings.php:981
-msgid "The 404 log is automatically pruned once it exceeds this number of entries, keeping the database lean."
-msgstr ""
-
-#: src/PHP/Settings.php:996
-msgid "Web Stories SEO"
-msgstr ""
-
-#: src/PHP/Settings.php:997
-msgid "Control SEO settings for Google Web Stories."
-msgstr ""
-
-#: src/PHP/Settings.php:1000
-msgid "Story title format"
-msgstr ""
-
-#: src/PHP/Settings.php:1001
-msgid "Template for the browser title on Google Web Story pages. Supports the story title and site name variables."
-msgstr ""
-
-#: src/PHP/Settings.php:1006
-msgid "Story description format"
-msgstr ""
-
-#: src/PHP/Settings.php:1007
-msgid "Template for the meta description on Web Story pages. Supports the excerpt variable to pull the story summary."
-msgstr ""
-
-#: src/PHP/Settings.php:1012
-msgid "Enable WebStory schema"
-msgstr ""
-
-#: src/PHP/Settings.php:1013
-msgid "When on, Web Story pages include WebStory schema markup, which may improve how they appear in Google Discover."
-msgstr ""
-
-#: src/PHP/Settings.php:1028
-msgid "LLM txt"
-msgstr ""
-
-#: src/PHP/Settings.php:1029
-msgid "Configure llms.txt and llms-full.txt output for AI discoverability."
-msgstr ""
-
-#: src/PHP/Settings.php:1032
-msgid "Enable llms.txt"
-msgstr ""
-
-#: src/PHP/Settings.php:1033
-msgid "When on, a machine-readable llms.txt file is generated at your site root to help AI tools discover your content."
-msgstr ""
-
-#: src/PHP/Settings.php:1039
-msgid "Which post types are included in llms.txt. Only selected types will be listed for AI discovery."
-msgstr ""
-
-#: src/PHP/Settings.php:1045
-msgid "Max posts per type"
-msgstr ""
-
-#: src/PHP/Settings.php:1046
-msgid "The maximum number of posts to list per post type in llms.txt. Lower values keep the file size manageable."
+#: src/PHP/Settings.php:1050
+msgid "Add missing alt text"
 msgstr ""
 
 #: src/PHP/Settings.php:1051
-msgid "Enable llms-full.txt"
+msgid "When on, images that have no alt attribute automatically receive one based on the format template below."
 msgstr ""
 
-#: src/PHP/Settings.php:1052
-msgid "When on, a second file (llms-full.txt) is generated that includes post content alongside URLs for richer AI indexing."
+#: src/PHP/Settings.php:1056
+msgid "Alt text format"
 msgstr ""
 
 #: src/PHP/Settings.php:1057
-msgid "Max words per entry (full)"
+msgid "Template used to generate missing alt text. Supports the title, filename, category, and site name variables."
 msgstr ""
 
-#: src/PHP/Settings.php:1058
-msgid "Maximum number of words included per post in llms-full.txt. Keeps the full file from becoming excessively large."
+#: src/PHP/Settings.php:1062
+msgid "Add missing title attributes"
 msgstr ""
 
 #: src/PHP/Settings.php:1063
-msgid "Custom about text"
+msgid "When on, images that have no title attribute automatically receive one based on the title format template below."
 msgstr ""
 
-#: src/PHP/Settings.php:1064
-msgid "A short description of your site included at the top of llms.txt. Helps AI tools understand your site purpose at a glance."
+#: src/PHP/Settings.php:1068
+msgid "Title format"
 msgstr ""
 
 #: src/PHP/Settings.php:1069
+msgid "Template used to generate missing image title attributes. Supports the title, filename, category, and site name variables."
+msgstr ""
+
+#: src/PHP/Settings.php:1191
+msgid "Configure your local business information for LocalBusiness schema and Google Maps integration."
+msgstr ""
+
+#: src/PHP/Settings.php:1194
+msgid "Business type"
+msgstr ""
+
+#: src/PHP/Settings.php:1195
+msgid "The schema.org business category used in LocalBusiness markup. Choose the type that best describes your business."
+msgstr ""
+
+#: src/PHP/Settings.php:1201
+msgid "Business name"
+msgstr ""
+
+#: src/PHP/Settings.php:1202
+msgid "The trading name of your business as it appears to customers, used in LocalBusiness schema markup."
+msgstr ""
+
+#: src/PHP/Settings.php:1207
+msgid "Legal name"
+msgstr ""
+
+#: src/PHP/Settings.php:1208
+msgid "The officially registered legal name of your business, if different from the trading name. Used in schema markup."
+msgstr ""
+
+#: src/PHP/Settings.php:1213
+msgid "Business description"
+msgstr ""
+
+#: src/PHP/Settings.php:1214
+msgid "A short description of what your business does, included in LocalBusiness schema markup."
+msgstr ""
+
+#: src/PHP/Settings.php:1219
+msgid "Logo ID"
+msgstr ""
+
+#: src/PHP/Settings.php:1220
+msgid "The WordPress media library attachment ID of your business logo, used in schema markup and the knowledge graph."
+msgstr ""
+
+#: src/PHP/Settings.php:1225
+msgid "Street address"
+msgstr ""
+
+#: src/PHP/Settings.php:1226
+msgid "Your business street address, included in LocalBusiness schema to help customers and search engines locate you."
+msgstr ""
+
+#: src/PHP/Settings.php:1231
+msgid "City"
+msgstr ""
+
+#: src/PHP/Settings.php:1232
+msgid "The city or town where your business is located, used in the schema postal address."
+msgstr ""
+
+#: src/PHP/Settings.php:1237
+msgid "State/Province"
+msgstr ""
+
+#: src/PHP/Settings.php:1238
+msgid "The state, province, or region where your business is located, used in the schema postal address."
+msgstr ""
+
+#: src/PHP/Settings.php:1243
+msgid "Postal code"
+msgstr ""
+
+#: src/PHP/Settings.php:1244
+msgid "The postal or ZIP code of your business address, used in the schema postal address."
+msgstr ""
+
+#: src/PHP/Settings.php:1249
+msgid "Country code"
+msgstr ""
+
+#: src/PHP/Settings.php:1250
+msgid "Two-letter ISO country code for your business location, for example US, GB, or ZA."
+msgstr ""
+
+#: src/PHP/Settings.php:1255
+msgid "Phone number"
+msgstr ""
+
+#: src/PHP/Settings.php:1256
+msgid "Your business phone number in international format, included in LocalBusiness schema and Google Maps panels."
+msgstr ""
+
+#: src/PHP/Settings.php:1261
+msgid "Email"
+msgstr ""
+
+#: src/PHP/Settings.php:1262
+msgid "The public contact email address for your business, included in LocalBusiness schema markup."
+msgstr ""
+
+#: src/PHP/Settings.php:1267
+msgid "Website URL"
+msgstr ""
+
+#: src/PHP/Settings.php:1268
+msgid "The primary URL of your business website, used in LocalBusiness schema. Defaults to your site URL if left blank."
+msgstr ""
+
+#: src/PHP/Settings.php:1273
+msgid "Latitude"
+msgstr ""
+
+#: src/PHP/Settings.php:1274
+msgid "The decimal latitude of your business location, used in geo schema markup for map integrations."
+msgstr ""
+
+#: src/PHP/Settings.php:1279
+msgid "Longitude"
+msgstr ""
+
+#: src/PHP/Settings.php:1280
+msgid "The decimal longitude of your business location, used in geo schema markup for map integrations."
+msgstr ""
+
+#: src/PHP/Settings.php:1285
+msgid "Opening hours"
+msgstr ""
+
+#: src/PHP/Settings.php:1286
+msgid "Business opening hours, one entry per line in schema.org format, for example \"Mo-Fr 09:00-17:00\"."
+msgstr ""
+
+#: src/PHP/Settings.php:1291
+msgid "Price range"
+msgstr ""
+
+#: src/PHP/Settings.php:1292
+msgid "Approximate price range of your business using dollar signs. Shown in schema markup and may appear in search knowledge panels."
+msgstr ""
+
+#: src/PHP/Settings.php:1298
+msgid "Social profile URLs"
+msgstr ""
+
+#: src/PHP/Settings.php:1299
+msgid "Your business social profile URLs, one per line. Included in schema sameAs to connect your site with social media profiles."
+msgstr ""
+
+#: src/PHP/Settings.php:1315
+msgid "Control schema markup and rich snippet settings."
+msgstr ""
+
+#: src/PHP/Settings.php:1318
+msgid "Default article type"
+msgstr ""
+
+#: src/PHP/Settings.php:1319
+msgid "The schema.org article subtype applied to posts by default. Choose BlogPosting for blogs, NewsArticle for news sites, or TechArticle for technical content."
+msgstr ""
+
+#: src/PHP/Settings.php:1342
+msgid "Enable Product schema for WooCommerce"
+msgstr ""
+
+#: src/PHP/Settings.php:1343
+msgid "When on, WooCommerce product pages include Product schema markup, enabling price and availability rich results in search."
+msgstr ""
+
+#: src/PHP/Settings.php:1358
+msgid "WooCommerce SEO"
+msgstr ""
+
+#: src/PHP/Settings.php:1359
+msgid "Control SEO settings for WooCommerce products, categories, and shop pages."
+msgstr ""
+
+#: src/PHP/Settings.php:1362
+msgid "Product title format"
+msgstr ""
+
+#: src/PHP/Settings.php:1363
+msgid "Template for the browser title on WooCommerce product pages. Supports product name and site name variables."
+msgstr ""
+
+#: src/PHP/Settings.php:1368
+msgid "Product description format"
+msgstr ""
+
+#: src/PHP/Settings.php:1369
+msgid "Template for the meta description on product pages. Supports the product short description variable."
+msgstr ""
+
+#: src/PHP/Settings.php:1374
+msgid "Category title format"
+msgstr ""
+
+#: src/PHP/Settings.php:1375
+msgid "Template for the browser title on WooCommerce product category archive pages. Supports term title and site name variables."
+msgstr ""
+
+#: src/PHP/Settings.php:1380
+msgid "Shop page title"
+msgstr ""
+
+#: src/PHP/Settings.php:1381
+msgid "Template for the browser title on the main WooCommerce shop page. Supports the site name variable."
+msgstr ""
+
+#: src/PHP/Settings.php:1386
+msgid "Enable Product schema"
+msgstr ""
+
+#: src/PHP/Settings.php:1387
+msgid "When on, product pages include Product schema markup so search engines can display price and availability as rich results."
+msgstr ""
+
+#: src/PHP/Settings.php:1392
+msgid "Enable Product OG tags"
+msgstr ""
+
+#: src/PHP/Settings.php:1393
+msgid "When on, product pages include Open Graph product tags (price, currency, availability) for richer social media sharing cards."
+msgstr ""
+
+#: src/PHP/Settings.php:1409
+msgid "Configure 404 error logging and redirect settings."
+msgstr ""
+
+#: src/PHP/Settings.php:1412
+msgid "Log mode"
+msgstr ""
+
+#: src/PHP/Settings.php:1413
+msgid "Simple logs only the URL; Advanced also captures referrer, user agent, and IP address for deeper diagnosis."
+msgstr ""
+
+#: src/PHP/Settings.php:1419
+msgid "Simple (URI only)"
+msgstr ""
+
+#: src/PHP/Settings.php:1423
+msgid "Advanced (full details)"
+msgstr ""
+
+#: src/PHP/Settings.php:1428
+msgid "Ignore query parameters"
+msgstr ""
+
+#: src/PHP/Settings.php:1429
+msgid "When on, URLs that differ only by query string are grouped as the same 404, reducing noise in the log."
+msgstr ""
+
+#: src/PHP/Settings.php:1434
+msgid "Exclude patterns"
+msgstr ""
+
+#: src/PHP/Settings.php:1435
+msgid "URL patterns to skip when logging 404 errors. One pattern per line; supports partial matches like /wp-admin/."
+msgstr ""
+
+#: src/PHP/Settings.php:1440
+msgid "Maximum log entries"
+msgstr ""
+
+#: src/PHP/Settings.php:1441
+msgid "The 404 log is automatically pruned once it exceeds this number of entries, keeping the database lean."
+msgstr ""
+
+#: src/PHP/Settings.php:1461
+msgid "Broken Link Detection"
+msgstr ""
+
+#: src/PHP/Settings.php:1462
+msgid "Detect 404s and other broken links inside post content and surface them in the editor."
+msgstr ""
+
+#: src/PHP/Settings.php:1465
+msgid "Enable broken link detection"
+msgstr ""
+
+#: src/PHP/Settings.php:1466
+msgid "When on, links inside post content are checked on save and a daily background scan walks older posts."
+msgstr ""
+
+#: src/PHP/Settings.php:1471
+msgid "Check external links"
+msgstr ""
+
+#: src/PHP/Settings.php:1472
+msgid "When on, links pointing to other domains are checked alongside internal links."
+msgstr ""
+
+#: src/PHP/Settings.php:1477
+msgid "Posts scanned per daily batch"
+msgstr ""
+
+#: src/PHP/Settings.php:1478
+msgid "Upper bound on posts the daily scan processes in a single run. Lower this on slower hosts."
+msgstr ""
+
+#: src/PHP/Settings.php:1483
+msgid "URL result cache (days)"
+msgstr ""
+
+#: src/PHP/Settings.php:1484
+msgid "How long a URL's last check is reused before being rechecked, regardless of which post links to it."
+msgstr ""
+
+#: src/PHP/Settings.php:1507
+msgid "Connect Google Search Console to surface clicks, impressions, and index coverage inside WordPress."
+msgstr ""
+
+#: src/PHP/Settings.php:1510
+msgid "Cache duration (hours)"
+msgstr ""
+
+#: src/PHP/Settings.php:1511
+msgid "How long fetched search-performance data is reused before requesting fresh numbers from Search Console."
+msgstr ""
+
+#: src/PHP/Settings.php:1531
+msgid "Manage URL redirects, auto-redirect on slug changes, and 404 promotion."
+msgstr ""
+
+#: src/PHP/Settings.php:1534
+msgid "Enable redirections"
+msgstr ""
+
+#: src/PHP/Settings.php:1535
+msgid "Master switch for redirect processing. Disable to bypass without losing stored rules."
+msgstr ""
+
+#: src/PHP/Settings.php:1540
+msgid "Auto-redirect slug changes"
+msgstr ""
+
+#: src/PHP/Settings.php:1541
+msgid "When a published post slug changes, create a 301 from the old URL to the new one."
+msgstr ""
+
+#: src/PHP/Settings.php:1546
+msgid "Auto-redirect deleted posts"
+msgstr ""
+
+#: src/PHP/Settings.php:1547
+msgid "When a post is permanently deleted, create a 301 from its URL to the homepage."
+msgstr ""
+
+#: src/PHP/Settings.php:1552
+msgid "Log redirect hits"
+msgstr ""
+
+#: src/PHP/Settings.php:1553
+msgid "Record each redirect access (hashed IP, user agent, referer) for analytics."
+msgstr ""
+
+#: src/PHP/Settings.php:1558
+msgid "Hit-log retention (days)"
+msgstr ""
+
+#: src/PHP/Settings.php:1559
+msgid "Older hit-log entries are pruned daily by a background job."
+msgstr ""
+
+#: src/PHP/Settings.php:1564
+msgid "Cache active redirect list"
+msgstr ""
+
+#: src/PHP/Settings.php:1565
+msgid "Cache the active redirect list in a transient (1-hour TTL) to avoid DB queries on every request."
+msgstr ""
+
+#: src/PHP/Settings.php:1589
+msgid "AI writing preferences. Suggestions are generated by Statute Cloud and may consume account credits."
+msgstr ""
+
+#: src/PHP/Settings.php:1592
+msgid "Tone"
+msgstr ""
+
+#: src/PHP/Settings.php:1593
+msgid "Default tone applied when generating AI meta and content suggestions."
+msgstr ""
+
+#: src/PHP/Settings.php:1599
+msgid "Professional"
+msgstr ""
+
+#: src/PHP/Settings.php:1603
+msgid "Conversational"
+msgstr ""
+
+#: src/PHP/Settings.php:1607
+msgid "Casual"
+msgstr ""
+
+#: src/PHP/Settings.php:1611
+msgid "Academic"
+msgstr ""
+
+#: src/PHP/Settings.php:1616
+msgid "Language"
+msgstr ""
+
+#: src/PHP/Settings.php:1617
+msgid "Language used when generating suggestions. Auto detects from the post content."
+msgstr ""
+
+#: src/PHP/Settings.php:1623
+msgid "Auto-detect"
+msgstr ""
+
+#: src/PHP/Settings.php:1627
+msgid "English"
+msgstr ""
+
+#: src/PHP/Settings.php:1631
+msgid "Spanish"
+msgstr ""
+
+#: src/PHP/Settings.php:1635
+msgid "French"
+msgstr ""
+
+#: src/PHP/Settings.php:1639
+msgid "German"
+msgstr ""
+
+#: src/PHP/Settings.php:1643
+msgid "Portuguese"
+msgstr ""
+
+#: src/PHP/Settings.php:1648
+msgid "Creativity"
+msgstr ""
+
+#: src/PHP/Settings.php:1649
+msgid "Controls how varied AI output is. Conservative stays close to the source; experimental takes more chances. Cloud maps this to the underlying model temperature."
+msgstr ""
+
+#: src/PHP/Settings.php:1655
+msgid "Conservative — stay close to the content"
+msgstr ""
+
+#: src/PHP/Settings.php:1659
+msgid "Balanced — a mix of safe and novel options"
+msgstr ""
+
+#: src/PHP/Settings.php:1663
+msgid "Creative — push for fresh angles"
+msgstr ""
+
+#: src/PHP/Settings.php:1667
+msgid "Experimental — maximum variation"
+msgstr ""
+
+#: src/PHP/Settings.php:1672
+msgid "Target audience"
+msgstr ""
+
+#: src/PHP/Settings.php:1673
+msgid "Who the content is for. Example: \"small-business owners researching invoicing tools\". Sent to the model as part of the system prompt."
+msgstr ""
+
+#: src/PHP/Settings.php:1678
+msgid "Reading level"
+msgstr ""
+
+#: src/PHP/Settings.php:1679
+msgid "How accessible the AI should make the writing. Lower levels use shorter sentences and simpler words."
+msgstr ""
+
+#: src/PHP/Settings.php:1685
+msgid "Simple — broad reach, short sentences"
+msgstr ""
+
+#: src/PHP/Settings.php:1689
+msgid "General adult — newsroom default"
+msgstr ""
+
+#: src/PHP/Settings.php:1693
+msgid "Accessible expert — friendly but informed"
+msgstr ""
+
+#: src/PHP/Settings.php:1697
+msgid "Expert — assume domain knowledge"
+msgstr ""
+
+#: src/PHP/Settings.php:1702
+msgid "Brand voice"
+msgstr ""
+
+#: src/PHP/Settings.php:1703
+msgid "Free-text style guidance (max 500 characters). Example: \"Direct, technical, no marketing fluff. Lead with the benefit, never with adjectives.\""
+msgstr ""
+
+#: src/PHP/Settings.php:1708
+msgid "Required terms"
+msgstr ""
+
+#: src/PHP/Settings.php:1709
+msgid "Comma-separated terms the AI should try to incorporate when relevant (max 10). Useful for brand names, product names, and target keywords."
+msgstr ""
+
+#: src/PHP/Settings.php:1714
+msgid "Avoid terms"
+msgstr ""
+
+#: src/PHP/Settings.php:1715
+msgid "Comma-separated terms the AI must never use (max 20). Useful for blocking competitor names, off-brand phrasing, or banned wording."
+msgstr ""
+
+#: src/PHP/Settings.php:1720
+msgid "Suggestions per request"
+msgstr ""
+
+#: src/PHP/Settings.php:1721
+msgid "How many title and description variants to return per Generate Meta click (3–10). More options means more credits per request."
+msgstr ""
+
+#: src/PHP/Settings.php:1726
+msgid "Output length"
+msgstr ""
+
+#: src/PHP/Settings.php:1727
+msgid "Hint to the model about how verbose suggestions should be. Concise favors short, punchy variants; detailed favors longer, fuller copy."
+msgstr ""
+
+#: src/PHP/Settings.php:1733
+msgid "Concise — short and punchy"
+msgstr ""
+
+#: src/PHP/Settings.php:1737
+msgid "Balanced — a mix of short and long"
+msgstr ""
+
+#: src/PHP/Settings.php:1741
+msgid "Detailed — fuller, more descriptive copy"
+msgstr ""
+
+#: src/PHP/Settings.php:1746
+msgid "Allow emoji"
+msgstr ""
+
+#: src/PHP/Settings.php:1747
+msgid "When on, the model may include emoji in titles and descriptions. Off by default — most SEO best practice avoids emoji in meta tags."
+msgstr ""
+
+#: src/PHP/Settings.php:1762
+msgid "Web Stories SEO"
+msgstr ""
+
+#: src/PHP/Settings.php:1763
+msgid "Control SEO settings for Google Web Stories."
+msgstr ""
+
+#: src/PHP/Settings.php:1766
+msgid "Story title format"
+msgstr ""
+
+#: src/PHP/Settings.php:1767
+msgid "Template for the browser title on Google Web Story pages. Supports the story title and site name variables."
+msgstr ""
+
+#: src/PHP/Settings.php:1772
+msgid "Story description format"
+msgstr ""
+
+#: src/PHP/Settings.php:1773
+msgid "Template for the meta description on Web Story pages. Supports the excerpt variable to pull the story summary."
+msgstr ""
+
+#: src/PHP/Settings.php:1778
+msgid "Enable WebStory schema"
+msgstr ""
+
+#: src/PHP/Settings.php:1779
+msgid "When on, Web Story pages include WebStory schema markup, which may improve how they appear in Google Discover."
+msgstr ""
+
+#: src/PHP/Settings.php:1794
+msgid "LLM txt"
+msgstr ""
+
+#: src/PHP/Settings.php:1795
+msgid "Configure llms.txt and llms-full.txt output for AI discoverability."
+msgstr ""
+
+#: src/PHP/Settings.php:1798
+msgid "Enable llms.txt"
+msgstr ""
+
+#: src/PHP/Settings.php:1799
+msgid "When on, a machine-readable llms.txt file is generated at your site root to help AI tools discover your content."
+msgstr ""
+
+#: src/PHP/Settings.php:1805
+msgid "Which post types are included in llms.txt. Only selected types will be listed for AI discovery."
+msgstr ""
+
+#: src/PHP/Settings.php:1811
+msgid "Max posts per type"
+msgstr ""
+
+#: src/PHP/Settings.php:1812
+msgid "The maximum number of posts to list per post type in llms.txt. Lower values keep the file size manageable."
+msgstr ""
+
+#: src/PHP/Settings.php:1817
+msgid "Enable llms-full.txt"
+msgstr ""
+
+#: src/PHP/Settings.php:1818
+msgid "When on, a second file (llms-full.txt) is generated that includes post content alongside URLs for richer AI indexing."
+msgstr ""
+
+#: src/PHP/Settings.php:1823
+msgid "Max words per entry (full)"
+msgstr ""
+
+#: src/PHP/Settings.php:1824
+msgid "Maximum number of words included per post in llms-full.txt. Keeps the full file from becoming excessively large."
+msgstr ""
+
+#: src/PHP/Settings.php:1829
+msgid "Custom about text"
+msgstr ""
+
+#: src/PHP/Settings.php:1830
+msgid "A short description of your site included at the top of llms.txt. Helps AI tools understand your site purpose at a glance."
+msgstr ""
+
+#: src/PHP/Settings.php:1835
 msgid "Excluded post IDs"
 msgstr ""
 
-#: src/PHP/Settings.php:1070
+#: src/PHP/Settings.php:1836
 msgid "Comma-separated post IDs to omit from llms.txt and llms-full.txt, for example private or sensitive content."
+msgstr ""
+
+#: src/PHP/Settings.php:1859
+msgid "Crawl Optimization"
+msgstr ""
+
+#: src/PHP/Settings.php:1860
+msgid "Remove unnecessary tags, scripts, and headers from the HTML head to reduce page bloat and save crawl budget."
+msgstr ""
+
+#: src/PHP/Settings.php:1863
+msgid "Remove shortlinks"
+msgstr ""
+
+#: src/PHP/Settings.php:1864
+msgid "Remove the <link rel=\"shortlink\"> tag and matching HTTP header. Useful when you do not use WordPress short URLs."
+msgstr ""
+
+#: src/PHP/Settings.php:1870
+msgid "Remove RSD link"
+msgstr ""
+
+#: src/PHP/Settings.php:1871
+msgid "Remove the Really Simple Discovery <link rel=\"EditURI\"> tag used by external blogging clients."
+msgstr ""
+
+#: src/PHP/Settings.php:1877
+msgid "Remove WLW manifest"
+msgstr ""
+
+#: src/PHP/Settings.php:1878
+msgid "Remove the Windows Live Writer manifest <link rel=\"wlwmanifest\"> tag. Safe to disable on modern sites."
+msgstr ""
+
+#: src/PHP/Settings.php:1884
+msgid "Remove WordPress generator"
+msgstr ""
+
+#: src/PHP/Settings.php:1885
+msgid "Remove the <meta name=\"generator\"> tag that exposes the running WordPress version."
+msgstr ""
+
+#: src/PHP/Settings.php:1891
+msgid "Remove emoji scripts"
+msgstr ""
+
+#: src/PHP/Settings.php:1892
+msgid "Remove the WordPress emoji detection script, styles, and related filters from frontend pages."
+msgstr ""
+
+#: src/PHP/Settings.php:1898
+msgid "Remove REST API link"
+msgstr ""
+
+#: src/PHP/Settings.php:1899
+msgid "Remove the <link rel=\"https://api.w.org/\"> tag and matching Link HTTP header. Does not disable the REST API itself."
+msgstr ""
+
+#: src/PHP/Settings.php:1905
+msgid "Remove oEmbed discovery links"
+msgstr ""
+
+#: src/PHP/Settings.php:1906
+msgid "Remove the JSON+XML oEmbed discovery <link> tags used by other sites to auto-embed your URLs."
+msgstr ""
+
+#: src/PHP/Settings.php:1912
+msgid "Remove adjacent post links"
+msgstr ""
+
+#: src/PHP/Settings.php:1913
+msgid "Remove the <link rel=\"prev\"> / <link rel=\"next\"> tags between sequential single posts."
+msgstr ""
+
+#: src/PHP/Settings.php:1919
+msgid "Remove feed links"
+msgstr ""
+
+#: src/PHP/Settings.php:1920
+msgid "Remove the RSS / Atom feed discovery <link> tags from the head. Disable only if you do not publish feeds."
+msgstr ""
+
+#: src/PHP/Settings.php:1925
+msgid "Remove DNS prefetch for s.w.org"
+msgstr ""
+
+#: src/PHP/Settings.php:1926
+msgid "Strip the dns-prefetch hint to s.w.org that WordPress adds to support its CDN-served emoji images."
+msgstr ""
+
+#: src/PHP/Settings.php:1931
+msgid "Remove global styles inline CSS"
+msgstr ""
+
+#: src/PHP/Settings.php:1932
+msgid "Remove the inline global-styles CSS block emitted by block themes. Disable only if your theme does not rely on it."
+msgstr ""
+
+#: src/PHP/Settings.php:1954
+msgid "Email Reports"
+msgstr ""
+
+#: src/PHP/Settings.php:1955
+msgid "Periodic SEO health summaries delivered by email."
+msgstr ""
+
+#: src/PHP/Settings.php:1958
+msgid "Enable email reports"
+msgstr ""
+
+#: src/PHP/Settings.php:1959
+msgid "When on, a recurring SEO summary email is sent to every configured recipient on the chosen schedule."
+msgstr ""
+
+#: src/PHP/Settings.php:1964
+msgid "Frequency"
+msgstr ""
+
+#: src/PHP/Settings.php:1965
+msgid "How often the report runs. Weekly sends every 7 days; monthly sends every 30 days."
+msgstr ""
+
+#: src/PHP/Settings.php:1969
+msgid "Weekly"
+msgstr ""
+
+#: src/PHP/Settings.php:1970
+msgid "Monthly"
+msgstr ""
+
+#: src/PHP/Settings.php:1974
+msgid "Recipients"
+msgstr ""
+
+#: src/PHP/Settings.php:1975
+msgid "Email addresses that receive the report. One per line. Invalid addresses are dropped on save."
+msgstr ""
+
+#: src/PHP/Settings.php:1981
+msgid "Send day"
+msgstr ""
+
+#: src/PHP/Settings.php:1982
+msgid "Day of the week the report is sent. Applies to both weekly and monthly schedules (first run lands on this day)."
+msgstr ""
+
+#: src/PHP/Settings.php:1986
+msgid "Monday"
+msgstr ""
+
+#: src/PHP/Settings.php:1987
+msgid "Tuesday"
+msgstr ""
+
+#: src/PHP/Settings.php:1988
+msgid "Wednesday"
+msgstr ""
+
+#: src/PHP/Settings.php:1989
+msgid "Thursday"
+msgstr ""
+
+#: src/PHP/Settings.php:1990
+msgid "Friday"
+msgstr ""
+
+#: src/PHP/Settings.php:1991
+msgid "Saturday"
+msgstr ""
+
+#: src/PHP/Settings.php:1992
+msgid "Sunday"
+msgstr ""
+
+#: src/PHP/Settings.php:1996
+msgid "Send hour (24h, site timezone)"
+msgstr ""
+
+#: src/PHP/Settings.php:1997
+msgid "Hour of the day the report runs, in the site timezone. Use 0 for midnight and 23 for 11pm."
+msgstr ""
+
+#: src/PHP/Settings.php:2002
+msgid "Include audit score"
+msgstr ""
+
+#: src/PHP/Settings.php:2003
+msgid "When on, the email shows the latest site-wide health score and its change since the previous report."
+msgstr ""
+
+#: src/PHP/Settings.php:2008
+msgid "Include 404 count"
+msgstr ""
+
+#: src/PHP/Settings.php:2009
+msgid "When on, the email shows the number of unresolved 404 errors logged since the previous report."
+msgstr ""
+
+#: src/PHP/Settings.php:2014
+msgid "Include top pages"
+msgstr ""
+
+#: src/PHP/Settings.php:2015
+msgid "When on, the email lists the five highest-scoring pages by SEO score."
+msgstr ""
+
+#: src/PHP/Utils/ScoreBands.php:63
+msgid "Excellent"
+msgstr ""
+
+#: src/PHP/Utils/ScoreBands.php:70
+msgid "Good"
+msgstr ""
+
+#: src/PHP/Utils/ScoreBands.php:77
+msgid "Needs work"
+msgstr ""
+
+#: src/PHP/Utils/ScoreBands.php:84
+msgid "Poor"
+msgstr ""
+
+#: src/PHP/Utils/ScoreBands.php:99
+msgid "No data"
+msgstr ""
+
+#: src/PHP/Utils/TitleTemplate.php:214
+msgid "(no title)"
+msgstr ""
+
+#: statute-seo.php:34
+msgid "Statute SEO is missing its Composer dependencies. Run \"composer install\" inside the plugin directory."
+msgstr ""
+
+#: statute-seo.php:48
+msgid "Statute SEO requires the Action Scheduler library, which is missing from vendor/. Reinstall Composer dependencies."
 msgstr ""
 
 #: assets/js/composables/useErrorHandler.js:26
@@ -1866,437 +3124,79 @@ msgstr ""
 msgid "Retry"
 msgstr ""
 
-#: assets/js/content-writer-modal.js:64
-msgid "Professional"
+#: assets/js/entries/list-table-scores.js:196
+msgid "%1$d of %2$d posts optimized"
 msgstr ""
 
-#: assets/js/content-writer-modal.js:65
-msgid "Casual"
+#: assets/js/entries/list-table-scores.js:199
+msgid "%d failed"
 msgstr ""
 
-#: assets/js/content-writer-modal.js:66
-msgid "Friendly"
+#: assets/js/entries/list-table-scores.js:223
+msgid "Cancel"
 msgstr ""
 
-#: assets/js/content-writer-modal.js:67
-msgid "Formal"
+#: assets/js/entries/list-table-scores.js:253
+msgid "Reload to see updated scores"
 msgstr ""
 
-#: assets/js/content-writer-modal.js:68
-msgid "Persuasive"
+#: assets/js/entries/list-table-scores.js:276
+msgid "Optimizing SEO…"
 msgstr ""
 
-#: assets/js/content-writer-modal.js:69
-msgid "Informative"
+#: assets/js/entries/list-table-scores.js:290
+msgid "Optimization cancelled"
 msgstr ""
 
-#: assets/js/content-writer-modal.js:70
-msgid "Humorous"
+#: assets/js/entries/list-table-scores.js:295
+msgid "Optimization complete"
 msgstr ""
 
-#: assets/js/content-writer-modal.js:71
-msgid "Academic"
+#: assets/js/entries/list-table-scores.js:307
+msgid "Cancelling…"
 msgstr ""
 
-#: assets/js/content-writer-modal.js:75
-msgid "Blog Post"
+#: assets/js/lib/cloudConnect.js:38
+#: assets/js/lib/cloudConnect.js:46
+msgid "Could not start the Statute Cloud connection."
 msgstr ""
 
-#: assets/js/content-writer-modal.js:76
-msgid "Product Description"
+#: assets/js/seo-drawer/constants.js:30
+msgid "Post Title"
 msgstr ""
 
-#: assets/js/content-writer-modal.js:77
-msgid "Landing Page"
+#: assets/js/seo-drawer/constants.js:30
+msgid "The title of the current post, page, term, or author."
 msgstr ""
 
-#: assets/js/content-writer-modal.js:79
-msgid "Social Post"
+#: assets/js/seo-drawer/constants.js:31
+msgid "Post Excerpt"
 msgstr ""
 
-#: assets/js/content-writer-modal.js:80
-msgid "Technical Documentation"
+#: assets/js/seo-drawer/constants.js:31
+msgid "The excerpt (or trimmed content) of the current post."
 msgstr ""
 
-#: assets/js/content-writer-modal.js:81
-msgid "How-To Guide"
+#: assets/js/seo-drawer/constants.js:32
+msgid "Site Name"
 msgstr ""
 
-#: assets/js/content-writer-modal.js:82
-msgid "Listicle"
+#: assets/js/seo-drawer/constants.js:32
+msgid "Your site title from Settings → General."
 msgstr ""
 
-#: assets/js/content-writer-modal.js:87
-msgid "English"
+#: assets/js/seo-drawer/constants.js:33
+msgid "Your site tagline from Settings → General."
 msgstr ""
 
-#: assets/js/content-writer-modal.js:88
-msgid "Spanish"
+#: assets/js/seo-drawer/constants.js:34
+msgid "The title separator character (e.g. “-”)."
 msgstr ""
 
-#: assets/js/content-writer-modal.js:89
-msgid "French"
+#: assets/js/seo-drawer/constants.js:35
+msgid "Term Name"
 msgstr ""
 
-#: assets/js/content-writer-modal.js:90
-msgid "German"
-msgstr ""
-
-#: assets/js/content-writer-modal.js:91
-msgid "Italian"
-msgstr ""
-
-#: assets/js/content-writer-modal.js:92
-msgid "Portuguese"
-msgstr ""
-
-#: assets/js/content-writer-modal.js:93
-msgid "Dutch"
-msgstr ""
-
-#: assets/js/content-writer-modal.js:94
-msgid "Russian"
-msgstr ""
-
-#: assets/js/content-writer-modal.js:95
-msgid "Japanese"
-msgstr ""
-
-#: assets/js/content-writer-modal.js:96
-msgid "Chinese"
-msgstr ""
-
-#: assets/js/content-writer-modal.js:97
-msgid "Korean"
-msgstr ""
-
-#: assets/js/content-writer-modal.js:98
-msgid "Arabic"
-msgstr ""
-
-#: assets/js/content-writer-modal.js:99
-msgid "Hindi"
-msgstr ""
-
-#: assets/js/content-writer-modal.js:114
-#: assets/js/content-writer-modal.js:441
-msgid "Precise"
-msgstr ""
-
-#: assets/js/content-writer-modal.js:115
-msgid "Balanced"
-msgstr ""
-
-#: assets/js/content-writer-modal.js:116
-#: assets/js/content-writer-modal.js:442
-msgid "Creative"
-msgstr ""
-
-#: assets/js/content-writer-modal.js:117
-msgid "Very Creative"
-msgstr ""
-
-#: assets/js/content-writer-modal.js:199
-#: assets/js/content-writer-modal.js:280
-msgid "Write content about: "
-msgstr ""
-
-#: assets/js/content-writer-modal.js:288
-msgid "Please enter a prompt."
-msgstr ""
-
-#: assets/js/content-writer-modal.js:319
-#: assets/js/content-writer-modal.js:325
-msgid "An error occurred."
-msgstr ""
-
-#: assets/js/content-writer-modal.js:321
-msgid "No content was generated. Please try again."
-msgstr ""
-
-#: assets/js/content-writer-modal.js:358
-msgid "What would you like to write?"
-msgstr ""
-
-#: assets/js/content-writer-modal.js:362
-msgid "Describe what you want to write..."
-msgstr ""
-
-#: assets/js/content-writer-modal.js:365
-msgid "Content prompt"
-msgstr ""
-
-#: assets/js/content-writer-modal.js:372
-msgid "Tone"
-msgstr ""
-
-#: assets/js/content-writer-modal.js:379
-msgid "Content Type"
-msgstr ""
-
-#: assets/js/content-writer-modal.js:386
-msgid "Language"
-msgstr ""
-
-#: assets/js/content-writer-modal.js:403
-msgid "Hide Advanced Settings"
-msgstr ""
-
-#: assets/js/content-writer-modal.js:404
-msgid "Show Advanced Settings"
-msgstr ""
-
-#: assets/js/content-writer-modal.js:410
-msgid "Model"
-msgstr ""
-
-#: assets/js/content-writer-modal.js:418
-msgid "Max Tokens"
-msgstr ""
-
-#: assets/js/content-writer-modal.js:433
-#: assets/js/content-writer-modal.js:444
-msgid "Temperature"
-msgstr ""
-
-#: assets/js/content-writer-modal.js:450
-#: assets/js/content-writer-modal.js:457
-msgid "Top P"
-msgstr ""
-
-#: assets/js/content-writer-modal.js:463
-#: assets/js/content-writer-modal.js:470
-msgid "Frequency Penalty"
-msgstr ""
-
-#: assets/js/content-writer-modal.js:476
-#: assets/js/content-writer-modal.js:483
-msgid "Presence Penalty"
-msgstr ""
-
-#: assets/js/content-writer-modal.js:494
-msgid "Generated Content"
-msgstr ""
-
-#: assets/js/content-writer-modal.js:496
-msgid "Tokens used: "
-msgstr ""
-
-#: assets/js/content-writer-modal.js:503
-msgid "Generated content preview"
-msgstr ""
-
-#: assets/js/content-writer-modal.js:518
-msgid "Regenerate"
-msgstr ""
-
-#: assets/js/content-writer-modal.js:519
-msgid "Generate"
-msgstr ""
-
-#: assets/js/content-writer-modal.js:529
-msgid "Generating..."
-msgstr ""
-
-#: assets/js/content-writer-modal.js:543
-msgid "Replace Block"
-msgstr ""
-
-#: assets/js/content-writer-modal.js:544
-msgid "Insert into Editor"
-msgstr ""
-
-#: assets/js/content-writer-modal.js:551
-msgid "Copied!"
-msgstr ""
-
-#: assets/js/content-writer-modal.js:552
-msgid "Copy"
-msgstr ""
-
-#: assets/js/content-writer-modal.js:558
-#: assets/js/content-writer-modal.js:601
-#: assets/js/content-writer-modal.js:639
-msgid "Write with AI"
-msgstr ""
-
-#: assets/js/content-writer-modal.js:562
-msgid "AI Content Writer"
-msgstr ""
-
-#: assets/js/editor-seo-panel.js:86
-msgid "Content should be at least 600 words."
-msgstr ""
-
-#: assets/js/editor-seo-panel.js:89
-msgid "Use Focus Keyword in subheading(s) like H2, H3, H4, etc.."
-msgstr ""
-
-#: assets/js/editor-seo-panel.js:92
-msgid "URL length will be checked when you run an audit."
-msgstr ""
-
-#: assets/js/editor-seo-panel.js:145
-msgid "All Good"
-msgstr ""
-
-#: assets/js/editor-seo-panel.js:148
-msgid "Error"
-msgstr ""
-
-#: assets/js/editor-seo-panel.js:148
-msgid "Errors"
-msgstr ""
-
-#: assets/js/editor-seo-panel.js:191
-msgid "characters"
-msgstr ""
-
-#: assets/js/editor-seo-panel.js:238
-#: assets/js/editor-seo-panel.js:253
-msgid "Optimize"
-msgstr ""
-
-#: assets/js/editor-seo-panel.js:387
-#: assets/js/editor-seo-panel.js:449
-#: assets/js/editor-seo-panel.js:451
-msgid "(No title)"
-msgstr ""
-
-#: assets/js/editor-seo-panel.js:388
-msgid "(No meta description)"
-msgstr ""
-
-#: assets/js/editor-seo-panel.js:402
-msgid "Preview"
-msgstr ""
-
-#: assets/js/editor-seo-panel.js:409
-msgid "Desktop preview"
-msgstr ""
-
-#: assets/js/editor-seo-panel.js:416
-msgid "Mobile preview"
-msgstr ""
-
-#: assets/js/editor-seo-panel.js:423
-msgid "Your Site"
-msgstr ""
-
-#: assets/js/editor-seo-panel.js:450
-#: assets/js/editor-seo-panel.js:452
-msgid "(No description)"
-msgstr ""
-
-#: assets/js/editor-seo-panel.js:456
-msgid "Facebook Preview"
-msgstr ""
-
-#: assets/js/editor-seo-panel.js:490
-msgid "Twitter Preview"
-msgstr ""
-
-#: assets/js/editor-seo-panel.js:562
-msgid "Default: post permalink"
-msgstr ""
-
-#: assets/js/editor-seo-panel.js:567
-msgid "Robots Meta"
-msgstr ""
-
-#: assets/js/editor-seo-panel.js:569
-msgid "noindex - Prevent search engines from indexing this page"
-msgstr ""
-
-#: assets/js/editor-seo-panel.js:574
-msgid "nofollow - Prevent search engines from following links on this page"
-msgstr ""
-
-#: assets/js/editor-seo-panel.js:580
-msgid "This page will not appear in search results"
-msgstr ""
-
-#: assets/js/editor-seo-panel.js:650
-msgid "Select a schema type to see the JSON-LD preview."
-msgstr ""
-
-#: assets/js/editor-seo-panel.js:704
-msgid "No document loaded."
-msgstr ""
-
-#: assets/js/editor-seo-panel.js:707
-msgid "SEO is not enabled for this post type."
-msgstr ""
-
-#: assets/js/editor-seo-panel.js:861
-#: assets/js/editor-seo-panel.js:885
-msgid "Optimization failed."
-msgstr ""
-
-#: assets/js/editor-seo-panel.js:882
-msgid "Content optimized successfully."
-msgstr ""
-
-#: assets/js/editor-seo-panel.js:917
-msgid "Close snippet"
-msgstr ""
-
-#: assets/js/editor-seo-panel.js:917
-msgid "Edit Snippet"
-msgstr ""
-
-#: assets/js/editor-seo-panel.js:930
-msgid "Optimize Title"
-msgstr ""
-
-#: assets/js/editor-seo-panel.js:949
-msgid "Optimize Meta Description"
-msgstr ""
-
-#: assets/js/editor-seo-panel.js:960
-msgid "Focus Keyword"
-msgstr ""
-
-#: assets/js/editor-seo-panel.js:961
-msgid "Comma-separated, max 5"
-msgstr ""
-
-#: assets/js/editor-seo-panel.js:969
-msgid "Example: Rank Math SEO"
-msgstr ""
-
-#: assets/js/editor-seo-panel.js:974
-msgid "This post is Pillar Content"
-msgstr ""
-
-#: assets/js/editor-seo-panel.js:1000
-msgid "SEO score:"
-msgstr ""
-
-#: assets/js/editor-seo-panel.js:1000
-msgid "out of 100"
-msgstr ""
-
-#: assets/js/editor-seo-panel.js:1015
-msgid "Run audit"
-msgstr ""
-
-#: assets/js/editor-seo-panel.js:1021
-msgid "Optimize Content"
-msgstr ""
-
-#: assets/js/editor-seo-panel.js:1030
-msgid "Basic SEO"
-msgstr ""
-
-#: assets/js/editor-seo-panel.js:1035
-msgid "Additional"
-msgstr ""
-
-#: assets/js/editor-seo-panel.js:1040
-msgid "Title Readability"
-msgstr ""
-
-#: assets/js/editor-seo-panel.js:1045
-msgid "Content Readability"
+#: assets/js/seo-drawer/constants.js:35
+msgid "The name of the current category, tag, or taxonomy term."
 msgstr ""

@@ -5,6 +5,7 @@ use StatuteSeo\Jobs\JobDispatcher;
 use StatuteSeo\Jobs\SiteAuditBatchJob;
 use StatuteSeo\Plugin;
 
+use StatuteSeo\Services\ModuleRegistry;
 use StatuteSeo\Settings;
 use StatuteSeo\Utils\Logger;
 
@@ -278,8 +279,11 @@ class SiteAuditEngine {
             'info'     => array(),
         );
 
-        // SSL check.
-        if ( 0 !== strpos( home_url(), 'https://' ) ) {
+        // SSL check. Skipped on local/development environments where HTTPS is
+        // not expected and would only produce noise.
+        if ( ! in_array( wp_get_environment_type(), array( 'local', 'development' ), true )
+            && 0 !== strpos( home_url(), 'https://' )
+        ) {
             $issues['critical'][] = array(
                 'type'    => 'no_ssl',
                 'title'   => __( 'Site is not using HTTPS', 'statute-seo' ),
@@ -288,22 +292,13 @@ class SiteAuditEngine {
             );
         }
 
-        // Sitemap check.
-        $sitemap_url  = home_url( '/sitemap_index.xml' );
-        $sitemap_resp = wp_remote_get(
-            $sitemap_url,
-            array(
-                'timeout'   => 5,
-                'sslverify' => false,
-            )
-        );
-        $sitemap_code = wp_remote_retrieve_response_code( $sitemap_resp );
-        if ( is_wp_error( $sitemap_resp ) || 404 === $sitemap_code || 0 === $sitemap_code ) {
+        // Sitemap check. Only a genuine problem when no sitemap is served at
+        // all — see has_sitemap() for the module-aware, multi-endpoint probe.
+        if ( ! $this->has_sitemap() ) {
             $issues['warning'][] = array(
                 'type'    => 'missing_sitemap',
                 'title'   => __( 'XML Sitemap not found', 'statute-seo' ),
-                /* translators: %s is the sitemap URL that was checked */
-                'message' => sprintf( __( 'No sitemap was found at %s. A sitemap helps search engines discover your content.', 'statute-seo' ), $sitemap_url ),
+                'message' => __( 'No XML sitemap is being served. A sitemap helps search engines discover your content — enable the Sitemap module under Statute SEO → Modules.', 'statute-seo' ),
                 'posts'   => array(),
             );
         }
@@ -311,7 +306,7 @@ class SiteAuditEngine {
         $placeholders = implode( ',', array_fill( 0, count( $post_types ), '%s' ) );
 
         // Duplicate titles.
-        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- $placeholders contains only %s tokens built via array_fill; post types are sanitized settings values.
+        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared -- $placeholders contains only %s tokens built via array_fill; post types are sanitized settings values.
         $dup_titles = $wpdb->get_results(
             $wpdb->prepare(
                 "SELECT pm.meta_value AS title, GROUP_CONCAT(pm.post_id) AS post_ids, COUNT(*) AS cnt
@@ -326,7 +321,7 @@ class SiteAuditEngine {
                 ...$post_types
             )
         );
-        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared
         if ( ! empty( $dup_titles ) ) {
             $dup_posts = array();
             foreach ( $dup_titles as $row ) {
@@ -351,7 +346,7 @@ class SiteAuditEngine {
         }
 
         // Missing meta descriptions.
-        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared
         $missing_desc = $wpdb->get_results(
             $wpdb->prepare(
                 "SELECT p.ID, p.post_title
@@ -359,11 +354,12 @@ class SiteAuditEngine {
                  LEFT JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = '_statute_seo_meta_description'
                  WHERE p.post_status = 'publish'
                    AND p.post_type IN ($placeholders)
-                   AND (pm.meta_value IS NULL OR pm.meta_value = '')",
+                   AND (pm.meta_value IS NULL OR pm.meta_value = '')"
+                . $this->noindex_exclusion_sql(),
                 ...$post_types
             )
         );
-        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared
         if ( ! empty( $missing_desc ) ) {
             $posts_list = array();
             foreach ( $missing_desc as $row ) {
@@ -383,7 +379,7 @@ class SiteAuditEngine {
         }
 
         // Missing focus keywords.
-        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared
         $missing_focus = $wpdb->get_results(
             $wpdb->prepare(
                 "SELECT p.ID, p.post_title
@@ -391,11 +387,12 @@ class SiteAuditEngine {
                  LEFT JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = '_statute_seo_focus_keywords'
                  WHERE p.post_status = 'publish'
                    AND p.post_type IN ($placeholders)
-                   AND (pm.meta_value IS NULL OR pm.meta_value = '' OR pm.meta_value = 'a:0:{}')",
+                   AND (pm.meta_value IS NULL OR pm.meta_value = '' OR pm.meta_value = 'a:0:{}')"
+                . $this->noindex_exclusion_sql(),
                 ...$post_types
             )
         );
-        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared
         if ( ! empty( $missing_focus ) ) {
             $posts_list = array();
             foreach ( $missing_focus as $row ) {
@@ -416,18 +413,19 @@ class SiteAuditEngine {
 
         // Thin content (under 300 words) -- use CHAR_LENGTH heuristic to avoid loading full content.
         // Average English word is ~5 chars + 1 space = ~6 chars, so 300 words ~ 1800 chars.
-        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared
         $thin_candidates = $wpdb->get_results(
             $wpdb->prepare(
-                "SELECT ID, post_title
-                 FROM {$wpdb->posts}
-                 WHERE post_status = 'publish'
-                   AND post_type IN ($placeholders)
-                   AND CHAR_LENGTH(post_content) < 1800",
+                "SELECT p.ID, p.post_title
+                 FROM {$wpdb->posts} p
+                 WHERE p.post_status = 'publish'
+                   AND p.post_type IN ($placeholders)
+                   AND CHAR_LENGTH(p.post_content) < 1800"
+                . $this->noindex_exclusion_sql(),
                 ...$post_types
             )
         );
-        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared
         $thin_list = array();
         foreach ( $thin_candidates as $row ) {
             $content    = get_post_field( 'post_content', (int) $row->ID );
@@ -453,18 +451,19 @@ class SiteAuditEngine {
         }
 
         // Missing alt text -- only load posts that contain <img tags.
-        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared
         $img_posts = $wpdb->get_results(
             $wpdb->prepare(
-                "SELECT ID, post_title, post_content
-                 FROM {$wpdb->posts}
-                 WHERE post_status = 'publish'
-                   AND post_type IN ($placeholders)
-                   AND post_content LIKE %s",
+                "SELECT p.ID, p.post_title, p.post_content
+                 FROM {$wpdb->posts} p
+                 WHERE p.post_status = 'publish'
+                   AND p.post_type IN ($placeholders)
+                   AND p.post_content LIKE %s"
+                . $this->noindex_exclusion_sql(),
                 ...array_merge( $post_types, array( '%<img%' ) )
             )
         );
-        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared
         $missing_alt_list = array();
         foreach ( $img_posts as $row ) {
             if ( preg_match_all( '/<img\b[^>]*>/i', $row->post_content, $img_matches ) ) {
@@ -491,7 +490,7 @@ class SiteAuditEngine {
         }
 
         // Orphaned content -- posts not linked from any other post's content.
-        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared
         $all_posts = $wpdb->get_results(
             $wpdb->prepare(
                 "SELECT ID, post_title
@@ -501,7 +500,7 @@ class SiteAuditEngine {
                 ...$post_types
             )
         );
-        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared
         // Build a map of post ID => permalink for link matching.
         $permalink_map = array();
         foreach ( $all_posts as $row ) {
@@ -509,7 +508,7 @@ class SiteAuditEngine {
         }
         // Gather all post_content in one pass to scan for internal links.
         $linked_ids = array();
-        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared
         $content_rows = $wpdb->get_results(
             $wpdb->prepare(
                 "SELECT ID, post_content
@@ -520,7 +519,7 @@ class SiteAuditEngine {
                 ...array_merge( $post_types, array( '%href=%' ) )
             )
         );
-        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare
+        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared
         foreach ( $content_rows as $row ) {
             $source_id = (int) $row->ID;
             foreach ( $permalink_map as $target_id => $url ) {
@@ -559,6 +558,79 @@ class SiteAuditEngine {
         $this->add_term_issues( $issues );
 
         return $issues;
+    }
+
+    /**
+     * Determine whether the site serves an XML sitemap.
+     *
+     * The plugin's own Sitemap module is authoritative: when enabled it always
+     * serves /sitemap_index.xml, so no network probe is needed (and a flaky
+     * loopback request must never produce a false "not found" warning). When
+     * the module is off, probe the well-known sitemap endpoints — the plugin's
+     * own URL and WordPress core's — following redirects and treating any
+     * 2xx/3xx response as a sitemap being present.
+     *
+     * @since 1.0.0 Replaced the single fragile loopback GET with a module-aware,
+     *              multi-endpoint probe.
+     *
+     * @return bool True when a sitemap is being served, false otherwise.
+     */
+    private function has_sitemap(): bool {
+        if ( ModuleRegistry::is_enabled( 'sitemap' ) ) {
+            return true;
+        }
+
+        $candidates = array(
+            home_url( '/sitemap_index.xml' ),
+            home_url( '/wp-sitemap.xml' ),
+        );
+
+        foreach ( $candidates as $url ) {
+            $resp = wp_remote_get(
+                $url,
+                array(
+                    'timeout'     => 8,
+                    'sslverify'   => false,
+                    'redirection' => 3,
+                )
+            );
+
+            if ( is_wp_error( $resp ) ) {
+                continue;
+            }
+
+            $code = (int) wp_remote_retrieve_response_code( $resp );
+            if ( $code >= 200 && $code < 400 ) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
+     * SQL fragment that excludes posts explicitly marked noindex.
+     *
+     * Mirrors the Sitemap generator's exclusion so the auditor never flags an
+     * intentionally hidden page (e.g. cart, checkout, account) for missing SEO
+     * metadata it does not need. Correlates on the posts-table alias `p`.
+     *
+     * The literal percent signs are doubled so the fragment is safe to
+     * concatenate into a string passed through {@see wpdb::prepare()}.
+     *
+     * @since 1.0.0
+     *
+     * @return string SQL `AND NOT EXISTS (...)` clause, safe to append to a prepared query.
+     */
+    private function noindex_exclusion_sql(): string {
+        global $wpdb;
+
+        return " AND NOT EXISTS (
+            SELECT 1 FROM {$wpdb->postmeta} nix
+            WHERE nix.post_id = p.ID
+              AND nix.meta_key = '_statute_seo_robots'
+              AND nix.meta_value LIKE '%%noindex%%'
+        )";
     }
 
     /**

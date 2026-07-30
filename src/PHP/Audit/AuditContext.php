@@ -145,9 +145,16 @@ class AuditContext {
         $this->focus_lower  = mb_strtolower( $this->focus );
         $this->slug         = $post->post_name;
         $this->content_html = $this->extract_content( $post );
-        // Replace brackets with spaces to prevent words from squishing when tags are stripped
-        $html_spaced        = str_replace( array( '<', '>' ), array( ' <', '> ' ), $this->content_html );
-        $this->content_text = trim( preg_replace( '/\s+/u', ' ', wp_strip_all_tags( $html_spaced ) ) );
+        
+        // 1. Space tags so stripped elements don't squish together
+        $spaced_html = str_replace( array( '<', '>' ), array( ' <', '> ' ), $this->content_html );
+        // 2. Strip all tags (and script/style contents)
+        $stripped = wp_strip_all_tags( $spaced_html );
+        // 3. Decode entities so &nbsp; becomes a real space character
+        $decoded = html_entity_decode( $stripped, ENT_QUOTES, 'UTF-8' );
+        // 4. Normalize all whitespace (including unicode NBSP) to a single space
+        $this->content_text = trim( (string) preg_replace( '/\s+/u', ' ', $decoded ) );
+        
         $this->word_count   = str_word_count( $this->content_text );
     }
 
@@ -183,50 +190,12 @@ class AuditContext {
                 if ( ! empty( $builder_content ) ) {
                     $content = $builder_content;
                 }
-            } else {
-                // Fallback: extract text directly from Elementor data if frontend fails.
-                $data = get_post_meta( $post->ID, '_elementor_data', true );
-                if ( is_string( $data ) && '' !== $data ) {
-                    $elements = json_decode( $data, true );
-                    if ( is_array( $elements ) ) {
-                        // Elementor data is a tree. For basic keyword detection, serializing the JSON
-                        // values and stripping non-text keys is a highly robust fallback.
-                        $content = wp_strip_all_tags( $this->extract_elementor_text( $elements ) );
-                    }
-                }
             }
         }
 
         // Future integrations for Divi, Beaver Builder, etc. can go here.
 
         return $content;
-    }
-
-    /**
-     * Recursively extract raw text from Elementor widget data.
-     *
-     * @since 1.0.0
-     *
-     * @param array $elements Elementor JSON tree.
-     *
-     * @return string Extracted text.
-     */
-    private function extract_elementor_text( array $elements ): string {
-        $text = '';
-        foreach ( $elements as $node ) {
-            if ( isset( $node['settings'] ) && is_array( $node['settings'] ) ) {
-                // Common text fields in Elementor widgets
-                foreach ( array( 'title', 'editor', 'text', 'html', 'description' ) as $key ) {
-                    if ( ! empty( $node['settings'][ $key ] ) && is_string( $node['settings'][ $key ] ) ) {
-                        $text .= ' ' . $node['settings'][ $key ];
-                    }
-                }
-            }
-            if ( ! empty( $node['elements'] ) && is_array( $node['elements'] ) ) {
-                $text .= ' ' . $this->extract_elementor_text( $node['elements'] );
-            }
-        }
-        return $text;
     }
 
     /**

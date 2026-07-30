@@ -40,9 +40,11 @@ class PostSettingsController {
         '_statute_seo_facebook_title',
         '_statute_seo_facebook_description',
         '_statute_seo_facebook_image',
+        '_statute_seo_facebook_image_id',
         '_statute_seo_twitter_title',
         '_statute_seo_twitter_description',
         '_statute_seo_twitter_image',
+        '_statute_seo_twitter_image_id',
     );
 
     /**
@@ -107,7 +109,7 @@ class PostSettingsController {
             $fields[ $key ] = get_post_meta( $post_id, $key, true );
         }
 
-        $thumbnail_id = get_post_thumbnail_id( $post_id );
+        $thumbnail_id       = get_post_thumbnail_id( $post_id );
         $featured_image_url = $thumbnail_id ? wp_get_attachment_image_url( $thumbnail_id, 'full' ) : '';
 
         return new WP_REST_Response(
@@ -153,7 +155,7 @@ class PostSettingsController {
             if ( ! array_key_exists( $key, $fields ) ) {
                 continue;
             }
-            update_post_meta( $post_id, $key, $fields[ $key ] );
+            update_post_meta( $post_id, $key, $this->sanitize_field( $key, $fields[ $key ] ) );
         }
 
         // Refresh the persisted audit so the post list, dashboard, and any
@@ -177,5 +179,37 @@ class PostSettingsController {
             ),
             200
         );
+    }
+
+    /**
+     * Sanitize a single editable meta value according to its key.
+     *
+     * @since 1.0.0
+     *
+     * @param string $key   Meta key from {@see self::EDITABLE_KEYS}.
+     * @param mixed  $value Raw value from the request body.
+     *
+     * @return mixed Sanitized value ready for update_post_meta().
+     */
+    private function sanitize_field( string $key, $value ) {
+        if ( '_statute_seo_focus_keywords' === $key ) {
+            return is_array( $value )
+                ? array_values( array_map( 'sanitize_text_field', $value ) )
+                : sanitize_text_field( (string) $value );
+        }
+
+        if ( str_ends_with( $key, '_image_id' ) ) {
+            return absint( $value );
+        }
+
+        if ( in_array( $key, array( '_statute_seo_canonical_url', '_statute_seo_facebook_image', '_statute_seo_twitter_image' ), true ) ) {
+            return esc_url_raw( (string) $value );
+        }
+
+        if ( str_contains( $key, '_description' ) ) {
+            return sanitize_textarea_field( (string) $value );
+        }
+
+        return sanitize_text_field( (string) $value );
     }
 }

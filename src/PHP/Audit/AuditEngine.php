@@ -113,9 +113,13 @@ final class AuditEngine {
     /**
      * Run a quick audit for a single post and return the result array.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Documented $meta_overrides, which is forwarded to AuditContext.
      *
-     * @param int $post_id Post ID to audit.
+     * @param int                  $post_id        Post ID to audit.
+     * @param array<string, mixed> $meta_overrides Optional. Meta values that
+     *                                             stand in for missing per-post
+     *                                             meta during scoring. Passed
+     *                                             straight to AuditContext.
      *
      * @return array{error?: string, score?: int, criteria?: array, audited_at?: int, engine_version?: string, score_breakdown?: array} Audit result or error.
      */

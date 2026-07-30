@@ -352,6 +352,12 @@ class Plugin {
         $robots_txt_editor = new RobotsTxtEditor();
         $robots_txt_editor->register_hooks();
 
+        // Flush rewrite rules once after a settings/module save that affects
+        // sitemap routing. Runs late on init so the SitemapRouter above has
+        // already registered (or skipped) its rule against the freshly-saved
+        // module state, persisting the correct rule set in one pass.
+        add_action( 'init', array( $this, 'maybe_flush_rewrite_rules' ), 99 );
+
         add_action( 'rest_api_init', array( $this, 'register_rest_routes' ) );
         add_action( 'save_post', array( $this, 'on_post_save' ), 20, 2 );
 
@@ -486,6 +492,29 @@ class Plugin {
 
         $store            = new CredentialStore();
         $this->hub_client = new HubClient( $store, new HubCredentials(), new HubSigner() );
+    }
+
+    /**
+     * Flush rewrite rules once when a save flagged sitemap routing as changed.
+     *
+     * {@see Settings::update_from_nested()} sets the
+     * `statute_seo_flush_rewrite_rules` flag whenever a save touches the
+     * sitemap settings group or the module-enable list. This consumes the flag
+     * on the next init (priority 99, after SitemapRouter has registered its
+     * rule against the new state) so a newly enabled sitemap resolves
+     * immediately instead of only after a plugin reactivation.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function maybe_flush_rewrite_rules(): void {
+        if ( ! get_option( 'statute_seo_flush_rewrite_rules' ) ) {
+            return;
+        }
+
+        delete_option( 'statute_seo_flush_rewrite_rules' );
+        flush_rewrite_rules( false );
     }
 
     /**

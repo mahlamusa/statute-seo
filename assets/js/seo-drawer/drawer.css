@@ -857,6 +857,109 @@ body.admin-bar :where(#statute-seo-drawer-root) .drawer-root {
     display: block;
 }
 
+/* Reusable per-field image picker (Social tab OG / Twitter images). */
+:where(#statute-seo-drawer-root) .imgpick {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+
+:where(#statute-seo-drawer-root) .imgpick__drop {
+    position: relative;
+    height: 150px;
+    display: flex;
+    flex-direction: column;
+    align-items: center;
+    justify-content: center;
+    gap: 6px;
+    color: var(--ink-3);
+    font-size: 12.5px;
+    background: linear-gradient(135deg, var(--surface-2), color-mix(in oklab, var(--accent) 8%, var(--surface-2)));
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    overflow: hidden;
+    cursor: pointer;
+    outline: 2px dashed transparent;
+    outline-offset: -6px;
+    transition: box-shadow 0.15s, outline-color 0.15s;
+}
+
+:where(#statute-seo-drawer-root) .imgpick__drop:hover {
+    box-shadow: inset 0 0 0 2px color-mix(in oklab, var(--accent) 24%, transparent);
+}
+
+:where(#statute-seo-drawer-root) .imgpick__drop--drag {
+    outline-color: var(--accent);
+    background: color-mix(in oklab, var(--accent) 12%, var(--surface-2));
+}
+
+:where(#statute-seo-drawer-root) .imgpick__drop--busy {
+    cursor: progress;
+}
+
+:where(#statute-seo-drawer-root) .imgpick__drop img {
+    width: 100%;
+    height: 100%;
+    object-fit: cover;
+    display: block;
+}
+
+:where(#statute-seo-drawer-root) .imgpick__busy {
+    position: absolute;
+    inset: 0;
+    display: grid;
+    place-items: center;
+    background: color-mix(in oklab, var(--surface) 70%, transparent);
+    color: var(--accent);
+}
+
+:where(#statute-seo-drawer-root) .imgpick__busy svg {
+    animation: statute-imgpick-spin 0.8s linear infinite;
+}
+
+@keyframes statute-imgpick-spin {
+    to { transform: rotate(360deg); }
+}
+
+:where(#statute-seo-drawer-root) .imgpick__actions {
+    position: absolute;
+    top: 8px;
+    right: 8px;
+    display: flex;
+    gap: 6px;
+}
+
+:where(#statute-seo-drawer-root) .imgpick__action {
+    display: inline-flex;
+    align-items: center;
+    gap: 4px;
+    padding: 4px 8px;
+    font-size: 11.5px;
+    font-weight: 600;
+    color: var(--ink);
+    background: color-mix(in oklab, var(--surface) 90%, transparent);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-sm);
+    cursor: pointer;
+    backdrop-filter: blur(2px);
+    transition: color 0.12s, background 0.12s, border-color 0.12s;
+}
+
+:where(#statute-seo-drawer-root) .imgpick__action:hover {
+    background: var(--surface);
+    border-color: var(--line-2);
+}
+
+:where(#statute-seo-drawer-root) .imgpick__action--danger:hover {
+    color: var(--red);
+    border-color: color-mix(in oklab, var(--red) 40%, var(--line));
+}
+
+:where(#statute-seo-drawer-root) .imgpick__error {
+    font-size: 11px;
+    color: var(--red);
+}
+
 :where(#statute-seo-drawer-root) .og__body {
     padding: 12px 16px;
 }

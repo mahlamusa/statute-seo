@@ -11,6 +11,10 @@ namespace StatuteSeo\Cloud\Jobs;
 use StatuteSeo\Services\RealtimeService;
 use StatuteSeo\Meta\MetaFields;
 use StatuteSeo\Utils\Sanitizer;
+use StatuteSeo\Utils\Logger;
+use StatuteSeo\Jobs\JobDispatcher;
+use StatuteSeo\Jobs\RunAuditJob;
+use Throwable;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -18,8 +22,9 @@ defined( 'ABSPATH' ) || exit;
  * Handles completed AI content optimization job callbacks from Statute Cloud.
  *
  * Receives the webhook payload (title, meta_description, h1, focus_keywords,
- * internal_links), writes the values to corresponding post meta keys, and
- * broadcasts a live update via RealtimeService.
+ * internal_links), writes the values to corresponding post meta keys,
+ * invalidates the cached audit and queues a re-audit so the SEO score reflects
+ * the new content, then broadcasts a live update via RealtimeService.
  *
  * @since 1.0.0
  */
@@ -39,6 +44,19 @@ final class OptimizeJobHandler {
         if ( ! get_post( $post_id ) ) {
             return;
         }
+
+        // Snapshot the current values before any overwrite below so the revert
+        // endpoint (ContentController::revert_optimization) can restore them.
+        set_transient(
+            'statute_seo_pre_optimize_' . $post_id,
+            array(
+                'title'            => get_post_meta( $post_id, '_statute_seo_title', true ),
+                'meta_description' => get_post_meta( $post_id, '_statute_seo_meta_description', true ),
+                'focus_keywords'   => get_post_meta( $post_id, '_statute_seo_focus_keywords', true ),
+                'score'            => get_post_meta( $post_id, '_statute_seo_score', true ),
+            ),
+            WEEK_IN_SECONDS
+        );
 
         $title = isset( $payload['title'] ) ? Sanitizer::title( (string) $payload['title'] ) : '';
         if ( '' !== $title ) {
@@ -66,6 +84,26 @@ final class OptimizeJobHandler {
         }
 
         update_post_meta( $post_id, '_statute_seo_last_optimization', current_time( 'mysql' ) );
+
+        // The optimized values change the inputs every audit criterion scores
+        // against, so the cached audit/score is now stale. A meta-only write
+        // never fires save_post, so the save_post invalidation never runs for
+        // this path; mirror its contract here — drop the cached audit and queue
+        // a fresh one — or the list-table chip keeps showing the old score.
+        delete_post_meta( $post_id, '_statute_seo_audit_data' );
+        try {
+            JobDispatcher::async_unchecked( new RunAuditJob( $post_id ) );
+        } catch ( Throwable $e ) {
+            Logger::log(
+                'audit_request',
+                'error',
+                array(
+                    'post_id' => $post_id,
+                    'message' => $e->getMessage(),
+                    'source'  => 'optimize-callback',
+                )
+            );
+        }
 
         // Broadcast live update to the post author's open editor sidebar.
         $author_id = (int) get_post_field( 'post_author', $post_id );

@@ -1208,6 +1208,89 @@
   gap: 10px;
 }
 
+/* --- Affected-posts list (expanded audit finding) ------------ */
+.statute-seo-app-container .audit-posts {
+  display: flex;
+  flex-direction: column;
+}
+
+.statute-seo-app-container .audit-posts__row {
+  display: grid;
+  grid-template-columns: auto 1fr auto;
+  gap: 12px;
+  align-items: center;
+  padding: 9px 10px;
+  border-radius: var(--radius-sm);
+  text-decoration: none;
+  color: inherit;
+  transition: background 0.12s;
+}
+
+.statute-seo-app-container .audit-posts__row + .audit-posts__row {
+  border-top: 1px solid var(--line);
+}
+
+.statute-seo-app-container .audit-posts__row--link:hover {
+  background: var(--surface);
+}
+
+.statute-seo-app-container .audit-posts__mark {
+  width: 26px;
+  height: 26px;
+  border-radius: var(--radius-sm);
+  display: grid;
+  place-items: center;
+  background: var(--surface);
+  color: var(--ink-3);
+  flex-shrink: 0;
+}
+
+.statute-seo-app-container .audit-posts__row--link:hover .audit-posts__mark {
+  color: var(--ink);
+}
+
+.statute-seo-app-container .audit-posts__body {
+  min-width: 0;
+  display: flex;
+  flex-direction: column;
+  gap: 1px;
+}
+
+.statute-seo-app-container .audit-posts__title {
+  font-size: 13.5px;
+  font-weight: 500;
+  color: var(--ink);
+  white-space: nowrap;
+  overflow: hidden;
+  text-overflow: ellipsis;
+}
+
+.statute-seo-app-container .audit-posts__row--link:hover .audit-posts__title {
+  color: var(--accent);
+  text-decoration: underline;
+}
+
+.statute-seo-app-container .audit-posts__detail {
+  font-size: 12px;
+  color: var(--ink-3);
+}
+
+.statute-seo-app-container .audit-posts__go {
+  color: var(--ink-3);
+  opacity: 0;
+  transition: opacity 0.12s, color 0.12s;
+}
+
+.statute-seo-app-container .audit-posts__row--link:hover .audit-posts__go {
+  opacity: 1;
+  color: var(--accent);
+}
+
+.statute-seo-app-container .audit-posts__toggle {
+  margin-top: 8px;
+  width: 100%;
+}
+
 /* --- Code block ---------------------------------------------- */
 .statute-seo-app-container .code {
   background: var(--ink);

@@ -47,13 +47,13 @@
                     </div>
                 </div>
             </div>
-            <input
-                class="input"
-                type="text"
-                :value="store.fields._statute_seo_title"
-                :placeholder="titlePlaceholder"
-                @input="store.update('_statute_seo_title', $event.target.value)"
+            <VariableInput
+                :model-value="store.fields._statute_seo_title || ''"
+                :variables="TEMPLATE_VARIABLES"
+                :placeholder="titleTemplate"
+                @update:model-value="store.update('_statute_seo_title', $event)"
             />
+            <div class="hint">{{ __( 'Type @ to insert a variable, or click the × on a chip to remove it.', 'statute-seo' ) }}</div>
             <div v-if="decks._statute_seo_title.error" class="dim" style="font-size: 11px; margin-top: 4px; color: var(--red);">
                 {{ decks._statute_seo_title.error }}
             </div>
@@ -94,13 +94,14 @@
                     </div>
                 </div>
             </div>
-            <textarea
-                class="input"
-                rows="3"
-                :value="store.fields._statute_seo_meta_description"
-                :placeholder="descPlaceholder"
-                @input="store.update('_statute_seo_meta_description', $event.target.value)"
+            <VariableInput
+                :model-value="store.fields._statute_seo_meta_description || ''"
+                :variables="TEMPLATE_VARIABLES"
+                :placeholder="descTemplate"
+                :single-line="false"
+                @update:model-value="store.update('_statute_seo_meta_description', $event)"
             />
+            <div class="hint">{{ __( 'Type @ to insert a variable, or click the × on a chip to remove it.', 'statute-seo' ) }}</div>
             <div v-if="decks._statute_seo_meta_description.error" class="dim" style="font-size: 11px; margin-top: 4px; color: var(--red);">
                 {{ decks._statute_seo_meta_description.error }}
             </div>
@@ -169,7 +170,10 @@ import { computed, ref, reactive } from 'vue'
 import { __ } from '@wordpress/i18n'
 import { useDrawerStore } from '../store'
 import { generateMeta } from '../api'
+import { TEMPLATE_VARIABLES } from '../constants'
+import { useTemplateResolver, getGutenbergDraft } from '../useTemplateResolver'
 import AuditChecklist from '../components/AuditChecklist.vue'
+import VariableInput from '../components/VariableInput.vue'
 import Bar  from '@/js/components/ui/Bar.vue'
 import Icon from '@/js/components/ui/Icon.vue'
 import Tag  from '@/js/components/ui/Tag.vue'
@@ -192,24 +196,6 @@ const decks = reactive({
         error: '',
     }
 })
-
-function getGutenbergDraft() {
-    if (typeof window.wp !== 'undefined' && window.wp.data && typeof window.wp.data.select === 'function') {
-        const select = window.wp.data.select('core/editor')
-        if (select) {
-            return {
-                post_title: select.getCurrentPostAttribute('title') || '',
-                post_content: select.getCurrentPostAttribute('content') || '',
-                post_slug: select.getCurrentPostAttribute('slug') || '',
-            }
-        }
-    }
-    return {
-        post_title: '',
-        post_content: '',
-        post_slug: '',
-    }
-}
 
 async function handleGenerate(field) {
     const deck = decks[field]
@@ -276,9 +262,21 @@ const config = window.statuteSeoDrawer || {}
 const titleMax = config.titleMax || 60
 const descMax  = config.descriptionMax || 160
 
-const titleLen = computed(() => (store.fields._statute_seo_title || '').length)
-const descLen  = computed(() => (store.fields._statute_seo_meta_description || '').length)
 const isPost   = computed(() => store.activeObject && store.activeObject.type === 'post')
+
+/**
+ * Raw %variable% templates the field falls back to when no per-object value is
+ * set. Rendered as chips by VariableInput; this is the placeholder source.
+ */
+const titleTemplate = computed(() => store.templates?._statute_seo_title || '')
+const descTemplate  = computed(() => store.templates?._statute_seo_meta_description || '')
+
+// Resolve %variables% so the counter reflects the rendered length (what search
+// engines display), not the raw template length. Shared with the Social tab.
+const { resolveTemplate } = useTemplateResolver()
+
+const titleLen = computed(() => resolveTemplate(store.fields._statute_seo_title || titleTemplate.value).length)
+const descLen  = computed(() => resolveTemplate(store.fields._statute_seo_meta_description || descTemplate.value).length)
 
 // good = 40-60, over = >60, low = <40
 const titleState = computed(() => {
@@ -308,20 +306,14 @@ const descBarValue  = computed(() => Math.min(100, (descLen.value / descMax) * 1
 const defaultTitle = computed(() => store.defaults?._statute_seo_title || '')
 const defaultDesc  = computed(() => store.defaults?._statute_seo_meta_description || '')
 
-const titlePlaceholder = computed(() => store.templates?._statute_seo_title || defaultTitle.value || store.objectLabel || '')
-const descPlaceholder  = computed(() => store.templates?._statute_seo_meta_description || defaultDesc.value || '')
-
-const previewTitle = computed(
-    () => store.fields._statute_seo_title
-        || defaultTitle.value
-        || store.objectLabel
-        || __( '(no title)', 'statute-seo' ),
-)
-const previewDesc = computed(
-    () => store.fields._statute_seo_meta_description
-        || defaultDesc.value
-        || __( 'No meta description set.', 'statute-seo' ),
-)
+const previewTitle = computed(() => {
+    const raw = store.fields._statute_seo_title || titleTemplate.value || defaultTitle.value || store.objectLabel || ''
+    return resolveTemplate( raw ) || __( '(no title)', 'statute-seo' )
+})
+const previewDesc = computed(() => {
+    const raw = store.fields._statute_seo_meta_description || descTemplate.value || defaultDesc.value || ''
+    return resolveTemplate( raw ) || __( 'No meta description set.', 'statute-seo' )
+})
 const previewUrl = computed(() => store.objectUrl || config.homeUrl || '')
 
 /**

@@ -26,7 +26,7 @@
                     <img v-if="previewImage" :src="previewImage" alt="" />
                     <template v-else>
                         <Icon name="image" :size="20" />
-                        <span>{{ __( 'Drag image or paste URL', 'statute-seo' ) }}</span>
+                        <span>{{ __( 'No image set', 'statute-seo' ) }}</span>
                         <small>{{ __( '1200 × 630 recommended', 'statute-seo' ) }}</small>
                     </template>
                 </div>
@@ -50,36 +50,37 @@
                 :label="__( 'OG title', 'statute-seo' )"
                 :hint="__( 'Defaults to SEO title', 'statute-seo' )"
             >
-                <input
-                    class="input"
-                    type="text"
-                    :value="store.fields._statute_seo_facebook_title"
-                    :placeholder="fallbackTitle"
-                    @input="store.update('_statute_seo_facebook_title', $event.target.value)"
+                <VariableInput
+                    :model-value="store.fields._statute_seo_facebook_title || ''"
+                    :variables="TEMPLATE_VARIABLES"
+                    :placeholder="socialTitleTemplate"
+                    @update:model-value="store.update('_statute_seo_facebook_title', $event)"
                 />
+                <div class="hint">{{ __( 'Type @ to insert a variable, or click the × on a chip to remove it.', 'statute-seo' ) }}</div>
             </Field>
             <Field
                 :label="__( 'OG description', 'statute-seo' )"
                 :hint="__( 'Defaults to meta description', 'statute-seo' )"
             >
-                <textarea
-                    class="input"
-                    rows="2"
-                    :value="store.fields._statute_seo_facebook_description"
-                    :placeholder="fallbackDesc"
-                    @input="store.update('_statute_seo_facebook_description', $event.target.value)"
+                <VariableInput
+                    :model-value="store.fields._statute_seo_facebook_description || ''"
+                    :variables="TEMPLATE_VARIABLES"
+                    :placeholder="socialDescTemplate"
+                    :single-line="false"
+                    @update:model-value="store.update('_statute_seo_facebook_description', $event)"
                 />
+                <div class="hint">{{ __( 'Type @ to insert a variable, or click the × on a chip to remove it.', 'statute-seo' ) }}</div>
             </Field>
             <Field
-                :label="__( 'OG image URL', 'statute-seo' )"
-                :hint="__( '1200 × 630 PNG or JPG', 'statute-seo' )"
+                :label="__( 'OG image', 'statute-seo' )"
+                :hint="__( 'Click to choose/upload, drop a file, or paste a URL. 1200 × 630 PNG or JPG.', 'statute-seo' )"
             >
-                <input
-                    class="input"
-                    type="url"
-                    :value="store.fields._statute_seo_facebook_image"
-                    :placeholder="featuredImage || 'https://…'"
-                    @input="store.update('_statute_seo_facebook_image', $event.target.value)"
+                <ImagePicker
+                    :url="store.fields._statute_seo_facebook_image || ''"
+                    :attachment-id="store.fields._statute_seo_facebook_image_id || ''"
+                    :placeholder="featuredImage"
+                    @update:url="store.update('_statute_seo_facebook_image', $event)"
+                    @update:attachment-id="store.update('_statute_seo_facebook_image_id', $event)"
                 />
             </Field>
         </section>
@@ -107,30 +108,34 @@
                 </div>
             </Field>
             <Field :label="__( 'Twitter title', 'statute-seo' )">
-                <input
-                    class="input"
-                    type="text"
-                    :value="store.fields._statute_seo_twitter_title"
-                    :placeholder="fallbackTitle"
-                    @input="store.update('_statute_seo_twitter_title', $event.target.value)"
+                <VariableInput
+                    :model-value="store.fields._statute_seo_twitter_title || ''"
+                    :variables="TEMPLATE_VARIABLES"
+                    :placeholder="socialTitleTemplate"
+                    @update:model-value="store.update('_statute_seo_twitter_title', $event)"
                 />
+                <div class="hint">{{ __( 'Type @ to insert a variable, or click the × on a chip to remove it.', 'statute-seo' ) }}</div>
             </Field>
             <Field :label="__( 'Twitter description', 'statute-seo' )">
-                <textarea
-                    class="input"
-                    rows="2"
-                    :value="store.fields._statute_seo_twitter_description"
-                    :placeholder="fallbackDesc"
-                    @input="store.update('_statute_seo_twitter_description', $event.target.value)"
+                <VariableInput
+                    :model-value="store.fields._statute_seo_twitter_description || ''"
+                    :variables="TEMPLATE_VARIABLES"
+                    :placeholder="socialDescTemplate"
+                    :single-line="false"
+                    @update:model-value="store.update('_statute_seo_twitter_description', $event)"
                 />
+                <div class="hint">{{ __( 'Type @ to insert a variable, or click the × on a chip to remove it.', 'statute-seo' ) }}</div>
             </Field>
-            <Field :label="__( 'Twitter image', 'statute-seo' )">
-                <input
-                    class="input"
-                    type="url"
-                    :value="store.fields._statute_seo_twitter_image"
-                    :placeholder="featuredImage || 'https://…'"
-                    @input="store.update('_statute_seo_twitter_image', $event.target.value)"
+            <Field
+                :label="__( 'Twitter image', 'statute-seo' )"
+                :hint="__( 'Click to choose/upload, drop a file, or paste a URL. Falls back to the OG image.', 'statute-seo' )"
+            >
+                <ImagePicker
+                    :url="store.fields._statute_seo_twitter_image || ''"
+                    :attachment-id="store.fields._statute_seo_twitter_image_id || ''"
+                    :placeholder="store.fields._statute_seo_facebook_image || featuredImage"
+                    @update:url="store.update('_statute_seo_twitter_image', $event)"
+                    @update:attachment-id="store.update('_statute_seo_twitter_image_id', $event)"
                 />
             </Field>
         </section>
@@ -141,13 +146,30 @@
 import { computed, ref } from 'vue'
 import { __ } from '@wordpress/i18n'
 import { useDrawerStore } from '../store'
+import { TEMPLATE_VARIABLES } from '../constants'
+import { useTemplateResolver } from '../useTemplateResolver'
+import VariableInput from '../components/VariableInput.vue'
+import ImagePicker from '../components/ImagePicker.vue'
 import Field from '@/js/components/ui/Field.vue'
 import Icon  from '@/js/components/ui/Icon.vue'
 
 const store   = useDrawerStore()
 const config  = window.statuteSeoDrawer || {}
+const { resolveTemplate } = useTemplateResolver()
 
 const previewNetwork = ref('fb')
+
+/**
+ * Placeholder templates for the social title/description chip inputs. Social
+ * fields fall back to the SEO title/description, so the placeholder mirrors the
+ * per-post SEO value when set, otherwise the global template — shown as chips.
+ */
+const socialTitleTemplate = computed(
+    () => store.fields._statute_seo_title || store.templates?._statute_seo_title || '',
+)
+const socialDescTemplate = computed(
+    () => store.fields._statute_seo_meta_description || store.templates?._statute_seo_meta_description || '',
+)
 
 // Twitter card type — local only; no store field exists for it.
 const twCard = ref('summary_large_image')
@@ -175,17 +197,17 @@ const fallbackDesc = computed(
 )
 
 const previewTitle = computed(() => {
-    if (previewNetwork.value === 'tw') {
-        return store.fields._statute_seo_twitter_title || fallbackTitle.value || __( '(no title)', 'statute-seo' )
-    }
-    return store.fields._statute_seo_facebook_title || fallbackTitle.value || __( '(no title)', 'statute-seo' )
+    const raw = (previewNetwork.value === 'tw'
+        ? store.fields._statute_seo_twitter_title
+        : store.fields._statute_seo_facebook_title) || fallbackTitle.value
+    return resolveTemplate( raw ) || __( '(no title)', 'statute-seo' )
 })
 
 const previewDesc = computed(() => {
-    if (previewNetwork.value === 'tw') {
-        return store.fields._statute_seo_twitter_description || fallbackDesc.value || __( '(no description)', 'statute-seo' )
-    }
-    return store.fields._statute_seo_facebook_description || fallbackDesc.value || __( '(no description)', 'statute-seo' )
+    const raw = (previewNetwork.value === 'tw'
+        ? store.fields._statute_seo_twitter_description
+        : store.fields._statute_seo_facebook_description) || fallbackDesc.value
+    return resolveTemplate( raw ) || __( '(no description)', 'statute-seo' )
 })
 
 const featuredImage = computed(() => store.defaults?.featured_image || '')

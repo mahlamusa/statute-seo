@@ -414,6 +414,10 @@ class Admin {
             wp_add_inline_style( 'statute-seo-drawer', $this->list_chip_styles() );
         }
 
+        // Make the WordPress media library (window.wp.media) available so the
+        // drawer's Social tab image picker can open it on click.
+        wp_enqueue_media();
+
         wp_enqueue_script(
             'statute-seo-drawer',
             STATUTE_SEO_URL . 'assets/dist/js/statute-seo-drawer.min.js',
@@ -495,6 +499,7 @@ class Admin {
             'statuteSeoDrawer',
             array(
                 'restUrl'           => rest_url( 'statute-seo/v1/' ),
+                'mediaUrl'          => rest_url( 'wp/v2/media' ),
                 'nonce'             => wp_create_nonce( 'wp_rest' ),
                 'allowedPostTypes'  => array_values( array_filter( array_map( 'sanitize_key', $post_types ) ) ),
                 'allowedTaxonomies' => array_values( $taxonomies ),
@@ -506,6 +511,8 @@ class Admin {
                     'contentAi' => ModuleRegistry::is_enabled( 'content-ai' ),
                 ),
                 'siteName'          => get_bloginfo( 'name', 'display' ),
+                'tagline'           => get_bloginfo( 'description', 'display' ),
+                'separator'         => (string) Settings::get( 'titles', 'title_separator', '-' ),
                 'i18n'              => array(
                     'SEO settings'                       => __( 'SEO settings', 'statute-seo' ),
                     'General'                            => __( 'General', 'statute-seo' ),
@@ -603,9 +610,12 @@ class Admin {
             'statute-seo-list-table-scores',
             'statuteSeoLazyChecks',
             array(
-                'restUrl'   => rest_url( 'statute-seo/v1/' ),
-                'nonce'     => wp_create_nonce( 'wp_rest' ),
-                'batchSize' => 40,
+                'restUrl'    => rest_url( 'statute-seo/v1/' ),
+                'nonce'      => wp_create_nonce( 'wp_rest' ),
+                'batchSize'  => 40,
+                // Only let the client poll bulk-status when a run is recorded for
+                // this user, so idle list-table loads issue no extra request.
+                'bulkActive' => (bool) get_transient( 'statute_seo_bulk_' . get_current_user_id() ),
             )
         );
     }

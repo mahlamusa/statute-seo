@@ -116,6 +116,7 @@
 <script setup>
 import { computed, ref, watch, onMounted, onUnmounted } from 'vue'
 import { __ } from '@wordpress/i18n'
+import { message } from 'ant-design-vue'
 import { configureMessage } from '@/js/lib/configureMessage'
 import { useDrawerStore } from './store'
 import { OBJECT_TYPES } from './constants'

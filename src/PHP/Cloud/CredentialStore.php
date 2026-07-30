@@ -74,7 +74,12 @@ class CredentialStore {
             return null;
         }
 
-        $webhook_secret = Encryption::decrypt( $raw['webhook_secret'] ?? '' );
+        // webhook_secret is optional — an empty stored value is a legitimately
+        // absent secret, not salt rotation. Treat it as an empty string rather
+        // than a decrypt failure so it never wipes an otherwise-valid
+        // connection (which would strand the UI on the "Connect" button).
+        $stored_secret  = (string) ( $raw['webhook_secret'] ?? '' );
+        $webhook_secret = '' === $stored_secret ? '' : Encryption::decrypt( $stored_secret );
         if ( false === $webhook_secret ) {
             $this->disconnect();
             return null;

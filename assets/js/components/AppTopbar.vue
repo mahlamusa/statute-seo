@@ -17,9 +17,11 @@
  *              share one surface, with the breadcrumb on a row below the
  *              branding. Added breadcrumbTrail prop for multi-segment crumbs.
  */
-import { computed } from 'vue'
+import { computed, ref } from 'vue'
 import { __ } from '@wordpress/i18n'
+import { message } from 'ant-design-vue'
 import Icon from './ui/Icon.vue'
+import api from '@/js/api'
 
 const props = defineProps({
   breadcrumbCurrent: { type: String, default: '' },
@@ -30,6 +32,46 @@ const config = window.statuteSeoConfig || {}
 const adminUrl = config.adminUrl || '/wp-admin/'
 const logoUrl = `${config.pluginUrl || `${config.pluginsUrl || '/wp-content/plugins/'}statute-seo/`}assets/images/logo/statute-seo-icon.svg`
 const instantIndexingEnabled = computed(() => Boolean(config.modules && config.modules.instantIndexing))
+
+/**
+ * Whether the site is connected to the SEO Hub. Gates the Sync button — there
+ * is nothing to sync to until an account is linked.
+ */
+const cloudConnected = computed(() => Boolean(config.cloudConnected))
+
+/** In-flight flag for the manual sync request. */
+const syncing = ref(false)
+
+const syncTitle = computed(() =>
+  cloudConnected.value
+    ? __( 'Sync your latest site data up to the SEO Hub', 'statute-seo' )
+    : __( 'Connect to the SEO Hub to enable sync', 'statute-seo' ),
+)
+
+/**
+ * Push the latest site telemetry up to the SEO Hub via POST /cloud/sync.
+ *
+ * No-ops while disconnected or already in flight. Surfaces success/failure
+ * through the shared ant-design-vue message toaster.
+ */
+async function onSync() {
+  if ( ! cloudConnected.value || syncing.value ) {
+    return
+  }
+  syncing.value = true
+  try {
+    const { data } = await api.post('/cloud/sync')
+    if ( data && data.synced ) {
+      message.success( __( 'Synced to the SEO Hub.', 'statute-seo' ) )
+    } else {
+      message.error( ( data && data.message ) || __( 'Sync failed.', 'statute-seo' ) )
+    }
+  } catch ( e ) {
+    message.error( e.response?.data?.message || __( 'Sync failed.', 'statute-seo' ) )
+  } finally {
+    syncing.value = false
+  }
+}
 
 const submitUrlsHref = computed(() =>
   instantIndexingEnabled.value
@@ -81,14 +123,17 @@ const trailSegments = computed(() => {
           </button>
 
           <button
+            v-if="cloudConnected"
             type="button"
             class="topbar__btn"
-            aria-disabled="true"
-            disabled
-            :title="__( 'Manual sync — coming soon', 'statute-seo' )"
+            :disabled="syncing"
+            :aria-disabled="syncing || null"
+            :title="syncTitle"
+            @click="onSync"
           >
-            <Icon name="refresh" :size="14" />
-            <span>{{ __( 'Sync', 'statute-seo' ) }}</span>
+            <a-spin v-if="syncing" :size="'small'" />
+            <Icon v-else name="refresh" :size="14" />
+            <span>{{ syncing ? __( 'Syncing…', 'statute-seo' ) : __( 'Sync', 'statute-seo' ) }}</span>
           </button>
 
           <a

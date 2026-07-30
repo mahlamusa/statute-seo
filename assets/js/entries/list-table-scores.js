@@ -173,8 +173,210 @@ async function hydrate() {
     }
 }
 
-if (document.readyState === 'loading') {
-    document.addEventListener('DOMContentLoaded', hydrate, { once: true });
-} else {
+/* ------------------------------------------------------------------ *
+ * Bulk optimization progress
+ *
+ * After a bulk "Optimize SEO" action queues a Statute Cloud job, the cloud
+ * processes posts asynchronously and writes each result back via webhook. We
+ * poll /statute-seo/v1/posts/bulk-status (the transient populated by
+ * BulkOptimizeService) and render a live progress banner on the list table
+ * until the run ends — completed, cancelled, or expired. No banner is shown
+ * when no operation is in flight.
+ * ------------------------------------------------------------------ */
+
+const I18N = window.wp && window.wp.i18n ? window.wp.i18n : null;
+const __ = I18N ? I18N.__ : (text) => text;
+const sprintf = I18N && I18N.sprintf ? I18N.sprintf : null;
+
+const BULK_POLL_MS = 3000;
+let bulkTimer = null;
+
+function bulkText(total, completed, failed) {
+    const base = sprintf
+        ? sprintf(__('%1$d of %2$d posts optimized', 'statute-seo'), completed, total)
+        : `${completed} of ${total} posts optimized`;
+    if (failed > 0) {
+        const f = sprintf ? sprintf(__('%d failed', 'statute-seo'), failed) : `${failed} failed`;
+        return `${base} · ${f}`;
+    }
+    return base;
+}
+
+function ensureBulkBanner() {
+    let el = document.getElementById('statute-seo-bulk-progress');
+    if (el) {
+        return el;
+    }
+    el = document.createElement('div');
+    el.id = 'statute-seo-bulk-progress';
+    el.className = 'notice statute-seo-bulk-progress';
+    el.setAttribute('role', 'status');
+    el.setAttribute('aria-live', 'polite');
+    el.style.cssText = 'padding:12px 14px;margin:12px 0;';
+    el.innerHTML =
+        '<div class="statute-seo-bulk-progress__row" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">' +
+            '<strong class="statute-seo-bulk-progress__title" style="white-space:nowrap;"></strong>' +
+            '<span class="statute-seo-bulk-progress__text" style="color:#646970;white-space:nowrap;"></span>' +
+            '<span class="statute-seo-bulk-progress__bar" style="flex:1 1 160px;height:8px;border-radius:6px;background:#dcdcde;overflow:hidden;min-width:120px;">' +
+                '<span class="statute-seo-bulk-progress__fill" style="display:block;height:100%;width:0;background:#1f8a5b;transition:width .4s ease;"></span>' +
+            '</span>' +
+            `<button type="button" class="button button-secondary statute-seo-bulk-progress__cancel">${escapeHtml(__('Cancel', 'statute-seo'))}</button>` +
+        '</div>';
+
+    const headerEnd = document.querySelector('.wp-header-end');
+    if (headerEnd && headerEnd.parentNode) {
+        headerEnd.parentNode.insertBefore(el, headerEnd.nextSibling);
+    } else {
+        const table = document.querySelector('.wp-list-table');
+        if (table && table.parentNode) {
+            table.parentNode.insertBefore(el, table);
+        } else {
+            (document.querySelector('#wpbody-content .wrap') || document.body).appendChild(el);
+        }
+    }
+
+    const cancelBtn = el.querySelector('.statute-seo-bulk-progress__cancel');
+    if (cancelBtn) {
+        cancelBtn.addEventListener('click', cancelBulk);
+    }
+    return el;
+}
+
+function addReloadAction(el) {
+    const row = el.querySelector('.statute-seo-bulk-progress__row');
+    if (!row || row.querySelector('.statute-seo-bulk-progress__reload')) {
+        return;
+    }
+    const btn = document.createElement('button');
+    btn.type = 'button';
+    btn.className = 'button button-primary statute-seo-bulk-progress__reload';
+    btn.textContent = __('Reload to see updated scores', 'statute-seo');
+    btn.addEventListener('click', () => window.location.reload());
+    row.appendChild(btn);
+}
+
+function renderBulk(status) {
+    const el = ensureBulkBanner();
+    const total = Number(status.total || 0);
+    const completed = Number(status.completed || 0);
+    const failed = Number(status.failed || 0);
+    const pct = total > 0 ? Math.min(100, Math.round(((completed + failed) / total) * 100)) : 0;
+
+    const titleEl = el.querySelector('.statute-seo-bulk-progress__title');
+    const textEl = el.querySelector('.statute-seo-bulk-progress__text');
+    const fillEl = el.querySelector('.statute-seo-bulk-progress__fill');
+    const cancelBtn = el.querySelector('.statute-seo-bulk-progress__cancel');
+
+    fillEl.style.width = `${pct}%`;
+    textEl.textContent = bulkText(total, completed, failed);
+
+    if (status.active) {
+        el.classList.remove('notice-success', 'notice-warning');
+        el.classList.add('notice-info');
+        titleEl.textContent = __('Optimizing SEO…', 'statute-seo');
+        if (cancelBtn) {
+            cancelBtn.style.display = '';
+        }
+        return;
+    }
+
+    // Terminal state — stop offering cancel, offer a reload to refresh chips.
+    if (cancelBtn) {
+        cancelBtn.style.display = 'none';
+    }
+    if (status.cancelled) {
+        el.classList.remove('notice-info', 'notice-success');
+        el.classList.add('notice-warning');
+        titleEl.textContent = __('Optimization cancelled', 'statute-seo');
+    } else {
+        el.classList.remove('notice-info', 'notice-warning');
+        el.classList.add('notice-success');
+        fillEl.style.width = '100%';
+        titleEl.textContent = __('Optimization complete', 'statute-seo');
+    }
+    addReloadAction(el);
+}
+
+async function cancelBulk() {
+    if (!CONFIG.restUrl) {
+        return;
+    }
+    const btn = document.querySelector('.statute-seo-bulk-progress__cancel');
+    if (btn) {
+        btn.disabled = true;
+        btn.textContent = __('Cancelling…', 'statute-seo');
+    }
+    try {
+        await fetch(`${CONFIG.restUrl}posts/bulk-cancel`, {
+            method: 'POST',
+            credentials: 'same-origin',
+            headers: {
+                'Content-Type': 'application/json',
+                'X-WP-Nonce': CONFIG.nonce || '',
+            },
+        });
+    } catch (error) {
+        // eslint-disable-next-line no-console
+        console.warn('[statute-seo] bulk cancel failed', error);
+    }
+    // Reflect the cancelled state on the next poll immediately.
+    pollBulk();
+}
+
+function stopBulkPolling() {
+    if (bulkTimer) {
+        window.clearTimeout(bulkTimer);
+        bulkTimer = null;
+    }
+}
+
+async function pollBulk() {
+    if (!CONFIG.restUrl) {
+        return;
+    }
+    let status;
+    try {
+        const response = await fetch(`${CONFIG.restUrl}posts/bulk-status`, {
+            method: 'GET',
+            credentials: 'same-origin',
+            headers: { 'X-WP-Nonce': CONFIG.nonce || '' },
+        });
+        if (!response.ok) {
+            throw new Error(`HTTP ${response.status}`);
+        }
+        status = await response.json();
+    } catch (error) {
+        // eslint-disable-next-line no-console
+        console.warn('[statute-seo] bulk status poll failed', error);
+        stopBulkPolling();
+        return;
+    }
+
+    // Nothing in flight and no banner yet → don't render anything.
+    if (!status || (!status.active && !document.getElementById('statute-seo-bulk-progress'))) {
+        stopBulkPolling();
+        return;
+    }
+
+    renderBulk(status);
+
+    stopBulkPolling();
+    if (status.active) {
+        bulkTimer = window.setTimeout(pollBulk, BULK_POLL_MS);
+    }
+}
+
+function init() {
     hydrate();
+    // Only poll when the server flagged a bulk run for this user; avoids a
+    // request on every list-table load when nothing is in flight.
+    if (CONFIG.bulkActive) {
+        pollBulk();
+    }
+}
+
+if (document.readyState === 'loading') {
+    document.addEventListener('DOMContentLoaded', init, { once: true });
+} else {
+    init();
 }
