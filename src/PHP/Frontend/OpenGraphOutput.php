@@ -4,6 +4,7 @@ namespace StatuteSeo\Frontend;
 use StatuteSeo\Settings;
 use StatuteSeo\Frontend\WebStories;
 use StatuteSeo\Frontend\WooCommerce;
+use StatuteSeo\Utils\TitleTemplate;
 use WP_Term;
 use WP_User;
 
@@ -51,9 +52,16 @@ class OpenGraphOutput {
         }
 
         echo "\n<!-- Statute SEO: Open Graph -->\n";
+        $context_object = is_singular() || is_front_page() ? get_queried_object() : null;
+        
         foreach ( $tags as $property => $content ) {
             if ( '' === $content || null === $content ) {
                 continue;
+            }
+            if ( 'og:title' === $property ) {
+                $content = TitleTemplate::resolve_title_template( $content, $context_object );
+            } elseif ( 'og:description' === $property ) {
+                $content = TitleTemplate::resolve_description_template( $content, $context_object );
             }
             printf(
                 '<meta property="%s" content="%s" />' . "\n",

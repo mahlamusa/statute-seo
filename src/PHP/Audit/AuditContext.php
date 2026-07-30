@@ -3,6 +3,7 @@ namespace StatuteSeo\Audit;
 
 use StatuteSeo\Utils\TitleTemplate;
 use WP_Post;
+use Elementor\Plugin;
 
 /**
  * Shared context bag passed to every criterion during a single post audit.
@@ -160,9 +161,14 @@ class AuditContext {
     private function extract_content( WP_Post $post ): string {
         $content = $post->post_content;
 
+        // Process WordPress blocks (Gutenberg).
+        if ( has_blocks( $content ) ) {
+            $content = do_blocks( $content );
+        }
+
         // Elementor integration: extract parsed widget HTML instead of raw shortcodes.
-        if ( class_exists( '\Elementor\Plugin' ) && 'builder' === get_post_meta( $post->ID, '_elementor_edit_mode', true ) ) {
-            $elementor = \Elementor\Plugin::$instance;
+        if ( class_exists( Plugin::class ) && 'builder' === get_post_meta( $post->ID, '_elementor_edit_mode', true ) ) {
+            $elementor = Plugin::$instance;
             if ( isset( $elementor->frontend ) && is_callable( array( $elementor->frontend, 'get_builder_content_for_display' ) ) ) {
                 // Returns the fully parsed Elementor HTML.
                 $builder_content = $elementor->frontend->get_builder_content_for_display( $post->ID );

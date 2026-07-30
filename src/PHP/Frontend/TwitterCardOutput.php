@@ -3,6 +3,7 @@ namespace StatuteSeo\Frontend;
 
 use StatuteSeo\Settings;
 use StatuteSeo\Frontend\WebStories;
+use StatuteSeo\Utils\TitleTemplate;
 use WP_Term;
 use WP_User;
 
@@ -33,9 +34,16 @@ class TwitterCardOutput {
         }
 
         echo "\n<!-- Statute SEO: Twitter Card -->\n";
+        $context_object = is_singular() || is_front_page() ? get_queried_object() : null;
+
         foreach ( $tags as $name => $content ) {
             if ( '' === $content || null === $content ) {
                 continue;
+            }
+            if ( 'twitter:title' === $name ) {
+                $content = TitleTemplate::resolve_title_template( $content, $context_object );
+            } elseif ( 'twitter:description' === $name ) {
+                $content = TitleTemplate::resolve_description_template( $content, $context_object );
             }
             printf(
                 '<meta name="%s" content="%s" />' . "\n",
