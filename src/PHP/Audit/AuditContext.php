@@ -145,7 +145,9 @@ class AuditContext {
         $this->focus_lower  = mb_strtolower( $this->focus );
         $this->slug         = $post->post_name;
         $this->content_html = $this->extract_content( $post );
-        $this->content_text = wp_strip_all_tags( $this->content_html );
+        // Replace brackets with spaces to prevent words from squishing when tags are stripped
+        $html_spaced        = str_replace( array( '<', '>' ), array( ' <', '> ' ), $this->content_html );
+        $this->content_text = trim( preg_replace( '/\s+/u', ' ', wp_strip_all_tags( $html_spaced ) ) );
         $this->word_count   = str_word_count( $this->content_text );
     }
 
@@ -167,13 +169,30 @@ class AuditContext {
         }
 
         // Elementor integration: extract parsed widget HTML instead of raw shortcodes.
-        if ( class_exists( Plugin::class ) && 'builder' === get_post_meta( $post->ID, '_elementor_edit_mode', true ) ) {
-            $elementor = Plugin::$instance;
+        if ( class_exists( \Elementor\Plugin::class ) && 'builder' === get_post_meta( $post->ID, '_elementor_edit_mode', true ) ) {
+            $elementor = \Elementor\Plugin::$instance;
+            
+            // In REST/Admin contexts, the frontend instance may not be loaded yet.
+            if ( ! isset( $elementor->frontend ) && class_exists( \Elementor\Frontend::class ) ) {
+                $elementor->frontend = new \Elementor\Frontend();
+            }
+
             if ( isset( $elementor->frontend ) && is_callable( array( $elementor->frontend, 'get_builder_content_for_display' ) ) ) {
                 // Returns the fully parsed Elementor HTML.
                 $builder_content = $elementor->frontend->get_builder_content_for_display( $post->ID );
                 if ( ! empty( $builder_content ) ) {
                     $content = $builder_content;
+                }
+            } else {
+                // Fallback: extract text directly from Elementor data if frontend fails.
+                $data = get_post_meta( $post->ID, '_elementor_data', true );
+                if ( is_string( $data ) && '' !== $data ) {
+                    $elements = json_decode( $data, true );
+                    if ( is_array( $elements ) ) {
+                        // Elementor data is a tree. For basic keyword detection, serializing the JSON
+                        // values and stripping non-text keys is a highly robust fallback.
+                        $content = wp_strip_all_tags( $this->extract_elementor_text( $elements ) );
+                    }
                 }
             }
         }
@@ -181,6 +200,33 @@ class AuditContext {
         // Future integrations for Divi, Beaver Builder, etc. can go here.
 
         return $content;
+    }
+
+    /**
+     * Recursively extract raw text from Elementor widget data.
+     *
+     * @since 1.0.0
+     *
+     * @param array $elements Elementor JSON tree.
+     *
+     * @return string Extracted text.
+     */
+    private function extract_elementor_text( array $elements ): string {
+        $text = '';
+        foreach ( $elements as $node ) {
+            if ( isset( $node['settings'] ) && is_array( $node['settings'] ) ) {
+                // Common text fields in Elementor widgets
+                foreach ( array( 'title', 'editor', 'text', 'html', 'description' ) as $key ) {
+                    if ( ! empty( $node['settings'][ $key ] ) && is_string( $node['settings'][ $key ] ) ) {
+                        $text .= ' ' . $node['settings'][ $key ];
+                    }
+                }
+            }
+            if ( ! empty( $node['elements'] ) && is_array( $node['elements'] ) ) {
+                $text .= ' ' . $this->extract_elementor_text( $node['elements'] );
+            }
+        }
+        return $text;
     }
 
     /**

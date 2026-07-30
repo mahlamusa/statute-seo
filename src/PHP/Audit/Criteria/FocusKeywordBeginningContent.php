@@ -8,8 +8,7 @@ use StatuteSeo\Audit\CriterionResult;
 /**
  * Checks whether the focus keyword appears in the first 10% of content.
  *
- * Uses the first 50 characters of plain-text content as a proxy, matching
- * the original AuditService behaviour.
+ * Uses the first 10% of plain-text content (with a minimum 300 char fallback).
  *
  * @since 1.0.0
  */
@@ -63,8 +62,9 @@ final class FocusKeywordBeginningContent extends AbstractCriterion {
             return $this->info( __( 'Set a Focus Keyword for this content.', 'statute-seo' ) );
         }
 
-        $first_50 = mb_strtolower( mb_substr( $ctx->content_text, 0, 50 ) );
-        if ( str_contains( $first_50, $ctx->focus_lower ) ) {
+        $length    = max( 300, (int) round( mb_strlen( $ctx->content_text ) * 0.1 ) );
+        $beginning = mb_strtolower( mb_substr( $ctx->content_text, 0, $length ) );
+        if ( str_contains( $beginning, $ctx->focus_lower ) ) {
             return $this->pass( __( 'Focus Keyword appears at the beginning of your content.', 'statute-seo' ) );
         }
 

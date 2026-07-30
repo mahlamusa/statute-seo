@@ -60,6 +60,10 @@ final class FocusKeywordInUrl extends AbstractCriterion {
             return $this->info( __( 'Set a Focus Keyword for this content.', 'statute-seo' ) );
         }
 
+        if ( (int) get_option( 'page_on_front' ) === $post->ID ) {
+            return $this->pass( __( 'Focus Keyword check skipped for the front page.', 'statute-seo' ) );
+        }
+
         // Normalize both sides: lowercase, collapse non-alphanumerics to spaces.
         // This lets focus keywords with spaces (e.g., "ultimate seo guide") match
         // slugs with hyphens (e.g., "ultimate-seo-guide"), matching the behavior
