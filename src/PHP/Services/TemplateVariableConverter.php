@@ -117,6 +117,50 @@ class TemplateVariableConverter {
     );
 
     /**
+     * SureRank placeholder map.
+     *
+     * SureRank uses the single-percent `%token%` syntax with its own naming
+     * conventions. We normalise to the equivalent Statute SEO tokens so migrated
+     * values resolve correctly after import.
+     *
+     * @since 1.0.0
+     *
+     * @var array<string, string>
+     */
+    private static array $surerank_map = array(
+        // Site-level tokens.
+        '%site_name%'    => '%sitename%',
+        '%tagline%'      => '%tagline%',
+        '%separator%'    => '%sep%',
+        // SureRank uses %sep% too, but some templates use %separator%.
+        '%sep%'          => '%sep%',
+        // Post-level tokens.
+        '%title%'        => '%title%',
+        '%content%'      => '%excerpt%',
+        '%excerpt%'      => '%excerpt%',
+        '%author%'       => '%author%',
+        '%date%'         => '%date%',
+        // Taxonomy tokens.
+        '%description%'  => '%term_description%',
+        '%term_title%'   => '%term_title%',
+        // Misc.
+        '%search_query%' => '%search_query%',
+        '%page%'         => '%page%',
+        '%currentdate%'  => '%date%',
+        '%currentday%'   => '%date%',
+        '%currentmonth%' => '%date%',
+        '%currentyear%'  => '%date%',
+        '%currenttime%'  => '%date%',
+        // Tokens that have no Statute SEO equivalent — map to empty so they
+        // don't leak into the stored string as literal text.
+        '%site_url%'     => '',
+        '%org_name%'     => '',
+        '%org_logo%'     => '',
+        '%org_url%'      => '',
+        '%parent%'       => '',
+    );
+
+    /**
      * AIOSEO placeholder map.
      *
      * AIOSEO uses single-hash tokens such as `#post_title` and `#site_title` in
@@ -159,7 +203,7 @@ class TemplateVariableConverter {
      * @since 1.0.0
      *
      * @param string $template   The raw template value as stored by the source plugin.
-     * @param string $plugin_key Source plugin key. Recognised values: 'yoast', 'aio', 'seopress', 'rankmath'.
+     * @param string $plugin_key Source plugin key. Recognised values: 'yoast', 'aio', 'aioseo', 'seopress', 'rankmath', 'surerank'.
      *
      * @return string The converted template. Unknown plugin keys return the input unchanged.
      */
@@ -193,6 +237,8 @@ class TemplateVariableConverter {
                 return self::$seopress_map;
             case 'rankmath':
                 return self::$rankmath_map;
+            case 'surerank':
+                return self::$surerank_map;
             case 'aio':
             case 'aioseo':
                 return self::$aioseo_map;

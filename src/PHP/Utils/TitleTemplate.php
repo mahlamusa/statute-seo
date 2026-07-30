@@ -57,6 +57,49 @@ final class TitleTemplate {
     }
 
     /**
+     * Resolve an arbitrary title template string against a post.
+     *
+     * Substitutes the title placeholders (%title%/%sep%/%sitename%) using the
+     * same vars the global title template uses, then trims dangling separators.
+     * Strings without a `%` placeholder pass through untouched, so a literal
+     * per-post title is never altered by separator trimming.
+     *
+     * @since 1.0.0 Added so the auditor and drawer preview can resolve a
+     *              per-post title that itself contains template variables.
+     *
+     * @param string  $template Template or literal string.
+     * @param WP_Post $post     Post to resolve against.
+     *
+     * @return string Resolved string.
+     */
+    public static function resolve_title_template( string $template, WP_Post $post ): string {
+        if ( false === strpos( $template, '%' ) ) {
+            return $template;
+        }
+        return self::trim_separators( self::replace_placeholders( $template, self::title_vars( $post ) ) );
+    }
+
+    /**
+     * Resolve an arbitrary description template string against a post.
+     *
+     * Strings without a `%` placeholder pass through untouched.
+     *
+     * @since 1.0.0 Added so the auditor and drawer preview can resolve a
+     *              per-post description that itself contains template variables.
+     *
+     * @param string  $template Template or literal string.
+     * @param WP_Post $post     Post to resolve against.
+     *
+     * @return string Resolved string.
+     */
+    public static function resolve_description_template( string $template, WP_Post $post ): string {
+        if ( false === strpos( $template, '%' ) ) {
+            return $template;
+        }
+        return self::replace_placeholders( $template, self::description_vars( $post ) );
+    }
+
+    /**
      * Substitute %title% / %sitename% / %sep% / %excerpt% in a template.
      *
      * Exposed publicly so callers can resolve ad-hoc templates without
@@ -166,12 +209,18 @@ final class TitleTemplate {
         if ( '' === $sitename ) {
             $sitename = get_bloginfo( 'name', 'display' );
         }
-        $sep   = Settings::get( 'titles', 'title_separator', '-' );
-        $title = '' !== $post->post_title ? $post->post_title : __( '(no title)', 'statute-seo' );
+        $sep     = Settings::get( 'titles', 'title_separator', '-' );
+        $tagline = get_bloginfo( 'description', 'display' );
+        $title   = '' !== $post->post_title ? $post->post_title : __( '(no title)', 'statute-seo' );
         return array(
-            'title'    => $title,
-            'sep'      => $sep,
-            'sitename' => $sitename,
+            'title'     => $title,
+            'sep'       => $sep,
+            'sitename'  => $sitename,
+            // Aliases for tokens users may have imported from other plugins
+            // (e.g. SureRank's %site_name%, %tagline% syntax).
+            'site_name' => $sitename,
+            'tagline'   => $tagline,
+            'sitedesc'  => $tagline,
         );
     }
 
@@ -198,10 +247,15 @@ final class TitleTemplate {
         if ( '' === $sitename ) {
             $sitename = get_bloginfo( 'name', 'display' );
         }
+        $tagline = get_bloginfo( 'description', 'display' );
         return array(
-            'excerpt'  => $excerpt,
-            'title'    => $post->post_title,
-            'sitename' => $sitename,
+            'excerpt'   => $excerpt,
+            'title'     => $post->post_title,
+            'sitename'  => $sitename,
+            // Aliases for tokens users may have imported from other plugins.
+            'site_name' => $sitename,
+            'tagline'   => $tagline,
+            'sitedesc'  => $tagline,
         );
     }
 

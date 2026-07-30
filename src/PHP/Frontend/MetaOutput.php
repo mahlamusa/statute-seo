@@ -121,8 +121,17 @@ class MetaOutput {
             }
         }
 
-        // Front page.
+        // Front page (static page or blog index).
         if ( is_front_page() ) {
+            // Per-post meta set in the SEO editor always takes priority over
+            // the global homepage template so manual values are never ignored.
+            $front_page_id = (int) get_option( 'page_on_front' );
+            if ( $front_page_id > 0 ) {
+                $post_meta_title = get_post_meta( $front_page_id, '_statute_seo_title', true );
+                if ( is_string( $post_meta_title ) && '' !== $post_meta_title ) {
+                    return $this->replace_title_vars( $post_meta_title, $front_page_id );
+                }
+            }
             $homepage_title = Settings::get( 'titles', 'homepage_title', '' );
             if ( is_string( $homepage_title ) && '' !== $homepage_title ) {
                 return $this->replace_title_vars( $homepage_title );
@@ -136,7 +145,9 @@ class MetaOutput {
 
             $seo_title = get_post_meta( $post_id, '_statute_seo_title', true );
             if ( is_string( $seo_title ) && '' !== $seo_title ) {
-                return $seo_title;
+                // Run through replace_title_vars so any leftover template tokens
+                // (e.g. %site_name%, %sitename%) resolve instead of emitting literally.
+                return $this->replace_title_vars( $seo_title, $post_id );
             }
 
             if ( WebStories::is_web_story_post( $post_id ) ) {
@@ -348,7 +359,14 @@ class MetaOutput {
 
         if ( empty( $description ) ) {
             if ( is_front_page() ) {
-                $description = Settings::get( 'titles', 'homepage_description', '' );
+                // Per-post meta takes priority over the global homepage template.
+                $front_page_id = (int) get_option( 'page_on_front' );
+                if ( $front_page_id > 0 ) {
+                    $description = get_post_meta( $front_page_id, '_statute_seo_meta_description', true );
+                }
+                if ( empty( $description ) ) {
+                    $description = Settings::get( 'titles', 'homepage_description', '' );
+                }
             } elseif ( is_singular() ) {
                 $post_id     = get_queried_object_id();
                 $description = get_post_meta( $post_id, '_statute_seo_meta_description', true );

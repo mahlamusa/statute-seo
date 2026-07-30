@@ -101,11 +101,23 @@ class OpenGraphOutput {
         }
 
         if ( is_front_page() ) {
-            $tags['og:type']        = 'website';
-            $tags['og:title']       = $this->get_site_name();
-            $tags['og:description'] = Settings::get( 'titles', 'homepage_description', '' );
-            $tags['og:url']         = home_url( '/' );
+            $tags['og:type'] = 'website';
+            $tags['og:url']  = home_url( '/' );
 
+            // For a static front page, per-post meta takes priority over global settings.
+            $front_page_id = (int) get_option( 'page_on_front' );
+            if ( $front_page_id > 0 ) {
+                $tags['og:title']       = $this->get_og_title( $front_page_id );
+                $tags['og:description'] = $this->get_og_description( $front_page_id );
+            }
+
+            // Fall back to global settings / site name / bloginfo.
+            if ( empty( $tags['og:title'] ) ) {
+                $tags['og:title'] = $this->get_site_name();
+            }
+            if ( empty( $tags['og:description'] ) ) {
+                $tags['og:description'] = Settings::get( 'titles', 'homepage_description', '' );
+            }
             if ( empty( $tags['og:description'] ) ) {
                 $tags['og:description'] = get_bloginfo( 'description' );
             }
@@ -113,7 +125,11 @@ class OpenGraphOutput {
             // Front page image: fall back to site icon.
             $site_icon_url = get_site_icon_url();
             if ( $site_icon_url ) {
-                $tags['og:image'] = $site_icon_url;
+                // Only use site icon as fallback if no Facebook image was set on the static page.
+                $fb_img = $front_page_id > 0 ? get_post_meta( $front_page_id, '_statute_seo_facebook_image', true ) : '';
+                if ( empty( $fb_img ) ) {
+                    $tags['og:image'] = $site_icon_url;
+                }
             }
         } elseif ( is_singular() ) {
             $post_id = get_queried_object_id();

@@ -364,7 +364,13 @@ class SureRankMigrationService {
      * @return void
      */
     private static function map_general_object_to_meta( int $object_id, array $general, string $kind ): void {
-        $map = array(
+        $title = isset( $general['page_title'] ) && '' !== $general['page_title']
+            ? TemplateVariableConverter::convert( (string) $general['page_title'], 'surerank' )
+            : '';
+        $desc  = isset( $general['page_description'] ) && '' !== $general['page_description']
+            ? TemplateVariableConverter::convert( (string) $general['page_description'], 'surerank' )
+            : '';
+        $map   = array(
             'page_title'       => '_statute_seo_title',
             'page_description' => '_statute_seo_meta_description',
             'canonical_url'    => '_statute_seo_canonical_url',
@@ -373,7 +379,10 @@ class SureRankMigrationService {
             if ( ! isset( $general[ $src ] ) || '' === $general[ $src ] ) {
                 continue;
             }
-            self::set_meta( $kind, $object_id, $dest, (string) $general[ $src ] );
+            // Title and description are already converted above; canonical URL has no tokens.
+            $value = '_statute_seo_title' === $dest ? $title
+                : ( '_statute_seo_meta_description' === $dest ? $desc : (string) $general[ $src ] );
+            self::set_meta( $kind, $object_id, $dest, $value );
         }
         if ( isset( $general['focus_keyword'] ) && '' !== $general['focus_keyword'] ) {
             $kw  = $general['focus_keyword'];
@@ -394,7 +403,10 @@ class SureRankMigrationService {
      * @return void
      */
     private static function map_social_object_to_meta( int $object_id, array $social, string $kind ): void {
-        $direct = array(
+        // Title and description fields may contain SureRank tokens — convert them.
+        $title_keys = array( 'facebook_title', 'twitter_title' );
+        $desc_keys  = array( 'facebook_description', 'twitter_description' );
+        $direct     = array(
             'facebook_title'       => '_statute_seo_facebook_title',
             'facebook_description' => '_statute_seo_facebook_description',
             'facebook_image_url'   => '_statute_seo_facebook_image',
@@ -409,7 +421,11 @@ class SureRankMigrationService {
             if ( ! isset( $social[ $src ] ) || '' === $social[ $src ] ) {
                 continue;
             }
-            self::set_meta( $kind, $object_id, $dest, $social[ $src ] );
+            $value = $social[ $src ];
+            if ( in_array( $src, $title_keys, true ) || in_array( $src, $desc_keys, true ) ) {
+                $value = TemplateVariableConverter::convert( (string) $value, 'surerank' );
+            }
+            self::set_meta( $kind, $object_id, $dest, $value );
         }
     }
 
@@ -524,15 +540,25 @@ class SureRankMigrationService {
         }
         $titles = &$current['titles'];
 
+        // Template string fields: convert SureRank token syntax before storing.
+        $template_fields = array(
+            'home_page_title'                => 'homepage_title',
+            'home_page_description'          => 'homepage_description',
+            'home_page_facebook_title'       => 'homepage_facebook_title',
+            'home_page_facebook_description' => 'homepage_facebook_description',
+            'home_page_twitter_title'        => 'homepage_twitter_title',
+            'home_page_twitter_description'  => 'homepage_twitter_description',
+        );
+        foreach ( $template_fields as $src => $dest ) {
+            if ( array_key_exists( $src, $sure ) && is_string( $sure[ $src ] ) && '' !== $sure[ $src ] ) {
+                $titles[ $dest ] = TemplateVariableConverter::convert( $sure[ $src ], 'surerank' );
+            }
+        }
+
+        // Non-template fields passed through as-is.
         $direct = array(
             'separator'                       => 'title_separator',
-            'home_page_title'                 => 'homepage_title',
-            'home_page_description'           => 'homepage_description',
-            'home_page_facebook_title'        => 'homepage_facebook_title',
-            'home_page_facebook_description'  => 'homepage_facebook_description',
             'home_page_facebook_image_url'    => 'homepage_facebook_image',
-            'home_page_twitter_title'         => 'homepage_twitter_title',
-            'home_page_twitter_description'   => 'homepage_twitter_description',
             'home_page_twitter_image_url'     => 'homepage_twitter_image',
             'index_home_page_paginated_pages' => 'index_paginated_pages',
             'noindex_paginated_pages'         => 'noindex_paginated_pages',
