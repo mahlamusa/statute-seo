@@ -6,6 +6,8 @@ use StatuteSeo\Jobs\RunAuditJob;
 use StatuteSeo\Plugin;
 use StatuteSeo\Utils\Logger;
 use StatuteSeo\Settings;
+use StatuteSeo\Audit\AuditEngine;
+use StatuteSeo\Services\BulkOptimizeService;
 use StatuteSeo\Services\LinkExtractor;
 use StatuteSeo\Services\ModuleRegistry;
 use WP_Post;
@@ -535,7 +537,7 @@ class ContentController {
 
         add_filter( 'get_post_metadata', $filter, 10, 4 );
         try {
-            $engine = new \StatuteSeo\Audit\AuditEngine();
+            $engine = new AuditEngine();
             $audit  = $engine->run_quick_audit( $post_id );
         } finally {
             remove_filter( 'get_post_metadata', $filter, 10 );
@@ -573,10 +575,17 @@ class ContentController {
             );
         }
 
-        $context = array(
-            'title'   => $post->post_title,
-            'excerpt' => $post->post_excerpt,
-        );
+        // The cloud's optimize endpoint requires context.content (string,
+        // min:1); an empty body has nothing to optimize, so fail fast rather
+        // than round-trip to a guaranteed 422.
+        if ( '' === trim( (string) $post->post_content ) ) {
+            return new WP_REST_Response(
+                array( 'error' => __( 'This post has no content to optimize.', 'statute-seo' ) ),
+                400
+            );
+        }
+
+        $context = ( new BulkOptimizeService() )->build_context( $post );
 
         $receipt = $api_client->optimize_post( $post_id, $context );
 
@@ -626,7 +635,10 @@ class ContentController {
         }
 
         if ( ! empty( $snapshot['focus_keywords'] ) ) {
-            update_post_meta( $post_id, '_statute_seo_focus_keywords', sanitize_text_field( $snapshot['focus_keywords'] ) );
+            $restored = is_array( $snapshot['focus_keywords'] )
+                ? array_map( 'sanitize_text_field', $snapshot['focus_keywords'] )
+                : sanitize_text_field( $snapshot['focus_keywords'] );
+            update_post_meta( $post_id, '_statute_seo_focus_keywords', $restored );
         } else {
             delete_post_meta( $post_id, '_statute_seo_focus_keywords' );
         }
@@ -661,41 +673,18 @@ class ContentController {
             return new WP_REST_Response( array( 'error' => 'Invalid post_ids' ), 400 );
         }
 
-        $valid_ids = array();
-        foreach ( $post_ids as $id ) {
-            $id = (int) $id;
-            if ( $id > 0 && get_post( $id ) ) {
-                $valid_ids[] = $id;
-            }
-        }
+        $result = ( new BulkOptimizeService() )->queue( $post_ids, get_current_user_id() );
 
-        if ( empty( $valid_ids ) ) {
-            return new WP_REST_Response( array( 'error' => 'No valid post IDs provided' ), 400 );
-        }
-
-        $api_client = Plugin::get_instance()->get_cloud_api();
-
-        if ( $api_client->is_cloud_unreachable() ) {
-            return new WP_REST_Response(
-                array( 'error' => __( 'Statute Cloud unreachable — retry in 5 min.', 'statute-seo' ) ),
-                503
-            );
-        }
-
-        $receipt = $api_client->bulk_optimize( $valid_ids );
-
-        if ( is_wp_error( $receipt ) ) {
-            return new WP_REST_Response(
-                array( 'error' => $receipt->get_error_message() ),
-                503
-            );
+        if ( is_wp_error( $result ) ) {
+            $status = 'no_valid_posts' === $result->get_error_code() ? 400 : 503;
+            return new WP_REST_Response( array( 'error' => $result->get_error_message() ), $status );
         }
 
         return new WP_REST_Response(
             array(
                 'success' => true,
-                'queued'  => count( $valid_ids ),
-                'job_id'  => $receipt->job_id,
+                'queued'  => $result['queued'],
+                'job_id'  => $result['job_id'],
             ),
             202
         );
@@ -725,6 +714,10 @@ class ContentController {
         if ( ! empty( $bulk_data['post_ids'] ) ) {
             $started   = isset( $bulk_data['started_at'] ) ? $bulk_data['started_at'] : '';
             $completed = 0;
+            // Prime the meta cache for the whole batch in one query so the
+            // per-post reads below are cache hits — this endpoint is polled
+            // every few seconds while a bulk run is in progress.
+            update_meta_cache( 'post', $bulk_data['post_ids'] );
             foreach ( $bulk_data['post_ids'] as $id ) {
                 $last_opt = get_post_meta( $id, '_statute_seo_last_optimization', true );
                 if ( $last_opt && $last_opt > $started ) {

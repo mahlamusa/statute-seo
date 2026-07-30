@@ -4,6 +4,7 @@ namespace StatuteSeo\Frontend;
 use StatuteSeo\Settings;
 use StatuteSeo\Frontend\WebStories;
 use StatuteSeo\Frontend\WooCommerce;
+use StatuteSeo\Utils\TitleTemplate;
 use WP_Term;
 use WP_User;
 
@@ -416,6 +417,12 @@ class MetaOutput {
         if ( ! is_string( $description ) || '' === $description ) {
             return;
         }
+
+        // Process any template variables (e.g. %tagline%, %sitename%)
+        $description = TitleTemplate::resolve_description_template(
+            $description,
+            is_singular() || is_front_page() ? get_queried_object() : null
+        );
 
         printf(
             '<meta name="description" content="%s" />' . "\n",
