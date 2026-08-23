@@ -12,3 +12,4 @@ composer.lock
 *.yaml
 auth.json
 .phpunit.result.cache
+/releases/
