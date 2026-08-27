@@ -66,14 +66,19 @@ final class TitleTemplate {
      *
      * @since 1.0.0 Added so the auditor and drawer preview can resolve a
      *              per-post title that itself contains template variables.
+     * @since 1.0.0 $post made nullable: frontend output classes (OpenGraphOutput,
+     *              TwitterCardOutput, MetaOutput) call this on every page type,
+     *              passing null on non-singular/non-front-page requests (archives,
+     *              search, 404) where there is no post context to resolve against.
      *
-     * @param string  $template Template or literal string.
-     * @param WP_Post $post     Post to resolve against.
+     * @param string       $template Template or literal string.
+     * @param WP_Post|null $post     Post to resolve against, or null when there is
+     *                               no post context (e.g. a taxonomy archive).
      *
-     * @return string Resolved string.
+     * @return string Resolved string. Returned unresolved when $post is null.
      */
-    public static function resolve_title_template( string $template, WP_Post $post ): string {
-        if ( false === strpos( $template, '%' ) ) {
+    public static function resolve_title_template( string $template, ?WP_Post $post = null ): string {
+        if ( null === $post || false === strpos( $template, '%' ) ) {
             return $template;
         }
         return self::trim_separators( self::replace_placeholders( $template, self::title_vars( $post ) ) );
@@ -86,14 +91,19 @@ final class TitleTemplate {
      *
      * @since 1.0.0 Added so the auditor and drawer preview can resolve a
      *              per-post description that itself contains template variables.
+     * @since 1.0.0 $post made nullable: frontend output classes (OpenGraphOutput,
+     *              TwitterCardOutput, MetaOutput) call this on every page type,
+     *              passing null on non-singular/non-front-page requests (archives,
+     *              search, 404) where there is no post context to resolve against.
      *
-     * @param string  $template Template or literal string.
-     * @param WP_Post $post     Post to resolve against.
+     * @param string       $template Template or literal string.
+     * @param WP_Post|null $post     Post to resolve against, or null when there is
+     *                               no post context (e.g. a taxonomy archive).
      *
-     * @return string Resolved string.
+     * @return string Resolved string. Returned unresolved when $post is null.
      */
-    public static function resolve_description_template( string $template, WP_Post $post ): string {
-        if ( false === strpos( $template, '%' ) ) {
+    public static function resolve_description_template( string $template, ?WP_Post $post = null ): string {
+        if ( null === $post || false === strpos( $template, '%' ) ) {
             return $template;
         }
         return self::replace_placeholders( $template, self::description_vars( $post ) );
