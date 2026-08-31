@@ -210,6 +210,29 @@ class TitleTemplateTest extends TestCase {
         $resolved = TitleTemplate::resolve_description_template( '%excerpt%', $post );
         $this->assertSame( 'Hand-written excerpt.', $resolved );
     }
+
+    /**
+     * A null $post (the shape OpenGraphOutput/TwitterCardOutput/MetaOutput
+     * pass on non-singular/non-front-page requests — taxonomy archives,
+     * search, 404) must not fatal, and returns the template unresolved
+     * since there is no post context to substitute placeholders from.
+     *
+     * @return void
+     */
+    public function test_resolve_title_template_with_null_post_returns_template_unresolved(): void {
+        $this->assertSame( 'Some Term Name', TitleTemplate::resolve_title_template( 'Some Term Name', null ) );
+        $this->assertSame( '%title% %sep% %sitename%', TitleTemplate::resolve_title_template( '%title% %sep% %sitename%', null ) );
+    }
+
+    /**
+     * Same guarantee as above for resolve_description_template().
+     *
+     * @return void
+     */
+    public function test_resolve_description_template_with_null_post_returns_template_unresolved(): void {
+        $this->assertSame( 'Some term description.', TitleTemplate::resolve_description_template( 'Some term description.', null ) );
+        $this->assertSame( '%excerpt%', TitleTemplate::resolve_description_template( '%excerpt%', null ) );
+    }
 }
 
 }
