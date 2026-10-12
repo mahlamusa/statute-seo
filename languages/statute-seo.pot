@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-07-30T18:37:45+00:00\n"
+"POT-Creation-Date: 2026-09-02T18:29:16+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.7.1\n"
 "X-Domain: statute-seo\n"
@@ -456,7 +456,7 @@ msgstr ""
 msgid "Reading ease score is %.0f — very hard to read. Simplify your language."
 msgstr ""
 
-#: src/PHP/Audit/Criteria/FocusKeywordBeginningContent.php:63
+#: src/PHP/Audit/Criteria/FocusKeywordBeginningContent.php:62
 #: src/PHP/Audit/Criteria/FocusKeywordInContent.php:60
 #: src/PHP/Audit/Criteria/FocusKeywordInMetaDescription.php:60
 #: src/PHP/Audit/Criteria/FocusKeywordInTitle.php:60
@@ -520,11 +520,15 @@ msgstr ""
 msgid "Add Focus Keyword to the SEO title."
 msgstr ""
 
-#: src/PHP/Audit/Criteria/FocusKeywordInUrl.php:71
+#: src/PHP/Audit/Criteria/FocusKeywordInUrl.php:64
+msgid "Focus Keyword check skipped for the front page."
+msgstr ""
+
+#: src/PHP/Audit/Criteria/FocusKeywordInUrl.php:75
 msgid "Focus Keyword used in the URL."
 msgstr ""
 
-#: src/PHP/Audit/Criteria/FocusKeywordInUrl.php:74
+#: src/PHP/Audit/Criteria/FocusKeywordInUrl.php:78
 msgid "Use Focus Keyword in the URL."
 msgstr ""
 
@@ -3072,7 +3076,7 @@ msgstr ""
 msgid "No data"
 msgstr ""
 
-#: src/PHP/Utils/TitleTemplate.php:214
+#: src/PHP/Utils/TitleTemplate.php:224
 msgid "(no title)"
 msgstr ""
 
