@@ -10,6 +10,8 @@ use WP_User;
 
 /**
  * Frontend meta output: SEO title, meta description, canonical URL, verification tags.
+ *
+ * @since 1.0.0
  */
 class MetaOutput {
 
@@ -247,8 +249,11 @@ class MetaOutput {
     /**
      * Replace common title pattern variables.
      *
+     * @since 1.0.0
+     *
      * @param string $pattern Title pattern with variables.
      * @param int    $post_id Optional post ID for context.
+     *
      * @return string
      */
     private function replace_title_vars( $pattern, $post_id = 0 ) {
@@ -258,7 +263,9 @@ class MetaOutput {
 
         $replacements = array(
             '%sitename%'    => get_bloginfo( 'name' ),
+            '%site_name%'   => get_bloginfo( 'name' ),
             '%sitedesc%'    => get_bloginfo( 'description' ),
+            '%tagline%'     => get_bloginfo( 'description' ),
             '%sep%'         => Settings::get( 'titles', 'title_separator', '-' ),
             /* translators: %d: pagination number (current page in a paginated archive). */
             '%page%'        => is_paged() ? sprintf( __( 'Page %d', 'statute-seo' ), get_query_var( 'paged' ) ) : '',
@@ -418,7 +425,7 @@ class MetaOutput {
             return;
         }
 
-        // Process any template variables (e.g. %tagline%, %sitename%)
+        // Process any template variables (e.g. %tagline%, %sitename%).
         $description = TitleTemplate::resolve_description_template(
             $description,
             is_singular() || is_front_page() ? get_queried_object() : null
