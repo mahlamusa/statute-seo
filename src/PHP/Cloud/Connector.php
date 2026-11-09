@@ -250,7 +250,7 @@ final class Connector {
      * sends, letting an admin force an immediate sync instead of waiting for the
      * next cron run. Requires an active cloud connection.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Reuses the connector OAuthClient for hub token refresh.
      *
      * @param WP_REST_Request $request Unused; no parameters needed.
      *
@@ -267,7 +267,7 @@ final class Connector {
             );
         }
 
-        $hub_client = new HubClient( $this->store, new HubCredentials(), new HubSigner() );
+        $hub_client = new HubClient( $this->store, new HubCredentials(), new HubSigner(), $this->oauth );
         $result     = $hub_client->send_heartbeat();
 
         if ( is_wp_error( $result ) ) {

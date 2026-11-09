@@ -33,6 +33,7 @@ use StatuteSeo\Cloud\CredentialStore;
 use StatuteSeo\Cloud\Hub\HubClient;
 use StatuteSeo\Cloud\Hub\HubCredentials;
 use StatuteSeo\Cloud\Hub\HubSigner;
+use StatuteSeo\Cloud\OAuthClient;
 use StatuteSeo\Email\UnsubscribeHandler;
 use StatuteSeo\Services\BrokenLinkService;
 use StatuteSeo\Services\GscService;
@@ -481,7 +482,7 @@ class Plugin {
     /**
      * Instantiate service classes.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Passes the OAuthClient that HubClient now requires.
      *
      * @return void
      */
@@ -491,7 +492,7 @@ class Plugin {
         $this->migration_service = new MigrationService();
 
         $store            = new CredentialStore();
-        $this->hub_client = new HubClient( $store, new HubCredentials(), new HubSigner() );
+        $this->hub_client = new HubClient( $store, new HubCredentials(), new HubSigner(), new OAuthClient( $store ) );
     }
 
     /**
