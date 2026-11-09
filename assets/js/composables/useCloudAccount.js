@@ -12,8 +12,7 @@ import { startCloudOAuth } from '@/js/lib/cloudConnect'
  *   const { connected, account, fetchAccount, connect } = useCloudAccount('statute-seo-settings')
  *   onMounted(fetchAccount)
  *
- * @since 1.0.0 Extracted from DoneStep.vue so the Settings page can manage the
- *              cloud connection after onboarding.
+ * @since 1.0.0
  *
  * @param {string} returnPage Admin page slug the OAuth callback returns to.
  *                            Must start with `statute-seo`.
@@ -29,7 +28,7 @@ export function useCloudAccount(returnPage) {
   const disconnecting = ref(false)
 
   /**
-   * Human label for a cloud plan slug.
+   * Human label for a Statute Cloud plan slug (free, starter, business, agency).
    *
    * @since 1.0.0
    *
@@ -37,8 +36,9 @@ export function useCloudAccount(returnPage) {
    * @returns {string} Translated plan label.
    */
   function planLabel(plan) {
-    if (plan === 'pro')     return __( 'Pro', 'statute-seo' )
-    if (plan === 'starter') return __( 'Starter', 'statute-seo' )
+    if (plan === 'starter')  return __( 'Solo', 'statute-seo' )
+    if (plan === 'business') return __( 'Business', 'statute-seo' )
+    if (plan === 'agency')   return __( 'Agency', 'statute-seo' )
     return __( 'Free', 'statute-seo' )
   }
 
@@ -80,7 +80,7 @@ export function useCloudAccount(returnPage) {
     connecting.value = true
     error.value = ''
     try {
-      await startCloudOAuth({ return_page: returnPage })
+      await startCloudOAuth(returnPage)
       // On success the helper redirects; we never reach here.
     } catch (e) {
       error.value = e.message

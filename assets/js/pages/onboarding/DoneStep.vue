@@ -115,8 +115,7 @@
  *    back on the wizard (where the parent OnboardingWizard auto-jumps to
  *    this step via the ?cloud_connected=1 URL flag).
  *
- * @since 1.0.0 Cloud account state and actions moved to the shared
- *              useCloudAccount composable.
+ * @since 1.0.0
  */
 import { computed, onMounted } from 'vue'
 import { __, sprintf, _n } from '@wordpress/i18n'

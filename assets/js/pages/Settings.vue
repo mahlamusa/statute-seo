@@ -505,10 +505,8 @@ function handleCloudCallbackParams() {
 async function onConnectCloud() {
   cloudConnecting.value = true
   cloudConnectError.value = ''
-  const adminUrl = window.statuteSeoConfig?.adminUrl || '/wp-admin/'
-  const returnUrl = `${adminUrl.replace(/\/?$/, '/')}admin.php?page=statute-seo-settings#${activeGroup.value}`
   try {
-    await startCloudOAuth({ return_url: returnUrl })
+    await startCloudOAuth('statute-seo-settings')
     // On success the helper redirects; we never reach here.
   } catch (e) {
     cloudConnectError.value = e.message
