@@ -3,7 +3,7 @@
  * Tests for HubClient.
  *
  * @package StatuteSeo\Tests\Cloud
- * @since   1.0.0
+ * @since   1.0.0 Covers get_hub_web_url().
  */
 
 namespace StatuteSeo\Tests\Cloud;
