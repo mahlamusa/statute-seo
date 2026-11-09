@@ -115,13 +115,13 @@
  *    back on the wizard (where the parent OnboardingWizard auto-jumps to
  *    this step via the ?cloud_connected=1 URL flag).
  *
- * @since 1.0.0
+ * @since 1.0.0 Cloud account state and actions moved to the shared
+ *              useCloudAccount composable.
  */
-import { ref, computed, onMounted } from 'vue'
+import { computed, onMounted } from 'vue'
 import { __, sprintf, _n } from '@wordpress/i18n'
 import Icon from '@/js/components/ui/Icon.vue'
-import api from '@/js/api'
-import { startCloudOAuth } from '@/js/lib/cloudConnect'
+import { useCloudAccount } from '@/js/composables/useCloudAccount'
 
 defineProps({
   settings: { type: Object, default: () => ({}) },
@@ -131,64 +131,18 @@ const emit = defineEmits(['finish'])
 
 const headline = computed( () => __( "You're <em>all set.</em>", 'statute-seo' ) )
 
-const loadingState = ref(true)
-const connected = ref(false)
-const account = ref({})
-const error = ref('')
-const connecting = ref(false)
-const disconnecting = ref(false)
-
-function planLabel(plan) {
-  if (plan === 'pro')     return __( 'Pro', 'statute-seo' )
-  if (plan === 'starter') return __( 'Starter', 'statute-seo' )
-  return __( 'Free', 'statute-seo' )
-}
-
-async function fetchAccount() {
-  loadingState.value = true
-  try {
-    const { data } = await api.get('/cloud/account')
-    if (data && data.connected) {
-      connected.value = true
-      account.value = data
-    } else {
-      connected.value = false
-      account.value = {}
-    }
-  } catch (e) {
-    // /v1/cloud/account 404s if the connector isn't loaded — render as disconnected.
-    connected.value = false
-    account.value = {}
-  } finally {
-    loadingState.value = false
-  }
-}
-
-async function startConnect() {
-  connecting.value = true
-  error.value = ''
-  try {
-    await startCloudOAuth({ return_page: 'statute-seo-onboarding' })
-    // On success the helper redirects; we never reach here.
-  } catch (e) {
-    error.value = e.message
-    connecting.value = false
-  }
-}
-
-async function disconnect() {
-  disconnecting.value = true
-  error.value = ''
-  try {
-    await api.post('/cloud/disconnect')
-    connected.value = false
-    account.value = {}
-  } catch (e) {
-    error.value = e?.response?.data?.message || __( 'Disconnect failed. Please try again.', 'statute-seo' )
-  } finally {
-    disconnecting.value = false
-  }
-}
+const {
+  loadingState,
+  connected,
+  account,
+  error,
+  connecting,
+  disconnecting,
+  planLabel,
+  fetchAccount,
+  connect: startConnect,
+  disconnect,
+} = useCloudAccount('statute-seo-onboarding')
 
 function finish(destination) {
   emit('finish', destination)

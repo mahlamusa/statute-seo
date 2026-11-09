@@ -13,10 +13,14 @@ import cx from '@/js/components/ui/cx.js'
 import api from '@/js/api'
 import { startCloudOAuth } from '@/js/lib/cloudConnect'
 import RoleManager from '@/js/pages/RoleManager.vue'
+import CloudConnectionPanel from '@/js/components/CloudConnectionPanel.vue'
 
 // Synthetic sub-section id for the embedded Role Manager. Not part of the
 // settings schema; rendered as a special case in the content pane.
 const PERMISSIONS_KEY = 'permissions'
+
+// Synthetic sub-section id for the Statute Cloud connection panel.
+const CLOUD_KEY = 'statute_cloud'
 
 // ---------------------------------------------------------------------------
 // Subnav structure — "modules" intentionally excluded (has its own page).
@@ -31,6 +35,13 @@ const SYNTHETIC_SECTIONS = {
     icon: 'shield',
     nav_group: 'core',
     enabled: () => Boolean(window.statuteSeoConfig?.modules?.roleManager),
+  },
+  [CLOUD_KEY]: {
+    label: __( 'Statute Cloud', 'statute-seo' ),
+    description: __( 'See your Statute Cloud connection, plan and credit balance, and connect, reconnect or disconnect this site.', 'statute-seo' ),
+    icon: 'link',
+    nav_group: 'integrations',
+    enabled: () => true,
   },
 }
 
@@ -450,6 +461,38 @@ const onboardingUrl = computed(() => {
 const cloudConnected = ref(Boolean(window.statuteSeoConfig?.cloudConnected))
 const cloudConnecting = ref(false)
 const cloudConnectError = ref('')
+// Error carried back by the OAuth callback (?cloud_error=...), shown in the panel.
+const cloudCallbackError = ref('')
+
+/**
+ * Handle the OAuth callback query flags on page load.
+ *
+ * Connector::maybe_handle_oauth_callback() redirects back here with
+ * `cloud_connected=1` or `cloud_error=...` and no hash. Swap the flags for the
+ * Statute Cloud section hash so loadSettings() opens that section, and so a
+ * page refresh does not repeat the notice.
+ *
+ * @since 1.0.0
+ *
+ * @returns {void}
+ */
+function handleCloudCallbackParams() {
+  const params = new URLSearchParams(window.location.search)
+  if (!params.has('cloud_connected') && !params.has('cloud_error')) return
+
+  if (params.get('cloud_error')) {
+    cloudCallbackError.value = params.get('cloud_error')
+  } else if (params.get('cloud_connected')) {
+    message.success(__( 'Connected to Statute Cloud.', 'statute-seo' ))
+  }
+
+  params.delete('cloud_connected')
+  params.delete('cloud_error')
+  if (window.history?.replaceState) {
+    const query = params.toString()
+    window.history.replaceState(null, '', window.location.pathname + (query ? '?' + query : '') + '#' + CLOUD_KEY)
+  }
+}
 
 /**
  * Start the Statute Cloud OAuth flow and redirect back to the active settings
@@ -729,6 +772,7 @@ function enableRecommendedCrawlOptimization() {
 // Lifecycle
 // ---------------------------------------------------------------------------
 onMounted(() => {
+  handleCloudCallbackParams()
   loadSettings()
   window.addEventListener('hashchange', onHashChange)
 })
@@ -846,6 +890,13 @@ onUnmounted(() => {
           <div v-if="activeGroup && isValidSection(activeGroup)" class="settings-content">
             <!-- Permissions sub-section: embed the Role Manager component -->
             <RoleManager v-if="activeGroup === PERMISSIONS_KEY" />
+
+            <!-- Statute Cloud sub-section: connection status + connect / disconnect -->
+            <CloudConnectionPanel
+              v-else-if="activeGroup === CLOUD_KEY"
+              :initial-error="cloudCallbackError"
+              @change="cloudConnected = $event"
+            />
 
             <!-- Local SEO: custom layout with business-type dropdown driving conditional fields -->
             <template v-else-if="activeGroup === 'local_seo'">
