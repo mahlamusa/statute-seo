@@ -313,8 +313,9 @@ class HubClient {
             return $this->do_heartbeat( true );
         }
 
-        // Token rejected (e.g. expired early or clock skew) — refresh once and retry.
-        if ( 401 === $status && ! $is_retry ) {
+        // Token rejected (e.g. expired early) — refresh once and retry. A 401 for
+        // a bad request signature is not a token problem, so it is not retried.
+        if ( 401 === $status && ! $is_retry && ! $this->is_signature_rejection( $response ) ) {
             return $this->do_heartbeat( true, true );
         }
 
@@ -338,7 +339,7 @@ class HubClient {
      * Refreshes the token when it has expired, or when $force_refresh is set
      * after the hub rejected it.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Added to refresh expired tokens before hub calls.
      *
      * @param bool $force_refresh True to refresh even if the token looks valid.
      *
@@ -358,6 +359,21 @@ class HubClient {
         }
 
         return $account;
+    }
+
+    /**
+     * Whether a 401 response came from the hub's HMAC check, not the token.
+     *
+     * @since 1.0.0
+     *
+     * @param array $response The wp_remote_post() response.
+     *
+     * @return bool True when the hub rejected the request signature.
+     */
+    private function is_signature_rejection( array $response ): bool {
+        $decoded = json_decode( (string) wp_remote_retrieve_body( $response ), true );
+
+        return is_array( $decoded ) && 'hub_hmac_invalid' === ( $decoded['error'] ?? '' );
     }
 
     /**

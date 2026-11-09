@@ -377,6 +377,11 @@ class HubClientTest extends TestCase {
                 return $response['response']['code'];
             }
         );
+        Functions\when( 'wp_remote_retrieve_body' )->alias(
+            function ( $response ) {
+                return $response['body'];
+            }
+        );
 
         return array( $store, $credentials );
     }
@@ -445,5 +450,35 @@ class HubClientTest extends TestCase {
 
         $this->assertTrue( $client->send_heartbeat() );
         $this->assertSame( array( 'Bearer stale-token', 'Bearer new-token' ), $auth_headers );
+    }
+
+    /**
+     * A 401 for a bad request signature is returned as an error without
+     * refreshing the token, since a new token cannot fix the signature.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_send_heartbeat_does_not_refresh_on_signature_rejection(): void {
+        $current = new Account( 'site_1', 'a@example.test', 'free', 'token', 'refresh', 'secret', time() + 3600 );
+
+        list( $store, $credentials ) = $this->enrolled_site( $current );
+
+        $oauth = Mockery::mock( OAuthClient::class );
+        $oauth->shouldNotReceive( 'refresh_token' );
+
+        Functions\expect( 'wp_remote_post' )->once()->andReturn(
+            array(
+                'response' => array( 'code' => 401 ),
+                'body'     => '{"error":"hub_hmac_invalid"}',
+            )
+        );
+
+        $client = new HubClient( $store, $credentials, new HubSigner(), $oauth );
+        $result = $client->send_heartbeat();
+
+        $this->assertInstanceOf( \WP_Error::class, $result );
+        $this->assertSame( 'hub_heartbeat_failed', $result->get_error_code() );
     }
 }
