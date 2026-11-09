@@ -29,23 +29,60 @@ class Sanitizer {
     }
 
     /**
-     * Sanitize and truncate title to TITLE_MAX.
+     * Multibyte-safe truncate that never cuts a word in half.
      *
-     * @param string $value Raw title.
-     * @return string
+     * Cuts at the last whitespace within the limit and drops trailing
+     * separators (such as "&", ":" or "-") left dangling by the cut. A single
+     * word longer than the limit is cut at the limit.
+     *
+     * @since 1.0.0
+     *
+     * @param string $value Raw value.
+     * @param int    $max   Maximum character length.
+     *
+     * @return string The value, at most $max characters long.
      */
-    public static function title( $value ) {
-        return self::truncate( sanitize_text_field( $value ), self::TITLE_MAX );
+    public static function truncate_words( string $value, int $max ): string {
+        if ( mb_strlen( $value ) <= $max ) {
+            return $value;
+        }
+
+        // Look one character past the limit so a word ending exactly at the
+        // limit is kept whole.
+        $window = mb_substr( $value, 0, $max + 1 );
+        if ( ! preg_match( '/^(.*\S)\s/su', $window, $matches ) ) {
+            return mb_substr( $value, 0, $max );
+        }
+
+        $cut = preg_replace( '/[\s\-\x{2013}\x{2014}:;,|&\/]+$/u', '', $matches[1] );
+
+        return '' === $cut ? mb_substr( $value, 0, $max ) : $cut;
     }
 
     /**
-     * Sanitize and truncate meta description to META_DESC_MAX.
+     * Sanitize and truncate title to TITLE_MAX on a word boundary.
+     *
+     * @since 1.0.0
+     *
+     * @param string $value Raw title.
+     *
+     * @return string
+     */
+    public static function title( $value ) {
+        return self::truncate_words( sanitize_text_field( $value ), self::TITLE_MAX );
+    }
+
+    /**
+     * Sanitize and truncate meta description to META_DESC_MAX on a word boundary.
+     *
+     * @since 1.0.0
      *
      * @param string $value Raw description.
+     *
      * @return string
      */
     public static function meta_description( $value ) {
-        return self::truncate( sanitize_textarea_field( $value ), self::META_DESC_MAX );
+        return self::truncate_words( sanitize_textarea_field( $value ), self::META_DESC_MAX );
     }
 
     /**

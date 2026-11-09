@@ -43,6 +43,23 @@ class SanitizerTest extends TestCase {
         $this->assertSame( $exact, Sanitizer::title( $exact ) );
     }
 
+    public function test_title_never_cuts_a_word_in_half(): void {
+        $title = 'Understanding Your Rights After a Car Accident: Steps & Claims Guide';
+        $this->assertSame( 'Understanding Your Rights After a Car Accident: Steps', Sanitizer::title( $title ) );
+    }
+
+    public function test_title_keeps_a_word_ending_exactly_at_the_limit(): void {
+        $title = str_repeat( 'a', 54 ) . ' bbbbb more';
+        $this->assertSame( str_repeat( 'a', 54 ) . ' bbbbb', Sanitizer::title( $title ) );
+    }
+
+    public function test_meta_description_never_cuts_a_word_in_half(): void {
+        $desc   = str_repeat( 'word ', 40 );
+        $result = Sanitizer::meta_description( $desc );
+        $this->assertLessThanOrEqual( 160, mb_strlen( $result ) );
+        $this->assertStringEndsWith( 'word', $result );
+    }
+
     public function test_meta_description_truncates_at_160_characters(): void {
         $long_desc = str_repeat( 'c', 200 );
         $result    = Sanitizer::meta_description( $long_desc );
@@ -65,7 +82,7 @@ class SanitizerTest extends TestCase {
     }
 
     public function test_focus_keywords_accepts_comma_separated_string(): void {
-        $result = Sanitizer::focus_keywords( 'seo, optimization, wordpress' );
+        $result = Sanitizer::focus_keywords( 'seo, optimization, WordPress' );
         $this->assertCount( 3, $result );
         $this->assertSame( 'seo', $result[0] );
     }
