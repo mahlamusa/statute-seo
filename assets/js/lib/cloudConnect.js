@@ -19,8 +19,7 @@ import api from '@/js/api'
  *     busy.value = false
  *   }
  *
- * @since 1.0.0 Extracted from Modules.vue / Settings.vue / DoneStep.vue —
- *              identical OAuth-init code in three places.
+ * @since 1.0.0
  *
  * @param {Object} payload Body forwarded to POST /cloud/connect verbatim.
  * @returns {Promise<{ authorize_url: string }>} Server response on success.

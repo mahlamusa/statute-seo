@@ -11,9 +11,7 @@ import { message } from 'ant-design-vue'
  *
  * Call this once per Vue admin entry, before mounting.
  *
- * @since 1.0.0 Added so success/error messages stop being clipped by the
- *              admin bar (e.g. "Recommended cleanups enabled — review and
- *              click Save changes.").
+ * @since 1.0.0
  *
  * @returns {void}
  */

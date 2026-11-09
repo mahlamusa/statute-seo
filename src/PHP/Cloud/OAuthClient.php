@@ -241,7 +241,7 @@ class OAuthClient {
      * refreshing at once would disconnect the site. A request that finds the
      * token already rotated by another request reuses that result.
      *
-     * @since 1.0.0 Serializes concurrent refreshes.
+     * @since 1.0.0
      *
      * @param Account $account Current account with the refresh token.
      *
@@ -322,7 +322,7 @@ class OAuthClient {
      * it on every token refresh). Sends the public client_id, which the cloud
      * requires on every refresh_token grant.
      *
-     * @since 1.0.0 Moved out of refresh_token() so the lock wraps it.
+     * @since 1.0.0
      *
      * @param Account $account Current account with the refresh token.
      *

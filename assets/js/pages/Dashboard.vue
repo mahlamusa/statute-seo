@@ -384,9 +384,7 @@ function selectPeriod(period) {
  * sits silently after the click — the audit IS started server-side, but
  * the user gets zero feedback that anything happened.
  *
- * @since 1.0.0 Added toast feedback + redirect to the Site Auditor page
- *              so the dashboard's "Run new audit" button actually feels
- *              responsive.
+ * @since 1.0.0
  *
  * @returns {Promise<void>}
  */

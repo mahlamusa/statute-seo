@@ -104,9 +104,7 @@ class AuditContext {
     /**
      * Build context from a post, pre-computing shared values.
      *
-     * @since 1.0.0 Added $meta_overrides so callers can score against simulated
-     *              meta (e.g. global-template title/description) when a post has
-     *              no per-post value of its own.
+     * @since 1.0.0
      *
      * @param WP_Post              $post           Post to build context for.
      * @param array<string, mixed> $meta_overrides Optional. Meta values keyed by

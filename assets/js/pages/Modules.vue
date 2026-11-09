@@ -147,7 +147,7 @@ const connecting = ref(null) // slug currently being connected, or null
  * The cloud callback brings the user back to the module's settings page
  * with `?cloud_connected=1`.
  *
- * @since 1.0.0 Added as part of spec 049 (Content AI Suggestions).
+ * @since 1.0.0
  */
 async function onConnect(mod) {
     if (!mod || !mod.slug) return

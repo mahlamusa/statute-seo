@@ -8,8 +8,7 @@
  * edit URL is available, exposes an optional secondary detail line, and reveals
  * a trailing affordance on hover.
  *
- * @since 1.0.0 Extracted from SiteAuditor.vue and restyled; replaces the flat
- *              bottom-bordered title list previously duplicated per severity.
+ * @since 1.0.0
  */
 import { ref, computed } from 'vue'
 import { __, sprintf } from '@wordpress/i18n'

@@ -175,7 +175,7 @@ class ApiClient {
      * content, focus_keywords). `post_ids` is derived from `$posts` so the two
      * always agree.
      *
-     * @since 1.0.0 Now sends per-post content via $posts; was post_ids only.
+     * @since 1.0.0
      *
      * @param array<int, array<string, mixed>> $posts   Per-post context, each with at least
      *                                                  a `post_id` and `content` key.

@@ -455,7 +455,7 @@ const cloudConnectError = ref('')
  * Start the Statute Cloud OAuth flow and redirect back to the active settings
  * section once the user has authorized. Used by the cloud-gated section card.
  *
- * @since 1.0.0 Added as part of spec 049 (Content AI Suggestions).
+ * @since 1.0.0
  *
  * @returns {Promise<void>}
  */

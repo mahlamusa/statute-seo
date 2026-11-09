@@ -113,7 +113,7 @@ final class AuditEngine {
     /**
      * Run a quick audit for a single post and return the result array.
      *
-     * @since 1.0.0 Documented $meta_overrides, which is forwarded to AuditContext.
+     * @since 1.0.0
      *
      * @param int                  $post_id        Post ID to audit.
      * @param array<string, mixed> $meta_overrides Optional. Meta values that

@@ -482,7 +482,7 @@ class Plugin {
     /**
      * Instantiate service classes.
      *
-     * @since 1.0.0 Passes the OAuthClient that HubClient now requires.
+     * @since 1.0.0
      *
      * @return void
      */

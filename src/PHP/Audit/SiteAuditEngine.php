@@ -570,8 +570,7 @@ class SiteAuditEngine {
      * own URL and WordPress core's — following redirects and treating any
      * 2xx/3xx response as a sitemap being present.
      *
-     * @since 1.0.0 Replaced the single fragile loopback GET with a module-aware,
-     *              multi-endpoint probe.
+     * @since 1.0.0
      *
      * @return bool True when a sitemap is being served, false otherwise.
      */
