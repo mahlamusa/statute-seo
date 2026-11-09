@@ -4,15 +4,17 @@
  * post list tables.
  *
  * @package StatuteSeo\Admin
- * @since   1.0.0
+ * @since   1.0.0 Optimize error notices explain credit and plan errors and link to Billing.
  */
 
 namespace StatuteSeo\Admin;
 
+use StatuteSeo\Cloud\Hub\HubClient;
 use StatuteSeo\Jobs\JobDispatcher;
 use StatuteSeo\Jobs\RunAuditJob;
 use StatuteSeo\Services\BulkOptimizeService;
 use StatuteSeo\Settings;
+use WP_Error;
 
 /**
  * Registers the "Optimize SEO" and "Run SEO Audit" bulk actions on post list
@@ -21,7 +23,7 @@ use StatuteSeo\Settings;
  * "Optimize SEO" queues a Statute Cloud bulk-optimize job via
  * {@see BulkOptimizeService}; "Run SEO Audit" queues local audit jobs.
  *
- * @since 1.0.0
+ * @since 1.0.0 Optimize error notices explain credit and plan errors and link to Billing.
  */
 class BulkActions {
 
@@ -113,7 +115,7 @@ class BulkActions {
      * The outcome is stored in a per-user transient and surfaced by
      * {@see self::show_admin_notice()} after the post-action redirect.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Error notices keep the HTTP status and API error code.
      *
      * @param string $redirect_to Redirect URL.
      * @param int[]  $post_ids    Selected post IDs.
@@ -127,10 +129,7 @@ class BulkActions {
         $result = ( new BulkOptimizeService() )->queue( $ids, $user_id );
 
         $notice = is_wp_error( $result )
-            ? array(
-                'type'    => 'error',
-                'message' => $result->get_error_message(),
-            )
+            ? $this->build_optimize_error_notice( $result )
             : array(
                 'type'  => 'success',
                 'count' => (int) $result['queued'],
@@ -139,6 +138,31 @@ class BulkActions {
         set_transient( self::OPTIMIZE_NOTICE_PREFIX . $user_id, $notice, 5 * MINUTE_IN_SECONDS );
 
         return $redirect_to;
+    }
+
+    /**
+     * Build the optimize notice payload for a failed bulk-optimize request.
+     *
+     * Keeps the HTTP status and API error code that ApiClient stores in the
+     * error data so the notice can tell a credit shortfall (402) from a plan
+     * gate (426 plan_upgrade_required). Errors raised before reaching the
+     * cloud carry no data and get a zero status and empty code.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_Error $error Error returned by BulkOptimizeService::queue().
+     *
+     * @return array{type: string, message: string, status: int, code: string} Notice payload.
+     */
+    private function build_optimize_error_notice( WP_Error $error ): array {
+        $data = $error->get_error_data();
+
+        return array(
+            'type'    => 'error',
+            'message' => $error->get_error_message(),
+            'status'  => is_array( $data ) && isset( $data['status'] ) ? (int) $data['status'] : 0,
+            'code'    => is_array( $data ) && isset( $data['code'] ) ? (string) $data['code'] : '',
+        );
     }
 
     /**
@@ -218,8 +242,9 @@ class BulkActions {
      *
      * Reads and clears the per-user transient set by {@see self::handle_optimize()}.
      * Shows a success count or the error returned by the cloud / service.
+     * Credit and plan errors explain the cause and link to the hub Billing page.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Credit and plan errors link to the hub Billing page.
      *
      * @return void
      */
@@ -232,6 +257,11 @@ class BulkActions {
         delete_transient( self::OPTIMIZE_NOTICE_PREFIX . $user_id );
 
         if ( 'error' === ( $notice['type'] ?? '' ) ) {
+            $billing_message = $this->get_billing_error_message( (int) $notice['status'], (string) $notice['code'] );
+            if ( null !== $billing_message ) {
+                $this->render_billing_notice( $billing_message );
+                return;
+            }
             $this->render_notice( 'error', (string) ( $notice['message'] ?? '' ) );
             return;
         }
@@ -247,6 +277,48 @@ class BulkActions {
                 _n( '%d post queued for SEO optimization.', '%d posts queued for SEO optimization.', $count, 'statute-seo' ),
                 $count
             )
+        );
+    }
+
+    /**
+     * Explain a bulk-optimize error that the user can resolve on the Billing page.
+     *
+     * Statute Cloud answers 402 when the account has no credits left and 426
+     * with `plan_upgrade_required` when the plan does not include the feature.
+     * Any other 426 means the plugin itself is outdated, which Billing cannot fix.
+     *
+     * @since 1.0.0
+     *
+     * @param int    $status HTTP status returned by Statute Cloud.
+     * @param string $code   API error code returned by Statute Cloud.
+     *
+     * @return string|null Translated message, or null when Billing does not apply.
+     */
+    private function get_billing_error_message( int $status, string $code ): ?string {
+        if ( 402 === $status ) {
+            return __( 'You do not have enough Statute Cloud credits to optimize these posts. Buy more credits or upgrade your plan to continue.', 'statute-seo' );
+        }
+        if ( 426 === $status && 'plan_upgrade_required' === $code ) {
+            return __( 'Bulk SEO optimization is not included in your current Statute Cloud plan. Upgrade your plan to use it.', 'statute-seo' );
+        }
+        return null;
+    }
+
+    /**
+     * Render a dismissible error notice with a link to the hub Billing page.
+     *
+     * @since 1.0.0
+     *
+     * @param string $message Already-translated message; escaped here.
+     *
+     * @return void
+     */
+    private function render_billing_notice( string $message ): void {
+        printf(
+            '<div class="notice notice-error is-dismissible"><p>%s <a href="%s" target="_blank" rel="noopener noreferrer">%s</a></p></div>',
+            esc_html( $message ),
+            esc_url( HubClient::get_hub_web_url() . '/billing' ),
+            esc_html__( 'Go to Billing', 'statute-seo' )
         );
     }
 }

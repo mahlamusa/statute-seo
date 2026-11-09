@@ -417,4 +417,20 @@ class HubClient {
         $url     = apply_filters( 'statute_seo_hub_base_url', $default );
         return rtrim( (string) $url, '/' );
     }
+
+    /**
+     * Return the hub web app URL (the site users sign in to, e.g. for Billing).
+     *
+     * Separate from {@see self::get_hub_base_url()}, which points at the hub
+     * API and includes its version path. Defaults to STATUTE_SEO_HUB_BASE_URL
+     * and can be repointed via the `statute_seo_hub_web_url` filter.
+     *
+     * @since 1.0.0
+     *
+     * @return string Hub web URL without trailing slash.
+     */
+    public static function get_hub_web_url(): string {
+        $url = apply_filters( 'statute_seo_hub_web_url', STATUTE_SEO_HUB_BASE_URL );
+        return rtrim( (string) $url, '/' );
+    }
 }

@@ -69,6 +69,9 @@ class HubClientTest extends TestCase {
         if ( ! defined( 'STATUTE_SEO_VERSION' ) ) {
             define( 'STATUTE_SEO_VERSION', '1.0.0' );
         }
+        if ( ! defined( 'STATUTE_SEO_HUB_BASE_URL' ) ) {
+            define( 'STATUTE_SEO_HUB_BASE_URL', 'https://hub.statuteseo.com' );
+        }
     }
 
     /**
@@ -480,5 +483,33 @@ class HubClientTest extends TestCase {
 
         $this->assertInstanceOf( \WP_Error::class, $result );
         $this->assertSame( 'hub_heartbeat_failed', $result->get_error_code() );
+    }
+
+    /**
+     * The hub web URL defaults to the hub constant, without the API version path.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_get_hub_web_url_defaults_to_hub_constant(): void {
+        $this->assertSame( 'https://hub.statuteseo.com', HubClient::get_hub_web_url() );
+    }
+
+    /**
+     * The hub web URL is filterable and loses any trailing slash.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_get_hub_web_url_applies_filter(): void {
+        Functions\when( 'apply_filters' )->alias(
+            function ( $hook, $value ) {
+                return 'statute_seo_hub_web_url' === $hook ? 'https://hub.example.test/' : $value;
+            }
+        );
+
+        $this->assertSame( 'https://hub.example.test', HubClient::get_hub_web_url() );
     }
 }

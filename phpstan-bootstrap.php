@@ -14,3 +14,6 @@ if ( ! defined( 'STATUTE_SEO_URL' ) ) {
 if ( ! defined( 'STATUTE_SEO_BASENAME' ) ) {
     define( 'STATUTE_SEO_BASENAME', 'statute-seo/statute-seo.php' );
 }
+if ( ! defined( 'STATUTE_SEO_HUB_BASE_URL' ) ) {
+    define( 'STATUTE_SEO_HUB_BASE_URL', 'https://hub.statuteseo.com' );
+}
