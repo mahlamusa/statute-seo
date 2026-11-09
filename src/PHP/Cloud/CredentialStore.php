@@ -98,6 +98,22 @@ class CredentialStore {
     }
 
     /**
+     * Retrieve the stored account, bypassing the object cache.
+     *
+     * Used while refreshing tokens, when another PHP process may have saved
+     * newer tokens after this request first read the option.
+     *
+     * @since 1.0.0
+     *
+     * @return Account|null The connected account or null.
+     */
+    public function get_fresh_account(): ?Account {
+        wp_cache_delete( self::OPTION_KEY, 'options' );
+
+        return $this->get_account();
+    }
+
+    /**
      * Persist an Account, encrypting all sensitive fields before storage.
      *
      * @since 1.0.0

@@ -46,6 +46,33 @@ class OAuthClient {
     private const CLIENT_ID = 'statute-seo';
 
     /**
+     * Option used as a cross-process lock while a token refresh is in flight.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    private const REFRESH_LOCK_OPTION = 'statute_seo_cloud_refresh_lock';
+
+    /**
+     * Seconds after which a refresh lock is treated as abandoned.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    private const REFRESH_LOCK_TTL = 30;
+
+    /**
+     * Seconds to wait for another request's refresh before giving up.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    private const REFRESH_WAIT_SECONDS = 5;
+
+    /**
      * Credential store used to persist the account after token exchange.
      *
      * @since 1.0.0
@@ -209,17 +236,99 @@ class OAuthClient {
     /**
      * Refresh the access token using the stored refresh_token.
      *
-     * Also updates the webhook_secret if a new one is returned (cloud rotates
-     * it on every token refresh). Sends the public client_id, which the cloud
-     * requires on every refresh_token grant.
+     * Refreshes are serialized with a short lock: the cloud revokes every
+     * token of the site when a refresh token is used twice, so two requests
+     * refreshing at once would disconnect the site. A request that finds the
+     * token already rotated by another request reuses that result.
      *
-     * @since 1.0.0 Sends client_id so the refresh grant is accepted.
+     * @since 1.0.0 Serializes concurrent refreshes.
      *
      * @param Account $account Current account with the refresh token.
      *
      * @return Account|WP_Error Updated account or WP_Error on failure.
      */
     public function refresh_token( Account $account ): Account|WP_Error {
+        if ( ! $this->acquire_refresh_lock() ) {
+            // Another request is refreshing; wait for its result.
+            $deadline = microtime( true ) + self::REFRESH_WAIT_SECONDS;
+            do {
+                usleep( 250000 );
+                $rotated = $this->get_rotated_account( $account );
+                if ( $rotated ) {
+                    return $rotated;
+                }
+            } while ( microtime( true ) < $deadline );
+
+            return new WP_Error( 'refresh_in_progress', __( 'Statute Cloud is busy refreshing access. Please try again.', 'statute-seo' ) );
+        }
+
+        try {
+            $rotated = $this->get_rotated_account( $account );
+
+            return $rotated ? $rotated : $this->request_refresh( $account );
+        } finally {
+            delete_option( self::REFRESH_LOCK_OPTION );
+        }
+    }
+
+    /**
+     * Take the refresh lock, replacing it when a previous holder died.
+     *
+     * The add_option() call only inserts when the option is missing, so it works as an
+     * atomic lock across PHP processes.
+     *
+     * @since 1.0.0
+     *
+     * @return bool True when this request now holds the lock.
+     */
+    private function acquire_refresh_lock(): bool {
+        if ( add_option( self::REFRESH_LOCK_OPTION, time(), '', false ) ) {
+            return true;
+        }
+
+        $locked_at = (int) get_option( self::REFRESH_LOCK_OPTION, 0 );
+        if ( $locked_at > time() - self::REFRESH_LOCK_TTL ) {
+            return false;
+        }
+
+        delete_option( self::REFRESH_LOCK_OPTION );
+
+        return add_option( self::REFRESH_LOCK_OPTION, time(), '', false );
+    }
+
+    /**
+     * Return the stored account when another request already rotated the token.
+     *
+     * @since 1.0.0
+     *
+     * @param Account $account The account this request started with.
+     *
+     * @return Account|null The newer stored account, or null when not rotated.
+     */
+    private function get_rotated_account( Account $account ): ?Account {
+        $stored = $this->store->get_fresh_account();
+
+        if ( $stored && $stored->get_refresh_token() !== $account->get_refresh_token() ) {
+            return $stored;
+        }
+
+        return null;
+    }
+
+    /**
+     * Exchange the refresh token for a new access token.
+     *
+     * Also updates the webhook_secret if a new one is returned (cloud rotates
+     * it on every token refresh). Sends the public client_id, which the cloud
+     * requires on every refresh_token grant.
+     *
+     * @since 1.0.0 Moved out of refresh_token() so the lock wraps it.
+     *
+     * @param Account $account Current account with the refresh token.
+     *
+     * @return Account|WP_Error Updated account or WP_Error on failure.
+     */
+    private function request_refresh( Account $account ): Account|WP_Error {
         $base_url  = $this->get_base_url();
         $token_url = $base_url . '/oauth/token';
 
