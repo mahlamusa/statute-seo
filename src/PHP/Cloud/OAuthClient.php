@@ -113,7 +113,7 @@ class OAuthClient {
             'state'                 => $state,
         );
 
-        if ( $site_url !== '' ) {
+        if ( '' !== $site_url ) {
             $query['site_url'] = $site_url;
         }
 
