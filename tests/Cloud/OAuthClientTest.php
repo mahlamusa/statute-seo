@@ -1,0 +1,150 @@
+<?php
+/**
+ * Tests for OAuthClient.
+ *
+ * @package StatuteSeo\Tests\Cloud
+ * @since   1.0.0
+ */
+
+namespace StatuteSeo\Tests\Cloud;
+
+use Brain\Monkey;
+use Brain\Monkey\Filters;
+use Brain\Monkey\Functions;
+use Mockery;
+use PHPUnit\Framework\TestCase;
+use StatuteSeo\Cloud\Account;
+use StatuteSeo\Cloud\CredentialStore;
+use StatuteSeo\Cloud\OAuthClient;
+
+/**
+ * OAuthClient test suite.
+ *
+ * @covers \StatuteSeo\Cloud\OAuthClient
+ */
+class OAuthClientTest extends TestCase {
+
+    /**
+     * Set up Brain\Monkey and the WordPress helpers OAuthClient uses.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    protected function setUp(): void {
+        parent::setUp();
+        Monkey\setUp();
+        Functions\when( '__' )->returnArg();
+        Functions\when( 'wp_json_encode' )->alias( 'json_encode' );
+        Functions\when( 'is_wp_error' )->alias(
+            function ( $thing ) {
+                return $thing instanceof \WP_Error;
+            }
+        );
+        Functions\when( 'wp_remote_retrieve_response_code' )->alias(
+            function ( $response ) {
+                return $response['response']['code'];
+            }
+        );
+        Functions\when( 'wp_remote_retrieve_body' )->alias(
+            function ( $response ) {
+                return $response['body'];
+            }
+        );
+        Filters\expectApplied( 'statute_seo_oauth_base_url' )->andReturn( 'https://connect.example.test' );
+    }
+
+    /**
+     * Tear down Brain\Monkey and Mockery between tests.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    protected function tearDown(): void {
+        Monkey\tearDown();
+        Mockery::close();
+        parent::tearDown();
+    }
+
+    /**
+     * Build an account whose refresh token can be exchanged.
+     *
+     * @since 1.0.0
+     *
+     * @return Account The test account.
+     */
+    private function account(): Account {
+        return new Account( 'site_1', 'owner@example.test', 'free', 'old-access', 'old-refresh', 'old-secret', time() - 10 );
+    }
+
+    /**
+     * The refresh request must include the public client_id; the cloud
+     * rejects refresh_token grants without it.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_refresh_token_sends_client_id(): void {
+        $sent = null;
+        Functions\expect( 'wp_remote_post' )->once()->andReturnUsing(
+            function ( $url, $args ) use ( &$sent ) {
+                $sent = array(
+                    'url'  => $url,
+                    'body' => json_decode( $args['body'], true ),
+                );
+                return array(
+                    'response' => array( 'code' => 200 ),
+                    'body'     => wp_json_encode(
+                        array(
+                            'access_token'  => 'new-access',
+                            'refresh_token' => 'new-refresh',
+                            'expires_in'    => 3600,
+                        )
+                    ),
+                );
+            }
+        );
+
+        $store = Mockery::mock( CredentialStore::class );
+        $store->shouldReceive( 'save_account' )->once();
+
+        $result = ( new OAuthClient( $store ) )->refresh_token( $this->account() );
+
+        $this->assertInstanceOf( Account::class, $result );
+        $this->assertSame( 'new-access', $result->get_access_token() );
+        $this->assertSame( 'https://connect.example.test/oauth/token', $sent['url'] );
+        $this->assertSame(
+            array(
+                'grant_type'    => 'refresh_token',
+                'client_id'     => 'statute-seo',
+                'refresh_token' => 'old-refresh',
+            ),
+            $sent['body']
+        );
+    }
+
+    /**
+     * A rejected refresh still disconnects, so the admin is asked to reconnect.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_rejected_refresh_disconnects(): void {
+        Functions\expect( 'wp_remote_post' )->once()->andReturn(
+            array(
+                'response' => array( 'code' => 400 ),
+                'body'     => '{"error":"invalid_grant"}',
+            )
+        );
+
+        $store = Mockery::mock( CredentialStore::class );
+        $store->shouldReceive( 'disconnect' )->once();
+
+        $result = ( new OAuthClient( $store ) )->refresh_token( $this->account() );
+
+        $this->assertInstanceOf( \WP_Error::class, $result );
+    }
+}
