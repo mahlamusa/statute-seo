@@ -169,7 +169,7 @@ class HubClientTest extends TestCase {
         $store       = Mockery::mock( CredentialStore::class );
         $credentials = Mockery::mock( HubCredentials::class );
         $signer      = new HubSigner();
-        $client      = new HubClient( $store, $credentials, $signer );
+        $client      = new HubClient( $store, $credentials, $signer, Mockery::mock( OAuthClient::class ) );
 
         $telemetry = $client->build_telemetry();
 
@@ -197,7 +197,7 @@ class HubClientTest extends TestCase {
         $store       = Mockery::mock( CredentialStore::class );
         $credentials = Mockery::mock( HubCredentials::class );
         $signer      = new HubSigner();
-        $client      = new HubClient( $store, $credentials, $signer );
+        $client      = new HubClient( $store, $credentials, $signer, Mockery::mock( OAuthClient::class ) );
 
         $telemetry = $client->build_telemetry();
 
@@ -233,7 +233,7 @@ class HubClientTest extends TestCase {
         $store       = Mockery::mock( CredentialStore::class );
         $credentials = Mockery::mock( HubCredentials::class );
         $signer      = new HubSigner();
-        $client      = new HubClient( $store, $credentials, $signer );
+        $client      = new HubClient( $store, $credentials, $signer, Mockery::mock( OAuthClient::class ) );
 
         $telemetry = $client->build_telemetry();
 
@@ -295,7 +295,7 @@ class HubClientTest extends TestCase {
             ->once()
             ->andReturn( 200 );
 
-        $client = new HubClient( $store, $credentials, $signer );
+        $client = new HubClient( $store, $credentials, $signer, Mockery::mock( OAuthClient::class ) );
         $result = $client->send_heartbeat();
 
         $this->assertTrue( $result );
@@ -345,7 +345,7 @@ class HubClientTest extends TestCase {
         $credentials = Mockery::mock( HubCredentials::class );
         $signer      = new HubSigner();
 
-        $client = new HubClient( $store, $credentials, $signer );
+        $client = new HubClient( $store, $credentials, $signer, Mockery::mock( OAuthClient::class ) );
         $result = $client->send_heartbeat();
 
         $this->assertTrue( $result );

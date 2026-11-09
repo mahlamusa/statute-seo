@@ -80,18 +80,18 @@ class HubClient {
     /**
      * Constructor.
      *
-     * @since 1.0.0 Accepts an optional OAuthClient for token refresh.
+     * @since 1.0.0 Requires the OAuthClient used for token refresh.
      *
-     * @param CredentialStore  $store           Cloud credential store.
-     * @param HubCredentials   $hub_credentials Hub enrollment credential store.
-     * @param HubSigner        $signer          HMAC request signer.
-     * @param OAuthClient|null $oauth           OAuth client for token refresh; built from $store when null.
+     * @param CredentialStore $store           Cloud credential store.
+     * @param HubCredentials  $hub_credentials Hub enrollment credential store.
+     * @param HubSigner       $signer          HMAC request signer.
+     * @param OAuthClient     $oauth           OAuth client for token refresh.
      */
-    public function __construct( CredentialStore $store, HubCredentials $hub_credentials, HubSigner $signer, ?OAuthClient $oauth = null ) {
+    public function __construct( CredentialStore $store, HubCredentials $hub_credentials, HubSigner $signer, OAuthClient $oauth ) {
         $this->store           = $store;
         $this->hub_credentials = $hub_credentials;
         $this->signer          = $signer;
-        $this->oauth           = $oauth ?? new OAuthClient( $store );
+        $this->oauth           = $oauth;
     }
 
     /**
