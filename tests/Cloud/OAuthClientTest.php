@@ -52,6 +52,8 @@ class OAuthClientTest extends TestCase {
             }
         );
         Filters\expectApplied( 'statute_seo_oauth_base_url' )->andReturn( 'https://connect.example.test' );
+        Functions\when( 'add_option' )->justReturn( true );
+        Functions\when( 'delete_option' )->justReturn( true );
     }
 
     /**
@@ -108,6 +110,7 @@ class OAuthClientTest extends TestCase {
         );
 
         $store = Mockery::mock( CredentialStore::class );
+        $store->shouldReceive( 'get_fresh_account' )->andReturn( $this->account() );
         $store->shouldReceive( 'save_account' )->once();
 
         $result = ( new OAuthClient( $store ) )->refresh_token( $this->account() );
@@ -141,10 +144,57 @@ class OAuthClientTest extends TestCase {
         );
 
         $store = Mockery::mock( CredentialStore::class );
+        $store->shouldReceive( 'get_fresh_account' )->andReturn( $this->account() );
         $store->shouldReceive( 'disconnect' )->once();
 
         $result = ( new OAuthClient( $store ) )->refresh_token( $this->account() );
 
         $this->assertInstanceOf( \WP_Error::class, $result );
+    }
+
+    /**
+     * When another request already rotated the token, reuse it instead of
+     * presenting the old refresh token again (which would revoke everything).
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_refresh_reuses_token_rotated_by_another_request(): void {
+        $rotated = new Account( 'site_1', 'owner@example.test', 'free', 'other-access', 'other-refresh', 'old-secret', time() + 3600 );
+
+        $store = Mockery::mock( CredentialStore::class );
+        $store->shouldReceive( 'get_fresh_account' )->andReturn( $rotated );
+        $store->shouldNotReceive( 'save_account' );
+
+        Functions\expect( 'wp_remote_post' )->never();
+
+        $result = ( new OAuthClient( $store ) )->refresh_token( $this->account() );
+
+        $this->assertSame( $rotated, $result );
+    }
+
+    /**
+     * While another request holds the lock, wait for its result rather than
+     * sending a second refresh.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_refresh_waits_for_lock_holder(): void {
+        $rotated = new Account( 'site_1', 'owner@example.test', 'free', 'other-access', 'other-refresh', 'old-secret', time() + 3600 );
+
+        Functions\when( 'add_option' )->justReturn( false );
+        Functions\when( 'get_option' )->justReturn( time() );
+        Functions\expect( 'delete_option' )->never();
+        Functions\expect( 'wp_remote_post' )->never();
+
+        $store = Mockery::mock( CredentialStore::class );
+        $store->shouldReceive( 'get_fresh_account' )->andReturn( $rotated );
+
+        $result = ( new OAuthClient( $store ) )->refresh_token( $this->account() );
+
+        $this->assertSame( $rotated, $result );
     }
 }
