@@ -8,8 +8,7 @@
  * HTTPS") render as a static row with no chevron, so the disclosure affordance
  * never lies about hidden content. Owns its own expanded state.
  *
- * @since 1.0.0 Extracted from SiteAuditor.vue; gates the disclosure chevron on
- *              the finding actually having posts to show.
+ * @since 1.0.0
  */
 import { ref, computed } from 'vue'
 import { __, sprintf, _n } from '@wordpress/i18n'

@@ -64,12 +64,7 @@ final class TitleTemplate {
      * Strings without a `%` placeholder pass through untouched, so a literal
      * per-post title is never altered by separator trimming.
      *
-     * @since 1.0.0 Added so the auditor and drawer preview can resolve a
-     *              per-post title that itself contains template variables.
-     * @since 1.0.0 $post made nullable: frontend output classes (OpenGraphOutput,
-     *              TwitterCardOutput, MetaOutput) call this on every page type,
-     *              passing null on non-singular/non-front-page requests (archives,
-     *              search, 404) where there is no post context to resolve against.
+     * @since 1.0.0
      *
      * @param string       $template Template or literal string.
      * @param WP_Post|null $post     Post to resolve against, or null when there is
@@ -89,12 +84,7 @@ final class TitleTemplate {
      *
      * Strings without a `%` placeholder pass through untouched.
      *
-     * @since 1.0.0 Added so the auditor and drawer preview can resolve a
-     *              per-post description that itself contains template variables.
-     * @since 1.0.0 $post made nullable: frontend output classes (OpenGraphOutput,
-     *              TwitterCardOutput, MetaOutput) call this on every page type,
-     *              passing null on non-singular/non-front-page requests (archives,
-     *              search, 404) where there is no post context to resolve against.
+     * @since 1.0.0
      *
      * @param string       $template Template or literal string.
      * @param WP_Post|null $post     Post to resolve against, or null when there is

@@ -28,7 +28,7 @@ defined( 'ABSPATH' ) || exit;
  * is attempted once before returning a WP_Error. An expired access token is
  * refreshed before each call, and a 401 triggers one refresh and retry.
  *
- * @since 1.0.0 Refreshes expired access tokens before calling the hub.
+ * @since 1.0.0
  */
 class HubClient {
 
@@ -80,7 +80,7 @@ class HubClient {
     /**
      * Constructor.
      *
-     * @since 1.0.0 Requires the OAuthClient used for token refresh.
+     * @since 1.0.0
      *
      * @param CredentialStore $store           Cloud credential store.
      * @param HubCredentials  $hub_credentials Hub enrollment credential store.
@@ -138,7 +138,7 @@ class HubClient {
      * HubCredentials. Idempotent: no-op when already enrolled. A 401 refreshes
      * the access token and retries once.
      *
-     * @since 1.0.0 Refreshes an expired token and retries once on 401.
+     * @since 1.0.0
      *
      * @param bool $is_retry True when this is the retry after a token refresh.
      *
@@ -245,7 +245,7 @@ class HubClient {
      * Execute the heartbeat HTTP request, retrying once after re-enrollment
      * (404) or a token refresh (401).
      *
-     * @since 1.0.0 Refreshes an expired token and retries once on 401.
+     * @since 1.0.0
      *
      * @param bool $is_retry      True when this is a re-attempt.
      * @param bool $force_refresh True to refresh the access token before sending.
@@ -339,7 +339,7 @@ class HubClient {
      * Refreshes the token when it has expired, or when $force_refresh is set
      * after the hub rejected it.
      *
-     * @since 1.0.0 Added to refresh expired tokens before hub calls.
+     * @since 1.0.0
      *
      * @param bool $force_refresh True to refresh even if the token looks valid.
      *

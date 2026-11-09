@@ -11,7 +11,7 @@
  * also re-fetches after the post itself is saved in the editor (so a save
  * via the WP "Update" button still updates the chip).
  *
- * @since 1.0.0 Replaced the plain "Edit SEO" Ant Button with the live chip.
+ * @since 1.0.0
  */
 import { createApp, defineComponent, h, onMounted, onUnmounted, ref } from 'vue'
 import { OBJECT_TYPES } from '../constants'

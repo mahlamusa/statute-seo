@@ -13,9 +13,7 @@
  *           item in the trail is the active page and is not rendered as a
  *           link.
  *
- * @since 1.0.0 Folded BrandRail into the topbar so the logo and breadcrumb
- *              share one surface, with the breadcrumb on a row below the
- *              branding. Added breadcrumbTrail prop for multi-segment crumbs.
+ * @since 1.0.0
  */
 import { computed, ref } from 'vue'
 import { __ } from '@wordpress/i18n'
