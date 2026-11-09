@@ -17,6 +17,7 @@ use StatuteSeo\Cloud\CredentialStore;
 use StatuteSeo\Cloud\Hub\HubClient;
 use StatuteSeo\Cloud\Hub\HubCredentials;
 use StatuteSeo\Cloud\Hub\HubSigner;
+use StatuteSeo\Cloud\OAuthClient;
 use StatuteSeo\Services\ScoreHistoryService;
 
 /**
@@ -348,5 +349,101 @@ class HubClientTest extends TestCase {
         $result = $client->send_heartbeat();
 
         $this->assertTrue( $result );
+    }
+
+    /**
+     * Build enrolled-site mocks for heartbeat tests.
+     *
+     * @since 1.0.0
+     *
+     * @param Account $account Account the store returns.
+     *
+     * @return array{0: CredentialStore, 1: HubCredentials} Store and credentials mocks.
+     */
+    private function enrolled_site( Account $account ): array {
+        $store = Mockery::mock( CredentialStore::class );
+        $store->shouldReceive( 'is_connected' )->andReturn( true );
+        $store->shouldReceive( 'get_account' )->andReturn( $account );
+
+        $credentials = Mockery::mock( HubCredentials::class );
+        $credentials->shouldReceive( 'is_enrolled' )->andReturn( true );
+        $credentials->shouldReceive( 'get_site_id' )->andReturn( 'site-abc' );
+        $credentials->shouldReceive( 'get_shared_secret' )->andReturn( 'super-secret' );
+
+        Functions\when( 'get_option' )->justReturn( array() );
+        $this->set_wpdb_mock( 'wp_statute_seo_broken_links', false );
+        Functions\when( 'wp_remote_retrieve_response_code' )->alias(
+            function ( $response ) {
+                return $response['response']['code'];
+            }
+        );
+
+        return array( $store, $credentials );
+    }
+
+    /**
+     * An expired access token is refreshed before the heartbeat is sent.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_send_heartbeat_refreshes_expired_token(): void {
+        $expired   = new Account( 'site_1', 'a@example.test', 'free', 'old-token', 'refresh', 'secret', time() - 60 );
+        $refreshed = new Account( 'site_1', 'a@example.test', 'free', 'new-token', 'refresh-2', 'secret', time() + 3600 );
+
+        list( $store, $credentials ) = $this->enrolled_site( $expired );
+
+        $oauth = Mockery::mock( OAuthClient::class );
+        $oauth->shouldReceive( 'refresh_token' )->once()->with( $expired )->andReturn( $refreshed );
+
+        $sent_auth = null;
+        Functions\expect( 'wp_remote_post' )->once()->andReturnUsing(
+            function ( $url, $args ) use ( &$sent_auth ) {
+                $sent_auth = $args['headers']['Authorization'];
+                return array(
+                    'response' => array( 'code' => 200 ),
+                    'body'     => '{}',
+                );
+            }
+        );
+
+        $client = new HubClient( $store, $credentials, new HubSigner(), $oauth );
+
+        $this->assertTrue( $client->send_heartbeat() );
+        $this->assertSame( 'Bearer new-token', $sent_auth );
+    }
+
+    /**
+     * A 401 from the hub refreshes the token once and retries the heartbeat.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_send_heartbeat_retries_once_after_401(): void {
+        $current   = new Account( 'site_1', 'a@example.test', 'free', 'stale-token', 'refresh', 'secret', time() + 3600 );
+        $refreshed = new Account( 'site_1', 'a@example.test', 'free', 'new-token', 'refresh-2', 'secret', time() + 3600 );
+
+        list( $store, $credentials ) = $this->enrolled_site( $current );
+
+        $oauth = Mockery::mock( OAuthClient::class );
+        $oauth->shouldReceive( 'refresh_token' )->once()->andReturn( $refreshed );
+
+        $auth_headers = array();
+        Functions\expect( 'wp_remote_post' )->twice()->andReturnUsing(
+            function ( $url, $args ) use ( &$auth_headers ) {
+                $auth_headers[] = $args['headers']['Authorization'];
+                return array(
+                    'response' => array( 'code' => 1 === count( $auth_headers ) ? 401 : 200 ),
+                    'body'     => '{}',
+                );
+            }
+        );
+
+        $client = new HubClient( $store, $credentials, new HubSigner(), $oauth );
+
+        $this->assertTrue( $client->send_heartbeat() );
+        $this->assertSame( array( 'Bearer stale-token', 'Bearer new-token' ), $auth_headers );
     }
 }
