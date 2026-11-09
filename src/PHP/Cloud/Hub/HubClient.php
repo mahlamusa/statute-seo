@@ -3,7 +3,7 @@
  * Hub heartbeat client.
  *
  * @package StatuteSeo\Cloud\Hub
- * @since   1.0.0 Adds get_hub_web_url() for links to the hub web app.
+ * @since   1.0.0
  */
 
 namespace StatuteSeo\Cloud\Hub;

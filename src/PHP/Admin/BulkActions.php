@@ -4,7 +4,7 @@
  * post list tables.
  *
  * @package StatuteSeo\Admin
- * @since   1.0.0 Optimize error notices explain credit and plan errors and link to Billing.
+ * @since   1.0.0
  */
 
 namespace StatuteSeo\Admin;
@@ -23,7 +23,7 @@ use WP_Error;
  * "Optimize SEO" queues a Statute Cloud bulk-optimize job via
  * {@see BulkOptimizeService}; "Run SEO Audit" queues local audit jobs.
  *
- * @since 1.0.0 Optimize error notices explain credit and plan errors and link to Billing.
+ * @since 1.0.0
  */
 class BulkActions {
 
@@ -115,7 +115,7 @@ class BulkActions {
      * The outcome is stored in a per-user transient and surfaced by
      * {@see self::show_admin_notice()} after the post-action redirect.
      *
-     * @since 1.0.0 Error notices keep the HTTP status and API error code.
+     * @since 1.0.0
      *
      * @param string $redirect_to Redirect URL.
      * @param int[]  $post_ids    Selected post IDs.
@@ -244,7 +244,7 @@ class BulkActions {
      * Shows a success count or the error returned by the cloud / service.
      * Credit and plan errors explain the cause and link to the hub Billing page.
      *
-     * @since 1.0.0 Credit and plan errors link to the hub Billing page.
+     * @since 1.0.0
      *
      * @return void
      */
