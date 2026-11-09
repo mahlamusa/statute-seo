@@ -8,7 +8,9 @@
 
 namespace StatuteSeo\Cloud\Hub;
 
+use StatuteSeo\Cloud\Account;
 use StatuteSeo\Cloud\CredentialStore;
+use StatuteSeo\Cloud\OAuthClient;
 use StatuteSeo\Database;
 use StatuteSeo\Services\ScoreHistoryService;
 use WP_Error;
@@ -23,9 +25,10 @@ defined( 'ABSPATH' ) || exit;
  * with HMAC-SHA256, and POSTs to the hub heartbeat endpoint.
  *
  * On a 404 response that indicates the site record was dropped, re-enrollment
- * is attempted once before returning a WP_Error.
+ * is attempted once before returning a WP_Error. An expired access token is
+ * refreshed before each call, and a 401 triggers one refresh and retry.
  *
- * @since 1.0.0
+ * @since 1.0.0 Refreshes expired access tokens before calling the hub.
  */
 class HubClient {
 
@@ -66,18 +69,29 @@ class HubClient {
     private HubSigner $signer;
 
     /**
-     * Constructor.
+     * OAuth client used to refresh an expired access token.
      *
      * @since 1.0.0
      *
-     * @param CredentialStore $store           Cloud credential store.
-     * @param HubCredentials  $hub_credentials Hub enrollment credential store.
-     * @param HubSigner       $signer          HMAC request signer.
+     * @var OAuthClient
      */
-    public function __construct( CredentialStore $store, HubCredentials $hub_credentials, HubSigner $signer ) {
+    private OAuthClient $oauth;
+
+    /**
+     * Constructor.
+     *
+     * @since 1.0.0 Accepts an optional OAuthClient for token refresh.
+     *
+     * @param CredentialStore  $store           Cloud credential store.
+     * @param HubCredentials   $hub_credentials Hub enrollment credential store.
+     * @param HubSigner        $signer          HMAC request signer.
+     * @param OAuthClient|null $oauth           OAuth client for token refresh; built from $store when null.
+     */
+    public function __construct( CredentialStore $store, HubCredentials $hub_credentials, HubSigner $signer, ?OAuthClient $oauth = null ) {
         $this->store           = $store;
         $this->hub_credentials = $hub_credentials;
         $this->signer          = $signer;
+        $this->oauth           = $oauth ?? new OAuthClient( $store );
     }
 
     /**
@@ -121,23 +135,23 @@ class HubClient {
      *
      * POSTs to {hub}/sites/register with a Bearer token and the site's basic
      * info. On success the returned site_id and shared_secret are persisted via
-     * HubCredentials. Idempotent: no-op when already enrolled.
+     * HubCredentials. Idempotent: no-op when already enrolled. A 401 refreshes
+     * the access token and retries once.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Refreshes an expired token and retries once on 401.
+     *
+     * @param bool $is_retry True when this is the retry after a token refresh.
      *
      * @return bool|WP_Error True on success (or already enrolled), WP_Error on failure.
      */
-    public function enroll(): bool|WP_Error {
+    public function enroll( bool $is_retry = false ): bool|WP_Error {
         if ( $this->hub_credentials->is_enrolled() ) {
             return true;
         }
 
-        $account = $this->store->get_account();
-        if ( ! $account ) {
-            return new WP_Error(
-                'not_connected',
-                __( 'Statute Cloud is not connected.', 'statute-seo' )
-            );
+        $account = $this->get_valid_account( $is_retry );
+        if ( is_wp_error( $account ) ) {
+            return $account;
         }
 
         $body = wp_json_encode(
@@ -158,7 +172,7 @@ class HubClient {
                     'Content-Type'        => 'application/json',
                     'Statute-API-Version' => '1',
                 ),
-                'body'    => $body,
+                'body'      => $body,
             )
         );
 
@@ -170,6 +184,10 @@ class HubClient {
         }
 
         $status = (int) wp_remote_retrieve_response_code( $response );
+        if ( 401 === $status && ! $is_retry ) {
+            return $this->enroll( true );
+        }
+
         if ( $status < 200 || $status >= 300 ) {
             return new WP_Error(
                 'hub_enrollment_failed',
@@ -224,21 +242,20 @@ class HubClient {
     }
 
     /**
-     * Execute the heartbeat HTTP request, optionally re-enrolling on 404.
+     * Execute the heartbeat HTTP request, retrying once after re-enrollment
+     * (404) or a token refresh (401).
      *
-     * @since 1.0.0
+     * @since 1.0.0 Refreshes an expired token and retries once on 401.
      *
-     * @param bool $is_retry True when this is a re-attempt after re-enrollment.
+     * @param bool $is_retry      True when this is a re-attempt.
+     * @param bool $force_refresh True to refresh the access token before sending.
      *
      * @return bool|WP_Error True on success, WP_Error on failure.
      */
-    private function do_heartbeat( bool $is_retry ): bool|WP_Error {
-        $account = $this->store->get_account();
-        if ( ! $account ) {
-            return new WP_Error(
-                'not_connected',
-                __( 'Statute Cloud is not connected.', 'statute-seo' )
-            );
+    private function do_heartbeat( bool $is_retry, bool $force_refresh = false ): bool|WP_Error {
+        $account = $this->get_valid_account( $force_refresh );
+        if ( is_wp_error( $account ) ) {
+            return $account;
         }
 
         $site_id = $this->hub_credentials->get_site_id();
@@ -273,7 +290,7 @@ class HubClient {
                     'X-Statute-Hub-Nonce'     => $headers['nonce'],
                     'X-Statute-Hub-Sig'       => $headers['signature'],
                 ),
-                'body'    => $body,
+                'body'      => $body,
             )
         );
 
@@ -296,6 +313,12 @@ class HubClient {
             return $this->do_heartbeat( true );
         }
 
+        // Token rejected (e.g. expired early) — refresh once and retry. A 401 for
+        // a bad request signature is not a token problem, so it is not retried.
+        if ( 401 === $status && ! $is_retry && ! $this->is_signature_rejection( $response ) ) {
+            return $this->do_heartbeat( true, true );
+        }
+
         if ( $status < 200 || $status >= 300 ) {
             return new WP_Error(
                 'hub_heartbeat_failed',
@@ -308,6 +331,49 @@ class HubClient {
         }
 
         return true;
+    }
+
+    /**
+     * Return the connected account with a usable access token.
+     *
+     * Refreshes the token when it has expired, or when $force_refresh is set
+     * after the hub rejected it.
+     *
+     * @since 1.0.0 Added to refresh expired tokens before hub calls.
+     *
+     * @param bool $force_refresh True to refresh even if the token looks valid.
+     *
+     * @return Account|WP_Error The account, or WP_Error when not connected or the refresh failed.
+     */
+    private function get_valid_account( bool $force_refresh = false ): Account|WP_Error {
+        $account = $this->store->get_account();
+        if ( ! $account ) {
+            return new WP_Error(
+                'not_connected',
+                __( 'Statute Cloud is not connected.', 'statute-seo' )
+            );
+        }
+
+        if ( $force_refresh || $account->is_token_expired() ) {
+            return $this->oauth->refresh_token( $account );
+        }
+
+        return $account;
+    }
+
+    /**
+     * Whether a 401 response came from the hub's HMAC check, not the token.
+     *
+     * @since 1.0.0
+     *
+     * @param array $response The wp_remote_post() response.
+     *
+     * @return bool True when the hub rejected the request signature.
+     */
+    private function is_signature_rejection( array $response ): bool {
+        $decoded = json_decode( (string) wp_remote_retrieve_body( $response ), true );
+
+        return is_array( $decoded ) && 'hub_hmac_invalid' === ( $decoded['error'] ?? '' );
     }
 
     /**
