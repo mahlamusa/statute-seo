@@ -6,14 +6,14 @@ import api from '@/js/api'
  * authorization URL the server returns. Throws if the server responds without
  * an authorize_url so callers can surface an error.
  *
- * The server accepts either `return_url` (absolute admin URL with optional
- * hash) or `return_page` (admin page slug); callers pass whichever fits
- * their context — the helper is agnostic about the payload shape.
+ * The OAuth callback returns to the given Statute SEO admin page; the server
+ * only accepts slugs starting with `statute-seo` and falls back to the
+ * Dashboard otherwise.
  *
  * Example:
  *   try {
  *     busy.value = true
- *     await startCloudOAuth({ return_url: `${adminUrl}admin.php?page=...` })
+ *     await startCloudOAuth('statute-seo-settings')
  *   } catch (e) {
  *     error.value = e.message
  *     busy.value = false
@@ -21,16 +21,16 @@ import api from '@/js/api'
  *
  * @since 1.0.0
  *
- * @param {Object} payload Body forwarded to POST /cloud/connect verbatim.
+ * @param {string} returnPage Admin page slug the OAuth callback returns to.
  * @returns {Promise<{ authorize_url: string }>} Server response on success.
  * @throws {Error} When the server response lacks `authorize_url`, or when the
  *                 REST call itself fails (the error message is forwarded from
  *                 the server when available).
  */
-export async function startCloudOAuth(payload = {}) {
+export async function startCloudOAuth(returnPage) {
     let data
     try {
-        const response = await api.post('/cloud/connect', payload)
+        const response = await api.post('/cloud/connect', { return_page: returnPage })
         data = response && response.data
     } catch (e) {
         const msg = e && e.response && e.response.data && e.response.data.message

@@ -152,11 +152,10 @@ const connecting = ref(null) // slug currently being connected, or null
 async function onConnect(mod) {
     if (!mod || !mod.slug) return
     connecting.value = mod.slug
-    const returnUrl = mod.settings_url
-        ? `${adminUrl}${mod.settings_url}`
-        : `${adminUrl}admin.php?page=statute-seo-modules`
+    const settingsQuery = mod.settings_url ? mod.settings_url.split('?')[1] || '' : ''
+    const returnPage = new URLSearchParams(settingsQuery.split('#')[0]).get('page') || 'statute-seo-modules'
     try {
-        await startCloudOAuth({ return_url: returnUrl })
+        await startCloudOAuth(returnPage)
         // On success the helper redirects, so we never reach here.
     } catch (err) {
         error.value = err.message
