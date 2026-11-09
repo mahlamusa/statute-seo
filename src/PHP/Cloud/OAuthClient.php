@@ -143,8 +143,8 @@ class OAuthClient {
         $code_verifier = (string) $stored['verifier'];
         $redirect_uri  = (string) $stored['redirect_uri'];
 
-        $base_url = $this->get_base_url();
-        $token_url    = $base_url . '/oauth/token';
+        $base_url  = $this->get_base_url();
+        $token_url = $base_url . '/oauth/token';
 
         $response = wp_remote_post(
             $token_url,
@@ -155,7 +155,7 @@ class OAuthClient {
                     'Content-Type'        => 'application/json',
                     'Statute-API-Version' => '1',
                 ),
-                'body'    => wp_json_encode(
+                'body'      => wp_json_encode(
                     array(
                         'grant_type'    => 'authorization_code',
                         'client_id'     => self::CLIENT_ID,
@@ -210,9 +210,10 @@ class OAuthClient {
      * Refresh the access token using the stored refresh_token.
      *
      * Also updates the webhook_secret if a new one is returned (cloud rotates
-     * it on every token refresh).
+     * it on every token refresh). Sends the public client_id, which the cloud
+     * requires on every refresh_token grant.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Sends client_id so the refresh grant is accepted.
      *
      * @param Account $account Current account with the refresh token.
      *
@@ -220,7 +221,7 @@ class OAuthClient {
      */
     public function refresh_token( Account $account ): Account|WP_Error {
         $base_url  = $this->get_base_url();
-        $token_url    = $base_url . '/oauth/token';
+        $token_url = $base_url . '/oauth/token';
 
         $response = wp_remote_post(
             $token_url,
@@ -231,9 +232,10 @@ class OAuthClient {
                     'Content-Type'        => 'application/json',
                     'Statute-API-Version' => '1',
                 ),
-                'body'    => wp_json_encode(
+                'body'      => wp_json_encode(
                     array(
                         'grant_type'    => 'refresh_token',
+                        'client_id'     => self::CLIENT_ID,
                         'refresh_token' => $account->get_refresh_token(),
                     )
                 ),
