@@ -18,8 +18,9 @@ defined( 'ABSPATH' ) || exit;
  * reuses that job instead of paying for a second one. A job counts as
  * running while its pending record exists; the record is forgotten when its
  * webhook arrives or expires, so a lost webhook never blocks a new request.
- * Used by the Content AI tools (meta, keywords, readability) and internal
- * link suggestions.
+ * Used by the Content AI tools (meta, keywords, readability), internal
+ * link suggestions, and single and bulk AI optimize, which never send a
+ * second paid optimize for a post while one is still running.
  *
  * @since 1.0.0
  */

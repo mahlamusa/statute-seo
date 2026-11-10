@@ -189,6 +189,9 @@ class ApiClient {
     /**
      * Enqueue an AI content optimization job for a post.
      *
+     * Records the job as pending and as the post's latest optimize job, so
+     * another optimize for the post is not sent while this one runs.
+     *
      * @since 1.0.0
      *
      * @param array<string, mixed> $payload Optimize request built by OptimizeRequestBuilder (carries post_id).
@@ -204,7 +207,9 @@ class ApiClient {
         }
 
         $receipt = $this->parse_receipt( $result );
-        $this->store_pending_job( $receipt->job_id, (int) ( $payload['post_id'] ?? 0 ), 'optimize', $job );
+        $post_id = (int) ( $payload['post_id'] ?? 0 );
+        $this->store_pending_job( $receipt->job_id, $post_id, 'optimize', $job );
+        LatestPostJob::remember( $post_id, 'optimize', $receipt->job_id, (string) ( $job['content_hash'] ?? '' ) );
 
         return $receipt;
     }
@@ -214,7 +219,9 @@ class ApiClient {
      *
      * Each returned job is stored as its own pending `optimize` job carrying
      * the batch ID and the user who started it, so each per-post webhook
-     * applies its result and updates that user's batch progress.
+     * applies its result and updates that user's batch progress. Each job is
+     * also the post's latest optimize job, so another optimize for the post is
+     * not sent while it runs.
      *
      * @since 1.0.0
      *
@@ -243,6 +250,7 @@ class ApiClient {
                     'user_id'  => $user_id,
                 )
             );
+            LatestPostJob::remember( $post_id, 'optimize', $job_id, (string) ( $jobs[ $post_id ]['content_hash'] ?? '' ) );
         }
         $this->store_pending_jobs( $records );
 

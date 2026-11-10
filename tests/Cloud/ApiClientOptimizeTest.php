@@ -15,7 +15,9 @@ use PHPUnit\Framework\TestCase;
 use StatuteSeo\Cloud\Account;
 use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\CredentialStore;
+use StatuteSeo\Cloud\LatestPostJob;
 use StatuteSeo\Cloud\OAuthClient;
+use StatuteSeo\Cloud\PendingJobs;
 use WP_Error;
 
 /**
@@ -46,6 +48,13 @@ class ApiClientOptimizeTest extends TestCase {
      */
     private int $timeout = 0;
 
+    /**
+     * Post meta keyed by post ID, then meta key.
+     *
+     * @var array<int, array<string, mixed>>
+     */
+    private array $meta = array();
+
     use StubsPendingJobs;
 
     /**
@@ -60,6 +69,7 @@ class ApiClientOptimizeTest extends TestCase {
         $this->sent    = array();
         $this->url     = '';
         $this->timeout = 0;
+        $this->meta    = array();
 
         Functions\when( '__' )->returnArg();
         Functions\when( 'is_wp_error' )->alias(
@@ -69,6 +79,17 @@ class ApiClientOptimizeTest extends TestCase {
         );
         Functions\when( 'wp_json_encode' )->alias( 'json_encode' );
         $this->stub_pending_jobs();
+        Functions\when( 'update_post_meta' )->alias(
+            function ( $id, $key, $value ) {
+                $this->meta[ (int) $id ][ $key ] = $value;
+                return true;
+            }
+        );
+        Functions\when( 'get_post_meta' )->alias(
+            function ( $id, $key ) {
+                return $this->meta[ (int) $id ][ $key ] ?? '';
+            }
+        );
         Functions\when( 'wp_remote_request' )->alias(
             function ( $url, $args ) {
                 $this->url     = $url;
@@ -135,6 +156,17 @@ class ApiClientOptimizeTest extends TestCase {
         $this->assertSame( array( 7 ), $this->pending_jobs['job-1']['site_post_ids'] );
         $this->assertSame( 3, $this->pending_jobs['job-1']['user_id'] );
         $this->assertSame( 5, $this->timeout );
+        $this->assertSame(
+            array(
+                'job_id' => 'job-1',
+                'hash'   => 'hash-1',
+            ),
+            LatestPostJob::in_flight( 42, 'optimize' ),
+            'The job is the post running optimize, so a second request reuses it.'
+        );
+
+        PendingJobs::delete( 'job-1' );
+        $this->assertNull( LatestPostJob::in_flight( 42, 'optimize' ), 'Once the webhook arrives a new optimize can be sent.' );
     }
 
     /**
@@ -187,6 +219,14 @@ class ApiClientOptimizeTest extends TestCase {
         $this->assertSame( 'b-1', $this->pending_jobs['j-2']['batch_id'] );
         $this->assertSame( 5, $this->pending_jobs['j-2']['user_id'] );
         $this->assertSame( array( 9 ), $this->pending_jobs['j-2']['site_post_ids'] );
+        $this->assertSame( 'j-1', LatestPostJob::in_flight( 1, 'optimize' )['job_id'] ?? null );
+        $this->assertSame(
+            array(
+                'job_id' => 'j-2',
+                'hash'   => 'h2',
+            ),
+            LatestPostJob::in_flight( 2, 'optimize' )
+        );
     }
 
     /**

@@ -10,6 +10,7 @@ namespace StatuteSeo\Optimize;
 
 use StatuteSeo\Audit\AuditEngine;
 use StatuteSeo\Cloud\JobReceipt;
+use StatuteSeo\Cloud\LatestPostJob;
 use StatuteSeo\Optimize\Blocks\ContentBlocks;
 use StatuteSeo\Plugin;
 use WP_Error;
@@ -94,17 +95,26 @@ class OptimizeService {
     /**
      * Queue a single-post optimize job.
      *
+     * While an optimize job (single or bulk) is still running for the post,
+     * that job is returned instead of paying for a second one.
+     *
      * @since 1.0.0
      *
      * @param WP_Post  $post           Post to optimize.
      * @param string[] $groups         Scope groups the user chose.
      * @param bool     $featured_image Whether to set a missing featured image once the result is applied.
      *
-     * @return JobReceipt|WP_Error Job receipt, or an error (NO_SCOPE without groups, NOTHING_TO_OPTIMIZE, CONTENT_TOO_LONG or a cloud error).
+     * @return JobReceipt|WP_Error Job receipt (the running job's when one exists), or an error (NO_SCOPE without groups,
+     *         NOTHING_TO_OPTIMIZE, CONTENT_TOO_LONG or a cloud error).
      */
     public function queue_post( WP_Post $post, array $groups, bool $featured_image = false ): JobReceipt|WP_Error {
         if ( empty( $groups ) ) {
             return self::no_scope_error();
+        }
+
+        $running = LatestPostJob::in_flight( (int) $post->ID, 'optimize' );
+        if ( null !== $running ) {
+            return new JobReceipt( $running['job_id'], 'queued', null );
         }
 
         $payload = $this->prepare( $post, $groups );
