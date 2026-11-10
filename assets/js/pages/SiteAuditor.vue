@@ -235,6 +235,13 @@
 
       </template>
 
+      <!-- Cloud audit with authority data; its dialogs are mounted with it, on the Site Auditor page only. -->
+      <template v-if="standalone">
+        <CloudAuditPanel />
+        <ConnectDialog />
+        <CreditsDialog />
+      </template>
+
       <!-- Pages with broken links — independent of audit findings. -->
       <div class="card" style="margin-top: 24px;">
         <div style="display: flex; justify-content: space-between; align-items: baseline; margin-bottom: 12px;">
@@ -293,6 +300,9 @@ import Bar from '@/js/components/ui/Bar.vue'
 import Pill from '@/js/components/ui/Pill.vue'
 import Icon from '@/js/components/ui/Icon.vue'
 import AuditFinding from '@/js/components/ui/AuditFinding.vue'
+import ConnectDialog from '@/js/components/ai/ConnectDialog.vue'
+import CreditsDialog from '@/js/components/ai/CreditsDialog.vue'
+import CloudAuditPanel from './site-auditor/CloudAuditPanel.vue'
 import api from '@/js/api'
 
 // ---------------------------------------------------------------------------

@@ -16,6 +16,7 @@ use StatuteSeo\Admin\UserListTableColumns;
 use StatuteSeo\Meta\MetaFields;
 use StatuteSeo\REST\ContentController;
 use StatuteSeo\REST\OptimizeController;
+use StatuteSeo\REST\CloudAuditController;
 use StatuteSeo\REST\CloudContextController;
 use StatuteSeo\REST\OgImageController;
 use StatuteSeo\REST\PostSettingsController;
@@ -44,6 +45,7 @@ use StatuteSeo\Cloud\AiToolRegistry;
 use StatuteSeo\BulkMeta\BulkMetaTool;
 use StatuteSeo\BulkMeta\GenerateMetaOnPublish;
 use StatuteSeo\Cloud\ApiClient;
+use StatuteSeo\Cloud\CloudAuditRun;
 use StatuteSeo\Cloud\Connector;
 use StatuteSeo\Cloud\Jobs\FaqJobHandler;
 use StatuteSeo\Cloud\CredentialStore;
@@ -420,6 +422,9 @@ class Plugin {
         // FAQ generator: mark the post's FAQ status failed when its job fails.
         FaqJobHandler::register_hooks();
 
+        // Tell the Site Auditor when its cloud audit failed in Statute Cloud.
+        add_action( 'statute_seo_cloud_job_failed', array( CloudAuditRun::class, 'on_job_failed' ), 10, 3 );
+
         // Background job handlers — every job's hook is bound by JobDispatcher::register().
         JobDispatcher::register( new RunAuditJob() );
         JobDispatcher::register( new GenerateMetaOnPublishJob() );
@@ -536,6 +541,7 @@ class Plugin {
             new KeywordResearchController(),
             new BulkMetaController(),
             new OgImageController(),
+            new CloudAuditController(),
         );
         foreach ( $controllers as $controller ) {
             if ( method_exists( $controller, 'register_routes' ) ) {
