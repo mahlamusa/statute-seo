@@ -14,7 +14,7 @@
                 {{ __( 'Not now', 'statute-seo' ) }}
             </button>
             <a
-                v-if="!planRequired && cloud.urls.top_up"
+                v-if="cloud.urls.top_up"
                 class="btn"
                 :href="cloud.urls.top_up"
                 target="_blank"
@@ -41,7 +41,7 @@
  *
  * Opened when the balance does not cover an action or the plan does not
  * include it. Free accounts are offered a top-up and a subscription,
- * subscribers a top-up and an upgrade; a plan gate offers the upgrade only.
+ * subscribers a top-up and an upgrade; a plan gate offers a top-up and an upgrade.
  * Links come from the cloud context. Mount once per app. Used by the Content
  * AI page, the editor drawer AI tab, the Posts list bulk actions and every AI tool.
  *

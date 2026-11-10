@@ -26,8 +26,8 @@ defined( 'ABSPATH' ) || exit;
  * data; the browser refreshes it from `GET statute-seo/v1/cloud/context`.
  *
  * The cloud part comes from `GET /v1/account` and is cached in a transient
- * for a few minutes, keyed by the account so a reconnect to another account
- * never shows stale data. Page loads only read the cache ({@see self::get()});
+ * for a few minutes, keyed by the account and its token expiry so a
+ * reconnect or token refresh never shows stale data. Page loads only read the cache ({@see self::get()});
  * the REST route fetches ({@see self::fetch()}). When the site is not
  * connected, the credentials are no longer valid or the cloud is unreachable
  * the context reports `connected: false`. A missing `pricing` or
@@ -210,9 +210,10 @@ final class CloudContext {
             return $this->build( false, true, null );
         }
 
-        $cached = $refresh ? null : $this->read_cache( $account->get_account_id() );
+        $cache_key = self::cache_key( $account );
+        $cached    = $refresh ? null : $this->read_cache( $cache_key );
         if ( null === $cached && $allow_fetch ) {
-            $cached = $this->fetch_snapshot( $account->get_account_id() );
+            $cached = $this->fetch_snapshot( $cache_key );
         }
 
         if ( null === $cached ) {
@@ -237,40 +238,56 @@ final class CloudContext {
      *
      * @since 1.0.0
      *
-     * @param string $account_id Connected account identifier.
+     * @param string $cache_key Cache key for the connected account.
      *
      * @return array<string, mixed> Snapshot, or `['error' => code]` on failure.
      */
-    private function fetch_snapshot( string $account_id ): array {
+    private function fetch_snapshot( string $cache_key ): array {
         $response = $this->api->get_account();
 
         if ( is_wp_error( $response ) ) {
             $snapshot = array( 'error' => CloudErrorMapper::map( $response )['code'] );
             if ( 'cloud_unreachable' !== $snapshot['error'] ) {
-                $this->write_cache( $account_id, $snapshot, self::ERROR_TTL );
+                $this->write_cache( $cache_key, $snapshot, self::ERROR_TTL );
             }
 
             return $snapshot;
         }
 
         $snapshot = self::snapshot_from_account( $response );
-        $this->write_cache( $account_id, $snapshot, self::CACHE_TTL );
+        $this->write_cache( $cache_key, $snapshot, self::CACHE_TTL );
 
         return $snapshot;
     }
 
     /**
-     * Read the cached snapshot for an account.
+     * Cache key for a connection: the account plus its token expiry.
+     *
+     * A reconnect or token refresh changes the key, so a cached failure
+     * never outlives the connection it was recorded for.
      *
      * @since 1.0.0
      *
-     * @param string $account_id Connected account identifier.
+     * @param Account $account Connected account.
      *
-     * @return array<string, mixed>|null Snapshot, or null when none is cached for this account.
+     * @return string Cache key.
      */
-    private function read_cache( string $account_id ): ?array {
+    private static function cache_key( Account $account ): string {
+        return $account->get_account_id() . ':' . $account->get_token_expires_at();
+    }
+
+    /**
+     * Read the cached snapshot for a connection.
+     *
+     * @since 1.0.0
+     *
+     * @param string $cache_key Cache key for the connected account.
+     *
+     * @return array<string, mixed>|null Snapshot, or null when none is cached for this connection.
+     */
+    private function read_cache( string $cache_key ): ?array {
         $cached = get_transient( self::CACHE_TRANSIENT );
-        if ( ! is_array( $cached ) || ( $cached['account_id'] ?? null ) !== $account_id || ! isset( $cached['snapshot'] ) || ! is_array( $cached['snapshot'] ) ) {
+        if ( ! is_array( $cached ) || ( $cached['key'] ?? null ) !== $cache_key || ! isset( $cached['snapshot'] ) || ! is_array( $cached['snapshot'] ) ) {
             return null;
         }
 
@@ -278,22 +295,22 @@ final class CloudContext {
     }
 
     /**
-     * Cache a snapshot for an account.
+     * Cache a snapshot for a connection.
      *
      * @since 1.0.0
      *
-     * @param string               $account_id Connected account identifier.
-     * @param array<string, mixed> $snapshot   Snapshot or error marker.
-     * @param int                  $ttl        Lifetime in seconds.
+     * @param string               $cache_key Cache key for the connected account.
+     * @param array<string, mixed> $snapshot  Snapshot or error marker.
+     * @param int                  $ttl       Lifetime in seconds.
      *
      * @return void
      */
-    private function write_cache( string $account_id, array $snapshot, int $ttl ): void {
+    private function write_cache( string $cache_key, array $snapshot, int $ttl ): void {
         set_transient(
             self::CACHE_TRANSIENT,
             array(
-                'account_id' => $account_id,
-                'snapshot'   => $snapshot,
+                'key'      => $cache_key,
+                'snapshot' => $snapshot,
             ),
             $ttl
         );

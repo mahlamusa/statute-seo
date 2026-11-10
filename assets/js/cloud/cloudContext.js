@@ -95,7 +95,9 @@ export async function cloudRequest(path, options = {}) {
  * @returns {Promise<void>}
  */
 export function refreshCloudContext(refresh = false) {
-    if (inflight) return inflight
+    if (inflight) {
+        return refresh ? inflight.then(() => refreshCloudContext(true)) : inflight
+    }
     state.loading = true
     inflight = cloudRequest('cloud/context' + (refresh ? '?refresh=1' : ''))
         .then((context) => { Object.assign(state, EMPTY, context) })

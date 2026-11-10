@@ -91,7 +91,7 @@ class CloudContextTest extends TestCase {
      * @return Account Account.
      */
     private function account( string $id = 'acc_1' ): Account {
-        return new Account( $id, 'a@b.test', 'starter', 'token', 'refresh', 'secret', time() + 3600 );
+        return new Account( $id, 'a@b.test', 'starter', 'token', 'refresh', 'secret', 4102444800 );
     }
 
     /**
@@ -213,23 +213,25 @@ class CloudContextTest extends TestCase {
     }
 
     /**
-     * A cache written for another account is ignored.
+     * A cache written for another account or an older token is ignored.
      *
      * @return void
      */
-    public function test_cache_is_per_account(): void {
-        $this->transients[ CloudContext::CACHE_TRANSIENT ] = array(
-            'account_id' => 'acc_other',
-            'snapshot'   => CloudContext::snapshot_from_account( $this->account_response() ),
-        );
-
+    public function test_cache_is_per_connection(): void {
         $api = Mockery::mock( ApiClient::class );
         $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
+        $api->shouldReceive( 'get_account' )->once()->andReturn( new WP_Error( 'refresh_failed', 'x' ) );
 
-        $context = ( new CloudContext( $this->store( $this->account() ), $api ) )->get();
+        ( new CloudContext( $this->store( $this->account() ), $api ) )->fetch( false );
 
+        $other_account = ( new CloudContext( $this->store( $this->account( 'acc_other' ) ), $api ) )->get();
+        $this->assertTrue( $other_account['connected'] );
+        $this->assertTrue( $other_account['stale'] );
+
+        $reconnected = new Account( 'acc_1', 'a@b.test', 'starter', 'new-token', 'refresh', 'secret', 4102448400 );
+        $context     = ( new CloudContext( $this->store( $reconnected ), $api ) )->get();
+        $this->assertTrue( $context['connected'] );
         $this->assertTrue( $context['stale'] );
-        $this->assertNull( $context['credit_balance'] );
     }
 
     /**
