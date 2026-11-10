@@ -223,7 +223,10 @@ class CloudAuditSubmissionTest extends TestCase {
     /**
      * Shared assertion helper for the four error-status cases. Verifies the
      * returned WP_Error carries `status` and `code` in its data payload,
-     * and that no pending row is stored on error.
+     * that no pending row is stored on error, and that the coded error does
+     * not mark the cloud unreachable.
+     *
+     * @since 1.0.0
      *
      * @param int    $status   HTTP status to simulate.
      * @param string $body     Raw response body.
