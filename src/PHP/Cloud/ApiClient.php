@@ -451,6 +451,23 @@ class ApiClient {
     }
 
     /**
+     * Submit a job request body to a Statute Cloud jobs endpoint.
+     *
+     * For the job clients that live in their own class (for example the bulk
+     * titles and descriptions client) and record their own pending jobs.
+     *
+     * @since 1.0.0
+     *
+     * @param string               $endpoint URL segment under /v1/jobs, for example `generate-meta/batch`.
+     * @param array<string, mixed> $body     Request body.
+     *
+     * @return array<string, mixed>|WP_Error Decoded response body or error.
+     */
+    public function post_job( string $endpoint, array $body ): array|WP_Error {
+        return $this->request( 'POST', $this->get_base_url() . '/v1/jobs/' . $endpoint, $body );
+    }
+
+    /**
      * Check whether the cloud is marked as unreachable.
      *
      * @since 1.0.0

@@ -361,6 +361,13 @@ if ( ! class_exists( 'WP_Post' ) ) {
         public $post_name = '';
 
         /**
+         * Post author user ID, a numeric string as in WordPress.
+         *
+         * @var string|int
+         */
+        public $post_author = 0;
+
+        /**
          * Copy the given object's fields onto the stub.
          *
          * @param object|null $post Source post fields.

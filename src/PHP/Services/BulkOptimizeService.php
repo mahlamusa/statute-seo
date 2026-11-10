@@ -134,7 +134,7 @@ class BulkOptimizeService {
             return $receipt;
         }
 
-        ( new BulkProgress() )->start( $user_id, $receipt );
+        ( new BulkProgress() )->start( $user_id, $receipt, BulkProgress::KIND_OPTIMIZE );
 
         return array(
             'batch_id' => $receipt->batch_id,

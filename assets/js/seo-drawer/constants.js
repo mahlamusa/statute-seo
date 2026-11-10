@@ -43,6 +43,13 @@ export const TEMPLATE_VARIABLES = Object.freeze([
 export const BULK_OPTIMIZE_ACTION = 'statute_seo_bulk_optimize'
 
 /**
+ * Value of the Posts-list "Generate SEO titles and descriptions" bulk action (BulkActions::ACTION_META).
+ *
+ * @since 1.0.0
+ */
+export const BULK_META_ACTION = 'statute_seo_bulk_meta'
+
+/**
  * Request field the scope modal adds to the bulk action form (BulkActions::GROUPS_FIELD).
  *
  * @since 1.0.0

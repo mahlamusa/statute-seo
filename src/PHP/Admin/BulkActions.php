@@ -1,7 +1,7 @@
 <?php
 /**
- * BulkActions — adds the "Optimize SEO" and "Run SEO Audit" bulk actions to
- * post list tables.
+ * BulkActions — adds the "Optimize SEO", "Generate SEO titles and
+ * descriptions" and "Run SEO Audit" bulk actions to post list tables.
  *
  * @package StatuteSeo\Admin
  * @since   1.0.0
@@ -19,11 +19,16 @@ use StatuteSeo\Settings;
 use WP_Error;
 
 /**
- * Registers the "Optimize SEO" and "Run SEO Audit" bulk actions on post list
- * tables for every post type configured in Settings optimization.post_types.
+ * Registers the "Optimize SEO", "Generate SEO titles and descriptions" and
+ * "Run SEO Audit" bulk actions on post list tables for every post type
+ * configured in Settings optimization.post_types.
  *
  * "Optimize SEO" queues a Statute Cloud bulk-optimize job via
  * {@see BulkOptimizeService}; "Run SEO Audit" queues local audit jobs.
+ * "Generate SEO titles and descriptions" is handled in the browser: the
+ * drawer app opens its dialog and queues the run through the bulk meta REST
+ * route, so the form only submits that action when JavaScript is off, and
+ * then gets a notice saying the action needs JavaScript.
  *
  * @since 1.0.0
  */
@@ -32,6 +37,15 @@ class BulkActions {
     const ACTION_AUDIT = 'statute_seo_bulk_audit';
 
     const ACTION_OPTIMIZE = 'statute_seo_bulk_optimize';
+
+    /**
+     * Bulk action that generates SEO titles and meta descriptions with AI.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const ACTION_META = 'statute_seo_bulk_meta';
 
     /**
      * Request field carrying the scope groups chosen in the optimize modal.
@@ -85,11 +99,13 @@ class BulkActions {
     /**
      * Get post types that have SEO optimization enabled.
      *
+     * Also the post types the bulk titles and descriptions tool works on.
+     *
      * @since 1.0.0
      *
      * @return array<int, string>
      */
-    private function get_post_types(): array {
+    public static function get_post_types(): array {
         $post_types = Settings::get_raw( 'optimization', 'post_types', array( 'post', 'page' ) );
         if ( ! is_array( $post_types ) ) {
             $post_types = array( 'post', 'page' );
@@ -105,7 +121,7 @@ class BulkActions {
      * @return void
      */
     public function register_hooks(): void {
-        $post_types = $this->get_post_types();
+        $post_types = self::get_post_types();
         foreach ( $post_types as $post_type ) {
             add_filter( "bulk_actions-edit-{$post_type}", array( $this, 'add_bulk_actions' ) );
             add_filter( "handle_bulk_actions-edit-{$post_type}", array( $this, 'handle_bulk_action' ), 10, 3 );
@@ -114,7 +130,7 @@ class BulkActions {
     }
 
     /**
-     * Add the "Run SEO Audit" option to the bulk action dropdown.
+     * Add the "Optimize SEO", "Generate SEO titles and descriptions" and "Run SEO Audit" options to the bulk action dropdown.
      *
      * @since 1.0.0
      *
@@ -124,6 +140,7 @@ class BulkActions {
      */
     public function add_bulk_actions( array $actions ): array {
         $actions[ self::ACTION_OPTIMIZE ] = __( 'Optimize SEO', 'statute-seo' );
+        $actions[ self::ACTION_META ]     = __( 'Generate SEO titles and descriptions', 'statute-seo' );
         $actions[ self::ACTION_AUDIT ]    = __( 'Run SEO Audit', 'statute-seo' );
         return $actions;
     }
@@ -146,6 +163,34 @@ class BulkActions {
         if ( self::ACTION_AUDIT === $action ) {
             return $this->handle_audit( $redirect_to, $post_ids );
         }
+        if ( self::ACTION_META === $action ) {
+            return $this->handle_meta_without_script( $redirect_to );
+        }
+        return $redirect_to;
+    }
+
+    /**
+     * Explain that the titles and descriptions bulk action needs JavaScript.
+     *
+     * The drawer app intercepts this action in the browser, so the form only
+     * submits it when scripts are off. Nothing is queued; the notice tells
+     * the user why.
+     *
+     * @since 1.0.0
+     *
+     * @param string $redirect_to Redirect URL.
+     *
+     * @return string Unmodified redirect URL.
+     */
+    private function handle_meta_without_script( string $redirect_to ): string {
+        set_transient(
+            self::OPTIMIZE_NOTICE_PREFIX . get_current_user_id(),
+            array(
+                'type'    => 'error',
+                'message' => __( 'Generating SEO titles and descriptions needs JavaScript. Turn it on in your browser and try again.', 'statute-seo' ),
+            ),
+            5 * MINUTE_IN_SECONDS
+        );
         return $redirect_to;
     }
 

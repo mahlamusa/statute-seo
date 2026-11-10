@@ -10,6 +10,7 @@ namespace StatuteSeo\Cloud;
 
 use StatuteSeo\Cloud\Jobs\AnalyzeReadabilityHandler;
 use StatuteSeo\Cloud\Jobs\AuditJobHandler;
+use StatuteSeo\Cloud\Jobs\BulkMetaHandler;
 use StatuteSeo\Cloud\Jobs\CloudAuditHandler;
 use StatuteSeo\Cloud\Jobs\FaqJobHandler;
 use StatuteSeo\Cloud\Jobs\GenerateMetaHandler;
@@ -175,7 +176,7 @@ final class WebhookReceiver {
      * Handle a validated webhook callback from Statute Cloud.
      *
      * Looks up the pending job, dispatches to the appropriate handler, records
-     * bulk optimize progress, and forgets the job. A handler that fails or
+     * bulk optimize and bulk titles and descriptions progress, and forgets the job. A handler that fails or
      * throws is recorded as a failed job, and the cloud still gets 200 so it
      * does not retry into the replay guard.
      *
@@ -231,7 +232,7 @@ final class WebhookReceiver {
             $failed = ! $this->dispatch_safely( $job_id, $job, $payload );
         }
 
-        // A bulk optimize post counts towards its batch whether it succeeded or failed.
+        // A bulk optimize or bulk titles and descriptions post counts towards its batch whether it succeeded or failed.
         ( new BulkProgress() )->record( $job, $failed );
 
         PendingJobs::delete( $job_id );
@@ -332,6 +333,9 @@ final class WebhookReceiver {
                 // The pending job carries the user who started the run; a cached
                 // cloud result may echo another user's ID in the payload.
                 return KeywordResearchHandler::handle( $job, $result );
+
+            case BulkMetaHandler::TYPE:
+                return BulkMetaHandler::handle( $post_id, $result, $job );
 
             case GenerateMetaHandler::TYPE:
                 GenerateMetaHandler::handle( $post_id, $result, $content_hash );
