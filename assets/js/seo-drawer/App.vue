@@ -143,18 +143,12 @@ const TABS = [
     { id: 'advanced', label: __( 'Advanced', 'statute-seo' ), icon: 'code' },
     { id: 'schema',   label: __( 'Schema',   'statute-seo' ), icon: 'code',  postOnly: true },
     { id: 'links',    label: __( 'Links',    'statute-seo' ), icon: 'arrow-right', postOnly: true },
-    { id: 'ai',       label: __( 'AI',       'statute-seo' ), icon: 'wand',  postOnly: true, requiresModule: 'contentAi' },
+    { id: 'ai',       label: __( 'AI',       'statute-seo' ), icon: 'wand',  postOnly: true },
 ]
 
 const isPost = computed(() => store.activeObject?.type === OBJECT_TYPES.POST)
 
-const enabledModules = (window.statuteSeoDrawer && window.statuteSeoDrawer.modules) || {}
-
-const visibleTabs = computed(() => TABS.filter((tab) => {
-    if (tab.postOnly && !isPost.value) return false
-    if (tab.requiresModule && !enabledModules[tab.requiresModule]) return false
-    return true
-}))
+const visibleTabs = computed(() => TABS.filter((tab) => !tab.postOnly || isPost.value))
 
 // Build the kicker line ("Post · post #123" etc.).
 const objectKicker = computed(() => {
