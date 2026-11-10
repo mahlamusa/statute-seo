@@ -326,15 +326,10 @@ final class WebhookReceiver {
                 return OptimizeJobHandler::handle( $post_id, $result, $job );
 
             case 'keyword_research':
-                // Connect embeds user_id in the result payload (ProcessKeywordResearchJob::callProvider).
-                // get_current_user_id() is always 0 in an async server-to-server webhook context, so
-                // reading from the payload is the only reliable source. Fall back to 1 (admin) only
-                // when the field is genuinely absent, preserving backward compatibility with legacy payloads.
-                $user_id = isset( $result['user_id'] ) && (int) $result['user_id'] > 0
-                    ? (int) $result['user_id']
-                    : 1;
-                KeywordResearchHandler::handle( $user_id, $result );
-                break;
+            case 'dataforseo_keyword_ideas':
+                // The pending job carries the user who started the run; a cached
+                // cloud result may echo another user's ID in the payload.
+                return KeywordResearchHandler::handle( $job, $result );
 
             case GenerateMetaHandler::TYPE:
                 GenerateMetaHandler::handle( $post_id, $result, $content_hash );

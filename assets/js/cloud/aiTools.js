@@ -8,6 +8,10 @@
  * link suggestions, OG image, bulk titles and descriptions, bulk alt text,
  * FAQ generator, content brief and rank tracking tools register here.
  *
+ * Each AI tool adds one file to `cloud/tools` that registers itself; the
+ * loader there (`cloud/tools/index.js`) imports them all for the AI page and
+ * the editor drawer, so adding a tool needs no edit to an entry.
+ *
  * Definition: `{ id, label, description?, action?, icon?, component?, url?, ...extra }`
  * where `action` is the cost key in the cloud `pricing.actions` map.
  *

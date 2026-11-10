@@ -191,32 +191,82 @@ class ApiClient {
     }
 
     /**
-     * Enqueue a keyword research job.
+     * Enqueue an AI keyword research job for a user.
+     *
+     * The pending job keeps the user, so the webhook stores the result for
+     * the user who asked whatever the cloud echoes back.
      *
      * @since 1.0.0
      *
-     * @param string               $seed    The seed keyword or phrase.
-     * @param array<string, mixed> $options Additional research options.
+     * @param string $seed    The seed keyword or phrase.
+     * @param int    $user_id User who started the research.
      *
      * @return JobReceipt|WP_Error The job receipt or a WP_Error on failure.
      */
-    public function keyword_research( string $seed, array $options = array() ): JobReceipt|WP_Error {
-        $base_url = $this->get_base_url();
-        $result   = $this->request(
-            'POST',
-            $base_url . '/v1/jobs/keyword-research',
+    public function keyword_research( string $seed, int $user_id ): JobReceipt|WP_Error {
+        return $this->submit_user_job(
+            'keyword-research',
+            'keyword_research',
             array(
                 'seed'    => $seed,
-                'options' => $options,
-            )
+                'user_id' => $user_id,
+            ),
+            $user_id
         );
+    }
+
+    /**
+     * Enqueue a DataForSEO keyword ideas job for a user.
+     *
+     * Returns live search volume, difficulty and intent for keywords related
+     * to the seed. The cloud gates it by plan and refunds the credits when
+     * the lookup fails.
+     *
+     * @since 1.0.0
+     *
+     * @param string $seed    The seed keyword.
+     * @param int    $user_id User who started the research.
+     *
+     * @return JobReceipt|WP_Error The job receipt or a WP_Error on failure.
+     */
+    public function dataforseo_keyword_ideas( string $seed, int $user_id ): JobReceipt|WP_Error {
+        return $this->submit_user_job(
+            'dataforseo-keyword-ideas',
+            'dataforseo_keyword_ideas',
+            array( 'seed_keyword' => $seed ),
+            $user_id
+        );
+    }
+
+    /**
+     * Submit a user-scoped job and record it as pending for that user.
+     *
+     * @since 1.0.0
+     *
+     * @param string               $endpoint URL segment under /v1/jobs.
+     * @param string               $type     Job type slug the webhook receiver routes on.
+     * @param array<string, mixed> $body     Request body.
+     * @param int                  $user_id  User who started the job.
+     *
+     * @return JobReceipt|WP_Error The job receipt or a WP_Error on failure.
+     */
+    private function submit_user_job( string $endpoint, string $type, array $body, int $user_id ): JobReceipt|WP_Error {
+        $result = $this->request( 'POST', $this->get_base_url() . '/v1/jobs/' . $endpoint, $body );
 
         if ( is_wp_error( $result ) ) {
             return $result;
         }
 
         $receipt = $this->parse_receipt( $result );
-        $this->store_pending_job( $receipt->job_id, 0, 'keyword_research' );
+        $this->store_pending_job(
+            $receipt->job_id,
+            0,
+            $type,
+            array(
+                'job_id'  => $receipt->job_id,
+                'user_id' => $user_id,
+            )
+        );
 
         return $receipt;
     }
