@@ -17,6 +17,7 @@ use RuntimeException;
 use StatuteSeo\Cloud\Account;
 use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\CredentialStore;
+use StatuteSeo\Cloud\PendingJobs;
 use StatuteSeo\Cloud\WebhookReceiver;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -693,6 +694,61 @@ class WebhookReceiverTest extends TestCase {
             ),
             $stored[4]['_statute_seo_faq_status']['faqs']
         );
+        $this->assertSame( array(), $this->pending_jobs );
+    }
+
+    /**
+     * A result that arrives three hours after its job was submitted is applied, not refused as unknown.
+     *
+     * @return void
+     */
+    public function test_handle_applies_result_for_job_submitted_three_hours_ago(): void {
+        $receiver = new WebhookReceiver( $this->createMock( CredentialStore::class ) );
+
+        $request = $this->createMock( WP_REST_Request::class );
+        $request->method( 'get_param' )->with( 'job_id' )->willReturn( 'j1' );
+        $request->method( 'get_json_params' )->willReturn(
+            array(
+                'job_id'  => 'j1',
+                'type'    => 'faq',
+                'post_id' => 4,
+                'result'  => array(
+                    'post_id' => 4,
+                    'faqs'    => array(
+                        array(
+                            'question' => 'Q?',
+                            'answer'   => 'A.',
+                        ),
+                    ),
+                ),
+            )
+        );
+
+        Functions\when( 'sanitize_text_field' )->returnArg( 1 );
+        Functions\when( 'sanitize_textarea_field' )->returnArg( 1 );
+        Functions\when( 'wp_specialchars_decode' )->returnArg( 1 );
+        Functions\when( 'get_post_field' )->justReturn( 0 );
+        $this->stub_pending_jobs();
+        PendingJobs::add(
+            'j1',
+            array(
+                'type'    => 'faq',
+                'post_id' => 4,
+            )
+        );
+        $stored = array();
+        Functions\when( 'update_post_meta' )->alias(
+            function ( $post_id, $key, $value ) use ( &$stored ) {
+                $stored[ $post_id ][ $key ] = $value;
+                return true;
+            }
+        );
+
+        $this->clock = 3 * HOUR_IN_SECONDS;
+        $response    = $receiver->handle( $request );
+
+        $this->assertSame( 200, $response->get_status() );
+        $this->assertSame( 'completed', $stored[4]['_statute_seo_faq_status']['status'] );
         $this->assertSame( array(), $this->pending_jobs );
     }
 

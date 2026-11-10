@@ -34,11 +34,36 @@ final class PendingJobs {
     /**
      * Default lifetime of a pending job (seconds), filterable via `statute_seo_pending_job_ttl`.
      *
+     * Statute Connect fails a job that is still queued after three hours and
+     * retries a result webhook for about seven hours after the first attempt.
+     * Twelve hours covers both with room to spare, so a result Connect can
+     * still deliver (and has charged for) is never refused as an unknown job.
+     *
      * @since 1.0.0
      *
      * @var int
      */
-    private const TTL = 2 * HOUR_IN_SECONDS;
+    private const TTL = 12 * HOUR_IN_SECONDS;
+
+    /**
+     * How long a queued job waits for its webhook before it is forgotten.
+     *
+     * Also used by the bulk progress banner so a batch lasts as long as its jobs.
+     *
+     * @since 1.0.0
+     *
+     * @return int Lifetime in seconds, at least one.
+     */
+    public static function ttl(): int {
+        /**
+         * Filter how long a queued job waits for its webhook before it is forgotten.
+         *
+         * @since 1.0.0
+         *
+         * @param int $ttl Lifetime in seconds.
+         */
+        return max( 1, (int) apply_filters( 'statute_seo_pending_job_ttl', self::TTL ) );
+    }
 
     /**
      * Store a pending job.
@@ -55,17 +80,8 @@ final class PendingJobs {
             return;
         }
 
-        /**
-         * Filter how long a queued job waits for its webhook before it is forgotten.
-         *
-         * @since 1.0.0
-         *
-         * @param int $ttl Lifetime in seconds.
-         */
-        $ttl = (int) apply_filters( 'statute_seo_pending_job_ttl', self::TTL );
-
         $record['submitted_at'] = time();
-        set_transient( self::key( $job_id ), $record, max( 1, $ttl ) );
+        set_transient( self::key( $job_id ), $record, self::ttl() );
     }
 
     /**
