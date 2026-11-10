@@ -54,4 +54,17 @@ final class ContentBlocks {
 
         return ( new ClassicBlockReader() )->read( wpautop( $content ) );
     }
+
+    /**
+     * Fingerprint of post content, stored with an optimize job so a stale result can be detected.
+     *
+     * @since 1.0.0
+     *
+     * @param string $content Raw post content.
+     *
+     * @return string Hash.
+     */
+    public static function hash( string $content ): string {
+        return md5( $content );
+    }
 }

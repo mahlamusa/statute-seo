@@ -42,7 +42,7 @@ final class BulkOptimizeHandler {
             if ( $post_id < 1 ) {
                 continue;
             }
-            OptimizeJobHandler::handle( $post_id, $result );
+            OptimizeJobHandler::handle( $post_id, $result, '' );
         }
     }
 }

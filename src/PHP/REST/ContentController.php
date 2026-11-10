@@ -7,6 +7,7 @@ use StatuteSeo\Plugin;
 use StatuteSeo\Utils\Logger;
 use StatuteSeo\Settings;
 use StatuteSeo\Audit\AuditEngine;
+use StatuteSeo\Optimize\OptimizationSnapshot;
 use StatuteSeo\Optimize\OptimizeService;
 use StatuteSeo\Services\BulkOptimizeService;
 use StatuteSeo\Services\LinkExtractor;
@@ -607,46 +608,25 @@ class ContentController {
     }
 
     /**
-     * Revert optimization by restoring pre-optimization meta from transient.
+     * Revert the last AI optimization of a post.
+     *
+     * Restores the content revision and SEO fields captured before the
+     * optimize ({@see OptimizationSnapshot}) and re-audits the post.
+     *
+     * @since 1.0.0
      *
      * @param WP_REST_Request $request Request with id param.
      *
      * @return WP_REST_Response
      */
     public function revert_optimization( WP_REST_Request $request ) {
-        $post_id  = (int) $request->get_param( 'id' );
-        $snapshot = get_transient( 'statute_seo_pre_optimize_' . $post_id );
+        $post_id = (int) $request->get_param( 'id' );
 
-        if ( ! $snapshot || ! is_array( $snapshot ) ) {
+        if ( ! get_post( $post_id ) || ! ( new OptimizationSnapshot() )->restore( $post_id ) ) {
             return new WP_REST_Response( array( 'error' => 'No pre-optimization data found' ), 404 );
         }
 
-        if ( ! empty( $snapshot['title'] ) ) {
-            update_post_meta( $post_id, '_statute_seo_title', sanitize_text_field( $snapshot['title'] ) );
-        } else {
-            delete_post_meta( $post_id, '_statute_seo_title' );
-        }
-
-        if ( ! empty( $snapshot['meta_description'] ) ) {
-            update_post_meta( $post_id, '_statute_seo_meta_description', sanitize_text_field( $snapshot['meta_description'] ) );
-        } else {
-            delete_post_meta( $post_id, '_statute_seo_meta_description' );
-        }
-
-        if ( ! empty( $snapshot['focus_keywords'] ) ) {
-            $restored = is_array( $snapshot['focus_keywords'] )
-                ? array_map( 'sanitize_text_field', $snapshot['focus_keywords'] )
-                : sanitize_text_field( $snapshot['focus_keywords'] );
-            update_post_meta( $post_id, '_statute_seo_focus_keywords', $restored );
-        } else {
-            delete_post_meta( $post_id, '_statute_seo_focus_keywords' );
-        }
-
-        if ( isset( $snapshot['score'] ) ) {
-            update_post_meta( $post_id, '_statute_seo_score', (int) $snapshot['score'] );
-        }
-
-        delete_transient( 'statute_seo_pre_optimize_' . $post_id );
+        ( new RunAuditJob() )->handle( $post_id );
 
         return new WP_REST_Response(
             array(

@@ -36,6 +36,9 @@ if ( ! defined( 'MINUTE_IN_SECONDS' ) ) {
 if ( ! defined( 'DAY_IN_SECONDS' ) ) {
     define( 'DAY_IN_SECONDS', 86400 );
 }
+if ( ! defined( 'WEEK_IN_SECONDS' ) ) {
+    define( 'WEEK_IN_SECONDS', 604800 );
+}
 
 // phpcs:disable Generic.Files.OneObjectStructurePerFile.MultipleFound
 // Stub WP_REST_Server constants for unit tests.

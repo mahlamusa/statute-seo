@@ -10,6 +10,7 @@ namespace StatuteSeo\Optimize;
 
 use StatuteSeo\Audit\AuditEngine;
 use StatuteSeo\Cloud\JobReceipt;
+use StatuteSeo\Optimize\Blocks\ContentBlocks;
 use StatuteSeo\Plugin;
 use WP_Error;
 use WP_Post;
@@ -97,6 +98,6 @@ class OptimizeService {
             return $payload;
         }
 
-        return Plugin::get_instance()->get_cloud_api()->optimize_post( $payload );
+        return Plugin::get_instance()->get_cloud_api()->optimize_post( $payload, ContentBlocks::hash( (string) $post->post_content ) );
     }
 }
