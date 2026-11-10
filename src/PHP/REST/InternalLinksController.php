@@ -24,7 +24,7 @@ defined( 'ABSPATH' ) || exit;
  * REST routes for internal link suggestions the user approves.
  *
  * - `POST ai/internal-links` asks Statute Cloud for suggestions (or returns cached ones).
- * - `GET ai/internal-links` polls a queued job by hash, or returns the latest suggestions.
+ * - `GET ai/internal-links` polls a queued job by hash; without one it reports the job requested last while it runs, otherwise the latest suggestions.
  * - `POST ai/internal-links/insert` adds one approved suggestion to the post.
  * - `POST ai/internal-links/dismiss` drops one suggestion without touching the post.
  *
@@ -175,7 +175,7 @@ final class InternalLinksController {
     }
 
     /**
-     * GET ai/internal-links: job status by hash, or the latest suggestions.
+     * GET ai/internal-links: job status by hash; without one, the running job or the latest suggestions.
      *
      * Always 200, including while the job is pending, so pollers keep polling.
      *

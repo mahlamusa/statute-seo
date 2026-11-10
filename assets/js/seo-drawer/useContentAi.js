@@ -9,6 +9,8 @@
  *
  * Errors thrown by `run` are left to the caller (AiActionButton opens the
  * Connect or credits dialog for cloud errors); `fail` records any other one.
+ * `resume` picks up the tool's latest job when the panel opens again, so a
+ * job started before a tab switch keeps showing and its result arrives.
  *
  * @since 1.0.0
  */
@@ -25,7 +27,7 @@ import { fetchContentAiStatus } from './api'
  *
  * @param {string}   path    Endpoint segment of the tool (generate-meta, keywords or readability).
  * @param {Function} request Sends the request; receives the post ID and overrides and resolves to the cached or queued response.
- * @returns {{state: {data: Object|null, error: string, polling: boolean}, run: Function, fail: Function, reset: Function}}
+ * @returns {{state: {data: Object|null, error: string, polling: boolean}, run: Function, resume: Function, fail: Function, reset: Function}}
  */
 export function useContentAi(path, request) {
     const job = useJobResult({
@@ -79,6 +81,31 @@ export function useContentAi(path, request) {
     }
 
     /**
+     * Pick up the tool's latest job for the post: poll it while it runs, or show its result.
+     *
+     * Ignored when run() or reset() happened meanwhile. A failed lookup
+     * leaves the panel as it is; the user can still run the tool.
+     *
+     * @param {number} postId Post ID.
+     * @returns {Promise<void>}
+     */
+    async function resume(postId) {
+        const mine = ++current
+        let latest
+        try {
+            latest = await fetchContentAiStatus(path, postId, '', '')
+        } catch (err) {
+            return
+        }
+        if (mine !== current || !latest) return
+        if (latest.status === 'queued' && latest.job_id) {
+            job.start(postId, latest.job_id, latest.hash)
+        } else if (latest.status === 'completed') {
+            state.data = latest.data || null
+        }
+    }
+
+    /**
      * Record an error that no dialog handled.
      *
      * @param {*} err Error thrown by run().
@@ -100,5 +127,5 @@ export function useContentAi(path, request) {
         state.error = ''
     }
 
-    return { state, run, fail, reset }
+    return { state, run, resume, fail, reset }
 }

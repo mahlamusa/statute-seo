@@ -29,7 +29,9 @@ defined( 'ABSPATH' ) || exit;
  *   - 202 { cached: false, hash, job_id, message } when an async job was queued.
  *
  * A queued job is then polled through `GET /ai/{tool}/status` until its
- * result is stored, so the result shows up without a second click. Cloud
+ * result is stored, so the result shows up without a second click. The
+ * same route without a job ID reports the tool's latest job, so a panel
+ * that opens again picks up a job that is still running. Cloud
  * errors go through {@see CloudErrorMapper} so the browser can open the
  * Connect or credits dialog.
  *
@@ -146,12 +148,12 @@ class ContentAiController {
                     'post_id' => $shared_args['post_id'],
                     'job_id'  => array(
                         'type'              => 'string',
-                        'required'          => true,
+                        'required'          => false,
                         'sanitize_callback' => 'sanitize_text_field',
                     ),
                     'hash'    => array(
                         'type'              => 'string',
-                        'required'          => true,
+                        'required'          => false,
                         'sanitize_callback' => 'sanitize_text_field',
                     ),
                 ),
@@ -218,22 +220,25 @@ class ContentAiController {
     /**
      * GET /ai/{tool}/status — status of a queued suggestions job.
      *
+     * Without a job ID it reports the tool's latest job for the post
+     * instead, so the editor drawer can resume it.
+     *
      * @since 1.0.0
      *
-     * @param WP_REST_Request $request Request with tool, post_id, job_id and hash.
+     * @param WP_REST_Request $request Request with tool, post_id and, for one job, job_id and hash.
      *
-     * @return WP_REST_Response Status `queued`, `completed` (with `data`) or `failed` (with `message`).
+     * @return WP_REST_Response Status `queued`, `completed` (with `data`) or `failed` (with `message`); `idle` when no job ID was given and nothing is running or stored.
      */
     public function job_status( WP_REST_Request $request ): WP_REST_Response {
         $service = new ContentAiService( Plugin::get_instance()->get_cloud_api() );
+        $type    = self::TOOL_TYPES[ (string) $request->get_param( 'tool' ) ] ?? '';
+        $post_id = (int) $request->get_param( 'post_id' );
+        $job_id  = (string) $request->get_param( 'job_id' );
 
         return new WP_REST_Response(
-            $service->job_status(
-                self::TOOL_TYPES[ (string) $request->get_param( 'tool' ) ] ?? '',
-                (int) $request->get_param( 'post_id' ),
-                (string) $request->get_param( 'job_id' ),
-                (string) $request->get_param( 'hash' )
-            ),
+            '' === $job_id
+                ? $service->latest_job( $type, $post_id )
+                : $service->job_status( $type, $post_id, $job_id, (string) $request->get_param( 'hash' ) ),
             200
         );
     }

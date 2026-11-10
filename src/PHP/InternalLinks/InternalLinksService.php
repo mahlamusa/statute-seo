@@ -10,6 +10,7 @@ namespace StatuteSeo\InternalLinks;
 
 use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\Jobs\InternalLinksHandler;
+use StatuteSeo\Cloud\LatestPostJob;
 use StatuteSeo\Optimize\SitePostsProvider;
 use StatuteSeo\Settings;
 use StatuteSeo\Utils\Sanitizer;
@@ -26,8 +27,9 @@ defined( 'ABSPATH' ) || exit;
  * cached per hash of everything sent, so a changed post or a newly published
  * target asks again; asking again on purpose, or after every cached
  * suggestion was used, starts a new generation with its own hash so the new
- * result is never confused with the previous one. Requesting never changes
- * the post; links are only added
+ * result is never confused with the previous one. Asking for the same
+ * content again while its job still runs returns that job instead of paying
+ * for a second one. Requesting never changes the post; links are only added
  * when the user inserts a suggestion ({@see InternalLinkInserter}).
  *
  * @since 1.0.0
@@ -152,6 +154,9 @@ final class InternalLinksService {
             if ( null !== $status && ! empty( $status['suggestions'] ) ) {
                 return $status;
             }
+            if ( null === $status && $this->in_flight( $post_id, $hash ) ) {
+                return $this->pending( $hash );
+            }
             $force = null !== $status;
         }
         if ( $force ) {
@@ -167,12 +172,9 @@ final class InternalLinksService {
         if ( is_wp_error( $receipt ) ) {
             return $this->unavailable_when_missing( $receipt );
         }
+        LatestPostJob::remember( $post_id, InternalLinksHandler::TYPE, $receipt->job_id, $hash );
 
-        return array(
-            'status'      => self::PENDING,
-            'hash'        => $hash,
-            'suggestions' => array(),
-        );
+        return $this->pending( $hash );
     }
 
     /**
@@ -181,12 +183,18 @@ final class InternalLinksService {
      * @since 1.0.0
      *
      * @param int    $post_id Post ID.
-     * @param string $hash    Hash returned when the job was queued; empty for the latest stored suggestions.
+     * @param string $hash    Hash returned when the job was queued; empty for the job requested last while it
+     *                        runs, otherwise the latest stored suggestions.
      *
      * @return array{status: string, hash: string, suggestions: array<int, array<string, mixed>>, message?: string} Status.
      */
     public function status( int $post_id, string $hash ): array {
         if ( '' === $hash ) {
+            $requested = (string) get_post_meta( $post_id, InternalLinksHandler::REQUESTED_META_KEY, true );
+            if ( '' !== $requested && $this->in_flight( $post_id, $requested ) ) {
+                return $this->pending( $requested );
+            }
+
             $latest = InternalLinksHandler::latest( $post_id );
             return null === $latest
                 ? array(
@@ -212,6 +220,34 @@ final class InternalLinksService {
             );
         }
 
+        return $this->pending( $hash );
+    }
+
+    /**
+     * Whether the job requested last for the post runs for this hash.
+     *
+     * @since 1.0.0
+     *
+     * @param int    $post_id Post ID.
+     * @param string $hash    Request hash.
+     *
+     * @return bool True while a job for the hash waits for its webhook.
+     */
+    private function in_flight( int $post_id, string $hash ): bool {
+        $job = LatestPostJob::in_flight( $post_id, InternalLinksHandler::TYPE );
+        return null !== $job && $job['hash'] === $hash;
+    }
+
+    /**
+     * A pending status.
+     *
+     * @since 1.0.0
+     *
+     * @param string $hash Hash of the job to poll.
+     *
+     * @return array{status: string, hash: string, suggestions: array<int, array<string, mixed>>} Pending status.
+     */
+    private function pending( string $hash ): array {
         return array(
             'status'      => self::PENDING,
             'hash'        => $hash,
