@@ -88,6 +88,16 @@ describe('internal link suggestions api', () => {
         expect(api.confidencePercent(undefined)).toBe(null)
         expect(api.withoutTarget([{ target_post_id: 7 }, { target_post_id: 8 }], 7)).toEqual([{ target_post_id: 8 }])
     })
+
+    it('decodes the HTML entities of rendered titles', async () => {
+        const api = await loadApi(respond(200, {}))
+
+        expect(api.decodeEntities('Slip &#038; Fall &#8211; What&#8217;s Next')).toBe('Slip & Fall – What’s Next')
+        expect(api.decodeEntities('&lt;b&gt; &quot;Wills&quot; &#x27;Trusts&#X27;')).toBe('<b> "Wills" \'Trusts\'')
+        expect(api.decodeEntities('&amp;lt; stays one level')).toBe('&lt; stays one level')
+        expect(api.decodeEntities('&unknown; &#0; plain')).toBe('&unknown; &#0; plain')
+        expect(api.decodeEntities(undefined)).toBe('')
+    })
 })
 
 describe('internal link suggestions tool registration', () => {

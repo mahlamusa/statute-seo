@@ -103,3 +103,32 @@ export function confidencePercent(confidence) {
 export function withoutTarget(suggestions, targetPostId) {
     return (suggestions || []).filter((suggestion) => suggestion.target_post_id !== targetPostId)
 }
+
+/**
+ * Named HTML entities that WordPress puts in rendered titles.
+ *
+ * @since 1.0.0
+ *
+ * @type {Object<string, string>}
+ */
+const NAMED_ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0' }
+
+/**
+ * Plain text of a rendered WordPress title, such as a `wp/v2/search` result.
+ *
+ * Decodes numeric entities (for example the curly quotes and dashes that
+ * WordPress adds to titles) and the common named ones in a single pass, so
+ * the title reads correctly when shown as text.
+ *
+ * @since 1.0.0
+ *
+ * @param {*} text Title with HTML entities.
+ * @returns {string} Decoded title.
+ */
+export function decodeEntities(text) {
+    return String(text ?? '').replace(/&(#x[0-9a-f]+|#\d+|[a-z]+);/gi, (match, code) => {
+        if (code[0] !== '#') return NAMED_ENTITIES[code.toLowerCase()] ?? match
+        const point = code[1] === 'x' || code[1] === 'X' ? parseInt(code.slice(2), 16) : parseInt(code.slice(1), 10)
+        return point > 0 && point <= 0x10ffff ? String.fromCodePoint(point) : match
+    })
+}

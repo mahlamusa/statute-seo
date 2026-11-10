@@ -53,6 +53,7 @@ import { ref } from 'vue'
 import { __ } from '@wordpress/i18n'
 import { cloudConfig } from '@/js/cloud/cloudContext'
 import InternalLinksPanel from './InternalLinksPanel.vue'
+import { decodeEntities } from './api'
 
 defineProps({
     // Tool definition from the AI tools registry.
@@ -95,7 +96,7 @@ async function find(term) {
         const body = await res.json().catch(() => [])
         if (current !== run) return
         if (!res.ok) throw new Error(body && body.message)
-        results.value = Array.isArray(body) ? body.map((post) => ({ id: Number(post.id), title: post.title, url: post.url })) : []
+        results.value = Array.isArray(body) ? body.map((post) => ({ id: Number(post.id), title: decodeEntities(post.title), url: post.url })) : []
     } catch (err) {
         if (current !== run) return
         results.value = []
