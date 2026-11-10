@@ -77,7 +77,7 @@ class ImageAltContentJob extends AbstractJob {
      * @return string Group name.
      */
     public function get_group(): string {
-        return 'statute-seo-ai';
+        return JobDispatcher::GROUP_AI;
     }
 
     /**
