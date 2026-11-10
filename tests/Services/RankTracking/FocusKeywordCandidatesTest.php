@@ -30,6 +30,12 @@ class FocusKeywordCandidatesTest extends TestCase {
         Monkey\setUp();
 
         Functions\when( 'get_posts' )->justReturn( array( 11, 12 ) );
+        // Close enough to WordPress: strip tags, collapse whitespace and trim.
+        Functions\when( 'sanitize_text_field' )->alias(
+            static function ( $text ) {
+                return trim( preg_replace( '/\s+/', ' ', strip_tags( (string) $text ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags -- Stub of sanitize_text_field(), no WordPress loaded.
+            }
+        );
         Functions\when( 'get_post_meta' )->alias(
             static function ( $post_id ) {
                 return 11 === $post_id ? array( 'Running Shoes', 'boots' ) : array( 'running shoes', 'hats', 'socks' );

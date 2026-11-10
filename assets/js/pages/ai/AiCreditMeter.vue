@@ -72,7 +72,8 @@ import { __, _n, sprintf } from '@wordpress/i18n'
 import Bar from '@/js/components/ui/Bar.vue'
 import Icon from '@/js/components/ui/Icon.vue'
 import { useCloudContext } from '@/js/cloud/cloudContext'
-import { creditMeter, httpUrl, isSubscribed } from './aiCatalog'
+import { creditMeter, isSubscribed } from './aiCatalog'
+import { httpUrl } from '@/js/cloud/urls'
 
 const emit = defineEmits(['billing'])
 

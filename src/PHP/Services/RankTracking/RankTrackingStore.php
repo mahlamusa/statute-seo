@@ -55,16 +55,19 @@ final class RankTrackingStore {
     public const KEYWORD_MAX_LENGTH = 255;
 
     /**
-     * Normalise a keyword the way Statute Cloud does.
+     * Sanitise a keyword and normalise it the way Statute Cloud does.
+     *
+     * Tags, line breaks and extra whitespace go first; the sanitised keyword
+     * is what is sent, so it still matches the keys of the positions response.
      *
      * @since 1.0.0
      *
      * @param string $keyword Keyword as typed.
      *
-     * @return string Trimmed, lower case keyword.
+     * @return string Sanitised, trimmed, lower case keyword.
      */
     public static function normalise( string $keyword ): string {
-        return mb_strtolower( trim( $keyword ) );
+        return mb_strtolower( sanitize_text_field( $keyword ) );
     }
 
     /**

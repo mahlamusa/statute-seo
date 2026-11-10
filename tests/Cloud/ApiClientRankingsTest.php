@@ -19,7 +19,9 @@ use StatuteSeo\Cloud\OAuthClient;
 use WP_Error;
 
 /**
- * Covers the rank tracking URL, method and body, and the keyword limit answer.
+ * Covers the rank tracking URL, method and body, the keyword limit answer,
+ * and that existing GET and empty POST calls still send no body now that
+ * every method but GET sends its parameters as JSON.
  *
  * @covers \StatuteSeo\Cloud\ApiClient
  */
@@ -148,6 +150,49 @@ class ApiClientRankingsTest extends TestCase {
         $this->assertStringEndsWith( '/v1/rankings/track', $this->url );
         $this->assertSame( 'DELETE', $this->args['method'] );
         $this->assertSame( array( 'keywords' => array( 'shoes' ) ), json_decode( $this->args['body'], true ) );
+    }
+
+    /**
+     * A GET without parameters, such as the Search Console coverage fetch, sends no body.
+     *
+     * @return void
+     */
+    public function test_get_without_params_sends_no_body(): void {
+        $this->body = '{}';
+
+        $this->client()->gsc_coverage();
+
+        $this->assertSame( 'GET', $this->args['method'] );
+        $this->assertStringEndsWith( '/v1/gsc/coverage', $this->url );
+        $this->assertArrayNotHasKey( 'body', $this->args );
+    }
+
+    /**
+     * A POST without a body, such as the Search Console disconnect, still sends none.
+     *
+     * @return void
+     */
+    public function test_empty_post_sends_no_body(): void {
+        $this->body = '{"disconnected":true}';
+
+        $this->client()->gsc_disconnect();
+
+        $this->assertSame( 'POST', $this->args['method'] );
+        $this->assertArrayNotHasKey( 'body', $this->args );
+    }
+
+    /**
+     * A POST with parameters keeps sending them as JSON.
+     *
+     * @return void
+     */
+    public function test_post_sends_json_body(): void {
+        $this->body = '{}';
+
+        $this->client()->gsc_select_property( 'https://example.test/' );
+
+        $this->assertSame( 'POST', $this->args['method'] );
+        $this->assertSame( array( 'site_url' => 'https://example.test/' ), json_decode( $this->args['body'], true ) );
     }
 
     /**

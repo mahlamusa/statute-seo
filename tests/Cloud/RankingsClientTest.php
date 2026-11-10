@@ -130,6 +130,60 @@ class RankingsClientTest extends TestCase {
     }
 
     /**
+     * Multibyte keywords are split by their URL encoded length, so no request line gets too long.
+     *
+     * @return void
+     */
+    public function test_positions_split_multibyte_lists_by_encoded_length(): void {
+        // 300 Cyrillic keywords of under 10 characters: under 3000 characters, but over 11 KB URL encoded.
+        $keywords = array();
+        for ( $i = 0; $i < 300; $i++ ) {
+            $keywords[] = str_repeat( 'ж', 6 ) . $i;
+        }
+
+        $calls = array();
+        $api   = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'rankings' )->andReturnUsing(
+            static function ( $method, $path, $params ) use ( &$calls ) {
+                $calls[] = $params;
+                return array( 'keywords' => array() );
+            }
+        );
+
+        ( new RankingsClient( $api ) )->positions( $keywords, '2026-10-01' );
+
+        $this->assertGreaterThan( 1, count( $calls ) );
+        $sent = array();
+        foreach ( $calls as $params ) {
+            $this->assertLessThanOrEqual( 6000, strlen( rawurlencode( $params['keywords'] ) ) );
+            $sent = array_merge( $sent, explode( ',', $params['keywords'] ) );
+        }
+        $this->assertSame( $keywords, $sent );
+    }
+
+    /**
+     * Numeric keywords keep their positions, which the cloud returns under integer keys once decoded.
+     *
+     * @return void
+     */
+    public function test_positions_keep_numeric_keywords(): void {
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'rankings' )->once()->andReturn(
+            array(
+                'keywords' => array(
+                    404     => array( 'current_position' => 4 ),
+                    'shoes' => array( 'current_position' => 9 ),
+                ),
+            )
+        );
+
+        $positions = ( new RankingsClient( $api ) )->positions( array( '404', 'shoes' ), '2026-10-01' );
+
+        $this->assertSame( 4, $positions['404']['current_position'] );
+        $this->assertSame( 9, $positions['shoes']['current_position'] );
+    }
+
+    /**
      * A cloud without the endpoint answers not available.
      *
      * @return void

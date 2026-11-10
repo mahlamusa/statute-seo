@@ -169,15 +169,29 @@ class RankTrackingController {
     /**
      * Start tracking keywords.
      *
+     * A keyword can only be added for a post the user may edit, as the
+     * overview shows that post's title.
+     *
      * @since 1.0.0
      *
      * @param WP_REST_Request $request Request with `keywords`, `post_id` and `days`.
      *
-     * @return WP_REST_Response The overview, or the mapped error.
+     * @return WP_REST_Response The overview, or the error.
      */
     public function add_keywords( WP_REST_Request $request ): WP_REST_Response {
+        $post_id = (int) $request->get_param( 'post_id' );
+        if ( $post_id > 0 && ! current_user_can( 'edit_post', $post_id ) ) {
+            return new WP_REST_Response(
+                array(
+                    'code'    => 'invalid_post',
+                    'message' => __( 'You cannot track keywords for this post.', 'statute-seo' ),
+                ),
+                403
+            );
+        }
+
         $service = $this->service();
-        $added   = $service->add( (array) $request->get_param( 'keywords' ), (int) $request->get_param( 'post_id' ) );
+        $added   = $service->add( (array) $request->get_param( 'keywords' ), $post_id );
         if ( is_wp_error( $added ) ) {
             return CloudErrorMapper::to_rest_response( $added );
         }

@@ -91,6 +91,24 @@ class RankTrackingControllerTest extends TestCase {
     }
 
     /**
+     * Keywords cannot be added for a post the user may not edit, so its title never shows.
+     *
+     * @return void
+     */
+    public function test_add_refuses_a_post_the_user_cannot_edit(): void {
+        Functions\when( '__' )->returnArg();
+        Functions\expect( 'current_user_can' )->once()->with( 'edit_post', 9 )->andReturn( false );
+        $request = new WP_REST_Request();
+        $request->set_param( 'keywords', array( 'shoes' ) );
+        $request->set_param( 'post_id', 9 );
+
+        $response = ( new RankTrackingController() )->add_keywords( $request );
+
+        $this->assertSame( 403, $response->get_status() );
+        $this->assertSame( 'invalid_post', $response->get_data()['code'] );
+    }
+
+    /**
      * The tool registers without a cost key, for Content Optimizers.
      *
      * @return void

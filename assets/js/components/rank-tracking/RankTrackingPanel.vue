@@ -1,7 +1,7 @@
 <template>
     <div class="rank">
         <div class="rank__head">
-            <p class="dim rank__note">{{ usageLabel }}</p>
+            <p class="dim rank__note" aria-live="polite">{{ usageLabel }}</p>
             <label class="rank__range">
                 <span>{{ __( 'History', 'statute-seo' ) }}</span>
                 <select v-model.number="days" class="input" @change="load">
@@ -62,8 +62,11 @@
 
         <div v-if="cloudError" class="rank__notice" role="status">
             <p>{{ cloudErrorText }}</p>
-            <button v-if="cloudError.code === 'plan_required'" type="button" class="btn btn--sm btn--accent" @click="openCreditsDialog(cloudError)">
+            <button v-if="cloudError.code === 'plan_required'" type="button" class="btn btn--sm btn--accent" @click="handleCloudError(cloudError)">
                 {{ __( 'Upgrade plan', 'statute-seo' ) }}
+            </button>
+            <button v-else-if="cloudError.code === 'not_connected'" type="button" class="btn btn--sm btn--accent" @click="handleCloudError(cloudError)">
+                {{ __( 'Connect to Statute Cloud', 'statute-seo' ) }}
             </button>
             <button v-else-if="cloudError.code !== 'not_available'" type="button" class="btn btn--sm" :disabled="loading" @click="load">
                 {{ __( 'Try again', 'statute-seo' ) }}
@@ -144,7 +147,7 @@ import RankDelta from './RankDelta.vue'
 import { useCloudContext } from '@/js/cloud/cloudContext'
 import { openCreditsDialog } from '@/js/cloud/cloudDialogs'
 import { handleCloudError } from '@/js/cloud/handleCloudError'
-import { httpUrl } from '@/js/pages/ai/aiCatalog'
+import { httpUrl } from '@/js/cloud/urls'
 import {
     RANK_RANGES,
     fetchRankCandidates,
@@ -234,6 +237,7 @@ function removeLabel(keyword) {
  */
 async function load() {
     loading.value = true
+    errorText.value = ''
     try {
         overview.value = await fetchRankTracking(days.value)
     } catch (err) {

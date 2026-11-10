@@ -43,6 +43,12 @@ class RankTrackingServiceTest extends TestCase {
         $this->options = array();
 
         Functions\when( '__' )->returnArg();
+        // Close enough to WordPress: strip tags, collapse whitespace and trim.
+        Functions\when( 'sanitize_text_field' )->alias(
+            static function ( $text ) {
+                return trim( preg_replace( '/\s+/', ' ', strip_tags( (string) $text ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags -- Stub of sanitize_text_field(), no WordPress loaded.
+            }
+        );
         Functions\when( '_n' )->alias(
             static function ( $single, $plural, $number ) {
                 return 1 === $number ? $single : $plural;
@@ -109,6 +115,20 @@ class RankTrackingServiceTest extends TestCase {
         $stored = RankTrackingStore::all();
         $this->assertSame( array( 'red shoes', 'boots' ), array_keys( $stored ) );
         $this->assertSame( 7, $stored['boots']['post_id'] );
+    }
+
+    /**
+     * Markup is stripped from keywords before they are tracked or stored.
+     *
+     * @return void
+     */
+    public function test_add_strips_markup(): void {
+        $client = Mockery::mock( RankingsClient::class );
+        $client->shouldReceive( 'track' )->once()->with( array( 'red shoes' ), 'https://example.test/' )->andReturn( array( 'tracked' => 1 ) );
+
+        $this->service( $client )->add( array( '<b>Red</b>   <em>Shoes</em>' ), 0 );
+
+        $this->assertSame( array( 'red shoes' ), array_keys( RankTrackingStore::all() ) );
     }
 
     /**

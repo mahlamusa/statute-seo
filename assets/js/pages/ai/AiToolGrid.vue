@@ -53,7 +53,7 @@ import { __, _n, sprintf } from '@wordpress/i18n'
 import Icon from '@/js/components/ui/Icon.vue'
 import { actionCost, useCloudContext } from '@/js/cloud/cloudContext'
 import { getAiTools } from '@/js/cloud/aiTools'
-import { httpUrl } from './aiCatalog'
+import { httpUrl } from '@/js/cloud/urls'
 
 const cloud = useCloudContext()
 const tools = getAiTools()

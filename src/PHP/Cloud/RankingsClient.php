@@ -18,7 +18,8 @@ defined( 'ABSPATH' ) || exit;
  *
  * Statute Cloud checks the positions of tracked keywords once a day. A
  * keyword list for positions goes in the query string, which the cloud caps
- * at 8192 characters, so long lists are split over several requests. A cloud
+ * at 8192 characters and web servers cap at about 8 KB per request line, so
+ * long lists are split over several requests. A cloud
  * that does not offer rank tracking yet (HTTP 404 or 405) becomes a
  * `not_available` error; every other error passes through for
  * {@see CloudErrorMapper}.
@@ -28,9 +29,11 @@ defined( 'ABSPATH' ) || exit;
 class RankingsClient {
 
     /**
-     * Longest keyword list, in characters, sent in one positions request.
+     * Longest URL encoded keyword list, in bytes, sent in one positions request.
      *
-     * Below the 8192 characters the cloud accepts, to leave room for URL encoding.
+     * Measured encoded, because multibyte keywords grow several times when URL
+     * encoded; that keeps the request line within web server limits and the
+     * decoded list below the 8192 characters the cloud accepts.
      *
      * @since 1.0.0
      *
@@ -125,7 +128,8 @@ class RankingsClient {
                 return $response;
             }
             if ( isset( $response['keywords'] ) && is_array( $response['keywords'] ) ) {
-                $positions = array_merge( $positions, $response['keywords'] );
+                // Union keeps numeric keywords such as `404`, which array_merge() would renumber.
+                $positions += $response['keywords'];
             }
         }
 
@@ -146,7 +150,8 @@ class RankingsClient {
         $current = array();
         $length  = 0;
         foreach ( $keywords as $keyword ) {
-            $size = mb_strlen( $keyword ) + 1;
+            // The keyword plus the encoded comma (`%2C`) that separates it.
+            $size = strlen( rawurlencode( $keyword ) ) + 3;
             if ( $current && $length + $size > self::POSITIONS_CHUNK_LENGTH ) {
                 $chunks[] = $current;
                 $current  = array();
