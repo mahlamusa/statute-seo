@@ -4,6 +4,7 @@ namespace StatuteSeo;
 use StatuteSeo\Cloud\CredentialStore;
 use StatuteSeo\Services\ModuleRegistry;
 use StatuteSeo\Optimize\BulkProgress;
+use StatuteSeo\Utils\AssetVersion;
 
 /**
  * Admin menu and asset registration for Statute SEO.
@@ -249,7 +250,7 @@ class Admin {
             $handle,
             STATUTE_SEO_URL . 'assets/dist/js/' . $info['file'],
             array( 'wp-i18n' ),
-            STATUTE_SEO_VERSION,
+            AssetVersion::of( 'assets/dist/js/' . $info['file'] ),
             true
         );
 
@@ -268,7 +269,7 @@ class Admin {
                 'statute-seo-design-system',
                 STATUTE_SEO_URL . 'assets/dist/css/design-system.min.css',
                 array(),
-                STATUTE_SEO_VERSION
+                AssetVersion::of( 'assets/dist/css/design-system.min.css' )
             );
             wp_add_inline_style( 'statute-seo-design-system', $this->font_face_css() );
         }
@@ -284,7 +285,7 @@ class Admin {
                 'statute-seo-shared',
                 STATUTE_SEO_URL . 'assets/dist/css/_plugin-vue_export-helper.min.css',
                 array( 'statute-seo-design-system' ),
-                STATUTE_SEO_VERSION
+                AssetVersion::of( 'assets/dist/css/_plugin-vue_export-helper.min.css' )
             );
             $shared_handle = 'statute-seo-shared';
         }
@@ -308,7 +309,7 @@ class Admin {
                 $handle . '-styles-' . $idx,
                 STATUTE_SEO_URL . 'assets/dist/css/' . $css_file,
                 array( $shared_handle ),
-                STATUTE_SEO_VERSION
+                AssetVersion::of( 'assets/dist/css/' . $css_file )
             );
         }
 
@@ -404,7 +405,7 @@ class Admin {
                 'statute-seo-drawer',
                 STATUTE_SEO_URL . 'assets/dist/css/main.min.css',
                 array(),
-                STATUTE_SEO_VERSION
+                AssetVersion::of( 'assets/dist/css/main.min.css' )
             );
             wp_add_inline_style( 'statute-seo-drawer', $this->font_face_css() );
             // Chip CSS renders on every screen where ScoreChipRenderer emits
@@ -423,7 +424,7 @@ class Admin {
             'statute-seo-drawer',
             STATUTE_SEO_URL . 'assets/dist/js/statute-seo-drawer.min.js',
             array( 'wp-i18n' ),
-            STATUTE_SEO_VERSION,
+            AssetVersion::of( 'assets/dist/js/statute-seo-drawer.min.js' ),
             true
         );
 
@@ -597,7 +598,7 @@ class Admin {
             'statute-seo-list-table-scores',
             STATUTE_SEO_URL . 'assets/dist/js/list-table-scores.min.js',
             array( 'wp-i18n' ),
-            STATUTE_SEO_VERSION,
+            AssetVersion::of( 'assets/dist/js/list-table-scores.min.js' ),
             true
         );
 

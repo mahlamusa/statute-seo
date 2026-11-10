@@ -44,7 +44,9 @@ export default defineConfig({
       },
       output: {
         entryFileNames: 'js/[name].min.js',
-        chunkFileNames: 'js/[name].min.js',
+        // Shared chunks load through ES imports that WordPress cannot version,
+        // so their names carry a content hash to bust the browser cache.
+        chunkFileNames: 'js/[name]-[hash].min.js',
         assetFileNames: (info) => {
           if (info.name && info.name.endsWith('.css')) {
             return 'css/[name].min.css'
