@@ -183,9 +183,10 @@ class ContentAiService {
     /**
      * Shared cache-or-submit pipeline for the three AI endpoints.
      *
-     * A forced request skips the cache and deletes the stored result, so the
-     * job status reports a failed regenerate as failed instead of returning
-     * the previous result.
+     * A forced request skips the cache and, once the job is queued, deletes
+     * the stored result, so the job status reports a failed regenerate as
+     * failed instead of returning the previous result. A submission the
+     * cloud rejects (for example out of credits) keeps the stored result.
      *
      * @since 1.0.0
      *
@@ -216,11 +217,7 @@ class ContentAiService {
         $hash    = $this->content_hash_from( $content, $context );
 
         $force = ! empty( $overrides['force'] );
-        if ( $force ) {
-            // Drop the previous result first: the content hash is unchanged, so
-            // a forced job that fails would otherwise look completed with it.
-            delete_post_meta( $post_id, $handler_class::META_KEY );
-        } else {
+        if ( ! $force ) {
             $cached = $handler_class::get_cached( $post_id, $hash );
             if ( null !== $cached ) {
                 return array(
@@ -234,6 +231,13 @@ class ContentAiService {
         $receipt = $this->api_client->{$api_method}( $post_id, $hash, $context );
         if ( is_wp_error( $receipt ) ) {
             return $receipt;
+        }
+
+        if ( $force ) {
+            // Drop the previous result once the job is queued: the content hash
+            // is unchanged, so a forced job that fails would otherwise look
+            // completed with it. A rejected submission keeps it.
+            delete_post_meta( $post_id, $handler_class::META_KEY );
         }
 
         return array(

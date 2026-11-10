@@ -18,6 +18,7 @@ use StatuteSeo\Cloud\Jobs\GenerateMetaHandler;
 use StatuteSeo\Cloud\Jobs\SuggestKeywordsHandler;
 use StatuteSeo\Services\ContentAiService;
 use StatuteSeo\Tests\Cloud\StubsPendingJobs;
+use WP_Error;
 
 /**
  * ContentAiService test suite.
@@ -266,8 +267,8 @@ class ContentAiServiceTest extends TestCase {
     }
 
     /**
-     * A forced request deletes the previous result before it submits, so a
-     * failed regenerate is not reported as completed with the old result.
+     * A forced request deletes the previous result once the job is queued, so
+     * a failed regenerate is not reported as completed with the old result.
      *
      * @since 1.0.0
      *
@@ -289,6 +290,28 @@ class ContentAiServiceTest extends TestCase {
 
         $this->assertFalse( $result['cached'] );
         $this->assertSame( $receipt, $result['receipt'] );
+    }
+
+    /**
+     * A forced request the cloud rejects keeps the previous result.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_rejected_forced_generate_meta_keeps_the_previous_result(): void {
+        Functions\when( 'get_post' )->justReturn( $this->fake_post( 7, 'Hello.' ) );
+        Functions\when( 'get_post_meta' )->justReturn( '' );
+        Functions\when( 'get_option' )->justReturn( array() );
+        Functions\expect( 'delete_post_meta' )->never();
+
+        $error = new WP_Error( 'api_error', 'Out of credits.', array( 'status' => 402 ) );
+        $api   = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'generate_meta' )->once()->andReturn( $error );
+
+        $result = ( new ContentAiService( $api ) )->generate_meta( 7, array( 'force' => true ) );
+
+        $this->assertSame( $error, $result );
     }
 
     /**

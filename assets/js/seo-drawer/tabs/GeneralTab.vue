@@ -24,9 +24,19 @@
                     <h2 class="dh2">{{ __( 'SEO title', 'statute-seo' ) }}</h2>
                 </div>
                 <div style="display: flex; align-items: center; gap: 8px;">
+                    <!-- Suggestions already fetched: show them again without asking Statute Cloud. -->
+                    <button
+                        v-if="isContentAiEnabled && canShow('_statute_seo_title')"
+                        type="button"
+                        class="btn btn--sm"
+                        :disabled="ai.state.polling"
+                        @click="show('_statute_seo_title')"
+                    >
+                        {{ __( 'Show AI suggestions', 'statute-seo' ) }}
+                    </button>
                     <!-- Generate with AI: suggestions to pick from, never applied silently. -->
                     <AiActionButton
-                        v-if="isContentAiEnabled"
+                        v-else-if="isContentAiEnabled"
                         small
                         :label="decks._statute_seo_title.open ? __( 'Regenerate', 'statute-seo' ) : __( 'Generate with AI', 'statute-seo' )"
                         :busy-label="__( 'Generating…', 'statute-seo' )"
@@ -75,9 +85,19 @@
                     <h2 class="dh2">{{ __( 'Snippet copy', 'statute-seo' ) }}</h2>
                 </div>
                 <div style="display: flex; align-items: center; gap: 8px;">
+                    <!-- Suggestions already fetched: show them again without asking Statute Cloud. -->
+                    <button
+                        v-if="isContentAiEnabled && canShow('_statute_seo_meta_description')"
+                        type="button"
+                        class="btn btn--sm"
+                        :disabled="ai.state.polling"
+                        @click="show('_statute_seo_meta_description')"
+                    >
+                        {{ __( 'Show AI suggestions', 'statute-seo' ) }}
+                    </button>
                     <!-- Generate with AI: suggestions to pick from, never applied silently. -->
                     <AiActionButton
-                        v-if="isContentAiEnabled"
+                        v-else-if="isContentAiEnabled"
                         small
                         :label="decks._statute_seo_meta_description.open ? __( 'Regenerate', 'statute-seo' ) : __( 'Generate with AI', 'statute-seo' )"
                         :busy-label="__( 'Generating…', 'statute-seo' )"
@@ -222,24 +242,39 @@ function suggestionsFor(field) {
 }
 
 /**
- * Show suggestions for a field, asking Statute Cloud when needed.
- *
- * Suggestions the other field already fetched are shown without a new
- * request; Regenerate asks for fresh ones. Nothing is applied until the
- * user picks a suggestion.
+ * Whether a field's suggestions are already fetched but hidden.
  *
  * @param {string} field Field key.
- * @returns {Promise<Object|void>} The response, or nothing when the suggestions were already there.
+ * @returns {boolean} True when they can be shown without a new request.
+ */
+function canShow(field) {
+    return !decks[field].open && suggestionsFor(field).length > 0
+}
+
+/**
+ * Show suggestions that are already fetched, without asking Statute Cloud.
+ *
+ * @param {string} field Field key.
+ * @returns {void}
+ */
+function show(field) {
+    aiField.value = field
+    decks[field].open = true
+}
+
+/**
+ * Ask Statute Cloud for suggestions for a field.
+ *
+ * Regenerate (suggestions already shown) asks for fresh ones. Nothing is
+ * applied until the user picks a suggestion.
+ *
+ * @param {string} field Field key.
+ * @returns {Promise<Object|null>} The cached or queued response.
  * @throws {Error} When the request fails.
  */
 function generate(field) {
     aiField.value = field
     const deck = decks[field]
-    if (!deck.open && suggestionsFor(field).length > 0) {
-        deck.open = true
-        return Promise.resolve()
-    }
-
     const draft = getGutenbergDraft()
     const overrides = {
         post_title: draft.post_title,
