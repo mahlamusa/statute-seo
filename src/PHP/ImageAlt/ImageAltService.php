@@ -23,7 +23,9 @@ defined( 'ABSPATH' ) || exit;
  * cloud finds too large, or that holds an image it cannot read, is split in
  * half until the bad image is isolated and dropped. Any other cloud error
  * (connection, credits, plan, outage) stops the run; batches queued before it
- * stay queued.
+ * stay queued. Uploads of image data can take a while each, so once a run has
+ * used its time budget no further batch is started: the images left are
+ * counted as out of time and the user selects them again.
  *
  * @since 1.0.0
  */
@@ -57,6 +59,18 @@ class ImageAltService {
     private const SPLIT_CODES = array( 'batch_too_large', 'invalid_image' );
 
     /**
+     * Seconds of a run after which no further batch is started.
+     *
+     * One upload can still take up to the API client's upload timeout after
+     * this, so the whole request stays well below common web server limits.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    public const TIME_BUDGET = 20;
+
+    /**
      * Image describer.
      *
      * @since 1.0.0
@@ -75,16 +89,36 @@ class ImageAltService {
     private ImageAltClient $client;
 
     /**
+     * Seconds of a run after which no further batch is started.
+     *
+     * @since 1.0.0
+     *
+     * @var float
+     */
+    private float $time_budget;
+
+    /**
+     * Time the current run must stop starting batches, as a Unix timestamp; null before the first batch.
+     *
+     * @since 1.0.0
+     *
+     * @var float|null
+     */
+    private ?float $deadline = null;
+
+    /**
      * Constructor.
      *
      * @since 1.0.0
      *
-     * @param ImageAltRequestBuilder $builder Image describer.
-     * @param ImageAltClient         $client  Cloud client.
+     * @param ImageAltRequestBuilder $builder     Image describer.
+     * @param ImageAltClient         $client      Cloud client.
+     * @param float                  $time_budget Seconds of a run after which no further batch is started.
      */
-    public function __construct( ImageAltRequestBuilder $builder, ImageAltClient $client ) {
-        $this->builder = $builder;
-        $this->client  = $client;
+    public function __construct( ImageAltRequestBuilder $builder, ImageAltClient $client, float $time_budget ) {
+        $this->builder     = $builder;
+        $this->client      = $client;
+        $this->time_budget = $time_budget;
     }
 
     /**
@@ -95,7 +129,7 @@ class ImageAltService {
      * @return self Service.
      */
     public static function create(): self {
-        return new self( new ImageAltRequestBuilder(), new ImageAltClient( Plugin::get_instance()->get_cloud_api() ) );
+        return new self( new ImageAltRequestBuilder(), new ImageAltClient( Plugin::get_instance()->get_cloud_api() ), self::TIME_BUDGET );
     }
 
     /**
@@ -120,7 +154,7 @@ class ImageAltService {
      * @param int   $user_id        User who started the run.
      * @param bool  $update_content Also fill the missing alt text of the image in posts that use it.
      *
-     * @return array{queued: int, has_alt: int, unsupported: int, over_limit: int, failed: int, error: WP_Error|null} Counts per outcome and the cloud error that stopped the run, if any.
+     * @return array{queued: int, has_alt: int, unsupported: int, over_limit: int, failed: int, out_of_time: int, error: WP_Error|null} Counts per outcome and the cloud error that stopped the run, if any.
      */
     public function queue( array $attachment_ids, int $user_id, bool $update_content ): array {
         $ids    = array_values( array_unique( array_filter( array_map( 'absint', $attachment_ids ) ) ) );
@@ -130,6 +164,7 @@ class ImageAltService {
             'unsupported' => 0,
             'over_limit'  => max( 0, count( $ids ) - self::MAX_PER_RUN ),
             'failed'      => 0,
+            'out_of_time' => 0,
             'error'       => null,
         );
         $ids    = array_slice( $ids, 0, self::MAX_PER_RUN );
@@ -157,10 +192,11 @@ class ImageAltService {
             }
         }
 
-        $job = array(
+        $job            = array(
             'user_id'        => $user_id,
             'update_content' => $update_content,
         );
+        $this->deadline = null;
         $this->send( $public, false, $job, $result );
         $this->send( $private, true, $job, $result );
 
@@ -191,6 +227,9 @@ class ImageAltService {
     /**
      * Send one batch, splitting it or switching to image data when the cloud asks for it.
      *
+     * The run's first batch is always sent; a later one is only started while
+     * the run is within its time budget, else its images count as out of time.
+     *
      * @since 1.0.0
      *
      * @param array<int, array<string, mixed>> $batch   Image items.
@@ -201,6 +240,13 @@ class ImageAltService {
      * @return void
      */
     private function send_batch( array $batch, bool $as_data, array $job, array &$result ): void {
+        if ( null === $this->deadline ) {
+            $this->deadline = microtime( true ) + $this->time_budget;
+        } elseif ( microtime( true ) >= $this->deadline ) {
+            $result['out_of_time'] += count( $batch );
+            return;
+        }
+
         $language = substr( (string) get_locale(), 0, 2 );
         $bodies   = array();
         foreach ( $batch as $item ) {

@@ -127,12 +127,14 @@ class MediaBulkActionsTest extends TestCase {
                 'unsupported' => 0,
                 'over_limit'  => 3,
                 'failed'      => 0,
+                'out_of_time' => 4,
             )
         );
 
         $this->assertStringContainsString( '2 images queued for AI alt text.', $summary );
         $this->assertStringContainsString( '1 image already had alt text and was skipped.', $summary );
         $this->assertStringContainsString( '3 images not sent: one run handles up to 50 images.', $summary );
+        $this->assertStringContainsString( '4 images not sent: the run ran out of time. Select them again to send them.', $summary );
         $this->assertStringNotContainsString( 'supported', $summary );
         $this->assertSame( '', MediaBulkActions::summary( array() ) );
     }

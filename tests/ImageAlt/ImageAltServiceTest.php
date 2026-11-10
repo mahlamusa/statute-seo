@@ -232,10 +232,27 @@ class ImageAltServiceTest extends TestCase {
         $client = Mockery::mock( ImageAltClient::class );
         $client->shouldNotReceive( 'queue' );
 
-        $result = ( new ImageAltService( Mockery::mock( ImageAltRequestBuilder::class ), $client ) )->queue( array( 1, 2 ), 5, false );
+        $result = ( new ImageAltService( Mockery::mock( ImageAltRequestBuilder::class ), $client, 60.0 ) )->queue( array( 1, 2 ), 5, false );
 
         $this->assertSame( 2, $result['unsupported'] );
         $this->assertSame( 0, $result['queued'] );
+    }
+
+    /**
+     * Once the time budget is used up no further batch starts; the rest count as out of time.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_stops_starting_batches_when_out_of_time(): void {
+        $ids    = range( 1, 25 );
+        $result = $this->service( $ids, true, array( $this, 'accept' ), null, 0.0 )->queue( $ids, 5, false );
+
+        $this->assertSame( 20, $result['queued'], 'The first batch always goes.' );
+        $this->assertSame( 5, $result['out_of_time'] );
+        $this->assertCount( 1, $this->sent );
+        $this->assertNull( $result['error'] );
     }
 
     /**
@@ -262,13 +279,14 @@ class ImageAltServiceTest extends TestCase {
      * @since 1.0.0
      *
      * @param int[]                     $ids     Attachments the builder describes.
-     * @param bool                      $public  Whether their URLs are public.
+     * @param bool                      $is_public Whether their URLs are public.
      * @param callable                  $respond Client response for a batch.
      * @param array<string, mixed>|null $job     Expected pending-job fields, or null to not check.
+     * @param float                     $budget  Time budget of a run in seconds.
      *
      * @return ImageAltService Service.
      */
-    private function service( array $ids, bool $public, callable $respond, ?array $job = null ): ImageAltService {
+    private function service( array $ids, bool $is_public, callable $respond, ?array $job = null, float $budget = 60.0 ): ImageAltService {
         $builder = Mockery::mock( ImageAltRequestBuilder::class );
         foreach ( $ids as $id ) {
             $builder->shouldReceive( 'build' )->with( $id )->andReturn(
@@ -277,7 +295,7 @@ class ImageAltServiceTest extends TestCase {
                     'path'          => $this->file,
                     'url'           => 'https://example.com/' . $id . '.jpg',
                     'bytes'         => 3,
-                    'public'        => $public,
+                    'public'        => $is_public,
                     'focus_keyword' => '',
                 )
             );
@@ -293,6 +311,6 @@ class ImageAltServiceTest extends TestCase {
             }
         );
 
-        return new ImageAltService( $builder, $client );
+        return new ImageAltService( $builder, $client, $budget );
     }
 }

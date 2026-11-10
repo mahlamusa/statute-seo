@@ -112,6 +112,78 @@ class ImageAltRequestBuilderTest extends TestCase {
     }
 
     /**
+     * Only real image files inside the uploads directory are picked; symlinks, paths outside it, fake images and oversized files are not.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_build_reads_only_image_files_inside_uploads(): void {
+        $root    = sys_get_temp_dir() . '/statute-alt-' . uniqid();
+        $uploads = $root . '/uploads';
+        mkdir( $uploads . '/2024', 0777, true ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_mkdir -- Test fixture.
+        $png = base64_decode( 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8z8BQDwAEhQGAhKmMIQAAAABJRU5ErkJggg==' ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- One pixel PNG fixture.
+        file_put_contents( $uploads . '/2024/real.png', $png ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Test fixture.
+        file_put_contents( $uploads . '/2024/fake.png', '<?php echo 1;' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Test fixture.
+        file_put_contents( $root . '/secret.png', $png ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Test fixture.
+        symlink( $root . '/secret.png', $uploads . '/2024/link.png' );
+
+        $files = array(
+            1 => $uploads . '/2024/real.png',
+            2 => $uploads . '/2024/link.png',
+            3 => $uploads . '/2024/../../secret.png',
+            4 => $uploads . '/2024/fake.png',
+            5 => $root . '/secret.png',
+        );
+        Functions\when( 'get_attached_file' )->alias(
+            function ( $id ) use ( $files ) {
+                return $files[ $id ];
+            }
+        );
+        Functions\when( 'wp_get_attachment_url' )->justReturn( 'https://example.com/wp-content/uploads/2024/a.png' );
+        Functions\when( 'wp_get_upload_dir' )->justReturn( array( 'basedir' => $uploads ) );
+        Functions\when( 'wp_get_attachment_metadata' )->justReturn( array() );
+        Functions\when( 'get_post_mime_type' )->justReturn( 'image/png' );
+        Functions\when( 'wp_get_post_parent_id' )->justReturn( 0 );
+        Functions\when( 'wp_get_image_mime' )->alias(
+            function ( $file ) {
+                $info = @getimagesize( $file ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Test stand-in for wp_get_image_mime().
+                return $info ? $info['mime'] : false;
+            }
+        );
+
+        $builder = new ImageAltRequestBuilder();
+        $item    = $builder->build( 1 );
+        $this->assertSame( realpath( $files[1] ), $item['path'] );
+        $this->assertSame( strlen( $png ), $item['bytes'] );
+        foreach ( array( 2, 3, 4, 5 ) as $id ) {
+            $this->assertNull( $builder->build( $id ), 'Attachment ' . $id );
+        }
+
+        Functions\when( 'wp_get_attachment_metadata' )->justReturn(
+            array(
+                'sizes' => array(
+                    'evil' => array(
+                        'file'      => '../../secret.png',
+                        'mime-type' => 'image/png',
+                        'width'     => 100,
+                    ),
+                ),
+            )
+        );
+        Functions\when( 'wp_basename' )->alias( 'basename' );
+        $this->assertNull( $builder->build( 4 ), 'A size file name cannot leave the upload folder.' );
+
+        foreach ( array( '2024/real.png', '2024/link.png', '2024/fake.png' ) as $file ) {
+            unlink( $uploads . '/' . $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Test fixture cleanup.
+        }
+        unlink( $root . '/secret.png' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Test fixture cleanup.
+        rmdir( $uploads . '/2024' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Test fixture cleanup.
+        rmdir( $uploads ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Test fixture cleanup.
+        rmdir( $root ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_rmdir -- Test fixture cleanup.
+    }
+
+    /**
      * Batches hold at most 20 images.
      *
      * @since 1.0.0

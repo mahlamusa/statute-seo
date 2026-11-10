@@ -45,6 +45,13 @@ class ImageAltHandlerTest extends TestCase {
             }
         );
         Functions\when( 'get_post_type' )->justReturn( 'attachment' );
+        Functions\when( 'wp_attachment_is_image' )->justReturn( true );
+        Functions\when( 'wp_slash' )->alias( 'addslashes' );
+        Functions\when( 'user_can' )->alias(
+            function ( $user_id ) {
+                return 5 === $user_id;
+            }
+        );
         Functions\when( 'get_post_meta' )->alias(
             function () {
                 return $this->alt;
@@ -87,7 +94,7 @@ class ImageAltHandlerTest extends TestCase {
                     'attachment_id' => 12,
                     'alt_text'      => $alt,
                 ),
-                array()
+                array( 'user_id' => 5 )
             )
         );
         $this->assertSame( 125, mb_strlen( $this->alt ) );
@@ -111,10 +118,50 @@ class ImageAltHandlerTest extends TestCase {
                     'attachment_id' => 12,
                     'alt_text'      => 'AI text',
                 ),
-                array()
+                array( 'user_id' => 5 )
             )
         );
         $this->assertSame( 'Written by hand', $this->alt );
+    }
+
+    /**
+     * Alt text is not saved when the user who started the run may no longer edit the image.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_refuses_user_who_may_not_edit(): void {
+        $this->assertFalse(
+            ImageAltHandler::handle(
+                12,
+                array(
+                    'attachment_id' => 12,
+                    'alt_text'      => 'AI text',
+                ),
+                array( 'user_id' => 6 )
+            )
+        );
+        $this->assertSame( '', $this->alt );
+    }
+
+    /**
+     * A backslash in the alt text survives the meta API unslashing it.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_slashes_alt_for_the_meta_api(): void {
+        ImageAltHandler::handle(
+            12,
+            array(
+                'attachment_id' => 12,
+                'alt_text'      => 'Path C:\\photos',
+            ),
+            array( 'user_id' => 5 )
+        );
+        $this->assertSame( 'Path C:\\\\photos', $this->alt );
     }
 
     /**
@@ -132,7 +179,7 @@ class ImageAltHandlerTest extends TestCase {
                     'attachment_id' => 13,
                     'alt_text'      => 'AI text',
                 ),
-                array()
+                array( 'user_id' => 5 )
             )
         );
         $this->assertFalse(
@@ -142,7 +189,7 @@ class ImageAltHandlerTest extends TestCase {
                     'attachment_id' => 12,
                     'alt_text'      => '  ',
                 ),
-                array()
+                array( 'user_id' => 5 )
             )
         );
         $this->assertSame( '', $this->alt );

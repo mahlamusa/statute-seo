@@ -45,13 +45,15 @@ class MediaAltTextScript {
      * Built styles, relative to the plugin directory.
      *
      * The app's own styles, plus the chunk Vite splits out for the Connect
-     * and credits dialogs because other apps share them.
+     * and credits dialogs because other apps share them. Vite names that
+     * chunk after one of its modules, so the name changes when the shared
+     * modules do; check it after a build.
      *
      * @since 1.0.0
      *
      * @var string[]
      */
-    private const STYLES = array( 'assets/dist/css/media-alt-text.min.css', 'assets/dist/css/CreditsDialog.min.css' );
+    private const STYLES = array( 'assets/dist/css/media-alt-text.min.css', 'assets/dist/css/handleCloudError.min.css' );
 
     /**
      * Register the enqueue and the module script tag.

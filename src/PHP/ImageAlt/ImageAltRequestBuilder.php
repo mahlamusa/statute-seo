@@ -16,8 +16,12 @@ defined( 'ABSPATH' ) || exit;
  * Picks the file to send (the original when it is at most 4 MB, else the
  * largest intermediate size that is), decides whether the cloud can fetch it
  * from its public URL or needs the image data, and adds the focus keyword of
- * the post the image is attached to. The image data itself is only read when
- * a request body is built, so a run never holds every file in memory.
+ * the post the image is attached to. Only the site's own attachment URLs are
+ * sent, and only a regular file inside the uploads directory (no symlink, no
+ * path outside it) whose content is a supported image is ever read, so the
+ * attachment metadata cannot point the job at other files on the server.
+ * The image data itself is only read when a request body is built, so a run
+ * never holds every file in memory.
  *
  * @since 1.0.0
  */
@@ -93,14 +97,15 @@ class ImageAltRequestBuilder {
      * @param bool                 $as_data Send the image data instead of its URL.
      * @param string               $language Language code for the alt text.
      *
-     * @return array<string, mixed>|null Body, or null when the image data cannot be read.
+     * @return array<string, mixed>|null Body, or null when the image data cannot be read or has grown past the size limit.
      */
     public static function body( array $item, bool $as_data, string $language ): ?array {
         $body = array( 'attachment_id' => (int) $item['attachment_id'] );
 
         if ( $as_data ) {
-            $data = is_readable( (string) $item['path'] ) ? file_get_contents( (string) $item['path'] ) : false; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Local upload file, not a remote URL.
-            if ( false === $data || '' === $data ) {
+            $path = (string) $item['path'];
+            $data = is_file( $path ) && ! is_link( $path ) && is_readable( $path ) ? file_get_contents( $path, false, null, 0, self::MAX_IMAGE_BYTES + 1 ) : false; // phpcs:ignore WordPress.WP.AlternativeFunctions.file_get_contents_file_get_contents -- Upload file checked by build(), not a remote URL.
+            if ( false === $data || '' === $data || strlen( $data ) > self::MAX_IMAGE_BYTES ) {
                 return null;
             }
             $body['image_data'] = base64_encode( $data ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- The cloud API takes the image as base64.
@@ -171,6 +176,10 @@ class ImageAltRequestBuilder {
     /**
      * The file to send: the original, or the largest intermediate size within the limit.
      *
+     * The size and type come from the file itself, not from the attachment
+     * metadata, and the returned path is the file's real path inside the
+     * uploads directory.
+     *
      * @since 1.0.0
      *
      * @param int $attachment_id Attachment ID.
@@ -178,9 +187,11 @@ class ImageAltRequestBuilder {
      * @return array{path: string, url: string, bytes: int}|null File, or null when none fits.
      */
     private function pick_file( int $attachment_id ): ?array {
-        $path = (string) get_attached_file( $attachment_id );
-        $url  = (string) wp_get_attachment_url( $attachment_id );
-        if ( '' === $path || '' === $url ) {
+        $path    = (string) get_attached_file( $attachment_id );
+        $url     = (string) wp_get_attachment_url( $attachment_id );
+        $uploads = wp_get_upload_dir();
+        $base    = realpath( (string) ( $uploads['basedir'] ?? '' ) );
+        if ( '' === $path || '' === $url || false === $base ) {
             return null;
         }
 
@@ -191,7 +202,6 @@ class ImageAltRequestBuilder {
                 'path'  => $path,
                 'url'   => $url,
                 'mime'  => (string) get_post_mime_type( $attachment_id ),
-                'bytes' => $meta['filesize'] ?? null,
                 'width' => PHP_INT_MAX,
             ),
         );
@@ -201,11 +211,11 @@ class ImageAltRequestBuilder {
             if ( ! is_array( $size ) || empty( $size['file'] ) ) {
                 continue;
             }
+            $file         = wp_basename( (string) $size['file'] );
             $candidates[] = array(
-                'path'  => dirname( $path ) . '/' . $size['file'],
-                'url'   => dirname( $url ) . '/' . rawurlencode( (string) $size['file'] ),
+                'path'  => dirname( $path ) . '/' . $file,
+                'url'   => dirname( $url ) . '/' . rawurlencode( $file ),
                 'mime'  => (string) ( $size['mime-type'] ?? '' ),
-                'bytes' => $size['filesize'] ?? null,
                 'width' => (int) ( $size['width'] ?? 0 ),
             );
         }
@@ -221,10 +231,14 @@ class ImageAltRequestBuilder {
             if ( ! in_array( $candidate['mime'], self::MIME_TYPES, true ) ) {
                 continue;
             }
-            $bytes = is_numeric( $candidate['bytes'] ) ? (int) $candidate['bytes'] : ( is_readable( $candidate['path'] ) ? (int) filesize( $candidate['path'] ) : 0 );
-            if ( $bytes > 0 && $bytes <= self::MAX_IMAGE_BYTES ) {
+            $real = self::upload_file( $candidate['path'], $base );
+            if ( null === $real ) {
+                continue;
+            }
+            $bytes = (int) filesize( $real );
+            if ( $bytes > 0 && $bytes <= self::MAX_IMAGE_BYTES && in_array( wp_get_image_mime( $real ), self::MIME_TYPES, true ) ) {
                 return array(
-                    'path'  => $candidate['path'],
+                    'path'  => $real,
                     'url'   => $candidate['url'],
                     'bytes' => $bytes,
                 );
@@ -232,6 +246,27 @@ class ImageAltRequestBuilder {
         }
 
         return null;
+    }
+
+    /**
+     * Real path of a readable regular file inside the uploads directory.
+     *
+     * @since 1.0.0
+     *
+     * @param string $path Path from the attachment data.
+     * @param string $base Real path of the uploads directory.
+     *
+     * @return string|null Real path, or null for a symlink, a missing file or a file outside the uploads directory.
+     */
+    private static function upload_file( string $path, string $base ): ?string {
+        if ( is_link( $path ) || ! is_file( $path ) || ! is_readable( $path ) ) {
+            return null;
+        }
+        $real = realpath( $path );
+        if ( false === $real || 0 !== strpos( $real, rtrim( $base, '/' ) . '/' ) ) {
+            return null;
+        }
+        return $real;
     }
 
     /**

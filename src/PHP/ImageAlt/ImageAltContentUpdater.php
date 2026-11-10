@@ -20,7 +20,9 @@ defined( 'ABSPATH' ) || exit;
  * post content, which is what readers, search engines and the SEO checks see,
  * so the attachment alt text alone changes nothing on a published post. Only
  * img tags marked with the image's `wp-image-{id}` class and an empty or
- * missing alt are changed; alt text someone wrote in a post is kept. Saving
+ * missing alt are changed; alt text someone wrote in a post is kept. Only
+ * posts the user who started the run may edit are changed, since the
+ * webhook that delivers the alt text runs without a logged-in user. Saving
  * the post queues its SEO audit again.
  *
  * @since 1.0.0
@@ -66,18 +68,22 @@ class ImageAltContentUpdater {
     }
 
     /**
-     * Fill the image's missing alt text in every post that shows it.
+     * Fill the image's missing alt text in every post that shows it and the user may edit.
      *
      * @since 1.0.0
      *
      * @param int    $attachment_id Attachment ID.
      * @param string $alt           Alt text.
+     * @param int    $user_id       User who started the run.
      *
      * @return int Number of posts updated.
      */
-    public function apply( int $attachment_id, string $alt ): int {
+    public function apply( int $attachment_id, string $alt, int $user_id ): int {
         $updated = 0;
         foreach ( $this->posts_using( $attachment_id ) as $post_id ) {
+            if ( ! user_can( $user_id, 'edit_post', $post_id ) ) {
+                continue;
+            }
             $content = (string) get_post_field( 'post_content', $post_id, 'raw' );
             $filled  = self::fill_alt( $content, $attachment_id, $alt );
             if ( $filled !== $content && $this->writer->write( $post_id, $filled ) ) {

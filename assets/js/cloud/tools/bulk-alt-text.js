@@ -5,7 +5,8 @@
  * through the `statute_seo_ai_tools` filter. This adds where it opens: the
  * Media Library list filtered to images without alt text, where the
  * "Generate alt text with AI" bulk action runs. Users who may not see the
- * tool get no card, since the PHP definition is missing for them.
+ * tool get no card, since the PHP definition is missing for them. Loaded by
+ * `cloud/tools/index.js`.
  *
  * @since 1.0.0
  */

@@ -202,6 +202,8 @@ class MediaBulkActions {
             'over_limit'  => _n_noop( '%d image not sent: one run handles up to 50 images.', '%d images not sent: one run handles up to 50 images.', 'statute-seo' ),
             /* translators: %d: number of images that failed */
             'failed'      => _n_noop( '%d image could not be sent to Statute Cloud.', '%d images could not be sent to Statute Cloud.', 'statute-seo' ),
+            /* translators: %d: number of images not sent in time */
+            'out_of_time' => _n_noop( '%d image not sent: the run ran out of time. Select it again to send it.', '%d images not sent: the run ran out of time. Select them again to send them.', 'statute-seo' ),
         );
         foreach ( $messages as $key => $noop ) {
             $count = (int) ( $counts[ $key ] ?? 0 );

@@ -54,24 +54,6 @@ class MediaAltFilter {
     }
 
     /**
-     * Media Library list URL showing the images without alt text.
-     *
-     * @since 1.0.0
-     *
-     * @return string Admin URL.
-     */
-    public static function missing_url(): string {
-        return add_query_arg(
-            array(
-                'mode'           => 'list',
-                'post_mime_type' => 'image',
-                self::QUERY_ARG  => self::MISSING,
-            ),
-            admin_url( 'upload.php' )
-        );
-    }
-
-    /**
      * Render the dropdown above the Media Library list.
      *
      * @since 1.0.0
