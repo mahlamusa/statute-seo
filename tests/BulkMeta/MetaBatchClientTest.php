@@ -91,7 +91,7 @@ class MetaBatchClientTest extends TestCase {
      */
     public function test_records_a_pending_job_per_queued_post(): void {
         $api = Mockery::mock( ApiClient::class );
-        $api->shouldReceive( 'post_job' )
+        $api->shouldReceive( 'post_batch_job' )
             ->once()
             ->with( 'generate-meta/batch', Mockery::type( 'array' ) )
             ->andReturn(
@@ -140,7 +140,7 @@ class MetaBatchClientTest extends TestCase {
      */
     public function test_missing_endpoint_is_reported_as_not_available(): void {
         $api = Mockery::mock( ApiClient::class );
-        $api->shouldReceive( 'post_job' )->andReturn( new WP_Error( 'api_error', 'Not found', array( 'status' => 404 ) ) );
+        $api->shouldReceive( 'post_batch_job' )->andReturn( new WP_Error( 'api_error', 'Not found', array( 'status' => 404 ) ) );
 
         $result = ( new MetaBatchClient( $api ) )->submit( array( array( 'post_id' => 3 ) ), array(), 7 );
 

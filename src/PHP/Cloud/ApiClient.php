@@ -76,6 +76,20 @@ class ApiClient {
     private const UPLOAD_TIMEOUT = 30;
 
     /**
+     * Request timeout in seconds for batch job submissions.
+     *
+     * A batch carries up to 50 posts of content, and Statute Cloud validates
+     * and reserves credits for the whole batch before it answers. A timeout
+     * here would lose the job IDs of a batch the cloud already queued and
+     * charged for, and would also mark the cloud unreachable.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    private const BATCH_TIMEOUT = 30;
+
+    /**
      * Credential store for reading/writing account tokens.
      *
      * @since 1.0.0
@@ -211,7 +225,7 @@ class ApiClient {
      * @return BatchReceipt|WP_Error The batch receipt or a WP_Error on failure.
      */
     public function bulk_optimize( array $posts, array $jobs, int $user_id ): BatchReceipt|WP_Error {
-        $result = $this->request( 'POST', $this->get_base_url() . '/v1/jobs/bulk-optimize', array( 'posts' => $posts ) );
+        $result = $this->request( 'POST', $this->get_base_url() . '/v1/jobs/bulk-optimize', array( 'posts' => $posts ), false, self::BATCH_TIMEOUT );
 
         if ( is_wp_error( $result ) ) {
             return $result;
@@ -521,10 +535,11 @@ class ApiClient {
     }
 
     /**
-     * Submit a job request body to a Statute Cloud jobs endpoint.
+     * Submit a batch job request body to a Statute Cloud jobs endpoint.
      *
-     * For the job clients that live in their own class (for example the bulk
-     * titles and descriptions client) and record their own pending jobs.
+     * For the batch job clients that live in their own class (for example the
+     * bulk titles and descriptions client) and record their own pending jobs.
+     * Uses the longer batch timeout.
      *
      * @since 1.0.0
      *
@@ -533,8 +548,8 @@ class ApiClient {
      *
      * @return array<string, mixed>|WP_Error Decoded response body or error.
      */
-    public function post_job( string $endpoint, array $body ): array|WP_Error {
-        return $this->request( 'POST', $this->get_base_url() . '/v1/jobs/' . $endpoint, $body );
+    public function post_batch_job( string $endpoint, array $body ): array|WP_Error {
+        return $this->request( 'POST', $this->get_base_url() . '/v1/jobs/' . $endpoint, $body, false, self::BATCH_TIMEOUT );
     }
 
     /**
