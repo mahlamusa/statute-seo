@@ -141,11 +141,12 @@ class ApiClient {
      *
      * @since 1.0.0
      *
-     * @param array<string, mixed> $payload Optimize request built by OptimizeRequestBuilder (carries post_id).
+     * @param array<string, mixed> $payload      Optimize request built by OptimizeRequestBuilder (carries post_id).
+     * @param string               $content_hash Hash of the post content the request was built from.
      *
      * @return JobReceipt|WP_Error The job receipt or a WP_Error on failure.
      */
-    public function optimize_post( array $payload ): JobReceipt|WP_Error {
+    public function optimize_post( array $payload, string $content_hash ): JobReceipt|WP_Error {
         $result = $this->request( 'POST', $this->get_base_url() . '/v1/jobs/optimize', $payload );
 
         if ( is_wp_error( $result ) ) {
@@ -153,7 +154,7 @@ class ApiClient {
         }
 
         $receipt = $this->parse_receipt( $result );
-        $this->store_pending_job( $receipt->job_id, (int) ( $payload['post_id'] ?? 0 ), 'optimize' );
+        $this->store_pending_job( $receipt->job_id, (int) ( $payload['post_id'] ?? 0 ), 'optimize', array( 'content_hash' => $content_hash ) );
 
         return $receipt;
     }

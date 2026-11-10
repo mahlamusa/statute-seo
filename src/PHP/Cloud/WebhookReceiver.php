@@ -257,7 +257,7 @@ final class WebhookReceiver {
                 break;
 
             case 'optimize':
-                OptimizeJobHandler::handle( $post_id, $result );
+                OptimizeJobHandler::handle( $post_id, $result, $content_hash );
                 break;
 
             case 'bulk_optimize':

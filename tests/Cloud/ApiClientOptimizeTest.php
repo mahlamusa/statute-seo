@@ -113,7 +113,7 @@ class ApiClientOptimizeTest extends TestCase {
     }
 
     /**
-     * Single optimize sends the request payload as the body and records the post.
+     * Single optimize sends the request payload as the body and records the post and content hash.
      *
      * @return void
      */
@@ -125,13 +125,14 @@ class ApiClientOptimizeTest extends TestCase {
             'metrics' => array( 'title_power_word' ),
             'blocks'  => array(),
         );
-        $receipt = $this->client()->optimize_post( $payload );
+        $receipt = $this->client()->optimize_post( $payload, 'hash-1' );
 
         $this->assertSame( 'job-1', $receipt->job_id );
         $this->assertStringEndsWith( '/v1/jobs/optimize', $this->url );
         $this->assertSame( $payload, $this->sent );
         $this->assertSame( 42, $this->pending['job-1']['post_id'] );
         $this->assertSame( 'optimize', $this->pending['job-1']['type'] );
+        $this->assertSame( 'hash-1', $this->pending['job-1']['content_hash'] );
     }
 
     /**

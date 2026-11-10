@@ -45,19 +45,7 @@ final class SitePostsProvider {
      * @return array<int, array{id: int, title: string, url: string}> Candidates.
      */
     public function list( int $exclude_id ): array {
-        $posts = get_posts(
-            array(
-                'post_type'              => self::POST_TYPES,
-                'post_status'            => 'publish',
-                'posts_per_page'         => self::MAX,
-                'exclude'                => array( $exclude_id ),
-                'orderby'                => 'date',
-                'order'                  => 'DESC',
-                'no_found_rows'          => true,
-                'update_post_meta_cache' => false,
-                'update_post_term_cache' => false,
-            )
-        );
+        $posts = get_posts( $this->query_args( $exclude_id ) );
 
         $list = array();
         foreach ( $posts as $post ) {
@@ -68,5 +56,45 @@ final class SitePostsProvider {
             );
         }
         return $list;
+    }
+
+    /**
+     * IDs of the published link candidates, excluding one post.
+     *
+     * Same query as {@see self::list()}, so it matches what was sent.
+     *
+     * @since 1.0.0
+     *
+     * @param int $exclude_id Post to leave out (the post being optimized).
+     *
+     * @return int[] Candidate IDs.
+     */
+    public function ids( int $exclude_id ): array {
+        $args           = $this->query_args( $exclude_id );
+        $args['fields'] = 'ids';
+        return array_map( 'intval', get_posts( $args ) );
+    }
+
+    /**
+     * Query arguments for the candidate list.
+     *
+     * @since 1.0.0
+     *
+     * @param int $exclude_id Post to leave out.
+     *
+     * @return array<string, mixed> get_posts() arguments.
+     */
+    private function query_args( int $exclude_id ): array {
+        return array(
+            'post_type'              => self::POST_TYPES,
+            'post_status'            => 'publish',
+            'posts_per_page'         => self::MAX,
+            'exclude'                => array( $exclude_id ),
+            'orderby'                => 'date',
+            'order'                  => 'DESC',
+            'no_found_rows'          => true,
+            'update_post_meta_cache' => false,
+            'update_post_term_cache' => false,
+        );
     }
 }

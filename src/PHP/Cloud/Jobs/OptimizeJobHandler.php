@@ -8,107 +8,49 @@
 
 namespace StatuteSeo\Cloud\Jobs;
 
+use StatuteSeo\Optimize\OptimizeResultApplier;
 use StatuteSeo\Services\RealtimeService;
-use StatuteSeo\Meta\MetaFields;
-use StatuteSeo\Utils\Sanitizer;
-use StatuteSeo\Utils\Logger;
-use StatuteSeo\Jobs\JobDispatcher;
-use StatuteSeo\Jobs\RunAuditJob;
-use Throwable;
+use WP_Post;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
  * Handles completed AI content optimization job callbacks from Statute Cloud.
  *
- * Receives the webhook payload (title, meta_description, h1, focus_keywords),
- * writes the values to corresponding post meta keys,
- * invalidates the cached audit and queues a re-audit so the SEO score reflects
- * the new content, then broadcasts a live update via RealtimeService.
+ * Delegates the work to {@see OptimizeResultApplier} (revision, block edits,
+ * SEO fields, re-audit) and broadcasts a live update to the post author.
  *
  * @since 1.0.0
  */
 final class OptimizeJobHandler {
 
     /**
-     * Handle a completed AI optimization webhook payload.
+     * Handle a completed AI optimization webhook result.
      *
      * @since 1.0.0
      *
-     * @param int                  $post_id The post that was optimized.
-     * @param array<string, mixed> $payload Decoded webhook JSON body.
+     * @param int                  $post_id      The post that was optimized.
+     * @param array<string, mixed> $result       Webhook `result` object.
+     * @param string               $content_hash Hash of the content the request was built from.
      *
      * @return void
      */
-    public static function handle( int $post_id, array $payload ): void {
-        if ( ! get_post( $post_id ) ) {
+    public static function handle( int $post_id, array $result, string $content_hash ): void {
+        $post = get_post( $post_id );
+        if ( ! $post instanceof WP_Post ) {
             return;
         }
 
-        // Snapshot the current values before any overwrite below so the revert
-        // endpoint (ContentController::revert_optimization) can restore them.
-        set_transient(
-            'statute_seo_pre_optimize_' . $post_id,
-            array(
-                'title'            => get_post_meta( $post_id, '_statute_seo_title', true ),
-                'meta_description' => get_post_meta( $post_id, '_statute_seo_meta_description', true ),
-                'focus_keywords'   => get_post_meta( $post_id, '_statute_seo_focus_keywords', true ),
-                'score'            => get_post_meta( $post_id, '_statute_seo_score', true ),
-            ),
-            WEEK_IN_SECONDS
-        );
+        $summary = ( new OptimizeResultApplier() )->apply( $post, $result, $content_hash );
 
-        $title = isset( $payload['title'] ) ? Sanitizer::title( (string) $payload['title'] ) : '';
-        if ( '' !== $title ) {
-            update_post_meta( $post_id, '_statute_seo_title', $title );
-        }
-
-        $meta_desc = isset( $payload['meta_description'] ) ? Sanitizer::meta_description( (string) $payload['meta_description'] ) : '';
-        if ( '' !== $meta_desc ) {
-            update_post_meta( $post_id, '_statute_seo_meta_description', $meta_desc );
-        }
-
-        $h1 = isset( $payload['h1'] ) ? sanitize_text_field( (string) $payload['h1'] ) : '';
-        if ( '' !== $h1 ) {
-            update_post_meta( $post_id, '_statute_seo_h1_tag', $h1 );
-        }
-
-        if ( ! empty( $payload['focus_keywords'] ) && is_array( $payload['focus_keywords'] ) ) {
-            $keywords = MetaFields::sanitize_keywords( $payload['focus_keywords'] );
-            update_post_meta( $post_id, '_statute_seo_focus_keywords', $keywords );
-        }
-
-        update_post_meta( $post_id, '_statute_seo_last_optimization', current_time( 'mysql' ) );
-
-        // The optimized values change the inputs every audit criterion scores
-        // against, so the cached audit/score is now stale. A meta-only write
-        // never fires save_post, so the save_post invalidation never runs for
-        // this path; mirror its contract here — drop the cached audit and queue
-        // a fresh one — or the list-table chip keeps showing the old score.
-        delete_post_meta( $post_id, '_statute_seo_audit_data' );
-        try {
-            JobDispatcher::async_unchecked( new RunAuditJob( $post_id ) );
-        } catch ( Throwable $e ) {
-            Logger::log(
-                'audit_request',
-                'error',
-                array(
-                    'post_id' => $post_id,
-                    'message' => $e->getMessage(),
-                    'source'  => 'optimize-callback',
-                )
-            );
-        }
-
-        // Broadcast live update to the post author's open editor sidebar.
-        $author_id = (int) get_post_field( 'post_author', $post_id );
+        $author_id = (int) $post->post_author;
         if ( $author_id > 0 ) {
             RealtimeService::broadcast(
                 $author_id,
                 'optimization_complete',
                 array(
                     'post_id' => $post_id,
-                    'title'   => $title,
+                    'title'   => $summary['seo_title'],
                 )
             );
         }
