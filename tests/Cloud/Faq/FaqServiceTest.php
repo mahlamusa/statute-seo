@@ -20,6 +20,7 @@ use StatuteSeo\Cloud\Faq\FaqService;
 use StatuteSeo\Cloud\Faq\FaqStatus;
 use StatuteSeo\Cloud\JobReceipt;
 use StatuteSeo\Cloud\Jobs\FaqJobHandler;
+use StatuteSeo\Cloud\LatestPostJob;
 use StatuteSeo\Cloud\OAuthClient;
 use StatuteSeo\Cloud\PendingJobs;
 use StatuteSeo\Tests\Cloud\StubsPendingJobs;
@@ -35,6 +36,7 @@ use WP_Post;
  * @covers \StatuteSeo\Cloud\Jobs\FaqJobHandler
  * @covers \StatuteSeo\Cloud\ApiClient::faq
  * @covers \StatuteSeo\Cloud\PendingJobs::outlived
+ * @covers \StatuteSeo\Cloud\LatestPostJob
  */
 class FaqServiceTest extends TestCase {
 
@@ -58,6 +60,7 @@ class FaqServiceTest extends TestCase {
 
         $this->meta = array();
         Functions\when( '__' )->returnArg();
+        Functions\when( 'wp_json_encode' )->alias( 'json_encode' );
         Functions\when( 'is_wp_error' )->alias(
             static function ( $thing ) {
                 return $thing instanceof WP_Error;
@@ -193,6 +196,70 @@ class FaqServiceTest extends TestCase {
     }
 
     /**
+     * A second start for the same request while the first job runs reuses that job.
+     *
+     * @return void
+     */
+    public function test_start_reuses_the_running_job_for_the_same_request(): void {
+        $this->stub_pending_jobs();
+        $body = array(
+            'post_id' => 5,
+            'content' => 'Text',
+            'title'   => 'T',
+        );
+        $api  = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'faq' )->once()->with( $body )->andReturnUsing(
+            static function ( array $sent ) {
+                PendingJobs::add(
+                    'job-1',
+                    array(
+                        'post_id' => 5,
+                        'type'    => FaqJobHandler::TYPE,
+                    )
+                );
+                LatestPostJob::remember( 5, FaqJobHandler::TYPE, 'job-1', FaqRequestBuilder::hash( $sent ) );
+                return new JobReceipt( 'job-1', 'queued', null );
+            }
+        );
+        $service = $this->service( $api, $body );
+
+        $this->assertSame( 'job-1', $service->start( 5 )->job_id );
+        $this->assertSame( 'job-1', $service->start( 5 )->job_id, 'The running job is returned instead of paying for a second one.' );
+    }
+
+    /**
+     * A new job is sent once the running one ended, or when the request changed.
+     *
+     * @return void
+     */
+    public function test_start_sends_a_new_job_after_the_running_one_ended_or_the_request_changed(): void {
+        $this->stub_pending_jobs();
+        $body = array(
+            'post_id' => 5,
+            'content' => 'Text',
+            'title'   => 'T',
+        );
+        PendingJobs::add(
+            'job-1',
+            array(
+                'post_id' => 5,
+                'type'    => FaqJobHandler::TYPE,
+            )
+        );
+        LatestPostJob::remember( 5, FaqJobHandler::TYPE, 'job-1', FaqRequestBuilder::hash( array( 'content' => 'Old text' ) + $body ) );
+
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'faq' )->twice()->andReturn( new JobReceipt( 'job-2', 'queued', null ), new JobReceipt( 'job-3', 'queued', null ) );
+        $service = $this->service( $api, $body );
+
+        $this->assertSame( 'job-2', $service->start( 5 )->job_id, 'Changed post text sends a new job.' );
+
+        LatestPostJob::remember( 5, FaqJobHandler::TYPE, 'job-1', FaqRequestBuilder::hash( $body ) );
+        PendingJobs::delete( 'job-1' );
+        $this->assertSame( 'job-3', $service->start( 5 )->job_id, 'Once the webhook, a failure or the pending lifetime ends the job, a new one is sent.' );
+    }
+
+    /**
      * A 404 from the cloud means the endpoint is not deployed yet.
      *
      * @return void
@@ -251,7 +318,6 @@ class FaqServiceTest extends TestCase {
     public function test_api_client_submits_the_faq_job(): void {
         $sent = array();
         $url  = '';
-        Functions\when( 'wp_json_encode' )->alias( 'json_encode' );
         Functions\when( 'wp_remote_request' )->alias(
             function ( $request_url, $args ) use ( &$sent, &$url ) {
                 $url  = $request_url;
@@ -280,6 +346,14 @@ class FaqServiceTest extends TestCase {
         $this->assertSame( $body, $sent );
         $this->assertSame( 8, $this->pending_jobs['job-9']['post_id'] );
         $this->assertSame( FaqJobHandler::TYPE, $this->pending_jobs['job-9']['type'] );
+        $this->assertSame(
+            array(
+                'job_id' => 'job-9',
+                'hash'   => FaqRequestBuilder::hash( $body ),
+            ),
+            LatestPostJob::in_flight( 8, FaqJobHandler::TYPE ),
+            'The job is the post running FAQ job, so the same request reuses it.'
+        );
     }
 
     /**

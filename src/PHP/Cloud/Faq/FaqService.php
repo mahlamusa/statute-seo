@@ -10,6 +10,8 @@ namespace StatuteSeo\Cloud\Faq;
 
 use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\JobReceipt;
+use StatuteSeo\Cloud\Jobs\FaqJobHandler;
+use StatuteSeo\Cloud\LatestPostJob;
 use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
@@ -58,11 +60,14 @@ final class FaqService {
     /**
      * Queue a FAQ generator job for a post.
      *
+     * While a FAQ job for the same request is still running for the post,
+     * that job is returned instead of paying for a second one.
+     *
      * @since 1.0.0
      *
      * @param int $post_id Post ID.
      *
-     * @return JobReceipt|WP_Error Receipt, or an error: `post_not_found` (404), `no_content` (422),
+     * @return JobReceipt|WP_Error Receipt (the running job's when one exists), or an error: `post_not_found` (404), `no_content` (422),
      *                             `not_available` (501) when Statute Cloud has no FAQ endpoint yet,
      *                             or the cloud error from ApiClient.
      */
@@ -75,6 +80,11 @@ final class FaqService {
         $body = $this->builder->build( $post );
         if ( '' === $body['content'] ) {
             return new WP_Error( 'no_content', __( 'Add some content to the post before generating a FAQ.', 'statute-seo' ), array( 'status' => 422 ) );
+        }
+
+        $running = LatestPostJob::in_flight( $post_id, FaqJobHandler::TYPE );
+        if ( null !== $running && FaqRequestBuilder::hash( $body ) === $running['hash'] ) {
+            return new JobReceipt( $running['job_id'], 'queued', null );
         }
 
         $receipt = $this->api_client->faq( $body );
