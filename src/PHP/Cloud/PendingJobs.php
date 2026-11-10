@@ -66,6 +66,23 @@ final class PendingJobs {
     }
 
     /**
+     * Whether a job queued at the given time has outlived the pending-job lifetime.
+     *
+     * Its pending record is gone by then, so its webhook would be refused and
+     * no result can arrive. Used by the optimize and FAQ generator statuses to
+     * stop reporting such a run as still queued.
+     *
+     * @since 1.0.0
+     *
+     * @param int $queued_at Unix time the job was queued.
+     *
+     * @return bool True when older than the lifetime.
+     */
+    public static function outlived( int $queued_at ): bool {
+        return time() - $queued_at > self::ttl();
+    }
+
+    /**
      * Store a pending job.
      *
      * @since 1.0.0
