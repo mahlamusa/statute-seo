@@ -553,6 +553,24 @@ class ApiClient {
     }
 
     /**
+     * Cancel the jobs of a batch that Statute Cloud has not started yet.
+     *
+     * Statute Cloud refunds each cancelled job and sends no webhook for it.
+     * Jobs already running finish, are charged and still send their result.
+     * A Statute Cloud version without the endpoint answers 404, which the
+     * caller treats as cancel not being available.
+     *
+     * @since 1.0.0
+     *
+     * @param string $batch_id Batch ID from the batch submission.
+     *
+     * @return array<string, mixed>|WP_Error Decoded response ({batch_id, cancelled, running, completed}) or error.
+     */
+    public function cancel_batch( string $batch_id ): array|WP_Error {
+        return $this->request( 'POST', $this->get_base_url() . '/v1/jobs/batches/' . rawurlencode( $batch_id ) . '/cancel' );
+    }
+
+    /**
      * Call a Statute Cloud rank tracking endpoint.
      *
      * Rank tracking answers at once instead of through a job, so the rank

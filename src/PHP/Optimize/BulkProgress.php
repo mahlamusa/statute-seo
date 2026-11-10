@@ -20,11 +20,11 @@ defined( 'ABSPATH' ) || exit;
  * its kind tells the Posts list progress banner what to say. A user has one
  * tracked batch at a time: starting a new one replaces the previous one.
  *
- * The batch (kind, posts, start time, cancel flag) lives in a per-user transient
- * written only when the batch starts or is cancelled, kept as long as a pending
- * job so the banner stays until every result can have arrived. Each post's outcome is
- * written to that post's own meta by its webhook, so parallel webhooks never
- * overwrite each other's progress.
+ * The batch (kind, posts, start time, cancel flag and message) lives in a
+ * per-user transient written only when the batch starts or is cancelled,
+ * kept as long as a pending job so the banner stays until every result can
+ * have arrived. Each post's outcome is written to that post's own meta by its
+ * webhook, so parallel webhooks never overwrite each other's progress.
  *
  * @since 1.0.0
  */
@@ -146,7 +146,7 @@ class BulkProgress {
      *
      * @param int $user_id User ID.
      *
-     * @return array{kind: string, active: bool, total: int, completed: int, failed: int, cancelled: bool, post_statuses: array<int, string>}|null Progress, or null when no batch is recorded.
+     * @return array{kind: string, active: bool, total: int, completed: int, failed: int, cancelled: bool, cancel_message: string, post_statuses: array<int, string>}|null Progress, or null when no batch is recorded.
      */
     public function status( int $user_id ): ?array {
         $batch = $this->batch( $user_id );
@@ -171,40 +171,64 @@ class BulkProgress {
         $cancelled = ! empty( $batch['cancelled'] );
 
         return array(
-            'kind'          => (string) $batch['kind'],
-            'active'        => ! $cancelled && ( $completed + $failed ) < $total,
-            'total'         => $total,
-            'completed'     => $completed,
-            'failed'        => $failed,
-            'cancelled'     => $cancelled,
-            'post_statuses' => $statuses,
+            'kind'           => (string) $batch['kind'],
+            'active'         => ! $cancelled && ( $completed + $failed ) < $total,
+            'total'          => $total,
+            'completed'      => $completed,
+            'failed'         => $failed,
+            'cancelled'      => $cancelled,
+            'cancel_message' => (string) ( $batch['cancel_message'] ?? '' ),
+            'post_statuses'  => $statuses,
         );
     }
 
     /**
-     * Cancel a user's batch.
-     *
-     * Drops the batch's pending jobs so results that arrive later are refused
-     * (the webhook answers 404 for unknown jobs) and never change the posts.
-     * Statute Cloud may still finish posts it already started and charge for them.
+     * Batch ID of a user's batch.
      *
      * @since 1.0.0
      *
      * @param int $user_id User ID.
      *
+     * @return string|null Batch ID, or null when no batch is recorded.
+     */
+    public function batch_id( int $user_id ): ?string {
+        $batch = $this->batch( $user_id );
+        return null === $batch ? null : (string) $batch['batch_id'];
+    }
+
+    /**
+     * Mark a user's batch cancelled.
+     *
+     * Stores the message that tells the user what the cancel did, for the
+     * progress banner. When Statute Cloud cancelled its queued jobs, the
+     * pending jobs are kept so the results of jobs it had already started
+     * are still applied; the cancelled jobs send no result and their pending
+     * records expire on their own. When Statute Cloud could not cancel, the
+     * pending jobs are dropped so results that arrive later are refused (the
+     * webhook answers 404 for unknown jobs) and never change the posts.
+     *
+     * @since 1.0.0
+     *
+     * @param int    $user_id     User ID.
+     * @param string $message     What the cancel did, shown to the user.
+     * @param bool   $forget_jobs Whether to drop the batch's pending jobs.
+     *
      * @return bool False when no batch is recorded.
      */
-    public function cancel( int $user_id ): bool {
+    public function cancel( int $user_id, string $message, bool $forget_jobs ): bool {
         $batch = $this->batch( $user_id );
         if ( null === $batch ) {
             return false;
         }
 
-        $batch['cancelled'] = true;
+        $batch['cancelled']      = true;
+        $batch['cancel_message'] = $message;
         set_transient( self::TRANSIENT_PREFIX . $user_id, $batch, PendingJobs::ttl() );
 
-        foreach ( (array) ( $batch['jobs'] ?? array() ) as $job_id ) {
-            PendingJobs::delete( (string) $job_id );
+        if ( $forget_jobs ) {
+            foreach ( (array) ( $batch['jobs'] ?? array() ) as $job_id ) {
+                PendingJobs::delete( (string) $job_id );
+            }
         }
         return true;
     }

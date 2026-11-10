@@ -116,7 +116,7 @@ class BulkProgressTest extends TestCase {
         $this->assertSame( PendingJobs::ttl(), $this->transient_expires[ $key ] );
 
         $this->clock = 3 * HOUR_IN_SECONDS;
-        $progress->cancel( 3 );
+        $progress->cancel( 3, 'Cancelled.', false );
         $this->assertSame( $this->clock + PendingJobs::ttl(), $this->transient_expires[ $key ] );
     }
 
@@ -130,13 +130,14 @@ class BulkProgressTest extends TestCase {
 
         $this->assertSame(
             array(
-                'kind'          => 'optimize',
-                'active'        => true,
-                'total'         => 3,
-                'completed'     => 0,
-                'failed'        => 0,
-                'cancelled'     => false,
-                'post_statuses' => array(),
+                'kind'           => 'optimize',
+                'active'         => true,
+                'total'          => 3,
+                'completed'      => 0,
+                'failed'         => 0,
+                'cancelled'      => false,
+                'cancel_message' => '',
+                'post_statuses'  => array(),
             ),
             $progress->status( 3 )
         );
@@ -204,13 +205,11 @@ class BulkProgressTest extends TestCase {
     }
 
     /**
-     * Cancel stops the batch and drops only its pending jobs.
+     * Pending jobs of the batch plus one unrelated job.
      *
      * @return void
      */
-    public function test_cancel_drops_batch_pending_jobs(): void {
-        $progress = $this->started();
-
+    private function seed_pending_jobs(): void {
         $this->pending_jobs = array(
             'j-10'  => array(
                 'post_id'  => 10,
@@ -225,13 +224,45 @@ class BulkProgressTest extends TestCase {
                 'type'    => 'optimize',
             ),
         );
+    }
 
-        $this->assertTrue( $progress->cancel( 3 ) );
+    /**
+     * Cancel without a cloud cancel stops the batch and drops only its pending jobs.
+     *
+     * @return void
+     */
+    public function test_cancel_drops_batch_pending_jobs(): void {
+        $progress = $this->started();
+        $this->seed_pending_jobs();
+
+        $this->assertSame( 'b-1', $progress->batch_id( 3 ) );
+        $this->assertTrue( $progress->cancel( 3, 'Cancelled here only.', true ) );
         $this->assertSame( array( 'other' ), array_keys( $this->pending_jobs ) );
 
         $status = $progress->status( 3 );
         $this->assertTrue( $status['cancelled'] );
         $this->assertFalse( $status['active'] );
-        $this->assertFalse( $progress->cancel( 99 ) );
+        $this->assertSame( 'Cancelled here only.', $status['cancel_message'] );
+        $this->assertFalse( $progress->cancel( 99, 'x', true ) );
+        $this->assertNull( $progress->batch_id( 99 ) );
+    }
+
+    /**
+     * After a cloud cancel the pending jobs stay, so results of running posts are still applied.
+     *
+     * @return void
+     */
+    public function test_cancel_keeps_pending_jobs_for_running_posts(): void {
+        $progress = $this->started();
+        $this->seed_pending_jobs();
+
+        $this->assertTrue( $progress->cancel( 3, '2 queued posts cancelled and refunded.', false ) );
+        $this->assertSame( array( 'j-10', 'j-11', 'other' ), array_keys( $this->pending_jobs ) );
+
+        $progress->record( $this->pending_jobs['j-10'], false );
+        $status = $progress->status( 3 );
+        $this->assertTrue( $status['cancelled'] );
+        $this->assertSame( 1, $status['completed'] );
+        $this->assertSame( '2 queued posts cancelled and refunded.', $status['cancel_message'] );
     }
 }
