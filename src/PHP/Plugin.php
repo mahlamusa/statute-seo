@@ -21,6 +21,7 @@ use StatuteSeo\REST\LogsController;
 use StatuteSeo\REST\MigrationController;
 use StatuteSeo\REST\BrokenLinksController;
 use StatuteSeo\REST\ContentAiController;
+use StatuteSeo\REST\KeywordResearchController;
 use StatuteSeo\REST\GscController;
 use StatuteSeo\REST\RedirectionsController;
 use StatuteSeo\REST\RobotsTxtController;
@@ -39,6 +40,7 @@ use StatuteSeo\Cloud\OAuthClient;
 use StatuteSeo\Email\UnsubscribeHandler;
 use StatuteSeo\Services\BrokenLinkService;
 use StatuteSeo\Services\GscService;
+use StatuteSeo\Services\KeywordResearch\KeywordResearchTool;
 use StatuteSeo\Services\MigrationService;
 use StatuteSeo\Jobs\BrokenLinkCheckPostJob;
 use StatuteSeo\Jobs\BrokenLinkScanJob;
@@ -367,6 +369,9 @@ class Plugin {
         // Cloud connector (OAuth, webhook receiver, admin REST routes).
         $this->cloud_connector->register_hooks();
 
+        // Keyword research AI tool (registry entry and failed-run handling).
+        ( new KeywordResearchTool() )->register_hooks();
+
         // Background job handlers — every job's hook is bound by JobDispatcher::register().
         JobDispatcher::register( new RunAuditJob() );
         JobDispatcher::register( new SiteAuditBatchJob() );
@@ -477,6 +482,7 @@ class Plugin {
             new ContentAiController(),
             new LazyChecksController(),
             new CloudContextController(),
+            new KeywordResearchController(),
         );
         foreach ( $controllers as $controller ) {
             if ( method_exists( $controller, 'register_routes' ) ) {

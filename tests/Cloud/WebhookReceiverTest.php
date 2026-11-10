@@ -544,4 +544,50 @@ class WebhookReceiverTest extends TestCase {
         );
         $this->assertSame( 'failed', $meta['_statute_seo_optimize_status']['status'] );
     }
+
+    /**
+     * A keyword research result is stored for the user on the pending job.
+     *
+     * @return void
+     */
+    public function test_handle_stores_keyword_research_for_the_job_user(): void {
+        $receiver = new WebhookReceiver( $this->createMock( CredentialStore::class ) );
+
+        $request = $this->createMock( WP_REST_Request::class );
+        $request->method( 'get_param' )->with( 'job_id' )->willReturn( 'k1' );
+        $request->method( 'get_json_params' )->willReturn(
+            array(
+                'job_id' => 'k1',
+                'result' => array(
+                    'user_id'  => 1,
+                    'keywords' => array( array( 'term' => 'shoes' ) ),
+                ),
+            )
+        );
+
+        $this->stub_pending_jobs();
+        $this->pending_jobs['k1'] = array(
+            'type'    => 'keyword_research',
+            'post_id' => 0,
+            'job_id'  => 'k1',
+            'user_id' => 8,
+        );
+        Functions\when( 'sanitize_text_field' )->returnArg( 1 );
+        Functions\when( 'get_user_meta' )->justReturn( '' );
+        $saved = array();
+        Functions\when( 'update_user_meta' )->alias(
+            static function ( $user_id, $key, $value ) use ( &$saved ) {
+                $saved[ $user_id ] = $value;
+                return true;
+            }
+        );
+
+        $response = $receiver->handle( $request );
+
+        $this->assertSame( 200, $response->get_status() );
+        $this->assertSame( array( 8 ), array_keys( $saved ) );
+        $this->assertSame( 'completed', $saved[8]['status'] );
+        $this->assertSame( 'shoes', $saved[8]['keywords'][0]['term'] );
+        $this->assertArrayNotHasKey( 'k1', $this->pending_jobs );
+    }
 }

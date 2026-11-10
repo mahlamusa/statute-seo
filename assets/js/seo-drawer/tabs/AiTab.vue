@@ -53,6 +53,24 @@
             </div>
         </section>
 
+        <!-- Keyword research: a cloud tool, not part of the Content AI module. -->
+        <section class="dcard">
+            <div class="dcard__head">
+                <div>
+                    <div class="eyebrow">{{ __( 'Keyword research', 'statute-seo' ) }}</div>
+                    <h2 class="dh2">{{ __( 'Find keywords worth targeting', 'statute-seo' ) }}</h2>
+                    <p class="dim" style="margin-top: 6px; font-size: 13px; line-height: 1.5;">
+                        {{ __( 'Search volume, difficulty and intent for ideas around a seed keyword. Add the best ones to this post with one click, then save.', 'statute-seo' ) }}
+                    </p>
+                </div>
+            </div>
+            <KeywordResearchPanel
+                :initial-seed="firstFocusKeyword"
+                :focus-keywords="focusKeywordList"
+                @add="addFocusKeyword"
+            />
+        </section>
+
         <!-- Content AI tools: only with the Content AI module, like their REST routes. -->
         <template v-if="contentAiEnabled">
 
@@ -291,10 +309,13 @@ import Field     from '@/js/components/ui/Field.vue'
 import Icon      from '@/js/components/ui/Icon.vue'
 import Tag       from '@/js/components/ui/Tag.vue'
 import ScoreChip from '@/js/components/ui/ScoreChip.vue'
+import KeywordResearchPanel from '@/js/components/keyword-research/KeywordResearchPanel.vue'
 
 const store = useDrawerStore()
 const contentAiEnabled = Boolean(window.statuteSeoDrawer && window.statuteSeoDrawer.modules && window.statuteSeoDrawer.modules.contentAi)
 const postId = computed(() => store.activeObject?.id || 0)
+const focusKeywordList = computed(() => (Array.isArray(store.fields._statute_seo_focus_keywords) ? store.fields._statute_seo_focus_keywords : []))
+const firstFocusKeyword = computed(() => String(focusKeywordList.value[0] || ''))
 
 const meta        = useContentAi('generate-meta', generateMeta)
 const keywords    = useContentAi('keywords', suggestKeywords)
