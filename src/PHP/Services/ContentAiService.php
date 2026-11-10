@@ -11,6 +11,7 @@ namespace StatuteSeo\Services;
 use StatuteSeo\Audit\AuditContext;
 use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\JobReceipt;
+use StatuteSeo\Cloud\LatestPostJob;
 use StatuteSeo\Cloud\PendingJobs;
 use StatuteSeo\Cloud\Jobs\AiCacheHandler;
 use StatuteSeo\Cloud\Jobs\AnalyzeReadabilityHandler;
@@ -192,6 +193,48 @@ class ContentAiService {
     }
 
     /**
+     * The latest job of a tool, so a panel that opens again can pick it up.
+     *
+     * Reports the job still running, or the stored result when it is the
+     * result of that job. Anything else (no job yet, a failed or forgotten
+     * job, a result of other content) reads as idle, so an old failure is
+     * not shown again.
+     *
+     * @since 1.0.0
+     *
+     * @param string $type    Job type (generate_meta | suggest_keywords | analyze_readability).
+     * @param int    $post_id Post ID.
+     *
+     * @return array{status: string, job_id?: string, hash?: string, data?: array} Status `queued` with `job_id` and `hash`, `completed` with `data`, or `idle`.
+     */
+    public function latest_job( string $type, int $post_id ): array {
+        if ( ! isset( self::HANDLERS[ $type ] ) ) {
+            return array( 'status' => 'idle' );
+        }
+
+        $running = LatestPostJob::in_flight( $post_id, $type );
+        if ( null !== $running ) {
+            return array(
+                'status' => 'queued',
+                'job_id' => $running['job_id'],
+                'hash'   => $running['hash'],
+            );
+        }
+
+        $handler_class = self::HANDLERS[ $type ];
+        $latest        = LatestPostJob::get( $post_id, $type );
+        $cached        = null === $latest ? null : $handler_class::get_cached( $post_id, $latest['hash'] );
+        if ( null !== $cached ) {
+            return array(
+                'status' => 'completed',
+                'data'   => $cached,
+            );
+        }
+
+        return array( 'status' => 'idle' );
+    }
+
+    /**
      * Compute a stable SHA-256 fingerprint of the cache inputs for a post.
      *
      * Exposed publicly to keep the hashing rule discoverable to tests and to
@@ -212,11 +255,13 @@ class ContentAiService {
     /**
      * Shared cache-or-submit pipeline for the three AI endpoints.
      *
-     * A forced request skips the cache, sends `force` to Statute Cloud so it
-     * skips its own cached response, and, once the job is queued, deletes
-     * the stored result, so the job status reports a failed regenerate as
-     * failed instead of returning the previous result. A submission the
-     * cloud rejects (for example out of credits) keeps the stored result.
+     * A request identical to a job that is still running gets that job
+     * back instead of paying for a second one. A forced request skips the
+     * cache and the running job, sends `force` to Statute Cloud so it skips
+     * its own cached response, and, once the job is queued, deletes the
+     * stored result, so the job status reports a failed regenerate as failed
+     * instead of returning the previous result. A submission the cloud
+     * rejects (for example out of credits) keeps the stored result.
      *
      * @since 1.0.0
      *
@@ -258,6 +303,15 @@ class ContentAiService {
                     'data'   => $cached,
                 );
             }
+
+            $running = LatestPostJob::in_flight( $post_id, $handler_class::TYPE );
+            if ( null !== $running && $running['hash'] === $hash ) {
+                return array(
+                    'cached'  => false,
+                    'hash'    => $hash,
+                    'receipt' => new JobReceipt( $running['job_id'], 'queued', null ),
+                );
+            }
         }
 
         if ( $force ) {
@@ -270,6 +324,7 @@ class ContentAiService {
         if ( is_wp_error( $receipt ) ) {
             return $receipt;
         }
+        LatestPostJob::remember( $post_id, $handler_class::TYPE, $receipt->job_id, $hash );
 
         if ( $force ) {
             // Drop the previous result once the job is queued: the content hash

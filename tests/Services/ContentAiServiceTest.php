@@ -15,6 +15,7 @@ use PHPUnit\Framework\TestCase;
 use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\JobReceipt;
 use StatuteSeo\Cloud\Jobs\GenerateMetaHandler;
+use StatuteSeo\Cloud\PendingJobs;
 use StatuteSeo\Cloud\Jobs\SuggestKeywordsHandler;
 use StatuteSeo\Services\ContentAiService;
 use StatuteSeo\Tests\Cloud\StubsPendingJobs;
@@ -44,6 +45,8 @@ class ContentAiServiceTest extends TestCase {
         Functions\when( 'has_blocks' )->justReturn( false );
         Functions\when( 'wp_strip_all_tags' )->alias( 'strip_tags' );
         Functions\when( 'sanitize_text_field' )->alias( 'trim' );
+        Functions\when( 'update_post_meta' )->justReturn( true );
+        $this->stub_pending_jobs();
     }
 
     /**
@@ -794,5 +797,188 @@ class ContentAiServiceTest extends TestCase {
         $service = new ContentAiService( Mockery::mock( ApiClient::class ) );
 
         $this->assertSame( 'failed', $service->job_status( 'optimize', 7, 'job-1', 'abc' )['status'] );
+    }
+
+    /**
+     * Keep post meta in memory and record each job the cloud double accepts as pending.
+     *
+     * @since 1.0.0
+     *
+     * @param array<string, mixed> $meta Post meta of post 7, keyed by meta key.
+     *
+     * @return void
+     */
+    private function stub_post_meta( array &$meta ): void {
+        Functions\when( 'get_post' )->justReturn( $this->fake_post( 7, 'Hello.' ) );
+        Functions\when( 'get_option' )->justReturn( array() );
+        Functions\when( 'get_post_meta' )->alias(
+            static function ( $post_id, $key ) use ( &$meta ) {
+                return $meta[ $key ] ?? '';
+            }
+        );
+        Functions\when( 'update_post_meta' )->alias(
+            static function ( $post_id, $key, $value ) use ( &$meta ) {
+                $meta[ $key ] = $value;
+                return true;
+            }
+        );
+        Functions\when( 'delete_post_meta' )->alias(
+            static function ( $post_id, $key ) use ( &$meta ) {
+                unset( $meta[ $key ] );
+                return true;
+            }
+        );
+    }
+
+    /**
+     * Cloud double that queues one job per call, recorded as pending like ApiClient does.
+     *
+     * @since 1.0.0
+     *
+     * @param int $times Calls expected.
+     *
+     * @return ApiClient Double.
+     */
+    private function queuing_api( int $times ): ApiClient {
+        $count = 0;
+        $api   = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'generate_meta' )
+            ->times( $times )
+            ->andReturnUsing(
+                static function ( $post_id, $hash ) use ( &$count ) {
+                    $job_id = 'job-' . ( ++$count );
+                    PendingJobs::add(
+                        $job_id,
+                        array(
+                            'post_id'      => $post_id,
+                            'type'         => 'generate_meta',
+                            'content_hash' => $hash,
+                        )
+                    );
+                    return new JobReceipt( $job_id, 'queued', 5 );
+                }
+            );
+        return $api;
+    }
+
+    /**
+     * Asking again for the same content while its job runs returns that job
+     * instead of paying for a second one.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_identical_request_while_pending_reuses_the_running_job(): void {
+        $meta = array();
+        $this->stub_post_meta( $meta );
+        $service = new ContentAiService( $this->queuing_api( 1 ) );
+
+        $first  = $service->generate_meta( 7 );
+        $second = $service->generate_meta( 7 );
+
+        $this->assertFalse( $second['cached'] );
+        $this->assertSame( $first['hash'], $second['hash'] );
+        $this->assertSame( 'job-1', $second['receipt']->job_id );
+    }
+
+    /**
+     * Regenerate is a new paid request by choice, so it is sent while an older job runs.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_forced_request_while_pending_submits_a_new_job(): void {
+        $meta = array();
+        $this->stub_post_meta( $meta );
+        $service = new ContentAiService( $this->queuing_api( 2 ) );
+
+        $service->generate_meta( 7 );
+        $forced = $service->generate_meta( 7, array( 'force' => true ) );
+
+        $this->assertSame( 'job-2', $forced['receipt']->job_id );
+        $this->assertSame( 'job-2', $service->latest_job( 'generate_meta', 7 )['job_id'] );
+    }
+
+    /**
+     * Changed content is a different request, so it is sent while a job for the old content runs.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_request_for_changed_content_while_pending_submits_a_new_job(): void {
+        $meta = array();
+        $this->stub_post_meta( $meta );
+        $service = new ContentAiService( $this->queuing_api( 2 ) );
+
+        $service->generate_meta( 7 );
+        $changed = $service->generate_meta( 7, array( 'post_content' => 'Hello again.' ) );
+
+        $this->assertSame( 'job-2', $changed['receipt']->job_id );
+    }
+
+    /**
+     * A job whose pending record expired without a webhook no longer blocks a new request.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_request_after_the_pending_record_expired_submits_a_new_job(): void {
+        $meta = array();
+        $this->stub_post_meta( $meta );
+        $service = new ContentAiService( $this->queuing_api( 2 ) );
+
+        $service->generate_meta( 7 );
+        $this->pending_jobs = array();
+        $again              = $service->generate_meta( 7 );
+
+        $this->assertSame( 'job-2', $again['receipt']->job_id );
+    }
+
+    /**
+     * The latest job reads queued while it runs, completed once its result
+     * is stored, and idle when its result was replaced or it never ran.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_latest_job_reports_running_then_its_result(): void {
+        $meta = array();
+        $this->stub_post_meta( $meta );
+        $service = new ContentAiService( $this->queuing_api( 1 ) );
+
+        $this->assertSame( array( 'status' => 'idle' ), $service->latest_job( 'generate_meta', 7 ) );
+
+        $queued = $service->generate_meta( 7 );
+        $this->assertSame(
+            array(
+                'status' => 'queued',
+                'job_id' => 'job-1',
+                'hash'   => $queued['hash'],
+            ),
+            $service->latest_job( 'generate_meta', 7 )
+        );
+
+        // The webhook stores the result and forgets the pending record.
+        $meta[ GenerateMetaHandler::META_KEY ] = array(
+            'hash' => $queued['hash'],
+            'data' => array( 'titles' => array( 'T' ) ),
+        );
+        PendingJobs::delete( 'job-1' );
+        $this->assertSame(
+            array(
+                'status' => 'completed',
+                'data'   => array( 'titles' => array( 'T' ) ),
+            ),
+            $service->latest_job( 'generate_meta', 7 )
+        );
+
+        $meta[ GenerateMetaHandler::META_KEY ]['hash'] = 'other-content';
+        $this->assertSame( array( 'status' => 'idle' ), $service->latest_job( 'generate_meta', 7 ) );
+        $this->assertSame( array( 'status' => 'idle' ), $service->latest_job( 'suggest_keywords', 7 ) );
     }
 }

@@ -293,15 +293,15 @@ export async function analyzeReadability(postId, overrides = {}) {
 }
 
 /**
- * Status of a queued Content AI job.
+ * Status of a queued Content AI job, or of the tool's latest job when no job ID is given.
  *
  * @since 1.0.0
  *
  * @param {string} path   Endpoint segment of the tool (generate-meta, keywords or readability).
  * @param {number} postId Post ID.
- * @param {string} jobId  Job ID from the queued response.
- * @param {string} hash   Content hash from the queued response.
- * @returns {Promise<{status: string, data?: Object, message?: string}>} status is queued, completed or failed.
+ * @param {string} jobId  Job ID from the queued response; empty for the latest job.
+ * @param {string} hash   Content hash from the queued response; empty for the latest job.
+ * @returns {Promise<{status: string, job_id?: string, hash?: string, data?: Object, message?: string}>} status is queued, completed or failed; idle when no job ID was given and nothing runs or is stored. The latest job reports its job_id and hash while queued.
  * @throws {Error} With the HTTP `status` and the body as `payload` on a non-2xx response.
  */
 export async function fetchContentAiStatus(path, postId, jobId, hash) {

@@ -229,7 +229,7 @@ async function dismiss(item) {
 }
 
 /**
- * Load the suggestions already stored for the post.
+ * Load the suggestions already stored for the post, or resume a job that still runs.
  *
  * @returns {Promise<void>}
  */
@@ -241,8 +241,13 @@ async function load() {
     loaded.value = false
     if (!props.postId) return
     try {
-        const status = await fetchSuggestions(props.postId)
+        const postId = props.postId
+        const status = await fetchSuggestions(postId)
+        if (postId !== props.postId) return
         suggestions.value = Array.isArray(status.suggestions) ? status.suggestions : []
+        if (status.status === 'pending') {
+            job.start(status.hash)
+        }
     } catch (err) {
         // Nothing stored yet is not an error; a refused post is.
         if (err && err.status === 403) {

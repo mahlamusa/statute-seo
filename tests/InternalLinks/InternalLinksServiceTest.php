@@ -15,8 +15,10 @@ use PHPUnit\Framework\TestCase;
 use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\JobReceipt;
 use StatuteSeo\Cloud\Jobs\InternalLinksHandler;
+use StatuteSeo\Cloud\PendingJobs;
 use StatuteSeo\InternalLinks\InternalLinksService;
 use StatuteSeo\Optimize\SitePostsProvider;
+use StatuteSeo\Tests\Cloud\StubsPendingJobs;
 use WP_Error;
 use WP_Post;
 
@@ -26,6 +28,8 @@ use WP_Post;
  * @covers \StatuteSeo\InternalLinks\InternalLinksService
  */
 class InternalLinksServiceTest extends TestCase {
+
+    use StubsPendingJobs;
 
     /**
      * Post meta, keyed by meta key.
@@ -107,6 +111,7 @@ class InternalLinksServiceTest extends TestCase {
         Functions\when( 'wp_json_encode' )->alias( 'json_encode' );
         Functions\when( '__' )->returnArg();
         Functions\expect( 'wp_update_post' )->never();
+        $this->stub_pending_jobs();
     }
 
     /**
@@ -292,5 +297,89 @@ class InternalLinksServiceTest extends TestCase {
 
         $this->assertSame( InternalLinksService::FAILED, $status['status'] );
         $this->assertSame( 'Provider failed.', $status['message'] );
+    }
+
+    /**
+     * Cloud double that queues one job per call, recorded as pending like ApiClient does.
+     *
+     * @param int $times Calls expected.
+     *
+     * @return ApiClient Double.
+     */
+    private function queuing_api( int $times ): ApiClient {
+        $count = 0;
+        $api   = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'suggest_internal_links' )
+            ->times( $times )
+            ->andReturnUsing(
+                static function ( $post_id, $hash ) use ( &$count ) {
+                    $job_id = 'job-' . ( ++$count );
+                    PendingJobs::add(
+                        $job_id,
+                        array(
+                            'post_id'      => $post_id,
+                            'type'         => InternalLinksHandler::TYPE,
+                            'content_hash' => $hash,
+                        )
+                    );
+                    return new JobReceipt( $job_id, 'queued', null );
+                }
+            );
+        return $api;
+    }
+
+    /**
+     * Asking again while the same request runs polls that job instead of paying for a second one.
+     *
+     * @return void
+     */
+    public function test_identical_request_while_pending_reuses_the_running_job(): void {
+        $service = $this->service( $this->queuing_api( 1 ) );
+
+        $first  = $service->request( 5, false );
+        $second = $service->request( 5, false );
+
+        $this->assertSame( InternalLinksService::PENDING, $second['status'] );
+        $this->assertSame( $first['hash'], $second['hash'] );
+    }
+
+    /**
+     * Asking again on purpose is a new paid request, so it is sent while an older job runs.
+     *
+     * @return void
+     */
+    public function test_forced_request_while_pending_submits_a_new_job(): void {
+        $service = $this->service( $this->queuing_api( 2 ) );
+
+        $first  = $service->request( 5, false );
+        $forced = $service->request( 5, true );
+
+        $this->assertNotSame( $first['hash'], $forced['hash'] );
+    }
+
+    /**
+     * Without a hash, the status reports the running job so the panel can resume
+     * polling; once its pending record is gone it reports the stored suggestions,
+     * and the same request is sent again.
+     *
+     * @return void
+     */
+    public function test_status_without_hash_reports_the_running_job(): void {
+        $service = $this->service( $this->queuing_api( 2 ) );
+        $queued  = $service->request( 5, false );
+
+        $this->assertSame(
+            array(
+                'status'      => InternalLinksService::PENDING,
+                'hash'        => $queued['hash'],
+                'suggestions' => array(),
+            ),
+            $service->status( 5, '' )
+        );
+
+        // The webhook never arrived and the pending record expired.
+        $this->pending_jobs = array();
+        $this->assertSame( InternalLinksService::IDLE, $service->status( 5, '' )['status'] );
+        $this->assertSame( $queued['hash'], $service->request( 5, false )['hash'] );
     }
 }

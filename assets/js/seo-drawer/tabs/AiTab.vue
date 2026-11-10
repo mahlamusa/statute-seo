@@ -404,7 +404,8 @@ function afterServerChange(id, message) {
 }
 
 /**
- * Ask the server whether the post's last optimization can be reverted.
+ * Ask the server whether the post's last optimization can be reverted, and
+ * resume polling an optimization that is still queued.
  *
  * @param {number} id Post ID.
  * @returns {Promise<void>}
@@ -416,14 +417,22 @@ async function refreshCanRevert(id) {
     }
     try {
         const status = await fetchOptimizeStatus(id)
-        if (id === postId.value) optimize.canRevert = Boolean(status && status.can_revert)
+        if (id !== postId.value) return
+        optimize.canRevert = Boolean(status && status.can_revert)
+        if (status && status.status === 'queued' && !optimizeJob.polling.value) {
+            optimizeJob.start(id)
+        }
     } catch (err) {
         optimize.canRevert = false
     }
 }
 
 /**
- * Forget the previous post's results and polling when another post opens.
+ * Forget the previous post's results and polling when another post opens,
+ * then pick up the jobs of the post now shown.
+ *
+ * Also runs when the tab opens again, so a job started before a tab switch
+ * keeps showing as running and its result arrives without another click.
  *
  * @param {number} id Post ID now shown.
  * @returns {void}
@@ -437,6 +446,11 @@ function onPostChange(id) {
     keywords.reset()
     readability.reset()
     refreshCanRevert(id)
+    if (id) {
+        meta.resume(id)
+        keywords.resume(id)
+        readability.resume(id)
+    }
 }
 
 watch(postId, onPostChange, { immediate: true })

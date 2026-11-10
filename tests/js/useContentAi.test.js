@@ -108,4 +108,57 @@ describe('useContentAi', () => {
         expect(ai.state.polling).toBe(false)
         expect(fetchContentAiStatus).not.toHaveBeenCalled()
     })
+    it('resumes a job that still runs and shows its result', async () => {
+        fetchContentAiStatus
+            .mockResolvedValueOnce({ status: 'queued', job_id: 'job-1', hash: 'abc' })
+            .mockResolvedValueOnce({ status: 'completed', data: { titles: ['T'] } })
+        const ai = useContentAi('generate-meta', vi.fn())
+
+        await ai.resume(7)
+        expect(fetchContentAiStatus).toHaveBeenCalledWith('generate-meta', 7, '', '')
+        expect(ai.state.polling).toBe(true)
+
+        await vi.advanceTimersByTimeAsync(INTERVAL)
+
+        expect(fetchContentAiStatus).toHaveBeenLastCalledWith('generate-meta', 7, 'job-1', 'abc')
+        expect(ai.state.data).toEqual({ titles: ['T'] })
+        expect(ai.state.polling).toBe(false)
+    })
+
+    it('shows the result of a job that finished while the panel was closed', async () => {
+        fetchContentAiStatus.mockResolvedValueOnce({ status: 'completed', data: { questions: ['Why?'] } })
+        const ai = useContentAi('keywords', vi.fn())
+
+        await ai.resume(7)
+
+        expect(ai.state.data).toEqual({ questions: ['Why?'] })
+        expect(ai.state.polling).toBe(false)
+    })
+
+    it('leaves the panel alone when nothing runs or the lookup fails', async () => {
+        fetchContentAiStatus
+            .mockResolvedValueOnce({ status: 'idle' })
+            .mockRejectedValueOnce(new Error('Offline'))
+        const ai = useContentAi('readability', vi.fn())
+
+        await ai.resume(7)
+        await ai.resume(7)
+
+        expect(ai.state.data).toBeNull()
+        expect(ai.state.error).toBe('')
+        expect(ai.state.polling).toBe(false)
+    })
+
+    it('ignores a resume that answers after a run or a reset', async () => {
+        let answer
+        fetchContentAiStatus.mockImplementationOnce(() => new Promise((resolve) => { answer = resolve }))
+        const ai = useContentAi('keywords', vi.fn().mockResolvedValue({ cached: true, data: { questions: ['New'] } }))
+
+        const resuming = ai.resume(7)
+        await ai.run(7)
+        answer({ status: 'completed', data: { questions: ['Old'] } })
+        await resuming
+
+        expect(ai.state.data).toEqual({ questions: ['New'] })
+    })
 })
