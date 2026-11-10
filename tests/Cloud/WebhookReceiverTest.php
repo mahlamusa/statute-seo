@@ -695,4 +695,60 @@ class WebhookReceiverTest extends TestCase {
         );
         $this->assertSame( array(), $this->pending_jobs );
     }
+
+    /**
+     * A content brief result is stored for the user on the pending job.
+     *
+     * @return void
+     */
+    public function test_handle_stores_content_brief_for_the_job_user(): void {
+        $receiver = new WebhookReceiver( $this->createMock( CredentialStore::class ) );
+
+        $request = $this->createMock( WP_REST_Request::class );
+        $request->method( 'get_param' )->with( 'job_id' )->willReturn( 'c1' );
+        $request->method( 'get_json_params' )->willReturn(
+            array(
+                'job_id'  => 'c1',
+                'type'    => 'content_brief',
+                'post_id' => 0,
+                'result'  => array(
+                    'keyword'           => 'shoes',
+                    'outline'           => array(
+                        array(
+                            'level' => 2,
+                            'text'  => 'Intro',
+                        ),
+                    ),
+                    'target_word_count' => 1200,
+                ),
+            )
+        );
+
+        $this->stub_pending_jobs();
+        $this->pending_jobs['c1'] = array(
+            'type'    => 'content_brief',
+            'post_id' => 0,
+            'job_id'  => 'c1',
+            'user_id' => 8,
+        );
+        Functions\when( 'sanitize_text_field' )->returnArg( 1 );
+        Functions\when( 'sanitize_key' )->returnArg( 1 );
+        Functions\when( 'get_user_meta' )->justReturn( '' );
+        $saved = array();
+        Functions\when( 'update_user_meta' )->alias(
+            static function ( $user_id, $key, $value ) use ( &$saved ) {
+                $saved[ $user_id ] = $value;
+                return true;
+            }
+        );
+
+        $response = $receiver->handle( $request );
+
+        $this->assertSame( 200, $response->get_status() );
+        $this->assertSame( array( 8 ), array_keys( $saved ) );
+        $this->assertSame( 'completed', $saved[8]['status'] );
+        $this->assertSame( 'Intro', $saved[8]['brief']['outline'][0]['text'] );
+        $this->assertSame( 1200, $saved[8]['brief']['target_word_count'] );
+        $this->assertArrayNotHasKey( 'c1', $this->pending_jobs );
+    }
 }

@@ -12,6 +12,7 @@ use StatuteSeo\Cloud\Jobs\AnalyzeReadabilityHandler;
 use StatuteSeo\Cloud\Jobs\AuditJobHandler;
 use StatuteSeo\Cloud\Jobs\BulkMetaHandler;
 use StatuteSeo\Cloud\Jobs\CloudAuditHandler;
+use StatuteSeo\Cloud\Jobs\ContentBriefHandler;
 use StatuteSeo\Cloud\Jobs\FaqJobHandler;
 use StatuteSeo\Cloud\Jobs\GenerateMetaHandler;
 use StatuteSeo\Cloud\Jobs\ImageAltHandler;
@@ -337,6 +338,10 @@ final class WebhookReceiver {
 
             case BulkMetaHandler::TYPE:
                 return BulkMetaHandler::handle( $post_id, $result, $job );
+
+            case ContentBriefHandler::TYPE:
+                // Like keyword research: stored for the user on the pending job.
+                return ContentBriefHandler::handle( $job, $result );
 
             case GenerateMetaHandler::TYPE:
                 GenerateMetaHandler::handle( $post_id, $result, $content_hash );

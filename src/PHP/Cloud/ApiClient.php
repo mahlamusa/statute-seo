@@ -9,6 +9,7 @@
 namespace StatuteSeo\Cloud;
 
 use StatuteSeo\Cloud\Jobs\AnalyzeReadabilityHandler;
+use StatuteSeo\Cloud\Jobs\ContentBriefHandler;
 use StatuteSeo\Cloud\Jobs\FaqJobHandler;
 use StatuteSeo\Cloud\Jobs\GenerateMetaHandler;
 use StatuteSeo\Cloud\Jobs\InternalLinksHandler;
@@ -278,6 +279,36 @@ class ApiClient {
             'dataforseo-keyword-ideas',
             'dataforseo_keyword_ideas',
             array( 'seed_keyword' => $seed ),
+            $user_id
+        );
+    }
+
+    /**
+     * Enqueue a content brief job for a user.
+     *
+     * Statute Cloud reads the live search results for the keyword and writes
+     * an outline, questions, a target length and related terms from them. The
+     * cloud gates it by plan and answers 503 `serp_not_configured` before
+     * reserving credits when live search data is not set up.
+     *
+     * @since 1.0.0
+     *
+     * @param string $keyword  Target keyword.
+     * @param string $country  ISO 3166-1 alpha-2 country code of the search results.
+     * @param string $language Two-letter language code of the brief.
+     * @param int    $user_id  User who asked for the brief.
+     *
+     * @return JobReceipt|WP_Error The job receipt or a WP_Error on failure.
+     */
+    public function content_brief( string $keyword, string $country, string $language, int $user_id ): JobReceipt|WP_Error {
+        return $this->submit_user_job(
+            'content-brief',
+            ContentBriefHandler::TYPE,
+            array(
+                'keyword'  => $keyword,
+                'country'  => $country,
+                'language' => $language,
+            ),
             $user_id
         );
     }

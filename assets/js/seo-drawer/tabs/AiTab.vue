@@ -71,6 +71,20 @@
             />
         </section>
 
+        <!-- Content brief: a cloud tool; only for users who may spend credits on it. -->
+        <section v-if="contentBriefEnabled" class="dcard">
+            <div class="dcard__head">
+                <div>
+                    <div class="eyebrow">{{ __( 'Content brief', 'statute-seo' ) }}</div>
+                    <h2 class="dh2">{{ __( 'Plan a post from the search results', 'statute-seo' ) }}</h2>
+                    <p class="dim" style="margin-top: 6px; font-size: 13px; line-height: 1.5;">
+                        {{ __( 'An outline, questions to answer, a target length and related terms for a keyword, from the pages that rank for it. Turn the brief into a new draft post in one click.', 'statute-seo' ) }}
+                    </p>
+                </div>
+            </div>
+            <ContentBriefPanel :initial-keyword="firstFocusKeyword" />
+        </section>
+
         <!-- Section 1: Generate meta -->
         <section class="dcard">
             <div class="dcard__head">
@@ -292,7 +306,7 @@
  *
  * @since 1.0.0
  */
-import { computed, reactive, watch } from 'vue'
+import { computed, defineAsyncComponent, reactive, watch } from 'vue'
 import { __ } from '@wordpress/i18n'
 import { useDrawerStore } from '../store'
 import { generateMeta, suggestKeywords, analyzeReadability, optimizePost, revertOptimization, fetchOptimizeStatus } from '../api'
@@ -310,9 +324,13 @@ import ScoreChip from '@/js/components/ui/ScoreChip.vue'
 import KeywordResearchPanel from '@/js/components/keyword-research/KeywordResearchPanel.vue'
 import { keywordResearchAvailable } from '@/js/cloud/keywordResearch'
 import FaqGenerator from '../faq/FaqGenerator.vue'
+import { contentBriefAvailable } from '@/js/cloud/contentBrief'
 
 const store = useDrawerStore()
 const keywordResearchEnabled = keywordResearchAvailable()
+const contentBriefEnabled = contentBriefAvailable()
+// Loaded when the section first shows, to keep the drawer bundle small.
+const ContentBriefPanel = defineAsyncComponent(() => import('@/js/components/content-brief/ContentBriefPanel.vue'))
 const postId = computed(() => store.activeObject?.id || 0)
 const focusKeywordList = computed(() => (Array.isArray(store.fields._statute_seo_focus_keywords) ? store.fields._statute_seo_focus_keywords : []))
 const firstFocusKeyword = computed(() => String(focusKeywordList.value[0] || ''))
