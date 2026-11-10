@@ -12,6 +12,7 @@ use Brain\Monkey;
 use Brain\Monkey\Functions;
 use PHPUnit\Framework\TestCase;
 use StatuteSeo\Optimize\OptimizationSnapshot;
+use WP_Error;
 
 /**
  * Covers the revision + SEO snapshot taken before optimize and restored on revert.
@@ -89,6 +90,23 @@ class OptimizationSnapshotTest extends TestCase {
         Functions\when( 'sanitize_text_field' )->returnArg();
         Functions\when( 'sanitize_textarea_field' )->returnArg();
         Functions\when( 'has_filter' )->justReturn( 10 );
+        Functions\when( 'get_post_thumbnail_id' )->alias(
+            function () {
+                return $this->thumbnail;
+            }
+        );
+        Functions\when( 'set_post_thumbnail' )->alias(
+            function ( $post, $id ) {
+                $this->thumbnail = $id;
+                return true;
+            }
+        );
+        Functions\when( 'delete_post_thumbnail' )->alias(
+            function () {
+                $this->thumbnail = 0;
+                return true;
+            }
+        );
         Functions\when( 'kses_remove_filters' )->justReturn( null );
         Functions\when( 'kses_init_filters' )->justReturn( null );
     }
@@ -104,28 +122,60 @@ class OptimizationSnapshotTest extends TestCase {
     }
 
     /**
-     * A fresh revision is stored with the SEO fields and restored on revert.
+     * Current featured image attachment ID.
+     *
+     * @var int
+     */
+    private int $thumbnail = 0;
+
+    /**
+     * Current post content returned by get_post_field().
+     *
+     * @var string
+     */
+    private string $content = '<p>Before</p>';
+
+    /**
+     * Stub content reads and writes against $this->content.
      *
      * @return void
      */
-    public function test_capture_revision_and_restore(): void {
-        Functions\expect( 'wp_save_post_revision' )->once()->with( 5 )->andReturn( 77 );
-        Functions\expect( 'wp_restore_post_revision' )->once()->with( 77 )->andReturn( 5 );
+    private function stub_content(): void {
+        Functions\when( 'get_post_field' )->alias(
+            function () {
+                return $this->content;
+            }
+        );
+        Functions\when( 'wp_slash' )->alias( 'addslashes' );
+        Functions\when( 'wp_update_post' )->alias(
+            function ( $data ) {
+                $this->content = stripslashes( $data['post_content'] );
+                return $data['ID'];
+            }
+        );
+    }
+
+    /**
+     * The snapshot holds the content and SEO fields, and revert writes them back.
+     *
+     * @return void
+     */
+    public function test_capture_and_restore(): void {
+        $this->stub_content();
+        Functions\expect( 'wp_save_post_revision' )->once()->with( 5 );
+        Functions\expect( 'wp_restore_post_revision' )->never();
 
         $snapshot = new OptimizationSnapshot();
         $snapshot->capture( 5 );
 
-        $this->assertSame(
-            array(
-                'revision_id'      => 77,
-                'title'            => 'Before title',
-                'meta_description' => '',
-                'focus_keywords'   => array( 'family lawyer' ),
-            ),
-            $this->transients['statute_seo_pre_optimize_5']
-        );
+        $this->assertSame( '<p>Before</p>', $this->transients['statute_seo_pre_optimize_5']['content'] );
+        $this->assertSame( 'Before title', $this->transients['statute_seo_pre_optimize_5']['title'] );
+
+        $this->content = '<p>After \\ AI</p>';
+        $snapshot->record_result( 5, $this->content );
 
         $this->assertTrue( $snapshot->restore( 5 ) );
+        $this->assertSame( '<p>Before</p>', $this->content );
         $this->assertSame( 'Before title', $this->meta['_statute_seo_title'] );
         $this->assertNull( $this->meta['_statute_seo_meta_description'] );
         $this->assertSame( array( 'family lawyer' ), $this->meta['_statute_seo_focus_keywords'] );
@@ -133,53 +183,61 @@ class OptimizationSnapshotTest extends TestCase {
     }
 
     /**
-     * When no new revision is made the newest existing one is used.
+     * Revert is refused when the post was edited after the optimize, and nothing is written.
      *
      * @return void
      */
-    public function test_capture_falls_back_to_latest_revision(): void {
-        Functions\when( 'wp_save_post_revision' )->justReturn( null );
-        Functions\when( 'wp_get_post_revisions' )->justReturn( array( 70 ) );
-
-        ( new OptimizationSnapshot() )->capture( 5 );
-
-        $this->assertSame( 70, $this->transients['statute_seo_pre_optimize_5']['revision_id'] );
-    }
-
-    /**
-     * Without revisions the content itself is stored and written back on revert.
-     *
-     * @return void
-     */
-    public function test_capture_stores_content_without_revisions(): void {
-        Functions\when( 'wp_save_post_revision' )->justReturn( null );
-        Functions\when( 'wp_get_post_revisions' )->justReturn( array() );
-        Functions\when( 'get_post_field' )->justReturn( '<p>Original \\ content</p>' );
-        Functions\when( 'wp_slash' )->alias( 'addslashes' );
-        Functions\expect( 'wp_update_post' )
-            ->once()
-            ->with(
-                array(
-                    'ID'           => 5,
-                    'post_content' => '<p>Original \\\\ content</p>',
-                ),
-                true
-            )
-            ->andReturn( 5 );
+    public function test_restore_refuses_changed_post(): void {
+        $this->stub_content();
+        Functions\when( 'wp_save_post_revision' )->justReturn( 0 );
+        Functions\when( '__' )->returnArg();
 
         $snapshot = new OptimizationSnapshot();
         $snapshot->capture( 5 );
+        $snapshot->record_result( 5, '<p>After AI</p>' );
+        $this->content = '<p>Edited by a person later</p>';
 
-        $this->assertSame( '<p>Original \\ content</p>', $this->transients['statute_seo_pre_optimize_5']['content'] );
-        $this->assertTrue( $snapshot->restore( 5 ) );
+        $result = $snapshot->restore( 5 );
+
+        $this->assertInstanceOf( WP_Error::class, $result );
+        $this->assertSame( OptimizationSnapshot::POST_CHANGED, $result->get_error_code() );
+        $this->assertSame( '<p>Edited by a person later</p>', $this->content );
+        $this->assertArrayHasKey( 'statute_seo_pre_optimize_5', $this->transients );
     }
 
     /**
-     * Revert without a snapshot reports failure.
+     * Revert without a snapshot reports an error.
      *
      * @return void
      */
     public function test_restore_without_snapshot(): void {
-        $this->assertFalse( ( new OptimizationSnapshot() )->restore( 9 ) );
+        Functions\when( '__' )->returnArg();
+        $this->assertSame( 'no_snapshot', ( new OptimizationSnapshot() )->restore( 9 )->get_error_code() );
+    }
+
+    /**
+     * Revert removes a featured image the optimize set, and puts back one it replaced.
+     *
+     * @return void
+     */
+    public function test_restore_featured_image(): void {
+        $this->stub_content();
+        Functions\when( 'wp_save_post_revision' )->justReturn( 0 );
+
+        $snapshot = new OptimizationSnapshot();
+        $snapshot->capture( 5 );
+        $this->thumbnail = 30;
+        $snapshot->record_result( 5, $this->content );
+
+        $this->assertTrue( $snapshot->restore( 5 ) );
+        $this->assertSame( 0, $this->thumbnail );
+
+        $this->thumbnail = 12;
+        $snapshot->capture( 5 );
+        $this->thumbnail = 30;
+        $snapshot->record_result( 5, $this->content );
+
+        $this->assertTrue( $snapshot->restore( 5 ) );
+        $this->assertSame( 12, $this->thumbnail );
     }
 }

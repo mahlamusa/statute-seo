@@ -20,8 +20,7 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Runs the per-post optimize pipeline shared by single and bulk optimize.
  *
- * Fixes the image checks it can without the AI, audits the post, picks its
- * failing AI-fixable metrics and builds the request;
+ * Audits the post, picks its failing AI-fixable metrics and builds the request;
  * single optimize then submits it directly, bulk collects many and submits them
  * as one batch.
  *
@@ -77,8 +76,6 @@ class OptimizeService {
     /**
      * Audit a post and build its optimize request.
      *
-     * Sets a missing featured image from the content first.
-     *
      * @since 1.0.0
      *
      * @param WP_Post  $post   Post to optimize.
@@ -87,9 +84,6 @@ class OptimizeService {
      * @return array<string, mixed>|WP_Error Request payload, or why the post is not sent.
      */
     public function prepare( WP_Post $post, array $groups ): array|WP_Error {
-        // Image checks are fixed locally before the audit, so they never cost credits.
-        ( new FeaturedImageFallback() )->apply( $post );
-
         $audit = ( new AuditEngine() )->run_quick_audit( (int) $post->ID );
         if ( ! empty( $audit['error'] ) ) {
             return new WP_Error( 'audit_failed', (string) $audit['error'] );
@@ -102,12 +96,13 @@ class OptimizeService {
      *
      * @since 1.0.0
      *
-     * @param WP_Post  $post   Post to optimize.
-     * @param string[] $groups Scope groups the user chose.
+     * @param WP_Post  $post           Post to optimize.
+     * @param string[] $groups         Scope groups the user chose.
+     * @param bool     $featured_image Whether to set a missing featured image once the result is applied.
      *
      * @return JobReceipt|WP_Error Job receipt, or an error (NO_SCOPE without groups, NOTHING_TO_OPTIMIZE, CONTENT_TOO_LONG or a cloud error).
      */
-    public function queue_post( WP_Post $post, array $groups ): JobReceipt|WP_Error {
+    public function queue_post( WP_Post $post, array $groups, bool $featured_image = false ): JobReceipt|WP_Error {
         if ( empty( $groups ) ) {
             return self::no_scope_error();
         }
@@ -117,7 +112,31 @@ class OptimizeService {
             return $payload;
         }
 
-        return Plugin::get_instance()->get_cloud_api()->optimize_post( $payload, ContentBlocks::hash( (string) $post->post_content ) );
+        $job            = self::job_record( $post, $payload, $featured_image );
+        $job['user_id'] = get_current_user_id();
+
+        return Plugin::get_instance()->get_cloud_api()->optimize_post( $payload, $job );
+    }
+
+    /**
+     * Fields kept on the pending job so the webhook result can be checked and applied safely.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_Post              $post           Post being optimized.
+     * @param array<string, mixed> $payload        Request sent for it.
+     * @param bool                 $featured_image Whether to set a missing featured image once the result is applied.
+     *
+     * @return array{content_hash: string, site_post_ids: int[], set_featured_image: bool} Hash of the content the
+     *         request was built from, the link targets that were offered, and the featured image option.
+     */
+    public static function job_record( WP_Post $post, array $payload, bool $featured_image ): array {
+        $site_posts = isset( $payload['site_posts'] ) && is_array( $payload['site_posts'] ) ? $payload['site_posts'] : array();
+        return array(
+            'content_hash'       => ContentBlocks::hash( (string) $post->post_content ),
+            'site_post_ids'      => array_map( 'intval', array_column( $site_posts, 'id' ) ),
+            'set_featured_image' => $featured_image,
+        );
     }
 
     /**

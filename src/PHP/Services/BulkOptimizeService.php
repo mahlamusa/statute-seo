@@ -8,7 +8,6 @@
 
 namespace StatuteSeo\Services;
 
-use StatuteSeo\Optimize\Blocks\ContentBlocks;
 use StatuteSeo\Optimize\BulkProgress;
 use StatuteSeo\Optimize\OptimizeService;
 use StatuteSeo\Plugin;
@@ -53,14 +52,15 @@ class BulkOptimizeService {
      *
      * @since 1.0.0
      *
-     * @param int[]    $post_ids Candidate post IDs.
-     * @param int      $user_id  User the batch progress is recorded for.
-     * @param string[] $groups   Scope groups the user chose.
+     * @param int[]    $post_ids       Candidate post IDs.
+     * @param int      $user_id        User the batch progress is recorded for.
+     * @param string[] $groups         Scope groups the user chose.
+     * @param bool     $featured_image Whether to set missing featured images once results are applied.
      *
      * @return array{batch_id: string, queued: int, skipped: int, too_long: int}|WP_Error Batch summary
      *         (skipped: nothing to optimize; too_long: over the size limits), or error.
      */
-    public function queue( array $post_ids, int $user_id, array $groups ): array|WP_Error {
+    public function queue( array $post_ids, int $user_id, array $groups, bool $featured_image = false ): array|WP_Error {
         if ( empty( $groups ) ) {
             return OptimizeService::no_scope_error();
         }
@@ -76,7 +76,7 @@ class BulkOptimizeService {
 
         $optimizer = new OptimizeService();
         $posts     = array();
-        $hashes    = array();
+        $jobs      = array();
         $skipped   = 0;
         $too_long  = 0;
         // Statute Cloud rejects a whole batch with a repeated post ID.
@@ -95,8 +95,8 @@ class BulkOptimizeService {
                 }
                 continue;
             }
-            $posts[]       = $payload;
-            $hashes[ $id ] = ContentBlocks::hash( (string) $post->post_content );
+            $posts[]     = $payload;
+            $jobs[ $id ] = OptimizeService::job_record( $post, $payload, $featured_image );
         }
 
         if ( empty( $posts ) ) {
@@ -108,7 +108,7 @@ class BulkOptimizeService {
             );
         }
 
-        $receipt = $api_client->bulk_optimize( $posts, $hashes, $user_id );
+        $receipt = $api_client->bulk_optimize( $posts, $jobs, $user_id );
         if ( is_wp_error( $receipt ) ) {
             return $receipt;
         }

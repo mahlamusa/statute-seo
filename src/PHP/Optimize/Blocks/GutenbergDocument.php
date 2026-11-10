@@ -8,8 +8,6 @@
 
 namespace StatuteSeo\Optimize\Blocks;
 
-use DOMElement;
-
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -18,7 +16,8 @@ defined( 'ABSPATH' ) || exit;
  * Works on the array from `parse_blocks()` and hands back an array ready for
  * `serialize_blocks()`, so it is testable without WordPress. Every change
  * updates both `innerHTML` and `innerContent`, because `serialize_blocks()`
- * renders from `innerContent`.
+ * renders from `innerContent`, and edits only the bytes it must
+ * ({@see HtmlEditor}).
  *
  * @since 1.0.0
  */
@@ -88,27 +87,34 @@ final class GutenbergDocument implements BlockDocument {
      *
      * @since 1.0.0
      *
+     * @param int $index Original block index.
+     *
+     * @return string Block HTML (inner blocks included), or an empty string.
+     */
+    public function html_at( int $index ): string {
+        $position = $this->positions[ $index ] ?? null;
+        return null === $position ? '' : GutenbergBlockReader::block_html( $this->blocks[ $position ] );
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * @since 1.0.0
+     *
      * @param int    $index Original block index.
      * @param string $text  New plain text.
      *
      * @return bool True when the block changed.
      */
     public function replace_text( int $index, string $text ): bool {
-        $type = $this->type_at( $index );
-        if ( 'list' === $type ) {
+        if ( 'list' === $this->type_at( $index ) ) {
             return $this->replace_list( $index, HtmlEditor::lines( $text ) );
         }
 
-        $tags = 'heading' === $type ? array( 'h1', 'h2', 'h3', 'h4', 'h5', 'h6' ) : array( 'p' );
         return $this->edit_html(
             $index,
-            static function ( DOMElement $root ) use ( $tags, $text ): bool {
-                $element = HtmlFragment::first_element( $root, $tags );
-                if ( null === $element ) {
-                    return false;
-                }
-                HtmlEditor::set_text( $element, $text );
-                return true;
+            static function ( string $html ) use ( $text ): ?string {
+                return HtmlEditor::set_text( $html, $text );
             }
         );
     }
@@ -133,13 +139,8 @@ final class GutenbergDocument implements BlockDocument {
 
         $changed = $this->edit_html(
             $index,
-            static function ( DOMElement $root ) use ( $level ): bool {
-                $heading = HtmlFragment::first_element( $root, array( 'h1', 'h2', 'h3', 'h4', 'h5', 'h6' ) );
-                if ( null === $heading ) {
-                    return false;
-                }
-                HtmlEditor::rename( $heading, 'h' . $level );
-                return true;
+            static function ( string $html ) use ( $level ): ?string {
+                return HtmlEditor::rename_element( $html, 'h' . $level );
             }
         );
 
@@ -158,7 +159,7 @@ final class GutenbergDocument implements BlockDocument {
     /**
      * {@inheritDoc}
      *
-     * Updates the img tag and the block's `alt` attribute.
+     * Only the img tag changes: the image block reads its alt text from the markup.
      *
      * @since 1.0.0
      *
@@ -168,26 +169,12 @@ final class GutenbergDocument implements BlockDocument {
      * @return bool True when the block changed.
      */
     public function set_alt( int $index, string $alt ): bool {
-        $changed = $this->edit_html(
+        return $this->edit_html(
             $index,
-            static function ( DOMElement $root ) use ( $alt ): bool {
-                $img = HtmlFragment::first_element( $root, array( 'img' ) );
-                if ( null === $img ) {
-                    return false;
-                }
-                $img->setAttribute( 'alt', $alt );
-                return true;
+            static function ( string $html ) use ( $alt ): ?string {
+                return HtmlEditor::set_img_alt( $html, $alt );
             }
         );
-
-        if ( $changed ) {
-            $position = $this->positions[ $index ];
-            if ( ! isset( $this->blocks[ $position ]['attrs'] ) || ! is_array( $this->blocks[ $position ]['attrs'] ) ) {
-                $this->blocks[ $position ]['attrs'] = array();
-            }
-            $this->blocks[ $position ]['attrs']['alt'] = $alt;
-        }
-        return $changed;
     }
 
     /**
@@ -209,8 +196,8 @@ final class GutenbergDocument implements BlockDocument {
             return false;
         }
 
-        $linker = static function ( DOMElement $root ) use ( $phrase, $url ): bool {
-            return HtmlEditor::link_phrase( $root, $phrase, $url );
+        $linker = static function ( string $html ) use ( $phrase, $url ): ?string {
+            return HtmlEditor::link_phrase( $html, $phrase, $url );
         };
 
         if ( empty( $this->blocks[ $position ]['innerBlocks'] ) ) {
@@ -219,7 +206,7 @@ final class GutenbergDocument implements BlockDocument {
 
         foreach ( $this->blocks[ $position ]['innerBlocks'] as $i => $inner ) {
             if ( empty( $inner['innerBlocks'] ) ) {
-                $html = HtmlEditor::edit_fragment( (string) ( $inner['innerHTML'] ?? '' ), $linker );
+                $html = $linker( (string) ( $inner['innerHTML'] ?? '' ) );
                 if ( null !== $html ) {
                     $this->blocks[ $position ]['innerBlocks'][ $i ] = self::with_html( $inner, $html );
                     return true;
@@ -297,13 +284,8 @@ final class GutenbergDocument implements BlockDocument {
         if ( empty( $block['innerBlocks'] ) ) {
             return $this->edit_html(
                 $index,
-                static function ( DOMElement $root ) use ( $lines ): bool {
-                    $list_element = HtmlFragment::first_element( $root, array( 'ul', 'ol' ) );
-                    if ( null === $list_element ) {
-                        return false;
-                    }
-                    HtmlEditor::set_list_lines( $list_element, $lines );
-                    return true;
+                static function ( string $html ) use ( $lines ): ?string {
+                    return HtmlEditor::set_list_lines( $html, $lines );
                 }
             );
         }
@@ -332,7 +314,7 @@ final class GutenbergDocument implements BlockDocument {
      * @since 1.0.0
      *
      * @param int      $index Original block index.
-     * @param callable $edit  Receives the fragment root; returns true when it changed something.
+     * @param callable $edit  Receives the block HTML; returns the edited HTML, or null when it cannot apply.
      *
      * @return bool True when the block changed.
      */
@@ -342,7 +324,7 @@ final class GutenbergDocument implements BlockDocument {
             return false;
         }
 
-        $html = HtmlEditor::edit_fragment( (string) ( $this->blocks[ $position ]['innerHTML'] ?? '' ), $edit );
+        $html = $edit( (string) ( $this->blocks[ $position ]['innerHTML'] ?? '' ) );
         if ( null === $html ) {
             return false;
         }

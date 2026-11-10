@@ -62,20 +62,21 @@ final class BatchReceipt {
     /**
      * Build a receipt from the bulk-optimize response body.
      *
-     * Entries without a post ID or job ID are dropped.
+     * Entries without a job ID, or for a post that was not sent, are dropped.
      *
      * @since 1.0.0
      *
-     * @param array<string, mixed> $data Decoded response: {batch_id, jobs: [{post_id, job_id}], status}.
+     * @param array<string, mixed> $data     Decoded response: {batch_id, jobs: [{post_id, job_id}], status}.
+     * @param int[]                $post_ids Post IDs sent in the batch.
      *
      * @return self Receipt.
      */
-    public static function from_response( array $data ): self {
+    public static function from_response( array $data, array $post_ids ): self {
         $jobs = array();
         foreach ( (array) ( $data['jobs'] ?? array() ) as $job ) {
             $post_id = is_array( $job ) && isset( $job['post_id'] ) ? (int) $job['post_id'] : 0;
             $job_id  = is_array( $job ) && isset( $job['job_id'] ) ? (string) $job['job_id'] : '';
-            if ( $post_id > 0 && '' !== $job_id ) {
+            if ( '' !== $job_id && in_array( $post_id, $post_ids, true ) ) {
                 $jobs[ $post_id ] = $job_id;
             }
         }

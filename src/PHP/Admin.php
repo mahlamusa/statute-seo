@@ -3,6 +3,7 @@ namespace StatuteSeo;
 
 use StatuteSeo\Cloud\CredentialStore;
 use StatuteSeo\Services\ModuleRegistry;
+use StatuteSeo\Optimize\BulkProgress;
 
 /**
  * Admin menu and asset registration for Statute SEO.
@@ -615,7 +616,7 @@ class Admin {
                 'batchSize'  => 40,
                 // Only let the client poll bulk-status when a run is recorded for
                 // this user, so idle list-table loads issue no extra request.
-                'bulkActive' => (bool) get_transient( 'statute_seo_bulk_' . get_current_user_id() ),
+                'bulkActive' => (bool) get_transient( BulkProgress::TRANSIENT_PREFIX . get_current_user_id() ),
             )
         );
     }

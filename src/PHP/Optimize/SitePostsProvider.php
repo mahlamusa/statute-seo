@@ -59,23 +59,6 @@ final class SitePostsProvider {
     }
 
     /**
-     * IDs of the published link candidates, excluding one post.
-     *
-     * Same query as {@see self::list()}, so it matches what was sent.
-     *
-     * @since 1.0.0
-     *
-     * @param int $exclude_id Post to leave out (the post being optimized).
-     *
-     * @return int[] Candidate IDs.
-     */
-    public function ids( int $exclude_id ): array {
-        $args           = $this->query_args( $exclude_id );
-        $args['fields'] = 'ids';
-        return array_map( 'intval', get_posts( $args ) );
-    }
-
-    /**
      * Query arguments for the candidate list.
      *
      * @since 1.0.0

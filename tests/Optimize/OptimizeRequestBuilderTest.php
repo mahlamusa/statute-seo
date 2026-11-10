@@ -192,8 +192,47 @@ class OptimizeRequestBuilderTest extends TestCase {
      * @return void
      */
     public function test_exceeds_limits_counts_blocks(): void {
-        $this->assertFalse( OptimizeRequestBuilder::exceeds_limits( array_fill( 0, OptimizeRequestBuilder::MAX_BLOCKS, array( 'type' => 'other' ) ) ) );
-        $this->assertTrue( OptimizeRequestBuilder::exceeds_limits( array_fill( 0, OptimizeRequestBuilder::MAX_BLOCKS + 1, array( 'type' => 'other' ) ) ) );
+        $this->assertFalse( OptimizeRequestBuilder::exceeds_limits( array( 'blocks' => array_fill( 0, OptimizeRequestBuilder::MAX_BLOCKS, array( 'type' => 'other' ) ) ) ) );
+        $this->assertTrue( OptimizeRequestBuilder::exceeds_limits( array( 'blocks' => array_fill( 0, OptimizeRequestBuilder::MAX_BLOCKS + 1, array( 'type' => 'other' ) ) ) ) );
+    }
+
+    /**
+     * Alt text and link candidate titles count towards the text cap.
+     *
+     * @return void
+     */
+    public function test_exceeds_limits_counts_alt_and_site_post_titles(): void {
+        $half = (int) ( OptimizeRequestBuilder::MAX_CONTENT_CHARS / 2 );
+        $this->assertTrue(
+            OptimizeRequestBuilder::exceeds_limits(
+                array(
+                    'blocks'     => array(
+                        array(
+                            'type' => 'paragraph',
+                            'text' => str_repeat( 'a', $half ),
+                        ),
+                        array(
+                            'type' => 'image',
+                            'alt'  => str_repeat( 'b', $half ),
+                        ),
+                    ),
+                    'site_posts' => array( array( 'title' => 'x' ) ),
+                )
+            )
+        );
+        $this->assertFalse(
+            OptimizeRequestBuilder::exceeds_limits(
+                array(
+                    'blocks'     => array(
+                        array(
+                            'type' => 'paragraph',
+                            'text' => str_repeat( 'a', $half ),
+                        ),
+                    ),
+                    'site_posts' => array( array( 'title' => str_repeat( 'c', $half ) ) ),
+                )
+            )
+        );
     }
 
     /**
