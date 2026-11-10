@@ -53,14 +53,18 @@ class BulkOptimizeService {
      *
      * @since 1.0.0
      *
-     * @param int[]         $post_ids Candidate post IDs.
-     * @param int           $user_id  User the batch progress is recorded for.
-     * @param string[]|null $groups   Scope groups to limit metrics to, or null for every group.
+     * @param int[]    $post_ids Candidate post IDs.
+     * @param int      $user_id  User the batch progress is recorded for.
+     * @param string[] $groups   Scope groups the user chose.
      *
      * @return array{batch_id: string, queued: int, skipped: int, too_long: int}|WP_Error Batch summary
      *         (skipped: nothing to optimize; too_long: over the size limits), or error.
      */
-    public function queue( array $post_ids, int $user_id, ?array $groups = null ): array|WP_Error {
+    public function queue( array $post_ids, int $user_id, array $groups ): array|WP_Error {
+        if ( empty( $groups ) ) {
+            return OptimizeService::no_scope_error();
+        }
+
         $api_client = Plugin::get_instance()->get_cloud_api();
 
         if ( $api_client->is_cloud_unreachable() ) {

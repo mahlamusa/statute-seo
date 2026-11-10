@@ -61,6 +61,27 @@ final class FailingMetricsSelector {
     }
 
     /**
+     * Count failing AI-fixable criteria per scope group.
+     *
+     * @since 1.0.0
+     *
+     * @param array<string, mixed> $audit    Audit result from AuditEngine::run_quick_audit().
+     * @param string               $language Two-letter site language code.
+     *
+     * @return array<string, int> Failing count keyed by every group key.
+     */
+    public function count_by_group( array $audit, string $language ): array {
+        $counts = array_fill_keys( OptimizeMetrics::group_keys(), 0 );
+        foreach ( $this->select( $audit, $language ) as $id ) {
+            $group = OptimizeMetrics::group_of( $id );
+            if ( null !== $group ) {
+                ++$counts[ $group ];
+            }
+        }
+        return $counts;
+    }
+
+    /**
      * Flatten the section-grouped criteria of an audit result.
      *
      * @since 1.0.0

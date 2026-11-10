@@ -9,6 +9,7 @@ use StatuteSeo\Admin\TermListTableColumns;
 use StatuteSeo\Admin\UserListTableColumns;
 use StatuteSeo\Meta\MetaFields;
 use StatuteSeo\REST\ContentController;
+use StatuteSeo\REST\OptimizeController;
 use StatuteSeo\REST\PostSettingsController;
 use StatuteSeo\REST\TermSettingsController;
 use StatuteSeo\REST\UserSettingsController;
@@ -451,6 +452,7 @@ class Plugin {
         $controllers = array(
             new SettingsController(),
             new ContentController(),
+            new OptimizeController(),
             new PostSettingsController(),
             new TermSettingsController(),
             new UserSettingsController(),

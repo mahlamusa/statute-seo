@@ -285,4 +285,25 @@ class BulkActionsTest extends TestCase {
 
         $this->assertStringContainsString( 'href="https://hub.example.test/billing"', $html );
     }
+
+    /**
+     * Scope groups posted by the optimize modal are reduced to known keys.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_requested_groups_are_whitelisted(): void {
+        Functions\when( 'wp_unslash' )->returnArg();
+        Functions\when( 'sanitize_key' )->alias( 'strtolower' );
+
+        $_REQUEST[ BulkActions::GROUPS_FIELD ] = array( 'SEO_TITLE', 'body', 'evil', 'body' );
+        $method                                = new ReflectionMethod( BulkActions::class, 'requested_groups' );
+        $groups                                = $method->invoke( new BulkActions() );
+        unset( $_REQUEST[ BulkActions::GROUPS_FIELD ] );
+
+        $this->assertSame( array( 'seo_title', 'body' ), $groups );
+
+        $this->assertSame( array(), $method->invoke( new BulkActions() ) );
+    }
 }

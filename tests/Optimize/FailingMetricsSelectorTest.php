@@ -126,4 +126,24 @@ class FailingMetricsSelectorTest extends TestCase {
         $this->assertSame( array(), $selector->select( array( 'error' => 'Post not found' ), 'en' ) );
         $this->assertSame( array(), $selector->select( array( 'criteria' => array( 'basic' => 'x' ) ), 'en' ) );
     }
+
+    /**
+     * Failing checks are counted per scope group.
+     *
+     * @return void
+     */
+    public function test_count_by_group(): void {
+        $this->assertSame(
+            array(
+                'seo_title'        => 1,
+                'meta_description' => 1,
+                'focus_keywords'   => 0,
+                'body'             => 2,
+                'internal_links'   => 1,
+                'image_alt'        => 0,
+            ),
+            ( new FailingMetricsSelector() )->count_by_group( $this->audit(), 'en' )
+        );
+        $this->assertSame( 1, ( new FailingMetricsSelector() )->count_by_group( $this->audit(), 'fr' )['body'] );
+    }
 }

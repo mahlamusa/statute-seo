@@ -272,3 +272,68 @@ export async function suggestKeywords(postId, overrides = {}) {
 export async function analyzeReadability(postId, overrides = {}) {
     return postContentAi('readability', postId, overrides)
 }
+
+/**
+ * POST a JSON body to a drawer REST route and return the decoded response.
+ *
+ * Throws with the server's error message for non-2xx responses.
+ *
+ * @since 1.0.0
+ *
+ * @param {string} path Route path relative to the namespace.
+ * @param {Object} body JSON body.
+ * @returns {Promise<Object>}
+ */
+async function postJson(path, body = {}) {
+    const res = await fetch(`${restUrl()}${path}`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-WP-Nonce': nonce(),
+        },
+        body: JSON.stringify(body),
+    })
+    const payload = await res.json().catch(() => ({}))
+    if (!res.ok) {
+        throw new Error(payload.error || payload.message || `Request failed: ${res.status}`)
+    }
+    return payload
+}
+
+/**
+ * Failing-check counts per scope group for posts, plus optimize pricing.
+ *
+ * @since 1.0.0
+ *
+ * @param {number[]} postIds Post IDs.
+ * @returns {Promise<{groups: string[], posts: Object<string, Object<string, number>>, pricing: ?{base: number, per_metric: number, max: number}}>}
+ */
+export function fetchOptimizePreview(postIds) {
+    return postJson('posts/optimize-preview', { post_ids: postIds })
+}
+
+/**
+ * Queue an AI optimize of one post for the chosen scope groups.
+ *
+ * @since 1.0.0
+ *
+ * @param {number}   postId Post ID.
+ * @param {string[]} groups Scope group keys.
+ * @returns {Promise<{success: boolean, queued: boolean, message: string}>}
+ */
+export function optimizePost(postId, groups) {
+    return postJson(`posts/${postId}/optimize`, { groups })
+}
+
+/**
+ * Revert the last AI optimize of a post (content revision and SEO fields).
+ *
+ * @since 1.0.0
+ *
+ * @param {number} postId Post ID.
+ * @returns {Promise<{success: boolean, message: string}>}
+ */
+export function revertOptimization(postId) {
+    return postJson(`posts/${postId}/revert-optimization`)
+}

@@ -1,6 +1,45 @@
 <template>
     <div class="dtab">
 
+        <!-- Section 0: Optimize with AI -->
+        <section class="dcard">
+            <div class="dcard__head">
+                <div>
+                    <div class="eyebrow">{{ __( 'AI optimize', 'statute-seo' ) }}</div>
+                    <h2 class="dh2">{{ __( 'Fix failing checks with AI', 'statute-seo' ) }}</h2>
+                    <p class="dim" style="margin-top: 6px; font-size: 13px; line-height: 1.5;">
+                        {{ __( 'Pick which areas the AI may change. A revision is saved first, so you can revert.', 'statute-seo' ) }}
+                    </p>
+                </div>
+            </div>
+            <div class="row" style="gap: 8px; flex-wrap: wrap;">
+                <button
+                    type="button"
+                    class="btn btn--accent"
+                    :disabled="optimize.busy || !postId"
+                    @click="onOptimize"
+                >
+                    <Icon name="wand" :size="12" />
+                    {{ __( 'Optimize with AI', 'statute-seo' ) }}
+                </button>
+                <button
+                    type="button"
+                    class="btn"
+                    :disabled="optimize.busy || !postId"
+                    @click="onRevert"
+                >
+                    <Icon :name="optimize.busy ? 'refresh' : 'arrow-right'" :size="12" />
+                    {{ __( 'Revert last optimization', 'statute-seo' ) }}
+                </button>
+            </div>
+            <div v-if="optimize.message" class="dim" style="font-size: 12px; margin-top: 8px;">
+                {{ optimize.message }}
+            </div>
+            <div v-if="optimize.error" class="dim" style="font-size: 12px; margin-top: 8px; color: var(--red);">
+                {{ optimize.error }}
+            </div>
+        </section>
+
         <!-- Section 1: Generate meta -->
         <section class="dcard">
             <div class="dcard__head">
@@ -230,7 +269,8 @@
 import { computed, reactive } from 'vue'
 import { __ } from '@wordpress/i18n'
 import { useDrawerStore } from '../store'
-import { generateMeta, suggestKeywords, analyzeReadability } from '../api'
+import { generateMeta, suggestKeywords, analyzeReadability, optimizePost, revertOptimization } from '../api'
+import { openOptimizeScope } from '../optimize/useOptimizeScope'
 import DotPill   from '@/js/components/ui/DotPill.vue'
 import Field     from '@/js/components/ui/Field.vue'
 import Icon      from '@/js/components/ui/Icon.vue'
@@ -243,6 +283,46 @@ const postId = computed(() => store.activeObject?.id || 0)
 const meta        = reactive({ busy: false, error: '', queued: false, cached: false, data: null })
 const keywords    = reactive({ busy: false, error: '', queued: false, cached: false, data: null })
 const readability = reactive({ busy: false, error: '', queued: false, cached: false, data: null })
+const optimize    = reactive({ busy: false, error: '', message: '' })
+
+/**
+ * Open the scope modal and queue a single-post optimize for the chosen groups.
+ *
+ * Errors are shown inside the modal (it stays open), the outcome here.
+ *
+ * @returns {void}
+ */
+function onOptimize() {
+    const id = postId.value
+    optimize.error = ''
+    optimize.message = ''
+    openOptimizeScope({
+        postIds: [id],
+        onConfirm: async (groups) => {
+            const result = await optimizePost(id, groups)
+            optimize.message = result.message || ''
+        },
+    })
+}
+
+/**
+ * Revert the last AI optimize of this post.
+ *
+ * @returns {Promise<void>}
+ */
+async function onRevert() {
+    optimize.busy = true
+    optimize.error = ''
+    optimize.message = ''
+    try {
+        const result = await revertOptimization(postId.value)
+        optimize.message = result.message || ''
+    } catch (err) {
+        optimize.error = err.message || __( 'Request failed.', 'statute-seo' )
+    } finally {
+        optimize.busy = false
+    }
+}
 
 function severityTone(severity) {
     if (severity === 'high' || severity === 'error') return 'red'

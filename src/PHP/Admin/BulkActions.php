@@ -12,6 +12,8 @@ namespace StatuteSeo\Admin;
 use StatuteSeo\Cloud\Hub\HubClient;
 use StatuteSeo\Jobs\JobDispatcher;
 use StatuteSeo\Jobs\RunAuditJob;
+use StatuteSeo\Optimize\OptimizeMetrics;
+use StatuteSeo\Optimize\OptimizeService;
 use StatuteSeo\Services\BulkOptimizeService;
 use StatuteSeo\Settings;
 use WP_Error;
@@ -30,6 +32,15 @@ class BulkActions {
     const ACTION_AUDIT = 'statute_seo_bulk_audit';
 
     const ACTION_OPTIMIZE = 'statute_seo_bulk_optimize';
+
+    /**
+     * Request field carrying the scope groups chosen in the optimize modal.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const GROUPS_FIELD = 'statute_seo_optimize_groups';
 
     /**
      * Transient key prefix for the post-redirect optimize notice, keyed per user.
@@ -126,7 +137,7 @@ class BulkActions {
         $ids     = array_values( array_filter( array_map( 'absint', $post_ids ) ) );
         $user_id = get_current_user_id();
 
-        $result = ( new BulkOptimizeService() )->queue( $ids, $user_id );
+        $result = ( new BulkOptimizeService() )->queue( $ids, $user_id, $this->requested_groups() );
 
         $notice = is_wp_error( $result )
             ? $this->build_optimize_error_notice( $result )
@@ -140,6 +151,22 @@ class BulkActions {
         set_transient( self::OPTIMIZE_NOTICE_PREFIX . $user_id, $notice, 5 * MINUTE_IN_SECONDS );
 
         return $redirect_to;
+    }
+
+    /**
+     * Scope groups the user picked in the optimize scope modal.
+     *
+     * The modal adds them to the list-table form before it submits; core has
+     * already verified the bulk-posts nonce for this request.
+     *
+     * @since 1.0.0
+     *
+     * @return string[] Known group keys.
+     */
+    private function requested_groups(): array {
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Bulk action request; core checks the bulk-posts nonce before handle_bulk_actions runs. Values are whitelisted below.
+        $raw = isset( $_REQUEST[ self::GROUPS_FIELD ] ) ? wp_unslash( (array) $_REQUEST[ self::GROUPS_FIELD ] ) : array();
+        return OptimizeMetrics::sanitize_groups( array_map( 'sanitize_key', $raw ) );
     }
 
     /**
@@ -161,7 +188,7 @@ class BulkActions {
 
         return array(
             'type'    => 'error',
-            'message' => $error->get_error_message(),
+            'message' => OptimizeService::error_message( $error ),
             'status'  => is_array( $data ) && isset( $data['status'] ) ? (int) $data['status'] : 0,
             'code'    => is_array( $data ) && isset( $data['code'] ) ? (string) $data['code'] : '',
         );

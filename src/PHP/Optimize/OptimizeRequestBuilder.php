@@ -118,12 +118,12 @@ final class OptimizeRequestBuilder {
      *
      * @param WP_Post              $post   Post to optimize.
      * @param array<string, mixed> $audit  Fresh audit result for the post.
-     * @param string[]|null        $groups Scope groups to limit metrics to, or null for every group.
+     * @param string[]             $groups Scope groups the user chose.
      *
      * @return array<string, mixed>|WP_Error Request payload, or an error coded
      *                                       OptimizeService::NOTHING_TO_OPTIMIZE or OptimizeService::CONTENT_TOO_LONG.
      */
-    public function build( WP_Post $post, array $audit, ?array $groups = null ): array|WP_Error {
+    public function build( WP_Post $post, array $audit, array $groups ): array|WP_Error {
         $language = self::site_language();
         $metrics  = $this->selector->select( $audit, $language, $groups );
         if ( empty( $metrics ) ) {

@@ -12,6 +12,7 @@ use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Mockery;
 use PHPUnit\Framework\TestCase;
+use StatuteSeo\Optimize\OptimizeMetrics;
 use StatuteSeo\Optimize\OptimizeRequestBuilder;
 use StatuteSeo\Optimize\OptimizeService;
 use WP_Post;
@@ -100,7 +101,7 @@ class OptimizeRequestBuilderTest extends TestCase {
     public function test_builds_contract_payload_without_site_posts(): void {
         Functions\expect( 'get_posts' )->never();
 
-        $payload = ( new OptimizeRequestBuilder() )->build( $this->post(), $this->audit( array( 'title_power_word', 'external_links' ) ) );
+        $payload = ( new OptimizeRequestBuilder() )->build( $this->post(), $this->audit( array( 'title_power_word', 'external_links' ) ), OptimizeMetrics::group_keys() );
 
         $this->assertSame(
             array(
@@ -146,7 +147,7 @@ class OptimizeRequestBuilderTest extends TestCase {
             )
             ->andReturn( array( $other ) );
 
-        $payload = ( new OptimizeRequestBuilder() )->build( $this->post(), $this->audit( array( 'internal_links' ) ) );
+        $payload = ( new OptimizeRequestBuilder() )->build( $this->post(), $this->audit( array( 'internal_links' ) ), OptimizeMetrics::group_keys() );
 
         $this->assertSame(
             array(
@@ -167,7 +168,7 @@ class OptimizeRequestBuilderTest extends TestCase {
      */
     public function test_refuses_post_with_nothing_to_optimize(): void {
         $builder = new OptimizeRequestBuilder();
-        $this->assertSame( OptimizeService::NOTHING_TO_OPTIMIZE, $builder->build( $this->post(), $this->audit( array( 'external_links', 'og_image_present' ) ) )->get_error_code() );
+        $this->assertSame( OptimizeService::NOTHING_TO_OPTIMIZE, $builder->build( $this->post(), $this->audit( array( 'external_links', 'og_image_present' ) ), OptimizeMetrics::group_keys() )->get_error_code() );
         $this->assertSame( OptimizeService::NOTHING_TO_OPTIMIZE, $builder->build( $this->post(), $this->audit( array( 'title_power_word' ) ), array( 'body' ) )->get_error_code() );
     }
 
@@ -180,7 +181,7 @@ class OptimizeRequestBuilderTest extends TestCase {
         $post               = $this->post();
         $post->post_content = '<p>' . str_repeat( 'a', OptimizeRequestBuilder::MAX_CONTENT_CHARS + 1 ) . '</p>';
 
-        $result = ( new OptimizeRequestBuilder() )->build( $post, $this->audit( array( 'passive_voice' ) ) );
+        $result = ( new OptimizeRequestBuilder() )->build( $post, $this->audit( array( 'passive_voice' ) ), OptimizeMetrics::group_keys() );
 
         $this->assertSame( OptimizeService::CONTENT_TOO_LONG, $result->get_error_code() );
     }
