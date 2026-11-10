@@ -2,6 +2,7 @@
 namespace StatuteSeo;
 
 use StatuteSeo\Admin\CloudScriptData;
+use StatuteSeo\Admin\ViteManifest;
 use StatuteSeo\Cloud\CredentialStore;
 use StatuteSeo\Services\ModuleRegistry;
 use StatuteSeo\Optimize\BulkProgress;
@@ -23,13 +24,9 @@ class Admin {
      */
     private $page_apps = array(
         'statute-seo'                => array(
-            'mount_id'  => 'statute-seo-dashboard',
-            'handle'    => 'statute-seo-dashboard',
-            'file'      => 'dashboard.min.js',
-            // `Tag.min.css` is the Vite-extracted CSS chunk for the shared
-            // ScoreChip / Tag components imported by the dashboard. Without it
-            // the score-chip in the "Pages, by score" table renders unstyled.
-            'css_files' => array( 'dashboard.min.css', 'Tag.min.css' ),
+            'mount_id' => 'statute-seo-dashboard',
+            'handle'   => 'statute-seo-dashboard',
+            'file'     => 'dashboard.min.js',
         ),
         'statute-seo-ai'             => array(
             'mount_id' => 'statute-seo-ai',
@@ -42,10 +39,9 @@ class Admin {
             'file'     => 'onboarding.min.js',
         ),
         'statute-seo-site-auditor'   => array(
-            'mount_id'  => 'statute-seo-site-auditor',
-            'handle'    => 'statute-seo-site-auditor',
-            'file'      => 'site-auditor.min.js',
-            'css_files' => array( 'SiteAuditor.min.css' ),
+            'mount_id' => 'statute-seo-site-auditor',
+            'handle'   => 'statute-seo-site-auditor',
+            'file'     => 'site-auditor.min.js',
         ),
         'statute-seo-modules'        => array(
             'mount_id' => 'statute-seo-modules',
@@ -53,10 +49,9 @@ class Admin {
             'file'     => 'modules.min.js',
         ),
         'statute-seo-status-tools'   => array(
-            'mount_id'  => 'statute-seo-status-tools',
-            'handle'    => 'statute-seo-status-tools',
-            'file'      => 'status-tools.min.js',
-            'css_files' => array( 'status-tools.min.css', 'SiteAuditor.min.css' ),
+            'mount_id' => 'statute-seo-status-tools',
+            'handle'   => 'statute-seo-status-tools',
+            'file'     => 'status-tools.min.js',
         ),
         'statute-seo-settings'       => array(
             'mount_id' => 'statute-seo-settings',
@@ -74,6 +69,24 @@ class Admin {
             'file'     => 'redirections.min.js',
         ),
     );
+
+    /**
+     * Shared chunk CSS carrying ant-design-vue's global reset, relative to the build directory.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    private const SHARED_RESET_CSS = 'css/_plugin-vue_export-helper.min.css';
+
+    /**
+     * Vite build manifest reader, created on first use.
+     *
+     * @since 1.0.0
+     *
+     * @var ViteManifest|null
+     */
+    private $vite_manifest = null;
 
     /**
      * Register admin_menu and admin_enqueue_scripts hooks.
@@ -291,44 +304,18 @@ class Admin {
             wp_add_inline_style( 'statute-seo-design-system', $this->font_face_css() );
         }
 
-        // Vite may produce a shared CSS chunk when multiple entries import
-        // common files (ant-design-vue reset, etc.). When emitted, enqueue it
-        // before per-page CSS. Since the PR 1 redesign, design-system.min.css
-        // typically absorbs the ant-design reset, so this chunk is optional.
-        $shared_handle = 'statute-seo-design-system';
-        $shared_css    = STATUTE_SEO_DIR . '/assets/dist/css/_plugin-vue_export-helper.min.css';
-        if ( file_exists( $shared_css ) ) {
-            wp_enqueue_style(
-                'statute-seo-shared',
-                STATUTE_SEO_URL . 'assets/dist/css/_plugin-vue_export-helper.min.css',
-                array( 'statute-seo-design-system' ),
-                AssetVersion::of( 'assets/dist/css/_plugin-vue_export-helper.min.css' )
-            );
-            $shared_handle = 'statute-seo-shared';
-        }
-
-        // Load page-specific CSS. Pages may opt in to multiple chunks via
-        // `css_files`; otherwise default to one file named after the JS bundle.
-        if ( isset( $info['css_files'] ) && is_array( $info['css_files'] ) ) {
-            $css_files = $info['css_files'];
-        } elseif ( isset( $info['css_file'] ) ) {
-            $css_files = array( $info['css_file'] );
-        } else {
-            $css_files = array( str_replace( '.min.js', '.min.css', $info['file'] ) );
-        }
-
-        foreach ( $css_files as $idx => $css_file ) {
-            $css_path = STATUTE_SEO_DIR . '/assets/dist/css/' . $css_file;
-            if ( ! file_exists( $css_path ) ) {
-                continue;
-            }
-            wp_enqueue_style(
-                $handle . '-styles-' . $idx,
-                STATUTE_SEO_URL . 'assets/dist/css/' . $css_file,
-                array( $shared_handle ),
-                AssetVersion::of( 'assets/dist/css/' . $css_file )
+        // The page CSS plus the CSS of every shared chunk the page imports
+        // (the ant-design-vue reset chunk, the credits dialog, tool panels),
+        // read from the Vite manifest. Without a manifest (no build yet) only
+        // the reset chunk and the page's own CSS are loaded.
+        $css_files = $this->vite_manifest()->entry_css( 'js/' . $info['file'] );
+        if ( null === $css_files ) {
+            $css_files = array(
+                self::SHARED_RESET_CSS,
+                'css/' . str_replace( '.min.js', '.min.css', $info['file'] ),
             );
         }
+        $this->enqueue_css_files( $css_files, array( 'statute-seo-design-system' ) );
 
         $current_user = wp_get_current_user();
         $config_data  = array(
@@ -367,6 +354,51 @@ class Admin {
         }
 
         wp_localize_script( $handle, 'statuteSeoConfig', $config_data );
+    }
+
+    /**
+     * The Vite build manifest reader for this request.
+     *
+     * @since 1.0.0
+     *
+     * @return ViteManifest Reader shared by every entry enqueued in this request.
+     */
+    private function vite_manifest(): ViteManifest {
+        if ( null === $this->vite_manifest ) {
+            $this->vite_manifest = new ViteManifest( STATUTE_SEO_DIR . '/assets/dist/manifest.json' );
+        }
+
+        return $this->vite_manifest;
+    }
+
+    /**
+     * Enqueue built CSS files in order, skipping files that do not exist.
+     *
+     * Each file gets a handle derived from its name, so a chunk shared by
+     * two entries on one screen (a page app and the drawer) loads once.
+     *
+     * @since 1.0.0
+     *
+     * @param string[] $css_files Stylesheet paths relative to the build directory, e.g. `css/ai.min.css`.
+     * @param string[] $deps      Style handles every file depends on.
+     *
+     * @return string[] Handles of the enqueued files.
+     */
+    private function enqueue_css_files( array $css_files, array $deps ): array {
+        $handles = array();
+
+        foreach ( $css_files as $css_file ) {
+            $relative = 'assets/dist/' . $css_file;
+            if ( ! file_exists( STATUTE_SEO_DIR . '/' . $relative ) ) {
+                continue;
+            }
+
+            $handle = 'statute-seo-css-' . sanitize_key( basename( $css_file, '.min.css' ) );
+            wp_enqueue_style( $handle, STATUTE_SEO_URL . $relative, $deps, AssetVersion::of( $relative ) );
+            $handles[] = $handle;
+        }
+
+        return $handles;
     }
 
     /**
@@ -412,19 +444,24 @@ class Admin {
             return;
         }
 
-        // Vite extracts the drawer's <style> blocks into `main.min.css`. We do
-        // NOT enqueue the shared `_plugin-vue_export-helper.min.css` here —
-        // it carries ant-design-vue's global reset (`html { font-family:
-        // sans-serif }`, `* { box-sizing: border-box }`, etc.) that breaks WP
-        // admin styles wherever it's loaded.
-        $drawer_css = STATUTE_SEO_DIR . '/assets/dist/css/main.min.css';
-        if ( file_exists( $drawer_css ) ) {
-            wp_enqueue_style(
-                'statute-seo-drawer',
-                STATUTE_SEO_URL . 'assets/dist/css/main.min.css',
-                array(),
-                AssetVersion::of( 'assets/dist/css/main.min.css' )
-            );
+        // Vite extracts the drawer's <style> blocks into `main.min.css` and the
+        // styles of shared components (the credits dialog, tool panels) into
+        // chunk CSS files listed in the manifest. We do NOT enqueue the shared
+        // `_plugin-vue_export-helper.min.css` here — it carries ant-design-vue's
+        // global reset (`html { font-family: sans-serif }`, `* { box-sizing:
+        // border-box }`, etc.) that breaks WP admin styles wherever it's loaded.
+        $drawer_css = $this->vite_manifest()->entry_css( 'js/statute-seo-drawer.min.js' );
+        if ( null === $drawer_css ) {
+            $drawer_css = array( 'css/main.min.css' );
+        }
+        $drawer_css = array_values( array_diff( $drawer_css, array( self::SHARED_RESET_CSS ) ) );
+        $css_deps   = $this->enqueue_css_files( $drawer_css, array() );
+
+        if ( $css_deps ) {
+            // Style-only handle that prints the drawer's inline styles after
+            // its CSS files.
+            wp_register_style( 'statute-seo-drawer', false, $css_deps, STATUTE_SEO_VERSION );
+            wp_enqueue_style( 'statute-seo-drawer' );
             wp_add_inline_style( 'statute-seo-drawer', $this->font_face_css() );
             // Chip CSS renders on every screen where ScoreChipRenderer emits
             // markup: post list, term list, user list, user-edit / profile,

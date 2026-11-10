@@ -28,6 +28,7 @@ export default defineConfig({
   build: {
     outDir: 'assets/dist',
     emptyOutDir: true,
+    manifest: 'manifest.json',
     rollupOptions: {
       input: {
         'design-system': path.resolve(__dirname, 'assets/css/design-system.css'),
