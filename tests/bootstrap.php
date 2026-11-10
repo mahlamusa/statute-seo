@@ -187,3 +187,54 @@ if ( getenv( 'WP_TESTS_DIR' ) ) {
     );
     require_once $tests_dir . '/includes/bootstrap.php';
 }
+
+// Stub WP_Post for unit tests that build posts directly.
+if ( ! class_exists( 'WP_Post' ) ) {
+    /**
+     * Minimal WP_Post stand-in for unit tests.
+     *
+     * @since 1.0.0
+     */
+    class WP_Post {
+        /**
+         * Post type.
+         *
+         * @var string|null
+         */
+        public $post_type;
+
+        /**
+         * Post title.
+         *
+         * @var string|null
+         */
+        public $post_title;
+
+        /**
+         * Post content.
+         *
+         * @var string|null
+         */
+        public $post_content;
+
+        /**
+         * Post excerpt.
+         *
+         * @var string|null
+         */
+        public $post_excerpt;
+
+        /**
+         * Copy the given object's fields onto the stub.
+         *
+         * @param object|null $post Source post fields.
+         */
+        public function __construct( $post = null ) {
+            if ( $post ) {
+                foreach ( get_object_vars( $post ) as $key => $value ) {
+                    $this->$key = $value;
+                }
+            }
+        }
+    }
+}

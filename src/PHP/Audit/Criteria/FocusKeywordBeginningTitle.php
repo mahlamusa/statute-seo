@@ -6,7 +6,7 @@ use StatuteSeo\Audit\AuditContext;
 use StatuteSeo\Audit\CriterionResult;
 
 /**
- * Checks whether the focus keyword appears in the first 20 characters of the title.
+ * Checks whether the focus keyword starts within the first 20 characters of the title.
  *
  * @since 1.0.0
  */
@@ -60,8 +60,10 @@ final class FocusKeywordBeginningTitle extends AbstractCriterion {
             return $this->info( __( 'Set a Focus Keyword.', 'statute-seo' ) );
         }
 
-        $first_20 = mb_strtolower( mb_substr( $ctx->seo_title, 0, 20 ) );
-        if ( str_contains( $first_20, $ctx->focus_lower ) ) {
+        // The keyword must start near the beginning; it may run past the first
+        // 20 characters, since long-tail keywords are often longer than that.
+        $position = mb_strpos( mb_strtolower( $ctx->seo_title ), $ctx->focus_lower );
+        if ( false !== $position && $position < 20 ) {
             return $this->pass( __( 'Focus Keyword near the beginning of SEO title.', 'statute-seo' ) );
         }
 
