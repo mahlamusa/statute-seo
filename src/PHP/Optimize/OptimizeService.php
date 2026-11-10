@@ -115,7 +115,11 @@ class OptimizeService {
         $job            = self::job_record( $post, $payload, $featured_image );
         $job['user_id'] = get_current_user_id();
 
-        return Plugin::get_instance()->get_cloud_api()->optimize_post( $payload, $job );
+        $receipt = Plugin::get_instance()->get_cloud_api()->optimize_post( $payload, $job );
+        if ( ! is_wp_error( $receipt ) ) {
+            OptimizeStatus::set( (int) $post->ID, OptimizeStatus::QUEUED );
+        }
+        return $receipt;
     }
 
     /**

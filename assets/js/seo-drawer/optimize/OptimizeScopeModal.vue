@@ -2,24 +2,27 @@
     <div v-if="scope.open" class="osm-root">
         <div class="osm-scrim" @click="cancel" />
         <section
+            ref="dialog"
             class="osm"
             role="dialog"
             aria-modal="true"
             aria-labelledby="statute-seo-osm-title"
+            aria-describedby="statute-seo-osm-lead"
+            @keydown="onKeydown"
         >
             <header class="osm__head">
                 <div class="eyebrow">{{ __( 'AI optimize', 'statute-seo' ) }}</div>
                 <h2 id="statute-seo-osm-title" class="osm__title">{{ title }}</h2>
-                <p class="osm__lead">
+                <p id="statute-seo-osm-lead" class="osm__lead">
                     {{ __( 'Choose what the AI may change. Only checks that fail in the chosen areas are sent, so you only pay for what needs fixing.', 'statute-seo' ) }}
                 </p>
             </header>
 
-            <div v-if="loading" class="osm__status">
+            <div v-if="loading" class="osm__status" role="status">
                 <Icon name="refresh" :size="14" />
                 {{ __( 'Checking the selected posts…', 'statute-seo' ) }}
             </div>
-            <div v-else-if="loadError" class="osm__error">{{ loadError }}</div>
+            <div v-else-if="loadError" class="osm__error" role="alert">{{ loadError }}</div>
 
             <template v-else>
                 <div class="osm__presets">
@@ -31,29 +34,41 @@
                     </button>
                 </div>
 
-                <ul class="osm__groups">
-                    <li v-for="group in OPTIMIZE_GROUPS" :key="group.key">
-                        <label :class="['osm__group', !failing[group.key] && 'is-empty']">
-                            <input
-                                v-model="selected"
-                                type="checkbox"
-                                :value="group.key"
-                                :disabled="!failing[group.key]"
-                            >
-                            <span class="osm__group-label">{{ group.label }}</span>
-                            <span class="osm__group-count">{{ countLabel( group.key ) }}</span>
-                        </label>
-                    </li>
-                </ul>
+                <fieldset class="osm__fieldset">
+                    <legend class="osm__legend">{{ __( 'What to optimize', 'statute-seo' ) }}</legend>
+                    <ul class="osm__groups">
+                        <li v-for="group in OPTIMIZE_GROUPS" :key="group.key">
+                            <label :class="['osm__group', !failing[group.key] && 'is-empty']">
+                                <input
+                                    v-model="selected"
+                                    type="checkbox"
+                                    :value="group.key"
+                                    :disabled="!failing[group.key]"
+                                >
+                                <span class="osm__group-label">{{ group.label }}</span>
+                                <span class="osm__group-count">{{ countLabel( group.key ) }}</span>
+                            </label>
+                        </li>
+                    </ul>
+                </fieldset>
 
-                <div class="osm__summary">
+                <label v-if="missingFeatured.length" class="osm__group osm__option">
+                    <input v-model="featuredImage" type="checkbox">
+                    <span class="osm__group-label">
+                        {{ __( 'Set a featured image if missing', 'statute-seo' ) }}
+                        <span class="osm__hint">{{ featuredHint }}</span>
+                    </span>
+                </label>
+
+                <div class="osm__summary" aria-live="polite">
                     <div>{{ postsLabel }}</div>
+                    <div v-if="limited">{{ limitLabel }}</div>
                     <div v-if="pricing" class="osm__cost">{{ costLabel }}</div>
                     <div v-else class="osm__muted">{{ __( 'Credit estimate unavailable.', 'statute-seo' ) }}</div>
                 </div>
             </template>
 
-            <div v-if="submitError" class="osm__error">{{ submitError }}</div>
+            <div v-if="submitError" class="osm__error" role="alert">{{ submitError }}</div>
 
             <footer class="osm__foot">
                 <button type="button" class="btn" :disabled="submitting" @click="cancel">
@@ -74,31 +89,40 @@
 </template>
 
 <script setup>
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { __, _n, sprintf } from '@wordpress/i18n'
 import Icon from '@/js/components/ui/Icon.vue'
 import { fetchOptimizePreview } from '../api'
 import { OPTIMIZE_GROUPS, SEO_META_ONLY_GROUPS } from '../constants'
 import { closeOptimizeScope, postCost, useOptimizeScope } from './useOptimizeScope'
 
+const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'
+
 const scope = useOptimizeScope()
 
-const loading     = ref(false)
-const loadError   = ref('')
-const submitting  = ref(false)
-const submitError = ref('')
-const posts       = ref({})
-const pricing     = ref(null)
-const selected    = ref([])
+const dialog          = ref(null)
+const loading         = ref(false)
+const loadError       = ref('')
+const submitting      = ref(false)
+const submitError     = ref('')
+const posts           = ref({})
+const pricing         = ref(null)
+const selected        = ref([])
+const missingFeatured = ref([])
+const featuredImage   = ref(false)
+const limited         = ref(false)
+const maxPosts        = ref(50)
+
+let returnFocus = null
 
 const postCount = computed(() => scope.postIds.length)
 
 const title = computed(() => (postCount.value === 1
     ? __( 'Optimize this post', 'statute-seo' )
     /* translators: %d: number of selected posts */
-    : sprintf( __( 'Optimize %d posts', 'statute-seo' ), postCount.value )))
+    : sprintf( _n( 'Optimize %d post', 'Optimize %d posts', postCount.value, 'statute-seo' ), postCount.value )))
 
-// Failing checks per group, summed over the selected posts.
+// Failing checks per group, summed over the previewed posts.
 const failing = computed(() => {
     const totals = {}
     OPTIMIZE_GROUPS.forEach((group) => { totals[group.key] = 0 })
@@ -119,22 +143,37 @@ const credits = computed(() => checksPerPost.value.reduce((sum, checks) => sum +
 
 const canConfirm = computed(() => !loading.value && !submitting.value && postsToSend.value > 0)
 
+// Posts in the batch window the user may not edit (the preview leaves them out).
+const notEditable = computed(() => Math.max(0, Math.min(postCount.value, maxPosts.value) - Object.keys(posts.value).length))
+
 const postsLabel = computed(() => {
     if (!selected.value.length) {
         return __( 'Pick at least one area to optimize.', 'statute-seo' )
     }
-    const skipped = postCount.value - postsToSend.value
+    const nothing = Object.keys(posts.value).length - postsToSend.value
     /* translators: %d: number of posts that will be sent */
     let label = sprintf( _n( '%d post will be optimized.', '%d posts will be optimized.', postsToSend.value, 'statute-seo' ), postsToSend.value )
-    if (skipped > 0) {
+    if (nothing > 0) {
         /* translators: %d: number of posts skipped */
-        label += ' ' + sprintf( _n( '%d post has nothing to fix and is skipped.', '%d posts have nothing to fix and are skipped.', skipped, 'statute-seo' ), skipped )
+        label += ' ' + sprintf( _n( '%d post has nothing to fix and is skipped.', '%d posts have nothing to fix and are skipped.', nothing, 'statute-seo' ), nothing )
+    }
+    if (notEditable.value > 0) {
+        /* translators: %d: number of posts the user may not edit */
+        label += ' ' + sprintf( _n( '%d post you cannot edit is skipped.', '%d posts you cannot edit are skipped.', notEditable.value, 'statute-seo' ), notEditable.value )
     }
     return label
 })
 
+/* translators: %d: maximum number of posts optimized at once */
+const limitLabel = computed(() => sprintf( __( 'Only the first %d selected posts are optimized.', 'statute-seo' ), maxPosts.value ))
+
 /* translators: %d: estimated number of credits */
 const costLabel = computed(() => sprintf( _n( 'Estimated cost: %d credit', 'Estimated cost: %d credits', credits.value, 'statute-seo' ), credits.value ))
+
+const featuredHint = computed(() => (postCount.value === 1
+    ? __( 'Uses the first media library image in the post, after the AI changes are applied. Revert removes it again.', 'statute-seo' )
+    /* translators: %d: number of selected posts without a featured image */
+    : sprintf( _n( '%d selected post has none. Uses the first media library image in the post, after the AI changes are applied.', '%d selected posts have none. Uses the first media library image in each post, after the AI changes are applied.', missingFeatured.value.length, 'statute-seo' ), missingFeatured.value.length )))
 
 /**
  * Label for a group's failing-check count.
@@ -172,19 +211,88 @@ async function load() {
     selected.value = []
     posts.value = {}
     pricing.value = null
+    missingFeatured.value = []
+    featuredImage.value = false
+    limited.value = false
     try {
         const data = await fetchOptimizePreview(scope.postIds)
         posts.value = data.posts || {}
         pricing.value = data.pricing || null
+        missingFeatured.value = Array.isArray(data.missing_featured_image) ? data.missing_featured_image : []
+        limited.value = Boolean(data.limited)
+        maxPosts.value = Number(data.max_posts || 50)
     } catch (err) {
         loadError.value = err.message || __( 'Could not check the selected posts.', 'statute-seo' )
     } finally {
         loading.value = false
+        await nextTick()
+        focusFirst()
     }
 }
 
 /**
- * Hand the chosen groups to the opener and close when it finishes.
+ * Focusable elements inside the dialog.
+ *
+ * @returns {HTMLElement[]}
+ */
+function focusables() {
+    return dialog.value ? Array.from(dialog.value.querySelectorAll(FOCUSABLE)) : []
+}
+
+/**
+ * Move focus into the dialog.
+ *
+ * @returns {void}
+ */
+function focusFirst() {
+    const first = focusables()[0]
+    if (first) first.focus()
+}
+
+/**
+ * Close on Escape and keep Tab focus inside the dialog.
+ *
+ * @param {KeyboardEvent} event Key event.
+ * @returns {void}
+ */
+function onKeydown(event) {
+    if (event.key === 'Escape') {
+        event.preventDefault()
+        event.stopPropagation()
+        cancel()
+        return
+    }
+    if (event.key !== 'Tab') return
+
+    const items = focusables()
+    if (!items.length) return
+    const first = items[0]
+    const last = items[items.length - 1]
+    if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault()
+        last.focus()
+    } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
+    }
+}
+
+/**
+ * Close the dialog and give focus back to whatever opened it.
+ *
+ * @returns {void}
+ */
+function close() {
+    closeOptimizeScope()
+    const target = returnFocus
+    returnFocus = null
+    if (target && typeof target.focus === 'function') {
+        nextTick(() => target.focus())
+    }
+}
+
+/**
+ * Hand the chosen groups and options to the opener and close when it finishes.
  *
  * @returns {Promise<void>}
  */
@@ -193,8 +301,8 @@ async function confirm() {
     submitting.value = true
     submitError.value = ''
     try {
-        await scope.onConfirm(selected.value.slice())
-        closeOptimizeScope()
+        await scope.onConfirm(selected.value.slice(), { featuredImage: featuredImage.value && missingFeatured.value.length > 0 })
+        close()
     } catch (err) {
         submitError.value = err.message || __( 'Optimization failed.', 'statute-seo' )
     } finally {
@@ -208,10 +316,16 @@ async function confirm() {
  * @returns {void}
  */
 function cancel() {
-    if (!submitting.value) closeOptimizeScope()
+    if (!submitting.value) close()
 }
 
-watch(() => scope.open, (open) => { if (open) load() })
+watch(() => scope.open, (open) => {
+    if (open) {
+        returnFocus = document.activeElement
+        load()
+        nextTick(focusFirst)
+    }
+})
 </script>
 
 <style scoped>
@@ -290,6 +404,25 @@ watch(() => scope.open, (open) => { if (open) load() })
 .osm__group-count {
     font-size: 12px;
     color: var(--ink-3);
+}
+.osm__fieldset {
+    border: 0;
+    margin: 0;
+    padding: 0;
+    min-width: 0;
+}
+.osm__legend {
+    font-size: 12px;
+    font-weight: 600;
+    color: var(--ink-2);
+    margin-bottom: 6px;
+    padding: 0;
+}
+.osm__hint {
+    display: block;
+    font-size: 12px;
+    color: var(--ink-3);
+    margin-top: 2px;
 }
 .osm__summary {
     font-size: 13px;

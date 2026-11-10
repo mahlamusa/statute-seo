@@ -9,6 +9,7 @@
 namespace StatuteSeo\Cloud\Jobs;
 
 use StatuteSeo\Optimize\OptimizeResultApplier;
+use StatuteSeo\Optimize\OptimizeStatus;
 use StatuteSeo\Services\RealtimeService;
 use WP_Post;
 
@@ -48,6 +49,7 @@ final class OptimizeJobHandler {
             return false;
         }
 
+        OptimizeStatus::set( $post_id, OptimizeStatus::COMPLETED );
         self::broadcast(
             $job,
             'optimization_complete',
@@ -60,7 +62,7 @@ final class OptimizeJobHandler {
     }
 
     /**
-     * Tell the user who started an optimize job that it failed.
+     * Record that an optimize job failed and tell the user who started it.
      *
      * @since 1.0.0
      *
@@ -70,6 +72,7 @@ final class OptimizeJobHandler {
      * @return void
      */
     public static function failed( array $job, string $message ): void {
+        OptimizeStatus::set( (int) ( $job['post_id'] ?? 0 ), OptimizeStatus::FAILED, $message );
         self::broadcast(
             $job,
             'optimization_failed',

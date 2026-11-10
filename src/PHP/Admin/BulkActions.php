@@ -43,6 +43,15 @@ class BulkActions {
     public const GROUPS_FIELD = 'statute_seo_optimize_groups';
 
     /**
+     * Request field set when the optimize modal's featured image option is checked.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const FEATURED_IMAGE_FIELD = 'statute_seo_optimize_featured_image';
+
+    /**
      * Transient key prefix for the post-redirect optimize notice, keyed per user.
      *
      * @since 1.0.0
@@ -121,7 +130,8 @@ class BulkActions {
     /**
      * Queue selected posts for a Statute Cloud bulk-optimize job.
      *
-     * Delegates to {@see BulkOptimizeService} so the cloud contract (per-post
+     * Requires the optimizer capability; posts the user may not edit are
+     * skipped by the service. Delegates to {@see BulkOptimizeService} so the cloud contract (per-post
      * metric payload, 50-post cap, progress transient) stays in one place.
      * The outcome is stored in a per-user transient and surfaced by
      * {@see self::show_admin_notice()} after the post-action redirect.
@@ -137,7 +147,21 @@ class BulkActions {
         $ids     = array_values( array_filter( array_map( 'absint', $post_ids ) ) );
         $user_id = get_current_user_id();
 
-        $result = ( new BulkOptimizeService() )->queue( $ids, $user_id, $this->requested_groups() );
+        if ( ! current_user_can( 'statute_seo_optimizer' ) && ! current_user_can( 'manage_options' ) ) {
+            set_transient(
+                self::OPTIMIZE_NOTICE_PREFIX . $user_id,
+                array(
+                    'type'    => 'error',
+                    'message' => __( 'You are not allowed to optimize posts with AI.', 'statute-seo' ),
+                    'status'  => 403,
+                    'code'    => 'forbidden',
+                ),
+                5 * MINUTE_IN_SECONDS
+            );
+            return $redirect_to;
+        }
+
+        $result = ( new BulkOptimizeService() )->queue( $ids, $user_id, $this->requested_groups(), $this->requested_featured_image() );
 
         $notice = is_wp_error( $result )
             ? $this->build_optimize_error_notice( $result )
@@ -167,6 +191,18 @@ class BulkActions {
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Bulk action request; core checks the bulk-posts nonce before handle_bulk_actions runs. Values are whitelisted below.
         $raw = isset( $_REQUEST[ self::GROUPS_FIELD ] ) ? wp_unslash( (array) $_REQUEST[ self::GROUPS_FIELD ] ) : array();
         return OptimizeMetrics::sanitize_groups( array_map( 'sanitize_key', $raw ) );
+    }
+
+    /**
+     * Whether the user asked the optimize scope modal to set missing featured images.
+     *
+     * @since 1.0.0
+     *
+     * @return bool True when the option was checked.
+     */
+    private function requested_featured_image(): bool {
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Bulk action request; core checks the bulk-posts nonce before handle_bulk_actions runs.
+        return isset( $_REQUEST[ self::FEATURED_IMAGE_FIELD ] ) && '1' === sanitize_text_field( wp_unslash( (string) $_REQUEST[ self::FEATURED_IMAGE_FIELD ] ) );
     }
 
     /**

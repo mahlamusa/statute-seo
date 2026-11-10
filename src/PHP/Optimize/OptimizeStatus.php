@@ -1,0 +1,105 @@
+<?php
+/**
+ * Per-post optimize status.
+ *
+ * @package StatuteSeo\Optimize
+ * @since   1.0.0
+ */
+
+namespace StatuteSeo\Optimize;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Records the outcome of a post's latest AI optimize so the editor can show it.
+ *
+ * Written when the job is queued and when its webhook succeeds or fails; the
+ * drawer's AI tab polls it after starting an optimize.
+ *
+ * @since 1.0.0
+ */
+final class OptimizeStatus {
+
+    /**
+     * Post meta key.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    private const META_KEY = '_statute_seo_optimize_status';
+
+    /**
+     * Status while the job runs.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const QUEUED = 'queued';
+
+    /**
+     * Status after the result was applied.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const COMPLETED = 'completed';
+
+    /**
+     * Status after the job or its apply failed.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const FAILED = 'failed';
+
+    /**
+     * Record a post's optimize status.
+     *
+     * @since 1.0.0
+     *
+     * @param int    $post_id Post ID.
+     * @param string $status  QUEUED, COMPLETED or FAILED.
+     * @param string $message Message to show (failures).
+     *
+     * @return void
+     */
+    public static function set( int $post_id, string $status, string $message = '' ): void {
+        if ( $post_id < 1 ) {
+            return;
+        }
+        update_post_meta(
+            $post_id,
+            self::META_KEY,
+            array(
+                'status'  => $status,
+                'message' => $message,
+                'at'      => time(),
+            )
+        );
+    }
+
+    /**
+     * A post's latest optimize status.
+     *
+     * @since 1.0.0
+     *
+     * @param int $post_id Post ID.
+     *
+     * @return array{status: string, message: string, at: int}|null Status, or null when the post was never optimized.
+     */
+    public static function get( int $post_id ): ?array {
+        $value = get_post_meta( $post_id, self::META_KEY, true );
+        if ( ! is_array( $value ) || empty( $value['status'] ) ) {
+            return null;
+        }
+        return array(
+            'status'  => (string) $value['status'],
+            'message' => (string) ( $value['message'] ?? '' ),
+            'at'      => (int) ( $value['at'] ?? 0 ),
+        );
+    }
+}

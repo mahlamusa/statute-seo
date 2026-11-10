@@ -25,17 +25,30 @@
                 <button
                     type="button"
                     class="btn"
-                    :disabled="optimize.busy || !postId"
+                    :disabled="optimize.busy || optimize.polling || !postId"
                     @click="onRevert"
                 >
                     <Icon :name="optimize.busy ? 'refresh' : 'arrow-right'" :size="12" />
                     {{ __( 'Revert last optimization', 'statute-seo' ) }}
                 </button>
             </div>
-            <div v-if="optimize.message" class="dim" style="font-size: 12px; margin-top: 8px;">
+            <div v-if="optimize.message" class="dim" role="status" style="font-size: 12px; margin-top: 8px;">
                 {{ optimize.message }}
+                <DotPill v-if="optimize.polling" tone="neutral">
+                    <Icon name="refresh" :size="10" />
+                    {{ __( 'Waiting for the result…', 'statute-seo' ) }}
+                </DotPill>
             </div>
-            <div v-if="optimize.error" class="dim" style="font-size: 12px; margin-top: 8px; color: var(--red);">
+            <button
+                v-if="optimize.reload"
+                type="button"
+                class="btn btn--sm"
+                style="margin-top: 8px;"
+                @click="reloadPage"
+            >
+                {{ __( 'Reload now', 'statute-seo' ) }}
+            </button>
+            <div v-if="optimize.error" class="dim" role="alert" style="font-size: 12px; margin-top: 8px; color: var(--red);">
                 {{ optimize.error }}
             </div>
         </section>
@@ -266,10 +279,10 @@
 </template>
 
 <script setup>
-import { computed, reactive } from 'vue'
+import { computed, onUnmounted, reactive } from 'vue'
 import { __ } from '@wordpress/i18n'
 import { useDrawerStore } from '../store'
-import { generateMeta, suggestKeywords, analyzeReadability, optimizePost, revertOptimization } from '../api'
+import { generateMeta, suggestKeywords, analyzeReadability, optimizePost, revertOptimization, fetchOptimizeStatus } from '../api'
 import { openOptimizeScope } from '../optimize/useOptimizeScope'
 import DotPill   from '@/js/components/ui/DotPill.vue'
 import Field     from '@/js/components/ui/Field.vue'
@@ -283,46 +296,128 @@ const postId = computed(() => store.activeObject?.id || 0)
 const meta        = reactive({ busy: false, error: '', queued: false, cached: false, data: null })
 const keywords    = reactive({ busy: false, error: '', queued: false, cached: false, data: null })
 const readability = reactive({ busy: false, error: '', queued: false, cached: false, data: null })
-const optimize    = reactive({ busy: false, error: '', message: '' })
+const optimize    = reactive({ busy: false, error: '', message: '', reload: false, polling: false })
+
+const STATUS_POLL_MS  = 5000
+const STATUS_POLL_MAX = 120
+let statusTimer = null
+
+const RELOAD_HINT = __( 'Reload this page before you keep editing, otherwise saving the post would overwrite the changes.', 'statute-seo' )
+
+/**
+ * Stop polling the optimize status.
+ *
+ * @returns {void}
+ */
+function stopStatusPolling() {
+    if (statusTimer) {
+        window.clearTimeout(statusTimer)
+        statusTimer = null
+    }
+    optimize.polling = false
+}
+
+/**
+ * Poll the post's optimize status until the result is applied or fails.
+ *
+ * @param {number} id       Post ID.
+ * @param {number} attempts Polls so far.
+ * @returns {void}
+ */
+function pollStatus(id, attempts = 0) {
+    optimize.polling = true
+    statusTimer = window.setTimeout(async () => {
+        let status = null
+        try {
+            status = await fetchOptimizeStatus(id)
+        } catch (err) {
+            status = null
+        }
+        if (id !== postId.value) {
+            stopStatusPolling()
+            return
+        }
+        if (status && status.status === 'completed') {
+            stopStatusPolling()
+            optimize.message = __( 'The AI changes were applied.', 'statute-seo' ) + ' ' + RELOAD_HINT
+            optimize.reload = true
+            return
+        }
+        if (status && status.status === 'failed') {
+            stopStatusPolling()
+            optimize.message = ''
+            optimize.error = status.message || __( 'The optimization failed.', 'statute-seo' )
+            return
+        }
+        if (attempts + 1 >= STATUS_POLL_MAX) {
+            stopStatusPolling()
+            return
+        }
+        pollStatus(id, attempts + 1)
+    }, STATUS_POLL_MS)
+}
 
 /**
  * Open the scope modal and queue a single-post optimize for the chosen groups.
  *
- * Errors are shown inside the modal (it stays open), the outcome here.
+ * Errors are shown inside the modal (it stays open); the outcome is then
+ * polled and shown here.
  *
  * @returns {void}
  */
 function onOptimize() {
     const id = postId.value
+    stopStatusPolling()
     optimize.error = ''
     optimize.message = ''
+    optimize.reload = false
     openOptimizeScope({
         postIds: [id],
-        onConfirm: async (groups) => {
-            const result = await optimizePost(id, groups)
+        onConfirm: async (groups, options) => {
+            const result = await optimizePost(id, groups, Boolean(options && options.featuredImage))
             optimize.message = result.message || ''
+            if (result.queued) {
+                pollStatus(id)
+            }
         },
     })
 }
 
 /**
- * Revert the last AI optimize of this post.
+ * Revert the last AI optimize of this post, after the user confirms.
  *
  * @returns {Promise<void>}
  */
 async function onRevert() {
+    if (!window.confirm(__( 'Revert the last AI optimization? The post content, SEO fields and featured image go back to how they were before it.', 'statute-seo' ))) {
+        return
+    }
+    stopStatusPolling()
     optimize.busy = true
     optimize.error = ''
     optimize.message = ''
+    optimize.reload = false
     try {
         const result = await revertOptimization(postId.value)
-        optimize.message = result.message || ''
+        optimize.message = (result.message || '') + ' ' + RELOAD_HINT
+        optimize.reload = true
     } catch (err) {
         optimize.error = err.message || __( 'Request failed.', 'statute-seo' )
     } finally {
         optimize.busy = false
     }
 }
+
+/**
+ * Reload the page so the editor shows the saved content.
+ *
+ * @returns {void}
+ */
+function reloadPage() {
+    window.location.reload()
+}
+
+onUnmounted(stopStatusPolling)
 
 function severityTone(severity) {
     if (severity === 'high' || severity === 'error') return 'red'

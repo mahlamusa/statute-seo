@@ -15,6 +15,7 @@ use StatuteSeo\Optimize\OptimizeMetrics;
 use StatuteSeo\Optimize\OptimizePreview;
 use StatuteSeo\Optimize\OptimizePricing;
 use StatuteSeo\Optimize\OptimizeService;
+use StatuteSeo\Optimize\OptimizeStatus;
 use StatuteSeo\Plugin;
 use StatuteSeo\Services\BulkOptimizeService;
 use WP_Error;
@@ -30,7 +31,8 @@ defined( 'ABSPATH' ) || exit;
  * bulk progress and cancel, and revert.
  *
  * Single and bulk optimize run the same per-post pipeline and only send the
- * failing checks of the scope groups the user picked.
+ * failing checks of the scope groups the user picked. Beyond the optimizer
+ * capability, every endpoint only acts on posts the user may edit.
  *
  * @since 1.0.0
  */
@@ -57,17 +59,31 @@ class OptimizeController {
             ),
             'required' => true,
         );
+        $featured = array(
+            'type'    => 'boolean',
+            'default' => false,
+        );
 
         $this->route( '/posts/optimize-preview', WP_REST_Server::CREATABLE, 'preview', array( 'post_ids' => $post_ids ) );
-        $this->route( '/posts/(?P<id>\d+)/optimize', WP_REST_Server::CREATABLE, 'optimize_post', array( 'groups' => $groups ) );
+        $this->route(
+            '/posts/(?P<id>\d+)/optimize',
+            WP_REST_Server::CREATABLE,
+            'optimize_post',
+            array(
+                'groups'         => $groups,
+                'featured_image' => $featured,
+            )
+        );
         $this->route( '/posts/(?P<id>\d+)/revert-optimization', WP_REST_Server::CREATABLE, 'revert_optimization' );
+        $this->route( '/posts/(?P<id>\d+)/optimize-status', WP_REST_Server::READABLE, 'optimize_status' );
         $this->route(
             '/posts/bulk-optimize',
             WP_REST_Server::CREATABLE,
             'bulk_optimize',
             array(
-                'post_ids' => $post_ids,
-                'groups'   => $groups,
+                'post_ids'       => $post_ids,
+                'groups'         => $groups,
+                'featured_image' => $featured,
             )
         );
         $this->route( '/posts/bulk-status', WP_REST_Server::READABLE, 'get_bulk_status' );
@@ -75,23 +91,28 @@ class OptimizeController {
     }
 
     /**
-     * Failing-check counts per scope group for posts, plus the credit pricing.
+     * Failing-check counts per scope group for the posts the user may edit, plus the credit pricing.
      *
      * @since 1.0.0
      *
      * @param WP_REST_Request $request Request with post_ids.
      *
-     * @return WP_REST_Response Counts keyed by post ID and group, groups in order, and pricing (null when unknown).
+     * @return WP_REST_Response Counts keyed by post ID and group, groups in order, posts without a featured
+     *                          image, whether the selection was cut to the batch limit, and pricing (null when unknown).
      */
     public function preview( WP_REST_Request $request ): WP_REST_Response {
         $post_ids = (array) $request->get_param( 'post_ids' );
+        $preview  = new OptimizePreview();
         $api      = Plugin::get_instance()->get_cloud_api();
 
         return new WP_REST_Response(
             array(
-                'groups'  => OptimizeMetrics::group_keys(),
-                'posts'   => ( new OptimizePreview() )->counts( $post_ids ),
-                'pricing' => OptimizePricing::from_account( $api->get_account() ),
+                'groups'                 => OptimizeMetrics::group_keys(),
+                'posts'                  => $preview->counts( $post_ids ),
+                'missing_featured_image' => $preview->missing_featured_image( $post_ids ),
+                'limited'                => OptimizePreview::is_limited( $post_ids ),
+                'max_posts'              => OptimizePreview::MAX_POSTS,
+                'pricing'                => OptimizePricing::from_account( $api->get_account() ),
             ),
             200
         );
@@ -111,6 +132,9 @@ class OptimizeController {
         if ( ! $post instanceof WP_Post ) {
             return new WP_REST_Response( array( 'error' => __( 'Post not found.', 'statute-seo' ) ), 404 );
         }
+        if ( ! current_user_can( 'edit_post', (int) $post->ID ) ) {
+            return $this->forbidden();
+        }
 
         $unreachable = $this->unreachable_response();
         if ( null !== $unreachable ) {
@@ -118,7 +142,7 @@ class OptimizeController {
         }
 
         $groups  = OptimizeMetrics::sanitize_groups( $request->get_param( 'groups' ) );
-        $receipt = ( new OptimizeService() )->queue_post( $post, $groups );
+        $receipt = ( new OptimizeService() )->queue_post( $post, $groups, (bool) $request->get_param( 'featured_image' ) );
 
         if ( is_wp_error( $receipt ) ) {
             if ( OptimizeService::NOTHING_TO_OPTIMIZE === $receipt->get_error_code() ) {
@@ -146,6 +170,23 @@ class OptimizeController {
     }
 
     /**
+     * Latest AI optimize status of a post (queued, completed or failed, with a message).
+     *
+     * @since 1.0.0
+     *
+     * @param WP_REST_Request $request Request with id.
+     *
+     * @return WP_REST_Response Status, or `status: none` when the post was never optimized.
+     */
+    public function optimize_status( WP_REST_Request $request ): WP_REST_Response {
+        $post_id = (int) $request->get_param( 'id' );
+        if ( ! current_user_can( 'edit_post', $post_id ) ) {
+            return $this->forbidden();
+        }
+        return new WP_REST_Response( OptimizeStatus::get( $post_id ) ?? array( 'status' => 'none' ), 200 );
+    }
+
+    /**
      * Revert the last AI optimization of a post.
      *
      * Restores the content revision and SEO fields captured before the
@@ -159,9 +200,22 @@ class OptimizeController {
      */
     public function revert_optimization( WP_REST_Request $request ): WP_REST_Response {
         $post_id = (int) $request->get_param( 'id' );
+        if ( ! get_post( $post_id ) ) {
+            return new WP_REST_Response( array( 'error' => __( 'Post not found.', 'statute-seo' ) ), 404 );
+        }
+        if ( ! current_user_can( 'edit_post', $post_id ) ) {
+            return $this->forbidden();
+        }
 
-        if ( ! get_post( $post_id ) || ! ( new OptimizationSnapshot() )->restore( $post_id ) ) {
-            return new WP_REST_Response( array( 'error' => __( 'No pre-optimization data found.', 'statute-seo' ) ), 404 );
+        $restored = ( new OptimizationSnapshot() )->restore( $post_id );
+        if ( is_wp_error( $restored ) ) {
+            return new WP_REST_Response(
+                array(
+                    'error' => $restored->get_error_message(),
+                    'code'  => $restored->get_error_code(),
+                ),
+                OptimizationSnapshot::POST_CHANGED === $restored->get_error_code() ? 409 : 404
+            );
         }
 
         ( new RunAuditJob() )->handle( $post_id );
@@ -191,7 +245,7 @@ class OptimizeController {
         }
 
         $groups = OptimizeMetrics::sanitize_groups( $request->get_param( 'groups' ) );
-        $result = ( new BulkOptimizeService() )->queue( $post_ids, get_current_user_id(), $groups );
+        $result = ( new BulkOptimizeService() )->queue( $post_ids, get_current_user_id(), $groups, (bool) $request->get_param( 'featured_image' ) );
 
         if ( is_wp_error( $result ) ) {
             return $this->error_response( $result );
@@ -249,7 +303,7 @@ class OptimizeController {
         return new WP_REST_Response(
             array(
                 'success' => true,
-                'message' => __( 'Bulk operation cancelled.', 'statute-seo' ),
+                'message' => __( 'Bulk optimization cancelled. Posts Statute Cloud already started may still finish and use credits, but their results are not applied.', 'statute-seo' ),
             ),
             200
         );
@@ -291,6 +345,17 @@ class OptimizeController {
                 'args'                => $args,
             )
         );
+    }
+
+    /**
+     * 403 response for a post the current user may not edit.
+     *
+     * @since 1.0.0
+     *
+     * @return WP_REST_Response Error response.
+     */
+    private function forbidden(): WP_REST_Response {
+        return new WP_REST_Response( array( 'error' => __( 'You are not allowed to edit this post.', 'statute-seo' ) ), 403 );
     }
 
     /**

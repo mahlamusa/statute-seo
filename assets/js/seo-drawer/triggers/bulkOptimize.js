@@ -8,7 +8,7 @@
  *
  * @since 1.0.0
  */
-import { BULK_OPTIMIZE_ACTION, OPTIMIZE_GROUPS_FIELD } from '../constants'
+import { BULK_OPTIMIZE_ACTION, OPTIMIZE_FEATURED_IMAGE_FIELD, OPTIMIZE_GROUPS_FIELD } from '../constants'
 import { openOptimizeScope } from '../optimize/useOptimizeScope'
 
 /**
@@ -47,15 +47,19 @@ export function installBulkOptimizeTrigger() {
         event.preventDefault()
         openOptimizeScope({
             postIds,
-            onConfirm: (groups) => {
-                form.querySelectorAll(`input[name="${OPTIMIZE_GROUPS_FIELD}[]"]`).forEach((input) => input.remove())
-                groups.forEach((group) => {
+            onConfirm: (groups, options) => {
+                form.querySelectorAll(`input[name="${OPTIMIZE_GROUPS_FIELD}[]"], input[name="${OPTIMIZE_FEATURED_IMAGE_FIELD}"]`).forEach((input) => input.remove())
+                const addField = (name, value) => {
                     const input = document.createElement('input')
                     input.type = 'hidden'
-                    input.name = `${OPTIMIZE_GROUPS_FIELD}[]`
-                    input.value = group
+                    input.name = name
+                    input.value = value
                     form.appendChild(input)
-                })
+                }
+                groups.forEach((group) => addField(`${OPTIMIZE_GROUPS_FIELD}[]`, group))
+                if (options && options.featuredImage) {
+                    addField(OPTIMIZE_FEATURED_IMAGE_FIELD, '1')
+                }
                 // Native submit() skips this listener, so the request goes out as-is.
                 form.submit()
                 return new Promise(() => {})

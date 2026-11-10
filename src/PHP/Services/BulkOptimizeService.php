@@ -8,10 +8,10 @@
 
 namespace StatuteSeo\Services;
 
+use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Optimize\BulkProgress;
 use StatuteSeo\Optimize\OptimizeService;
 use StatuteSeo\Plugin;
-use StatuteSeo\REST\ContentController;
 use WP_Error;
 use WP_Post;
 
@@ -20,7 +20,7 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Shared orchestration for queueing Statute Cloud bulk content-optimization jobs.
  *
- * Used by the REST endpoint ({@see ContentController::bulk_optimize()}) and the
+ * Used by the bulk-optimize REST endpoint and the
  * admin list-table bulk action so both batch posts the same way.
  *
  * @since 1.0.0
@@ -41,14 +41,34 @@ class BulkOptimizeService {
     public const MAX_POSTS = 50;
 
     /**
+     * Statute Cloud client, or null to use the plugin's.
+     *
+     * @since 1.0.0
+     *
+     * @var ApiClient|null
+     */
+    private ?ApiClient $api_client;
+
+    /**
+     * Constructor.
+     *
+     * @since 1.0.0
+     *
+     * @param ApiClient|null $api_client Statute Cloud client; defaults to the plugin's.
+     */
+    public function __construct( ?ApiClient $api_client = null ) {
+        $this->api_client = $api_client;
+    }
+
+    /**
      * Queue a Statute Cloud bulk-optimize job and record progress state.
      *
      * Runs the same per-post pipeline as single optimize
-     * ({@see OptimizeService::prepare()}) for each post, skips posts with no
-     * failing AI-fixable metric or over the size limits, and caps the batch at {@see self::MAX_POSTS}.
+     * ({@see OptimizeService::prepare()}) for each post, skips posts the user
+     * may not edit, posts with no failing AI-fixable metric and posts over the
+     * size limits, and caps the batch at {@see self::MAX_POSTS}.
      * On success records the batch with {@see BulkProgress}, which
-     * {@see ContentController::get_bulk_status()} and
-     * {@see ContentController::cancel_bulk_optimize()} read.
+     * the bulk status and cancel endpoints read.
      *
      * @since 1.0.0
      *
@@ -58,14 +78,14 @@ class BulkOptimizeService {
      * @param bool     $featured_image Whether to set missing featured images once results are applied.
      *
      * @return array{batch_id: string, queued: int, skipped: int, too_long: int}|WP_Error Batch summary
-     *         (skipped: nothing to optimize; too_long: over the size limits), or error.
+     *         (skipped: not editable or nothing to optimize; too_long: over the size limits), or error.
      */
     public function queue( array $post_ids, int $user_id, array $groups, bool $featured_image = false ): array|WP_Error {
         if ( empty( $groups ) ) {
             return OptimizeService::no_scope_error();
         }
 
-        $api_client = Plugin::get_instance()->get_cloud_api();
+        $api_client = $this->api_client ?? Plugin::get_instance()->get_cloud_api();
 
         if ( $api_client->is_cloud_unreachable() ) {
             return new WP_Error(
@@ -84,9 +104,10 @@ class BulkOptimizeService {
             if ( count( $posts ) >= self::MAX_POSTS ) {
                 break;
             }
-            $id      = (int) $id;
-            $post    = $id > 0 ? get_post( $id ) : null;
-            $payload = $post instanceof WP_Post ? $optimizer->prepare( $post, $groups ) : null;
+            $id       = (int) $id;
+            $post     = $id > 0 ? get_post( $id ) : null;
+            $editable = $post instanceof WP_Post && current_user_can( 'edit_post', $id );
+            $payload  = $editable ? $optimizer->prepare( $post, $groups ) : null;
             if ( ! is_array( $payload ) ) {
                 if ( is_wp_error( $payload ) && OptimizeService::CONTENT_TOO_LONG === $payload->get_error_code() ) {
                     ++$too_long;

@@ -318,12 +318,33 @@ export function fetchOptimizePreview(postIds) {
  *
  * @since 1.0.0
  *
- * @param {number}   postId Post ID.
- * @param {string[]} groups Scope group keys.
+ * @param {number}   postId        Post ID.
+ * @param {string[]} groups        Scope group keys.
+ * @param {boolean}  featuredImage Set a missing featured image once the result is applied.
  * @returns {Promise<{success: boolean, queued: boolean, message: string}>}
  */
-export function optimizePost(postId, groups) {
-    return postJson(`posts/${postId}/optimize`, { groups })
+export function optimizePost(postId, groups, featuredImage = false) {
+    return postJson(`posts/${postId}/optimize`, { groups, featured_image: featuredImage })
+}
+
+/**
+ * Latest AI optimize status of a post.
+ *
+ * @since 1.0.0
+ *
+ * @param {number} postId Post ID.
+ * @returns {Promise<{status: string, message?: string, at?: number}>} status is none, queued, completed or failed.
+ */
+export async function fetchOptimizeStatus(postId) {
+    const res = await fetch(`${restUrl()}posts/${postId}/optimize-status`, {
+        credentials: 'same-origin',
+        headers: { 'X-WP-Nonce': nonce() },
+    })
+    const payload = await res.json().catch(() => ({}))
+    if (!res.ok) {
+        throw new Error(payload.error || `Request failed: ${res.status}`)
+    }
+    return payload
 }
 
 /**

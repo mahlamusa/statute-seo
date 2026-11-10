@@ -50,6 +50,13 @@ export const BULK_OPTIMIZE_ACTION = 'statute_seo_bulk_optimize'
 export const OPTIMIZE_GROUPS_FIELD = 'statute_seo_optimize_groups'
 
 /**
+ * Request field set when the modal's featured image option is checked (BulkActions::FEATURED_IMAGE_FIELD).
+ *
+ * @since 1.0.0
+ */
+export const OPTIMIZE_FEATURED_IMAGE_FIELD = 'statute_seo_optimize_featured_image'
+
+/**
  * Optimize scope groups, in display order (keys match OptimizeMetrics::GROUPS).
  *
  * @since 1.0.0

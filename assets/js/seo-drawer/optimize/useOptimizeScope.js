@@ -22,7 +22,7 @@ const state = reactive({
  *
  * @param {Object}   options
  * @param {number[]} options.postIds   Posts to optimize.
- * @param {Function} options.onConfirm Called with the chosen group keys; may return a Promise.
+ * @param {Function} options.onConfirm Called with the chosen group keys and `{ featuredImage }`; may return a Promise.
  * @returns {void}
  */
 export function openOptimizeScope({ postIds, onConfirm }) {
