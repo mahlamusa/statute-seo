@@ -1,10 +1,10 @@
 <template>
     <div class="og-defaults">
         <p class="dim og-defaults__lead">
-            {{ __( 'Every social image generated from the Social tab of the SEO panel uses these settings. Empty colours and logo use the Statute Cloud defaults.', 'statute-seo' ) }}
+            {{ __( 'Every social image generated from the Social tab of the SEO panel uses these settings. Empty colours use the Statute Cloud defaults; an empty logo uses the site logo set in the theme.', 'statute-seo' ) }}
         </p>
 
-        <p v-if="loading" class="dim">{{ __( 'Loading…', 'statute-seo' ) }}</p>
+        <p v-if="loading" class="dim" role="status">{{ __( 'Loading…', 'statute-seo' ) }}</p>
         <p v-else-if="loadError" class="og-defaults__error" role="alert">
             {{ __( 'Could not load the social image settings.', 'statute-seo' ) }}
             <button type="button" class="btn btn--ghost btn--sm" @click="load">{{ __( 'Retry', 'statute-seo' ) }}</button>
@@ -38,7 +38,7 @@
 
             <Field
                 :label="__( 'Logo URL', 'statute-seo' )"
-                :hint="__( 'A public PNG or JPG address, for example from the Media Library. Statute Cloud fetches it, so it must be reachable from the internet.', 'statute-seo' )"
+                :hint="__( 'A public PNG or JPG address, for example from the Media Library. Leave empty to use the site logo set in the theme. Statute Cloud fetches the logo, so it must be reachable from the internet.', 'statute-seo' )"
             >
                 <input
                     v-model.trim="values.logo_url"

@@ -34,9 +34,10 @@ class OgImageRequestBuilderTest extends TestCase {
         Monkey\setUp();
         Functions\when( 'get_the_title' )->alias(
             function ( $post ) {
-                return $post->post_title;
+                return 'Private: ' . $post->post_title;
             }
         );
+        Functions\when( 'get_theme_mod' )->justReturn( 0 );
         Functions\when( 'wp_strip_all_tags' )->alias( 'strip_tags' );
         Functions\when( 'strip_shortcodes' )->returnArg();
         Functions\when( 'wp_trim_words' )->alias(
@@ -46,7 +47,11 @@ class OgImageRequestBuilderTest extends TestCase {
             }
         );
         Functions\when( 'get_post_thumbnail_id' )->justReturn( 9 );
-        Functions\when( 'wp_get_attachment_url' )->justReturn( 'https://example.com/featured.jpg' );
+        Functions\when( 'wp_get_attachment_url' )->alias(
+            function ( $id ) {
+                return 9 === $id ? 'https://example.com/featured.jpg' : 'https://example.com/custom-logo.png';
+            }
+        );
     }
 
     /**
@@ -193,5 +198,34 @@ class OgImageRequestBuilderTest extends TestCase {
         $this->assertSame( 'https://example.com/featured.jpg', $builder->build( $this->post( 'T', 'E' ), $this->defaults( 'overlay' ) )['featured_image_url'] );
         $this->assertArrayNotHasKey( 'featured_image_url', $builder->build( $this->post( 'T', 'E' ), $this->defaults( 'gradient' ) ) );
         $this->assertArrayNotHasKey( 'featured_image_url', $builder->build( $this->post( 'T', 'E' ), $this->defaults( 'minimal' ) ) );
+    }
+
+    /**
+     * The raw post title is sent, never the display title with its Private or Protected prefix.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_uses_raw_title_without_display_prefix(): void {
+        $body = ( new OgImageRequestBuilder() )->build( $this->post( 'Members news' ), $this->defaults( 'gradient' ) );
+
+        $this->assertSame( 'Members news', $body['title'] );
+    }
+
+    /**
+     * Without a logo in the defaults the theme custom logo is sent.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_falls_back_to_theme_custom_logo(): void {
+        Functions\when( 'get_theme_mod' )->justReturn( 12 );
+
+        $builder = new OgImageRequestBuilder();
+
+        $this->assertSame( 'https://example.com/custom-logo.png', $builder->build( $this->post( 'T', 'E' ), $this->defaults( 'gradient' ) )['brand']['logo_url'] );
+        $this->assertSame( 'https://example.com/logo.png', $builder->build( $this->post( 'T', 'E' ), $this->defaults( 'gradient', '', 'https://example.com/logo.png' ) )['brand']['logo_url'] );
     }
 }

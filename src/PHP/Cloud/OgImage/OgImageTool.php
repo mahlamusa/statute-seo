@@ -45,7 +45,7 @@ final class OgImageTool {
         $tools[] = array(
             'id'          => self::ID,
             'label'       => __( 'Social image', 'statute-seo' ),
-            'description' => __( 'Generates a branded image for sharing a post on Facebook and X. Set the template, colours and logo here, then generate from the Social tab of the SEO panel.', 'statute-seo' ),
+            'description' => __( 'Generates a branded image for sharing a post on Facebook and Twitter. Set the template, colours and logo here, then generate from the Social tab of the SEO panel.', 'statute-seo' ),
             'action'      => 'og_image',
             'icon'        => 'image',
             'capability'  => 'edit_posts',

@@ -69,7 +69,12 @@ class OgImageMediaImporterTest extends TestCase {
      * @return WP_Post Post 5.
      */
     private function post(): WP_Post {
-        return new WP_Post( (object) array( 'ID' => 5 ) );
+        return new WP_Post(
+            (object) array(
+                'ID'         => 5,
+                'post_title' => 'Tom &amp; Jerry',
+            )
+        );
     }
 
     /**
@@ -79,13 +84,69 @@ class OgImageMediaImporterTest extends TestCase {
      *
      * @return void
      */
-    public function test_refuses_non_http_url(): void {
+    public function test_refuses_non_https_url(): void {
         Functions\expect( 'get_posts' )->never();
+        Functions\expect( 'download_url' )->never();
 
-        $result = ( new OgImageMediaImporter() )->import( '', $this->post() );
+        foreach ( array( '', 'http://cdn.example/a.png', 'file:///etc/passwd' ) as $url ) {
+            $result = ( new OgImageMediaImporter() )->import( $url, $this->post() );
+
+            $this->assertInstanceOf( WP_Error::class, $result );
+            $this->assertSame( 'og_image_invalid_url', $result->get_error_code() );
+        }
+    }
+
+    /**
+     * A downloaded file that is not an image is deleted and refused.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_refuses_download_that_is_not_an_image(): void {
+        Functions\when( 'get_posts' )->justReturn( array() );
+        Functions\when( 'download_url' )->justReturn( '/tmp/social.tmp' );
+        Functions\when( 'wp_get_image_mime' )->justReturn( false );
+        Functions\expect( 'wp_delete_file' )->once()->with( '/tmp/social.tmp' );
+        Functions\expect( 'media_handle_sideload' )->never();
+
+        $result = ( new OgImageMediaImporter() )->import( 'https://cdn.example/a.png', $this->post() );
 
         $this->assertInstanceOf( WP_Error::class, $result );
-        $this->assertSame( 'og_image_invalid_url', $result->get_error_code() );
+        $this->assertSame( 'og_image_not_an_image', $result->get_error_code() );
+    }
+
+    /**
+     * A new image is saved with the extension of its type, the raw post title and its cloud URL.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_sideloads_new_image(): void {
+        Functions\when( 'get_posts' )->justReturn( array() );
+        Functions\when( 'download_url' )->justReturn( '/tmp/social.tmp' );
+        Functions\when( 'wp_get_image_mime' )->justReturn( 'image/jpeg' );
+        Functions\when( 'wp_strip_all_tags' )->alias( 'strip_tags' );
+        Functions\when( 'sanitize_file_name' )->returnArg();
+        Functions\expect( 'media_handle_sideload' )
+            ->once()
+            ->with(
+                Mockery::on(
+                    function ( $file ) {
+                        return '/tmp/social.tmp' === $file['tmp_name'] && str_ends_with( $file['name'], '.jpg' );
+                    }
+                ),
+                5,
+                'Social image: Tom & Jerry'
+            )
+            ->andReturn( 77 );
+        Functions\expect( 'update_post_meta' )->once()->with( 77, OgImageMediaImporter::SOURCE_META, 'https://cdn.example/a.jpg' );
+        Functions\expect( 'update_post_meta' )->once()->with( 77, '_wp_attachment_image_alt', 'Tom & Jerry' );
+
+        $result = ( new OgImageMediaImporter() )->import( 'https://cdn.example/a.jpg', $this->post() );
+
+        $this->assertSame( 77, $result['attachment_id'] );
     }
 
     /**

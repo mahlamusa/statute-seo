@@ -33,8 +33,9 @@
                     {{ __( 'Set as Twitter image', 'statute-seo' ) }}
                 </button>
             </div>
-            <p v-if="notice" class="hint" role="status">{{ notice }}</p>
         </div>
+        <!-- Always rendered so screen readers announce the result and each Set as. -->
+        <p class="hint og-gen__notice" role="status">{{ notice }}</p>
     </section>
 </template>
 
@@ -97,6 +98,7 @@ function generate() {
  */
 function onDone(result) {
     image.value = result
+    notice.value = __( 'The social image is ready. Set it as the Facebook or Twitter image.', 'statute-seo' )
 }
 
 /**
@@ -157,6 +159,12 @@ function setAs(network) {
     object-fit: cover;
     border-radius: 6px;
     border: 1px solid var(--line);
+}
+.og-gen__notice {
+    margin: 10px 0 0;
+}
+.og-gen__notice:empty {
+    margin: 0;
 }
 .og-gen__actions {
     display: flex;

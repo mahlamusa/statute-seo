@@ -148,19 +148,25 @@ class OgImageService {
     }
 
     /**
-     * Replace the cloud message of an image fetch failure with one that says what to do.
+     * Replace the cloud message of a missing endpoint or an image fetch failure with one that says what to do.
      *
-     * Statute Cloud fetches the featured image and the logo itself and refuses
-     * addresses it cannot reach, for example a local or private site.
+     * A cloud without the social image endpoint answers 404: the tool is not
+     * available yet. Statute Cloud fetches the featured image and the logo
+     * itself and refuses addresses it cannot reach, for example a local or
+     * private site.
      *
      * @since 1.0.0
      *
      * @param WP_Error $error Error from ApiClient.
      *
-     * @return WP_Error The same error, or one with a clearer message and the same data.
+     * @return WP_Error `not_available` for a missing endpoint, the same error, or one with a clearer message and the same data.
      */
     private function explain( WP_Error $error ): WP_Error {
         $data = $error->get_error_data();
+        if ( 'api_error' === $error->get_error_code() && is_array( $data ) && 404 === (int) ( $data['status'] ?? 0 ) ) {
+            return new WP_Error( 'not_available', __( 'Social image generation is not available on Statute Cloud yet.', 'statute-seo' ), array( 'status' => 501 ) );
+        }
+
         $code = is_array( $data ) && isset( $data['code'] ) ? (string) $data['code'] : '';
         if ( ! in_array( $code, array( 'unsafe_image_url', 'image_fetch_failed' ), true ) ) {
             return $error;
@@ -168,7 +174,7 @@ class OgImageService {
 
         return new WP_Error(
             $error->get_error_code(),
-            __( 'Statute Cloud could not fetch the featured image or logo. They must be publicly reachable; on a local or private site, remove the logo and use the Gradient or Minimal template.', 'statute-seo' ),
+            __( 'Statute Cloud could not fetch the featured image or logo. They must be publicly reachable from the internet, which a local or private site is not.', 'statute-seo' ),
             $data
         );
     }

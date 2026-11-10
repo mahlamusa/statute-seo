@@ -60,11 +60,7 @@ class OgImageServiceTest extends TestCase {
         );
         Functions\when( 'get_option' )->justReturn( array() );
         Functions\when( 'esc_url_raw' )->returnArg();
-        Functions\when( 'get_the_title' )->alias(
-            function ( $post ) {
-                return $post->post_title;
-            }
-        );
+        Functions\when( 'get_theme_mod' )->justReturn( 0 );
         Functions\when( 'wp_strip_all_tags' )->alias( 'strip_tags' );
         $this->api      = Mockery::mock( ApiClient::class );
         $this->importer = Mockery::mock( OgImageMediaImporter::class );
@@ -267,5 +263,22 @@ class OgImageServiceTest extends TestCase {
         $this->assertSame( 'api_error', $result->get_error_code() );
         $this->assertStringContainsString( 'publicly reachable', $result->get_error_message() );
         $this->assertSame( $data, $result->get_error_data() );
+    }
+
+    /**
+     * A cloud without the social image endpoint reports the tool as not available yet.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_missing_endpoint_is_not_available(): void {
+        $this->given_post( 'Hello' );
+        $this->api->shouldReceive( 'og_image_generate' )->once()->andReturn( new WP_Error( 'api_error', 'Not Found', array( 'status' => 404 ) ) );
+
+        $result = $this->service()->generate( 5 );
+
+        $this->assertSame( 'not_available', $result->get_error_code() );
+        $this->assertSame( 501, $result->get_error_data()['status'] );
     }
 }

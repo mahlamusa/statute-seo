@@ -17,8 +17,11 @@ defined( 'ABSPATH' ) || exit;
  *
  * Built only from saved data, so sending the same request again (while the
  * cloud finishes a slow render) matches the cloud cache instead of paying for
- * a second render. The featured image goes only to the `overlay` template,
- * the one that shows it; the other templates would not use it.
+ * a second render. The title is the raw post title, so the Private and
+ * Protected prefixes WordPress adds for display never reach the image. Without
+ * a logo in the site defaults the theme custom logo is used. The featured
+ * image goes only to the `overlay` template, the one that shows it; the other
+ * templates would not use it.
  *
  * @since 1.0.0
  */
@@ -63,7 +66,7 @@ final class OgImageRequestBuilder {
      */
     public function build( WP_Post $post, array $defaults ): array {
         $body = array(
-            'title'    => self::clip( self::plain( get_the_title( $post ) ), self::MAX_TITLE ),
+            'title'    => self::clip( self::plain( (string) $post->post_title ), self::MAX_TITLE ),
             'excerpt'  => self::clip( $this->excerpt( $post ), self::MAX_EXCERPT ),
             'template' => $defaults['template'],
         );
@@ -72,7 +75,7 @@ final class OgImageRequestBuilder {
             array(
                 'primary_color'   => $defaults['primary_color'],
                 'secondary_color' => $defaults['secondary_color'],
-                'logo_url'        => $defaults['logo_url'],
+                'logo_url'        => '' !== $defaults['logo_url'] ? $defaults['logo_url'] : self::attachment_url( (int) get_theme_mod( 'custom_logo' ) ),
             )
         );
         if ( ! empty( $brand ) ) {
@@ -80,7 +83,7 @@ final class OgImageRequestBuilder {
         }
 
         if ( 'overlay' === $defaults['template'] ) {
-            $featured = $this->featured_image_url( $post );
+            $featured = self::attachment_url( (int) get_post_thumbnail_id( $post ) );
             if ( '' !== $featured ) {
                 $body['featured_image_url'] = $featured;
             }
@@ -107,17 +110,18 @@ final class OgImageRequestBuilder {
     }
 
     /**
-     * The featured image URL when it is an http(s) URL.
+     * The URL of an attachment when it is an http(s) URL.
+     *
+     * Used for the featured image and the theme custom logo.
      *
      * @since 1.0.0
      *
-     * @param WP_Post $post The post.
+     * @param int $attachment_id Attachment ID, or 0.
      *
      * @return string URL, or an empty string.
      */
-    private function featured_image_url( WP_Post $post ): string {
-        $thumbnail_id = (int) get_post_thumbnail_id( $post );
-        $url          = $thumbnail_id > 0 ? wp_get_attachment_url( $thumbnail_id ) : '';
+    private static function attachment_url( int $attachment_id ): string {
+        $url = $attachment_id > 0 ? wp_get_attachment_url( $attachment_id ) : '';
 
         return is_string( $url ) && 1 === preg_match( '#^https?://#i', $url ) ? $url : '';
     }

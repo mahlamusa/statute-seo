@@ -21,6 +21,10 @@ defined( 'ABSPATH' ) || exit;
  * the cloud served from its cache (same URL) reuses that attachment instead
  * of adding a copy.
  *
+ * Only https URLs are downloaded, through `download_url()` and so
+ * `wp_safe_remote_get()`, which refuses local and private addresses. The
+ * downloaded file must be a PNG, JPEG or WebP image by its content.
+ *
  * @since 1.0.0
  */
 class OgImageMediaImporter {
@@ -44,17 +48,30 @@ class OgImageMediaImporter {
     private const DOWNLOAD_TIMEOUT = 30;
 
     /**
+     * File extension of each image type accepted from Statute Cloud.
+     *
+     * @since 1.0.0
+     *
+     * @var array<string, string>
+     */
+    private const EXTENSIONS = array(
+        'image/png'  => 'png',
+        'image/jpeg' => 'jpg',
+        'image/webp' => 'webp',
+    );
+
+    /**
      * Import the image, or reuse the attachment already imported from the same URL.
      *
      * @since 1.0.0
      *
-     * @param string  $url  Image URL Statute Cloud returned.
+     * @param string  $url  Image URL Statute Cloud returned; must be https.
      * @param WP_Post $post Post the image is for.
      *
      * @return array{attachment_id: int, url: string, width: int, height: int}|WP_Error The attachment, or an error.
      */
     public function import( string $url, WP_Post $post ): array|WP_Error {
-        if ( 1 !== preg_match( '#^https?://#i', $url ) ) {
+        if ( 1 !== preg_match( '#^https://#i', $url ) ) {
             return new WP_Error( 'og_image_invalid_url', __( 'Statute Cloud did not return an image.', 'statute-seo' ) );
         }
 
@@ -112,18 +129,26 @@ class OgImageMediaImporter {
      * @return int|WP_Error Attachment ID, or an error.
      */
     protected function sideload( string $url, WP_Post $post ): int|WP_Error {
-        require_once ABSPATH . 'wp-admin/includes/file.php';
-        require_once ABSPATH . 'wp-admin/includes/media.php';
-        require_once ABSPATH . 'wp-admin/includes/image.php';
+        if ( ! function_exists( 'media_handle_sideload' ) ) {
+            require_once ABSPATH . 'wp-admin/includes/file.php';
+            require_once ABSPATH . 'wp-admin/includes/media.php';
+            require_once ABSPATH . 'wp-admin/includes/image.php';
+        }
 
         $tmp = download_url( $url, self::DOWNLOAD_TIMEOUT );
         if ( is_wp_error( $tmp ) ) {
             return new WP_Error( 'og_image_download_failed', __( 'The image was generated but could not be downloaded into the Media Library. Try again.', 'statute-seo' ) );
         }
 
-        $title = html_entity_decode( wp_strip_all_tags( get_the_title( $post ) ), ENT_QUOTES, 'UTF-8' );
+        $extension = self::EXTENSIONS[ (string) wp_get_image_mime( $tmp ) ] ?? '';
+        if ( '' === $extension ) {
+            wp_delete_file( $tmp );
+            return new WP_Error( 'og_image_not_an_image', __( 'Statute Cloud did not return an image.', 'statute-seo' ) );
+        }
+
+        $title = html_entity_decode( wp_strip_all_tags( (string) $post->post_title ), ENT_QUOTES, 'UTF-8' );
         $file  = array(
-            'name'     => sanitize_file_name( 'social-image-' . $post->ID . '-' . substr( md5( $url ), 0, 8 ) . '.png' ),
+            'name'     => sanitize_file_name( 'social-image-' . $post->ID . '-' . substr( md5( $url ), 0, 8 ) . '.' . $extension ),
             'tmp_name' => $tmp,
         );
 
