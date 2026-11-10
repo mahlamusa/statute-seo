@@ -108,18 +108,90 @@
                 </li>
             </ul>
         </section>
+
+        <!-- Internal link suggestions -->
+        <section v-if="postId" class="dcard">
+            <div class="dcard__head">
+                <div>
+                    <div class="eyebrow">{{ __( 'AI', 'statute-seo' ) }}</div>
+                    <h2 class="dh2">{{ __( 'Internal link suggestions', 'statute-seo' ) }}</h2>
+                </div>
+            </div>
+            <div class="hint">
+                {{ __( 'Links from this post to your other published posts and pages. Nothing is added to the post until you insert a suggestion.', 'statute-seo' ) }}
+            </div>
+            <div style="margin-top: 12px;">
+                <InternalLinksPanel :post-id="postId" @inserted="onLinkInserted" />
+            </div>
+            <div v-if="reloadHint" class="hint" style="margin-top: 12px;">
+                {{ reloadHint }}
+                <button v-if="needsReload" class="btn btn--ghost btn--sm" type="button" @click="reloadPage">
+                    <Icon name="refresh" :size="12" />
+                    {{ __( 'Reload now', 'statute-seo' ) }}
+                </button>
+            </div>
+        </section>
     </div>
 </template>
 
 <script setup>
-import { computed, onMounted } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { __ } from '@wordpress/i18n'
 import { useDrawerStore } from '../store'
+import { OBJECT_TYPES } from '../constants'
 import DotPill from '@/js/components/ui/DotPill.vue'
 import Icon    from '@/js/components/ui/Icon.vue'
+import InternalLinksPanel from '@/js/internal-links/InternalLinksPanel.vue'
 
 const store = useDrawerStore()
 const brokenLinks = computed(() => store.brokenLinks)
+
+const postId = computed(() => (store.activeObject?.type === OBJECT_TYPES.POST ? Number(store.activeObject.id) || 0 : 0))
+const reloadHint = ref('')
+const needsReload = ref(false)
+
+watch(postId, () => {
+    reloadHint.value = ''
+    needsReload.value = false
+})
+
+/**
+ * Bring the page up to date after a suggested link was inserted on the server.
+ *
+ * The drawer refreshes in place. A block editor open on the post with no
+ * unsaved edits reloads; any other editor open on the post asks the user to
+ * reload, so saving the post does not overwrite the new link.
+ *
+ * @returns {void}
+ */
+function onLinkInserted() {
+    store.refresh()
+
+    const onEditScreen = window.pagenow === 'post' || window.pagenow === 'page' || document.body.classList.contains('post-php')
+    if (!onEditScreen) return
+
+    const data   = window.wp && window.wp.data
+    const editor = data && typeof data.select === 'function' ? data.select('core/editor') : null
+    if (editor && typeof editor.getCurrentPostId === 'function' && editor.getCurrentPostId()) {
+        if (editor.getCurrentPostId() !== postId.value) return
+        if (!editor.isEditedPostDirty()) {
+            reloadHint.value = __( 'Reloading the editor…', 'statute-seo' )
+            window.location.reload()
+            return
+        }
+    }
+    reloadHint.value = __( 'Reload this page before you keep editing, otherwise saving the post would overwrite the new link.', 'statute-seo' )
+    needsReload.value = true
+}
+
+/**
+ * Reload the page so the editor shows the saved content.
+ *
+ * @returns {void}
+ */
+function reloadPage() {
+    window.location.reload()
+}
 
 const headline = computed(() => {
     if (!store.brokenLinks.enabled) {

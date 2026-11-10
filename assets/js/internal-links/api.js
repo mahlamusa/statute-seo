@@ -1,0 +1,105 @@
+/**
+ * Statute SEO - REST calls and helpers for internal link suggestions.
+ *
+ * Used by the internal link suggestions panel in the editor drawer Links tab
+ * and by the internal link suggestions tool on the AI page. Requests reject
+ * with the error `cloudRequest()` throws, so `handleCloudError()` can open
+ * the Connect or credits dialog.
+ *
+ * @since 1.0.0
+ */
+import { cloudRequest } from '@/js/cloud/cloudContext'
+
+const BASE = 'ai/internal-links'
+
+/**
+ * Ask for suggestions; returns cached ones or the hash of the queued job.
+ *
+ * @since 1.0.0
+ *
+ * @param {number}  postId Post ID.
+ * @param {boolean} force  Ask again even when suggestions for this content are cached.
+ * @returns {Promise<{status: string, hash: string, suggestions: Object[]}>} Status.
+ */
+export function requestSuggestions(postId, force = false) {
+    return cloudRequest(BASE, { method: 'POST', body: JSON.stringify({ post_id: postId, force }) })
+}
+
+/**
+ * Status of a queued job, or the latest stored suggestions when no hash is given.
+ *
+ * @since 1.0.0
+ *
+ * @param {number} postId Post ID.
+ * @param {string} hash   Hash of the queued job; empty for the latest suggestions.
+ * @returns {Promise<{status: string, hash: string, suggestions: Object[], message?: string}>} Status.
+ */
+export function fetchSuggestions(postId, hash = '') {
+    const query = new URLSearchParams({ post_id: String(postId) })
+    if (hash) query.set('hash', hash)
+    return cloudRequest(`${BASE}?${query.toString()}`)
+}
+
+/**
+ * Add one approved suggestion to the post.
+ *
+ * @since 1.0.0
+ *
+ * @param {number} postId       Post ID.
+ * @param {number} targetPostId Target of the suggestion.
+ * @returns {Promise<{inserted: boolean, url: string, anchor_text: string}>} Inserted link.
+ */
+export function insertSuggestion(postId, targetPostId) {
+    return cloudRequest(`${BASE}/insert`, { method: 'POST', body: JSON.stringify({ post_id: postId, target_post_id: targetPostId }) })
+}
+
+/**
+ * Drop one suggestion without changing the post.
+ *
+ * @since 1.0.0
+ *
+ * @param {number} postId       Post ID.
+ * @param {number} targetPostId Target of the suggestion.
+ * @returns {Promise<{dismissed: boolean}>} Result.
+ */
+export function dismissSuggestion(postId, targetPostId) {
+    return cloudRequest(`${BASE}/dismiss`, { method: 'POST', body: JSON.stringify({ post_id: postId, target_post_id: targetPostId }) })
+}
+
+/**
+ * Whether an error means Statute Cloud does not offer internal link suggestions yet.
+ *
+ * @since 1.0.0
+ *
+ * @param {*} error Error thrown by a request.
+ * @returns {boolean} True for the `not_available` error.
+ */
+export function isNotAvailable(error) {
+    return Boolean(error && error.payload && error.payload.code === 'not_available')
+}
+
+/**
+ * Confidence as a whole percentage.
+ *
+ * @since 1.0.0
+ *
+ * @param {*} confidence Confidence between 0 and 1.
+ * @returns {number|null} 0-100, or null when unknown.
+ */
+export function confidencePercent(confidence) {
+    if (typeof confidence !== 'number' || Number.isNaN(confidence)) return null
+    return Math.round(Math.max(0, Math.min(1, confidence)) * 100)
+}
+
+/**
+ * List without the suggestion that points at a target.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object[]} suggestions  Suggestions.
+ * @param {number}   targetPostId Target to drop.
+ * @returns {Object[]} Remaining suggestions.
+ */
+export function withoutTarget(suggestions, targetPostId) {
+    return (suggestions || []).filter((suggestion) => suggestion.target_post_id !== targetPostId)
+}

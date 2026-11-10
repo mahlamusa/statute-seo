@@ -22,6 +22,7 @@ use StatuteSeo\REST\MigrationController;
 use StatuteSeo\REST\BrokenLinksController;
 use StatuteSeo\REST\ContentAiController;
 use StatuteSeo\REST\KeywordResearchController;
+use StatuteSeo\REST\InternalLinksController;
 use StatuteSeo\REST\GscController;
 use StatuteSeo\REST\RedirectionsController;
 use StatuteSeo\REST\RobotsTxtController;
@@ -30,14 +31,17 @@ use StatuteSeo\REST\SettingsController;
 use StatuteSeo\REST\ScheduledActionsController;
 use StatuteSeo\REST\SiteAuditController;
 use StatuteSeo\Audit\AuditEngine;
+use StatuteSeo\Cloud\AiToolRegistry;
 use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\Connector;
 use StatuteSeo\Cloud\CredentialStore;
 use StatuteSeo\Cloud\Hub\HubClient;
+use StatuteSeo\Cloud\Jobs\InternalLinksHandler;
 use StatuteSeo\Cloud\Hub\HubCredentials;
 use StatuteSeo\Cloud\Hub\HubSigner;
 use StatuteSeo\Cloud\OAuthClient;
 use StatuteSeo\Email\UnsubscribeHandler;
+use StatuteSeo\InternalLinks\InternalLinksTool;
 use StatuteSeo\Services\BrokenLinkService;
 use StatuteSeo\Services\GscService;
 use StatuteSeo\Services\KeywordResearch\KeywordResearchTool;
@@ -215,6 +219,10 @@ class Plugin {
 
     /**
      * Register action and filter hooks.
+     *
+     * @since 1.0.0
+     *
+     * @return void
      */
     public function register_hooks(): void {
         if ( is_admin() ) {
@@ -372,6 +380,10 @@ class Plugin {
         // Keyword research AI tool (registry entry and failed-run handling).
         ( new KeywordResearchTool() )->register_hooks();
 
+        // Internal link suggestions: AI tools list entry and failed-job marker.
+        add_filter( AiToolRegistry::FILTER, array( InternalLinksTool::class, 'register' ) );
+        add_action( 'statute_seo_cloud_job_failed', array( InternalLinksHandler::class, 'failed' ), 10, 3 );
+
         // Background job handlers — every job's hook is bound by JobDispatcher::register().
         JobDispatcher::register( new RunAuditJob() );
         JobDispatcher::register( new SiteAuditBatchJob() );
@@ -480,6 +492,7 @@ class Plugin {
             new GscController(),
             new RedirectionsController(),
             new ContentAiController(),
+            new InternalLinksController(),
             new LazyChecksController(),
             new CloudContextController(),
             new KeywordResearchController(),

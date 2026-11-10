@@ -10,6 +10,7 @@ namespace StatuteSeo\Cloud;
 
 use StatuteSeo\Cloud\Jobs\AnalyzeReadabilityHandler;
 use StatuteSeo\Cloud\Jobs\GenerateMetaHandler;
+use StatuteSeo\Cloud\Jobs\InternalLinksHandler;
 use StatuteSeo\Cloud\Jobs\SuggestKeywordsHandler;
 use WP_Error;
 
@@ -361,10 +362,28 @@ class ApiClient {
     }
 
     /**
+     * Enqueue an AI internal link suggestion job for a post.
+     *
+     * The context carries the candidate target posts (`site_posts`); Statute
+     * Cloud only suggests targets from that list.
+     *
+     * @since 1.0.0
+     *
+     * @param int                  $post_id      The post to suggest links for.
+     * @param string               $content_hash Hash of the inputs, used as the cache key.
+     * @param array<string, mixed> $context      Title, content, focus keywords, tone, language and site_posts.
+     *
+     * @return JobReceipt|WP_Error The job receipt or a WP_Error on failure.
+     */
+    public function suggest_internal_links( int $post_id, string $content_hash, array $context ): JobReceipt|WP_Error {
+        return $this->submit_ai_job( 'internal-links', InternalLinksHandler::TYPE, $post_id, $content_hash, $context );
+    }
+
+    /**
      * Submit any Content AI job to the cloud and record the receipt.
      *
      * Shared boilerplate for {@see generate_meta()}, {@see suggest_keywords()},
-     * and {@see analyze_readability()}. The supplied $content_hash is echoed
+     * {@see analyze_readability()} and {@see suggest_internal_links()}. The supplied $content_hash is echoed
      * back in the webhook payload so the local cache can be keyed correctly,
      * and is also stashed on the pending-job record as a fallback for the
      * webhook dispatcher.

@@ -12,6 +12,7 @@ use StatuteSeo\Cloud\Jobs\AnalyzeReadabilityHandler;
 use StatuteSeo\Cloud\Jobs\AuditJobHandler;
 use StatuteSeo\Cloud\Jobs\CloudAuditHandler;
 use StatuteSeo\Cloud\Jobs\GenerateMetaHandler;
+use StatuteSeo\Cloud\Jobs\InternalLinksHandler;
 use StatuteSeo\Cloud\Jobs\KeywordResearchHandler;
 use StatuteSeo\Cloud\Jobs\OptimizeJobHandler;
 use StatuteSeo\Cloud\Jobs\SuggestKeywordsHandler;
@@ -341,6 +342,10 @@ final class WebhookReceiver {
 
             case AnalyzeReadabilityHandler::TYPE:
                 AnalyzeReadabilityHandler::handle( $post_id, $result, $content_hash );
+                break;
+
+            case InternalLinksHandler::TYPE:
+                InternalLinksHandler::handle( $post_id, $result, $content_hash );
                 break;
 
             case 'cloud_audit':
