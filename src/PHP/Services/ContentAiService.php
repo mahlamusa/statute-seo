@@ -8,6 +8,7 @@
 
 namespace StatuteSeo\Services;
 
+use StatuteSeo\Audit\AuditContext;
 use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\JobReceipt;
 use StatuteSeo\Cloud\PendingJobs;
@@ -18,6 +19,7 @@ use StatuteSeo\Cloud\Jobs\SuggestKeywordsHandler;
 use StatuteSeo\Settings;
 use StatuteSeo\Utils\Sanitizer;
 use WP_Error;
+use WP_Post;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -47,6 +49,33 @@ class ContentAiService {
         'suggest_keywords'    => SuggestKeywordsHandler::class,
         'analyze_readability' => AnalyzeReadabilityHandler::class,
     );
+
+    /**
+     * Longest title the cloud accepts.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    private const TITLE_MAX = 255;
+
+    /**
+     * Longest focus keyword the cloud accepts.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    private const KEYWORD_MAX = 120;
+
+    /**
+     * Most focus keywords sent, matching the five the editor allows.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    private const KEYWORDS_LIMIT = 5;
 
     /**
      * Cloud API client used to submit jobs.
@@ -171,13 +200,13 @@ class ContentAiService {
      *
      * @since 1.0.0
      *
-     * @param int    $post_id Post ID (used to look up focus keywords).
-     * @param string $content Raw post content.
+     * @param WP_Post $post      Post the request is for.
+     * @param array   $overrides Editor draft overrides, as sent to the AI endpoints.
      *
      * @return string 64-character hex SHA-256 hash.
      */
-    public function content_hash( int $post_id, string $content ): string {
-        return $this->content_hash_from( $content, $this->build_context( $post_id ) );
+    public function content_hash( WP_Post $post, array $overrides ): string {
+        return $this->content_hash_from( $this->build_context( $post, $overrides ) );
     }
 
     /**
@@ -212,9 +241,11 @@ class ContentAiService {
             return new WP_Error( 'post_not_found', __( 'Post not found.', 'statute-seo' ), array( 'status' => 404 ) );
         }
 
-        $content = isset( $overrides['post_content'] ) ? (string) $overrides['post_content'] : $post->post_content;
-        $context = $this->build_context( $post_id, $overrides );
-        $hash    = $this->content_hash_from( $content, $context );
+        $context = $this->build_context( $post, $overrides );
+        if ( '' === $context['content'] ) {
+            return new WP_Error( 'empty_content', __( 'This post has no content for the AI to read yet. Add some content, then try again.', 'statute-seo' ), array( 'status' => 400 ) );
+        }
+        $hash = $this->content_hash_from( $context );
 
         $force = ! empty( $overrides['force'] );
         if ( ! $force ) {
@@ -258,16 +289,19 @@ class ContentAiService {
      *
      * @since 1.0.0
      *
-     * @param int   $post_id   Post ID.
-     * @param array $overrides Optional draft overrides.
+     * @param WP_Post $post      Post the request is for.
+     * @param array   $overrides Editor draft overrides.
      *
      * @return array<string, mixed> Context payload.
      */
-    private function build_context( int $post_id, array $overrides = array() ): array {
-        $focus_keywords = isset( $overrides['focus_keywords'] ) ? (array) $overrides['focus_keywords'] : (array) get_post_meta( $post_id, '_statute_seo_focus_keywords', true );
+    private function build_context( WP_Post $post, array $overrides ): array {
+        $focus_keywords = $overrides['focus_keywords'] ?? get_post_meta( $post->ID, '_statute_seo_focus_keywords', true );
+        $title          = isset( $overrides['post_title'] ) && is_scalar( $overrides['post_title'] ) ? (string) $overrides['post_title'] : (string) $post->post_title;
 
         $context = array(
-            'focus_keywords'    => $focus_keywords,
+            'title'             => Sanitizer::truncate( trim( $title ), self::TITLE_MAX ),
+            'content'           => $this->content_text( $post, $overrides ),
+            'focus_keywords'    => self::focus_keywords( $focus_keywords ),
             'tone'              => (string) Settings::get( 'content_ai', 'tone', 'professional' ),
             'language'          => (string) Settings::get( 'content_ai', 'language', 'auto' ),
             'creativity'        => (string) Settings::get( 'content_ai', 'creativity', 'balanced' ),
@@ -281,14 +315,8 @@ class ContentAiService {
             'include_emoji'     => (bool) Settings::get( 'content_ai', 'include_emoji', false ),
         );
 
-        if ( isset( $overrides['post_title'] ) && is_scalar( $overrides['post_title'] ) ) {
-            $context['title'] = (string) $overrides['post_title'];
-        }
         if ( isset( $overrides['post_slug'] ) && is_scalar( $overrides['post_slug'] ) ) {
             $context['slug'] = (string) $overrides['post_slug'];
-        }
-        if ( isset( $overrides['post_content'] ) && is_scalar( $overrides['post_content'] ) ) {
-            $context['content'] = (string) $overrides['post_content'];
         }
         // Note: $overrides['force'] is intentionally NOT included in the context.
         // It is a cache-bypass directive checked by dispatch_ai(); including it
@@ -298,6 +326,53 @@ class ContentAiService {
         return $context;
     }
 
+
+    /**
+     * Plain text of the post content, as the audit reads it.
+     *
+     * Renders blocks and page builder content and strips the markup, so the
+     * cloud reads what visitors read. The editor draft content, when sent,
+     * is used instead of the saved content.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_Post $post      Post the request is for.
+     * @param array   $overrides Editor draft overrides.
+     *
+     * @return string Plain text, empty when the post has no content.
+     */
+    private function content_text( WP_Post $post, array $overrides ): string {
+        if ( isset( $overrides['post_content'] ) && is_scalar( $overrides['post_content'] ) ) {
+            $post               = clone $post;
+            $post->post_content = (string) $overrides['post_content'];
+        }
+
+        return ( new AuditContext( $post ) )->content_text;
+    }
+
+    /**
+     * Focus keywords as the list of strings the cloud accepts.
+     *
+     * Takes the stored array or the comma-separated draft value; drops empty
+     * entries, which the cloud rejects, and caps the length of each keyword.
+     *
+     * @since 1.0.0
+     *
+     * @param mixed $value Stored focus keywords (array) or a comma-separated string.
+     *
+     * @return array<int, string> Keywords.
+     */
+    private static function focus_keywords( $value ): array {
+        $list = is_array( $value ) ? $value : explode( ',', is_scalar( $value ) ? (string) $value : '' );
+        $list = array_filter( $list, 'is_scalar' );
+
+        return array_map(
+            static function ( string $keyword ): string {
+                return Sanitizer::truncate( $keyword, self::KEYWORD_MAX );
+            },
+            Sanitizer::string_list( $list, self::KEYWORDS_LIMIT )
+        );
+    }
 
     /**
      * Split a comma-separated settings string into a clean, capped array.
@@ -330,12 +405,11 @@ class ContentAiService {
      *
      * @since 1.0.0
      *
-     * @param string               $content Raw post content.
-     * @param array<string, mixed> $context Pre-built context.
+     * @param array<string, mixed> $context Pre-built context, including the content.
      *
      * @return string 64-character hex SHA-256 hash.
      */
-    private function content_hash_from( string $content, array $context ): string {
-        return hash( 'sha256', $content . '|' . wp_json_encode( $context ) );
+    private function content_hash_from( array $context ): string {
+        return hash( 'sha256', (string) wp_json_encode( $context ) );
     }
 }

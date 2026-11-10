@@ -354,6 +354,13 @@ if ( ! class_exists( 'WP_Post' ) ) {
         public $post_excerpt;
 
         /**
+         * Post slug.
+         *
+         * @var string
+         */
+        public $post_name = '';
+
+        /**
          * Copy the given object's fields onto the stub.
          *
          * @param object|null $post Source post fields.

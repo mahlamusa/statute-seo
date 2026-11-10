@@ -19,6 +19,7 @@ use StatuteSeo\Cloud\Jobs\SuggestKeywordsHandler;
 use StatuteSeo\Services\ContentAiService;
 use StatuteSeo\Tests\Cloud\StubsPendingJobs;
 use WP_Error;
+use WP_Post;
 
 /**
  * ContentAiService test suite.
@@ -39,6 +40,10 @@ class ContentAiServiceTest extends TestCase {
         Monkey\setUp();
         Functions\when( '__' )->returnArg();
         Functions\when( 'wp_json_encode' )->alias( 'json_encode' );
+        Functions\when( 'get_locale' )->justReturn( 'en_US' );
+        Functions\when( 'has_blocks' )->justReturn( false );
+        Functions\when( 'wp_strip_all_tags' )->alias( 'strip_tags' );
+        Functions\when( 'sanitize_text_field' )->alias( 'trim' );
     }
 
     /**
@@ -53,17 +58,22 @@ class ContentAiServiceTest extends TestCase {
     }
 
     /**
-     * Build a fake WP_Post-like object.
+     * Build a post for the service to read.
+     *
+     * @since 1.0.0
      *
      * @param int    $id      Post ID.
      * @param string $content Post content.
+     * @param string $title   Post title.
      *
-     * @return object Stub post object with ID and post_content properties.
+     * @return WP_Post Post with ID, title, content and an empty excerpt.
      */
-    private function fake_post( int $id, string $content ): object {
-        $post               = new \stdClass();
+    private function fake_post( int $id, string $content, string $title = 'My post' ): WP_Post {
+        $post               = new WP_Post();
         $post->ID           = $id;
+        $post->post_title   = $title;
         $post->post_content = $content;
+        $post->post_excerpt = '';
         return $post;
     }
 
@@ -86,8 +96,8 @@ class ContentAiServiceTest extends TestCase {
         $api     = Mockery::mock( ApiClient::class );
         $service = new ContentAiService( $api );
 
-        $h1 = $service->content_hash( 1, 'Hello world.' );
-        $h2 = $service->content_hash( 1, 'Hello world.' );
+        $h1 = $service->content_hash( $this->fake_post( 1, 'Hello world.' ), array() );
+        $h2 = $service->content_hash( $this->fake_post( 1, 'Hello world.' ), array() );
 
         $this->assertSame( $h1, $h2 );
         $this->assertSame( 64, strlen( $h1 ), 'SHA-256 hex is 64 chars.' );
@@ -112,8 +122,8 @@ class ContentAiServiceTest extends TestCase {
         $api     = Mockery::mock( ApiClient::class );
         $service = new ContentAiService( $api );
 
-        $h1 = $service->content_hash( 1, 'Hello world.' );
-        $h2 = $service->content_hash( 1, 'Hello universe.' );
+        $h1 = $service->content_hash( $this->fake_post( 1, 'Hello world.' ), array() );
+        $h2 = $service->content_hash( $this->fake_post( 1, 'Hello universe.' ), array() );
 
         $this->assertNotSame( $h1, $h2 );
     }
@@ -137,10 +147,10 @@ class ContentAiServiceTest extends TestCase {
         $service = new ContentAiService( $api );
 
         Functions\when( 'get_post_meta' )->justReturn( array( 'one' ) );
-        $h1 = $service->content_hash( 1, 'Hello.' );
+        $h1 = $service->content_hash( $this->fake_post( 1, 'Hello.' ), array() );
 
         Functions\when( 'get_post_meta' )->justReturn( array( 'one', 'two' ) );
-        $h2 = $service->content_hash( 1, 'Hello.' );
+        $h2 = $service->content_hash( $this->fake_post( 1, 'Hello.' ), array() );
 
         $this->assertNotSame( $h1, $h2 );
     }
@@ -164,7 +174,7 @@ class ContentAiServiceTest extends TestCase {
                 ),
             )
         );
-        $h1 = $service->content_hash( 1, 'Hello.' );
+        $h1 = $service->content_hash( $this->fake_post( 1, 'Hello.' ), array() );
 
         Functions\when( 'get_option' )->justReturn(
             array(
@@ -174,7 +184,7 @@ class ContentAiServiceTest extends TestCase {
                 ),
             )
         );
-        $h2 = $service->content_hash( 1, 'Hello.' );
+        $h2 = $service->content_hash( $this->fake_post( 1, 'Hello.' ), array() );
 
         $this->assertNotSame( $h1, $h2 );
     }
@@ -203,7 +213,7 @@ class ContentAiServiceTest extends TestCase {
 
         // Pre-compute the hash the service will derive for these inputs.
         Functions\when( 'get_post_meta' )->justReturn( array() );
-        $expected_hash = ( new ContentAiService( Mockery::mock( ApiClient::class ) ) )->content_hash( 7, 'Hello.' );
+        $expected_hash = ( new ContentAiService( Mockery::mock( ApiClient::class ) ) )->content_hash( $this->fake_post( 7, 'Hello.' ), array() );
 
         Functions\when( 'get_post_meta' )->alias(
             function ( $post_id, $key, $single ) use ( $cached, $expected_hash ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- callback signature mirrors get_post_meta().
@@ -337,7 +347,7 @@ class ContentAiServiceTest extends TestCase {
         );
 
         Functions\when( 'get_post_meta' )->justReturn( array() );
-        $expected_hash = ( new ContentAiService( Mockery::mock( ApiClient::class ) ) )->content_hash( 9, 'Body.' );
+        $expected_hash = ( new ContentAiService( Mockery::mock( ApiClient::class ) ) )->content_hash( $this->fake_post( 9, 'Body.' ), array() );
 
         Functions\when( 'get_post_meta' )->alias(
             function ( $post_id, $key, $single ) use ( $cached, $expected_hash ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- callback signature mirrors get_post_meta().
@@ -425,7 +435,7 @@ class ContentAiServiceTest extends TestCase {
                     function ( $context ) {
                         return 'Custom Title' === $context['title'] &&
                             'custom-slug' === $context['slug'] &&
-                            ! isset( $context['content'] );
+                            'Hello.' === $context['content'];
                     }
                 )
             )
@@ -438,12 +448,202 @@ class ContentAiServiceTest extends TestCase {
         $overrides     = array(
             'post_title'   => 'Custom Title',
             'post_slug'    => 'custom-slug',
-            'post_content' => $dummy_request, // Non-scalar, so it is ignored.
+            'post_content' => $dummy_request, // Non-scalar, so the saved content is sent.
         );
         $result        = $service->generate_meta( 7, $overrides );
 
         $this->assertFalse( $result['cached'] );
         $this->assertSame( $receipt, $result['receipt'] );
+    }
+
+    /**
+     * Each Content AI endpoint, with the ApiClient method that submits it.
+     *
+     * @since 1.0.0
+     *
+     * @return array<string, array{0: string, 1: string}> Service method and ApiClient method.
+     */
+    public static function endpoints(): array {
+        return array(
+            'generate meta'       => array( 'generate_meta', 'generate_meta' ),
+            'suggest keywords'    => array( 'suggest_keywords', 'suggest_keywords' ),
+            'analyze readability' => array( 'analyze_readability', 'analyze_readability' ),
+        );
+    }
+
+    /**
+     * Assert a submission passes the Statute Cloud validation rules for a
+     * single-post AI job: post_id an integer of at least 1, content_hash a
+     * string of at most 128 characters, context.title a string of at most
+     * 255, context.content a non-empty string, context.focus_keywords at most
+     * 50 non-empty strings of at most 120, context.tone at most 32 and
+     * context.language at most 16 characters, context.force a boolean when set.
+     *
+     * @since 1.0.0
+     *
+     * @param mixed $post_id Submitted post ID.
+     * @param mixed $hash    Submitted content hash.
+     * @param mixed $context Submitted context.
+     *
+     * @return void
+     */
+    private function assert_matches_cloud_rules( $post_id, $hash, $context ): void {
+        $this->assertIsInt( $post_id );
+        $this->assertGreaterThanOrEqual( 1, $post_id );
+        $this->assertIsString( $hash );
+        $this->assertLessThanOrEqual( 128, strlen( $hash ) );
+        $this->assertIsArray( $context );
+        $this->assertIsString( $context['title'] );
+        $this->assertLessThanOrEqual( 255, mb_strlen( $context['title'] ) );
+        $this->assertIsString( $context['content'] );
+        $this->assertNotSame( '', $context['content'] );
+        $this->assertIsArray( $context['focus_keywords'] );
+        $this->assertLessThanOrEqual( 50, count( $context['focus_keywords'] ) );
+        foreach ( $context['focus_keywords'] as $keyword ) {
+            $this->assertIsString( $keyword );
+            $this->assertNotSame( '', $keyword );
+            $this->assertLessThanOrEqual( 120, mb_strlen( $keyword ) );
+        }
+        $this->assertIsString( $context['tone'] );
+        $this->assertLessThanOrEqual( 32, mb_strlen( $context['tone'] ) );
+        $this->assertIsString( $context['language'] );
+        $this->assertLessThanOrEqual( 16, mb_strlen( $context['language'] ) );
+        $this->assertArrayNotHasKey( 'force', $context );
+    }
+
+    /**
+     * Every endpoint sends the saved post as plain text, the post title and
+     * no empty focus keyword, in the shape Statute Cloud validates.
+     *
+     * @since 1.0.0
+     *
+     * @dataProvider endpoints
+     *
+     * @param string $service_method Service method.
+     * @param string $api_method     ApiClient method.
+     *
+     * @return void
+     */
+    public function test_payload_sends_the_saved_post_in_the_cloud_shape( string $service_method, string $api_method ): void {
+        Functions\when( 'get_post' )->justReturn( $this->fake_post( 7, '<h2>Intro</h2><p>Hello <strong>world</strong>.</p>', 'My post' ) );
+        // No focus keywords stored: get_post_meta() returns an empty string.
+        Functions\when( 'get_post_meta' )->justReturn( '' );
+        Functions\when( 'get_option' )->justReturn( array() );
+
+        $sent = null;
+        $api  = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( $api_method )
+            ->once()
+            ->andReturnUsing(
+                static function ( $post_id, $hash, $context ) use ( &$sent ) {
+                    $sent = array( $post_id, $hash, $context );
+                    return new JobReceipt( 'job-1', 'queued', 5 );
+                }
+            );
+
+        ( new ContentAiService( $api ) )->{$service_method}( 7 );
+
+        list( $post_id, $hash, $context ) = $sent;
+        $this->assert_matches_cloud_rules( $post_id, $hash, $context );
+        $this->assertSame( 7, $post_id );
+        $this->assertSame( 64, strlen( $hash ) );
+        $this->assertSame( 'My post', $context['title'] );
+        $this->assertSame( 'Intro Hello world .', $context['content'] );
+        $this->assertSame( array(), $context['focus_keywords'] );
+        $this->assertSame( 'professional', $context['tone'] );
+        $this->assertSame( 'auto', $context['language'] );
+    }
+
+    /**
+     * Editor draft values win over the saved post, and a comma-separated
+     * keyword draft becomes a list without empty entries.
+     *
+     * @since 1.0.0
+     *
+     * @dataProvider endpoints
+     *
+     * @param string $service_method Service method.
+     * @param string $api_method     ApiClient method.
+     *
+     * @return void
+     */
+    public function test_payload_prefers_the_editor_draft( string $service_method, string $api_method ): void {
+        Functions\when( 'get_post' )->justReturn( $this->fake_post( 7, '<p>Saved.</p>', 'Saved title' ) );
+        Functions\when( 'get_post_meta' )->justReturn( array( 'saved keyword' ) );
+        Functions\when( 'get_option' )->justReturn( array() );
+
+        $sent = null;
+        $api  = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( $api_method )
+            ->once()
+            ->andReturnUsing(
+                static function ( $post_id, $hash, $context ) use ( &$sent ) {
+                    $sent = array( $post_id, $hash, $context );
+                    return new JobReceipt( 'job-1', 'queued', 5 );
+                }
+            );
+
+        ( new ContentAiService( $api ) )->{$service_method}(
+            7,
+            array(
+                'post_title'     => 'Draft title',
+                'post_content'   => '<p>Draft body.</p>',
+                'focus_keywords' => 'seo, , ' . str_repeat( 'k', 130 ),
+                'force'          => false,
+            )
+        );
+
+        list( $post_id, $hash, $context ) = $sent;
+        $this->assert_matches_cloud_rules( $post_id, $hash, $context );
+        $this->assertSame( 'Draft title', $context['title'] );
+        $this->assertSame( 'Draft body.', $context['content'] );
+        $this->assertSame( array( 'seo', str_repeat( 'k', 120 ) ), $context['focus_keywords'] );
+    }
+
+    /**
+     * The cache hash covers the draft content, so new content asks again.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_content_hash_changes_with_the_draft_content(): void {
+        Functions\when( 'get_post_meta' )->justReturn( '' );
+        Functions\when( 'get_option' )->justReturn( array() );
+
+        $service = new ContentAiService( Mockery::mock( ApiClient::class ) );
+        $post    = $this->fake_post( 7, '<p>Saved.</p>' );
+
+        $this->assertNotSame(
+            $service->content_hash( $post, array() ),
+            $service->content_hash( $post, array( 'post_content' => '<p>Draft.</p>' ) )
+        );
+    }
+
+    /**
+     * A post without content is refused before anything is sent.
+     *
+     * @since 1.0.0
+     *
+     * @dataProvider endpoints
+     *
+     * @param string $service_method Service method.
+     * @param string $api_method     ApiClient method.
+     *
+     * @return void
+     */
+    public function test_empty_post_is_refused_without_a_cloud_call( string $service_method, string $api_method ): void {
+        Functions\when( 'get_post' )->justReturn( $this->fake_post( 7, '<p> </p>' ) );
+        Functions\when( 'get_post_meta' )->justReturn( '' );
+        Functions\when( 'get_option' )->justReturn( array() );
+
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldNotReceive( $api_method );
+
+        $result = ( new ContentAiService( $api ) )->{$service_method}( 7 );
+
+        $this->assertInstanceOf( WP_Error::class, $result );
+        $this->assertSame( 'empty_content', $result->get_error_code() );
     }
 
     /**
