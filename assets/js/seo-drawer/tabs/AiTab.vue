@@ -324,14 +324,13 @@
  *
  * @since 1.0.0
  */
-import { computed, defineAsyncComponent, reactive, watch } from 'vue'
+import { computed, defineAsyncComponent, onUnmounted, reactive, watch } from 'vue'
 import { __ } from '@wordpress/i18n'
 import { useDrawerStore } from '../store'
 import { generateMeta, suggestKeywords, analyzeReadability, optimizePost, revertOptimization, fetchOptimizeStatus } from '../api'
 import { openOptimizeScope } from '../optimize/useOptimizeScope'
 import { useContentAi } from '../useContentAi'
 import { contentAiOverrides } from '../useTemplateResolver'
-import { useJobResult } from '@/js/composables/useJobResult'
 import { handleCloudError } from '@/js/cloud/handleCloudError'
 import { refreshCloudContext } from '@/js/cloud/cloudContext'
 import AiActionButton from '@/js/components/ai/AiActionButton.vue'
@@ -346,6 +345,7 @@ import FaqGenerator from '../faq/FaqGenerator.vue'
 import { contentBriefAvailable } from '@/js/cloud/contentBrief'
 import PostRankings from '../rankings/PostRankings.vue'
 import { editorReloadAction, saveFirstAction, saveBlockEditorPost } from '../editorReload'
+import { optimizeWatch, RELOAD_HINT } from '../optimizeWatch'
 
 const store = useDrawerStore()
 const keywordResearchEnabled = keywordResearchAvailable()
@@ -360,9 +360,10 @@ const meta        = useContentAi('generate-meta', generateMeta)
 const keywords    = useContentAi('keywords', suggestKeywords)
 const readability = useContentAi('readability', analyzeReadability)
 const optimize    = reactive({ reverting: false, error: '', message: '', reload: false, canRevert: false, saveFirst: '', saving: false })
-const optimizeJob = useJobResult({ fetchStatus: fetchOptimizeStatus })
+// Shared by the page, so an optimize keeps being watched after this tab unmounts.
+const optimizeWatcher = optimizeWatch()
+const optimizeJob = optimizeWatcher.job
 
-const RELOAD_HINT = __( 'Reload this page before you keep editing, otherwise saving the post would overwrite the changes.', 'statute-seo' )
 const SAVE_FIRST  = __( 'Save your changes first; the AI works on the saved post.', 'statute-seo' )
 const SAVE_FIRST_MANUAL = __( 'Save your changes first; the AI works on the saved post. Save any SEO field changes here, click Update to save the post, then run Optimize with AI again.', 'statute-seo' )
 
@@ -404,6 +405,11 @@ function afterServerChange(id, message) {
  * Ask the server whether the post's last optimization can be reverted, and
  * resume polling an optimization that is still queued.
  *
+ * An optimize this page was waiting for that completed after its polling
+ * stopped, such as after a timeout, is handled as a live completion.
+ *
+ * @since 1.0.0
+ *
  * @param {number} id Post ID.
  * @returns {Promise<void>}
  */
@@ -416,8 +422,9 @@ async function refreshCanRevert(id) {
         const status = await fetchOptimizeStatus(id)
         if (id !== postId.value) return
         optimize.canRevert = Boolean(status && status.can_revert)
+        if (optimizeWatcher.catchUp(id, status)) return
         if (status && status.status === 'queued' && !optimizeJob.polling.value) {
-            optimizeJob.start(id)
+            optimizeWatcher.start(id)
         }
     } catch (err) {
         optimize.canRevert = false
@@ -435,7 +442,9 @@ async function refreshCanRevert(id) {
  * @returns {void}
  */
 function onPostChange(id) {
-    optimizeJob.stop()
+    if (optimizeWatcher.postId() !== id) {
+        optimizeWatcher.stop()
+    }
     optimize.error = ''
     optimize.message = ''
     optimize.reload = false
@@ -451,13 +460,15 @@ function onPostChange(id) {
     }
 }
 
+onUnmounted(optimizeWatcher.attach((id) => {
+    afterServerChange(id, __( 'The AI changes were applied.', 'statute-seo' ))
+    refreshCloudContext(true)
+}))
+
 watch(postId, onPostChange, { immediate: true })
 
 watch(optimizeJob.status, (status) => {
-    if (status === 'completed') {
-        afterServerChange(postId.value, __( 'The AI changes were applied.', 'statute-seo' ))
-        refreshCloudContext(true)
-    } else if (status === 'failed') {
+    if (status === 'failed') {
         optimize.message = ''
         optimize.error = optimizeJob.error.value || __( 'The optimization failed. Try again.', 'statute-seo' )
     } else if (status === 'timeout') {
@@ -478,7 +489,7 @@ watch(optimizeJob.status, (status) => {
  */
 function onOptimize() {
     const id = postId.value
-    optimizeJob.stop()
+    optimizeWatcher.stop()
     optimize.error = ''
     optimize.message = ''
     optimize.reload = false
@@ -545,7 +556,7 @@ function openScope(id) {
             }
             optimize.message = result.queued ? '' : (result.message || '')
             if (result.queued) {
-                optimizeJob.start(id)
+                optimizeWatcher.start(id)
             }
         },
     })
@@ -564,7 +575,7 @@ async function onRevert() {
         return
     }
     const id = postId.value
-    optimizeJob.stop()
+    optimizeWatcher.stop()
     optimize.reverting = true
     optimize.error = ''
     optimize.message = ''
