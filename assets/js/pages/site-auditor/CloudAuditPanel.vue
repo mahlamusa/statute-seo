@@ -110,7 +110,7 @@ import { __, sprintf } from '@wordpress/i18n'
 import AiActionButton from '@/js/components/ai/AiActionButton.vue'
 import Icon from '@/js/components/ui/Icon.vue'
 import Pill from '@/js/components/ui/Pill.vue'
-import { httpUrl } from '@/js/pages/ai/aiCatalog'
+import { httpUrl } from '@/js/cloud/urls'
 import { useJobResult } from '@/js/composables/useJobResult'
 import {
     CLOUD_AUDIT_ACTION,

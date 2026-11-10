@@ -1,0 +1,373 @@
+<?php
+/**
+ * Tests for RankTrackingService.
+ *
+ * @package StatuteSeo\Tests\Services\RankTracking
+ * @since   1.0.0
+ */
+
+namespace StatuteSeo\Tests\Services\RankTracking;
+
+use Brain\Monkey;
+use Brain\Monkey\Functions;
+use Mockery;
+use PHPUnit\Framework\TestCase;
+use StatuteSeo\Cloud\RankingsClient;
+use StatuteSeo\Services\RankTracking\RankTrackingService;
+use StatuteSeo\Services\RankTracking\RankTrackingStore;
+use WP_Error;
+
+/**
+ * Covers adding, removing and reading tracked keywords.
+ *
+ * @covers \StatuteSeo\Services\RankTracking\RankTrackingService
+ * @covers \StatuteSeo\Services\RankTracking\RankTrackingStore
+ */
+class RankTrackingServiceTest extends TestCase {
+
+    /**
+     * Options keyed by name.
+     *
+     * @var array<string, mixed>
+     */
+    private array $options = array();
+
+    /**
+     * Set up Brain\Monkey and in-memory options.
+     *
+     * @return void
+     */
+    protected function setUp(): void {
+        parent::setUp();
+        Monkey\setUp();
+        $this->options = array();
+
+        Functions\when( '__' )->returnArg();
+        // Close enough to WordPress: strip tags, collapse whitespace and trim.
+        Functions\when( 'sanitize_text_field' )->alias(
+            static function ( $text ) {
+                return trim( preg_replace( '/\s+/', ' ', strip_tags( (string) $text ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags -- Stub of sanitize_text_field(), no WordPress loaded.
+            }
+        );
+        Functions\when( '_n' )->alias(
+            static function ( $single, $plural, $number ) {
+                return 1 === $number ? $single : $plural;
+            }
+        );
+        Functions\when( 'is_wp_error' )->alias(
+            static function ( $thing ) {
+                return $thing instanceof WP_Error;
+            }
+        );
+        Functions\when( 'esc_url_raw' )->returnArg();
+        Functions\when( 'get_the_title' )->alias(
+            static function ( $post_id ) {
+                return 'Post ' . $post_id;
+            }
+        );
+        Functions\when( 'get_option' )->alias(
+            function ( $name, $fallback = false ) {
+                return $this->options[ $name ] ?? $fallback;
+            }
+        );
+        Functions\when( 'update_option' )->alias(
+            function ( $name, $value ) {
+                $this->options[ $name ] = $value;
+                return true;
+            }
+        );
+    }
+
+    /**
+     * Tear down Brain\Monkey and Mockery.
+     *
+     * @return void
+     */
+    protected function tearDown(): void {
+        Monkey\tearDown();
+        Mockery::close();
+        parent::tearDown();
+    }
+
+    /**
+     * A service with a mocked client.
+     *
+     * @param RankingsClient $client Client.
+     *
+     * @return RankTrackingService Service.
+     */
+    private function service( RankingsClient $client ): RankTrackingService {
+        return new RankTrackingService( $client, 'https://example.test/' );
+    }
+
+    /**
+     * Keywords are split on commas, normalised and deduped before tracking.
+     *
+     * @return void
+     */
+    public function test_add_normalises_and_stores(): void {
+        $client = Mockery::mock( RankingsClient::class );
+        $client->shouldReceive( 'track' )->once()->with( array( 'red shoes', 'boots' ), 'https://example.test/' )->andReturn( array( 'tracked' => 2 ) );
+
+        $added = $this->service( $client )->add( array( ' Red Shoes , boots', 'BOOTS' ), 7 );
+
+        $this->assertSame( array( 'red shoes', 'boots' ), $added );
+        $stored = RankTrackingStore::all();
+        $this->assertSame( array( 'red shoes', 'boots' ), array_keys( $stored ) );
+        $this->assertSame( 7, $stored['boots']['post_id'] );
+    }
+
+    /**
+     * Markup is stripped from keywords before they are tracked or stored.
+     *
+     * @return void
+     */
+    public function test_add_strips_markup(): void {
+        $client = Mockery::mock( RankingsClient::class );
+        $client->shouldReceive( 'track' )->once()->with( array( 'red shoes' ), 'https://example.test/' )->andReturn( array( 'tracked' => 1 ) );
+
+        $this->service( $client )->add( array( '<b>Red</b>   <em>Shoes</em>' ), 0 );
+
+        $this->assertSame( array( 'red shoes' ), array_keys( RankTrackingStore::all() ) );
+    }
+
+    /**
+     * Empty and over-long keywords are refused without calling the cloud.
+     *
+     * @return void
+     */
+    public function test_add_rejects_invalid_keywords(): void {
+        $client = Mockery::mock( RankingsClient::class );
+        $client->shouldNotReceive( 'track' );
+
+        $this->assertSame( 'invalid_keywords', $this->service( $client )->add( array( ' , ' ), 0 )->get_error_code() );
+        $this->assertSame( 'invalid_keywords', $this->service( $client )->add( array( str_repeat( 'a', 256 ) ), 0 )->get_error_code() );
+    }
+
+    /**
+     * Going over the plan limit becomes keyword_limit_reached and the limit is kept.
+     *
+     * @return void
+     */
+    public function test_limit_answer_becomes_keyword_limit_reached(): void {
+        $client = Mockery::mock( RankingsClient::class );
+        $client->shouldReceive( 'track' )->andReturn(
+            new WP_Error(
+                'api_error',
+                'Over the limit.',
+                array(
+                    'status' => 429,
+                    'code'   => 'keyword_limit_reached',
+                    'plan'   => 'starter',
+                    'limit'  => 50,
+                )
+            )
+        );
+
+        $error = $this->service( $client )->add( array( 'shoes' ), 0 );
+
+        $this->assertSame( 'keyword_limit_reached', $error->get_error_code() );
+        $this->assertSame( 429, $error->get_error_data()['status'] );
+        $this->assertStringContainsString( 'up to 50 keywords', $error->get_error_message() );
+        $this->assertSame(
+            array(
+                'limit' => 50,
+                'plan'  => 'starter',
+            ),
+            RankTrackingStore::limit()
+        );
+        $this->assertSame( array(), RankTrackingStore::all() );
+    }
+
+    /**
+     * A plan gate passes through for the cloud error mapper.
+     *
+     * @return void
+     */
+    public function test_plan_gate_passes_through(): void {
+        $gate   = new WP_Error(
+            'upgrade_required',
+            'Upgrade',
+            array(
+                'status' => 426,
+                'code'   => 'plan_upgrade_required',
+            )
+        );
+        $client = Mockery::mock( RankingsClient::class );
+        $client->shouldReceive( 'track' )->andReturn( $gate );
+
+        $this->assertSame( $gate, $this->service( $client )->add( array( 'shoes' ), 0 ) );
+    }
+
+    /**
+     * No tracked keywords means no cloud call.
+     *
+     * @return void
+     */
+    public function test_overview_without_keywords_skips_the_cloud(): void {
+        $client = Mockery::mock( RankingsClient::class );
+        $client->shouldNotReceive( 'positions' );
+
+        $overview = $this->service( $client )->overview( 30 );
+
+        $this->assertSame( 0, $overview['count'] );
+        $this->assertFalse( $overview['data_available'] );
+        $this->assertNull( $overview['cloud_error'] );
+    }
+
+    /**
+     * Positions, change and history are attached to each keyword.
+     *
+     * @return void
+     */
+    public function test_overview_attaches_positions(): void {
+        RankTrackingStore::add( array( 'shoes', 'boots' ), 3 );
+        $client = Mockery::mock( RankingsClient::class );
+        $client->shouldReceive( 'positions' )->once()->with( array( 'shoes', 'boots' ), Mockery::type( 'string' ) )->andReturn(
+            array(
+                'shoes' => array(
+                    'current_position'  => 4,
+                    'previous_position' => 6,
+                    'delta'             => 2,
+                    'url'               => 'https://example.test/shoes/',
+                    'history'           => array(
+                        array(
+                            'date'     => '2026-11-09',
+                            'position' => 6,
+                        ),
+                        array(
+                            'date'     => '2026-11-10',
+                            'position' => 4,
+                        ),
+                    ),
+                ),
+                'boots' => array(
+                    'current_position' => null,
+                    'history'          => array(),
+                ),
+            )
+        );
+
+        $overview = $this->service( $client )->overview( 30 );
+
+        $this->assertTrue( $overview['data_available'] );
+        $this->assertSame( 4, $overview['keywords'][0]['current_position'] );
+        $this->assertSame( 2, $overview['keywords'][0]['delta'] );
+        $this->assertSame( 'Post 3', $overview['keywords'][0]['post_title'] );
+        $this->assertCount( 2, $overview['keywords'][0]['history'] );
+        $this->assertNull( $overview['keywords'][1]['current_position'] );
+    }
+
+    /**
+     * A numeric keyword, which PHP stores as an integer key, still matches its positions.
+     *
+     * @return void
+     */
+    public function test_numeric_keyword_matches_positions(): void {
+        RankTrackingStore::add( array( '404' ), 0 );
+        $client = Mockery::mock( RankingsClient::class );
+        $client->shouldReceive( 'positions' )->once()->with( array( '404' ), Mockery::type( 'string' ) )->andReturn(
+            json_decode( '{"404":{"current_position":8,"history":[]}}', true )
+        );
+
+        $overview = $this->service( $client )->overview( 30 );
+
+        $this->assertSame( '404', $overview['keywords'][0]['keyword'] );
+        $this->assertSame( 8, $overview['keywords'][0]['current_position'] );
+    }
+
+    /**
+     * Keywords without any position yet report no rank data.
+     *
+     * @return void
+     */
+    public function test_overview_without_positions_reports_no_data(): void {
+        RankTrackingStore::add( array( 'shoes' ), 0 );
+        $client = Mockery::mock( RankingsClient::class );
+        $client->shouldReceive( 'positions' )->andReturn(
+            array(
+                'shoes' => array(
+                    'current_position' => null,
+                    'history'          => array(),
+                ),
+            )
+        );
+
+        $overview = $this->service( $client )->overview( 30 );
+
+        $this->assertFalse( $overview['data_available'] );
+        $this->assertSame( 1, $overview['count'] );
+    }
+
+    /**
+     * A cloud failure keeps the keywords and reports the mapped error.
+     *
+     * @return void
+     */
+    public function test_overview_keeps_keywords_when_the_cloud_fails(): void {
+        RankTrackingStore::add( array( 'shoes' ), 0 );
+        $client = Mockery::mock( RankingsClient::class );
+        $client->shouldReceive( 'positions' )->andReturn(
+            new WP_Error(
+                'upgrade_required',
+                'Upgrade',
+                array(
+                    'status' => 426,
+                    'code'   => 'plan_upgrade_required',
+                )
+            )
+        );
+
+        $overview = $this->service( $client )->overview( 30 );
+
+        $this->assertSame( 'shoes', $overview['keywords'][0]['keyword'] );
+        $this->assertSame( 'plan_required', $overview['cloud_error']['code'] );
+        $this->assertArrayNotHasKey( 'status', $overview['cloud_error'] );
+    }
+
+    /**
+     * A post's keywords are those added for it and its tracked focus keywords.
+     *
+     * @return void
+     */
+    public function test_for_post_scopes_keywords(): void {
+        RankTrackingStore::add( array( 'shoes' ), 5 );
+        RankTrackingStore::add( array( 'boots' ), 0 );
+        RankTrackingStore::add( array( 'hats' ), 9 );
+        $client = Mockery::mock( RankingsClient::class );
+        $client->shouldReceive( 'positions' )->once()->with( array( 'shoes', 'boots' ), Mockery::type( 'string' ) )->andReturn( array() );
+
+        $overview = $this->service( $client )->for_post( 5, array( 'Boots', 'Sandals' ), 30 );
+
+        $this->assertSame( array( 'shoes', 'boots' ), array_column( $overview['keywords'], 'keyword' ) );
+        $this->assertSame( array( 'sandals' ), $overview['untracked_focus_keywords'] );
+    }
+
+    /**
+     * Removing untracks on the cloud, then drops the keyword locally.
+     *
+     * @return void
+     */
+    public function test_remove_untracks_and_forgets(): void {
+        RankTrackingStore::add( array( 'shoes', 'boots' ), 0 );
+        $client = Mockery::mock( RankingsClient::class );
+        $client->shouldReceive( 'untrack' )->once()->with( array( 'shoes' ), 'https://example.test/' )->andReturn( array( 'untracked' => 1 ) );
+
+        $this->assertTrue( $this->service( $client )->remove( ' Shoes ' ) );
+        $this->assertSame( array( 'boots' ), array_keys( RankTrackingStore::all() ) );
+    }
+
+    /**
+     * A failed untrack keeps the keyword.
+     *
+     * @return void
+     */
+    public function test_failed_remove_keeps_the_keyword(): void {
+        RankTrackingStore::add( array( 'shoes' ), 0 );
+        $client = Mockery::mock( RankingsClient::class );
+        $client->shouldReceive( 'untrack' )->andReturn( new WP_Error( 'cloud_unreachable', 'Down' ) );
+
+        $this->assertInstanceOf( WP_Error::class, $this->service( $client )->remove( 'shoes' ) );
+        $this->assertSame( array( 'shoes' ), array_keys( RankTrackingStore::all() ) );
+    }
+}

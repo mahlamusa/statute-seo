@@ -13,6 +13,7 @@
  * @since 1.0.0
  */
 import { reactive } from 'vue'
+import { httpUrl } from './urls'
 
 const EMPTY = {
     connected: false,
@@ -168,7 +169,7 @@ export async function startCloudConnect() {
         method: 'POST',
         body: JSON.stringify({ return_page: page.indexOf('statute-seo') === 0 ? page : 'statute-seo-ai' }),
     })
-    if (!data || typeof data.authorize_url !== 'string' || !/^https?:\/\//i.test(data.authorize_url)) {
+    if (!data || !httpUrl(data.authorize_url)) {
         throw new Error('missing authorize_url')
     }
     window.location.href = data.authorize_url

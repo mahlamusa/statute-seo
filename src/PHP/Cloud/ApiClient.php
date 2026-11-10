@@ -538,6 +538,30 @@ class ApiClient {
     }
 
     /**
+     * Call a Statute Cloud rank tracking endpoint.
+     *
+     * Rank tracking answers at once instead of through a job, so the rank
+     * tracking client gets the decoded response. GET parameters go in the
+     * query string, other methods send them as the JSON body.
+     *
+     * @since 1.0.0
+     *
+     * @param string               $method HTTP method: GET, POST or DELETE.
+     * @param string               $path   URL segment under /v1/rankings, for example `track`.
+     * @param array<string, mixed> $params Query parameters or request body.
+     *
+     * @return array<string, mixed>|WP_Error Decoded response body or error.
+     */
+    public function rankings( string $method, string $path, array $params = array() ): array|WP_Error {
+        $url = $this->get_base_url() . '/v1/rankings/' . $path;
+        if ( 'GET' === $method ) {
+            return $this->request( 'GET', empty( $params ) ? $url : $url . '?' . http_build_query( $params, '', '&' ) );
+        }
+
+        return $this->request( $method, $url, $params );
+    }
+
+    /**
      * Submit a batch of image alt text jobs.
      *
      * Only sends the request; the bulk alt text tool builds the images and
@@ -703,9 +727,9 @@ class ApiClient {
      *
      * @since 1.0.0
      *
-     * @param string               $method  HTTP method (GET | POST).
+     * @param string               $method  HTTP method (GET | POST | DELETE).
      * @param string               $url     Full request URL.
-     * @param array<string, mixed> $body    Request body (JSON-encoded for POST).
+     * @param array<string, mixed> $body    Request body (JSON-encoded for every method but GET).
      * @param bool                 $retry   Whether this is a retry after token refresh.
      * @param int                  $timeout Request timeout in seconds.
      *
@@ -742,7 +766,7 @@ class ApiClient {
             ),
         );
 
-        if ( 'POST' === $method && ! empty( $body ) ) {
+        if ( 'GET' !== $method && ! empty( $body ) ) {
             $args['body'] = wp_json_encode( $body );
         }
 
@@ -848,7 +872,9 @@ class ApiClient {
      * `{error: {code, message, ...}}` (credits exhausted, enriched audit plan
      * gate) and a bare `{error: "code", ...}` (plan gate middleware). The
      * credit balance and the current / required plan are kept so the cloud
-     * error mapper can tell the user what to buy or upgrade to.
+     * error mapper can tell the user what to buy or upgrade to, and the plan,
+     * keyword limit and active keyword count of the rank tracking limit answer
+     * so the rank tracking tool can show the limit.
      *
      * @since 1.0.0
      *
@@ -890,9 +916,15 @@ class ApiClient {
         if ( isset( $fields['credit_balance'] ) && is_numeric( $fields['credit_balance'] ) ) {
             $parsed['details']['credit_balance'] = (int) $fields['credit_balance'];
         }
-        foreach ( array( 'current_plan', 'required_plan' ) as $key ) {
+        foreach ( array( 'current_plan', 'required_plan', 'plan' ) as $key ) {
             if ( isset( $fields[ $key ] ) && is_string( $fields[ $key ] ) ) {
                 $parsed['details'][ $key ] = $fields[ $key ];
+            }
+        }
+        // The rank tracking keyword limit answer reports the plan's limit and the keywords tracked.
+        foreach ( array( 'limit', 'current_active' ) as $key ) {
+            if ( isset( $fields[ $key ] ) && is_numeric( $fields[ $key ] ) ) {
+                $parsed['details'][ $key ] = (int) $fields[ $key ];
             }
         }
 
