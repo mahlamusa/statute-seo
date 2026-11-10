@@ -13,9 +13,12 @@ use Brain\Monkey\Functions;
 use Mockery;
 use PHPUnit\Framework\TestCase;
 use StatuteSeo\BulkMeta\BulkMetaSelector;
+use StatuteSeo\BulkMeta\BulkMetaService;
 use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\BatchReceipt;
+use StatuteSeo\Cloud\LatestPostJob;
 use StatuteSeo\Cloud\MetaBatchClient;
+use StatuteSeo\Cloud\PendingJobs;
 use StatuteSeo\Tests\Cloud\StubsPendingJobs;
 use WP_Error;
 use WP_Post;
@@ -25,6 +28,7 @@ use WP_Post;
  *
  * @covers \StatuteSeo\Cloud\MetaBatchClient
  * @covers \StatuteSeo\BulkMeta\BulkMetaSelector
+ * @covers \StatuteSeo\BulkMeta\BulkMetaService
  */
 class MetaBatchClientTest extends TestCase {
 
@@ -69,6 +73,18 @@ class MetaBatchClientTest extends TestCase {
         Functions\when( 'get_post_meta' )->alias(
             function ( $id, $key ) {
                 return $this->meta[ $id ][ $key ] ?? '';
+            }
+        );
+        Functions\when( 'update_post_meta' )->alias(
+            function ( $id, $key, $value ) {
+                $this->meta[ $id ][ $key ] = $value;
+                return true;
+            }
+        );
+        Functions\when( 'delete_post_meta' )->alias(
+            function ( $id, $key ) {
+                unset( $this->meta[ $id ][ $key ] );
+                return true;
             }
         );
     }
@@ -116,7 +132,16 @@ class MetaBatchClientTest extends TestCase {
             );
 
         $receipt = ( new MetaBatchClient( $api ) )->submit(
-            array( array( 'post_id' => 3 ), array( 'post_id' => 4 ) ),
+            array(
+                array(
+                    'post_id'      => 3,
+                    'content_hash' => 'h-3',
+                ),
+                array(
+                    'post_id'      => 4,
+                    'content_hash' => 'h-4',
+                ),
+            ),
             array(
                 3 => array( 'title' ),
                 4 => array( 'description' ),
@@ -131,6 +156,14 @@ class MetaBatchClientTest extends TestCase {
         $this->assertSame( 'b-1', $this->pending_jobs['j-3']['batch_id'] );
         $this->assertSame( 7, $this->pending_jobs['j-3']['user_id'] );
         $this->assertSame( array( 'title' ), $this->pending_jobs['j-3']['fields'] );
+        $this->assertSame(
+            array(
+                'job_id' => 'j-3',
+                'hash'   => 'h-3',
+            ),
+            LatestPostJob::in_flight( 3, 'bulk_meta' )
+        );
+        $this->assertNull( LatestPostJob::get( 4, 'bulk_meta' ), 'A post the cloud failed to queue is not remembered.' );
     }
 
     /**
@@ -142,7 +175,16 @@ class MetaBatchClientTest extends TestCase {
         $api = Mockery::mock( ApiClient::class );
         $api->shouldReceive( 'post_batch_job' )->andReturn( new WP_Error( 'api_error', 'Not found', array( 'status' => 404 ) ) );
 
-        $result = ( new MetaBatchClient( $api ) )->submit( array( array( 'post_id' => 3 ) ), array(), 7 );
+        $result = ( new MetaBatchClient( $api ) )->submit(
+            array(
+                array(
+                    'post_id'      => 3,
+                    'content_hash' => 'h-3',
+                ),
+            ),
+            array(),
+            7
+        );
 
         $this->assertInstanceOf( WP_Error::class, $result );
         $this->assertSame( 'not_available', $result->get_error_code() );
@@ -198,6 +240,151 @@ class MetaBatchClientTest extends TestCase {
                 2 => array( 'description' ),
             ),
             $selector->select( array( 1, 2, 5, 99 ), array( 'title', 'description' ), 'failing' )
+        );
+    }
+
+    /**
+     * A post whose bulk meta job still runs is skipped; once its pending job
+     * is gone, as after a webhook or a bulk cancel, it is selected again.
+     *
+     * @return void
+     */
+    public function test_skips_posts_with_a_running_job(): void {
+        $this->pending_jobs['j-1'] = array(
+            'post_id' => 1,
+            'type'    => 'bulk_meta',
+        );
+        LatestPostJob::remember( 1, 'bulk_meta', 'j-1', 'h-1' );
+        $selector = new BulkMetaSelector();
+
+        $this->assertSame(
+            array( 2 => array( 'title', 'description' ) ),
+            $selector->select( array( 1, 2 ), array( 'title', 'description' ), 'empty' )
+        );
+
+        PendingJobs::delete( 'j-1' );
+
+        $this->assertSame(
+            array(
+                1 => array( 'title', 'description' ),
+                2 => array( 'title', 'description' ),
+            ),
+            $selector->select( array( 1, 2 ), array( 'title', 'description' ), 'empty' )
+        );
+    }
+
+    /**
+     * A field whose suggestions wait for review is not selected, in either
+     * mode; the post's other fields still are.
+     *
+     * @return void
+     */
+    public function test_skips_fields_awaiting_review(): void {
+        $this->meta[1]['_statute_seo_meta_suggestion'] = $this->suggestion( array( 'title' ) );
+        $selector                                      = new BulkMetaSelector();
+
+        $this->assertSame(
+            array( 1 => array( 'description' ) ),
+            $selector->select( array( 1 ), array( 'title', 'description' ), 'empty' )
+        );
+        $this->assertSame(
+            array( 1 => array( 'description' ) ),
+            $selector->select( array( 1 ), array( 'title', 'description' ), 'failing' )
+        );
+        $this->assertSame( array(), $selector->select( array( 1 ), array( 'title' ), 'empty' ) );
+    }
+
+    /**
+     * With the first 50 of 60 posts awaiting review, the next run selects the other 10.
+     *
+     * @return void
+     */
+    public function test_next_run_reaches_posts_beyond_those_awaiting_review(): void {
+        $post_ids = range( 100, 159 );
+        foreach ( array_slice( $post_ids, 0, 50 ) as $post_id ) {
+            $this->meta[ $post_id ]['_statute_seo_meta_suggestion'] = $this->suggestion( array( 'title', 'description' ) );
+        }
+
+        $selected = ( new BulkMetaSelector() )->select( $post_ids, array( 'title', 'description' ), 'empty' );
+
+        $this->assertSame( range( 150, 159 ), array_keys( $selected ) );
+    }
+
+    /**
+     * Queueing the same posts again before any webhook sends nothing and charges nothing.
+     *
+     * @return void
+     */
+    public function test_second_queue_of_the_same_posts_submits_nothing(): void {
+        Functions\when( 'get_post' )->alias(
+            static function ( $id ) {
+                return new WP_Post(
+                    (object) array(
+                        'ID'           => $id,
+                        'post_type'    => 'post',
+                        'post_title'   => 'Post ' . $id,
+                        'post_content' => 'Some text for post ' . $id . '.',
+                    )
+                );
+            }
+        );
+        Functions\when( 'wp_strip_all_tags' )->alias( 'strip_tags' );
+        Functions\when( 'strip_shortcodes' )->returnArg();
+        Functions\when( 'sanitize_text_field' )->returnArg();
+        Functions\when( 'wp_json_encode' )->alias( 'json_encode' );
+        Functions\when( 'is_wp_error' )->alias(
+            static function ( $thing ) {
+                return $thing instanceof WP_Error;
+            }
+        );
+
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
+        $api->shouldReceive( 'post_batch_job' )
+            ->once()
+            ->andReturn(
+                array(
+                    'batch_id' => 'b-1',
+                    'jobs'     => array(
+                        array(
+                            'post_id' => 1,
+                            'job_id'  => 'j-1',
+                        ),
+                        array(
+                            'post_id' => 2,
+                            'job_id'  => 'j-2',
+                        ),
+                    ),
+                )
+            );
+        $service = new BulkMetaService( $api );
+
+        $first  = $service->queue( array( 1, 2 ), 7, array( 'title', 'description' ), 'empty' );
+        $second = $service->queue( array( 1, 2 ), 7, array( 'title', 'description' ), 'empty' );
+
+        $this->assertSame( 2, $first['queued'] );
+        $this->assertInstanceOf( WP_Error::class, $second );
+        $this->assertSame( 'no_valid_posts', $second->get_error_code() );
+    }
+
+    /**
+     * Stored suggestions meta for the given fields.
+     *
+     * @param string[] $fields Field keys with a pending suggestion.
+     *
+     * @return array<string, mixed> Meta value.
+     */
+    private function suggestion( array $fields ): array {
+        $entries = array();
+        foreach ( $fields as $field ) {
+            $entries[ $field ] = array(
+                'current' => '',
+                'options' => array( 'Suggested ' . $field ),
+            );
+        }
+        return array(
+            'created_at' => 1,
+            'fields'     => $entries,
         );
     }
 }

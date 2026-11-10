@@ -254,6 +254,31 @@ class BulkCancelServiceTest extends TestCase {
     }
 
     /**
+     * A cancelled bulk titles and descriptions job is forgotten, so the post
+     * is no longer in flight and the next bulk run can select it.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_cancelled_bulk_meta_job_frees_the_post(): void {
+        $this->pending_jobs['j-20'] = array(
+            'post_id'  => 20,
+            'type'     => 'bulk_meta',
+            'batch_id' => '7d1c6a52-5d3e-4f0e-9a51-2a3f1b9c0d11',
+            'fields'   => array( 'title' ),
+        );
+        LatestPostJob::remember( 20, 'bulk_meta', 'j-20', 'h20' );
+        $this->body = '{"cancelled":1,"running":0,"completed":0,"cancelled_job_ids":["j-20"]}';
+
+        $this->service()->cancel( 3 );
+
+        $this->assertArrayNotHasKey( 'j-20', $this->pending_jobs );
+        $this->assertNull( LatestPostJob::get( 20, 'bulk_meta' ) );
+        $this->assertNull( LatestPostJob::in_flight( 20, 'bulk_meta' ) );
+    }
+
+    /**
      * With nothing running the message only reports the refund.
      *
      * @since 1.0.0
