@@ -53,6 +53,9 @@
             </div>
         </section>
 
+        <!-- Content AI tools: only with the Content AI module, like their REST routes. -->
+        <template v-if="contentAiEnabled">
+
         <!-- Section 1: Generate meta -->
         <section class="dcard">
             <div class="dcard__head">
@@ -275,6 +278,8 @@
             </div>
         </section>
 
+        </template>
+
     </div>
 </template>
 
@@ -291,6 +296,7 @@ import Tag       from '@/js/components/ui/Tag.vue'
 import ScoreChip from '@/js/components/ui/ScoreChip.vue'
 
 const store = useDrawerStore()
+const contentAiEnabled = Boolean(window.statuteSeoDrawer && window.statuteSeoDrawer.modules && window.statuteSeoDrawer.modules.contentAi)
 const postId = computed(() => store.activeObject?.id || 0)
 
 const meta        = reactive({ busy: false, error: '', queued: false, cached: false, data: null })
