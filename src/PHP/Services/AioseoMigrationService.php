@@ -8,6 +8,8 @@
 
 namespace StatuteSeo\Services;
 
+use StatuteSeo\Database;
+
 /**
  * Multi-phase All in One SEO migration.
  *
@@ -357,36 +359,20 @@ class AioseoMigrationService {
     }
 
     /**
-     * Request-scoped cache for the table existence check.
-     *
-     * `SHOW TABLES LIKE` is cheap but the result is invariant within a request,
-     * and the table existence is queried from at least two call sites per
-     * migration run. Caching avoids the round-trip on every call.
-     *
-     * @since 1.0.0
-     *
-     * @var bool|null
-     */
-    private static ?bool $table_exists_cache = null;
-
-    /**
      * Check whether the AIOSEO posts table is present.
+     *
+     * Not cached: the check runs twice per migration run, and a static cache would
+     * outlive the run in long-lived PHP processes (background job runners) and leak
+     * a stale answer into later runs.
      *
      * @since 1.0.0
      *
      * @return bool
      */
     private static function table_exists(): bool {
-        if ( null !== self::$table_exists_cache ) {
-            return self::$table_exists_cache;
-        }
-
         global $wpdb;
 
-        $table                    = $wpdb->prefix . 'aioseo_posts';
-        $found                    = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) );
-        self::$table_exists_cache = is_string( $found ) && $found === $table;
-        return self::$table_exists_cache;
+        return Database::table_exists( $wpdb->prefix . 'aioseo_posts' );
     }
 
     /**
