@@ -46,6 +46,7 @@ use StatuteSeo\BulkMeta\BulkMetaTool;
 use StatuteSeo\BulkMeta\GenerateMetaOnPublish;
 use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\CloudAuditRun;
+use StatuteSeo\Cloud\CloudAuditTool;
 use StatuteSeo\Cloud\Connector;
 use StatuteSeo\Cloud\Jobs\FaqJobHandler;
 use StatuteSeo\Cloud\CredentialStore;
@@ -422,7 +423,8 @@ class Plugin {
         // FAQ generator: mark the post's FAQ status failed when its job fails.
         FaqJobHandler::register_hooks();
 
-        // Tell the Site Auditor when its cloud audit failed in Statute Cloud.
+        // Cloud audit: AI tools list entry and failed-run marker for the Site Auditor.
+        add_filter( AiToolRegistry::FILTER, array( CloudAuditTool::class, 'register' ) );
         add_action( 'statute_seo_cloud_job_failed', array( CloudAuditRun::class, 'on_job_failed' ), 10, 3 );
 
         // Background job handlers — every job's hook is bound by JobDispatcher::register().

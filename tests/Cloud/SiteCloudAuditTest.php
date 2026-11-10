@@ -53,8 +53,10 @@ class SiteCloudAuditTest extends TestCase {
         Functions\when( 'current_time' )->justReturn( '2026-11-10 08:30:00' );
         Functions\when( 'sanitize_text_field' )->alias( 'trim' );
         Functions\when( 'esc_url_raw' )->alias(
-            function ( $url ) {
-                return 0 === strpos( $url, 'http' ) ? $url : '';
+            function ( $url, $protocols = null ) {
+                $allowed = $protocols ?? array( 'http', 'https', 'ftp', 'mailto' );
+                $scheme  = strtolower( (string) strtok( $url, ':' ) );
+                return in_array( $scheme, $allowed, true ) ? $url : '';
             }
         );
         Functions\when( 'is_wp_error' )->alias(
@@ -115,6 +117,7 @@ class SiteCloudAuditTest extends TestCase {
                         'top_keyword'       => 'seo guide',
                     ),
                     array( 'url' => 'javascript:alert(1)' ),
+                    array( 'url' => 'ftp://example.test/file' ),
                     'not-a-row',
                 ),
                 'top_keywords' => array(
@@ -125,6 +128,10 @@ class SiteCloudAuditTest extends TestCase {
                         'url'               => 'https://example.test/guide',
                     ),
                     array( 'position' => 2 ),
+                    array(
+                        'keyword' => 'mail us',
+                        'url'     => 'mailto:hi@example.test',
+                    ),
                 ),
             ),
             'received_at' => '2026-11-10 08:31:05',
@@ -199,6 +206,12 @@ class SiteCloudAuditTest extends TestCase {
                     'position' => 4,
                     'traffic'  => 800,
                     'url'      => 'https://example.test/guide',
+                ),
+                array(
+                    'keyword'  => 'mail us',
+                    'position' => null,
+                    'traffic'  => null,
+                    'url'      => '',
                 ),
             ),
             $state['audit']['top_keywords']

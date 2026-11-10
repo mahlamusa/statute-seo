@@ -247,7 +247,7 @@ class SiteCloudAudit {
 
         return array(
             'audited_at'   => sanitize_text_field( $audited_at ),
-            'site_url'     => isset( $result['site_url'] ) && is_string( $result['site_url'] ) ? esc_url_raw( $result['site_url'] ) : '',
+            'site_url'     => $this->http_url( $result['site_url'] ?? '' ),
             'summary'      => $summary,
             'top_pages'    => $this->top_pages( $result['top_pages'] ?? array() ),
             'top_keywords' => $this->top_keywords( $result['top_keywords'] ?? array() ),
@@ -266,7 +266,7 @@ class SiteCloudAudit {
     private function top_pages( $rows ): array {
         $pages = array();
         foreach ( is_array( $rows ) ? $rows : array() as $row ) {
-            $url = is_array( $row ) && isset( $row['url'] ) && is_string( $row['url'] ) ? esc_url_raw( $row['url'] ) : '';
+            $url = is_array( $row ) ? $this->http_url( $row['url'] ?? '' ) : '';
             if ( '' === $url ) {
                 continue;
             }
@@ -303,7 +303,7 @@ class SiteCloudAudit {
                 'keyword'  => $keyword,
                 'position' => $this->int_or_null( $row, 'position' ),
                 'traffic'  => $this->int_or_null( $row, 'estimated_traffic' ),
-                'url'      => isset( $row['url'] ) && is_string( $row['url'] ) ? esc_url_raw( $row['url'] ) : '',
+                'url'      => $this->http_url( $row['url'] ?? '' ),
             );
             if ( count( $keywords ) >= self::MAX_ROWS ) {
                 break;
@@ -311,6 +311,22 @@ class SiteCloudAudit {
         }
 
         return $keywords;
+    }
+
+    /**
+     * A URL from the stored result, kept only when it is http or https.
+     *
+     * The Site Auditor renders these URLs as links, so any other scheme is
+     * dropped.
+     *
+     * @since 1.0.0
+     *
+     * @param mixed $url URL from the stored result.
+     *
+     * @return string Sanitized http(s) URL, or empty when missing or another scheme.
+     */
+    private function http_url( $url ): string {
+        return is_string( $url ) ? esc_url_raw( $url, array( 'http', 'https' ) ) : '';
     }
 
     /**

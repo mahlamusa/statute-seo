@@ -54,7 +54,8 @@
                         <tbody>
                             <tr v-for="page in audit.top_pages" :key="page.url">
                                 <td>
-                                    <a :href="page.url" target="_blank" rel="noopener noreferrer">{{ page.url }}</a>
+                                    <a v-if="httpUrl(page.url)" :href="httpUrl(page.url)" target="_blank" rel="noopener noreferrer">{{ page.url }}</a>
+                                    <span v-else>{{ page.url }}</span>
                                     <div v-if="page.keyword" class="dim cloud-audit__hint">{{ page.keyword }}</div>
                                 </td>
                                 <td class="cloud-audit__num mono">{{ formatMetric(page.traffic) }}</td>
@@ -109,6 +110,7 @@ import { __, sprintf } from '@wordpress/i18n'
 import AiActionButton from '@/js/components/ai/AiActionButton.vue'
 import Icon from '@/js/components/ui/Icon.vue'
 import Pill from '@/js/components/ui/Pill.vue'
+import { httpUrl } from '@/js/pages/ai/aiCatalog'
 import { useJobResult } from '@/js/composables/useJobResult'
 import {
     CLOUD_AUDIT_ACTION,
