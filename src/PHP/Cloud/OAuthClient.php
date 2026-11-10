@@ -388,6 +388,33 @@ class OAuthClient {
     }
 
     /**
+     * Ask Statute Cloud to revoke an access token.
+     *
+     * Best effort with a short timeout: the response, including a transport
+     * error, is ignored so a slow or unreachable cloud never blocks the
+     * caller (disconnecting, or uninstalling the plugin).
+     *
+     * @since 1.0.0
+     *
+     * @param string $access_token The access token to revoke.
+     *
+     * @return void
+     */
+    public function revoke_token( string $access_token ): void {
+        wp_remote_post(
+            $this->get_base_url() . '/oauth/revoke',
+            array(
+                'timeout' => 5,
+                'headers' => array(
+                    'Content-Type'        => 'application/json',
+                    'Statute-API-Version' => '1',
+                ),
+                'body'    => wp_json_encode( array( 'token' => $access_token ) ),
+            )
+        );
+    }
+
+    /**
      * Get the OAuth base URL.
      *
      * @since 1.0.0

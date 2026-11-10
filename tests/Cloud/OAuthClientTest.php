@@ -16,6 +16,7 @@ use PHPUnit\Framework\TestCase;
 use StatuteSeo\Cloud\Account;
 use StatuteSeo\Cloud\CredentialStore;
 use StatuteSeo\Cloud\OAuthClient;
+use WP_Error;
 
 /**
  * OAuthClient test suite.
@@ -196,5 +197,44 @@ class OAuthClientTest extends TestCase {
         $result = ( new OAuthClient( $store ) )->refresh_token( $this->account() );
 
         $this->assertSame( $rotated, $result );
+    }
+
+    /**
+     * Revoking posts the access token to the cloud revoke endpoint with a
+     * short timeout.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_revoke_token_posts_token_to_revoke_endpoint(): void {
+        Functions\expect( 'wp_remote_post' )->once()->andReturnUsing(
+            function ( $url, $args ) {
+                $this->assertSame( 'https://connect.example.test/oauth/revoke', $url );
+                $this->assertSame( 5, $args['timeout'] );
+                $this->assertSame( array( 'token' => 'old-access' ), json_decode( $args['body'], true ) );
+                return array(
+                    'response' => array( 'code' => 200 ),
+                    'body'     => '{}',
+                );
+            }
+        );
+
+        ( new OAuthClient( Mockery::mock( CredentialStore::class ) ) )->revoke_token( 'old-access' );
+    }
+
+    /**
+     * A transport failure while revoking is ignored rather than surfaced.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_revoke_token_ignores_transport_error(): void {
+        Functions\expect( 'wp_remote_post' )->once()->andReturn( new WP_Error( 'http_request_failed', 'timeout' ) );
+
+        ( new OAuthClient( Mockery::mock( CredentialStore::class ) ) )->revoke_token( 'old-access' );
+
+        $this->addToAssertionCount( 1 );
     }
 }

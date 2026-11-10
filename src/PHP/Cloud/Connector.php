@@ -185,19 +185,7 @@ final class Connector {
     public function rest_disconnect( WP_REST_Request $request ): WP_REST_Response { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found
         $account = $this->store->get_account();
         if ( $account ) {
-            // Best-effort token revocation; errors are intentionally ignored.
-            $base_url = $this->oauth->get_base_url();
-            wp_remote_post(
-                $base_url . '/oauth/revoke',
-                array(
-                    'timeout' => 5,
-                    'headers' => array(
-                        'Content-Type'        => 'application/json',
-                        'Statute-API-Version' => '1',
-                    ),
-                    'body'    => wp_json_encode( array( 'token' => $account->get_access_token() ) ),
-                )
-            );
+            $this->oauth->revoke_token( $account->get_access_token() );
         }
 
         $this->store->disconnect();
