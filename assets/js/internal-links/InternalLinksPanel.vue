@@ -20,6 +20,14 @@
             </p>
             <p v-if="notice" class="ilinks__note">{{ notice }}</p>
         </div>
+        <SaveFirstPrompt
+            :action="saveFirst.state.action"
+            :saving="saveFirst.state.saving"
+            :error="saveFirst.state.error"
+            :message="__( 'Save your changes first; the link is added to the saved post.', 'statute-seo' )"
+            :manual-message="__( 'Save your changes first; the link is added to the saved post. Click Update to save the post, then insert the link again.', 'statute-seo' )"
+            @save="saveFirst.saveAndContinue"
+        />
         <p v-if="error" class="ilinks__error" role="alert">{{ error }}</p>
 
         <ul v-if="suggestions.length" class="ilinks__list">
@@ -41,7 +49,7 @@
                     <button
                         type="button"
                         class="btn btn--sm btn--accent"
-                        :disabled="busyId !== 0"
+                        :disabled="busyId !== 0 || saveFirst.state.saving"
                         @click="insert(item)"
                     >
                         <Icon :name="busyId === item.target_post_id ? 'refresh' : 'check'" :size="12" />
@@ -50,7 +58,7 @@
                     <button
                         type="button"
                         class="btn btn--sm btn--ghost"
-                        :disabled="busyId !== 0"
+                        :disabled="busyId !== 0 || saveFirst.state.saving"
                         @click="dismiss(item)"
                     >
                         <Icon name="x" :size="12" />
@@ -72,9 +80,10 @@
  * Asks Statute Cloud for links from a post to the site's own published posts
  * and lists them with the anchor phrase, target post and confidence. Nothing
  * changes in the post until the user clicks Insert on a suggestion; Dismiss
- * drops it. Shown in the editor drawer Links tab and in the internal link
- * suggestions tool on the AI page. Needs ConnectDialog and CreditsDialog
- * mounted in the app.
+ * drops it. Insert writes the link into the saved post, so unsaved post
+ * editor edits are saved first. Shown in the editor drawer Links tab and in
+ * the internal link suggestions tool on the AI page. Needs ConnectDialog and
+ * CreditsDialog mounted in the app.
  *
  * @since 1.0.0
  */
@@ -83,6 +92,8 @@ import { __, sprintf } from '@wordpress/i18n'
 import AiActionButton from '@/js/components/ai/AiActionButton.vue'
 import DotPill from '@/js/components/ui/DotPill.vue'
 import Icon from '@/js/components/ui/Icon.vue'
+import SaveFirstPrompt from '@/js/seo-drawer/components/SaveFirstPrompt.vue'
+import { useSaveFirst } from '@/js/seo-drawer/useSaveFirst'
 import { useJobResult } from '@/js/composables/useJobResult'
 import { handleCloudError } from '@/js/cloud/handleCloudError'
 import { refreshCloudContext } from '@/js/cloud/cloudContext'
@@ -111,6 +122,7 @@ const notice = ref('')
 const loaded = ref(false)
 const busyId = ref(0)
 const rowErrors = reactive({})
+const saveFirst = useSaveFirst()
 
 // About three minutes of polling; a failed job reports itself sooner.
 const job = useJobResult({
@@ -184,13 +196,20 @@ function onRequestError(err) {
 }
 
 /**
- * Add one suggestion to the post.
+ * Add one suggestion to the post, once the post editor's edits are saved.
+ *
+ * The link is written into the saved post, so unsaved block editor edits
+ * wait behind the save prompt instead of being lost on the reload after
+ * the insert; unsaved classic editor edits ask the user to click Update.
+ *
+ * @since 1.0.0
  *
  * @param {Object} item Suggestion.
  * @returns {Promise<void>}
  */
 async function insert(item) {
     if (busyId.value) return
+    if (!saveFirst.guard(props.postId, () => insert(item))) return
     busyId.value = item.target_post_id
     delete rowErrors[item.target_post_id]
     try {
@@ -235,6 +254,7 @@ async function dismiss(item) {
  */
 async function load() {
     job.stop()
+    saveFirst.reset()
     suggestions.value = []
     error.value = ''
     notice.value = ''
