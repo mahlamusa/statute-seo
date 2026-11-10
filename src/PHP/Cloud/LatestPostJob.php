@@ -18,8 +18,10 @@ defined( 'ABSPATH' ) || exit;
  * reuses that job instead of paying for a second one. A job counts as
  * running while its pending record exists; the record is forgotten when its
  * webhook arrives or expires, so a lost webhook never blocks a new request.
- * Used by the Content AI tools (meta, keywords, readability) and internal
- * link suggestions.
+ * Used by the Content AI tools (meta, keywords, readability), internal
+ * link suggestions, single and bulk AI optimize, which never send a second
+ * paid optimize for a post while one is still running, and bulk image alt
+ * text, which skips images whose alt text job is still running.
  *
  * @since 1.0.0
  */
@@ -55,6 +57,27 @@ final class LatestPostJob {
                 'hash'   => $hash,
             )
         );
+    }
+
+    /**
+     * Forget the job remembered for a post and tool, when it is the given job.
+     *
+     * Used when Statute Cloud cancels a queued job, so the post can be sent
+     * again at once. A newer job remembered since is kept.
+     *
+     * @since 1.0.0
+     *
+     * @param int    $post_id Post ID.
+     * @param string $type    Job type.
+     * @param string $job_id  Job ID that was cancelled.
+     *
+     * @return void
+     */
+    public static function forget( int $post_id, string $type, string $job_id ): void {
+        $latest = self::get( $post_id, $type );
+        if ( null !== $latest && $latest['job_id'] === $job_id ) {
+            delete_post_meta( $post_id, self::META_PREFIX . $type );
+        }
     }
 
     /**

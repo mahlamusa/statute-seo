@@ -260,11 +260,12 @@ class OptimizeController {
 
         return new WP_REST_Response(
             array(
-                'success'  => true,
-                'queued'   => $result['queued'],
-                'skipped'  => $result['skipped'],
-                'too_long' => $result['too_long'],
-                'batch_id' => $result['batch_id'],
+                'success'     => true,
+                'queued'      => $result['queued'],
+                'skipped'     => $result['skipped'],
+                'too_long'    => $result['too_long'],
+                'in_progress' => $result['in_progress'],
+                'batch_id'    => $result['batch_id'],
             ),
             202
         );

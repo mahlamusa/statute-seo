@@ -12,9 +12,13 @@ use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Mockery;
 use PHPUnit\Framework\TestCase;
+use StatuteSeo\Cloud\Jobs\ImageAltHandler;
+use StatuteSeo\Cloud\LatestPostJob;
+use StatuteSeo\Cloud\PendingJobs;
 use StatuteSeo\ImageAlt\ImageAltClient;
 use StatuteSeo\ImageAlt\ImageAltRequestBuilder;
 use StatuteSeo\ImageAlt\ImageAltService;
+use StatuteSeo\Tests\Cloud\StubsPendingJobs;
 use WP_Error;
 
 /**
@@ -23,6 +27,8 @@ use WP_Error;
  * @covers \StatuteSeo\ImageAlt\ImageAltService
  */
 class ImageAltServiceTest extends TestCase {
+
+    use StubsPendingJobs;
 
     /**
      * Alt text per attachment ID.
@@ -120,6 +126,50 @@ class ImageAltServiceTest extends TestCase {
         $this->assertSame( array( 1, 3 ), array_column( $this->sent[0], 'attachment_id' ) );
         $this->assertSame( 'https://example.com/1.jpg', $this->sent[0][0]['image_url'] );
         $this->assertSame( 'de', $this->sent[0][0]['language'] );
+    }
+
+    /**
+     * An image whose alt text job still runs is reported in progress and not sent again until that job ends.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_images_with_a_running_job_are_in_progress(): void {
+        $this->stub_pending_jobs();
+        $meta = array();
+        Functions\when( 'update_post_meta' )->alias(
+            function ( $id, $key, $value ) use ( &$meta ) {
+                $meta[ (int) $id ][ $key ] = $value;
+                return true;
+            }
+        );
+        Functions\when( 'get_post_meta' )->alias(
+            function ( $id, $key ) use ( &$meta ) {
+                return ImageAltService::ALT_META_KEY === $key ? ( $this->alts[ $id ] ?? '' ) : ( $meta[ (int) $id ][ $key ] ?? '' );
+            }
+        );
+        PendingJobs::add(
+            'job-2',
+            array(
+                'post_id' => 2,
+                'type'    => ImageAltHandler::TYPE,
+            )
+        );
+        LatestPostJob::remember( 2, ImageAltHandler::TYPE, 'job-2', 'image_alt' );
+
+        $result = $this->service( array( 1, 2 ), true, array( $this, 'accept' ) )->queue( array( 1, 2 ), 5, false );
+
+        $this->assertSame( 1, $result['queued'] );
+        $this->assertSame( 1, $result['in_progress'] );
+        $this->assertSame( array( 1 ), array_column( $this->sent[0], 'attachment_id' ) );
+
+        PendingJobs::delete( 'job-2' );
+        $this->sent = array();
+        $result     = $this->service( array( 2 ), true, array( $this, 'accept' ) )->queue( array( 2 ), 5, false );
+
+        $this->assertSame( 1, $result['queued'], 'Once the webhook arrives an image still without alt can be queued again.' );
+        $this->assertSame( 0, $result['in_progress'] );
     }
 
     /**

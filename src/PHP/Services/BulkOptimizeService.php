@@ -9,6 +9,7 @@
 namespace StatuteSeo\Services;
 
 use StatuteSeo\Cloud\ApiClient;
+use StatuteSeo\Cloud\LatestPostJob;
 use StatuteSeo\Optimize\BulkProgress;
 use StatuteSeo\Optimize\OptimizeService;
 use StatuteSeo\Plugin;
@@ -65,8 +66,10 @@ class BulkOptimizeService {
      *
      * Runs the same per-post pipeline as single optimize
      * ({@see OptimizeService::prepare()}) for each post, skips posts the user
-     * may not edit, posts with no failing AI-fixable metric and posts over the
-     * size limits, and caps the batch at {@see self::MAX_POSTS}.
+     * may not edit, posts with no failing AI-fixable metric, posts over the
+     * size limits and posts whose optimize job (single or bulk) is still
+     * running, so they are not paid for twice, and caps the batch at
+     * {@see self::MAX_POSTS}.
      * On success records the batch with {@see BulkProgress}, which
      * the bulk status and cancel endpoints read.
      *
@@ -77,8 +80,9 @@ class BulkOptimizeService {
      * @param string[] $groups         Scope groups the user chose.
      * @param bool     $featured_image Whether to set missing featured images once results are applied.
      *
-     * @return array{batch_id: string, queued: int, skipped: int, too_long: int}|WP_Error Batch summary
-     *         (skipped: not editable or nothing to optimize; too_long: over the size limits), or error.
+     * @return array{batch_id: string, queued: int, skipped: int, too_long: int, in_progress: int}|WP_Error Batch summary
+     *         (skipped: not editable or nothing to optimize; too_long: over the size limits; in_progress: an optimize
+     *         job is still running), or error.
      */
     public function queue( array $post_ids, int $user_id, array $groups, bool $featured_image = false ): array|WP_Error {
         if ( empty( $groups ) ) {
@@ -94,11 +98,12 @@ class BulkOptimizeService {
             );
         }
 
-        $optimizer = new OptimizeService();
-        $posts     = array();
-        $jobs      = array();
-        $skipped   = 0;
-        $too_long  = 0;
+        $optimizer   = new OptimizeService();
+        $posts       = array();
+        $jobs        = array();
+        $skipped     = 0;
+        $too_long    = 0;
+        $in_progress = 0;
         // Statute Cloud rejects a whole batch with a repeated post ID.
         foreach ( array_unique( array_map( 'intval', $post_ids ) ) as $id ) {
             if ( count( $posts ) >= self::MAX_POSTS ) {
@@ -107,7 +112,11 @@ class BulkOptimizeService {
             $id       = (int) $id;
             $post     = $id > 0 ? get_post( $id ) : null;
             $editable = $post instanceof WP_Post && current_user_can( 'edit_post', $id );
-            $payload  = $editable ? $optimizer->prepare( $post, $groups ) : null;
+            if ( $editable && null !== LatestPostJob::in_flight( $id, 'optimize' ) ) {
+                ++$in_progress;
+                continue;
+            }
+            $payload = $editable ? $optimizer->prepare( $post, $groups ) : null;
             if ( ! is_array( $payload ) ) {
                 if ( is_wp_error( $payload ) && OptimizeService::CONTENT_TOO_LONG === $payload->get_error_code() ) {
                     ++$too_long;
@@ -121,6 +130,9 @@ class BulkOptimizeService {
         }
 
         if ( empty( $posts ) ) {
+            if ( $in_progress > 0 ) {
+                return new WP_Error( 'no_valid_posts', __( 'Nothing to optimize: the selected posts are already being optimized or have nothing the AI can fix.', 'statute-seo' ) );
+            }
             return new WP_Error(
                 'no_valid_posts',
                 $too_long > 0
@@ -137,10 +149,11 @@ class BulkOptimizeService {
         ( new BulkProgress() )->start( $user_id, $receipt, BulkProgress::KIND_OPTIMIZE );
 
         return array(
-            'batch_id' => $receipt->batch_id,
-            'queued'   => count( $receipt->jobs ),
-            'skipped'  => $skipped,
-            'too_long' => $too_long,
+            'batch_id'    => $receipt->batch_id,
+            'queued'      => count( $receipt->jobs ),
+            'skipped'     => $skipped,
+            'too_long'    => $too_long,
+            'in_progress' => $in_progress,
         );
     }
 }

@@ -231,10 +231,11 @@ class BulkActions {
         $notice = is_wp_error( $result )
             ? $this->build_optimize_error_notice( $result )
             : array(
-                'type'     => 'success',
-                'count'    => (int) $result['queued'],
-                'skipped'  => (int) $result['skipped'],
-                'too_long' => (int) $result['too_long'],
+                'type'        => 'success',
+                'count'       => (int) $result['queued'],
+                'skipped'     => (int) $result['skipped'],
+                'too_long'    => (int) $result['too_long'],
+                'in_progress' => (int) $result['in_progress'],
             );
 
         set_transient( self::OPTIMIZE_NOTICE_PREFIX . $user_id, $notice, 5 * MINUTE_IN_SECONDS );
@@ -423,6 +424,14 @@ class BulkActions {
                 /* translators: %d: number of posts skipped for length */
                 _n( '%d post skipped: too long to optimize with AI.', '%d posts skipped: too long to optimize with AI.', $too_long, 'statute-seo' ),
                 $too_long
+            );
+        }
+        $in_progress = (int) ( $notice['in_progress'] ?? 0 );
+        if ( $in_progress > 0 ) {
+            $message .= ' ' . sprintf(
+                /* translators: %d: number of posts skipped because an AI optimization is still running for them */
+                _n( '%d post skipped: an AI optimization is already running for it.', '%d posts skipped: an AI optimization is already running for them.', $in_progress, 'statute-seo' ),
+                $in_progress
             );
         }
         $this->render_notice( 'success', $message );

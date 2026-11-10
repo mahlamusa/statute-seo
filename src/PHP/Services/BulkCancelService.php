@@ -9,6 +9,8 @@
 namespace StatuteSeo\Services;
 
 use StatuteSeo\Cloud\ApiClient;
+use StatuteSeo\Cloud\LatestPostJob;
+use StatuteSeo\Cloud\PendingJobs;
 use StatuteSeo\Optimize\BulkProgress;
 use StatuteSeo\Plugin;
 use WP_Error;
@@ -21,9 +23,11 @@ defined( 'ABSPATH' ) || exit;
  * Used by the Posts list progress banner for bulk optimize and bulk titles
  * and descriptions batches. Statute Cloud cancels and refunds the posts it
  * has not started; posts it already started finish, use credits and their
- * results are still applied. A Statute Cloud version without the cancel
- * endpoint answers 404: the batch is then only cancelled locally, as before,
- * and the message says so.
+ * results are still applied. The jobs Statute Cloud reports as cancelled
+ * are forgotten, so their posts can be sent again at once; a Statute Cloud
+ * version that does not report them leaves those records to expire. A
+ * Statute Cloud version without the cancel endpoint answers 404: the batch
+ * is then only cancelled locally, as before, and the message says so.
  *
  * @since 1.0.0
  */
@@ -98,7 +102,35 @@ class BulkCancelService {
             'running'   => $running,
         );
         $progress->cancel( $user_id, $outcome['message'], false );
+        if ( isset( $result['cancelled_job_ids'] ) && is_array( $result['cancelled_job_ids'] ) ) {
+            $this->forget_cancelled( $batch_id, $result['cancelled_job_ids'] );
+        }
         return $outcome;
+    }
+
+    /**
+     * Forget the pending jobs Statute Cloud cancelled, and the latest-job entries pointing at them.
+     *
+     * Only jobs of the cancelled batch are touched, so jobs still running
+     * keep their records and their results are applied.
+     *
+     * @since 1.0.0
+     *
+     * @param string  $batch_id Batch that was cancelled.
+     * @param mixed[] $job_ids  Job IDs Statute Cloud reported as cancelled.
+     *
+     * @return void
+     */
+    private function forget_cancelled( string $batch_id, array $job_ids ): void {
+        foreach ( $job_ids as $job_id ) {
+            $job_id = is_scalar( $job_id ) ? (string) $job_id : '';
+            $job    = PendingJobs::get( $job_id );
+            if ( null === $job || ( $job['batch_id'] ?? '' ) !== $batch_id ) {
+                continue;
+            }
+            LatestPostJob::forget( (int) ( $job['post_id'] ?? 0 ), (string) ( $job['type'] ?? '' ), $job_id );
+            PendingJobs::delete( $job_id );
+        }
     }
 
     /**
