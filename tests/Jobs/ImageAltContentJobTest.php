@@ -17,6 +17,8 @@ use StatuteSeo\Jobs\ImageAltContentJob;
 /**
  * ImageAltContentJob test suite.
  *
+ * @since 1.0.0
+ *
  * @covers \StatuteSeo\Jobs\ImageAltContentJob
  */
 class ImageAltContentJobTest extends TestCase {

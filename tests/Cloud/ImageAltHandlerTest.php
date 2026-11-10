@@ -16,12 +16,16 @@ use StatuteSeo\Cloud\Jobs\ImageAltHandler;
 /**
  * ImageAltHandler test suite.
  *
+ * @since 1.0.0
+ *
  * @covers \StatuteSeo\Cloud\Jobs\ImageAltHandler
  */
 class ImageAltHandlerTest extends TestCase {
 
     /**
      * Stored alt text.
+     *
+     * @since 1.0.0
      *
      * @var string
      */

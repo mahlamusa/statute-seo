@@ -18,6 +18,8 @@ use StatuteSeo\Optimize\PostContentWriter;
 /**
  * ImageAltContentUpdater test suite.
  *
+ * @since 1.0.0
+ *
  * @covers \StatuteSeo\ImageAlt\ImageAltContentUpdater
  */
 class ImageAltContentUpdaterTest extends TestCase {
