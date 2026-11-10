@@ -167,6 +167,36 @@ export const useDrawerStore = defineStore('statuteSeoDrawer', {
                 this.loading = false
             }
         },
+        /**
+         * Reload the open post's saved fields and score in place.
+         *
+         * Used after the server changed the post (an AI optimize or a revert)
+         * so the drawer neither shows nor saves back stale values. Unlike
+         * openFor() it keeps the active tab mounted.
+         *
+         * @returns {Promise<void>}
+         */
+        async refresh() {
+            if (!this.activeObject || this.activeObject.type !== 'post') return
+            const id = this.activeObject.id
+            try {
+                const [ data, scoreData ] = await Promise.all([
+                    fetchObject('post', id),
+                    fetchPostScore(id).catch(() => null),
+                ])
+                if (!this.activeObject || this.activeObject.id !== id) return
+                if (data && data.fields) {
+                    this.fields = { ...EMPTY_FIELDS(), ...data.fields }
+                    this.dirtyKeys = []
+                }
+                if (scoreData && typeof scoreData.score === 'number') {
+                    this.score = scoreData.score
+                }
+                this._scheduleAuditPreview(0)
+            } catch (err) {
+                // Keep the current values; the reload hint still applies.
+            }
+        },
         close() {
             this.isOpen = false
             this.error = ''

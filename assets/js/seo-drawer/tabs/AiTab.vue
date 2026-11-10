@@ -341,6 +341,7 @@ function pollStatus(id, attempts = 0) {
             stopStatusPolling()
             optimize.message = __( 'The AI changes were applied.', 'statute-seo' ) + ' ' + RELOAD_HINT
             optimize.reload = true
+            store.refresh()
             return
         }
         if (status && status.status === 'failed') {
@@ -401,6 +402,7 @@ async function onRevert() {
         const result = await revertOptimization(postId.value)
         optimize.message = (result.message || '') + ' ' + RELOAD_HINT
         optimize.reload = true
+        store.refresh()
     } catch (err) {
         optimize.error = err.message || __( 'Request failed.', 'statute-seo' )
     } finally {
