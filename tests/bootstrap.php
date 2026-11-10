@@ -37,9 +37,12 @@ if ( ! defined( 'DAY_IN_SECONDS' ) ) {
     define( 'DAY_IN_SECONDS', 86400 );
 }
 
+// phpcs:disable Generic.Files.OneObjectStructurePerFile.MultipleFound
 // Stub WP_REST_Server constants for unit tests.
 if ( ! class_exists( 'WP_REST_Server' ) ) {
-    // phpcs:ignore Generic.Files.OneObjectStructurePerFile.MultipleFound
+    /**
+     * Minimal WP_REST_Server stand-in carrying the method constants.
+     */
     class WP_REST_Server {
         const READABLE  = 'GET';
         const CREATABLE = 'POST';
@@ -50,17 +53,49 @@ if ( ! class_exists( 'WP_REST_Server' ) ) {
 
 // Stub WP_REST_Response for unit tests.
 if ( ! class_exists( 'WP_REST_Response' ) ) {
-    // phpcs:ignore Generic.Files.OneObjectStructurePerFile.MultipleFound
+    /**
+     * Minimal WP_REST_Response stand-in.
+     */
     class WP_REST_Response {
+        /**
+         * Response data.
+         *
+         * @var mixed
+         */
         public $data;
+
+        /**
+         * HTTP status.
+         *
+         * @var int
+         */
         public $status;
+
+        /**
+         * Constructor.
+         *
+         * @param mixed $data   Response data.
+         * @param int   $status HTTP status.
+         */
         public function __construct( $data = null, $status = 200 ) {
             $this->data   = $data;
             $this->status = $status;
         }
+
+        /**
+         * Response data.
+         *
+         * @return mixed
+         */
         public function get_data() {
             return $this->data;
         }
+
+        /**
+         * HTTP status.
+         *
+         * @return int
+         */
         public function get_status() {
             return $this->status;
         }
@@ -70,41 +105,118 @@ if ( ! class_exists( 'WP_REST_Response' ) ) {
 // Stub WP_REST_Request for unit tests so callers that type-hint the
 // real class can be exercised with lightweight payload doubles.
 if ( ! class_exists( 'WP_REST_Request' ) ) {
-    // phpcs:ignore Generic.Files.OneObjectStructurePerFile.MultipleFound
+    /**
+     * Minimal WP_REST_Request stand-in.
+     */
     class WP_REST_Request {
-        protected $params      = array();
-        protected $json_params = array();
-        protected $headers     = array();
-        protected $body        = '';
+        /**
+         * URL and body parameters.
+         *
+         * @var array
+         */
+        protected $params = array();
 
+        /**
+         * JSON body parameters.
+         *
+         * @var array
+         */
+        protected $json_params = array();
+
+        /**
+         * Lower-cased headers.
+         *
+         * @var array
+         */
+        protected $headers = array();
+
+        /**
+         * Raw body.
+         *
+         * @var string
+         */
+        protected $body = '';
+
+        /**
+         * Set a parameter.
+         *
+         * @param string $key   Name.
+         * @param mixed  $value Value.
+         */
         public function set_param( $key, $value ) {
             $this->params[ $key ] = $value;
         }
+
+        /**
+         * Get a parameter.
+         *
+         * @param string $key Name.
+         *
+         * @return mixed
+         */
         public function get_param( $key ) {
             return $this->params[ $key ] ?? '';
         }
+
+        /**
+         * Set the JSON body parameters.
+         *
+         * @param array $params Parameters.
+         */
         public function set_json_params( array $params ) {
             $this->json_params = $params;
         }
+
+        /**
+         * Get the JSON body parameters.
+         *
+         * @return array
+         */
         public function get_json_params() {
             return $this->json_params;
         }
+
+        /**
+         * Set a header.
+         *
+         * @param string $name  Header name.
+         * @param string $value Header value.
+         */
         public function set_header( $name, $value ) {
             $this->headers[ strtolower( $name ) ] = $value;
         }
+
+        /**
+         * Get a header.
+         *
+         * @param string $name Header name.
+         *
+         * @return string
+         */
         public function get_header( $name ) {
             return $this->headers[ strtolower( $name ) ] ?? '';
         }
+
+        /**
+         * Set the raw body.
+         *
+         * @param string $body Body.
+         */
         public function set_body( $body ) {
             $this->body = (string) $body;
         }
+
+        /**
+         * Get the raw body.
+         *
+         * @return string
+         */
         public function get_body() {
             return $this->body;
         }
     }
 }
 
-// phpcs:disable Generic.Files.OneObjectStructurePerFile.MultipleFound
 // Stub WP_Error for unit tests that construct one directly.
 if ( ! class_exists( 'WP_Error' ) ) {
     /**
@@ -196,6 +308,20 @@ if ( ! class_exists( 'WP_Post' ) ) {
      * @since 1.0.0
      */
     class WP_Post {
+        /**
+         * Post ID.
+         *
+         * @var int
+         */
+        public $ID = 0;
+
+        /**
+         * Post status.
+         *
+         * @var string|null
+         */
+        public $post_status;
+
         /**
          * Post type.
          *

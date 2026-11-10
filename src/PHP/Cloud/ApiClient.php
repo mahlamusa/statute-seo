@@ -141,28 +141,19 @@ class ApiClient {
      *
      * @since 1.0.0
      *
-     * @param int                  $post_id The post to optimize.
-     * @param array<string, mixed> $context Additional context for the cloud.
+     * @param array<string, mixed> $payload Optimize request built by OptimizeRequestBuilder (carries post_id).
      *
      * @return JobReceipt|WP_Error The job receipt or a WP_Error on failure.
      */
-    public function optimize_post( int $post_id, array $context = array() ): JobReceipt|WP_Error {
-        $base_url = $this->get_base_url();
-        $result   = $this->request(
-            'POST',
-            $base_url . '/v1/jobs/optimize',
-            array(
-                'post_id' => $post_id,
-                'context' => $context,
-            )
-        );
+    public function optimize_post( array $payload ): JobReceipt|WP_Error {
+        $result = $this->request( 'POST', $this->get_base_url() . '/v1/jobs/optimize', $payload );
 
         if ( is_wp_error( $result ) ) {
             return $result;
         }
 
         $receipt = $this->parse_receipt( $result );
-        $this->store_pending_job( $receipt->job_id, $post_id, 'optimize' );
+        $this->store_pending_job( $receipt->job_id, (int) ( $payload['post_id'] ?? 0 ), 'optimize' );
 
         return $receipt;
     }
@@ -170,37 +161,14 @@ class ApiClient {
     /**
      * Enqueue a bulk optimization job for multiple posts.
      *
-     * The cloud's bulk-optimize endpoint requires both a `post_ids` array and a
-     * parallel `posts` array carrying each post's content (post_id, title,
-     * content, focus_keywords). `post_ids` is derived from `$posts` so the two
-     * always agree.
-     *
      * @since 1.0.0
      *
-     * @param array<int, array<string, mixed>> $posts   Per-post context, each with at least
-     *                                                  a `post_id` and `content` key.
-     * @param array<string, mixed>             $options Additional options (tone, language).
+     * @param array<int, array<string, mixed>> $posts Optimize requests built by OptimizeRequestBuilder.
      *
      * @return JobReceipt|WP_Error The job receipt or a WP_Error on failure.
      */
-    public function bulk_optimize( array $posts, array $options = array() ): JobReceipt|WP_Error {
-        $post_ids = array();
-        foreach ( $posts as $post ) {
-            if ( isset( $post['post_id'] ) ) {
-                $post_ids[] = (int) $post['post_id'];
-            }
-        }
-
-        $base_url = $this->get_base_url();
-        $result   = $this->request(
-            'POST',
-            $base_url . '/v1/jobs/bulk-optimize',
-            array(
-                'post_ids' => $post_ids,
-                'posts'    => $posts,
-                'options'  => $options,
-            )
-        );
+    public function bulk_optimize( array $posts ): JobReceipt|WP_Error {
+        $result = $this->request( 'POST', $this->get_base_url() . '/v1/jobs/bulk-optimize', array( 'posts' => $posts ) );
 
         if ( is_wp_error( $result ) ) {
             return $result;
