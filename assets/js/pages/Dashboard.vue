@@ -755,8 +755,6 @@ onMounted(fetchAll)
   padding: 12px 0;
 }
 
-/* Traffic stub — placeholder that links to the Search Console page. */
-
 .traffic-stub__label {
   font-size: 12px;
   color: var(--ink-3);

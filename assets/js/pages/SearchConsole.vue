@@ -230,7 +230,7 @@ import api from '@/js/api'
 import AppTopbar from '@/js/components/AppTopbar.vue'
 import Icon from '@/js/components/ui/Icon.vue'
 import Pill from '@/js/components/ui/Pill.vue'
-import { startCloudOAuth } from '@/js/lib/cloudConnect'
+import { startCloudConnect } from '@/js/cloud/cloudContext'
 
 defineProps({
     standalone: { type: Boolean, default: false },
@@ -415,12 +415,37 @@ async function onConnectCloud() {
     cloudConnecting.value = true
     error.value = ''
     try {
-        await startCloudOAuth('statute-seo-search-console')
+        await startCloudConnect()
         // On success the helper redirects; we never reach here.
-    } catch (e) {
-        error.value = e.message
+    } catch {
+        error.value = __( 'Could not start the Statute Cloud connection.', 'statute-seo' )
         cloudConnecting.value = false
     }
+}
+
+/**
+ * Read the Statute Cloud OAuth callback flags, then drop them so a reload does not repeat them.
+ *
+ * The error text comes from the URL, so it is shown as plain text behind a
+ * fixed lead-in and never as HTML.
+ *
+ * @since 1.0.0
+ *
+ * @returns {void}
+ */
+function handleCloudCallbackParams() {
+    const params = new URLSearchParams(window.location.search)
+    if (!params.has('cloud_connected') && !params.has('cloud_error')) return
+
+    if (params.get('cloud_error')) {
+        /* translators: %s: reason Statute Cloud gave for not connecting */
+        error.value = sprintf( __( 'Statute Cloud did not connect: %s', 'statute-seo' ), params.get('cloud_error') )
+    }
+
+    params.delete('cloud_connected')
+    params.delete('cloud_error')
+    const query = params.toString()
+    window.history.replaceState(null, '', window.location.pathname + (query ? '?' + query : '') + window.location.hash)
 }
 
 async function onSelectProperty() {
@@ -462,7 +487,12 @@ async function onDisconnect() {
     }
 }
 
-onMounted(loadStatus)
+onMounted(async () => {
+    handleCloudCallbackParams()
+    const callbackError = error.value
+    await loadStatus()
+    if (callbackError && !error.value) error.value = callbackError
+})
 </script>
 
 <style scoped>
