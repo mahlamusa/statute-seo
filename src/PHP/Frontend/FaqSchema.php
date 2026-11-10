@@ -102,14 +102,17 @@ final class FaqSchema {
             return null;
         }
 
+        // The reader returns decoded plain text; SchemaOutput encodes it with
+        // JSON_HEX_TAG and JSON_HEX_AMP, so it needs no HTML sanitizing here
+        // (which would turn a literal "<" in a question into "&lt;").
         $questions = array();
         foreach ( $pairs as $pair ) {
             $questions[] = array(
                 '@type'          => 'Question',
-                'name'           => sanitize_text_field( $pair['question'] ),
+                'name'           => $pair['question'],
                 'acceptedAnswer' => array(
                     '@type' => 'Answer',
-                    'text'  => sanitize_textarea_field( $pair['answer'] ),
+                    'text'  => $pair['answer'],
                 ),
             );
         }

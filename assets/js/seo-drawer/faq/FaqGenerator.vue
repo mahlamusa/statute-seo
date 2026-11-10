@@ -36,7 +36,7 @@
                     <input :id="`faq-q-${pair.key}`" v-model="pair.question" type="text" class="input" maxlength="200" />
                     <label class="faq-list__label" :for="`faq-a-${pair.key}`">{{ __( 'Answer', 'statute-seo' ) }}</label>
                     <textarea :id="`faq-a-${pair.key}`" v-model="pair.answer" class="input" rows="3" maxlength="1000" />
-                    <button type="button" class="btn btn--sm btn--ghost" style="align-self: flex-start;" @click="removePair(i)">
+                    <button type="button" class="btn btn--sm btn--ghost" style="align-self: flex-start;" :aria-label="removeLabel( i )" @click="removePair(i)">
                         <Icon name="x" :size="11" />
                         {{ __( 'Remove', 'statute-seo' ) }}
                     </button>
@@ -141,6 +141,19 @@ function onError(err) {
 function questionLabel(index) {
     /* translators: %d: position of the question in the list */
     return sprintf( __( 'Question %d', 'statute-seo' ), index + 1 )
+}
+
+/**
+ * Accessible name of a pair's remove button.
+ *
+ * @since 1.0.0
+ *
+ * @param {number} index Pair index.
+ * @returns {string} For example "Remove question 2".
+ */
+function removeLabel(index) {
+    /* translators: %d: position of the question in the list */
+    return sprintf( __( 'Remove question %d', 'statute-seo' ), index + 1 )
 }
 
 /**

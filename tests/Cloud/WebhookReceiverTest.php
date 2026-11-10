@@ -665,6 +665,7 @@ class WebhookReceiverTest extends TestCase {
 
         Functions\when( 'sanitize_text_field' )->returnArg( 1 );
         Functions\when( 'sanitize_textarea_field' )->returnArg( 1 );
+        Functions\when( 'wp_specialchars_decode' )->returnArg( 1 );
         Functions\when( 'get_post_field' )->justReturn( 0 );
         $this->stub_pending_jobs();
         $this->pending_jobs['j1'] = array(

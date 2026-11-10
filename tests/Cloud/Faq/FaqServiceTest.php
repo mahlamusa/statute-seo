@@ -82,6 +82,11 @@ class FaqServiceTest extends TestCase {
                 return trim( strip_tags( (string) $text ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags -- WordPress is not loaded in unit tests.
             }
         );
+        Functions\when( 'wp_specialchars_decode' )->alias(
+            static function ( $text, $quote_style ) {
+                return htmlspecialchars_decode( (string) $text, $quote_style );
+            }
+        );
     }
 
     /**
@@ -306,6 +311,37 @@ class FaqServiceTest extends TestCase {
         $this->assertSame( 'A xthing.', $status['faqs'][0]['answer'] );
         $this->assertSame( 200, mb_strlen( $status['faqs'][1]['question'] ) );
         $this->assertSame( 1000, mb_strlen( $status['faqs'][1]['answer'] ) );
+    }
+
+    /**
+     * A stray less-than sign the sanitizers encode is decoded back to plain text.
+     *
+     * @return void
+     */
+    public function test_clean_pairs_keeps_less_than_as_plain_text(): void {
+        // WordPress sanitizers encode a "<" that does not open a tag as "&lt;".
+        $encode = static function ( $text ) {
+            return str_replace( '<', '&lt;', (string) $text );
+        };
+        Functions\when( 'sanitize_text_field' )->alias( $encode );
+        Functions\when( 'sanitize_textarea_field' )->alias( $encode );
+
+        $this->assertSame(
+            array(
+                array(
+                    'question' => 'Is x < y?',
+                    'answer'   => 'Yes, x < y & y > x.',
+                ),
+            ),
+            FaqJobHandler::clean_pairs(
+                array(
+                    array(
+                        'question' => 'Is x < y?',
+                        'answer'   => 'Yes, x < y & y > x.',
+                    ),
+                )
+            )
+        );
     }
 
     /**

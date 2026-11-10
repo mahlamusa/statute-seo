@@ -32,16 +32,6 @@ class FaqSchemaTest extends TestCase {
     protected function setUp(): void {
         parent::setUp();
         Monkey\setUp();
-        Functions\when( 'sanitize_text_field' )->alias(
-            static function ( $text ) {
-                return trim( strip_tags( (string) $text ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags -- WordPress is not loaded in unit tests.
-            }
-        );
-        Functions\when( 'sanitize_textarea_field' )->alias(
-            static function ( $text ) {
-                return trim( strip_tags( (string) $text ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags -- WordPress is not loaded in unit tests.
-            }
-        );
         Functions\when( 'get_permalink' )->justReturn( 'https://example.test/post/' );
     }
 
@@ -152,6 +142,32 @@ class FaqSchemaTest extends TestCase {
             ),
             $entity['mainEntity'][1]
         );
+
+        // Decoded text stays plain and is made safe by the JSON-LD encoding.
+        $this->assertSame( 'Is <script> text safe & sound?', $entity['mainEntity'][0]['name'] );
+        $json = json_encode( $entity, JSON_UNESCAPED_SLASHES | JSON_HEX_TAG | JSON_HEX_AMP ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Same flags as SchemaOutput; WordPress is not loaded in unit tests.
+        $this->assertStringNotContainsString( '<', $json );
+        $this->assertStringContainsString( 'Is \\u003Cscript\\u003E text safe \\u0026 sound?', $json );
+    }
+
+    /**
+     * Malformed markup is read without warnings and keeps the pairs it can.
+     *
+     * @return void
+     */
+    public function test_reader_tolerates_malformed_markup(): void {
+        $content = '<div class="statute-seo-faq"><p>Unclosed <b>bold'
+            . '<details><summary>Q1</summary><p>A1</details>'
+            . '<details><summary>Q2</summary>A2 &nbsp; &bogus; <span>tail'
+            . '</div></div></span>';
+
+        $pairs = ( new FaqContentReader() )->read( $content );
+
+        $this->assertSame( 'Q1', $pairs[0]['question'] );
+        $this->assertSame( 'A1', $pairs[0]['answer'] );
+        $this->assertSame( 'Q2', $pairs[1]['question'] );
+        $this->assertStringStartsWith( 'A2', $pairs[1]['answer'] );
+        $this->assertSame( array(), libxml_get_errors() );
     }
 
     /**

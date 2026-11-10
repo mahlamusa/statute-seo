@@ -120,6 +120,10 @@ final class FaqJobHandler {
     /**
      * Turn the raw pairs into clean plain-text pairs.
      *
+     * The sanitizers strip tags but encode a stray "<" as "&lt;"; that is
+     * decoded again because the pairs are plain text, escaped where they are
+     * shown or inserted.
+     *
      * @since 1.0.0
      *
      * @param mixed $raw Raw `faqs` value from the webhook.
@@ -136,8 +140,8 @@ final class FaqJobHandler {
             if ( ! is_array( $item ) ) {
                 continue;
             }
-            $question = mb_substr( sanitize_text_field( (string) ( $item['question'] ?? '' ) ), 0, self::MAX_QUESTION );
-            $answer   = mb_substr( sanitize_textarea_field( (string) ( $item['answer'] ?? '' ) ), 0, self::MAX_ANSWER );
+            $question = mb_substr( wp_specialchars_decode( sanitize_text_field( (string) ( $item['question'] ?? '' ) ), ENT_QUOTES ), 0, self::MAX_QUESTION );
+            $answer   = mb_substr( wp_specialchars_decode( sanitize_textarea_field( (string) ( $item['answer'] ?? '' ) ), ENT_QUOTES ), 0, self::MAX_ANSWER );
             if ( '' === $question || '' === $answer ) {
                 continue;
             }

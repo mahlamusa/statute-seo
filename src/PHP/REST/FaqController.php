@@ -13,7 +13,6 @@ use StatuteSeo\Cloud\Faq\FaqRequestBuilder;
 use StatuteSeo\Cloud\Faq\FaqService;
 use StatuteSeo\Cloud\Faq\FaqStatus;
 use StatuteSeo\Plugin;
-use StatuteSeo\Services\ModuleRegistry;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
@@ -27,7 +26,7 @@ defined( 'ABSPATH' ) || exit;
  * - `GET statute-seo/v1/ai/faq/<post_id>` returns the post's FAQ status, which
  *   the drawer polls until the pairs arrive.
  *
- * Open to users who can edit the post, while the Content AI module is on.
+ * Open to users who can edit the post; the REST nonce is checked by core.
  * Cloud errors go through CloudErrorMapper so the drawer opens the right dialog.
  *
  * @since 1.0.0
@@ -87,7 +86,7 @@ class FaqController {
     }
 
     /**
-     * Allow users who can edit the post while the Content AI module is on.
+     * Allow users who can edit the post.
      *
      * @since 1.0.0
      *
@@ -96,9 +95,6 @@ class FaqController {
      * @return bool True when the user may use the FAQ generator on the post.
      */
     public function check_permission( WP_REST_Request $request ): bool {
-        if ( ! ModuleRegistry::is_enabled( 'content-ai' ) ) {
-            return false;
-        }
         $post_id = (int) $request->get_param( 'post_id' );
         return $post_id > 0 && current_user_can( 'edit_post', $post_id );
     }
