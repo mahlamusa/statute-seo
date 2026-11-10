@@ -195,6 +195,36 @@ class ImageAltServiceTest extends TestCase {
     }
 
     /**
+     * An unreadable image counts as failed once, even when its batch is split.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_unreadable_image_is_counted_once_when_the_batch_splits(): void {
+        $respond = function ( array $images ) {
+            if ( in_array( 3, array_column( $images, 'attachment_id' ), true ) ) {
+                return new WP_Error(
+                    'api_error',
+                    'Too large',
+                    array(
+                        'status' => 413,
+                        'code'   => 'batch_too_large',
+                    )
+                );
+            }
+            return $this->accept( $images );
+        };
+
+        $service = $this->service( array( 1, 3, 4 ), false, $respond, null, 60.0, array( 2 ) );
+        $result  = $service->queue( array( 1, 2, 3, 4 ), 5, false );
+
+        $this->assertSame( 2, $result['queued'] );
+        $this->assertSame( 2, $result['failed'], 'The unreadable image and the oversized one.' );
+        $this->assertNull( $result['error'] );
+    }
+
+    /**
      * A credit error stops the run and is reported.
      *
      * @since 1.0.0
@@ -283,11 +313,24 @@ class ImageAltServiceTest extends TestCase {
      * @param callable                  $respond Client response for a batch.
      * @param array<string, mixed>|null $job     Expected pending-job fields, or null to not check.
      * @param float                     $budget  Time budget of a run in seconds.
+     * @param int[]                     $missing Attachments whose file cannot be read.
      *
      * @return ImageAltService Service.
      */
-    private function service( array $ids, bool $is_public, callable $respond, ?array $job = null, float $budget = 60.0 ): ImageAltService {
+    private function service( array $ids, bool $is_public, callable $respond, ?array $job = null, float $budget = 60.0, array $missing = array() ): ImageAltService {
         $builder = Mockery::mock( ImageAltRequestBuilder::class );
+        foreach ( $missing as $id ) {
+            $builder->shouldReceive( 'build' )->with( $id )->andReturn(
+                array(
+                    'attachment_id' => $id,
+                    'path'          => $this->file . '-missing',
+                    'url'           => 'https://example.com/' . $id . '.jpg',
+                    'bytes'         => 3,
+                    'public'        => $is_public,
+                    'focus_keyword' => '',
+                )
+            );
+        }
         foreach ( $ids as $id ) {
             $builder->shouldReceive( 'build' )->with( $id )->andReturn(
                 array(

@@ -249,17 +249,22 @@ class ImageAltService {
 
         $language = substr( (string) get_locale(), 0, 2 );
         $bodies   = array();
+        $readable = array();
         foreach ( $batch as $item ) {
             $body = ImageAltRequestBuilder::body( $item, $as_data, $language );
             if ( null === $body ) {
                 ++$result['failed'];
                 continue;
             }
-            $bodies[] = $body;
+            $bodies[]   = $body;
+            $readable[] = $item;
         }
         if ( empty( $bodies ) ) {
             return;
         }
+        // Split or resend only the images that built a body, so an unreadable
+        // image is not counted as failed again in each half.
+        $batch = $readable;
 
         $sent = count( $bodies );
         $jobs = $this->client->queue( $bodies, $job );
