@@ -33,27 +33,42 @@ class MediaAltTextScript {
     public const HANDLE = 'statute-seo-media-alt-text';
 
     /**
+     * Built entry script, relative to the build directory, as the Vite manifest lists it.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    private const ENTRY = 'js/media-alt-text.min.js';
+
+    /**
      * Built script, relative to the plugin directory.
      *
      * @since 1.0.0
      *
      * @var string
      */
-    private const SCRIPT = 'assets/dist/js/media-alt-text.min.js';
+    private const SCRIPT = 'assets/dist/' . self::ENTRY;
 
     /**
-     * Built styles, relative to the plugin directory.
-     *
-     * The app's own styles, plus the chunk Vite splits out for the Connect
-     * and credits dialogs because other apps share them. Vite names that
-     * chunk after one of its modules, so the name changes when the shared
-     * modules do; check it after a build.
+     * Stylesheet enqueuer for built entries.
      *
      * @since 1.0.0
      *
-     * @var string[]
+     * @var AdminStyles
      */
-    private const STYLES = array( 'assets/dist/css/media-alt-text.min.css', 'assets/dist/css/handleCloudError.min.css' );
+    private $styles;
+
+    /**
+     * Create the Media Library script loader.
+     *
+     * @since 1.0.0
+     *
+     * @param AdminStyles $styles Stylesheet enqueuer that loads every stylesheet the entry imports.
+     */
+    public function __construct( AdminStyles $styles ) {
+        $this->styles = $styles;
+    }
 
     /**
      * Register the enqueue and the module script tag.
@@ -81,11 +96,10 @@ class MediaAltTextScript {
             return;
         }
 
-        foreach ( self::STYLES as $index => $style ) {
-            if ( file_exists( STATUTE_SEO_DIR . '/' . $style ) ) {
-                wp_enqueue_style( self::HANDLE . '-' . $index, STATUTE_SEO_URL . $style, array(), AssetVersion::of( $style ) );
-            }
-        }
+        // The Media Library is a core screen, so ant-design-vue's global reset
+        // must not load here; every other stylesheet the entry imports does,
+        // including the shared Connect and credits dialog chunks.
+        $this->styles->enqueue_entry( self::ENTRY, array(), array( AdminStyles::SHARED_RESET_CSS ) );
 
         wp_enqueue_script( self::HANDLE, STATUTE_SEO_URL . self::SCRIPT, array( 'wp-i18n' ), AssetVersion::of( self::SCRIPT ), true );
         wp_set_script_translations( self::HANDLE, 'statute-seo', STATUTE_SEO_DIR . '/languages' );
