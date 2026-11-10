@@ -117,7 +117,7 @@ class OpenGraphOutput {
             $tags['og:url']  = home_url( '/' );
 
             // For a static front page, per-post meta takes priority over global settings.
-            $front_page_id = (int) get_option( 'page_on_front' );
+            $front_page_id = 'page' === get_option( 'show_on_front' ) ? (int) get_option( 'page_on_front' ) : 0;
             if ( $front_page_id > 0 ) {
                 $tags['og:title']       = $this->get_og_title( $front_page_id );
                 $tags['og:description'] = $this->get_og_description( $front_page_id );

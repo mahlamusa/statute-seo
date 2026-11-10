@@ -14,7 +14,7 @@ use WP_Error;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Captures a post's content and SEO fields before an AI optimize and restores them on revert.
+ * Captures a post's content, featured image and SEO fields before an AI optimize and restores them on revert.
  *
  * A revision is still saved for the post history, but Revert writes back the
  * content stored in the snapshot itself, so it can never restore an autosave
@@ -57,7 +57,7 @@ final class OptimizationSnapshot {
     );
 
     /**
-     * Save a revision and snapshot the content and SEO fields.
+     * Save a revision and snapshot the content, featured image and SEO fields.
      *
      * @since 1.0.0
      *
@@ -68,7 +68,10 @@ final class OptimizationSnapshot {
     public function capture( int $post_id ): void {
         wp_save_post_revision( $post_id );
 
-        $snapshot = array( 'content' => (string) get_post_field( 'post_content', $post_id, 'raw' ) );
+        $snapshot = array(
+            'content'      => (string) get_post_field( 'post_content', $post_id, 'raw' ),
+            'thumbnail_id' => (int) get_post_thumbnail_id( $post_id ),
+        );
         foreach ( self::META_KEYS as $field => $key ) {
             $snapshot[ $field ] = get_post_meta( $post_id, $key, true );
         }
@@ -126,8 +129,31 @@ final class OptimizationSnapshot {
         $this->restore_meta( $post_id, self::META_KEYS['meta_description'], Sanitizer::meta_description( (string) ( $snapshot['meta_description'] ?? '' ) ) );
         $this->restore_meta( $post_id, self::META_KEYS['focus_keywords'], Sanitizer::focus_keywords( $snapshot['focus_keywords'] ?? array() ) );
 
+        $this->restore_thumbnail( $post_id, (int) ( $snapshot['thumbnail_id'] ?? 0 ) );
+
         delete_transient( self::TRANSIENT_PREFIX . $post_id );
         return true;
+    }
+
+    /**
+     * Put back the featured image the post had before the optimize.
+     *
+     * @since 1.0.0
+     *
+     * @param int $post_id      Post ID.
+     * @param int $thumbnail_id Attachment ID it had, or 0 for none.
+     *
+     * @return void
+     */
+    private function restore_thumbnail( int $post_id, int $thumbnail_id ): void {
+        if ( (int) get_post_thumbnail_id( $post_id ) === $thumbnail_id ) {
+            return;
+        }
+        if ( $thumbnail_id > 0 ) {
+            set_post_thumbnail( $post_id, $thumbnail_id );
+        } else {
+            delete_post_thumbnail( $post_id );
+        }
     }
 
     /**

@@ -55,11 +55,12 @@ class BulkOptimizeService {
      * @param int[]         $post_ids Candidate post IDs.
      * @param int           $user_id  User the batch progress is recorded for.
      * @param string[]|null $groups   Scope groups to limit metrics to, or null for every group.
+     * @param bool          $featured_image Whether to set missing featured images once results are applied.
      *
      * @return array{batch_id: string, queued: int, skipped: int, too_long: int}|WP_Error Batch summary
      *         (skipped: nothing to optimize; too_long: over the size limits), or error.
      */
-    public function queue( array $post_ids, int $user_id, ?array $groups = null ): array|WP_Error {
+    public function queue( array $post_ids, int $user_id, ?array $groups = null, bool $featured_image = false ): array|WP_Error {
         $api_client = Plugin::get_instance()->get_cloud_api();
 
         if ( $api_client->is_cloud_unreachable() ) {
@@ -91,7 +92,7 @@ class BulkOptimizeService {
                 continue;
             }
             $posts[]     = $payload;
-            $jobs[ $id ] = OptimizeService::job_record( $post, $payload );
+            $jobs[ $id ] = OptimizeService::job_record( $post, $payload, $featured_image );
         }
 
         if ( empty( $posts ) ) {

@@ -111,7 +111,7 @@ class TwitterCardOutput {
             $tags['twitter:description'] = is_string( $description ) ? $description : '';
 
             // A static front page shares its post image, like any other page.
-            $front_page_id = (int) get_option( 'page_on_front' );
+            $front_page_id = 'page' === get_option( 'show_on_front' ) ? (int) get_option( 'page_on_front' ) : 0;
             if ( $front_page_id > 0 ) {
                 $tags['twitter:image'] = SocialImageSource::twitter_image_url( $front_page_id );
             }

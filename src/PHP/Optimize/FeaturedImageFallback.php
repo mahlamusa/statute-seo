@@ -18,7 +18,8 @@ defined( 'ABSPATH' ) || exit;
  * Gives a post without a featured image the first media-library image in its content.
  *
  * Fixes `featured_image_set` without the AI and, through the shared social
- * image source, `og_image_present` and `twitter_card_present` too.
+ * image source, `og_image_present` and `twitter_card_present` too. Runs only
+ * when the user opted in, after an optimize result was applied.
  *
  * @since 1.0.0
  */
