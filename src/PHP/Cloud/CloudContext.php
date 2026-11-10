@@ -1,0 +1,347 @@
+<?php
+/**
+ * Statute Cloud context for the AI features.
+ *
+ * @package StatuteSeo\Cloud
+ * @since   1.0.0
+ */
+
+namespace StatuteSeo\Cloud;
+
+use StatuteSeo\Cloud\Hub\HubClient;
+use StatuteSeo\Optimize\OptimizePricing;
+use StatuteSeo\Plugin;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * What the AI buttons need to know about Statute Cloud: whether the site is
+ * connected, the plan, the credit balance, what each action costs and where
+ * to connect, top up, subscribe or upgrade.
+ *
+ * Used by the Content AI page, the editor drawer AI tab, the Posts list bulk
+ * actions and every AI tool (keyword research, internal link suggestions,
+ * cloud audit, OG image, bulk titles and descriptions, bulk alt text, FAQ
+ * generator, content brief, rank tracking). Admin screens get it as localized
+ * data; the browser refreshes it from `GET statute-seo/v1/cloud/context`.
+ *
+ * The cloud part comes from `GET /v1/account` and is cached in a transient
+ * for a few minutes, keyed by the account so a reconnect to another account
+ * never shows stale data. Page loads only read the cache ({@see self::get()});
+ * the REST route fetches ({@see self::fetch()}). When the site is not
+ * connected, the credentials are no longer valid or the cloud is unreachable
+ * the context reports `connected: false`. A missing `pricing` or
+ * `pricing.actions` key means the costs are unknown and is reported as null.
+ *
+ * @since 1.0.0
+ */
+final class CloudContext {
+
+    /**
+     * Transient holding the cached cloud snapshot.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const CACHE_TRANSIENT = 'statute_seo_cloud_context';
+
+    /**
+     * How long a successful account snapshot is cached, in seconds.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    private const CACHE_TTL = 300;
+
+    /**
+     * How long a failed account lookup is cached, in seconds.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    private const ERROR_TTL = 60;
+
+    /**
+     * Credential store.
+     *
+     * @since 1.0.0
+     *
+     * @var CredentialStore
+     */
+    private CredentialStore $store;
+
+    /**
+     * Cloud API client.
+     *
+     * @since 1.0.0
+     *
+     * @var ApiClient
+     */
+    private ApiClient $api;
+
+    /**
+     * Constructor.
+     *
+     * @since 1.0.0
+     *
+     * @param CredentialStore $store Credential store.
+     * @param ApiClient       $api   Cloud API client.
+     */
+    public function __construct( CredentialStore $store, ApiClient $api ) {
+        $this->store = $store;
+        $this->api   = $api;
+    }
+
+    /**
+     * Build the context with the plugin's shared API client.
+     *
+     * @since 1.0.0
+     *
+     * @return self Cloud context.
+     */
+    public static function create(): self {
+        return new self( new CredentialStore(), Plugin::get_instance()->get_cloud_api() );
+    }
+
+    /**
+     * The context from the cache only; never calls the cloud.
+     *
+     * Used for the localized data on every admin page load. Without a cached
+     * snapshot the plan comes from the stored account, the balance and costs
+     * are null and `stale` is true so the browser knows to fetch.
+     *
+     * @since 1.0.0
+     *
+     * @return array<string, mixed> Context, see {@see self::build()}.
+     */
+    public function get(): array {
+        return $this->resolve( false, false );
+    }
+
+    /**
+     * The context, calling the cloud when the cache is empty or a refresh is asked for.
+     *
+     * @since 1.0.0
+     *
+     * @param bool $refresh Skip the cache, for example after credits were spent.
+     *
+     * @return array<string, mixed> Context, see {@see self::build()}.
+     */
+    public function fetch( bool $refresh ): array {
+        return $this->resolve( true, $refresh );
+    }
+
+    /**
+     * Clear the cached snapshot.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function flush(): void {
+        delete_transient( self::CACHE_TRANSIENT );
+    }
+
+    /**
+     * The cloud part of the context from a GET /v1/account response.
+     *
+     * @since 1.0.0
+     *
+     * @param array<string, mixed> $account Account response.
+     *
+     * @return array{plan: string|null, credit_balance: int|null, credits_per_period: int|null, period_renews_at: string|null, pricing: array{actions: array<string, int>|null, optimize: array{base: int, per_metric: int, max: int}|null}} Snapshot.
+     */
+    public static function snapshot_from_account( array $account ): array {
+        return array(
+            'plan'               => isset( $account['plan'] ) && is_string( $account['plan'] ) ? $account['plan'] : null,
+            'credit_balance'     => isset( $account['credit_balance'] ) && is_numeric( $account['credit_balance'] ) ? (int) $account['credit_balance'] : null,
+            'credits_per_period' => isset( $account['credits_per_period'] ) && is_numeric( $account['credits_per_period'] ) ? (int) $account['credits_per_period'] : null,
+            'period_renews_at'   => isset( $account['period_renews_at'] ) && is_string( $account['period_renews_at'] ) ? $account['period_renews_at'] : null,
+            'pricing'            => array(
+                'actions'  => self::action_costs( $account ),
+                'optimize' => OptimizePricing::from_account( $account ),
+            ),
+        );
+    }
+
+    /**
+     * Per-action credit costs from `pricing.actions`.
+     *
+     * @since 1.0.0
+     *
+     * @param array<string, mixed> $account Account response.
+     *
+     * @return array<string, int>|null Cost keyed by action, or null when the cloud does not report costs.
+     */
+    private static function action_costs( array $account ): ?array {
+        if ( ! isset( $account['pricing']['actions'] ) || ! is_array( $account['pricing']['actions'] ) ) {
+            return null;
+        }
+
+        $costs = array();
+        foreach ( $account['pricing']['actions'] as $action => $cost ) {
+            if ( is_string( $action ) && is_numeric( $cost ) ) {
+                $costs[ $action ] = max( 0, (int) $cost );
+            }
+        }
+
+        return $costs;
+    }
+
+    /**
+     * Resolve the context from the stored account, the cache and optionally the cloud.
+     *
+     * @since 1.0.0
+     *
+     * @param bool $allow_fetch Whether the cloud may be called.
+     * @param bool $refresh     Skip the cache.
+     *
+     * @return array<string, mixed> Context.
+     */
+    private function resolve( bool $allow_fetch, bool $refresh ): array {
+        $account = $this->store->get_account();
+        if ( null === $account ) {
+            return $this->build( false, false, null );
+        }
+        if ( $this->api->is_cloud_unreachable() ) {
+            return $this->build( false, true, null );
+        }
+
+        $cached = $refresh ? null : $this->read_cache( $account->get_account_id() );
+        if ( null === $cached && $allow_fetch ) {
+            $cached = $this->fetch_snapshot( $account->get_account_id() );
+        }
+
+        if ( null === $cached ) {
+            return $this->build( true, false, null, $account->get_plan(), true );
+        }
+        if ( isset( $cached['error'] ) ) {
+            $unreachable = 'cloud_unreachable' === $cached['error'];
+            $connected   = ! $unreachable && CloudErrorMapper::NOT_CONNECTED !== $cached['error'];
+
+            return $this->build( $connected, $unreachable, null, $connected ? $account->get_plan() : null );
+        }
+
+        return $this->build( true, false, $cached );
+    }
+
+    /**
+     * Call GET /v1/account and cache the result.
+     *
+     * Failures are cached briefly so a broken connection does not call the
+     * cloud on every request; an unreachable cloud is already remembered by
+     * ApiClient.
+     *
+     * @since 1.0.0
+     *
+     * @param string $account_id Connected account identifier.
+     *
+     * @return array<string, mixed> Snapshot, or `['error' => code]` on failure.
+     */
+    private function fetch_snapshot( string $account_id ): array {
+        $response = $this->api->get_account();
+
+        if ( is_wp_error( $response ) ) {
+            $snapshot = array( 'error' => CloudErrorMapper::map( $response )['code'] );
+            if ( 'cloud_unreachable' !== $snapshot['error'] ) {
+                $this->write_cache( $account_id, $snapshot, self::ERROR_TTL );
+            }
+
+            return $snapshot;
+        }
+
+        $snapshot = self::snapshot_from_account( $response );
+        $this->write_cache( $account_id, $snapshot, self::CACHE_TTL );
+
+        return $snapshot;
+    }
+
+    /**
+     * Read the cached snapshot for an account.
+     *
+     * @since 1.0.0
+     *
+     * @param string $account_id Connected account identifier.
+     *
+     * @return array<string, mixed>|null Snapshot, or null when none is cached for this account.
+     */
+    private function read_cache( string $account_id ): ?array {
+        $cached = get_transient( self::CACHE_TRANSIENT );
+        if ( ! is_array( $cached ) || ( $cached['account_id'] ?? null ) !== $account_id || ! isset( $cached['snapshot'] ) || ! is_array( $cached['snapshot'] ) ) {
+            return null;
+        }
+
+        return $cached['snapshot'];
+    }
+
+    /**
+     * Cache a snapshot for an account.
+     *
+     * @since 1.0.0
+     *
+     * @param string               $account_id Connected account identifier.
+     * @param array<string, mixed> $snapshot   Snapshot or error marker.
+     * @param int                  $ttl        Lifetime in seconds.
+     *
+     * @return void
+     */
+    private function write_cache( string $account_id, array $snapshot, int $ttl ): void {
+        set_transient(
+            self::CACHE_TRANSIENT,
+            array(
+                'account_id' => $account_id,
+                'snapshot'   => $snapshot,
+            ),
+            $ttl
+        );
+    }
+
+    /**
+     * Assemble the context array.
+     *
+     * Shape: `connected`, `unreachable`, `stale` (no cloud data yet; fetch
+     * from the REST route), `plan`, `credit_balance`, `credits_per_period`,
+     * `period_renews_at`, `pricing` (`actions` cost map or null, `optimize`
+     * base / per_metric / max or null), `urls` (`connect`, `billing`,
+     * `top_up`, `subscribe`, `upgrade`) and `can_connect` (the user may
+     * connect the site).
+     *
+     * @since 1.0.0
+     *
+     * @param bool                      $connected   Whether the site can use the cloud.
+     * @param bool                      $unreachable Whether the cloud is unreachable.
+     * @param array<string, mixed>|null $snapshot    Cloud snapshot, or null when unknown.
+     * @param string|null               $plan        Plan to report when there is no snapshot.
+     * @param bool                      $stale       Whether the browser should fetch the cloud data.
+     *
+     * @return array<string, mixed> Context.
+     */
+    private function build( bool $connected, bool $unreachable, ?array $snapshot, ?string $plan = null, bool $stale = false ): array {
+        $billing = HubClient::get_hub_web_url() . '/billing';
+
+        return array(
+            'connected'          => $connected,
+            'unreachable'        => $unreachable,
+            'stale'              => $stale,
+            'plan'               => null !== $snapshot ? $snapshot['plan'] : $plan,
+            'credit_balance'     => null !== $snapshot ? $snapshot['credit_balance'] : null,
+            'credits_per_period' => null !== $snapshot ? $snapshot['credits_per_period'] : null,
+            'period_renews_at'   => null !== $snapshot ? $snapshot['period_renews_at'] : null,
+            'pricing'            => null !== $snapshot ? $snapshot['pricing'] : array(
+                'actions'  => null,
+                'optimize' => null,
+            ),
+            'urls'               => array(
+                'connect'   => admin_url( 'admin.php?page=statute-seo-settings#statute_cloud' ),
+                'billing'   => $billing,
+                'top_up'    => $billing,
+                'subscribe' => $billing,
+                'upgrade'   => $billing,
+            ),
+            'can_connect'        => current_user_can( 'manage_options' ),
+        );
+    }
+}

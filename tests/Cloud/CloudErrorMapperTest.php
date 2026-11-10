@@ -1,0 +1,202 @@
+<?php
+/**
+ * Tests for CloudErrorMapper.
+ *
+ * @package StatuteSeo\Tests\Cloud
+ * @since   1.0.0
+ */
+
+namespace StatuteSeo\Tests\Cloud;
+
+use Brain\Monkey;
+use Brain\Monkey\Functions;
+use PHPUnit\Framework\TestCase;
+use StatuteSeo\Cloud\CloudErrorMapper;
+use WP_Error;
+
+/**
+ * Covers mapping cloud errors to the not connected, credits and plan dialogs.
+ *
+ * @covers \StatuteSeo\Cloud\CloudErrorMapper
+ */
+class CloudErrorMapperTest extends TestCase {
+
+    /**
+     * Set up Brain\Monkey and stub the translator.
+     *
+     * @return void
+     */
+    protected function setUp(): void {
+        parent::setUp();
+        Monkey\setUp();
+        Functions\when( '__' )->returnArg();
+    }
+
+    /**
+     * Tear down Brain\Monkey.
+     *
+     * @return void
+     */
+    protected function tearDown(): void {
+        Monkey\tearDown();
+        parent::tearDown();
+    }
+
+    /**
+     * Missing credentials, a failed refresh and a lasting 401 ask the user to connect.
+     *
+     * @return void
+     */
+    public function test_maps_not_connected(): void {
+        $errors = array(
+            new WP_Error( 'not_connected', 'x' ),
+            new WP_Error( 'refresh_failed', 'x' ),
+            new WP_Error( 'api_error', 'x', array( 'status' => 401 ) ),
+        );
+
+        foreach ( $errors as $error ) {
+            $mapped = CloudErrorMapper::map( $error );
+            $this->assertSame( CloudErrorMapper::NOT_CONNECTED, $mapped['code'] );
+            $this->assertSame( 'connect', $mapped['cta'] );
+            $this->assertSame( 409, $mapped['status'] );
+        }
+    }
+
+    /**
+     * A 429 with credits_exhausted, as Statute Connect sends it, means no credits.
+     *
+     * @return void
+     */
+    public function test_maps_credits_exhausted_429(): void {
+        $mapped = CloudErrorMapper::map(
+            new WP_Error(
+                'api_error',
+                'Insufficient credits to submit job.',
+                array(
+                    'status'         => 429,
+                    'code'           => 'credits_exhausted',
+                    'credit_balance' => 3,
+                )
+            )
+        );
+
+        $this->assertSame( CloudErrorMapper::INSUFFICIENT_CREDITS, $mapped['code'] );
+        $this->assertSame( 'top_up', $mapped['cta'] );
+        $this->assertSame( 402, $mapped['status'] );
+        $this->assertSame( 3, $mapped['credit_balance'] );
+    }
+
+    /**
+     * A 402 means no credits whatever the code.
+     *
+     * @return void
+     */
+    public function test_maps_402(): void {
+        $mapped = CloudErrorMapper::map( new WP_Error( 'api_error', 'x', array( 'status' => 402 ) ) );
+
+        $this->assertSame( CloudErrorMapper::INSUFFICIENT_CREDITS, $mapped['code'] );
+        $this->assertNull( $mapped['credit_balance'] );
+    }
+
+    /**
+     * A 429 without credits_exhausted is rate limiting and passes through.
+     *
+     * @return void
+     */
+    public function test_rate_limit_passes_through(): void {
+        $mapped = CloudErrorMapper::map(
+            new WP_Error(
+                'api_error',
+                'Too Many Attempts.',
+                array(
+                    'status' => 429,
+                    'code'   => '',
+                )
+            )
+        );
+
+        $this->assertSame( 'api_error', $mapped['code'] );
+        $this->assertSame( 'Too Many Attempts.', $mapped['message'] );
+        $this->assertSame( '', $mapped['cta'] );
+        $this->assertSame( 429, $mapped['status'] );
+    }
+
+    /**
+     * A 426 plan gate asks the user to upgrade and keeps the plans.
+     *
+     * @return void
+     */
+    public function test_maps_plan_gate(): void {
+        $mapped = CloudErrorMapper::map(
+            new WP_Error(
+                'upgrade_required',
+                'x',
+                array(
+                    'status'        => 426,
+                    'code'          => 'plan_upgrade_required',
+                    'current_plan'  => 'free',
+                    'required_plan' => 'starter',
+                )
+            )
+        );
+
+        $this->assertSame( CloudErrorMapper::PLAN_REQUIRED, $mapped['code'] );
+        $this->assertSame( 'upgrade', $mapped['cta'] );
+        $this->assertSame( 426, $mapped['status'] );
+        $this->assertSame( 'free', $mapped['current_plan'] );
+        $this->assertSame( 'starter', $mapped['required_plan'] );
+    }
+
+    /**
+     * A 426 without the plan code means the plugin is outdated and passes through.
+     *
+     * @return void
+     */
+    public function test_outdated_plugin_passes_through(): void {
+        $mapped = CloudErrorMapper::map(
+            new WP_Error(
+                'upgrade_required',
+                'Please update Statute SEO.',
+                array(
+                    'status' => 426,
+                    'code'   => '',
+                )
+            )
+        );
+
+        $this->assertSame( 'upgrade_required', $mapped['code'] );
+        $this->assertSame( '', $mapped['cta'] );
+    }
+
+    /**
+     * Errors without an HTTP status get a sensible one.
+     *
+     * @return void
+     */
+    public function test_default_status(): void {
+        $this->assertSame( 503, CloudErrorMapper::map( new WP_Error( 'cloud_unreachable', 'x' ) )['status'] );
+        $this->assertSame( 500, CloudErrorMapper::map( new WP_Error( 'invalid_response', 'x' ) )['status'] );
+    }
+
+    /**
+     * The REST response carries the mapped body and status.
+     *
+     * @return void
+     */
+    public function test_to_rest_response(): void {
+        $response = CloudErrorMapper::to_rest_response(
+            new WP_Error(
+                'upgrade_required',
+                'x',
+                array(
+                    'status' => 426,
+                    'code'   => 'plan_upgrade_required',
+                )
+            )
+        );
+
+        $this->assertSame( 426, $response->get_status() );
+        $this->assertSame( CloudErrorMapper::PLAN_REQUIRED, $response->get_data()['code'] );
+        $this->assertArrayNotHasKey( 'status', $response->get_data() );
+    }
+}

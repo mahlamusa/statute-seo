@@ -1,6 +1,7 @@
 <?php
 namespace StatuteSeo;
 
+use StatuteSeo\Admin\CloudScriptData;
 use StatuteSeo\Cloud\CredentialStore;
 use StatuteSeo\Services\ModuleRegistry;
 use StatuteSeo\Optimize\BulkProgress;
@@ -329,6 +330,7 @@ class Admin {
             ),
             'trackedPostTypes' => $this->get_tracked_post_types(),
             'cloudConnected'   => ( new CredentialStore() )->is_connected(),
+            'cloud'            => CloudScriptData::get(),
             'modules'          => array(
                 'instantIndexing' => ModuleRegistry::is_enabled( 'instant-indexing' ),
                 'monitor404'      => ModuleRegistry::is_enabled( '404-monitor' ),
@@ -515,6 +517,7 @@ class Admin {
                 'siteName'          => get_bloginfo( 'name', 'display' ),
                 'tagline'           => get_bloginfo( 'description', 'display' ),
                 'separator'         => (string) Settings::get( 'titles', 'title_separator', '-' ),
+                'cloud'             => CloudScriptData::get(),
                 'i18n'              => array(
                     'SEO settings'                       => __( 'SEO settings', 'statute-seo' ),
                     'General'                            => __( 'General', 'statute-seo' ),

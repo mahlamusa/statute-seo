@@ -10,6 +10,7 @@ use StatuteSeo\Admin\UserListTableColumns;
 use StatuteSeo\Meta\MetaFields;
 use StatuteSeo\REST\ContentController;
 use StatuteSeo\REST\OptimizeController;
+use StatuteSeo\REST\CloudContextController;
 use StatuteSeo\REST\PostSettingsController;
 use StatuteSeo\REST\TermSettingsController;
 use StatuteSeo\REST\UserSettingsController;
@@ -447,6 +448,8 @@ class Plugin {
      * Register REST API controllers.
      *
      * @since 1.0.0
+     *
+     * @return void
      */
     public function register_rest_routes(): void {
         $controllers = array(
@@ -473,6 +476,7 @@ class Plugin {
             new RedirectionsController(),
             new ContentAiController(),
             new LazyChecksController(),
+            new CloudContextController(),
         );
         foreach ( $controllers as $controller ) {
             if ( method_exists( $controller, 'register_routes' ) ) {
