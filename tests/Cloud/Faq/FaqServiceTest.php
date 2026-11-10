@@ -1,0 +1,371 @@
+<?php
+/**
+ * Tests for the FAQ generator service, request body and job handler.
+ *
+ * @package StatuteSeo\Tests\Cloud\Faq
+ * @since   1.0.0
+ */
+
+namespace StatuteSeo\Tests\Cloud\Faq;
+
+use Brain\Monkey;
+use Brain\Monkey\Functions;
+use Mockery;
+use PHPUnit\Framework\TestCase;
+use StatuteSeo\Cloud\Account;
+use StatuteSeo\Cloud\ApiClient;
+use StatuteSeo\Cloud\CredentialStore;
+use StatuteSeo\Cloud\Faq\FaqRequestBuilder;
+use StatuteSeo\Cloud\Faq\FaqService;
+use StatuteSeo\Cloud\Faq\FaqStatus;
+use StatuteSeo\Cloud\JobReceipt;
+use StatuteSeo\Cloud\Jobs\FaqJobHandler;
+use StatuteSeo\Cloud\OAuthClient;
+use StatuteSeo\Tests\Cloud\StubsPendingJobs;
+use WP_Error;
+use WP_Post;
+
+/**
+ * Covers starting a FAQ job and recording its result.
+ *
+ * @covers \StatuteSeo\Cloud\Faq\FaqService
+ * @covers \StatuteSeo\Cloud\Faq\FaqRequestBuilder
+ * @covers \StatuteSeo\Cloud\Faq\FaqStatus
+ * @covers \StatuteSeo\Cloud\Jobs\FaqJobHandler
+ * @covers \StatuteSeo\Cloud\ApiClient::faq
+ */
+class FaqServiceTest extends TestCase {
+
+    use StubsPendingJobs;
+
+    /**
+     * Post meta written during the test, keyed by post ID then meta key.
+     *
+     * @var array<int, array<string, mixed>>
+     */
+    private array $meta = array();
+
+    /**
+     * Set up Brain\Monkey and the meta stubs.
+     *
+     * @return void
+     */
+    protected function setUp(): void {
+        parent::setUp();
+        Monkey\setUp();
+
+        $this->meta = array();
+        Functions\when( '__' )->returnArg();
+        Functions\when( 'is_wp_error' )->alias(
+            static function ( $thing ) {
+                return $thing instanceof WP_Error;
+            }
+        );
+        Functions\when( 'update_post_meta' )->alias(
+            function ( $post_id, $key, $value ) {
+                $this->meta[ $post_id ][ $key ] = $value;
+                return true;
+            }
+        );
+        Functions\when( 'get_post_meta' )->alias(
+            function ( $post_id, $key ) {
+                return $this->meta[ $post_id ][ $key ] ?? '';
+            }
+        );
+        Functions\when( 'sanitize_text_field' )->alias(
+            static function ( $text ) {
+                return trim( preg_replace( '/\s+/', ' ', strip_tags( (string) $text ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags -- WordPress is not loaded in unit tests.
+            }
+        );
+        Functions\when( 'sanitize_textarea_field' )->alias(
+            static function ( $text ) {
+                return trim( strip_tags( (string) $text ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags -- WordPress is not loaded in unit tests.
+            }
+        );
+    }
+
+    /**
+     * Tear down Brain\Monkey and Mockery.
+     *
+     * @return void
+     */
+    protected function tearDown(): void {
+        Monkey\tearDown();
+        Mockery::close();
+        parent::tearDown();
+    }
+
+    /**
+     * A post double.
+     *
+     * @param int $id Post ID.
+     *
+     * @return WP_Post Post.
+     */
+    private function post( int $id ): WP_Post {
+        $post     = Mockery::mock( WP_Post::class );
+        $post->ID = $id;
+        return $post;
+    }
+
+    /**
+     * A service whose builder returns the given body.
+     *
+     * @param ApiClient            $api  Cloud client.
+     * @param array<string, mixed> $body Body the builder returns.
+     *
+     * @return FaqService Service.
+     */
+    private function service( ApiClient $api, array $body ): FaqService {
+        $builder = Mockery::mock( FaqRequestBuilder::class );
+        $builder->shouldReceive( 'build' )->andReturn( $body );
+        Functions\when( 'get_post' )->alias( fn ( $id ) => $this->post( (int) $id ) );
+        return new FaqService( $api, $builder );
+    }
+
+    /**
+     * The body carries the trimmed text and title, and leaves out an empty focus keyword.
+     *
+     * @return void
+     */
+    public function test_body_shapes_the_request(): void {
+        $this->assertSame(
+            array(
+                'post_id' => 4,
+                'content' => 'Some text',
+                'title'   => 'Title',
+            ),
+            FaqRequestBuilder::body( 4, '  Some text ', ' Title ', ' ' )
+        );
+
+        $body = FaqRequestBuilder::body( 4, 'Text', 'Title', str_repeat( 'k', 250 ) );
+        $this->assertSame( 200, mb_strlen( $body['focus_keyword'] ) );
+    }
+
+    /**
+     * A post without text is refused before calling the cloud.
+     *
+     * @return void
+     */
+    public function test_start_refuses_empty_content(): void {
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldNotReceive( 'faq' );
+
+        $result = $this->service(
+            $api,
+            array(
+                'post_id' => 5,
+                'content' => '',
+                'title'   => 'T',
+            )
+        )->start( 5 );
+
+        $this->assertInstanceOf( WP_Error::class, $result );
+        $this->assertSame( 'no_content', $result->get_error_code() );
+        $this->assertSame( array( 'status' => 422 ), $result->get_error_data() );
+    }
+
+    /**
+     * A queued job marks the post's FAQ status as queued.
+     *
+     * @return void
+     */
+    public function test_start_marks_the_post_queued(): void {
+        $body = array(
+            'post_id' => 5,
+            'content' => 'Text',
+            'title'   => 'T',
+        );
+        $api  = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'faq' )->once()->with( $body )->andReturn( new JobReceipt( 'job-1', 'queued', null ) );
+
+        $receipt = $this->service( $api, $body )->start( 5 );
+
+        $this->assertInstanceOf( JobReceipt::class, $receipt );
+        $this->assertSame( FaqStatus::QUEUED, FaqStatus::get( 5 )['status'] );
+    }
+
+    /**
+     * A 404 from the cloud means the endpoint is not deployed yet.
+     *
+     * @return void
+     */
+    public function test_start_reports_a_missing_endpoint_as_not_available(): void {
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'faq' )->andReturn( new WP_Error( 'api_error', 'Not Found', array( 'status' => 404 ) ) );
+
+        $result = $this->service(
+            $api,
+            array(
+                'post_id' => 5,
+                'content' => 'Text',
+                'title'   => 'T',
+            )
+        )->start( 5 );
+
+        $this->assertSame( 'not_available', $result->get_error_code() );
+        $this->assertNull( FaqStatus::get( 5 ) );
+    }
+
+    /**
+     * Other cloud errors pass through for CloudErrorMapper.
+     *
+     * @return void
+     */
+    public function test_start_passes_cloud_errors_through(): void {
+        $error = new WP_Error(
+            'api_error',
+            'Out of credits',
+            array(
+                'status' => 429,
+                'code'   => 'credits_exhausted',
+            )
+        );
+        $api   = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'faq' )->andReturn( $error );
+
+        $result = $this->service(
+            $api,
+            array(
+                'post_id' => 5,
+                'content' => 'Text',
+                'title'   => 'T',
+            )
+        )->start( 5 );
+
+        $this->assertSame( $error, $result );
+    }
+
+    /**
+     * ApiClient posts the body to the FAQ endpoint and records a pending faq job.
+     *
+     * @return void
+     */
+    public function test_api_client_submits_the_faq_job(): void {
+        $sent = array();
+        $url  = '';
+        Functions\when( 'wp_json_encode' )->alias( 'json_encode' );
+        Functions\when( 'wp_remote_request' )->alias(
+            function ( $request_url, $args ) use ( &$sent, &$url ) {
+                $url  = $request_url;
+                $sent = json_decode( $args['body'], true );
+                return array();
+            }
+        );
+        Functions\when( 'wp_remote_retrieve_response_code' )->justReturn( 202 );
+        Functions\when( 'wp_remote_retrieve_body' )->justReturn( '{"job_id":"job-9","status":"queued","cached":false}' );
+        $this->stub_pending_jobs();
+
+        $store = Mockery::mock( CredentialStore::class );
+        $store->shouldReceive( 'get_account' )->andReturn(
+            new Account( 'acc', 'a@b.test', 'pro', 'token', 'refresh', 'secret', time() + 3600 )
+        );
+        $body    = array(
+            'post_id'       => 8,
+            'content'       => 'Text',
+            'title'         => 'T',
+            'focus_keyword' => 'kw',
+        );
+        $receipt = ( new ApiClient( $store, Mockery::mock( OAuthClient::class ) ) )->faq( $body );
+
+        $this->assertSame( 'job-9', $receipt->job_id );
+        $this->assertStringEndsWith( '/v1/jobs/faq', $url );
+        $this->assertSame( $body, $sent );
+        $this->assertSame( 8, $this->pending_jobs['job-9']['post_id'] );
+        $this->assertSame( FaqJobHandler::TYPE, $this->pending_jobs['job-9']['type'] );
+    }
+
+    /**
+     * The webhook result is cleaned, capped and stored as completed.
+     *
+     * @return void
+     */
+    public function test_handler_stores_clean_pairs(): void {
+        $faqs   = array(
+            array(
+                'question' => '<b>What is it?</b>',
+                'answer'   => 'A <script>x</script>thing.',
+            ),
+            array(
+                'question' => 'No answer?',
+                'answer'   => '',
+            ),
+            'junk',
+        );
+        $faqs[] = array(
+            'question' => str_repeat( 'q', 300 ),
+            'answer'   => str_repeat( 'a', 1200 ),
+        );
+
+        $this->assertTrue( FaqJobHandler::handle( 3, array( 'faqs' => $faqs ) ) );
+
+        $status = FaqStatus::get( 3 );
+        $this->assertSame( FaqStatus::COMPLETED, $status['status'] );
+        $this->assertCount( 2, $status['faqs'] );
+        $this->assertSame( 'What is it?', $status['faqs'][0]['question'] );
+        $this->assertSame( 'A xthing.', $status['faqs'][0]['answer'] );
+        $this->assertSame( 200, mb_strlen( $status['faqs'][1]['question'] ) );
+        $this->assertSame( 1000, mb_strlen( $status['faqs'][1]['answer'] ) );
+    }
+
+    /**
+     * At most ten pairs are kept.
+     *
+     * @return void
+     */
+    public function test_clean_pairs_keeps_ten(): void {
+        $raw = array_fill(
+            0,
+            12,
+            array(
+                'question' => 'Q',
+                'answer'   => 'A',
+            )
+        );
+        $this->assertCount( 10, FaqJobHandler::clean_pairs( $raw ) );
+    }
+
+    /**
+     * A result without usable pairs is recorded as failed.
+     *
+     * @return void
+     */
+    public function test_handler_fails_on_empty_result(): void {
+        $this->assertFalse( FaqJobHandler::handle( 3, array( 'faqs' => array() ) ) );
+        $this->assertSame( FaqStatus::FAILED, FaqStatus::get( 3 )['status'] );
+    }
+
+    /**
+     * A failure webhook marks only FAQ jobs as failed.
+     *
+     * @return void
+     */
+    public function test_failed_listener_only_handles_faq_jobs(): void {
+        FaqJobHandler::failed(
+            'j1',
+            array(
+                'type'    => 'optimize',
+                'post_id' => 3,
+            ),
+            array()
+        );
+        $this->assertNull( FaqStatus::get( 3 ) );
+
+        FaqJobHandler::failed(
+            'j2',
+            array(
+                'type'    => 'faq',
+                'post_id' => 3,
+            ),
+            array(
+                'error' => array(
+                    'code'    => 'job_failed',
+                    'message' => 'Model error',
+                ),
+            )
+        );
+        $status = FaqStatus::get( 3 );
+        $this->assertSame( FaqStatus::FAILED, $status['status'] );
+        $this->assertSame( 'Model error', $status['message'] );
+    }
+}

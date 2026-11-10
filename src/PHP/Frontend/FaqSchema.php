@@ -1,0 +1,142 @@
+<?php
+/**
+ * FAQPage schema for FAQ sections in post content.
+ *
+ * @package StatuteSeo\Frontend
+ * @since   1.0.0
+ */
+
+namespace StatuteSeo\Frontend;
+
+use WP_Post;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Adds a FAQPage entity to the JSON-LD graph when the post has a FAQ section.
+ *
+ * Runs after the rich snippet builders and adds nothing when the graph
+ * already holds a FAQPage (for example the post's schema type is set to FAQ),
+ * since a page should carry one FAQPage. All FAQ sections of the post are
+ * merged into that one entity.
+ *
+ * @since 1.0.0
+ */
+final class FaqSchema {
+
+    /**
+     * Reader for the FAQ sections.
+     *
+     * @since 1.0.0
+     *
+     * @var FaqContentReader
+     */
+    private FaqContentReader $reader;
+
+    /**
+     * Constructor.
+     *
+     * @since 1.0.0
+     *
+     * @param FaqContentReader $reader Reader for the FAQ sections.
+     */
+    public function __construct( FaqContentReader $reader ) {
+        $this->reader = $reader;
+    }
+
+    /**
+     * Register hooks.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function register_hooks(): void {
+        add_filter( 'statute_seo_schema_graph', array( $this, 'add_schema_graph' ), 20 );
+    }
+
+    /**
+     * Add the FAQPage entity of the current post to the graph.
+     *
+     * @since 1.0.0
+     *
+     * @param array $graph Schema graph items.
+     *
+     * @return array Graph, with a FAQPage appended when the post has FAQ pairs and none is there yet.
+     */
+    public function add_schema_graph( array $graph ): array {
+        if ( ! is_singular() ) {
+            return $graph;
+        }
+
+        $post = get_queried_object();
+        if ( ! $post instanceof WP_Post ) {
+            return $graph;
+        }
+
+        $entity = $this->build( $post, $graph );
+        if ( null !== $entity ) {
+            $graph[] = $entity;
+        }
+
+        return $graph;
+    }
+
+    /**
+     * Build the FAQPage entity for a post.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_Post $post  Post.
+     * @param array   $graph Graph built so far.
+     *
+     * @return array<string, mixed>|null Entity, or null when the post has no pairs or the graph has a FAQPage.
+     */
+    public function build( WP_Post $post, array $graph ): ?array {
+        if ( self::has_faq_page( $graph ) ) {
+            return null;
+        }
+
+        $pairs = $this->reader->read( (string) $post->post_content );
+        if ( empty( $pairs ) ) {
+            return null;
+        }
+
+        $questions = array();
+        foreach ( $pairs as $pair ) {
+            $questions[] = array(
+                '@type'          => 'Question',
+                'name'           => sanitize_text_field( $pair['question'] ),
+                'acceptedAnswer' => array(
+                    '@type' => 'Answer',
+                    'text'  => sanitize_textarea_field( $pair['answer'] ),
+                ),
+            );
+        }
+
+        return array(
+            '@type'      => 'FAQPage',
+            '@id'        => get_permalink( $post ) . '#faq',
+            'mainEntity' => $questions,
+        );
+    }
+
+    /**
+     * Whether the graph already holds a FAQPage.
+     *
+     * @since 1.0.0
+     *
+     * @param array $graph Schema graph items.
+     *
+     * @return bool True when an item's `@type` is or includes FAQPage.
+     */
+    private static function has_faq_page( array $graph ): bool {
+        foreach ( $graph as $item ) {
+            $type = is_array( $item ) ? ( $item['@type'] ?? '' ) : '';
+            if ( 'FAQPage' === $type || ( is_array( $type ) && in_array( 'FAQPage', $type, true ) ) ) {
+                return true;
+            }
+        }
+        return false;
+    }
+}

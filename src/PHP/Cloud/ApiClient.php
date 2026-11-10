@@ -9,6 +9,7 @@
 namespace StatuteSeo\Cloud;
 
 use StatuteSeo\Cloud\Jobs\AnalyzeReadabilityHandler;
+use StatuteSeo\Cloud\Jobs\FaqJobHandler;
 use StatuteSeo\Cloud\Jobs\GenerateMetaHandler;
 use StatuteSeo\Cloud\Jobs\InternalLinksHandler;
 use StatuteSeo\Cloud\Jobs\SuggestKeywordsHandler;
@@ -312,6 +313,28 @@ class ApiClient {
 
         $receipt = $this->parse_receipt( $result );
         $this->store_pending_job( $receipt->job_id, $post_id, 'cloud_audit' );
+
+        return $receipt;
+    }
+
+    /**
+     * Enqueue a FAQ generator job for a post.
+     *
+     * @since 1.0.0
+     *
+     * @param array<string, mixed> $body Request built by FaqRequestBuilder (post_id, content, title, focus_keyword).
+     *
+     * @return JobReceipt|WP_Error The job receipt or a WP_Error on failure.
+     */
+    public function faq( array $body ): JobReceipt|WP_Error {
+        $result = $this->request( 'POST', $this->get_base_url() . '/v1/jobs/faq', $body );
+
+        if ( is_wp_error( $result ) ) {
+            return $result;
+        }
+
+        $receipt = $this->parse_receipt( $result );
+        $this->store_pending_job( $receipt->job_id, (int) ( $body['post_id'] ?? 0 ), FaqJobHandler::TYPE );
 
         return $receipt;
     }

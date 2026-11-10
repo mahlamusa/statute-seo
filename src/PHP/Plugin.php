@@ -23,6 +23,7 @@ use StatuteSeo\REST\BrokenLinksController;
 use StatuteSeo\REST\ContentAiController;
 use StatuteSeo\REST\KeywordResearchController;
 use StatuteSeo\REST\InternalLinksController;
+use StatuteSeo\REST\FaqController;
 use StatuteSeo\REST\GscController;
 use StatuteSeo\REST\RedirectionsController;
 use StatuteSeo\REST\RobotsTxtController;
@@ -34,6 +35,7 @@ use StatuteSeo\Audit\AuditEngine;
 use StatuteSeo\Cloud\AiToolRegistry;
 use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\Connector;
+use StatuteSeo\Cloud\Jobs\FaqJobHandler;
 use StatuteSeo\Cloud\CredentialStore;
 use StatuteSeo\Cloud\Hub\HubClient;
 use StatuteSeo\Cloud\Jobs\InternalLinksHandler;
@@ -65,6 +67,8 @@ use StatuteSeo\Frontend\MetaOutput;
 use StatuteSeo\Frontend\OpenGraphOutput;
 use StatuteSeo\Frontend\TwitterCardOutput;
 use StatuteSeo\Frontend\SchemaOutput;
+use StatuteSeo\Frontend\FaqContentReader;
+use StatuteSeo\Frontend\FaqSchema;
 use StatuteSeo\Frontend\RobotsOutput;
 use StatuteSeo\Frontend\RobotsTxtEditor;
 use StatuteSeo\Frontend\RssOutput;
@@ -256,6 +260,9 @@ class Plugin {
         $schema_output = new SchemaOutput();
         $schema_output->register_hooks();
 
+        // FAQPage for FAQ sections in post content; follows the content, so no module gate.
+        ( new FaqSchema( new FaqContentReader() ) )->register_hooks();
+
         $robots_output = new RobotsOutput();
         $robots_output->register_hooks();
 
@@ -384,6 +391,9 @@ class Plugin {
         add_filter( AiToolRegistry::FILTER, array( InternalLinksTool::class, 'register' ) );
         add_action( 'statute_seo_cloud_job_failed', array( InternalLinksHandler::class, 'failed' ), 10, 3 );
 
+        // FAQ generator: mark the post's FAQ status failed when its job fails.
+        FaqJobHandler::register_hooks();
+
         // Background job handlers — every job's hook is bound by JobDispatcher::register().
         JobDispatcher::register( new RunAuditJob() );
         JobDispatcher::register( new SiteAuditBatchJob() );
@@ -493,6 +503,7 @@ class Plugin {
             new RedirectionsController(),
             new ContentAiController(),
             new InternalLinksController(),
+            new FaqController(),
             new LazyChecksController(),
             new CloudContextController(),
             new KeywordResearchController(),

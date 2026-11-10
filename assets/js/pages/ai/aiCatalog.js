@@ -73,6 +73,10 @@ export function actionCatalog() {
             label: __( 'Cloud audit', 'statute-seo' ),
             description: __( 'Audits a page from Statute Cloud with authority data.', 'statute-seo' ),
         },
+        faq: {
+            label: __( 'FAQ generator', 'statute-seo' ),
+            description: __( 'Writes questions and answers from a post, added as a FAQ block with FAQPage schema.', 'statute-seo' ),
+        },
         og_image: {
             label: __( 'Social image', 'statute-seo' ),
             description: __( 'Generates the image shown when a post is shared.', 'statute-seo' ),
