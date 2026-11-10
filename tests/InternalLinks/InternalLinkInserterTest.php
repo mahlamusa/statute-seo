@@ -226,4 +226,59 @@ class InternalLinkInserterTest extends TestCase {
         $this->assertSame( 'suggestion_not_found', $result->get_error_code() );
         $this->assertSame( 0, $this->writes );
     }
+
+    /**
+     * A block holding a shortcode is skipped, so the link never lands inside the shortcode.
+     *
+     * @return void
+     */
+    public function test_skips_block_with_shortcode(): void {
+        $blocks        = array(
+            BlockFixtures::block( 'core/paragraph', '<p>[contact-form title="divorce mediation"] Call us.</p>' ),
+            BlockFixtures::gap(),
+            BlockFixtures::block( 'core/paragraph', '<p>Ask about divorce mediation today.</p>' ),
+        );
+        $this->content = BlockFixtures::serialize( $blocks );
+        Functions\when( 'parse_blocks' )->justReturn( $blocks );
+
+        $result = ( new InternalLinkInserter() )->insert( 5, 7 );
+
+        $this->assertIsArray( $result );
+        $this->assertStringContainsString( '<p>[contact-form title="divorce mediation"] Call us.</p>', $this->content );
+        $this->assertStringContainsString( '<p>Ask about <a href="https://example.test/?p=7">divorce mediation</a> today.</p>', $this->content );
+    }
+
+    /**
+     * An anchor found only in a block holding a shortcode changes nothing.
+     *
+     * @return void
+     */
+    public function test_anchor_only_in_shortcode_block_writes_nothing(): void {
+        $blocks        = array(
+            BlockFixtures::block( 'core/paragraph', '<p>Read on. [caption]divorce mediation[/caption]</p>' ),
+        );
+        $this->content = BlockFixtures::serialize( $blocks );
+        Functions\when( 'parse_blocks' )->justReturn( $blocks );
+
+        $result = ( new InternalLinkInserter() )->insert( 5, 7 );
+
+        $this->assertInstanceOf( WP_Error::class, $result );
+        $this->assertSame( 'anchor_not_found', $result->get_error_code() );
+        $this->assertSame( 0, $this->writes );
+    }
+
+    /**
+     * Inserting the same suggestion twice, as a double click would, adds one link only.
+     *
+     * @return void
+     */
+    public function test_second_insert_of_same_suggestion_writes_nothing(): void {
+        $inserter = new InternalLinkInserter();
+        $inserter->insert( 5, 7 );
+        $result = $inserter->insert( 5, 7 );
+
+        $this->assertInstanceOf( WP_Error::class, $result );
+        $this->assertSame( 'suggestion_not_found', $result->get_error_code() );
+        $this->assertSame( 1, $this->writes );
+    }
 }

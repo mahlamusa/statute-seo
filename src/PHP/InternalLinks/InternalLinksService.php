@@ -162,6 +162,7 @@ final class InternalLinksService {
         $hash = $this->hash( $context, $generation );
 
         delete_post_meta( $post_id, InternalLinksHandler::FAILED_META_KEY );
+        InternalLinksHandler::expect( $post_id, $hash );
         $receipt = $this->api->suggest_internal_links( $post_id, $hash, $context );
         if ( is_wp_error( $receipt ) ) {
             return $this->unavailable_when_missing( $receipt );

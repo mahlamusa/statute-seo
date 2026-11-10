@@ -162,6 +162,7 @@ class InternalLinksServiceTest extends TestCase {
 
         $this->assertSame( InternalLinksService::PENDING, $result['status'] );
         $this->assertSame( 64, strlen( $result['hash'] ) );
+        $this->assertSame( $result['hash'], $this->meta[ InternalLinksHandler::REQUESTED_META_KEY ] );
     }
 
     /**

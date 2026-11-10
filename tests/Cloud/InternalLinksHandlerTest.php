@@ -35,7 +35,7 @@ class InternalLinksHandlerTest extends TestCase {
     protected function setUp(): void {
         parent::setUp();
         Monkey\setUp();
-        $this->meta = array();
+        $this->meta = array( InternalLinksHandler::REQUESTED_META_KEY => 'hash1' );
 
         Functions\when( 'get_post' )->justReturn( (object) array( 'ID' => 5 ) );
         Functions\when( 'current_time' )->justReturn( '2026-11-10 10:00:00' );
@@ -129,14 +129,46 @@ class InternalLinksHandlerTest extends TestCase {
     }
 
     /**
-     * A result with no usable suggestion stores nothing.
+     * A result with no usable suggestion is stored as an empty list, so polling completes.
      *
      * @return void
      */
-    public function test_ignores_result_without_usable_suggestions(): void {
+    public function test_stores_empty_list_when_no_suggestion_is_usable(): void {
         InternalLinksHandler::handle( 5, array( 'suggestions' => array( array( 'target_post_id' => 'x' ) ) ), 'hash1' );
 
+        $this->assertSame( array( 'suggestions' => array() ), InternalLinksHandler::get_cached( 5, 'hash1' ) );
+    }
+
+    /**
+     * A result without a suggestions list stores nothing.
+     *
+     * @return void
+     */
+    public function test_ignores_result_without_suggestions_list(): void {
+        InternalLinksHandler::handle( 5, array( 'orphaned_posts' => array() ), 'hash1' );
+
         $this->assertNull( InternalLinksHandler::latest( 5 ) );
+    }
+
+    /**
+     * A late result of an earlier request never replaces the suggestions of the latest one.
+     *
+     * @return void
+     */
+    public function test_ignores_result_of_an_earlier_request(): void {
+        $payload = array(
+            'suggestions' => array(
+                array(
+                    'target_post_id' => 7,
+                    'anchor_text'    => 'one',
+                ),
+            ),
+        );
+        InternalLinksHandler::handle( 5, $payload, 'hash1' );
+        InternalLinksHandler::handle( 5, $payload, 'old-hash' );
+        InternalLinksHandler::handle( 5, $payload, '' );
+
+        $this->assertSame( 'hash1', InternalLinksHandler::latest( 5 )['hash'] );
     }
 
     /**
@@ -198,5 +230,47 @@ class InternalLinksHandlerTest extends TestCase {
 
         $this->assertSame( 'Provider failed.', InternalLinksHandler::failure( 5, 'hash1' ) );
         $this->assertNull( InternalLinksHandler::failure( 5, 'hash2' ) );
+    }
+
+    /**
+     * A failure of an earlier request is ignored.
+     *
+     * @return void
+     */
+    public function test_failure_of_an_earlier_request_is_ignored(): void {
+        InternalLinksHandler::failed(
+            'job-1',
+            array(
+                'type'         => InternalLinksHandler::TYPE,
+                'post_id'      => 5,
+                'content_hash' => 'old-hash',
+            ),
+            array( 'error' => array( 'message' => 'Provider failed.' ) )
+        );
+
+        $this->assertNull( InternalLinksHandler::failure( 5, 'old-hash' ) );
+    }
+
+    /**
+     * Expecting a job records its hash so its result is stored.
+     *
+     * @return void
+     */
+    public function test_expect_records_the_requested_hash(): void {
+        InternalLinksHandler::expect( 5, 'hash2' );
+        InternalLinksHandler::handle(
+            5,
+            array(
+                'suggestions' => array(
+                    array(
+                        'target_post_id' => 7,
+                        'anchor_text'    => 'one',
+                    ),
+                ),
+            ),
+            'hash2'
+        );
+
+        $this->assertSame( 'hash2', InternalLinksHandler::latest( 5 )['hash'] );
     }
 }

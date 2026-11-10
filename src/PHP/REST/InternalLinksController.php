@@ -29,8 +29,9 @@ defined( 'ABSPATH' ) || exit;
  * - `POST ai/internal-links/dismiss` drops one suggestion without touching the post.
  *
  * Only inserting changes post content. Every route needs the user to be able
- * to edit the post; errors use the shared cloud error body so the browser can
- * open the Connect or credits dialog.
+ * to edit the post, and inserting also needs read access to the target.
+ * Errors use the shared cloud error body so the browser can open the
+ * Connect or credits dialog.
  *
  * @since 1.0.0
  */
@@ -111,7 +112,7 @@ final class InternalLinksController {
             array(
                 'methods'             => WP_REST_Server::CREATABLE,
                 'callback'            => array( $this, 'insert' ),
-                'permission_callback' => array( $this, 'check_permission' ),
+                'permission_callback' => array( $this, 'check_insert_permission' ),
                 'args'                => $target,
             )
         );
@@ -140,6 +141,20 @@ final class InternalLinksController {
     public function check_permission( WP_REST_Request $request ): bool {
         $post_id = (int) $request->get_param( 'post_id' );
         return $post_id > 0 && current_user_can( 'edit_post', $post_id );
+    }
+
+    /**
+     * Permission callback for inserting: the user must be able to edit the post and read the target.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_REST_Request $request Request.
+     *
+     * @return bool True when allowed.
+     */
+    public function check_insert_permission( WP_REST_Request $request ): bool {
+        $target_post_id = (int) $request->get_param( 'target_post_id' );
+        return $this->check_permission( $request ) && $target_post_id > 0 && current_user_can( 'read_post', $target_post_id );
     }
 
     /**

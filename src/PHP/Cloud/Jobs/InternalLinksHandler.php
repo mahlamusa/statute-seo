@@ -17,7 +17,9 @@ defined( 'ABSPATH' ) || exit;
  * until the user inserts one. Each stored suggestion keeps the target post ID,
  * never a URL from the cloud: the link URL is always built locally when a
  * suggestion is shown or inserted. A failed job is remembered per content hash
- * so the polling browser can stop and say so.
+ * so the polling browser can stop and say so. Results and failures of any job
+ * but the one requested last are dropped, so a late webhook from an earlier
+ * request never replaces newer suggestions.
  *
  * @since 1.0.0
  */
@@ -51,6 +53,15 @@ final class InternalLinksHandler extends AiCacheHandler {
     public const FAILED_META_KEY = '_statute_seo_internal_links_failed';
 
     /**
+     * Post-meta key of the hash of the job requested last.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const REQUESTED_META_KEY = '_statute_seo_internal_links_requested';
+
+    /**
      * Longest anchor text Statute Cloud may suggest.
      *
      * @since 1.0.0
@@ -69,20 +80,57 @@ final class InternalLinksHandler extends AiCacheHandler {
     private const IMPACTS = array( 'high', 'medium', 'low' );
 
     /**
+     * Remember the hash of the job just requested for a post.
+     *
+     * @since 1.0.0
+     *
+     * @param int    $post_id Post ID.
+     * @param string $hash    Content hash the job is submitted with.
+     *
+     * @return void
+     */
+    public static function expect( int $post_id, string $hash ): void {
+        update_post_meta( $post_id, self::REQUESTED_META_KEY, $hash );
+    }
+
+    /**
+     * Store the suggestions of the job requested last; drop any other result.
+     *
+     * @since 1.0.0
+     *
+     * @param int                  $post_id      The post the result belongs to.
+     * @param array<string, mixed> $payload      Decoded webhook result.
+     * @param string               $content_hash Content hash captured at submission.
+     *
+     * @return void
+     */
+    public static function handle( int $post_id, array $payload, string $content_hash ): void {
+        if ( ! self::is_expected( $post_id, $content_hash ) ) {
+            return;
+        }
+        parent::handle( $post_id, $payload, $content_hash );
+    }
+
+    /**
      * Build the cache value from a webhook payload.
      *
-     * Keeps one suggestion per target post. Whether the target is still a
-     * published post or page of this site is checked again whenever a
-     * suggestion is shown or inserted.
+     * Keeps one suggestion per target post. A result without any usable
+     * suggestion is stored as an empty list, so the polling browser stops and
+     * says there is nothing new. Whether the target is still a published post
+     * or page of this site is checked again whenever a suggestion is shown or
+     * inserted.
      *
      * @since 1.0.0
      *
      * @param array<string, mixed> $payload Decoded webhook result.
      *
-     * @return array<string, mixed>|null Cache value, or null when the payload yields no usable suggestion.
+     * @return array<string, mixed>|null Cache value, or null when the payload has no suggestions list.
      */
     protected static function build_cache_value( array $payload ): ?array {
-        $raw = isset( $payload['suggestions'] ) && is_array( $payload['suggestions'] ) ? $payload['suggestions'] : array();
+        if ( ! isset( $payload['suggestions'] ) || ! is_array( $payload['suggestions'] ) ) {
+            return null;
+        }
+        $raw = $payload['suggestions'];
 
         $suggestions = array();
         foreach ( $raw as $entry ) {
@@ -93,7 +141,7 @@ final class InternalLinksHandler extends AiCacheHandler {
             $suggestions[ $suggestion['target_post_id'] ] = $suggestion;
         }
 
-        return empty( $suggestions ) ? null : array( 'suggestions' => array_values( $suggestions ) );
+        return array( 'suggestions' => array_values( $suggestions ) );
     }
 
     /**
@@ -177,7 +225,8 @@ final class InternalLinksHandler extends AiCacheHandler {
     /**
      * Remember a failed internal-links job so the polling browser can stop.
      *
-     * Hooked to `statute_seo_cloud_job_failed`; other job types are ignored.
+     * Hooked to `statute_seo_cloud_job_failed`; other job types and jobs
+     * other than the one requested last are ignored.
      *
      * @since 1.0.0
      *
@@ -191,7 +240,7 @@ final class InternalLinksHandler extends AiCacheHandler {
         unset( $job_id );
         $post_id = (int) ( $job['post_id'] ?? 0 );
         $hash    = (string) ( $job['content_hash'] ?? '' );
-        if ( self::TYPE !== ( $job['type'] ?? '' ) || $post_id < 1 || '' === $hash ) {
+        if ( self::TYPE !== ( $job['type'] ?? '' ) || $post_id < 1 || ! self::is_expected( $post_id, $hash ) ) {
             return;
         }
 
@@ -222,5 +271,19 @@ final class InternalLinksHandler extends AiCacheHandler {
             return null;
         }
         return (string) ( $row['message'] ?? '' );
+    }
+
+    /**
+     * Whether a job hash is the one requested last for the post.
+     *
+     * @since 1.0.0
+     *
+     * @param int    $post_id Post ID.
+     * @param string $hash    Content hash of the job.
+     *
+     * @return bool True for the job requested last.
+     */
+    private static function is_expected( int $post_id, string $hash ): bool {
+        return '' !== $hash && (string) get_post_meta( $post_id, self::REQUESTED_META_KEY, true ) === $hash;
     }
 }

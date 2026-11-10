@@ -14,10 +14,12 @@
             />
         </div>
 
-        <p v-if="job.polling.value" class="dim ilinks__note">
-            {{ __( 'Statute Cloud is reading your post and your published posts. Suggestions show up here in a moment.', 'statute-seo' ) }}
-        </p>
-        <p v-if="notice" class="ilinks__note">{{ notice }}</p>
+        <div aria-live="polite">
+            <p v-if="job.polling.value" class="dim ilinks__note">
+                {{ __( 'Statute Cloud is reading your post and your published posts. Suggestions show up here in a moment.', 'statute-seo' ) }}
+            </p>
+            <p v-if="notice" class="ilinks__note">{{ notice }}</p>
+        </div>
         <p v-if="error" class="ilinks__error" role="alert">{{ error }}</p>
 
         <ul v-if="suggestions.length" class="ilinks__list">
@@ -187,6 +189,7 @@ function onRequestError(err) {
  * @returns {Promise<void>}
  */
 async function insert(item) {
+    if (busyId.value) return
     busyId.value = item.target_post_id
     delete rowErrors[item.target_post_id]
     try {
@@ -211,7 +214,9 @@ async function insert(item) {
  * @returns {Promise<void>}
  */
 async function dismiss(item) {
+    if (busyId.value) return
     busyId.value = item.target_post_id
+    delete rowErrors[item.target_post_id]
     try {
         await dismissSuggestion(props.postId, item.target_post_id)
         suggestions.value = withoutTarget(suggestions.value, item.target_post_id)
@@ -238,7 +243,10 @@ async function load() {
         const status = await fetchSuggestions(props.postId)
         suggestions.value = Array.isArray(status.suggestions) ? status.suggestions : []
     } catch (err) {
-        // Nothing stored yet or not allowed; the Suggest button still works.
+        // Nothing stored yet is not an error; a refused post is.
+        if (err && err.status === 403) {
+            error.value = __( 'You are not allowed to edit this post.', 'statute-seo' )
+        }
     } finally {
         loaded.value = true
     }
