@@ -18,6 +18,7 @@ import { installListTrigger } from './triggers/list'
 import { installClassicTrigger } from './triggers/classic'
 import { installGutenbergTrigger } from './triggers/gutenberg'
 import { installBulkOptimizeTrigger } from './triggers/bulkOptimize'
+import '../cloud/tools'
 
 function ensureRoot() {
     let root = document.getElementById('statute-seo-drawer-root')

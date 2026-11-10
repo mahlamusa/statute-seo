@@ -38,6 +38,7 @@
             {{ __( 'Researching on Statute Cloud. Results appear here when they are ready.', 'statute-seo' ) }}
         </p>
         <p v-if="errorText" class="kwr__error" role="alert">{{ errorText }}</p>
+        <p class="screen-reader-text" role="status" aria-live="polite">{{ announcement }}</p>
 
         <div v-if="rows.length" class="kwr__results">
             <p class="dim kwr__note">
@@ -108,7 +109,7 @@
  * @since 1.0.0
  */
 import { computed, onMounted, ref, watch } from 'vue'
-import { __, sprintf } from '@wordpress/i18n'
+import { __, _n, sprintf } from '@wordpress/i18n'
 import { message } from 'ant-design-vue'
 import Icon from '@/js/components/ui/Icon.vue'
 import AiActionButton from '@/js/components/ai/AiActionButton.vue'
@@ -150,6 +151,8 @@ const seed = ref(props.initialSeed)
 const source = ref('ai')
 const record = ref({ status: 'idle', keywords: [], message: '' })
 const errorText = ref('')
+// Spoken when a run finishes, since the results replace the form's busy state.
+const announcement = ref('')
 
 const liveOffered = computed(() => liveDataOffered(cloud))
 const action = computed(() => (source.value === 'dataforseo' && liveOffered.value ? DATAFORSEO_ACTION : 'keyword_research'))
@@ -178,6 +181,7 @@ watch(liveOffered, (offered) => {
 watch(job.status, (status) => {
     if (status === 'completed' || status === 'failed') {
         if (job.result.value) record.value = job.result.value
+        if (status === 'completed') announceFound()
         // A failed run is refunded; show the balance as it is now.
         if (status === 'failed') refreshCloudContext(true)
         errorText.value = status === 'failed' ? (job.error.value || __( 'Keyword research failed. Try again.', 'statute-seo' )) : ''
@@ -193,8 +197,20 @@ watch(job.status, (status) => {
  */
 async function run() {
     errorText.value = ''
+    announcement.value = ''
     const started = await startKeywordResearch(seed.value.trim(), action.value === DATAFORSEO_ACTION ? 'dataforseo' : 'ai')
     show(started)
+    if (started && started.status === 'completed') announceFound()
+}
+
+/**
+ * Announce how many keyword ideas the run found.
+ *
+ * @returns {void}
+ */
+function announceFound() {
+    /* translators: %d: keyword ideas found */
+    announcement.value = sprintf( _n( '%d keyword idea found.', '%d keyword ideas found.', rows.value.length, 'statute-seo' ), rows.value.length )
 }
 
 /**

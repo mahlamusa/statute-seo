@@ -2,8 +2,7 @@
  * Statute SEO - Register the keyword research tool for the AI page.
  *
  * Adds the panel component to the `keyword-research` tool PHP registers, so
- * the AI page opens it in place. Import this module from the bundle that
- * renders the AI tools.
+ * the AI page opens it in place. Loaded by `cloud/tools/index.js`.
  *
  * @since 1.0.0
  */

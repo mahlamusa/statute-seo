@@ -590,4 +590,49 @@ class WebhookReceiverTest extends TestCase {
         $this->assertSame( 'shoes', $saved[8]['keywords'][0]['term'] );
         $this->assertArrayNotHasKey( 'k1', $this->pending_jobs );
     }
+
+    /**
+     * A DataForSEO keyword ideas result is routed to the same store, for the job user.
+     *
+     * @return void
+     */
+    public function test_handle_stores_dataforseo_keyword_ideas_for_the_job_user(): void {
+        $receiver = new WebhookReceiver( $this->createMock( CredentialStore::class ) );
+
+        $request = $this->createMock( WP_REST_Request::class );
+        $request->method( 'get_param' )->with( 'job_id' )->willReturn( 'd1' );
+        $request->method( 'get_json_params' )->willReturn(
+            array(
+                'job_id' => 'd1',
+                'result' => array(
+                    'keywords' => array( array( 'keyword' => 'shoes' ) ),
+                ),
+            )
+        );
+
+        $this->stub_pending_jobs();
+        $this->pending_jobs['d1'] = array(
+            'type'    => 'dataforseo_keyword_ideas',
+            'post_id' => 0,
+            'job_id'  => 'd1',
+            'user_id' => 8,
+        );
+        Functions\when( 'sanitize_text_field' )->returnArg( 1 );
+        Functions\when( 'get_user_meta' )->justReturn( '' );
+        $saved = array();
+        Functions\when( 'update_user_meta' )->alias(
+            static function ( $user_id, $key, $value ) use ( &$saved ) {
+                $saved[ $user_id ] = $value;
+                return true;
+            }
+        );
+
+        $response = $receiver->handle( $request );
+
+        $this->assertSame( 200, $response->get_status() );
+        $this->assertSame( array( 8 ), array_keys( $saved ) );
+        $this->assertSame( 'completed', $saved[8]['status'] );
+        $this->assertSame( 'shoes', $saved[8]['keywords'][0]['term'] );
+        $this->assertArrayNotHasKey( 'd1', $this->pending_jobs );
+    }
 }
