@@ -4,7 +4,7 @@
             <div>
                 <div class="eyebrow">{{ __( 'AI preferences', 'statute-seo' ) }}</div>
                 <p class="dim ai-prefs__lead">
-                    {{ __( 'Sent with every AI request so suggestions match your voice.', 'statute-seo' ) }}
+                    {{ __( 'Used by title and description suggestions, keyword suggestions and readability analysis, so their results match your voice.', 'statute-seo' ) }}
                 </p>
             </div>
             <button
@@ -56,7 +56,9 @@
  * Edits the `content_ai` settings group (tone, language, audience, brand
  * voice, terms to use or avoid, suggestion count, length and the rest of the
  * group) through the settings REST route, rendering whatever fields the PHP
- * schema declares. The AI requests read these settings when they are sent.
+ * schema declares. Title and description suggestions, keyword suggestions
+ * and readability analysis send these settings with each request; Optimize
+ * does not use them.
  *
  * @since 1.0.0
  */
