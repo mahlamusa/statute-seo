@@ -163,17 +163,20 @@ class ImageAltContentUpdaterTest extends TestCase {
     }
 
     /**
-     * Only posts the user who started the run may edit are written.
+     * Posts are found by the exact image class, and only posts the user who started the run may edit are written.
      *
      * @since 1.0.0
      *
      * @return void
      */
-    public function test_apply_writes_only_posts_the_user_may_edit(): void {
+    public function test_apply_matches_exact_class_and_writes_only_posts_the_user_may_edit(): void {
         $wpdb        = Mockery::mock();
         $wpdb->posts = 'wp_posts';
         $wpdb->shouldReceive( 'esc_like' )->andReturnArg( 0 );
-        $wpdb->shouldReceive( 'prepare' )->andReturn( 'SQL' );
+        $wpdb->shouldReceive( 'prepare' )
+            ->once()
+            ->with( Mockery::pattern( '/post_content LIKE %s AND post_content REGEXP %s/' ), '%wp-image-7%', 'wp-image-7([^0-9]|$)', 100 )
+            ->andReturn( 'SQL' );
         $wpdb->shouldReceive( 'get_col' )->andReturn( array( '30', '31' ) );
         $GLOBALS['wpdb'] = $wpdb; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Database stand-in for the test.
 

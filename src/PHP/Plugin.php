@@ -75,6 +75,7 @@ use StatuteSeo\Jobs\EmailReportJob;
 use StatuteSeo\Jobs\EmailReportRetryJob;
 use StatuteSeo\Jobs\GenerateMetaOnPublishJob;
 use StatuteSeo\Jobs\HourlyMaintenanceJob;
+use StatuteSeo\Jobs\ImageAltContentJob;
 use StatuteSeo\Jobs\IndexNowBatchSubmitJob;
 use StatuteSeo\Jobs\JobDispatcher;
 use StatuteSeo\Jobs\MigratePluginDataJob;
@@ -440,6 +441,7 @@ class Plugin {
         // Background job handlers — every job's hook is bound by JobDispatcher::register().
         JobDispatcher::register( new RunAuditJob() );
         JobDispatcher::register( new GenerateMetaOnPublishJob() );
+        JobDispatcher::register( new ImageAltContentJob() );
         JobDispatcher::register( new SiteAuditBatchJob() );
         JobDispatcher::register( new MigratePluginDataJob() );
         JobDispatcher::register( new IndexNowBatchSubmitJob() );

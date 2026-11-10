@@ -22,7 +22,7 @@ defined( 'ABSPATH' ) || exit;
  * img tags marked with the image's `wp-image-{id}` class and an empty or
  * missing alt are changed; alt text someone wrote in a post is kept. Only
  * posts the user who started the run may edit are changed, since the
- * webhook that delivers the alt text runs without a logged-in user. Saving
+ * background job that fills the alt text runs without a logged-in user. Saving
  * the post queues its SEO audit again.
  *
  * @since 1.0.0
@@ -164,9 +164,10 @@ class ImageAltContentUpdater {
     /**
      * Posts whose content shows the image, newest first.
      *
-     * The LIKE match also finds longer IDs that start with the same digits
-     * (wp-image-12 in wp-image-123); {@see self::fill_alt()} only changes the
-     * exact class, so those posts are left as they are.
+     * The LIKE narrows the rows cheaply and the REGEXP then drops longer IDs
+     * that start with the same digits (wp-image-12 in wp-image-123), so they
+     * never use up the limit. `[^0-9]` is used instead of a word boundary
+     * because MySQL and MariaDB spell word boundaries differently.
      *
      * @since 1.0.0
      *
@@ -177,12 +178,13 @@ class ImageAltContentUpdater {
     private function posts_using( int $attachment_id ): array {
         global $wpdb;
 
-        $like = '%' . $wpdb->esc_like( 'wp-image-' . $attachment_id ) . '%';
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-off lookup when a webhook delivers alt text; WP_Query cannot search post_content for a class name.
+        $class_token = 'wp-image-' . $attachment_id;
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-off lookup in the background job that fills new alt text; WP_Query cannot search post_content for a class name.
         $ids = $wpdb->get_col(
             $wpdb->prepare(
-                "SELECT ID FROM {$wpdb->posts} WHERE post_content LIKE %s AND post_type NOT IN ('revision', 'attachment', 'nav_menu_item') AND post_status NOT IN ('trash', 'auto-draft', 'inherit') ORDER BY ID DESC LIMIT %d",
-                $like,
+                "SELECT ID FROM {$wpdb->posts} WHERE post_content LIKE %s AND post_content REGEXP %s AND post_type NOT IN ('revision', 'attachment', 'nav_menu_item') AND post_status NOT IN ('trash', 'auto-draft', 'inherit') ORDER BY ID DESC LIMIT %d",
+                '%' . $wpdb->esc_like( $class_token ) . '%',
+                $class_token . '([^0-9]|$)',
                 self::MAX_POSTS
             )
         );

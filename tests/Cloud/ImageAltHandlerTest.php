@@ -102,6 +102,42 @@ class ImageAltHandlerTest extends TestCase {
     }
 
     /**
+     * Filling the alt text into posts is queued as a background job, not done inside the webhook.
+     *
+     * No database or post functions are stubbed, so scanning posts here would fail.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_queues_content_update_instead_of_scanning_posts(): void {
+        $queued = array();
+        Functions\when( 'as_has_scheduled_action' )->justReturn( false );
+        Functions\when( 'as_enqueue_async_action' )->alias(
+            function ( $hook, $args, $group ) use ( &$queued ) {
+                $queued[] = array( $hook, $args, $group );
+                return 1;
+            }
+        );
+
+        $this->assertTrue(
+            ImageAltHandler::handle(
+                12,
+                array(
+                    'attachment_id' => 12,
+                    'alt_text'      => 'Red shoes',
+                ),
+                array(
+                    'user_id'        => 5,
+                    'update_content' => true,
+                )
+            )
+        );
+        $this->assertSame( 'Red shoes', $this->alt );
+        $this->assertSame( array( array( 'statute_seo_image_alt_fill_content', array( 12, 5 ), 'statute-seo-ai' ) ), $queued );
+    }
+
+    /**
      * Alt text someone added while the job ran is kept.
      *
      * @since 1.0.0

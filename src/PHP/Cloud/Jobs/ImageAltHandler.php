@@ -8,9 +8,9 @@
 
 namespace StatuteSeo\Cloud\Jobs;
 
-use StatuteSeo\ImageAlt\ImageAltContentUpdater;
 use StatuteSeo\ImageAlt\ImageAltService;
-use StatuteSeo\Optimize\PostContentWriter;
+use StatuteSeo\Jobs\ImageAltContentJob;
+use StatuteSeo\Jobs\JobDispatcher;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -21,8 +21,9 @@ defined( 'ABSPATH' ) || exit;
  * payload must name the same attachment. The alt text is written only while
  * the image still has none and the user who started the run may still edit
  * it: if someone added alt text while the job ran, theirs is kept. When the
- * run asked for it, the alt text is also filled into the posts that show the
- * image and that user may edit.
+ * run asked for it, a background job then fills the alt text into the posts
+ * that show the image and that user may edit, so the webhook never scans
+ * posts itself.
  *
  * @since 1.0.0
  */
@@ -75,7 +76,7 @@ final class ImageAltHandler {
         update_post_meta( $attachment_id, ImageAltService::ALT_META_KEY, wp_slash( $alt ) );
 
         if ( ! empty( $job['update_content'] ) ) {
-            ( new ImageAltContentUpdater( new PostContentWriter() ) )->apply( $attachment_id, $alt, $user_id );
+            JobDispatcher::async( new ImageAltContentJob( $attachment_id, $user_id ) );
         }
 
         return true;
