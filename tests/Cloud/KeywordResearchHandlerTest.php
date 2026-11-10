@@ -192,6 +192,56 @@ class KeywordResearchHandlerTest extends TestCase {
     }
 
     /**
+     * A late result does not overwrite a newer run that completed after it was submitted.
+     *
+     * @return void
+     */
+    public function test_late_result_does_not_overwrite_a_newer_completed_run(): void {
+        $this->user_meta[7][ KeywordResearchStore::META_KEY ] = array(
+            'status'     => 'completed',
+            'job_id'     => 'newer',
+            'keywords'   => array( array( 'term' => 'kept' ) ),
+            'updated_at' => 2000,
+        );
+
+        KeywordResearchHandler::handle(
+            array(
+                'job_id'       => 'older',
+                'user_id'      => 7,
+                'submitted_at' => 1000,
+            ),
+            array( 'keywords' => array( array( 'term' => 'late' ) ) )
+        );
+
+        $this->assertSame( 'kept', KeywordResearchStore::get( 7 )['keywords'][0]['term'] );
+    }
+
+    /**
+     * A result replaces a run saved before its job was submitted.
+     *
+     * @return void
+     */
+    public function test_result_replaces_an_older_run(): void {
+        $this->user_meta[7][ KeywordResearchStore::META_KEY ] = array(
+            'status'     => 'completed',
+            'job_id'     => 'previous',
+            'updated_at' => 1000,
+        );
+
+        KeywordResearchHandler::handle(
+            array(
+                'job_id'       => 'cached',
+                'user_id'      => 7,
+                'submitted_at' => 1500,
+            ),
+            array( 'keywords' => array( array( 'term' => 'fresh' ) ) )
+        );
+
+        $this->assertSame( 'cached', KeywordResearchStore::get( 7 )['job_id'] );
+        $this->assertSame( 'fresh', KeywordResearchStore::get( 7 )['keywords'][0]['term'] );
+    }
+
+    /**
      * A failed DataForSEO run is recorded with the refund message.
      *
      * @return void

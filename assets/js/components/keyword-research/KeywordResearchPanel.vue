@@ -29,7 +29,6 @@
                     icon="search"
                     :run="run"
                     :loading="job.polling.value"
-                    :disabled="!seed.trim()"
                     @error="onError"
                 />
             </div>
