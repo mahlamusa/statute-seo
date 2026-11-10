@@ -13,6 +13,8 @@
  * @since 1.0.0
  */
 
+import { bulkPollDelay } from '../lib/bulkPoll';
+
 const CONFIG = window.statuteSeoLazyChecks || {};
 const BATCH_SIZE = Number.isInteger(CONFIG.batchSize) && CONFIG.batchSize > 0 ? CONFIG.batchSize : 40;
 
@@ -192,6 +194,8 @@ const sprintf = I18N && I18N.sprintf ? I18N.sprintf : null;
 
 const BULK_POLL_MS = 3000;
 let bulkTimer = null;
+// Status requests in a row that failed; polling backs off and then gives up.
+let bulkFailures = 0;
 // Why the last cancel failed, shown with the progress until the batch ends.
 let cancelError = '';
 
@@ -383,9 +387,35 @@ async function cancelBulk() {
     } catch (error) {
         // eslint-disable-next-line no-console
         console.warn('[statute-seo] bulk cancel failed', error);
+        // The request never reached the server: the batch keeps running, so let the user retry.
+        cancelError = __('Could not reach the server to cancel. Try again.', 'statute-seo');
+        if (btn) {
+            btn.disabled = false;
+            btn.textContent = __('Cancel', 'statute-seo');
+        }
     }
     // Reflect the cancelled state on the next poll immediately.
     pollBulk();
+}
+
+/**
+ * Tell the user the banner stopped updating and offer a reload.
+ *
+ * @since 1.0.0
+ *
+ * @returns {void}
+ */
+function showBulkPollStopped() {
+    const el = document.getElementById('statute-seo-bulk-progress');
+    if (!el) {
+        return;
+    }
+    const textEl = el.querySelector('.statute-seo-bulk-progress__text');
+    const note = __('Could not check the progress. Reload the page to see it.', 'statute-seo');
+    if (!textEl.textContent.includes(note)) {
+        textEl.textContent = `${textEl.textContent} · ${note}`;
+    }
+    addReloadAction(el);
 }
 
 function stopBulkPolling() {
@@ -413,9 +443,17 @@ async function pollBulk() {
     } catch (error) {
         // eslint-disable-next-line no-console
         console.warn('[statute-seo] bulk status poll failed', error);
+        bulkFailures += 1;
         stopBulkPolling();
+        const delay = bulkPollDelay(bulkFailures, BULK_POLL_MS);
+        if (delay === null) {
+            showBulkPollStopped();
+            return;
+        }
+        bulkTimer = window.setTimeout(pollBulk, delay);
         return;
     }
+    bulkFailures = 0;
 
     // Nothing in flight and no banner yet → don't render anything.
     if (!status || (!status.active && !document.getElementById('statute-seo-bulk-progress'))) {
