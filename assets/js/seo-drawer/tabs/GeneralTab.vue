@@ -42,7 +42,7 @@
                         :busy-label="__( 'Generating…', 'statute-seo' )"
                         action="generate_meta"
                         :run="() => generate('_statute_seo_title')"
-                        :loading="ai.state.polling && aiField === '_statute_seo_title'"
+                        :loading="generating('_statute_seo_title')"
                         :disabled="ai.state.polling"
                         @error="ai.fail"
                     />
@@ -103,7 +103,7 @@
                         :busy-label="__( 'Generating…', 'statute-seo' )"
                         action="generate_meta"
                         :run="() => generate('_statute_seo_meta_description')"
-                        :loading="ai.state.polling && aiField === '_statute_seo_meta_description'"
+                        :loading="generating('_statute_seo_meta_description')"
                         :disabled="ai.state.polling"
                         @error="ai.fail"
                     />
@@ -237,6 +237,22 @@ const decks = reactive({
 function suggestionsFor(field) {
     const list = ai.state.data && ai.state.data[SUGGESTION_KEYS[field]]
     return Array.isArray(list) ? list : []
+}
+
+/**
+ * Whether a field's Generate with AI button shows as running.
+ *
+ * A job picked up again after a tab switch or drawer reopen has no field
+ * that started it in this view, and one request answers both fields, so
+ * both buttons show it as running.
+ *
+ * @since 1.0.0
+ *
+ * @param {string} field Field key.
+ * @returns {boolean} True while the field's request runs.
+ */
+function generating(field) {
+    return ai.state.polling && (aiField.value === field || aiField.value === '')
 }
 
 /**
@@ -455,14 +471,31 @@ function onKeywordBlur() {
     commitDraft()
 }
 
-// Another post opened: its fields get their own suggestions and undo.
-watch(postId, () => {
+/**
+ * Forget the previous post's suggestions and undo when another post opens,
+ * then pick up the post's latest Generate with AI job.
+ *
+ * Also runs when the tab opens again, so a job started before a tab switch
+ * or drawer reopen keeps showing as running and its result arrives without
+ * another click.
+ *
+ * @since 1.0.0
+ *
+ * @param {number} id Post ID now shown.
+ * @returns {void}
+ */
+function onPostChange(id) {
     ai.reset()
     aiField.value = ''
     Object.values(decks).forEach((deck) => {
         deck.open = false
         deck.previous = null
     })
-})
+    if (id && isPost.value) {
+        ai.resume(id)
+    }
+}
+
+watch(postId, onPostChange, { immediate: true })
 </script>
 

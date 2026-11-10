@@ -353,9 +353,10 @@ const RELOAD_HINT = __( 'Reload this page before you keep editing, otherwise sav
 /**
  * Bring the page up to date after the server changed the post.
  *
- * The drawer refreshes in place. An editor open on the post reloads
- * automatically when it has no unsaved edits; otherwise the user is asked
- * to reload, so their edits are not thrown away silently.
+ * The drawer refreshes in place, keeping unsaved SEO field edits. An
+ * editor open on the post reloads automatically when neither it nor the
+ * drawer holds unsaved edits; otherwise the user is asked to reload, so
+ * their edits are not thrown away silently.
  *
  * @since 1.0.0
  *
@@ -367,7 +368,7 @@ function afterServerChange(id, message) {
     store.refresh()
     refreshCanRevert(id)
 
-    const action = editorReloadAction(id)
+    const action = editorReloadAction(id, store.dirty)
     if (!action) {
         optimize.message = message
         optimize.reload = false

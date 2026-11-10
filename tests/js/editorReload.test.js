@@ -34,42 +34,48 @@ describe('editorReloadAction', () => {
     it('counts a new custom post type post in the block editor as an editor', () => {
         stubPage({ pagenow: 'product', bodyClasses: ['post-new-php'], editor: { postId: 42, dirty: false } })
 
-        expect(editorReloadAction(42)).toBe('reload')
+        expect(editorReloadAction(42, false)).toBe('reload')
     })
 
     it('asks to reload when the block editor holds unsaved edits', () => {
         stubPage({ pagenow: 'post', bodyClasses: ['post-php'], editor: { postId: 42, dirty: true } })
 
-        expect(editorReloadAction(42)).toBe('hint')
+        expect(editorReloadAction(42, false)).toBe('hint')
     })
 
     it('matches the post ID whether it arrives as a number or a string', () => {
         stubPage({ pagenow: 'page', bodyClasses: ['post-php'], editor: { postId: 42, dirty: false } })
 
-        expect(editorReloadAction('42')).toBe('reload')
+        expect(editorReloadAction('42', false)).toBe('reload')
+    })
+
+    it('asks to reload when the drawer holds unsaved edits, so the reload does not throw them away', () => {
+        stubPage({ pagenow: 'post', bodyClasses: ['post-php'], editor: { postId: 42, dirty: false } })
+
+        expect(editorReloadAction(42, true)).toBe('hint')
     })
 
     it('ignores a block editor open on another post', () => {
         stubPage({ pagenow: 'post', bodyClasses: ['post-php'], editor: { postId: 7, dirty: false } })
 
-        expect(editorReloadAction(42)).toBe('')
+        expect(editorReloadAction(42, false)).toBe('')
     })
 
     it('asks to reload on the classic new post screen', () => {
         stubPage({ pagenow: 'product', bodyClasses: ['post-new-php'] })
 
-        expect(editorReloadAction(42)).toBe('hint')
+        expect(editorReloadAction(42, false)).toBe('hint')
     })
 
     it('asks to reload on the classic edit screen', () => {
         stubPage({ pagenow: 'post', bodyClasses: ['post-php'] })
 
-        expect(editorReloadAction(42)).toBe('hint')
+        expect(editorReloadAction(42, false)).toBe('hint')
     })
 
     it('does nothing on a screen without an editor', () => {
         stubPage({ pagenow: 'edit-post', bodyClasses: ['edit-php'] })
 
-        expect(editorReloadAction(42)).toBe('')
+        expect(editorReloadAction(42, false)).toBe('')
     })
 })

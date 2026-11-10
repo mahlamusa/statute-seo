@@ -170,9 +170,13 @@ export const useDrawerStore = defineStore('statuteSeoDrawer', {
         /**
          * Reload the open post's saved fields and score in place.
          *
-         * Used after the server changed the post (an AI optimize or a revert)
-         * so the drawer neither shows nor saves back stale values. Unlike
+         * Used after the server changed the post (an AI optimize, a revert or an
+         * inserted link) so the drawer neither shows nor saves back stale values.
+         * Fields the user edited but has not saved keep their values and stay
+         * dirty, so the edit is neither lost nor silently marked saved. Unlike
          * openFor() it keeps the active tab mounted.
+         *
+         * @since 1.0.0
          *
          * @returns {Promise<void>}
          */
@@ -186,8 +190,11 @@ export const useDrawerStore = defineStore('statuteSeoDrawer', {
                 ])
                 if (!this.activeObject || this.activeObject.id !== id) return
                 if (data && data.fields) {
-                    this.fields = { ...EMPTY_FIELDS(), ...data.fields }
-                    this.dirtyKeys = []
+                    const unsaved = {}
+                    for (const key of this.dirtyKeys) {
+                        unsaved[key] = this.fields[key]
+                    }
+                    this.fields = { ...EMPTY_FIELDS(), ...data.fields, ...unsaved }
                 }
                 if (scoreData && typeof scoreData.score === 'number') {
                     this.score = scoreData.score

@@ -159,9 +159,10 @@ watch(postId, () => {
 /**
  * Bring the page up to date after a suggested link was inserted on the server.
  *
- * The drawer refreshes in place. A block editor open on the post with no
- * unsaved edits reloads; any other editor open on the post asks the user to
- * reload, so saving the post does not overwrite the new link.
+ * The drawer refreshes in place, keeping unsaved SEO field edits. A block
+ * editor open on the post reloads when neither it nor the drawer holds
+ * unsaved edits; any other editor open on the post asks the user to reload,
+ * so saving the post does not overwrite the new link.
  *
  * @since 1.0.0
  *
@@ -170,7 +171,7 @@ watch(postId, () => {
 function onLinkInserted() {
     store.refresh()
 
-    const action = editorReloadAction(postId.value)
+    const action = editorReloadAction(postId.value, store.dirty)
     if (!action) return
     if (action === 'reload') {
         reloadHint.value = __( 'Reloading the editor…', 'statute-seo' )
