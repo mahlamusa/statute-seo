@@ -172,18 +172,23 @@ class OptimizeController {
     /**
      * Latest AI optimize status of a post (queued, completed or failed, with a message).
      *
+     * Also says whether the last optimization can still be reverted.
+     *
      * @since 1.0.0
      *
      * @param WP_REST_Request $request Request with id.
      *
-     * @return WP_REST_Response Status, or `status: none` when the post was never optimized.
+     * @return WP_REST_Response Status (`status: none` when the post was never optimized) plus `can_revert`.
      */
     public function optimize_status( WP_REST_Request $request ): WP_REST_Response {
         $post_id = (int) $request->get_param( 'id' );
         if ( ! current_user_can( 'edit_post', $post_id ) ) {
             return $this->forbidden();
         }
-        return new WP_REST_Response( OptimizeStatus::get( $post_id ) ?? array( 'status' => 'none' ), 200 );
+        $status               = OptimizeStatus::get( $post_id ) ?? array( 'status' => 'none' );
+        $status['can_revert'] = ( new OptimizationSnapshot() )->can_revert( $post_id );
+
+        return new WP_REST_Response( $status, 200 );
     }
 
     /**
