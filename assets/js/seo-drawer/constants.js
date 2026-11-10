@@ -34,3 +34,45 @@ export const TEMPLATE_VARIABLES = Object.freeze([
     { token: '%sep%', label: __( 'Separator', 'statute-seo' ), description: __( 'The title separator character (e.g. “-”).', 'statute-seo' ) },
     { token: '%term_title%', label: __( 'Term Name', 'statute-seo' ), description: __( 'The name of the current category, tag, or taxonomy term.', 'statute-seo' ) },
 ])
+
+/**
+ * Value of the Posts-list "Optimize SEO" bulk action (BulkActions::ACTION_OPTIMIZE).
+ *
+ * @since 1.0.0
+ */
+export const BULK_OPTIMIZE_ACTION = 'statute_seo_bulk_optimize'
+
+/**
+ * Request field the scope modal adds to the bulk action form (BulkActions::GROUPS_FIELD).
+ *
+ * @since 1.0.0
+ */
+export const OPTIMIZE_GROUPS_FIELD = 'statute_seo_optimize_groups'
+
+/**
+ * Request field set when the modal's featured image option is checked (BulkActions::FEATURED_IMAGE_FIELD).
+ *
+ * @since 1.0.0
+ */
+export const OPTIMIZE_FEATURED_IMAGE_FIELD = 'statute_seo_optimize_featured_image'
+
+/**
+ * Optimize scope groups, in display order (keys match OptimizeMetrics::GROUPS).
+ *
+ * @since 1.0.0
+ */
+export const OPTIMIZE_GROUPS = Object.freeze([
+    { key: 'seo_title',        label: __( 'SEO title', 'statute-seo' ) },
+    { key: 'meta_description', label: __( 'Meta description', 'statute-seo' ) },
+    { key: 'focus_keywords',   label: __( 'Focus keywords', 'statute-seo' ) },
+    { key: 'body',             label: __( 'Body content', 'statute-seo' ) },
+    { key: 'internal_links',   label: __( 'Internal links', 'statute-seo' ) },
+    { key: 'image_alt',        label: __( 'Image alt text', 'statute-seo' ) },
+])
+
+/**
+ * Groups selected by the "SEO meta only" preset.
+ *
+ * @since 1.0.0
+ */
+export const SEO_META_ONLY_GROUPS = Object.freeze(['seo_title', 'meta_description', 'focus_keywords'])

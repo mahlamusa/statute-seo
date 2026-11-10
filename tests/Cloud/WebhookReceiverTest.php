@@ -414,6 +414,7 @@ class WebhookReceiverTest extends TestCase {
             'type'    => 'optimize',
             'post_id' => 1,
         );
+        Functions\when( 'update_post_meta' )->justReturn( true );
 
         Actions\expectDone( 'statute_seo_cloud_job_failed' )
             ->once()
@@ -521,21 +522,26 @@ class WebhookReceiverTest extends TestCase {
         Functions\when( 'current_time' )->justReturn( '2026-11-10 10:00:00' );
         Functions\when( 'wp_json_encode' )->alias( 'json_encode' );
         Functions\when( 'apply_filters' )->returnArg( 2 );
-        Functions\expect( 'update_post_meta' )
-            ->once()
-            ->with(
-                4,
-                '_statute_seo_optimize_batch',
-                array(
-                    'batch_id' => 'b1',
-                    'status'   => 'failed',
-                )
-            );
+        $meta = array();
+        Functions\when( 'update_post_meta' )->alias(
+            static function ( $post_id, $key, $value ) use ( &$meta ) {
+                $meta[ $key ] = $value;
+                return true;
+            }
+        );
         Actions\expectDone( 'statute_seo_cloud_job_failed' )->once();
 
         $response = $receiver->handle( $request );
 
         $this->assertSame( 200, $response->get_status() );
         $this->assertArrayNotHasKey( 'j9', $this->pending_jobs );
+        $this->assertSame(
+            array(
+                'batch_id' => 'b1',
+                'status'   => 'failed',
+            ),
+            $meta['_statute_seo_optimize_batch']
+        );
+        $this->assertSame( 'failed', $meta['_statute_seo_optimize_status']['status'] );
     }
 }

@@ -1,0 +1,74 @@
+/**
+ * Statute SEO - Shared state for the optimize scope modal.
+ *
+ * One modal instance lives in the drawer app. The AI tab (single post) and the
+ * Posts-list bulk action both open it with the posts to optimize and a confirm
+ * callback that receives the chosen scope groups.
+ *
+ * @since 1.0.0
+ */
+import { reactive } from 'vue'
+
+const state = reactive({
+    open: false,
+    postIds: [],
+    onConfirm: null,
+})
+
+/**
+ * Open the scope modal.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object}   options
+ * @param {number[]} options.postIds   Posts to optimize.
+ * @param {Function} options.onConfirm Called with the chosen group keys and `{ featuredImage }`; may return a Promise.
+ * @returns {void}
+ */
+export function openOptimizeScope({ postIds, onConfirm }) {
+    state.postIds = postIds.map((id) => parseInt(id, 10)).filter(Boolean)
+    state.onConfirm = onConfirm
+    state.open = true
+}
+
+/**
+ * Close the scope modal.
+ *
+ * @since 1.0.0
+ *
+ * @returns {void}
+ */
+export function closeOptimizeScope() {
+    state.open = false
+    state.onConfirm = null
+}
+
+/**
+ * Reactive modal state.
+ *
+ * @since 1.0.0
+ *
+ * @returns {{open: boolean, postIds: number[], onConfirm: Function|null}}
+ */
+export function useOptimizeScope() {
+    return state
+}
+
+/**
+ * Credits one post costs for a number of selected failing checks.
+ *
+ * Mirrors Statute Cloud: min(max, base + per_metric × checks), at least 1;
+ * a post with no selected failing check is skipped and costs nothing.
+ *
+ * @since 1.0.0
+ *
+ * @param {{base: number, per_metric: number, max: number}} pricing Pricing from /v1/account.
+ * @param {number} checks Selected failing checks for the post.
+ * @returns {number} Credits.
+ */
+export function postCost(pricing, checks) {
+    if (!pricing || checks <= 0) {
+        return 0
+    }
+    return Math.max(1, Math.min(pricing.max, pricing.base + pricing.per_metric * checks))
+}

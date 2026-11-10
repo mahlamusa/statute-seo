@@ -193,9 +193,11 @@ let bulkTimer = null;
 
 function bulkText(total, completed, failed) {
     const base = sprintf
+        /* translators: 1: posts optimized so far, 2: posts in the batch */
         ? sprintf(__('%1$d of %2$d posts optimized', 'statute-seo'), completed, total)
         : `${completed} of ${total} posts optimized`;
     if (failed > 0) {
+        /* translators: %d: number of posts that failed */
         const f = sprintf ? sprintf(__('%d failed', 'statute-seo'), failed) : `${failed} failed`;
         return `${base} · ${f}`;
     }

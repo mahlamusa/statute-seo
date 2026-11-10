@@ -47,6 +47,15 @@ class OptimizeService {
     public const CONTENT_TOO_LONG = 'content_too_long';
 
     /**
+     * Error code for a request without any scope group.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const NO_SCOPE = 'no_scope';
+
+    /**
      * Request builder.
      *
      * @since 1.0.0
@@ -69,12 +78,12 @@ class OptimizeService {
      *
      * @since 1.0.0
      *
-     * @param WP_Post       $post   Post to optimize.
-     * @param string[]|null $groups Scope groups to limit metrics to, or null for every group.
+     * @param WP_Post  $post   Post to optimize.
+     * @param string[] $groups Scope groups the user chose.
      *
      * @return array<string, mixed>|WP_Error Request payload, or why the post is not sent.
      */
-    public function prepare( WP_Post $post, ?array $groups = null ): array|WP_Error {
+    public function prepare( WP_Post $post, array $groups ): array|WP_Error {
         $audit = ( new AuditEngine() )->run_quick_audit( (int) $post->ID );
         if ( ! empty( $audit['error'] ) ) {
             return new WP_Error( 'audit_failed', (string) $audit['error'] );
@@ -87,13 +96,17 @@ class OptimizeService {
      *
      * @since 1.0.0
      *
-     * @param WP_Post       $post   Post to optimize.
-     * @param string[]|null $groups Scope groups to limit metrics to, or null for every group.
-     * @param bool          $featured_image Whether to set a missing featured image once the result is applied.
+     * @param WP_Post  $post           Post to optimize.
+     * @param string[] $groups         Scope groups the user chose.
+     * @param bool     $featured_image Whether to set a missing featured image once the result is applied.
      *
-     * @return JobReceipt|WP_Error Job receipt, or an error (NOTHING_TO_OPTIMIZE, CONTENT_TOO_LONG or a cloud error).
+     * @return JobReceipt|WP_Error Job receipt, or an error (NO_SCOPE without groups, NOTHING_TO_OPTIMIZE, CONTENT_TOO_LONG or a cloud error).
      */
-    public function queue_post( WP_Post $post, ?array $groups = null, bool $featured_image = false ): JobReceipt|WP_Error {
+    public function queue_post( WP_Post $post, array $groups, bool $featured_image = false ): JobReceipt|WP_Error {
+        if ( empty( $groups ) ) {
+            return self::no_scope_error();
+        }
+
         $payload = $this->prepare( $post, $groups );
         if ( is_wp_error( $payload ) ) {
             return $payload;
@@ -102,7 +115,11 @@ class OptimizeService {
         $job            = self::job_record( $post, $payload, $featured_image );
         $job['user_id'] = get_current_user_id();
 
-        return Plugin::get_instance()->get_cloud_api()->optimize_post( $payload, $job );
+        $receipt = Plugin::get_instance()->get_cloud_api()->optimize_post( $payload, $job );
+        if ( ! is_wp_error( $receipt ) ) {
+            OptimizeStatus::set( (int) $post->ID, OptimizeStatus::QUEUED );
+        }
+        return $receipt;
     }
 
     /**
@@ -124,5 +141,41 @@ class OptimizeService {
             'site_post_ids'      => array_map( 'intval', array_column( $site_posts, 'id' ) ),
             'set_featured_image' => $featured_image,
         );
+    }
+
+    /**
+     * Error returned when no scope group was chosen.
+     *
+     * @since 1.0.0
+     *
+     * @return WP_Error Error with code NO_SCOPE.
+     */
+    public static function no_scope_error(): WP_Error {
+        return new WP_Error( self::NO_SCOPE, __( 'Choose what to optimize first.', 'statute-seo' ) );
+    }
+
+    /**
+     * User-facing message for an optimize error, including Statute Cloud's coded rejections.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_Error $error Error from the optimize pipeline or the cloud request.
+     *
+     * @return string Translated message.
+     */
+    public static function error_message( WP_Error $error ): string {
+        $data = $error->get_error_data();
+        $code = is_array( $data ) && ! empty( $data['code'] ) ? (string) $data['code'] : (string) $error->get_error_code();
+
+        switch ( $code ) {
+            case self::CONTENT_TOO_LONG:
+                return __( 'This post is too long to optimize with AI.', 'statute-seo' );
+            case 'no_actionable_metrics':
+                return __( 'Statute Cloud found nothing it can fix in the selected checks.', 'statute-seo' );
+            case 'invalid_blocks':
+                return __( 'Statute Cloud could not read the post content. Save the post and try again.', 'statute-seo' );
+            default:
+                return $error->get_error_message();
+        }
     }
 }

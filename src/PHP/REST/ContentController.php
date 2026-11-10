@@ -3,14 +3,9 @@ namespace StatuteSeo\REST;
 
 use StatuteSeo\Jobs\JobDispatcher;
 use StatuteSeo\Jobs\RunAuditJob;
-use StatuteSeo\Plugin;
 use StatuteSeo\Utils\Logger;
 use StatuteSeo\Settings;
 use StatuteSeo\Audit\AuditEngine;
-use StatuteSeo\Optimize\BulkProgress;
-use StatuteSeo\Optimize\OptimizationSnapshot;
-use StatuteSeo\Optimize\OptimizeService;
-use StatuteSeo\Services\BulkOptimizeService;
 use StatuteSeo\Services\LinkExtractor;
 use StatuteSeo\Services\ModuleRegistry;
 use WP_Post;
@@ -20,7 +15,9 @@ use WP_REST_Response;
 use WP_REST_Server;
 
 /**
- * REST endpoints for content (posts) listing, audit, and optimize.
+ * REST endpoints for content (posts) listing and audit.
+ *
+ * AI optimize endpoints live in {@see OptimizeController}.
  *
  * @since 1.0.0
  */
@@ -137,61 +134,10 @@ class ContentController {
         );
         register_rest_route(
             'statute-seo/v1',
-            '/posts/(?P<id>\d+)/optimize',
-            array(
-                'methods'             => WP_REST_Server::CREATABLE,
-                'callback'            => array( $this, 'optimize_post' ),
-                'permission_callback' => array( $this, 'check_permission' ),
-            )
-        );
-        register_rest_route(
-            'statute-seo/v1',
-            '/posts/(?P<id>\d+)/revert-optimization',
-            array(
-                'methods'             => WP_REST_Server::CREATABLE,
-                'callback'            => array( $this, 'revert_optimization' ),
-                'permission_callback' => array( $this, 'check_permission' ),
-            )
-        );
-        register_rest_route(
-            'statute-seo/v1',
             '/posts/(?P<id>\d+)/links',
             array(
                 'methods'             => WP_REST_Server::READABLE,
                 'callback'            => array( $this, 'get_post_links' ),
-                'permission_callback' => array( $this, 'check_permission' ),
-            )
-        );
-        register_rest_route(
-            'statute-seo/v1',
-            '/posts/bulk-optimize',
-            array(
-                'methods'             => WP_REST_Server::CREATABLE,
-                'callback'            => array( $this, 'bulk_optimize' ),
-                'permission_callback' => array( $this, 'check_permission' ),
-                'args'                => array(
-                    'post_ids' => array(
-                        'type'  => 'array',
-                        'items' => array( 'type' => 'integer' ),
-                    ),
-                ),
-            )
-        );
-        register_rest_route(
-            'statute-seo/v1',
-            '/posts/bulk-status',
-            array(
-                'methods'             => WP_REST_Server::READABLE,
-                'callback'            => array( $this, 'get_bulk_status' ),
-                'permission_callback' => array( $this, 'check_permission' ),
-            )
-        );
-        register_rest_route(
-            'statute-seo/v1',
-            '/posts/bulk-cancel',
-            array(
-                'methods'             => WP_REST_Server::CREATABLE,
-                'callback'            => array( $this, 'cancel_bulk_optimize' ),
                 'permission_callback' => array( $this, 'check_permission' ),
             )
         );
@@ -547,192 +493,6 @@ class ContentController {
         }
 
         return new WP_REST_Response( $audit, 200 );
-    }
-
-    /**
-     * Enqueue a Statute Cloud AI optimization job for a post.
-     *
-     * Runs the shared per-post pipeline ({@see OptimizeService}): audits the
-     * post and sends only its failing AI-fixable metrics. Returns a job
-     * receipt immediately; results arrive via webhook.
-     *
-     * @since 1.0.0
-     *
-     * @param WP_REST_Request $request Request with id param.
-     *
-     * @return WP_REST_Response
-     */
-    public function optimize_post( WP_REST_Request $request ) {
-        $post_id = (int) $request->get_param( 'id' );
-        $post    = get_post( $post_id );
-        if ( ! $post ) {
-            return new WP_REST_Response( array( 'error' => 'Post not found' ), 404 );
-        }
-        if ( ! current_user_can( 'edit_post', $post_id ) ) {
-            return new WP_REST_Response( array( 'error' => __( 'You are not allowed to edit this post.', 'statute-seo' ) ), 403 );
-        }
-
-        if ( Plugin::get_instance()->get_cloud_api()->is_cloud_unreachable() ) {
-            return new WP_REST_Response(
-                array(
-                    'error' => __( 'Statute Cloud unreachable — retry in 5 min. Check status at status.statuteseo.com.', 'statute-seo' ),
-                ),
-                503
-            );
-        }
-
-        $receipt = ( new OptimizeService() )->queue_post( $post, null, (bool) rest_sanitize_boolean( (string) $request->get_param( 'featured_image' ) ) );
-
-        if ( is_wp_error( $receipt ) ) {
-            if ( OptimizeService::NOTHING_TO_OPTIMIZE === $receipt->get_error_code() ) {
-                return new WP_REST_Response(
-                    array(
-                        'success' => true,
-                        'queued'  => false,
-                        'message' => $receipt->get_error_message(),
-                    ),
-                    200
-                );
-            }
-            return new WP_REST_Response(
-                array( 'error' => $receipt->get_error_message() ),
-                OptimizeService::CONTENT_TOO_LONG === $receipt->get_error_code() ? 400 : 503
-            );
-        }
-
-        return new WP_REST_Response(
-            array(
-                'success' => true,
-                'queued'  => true,
-                'job_id'  => $receipt->job_id,
-                'message' => __( 'Optimization queued. Results will appear shortly via webhook.', 'statute-seo' ),
-            ),
-            202
-        );
-    }
-
-    /**
-     * Revert the last AI optimization of a post.
-     *
-     * Restores the content revision and SEO fields captured before the
-     * optimize ({@see OptimizationSnapshot}) and re-audits the post.
-     *
-     * @since 1.0.0
-     *
-     * @param WP_REST_Request $request Request with id param.
-     *
-     * @return WP_REST_Response
-     */
-    public function revert_optimization( WP_REST_Request $request ) {
-        $post_id = (int) $request->get_param( 'id' );
-
-        if ( ! get_post( $post_id ) ) {
-            return new WP_REST_Response( array( 'error' => 'Post not found' ), 404 );
-        }
-        if ( ! current_user_can( 'edit_post', $post_id ) ) {
-            return new WP_REST_Response( array( 'error' => __( 'You are not allowed to edit this post.', 'statute-seo' ) ), 403 );
-        }
-
-        $restored = ( new OptimizationSnapshot() )->restore( $post_id );
-        if ( is_wp_error( $restored ) ) {
-            return new WP_REST_Response(
-                array(
-                    'error' => $restored->get_error_message(),
-                    'code'  => $restored->get_error_code(),
-                ),
-                OptimizationSnapshot::POST_CHANGED === $restored->get_error_code() ? 409 : 404
-            );
-        }
-
-        ( new RunAuditJob() )->handle( $post_id );
-
-        return new WP_REST_Response(
-            array(
-                'success' => true,
-                'message' => 'Optimization reverted',
-            ),
-            200
-        );
-    }
-
-    /**
-     * Queue a Statute Cloud bulk optimization job for multiple posts.
-     *
-     * @since 1.0.0
-     *
-     * @param WP_REST_Request $request Request with post_ids array.
-     *
-     * @return WP_REST_Response
-     */
-    public function bulk_optimize( WP_REST_Request $request ) {
-        $post_ids = $request->get_param( 'post_ids' );
-        if ( ! is_array( $post_ids ) || empty( $post_ids ) ) {
-            return new WP_REST_Response( array( 'error' => 'Invalid post_ids' ), 400 );
-        }
-
-        $result = ( new BulkOptimizeService() )->queue( $post_ids, get_current_user_id(), null, (bool) rest_sanitize_boolean( (string) $request->get_param( 'featured_image' ) ) );
-
-        if ( is_wp_error( $result ) ) {
-            $status = 'no_valid_posts' === $result->get_error_code() ? 400 : 503;
-            return new WP_REST_Response( array( 'error' => $result->get_error_message() ), $status );
-        }
-
-        return new WP_REST_Response(
-            array(
-                'success'  => true,
-                'queued'   => $result['queued'],
-                'skipped'  => $result['skipped'],
-                'too_long' => $result['too_long'],
-                'batch_id' => $result['batch_id'],
-            ),
-            202
-        );
-    }
-
-    /**
-     * Get bulk optimize progress for the current user.
-     *
-     * Counts each post of the batch as completed or failed once its own
-     * webhook arrives ({@see BulkProgress}).
-     *
-     * @since 1.0.0
-     *
-     * @param WP_REST_Request $request Request object.
-     *
-     * @return WP_REST_Response
-     */
-    public function get_bulk_status( WP_REST_Request $request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST callback signature; user derived from session.
-        unset( $request );
-        $status = ( new BulkProgress() )->status( get_current_user_id() );
-
-        return new WP_REST_Response( null === $status ? array( 'active' => false ) : $status, 200 );
-    }
-
-    /**
-     * Cancel the current user's bulk optimize batch.
-     *
-     * Results that arrive after the cancel are refused and not applied.
-     *
-     * @since 1.0.0
-     *
-     * @param WP_REST_Request $request Request object.
-     *
-     * @return WP_REST_Response
-     */
-    public function cancel_bulk_optimize( WP_REST_Request $request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST callback signature; user derived from session.
-        unset( $request );
-
-        if ( ! ( new BulkProgress() )->cancel( get_current_user_id() ) ) {
-            return new WP_REST_Response( array( 'error' => 'No active bulk operation' ), 404 );
-        }
-
-        return new WP_REST_Response(
-            array(
-                'success' => true,
-                'message' => __( 'Bulk optimization cancelled. Posts Statute Cloud already started may still finish and use credits, but their results are not applied.', 'statute-seo' ),
-            ),
-            200
-        );
     }
 
     /**

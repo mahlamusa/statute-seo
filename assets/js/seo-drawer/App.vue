@@ -111,6 +111,7 @@
             </footer>
         </aside>
     </div>
+    <OptimizeScopeModal />
 </template>
 
 <script setup>
@@ -129,6 +130,7 @@ import AdvancedTab from './tabs/AdvancedTab.vue'
 import SchemaTab   from './tabs/SchemaTab.vue'
 import AiTab       from './tabs/AiTab.vue'
 import LinksTab    from './tabs/LinksTab.vue'
+import OptimizeScopeModal from './optimize/OptimizeScopeModal.vue'
 
 configureMessage()
 

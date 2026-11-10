@@ -15,6 +15,7 @@ use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
 use WP_Error;
+use StatuteSeo\Optimize\OptimizePricing;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -207,7 +208,7 @@ final class Connector {
     /**
      * Return current cloud account status for the admin UI.
      *
-     * Never returns tokens — only plan, balance, and connection state.
+     * Never returns tokens — only plan, balance, optimize pricing, and connection state.
      *
      * @since 1.0.0
      *
@@ -237,6 +238,7 @@ final class Connector {
                 'email'          => $account->get_email(),
                 'plan'           => is_array( $live ) && isset( $live['plan'] ) ? (string) $live['plan'] : $account->get_plan(),
                 'credit_balance' => is_array( $live ) && isset( $live['credit_balance'] ) ? (int) $live['credit_balance'] : null,
+                'pricing'        => array( 'optimize' => OptimizePricing::from_account( $live ) ),
                 'unreachable'    => $this->api_client->is_cloud_unreachable(),
             ),
             200

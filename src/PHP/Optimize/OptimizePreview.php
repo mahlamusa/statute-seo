@@ -1,0 +1,128 @@
+<?php
+/**
+ * Optimize scope preview.
+ *
+ * @package StatuteSeo\Optimize
+ * @since   1.0.0
+ */
+
+namespace StatuteSeo\Optimize;
+
+use StatuteSeo\Audit\AuditEngine;
+use WP_Post;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Counts, per post and scope group, the failing checks an optimize would send.
+ *
+ * Only posts the current user may edit are previewed.
+ *
+ * Drives the optimize scope modal. Reads each post's stored audit and only
+ * runs a fresh audit for posts that have none, so opening the modal stays
+ * fast for a full page of posts.
+ *
+ * @since 1.0.0
+ */
+class OptimizePreview {
+
+    /**
+     * Maximum posts previewed at once (the bulk optimize batch cap).
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    public const MAX_POSTS = 50;
+
+    /**
+     * Failing AI-fixable check counts per group for each post.
+     *
+     * @since 1.0.0
+     *
+     * @param int[] $post_ids Post IDs.
+     *
+     * @return array<int, array<string, int>> Counts keyed by post ID, then group key.
+     */
+    public function counts( array $post_ids ): array {
+        $selector = new FailingMetricsSelector();
+        $language = OptimizeRequestBuilder::site_language();
+        $counts   = array();
+
+        foreach ( $this->editable( $post_ids ) as $post_id ) {
+            $counts[ $post_id ] = $selector->count_by_group( $this->audit( $post_id ), $language );
+        }
+        return $counts;
+    }
+
+    /**
+     * Posts among the previewed ones that could get a featured image from their content.
+     *
+     * @since 1.0.0
+     *
+     * @param int[] $post_ids Post IDs.
+     *
+     * @return int[] IDs of editable posts whose type supports a featured image and that have none.
+     */
+    public function missing_featured_image( array $post_ids ): array {
+        $missing = array();
+        foreach ( $this->editable( $post_ids ) as $post_id ) {
+            if ( ! has_post_thumbnail( $post_id ) && post_type_supports( (string) get_post_type( $post_id ), 'thumbnail' ) ) {
+                $missing[] = $post_id;
+            }
+        }
+        return $missing;
+    }
+
+    /**
+     * Whether more posts were selected than one optimize takes.
+     *
+     * @since 1.0.0
+     *
+     * @param int[] $post_ids Post IDs.
+     *
+     * @return bool True when only the first MAX_POSTS are previewed and optimized.
+     */
+    public static function is_limited( array $post_ids ): bool {
+        return count( array_unique( array_map( 'intval', $post_ids ) ) ) > self::MAX_POSTS;
+    }
+
+    /**
+     * The first MAX_POSTS existing posts the current user may edit.
+     *
+     * @since 1.0.0
+     *
+     * @param int[] $post_ids Post IDs.
+     *
+     * @return int[] Post IDs.
+     */
+    private function editable( array $post_ids ): array {
+        $editable = array();
+        foreach ( array_slice( array_unique( array_map( 'intval', $post_ids ) ), 0, self::MAX_POSTS ) as $post_id ) {
+            if ( $post_id > 0 && get_post( $post_id ) instanceof WP_Post && current_user_can( 'edit_post', $post_id ) ) {
+                $editable[] = $post_id;
+            }
+        }
+        return $editable;
+    }
+
+    /**
+     * Stored audit of a post, or a fresh one when none is stored.
+     *
+     * @since 1.0.0
+     *
+     * @param int $post_id Post ID.
+     *
+     * @return array<string, mixed> Audit result.
+     */
+    private function audit( int $post_id ): array {
+        $stored = get_post_meta( $post_id, '_statute_seo_audit_data', true );
+        if ( is_string( $stored ) && '' !== $stored ) {
+            $decoded = json_decode( $stored, true );
+            if ( is_array( $decoded ) && isset( $decoded['criteria'] ) ) {
+                return $decoded;
+            }
+        }
+        return ( new AuditEngine() )->run_quick_audit( $post_id );
+    }
+}
