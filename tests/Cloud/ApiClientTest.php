@@ -16,6 +16,7 @@ use StatuteSeo\Cloud\Account;
 use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\CredentialStore;
 use StatuteSeo\Cloud\OAuthClient;
+use WP_Error;
 
 /**
  * ApiClient test suite.
@@ -295,5 +296,149 @@ class ApiClientTest extends TestCase {
             ),
             $result->get_error_data()
         );
+    }
+
+    /**
+     * Coded 5xx bodies Statute Cloud sends while it is up but cannot serve the request.
+     *
+     * @since 1.0.0
+     *
+     * @return array<string, array{int, string, string, string}> Status, body, expected code and message.
+     */
+    public static function structured_server_error_provider(): array {
+        return array(
+            'nested provider_unavailable 503'  => array( 503, '{"error":{"code":"provider_unavailable","message":"The AI provider is unavailable."}}', 'provider_unavailable', 'The AI provider is unavailable.' ),
+            'nested no_provider_available 503' => array( 503, '{"error":{"code":"no_provider_available","message":"No provider is available."}}', 'no_provider_available', 'No provider is available.' ),
+            'nested serp_not_configured 503'   => array( 503, '{"error":{"code":"serp_not_configured","message":"Search data is not configured."}}', 'serp_not_configured', 'Search data is not configured.' ),
+            'nested render_failed 502'         => array( 502, '{"error":{"code":"render_failed","message":"The image could not be rendered."}}', 'render_failed', 'The image could not be rendered.' ),
+            'nested image_fetch_failed 502'    => array( 502, '{"error":{"code":"image_fetch_failed"}}', 'image_fetch_failed', 'Statute Cloud returned an error.' ),
+            'flat code 503'                    => array( 503, '{"code":"no_provider_available","message":"All providers unhealthy"}', 'no_provider_available', 'All providers unhealthy' ),
+            'string error 503'                 => array( 503, '{"error":"serp_not_configured"}', 'serp_not_configured', 'Serp Not Configured' ),
+        );
+    }
+
+    /**
+     * A coded 5xx returns that error and does not mark the cloud unreachable.
+     *
+     * @since 1.0.0
+     *
+     * @dataProvider structured_server_error_provider
+     *
+     * @param int    $status  HTTP status to simulate.
+     * @param string $body    Response body.
+     * @param string $code    Expected WP_Error code.
+     * @param string $message Expected WP_Error message.
+     *
+     * @return void
+     */
+    public function test_structured_server_error_returns_coded_error_without_unreachable_transient( int $status, string $body, string $code, string $message ): void {
+        $this->mock_response( $status, $body );
+        Functions\expect( 'set_transient' )->never();
+
+        $result = $this->new_client()->generate_meta( 12, 'hash' );
+
+        $this->assertInstanceOf( WP_Error::class, $result );
+        $this->assertSame( $code, $result->get_error_code() );
+        $this->assertSame( $message, $result->get_error_message() );
+        $this->assertSame( $status, $result->get_error_data()['status'] );
+        $this->assertSame( $code, $result->get_error_data()['code'] );
+    }
+
+    /**
+     * 5xx bodies that carry no Statute error code.
+     *
+     * @since 1.0.0
+     *
+     * @return array<string, array{int, string}> Status and body.
+     */
+    public static function plain_server_error_provider(): array {
+        return array(
+            'empty 502'         => array( 502, '' ),
+            'html 503'          => array( 503, '<html><body>Service Unavailable</body></html>' ),
+            'empty 504'         => array( 504, '' ),
+            'json without code' => array( 503, '{"message":"Server Error"}' ),
+        );
+    }
+
+    /**
+     * A 5xx without a coded body still marks the cloud unreachable.
+     *
+     * @since 1.0.0
+     *
+     * @dataProvider plain_server_error_provider
+     *
+     * @param int    $status HTTP status to simulate.
+     * @param string $body   Response body.
+     *
+     * @return void
+     */
+    public function test_plain_server_error_marks_cloud_unreachable( int $status, string $body ): void {
+        $this->mock_response( $status, $body );
+        Functions\expect( 'set_transient' )
+            ->once()
+            ->with( ApiClient::UNREACHABLE_TRANSIENT, 1, 5 * MINUTE_IN_SECONDS );
+
+        $result = $this->new_client()->generate_meta( 12, 'hash' );
+
+        $this->assertInstanceOf( WP_Error::class, $result );
+        $this->assertSame( 'cloud_unreachable', $result->get_error_code() );
+        $this->assertSame( $status, $result->get_error_data()['status'] );
+    }
+
+    /**
+     * A network error or timeout marks the cloud unreachable.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_network_error_marks_cloud_unreachable(): void {
+        Functions\expect( 'wp_remote_request' )
+            ->once()
+            ->andReturn( new WP_Error( 'http_request_failed', 'cURL error 28: Operation timed out' ) );
+        Functions\expect( 'set_transient' )
+            ->once()
+            ->with( ApiClient::UNREACHABLE_TRANSIENT, 1, 5 * MINUTE_IN_SECONDS );
+
+        $result = $this->new_client()->generate_meta( 12, 'hash' );
+
+        $this->assertInstanceOf( WP_Error::class, $result );
+        $this->assertSame( 'cloud_unreachable', $result->get_error_code() );
+    }
+
+    /**
+     * Mock one HTTP response from Statute Cloud.
+     *
+     * @since 1.0.0
+     *
+     * @param int    $status HTTP status.
+     * @param string $body   Response body.
+     *
+     * @return void
+     */
+    private function mock_response( int $status, string $body ): void {
+        $response = array(
+            'body'     => $body,
+            'response' => array( 'code' => $status ),
+        );
+
+        Functions\expect( 'wp_remote_request' )->once()->andReturn( $response );
+        Functions\expect( 'wp_remote_retrieve_response_code' )->once()->andReturn( $status );
+        Functions\expect( 'wp_remote_retrieve_body' )->once()->andReturn( $body );
+    }
+
+    /**
+     * Build a client for a connected account with a valid token.
+     *
+     * @since 1.0.0
+     *
+     * @return ApiClient Client under test.
+     */
+    private function new_client(): ApiClient {
+        $account = new Account( 'acc_123', 'test@test.com', 'pro', 'mock-token', 'mock-refresh-token', 'mock-webhook-secret', time() + 3600 );
+        $store   = Mockery::mock( CredentialStore::class );
+        $store->shouldReceive( 'get_account' )->andReturn( $account );
+
+        return new ApiClient( $store, Mockery::mock( OAuthClient::class ) );
     }
 }

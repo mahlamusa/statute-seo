@@ -247,11 +247,6 @@ class CloudAuditSubmissionTest extends TestCase {
         Functions\expect( 'wp_remote_retrieve_response_code' )->andReturn( $status );
         Functions\expect( 'wp_remote_retrieve_body' )->andReturn( $body );
 
-        if ( $status >= 500 ) {
-            // 503 path also pokes the unreachable transient — stub it.
-            Functions\when( 'set_transient' )->justReturn( true );
-        }
-
         $client = new ApiClient( $store, $oauth );
         $result = $client->cloud_audit( array( 'site_url' => 'https://example.test' ) );
 
@@ -263,7 +258,8 @@ class CloudAuditSubmissionTest extends TestCase {
         $this->assertArrayHasKey( 'code', $data );
         $this->assertSame( $api_code, $data['code'] );
 
-        // No pending row stored on error.
+        // No pending row stored on error, and a coded error never marks the cloud unreachable.
         $this->assertSame( array(), $this->pending_jobs );
+        $this->assertArrayNotHasKey( ApiClient::UNREACHABLE_TRANSIENT, $this->transients );
     }
 }
