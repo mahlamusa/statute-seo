@@ -14,7 +14,7 @@
                 <div class="eyebrow">{{ __( 'AI optimize', 'statute-seo' ) }}</div>
                 <h2 id="statute-seo-osm-title" class="osm__title">{{ title }}</h2>
                 <p id="statute-seo-osm-lead" class="osm__lead">
-                    {{ __( 'Choose what the AI may change. Only checks that fail in the chosen areas are sent, so you only pay for what needs fixing.', 'statute-seo' ) }}
+                    {{ __( 'Choose what the AI may change. Only checks that fail in the chosen areas are sent, and you only pay for the ones the AI fixes.', 'statute-seo' ) }}
                 </p>
             </header>
 
@@ -168,7 +168,7 @@ const postsLabel = computed(() => {
 const limitLabel = computed(() => sprintf( __( 'Only the first %d selected posts are optimized.', 'statute-seo' ), maxPosts.value ))
 
 /* translators: %d: estimated number of credits */
-const costLabel = computed(() => sprintf( _n( 'Estimated cost: %d credit', 'Estimated cost: %d credits', credits.value, 'statute-seo' ), credits.value ))
+const costLabel = computed(() => sprintf( _n( 'Estimated cost: up to %d credit', 'Estimated cost: up to %d credits', credits.value, 'statute-seo' ), credits.value ))
 
 const featuredHint = computed(() => (postCount.value === 1
     ? __( 'Uses the first media library image in the post, after the AI changes are applied. Revert removes it again.', 'statute-seo' )
