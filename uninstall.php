@@ -3,8 +3,11 @@
  * Fired when the plugin is uninstalled (deleted).
  *
  * @package StatuteSeo
- * @since   1.0.0 Updated AS group cleanup to cover the four per-subsystem groups.
+ * @since   1.0.0
  */
+
+use StatuteSeo\Cloud\CredentialStore;
+use StatuteSeo\Cloud\OAuthClient;
 
 defined( 'WP_UNINSTALL_PLUGIN' ) || exit;
 
@@ -39,18 +42,28 @@ if ( ! $delete_all ) {
     return;
 }
 
+// Revoke the cloud token first, while the stored credentials still exist, so
+// Statute Cloud stops treating the site as connected. Best effort: a failed
+// or slow request never stops the cleanup below.
+if ( class_exists( 'StatuteSeo\Cloud\CredentialStore' ) ) {
+    $cloud_store   = new CredentialStore();
+    $cloud_account = $cloud_store->get_account();
+    if ( $cloud_account ) {
+        ( new OAuthClient( $cloud_store ) )->revoke_token( $cloud_account->get_access_token() );
+    }
+}
+
 global $wpdb;
 
-// Delete plugin options.
-$option_keys = array(
-    'statute_seo_settings',
-    'statute_seo_logs',
-    'statute_seo_db_version',
-    'statute_seo_hub_site',
+// Delete every plugin option, including the encrypted cloud credentials.
+// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+$wpdb->query(
+    $wpdb->prepare(
+        "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s",
+        $wpdb->esc_like( 'statute_seo_' ) . '%'
+    )
 );
-foreach ( $option_keys as $option_key ) {
-    delete_option( $option_key );
-}
+wp_cache_delete( 'alloptions', 'options' );
 
 // Batch delete all post meta with _statute_seo_ prefix.
 // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
