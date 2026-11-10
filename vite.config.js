@@ -42,6 +42,7 @@ export default defineConfig({
         'search-console': path.resolve(__dirname, 'assets/js/entries/search-console.js'),
         redirections: path.resolve(__dirname, 'assets/js/entries/redirections.js'),
         'list-table-scores': path.resolve(__dirname, 'assets/js/entries/list-table-scores.js'),
+        'media-alt-text': path.resolve(__dirname, 'assets/js/entries/media-alt-text.js'),
         'statute-seo-drawer': path.resolve(__dirname, 'assets/js/seo-drawer/main.js'),
       },
       output: {

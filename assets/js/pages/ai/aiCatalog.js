@@ -81,6 +81,10 @@ export function actionCatalog() {
             label: __( 'Social image', 'statute-seo' ),
             description: __( 'Generates the image shown when a post is shared.', 'statute-seo' ),
         },
+        image_alt: {
+            label: __( 'Image alt text', 'statute-seo' ),
+            description: __( 'Writes alt text for an image in the Media Library, per image.', 'statute-seo' ),
+        },
         [PER_TEN_KEYWORDS_ACTION]: {
             label: __( 'Keyword volumes', 'statute-seo' ),
             description: __( 'Search volume and difficulty for your keywords.', 'statute-seo' ),

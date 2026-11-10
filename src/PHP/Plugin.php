@@ -1,7 +1,13 @@
 <?php
 namespace StatuteSeo;
 
+use StatuteSeo\Admin\AdminStyles;
 use StatuteSeo\Admin\BulkActions;
+use StatuteSeo\Admin\MediaAltFilter;
+use StatuteSeo\Admin\MediaAltTextScript;
+use StatuteSeo\Admin\MediaBulkActions;
+use StatuteSeo\Admin\ViteManifest;
+use StatuteSeo\ImageAlt\ImageAltTool;
 use StatuteSeo\Admin\ClassicEditorTrigger;
 use StatuteSeo\Admin\PostListFilters;
 use StatuteSeo\Admin\PostListTableColumns;
@@ -249,6 +255,11 @@ class Plugin {
             $classic_trigger->register_hooks();
             $bulk_actions = new BulkActions();
             $bulk_actions->register_hooks();
+            ( new MediaBulkActions() )->register_hooks();
+            ( new MediaAltFilter() )->register_hooks();
+            $media_styles = new AdminStyles( new ViteManifest( STATUTE_SEO_DIR . '/assets/dist/manifest.json' ), STATUTE_SEO_DIR, STATUTE_SEO_URL );
+            ( new MediaAltTextScript( $media_styles ) )->register_hooks();
+            ( new ImageAltTool() )->register_hooks();
         }
 
         // Frontend meta output (runs on frontend, not just admin).
