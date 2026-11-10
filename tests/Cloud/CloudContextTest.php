@@ -149,7 +149,7 @@ class CloudContextTest extends TestCase {
         $this->assertFalse( $context['connected'] );
         $this->assertFalse( $context['stale'] );
         $this->assertNull( $context['credit_balance'] );
-        $this->assertSame( 'https://example.test/wp-admin/admin.php?page=statute-seo-settings#statute_cloud', $context['urls']['connect'] );
+        $this->assertSame( 'https://example.test/wp-admin/admin.php?page=statute-seo-ai', $context['urls']['connect'] );
         $this->assertSame( 'https://hub.statuteseo.com/billing', $context['urls']['top_up'] );
     }
 

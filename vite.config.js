@@ -35,6 +35,7 @@ export default defineConfig({
         'site-auditor': path.resolve(__dirname, 'assets/js/entries/site-auditor.js'),
         'status-tools': path.resolve(__dirname, 'assets/js/entries/status-tools.js'),
         modules: path.resolve(__dirname, 'assets/js/entries/modules.js'),
+        ai: path.resolve(__dirname, 'assets/js/entries/ai.js'),
         settings: path.resolve(__dirname, 'assets/js/entries/settings.js'),
         onboarding: path.resolve(__dirname, 'assets/js/entries/onboarding.js'),
         'search-console': path.resolve(__dirname, 'assets/js/entries/search-console.js'),

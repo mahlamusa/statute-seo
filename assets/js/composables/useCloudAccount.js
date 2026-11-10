@@ -6,10 +6,10 @@ import { startCloudOAuth } from '@/js/lib/cloudConnect'
 /**
  * Statute Cloud account state and actions shared by every screen that lets
  * the user connect, reconnect or disconnect the site (onboarding Done step,
- * Settings > Statute Cloud panel).
+ * the account card on the AI page).
  *
  * Example:
- *   const { connected, account, fetchAccount, connect } = useCloudAccount('statute-seo-settings')
+ *   const { connected, account, fetchAccount, connect } = useCloudAccount('statute-seo-ai')
  *   onMounted(fetchAccount)
  *
  * @since 1.0.0

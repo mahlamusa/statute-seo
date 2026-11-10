@@ -1,0 +1,137 @@
+<template>
+    <AppTopbar :breadcrumb-current="__( 'AI', 'statute-seo' )" />
+
+    <div class="page ai-page">
+        <header class="ai-page__head">
+            <div class="kicker"><Icon name="spark" :size="14" /> {{ __( 'AI', 'statute-seo' ) }}</div>
+            <h1 class="h-display ai-page__title">
+                {{ __( 'Write, fix and optimize', 'statute-seo' ) }} <em>{{ __( 'with AI.', 'statute-seo' ) }}</em>
+            </h1>
+        </header>
+
+        <div v-if="cloud.unreachable" class="card ai-page__notice" role="status">
+            <p>{{ __( 'Statute Cloud is unreachable right now. Try again in a few minutes.', 'statute-seo' ) }}</p>
+            <button type="button" class="btn btn--sm" :disabled="cloud.loading" @click="refreshCloudContext(true)">
+                {{ cloud.loading ? __( 'Checking…', 'statute-seo' ) : __( 'Try again', 'statute-seo' ) }}
+            </button>
+        </div>
+
+        <AiConnectView v-else-if="!cloud.connected" :initial-error="callbackError" />
+
+        <template v-else>
+            <div class="ai-page__top">
+                <AiCreditMeter @billing="billing.arm()" />
+                <AiAccountCard />
+            </div>
+
+            <AiToolGrid />
+
+            <div class="ai-page__bottom">
+                <AiCostTable />
+                <AiPreferences />
+            </div>
+        </template>
+    </div>
+
+    <ConnectDialog />
+    <CreditsDialog />
+</template>
+
+<script setup>
+/**
+ * Statute SEO - The AI page (Statute SEO › AI).
+ *
+ * Always listed, whatever the module or connection state. Not connected, it
+ * shows the free-credit offer, what each AI feature does and the Connect
+ * button. Connected, it shows the credit meter with Top up and Subscribe or
+ * Upgrade, the account, the AI tools, the cost of each action and the AI
+ * preferences. Everything about the connection, plan, balance and prices
+ * comes from the cloud context. The OAuth callback returns here with
+ * `cloud_connected` or `cloud_error` in the query string.
+ *
+ * @since 1.0.0
+ */
+import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { __ } from '@wordpress/i18n'
+import { message } from 'ant-design-vue'
+import AppTopbar from '@/js/components/AppTopbar.vue'
+import Icon from '@/js/components/ui/Icon.vue'
+import ConnectDialog from '@/js/components/ai/ConnectDialog.vue'
+import CreditsDialog from '@/js/components/ai/CreditsDialog.vue'
+import { ensureCloudContext, refreshCloudContext, useCloudContext } from '@/js/cloud/cloudContext'
+import AiConnectView from './ai/AiConnectView.vue'
+import AiCreditMeter from './ai/AiCreditMeter.vue'
+import AiAccountCard from './ai/AiAccountCard.vue'
+import AiToolGrid from './ai/AiToolGrid.vue'
+import AiCostTable from './ai/AiCostTable.vue'
+import AiPreferences from './ai/AiPreferences.vue'
+import { watchBillingReturn } from './ai/billingReturn'
+
+const cloud = useCloudContext()
+
+const callbackError = ref('')
+
+const billing = watchBillingReturn(() => refreshCloudContext(true), document, window)
+
+/**
+ * Read the OAuth callback flags, then drop them so a reload does not repeat them.
+ *
+ * @returns {void}
+ */
+function handleCallbackParams() {
+    const params = new URLSearchParams(window.location.search)
+    if (!params.has('cloud_connected') && !params.has('cloud_error')) return
+
+    if (params.get('cloud_error')) {
+        callbackError.value = params.get('cloud_error')
+    } else {
+        message.success(__( 'Connected to Statute Cloud.', 'statute-seo' ))
+    }
+
+    params.delete('cloud_connected')
+    params.delete('cloud_error')
+    const query = params.toString()
+    window.history.replaceState(null, '', window.location.pathname + (query ? '?' + query : '') + window.location.hash)
+}
+
+onMounted(() => {
+    handleCallbackParams()
+    ensureCloudContext()
+})
+
+onBeforeUnmount(() => billing.stop())
+</script>
+
+<style scoped>
+.ai-page__head {
+    margin-bottom: 24px;
+}
+.ai-page__title {
+    font-size: 44px;
+}
+.ai-page__notice {
+    max-width: 720px;
+    font-size: 13.5px;
+}
+.ai-page__notice p {
+    margin: 0 0 12px;
+}
+.ai-page__top,
+.ai-page__bottom {
+    display: grid;
+    grid-template-columns: minmax(0, 3fr) minmax(0, 2fr);
+    gap: 18px;
+    align-items: start;
+    margin-bottom: 28px;
+}
+.ai-page__bottom {
+    grid-template-columns: minmax(0, 2fr) minmax(0, 3fr);
+    margin-top: 28px;
+}
+@media screen and (max-width: 960px) {
+    .ai-page__top,
+    .ai-page__bottom {
+        grid-template-columns: minmax(0, 1fr);
+    }
+}
+</style>

@@ -123,7 +123,7 @@
 </template>
 
 <script setup>
-import { ref, reactive, computed, onMounted } from 'vue'
+import { ref, reactive, computed } from 'vue'
 import { __ } from '@wordpress/i18n'
 import { message } from 'ant-design-vue'
 import api from '@/js/api'
@@ -249,18 +249,6 @@ async function finishTo(destination) {
     }
   }
 }
-
-// When the cloud OAuth callback redirects back to the wizard with
-// ?cloud_connected=1 (or ?cloud_error=...), jump straight to the final
-// Complete step where the connect card lives. Honors saved
-// onboarding-complete state by simply landing on the relevant step — the
-// user can then click "Go to Dashboard" to finish.
-onMounted(() => {
-  const params = new URLSearchParams(window.location.search)
-  if ( params.get('cloud_connected') || params.get('cloud_error') ) {
-    currentStep.value = LAST_STEP
-  }
-})
 </script>
 
 <style scoped>

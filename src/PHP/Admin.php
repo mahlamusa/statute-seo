@@ -31,6 +31,11 @@ class Admin {
             // the score-chip in the "Pages, by score" table renders unstyled.
             'css_files' => array( 'dashboard.min.css', 'Tag.min.css' ),
         ),
+        'statute-seo-ai'             => array(
+            'mount_id' => 'statute-seo-ai',
+            'handle'   => 'statute-seo-ai',
+            'file'     => 'ai.min.js',
+        ),
         'statute-seo-onboarding'     => array(
             'mount_id' => 'statute-seo-onboarding',
             'handle'   => 'statute-seo-onboarding',
@@ -111,6 +116,17 @@ class Admin {
             __( 'Dashboard', 'statute-seo' ),
             'manage_options',
             'statute-seo',
+            array( $this, 'render_app' )
+        );
+
+        // Always listed: the AI page is where the site connects to Statute
+        // Cloud, so it must not depend on a module or on the connection.
+        add_submenu_page(
+            'statute-seo',
+            __( 'AI', 'statute-seo' ),
+            __( 'AI', 'statute-seo' ),
+            'statute_seo_settings',
+            'statute-seo-ai',
             array( $this, 'render_app' )
         );
 
