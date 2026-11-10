@@ -14,6 +14,24 @@ const restUrl = () => {
 const nonce = () => config().nonce || ''
 
 /**
+ * Error for a failed request, carrying what handleCloudError() and
+ * useJobResult() read.
+ *
+ * @since 1.0.0
+ *
+ * @param {string} message Error message.
+ * @param {number} status  HTTP status.
+ * @param {Object} payload Decoded response body.
+ * @returns {Error} Error with `status` and `payload`.
+ */
+function requestError(message, status, payload) {
+    const error = new Error(message)
+    error.status = status
+    error.payload = payload
+    return error
+}
+
+/**
  * Map a drawer object type to the REST collection segment.
  *
  * @param {string} type One of 'post', 'term', 'user'.
@@ -212,6 +230,7 @@ export async function recheckBrokenLink(linkId) {
  * @param {number} postId Post ID.
  * @param {Object} [overrides] Optional draft overrides (e.g. post_title, post_content, force).
  * @returns {Promise<{success: boolean, cached: boolean, hash: string, data?: Object, job_id?: string, message?: string}>}
+ * @throws {Error} With the HTTP `status` and the body as `payload` on a non-2xx response.
  */
 async function postContentAi(path, postId, overrides = {}) {
     const res = await fetch(`${restUrl()}ai/${path}`, {
@@ -229,7 +248,7 @@ async function postContentAi(path, postId, overrides = {}) {
     const payload = await res.json().catch(function() { return {} })
     if (!res.ok) {
         const msg = payload && payload.message ? payload.message : `Request failed: ${res.status}`
-        throw new Error(msg)
+        throw requestError(msg, res.status, payload)
     }
     return payload
 }
@@ -274,6 +293,31 @@ export async function analyzeReadability(postId, overrides = {}) {
 }
 
 /**
+ * Status of a queued Content AI job.
+ *
+ * @since 1.0.0
+ *
+ * @param {string} path   Endpoint segment of the tool (generate-meta, keywords or readability).
+ * @param {number} postId Post ID.
+ * @param {string} jobId  Job ID from the queued response.
+ * @param {string} hash   Content hash from the queued response.
+ * @returns {Promise<{status: string, data?: Object, message?: string}>} status is queued, completed or failed.
+ * @throws {Error} With the HTTP `status` and the body as `payload` on a non-2xx response.
+ */
+export async function fetchContentAiStatus(path, postId, jobId, hash) {
+    const query = new URLSearchParams({ post_id: String(postId), job_id: jobId, hash })
+    const res = await fetch(`${restUrl()}ai/${path}/status?${query.toString()}`, {
+        credentials: 'same-origin',
+        headers: { 'X-WP-Nonce': nonce() },
+    })
+    const payload = await res.json().catch(() => ({}))
+    if (!res.ok) {
+        throw requestError(payload.message || `Request failed: ${res.status}`, res.status, payload)
+    }
+    return payload
+}
+
+/**
  * POST a JSON body to a drawer REST route and return the decoded response.
  *
  * Throws with the server's error message for non-2xx responses.
@@ -283,6 +327,7 @@ export async function analyzeReadability(postId, overrides = {}) {
  * @param {string} path Route path relative to the namespace.
  * @param {Object} body JSON body.
  * @returns {Promise<Object>}
+ * @throws {Error} With the HTTP `status` and the body as `payload` on a non-2xx response.
  */
 async function postJson(path, body = {}) {
     const res = await fetch(`${restUrl()}${path}`, {
@@ -296,7 +341,7 @@ async function postJson(path, body = {}) {
     })
     const payload = await res.json().catch(() => ({}))
     if (!res.ok) {
-        throw new Error(payload.error || payload.message || `Request failed: ${res.status}`)
+        throw requestError(payload.error || payload.message || `Request failed: ${res.status}`, res.status, payload)
     }
     return payload
 }
@@ -333,7 +378,8 @@ export function optimizePost(postId, groups, featuredImage = false) {
  * @since 1.0.0
  *
  * @param {number} postId Post ID.
- * @returns {Promise<{status: string, message?: string, at?: number}>} status is none, queued, completed or failed.
+ * @returns {Promise<{status: string, message?: string, at?: number, can_revert: boolean}>} status is none, queued, completed or failed.
+ * @throws {Error} With the HTTP `status` and the body as `payload` on a non-2xx response.
  */
 export async function fetchOptimizeStatus(postId) {
     const res = await fetch(`${restUrl()}posts/${postId}/optimize-status`, {
@@ -342,7 +388,7 @@ export async function fetchOptimizeStatus(postId) {
     })
     const payload = await res.json().catch(() => ({}))
     if (!res.ok) {
-        throw new Error(payload.error || `Request failed: ${res.status}`)
+        throw requestError(payload.error || `Request failed: ${res.status}`, res.status, payload)
     }
     return payload
 }

@@ -8,6 +8,7 @@
 
 namespace StatuteSeo\REST;
 
+use StatuteSeo\Cloud\CloudErrorMapper;
 use StatuteSeo\Jobs\RunAuditJob;
 use StatuteSeo\Optimize\BulkProgress;
 use StatuteSeo\Optimize\OptimizationSnapshot;
@@ -383,6 +384,9 @@ class OptimizeController {
     /**
      * Map a service error to a REST response, keeping the cloud status and code.
      *
+     * Not connected, out of credits and plan gates use the shared cloud error
+     * body, so the browser opens the Connect or credits dialog.
+     *
      * @since 1.0.0
      *
      * @param WP_Error $error Error from the optimize services.
@@ -396,6 +400,8 @@ class OptimizeController {
 
         if ( in_array( $error->get_error_code(), $local, true ) ) {
             $status = 400;
+        } elseif ( '' !== CloudErrorMapper::map( $error )['cta'] ) {
+            return CloudErrorMapper::to_rest_response( $error );
         } elseif ( $status < 400 ) {
             $status = 503;
         }

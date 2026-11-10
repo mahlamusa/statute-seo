@@ -17,6 +17,7 @@ use StatuteSeo\Cloud\JobReceipt;
 use StatuteSeo\Cloud\Jobs\GenerateMetaHandler;
 use StatuteSeo\Cloud\Jobs\SuggestKeywordsHandler;
 use StatuteSeo\Services\ContentAiService;
+use StatuteSeo\Tests\Cloud\StubsPendingJobs;
 
 /**
  * ContentAiService test suite.
@@ -24,6 +25,8 @@ use StatuteSeo\Services\ContentAiService;
  * @covers \StatuteSeo\Services\ContentAiService
  */
 class ContentAiServiceTest extends TestCase {
+
+    use StubsPendingJobs;
 
     /**
      * Initialize Brain\Monkey and stub the few WP helpers we cannot avoid.
@@ -370,9 +373,9 @@ class ContentAiServiceTest extends TestCase {
                 7,
                 Mockery::type( 'string' ),
                 Mockery::on(
-                    function( $context ) {
-                        return $context['title'] === 'Custom Title' &&
-                            $context['slug'] === 'custom-slug' &&
+                    function ( $context ) {
+                        return 'Custom Title' === $context['title'] &&
+                            'custom-slug' === $context['slug'] &&
                             ! isset( $context['content'] );
                     }
                 )
@@ -380,17 +383,103 @@ class ContentAiServiceTest extends TestCase {
             ->andReturn( $receipt );
 
         $service = new ContentAiService( $api );
-        
-        // Pass a mix of valid string overrides, and an invalid non-scalar WP_REST_Request override
+
+        // Pass a mix of valid string overrides, and an invalid non-scalar WP_REST_Request override.
         $dummy_request = Mockery::mock( 'WP_REST_Request' );
-        $overrides = array(
+        $overrides     = array(
             'post_title'   => 'Custom Title',
             'post_slug'    => 'custom-slug',
-            'post_content' => $dummy_request, // non-scalar should be ignored
+            'post_content' => $dummy_request, // Non-scalar, so it is ignored.
         );
-        $result = $service->generate_meta( 7, $overrides );
+        $result        = $service->generate_meta( 7, $overrides );
 
         $this->assertFalse( $result['cached'] );
         $this->assertSame( $receipt, $result['receipt'] );
+    }
+
+    /**
+     * A job whose pending record still exists is reported as queued.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_job_status_is_queued_while_the_job_is_pending(): void {
+        $this->stub_pending_jobs();
+        $this->pending_jobs['job-1'] = array(
+            'post_id' => 7,
+            'type'    => 'generate_meta',
+        );
+
+        $service = new ContentAiService( Mockery::mock( ApiClient::class ) );
+
+        $this->assertSame( array( 'status' => 'queued' ), $service->job_status( 'generate_meta', 7, 'job-1', 'abc' ) );
+    }
+
+    /**
+     * A finished job returns the result cached under the submitted hash.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_job_status_returns_the_cached_result_once_the_job_finished(): void {
+        $this->stub_pending_jobs();
+        $data = array( 'related_keywords' => array( 'seo' ) );
+        Functions\expect( 'get_post_meta' )
+            ->once()
+            ->with( 7, SuggestKeywordsHandler::META_KEY, true )
+            ->andReturn(
+                array(
+                    'hash' => 'abc',
+                    'data' => $data,
+                )
+            );
+
+        $service = new ContentAiService( Mockery::mock( ApiClient::class ) );
+
+        $this->assertSame(
+            array(
+                'status' => 'completed',
+                'data'   => $data,
+            ),
+            $service->job_status( 'suggest_keywords', 7, 'job-1', 'abc' )
+        );
+    }
+
+    /**
+     * A finished job without a result under the submitted hash failed.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_job_status_fails_when_the_job_finished_without_a_result(): void {
+        $this->stub_pending_jobs();
+        Functions\when( 'get_post_meta' )->justReturn(
+            array(
+                'hash' => 'older',
+                'data' => array( 'titles' => array( 'Old' ) ),
+            )
+        );
+
+        $service = new ContentAiService( Mockery::mock( ApiClient::class ) );
+        $status  = $service->job_status( 'generate_meta', 7, 'job-1', 'abc' );
+
+        $this->assertSame( 'failed', $status['status'] );
+        $this->assertNotEmpty( $status['message'] );
+    }
+
+    /**
+     * An unknown job type fails without reading any store.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_job_status_fails_for_an_unknown_type(): void {
+        $service = new ContentAiService( Mockery::mock( ApiClient::class ) );
+
+        $this->assertSame( 'failed', $service->job_status( 'optimize', 7, 'job-1', 'abc' )['status'] );
     }
 }

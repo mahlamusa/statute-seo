@@ -1,0 +1,85 @@
+/**
+ * Tests for the drawer useContentAi composable.
+ *
+ * @since 1.0.0
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { useContentAi } from '@/js/seo-drawer/useContentAi'
+import { fetchContentAiStatus } from '@/js/seo-drawer/api'
+
+vi.mock('@/js/seo-drawer/api', () => ({ fetchContentAiStatus: vi.fn() }))
+
+const INTERVAL = 5000
+
+describe('useContentAi', () => {
+    beforeEach(() => {
+        vi.stubGlobal('window', globalThis)
+        vi.useFakeTimers()
+        fetchContentAiStatus.mockReset()
+    })
+
+    afterEach(() => {
+        vi.useRealTimers()
+        vi.unstubAllGlobals()
+    })
+
+    it('shows a cached result at once', async () => {
+        const ai = useContentAi('keywords', vi.fn().mockResolvedValue({ cached: true, data: { questions: ['Why?'] } }))
+
+        await ai.run(7)
+
+        expect(ai.state.data).toEqual({ questions: ['Why?'] })
+        expect(ai.state.polling).toBe(false)
+        expect(fetchContentAiStatus).not.toHaveBeenCalled()
+    })
+
+    it('polls a queued job until its result arrives', async () => {
+        const request = vi.fn().mockResolvedValue({ cached: false, queued: true, job_id: 'job-1', hash: 'abc' })
+        fetchContentAiStatus
+            .mockResolvedValueOnce({ status: 'queued' })
+            .mockResolvedValueOnce({ status: 'completed', data: { titles: ['T'] } })
+        const ai = useContentAi('generate-meta', request)
+
+        await ai.run(7, { force: true })
+        expect(request).toHaveBeenCalledWith(7, { force: true })
+        expect(ai.state.polling).toBe(true)
+
+        await vi.advanceTimersByTimeAsync(INTERVAL * 2)
+
+        expect(fetchContentAiStatus).toHaveBeenCalledWith('generate-meta', 7, 'job-1', 'abc')
+        expect(ai.state.data).toEqual({ titles: ['T'] })
+        expect(ai.state.polling).toBe(false)
+    })
+
+    it('reports a failed job', async () => {
+        fetchContentAiStatus.mockResolvedValue({ status: 'failed', message: 'No result' })
+        const ai = useContentAi('readability', vi.fn().mockResolvedValue({ cached: false, job_id: 'job-1', hash: 'abc' }))
+
+        await ai.run(7)
+        await vi.advanceTimersByTimeAsync(INTERVAL)
+
+        expect(ai.state.error).toBe('No result')
+        expect(ai.state.data).toBeNull()
+    })
+
+    it('leaves request errors to the caller and records them on fail', async () => {
+        const error = new Error('Boom')
+        const ai = useContentAi('keywords', vi.fn().mockRejectedValue(error))
+
+        await expect(ai.run(7)).rejects.toBe(error)
+        ai.fail(error)
+
+        expect(ai.state.error).toBe('Boom')
+    })
+
+    it('reset stops polling and clears the result', async () => {
+        const ai = useContentAi('keywords', vi.fn().mockResolvedValue({ cached: false, job_id: 'job-1', hash: 'abc' }))
+
+        await ai.run(7)
+        ai.reset()
+        await vi.advanceTimersByTimeAsync(INTERVAL)
+
+        expect(ai.state.polling).toBe(false)
+        expect(fetchContentAiStatus).not.toHaveBeenCalled()
+    })
+})

@@ -10,6 +10,7 @@ namespace StatuteSeo\Services;
 
 use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\JobReceipt;
+use StatuteSeo\Cloud\PendingJobs;
 use StatuteSeo\Cloud\Jobs\AiCacheHandler;
 use StatuteSeo\Cloud\Jobs\AnalyzeReadabilityHandler;
 use StatuteSeo\Cloud\Jobs\GenerateMetaHandler;
@@ -33,6 +34,19 @@ defined( 'ABSPATH' ) || exit;
  * @since 1.0.0
  */
 class ContentAiService {
+
+    /**
+     * Cache handler of each job type.
+     *
+     * @since 1.0.0
+     *
+     * @var array<string, class-string<AiCacheHandler>>
+     */
+    private const HANDLERS = array(
+        'generate_meta'       => GenerateMetaHandler::class,
+        'suggest_keywords'    => SuggestKeywordsHandler::class,
+        'analyze_readability' => AnalyzeReadabilityHandler::class,
+    );
 
     /**
      * Cloud API client used to submit jobs.
@@ -94,6 +108,50 @@ class ContentAiService {
      */
     public function analyze_readability( int $post_id, array $overrides = array() ) {
         return $this->dispatch_ai( $post_id, AnalyzeReadabilityHandler::class, 'analyze_readability', $overrides );
+    }
+
+    /**
+     * Status of a queued suggestions job.
+     *
+     * The job is still running while its pending record exists. The webhook
+     * stores the result before it forgets the record, so once the record is
+     * gone the result is either in the cache under the submitted hash or the
+     * job failed.
+     *
+     * @since 1.0.0
+     *
+     * @param string $type    Job type (generate_meta | suggest_keywords | analyze_readability).
+     * @param int    $post_id Post the job was submitted for.
+     * @param string $job_id  Job ID from the submission receipt.
+     * @param string $hash    Content hash from the submission response.
+     *
+     * @return array{status: string, data?: array, message?: string} Status `queued`, `completed` with `data`, or `failed` with `message`.
+     */
+    public function job_status( string $type, int $post_id, string $job_id, string $hash ): array {
+        if ( ! isset( self::HANDLERS[ $type ] ) ) {
+            return array(
+                'status'  => 'failed',
+                'message' => __( 'Unknown AI tool.', 'statute-seo' ),
+            );
+        }
+
+        if ( null !== PendingJobs::get( $job_id ) ) {
+            return array( 'status' => 'queued' );
+        }
+
+        $handler_class = self::HANDLERS[ $type ];
+        $cached        = $handler_class::get_cached( $post_id, $hash );
+        if ( null !== $cached ) {
+            return array(
+                'status' => 'completed',
+                'data'   => $cached,
+            );
+        }
+
+        return array(
+            'status'  => 'failed',
+            'message' => __( 'The AI could not finish this request. Try again.', 'statute-seo' ),
+        );
     }
 
     /**
