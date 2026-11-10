@@ -1,0 +1,171 @@
+/**
+ * Statute SEO - Statute Cloud context shared by every AI button.
+ *
+ * Holds the connection state, plan, credit balance, per-action costs and
+ * billing links that PHP localizes into `window.statuteSeoConfig.cloud` (page
+ * apps) or `window.statuteSeoDrawer.cloud` (editor drawer), and refreshes them
+ * from `GET statute-seo/v1/cloud/context`. Used by the Content AI page, the
+ * editor drawer AI tab, the Posts list bulk actions and every AI tool.
+ *
+ * Page loads only get cached data; when `stale` is true call
+ * `ensureCloudContext()` once to fetch the live balance and costs.
+ *
+ * @since 1.0.0
+ */
+import { reactive } from 'vue'
+
+const EMPTY = {
+    connected: false,
+    unreachable: false,
+    stale: false,
+    plan: null,
+    credit_balance: null,
+    credits_per_period: null,
+    period_renews_at: null,
+    pricing: { actions: null, optimize: null },
+    urls: {},
+    can_connect: false,
+}
+
+/**
+ * The localized config of the app on this screen.
+ *
+ * @since 1.0.0
+ *
+ * @returns {Object} `statuteSeoConfig` when it carries the cloud entry, else `statuteSeoDrawer`.
+ */
+export function cloudConfig() {
+    if (typeof window === 'undefined') return {}
+    if (window.statuteSeoConfig && window.statuteSeoConfig.cloud) return window.statuteSeoConfig
+    return window.statuteSeoDrawer || {}
+}
+
+const state = reactive({
+    ...EMPTY,
+    ...((cloudConfig().cloud && cloudConfig().cloud.context) || {}),
+    loading: false,
+})
+
+let inflight = null
+
+/**
+ * Reactive cloud context.
+ *
+ * @since 1.0.0
+ *
+ * @returns {Object} Context plus a `loading` flag.
+ */
+export function useCloudContext() {
+    return state
+}
+
+/**
+ * Call a plugin REST route with the localized nonce.
+ *
+ * @since 1.0.0
+ *
+ * @param {string} path    Route relative to the statute-seo/v1 namespace.
+ * @param {Object} options fetch options.
+ * @returns {Promise<Object>} Decoded JSON body.
+ * @throws {Error} With the server message, and the body as `payload`, on a non-2xx response.
+ */
+export async function cloudRequest(path, options = {}) {
+    const config = cloudConfig()
+    const base = (config.restUrl || '/wp-json/statute-seo/v1/').replace(/\/?$/, '/')
+    const res = await fetch(base + path, {
+        credentials: 'same-origin',
+        ...options,
+        headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': config.nonce || '', ...(options.headers || {}) },
+    })
+    const payload = await res.json().catch(() => ({}))
+    if (!res.ok) {
+        const error = new Error(payload.message || `Request failed: ${res.status}`)
+        error.payload = payload
+        throw error
+    }
+    return payload
+}
+
+/**
+ * Fetch the context from the server and update the shared state.
+ *
+ * @since 1.0.0
+ *
+ * @param {boolean} refresh Skip the server cache, for example after credits were spent.
+ * @returns {Promise<void>}
+ */
+export function refreshCloudContext(refresh = false) {
+    if (inflight) return inflight
+    state.loading = true
+    inflight = cloudRequest('cloud/context' + (refresh ? '?refresh=1' : ''))
+        .then((context) => { Object.assign(state, EMPTY, context) })
+        .catch(() => { /* Keep the last known context. */ })
+        .finally(() => {
+            state.loading = false
+            inflight = null
+        })
+    return inflight
+}
+
+/**
+ * Fetch the context once when the page only had cached data.
+ *
+ * @since 1.0.0
+ *
+ * @returns {Promise<void>}
+ */
+export function ensureCloudContext() {
+    return state.stale ? refreshCloudContext(false) : Promise.resolve()
+}
+
+/**
+ * Credits an action costs.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object} context Cloud context.
+ * @param {string} action  Action key from `pricing.actions`.
+ * @returns {number|null} Cost, or null when the cloud does not report it.
+ */
+export function actionCost(context, action) {
+    const actions = context && context.pricing && context.pricing.actions
+    if (!action || !actions || typeof actions[action] !== 'number') return null
+    return actions[action]
+}
+
+/**
+ * Whether the balance covers a cost.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object}      context Cloud context.
+ * @param {number|null} cost    Credits needed.
+ * @returns {boolean|null} True or false, or null when the balance or cost is unknown.
+ */
+export function canAfford(context, cost) {
+    if (cost === null || !context || typeof context.credit_balance !== 'number') return null
+    return context.credit_balance >= cost
+}
+
+/**
+ * Start connecting the site and send the browser to Statute Cloud.
+ *
+ * Returns to the current Statute SEO page afterwards; other screens return
+ * to the Settings page, which is the only place the OAuth callback accepts.
+ *
+ * @since 1.0.0
+ *
+ * @returns {Promise<void>}
+ * @throws {Error} When the server does not return an authorize URL.
+ */
+export async function startCloudConnect() {
+    const page = new URLSearchParams(window.location.search).get('page') || ''
+    const data = await cloudRequest('cloud/connect', {
+        method: 'POST',
+        body: JSON.stringify({ return_page: page.indexOf('statute-seo') === 0 ? page : 'statute-seo-settings' }),
+    })
+    if (!data || !data.authorize_url) {
+        throw new Error('missing authorize_url')
+    }
+    window.location.href = data.authorize_url
+}

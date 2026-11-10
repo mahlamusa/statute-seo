@@ -1,0 +1,120 @@
+<template>
+    <button
+        type="button"
+        :class="['btn', 'btn--accent', small && 'btn--sm', 'ai-action']"
+        :disabled="disabled || busy"
+        :aria-busy="busy ? 'true' : 'false'"
+        @click="onClick"
+    >
+        <Icon v-if="busy" name="refresh" :size="12" class="is-spinning" />
+        <Icon v-else :name="icon" :size="12" />
+        <span>{{ busy && busyLabel ? busyLabel : label }}</span>
+        <span v-if="costLabel" class="ai-action__meta">· {{ costLabel }}</span>
+        <span v-if="balanceLabel" class="ai-action__meta">· {{ balanceLabel }}</span>
+    </button>
+</template>
+
+<script setup>
+/**
+ * Statute SEO - Button for an action that spends Statute Cloud credits.
+ *
+ * Shows the action, its cost and the balance left ("Generate · 1 credit ·
+ * 94 left") when the cloud reports them, and hides them when it does not.
+ * Not connected opens the Connect dialog; a balance below the cost opens the
+ * credits dialog; a cloud error thrown by `run` opens the matching dialog.
+ * Any other error is emitted as `error` for the caller to show. Needs
+ * ConnectDialog and CreditsDialog mounted in the app. Used by the Content AI
+ * page, the editor drawer AI tab and every AI tool.
+ *
+ * @since 1.0.0
+ */
+import { computed, onMounted, ref } from 'vue'
+import { __, _n, sprintf } from '@wordpress/i18n'
+import Icon from '@/js/components/ui/Icon.vue'
+import { actionCost, canAfford, ensureCloudContext, refreshCloudContext, useCloudContext } from '@/js/cloud/cloudContext'
+import { openConnectDialog, openCreditsDialog } from '@/js/cloud/cloudDialogs'
+import { handleCloudError } from '@/js/cloud/handleCloudError'
+
+const props = defineProps({
+    // Button text.
+    label: { type: String, required: true },
+    // Text while running, for example "Generating…"; the label stays when empty.
+    busyLabel: { type: String, default: '' },
+    // Cost key in the cloud pricing.actions map.
+    action: { type: String, default: '' },
+    // Known cost that overrides the pricing map, for example an optimize estimate.
+    cost: { type: Number, default: null },
+    // Icon name from the shared icon set.
+    icon: { type: String, default: 'bolt' },
+    // Async work to run on click; may throw a cloud error.
+    run: { type: Function, required: true },
+    // Busy state controlled by the caller, for example while a job is polled.
+    loading: { type: Boolean, default: false },
+    disabled: { type: Boolean, default: false },
+    small: { type: Boolean, default: false },
+})
+
+const emit = defineEmits(['done', 'error'])
+
+const cloud = useCloudContext()
+const running = ref(false)
+
+const busy = computed(() => running.value || props.loading)
+
+const credits = computed(() => (props.cost !== null ? props.cost : actionCost(cloud, props.action)))
+
+const costLabel = computed(() => {
+    if (!cloud.connected || credits.value === null) return ''
+    /* translators: %d: credits the action costs */
+    return sprintf( _n( '%d credit', '%d credits', credits.value, 'statute-seo' ), credits.value )
+})
+
+const balanceLabel = computed(() => {
+    if (!costLabel.value || typeof cloud.credit_balance !== 'number') return ''
+    /* translators: %d: credits left on the account */
+    return sprintf( __( '%d left', 'statute-seo' ), cloud.credit_balance )
+})
+
+/**
+ * Check connection and balance, then run the action.
+ *
+ * @returns {Promise<void>}
+ */
+async function onClick() {
+    if (busy.value) return
+    if (!cloud.connected) {
+        openConnectDialog()
+        return
+    }
+    if (canAfford(cloud, credits.value) === false) {
+        openCreditsDialog({ code: 'insufficient_credits', credit_balance: cloud.credit_balance })
+        return
+    }
+
+    running.value = true
+    try {
+        const result = await props.run()
+        emit('done', result)
+        if (credits.value !== null) refreshCloudContext(true)
+    } catch (err) {
+        if (!handleCloudError(err)) emit('error', err)
+    } finally {
+        running.value = false
+    }
+}
+
+onMounted(ensureCloudContext)
+</script>
+
+<style scoped>
+.ai-action__meta {
+    font-weight: 400;
+    opacity: 0.85;
+}
+.is-spinning {
+    animation: statute-ai-action-spin 0.8s linear infinite;
+}
+@keyframes statute-ai-action-spin {
+    to { transform: rotate(360deg); }
+}
+</style>
