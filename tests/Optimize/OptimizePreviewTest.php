@@ -50,11 +50,18 @@ class OptimizePreviewTest extends TestCase {
     }
 
     /**
-     * Only posts whose type supports a featured image and that have none are listed.
+     * Only posts whose type supports a featured image, that have none and that
+     * have a media library image in their content are listed.
      *
      * @return void
      */
     public function test_missing_featured_image(): void {
+        Functions\when( 'get_post_field' )->alias(
+            static function ( $field, $id ) {
+                return 4 === $id ? '<p>No image.</p>' : '<img class="wp-image-9" src="a.jpg" alt="">';
+            }
+        );
+        Functions\when( 'wp_attachment_is_image' )->justReturn( true );
         Functions\when( 'has_post_thumbnail' )->alias(
             static function ( $id ) {
                 return 1 === $id;
@@ -71,7 +78,7 @@ class OptimizePreviewTest extends TestCase {
             }
         );
 
-        $this->assertSame( array( 2 ), ( new OptimizePreview() )->missing_featured_image( array( 1, 2, 3 ) ) );
+        $this->assertSame( array( 2 ), ( new OptimizePreview() )->missing_featured_image( array( 1, 2, 3, 4 ) ) );
     }
 
     /**

@@ -69,6 +69,12 @@ class FailingMetricsSelectorTest extends TestCase {
                         'status' => 'fail',
                     ),
                 ),
+                'media'       => array(
+                    array(
+                        'id'     => 'image_alt_focus_keyword',
+                        'status' => 'fail',
+                    ),
+                ),
                 'technical'   => array(
                     array(
                         'id'     => 'og_image_present',
@@ -86,8 +92,8 @@ class FailingMetricsSelectorTest extends TestCase {
      */
     public function test_selects_fail_and_warning_ai_fixable_only(): void {
         $this->assertSame(
-            array( 'focus_keyword_in_title', 'meta_description_length', 'internal_links', 'short_paragraphs', 'transition_words' ),
-            ( new FailingMetricsSelector() )->select( $this->audit(), 'en' )
+            array( 'focus_keyword_in_title', 'meta_description_length', 'internal_links', 'short_paragraphs', 'transition_words', 'image_alt_focus_keyword' ),
+            ( new FailingMetricsSelector() )->select( $this->audit(), 'en', true )
         );
     }
 
@@ -98,8 +104,8 @@ class FailingMetricsSelectorTest extends TestCase {
      */
     public function test_word_list_metrics_need_english(): void {
         $this->assertSame(
-            array( 'focus_keyword_in_title', 'meta_description_length', 'internal_links', 'short_paragraphs' ),
-            ( new FailingMetricsSelector() )->select( $this->audit(), 'de' )
+            array( 'focus_keyword_in_title', 'meta_description_length', 'internal_links', 'short_paragraphs', 'image_alt_focus_keyword' ),
+            ( new FailingMetricsSelector() )->select( $this->audit(), 'de', true )
         );
     }
 
@@ -111,9 +117,31 @@ class FailingMetricsSelectorTest extends TestCase {
     public function test_groups_limit_selection(): void {
         $this->assertSame(
             array( 'focus_keyword_in_title', 'meta_description_length' ),
-            ( new FailingMetricsSelector() )->select( $this->audit(), 'en', array( 'seo_title', 'meta_description' ) )
+            ( new FailingMetricsSelector() )->select( $this->audit(), 'en', true, array( 'seo_title', 'meta_description' ) )
         );
-        $this->assertSame( array(), ( new FailingMetricsSelector() )->select( $this->audit(), 'en', array() ) );
+        $this->assertSame( array(), ( new FailingMetricsSelector() )->select( $this->audit(), 'en', true, array() ) );
+    }
+
+    /**
+     * Image alt checks are skipped when the content has no image to edit.
+     *
+     * @return void
+     */
+    public function test_image_alt_needs_an_image(): void {
+        $selector = new FailingMetricsSelector();
+        $this->assertNotContains( 'image_alt_focus_keyword', $selector->select( $this->audit(), 'en', false ) );
+        $this->assertSame( 0, $selector->count_by_group( $this->audit(), 'en', false )['image_alt'] );
+        $this->assertSame( 1, $selector->count_by_group( $this->audit(), 'en', false )['seo_title'] );
+    }
+
+    /**
+     * Image detection in post content.
+     *
+     * @return void
+     */
+    public function test_content_has_images(): void {
+        $this->assertTrue( FailingMetricsSelector::content_has_images( '<p>Hi</p><IMG src="a.jpg">' ) );
+        $this->assertFalse( FailingMetricsSelector::content_has_images( '<p>No pictures here.</p>' ) );
     }
 
     /**
@@ -123,8 +151,8 @@ class FailingMetricsSelectorTest extends TestCase {
      */
     public function test_malformed_audit_yields_empty(): void {
         $selector = new FailingMetricsSelector();
-        $this->assertSame( array(), $selector->select( array( 'error' => 'Post not found' ), 'en' ) );
-        $this->assertSame( array(), $selector->select( array( 'criteria' => array( 'basic' => 'x' ) ), 'en' ) );
+        $this->assertSame( array(), $selector->select( array( 'error' => 'Post not found' ), 'en', true ) );
+        $this->assertSame( array(), $selector->select( array( 'criteria' => array( 'basic' => 'x' ) ), 'en', true ) );
     }
 
     /**
@@ -140,10 +168,10 @@ class FailingMetricsSelectorTest extends TestCase {
                 'focus_keywords'   => 0,
                 'body'             => 2,
                 'internal_links'   => 1,
-                'image_alt'        => 0,
+                'image_alt'        => 1,
             ),
-            ( new FailingMetricsSelector() )->count_by_group( $this->audit(), 'en' )
+            ( new FailingMetricsSelector() )->count_by_group( $this->audit(), 'en', true )
         );
-        $this->assertSame( 1, ( new FailingMetricsSelector() )->count_by_group( $this->audit(), 'fr' )['body'] );
+        $this->assertSame( 1, ( new FailingMetricsSelector() )->count_by_group( $this->audit(), 'fr', true )['body'] );
     }
 }

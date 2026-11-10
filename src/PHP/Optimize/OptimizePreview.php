@@ -50,7 +50,11 @@ class OptimizePreview {
         $counts   = array();
 
         foreach ( $this->editable( $post_ids ) as $post_id ) {
-            $counts[ $post_id ] = $selector->count_by_group( $this->audit( $post_id ), $language );
+            $counts[ $post_id ] = $selector->count_by_group(
+                $this->audit( $post_id ),
+                $language,
+                FailingMetricsSelector::content_has_images( (string) get_post_field( 'post_content', $post_id ) )
+            );
         }
         return $counts;
     }
@@ -62,12 +66,17 @@ class OptimizePreview {
      *
      * @param int[] $post_ids Post IDs.
      *
-     * @return int[] IDs of editable posts whose type supports a featured image and that have none.
+     * @return int[] IDs of editable posts whose type supports a featured image, that have
+     *               none, and whose content has a media library image to use.
      */
     public function missing_featured_image( array $post_ids ): array {
-        $missing = array();
+        $fallback = new FeaturedImageFallback();
+        $missing  = array();
         foreach ( $this->editable( $post_ids ) as $post_id ) {
-            if ( ! has_post_thumbnail( $post_id ) && post_type_supports( (string) get_post_type( $post_id ), 'thumbnail' ) ) {
+            if ( ! has_post_thumbnail( $post_id )
+                && post_type_supports( (string) get_post_type( $post_id ), 'thumbnail' )
+                && $fallback->first_attachment_id( (string) get_post_field( 'post_content', $post_id ) ) > 0
+            ) {
                 $missing[] = $post_id;
             }
         }

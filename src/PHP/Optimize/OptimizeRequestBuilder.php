@@ -125,7 +125,12 @@ final class OptimizeRequestBuilder {
      */
     public function build( WP_Post $post, array $audit, array $groups ): array|WP_Error {
         $language = self::site_language();
-        $metrics  = $this->selector->select( $audit, $language, $groups );
+        $metrics  = $this->selector->select(
+            $audit,
+            $language,
+            FailingMetricsSelector::content_has_images( (string) $post->post_content ),
+            $groups
+        );
         if ( empty( $metrics ) ) {
             return new WP_Error(
                 OptimizeService::NOTHING_TO_OPTIMIZE,

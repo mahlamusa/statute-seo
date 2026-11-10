@@ -105,6 +105,7 @@ class OptimizePermissionsTest extends TestCase {
     public function test_preview_skips_posts_the_user_cannot_edit(): void {
         Functions\when( 'get_locale' )->justReturn( 'en_US' );
         Functions\when( 'get_post_meta' )->justReturn( '{"criteria":{"basic":[{"id":"seo_title_length","status":"fail"}]}}' );
+        Functions\when( 'get_post_field' )->justReturn( '<p>Text only.</p>' );
 
         $counts = ( new OptimizePreview() )->counts( array( 5, 9 ) );
 
