@@ -1,8 +1,9 @@
 /**
  * Statute SEO - URL helpers shared by the cloud features.
  *
- * Used by the AI page (tool grid and credit meter), the cloud audit panel of
- * the Site Auditor and the rank tracking panel.
+ * Used by the cloud connect flow, the AI page (tool grid and credit meter),
+ * the cloud audit tool and panel, the content brief panel and the rank
+ * tracking panel.
  *
  * @since 1.0.0
  */

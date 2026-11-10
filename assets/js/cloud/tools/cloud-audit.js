@@ -13,6 +13,7 @@
 import { __ } from '@wordpress/i18n'
 import { registerAiTool } from '../aiTools'
 import { cloudConfig } from '../cloudContext'
+import { httpUrl } from '../urls'
 
 /**
  * Tool ID, shared with the PHP registration.
@@ -35,8 +36,8 @@ export function cloudAuditToolUrl(config) {
     const tools = config && config.cloud && Array.isArray(config.cloud.tools) ? config.cloud.tools : []
     if (!tools.some((tool) => tool && tool.id === CLOUD_AUDIT_TOOL_ID)) return ''
 
-    const adminUrl = config.adminUrl
-    if (typeof adminUrl !== 'string' || !/^https?:\/\//i.test(adminUrl)) return ''
+    const adminUrl = httpUrl(config.adminUrl)
+    if (!adminUrl) return ''
 
     return adminUrl.replace(/\/?$/, '/') + 'admin.php?page=statute-seo-site-auditor'
 }

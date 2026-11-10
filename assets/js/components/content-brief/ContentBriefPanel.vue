@@ -121,6 +121,7 @@ import { __, _n, sprintf } from '@wordpress/i18n'
 import Icon from '@/js/components/ui/Icon.vue'
 import AiActionButton from '@/js/components/ai/AiActionButton.vue'
 import { refreshCloudContext } from '@/js/cloud/cloudContext'
+import { httpUrl } from '@/js/cloud/urls'
 import { useJobResult } from '@/js/composables/useJobResult'
 import {
     CONTENT_BRIEF_ACTION,
@@ -171,7 +172,7 @@ const brief = computed(() => {
 })
 const hasBrief = computed(() => record.value.status === 'completed' && brief.value.outline.length > 0)
 // Links only to web pages, whatever the stored brief holds.
-const pages = computed(() => brief.value.competing_urls.filter((page) => page && /^https?:\/\//i.test(String(page.url || ''))))
+const pages = computed(() => brief.value.competing_urls.filter((page) => page && httpUrl(page.url)))
 const countryName = computed(() => {
     const match = countries.find((option) => option.value === record.value.country)
     return match ? match.label : record.value.country
