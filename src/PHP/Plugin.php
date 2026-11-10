@@ -449,6 +449,8 @@ class Plugin {
      * @since 1.0.0
      */
     public function register_rest_routes(): void {
+        $redirections_controller = self::redirections_controller_class();
+
         $controllers = array(
             new SettingsController(),
             new ContentController(),
@@ -470,7 +472,7 @@ class Plugin {
             new ImportExportController(),
             new BrokenLinksController(),
             new GscController(),
-            new RedirectionsController(),
+            new $redirections_controller(),
             new ContentAiController(),
             new LazyChecksController(),
         );
@@ -479,6 +481,30 @@ class Plugin {
                 $controller->register_routes();
             }
         }
+    }
+
+    /**
+     * Resolve the redirections controller class.
+     *
+     * When Statute SEO Pro is active its ProRedirectionsController extends
+     * the free RedirectionsController, registers every free route plus the
+     * Pro endpoints, and overrides create/update with regex validation.
+     * Registering the free controller as well would shadow those overrides
+     * (whichever registers first serves the route), so the free controller
+     * steps aside entirely.
+     *
+     * @since 1.0.0
+     *
+     * @return string Fully-qualified controller class name.
+     */
+    private static function redirections_controller_class(): string {
+        $pro_controller = 'StatuteSeoPro\REST\ProRedirectionsController';
+
+        if ( class_exists( $pro_controller ) ) {
+            return $pro_controller;
+        }
+
+        return RedirectionsController::class;
     }
 
     /**
