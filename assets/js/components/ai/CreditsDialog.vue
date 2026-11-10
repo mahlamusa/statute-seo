@@ -19,6 +19,7 @@
                 :href="cloud.urls.top_up"
                 target="_blank"
                 rel="noopener noreferrer"
+                @click="armBillingReturn"
             >
                 {{ __( 'Top up', 'statute-seo' ) }}
             </a>
@@ -28,6 +29,7 @@
                 :href="planUrl"
                 target="_blank"
                 rel="noopener noreferrer"
+                @click="armBillingReturn"
             >
                 {{ planLabel }}
             </a>
@@ -42,7 +44,8 @@
  * Opened when the balance does not cover an action or the plan does not
  * include it. Free accounts are offered a top-up and a subscription,
  * subscribers a top-up and an upgrade; a plan gate offers a top-up and an upgrade.
- * Links come from the cloud context. Mount once per app. Used by the Content
+ * Links come from the cloud context and open in a new tab; the balance is
+ * refreshed when the user comes back. Mount once per app. Used by the Content
  * AI page, the editor drawer AI tab, the Posts list bulk actions and every AI tool.
  *
  * @since 1.0.0
@@ -52,6 +55,7 @@ import { __, _n, sprintf } from '@wordpress/i18n'
 import CloudDialog from './CloudDialog.vue'
 import { useCloudContext } from '@/js/cloud/cloudContext'
 import { closeCloudDialog, useCloudDialogs } from '@/js/cloud/cloudDialogs'
+import { armBillingReturn } from '@/js/cloud/billingReturn'
 
 const cloud = useCloudContext()
 const dialogs = useCloudDialogs()

@@ -36,7 +36,7 @@
                 :href="topUpUrl"
                 target="_blank"
                 rel="noopener noreferrer"
-                @click="emit('billing')"
+                @click="armBillingReturn"
             >
                 <Icon name="plus" :size="12" />
                 {{ __( 'Top up', 'statute-seo' ) }}
@@ -47,7 +47,7 @@
                 :href="planUrl"
                 target="_blank"
                 rel="noopener noreferrer"
-                @click="emit('billing')"
+                @click="armBillingReturn"
             >
                 <Icon name="arrow-up" :size="12" />
                 {{ subscribed ? __( 'Upgrade plan', 'statute-seo' ) : __( 'Subscribe', 'statute-seo' ) }}
@@ -62,8 +62,7 @@
  *
  * Balance against the monthly allowance, the renewal date and the Top up and
  * Subscribe (or Upgrade) links, all from the cloud context. The links open
- * billing in a new tab and emit `billing` so the page refreshes the balance
- * when the user comes back.
+ * billing in a new tab and the balance is refreshed when the user comes back.
  *
  * @since 1.0.0
  */
@@ -74,8 +73,7 @@ import Icon from '@/js/components/ui/Icon.vue'
 import { useCloudContext } from '@/js/cloud/cloudContext'
 import { creditMeter, isSubscribed } from './aiCatalog'
 import { httpUrl } from '@/js/cloud/urls'
-
-const emit = defineEmits(['billing'])
+import { armBillingReturn } from '@/js/cloud/billingReturn'
 
 const cloud = useCloudContext()
 

@@ -41,7 +41,7 @@ class CloudContextControllerTest extends TestCase {
     }
 
     /**
-     * The route is GET only, with an optional refresh flag.
+     * The route is GET only, with optional refresh and billing flags.
      *
      * @return void
      */
@@ -59,6 +59,7 @@ class CloudContextControllerTest extends TestCase {
         $this->assertSame( '/cloud/context', $registered['route'] );
         $this->assertSame( 'GET', $registered['args']['methods'] );
         $this->assertArrayHasKey( 'refresh', $registered['args']['args'] );
+        $this->assertArrayHasKey( 'billing', $registered['args']['args'] );
     }
 
     /**

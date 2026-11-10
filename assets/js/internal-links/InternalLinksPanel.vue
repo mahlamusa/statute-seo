@@ -85,6 +85,7 @@ import DotPill from '@/js/components/ui/DotPill.vue'
 import Icon from '@/js/components/ui/Icon.vue'
 import { useJobResult } from '@/js/composables/useJobResult'
 import { handleCloudError } from '@/js/cloud/handleCloudError'
+import { refreshCloudContext } from '@/js/cloud/cloudContext'
 import {
     confidencePercent,
     dismissSuggestion,
@@ -257,6 +258,8 @@ watch(job.status, (status) => {
         show(job.result.value)
     } else if (status === 'failed') {
         error.value = job.error.value || __( 'Statute Cloud could not suggest internal links for this post.', 'statute-seo' )
+        // A failed run is refunded; show the balance as it is now.
+        refreshCloudContext(true)
     } else if (status === 'timeout') {
         error.value = __( 'Suggestions are taking longer than expected. Try again in a minute.', 'statute-seo' )
     }

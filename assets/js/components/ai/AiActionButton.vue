@@ -20,8 +20,9 @@
  *
  * Shows the action, its cost and the balance left ("Generate · 1 credit ·
  * 94 left") when the cloud reports them, and hides them when it does not.
- * Not connected opens the Connect dialog; a balance below the cost opens the
- * credits dialog; a cloud error thrown by `run` opens the matching dialog.
+ * Not connected opens the Connect dialog; a balance below the cost is checked
+ * with the server once and, if still too low, opens the credits dialog; a
+ * cloud error thrown by `run` opens the matching dialog.
  * Any other error is emitted as `error` for the caller to show. Needs
  * ConnectDialog and CreditsDialog mounted in the app. Used by the Content AI
  * page, the editor drawer AI tab and every AI tool.
@@ -31,7 +32,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { __, _n, sprintf } from '@wordpress/i18n'
 import Icon from '@/js/components/ui/Icon.vue'
-import { actionCost, canAfford, ensureCloudContext, refreshCloudContext, useCloudContext } from '@/js/cloud/cloudContext'
+import { actionCost, confirmCredits, ensureCloudContext, refreshCloudContext, useCloudContext } from '@/js/cloud/cloudContext'
 import { openConnectDialog, openCreditsDialog } from '@/js/cloud/cloudDialogs'
 import { handleCloudError } from '@/js/cloud/handleCloudError'
 
@@ -78,6 +79,8 @@ const balanceLabel = computed(() => {
 /**
  * Check connection and balance, then run the action.
  *
+ * @since 1.0.0
+ *
  * @returns {Promise<void>}
  */
 async function onClick() {
@@ -86,13 +89,13 @@ async function onClick() {
         openConnectDialog()
         return
     }
-    if (canAfford(cloud, credits.value) === false) {
-        openCreditsDialog({ code: 'insufficient_credits', credit_balance: cloud.credit_balance })
-        return
-    }
 
     running.value = true
     try {
+        if (!(await confirmCredits(() => credits.value))) {
+            openCreditsDialog({ code: 'insufficient_credits', credit_balance: cloud.credit_balance })
+            return
+        }
         const result = await props.run()
         emit('done', result)
         if (credits.value !== null) refreshCloudContext(true)

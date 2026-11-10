@@ -47,6 +47,10 @@ class CloudContextController {
                         'type'    => 'boolean',
                         'default' => false,
                     ),
+                    'billing' => array(
+                        'type'    => 'boolean',
+                        'default' => false,
+                    ),
                 ),
             )
         );
@@ -67,15 +71,18 @@ class CloudContextController {
      * Return the cloud context, fetching from the cloud when not cached.
      *
      * `refresh` skips the cache at most once every few seconds per user;
-     * see {@see CloudContext::fetch()}.
+     * `billing` marks a refresh made when the user comes back from billing,
+     * which has its own allowance. See {@see CloudContext::fetch()}.
      *
      * @since 1.0.0
      *
-     * @param WP_REST_Request $request Request with an optional `refresh` flag.
+     * @param WP_REST_Request $request Request with optional `refresh` and `billing` flags.
      *
      * @return WP_REST_Response Cloud context.
      */
     public function get_context( WP_REST_Request $request ): WP_REST_Response {
-        return new WP_REST_Response( CloudContext::create()->fetch( (bool) $request->get_param( 'refresh' ) ), 200 );
+        $context = CloudContext::create()->fetch( (bool) $request->get_param( 'refresh' ), (bool) $request->get_param( 'billing' ) );
+
+        return new WP_REST_Response( $context, 200 );
     }
 }

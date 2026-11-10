@@ -1,10 +1,10 @@
 /**
- * Tests for the cost and affordability helpers of the cloud context.
+ * Tests for the cost, affordability and balance re-check helpers of the cloud context.
  *
  * @since 1.0.0
  */
-import { describe, expect, it } from 'vitest'
-import { actionCost, canAfford } from '@/js/cloud/cloudContext'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { actionCost, canAfford, confirmCredits, useCloudContext } from '@/js/cloud/cloudContext'
 
 describe('actionCost', () => {
     const context = { pricing: { actions: { generate_meta: 1, free_thing: 0, broken: '3' } } }
@@ -35,5 +35,57 @@ describe('canAfford', () => {
         expect(canAfford({ credit_balance: 5 }, null)).toBeNull()
         expect(canAfford({ credit_balance: null }, 1)).toBeNull()
         expect(canAfford(null, 1)).toBeNull()
+    })
+})
+
+describe('confirmCredits', () => {
+    /**
+     * Stub fetch so the context route answers with the given balance.
+     *
+     * @param {number} balance Balance the server reports.
+     * @returns {Function} The fetch mock.
+     */
+    function serverBalance(balance) {
+        const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve({ connected: true, credit_balance: balance }) })
+        vi.stubGlobal('fetch', fetchMock)
+        return fetchMock
+    }
+
+    afterEach(() => {
+        vi.unstubAllGlobals()
+    })
+
+    it('does not ask the server when the cached balance covers the cost', async () => {
+        Object.assign(useCloudContext(), { credit_balance: 10 })
+        const fetchMock = serverBalance(10)
+
+        expect(await confirmCredits(() => 5)).toBe(true)
+        expect(fetchMock).not.toHaveBeenCalled()
+    })
+
+    it('does not ask the server when the cost is unknown', async () => {
+        Object.assign(useCloudContext(), { credit_balance: 0 })
+        const fetchMock = serverBalance(0)
+
+        expect(await confirmCredits(() => null)).toBe(true)
+        expect(fetchMock).not.toHaveBeenCalled()
+    })
+
+    it('checks with the server once when the cached balance is too low', async () => {
+        Object.assign(useCloudContext(), { credit_balance: 0 })
+        const fetchMock = serverBalance(500)
+
+        expect(await confirmCredits(() => 5)).toBe(true)
+        expect(fetchMock).toHaveBeenCalledTimes(1)
+        expect(fetchMock.mock.calls[0][0]).toBe('/wp-json/statute-seo/v1/cloud/context?refresh=1')
+        expect(useCloudContext().credit_balance).toBe(500)
+    })
+
+    it('reports false when the server confirms the balance is too low', async () => {
+        Object.assign(useCloudContext(), { credit_balance: 0 })
+        const fetchMock = serverBalance(2)
+
+        expect(await confirmCredits(() => 5)).toBe(false)
+        expect(fetchMock).toHaveBeenCalledTimes(1)
     })
 })

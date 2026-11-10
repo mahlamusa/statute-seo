@@ -1,10 +1,10 @@
 /**
- * Tests for the billing return watcher of the AI page.
+ * Tests for the shared billing return watcher.
  *
  * @since 1.0.0
  */
-import { describe, expect, it, vi } from 'vitest'
-import { watchBillingReturn } from '@/js/pages/ai/billingReturn'
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { watchBillingReturn } from '@/js/cloud/billingReturn'
 
 /**
  * A document stand-in with a settable visibility state.
@@ -58,5 +58,39 @@ describe('watchBillingReturn', () => {
         win.dispatchEvent(new Event('focus'))
 
         expect(onReturn).not.toHaveBeenCalled()
+    })
+})
+
+describe('armBillingReturn', () => {
+    afterEach(() => {
+        vi.unstubAllGlobals()
+        vi.resetModules()
+    })
+
+    it('refreshes the context with the billing allowance when the user comes back', async () => {
+        const doc = fakeDocument()
+        const win = new EventTarget()
+        win.statuteSeoConfig = { restUrl: '/wp-json/statute-seo/v1/', nonce: 'n', cloud: { context: { credit_balance: 0 } } }
+        const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve({ connected: true, credit_balance: 500 }) })
+        vi.stubGlobal('document', doc)
+        vi.stubGlobal('window', win)
+        vi.stubGlobal('fetch', fetchMock)
+        vi.resetModules()
+        const { armBillingReturn } = await import('@/js/cloud/billingReturn')
+        const { useCloudContext } = await import('@/js/cloud/cloudContext')
+
+        armBillingReturn()
+        armBillingReturn()
+        doc.visibilityState = 'hidden'
+        doc.dispatchEvent(new Event('visibilitychange'))
+        expect(fetchMock).not.toHaveBeenCalled()
+
+        doc.visibilityState = 'visible'
+        doc.dispatchEvent(new Event('visibilitychange'))
+        win.dispatchEvent(new Event('focus'))
+        await vi.waitFor(() => expect(useCloudContext().credit_balance).toBe(500))
+
+        expect(fetchMock).toHaveBeenCalledTimes(1)
+        expect(fetchMock.mock.calls[0][0]).toBe('/wp-json/statute-seo/v1/cloud/context?refresh=1&billing=1')
     })
 })
