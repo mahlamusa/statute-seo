@@ -2,6 +2,7 @@
 namespace StatuteSeo;
 
 use StatuteSeo\Admin\CloudScriptData;
+use StatuteSeo\Admin\AdminStyles;
 use StatuteSeo\Admin\ViteManifest;
 use StatuteSeo\Cloud\CredentialStore;
 use StatuteSeo\Services\ModuleRegistry;
@@ -71,22 +72,13 @@ class Admin {
     );
 
     /**
-     * Shared chunk CSS carrying ant-design-vue's global reset, relative to the build directory.
+     * Stylesheet enqueuer for built entries, created on first use.
      *
      * @since 1.0.0
      *
-     * @var string
+     * @var AdminStyles|null
      */
-    private const SHARED_RESET_CSS = 'css/_plugin-vue_export-helper.min.css';
-
-    /**
-     * Vite build manifest reader, created on first use.
-     *
-     * @since 1.0.0
-     *
-     * @var ViteManifest|null
-     */
-    private $vite_manifest = null;
+    private $styles = null;
 
     /**
      * Register admin_menu and admin_enqueue_scripts hooks.
@@ -306,16 +298,8 @@ class Admin {
 
         // The page CSS plus the CSS of every shared chunk the page imports
         // (the ant-design-vue reset chunk, the credits dialog, tool panels),
-        // read from the Vite manifest. Without a manifest (no build yet) only
-        // the reset chunk and the page's own CSS are loaded.
-        $css_files = $this->vite_manifest()->entry_css( 'js/' . $info['file'] );
-        if ( null === $css_files ) {
-            $css_files = array(
-                self::SHARED_RESET_CSS,
-                'css/' . str_replace( '.min.js', '.min.css', $info['file'] ),
-            );
-        }
-        $this->enqueue_css_files( $css_files, array( 'statute-seo-design-system' ) );
+        // read from the Vite manifest.
+        $this->styles()->enqueue_entry( 'js/' . $info['file'], array( 'statute-seo-design-system' ), array() );
 
         $current_user = wp_get_current_user();
         $config_data  = array(
@@ -357,48 +341,22 @@ class Admin {
     }
 
     /**
-     * The Vite build manifest reader for this request.
+     * The stylesheet enqueuer for this request.
      *
      * @since 1.0.0
      *
-     * @return ViteManifest Reader shared by every entry enqueued in this request.
+     * @return AdminStyles Enqueuer sharing one manifest read across every entry enqueued in this request.
      */
-    private function vite_manifest(): ViteManifest {
-        if ( null === $this->vite_manifest ) {
-            $this->vite_manifest = new ViteManifest( STATUTE_SEO_DIR . '/assets/dist/manifest.json' );
+    private function styles(): AdminStyles {
+        if ( null === $this->styles ) {
+            $this->styles = new AdminStyles(
+                new ViteManifest( STATUTE_SEO_DIR . '/assets/dist/manifest.json' ),
+                STATUTE_SEO_DIR,
+                STATUTE_SEO_URL
+            );
         }
 
-        return $this->vite_manifest;
-    }
-
-    /**
-     * Enqueue built CSS files in order, skipping files that do not exist.
-     *
-     * Each file gets a handle derived from its name, so a chunk shared by
-     * two entries on one screen (a page app and the drawer) loads once.
-     *
-     * @since 1.0.0
-     *
-     * @param string[] $css_files Stylesheet paths relative to the build directory, e.g. `css/ai.min.css`.
-     * @param string[] $deps      Style handles every file depends on.
-     *
-     * @return string[] Handles of the enqueued files.
-     */
-    private function enqueue_css_files( array $css_files, array $deps ): array {
-        $handles = array();
-
-        foreach ( $css_files as $css_file ) {
-            $relative = 'assets/dist/' . $css_file;
-            if ( ! file_exists( STATUTE_SEO_DIR . '/' . $relative ) ) {
-                continue;
-            }
-
-            $handle = 'statute-seo-css-' . sanitize_key( basename( $css_file, '.min.css' ) );
-            wp_enqueue_style( $handle, STATUTE_SEO_URL . $relative, $deps, AssetVersion::of( $relative ) );
-            $handles[] = $handle;
-        }
-
-        return $handles;
+        return $this->styles;
     }
 
     /**
@@ -444,18 +402,20 @@ class Admin {
             return;
         }
 
+        // The block editor fires both enqueue_block_editor_assets and
+        // admin_enqueue_scripts on one screen; enqueue the drawer once so its
+        // inline styles and localized data are not printed twice.
+        if ( wp_script_is( 'statute-seo-drawer', 'enqueued' ) ) {
+            return;
+        }
+
         // Vite extracts the drawer's <style> blocks into `main.min.css` and the
         // styles of shared components (the credits dialog, tool panels) into
         // chunk CSS files listed in the manifest. We do NOT enqueue the shared
         // `_plugin-vue_export-helper.min.css` here — it carries ant-design-vue's
         // global reset (`html { font-family: sans-serif }`, `* { box-sizing:
         // border-box }`, etc.) that breaks WP admin styles wherever it's loaded.
-        $drawer_css = $this->vite_manifest()->entry_css( 'js/statute-seo-drawer.min.js' );
-        if ( null === $drawer_css ) {
-            $drawer_css = array( 'css/main.min.css' );
-        }
-        $drawer_css = array_values( array_diff( $drawer_css, array( self::SHARED_RESET_CSS ) ) );
-        $css_deps   = $this->enqueue_css_files( $drawer_css, array() );
+        $css_deps = $this->styles()->enqueue_entry( 'js/statute-seo-drawer.min.js', array(), array( AdminStyles::SHARED_RESET_CSS ) );
 
         if ( $css_deps ) {
             // Style-only handle that prints the drawer's inline styles after

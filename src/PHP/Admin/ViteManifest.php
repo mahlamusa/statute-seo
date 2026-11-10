@@ -66,14 +66,14 @@ final class ViteManifest {
      *
      * @param string $entry_file Built entry file relative to the build directory, e.g. `js/ai.min.js`.
      *
-     * @return string[]|null Stylesheet paths relative to the build directory, or null when the manifest is missing, unreadable or does not list the entry.
+     * @return string[] Stylesheet paths relative to the build directory, empty when the manifest is missing, unreadable or does not list the entry.
      */
-    public function entry_css( string $entry_file ): ?array {
+    public function entry_css( string $entry_file ): array {
         $manifest = $this->manifest();
         $key      = $this->entry_key( $manifest, $entry_file );
 
         if ( null === $key ) {
-            return null;
+            return array();
         }
 
         $css     = array();
@@ -123,12 +123,12 @@ final class ViteManifest {
 
         $chunk = $manifest[ $key ];
 
-        foreach ( (array) ( $chunk['imports'] ?? array() ) as $import ) {
-            $this->collect_css( $manifest, (string) $import, $visited, $css );
+        foreach ( array_filter( (array) ( $chunk['imports'] ?? array() ), 'is_string' ) as $import ) {
+            $this->collect_css( $manifest, $import, $visited, $css );
         }
 
-        foreach ( (array) ( $chunk['css'] ?? array() ) as $file ) {
-            $css[ (string) $file ] = true;
+        foreach ( array_filter( (array) ( $chunk['css'] ?? array() ), 'is_string' ) as $file ) {
+            $css[ $file ] = true;
         }
     }
 

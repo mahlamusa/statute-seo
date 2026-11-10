@@ -154,43 +154,64 @@ class ViteManifestTest extends TestCase {
     }
 
     /**
-     * A file the manifest does not list as an entry resolves to null.
+     * A file the manifest does not list as an entry resolves to no stylesheets.
      *
      * @since 1.0.0
      *
      * @return void
      */
-    public function test_unknown_or_non_entry_file_returns_null(): void {
+    public function test_unknown_or_non_entry_file_returns_empty(): void {
         $reader = new ViteManifest( $this->fixture() );
 
-        $this->assertNull( $reader->entry_css( 'js/missing.min.js' ) );
-        $this->assertNull( $reader->entry_css( 'js/notentry.min.js' ) );
+        $this->assertSame( array(), $reader->entry_css( 'js/missing.min.js' ) );
+        $this->assertSame( array(), $reader->entry_css( 'js/notentry.min.js' ) );
     }
 
     /**
-     * A missing manifest resolves every entry to null.
+     * A missing manifest resolves every entry to no stylesheets.
      *
      * @since 1.0.0
      *
      * @return void
      */
-    public function test_missing_manifest_returns_null(): void {
+    public function test_missing_manifest_returns_empty(): void {
         $reader = new ViteManifest( sys_get_temp_dir() . '/statute-seo-no-such-manifest.json' );
 
-        $this->assertNull( $reader->entry_css( 'js/page.min.js' ) );
+        $this->assertSame( array(), $reader->entry_css( 'js/page.min.js' ) );
     }
 
     /**
-     * An invalid manifest resolves every entry to null.
+     * An invalid manifest resolves every entry to no stylesheets.
      *
      * @since 1.0.0
      *
      * @return void
      */
-    public function test_invalid_manifest_returns_null(): void {
+    public function test_invalid_manifest_returns_empty(): void {
         $reader = new ViteManifest( $this->write_manifest( 'not json' ) );
 
-        $this->assertNull( $reader->entry_css( 'js/page.min.js' ) );
+        $this->assertSame( array(), $reader->entry_css( 'js/page.min.js' ) );
+    }
+
+    /**
+     * Non-string imports and stylesheet values are ignored instead of raising warnings.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_ignores_non_string_values(): void {
+        $manifest = array(
+            'src/page.js' => array(
+                'file'    => 'js/page.min.js',
+                'isEntry' => true,
+                'css'     => array( array( 'nested' ), 'css/page.min.css', 7 ),
+                'imports' => array( array( '_Tag.js' ), null ),
+            ),
+        );
+        $reader   = new ViteManifest( $this->write_manifest( (string) json_encode( $manifest ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- WordPress is not loaded in unit tests.
+
+        $this->assertSame( array( 'css/page.min.css' ), $reader->entry_css( 'js/page.min.js' ) );
     }
 
     /**
