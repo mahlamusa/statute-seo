@@ -1,0 +1,377 @@
+<?php
+/**
+ * Unit tests for the RedirectionService extension filters and columns.
+ *
+ * Covers the statute_seo_redirect_match / statute_seo_redirect_pre_process
+ * extension points consumed by Statute SEO Pro, plus persistence of the
+ * is_regex / conditions / group_id columns.
+ *
+ * @package StatuteSeo\Tests\Services
+ * @since   1.0.0
+ */
+
+namespace StatuteSeo\Tests\Services;
+
+use Brain\Monkey;
+use Brain\Monkey\Filters;
+use Brain\Monkey\Functions;
+use PHPUnit\Framework\TestCase;
+use StatuteSeo\Services\RedirectionService;
+
+/**
+ * Unit tests for the RedirectionService extension surface.
+ *
+ * @covers \StatuteSeo\Services\RedirectionService
+ *
+ * @since 1.0.0
+ */
+class RedirectionServiceExtensionTest extends TestCase {
+
+    /**
+     * Set up Brain Monkey before each test.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    protected function setUp(): void {
+        parent::setUp();
+        Monkey\setUp();
+
+        Functions\when( 'get_option' )->justReturn( array() );
+        Functions\when( 'get_transient' )->justReturn( false );
+        Functions\when( 'delete_transient' )->justReturn( true );
+        Functions\when( 'set_transient' )->justReturn( true );
+        Functions\when( '__' )->returnArg( 1 );
+        Functions\when( 'esc_url_raw' )->returnArg( 1 );
+        Functions\when( 'sanitize_text_field' )->returnArg( 1 );
+        Functions\when( 'wp_json_encode' )->alias( 'json_encode' );
+
+        $wpdb                 = \Mockery::mock();
+        $wpdb->prefix         = 'wp_';
+        $wpdb->last_error     = '';
+        $wpdb->insert_id      = 0;
+        $wpdb->shouldReceive( 'prepare' )->andReturnUsing(
+            static function ( $query ) {
+                return $query;
+            }
+        );
+        $wpdb->shouldReceive( 'get_var' )->andReturn( 'wp_statute_seo_redirections' );
+
+        $GLOBALS['wpdb'] = $wpdb;
+    }
+
+    /**
+     * Tear down Brain Monkey after each test.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    protected function tearDown(): void {
+        Monkey\tearDown();
+        unset( $GLOBALS['wpdb'] );
+        parent::tearDown();
+    }
+
+    /**
+     * Prime the $wpdb mock with the active redirect list and build a service.
+     *
+     * @since 1.0.0
+     *
+     * @param array $rows Active redirect rows.
+     *
+     * @return RedirectionService Service ready for find_match() calls.
+     */
+    private function service_with_redirects( array $rows ): RedirectionService {
+        $GLOBALS['wpdb']->shouldReceive( 'get_results' )->andReturn( $rows );
+
+        return new RedirectionService();
+    }
+
+    /**
+     * The match filter receives null, the URI and the full list when no exact rule matched.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_match_filter_declares_match_when_no_exact_rule_applies(): void {
+        $regex_row = array(
+            'id'          => 5,
+            'source_url'  => '/old-blog/(.*)',
+            'target_url'  => '/blog/$1',
+            'header_code' => 301,
+            'status'      => 'active',
+            'position'    => 0,
+            'is_regex'    => 1,
+            'conditions'  => null,
+            'group_id'    => null,
+        );
+
+        $service = $this->service_with_redirects( array( $regex_row ) );
+
+        Filters\expectApplied( 'statute_seo_redirect_match' )
+            ->once()
+            ->with( null, '/old-blog/hello', array( $regex_row ) )
+            ->andReturn( $regex_row );
+
+        $this->assertSame( $regex_row, $service->find_match( '/old-blog/hello' ) );
+    }
+
+    /**
+     * A non-array match-filter result keeps the "no match" verdict.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_match_filter_non_array_result_becomes_null(): void {
+        $service = $this->service_with_redirects(
+            array(
+                array(
+                    'id'          => 1,
+                    'source_url'  => '/exact',
+                    'target_url'  => '/target',
+                    'header_code' => 301,
+                    'status'      => 'active',
+                    'position'    => 0,
+                    'is_regex'    => 0,
+                    'conditions'  => null,
+                    'group_id'    => null,
+                ),
+            )
+        );
+
+        Filters\expectApplied( 'statute_seo_redirect_match' )
+            ->once()
+            ->andReturn( 'garbage' );
+
+        $this->assertNull( $service->find_match( '/nothing-here' ) );
+    }
+
+    /**
+     * The pre-process filter vetoes an exact match and matching continues.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_pre_process_filter_vetoes_exact_match_and_falls_through(): void {
+        $vetoed = array(
+            'id'          => 1,
+            'source_url'  => '/blocked',
+            'target_url'  => '/a',
+            'header_code' => 301,
+            'status'      => 'active',
+            'position'    => 0,
+            'is_regex'    => 0,
+            'conditions'  => '{"device":"mobile"}',
+            'group_id'    => null,
+        );
+        $winner = array(
+            'id'          => 2,
+            'source_url'  => '/blocked',
+            'target_url'  => '/b',
+            'header_code' => 302,
+            'status'      => 'active',
+            'position'    => 1,
+            'is_regex'    => 0,
+            'conditions'  => null,
+            'group_id'    => null,
+        );
+
+        $service = $this->service_with_redirects( array( $vetoed, $winner ) );
+
+        Filters\expectApplied( 'statute_seo_redirect_pre_process' )
+            ->once()
+            ->with( $vetoed, '/blocked' )
+            ->andReturn( null );
+
+        Filters\expectApplied( 'statute_seo_redirect_pre_process' )
+            ->once()
+            ->with( $winner, '/blocked' )
+            ->andReturn( $winner );
+
+        // No exact match survives on the first candidate, so the match
+        // filter fires with the surviving pre-processed row.
+        Filters\expectApplied( 'statute_seo_redirect_match' )
+            ->once()
+            ->with( $winner, '/blocked', array( $vetoed, $winner ) )
+            ->andReturn( $winner );
+
+        $this->assertSame( $winner, $service->find_match( '/blocked' ) );
+    }
+
+    /**
+     * When every exact candidate is vetoed the final result is null.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_all_exact_matches_vetoed_yields_null(): void {
+        $row = array(
+            'id'          => 1,
+            'source_url'  => '/mobile-only',
+            'target_url'  => '/a',
+            'header_code' => 301,
+            'status'      => 'active',
+            'position'    => 0,
+            'is_regex'    => 0,
+            'conditions'  => '{"device":"mobile"}',
+            'group_id'    => null,
+        );
+
+        $service = $this->service_with_redirects( array( $row ) );
+
+        Filters\expectApplied( 'statute_seo_redirect_pre_process' )
+            ->once()
+            ->with( $row, '/mobile-only' )
+            ->andReturn( null );
+
+        Filters\expectApplied( 'statute_seo_redirect_match' )
+            ->once()
+            ->with( null, '/mobile-only', array( $row ) )
+            ->andReturn( null );
+
+        $this->assertNull( $service->find_match( '/mobile-only' ) );
+    }
+
+    /**
+     * create() persists is_regex, conditions and group_id.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_create_persists_extension_columns(): void {
+        $wpdb = $GLOBALS['wpdb'];
+
+        $wpdb->insert_id = 123;
+
+        $wpdb->shouldReceive( 'insert' )
+            ->once()
+            ->with(
+                'wp_statute_seo_redirections',
+                \Mockery::on(
+                    static function ( array $data ): bool {
+                        return 1 === $data['is_regex']
+                            && '{"device":"mobile"}' === $data['conditions']
+                            && 42 === $data['group_id']
+                            && '/old-blog/(.*)' === $data['source_url'];
+                    }
+                ),
+                array( '%s', '%s', '%s', '%d', '%s', '%d', '%d', '%s', '%d' )
+            )
+            ->andReturn( 1 );
+
+        $service = new RedirectionService();
+
+        $result = $service->create(
+            array(
+                'source_url'  => '/old-blog/(.*)',
+                'target_url'  => '/blog',
+                'header_code' => 301,
+                'is_regex'    => true,
+                'conditions'  => array( 'device' => 'mobile' ),
+                'group_id'    => 42,
+            )
+        );
+
+        $this->assertSame( 123, $result );
+    }
+
+    /**
+     * create() defaults the extension columns when they are absent.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_create_defaults_extension_columns(): void {
+        $wpdb = $GLOBALS['wpdb'];
+
+        $wpdb->shouldReceive( 'insert' )
+            ->once()
+            ->with(
+                'wp_statute_seo_redirections',
+                \Mockery::on(
+                    static function ( array $data ): bool {
+                        return 0 === $data['is_regex']
+                            && null === $data['conditions']
+                            && null === $data['group_id'];
+                    }
+                ),
+                \Mockery::any()
+            )
+            ->andReturn( 1 );
+
+        $service = new RedirectionService();
+
+        $result = $service->create(
+            array(
+                'source_url'  => '/plain',
+                'target_url'  => '/target',
+                'header_code' => 301,
+            )
+        );
+
+        $this->assertNotInstanceOf( \WP_Error::class, $result );
+    }
+
+    /**
+     * update() writes extension columns and clears the group with 0.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_update_persists_extension_columns(): void {
+        $wpdb = $GLOBALS['wpdb'];
+
+        Functions\when( 'current_time' )->justReturn( '2026-11-10 00:00:00' );
+
+        $wpdb->shouldReceive( 'update' )
+            ->once()
+            ->with(
+                'wp_statute_seo_redirections',
+                \Mockery::on(
+                    static function ( array $data ): bool {
+                        return 1 === $data['is_regex']
+                            && '{"logged_in":true}' === $data['conditions']
+                            && null === $data['group_id']
+                            && isset( $data['updated_at'] );
+                    }
+                ),
+                array( 'id' => 7 ),
+                \Mockery::any(),
+                array( '%d' )
+            )
+            ->andReturn( 1 );
+
+        $service = new RedirectionService();
+
+        $result = $service->update(
+            7,
+            array(
+                'is_regex'   => 1,
+                'conditions' => array( 'logged_in' => true ),
+                'group_id'   => 0,
+            )
+        );
+
+        $this->assertTrue( $result );
+    }
+
+    /**
+     * The extension-support marker constant is exposed for Statute SEO Pro.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_extension_filter_marker_constant_is_set(): void {
+        $this->assertTrue( RedirectionService::HAS_REDIRECT_EXTENSION_FILTERS );
+    }
+}

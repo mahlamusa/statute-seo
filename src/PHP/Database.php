@@ -192,6 +192,12 @@ class Database {
      * with the 191-char prefix workaround. dbDelta() keeps add-column /
      * add-index changes idempotent across activations.
      *
+     * The is_regex, conditions and group_id columns carry Statute SEO Pro
+     * extension data (regex matching, conditional rules, redirect groups).
+     * They are written through RedirectionService and read by the
+     * statute_seo_redirect_match / statute_seo_redirect_pre_process filters;
+     * the free plugin leaves them untouched otherwise.
+     *
      * @since 1.0.0
      *
      * @return void
@@ -210,6 +216,9 @@ class Database {
             header_code smallint(5) unsigned NOT NULL DEFAULT 301,
             status varchar(20) NOT NULL DEFAULT 'active',
             position int(10) unsigned NOT NULL DEFAULT 0,
+            is_regex tinyint(1) NOT NULL DEFAULT 0,
+            conditions longtext,
+            group_id bigint(20) unsigned DEFAULT NULL,
             hits int(10) unsigned NOT NULL DEFAULT 0,
             created_at datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
             updated_at datetime NOT NULL DEFAULT CURRENT_TIMESTAMP ON UPDATE CURRENT_TIMESTAMP,
@@ -217,7 +226,8 @@ class Database {
             PRIMARY KEY  (id),
             UNIQUE KEY source_hash (source_hash),
             KEY status (status),
-            KEY position (position)
+            KEY position (position),
+            KEY group_id (group_id)
         ) $charset_collate;";
 
         require_once ABSPATH . 'wp-admin/includes/upgrade.php';
