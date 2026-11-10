@@ -8,49 +8,69 @@
 
 namespace StatuteSeo\Optimize\Blocks;
 
-use DOMElement;
-use DOMNode;
-
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Classic (non-block) content as editable top-level DOM nodes.
+ * Classic (non-block) content as editable top-level segments.
  *
- * Expects paragraph-wrapped HTML (after `wpautop()`), the same input the
- * classic reader indexes, and writes the DOM back as HTML.
+ * Works on the content as stored. An edit changes only the bytes it must
+ * inside its own segment ({@see HtmlEditor}); every other byte of the post —
+ * shortcodes, unicode URLs, inline SVG, line breaks — is written back exactly
+ * as it was.
  *
  * @since 1.0.0
  */
 final class ClassicDocument implements BlockDocument {
 
     /**
-     * Fragment root holding the content.
+     * Original content.
      *
      * @since 1.0.0
      *
-     * @var DOMElement
+     * @var string
      */
-    private DOMElement $root;
+    private string $content;
 
     /**
-     * Top-level nodes keyed by original block index.
+     * Segments keyed by original block index.
      *
      * @since 1.0.0
      *
-     * @var array<int, DOMNode>
+     * @var array<int, array{start: int, length: int, kind: string, tag: string}>
      */
-    private array $nodes;
+    private array $segments;
+
+    /**
+     * Current HTML of each segment, keyed by original block index.
+     *
+     * @since 1.0.0
+     *
+     * @var array<int, string>
+     */
+    private array $html = array();
+
+    /**
+     * HTML inserted after each segment, keyed by original block index.
+     *
+     * @since 1.0.0
+     *
+     * @var array<int, string>
+     */
+    private array $inserted = array();
 
     /**
      * Constructor.
      *
      * @since 1.0.0
      *
-     * @param string $html Paragraph-wrapped post content.
+     * @param string $content Raw post content.
      */
-    public function __construct( string $html ) {
-        $this->root  = HtmlFragment::load( $html );
-        $this->nodes = ClassicBlockReader::nodes( $this->root );
+    public function __construct( string $content ) {
+        $this->content  = $content;
+        $this->segments = ( new ClassicSegmenter() )->segments( $content );
+        foreach ( $this->segments as $index => $segment ) {
+            $this->html[ $index ] = substr( $content, $segment['start'], $segment['length'] );
+        }
     }
 
     /**
@@ -63,11 +83,26 @@ final class ClassicDocument implements BlockDocument {
      * @return string|null Block type, or null when missing.
      */
     public function type_at( int $index ): ?string {
-        return isset( $this->nodes[ $index ] ) ? ClassicBlockReader::type_of( $this->nodes[ $index ] ) : null;
+        return isset( $this->segments[ $index ] ) ? ClassicBlockReader::type_of( $this->segments[ $index ], $this->html[ $index ] ) : null;
     }
 
     /**
      * {@inheritDoc}
+     *
+     * @since 1.0.0
+     *
+     * @param int $index Original block index.
+     *
+     * @return string Block HTML, or an empty string.
+     */
+    public function html_at( int $index ): string {
+        return $this->html[ $index ] ?? '';
+    }
+
+    /**
+     * {@inheritDoc}
+     *
+     * A loose-text paragraph becomes the escaped text; an element keeps its tag and attributes.
      *
      * @since 1.0.0
      *
@@ -77,17 +112,22 @@ final class ClassicDocument implements BlockDocument {
      * @return bool True when the block changed.
      */
     public function replace_text( int $index, string $text ): bool {
-        $node = $this->element( $index );
-        if ( null === $node ) {
+        if ( ! isset( $this->segments[ $index ] ) ) {
             return false;
         }
 
-        if ( 'list' === $this->type_at( $index ) ) {
-            HtmlEditor::set_list_lines( $node, HtmlEditor::lines( $text ) );
-        } else {
-            HtmlEditor::set_text( $node, $text );
+        if ( 'text' === $this->segments[ $index ]['kind'] ) {
+            $this->html[ $index ] = HtmlEditor::escape( $text );
+            return true;
         }
-        return true;
+
+        $is_list = 'list' === $this->type_at( $index );
+        return $this->edit(
+            $index,
+            static function ( string $html ) use ( $is_list, $text ): ?string {
+                return $is_list ? HtmlEditor::set_list_lines( $html, HtmlEditor::lines( $text ) ) : HtmlEditor::set_text( $html, $text );
+            }
+        );
     }
 
     /**
@@ -101,12 +141,19 @@ final class ClassicDocument implements BlockDocument {
      * @return bool True when the block changed.
      */
     public function set_heading_level( int $index, int $level ): bool {
-        $node = $this->element( $index );
-        if ( null === $node || 'heading' !== $this->type_at( $index ) ) {
+        if ( 'heading' !== $this->type_at( $index ) ) {
             return false;
         }
-        $this->nodes[ $index ] = HtmlEditor::rename( $node, 'h' . $level );
-        return true;
+        $changed = $this->edit(
+            $index,
+            static function ( string $html ) use ( $level ): ?string {
+                return HtmlEditor::rename_element( $html, 'h' . $level );
+            }
+        );
+        if ( $changed ) {
+            $this->segments[ $index ]['tag'] = 'h' . $level;
+        }
+        return $changed;
     }
 
     /**
@@ -120,12 +167,12 @@ final class ClassicDocument implements BlockDocument {
      * @return bool True when the block changed.
      */
     public function set_alt( int $index, string $alt ): bool {
-        $img = isset( $this->nodes[ $index ] ) ? ClassicBlockReader::image_element( $this->nodes[ $index ] ) : null;
-        if ( null === $img ) {
-            return false;
-        }
-        $img->setAttribute( 'alt', $alt );
-        return true;
+        return $this->edit(
+            $index,
+            static function ( string $html ) use ( $alt ): ?string {
+                return HtmlEditor::set_img_alt( $html, $alt );
+            }
+        );
     }
 
     /**
@@ -140,11 +187,19 @@ final class ClassicDocument implements BlockDocument {
      * @return bool True when a link was added.
      */
     public function add_link( int $index, string $phrase, string $url ): bool {
-        return isset( $this->nodes[ $index ] ) && HtmlEditor::link_phrase( $this->nodes[ $index ], $phrase, $url );
+        return $this->edit(
+            $index,
+            static function ( string $html ) use ( $phrase, $url ): ?string {
+                return HtmlEditor::link_phrase( $html, $phrase, $url );
+            }
+        );
     }
 
     /**
      * {@inheritDoc}
+     *
+     * New blocks go in as p or heading elements after the segment, so they
+     * stay separate from whatever loose text follows.
      *
      * @since 1.0.0
      *
@@ -154,20 +209,17 @@ final class ClassicDocument implements BlockDocument {
      * @return void
      */
     public function insert_after( int $index, array $blocks ): void {
-        if ( ! isset( $this->nodes[ $index ] ) ) {
+        if ( ! isset( $this->segments[ $index ] ) ) {
             return;
         }
 
-        $after = $this->nodes[ $index ];
+        $html = '';
         foreach ( $blocks as $block ) {
-            $tag     = 'heading' === $block['type'] ? 'h' . (int) $block['level'] : 'p';
-            $element = HtmlEditor::create( $this->root, $tag );
-            HtmlEditor::set_text( $element, (string) $block['text'] );
-
-            $this->insert_node_after( $after, $this->root->ownerDocument->createTextNode( "\n\n" ) );
-            $this->insert_node_after( $after->nextSibling ?? $after, $element );
-            $after = $element;
+            $text  = (string) $block['text'];
+            $tag   = 'heading' === $block['type'] ? 'h' . (int) $block['level'] : 'p';
+            $html .= "\n\n" . HtmlEditor::element_html( $tag, $text );
         }
+        $this->inserted[ $index ] = ( $this->inserted[ $index ] ?? '' ) . $html;
     }
 
     /**
@@ -175,41 +227,38 @@ final class ClassicDocument implements BlockDocument {
      *
      * @since 1.0.0
      *
-     * @return string Post content.
+     * @return string Post content: the original bytes with only the edited segments replaced.
      */
     public function to_content(): string {
-        return HtmlFragment::inner_html( $this->root );
-    }
-
-    /**
-     * Top-level element at an index.
-     *
-     * @since 1.0.0
-     *
-     * @param int $index Original block index.
-     *
-     * @return DOMElement|null Element, or null when missing or not an element.
-     */
-    private function element( int $index ): ?DOMElement {
-        $node = $this->nodes[ $index ] ?? null;
-        return $node instanceof DOMElement ? $node : null;
-    }
-
-    /**
-     * Insert a node directly after another top-level node.
-     *
-     * @since 1.0.0
-     *
-     * @param DOMNode $reference Node to insert after.
-     * @param DOMNode $node      Node to insert.
-     *
-     * @return void
-     */
-    private function insert_node_after( DOMNode $reference, DOMNode $node ): void {
-        if ( null === $reference->nextSibling ) {
-            $this->root->appendChild( $node );
-        } else {
-            $this->root->insertBefore( $node, $reference->nextSibling );
+        $out    = '';
+        $cursor = 0;
+        foreach ( $this->segments as $index => $segment ) {
+            $out   .= substr( $this->content, $cursor, $segment['start'] - $cursor );
+            $out   .= $this->html[ $index ] . ( $this->inserted[ $index ] ?? '' );
+            $cursor = $segment['start'] + $segment['length'];
         }
+        return $out . substr( $this->content, $cursor );
+    }
+
+    /**
+     * Edit one segment's HTML.
+     *
+     * @since 1.0.0
+     *
+     * @param int      $index Original block index.
+     * @param callable $edit  Receives the segment HTML; returns the edited HTML, or null when it cannot apply.
+     *
+     * @return bool True when the segment changed.
+     */
+    private function edit( int $index, callable $edit ): bool {
+        if ( ! isset( $this->segments[ $index ] ) ) {
+            return false;
+        }
+        $html = $edit( $this->html[ $index ] );
+        if ( null === $html ) {
+            return false;
+        }
+        $this->html[ $index ] = $html;
+        return true;
     }
 }

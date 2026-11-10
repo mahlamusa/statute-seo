@@ -14,8 +14,8 @@ defined( 'ABSPATH' ) || exit;
  * WordPress-facing entry point for reading post content as indexed blocks.
  *
  * Picks the Gutenberg reader (via `parse_blocks()`) for block content and the
- * classic reader (via `wpautop()`) otherwise, so the indexes sent to Statute
- * Cloud match the ones the edits are later applied against.
+ * classic reader (on the content as stored) otherwise, so the indexes sent to
+ * Statute Cloud match the ones the edits are later applied against.
  *
  * @since 1.0.0
  */
@@ -52,7 +52,7 @@ final class ContentBlocks {
             return ( new GutenbergBlockReader() )->read( parse_blocks( $content ) )['blocks'];
         }
 
-        return ( new ClassicBlockReader() )->read( wpautop( $content ) );
+        return ( new ClassicBlockReader() )->read( $content );
     }
 
     /**

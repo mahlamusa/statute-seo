@@ -9,15 +9,17 @@
 namespace StatuteSeo\Optimize;
 
 use StatuteSeo\Utils\Sanitizer;
+use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
 
 /**
  * Captures a post's content and SEO fields before an AI optimize and restores them on revert.
  *
- * Content is kept as a post revision. When WordPress makes no new revision
- * (content unchanged since the newest one) the newest revision is used; when
- * the post type keeps no revisions at all, the content itself is stored.
+ * A revision is still saved for the post history, but Revert writes back the
+ * content stored in the snapshot itself, so it can never restore an autosave
+ * or someone else's later revision. Revert is refused when the post changed
+ * after the optimize, so it never silently overwrites newer edits.
  *
  * @since 1.0.0
  */
@@ -33,6 +35,15 @@ final class OptimizationSnapshot {
     private const TRANSIENT_PREFIX = 'statute_seo_pre_optimize_';
 
     /**
+     * Error code when the post changed after the optimize.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const POST_CHANGED = 'post_changed';
+
+    /**
      * SEO meta keys captured and restored.
      *
      * @since 1.0.0
@@ -46,7 +57,7 @@ final class OptimizationSnapshot {
     );
 
     /**
-     * Save a revision and snapshot the SEO fields.
+     * Save a revision and snapshot the content and SEO fields.
      *
      * @since 1.0.0
      *
@@ -55,14 +66,32 @@ final class OptimizationSnapshot {
      * @return void
      */
     public function capture( int $post_id ): void {
-        $snapshot = array( 'revision_id' => $this->revision_id( $post_id ) );
-        if ( 0 === $snapshot['revision_id'] ) {
-            $snapshot['content'] = (string) get_post_field( 'post_content', $post_id, 'raw' );
-        }
+        wp_save_post_revision( $post_id );
+
+        $snapshot = array( 'content' => (string) get_post_field( 'post_content', $post_id, 'raw' ) );
         foreach ( self::META_KEYS as $field => $key ) {
             $snapshot[ $field ] = get_post_meta( $post_id, $key, true );
         }
 
+        set_transient( self::TRANSIENT_PREFIX . $post_id, $snapshot, WEEK_IN_SECONDS );
+    }
+
+    /**
+     * Remember the content the optimize left, so Revert can tell whether the post changed since.
+     *
+     * @since 1.0.0
+     *
+     * @param int    $post_id Post ID.
+     * @param string $content Post content after the optimize.
+     *
+     * @return void
+     */
+    public function record_result( int $post_id, string $content ): void {
+        $snapshot = get_transient( self::TRANSIENT_PREFIX . $post_id );
+        if ( ! is_array( $snapshot ) ) {
+            return;
+        }
+        $snapshot['result_hash'] = md5( $content );
         set_transient( self::TRANSIENT_PREFIX . $post_id, $snapshot, WEEK_IN_SECONDS );
     }
 
@@ -73,20 +102,24 @@ final class OptimizationSnapshot {
      *
      * @param int $post_id Post to revert.
      *
-     * @return bool False when no snapshot exists.
+     * @return true|WP_Error True when restored; an error when there is no snapshot or the post changed after the optimize.
      */
-    public function restore( int $post_id ): bool {
+    public function restore( int $post_id ): bool|WP_Error {
         $snapshot = get_transient( self::TRANSIENT_PREFIX . $post_id );
-        if ( ! is_array( $snapshot ) ) {
-            return false;
+        if ( ! is_array( $snapshot ) || ! isset( $snapshot['content'] ) ) {
+            return new WP_Error( 'no_snapshot', __( 'There is no AI optimization to revert for this post.', 'statute-seo' ) );
         }
 
-        $writer      = new PostContentWriter();
-        $revision_id = (int) ( $snapshot['revision_id'] ?? 0 );
-        if ( $revision_id > 0 ) {
-            $writer->restore_revision( $revision_id );
-        } elseif ( isset( $snapshot['content'] ) ) {
-            $writer->write( $post_id, (string) $snapshot['content'] );
+        $current = (string) get_post_field( 'post_content', $post_id, 'raw' );
+        if ( ! isset( $snapshot['result_hash'] ) || md5( $current ) !== $snapshot['result_hash'] ) {
+            return new WP_Error(
+                self::POST_CHANGED,
+                __( 'This post was edited after the AI optimization, so it was not reverted. Use the post revisions to restore an earlier version.', 'statute-seo' )
+            );
+        }
+
+        if ( $current !== $snapshot['content'] && ! ( new PostContentWriter() )->write( $post_id, (string) $snapshot['content'] ) ) {
+            return new WP_Error( 'revert_failed', __( 'The post content could not be restored.', 'statute-seo' ) );
         }
 
         $this->restore_meta( $post_id, self::META_KEYS['title'], Sanitizer::title( (string) ( $snapshot['title'] ?? '' ) ) );
@@ -95,32 +128,6 @@ final class OptimizationSnapshot {
 
         delete_transient( self::TRANSIENT_PREFIX . $post_id );
         return true;
-    }
-
-    /**
-     * Save a revision of the current content and return its ID.
-     *
-     * @since 1.0.0
-     *
-     * @param int $post_id Post ID.
-     *
-     * @return int Revision ID, or 0 when the post keeps no revisions.
-     */
-    private function revision_id( int $post_id ): int {
-        $revision_id = wp_save_post_revision( $post_id );
-        if ( is_int( $revision_id ) && $revision_id > 0 ) {
-            return $revision_id;
-        }
-
-        $latest = wp_get_post_revisions(
-            $post_id,
-            array(
-                'posts_per_page' => 1,
-                'fields'         => 'ids',
-            )
-        );
-        $first  = reset( $latest );
-        return false === $first ? 0 : (int) $first;
     }
 
     /**

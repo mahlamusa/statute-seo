@@ -48,23 +48,6 @@ final class PostContentWriter {
     }
 
     /**
-     * Restore a post revision.
-     *
-     * @since 1.0.0
-     *
-     * @param int $revision_id Revision ID.
-     *
-     * @return bool True on success.
-     */
-    public function restore_revision( int $revision_id ): bool {
-        return $this->without_kses(
-            static function () use ( $revision_id ) {
-                return wp_restore_post_revision( $revision_id );
-            }
-        );
-    }
-
-    /**
      * Run a post write with KSES content filters suspended.
      *
      * @since 1.0.0

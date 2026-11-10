@@ -567,6 +567,9 @@ class ContentController {
         if ( ! $post ) {
             return new WP_REST_Response( array( 'error' => 'Post not found' ), 404 );
         }
+        if ( ! current_user_can( 'edit_post', $post_id ) ) {
+            return new WP_REST_Response( array( 'error' => __( 'You are not allowed to edit this post.', 'statute-seo' ) ), 403 );
+        }
 
         if ( Plugin::get_instance()->get_cloud_api()->is_cloud_unreachable() ) {
             return new WP_REST_Response(
@@ -622,8 +625,22 @@ class ContentController {
     public function revert_optimization( WP_REST_Request $request ) {
         $post_id = (int) $request->get_param( 'id' );
 
-        if ( ! get_post( $post_id ) || ! ( new OptimizationSnapshot() )->restore( $post_id ) ) {
-            return new WP_REST_Response( array( 'error' => 'No pre-optimization data found' ), 404 );
+        if ( ! get_post( $post_id ) ) {
+            return new WP_REST_Response( array( 'error' => 'Post not found' ), 404 );
+        }
+        if ( ! current_user_can( 'edit_post', $post_id ) ) {
+            return new WP_REST_Response( array( 'error' => __( 'You are not allowed to edit this post.', 'statute-seo' ) ), 403 );
+        }
+
+        $restored = ( new OptimizationSnapshot() )->restore( $post_id );
+        if ( is_wp_error( $restored ) ) {
+            return new WP_REST_Response(
+                array(
+                    'error' => $restored->get_error_message(),
+                    'code'  => $restored->get_error_code(),
+                ),
+                OptimizationSnapshot::POST_CHANGED === $restored->get_error_code() ? 409 : 404
+            );
         }
 
         ( new RunAuditJob() )->handle( $post_id );
