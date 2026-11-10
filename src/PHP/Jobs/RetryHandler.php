@@ -18,12 +18,30 @@ use Throwable;
  * is left as failed and a "statute_seo_job_failed" do_action() fires so other
  * code (logging, notifications) can react.
  *
- * Only actions whose group is one of the four plugin groups are retried —
+ * Only actions whose group is one of the plugin groups are retried —
  * unrelated failed actions from WooCommerce or other plugins are ignored.
+ * Jobs that pay for a Statute Cloud run are never retried: see
+ * NON_RETRYABLE_HOOKS.
  *
  * @since 1.0.0
  */
 class RetryHandler {
+
+    /**
+     * Hooks of jobs that must never be resubmitted after a failure.
+     *
+     * The publish-time titles and descriptions job pays for a Statute Cloud
+     * run. Its expected failures (no connection, no credits) are returned as
+     * errors, so a failure that reaches this handler is an exception, which
+     * can come after the paid cloud call already succeeded. The post fields
+     * stay empty until the cloud job finishes, so a retry would send the post
+     * again and pay a second time.
+     *
+     * @since 1.0.0
+     *
+     * @var string[]
+     */
+    private const NON_RETRYABLE_HOOKS = array( GenerateMetaOnPublishJob::HOOK );
 
     /**
      * Backoff schedule in seconds, indexed by attempt number (1-based).
@@ -79,7 +97,8 @@ class RetryHandler {
      * Re-enqueue a failed plugin action with exponential backoff.
      *
      * Triggered by Action Scheduler's "action_scheduler_failed_execution"
-     * hook whenever a job throws.
+     * hook whenever a job throws. A job listed in NON_RETRYABLE_HOOKS is
+     * given up on straight away.
      *
      * @since 1.0.0
      *
@@ -102,8 +121,15 @@ class RetryHandler {
             return;
         }
 
-        $hook     = (string) $action->get_hook();
-        $args     = (array) $action->get_args();
+        $hook = (string) $action->get_hook();
+        $args = (array) $action->get_args();
+        if ( in_array( $hook, self::NON_RETRYABLE_HOOKS, true ) ) {
+            /** This action is documented in src/PHP/Jobs/RetryHandler.php */
+            do_action( 'statute_seo_job_failed', $hook, $args, $exception );
+
+            return;
+        }
+
         $priority = method_exists( $action, 'get_priority' ) ? (int) $action->get_priority() : 10;
         // Key the counter on hook+args+group, NOT on action_id — every retry
         // is a fresh action with a new ID, so an action_id-keyed counter would
@@ -115,7 +141,9 @@ class RetryHandler {
             $this->clear_attempt_counter( $key );
 
             /**
-             * Fires when a plugin job has exhausted all retries.
+             * Fires when a plugin job has failed and will not run again.
+             *
+             * Either every retry was used up, or the job is never retried.
              *
              * @since 1.0.0
              *

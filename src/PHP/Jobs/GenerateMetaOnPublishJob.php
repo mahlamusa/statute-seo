@@ -28,6 +28,13 @@ defined( 'ABSPATH' ) || exit;
 class GenerateMetaOnPublishJob extends AbstractJob {
 
     /**
+     * Action Scheduler hook name.
+     *
+     * @since 1.0.0
+     */
+    public const HOOK = 'statute_seo_generate_meta_on_publish';
+
+    /**
      * Post to fill.
      *
      * @since 1.0.0
@@ -66,7 +73,7 @@ class GenerateMetaOnPublishJob extends AbstractJob {
      * @return string Hook name.
      */
     public function get_hook(): string {
-        return 'statute_seo_generate_meta_on_publish';
+        return self::HOOK;
     }
 
     /**
@@ -77,7 +84,7 @@ class GenerateMetaOnPublishJob extends AbstractJob {
      * @return string Group name.
      */
     public function get_group(): string {
-        return 'statute-seo-ai';
+        return JobDispatcher::GROUP_AI;
     }
 
     /**

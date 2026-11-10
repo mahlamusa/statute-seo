@@ -381,3 +381,46 @@ if ( ! class_exists( 'WP_Post' ) ) {
         }
     }
 }
+
+// Stub the Action Scheduler facade so the retry handler can look up a failed action.
+if ( ! class_exists( 'ActionScheduler' ) ) {
+    /**
+     * Minimal ActionScheduler stand-in whose store returns the actions a test sets.
+     *
+     * @since 1.0.0
+     */
+    class ActionScheduler {
+        /**
+         * Actions the store returns, keyed by action ID.
+         *
+         * @since 1.0.0
+         *
+         * @var object[]
+         */
+        public static $actions = array();
+
+        /**
+         * The action store.
+         *
+         * @since 1.0.0
+         *
+         * @return ActionScheduler The stand-in, which also acts as the store.
+         */
+        public static function store() {
+            return new self();
+        }
+
+        /**
+         * Look up an action by ID.
+         *
+         * @since 1.0.0
+         *
+         * @param int $action_id Action ID.
+         *
+         * @return object|null The action a test set, or null.
+         */
+        public function fetch_action( $action_id ) {
+            return self::$actions[ $action_id ] ?? null;
+        }
+    }
+}

@@ -52,6 +52,7 @@ class UninstallTest extends TestCase {
         Functions\when( 'as_unschedule_all_actions' )->justReturn( null );
         Functions\when( 'wp_json_encode' )->alias( 'json_encode' );
         Functions\when( 'wp_cache_delete' )->justReturn( true );
+        Functions\when( 'is_multisite' )->justReturn( false );
 
         $this->queries   = array();
         $queries         = &$this->queries;
@@ -91,6 +92,15 @@ class UninstallTest extends TestCase {
              * @var string
              */
             public $usermeta = 'wp_usermeta';
+
+            /**
+             * Network meta table name.
+             *
+             * @since 1.0.0
+             *
+             * @var string
+             */
+            public $sitemeta = 'wp_sitemeta';
 
             /**
              * Table prefix.
@@ -255,6 +265,50 @@ class UninstallTest extends TestCase {
         $this->run_uninstall();
 
         $this->assertContains( "DELETE FROM wp_options WHERE option_name LIKE 'statute\\_seo\\_%'", $this->queries );
+    }
+
+    /**
+     * With data deletion chosen, site transients and their timeouts are
+     * deleted from the options table, and not from network meta on a single site.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_data_deletion_removes_site_transients_on_single_site(): void {
+        $this->stub_options( true );
+        Functions\when( 'wp_remote_post' )->justReturn( array( 'response' => array( 'code' => 200 ) ) );
+
+        $this->run_uninstall();
+
+        $this->assertContains(
+            "DELETE FROM wp_options WHERE option_name LIKE '\\_transient\\_statute\\_seo\\_%' OR option_name LIKE '\\_transient\\_timeout\\_statute\\_seo\\_%' OR option_name LIKE '\\_site\\_transient\\_statute\\_seo\\_%' OR option_name LIKE '\\_site\\_transient\\_timeout\\_statute\\_seo\\_%'",
+            $this->queries
+        );
+        foreach ( $this->queries as $query ) {
+            $this->assertStringNotContainsString( 'wp_sitemeta', $query );
+        }
+    }
+
+    /**
+     * On multisite, data deletion also removes the site transients and their
+     * timeouts from network meta.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_data_deletion_removes_site_transients_from_network_meta_on_multisite(): void {
+        $this->stub_options( true );
+        Functions\when( 'is_multisite' )->justReturn( true );
+        Functions\when( 'wp_remote_post' )->justReturn( array( 'response' => array( 'code' => 200 ) ) );
+
+        $this->run_uninstall();
+
+        $this->assertContains(
+            "DELETE FROM wp_sitemeta WHERE meta_key LIKE '\\_site\\_transient\\_statute\\_seo\\_%' OR meta_key LIKE '\\_site\\_transient\\_timeout\\_statute\\_seo\\_%'",
+            $this->queries
+        );
     }
 
     /**
