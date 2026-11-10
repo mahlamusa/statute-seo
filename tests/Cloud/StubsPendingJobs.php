@@ -14,7 +14,9 @@ use StatuteSeo\Cloud\PendingJobs;
 /**
  * Stubs the transient functions so pending jobs live in `$pending_jobs`, keyed by job ID.
  *
- * Other transients go to `$transients`.
+ * Other transients go to `$transients`. Every transient expires once
+ * `$clock` reaches its write time plus its expiration, so a test can move
+ * the clock forward to see what is still stored later.
  *
  * @since 1.0.0
  */
@@ -35,6 +37,20 @@ trait StubsPendingJobs {
     protected array $transients = array();
 
     /**
+     * Test clock in seconds; move it forward to let transients expire.
+     *
+     * @var int
+     */
+    protected int $clock = 0;
+
+    /**
+     * Expiration of every transient, keyed by name, as a `$clock` value.
+     *
+     * @var array<string, int>
+     */
+    protected array $transient_expires = array();
+
+    /**
      * Install the transient stubs.
      *
      * @since 1.0.0
@@ -42,11 +58,14 @@ trait StubsPendingJobs {
      * @return void
      */
     protected function stub_pending_jobs(): void {
-        $this->pending_jobs = array();
-        $this->transients   = array();
+        $this->pending_jobs      = array();
+        $this->transients        = array();
+        $this->clock             = 0;
+        $this->transient_expires = array();
 
         Functions\when( 'set_transient' )->alias(
-            function ( $key, $value ) {
+            function ( $key, $value, $expiration = 0 ) {
+                $this->transient_expires[ $key ] = $expiration > 0 ? $this->clock + $expiration : PHP_INT_MAX;
                 if ( 0 === strpos( $key, PendingJobs::PREFIX ) ) {
                     $this->pending_jobs[ substr( $key, strlen( PendingJobs::PREFIX ) ) ] = $value;
                 } else {
@@ -57,6 +76,9 @@ trait StubsPendingJobs {
         );
         Functions\when( 'get_transient' )->alias(
             function ( $key ) {
+                if ( $this->clock >= ( $this->transient_expires[ $key ] ?? PHP_INT_MAX ) ) {
+                    return false;
+                }
                 if ( 0 === strpos( $key, PendingJobs::PREFIX ) ) {
                     return $this->pending_jobs[ substr( $key, strlen( PendingJobs::PREFIX ) ) ] ?? false;
                 }

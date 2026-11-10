@@ -21,7 +21,8 @@ defined( 'ABSPATH' ) || exit;
  * tracked batch at a time: starting a new one replaces the previous one.
  *
  * The batch (kind, posts, start time, cancel flag) lives in a per-user transient
- * written only when the batch starts or is cancelled. Each post's outcome is
+ * written only when the batch starts or is cancelled, kept as long as a pending
+ * job so the banner stays until every result can have arrived. Each post's outcome is
  * written to that post's own meta by its webhook, so parallel webhooks never
  * overwrite each other's progress.
  *
@@ -105,7 +106,7 @@ class BulkProgress {
                 'cancelled'  => false,
                 'started_at' => current_time( 'mysql' ),
             ),
-            HOUR_IN_SECONDS
+            PendingJobs::ttl()
         );
     }
 
@@ -200,7 +201,7 @@ class BulkProgress {
         }
 
         $batch['cancelled'] = true;
-        set_transient( self::TRANSIENT_PREFIX . $user_id, $batch, HOUR_IN_SECONDS );
+        set_transient( self::TRANSIENT_PREFIX . $user_id, $batch, PendingJobs::ttl() );
 
         foreach ( (array) ( $batch['jobs'] ?? array() ) as $job_id ) {
             PendingJobs::delete( (string) $job_id );

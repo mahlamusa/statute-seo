@@ -12,6 +12,7 @@ use Brain\Monkey;
 use Brain\Monkey\Functions;
 use PHPUnit\Framework\TestCase;
 use StatuteSeo\Cloud\BatchReceipt;
+use StatuteSeo\Cloud\PendingJobs;
 use StatuteSeo\Optimize\BulkProgress;
 use StatuteSeo\Tests\Cloud\StubsPendingJobs;
 
@@ -101,6 +102,22 @@ class BulkProgressTest extends TestCase {
             BulkProgress::KIND_OPTIMIZE
         );
         return $progress;
+    }
+
+    /**
+     * The batch is kept as long as its jobs can still report back.
+     *
+     * @return void
+     */
+    public function test_batch_lasts_as_long_as_its_pending_jobs(): void {
+        $progress = $this->started();
+        $key      = BulkProgress::TRANSIENT_PREFIX . 3;
+
+        $this->assertSame( PendingJobs::ttl(), $this->transient_expires[ $key ] );
+
+        $this->clock = 3 * HOUR_IN_SECONDS;
+        $progress->cancel( 3 );
+        $this->assertSame( $this->clock + PendingJobs::ttl(), $this->transient_expires[ $key ] );
     }
 
     /**
