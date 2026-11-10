@@ -8,7 +8,6 @@
 
 namespace StatuteSeo\Cloud;
 
-use StatuteSeo\Cloud\Hub\HubClient;
 use StatuteSeo\Optimize\OptimizePricing;
 use StatuteSeo\Plugin;
 
@@ -32,6 +31,9 @@ defined( 'ABSPATH' ) || exit;
  * connected, the credentials are no longer valid or the cloud is unreachable
  * the context reports `connected: false`. A missing `pricing` or
  * `pricing.actions` key means the costs are unknown and is reported as null.
+ * The plan, balance, allowance, renewal date and billing links come from the
+ * account's `billing` block; without it they are null and the links are
+ * empty strings, so the dialogs hide those buttons.
  *
  * @since 1.0.0
  */
@@ -40,11 +42,14 @@ final class CloudContext {
     /**
      * Transient holding the cached cloud snapshot.
      *
+     * The version suffix is bumped whenever the cached snapshot shape changes,
+     * so a snapshot cached in an older shape is never read back.
+     *
      * @since 1.0.0
      *
      * @var string
      */
-    public const CACHE_TRANSIENT = 'statute_seo_cloud_context';
+    public const CACHE_TRANSIENT = 'statute_seo_cloud_context_v2';
 
     /**
      * How long a successful account snapshot is cached, in seconds.
@@ -176,23 +181,53 @@ final class CloudContext {
     /**
      * The cloud part of the context from a GET /v1/account response.
      *
+     * Plan, balance, allowance, renewal date and links are read from the
+     * `billing` block. The billing page hosts both subscribing and upgrading,
+     * so the upgrade link is the billing link.
+     *
      * @since 1.0.0
      *
      * @param array<string, mixed> $account Account response.
      *
-     * @return array{plan: string|null, credit_balance: int|null, credits_per_period: int|null, period_renews_at: string|null, pricing: array{actions: array<string, int>|null, optimize: array{base: int, per_metric: int, max: int}|null}} Snapshot.
+     * @return array{plan: string|null, credit_balance: int|null, credits_per_period: int|null, period_renews_at: string|null, pricing: array{actions: array<string, int>|null, optimize: array{base: int, per_metric: int, max: int}|null}, urls: array{billing: string, top_up: string, subscribe: string, upgrade: string}} Snapshot.
      */
     public static function snapshot_from_account( array $account ): array {
+        $billing = isset( $account['billing'] ) && is_array( $account['billing'] ) ? $account['billing'] : array();
+
         return array(
-            'plan'               => isset( $account['plan'] ) && is_string( $account['plan'] ) ? $account['plan'] : null,
-            'credit_balance'     => isset( $account['credit_balance'] ) && is_numeric( $account['credit_balance'] ) ? (int) $account['credit_balance'] : null,
-            'credits_per_period' => isset( $account['credits_per_period'] ) && is_numeric( $account['credits_per_period'] ) ? (int) $account['credits_per_period'] : null,
-            'period_renews_at'   => isset( $account['period_renews_at'] ) && is_string( $account['period_renews_at'] ) ? $account['period_renews_at'] : null,
+            'plan'               => isset( $billing['plan'] ) && is_string( $billing['plan'] ) ? $billing['plan'] : null,
+            'credit_balance'     => isset( $billing['credit_balance'] ) && is_numeric( $billing['credit_balance'] ) ? (int) $billing['credit_balance'] : null,
+            'credits_per_period' => isset( $billing['monthly_allowance'] ) && is_numeric( $billing['monthly_allowance'] ) ? (int) $billing['monthly_allowance'] : null,
+            'period_renews_at'   => isset( $billing['renews_at'] ) && is_string( $billing['renews_at'] ) ? $billing['renews_at'] : null,
             'pricing'            => array(
                 'actions'  => self::action_costs( $account ),
                 'optimize' => OptimizePricing::from_account( $account ),
             ),
+            'urls'               => array(
+                'billing'   => self::billing_url( $billing, 'billing_url' ),
+                'top_up'    => self::billing_url( $billing, 'top_up_url' ),
+                'subscribe' => self::billing_url( $billing, 'subscribe_url' ),
+                'upgrade'   => self::billing_url( $billing, 'billing_url' ),
+            ),
         );
+    }
+
+    /**
+     * An http(s) link from the `billing` block.
+     *
+     * @since 1.0.0
+     *
+     * @param array<string, mixed> $billing Billing block of the account response.
+     * @param string               $key     Link key.
+     *
+     * @return string Link, or an empty string when it is missing or not http(s).
+     */
+    private static function billing_url( array $billing, string $key ): string {
+        if ( ! isset( $billing[ $key ] ) || ! is_string( $billing[ $key ] ) ) {
+            return '';
+        }
+
+        return esc_url_raw( $billing[ $key ], array( 'http', 'https' ) );
     }
 
     /**
@@ -353,9 +388,9 @@ final class CloudContext {
      * Shape: `connected`, `unreachable`, `stale` (no cloud data yet; fetch
      * from the REST route), `plan`, `credit_balance`, `credits_per_period`,
      * `period_renews_at`, `pricing` (`actions` cost map or null, `optimize`
-     * base / per_metric / max or null), `urls` (`connect`, `billing`,
-     * `top_up`, `subscribe`, `upgrade`) and `can_connect` (the user may
-     * connect the site).
+     * base / per_metric / max or null), `urls` (`connect`, and the
+     * `billing`, `top_up`, `subscribe` and `upgrade` links from the cloud,
+     * empty when unknown) and `can_connect` (the user may connect the site).
      *
      * @since 1.0.0
      *
@@ -368,7 +403,12 @@ final class CloudContext {
      * @return array<string, mixed> Context.
      */
     private function build( bool $connected, bool $unreachable, ?array $snapshot, ?string $plan = null, bool $stale = false ): array {
-        $billing = esc_url_raw( HubClient::get_hub_web_url() . '/billing' );
+        $billing_urls = null !== $snapshot ? $snapshot['urls'] : array(
+            'billing'   => '',
+            'top_up'    => '',
+            'subscribe' => '',
+            'upgrade'   => '',
+        );
 
         return array(
             'connected'          => $connected,
@@ -382,13 +422,7 @@ final class CloudContext {
                 'actions'  => null,
                 'optimize' => null,
             ),
-            'urls'               => array(
-                'connect'   => admin_url( 'admin.php?page=statute-seo-ai' ),
-                'billing'   => $billing,
-                'top_up'    => $billing,
-                'subscribe' => $billing,
-                'upgrade'   => $billing,
-            ),
+            'urls'               => array( 'connect' => admin_url( 'admin.php?page=statute-seo-ai' ) ) + $billing_urls,
             'can_connect'        => current_user_can( 'manage_options' ),
         );
     }

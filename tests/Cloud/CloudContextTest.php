@@ -116,10 +116,19 @@ class CloudContextTest extends TestCase {
      */
     private function account_response(): array {
         return array(
-            'plan'               => 'starter',
-            'credit_balance'     => 94,
-            'credits_per_period' => 500,
-            'period_renews_at'   => '2026-12-03T00:00:00+00:00',
+            'plan'               => 'free',
+            'credit_balance'     => 1,
+            'credits_per_period' => 0,
+            'period_renews_at'   => null,
+            'billing'            => array(
+                'billing_url'       => 'https://hub.example.test/billing?org=org_1',
+                'subscribe_url'     => 'https://hub.example.test/billing?org=org_1&subscribe=1',
+                'top_up_url'        => 'https://hub.example.test/billing?org=org_1&top_up=1',
+                'plan'              => 'starter',
+                'monthly_allowance' => 500,
+                'renews_at'         => '2026-12-03T00:00:00+00:00',
+                'credit_balance'    => 94,
+            ),
             'pricing'            => array(
                 'optimize' => array(
                     'base'       => 1,
@@ -150,7 +159,8 @@ class CloudContextTest extends TestCase {
         $this->assertFalse( $context['stale'] );
         $this->assertNull( $context['credit_balance'] );
         $this->assertSame( 'https://example.test/wp-admin/admin.php?page=statute-seo-ai', $context['urls']['connect'] );
-        $this->assertSame( 'https://hub.statuteseo.com/billing', $context['urls']['top_up'] );
+        $this->assertSame( '', $context['urls']['top_up'] );
+        $this->assertSame( '', $context['urls']['billing'] );
     }
 
     /**
@@ -369,11 +379,93 @@ class CloudContextTest extends TestCase {
      * @return void
      */
     public function test_missing_pricing_is_null(): void {
-        $snapshot = CloudContext::snapshot_from_account( array( 'plan' => 'free' ) );
+        $snapshot = CloudContext::snapshot_from_account( array( 'billing' => array( 'plan' => 'free' ) ) );
 
         $this->assertNull( $snapshot['pricing']['actions'] );
         $this->assertNull( $snapshot['pricing']['optimize'] );
         $this->assertNull( $snapshot['credit_balance'] );
         $this->assertSame( 'free', $snapshot['plan'] );
+    }
+
+    /**
+     * Plan, balance, allowance, renewal date and links come from the billing block.
+     *
+     * @return void
+     */
+    public function test_billing_block_is_read(): void {
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
+        $api->shouldReceive( 'get_account' )->once()->andReturn( $this->account_response() );
+
+        $context = ( new CloudContext( $this->store( $this->account() ), $api ) )->fetch( false );
+
+        $this->assertSame( 'starter', $context['plan'] );
+        $this->assertSame( 94, $context['credit_balance'] );
+        $this->assertSame( 500, $context['credits_per_period'] );
+        $this->assertSame( '2026-12-03T00:00:00+00:00', $context['period_renews_at'] );
+        $this->assertSame(
+            array(
+                'connect'   => 'https://example.test/wp-admin/admin.php?page=statute-seo-ai',
+                'billing'   => 'https://hub.example.test/billing?org=org_1',
+                'top_up'    => 'https://hub.example.test/billing?org=org_1&top_up=1',
+                'subscribe' => 'https://hub.example.test/billing?org=org_1&subscribe=1',
+                'upgrade'   => 'https://hub.example.test/billing?org=org_1',
+            ),
+            $context['urls']
+        );
+    }
+
+    /**
+     * Without a billing block the plan details are unknown and the links empty.
+     *
+     * @return void
+     */
+    public function test_missing_billing_block(): void {
+        $response = $this->account_response();
+        unset( $response['billing'] );
+
+        $snapshot = CloudContext::snapshot_from_account( $response );
+
+        $this->assertNull( $snapshot['plan'] );
+        $this->assertNull( $snapshot['credit_balance'] );
+        $this->assertNull( $snapshot['credits_per_period'] );
+        $this->assertNull( $snapshot['period_renews_at'] );
+        $this->assertSame(
+            array(
+                'billing'   => '',
+                'top_up'    => '',
+                'subscribe' => '',
+                'upgrade'   => '',
+            ),
+            $snapshot['urls']
+        );
+    }
+
+    /**
+     * Billing links are limited to http and https.
+     *
+     * @return void
+     */
+    public function test_billing_links_are_http_only(): void {
+        Functions\when( 'esc_url_raw' )->alias(
+            function ( $url, $protocols ) {
+                $this->assertSame( array( 'http', 'https' ), $protocols );
+                return 0 === strpos( $url, 'https://' ) ? $url : '';
+            }
+        );
+
+        $snapshot = CloudContext::snapshot_from_account(
+            array(
+                'billing' => array(
+                    'billing_url'   => 'https://hub.example.test/billing',
+                    'top_up_url'    => 'javascript:alert(1)',
+                    'subscribe_url' => 42,
+                ),
+            )
+        );
+
+        $this->assertSame( 'https://hub.example.test/billing', $snapshot['urls']['billing'] );
+        $this->assertSame( '', $snapshot['urls']['top_up'] );
+        $this->assertSame( '', $snapshot['urls']['subscribe'] );
     }
 }
