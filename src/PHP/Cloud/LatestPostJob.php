@@ -60,6 +60,27 @@ final class LatestPostJob {
     }
 
     /**
+     * Forget the job remembered for a post and tool, when it is the given job.
+     *
+     * Used when Statute Cloud cancels a queued job, so the post can be sent
+     * again at once. A newer job remembered since is kept.
+     *
+     * @since 1.0.0
+     *
+     * @param int    $post_id Post ID.
+     * @param string $type    Job type.
+     * @param string $job_id  Job ID that was cancelled.
+     *
+     * @return void
+     */
+    public static function forget( int $post_id, string $type, string $job_id ): void {
+        $latest = self::get( $post_id, $type );
+        if ( null !== $latest && $latest['job_id'] === $job_id ) {
+            delete_post_meta( $post_id, self::META_PREFIX . $type );
+        }
+    }
+
+    /**
      * The job submitted last for a post and tool, running or not.
      *
      * @since 1.0.0

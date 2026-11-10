@@ -16,6 +16,7 @@ use StatuteSeo\Cloud\Account;
 use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\BatchReceipt;
 use StatuteSeo\Cloud\CredentialStore;
+use StatuteSeo\Cloud\LatestPostJob;
 use StatuteSeo\Cloud\OAuthClient;
 use StatuteSeo\Optimize\BulkProgress;
 use StatuteSeo\Services\BulkCancelService;
@@ -57,6 +58,13 @@ class BulkCancelServiceTest extends TestCase {
     private string $body = '{}';
 
     /**
+     * Post meta keyed by post ID, then meta key.
+     *
+     * @var array<int, array<string, mixed>>
+     */
+    private array $meta = array();
+
+    /**
      * Set up Brain\Monkey, HTTP and storage stubs, and a two-post batch for user 3.
      *
      * @since 1.0.0
@@ -78,7 +86,24 @@ class BulkCancelServiceTest extends TestCase {
         );
         Functions\when( 'current_time' )->justReturn( '2026-11-11 10:00:00' );
         Functions\when( 'update_meta_cache' )->justReturn( array() );
-        Functions\when( 'get_post_meta' )->justReturn( '' );
+        $this->meta = array();
+        Functions\when( 'get_post_meta' )->alias(
+            function ( $id, $key ) {
+                return $this->meta[ (int) $id ][ $key ] ?? '';
+            }
+        );
+        Functions\when( 'update_post_meta' )->alias(
+            function ( $id, $key, $value ) {
+                $this->meta[ (int) $id ][ $key ] = $value;
+                return true;
+            }
+        );
+        Functions\when( 'delete_post_meta' )->alias(
+            function ( $id, $key ) {
+                unset( $this->meta[ (int) $id ][ $key ] );
+                return true;
+            }
+        );
         Functions\when( 'is_wp_error' )->alias(
             static function ( $thing ) {
                 return $thing instanceof WP_Error;
@@ -128,13 +153,17 @@ class BulkCancelServiceTest extends TestCase {
         $this->pending_jobs = array(
             'j-10' => array(
                 'post_id'  => 10,
+                'type'     => 'optimize',
                 'batch_id' => '7d1c6a52-5d3e-4f0e-9a51-2a3f1b9c0d11',
             ),
             'j-11' => array(
                 'post_id'  => 11,
+                'type'     => 'optimize',
                 'batch_id' => '7d1c6a52-5d3e-4f0e-9a51-2a3f1b9c0d11',
             ),
         );
+        LatestPostJob::remember( 10, 'optimize', 'j-10', 'h10' );
+        LatestPostJob::remember( 11, 'optimize', 'j-11', 'h11' );
     }
 
     /**
@@ -192,10 +221,36 @@ class BulkCancelServiceTest extends TestCase {
             $result
         );
         $this->assertSame( array( 'j-10', 'j-11' ), array_keys( $this->pending_jobs ) );
+        $this->assertNotNull( LatestPostJob::in_flight( 10, 'optimize' ), 'Without cancelled job IDs the records are left to expire.' );
 
         $status = ( new BulkProgress() )->status( 3 );
         $this->assertTrue( $status['cancelled'] );
         $this->assertSame( $message, $status['cancel_message'] );
+    }
+
+    /**
+     * Jobs Statute Cloud reports as cancelled are forgotten so their posts can be sent again; running jobs are kept.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_cancelled_job_ids_are_forgotten(): void {
+        $this->pending_jobs['j-other'] = array(
+            'post_id'  => 12,
+            'type'     => 'optimize',
+            'batch_id' => 'another-batch',
+        );
+        LatestPostJob::remember( 12, 'optimize', 'j-other', 'h12' );
+        $this->body = '{"cancelled":1,"running":1,"completed":0,"cancelled_job_ids":["j-10","j-other","unknown"]}';
+
+        $this->service()->cancel( 3 );
+
+        $this->assertSame( array( 'j-11', 'j-other' ), array_keys( $this->pending_jobs ) );
+        $this->assertNull( LatestPostJob::get( 10, 'optimize' ) );
+        $this->assertNull( LatestPostJob::in_flight( 10, 'optimize' ) );
+        $this->assertSame( 'j-11', LatestPostJob::in_flight( 11, 'optimize' )['job_id'] ?? null );
+        $this->assertSame( 'j-other', LatestPostJob::in_flight( 12, 'optimize' )['job_id'] ?? null, 'A job of another batch is never forgotten.' );
     }
 
     /**
