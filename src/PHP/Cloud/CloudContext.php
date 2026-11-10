@@ -42,11 +42,14 @@ final class CloudContext {
     /**
      * Transient holding the cached cloud snapshot.
      *
+     * The version suffix is bumped whenever the cached snapshot shape changes,
+     * so a snapshot cached in an older shape is never read back.
+     *
      * @since 1.0.0
      *
      * @var string
      */
-    public const CACHE_TRANSIENT = 'statute_seo_cloud_context';
+    public const CACHE_TRANSIENT = 'statute_seo_cloud_context_v2';
 
     /**
      * How long a successful account snapshot is cached, in seconds.
