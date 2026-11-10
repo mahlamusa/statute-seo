@@ -23,6 +23,8 @@ use WP_Error;
 /**
  * Covers submitting the site-level cloud audit and reporting its state.
  *
+ * @since 1.0.0
+ *
  * @covers \StatuteSeo\Cloud\SiteCloudAudit
  * @covers \StatuteSeo\Cloud\CloudAuditRun
  */
@@ -33,12 +35,16 @@ class SiteCloudAuditTest extends TestCase {
     /**
      * Options keyed by name.
      *
+     * @since 1.0.0
+     *
      * @var array<string, mixed>
      */
     private array $options = array();
 
     /**
      * Set up Brain\Monkey and in-memory options.
+     *
+     * @since 1.0.0
      *
      * @return void
      */
@@ -80,6 +86,8 @@ class SiteCloudAuditTest extends TestCase {
     /**
      * Tear down Brain\Monkey and Mockery.
      *
+     * @since 1.0.0
+     *
      * @return void
      */
     protected function tearDown(): void {
@@ -90,6 +98,8 @@ class SiteCloudAuditTest extends TestCase {
 
     /**
      * A stored cloud audit webhook payload.
+     *
+     * @since 1.0.0
      *
      * @param string $job_id Job ID of the payload.
      *
@@ -141,6 +151,8 @@ class SiteCloudAuditTest extends TestCase {
     /**
      * Build the service with a mocked API client.
      *
+     * @since 1.0.0
+     *
      * @param ApiClient|null $api API client mock.
      *
      * @return SiteCloudAudit
@@ -151,6 +163,8 @@ class SiteCloudAuditTest extends TestCase {
 
     /**
      * Nothing stored and nothing started reads as idle.
+     *
+     * @since 1.0.0
      *
      * @return void
      */
@@ -164,6 +178,8 @@ class SiteCloudAuditTest extends TestCase {
 
     /**
      * A stored result is shown with its metrics as integers or null and only usable rows.
+     *
+     * @since 1.0.0
      *
      * @return void
      */
@@ -221,6 +237,8 @@ class SiteCloudAuditTest extends TestCase {
     /**
      * A stored payload without a summary is not shown.
      *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_state_ignores_a_stored_payload_without_summary(): void {
@@ -231,6 +249,8 @@ class SiteCloudAuditTest extends TestCase {
 
     /**
      * Starting submits a site-level audit, records the run and reads as pending.
+     *
+     * @since 1.0.0
      *
      * @return void
      */
@@ -270,6 +290,8 @@ class SiteCloudAuditTest extends TestCase {
     /**
      * The previous result stays visible while a new run is pending.
      *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_pending_run_keeps_the_previous_result(): void {
@@ -285,6 +307,8 @@ class SiteCloudAuditTest extends TestCase {
 
     /**
      * A second start while one is pending is refused without calling the cloud.
+     *
+     * @since 1.0.0
      *
      * @return void
      */
@@ -303,6 +327,8 @@ class SiteCloudAuditTest extends TestCase {
 
     /**
      * A cloud error is returned unchanged for the error mapper.
+     *
+     * @since 1.0.0
      *
      * @return void
      */
@@ -374,6 +400,8 @@ class SiteCloudAuditTest extends TestCase {
     /**
      * A cloud without the cloud audit endpoint reads as not available yet.
      *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_start_reports_a_missing_endpoint_as_not_available(): void {
@@ -390,6 +418,8 @@ class SiteCloudAuditTest extends TestCase {
 
     /**
      * A failure webhook for the latest site-level run reads as failed with its message.
+     *
+     * @since 1.0.0
      *
      * @return void
      */
@@ -419,6 +449,8 @@ class SiteCloudAuditTest extends TestCase {
     /**
      * Failures of other job types, post-level audits or older runs are ignored.
      *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_failure_webhook_ignores_other_jobs(): void {
@@ -441,6 +473,8 @@ class SiteCloudAuditTest extends TestCase {
 
     /**
      * A run whose pending job vanished without a result reads as failed.
+     *
+     * @since 1.0.0
      *
      * @return void
      */

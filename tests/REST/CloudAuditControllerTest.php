@@ -16,12 +16,16 @@ use StatuteSeo\REST\CloudAuditController;
 /**
  * Covers the Site Auditor cloud audit routes.
  *
+ * @since 1.0.0
+ *
  * @covers \StatuteSeo\REST\CloudAuditController
  */
 class CloudAuditControllerTest extends TestCase {
 
     /**
      * Set up Brain\Monkey.
+     *
+     * @since 1.0.0
      *
      * @return void
      */
@@ -33,6 +37,8 @@ class CloudAuditControllerTest extends TestCase {
     /**
      * Tear down Brain\Monkey.
      *
+     * @since 1.0.0
+     *
      * @return void
      */
     protected function tearDown(): void {
@@ -42,6 +48,8 @@ class CloudAuditControllerTest extends TestCase {
 
     /**
      * One route reads the state (GET) and starts an audit (POST).
+     *
+     * @since 1.0.0
      *
      * @return void
      */
@@ -66,6 +74,8 @@ class CloudAuditControllerTest extends TestCase {
 
     /**
      * Site Auditor users and administrators may use the routes; others may not.
+     *
+     * @since 1.0.0
      *
      * @return void
      */

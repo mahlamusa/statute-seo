@@ -16,12 +16,16 @@ use StatuteSeo\Cloud\CloudAuditTool;
 /**
  * Covers the cloud audit AI tool definition.
  *
+ * @since 1.0.0
+ *
  * @covers \StatuteSeo\Cloud\CloudAuditTool
  */
 class CloudAuditToolTest extends TestCase {
 
     /**
      * Set up Brain\Monkey.
+     *
+     * @since 1.0.0
      *
      * @return void
      */
@@ -34,6 +38,8 @@ class CloudAuditToolTest extends TestCase {
     /**
      * Tear down Brain\Monkey.
      *
+     * @since 1.0.0
+     *
      * @return void
      */
     protected function tearDown(): void {
@@ -43,6 +49,8 @@ class CloudAuditToolTest extends TestCase {
 
     /**
      * The tool is appended with its cost key and the Site Auditor capability.
+     *
+     * @since 1.0.0
      *
      * @return void
      */
@@ -57,6 +65,8 @@ class CloudAuditToolTest extends TestCase {
 
     /**
      * A broken filter value is replaced by a list holding only this tool.
+     *
+     * @since 1.0.0
      *
      * @return void
      */
