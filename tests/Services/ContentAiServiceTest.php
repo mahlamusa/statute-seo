@@ -303,6 +303,44 @@ class ContentAiServiceTest extends TestCase {
     }
 
     /**
+     * A forced request asks Statute Cloud to skip its own cache, so it sends
+     * context.force while the plugin content hash stays the same; a normal
+     * request sends no force flag.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_forced_request_sends_force_in_the_context_with_the_same_hash(): void {
+        Functions\when( 'get_post' )->justReturn( $this->fake_post( 7, 'Hello.' ) );
+        Functions\when( 'get_post_meta' )->justReturn( '' );
+        Functions\when( 'get_option' )->justReturn( array() );
+        Functions\when( 'delete_post_meta' )->justReturn( true );
+
+        $sent = array();
+        $api  = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'generate_meta' )
+            ->twice()
+            ->andReturnUsing(
+                static function ( $post_id, $hash, $context ) use ( &$sent ) {
+                    $sent[] = array( $hash, $context );
+                    return new JobReceipt( 'job-1', 'queued', 5 );
+                }
+            );
+
+        $service = new ContentAiService( $api );
+        $service->generate_meta( 7 );
+        $service->generate_meta( 7, array( 'force' => true ) );
+
+        list( $normal_hash, $normal_context ) = $sent[0];
+        list( $forced_hash, $forced_context ) = $sent[1];
+        $this->assertArrayNotHasKey( 'force', $normal_context );
+        $this->assertTrue( $forced_context['force'] );
+        $this->assertSame( $normal_hash, $forced_hash );
+        $this->assert_matches_cloud_rules( 7, $forced_hash, $forced_context );
+    }
+
+    /**
      * A forced request the cloud rejects keeps the previous result.
      *
      * @since 1.0.0
@@ -508,7 +546,9 @@ class ContentAiServiceTest extends TestCase {
         $this->assertLessThanOrEqual( 32, mb_strlen( $context['tone'] ) );
         $this->assertIsString( $context['language'] );
         $this->assertLessThanOrEqual( 16, mb_strlen( $context['language'] ) );
-        $this->assertArrayNotHasKey( 'force', $context );
+        if ( array_key_exists( 'force', $context ) ) {
+            $this->assertTrue( $context['force'] );
+        }
     }
 
     /**
