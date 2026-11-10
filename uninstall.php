@@ -44,7 +44,6 @@ global $wpdb;
 // Delete plugin options.
 $option_keys = array(
     'statute_seo_settings',
-    'statute_seo_openai_key_encrypted',
     'statute_seo_logs',
     'statute_seo_db_version',
     'statute_seo_hub_site',

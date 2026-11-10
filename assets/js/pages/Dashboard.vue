@@ -615,12 +615,14 @@ onMounted(fetchAll)
 
               <div class="divider" />
 
-              <!-- Traffic — disabled stub until Search Console integration ships -->
-              <div class="traffic-stub" aria-disabled="true">
+              <!-- Traffic — points to the Search Console page until traffic is charted here -->
+              <div class="traffic-stub">
                 <div style="display: flex; align-items: center; gap: 10px; margin-bottom: 6px;">
                   <Icon name="globe" :size="14" />
                   <div style="font-weight: 500; color: var(--ink-2);">{{ __( 'Search traffic', 'statute-seo' ) }}</div>
-                  <Pill tone="neutral">{{ __( 'Coming soon', 'statute-seo' ) }}</Pill>
+                  <a :href="`${adminUrl}admin.php?page=statute-seo-search-console`" class="btn btn--ghost btn--sm">
+                    {{ __( 'Open Search Console', 'statute-seo' ) }} <Icon name="arrow-right" :size="11" />
+                  </a>
                 </div>
                 <div class="traffic-stub__label dim" style="font-size: 12px;">
                   {{ __( 'Connect Google Search Console to track impressions and clicks per day.', 'statute-seo' ) }}
@@ -751,12 +753,6 @@ onMounted(fetchAll)
   align-items: center;
   gap: 20px;
   padding: 12px 0;
-}
-
-/* Traffic stub — disabled placeholder for the not-yet-implemented Search
-   Console integration. */
-.traffic-stub {
-  opacity: 0.7;
 }
 
 .traffic-stub__label {

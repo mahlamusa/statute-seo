@@ -32,7 +32,7 @@ const logoUrl = `${config.pluginUrl || `${config.pluginsUrl || '/wp-content/plug
 const instantIndexingEnabled = computed(() => Boolean(config.modules && config.modules.instantIndexing))
 
 /**
- * Whether the site is connected to the SEO Hub. Gates the Sync button — there
+ * Whether the site is connected to Statute Cloud. Gates the Sync button — there
  * is nothing to sync to until an account is linked.
  */
 const cloudConnected = computed(() => Boolean(config.cloudConnected))
@@ -42,12 +42,12 @@ const syncing = ref(false)
 
 const syncTitle = computed(() =>
   cloudConnected.value
-    ? __( 'Sync your latest site data up to the SEO Hub', 'statute-seo' )
-    : __( 'Connect to the SEO Hub to enable sync', 'statute-seo' ),
+    ? __( 'Sync your latest site data up to Statute Cloud', 'statute-seo' )
+    : __( 'Connect to Statute Cloud to enable sync', 'statute-seo' ),
 )
 
 /**
- * Push the latest site telemetry up to the SEO Hub via POST /cloud/sync.
+ * Push the latest site telemetry up to Statute Cloud via POST /cloud/sync.
  *
  * No-ops while disconnected or already in flight. Surfaces success/failure
  * through the shared ant-design-vue message toaster.
@@ -60,7 +60,7 @@ async function onSync() {
   try {
     const { data } = await api.post('/cloud/sync')
     if ( data && data.synced ) {
-      message.success( __( 'Synced to the SEO Hub.', 'statute-seo' ) )
+      message.success( __( 'Synced to Statute Cloud.', 'statute-seo' ) )
     } else {
       message.error( ( data && data.message ) || __( 'Sync failed.', 'statute-seo' ) )
     }

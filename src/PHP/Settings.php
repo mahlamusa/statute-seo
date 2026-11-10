@@ -147,14 +147,12 @@ class Settings {
                 'gated_by_module' => '404-monitor',
             ),
             'broken_links'       => array(
-                'nav_group'       => 'tools',
-                'icon'            => 'link',
-                'gated_by_module' => 'broken-links',
+                'nav_group' => 'tools',
+                'icon'      => 'link',
             ),
             'search_console'     => array(
-                'nav_group'       => 'tools',
-                'icon'            => 'compass',
-                'gated_by_module' => 'search-console',
+                'nav_group' => 'tools',
+                'icon'      => 'compass',
             ),
             'instant_indexing'   => array(
                 'nav_group'       => 'tools',
@@ -166,9 +164,8 @@ class Settings {
                 'icon'      => 'filter',
             ),
             'email_reports'      => array(
-                'nav_group'       => 'tools',
-                'icon'            => 'mail',
-                'gated_by_module' => 'email-reports',
+                'nav_group' => 'tools',
+                'icon'      => 'mail',
             ),
             'redirections'       => array(
                 'nav_group'       => 'tools',
@@ -235,24 +232,12 @@ class Settings {
                 'label'       => __( 'Optimization', 'statute-seo' ),
                 'description' => __( 'Control how and where optimizations are applied.', 'statute-seo' ),
                 'fields'      => array(
-                    'auto_apply'    => array(
-                        'label'   => __( 'Auto-apply optimizations', 'statute-seo' ),
-                        'help'    => __( 'When on, AI-suggested meta titles and descriptions are saved automatically without manual confirmation.', 'statute-seo' ),
-                        'type'    => 'boolean',
-                        'default' => false,
-                    ),
-                    'post_types'    => array(
+                    'post_types' => array(
                         'label'   => __( 'Post types', 'statute-seo' ),
                         'help'    => __( 'Which post types appear in the SEO optimization queue. Only selected types will be analyzed and scored.', 'statute-seo' ),
                         'type'    => 'multiselect',
                         'default' => array( 'post', 'page' ),
                         'options' => array(),
-                    ),
-                    'geo_targeting' => array(
-                        'label'   => __( 'Geo-targeting', 'statute-seo' ),
-                        'help'    => __( 'When on, AI suggestions account for the local business location set in Local SEO, tailoring content to that region.', 'statute-seo' ),
-                        'type'    => 'boolean',
-                        'default' => true,
                     ),
                 ),
             ),
@@ -1641,7 +1626,7 @@ class Settings {
                 ),
                 'creativity'        => array(
                     'label'   => __( 'Creativity', 'statute-seo' ),
-                    'help'    => __( 'Controls how varied AI output is. Conservative stays close to the source; experimental takes more chances. Cloud maps this to the underlying model temperature.', 'statute-seo' ),
+                    'help'    => __( 'Controls how varied AI output is. Conservative stays close to the source; experimental takes more chances. Statute Cloud maps this to the underlying model temperature.', 'statute-seo' ),
                     'type'    => 'select',
                     'default' => 'balanced',
                     'options' => array(

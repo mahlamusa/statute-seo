@@ -649,7 +649,7 @@ class ApiClient {
 
             return new WP_Error(
                 'upgrade_required',
-                __( 'Please update Statute SEO to use the latest cloud features.', 'statute-seo' ),
+                __( 'Please update Statute SEO to use the latest Statute Cloud features.', 'statute-seo' ),
                 array_merge(
                     array(
                         'status' => 426,

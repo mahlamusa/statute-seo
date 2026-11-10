@@ -18,7 +18,7 @@
 
       <div v-if="loadingState" class="connect-state connect-state--loading">
         <Icon name="refresh" :size="14" />
-        {{ __( 'Checking cloud connection…', 'statute-seo' ) }}
+        {{ __( 'Checking Statute Cloud connection…', 'statute-seo' ) }}
       </div>
 
       <div v-else-if="connected" class="connect-state connect-state--ok">
@@ -50,7 +50,7 @@
               @click="startConnect"
             >
               <Icon name="refresh" :size="12" />
-              {{ connecting ? __( 'Opening cloud…', 'statute-seo' ) : __( 'Reconnect', 'statute-seo' ) }}
+              {{ connecting ? __( 'Opening Statute Cloud…', 'statute-seo' ) : __( 'Reconnect', 'statute-seo' ) }}
             </button>
             <button
               type="button"
@@ -82,7 +82,7 @@
           >
             <Icon v-if="connecting" name="refresh" :size="13" />
             <Icon v-else name="link" :size="13" />
-            {{ connecting ? __( 'Opening cloud…', 'statute-seo' ) : __( 'Connect Statute Cloud', 'statute-seo' ) }}
+            {{ connecting ? __( 'Opening Statute Cloud…', 'statute-seo' ) : __( 'Connect Statute Cloud', 'statute-seo' ) }}
           </button>
           <span class="dim done-step__skip-hint">
             {{ __( 'You can also connect later from the AI page.', 'statute-seo' ) }}

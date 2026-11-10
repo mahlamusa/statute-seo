@@ -118,7 +118,7 @@ class GscService {
         }
         $authorize_url = isset( $result['authorize_url'] ) ? (string) $result['authorize_url'] : '';
         if ( '' === $authorize_url ) {
-            return new WP_Error( 'invalid_response', __( 'Connect did not return an authorize URL.', 'statute-seo' ) );
+            return new WP_Error( 'invalid_response', __( 'Statute Cloud did not return an authorize URL.', 'statute-seo' ) );
         }
         return $authorize_url;
     }
@@ -139,7 +139,7 @@ class GscService {
      */
     public function handle_oauth_return( string $session_token ): array|WP_Error {
         if ( '' === $session_token ) {
-            return new WP_Error( 'invalid_session', __( 'Missing session token from Connect.', 'statute-seo' ) );
+            return new WP_Error( 'invalid_session', __( 'Missing session token from Statute Cloud.', 'statute-seo' ) );
         }
 
         $api    = $this->get_api();
@@ -151,7 +151,7 @@ class GscService {
         $account_email = isset( $result['account_email'] ) ? (string) $result['account_email'] : '';
         $properties    = isset( $result['properties'] ) && is_array( $result['properties'] ) ? $result['properties'] : array();
         if ( '' === $account_email ) {
-            return new WP_Error( 'invalid_response', __( 'Connect did not return an account email.', 'statute-seo' ) );
+            return new WP_Error( 'invalid_response', __( 'Statute Cloud did not return an account email.', 'statute-seo' ) );
         }
 
         $auto_property = $this->detect_matching_property( $properties );

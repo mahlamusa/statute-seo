@@ -12,7 +12,7 @@ class ModuleRegistry {
 
     /**
      * Per-request cache for `get_definitions()` so callers like `is_enabled()`
-     * that fire multiple times per request don't rebuild the 17-entry array.
+     * that fire multiple times per request don't rebuild the definitions array.
      *
      * @var array<string, array>|null
      */
@@ -21,33 +21,19 @@ class ModuleRegistry {
     /**
      * Get all module definitions.
      *
-     * The optional `requires_cloud` flag marks modules that cannot be configured
-     * until the site is connected to Statute Cloud. Consumers (Modules.vue) use
-     * this to swap the "Settings" button for a "Connect" button.
-     *
      * @since 1.0.0
      *
-     * @return array<string, array{title: string, description: string, icon: string, is_featured: bool, has_settings: bool, settings_url: string, requires_cloud?: bool, requires?: array<string, string>}>
+     * @return array<string, array{title: string, description: string, icon: string, has_settings: bool, settings_url: string, requires?: array<string, string>}>
      */
     public static function get_definitions() {
         if ( null !== self::$definitions_cache ) {
             return self::$definitions_cache;
         }
         self::$definitions_cache = array(
-            'content-ai'       => array(
-                'title'          => __( 'Content AI', 'statute-seo' ),
-                'description'    => __( 'Connect Statute Cloud to generate AI-powered meta titles, descriptions, related keywords, and readability suggestions for your posts.', 'statute-seo' ),
-                'icon'           => 'robot',
-                'is_featured'    => true,
-                'has_settings'   => true,
-                'settings_url'   => 'admin.php?page=statute-seo-ai',
-                'requires_cloud' => true,
-            ),
             '404-monitor'      => array(
                 'title'        => __( '404 Monitor', 'statute-seo' ),
                 'description'  => __( 'Monitor 404 errors on your site. Redirect visitors to working pages.', 'statute-seo' ),
                 'icon'         => 'warning',
-                'is_featured'  => true,
                 'has_settings' => true,
                 'settings_url' => 'admin.php?page=statute-seo-settings#404_monitor',
             ),
@@ -55,7 +41,6 @@ class ModuleRegistry {
                 'title'        => __( 'ACF', 'statute-seo' ),
                 'description'  => __( 'Read and analyze content written in Advanced Custom Fields.', 'statute-seo' ),
                 'icon'         => 'appstore',
-                'is_featured'  => true,
                 'has_settings' => true,
                 'settings_url' => 'admin.php?page=statute-seo-settings#acf',
                 'requires'     => array( 'Advanced Custom Fields' => 'function:get_field_objects' ),
@@ -64,7 +49,6 @@ class ModuleRegistry {
                 'title'        => __( 'AMP', 'statute-seo' ),
                 'description'  => __( 'Make work with AMP framework for Accelerated Mobile Pages.', 'statute-seo' ),
                 'icon'         => 'thunderbolt',
-                'is_featured'  => true,
                 'has_settings' => false,
                 'settings_url' => '',
                 'requires'     => array( 'AMP' => 'function:amp_is_request' ),
@@ -73,7 +57,6 @@ class ModuleRegistry {
                 'title'        => __( 'bbPress', 'statute-seo' ),
                 'description'  => __( 'Enable bbPress Forum SEO-friendly by adding SEO controls.', 'statute-seo' ),
                 'icon'         => 'message',
-                'is_featured'  => false,
                 'has_settings' => true,
                 'settings_url' => 'admin.php?page=statute-seo-settings#bbpress',
                 'requires'     => array( 'bbPress' => 'function:bbpress' ),
@@ -82,7 +65,6 @@ class ModuleRegistry {
                 'title'        => __( 'BuddyPress', 'statute-seo' ),
                 'description'  => __( 'Enable BuddyPress social network SEO features.', 'statute-seo' ),
                 'icon'         => 'team',
-                'is_featured'  => false,
                 'has_settings' => true,
                 'settings_url' => 'admin.php?page=statute-seo-settings#buddypress',
                 'requires'     => array( 'BuddyPress' => 'function:buddypress' ),
@@ -91,7 +73,6 @@ class ModuleRegistry {
                 'title'        => __( 'Image SEO', 'statute-seo' ),
                 'description'  => __( 'Advanced Image SEO to add alt text and title automatically.', 'statute-seo' ),
                 'icon'         => 'picture',
-                'is_featured'  => false,
                 'has_settings' => true,
                 'settings_url' => 'admin.php?page=statute-seo-settings#image_seo',
             ),
@@ -99,7 +80,6 @@ class ModuleRegistry {
                 'title'        => __( 'Instant Indexing', 'statute-seo' ),
                 'description'  => __( 'Notify search engines via IndexNow API instantly.', 'statute-seo' ),
                 'icon'         => 'rocket',
-                'is_featured'  => false,
                 'has_settings' => true,
                 'settings_url' => 'admin.php?page=statute-seo-status-tools&tab=instant-indexing',
             ),
@@ -107,7 +87,6 @@ class ModuleRegistry {
                 'title'        => __( 'Link Counter', 'statute-seo' ),
                 'description'  => __( 'Count and track internal and external links in content.', 'statute-seo' ),
                 'icon'         => 'link',
-                'is_featured'  => false,
                 'has_settings' => false,
                 'settings_url' => '',
             ),
@@ -115,7 +94,6 @@ class ModuleRegistry {
                 'title'        => __( 'Local SEO', 'statute-seo' ),
                 'description'  => __( 'Local business schema and location-based SEO features.', 'statute-seo' ),
                 'icon'         => 'environment',
-                'is_featured'  => false,
                 'has_settings' => true,
                 'settings_url' => 'admin.php?page=statute-seo-settings#local_seo',
             ),
@@ -123,7 +101,6 @@ class ModuleRegistry {
                 'title'        => __( 'Rich Snippet', 'statute-seo' ),
                 'description'  => __( 'Add structured data and schema markup to your content.', 'statute-seo' ),
                 'icon'         => 'star',
-                'is_featured'  => false,
                 'has_settings' => true,
                 'settings_url' => 'admin.php?page=statute-seo-settings#rich_snippet',
             ),
@@ -131,7 +108,6 @@ class ModuleRegistry {
                 'title'        => __( 'Redirections', 'statute-seo' ),
                 'description'  => __( 'Manage URL redirects, auto-redirect slug changes, and convert 404s into redirects.', 'statute-seo' ),
                 'icon'         => 'swap',
-                'is_featured'  => true,
                 'has_settings' => true,
                 'settings_url' => 'admin.php?page=statute-seo-settings#redirections',
                 'affects_menu' => true,
@@ -140,7 +116,6 @@ class ModuleRegistry {
                 'title'        => __( 'Role Manager', 'statute-seo' ),
                 'description'  => __( 'Control which roles can access Statute SEO features.', 'statute-seo' ),
                 'icon'         => 'safety',
-                'is_featured'  => false,
                 'has_settings' => true,
                 'settings_url' => 'admin.php?page=statute-seo-settings#permissions',
                 'affects_menu' => true,
@@ -149,7 +124,6 @@ class ModuleRegistry {
                 'title'        => __( 'Site Auditor', 'statute-seo' ),
                 'description'  => __( 'Site-wide SEO analysis, logs, and scheduled-job status tools.', 'statute-seo' ),
                 'icon'         => 'search',
-                'is_featured'  => false,
                 'has_settings' => true,
                 'settings_url' => 'admin.php?page=statute-seo-status-tools',
                 'affects_menu' => true,
@@ -158,7 +132,6 @@ class ModuleRegistry {
                 'title'        => __( 'Sitemap', 'statute-seo' ),
                 'description'  => __( 'XML sitemap generation and management.', 'statute-seo' ),
                 'icon'         => 'cluster',
-                'is_featured'  => false,
                 'has_settings' => true,
                 'settings_url' => 'admin.php?page=statute-seo-settings#sitemap',
             ),
@@ -166,7 +139,6 @@ class ModuleRegistry {
                 'title'        => __( 'WooCommerce', 'statute-seo' ),
                 'description'  => __( 'WooCommerce product SEO optimization.', 'statute-seo' ),
                 'icon'         => 'shopping-cart',
-                'is_featured'  => false,
                 'has_settings' => true,
                 'settings_url' => 'admin.php?page=statute-seo-settings#woocommerce',
                 'requires'     => array( 'WooCommerce' => 'class:WooCommerce' ),
@@ -175,7 +147,6 @@ class ModuleRegistry {
                 'title'        => __( 'Web Stories', 'statute-seo' ),
                 'description'  => __( 'Google Web Stories SEO support and optimization.', 'statute-seo' ),
                 'icon'         => 'play-circle',
-                'is_featured'  => false,
                 'has_settings' => true,
                 'settings_url' => 'admin.php?page=statute-seo-settings#web_stories',
                 'requires'     => array( 'Web Stories' => 'const:WEBSTORIES_VERSION' ),

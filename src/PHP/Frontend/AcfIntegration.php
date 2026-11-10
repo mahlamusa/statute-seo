@@ -7,7 +7,9 @@ use StatuteSeo\Services\AcfExtractor;
  * ACF Integration module: appends ACF field text to post content for SEO analysis.
  *
  * Hooks into the `statute_seo_post_content` filter to add ACF field values to the
- * content string sent to OpenAI for optimization.
+ * content string sent to Statute Cloud for optimization.
+ *
+ * @since 1.0.0
  */
 class AcfIntegration {
 

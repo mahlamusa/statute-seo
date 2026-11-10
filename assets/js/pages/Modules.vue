@@ -8,7 +8,6 @@ import DotPill from '../components/ui/DotPill.vue'
 import Toggle from '../components/ui/Toggle.vue'
 import cx from '../components/ui/cx.js'
 import api from '@/js/api'
-import { startCloudOAuth } from '@/js/lib/cloudConnect'
 
 // ── State ────────────────────────────────────────────────────────────────────
 
@@ -35,7 +34,6 @@ const ICON_MAP = {
   'sitemap': 'map',
   'image-seo': 'image',
   'local-seo': 'compass',
-  'content-ai': 'wand',
   'rich-snippet': 'code',
   'link-counter': 'link',
   'acf': 'tag',
@@ -135,33 +133,6 @@ async function bulkToggle(enabled) {
 const config = window.statuteSeoConfig || {}
 const adminUrl = config.adminUrl || '/wp-admin/'
 const migrationsHref = `${adminUrl}admin.php?page=statute-seo-status-tools&tab=migrations`
-
-// ── Statute Cloud connection state ────────────────────────────────────────────
-
-const cloudConnected = ref(Boolean(config.cloudConnected))
-const connecting = ref(null) // slug currently being connected, or null
-
-/**
- * Start the Statute Cloud OAuth flow for a `requires_cloud` module.
- *
- * The cloud callback brings the user back to the module's settings page
- * with `?cloud_connected=1`.
- *
- * @since 1.0.0
- */
-async function onConnect(mod) {
-    if (!mod || !mod.slug) return
-    connecting.value = mod.slug
-    const settingsQuery = mod.settings_url ? mod.settings_url.split('?')[1] || '' : ''
-    const returnPage = new URLSearchParams(settingsQuery.split('#')[0]).get('page') || 'statute-seo-modules'
-    try {
-        await startCloudOAuth(returnPage)
-        // On success the helper redirects, so we never reach here.
-    } catch (err) {
-        error.value = err.message
-        connecting.value = null
-    }
-}
 
 // ── Lifecycle ─────────────────────────────────────────────────────────────────
 
@@ -264,13 +235,10 @@ onMounted(loadAll)
                 />
               </div>
 
-              <!-- Name (with inline plan pill) + description -->
+              <!-- Name + description -->
               <div>
                 <div class="row" style="gap: 8px; align-items: center; flex-wrap: wrap;">
                   <div class="module__name">{{ mod.title }}</div>
-                  <Pill :tone="mod.is_featured ? 'accent' : 'green'">
-                    {{ mod.is_featured ? __( 'Pro', 'statute-seo' ) : __( 'Free', 'statute-seo' ) }}
-                  </Pill>
                   <Pill v-if="!mod.dependencies_met" tone="red">
                     {{ sprintf( __( 'Missing: %s', 'statute-seo' ), mod.missing_requires.join( ', ' ) ) }}
                   </Pill>
@@ -278,23 +246,10 @@ onMounted(loadAll)
                 <div class="module__desc" style="margin-top: 4px;">{{ mod.description }}</div>
               </div>
 
-              <!-- Foot: Connect / Settings + active state. requires_cloud modules show
-                   a Connect button instead of Settings until the site is connected. -->
+              <!-- Foot: Settings + active state. -->
               <div class="module__foot">
-                <button
-                  v-if="mod.enabled && mod.requires_cloud && !cloudConnected"
-                  type="button"
-                  class="btn btn--accent btn--sm"
-                  :disabled="connecting === mod.slug"
-                  @click="onConnect(mod)"
-                >
-                  <Icon name="plug" :size="11" />
-                  {{ connecting === mod.slug
-                    ? __( 'Opening Statute Cloud…', 'statute-seo' )
-                    : __( 'Connect Statute Cloud', 'statute-seo' ) }}
-                </button>
                 <a
-                  v-else-if="mod.enabled && mod.has_settings && mod.settings_url"
+                  v-if="mod.enabled && mod.has_settings && mod.settings_url"
                   :href="mod.settings_url"
                   class="btn btn--ghost btn--sm"
                   style="padding: 4px 0;"
@@ -349,9 +304,6 @@ onMounted(loadAll)
               <div>
                 <div class="row" style="gap: 8px; align-items: center; flex-wrap: wrap;">
                   <div class="module__name">{{ mod.title }}</div>
-                  <Pill :tone="mod.is_featured ? 'accent' : 'green'">
-                    {{ mod.is_featured ? __( 'Pro', 'statute-seo' ) : __( 'Free', 'statute-seo' ) }}
-                  </Pill>
                   <Pill v-if="!mod.dependencies_met" tone="red">
                     {{ sprintf( __( 'Missing: %s', 'statute-seo' ), mod.missing_requires.join( ', ' ) ) }}
                   </Pill>

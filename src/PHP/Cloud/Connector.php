@@ -246,7 +246,7 @@ final class Connector {
     }
 
     /**
-     * Push the latest site telemetry up to the SEO Hub on demand.
+     * Push the latest site telemetry up to Statute Cloud on demand.
      *
      * Wires the topbar "Sync" button to the same heartbeat the daily scheduler
      * sends, letting an admin force an immediate sync instead of waiting for the
@@ -263,7 +263,7 @@ final class Connector {
             return new WP_REST_Response(
                 array(
                     'synced'  => false,
-                    'message' => __( 'Connect to the SEO Hub before syncing.', 'statute-seo' ),
+                    'message' => __( 'Connect to Statute Cloud before syncing.', 'statute-seo' ),
                 ),
                 409
             );

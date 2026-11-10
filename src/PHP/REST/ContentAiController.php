@@ -11,7 +11,6 @@ namespace StatuteSeo\REST;
 use StatuteSeo\Cloud\CloudErrorMapper;
 use StatuteSeo\Plugin;
 use StatuteSeo\Services\ContentAiService;
-use StatuteSeo\Services\ModuleRegistry;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
@@ -161,19 +160,15 @@ class ContentAiController {
     }
 
     /**
-     * Permission callback — module must be enabled and the user must be able
-     * to edit the target post.
+     * Permission callback — the user must be able to edit the target post.
      *
      * @since 1.0.0
      *
      * @param WP_REST_Request $request Incoming REST request.
      *
-     * @return bool True when the module is enabled and the user can edit the post.
+     * @return bool True when the user can edit the post.
      */
     public function check_permission( WP_REST_Request $request ): bool {
-        if ( ! ModuleRegistry::is_enabled( 'content-ai' ) ) {
-            return false;
-        }
         $post_id = (int) $request->get_param( 'post_id' );
         if ( $post_id < 1 ) {
             return false;
