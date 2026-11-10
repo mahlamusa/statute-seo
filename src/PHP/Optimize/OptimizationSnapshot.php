@@ -99,6 +99,26 @@ final class OptimizationSnapshot {
     }
 
     /**
+     * Whether the last optimize of a post can still be reverted.
+     *
+     * True when a snapshot exists and the post content is still what the
+     * optimize left, the same rule restore() enforces.
+     *
+     * @since 1.0.0
+     *
+     * @param int $post_id Post ID.
+     *
+     * @return bool True when Revert would succeed.
+     */
+    public function can_revert( int $post_id ): bool {
+        $snapshot = get_transient( self::TRANSIENT_PREFIX . $post_id );
+        if ( ! is_array( $snapshot ) || ! isset( $snapshot['content'], $snapshot['result_hash'] ) ) {
+            return false;
+        }
+        return md5( (string) get_post_field( 'post_content', $post_id, 'raw' ) ) === $snapshot['result_hash'];
+    }
+
+    /**
      * Restore the snapshot taken before the last optimize.
      *
      * @since 1.0.0

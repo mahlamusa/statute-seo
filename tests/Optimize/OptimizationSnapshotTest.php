@@ -206,6 +206,33 @@ class OptimizationSnapshotTest extends TestCase {
     }
 
     /**
+     * Revert is offered only while the post still holds the optimize result.
+     *
+     * @return void
+     */
+    public function test_can_revert(): void {
+        $this->stub_content();
+        Functions\when( 'wp_save_post_revision' )->justReturn( 0 );
+
+        $snapshot = new OptimizationSnapshot();
+        $this->assertFalse( $snapshot->can_revert( 5 ), 'Never optimized.' );
+
+        $snapshot->capture( 5 );
+        $this->assertFalse( $snapshot->can_revert( 5 ), 'Optimize result not applied yet.' );
+
+        $this->content = '<p>After AI</p>';
+        $snapshot->record_result( 5, $this->content );
+        $this->assertTrue( $snapshot->can_revert( 5 ) );
+
+        $this->content = '<p>Edited by a person later</p>';
+        $this->assertFalse( $snapshot->can_revert( 5 ), 'Edited since.' );
+
+        $this->content = '<p>After AI</p>';
+        $snapshot->restore( 5 );
+        $this->assertFalse( $snapshot->can_revert( 5 ), 'Already reverted.' );
+    }
+
+    /**
      * Revert without a snapshot reports an error.
      *
      * @return void
