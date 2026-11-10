@@ -1,0 +1,270 @@
+<?php
+/**
+ * Tests for BulkCancelService.
+ *
+ * @package StatuteSeo\Tests\Services
+ * @since   1.0.0
+ */
+
+namespace StatuteSeo\Tests\Services;
+
+use Brain\Monkey;
+use Brain\Monkey\Functions;
+use Mockery;
+use PHPUnit\Framework\TestCase;
+use StatuteSeo\Cloud\Account;
+use StatuteSeo\Cloud\ApiClient;
+use StatuteSeo\Cloud\BatchReceipt;
+use StatuteSeo\Cloud\CredentialStore;
+use StatuteSeo\Cloud\OAuthClient;
+use StatuteSeo\Optimize\BulkProgress;
+use StatuteSeo\Services\BulkCancelService;
+use StatuteSeo\Tests\Cloud\StubsPendingJobs;
+use WP_Error;
+
+/**
+ * Covers the Statute Cloud batch cancel call, the 404 fallback for a cloud
+ * without it, errors that leave the batch running, and the messages.
+ *
+ * @covers \StatuteSeo\Services\BulkCancelService
+ * @covers \StatuteSeo\Cloud\ApiClient::cancel_batch
+ * @covers \StatuteSeo\Optimize\BulkProgress
+ * @since 1.0.0
+ */
+class BulkCancelServiceTest extends TestCase {
+
+    use StubsPendingJobs;
+
+    /**
+     * Requests sent to Statute Cloud: method and URL.
+     *
+     * @var array<int, array{method: string, url: string}>
+     */
+    private array $requests = array();
+
+    /**
+     * Response status the HTTP stub answers with.
+     *
+     * @var int
+     */
+    private int $status = 200;
+
+    /**
+     * Response body the HTTP stub answers with.
+     *
+     * @var string
+     */
+    private string $body = '{}';
+
+    /**
+     * Set up Brain\Monkey, HTTP and storage stubs, and a two-post batch for user 3.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    protected function setUp(): void {
+        parent::setUp();
+        Monkey\setUp();
+
+        $this->stub_pending_jobs();
+        $this->requests = array();
+
+        Functions\when( '__' )->returnArg();
+        Functions\when( '_n' )->alias(
+            static function ( $single, $plural, $number ) {
+                return 1 === $number ? $single : $plural;
+            }
+        );
+        Functions\when( 'current_time' )->justReturn( '2026-11-11 10:00:00' );
+        Functions\when( 'update_meta_cache' )->justReturn( array() );
+        Functions\when( 'get_post_meta' )->justReturn( '' );
+        Functions\when( 'is_wp_error' )->alias(
+            static function ( $thing ) {
+                return $thing instanceof WP_Error;
+            }
+        );
+        Functions\when( 'wp_json_encode' )->alias( 'json_encode' );
+        Functions\when( 'wp_remote_request' )->alias(
+            function ( $url, $args ) {
+                $this->requests[] = array(
+                    'method' => $args['method'],
+                    'url'    => $url,
+                );
+                return array();
+            }
+        );
+        Functions\when( 'wp_remote_retrieve_response_code' )->alias(
+            function () {
+                return $this->status;
+            }
+        );
+        Functions\when( 'wp_remote_retrieve_body' )->alias(
+            function () {
+                return $this->body;
+            }
+        );
+
+        ( new BulkProgress() )->start(
+            3,
+            BatchReceipt::from_response(
+                array(
+                    'batch_id' => '7d1c6a52-5d3e-4f0e-9a51-2a3f1b9c0d11',
+                    'jobs'     => array(
+                        array(
+                            'post_id' => 10,
+                            'job_id'  => 'j-10',
+                        ),
+                        array(
+                            'post_id' => 11,
+                            'job_id'  => 'j-11',
+                        ),
+                    ),
+                ),
+                array( 10, 11 )
+            ),
+            BulkProgress::KIND_OPTIMIZE
+        );
+        $this->pending_jobs = array(
+            'j-10' => array(
+                'post_id'  => 10,
+                'batch_id' => '7d1c6a52-5d3e-4f0e-9a51-2a3f1b9c0d11',
+            ),
+            'j-11' => array(
+                'post_id'  => 11,
+                'batch_id' => '7d1c6a52-5d3e-4f0e-9a51-2a3f1b9c0d11',
+            ),
+        );
+    }
+
+    /**
+     * Tear down Brain\Monkey and Mockery.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    protected function tearDown(): void {
+        Monkey\tearDown();
+        Mockery::close();
+        parent::tearDown();
+    }
+
+    /**
+     * A service whose client has a connected, unexpired account.
+     *
+     * @since 1.0.0
+     *
+     * @return BulkCancelService Service.
+     */
+    private function service(): BulkCancelService {
+        $store = Mockery::mock( CredentialStore::class );
+        $store->shouldReceive( 'get_account' )->andReturn(
+            new Account( 'acc', 'a@b.test', 'pro', 'token', 'refresh', 'secret', time() + 3600 )
+        );
+        return new BulkCancelService( new ApiClient( $store, Mockery::mock( OAuthClient::class ) ) );
+    }
+
+    /**
+     * Cancel calls the batch cancel endpoint, reports the refund and keeps pending jobs for running posts.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_cancel_calls_cloud_and_reports_refund(): void {
+        $this->body = '{"batch_id":"7d1c6a52-5d3e-4f0e-9a51-2a3f1b9c0d11","cancelled":3,"running":1,"completed":0}';
+
+        $result = $this->service()->cancel( 3 );
+
+        $this->assertCount( 1, $this->requests );
+        $this->assertSame( 'POST', $this->requests[0]['method'] );
+        $this->assertStringEndsWith( '/v1/jobs/batches/7d1c6a52-5d3e-4f0e-9a51-2a3f1b9c0d11/cancel', $this->requests[0]['url'] );
+
+        $message = '3 queued posts cancelled and refunded. 1 post still running: it will finish, use credits and its result will be applied.';
+        $this->assertSame(
+            array(
+                'message'   => $message,
+                'refunded'  => true,
+                'cancelled' => 3,
+                'running'   => 1,
+            ),
+            $result
+        );
+        $this->assertSame( array( 'j-10', 'j-11' ), array_keys( $this->pending_jobs ) );
+
+        $status = ( new BulkProgress() )->status( 3 );
+        $this->assertTrue( $status['cancelled'] );
+        $this->assertSame( $message, $status['cancel_message'] );
+    }
+
+    /**
+     * With nothing running the message only reports the refund.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_message_without_running_posts(): void {
+        $this->body = '{"cancelled":1,"running":0,"completed":1}';
+
+        $result = $this->service()->cancel( 3 );
+
+        $this->assertSame( '1 queued post cancelled and refunded.', $result['message'] );
+    }
+
+    /**
+     * A cloud without the cancel endpoint answers 404: cancel on this site only and say so.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_missing_endpoint_cancels_locally(): void {
+        $this->status = 404;
+        $this->body   = '{"message":"The route could not be found."}';
+
+        $result = $this->service()->cancel( 3 );
+
+        $this->assertFalse( $result['refunded'] );
+        $this->assertStringStartsWith( 'Cancelled on this site only', $result['message'] );
+        $this->assertSame( array(), $this->pending_jobs );
+
+        $status = ( new BulkProgress() )->status( 3 );
+        $this->assertTrue( $status['cancelled'] );
+        $this->assertSame( $result['message'], $status['cancel_message'] );
+    }
+
+    /**
+     * Any other error leaves the batch running so the user can retry.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_other_error_leaves_batch_running(): void {
+        $this->status = 429;
+        $this->body   = '{"error":{"code":"rate_limited","message":"Too many requests."}}';
+
+        $result = $this->service()->cancel( 3 );
+
+        $this->assertInstanceOf( WP_Error::class, $result );
+        $this->assertSame( 2, count( $this->pending_jobs ) );
+        $this->assertFalse( ( new BulkProgress() )->status( 3 )['cancelled'] );
+    }
+
+    /**
+     * Without a recorded batch nothing is sent.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_no_batch_returns_error(): void {
+        $result = $this->service()->cancel( 99 );
+
+        $this->assertInstanceOf( WP_Error::class, $result );
+        $this->assertSame( 'no_active_bulk', $result->get_error_code() );
+        $this->assertSame( array(), $this->requests );
+    }
+}

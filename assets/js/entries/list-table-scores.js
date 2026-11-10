@@ -192,6 +192,8 @@ const sprintf = I18N && I18N.sprintf ? I18N.sprintf : null;
 
 const BULK_POLL_MS = 3000;
 let bulkTimer = null;
+// Why the last cancel failed, shown with the progress until the batch ends.
+let cancelError = '';
 
 // Batch kind of a bulk titles and descriptions run (BulkProgress::KIND_META).
 const KIND_META = 'meta';
@@ -308,6 +310,9 @@ function renderBulk(status) {
     textEl.textContent = bulkText(total, completed, failed, kind);
 
     if (status.active) {
+        if (cancelError) {
+            textEl.textContent = `${bulkText(total, completed, failed, kind)} · ${cancelError}`;
+        }
         el.classList.remove('notice-success', 'notice-warning');
         el.classList.add('notice-info');
         removeEndActions(el);
@@ -332,7 +337,10 @@ function renderBulk(status) {
         titleEl.textContent = isMeta
             ? __('Generation cancelled', 'statute-seo')
             : __('Optimization cancelled', 'statute-seo');
-        textEl.textContent = `${bulkText(total, completed, failed, kind)} · ${__('Posts already started may still finish and use credits; their results are not applied.', 'statute-seo')}`;
+        // The server tells what the cancel did: refunded queued posts, or a cancel on this site only.
+        textEl.textContent = status.cancel_message
+            ? `${bulkText(total, completed, failed, kind)} · ${status.cancel_message}`
+            : bulkText(total, completed, failed, kind);
     } else {
         el.classList.remove('notice-info', 'notice-warning');
         el.classList.add('notice-success');
@@ -357,7 +365,7 @@ async function cancelBulk() {
         btn.textContent = __('Cancelling…', 'statute-seo');
     }
     try {
-        await fetch(`${CONFIG.restUrl}posts/bulk-cancel`, {
+        const response = await fetch(`${CONFIG.restUrl}posts/bulk-cancel`, {
             method: 'POST',
             credentials: 'same-origin',
             headers: {
@@ -365,6 +373,13 @@ async function cancelBulk() {
                 'X-WP-Nonce': CONFIG.nonce || '',
             },
         });
+        if (!response.ok) {
+            // Statute Cloud did not cancel: the batch keeps running, so let the user retry.
+            const body = await response.json().catch(() => ({}));
+            cancelError = body.message || body.error || __('Could not cancel. Try again.', 'statute-seo');
+        } else {
+            cancelError = '';
+        }
     } catch (error) {
         // eslint-disable-next-line no-console
         console.warn('[statute-seo] bulk cancel failed', error);

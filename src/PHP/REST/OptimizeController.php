@@ -17,6 +17,7 @@ use StatuteSeo\Optimize\OptimizePreview;
 use StatuteSeo\Optimize\OptimizeService;
 use StatuteSeo\Optimize\OptimizeStatus;
 use StatuteSeo\Plugin;
+use StatuteSeo\Services\BulkCancelService;
 use StatuteSeo\Services\BulkOptimizeService;
 use WP_Error;
 use WP_Post;
@@ -289,30 +290,27 @@ class OptimizeController {
     }
 
     /**
-     * Cancel the current user's bulk optimize batch.
+     * Cancel the current user's bulk batch.
      *
-     * Results that arrive after the cancel are refused and not applied.
+     * Statute Cloud cancels and refunds the posts it has not started; posts
+     * already running still finish and their results are applied
+     * ({@see BulkCancelService}).
      *
      * @since 1.0.0
      *
      * @param WP_REST_Request $request Request object.
      *
-     * @return WP_REST_Response
+     * @return WP_REST_Response What the cancel did (message, refunded, cancelled, running), or error.
      */
     public function cancel_bulk_optimize( WP_REST_Request $request ): WP_REST_Response { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST callback signature; user derived from session.
         unset( $request );
 
-        if ( ! ( new BulkProgress() )->cancel( get_current_user_id() ) ) {
-            return new WP_REST_Response( array( 'error' => __( 'No active bulk operation.', 'statute-seo' ) ), 404 );
+        $result = ( new BulkCancelService() )->cancel( get_current_user_id() );
+        if ( is_wp_error( $result ) ) {
+            return $this->error_response( $result );
         }
 
-        return new WP_REST_Response(
-            array(
-                'success' => true,
-                'message' => __( 'Bulk optimization cancelled. Posts Statute Cloud already started may still finish and use credits, but their results are not applied.', 'statute-seo' ),
-            ),
-            200
-        );
+        return new WP_REST_Response( array_merge( array( 'success' => true ), $result ), 200 );
     }
 
     /**
