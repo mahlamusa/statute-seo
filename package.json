@@ -6,6 +6,7 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
+    "test": "vitest run",
     "i18n:pot": "wp i18n make-pot . languages/statute-seo.pot --domain=statute-seo --exclude=node_modules,vendor,assets/dist",
     "i18n:po": "wp i18n update-po languages/statute-seo.pot languages/",
     "fonts:copy": "bash bin/copy-fonts.sh",
@@ -39,6 +40,7 @@
     "@vitejs/plugin-react": "^4.2.0",
     "@vitejs/plugin-vue": "^4.2.0",
     "less": "^4.1.0",
-    "vite": "^4.3.0"
+    "vite": "^4.3.0",
+    "vitest": "~4.0.18"
   }
 }

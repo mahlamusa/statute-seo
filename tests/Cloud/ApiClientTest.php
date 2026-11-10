@@ -153,6 +153,14 @@ class ApiClientTest extends TestCase {
         $this->assertTrue( is_wp_error( $result ) );
         $this->assertSame( 'api_error', $result->get_error_code() );
         $this->assertSame( 'Insufficient credits to submit job.', $result->get_error_message() );
+        $this->assertSame(
+            array(
+                'status'         => 429,
+                'code'           => 'credits_exhausted',
+                'credit_balance' => 0,
+            ),
+            $result->get_error_data()
+        );
     }
 
     /**
@@ -255,5 +263,37 @@ class ApiClientTest extends TestCase {
         $this->assertTrue( is_wp_error( $result ) );
         $this->assertSame( 'api_error', $result->get_error_code() );
         $this->assertSame( 'Statute Cloud returned an error.', $result->get_error_message() );
+    }
+
+    /**
+     * A 426 plan gate keeps the plan_upgrade_required code and both plans.
+     *
+     * @return void
+     */
+    public function test_request_keeps_plan_gate_details_on_426(): void {
+        $account = new Account( 'acc_123', 'test@test.com', 'free', 'mock-token', 'mock-refresh-token', 'mock-webhook-secret', time() + 3600 );
+
+        $store = Mockery::mock( CredentialStore::class );
+        $store->shouldReceive( 'get_account' )->andReturn( $account );
+
+        $mock_response = array( 'response' => array( 'code' => 426 ) );
+        Functions\expect( 'wp_remote_request' )->once()->andReturn( $mock_response );
+        Functions\expect( 'wp_remote_retrieve_response_code' )->once()->andReturn( 426 );
+        Functions\expect( 'wp_remote_retrieve_body' )
+            ->once()
+            ->andReturn( '{"error":"plan_upgrade_required","current_plan":"free","required_plan":"starter"}' );
+
+        $result = ( new ApiClient( $store, Mockery::mock( OAuthClient::class ) ) )->generate_meta( 12, 'hash' );
+
+        $this->assertSame( 'upgrade_required', $result->get_error_code() );
+        $this->assertSame(
+            array(
+                'status'        => 426,
+                'code'          => 'plan_upgrade_required',
+                'current_plan'  => 'free',
+                'required_plan' => 'starter',
+            ),
+            $result->get_error_data()
+        );
     }
 }

@@ -1,0 +1,379 @@
+<?php
+/**
+ * Tests for CloudContext.
+ *
+ * @package StatuteSeo\Tests\Cloud
+ * @since   1.0.0
+ */
+
+namespace StatuteSeo\Tests\Cloud;
+
+use Brain\Monkey;
+use Brain\Monkey\Functions;
+use Mockery;
+use PHPUnit\Framework\TestCase;
+use StatuteSeo\Cloud\Account;
+use StatuteSeo\Cloud\ApiClient;
+use StatuteSeo\Cloud\CloudContext;
+use StatuteSeo\Cloud\CredentialStore;
+use WP_Error;
+
+/**
+ * Covers the connection state, caching and pricing of the cloud context.
+ *
+ * @covers \StatuteSeo\Cloud\CloudContext
+ */
+class CloudContextTest extends TestCase {
+
+    /**
+     * Transient values written during a test.
+     *
+     * @var array<string, mixed>
+     */
+    private array $transients = array();
+
+    /**
+     * Set up Brain\Monkey and WordPress stubs.
+     *
+     * @return void
+     */
+    protected function setUp(): void {
+        parent::setUp();
+        Monkey\setUp();
+
+        if ( ! defined( 'STATUTE_SEO_HUB_BASE_URL' ) ) {
+            define( 'STATUTE_SEO_HUB_BASE_URL', 'https://hub.statuteseo.com' );
+        }
+
+        $this->transients = array();
+        Functions\when( '__' )->returnArg();
+        Functions\when( 'apply_filters' )->returnArg( 2 );
+        Functions\when( 'admin_url' )->alias(
+            function ( $path ) {
+                return 'https://example.test/wp-admin/' . $path;
+            }
+        );
+        Functions\when( 'esc_url_raw' )->returnArg();
+        Functions\when( 'current_user_can' )->justReturn( true );
+        Functions\when( 'get_current_user_id' )->justReturn( 7 );
+        Functions\when( 'is_wp_error' )->alias(
+            function ( $thing ) {
+                return $thing instanceof WP_Error;
+            }
+        );
+        Functions\when( 'get_transient' )->alias(
+            function ( $key ) {
+                return $this->transients[ $key ] ?? false;
+            }
+        );
+        Functions\when( 'set_transient' )->alias(
+            function ( $key, $value ) {
+                $this->transients[ $key ] = $value;
+                return true;
+            }
+        );
+    }
+
+    /**
+     * Tear down Brain\Monkey and Mockery.
+     *
+     * @return void
+     */
+    protected function tearDown(): void {
+        Monkey\tearDown();
+        Mockery::close();
+        parent::tearDown();
+    }
+
+    /**
+     * A connected account.
+     *
+     * @param string $id Account identifier.
+     *
+     * @return Account Account.
+     */
+    private function account( string $id = 'acc_1' ): Account {
+        return new Account( $id, 'a@b.test', 'starter', 'token', 'refresh', 'secret', 4102444800 );
+    }
+
+    /**
+     * Credential store returning an account.
+     *
+     * @param Account|null $account Account, or null when not connected.
+     *
+     * @return CredentialStore Store mock.
+     */
+    private function store( ?Account $account ): CredentialStore {
+        $store = Mockery::mock( CredentialStore::class );
+        $store->shouldReceive( 'get_account' )->andReturn( $account );
+        return $store;
+    }
+
+    /**
+     * Account response the cloud returns.
+     *
+     * @return array<string, mixed> Response.
+     */
+    private function account_response(): array {
+        return array(
+            'plan'               => 'starter',
+            'credit_balance'     => 94,
+            'credits_per_period' => 500,
+            'period_renews_at'   => '2026-12-03T00:00:00+00:00',
+            'pricing'            => array(
+                'optimize' => array(
+                    'base'       => 1,
+                    'per_metric' => 1,
+                    'max'        => 10,
+                ),
+                'actions'  => array(
+                    'generate_meta'    => 1,
+                    'keyword_research' => '3',
+                    'bad'              => 'x',
+                ),
+            ),
+        );
+    }
+
+    /**
+     * Not connected: connected false and no cloud call.
+     *
+     * @return void
+     */
+    public function test_not_connected(): void {
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldNotReceive( 'get_account' );
+
+        $context = ( new CloudContext( $this->store( null ), $api ) )->fetch( false );
+
+        $this->assertFalse( $context['connected'] );
+        $this->assertFalse( $context['stale'] );
+        $this->assertNull( $context['credit_balance'] );
+        $this->assertSame( 'https://example.test/wp-admin/admin.php?page=statute-seo-settings#statute_cloud', $context['urls']['connect'] );
+        $this->assertSame( 'https://hub.statuteseo.com/billing', $context['urls']['top_up'] );
+    }
+
+    /**
+     * An unreachable cloud reports connected false without calling it.
+     *
+     * @return void
+     */
+    public function test_unreachable(): void {
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( true );
+        $api->shouldNotReceive( 'get_account' );
+
+        $context = ( new CloudContext( $this->store( $this->account() ), $api ) )->fetch( false );
+
+        $this->assertFalse( $context['connected'] );
+        $this->assertTrue( $context['unreachable'] );
+    }
+
+    /**
+     * Page loads read the cache only and mark the context stale when it is empty.
+     *
+     * @return void
+     */
+    public function test_get_never_calls_cloud(): void {
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
+        $api->shouldNotReceive( 'get_account' );
+
+        $context = ( new CloudContext( $this->store( $this->account() ), $api ) )->get();
+
+        $this->assertTrue( $context['connected'] );
+        $this->assertTrue( $context['stale'] );
+        $this->assertSame( 'starter', $context['plan'] );
+        $this->assertNull( $context['pricing']['actions'] );
+    }
+
+    /**
+     * Fetch calls the cloud once, then serves the cache to later page loads.
+     *
+     * @return void
+     */
+    public function test_fetch_caches_snapshot(): void {
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
+        $api->shouldReceive( 'get_account' )->once()->andReturn( $this->account_response() );
+
+        $cloud = new CloudContext( $this->store( $this->account() ), $api );
+        $cloud->fetch( false );
+        $context = $cloud->get();
+
+        $this->assertTrue( $context['connected'] );
+        $this->assertFalse( $context['stale'] );
+        $this->assertSame( 94, $context['credit_balance'] );
+        $this->assertSame(
+            array(
+                'generate_meta'    => 1,
+                'keyword_research' => 3,
+            ),
+            $context['pricing']['actions']
+        );
+        $this->assertSame( 10, $context['pricing']['optimize']['max'] );
+    }
+
+    /**
+     * A cache written for another account or an older token is ignored.
+     *
+     * @return void
+     */
+    public function test_cache_is_per_connection(): void {
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
+        $api->shouldReceive( 'get_account' )->once()->andReturn( new WP_Error( 'refresh_failed', 'x' ) );
+
+        ( new CloudContext( $this->store( $this->account() ), $api ) )->fetch( false );
+
+        $other_account = ( new CloudContext( $this->store( $this->account( 'acc_other' ) ), $api ) )->get();
+        $this->assertTrue( $other_account['connected'] );
+        $this->assertTrue( $other_account['stale'] );
+
+        $reconnected = new Account( 'acc_1', 'a@b.test', 'starter', 'new-token', 'refresh', 'secret', 4102448400 );
+        $context     = ( new CloudContext( $this->store( $reconnected ), $api ) )->get();
+        $this->assertTrue( $context['connected'] );
+        $this->assertTrue( $context['stale'] );
+    }
+
+    /**
+     * A token refresh during the fetch caches the snapshot for the new token.
+     *
+     * @return void
+     */
+    public function test_snapshot_cached_for_refreshed_token(): void {
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
+        $api->shouldReceive( 'get_account' )->once()->andReturn( $this->account_response() );
+
+        $refreshed = new Account( 'acc_1', 'a@b.test', 'starter', 'new-token', 'refresh', 'secret', 4102448400 );
+        $store     = Mockery::mock( CredentialStore::class );
+        $store->shouldReceive( 'get_account' )->andReturn( $this->account(), $refreshed );
+
+        ( new CloudContext( $store, $api ) )->fetch( false );
+
+        $context = ( new CloudContext( $this->store( $refreshed ), $api ) )->get();
+        $this->assertFalse( $context['stale'] );
+        $this->assertSame( 94, $context['credit_balance'] );
+    }
+
+    /**
+     * Refresh skips the cache.
+     *
+     * @return void
+     */
+    public function test_refresh_skips_cache(): void {
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
+        $api->shouldReceive( 'get_account' )->twice()->andReturn( $this->account_response() );
+
+        $cloud = new CloudContext( $this->store( $this->account() ), $api );
+        $cloud->fetch( false );
+        $cloud->fetch( true );
+
+        $this->addToAssertionCount( 1 );
+    }
+
+    /**
+     * A second forced refresh within the throttle window is served from the cache.
+     *
+     * @return void
+     */
+    public function test_refresh_is_throttled_per_user(): void {
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
+        $api->shouldReceive( 'get_account' )->once()->andReturn( $this->account_response() );
+
+        $cloud  = new CloudContext( $this->store( $this->account() ), $api );
+        $first  = $cloud->fetch( true );
+        $second = $cloud->fetch( true );
+
+        $this->assertSame( 94, $second['credit_balance'] );
+        $this->assertSame( $first, $second );
+        $this->assertArrayHasKey( CloudContext::REFRESH_TRANSIENT_PREFIX . '7', $this->transients );
+    }
+
+    /**
+     * Another user may force a refresh while the first one waits.
+     *
+     * @return void
+     */
+    public function test_refresh_throttle_is_per_user(): void {
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
+        $api->shouldReceive( 'get_account' )->twice()->andReturn( $this->account_response() );
+
+        $cloud = new CloudContext( $this->store( $this->account() ), $api );
+        $cloud->fetch( true );
+        Functions\when( 'get_current_user_id' )->justReturn( 8 );
+        $cloud->fetch( true );
+
+        $this->addToAssertionCount( 1 );
+    }
+
+    /**
+     * Credentials the cloud rejects report connected false.
+     *
+     * @return void
+     */
+    public function test_rejected_credentials(): void {
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
+        $api->shouldReceive( 'get_account' )->once()->andReturn( new WP_Error( 'refresh_failed', 'x' ) );
+
+        $cloud   = new CloudContext( $this->store( $this->account() ), $api );
+        $context = $cloud->fetch( false );
+
+        $this->assertFalse( $context['connected'] );
+        $this->assertFalse( $cloud->get()['connected'] );
+    }
+
+    /**
+     * Other cloud errors keep the site connected with unknown balance and costs.
+     *
+     * @return void
+     */
+    public function test_other_error_keeps_connection(): void {
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
+        $api->shouldReceive( 'get_account' )->andReturn( new WP_Error( 'invalid_response', 'x' ) );
+
+        $context = ( new CloudContext( $this->store( $this->account() ), $api ) )->fetch( false );
+
+        $this->assertTrue( $context['connected'] );
+        $this->assertFalse( $context['stale'] );
+        $this->assertNull( $context['credit_balance'] );
+        $this->assertSame( 'starter', $context['plan'] );
+    }
+
+    /**
+     * A transport failure during fetch reports the cloud unreachable.
+     *
+     * @return void
+     */
+    public function test_unreachable_during_fetch(): void {
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
+        $api->shouldReceive( 'get_account' )->andReturn( new WP_Error( 'cloud_unreachable', 'x' ) );
+
+        $context = ( new CloudContext( $this->store( $this->account() ), $api ) )->fetch( false );
+
+        $this->assertFalse( $context['connected'] );
+        $this->assertTrue( $context['unreachable'] );
+        $this->assertArrayNotHasKey( CloudContext::CACHE_TRANSIENT, $this->transients );
+    }
+
+    /**
+     * Missing pricing means unknown costs, never an error.
+     *
+     * @return void
+     */
+    public function test_missing_pricing_is_null(): void {
+        $snapshot = CloudContext::snapshot_from_account( array( 'plan' => 'free' ) );
+
+        $this->assertNull( $snapshot['pricing']['actions'] );
+        $this->assertNull( $snapshot['pricing']['optimize'] );
+        $this->assertNull( $snapshot['credit_balance'] );
+        $this->assertSame( 'free', $snapshot['plan'] );
+    }
+}

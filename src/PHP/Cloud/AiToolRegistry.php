@@ -1,0 +1,93 @@
+<?php
+/**
+ * AI tools registry.
+ *
+ * @package StatuteSeo\Cloud
+ * @since   1.0.0
+ */
+
+namespace StatuteSeo\Cloud;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Collects the AI tools shown on the Content AI page.
+ *
+ * Empty until a tool registers itself through the `statute_seo_ai_tools`
+ * filter. The Content AI page lists the tools, and the keyword research,
+ * internal link suggestions, OG image, bulk titles and descriptions, bulk alt
+ * text, FAQ generator, content brief and rank tracking tools register here.
+ *
+ * Each tool definition is an array:
+ * - `id`          (string, required) Unique slug, for example `keyword-research`.
+ * - `label`       (string, required) Translated tool name.
+ * - `description` (string) Translated one-line description.
+ * - `action`      (string) Key of the tool's cost in the cloud `pricing.actions` map;
+ *                 empty when the tool has no fixed cost.
+ * - `icon`        (string) Icon name from the shared icon set.
+ * - `capability`  (string) Capability needed to see the tool; defaults to `edit_posts`.
+ *
+ * Definitions without an id or label are dropped, as are tools the current
+ * user lacks the capability for.
+ *
+ * @since 1.0.0
+ */
+final class AiToolRegistry {
+
+    /**
+     * Filter that tools hook into to register themselves.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const FILTER = 'statute_seo_ai_tools';
+
+    /**
+     * Registered tools the current user may see, normalised.
+     *
+     * @since 1.0.0
+     *
+     * @return array<int, array{id: string, label: string, description: string, action: string, icon: string, capability: string}> Tool definitions.
+     */
+    public static function all(): array {
+        $tools = apply_filters( self::FILTER, array() );
+        if ( ! is_array( $tools ) ) {
+            return array();
+        }
+
+        $normalised = array();
+        foreach ( $tools as $tool ) {
+            $tool = self::normalise( $tool );
+            if ( null !== $tool && current_user_can( $tool['capability'] ) ) {
+                $normalised[] = $tool;
+            }
+        }
+
+        return $normalised;
+    }
+
+    /**
+     * Normalise one tool definition.
+     *
+     * @since 1.0.0
+     *
+     * @param mixed $tool Definition from the filter.
+     *
+     * @return array{id: string, label: string, description: string, action: string, icon: string, capability: string}|null Normalised definition, or null when it is invalid.
+     */
+    private static function normalise( $tool ): ?array {
+        if ( ! is_array( $tool ) || empty( $tool['id'] ) || ! is_string( $tool['id'] ) || empty( $tool['label'] ) || ! is_string( $tool['label'] ) ) {
+            return null;
+        }
+
+        return array(
+            'id'          => sanitize_key( $tool['id'] ),
+            'label'       => $tool['label'],
+            'description' => isset( $tool['description'] ) ? (string) $tool['description'] : '',
+            'action'      => isset( $tool['action'] ) ? sanitize_key( (string) $tool['action'] ) : '',
+            'icon'        => isset( $tool['icon'] ) ? sanitize_key( (string) $tool['icon'] ) : '',
+            'capability'  => ! empty( $tool['capability'] ) ? (string) $tool['capability'] : 'edit_posts',
+        );
+    }
+}

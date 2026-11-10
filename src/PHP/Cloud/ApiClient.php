@@ -491,7 +491,9 @@ class ApiClient {
      * structured data payload with `status` (int HTTP status code) and,
      * when the body decoded to JSON containing one, `code` (the API-side
      * error code string) — so callers like cloud_audit() can branch on the
-     * documented 422 / 426 / 429 / 503 envelopes. Transport-level errors
+     * documented 422 / 426 / 429 / 503 envelopes. 4xx errors also carry
+     * `credit_balance`, `current_plan` and `required_plan` when the body
+     * reports them, for CloudErrorMapper. Transport-level errors
      * (`not_connected`, `cloud_unreachable` from a wp_remote_request
      * failure, `invalid_response`) are left bare so existing controller
      * error-status fallback maps (ContentAiController::ERROR_STATUS_MAP,
@@ -574,18 +576,17 @@ class ApiClient {
 
         // Handle 426 Upgrade Required — outdated connector or plan-tier gate.
         if ( 426 === $status ) {
-            $body_content = wp_remote_retrieve_body( $response );
-            $decoded      = json_decode( $body_content, true );
-            $api_code     = ( is_array( $decoded ) && isset( $decoded['code'] ) && is_string( $decoded['code'] ) )
-                ? $decoded['code']
-                : '';
+            $parsed = $this->parse_error_body( wp_remote_retrieve_body( $response ) );
 
             return new WP_Error(
                 'upgrade_required',
                 __( 'Please update Statute SEO to use the latest cloud features.', 'statute-seo' ),
-                array(
-                    'status' => 426,
-                    'code'   => $api_code,
+                array_merge(
+                    array(
+                        'status' => 426,
+                        'code'   => $parsed['code'],
+                    ),
+                    $parsed['details']
                 )
             );
         }
@@ -600,35 +601,17 @@ class ApiClient {
         }
 
         if ( $status >= 400 ) {
-            $body_content = wp_remote_retrieve_body( $response );
-            $decoded      = json_decode( $body_content, true );
-            $api_code     = '';
-            $message      = __( 'Statute Cloud returned an error.', 'statute-seo' );
-
-            if ( is_array( $decoded ) ) {
-                if ( isset( $decoded['code'] ) && is_string( $decoded['code'] ) ) {
-                    $api_code = $decoded['code'];
-                } elseif ( ! empty( $decoded['error'] ) && is_array( $decoded['error'] ) && isset( $decoded['error']['code'] ) && is_string( $decoded['error']['code'] ) ) {
-                    $api_code = $decoded['error']['code'];
-                } elseif ( ! empty( $decoded['error'] ) && is_string( $decoded['error'] ) ) {
-                    $api_code = $decoded['error'];
-                }
-
-                if ( ! empty( $decoded['error'] ) && is_array( $decoded['error'] ) && ! empty( $decoded['error']['message'] ) ) {
-                    $message = (string) $decoded['error']['message'];
-                } elseif ( ! empty( $decoded['message'] ) && is_string( $decoded['message'] ) ) {
-                    $message = $decoded['message'];
-                } elseif ( ! empty( $decoded['error'] ) && is_string( $decoded['error'] ) ) {
-                    $message = ucwords( str_replace( '_', ' ', $decoded['error'] ) );
-                }
-            }
+            $parsed = $this->parse_error_body( wp_remote_retrieve_body( $response ) );
 
             return new WP_Error(
                 'api_error',
-                $message,
-                array(
-                    'status' => $status,
-                    'code'   => $api_code,
+                '' !== $parsed['message'] ? $parsed['message'] : __( 'Statute Cloud returned an error.', 'statute-seo' ),
+                array_merge(
+                    array(
+                        'status' => $status,
+                        'code'   => $parsed['code'],
+                    ),
+                    $parsed['details']
                 )
             );
         }
@@ -642,6 +625,64 @@ class ApiClient {
         }
 
         return $decoded;
+    }
+
+    /**
+     * Read the error code, message and billing details from an error response body.
+     *
+     * Statute Cloud uses three envelopes: a flat `{code, message}`, a nested
+     * `{error: {code, message, ...}}` (credits exhausted, enriched audit plan
+     * gate) and a bare `{error: "code", ...}` (plan gate middleware). The
+     * credit balance and the current / required plan are kept so the cloud
+     * error mapper can tell the user what to buy or upgrade to.
+     *
+     * @since 1.0.0
+     *
+     * @param string $body Raw response body.
+     *
+     * @return array{code: string, message: string, details: array<string, int|string>} Parsed error; empty strings when absent.
+     */
+    private function parse_error_body( string $body ): array {
+        $decoded = json_decode( $body, true );
+        $parsed  = array(
+            'code'    => '',
+            'message' => '',
+            'details' => array(),
+        );
+
+        if ( ! is_array( $decoded ) ) {
+            return $parsed;
+        }
+
+        $nested = isset( $decoded['error'] ) && is_array( $decoded['error'] ) ? $decoded['error'] : array();
+
+        if ( isset( $decoded['code'] ) && is_string( $decoded['code'] ) ) {
+            $parsed['code'] = $decoded['code'];
+        } elseif ( isset( $nested['code'] ) && is_string( $nested['code'] ) ) {
+            $parsed['code'] = $nested['code'];
+        } elseif ( ! empty( $decoded['error'] ) && is_string( $decoded['error'] ) ) {
+            $parsed['code'] = $decoded['error'];
+        }
+
+        if ( ! empty( $nested['message'] ) ) {
+            $parsed['message'] = (string) $nested['message'];
+        } elseif ( ! empty( $decoded['message'] ) && is_string( $decoded['message'] ) ) {
+            $parsed['message'] = $decoded['message'];
+        } elseif ( ! empty( $decoded['error'] ) && is_string( $decoded['error'] ) ) {
+            $parsed['message'] = ucwords( str_replace( '_', ' ', $decoded['error'] ) );
+        }
+
+        $fields = array_merge( $decoded, $nested );
+        if ( isset( $fields['credit_balance'] ) && is_numeric( $fields['credit_balance'] ) ) {
+            $parsed['details']['credit_balance'] = (int) $fields['credit_balance'];
+        }
+        foreach ( array( 'current_plan', 'required_plan' ) as $key ) {
+            if ( isset( $fields[ $key ] ) && is_string( $fields[ $key ] ) ) {
+                $parsed['details'][ $key ] = $fields[ $key ];
+            }
+        }
+
+        return $parsed;
     }
 
     /**
