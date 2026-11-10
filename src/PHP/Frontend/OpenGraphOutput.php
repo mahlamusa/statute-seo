@@ -10,6 +10,8 @@ use WP_User;
 
 /**
  * Open Graph meta tag output in wp_head.
+ *
+ * @since 1.0.0
  */
 class OpenGraphOutput {
 
@@ -53,7 +55,7 @@ class OpenGraphOutput {
 
         echo "\n<!-- Statute SEO: Open Graph -->\n";
         $context_object = is_singular() || is_front_page() ? get_queried_object() : null;
-        
+
         foreach ( $tags as $property => $content ) {
             if ( '' === $content || null === $content ) {
                 continue;
@@ -73,6 +75,8 @@ class OpenGraphOutput {
 
     /**
      * Build the array of OG tags for the current page context.
+     *
+     * @since 1.0.0
      *
      * @return array<string, string>
      */
@@ -113,7 +117,7 @@ class OpenGraphOutput {
             $tags['og:url']  = home_url( '/' );
 
             // For a static front page, per-post meta takes priority over global settings.
-            $front_page_id = (int) get_option( 'page_on_front' );
+            $front_page_id = 'page' === get_option( 'show_on_front' ) ? (int) get_option( 'page_on_front' ) : 0;
             if ( $front_page_id > 0 ) {
                 $tags['og:title']       = $this->get_og_title( $front_page_id );
                 $tags['og:description'] = $this->get_og_description( $front_page_id );
@@ -130,14 +134,12 @@ class OpenGraphOutput {
                 $tags['og:description'] = get_bloginfo( 'description' );
             }
 
-            // Front page image: fall back to site icon.
-            $site_icon_url = get_site_icon_url();
-            if ( $site_icon_url ) {
-                // Only use site icon as fallback if no Facebook image was set on the static page.
-                $fb_img = $front_page_id > 0 ? get_post_meta( $front_page_id, '_statute_seo_facebook_image', true ) : '';
-                if ( empty( $fb_img ) ) {
-                    $tags['og:image'] = $site_icon_url;
-                }
+            // A static front page shares its post image (Facebook image →
+            // featured image → site icon); a latest-posts front page uses the site icon.
+            if ( $front_page_id > 0 ) {
+                $tags = array_merge( $tags, $this->get_og_image_tags( $front_page_id ) );
+            } elseif ( get_site_icon_url() ) {
+                $tags['og:image'] = get_site_icon_url();
             }
         } elseif ( is_singular() ) {
             $post_id = get_queried_object_id();
@@ -179,17 +181,7 @@ class OpenGraphOutput {
                 }
             }
 
-            // Image with dimensions.
-            $image_data = $this->get_og_image( $post_id );
-            if ( ! empty( $image_data['url'] ) ) {
-                $tags['og:image'] = $image_data['url'];
-                if ( ! empty( $image_data['width'] ) ) {
-                    $tags['og:image:width'] = $image_data['width'];
-                }
-                if ( ! empty( $image_data['height'] ) ) {
-                    $tags['og:image:height'] = $image_data['height'];
-                }
-            }
+            $tags = array_merge( $tags, $this->get_og_image_tags( $post_id ) );
         } elseif ( is_category() || is_tag() || is_tax() ) {
             $term = get_queried_object();
 
@@ -293,10 +285,39 @@ class OpenGraphOutput {
     private static $og_image_cache = array();
 
     /**
-     * Get OG image for a singular post with dimensions.
-     * Fallback: facebook_image -> featured image -> site icon.
+     * Open Graph image tags (URL and dimensions) for a post.
+     *
+     * @since 1.0.0
      *
      * @param int $post_id Post ID.
+     *
+     * @return array<string, string> og:image, og:image:width and og:image:height when known.
+     */
+    private function get_og_image_tags( int $post_id ): array {
+        $image_data = $this->get_og_image( $post_id );
+        if ( empty( $image_data['url'] ) ) {
+            return array();
+        }
+
+        $tags = array( 'og:image' => $image_data['url'] );
+        if ( ! empty( $image_data['width'] ) ) {
+            $tags['og:image:width'] = $image_data['width'];
+        }
+        if ( ! empty( $image_data['height'] ) ) {
+            $tags['og:image:height'] = $image_data['height'];
+        }
+        return $tags;
+    }
+
+    /**
+     * Get OG image for a singular post with dimensions.
+     * Fallback: facebook_image -> featured image -> Web Story poster -> site icon.
+     * Keep the post-image part of this order in step with SocialImageSource::og_image_url().
+     *
+     * @since 1.0.0
+     *
+     * @param int $post_id Post ID.
+     *
      * @return array{url: string, width: string, height: string}
      */
     private function get_og_image( $post_id ) {

@@ -20,8 +20,9 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Applies one post's optimize result from Statute Cloud.
  *
- * Order: snapshot (revision, content, SEO fields) → block edits → SEO fields →
- * record the result for Revert → re-audit, so the stored score reflects every
+ * Order: snapshot (revision, content, SEO fields, featured image) → block edits
+ * → SEO fields → featured image (when the user asked for it) → record the
+ * result for Revert → re-audit, so the stored score reflects every
  * change and Revert can undo all of them. If the new content cannot be saved,
  * nothing else is changed.
  *
@@ -58,6 +59,12 @@ class OptimizeResultApplier {
         }
 
         $title = $this->write_seo_fields( $post_id, $result );
+        if ( ! empty( $job['set_featured_image'] ) ) {
+            $fresh = get_post( $post_id );
+            if ( $fresh instanceof WP_Post ) {
+                ( new FeaturedImageFallback() )->apply( $fresh );
+            }
+        }
         $snapshot->record_result( $post_id, (string) get_post_field( 'post_content', $post_id, 'raw' ) );
 
         update_post_meta( $post_id, '_statute_seo_last_optimization', current_time( 'mysql' ) );

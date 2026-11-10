@@ -90,6 +90,23 @@ class OptimizationSnapshotTest extends TestCase {
         Functions\when( 'sanitize_text_field' )->returnArg();
         Functions\when( 'sanitize_textarea_field' )->returnArg();
         Functions\when( 'has_filter' )->justReturn( 10 );
+        Functions\when( 'get_post_thumbnail_id' )->alias(
+            function () {
+                return $this->thumbnail;
+            }
+        );
+        Functions\when( 'set_post_thumbnail' )->alias(
+            function ( $post, $id ) {
+                $this->thumbnail = $id;
+                return true;
+            }
+        );
+        Functions\when( 'delete_post_thumbnail' )->alias(
+            function () {
+                $this->thumbnail = 0;
+                return true;
+            }
+        );
         Functions\when( 'kses_remove_filters' )->justReturn( null );
         Functions\when( 'kses_init_filters' )->justReturn( null );
     }
@@ -103,6 +120,13 @@ class OptimizationSnapshotTest extends TestCase {
         Monkey\tearDown();
         parent::tearDown();
     }
+
+    /**
+     * Current featured image attachment ID.
+     *
+     * @var int
+     */
+    private int $thumbnail = 0;
 
     /**
      * Current post content returned by get_post_field().
@@ -189,5 +213,31 @@ class OptimizationSnapshotTest extends TestCase {
     public function test_restore_without_snapshot(): void {
         Functions\when( '__' )->returnArg();
         $this->assertSame( 'no_snapshot', ( new OptimizationSnapshot() )->restore( 9 )->get_error_code() );
+    }
+
+    /**
+     * Revert removes a featured image the optimize set, and puts back one it replaced.
+     *
+     * @return void
+     */
+    public function test_restore_featured_image(): void {
+        $this->stub_content();
+        Functions\when( 'wp_save_post_revision' )->justReturn( 0 );
+
+        $snapshot = new OptimizationSnapshot();
+        $snapshot->capture( 5 );
+        $this->thumbnail = 30;
+        $snapshot->record_result( 5, $this->content );
+
+        $this->assertTrue( $snapshot->restore( 5 ) );
+        $this->assertSame( 0, $this->thumbnail );
+
+        $this->thumbnail = 12;
+        $snapshot->capture( 5 );
+        $this->thumbnail = 30;
+        $snapshot->record_result( 5, $this->content );
+
+        $this->assertTrue( $snapshot->restore( 5 ) );
+        $this->assertSame( 12, $this->thumbnail );
     }
 }

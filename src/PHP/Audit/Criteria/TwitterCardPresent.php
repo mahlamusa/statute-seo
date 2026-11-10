@@ -4,11 +4,14 @@ namespace StatuteSeo\Audit\Criteria;
 use WP_Post;
 use StatuteSeo\Audit\AuditContext;
 use StatuteSeo\Audit\CriterionResult;
+use StatuteSeo\Frontend\SocialImageSource;
 
 /**
  * Checks that a Twitter/X Card image is present and resolves successfully.
  *
- * Image source priority: _statute_seo_twitter_image → featured image → absent.
+ * Image source: {@see SocialImageSource::twitter_image_url()} (Twitter image
+ * → Facebook image → featured image → Web Story poster, or the Facebook chain
+ * when the post mirrors its Facebook data), the same one the head output uses.
  *
  * @since 1.0.0
  */
@@ -65,14 +68,8 @@ final class TwitterCardPresent extends AbstractCriterion {
      * @return CriterionResult
      */
     public function evaluate( WP_Post $post, AuditContext $ctx ): CriterionResult {
-        $image_url = (string) get_post_meta( $post->ID, '_statute_seo_twitter_image', true );
-
-        if ( '' === $image_url && has_post_thumbnail( $post->ID ) ) {
-            $thumb = wp_get_attachment_image_src( (int) get_post_thumbnail_id( $post->ID ), 'full' );
-            if ( $thumb ) {
-                $image_url = $thumb[0];
-            }
-        }
+        // Same source the head output uses, so this passes exactly when an image is output.
+        $image_url = SocialImageSource::twitter_image_url( (int) $post->ID );
 
         if ( '' === $image_url ) {
             return $this->fail( __( 'No Twitter Card image is set for this post.', 'statute-seo' ) );

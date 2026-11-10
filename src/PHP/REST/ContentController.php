@@ -581,7 +581,7 @@ class ContentController {
             );
         }
 
-        $receipt = ( new OptimizeService() )->queue_post( $post );
+        $receipt = ( new OptimizeService() )->queue_post( $post, null, (bool) rest_sanitize_boolean( (string) $request->get_param( 'featured_image' ) ) );
 
         if ( is_wp_error( $receipt ) ) {
             if ( OptimizeService::NOTHING_TO_OPTIMIZE === $receipt->get_error_code() ) {
@@ -670,7 +670,7 @@ class ContentController {
             return new WP_REST_Response( array( 'error' => 'Invalid post_ids' ), 400 );
         }
 
-        $result = ( new BulkOptimizeService() )->queue( $post_ids, get_current_user_id() );
+        $result = ( new BulkOptimizeService() )->queue( $post_ids, get_current_user_id(), null, (bool) rest_sanitize_boolean( (string) $request->get_param( 'featured_image' ) ) );
 
         if ( is_wp_error( $result ) ) {
             $status = 'no_valid_posts' === $result->get_error_code() ? 400 : 503;
