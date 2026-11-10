@@ -199,7 +199,7 @@ import { __ } from '@wordpress/i18n'
 import { useDrawerStore } from '../store'
 import { generateMeta } from '../api'
 import { TEMPLATE_VARIABLES } from '../constants'
-import { useTemplateResolver, getGutenbergDraft } from '../useTemplateResolver'
+import { useTemplateResolver, contentAiOverrides } from '../useTemplateResolver'
 import { useContentAi } from '../useContentAi'
 import AiSuggestionPicker from '../components/AiSuggestionPicker.vue'
 import AiActionButton from '@/js/components/ai/AiActionButton.vue'
@@ -273,16 +273,7 @@ function show(field) {
 function generate(field) {
     aiField.value = field
     const deck = decks[field]
-    const draft = getGutenbergDraft()
-    const overrides = {
-        post_title: draft.post_title,
-        post_content: draft.post_content,
-        post_slug: draft.post_slug,
-        focus_keywords: keywords.value.join(', '),
-    }
-    if (deck.open) {
-        overrides.force = true
-    }
+    const overrides = contentAiOverrides(keywords.value, deck.open)
     deck.open = true
     return ai.run(postId.value, overrides)
 }

@@ -212,7 +212,8 @@ class ContentAiService {
     /**
      * Shared cache-or-submit pipeline for the three AI endpoints.
      *
-     * A forced request skips the cache and, once the job is queued, deletes
+     * A forced request skips the cache, sends `force` to Statute Cloud so it
+     * skips its own cached response, and, once the job is queued, deletes
      * the stored result, so the job status reports a failed regenerate as
      * failed instead of returning the previous result. A submission the
      * cloud rejects (for example out of credits) keeps the stored result.
@@ -257,6 +258,12 @@ class ContentAiService {
                     'data'   => $cached,
                 );
             }
+        }
+
+        if ( $force ) {
+            // Added after hashing, so a forced result is stored under the same
+            // hash; tells Statute Cloud to skip its own cached response too.
+            $context['force'] = true;
         }
 
         $receipt = $this->api_client->{$api_method}( $post_id, $hash, $context );
@@ -318,10 +325,8 @@ class ContentAiService {
         if ( isset( $overrides['post_slug'] ) && is_scalar( $overrides['post_slug'] ) ) {
             $context['slug'] = (string) $overrides['post_slug'];
         }
-        // Note: $overrides['force'] is intentionally NOT included in the context.
-        // It is a cache-bypass directive checked by dispatch_ai(); including it
-        // here would pollute the content hash and prevent forced results from
-        // warming the cache for subsequent non-forced requests.
+        // $overrides['force'] is left out: it must not change the content hash.
+        // dispatch_ai() adds it to the context after hashing.
 
         return $context;
     }

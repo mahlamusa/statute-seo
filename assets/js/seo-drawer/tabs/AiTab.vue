@@ -98,10 +98,10 @@
             </div>
             <div class="row" style="gap: 8px; flex-wrap: wrap;">
                 <AiActionButton
-                    :label="__( 'Generate meta', 'statute-seo' )"
+                    :label="meta.state.data ? __( 'Regenerate', 'statute-seo' ) : __( 'Generate meta', 'statute-seo' )"
                     :busy-label="__( 'Generating…', 'statute-seo' )"
                     action="generate_meta"
-                    :run="() => meta.run(postId)"
+                    :run="() => runTool(meta)"
                     :loading="meta.state.polling"
                     :disabled="!postId"
                     @error="meta.fail"
@@ -161,10 +161,10 @@
             </div>
             <div class="row" style="gap: 8px; flex-wrap: wrap;">
                 <AiActionButton
-                    :label="__( 'Suggest keywords', 'statute-seo' )"
+                    :label="keywords.state.data ? __( 'Regenerate', 'statute-seo' ) : __( 'Suggest keywords', 'statute-seo' )"
                     :busy-label="__( 'Suggesting…', 'statute-seo' )"
                     action="suggest_keywords"
-                    :run="() => keywords.run(postId)"
+                    :run="() => runTool(keywords)"
                     :loading="keywords.state.polling"
                     :disabled="!postId"
                     @error="keywords.fail"
@@ -244,10 +244,10 @@
             </div>
             <div class="row" style="gap: 8px; flex-wrap: wrap;">
                 <AiActionButton
-                    :label="__( 'Analyze readability', 'statute-seo' )"
+                    :label="readability.state.data ? __( 'Analyze again', 'statute-seo' ) : __( 'Analyze readability', 'statute-seo' )"
                     :busy-label="__( 'Analyzing…', 'statute-seo' )"
                     action="analyze_readability"
-                    :run="() => readability.run(postId)"
+                    :run="() => runTool(readability)"
                     :loading="readability.state.polling"
                     :disabled="!postId"
                     @error="readability.fail"
@@ -316,6 +316,7 @@ import { useDrawerStore } from '../store'
 import { generateMeta, suggestKeywords, analyzeReadability, optimizePost, revertOptimization, fetchOptimizeStatus } from '../api'
 import { openOptimizeScope } from '../optimize/useOptimizeScope'
 import { useContentAi } from '../useContentAi'
+import { contentAiOverrides } from '../useTemplateResolver'
 import { useJobResult } from '@/js/composables/useJobResult'
 import { handleCloudError } from '@/js/cloud/handleCloudError'
 import { refreshCloudContext } from '@/js/cloud/cloudContext'
@@ -513,6 +514,20 @@ async function onRevert() {
     } finally {
         optimize.reverting = false
     }
+}
+
+/**
+ * Run a Content AI tool with the editor draft and the drawer's focus keywords.
+ *
+ * Once a result shows, the button regenerates: it asks for a fresh result
+ * instead of the cached one.
+ *
+ * @param {Object} tool Runner from useContentAi.
+ * @returns {Promise<Object|null>} The cached or queued response.
+ * @throws {Error} When the request fails.
+ */
+function runTool(tool) {
+    return tool.run(postId.value, contentAiOverrides(focusKeywordList.value, Boolean(tool.state.data)))
 }
 
 /**
