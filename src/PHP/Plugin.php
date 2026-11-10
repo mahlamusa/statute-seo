@@ -17,6 +17,7 @@ use StatuteSeo\Meta\MetaFields;
 use StatuteSeo\REST\ContentController;
 use StatuteSeo\REST\OptimizeController;
 use StatuteSeo\REST\CloudContextController;
+use StatuteSeo\REST\OgImageController;
 use StatuteSeo\REST\PostSettingsController;
 use StatuteSeo\REST\TermSettingsController;
 use StatuteSeo\REST\UserSettingsController;
@@ -51,6 +52,7 @@ use StatuteSeo\Cloud\Jobs\InternalLinksHandler;
 use StatuteSeo\Cloud\Hub\HubCredentials;
 use StatuteSeo\Cloud\Hub\HubSigner;
 use StatuteSeo\Cloud\OAuthClient;
+use StatuteSeo\Cloud\OgImage\OgImageTool;
 use StatuteSeo\Email\UnsubscribeHandler;
 use StatuteSeo\InternalLinks\InternalLinksTool;
 use StatuteSeo\Services\BrokenLinkService;
@@ -114,6 +116,8 @@ use WP_Post;
 
 /**
  * Main plugin orchestrator.
+ *
+ * @since 1.0.0
  */
 class Plugin {
 
@@ -387,6 +391,9 @@ class Plugin {
         $robots_txt_editor = new RobotsTxtEditor();
         $robots_txt_editor->register_hooks();
 
+        // Social image generator: AI tools list entry (site-wide defaults card).
+        add_filter( AiToolRegistry::FILTER, array( OgImageTool::class, 'register' ) );
+
         // Flush rewrite rules once after a settings/module save that affects
         // sitemap routing. Runs late on init so the SitemapRouter above has
         // already registered (or skipped) its rule against the freshly-saved
@@ -528,6 +535,7 @@ class Plugin {
             new CloudContextController(),
             new KeywordResearchController(),
             new BulkMetaController(),
+            new OgImageController(),
         );
         foreach ( $controllers as $controller ) {
             if ( method_exists( $controller, 'register_routes' ) ) {

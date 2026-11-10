@@ -44,6 +44,19 @@ class ApiClient {
     public const UNREACHABLE_TRANSIENT = 'statute_seo_cloud_unreachable';
 
     /**
+     * Request timeout in seconds for the social image render.
+     *
+     * Statute Cloud fetches the featured image and logo, then renders the
+     * image before it answers, which takes longer than the other calls. A
+     * timeout here would also mark the cloud unreachable for every AI button.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    private const RENDER_TIMEOUT = 30;
+
+    /**
      * Request timeout in seconds (fail-closed at 5s).
      *
      * @since 1.0.0
@@ -108,6 +121,23 @@ class ApiClient {
         }
 
         return $response;
+    }
+
+    /**
+     * Render a branded social (Open Graph) image.
+     *
+     * Synchronous: Statute Cloud answers with the image URL, or with
+     * `status: rendering` and an empty URL when the render runs on in the
+     * background and the same request should be sent again a little later.
+     *
+     * @since 1.0.0
+     *
+     * @param array<string, mixed> $body Request built by OgImageRequestBuilder (title, excerpt, template, brand, featured_image_url).
+     *
+     * @return array<string, mixed>|WP_Error Decoded response ({url, width, height, cached, status?}) or error.
+     */
+    public function og_image_generate( array $body ): array|WP_Error {
+        return $this->request( 'POST', $this->get_base_url() . '/v1/og-image/generate', $body, false, self::RENDER_TIMEOUT );
     }
 
     /**
