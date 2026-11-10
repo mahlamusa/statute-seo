@@ -234,7 +234,10 @@ class ViteManifestTest extends TestCase {
     }
 
     /**
-     * The real build lists the credits dialog CSS for the drawer and the AI page.
+     * The real build gives the drawer and the AI page the CSS of the chunks they share.
+     *
+     * Chunk names change as components move between chunks, so this checks
+     * for a shared stylesheet rather than a named one.
      *
      * @since 1.0.0
      *
@@ -247,8 +250,11 @@ class ViteManifestTest extends TestCase {
         }
 
         $reader = new ViteManifest( $path );
+        $drawer = $reader->entry_css( 'js/statute-seo-drawer.min.js' );
+        $ai     = $reader->entry_css( 'js/ai.min.js' );
 
-        $this->assertContains( 'css/CreditsDialog.min.css', $reader->entry_css( 'js/statute-seo-drawer.min.js' ) );
-        $this->assertContains( 'css/CreditsDialog.min.css', $reader->entry_css( 'js/ai.min.js' ) );
+        $this->assertContains( 'css/main.min.css', $drawer );
+        $this->assertContains( 'css/ai.min.css', $ai );
+        $this->assertNotEmpty( array_intersect( $drawer, $ai ) );
     }
 }
