@@ -44,6 +44,19 @@ class ApiClient {
     public const UNREACHABLE_TRANSIENT = 'statute_seo_cloud_unreachable';
 
     /**
+     * Request timeout in seconds for the social image render.
+     *
+     * Statute Cloud fetches the featured image and logo, then renders the
+     * image before it answers, which takes longer than the other calls. A
+     * timeout here would also mark the cloud unreachable for every AI button.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    private const RENDER_TIMEOUT = 30;
+
+    /**
      * Request timeout in seconds (fail-closed at 5s).
      *
      * @since 1.0.0
@@ -99,6 +112,23 @@ class ApiClient {
         }
 
         return $response;
+    }
+
+    /**
+     * Render a branded social (Open Graph) image.
+     *
+     * Synchronous: Statute Cloud answers with the image URL, or with
+     * `status: rendering` and an empty URL when the render runs on in the
+     * background and the same request should be sent again a little later.
+     *
+     * @since 1.0.0
+     *
+     * @param array<string, mixed> $body Request built by OgImageRequestBuilder (title, excerpt, template, brand, featured_image_url).
+     *
+     * @return array<string, mixed>|WP_Error Decoded response ({url, width, height, cached, status?}) or error.
+     */
+    public function og_image_generate( array $body ): array|WP_Error {
+        return $this->request( 'POST', $this->get_base_url() . '/v1/og-image/generate', $body, false, self::RENDER_TIMEOUT );
     }
 
     /**
@@ -616,14 +646,15 @@ class ApiClient {
      *
      * @since 1.0.0
      *
-     * @param string               $method HTTP method (GET | POST).
-     * @param string               $url    Full request URL.
-     * @param array<string, mixed> $body   Request body (JSON-encoded for POST).
-     * @param bool                 $retry  Whether this is a retry after token refresh.
+     * @param string               $method  HTTP method (GET | POST).
+     * @param string               $url     Full request URL.
+     * @param array<string, mixed> $body    Request body (JSON-encoded for POST).
+     * @param bool                 $retry   Whether this is a retry after token refresh.
+     * @param int                  $timeout Request timeout in seconds.
      *
      * @return array<string, mixed>|WP_Error Decoded response body or error.
      */
-    private function request( string $method, string $url, array $body = array(), bool $retry = false ): array|WP_Error {
+    private function request( string $method, string $url, array $body = array(), bool $retry = false, int $timeout = self::TIMEOUT ): array|WP_Error {
         $account = $this->store->get_account();
         if ( ! $account ) {
             return new WP_Error(
@@ -645,7 +676,7 @@ class ApiClient {
 
         $args = array(
             'method'    => $method,
-            'timeout'   => self::TIMEOUT,
+            'timeout'   => $timeout,
             'sslverify' => apply_filters( 'statute_seo_sslverify', true ),
             'headers'   => array(
                 'Authorization'       => 'Bearer ' . $account->get_access_token(),
@@ -723,7 +754,7 @@ class ApiClient {
             if ( is_wp_error( $refreshed ) ) {
                 return $refreshed;
             }
-            return $this->request( $method, $url, $body, true );
+            return $this->request( $method, $url, $body, true, $timeout );
         }
 
         if ( $status >= 400 ) {

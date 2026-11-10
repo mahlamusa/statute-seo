@@ -38,6 +38,8 @@
             </div>
         </section>
 
+        <OgImageGenerator v-if="store.activeObject && store.activeObject.type === 'post'" />
+
         <!-- Facebook OG fields -->
         <section class="dcard">
             <div class="dcard__head">
@@ -150,6 +152,7 @@ import { TEMPLATE_VARIABLES } from '../constants'
 import { useTemplateResolver } from '../useTemplateResolver'
 import VariableInput from '../components/VariableInput.vue'
 import ImagePicker from '../components/ImagePicker.vue'
+import OgImageGenerator from '@/js/og-image/OgImageGenerator.vue'
 import Field from '@/js/components/ui/Field.vue'
 import Icon  from '@/js/components/ui/Icon.vue'
 
