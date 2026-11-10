@@ -53,6 +53,15 @@ class ApiClient {
     private const TIMEOUT = 5;
 
     /**
+     * Request timeout in seconds for calls that upload image data.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    private const UPLOAD_TIMEOUT = 30;
+
+    /**
      * Credential store for reading/writing account tokens.
      *
      * @since 1.0.0
@@ -468,6 +477,23 @@ class ApiClient {
     }
 
     /**
+     * Submit a batch of image alt text jobs.
+     *
+     * Only sends the request; the bulk alt text tool builds the images and
+     * stores the pending jobs. Base64 image data makes the body up to a few
+     * megabytes, so the request gets a longer timeout than the other calls.
+     *
+     * @since 1.0.0
+     *
+     * @param array<int, array<string, mixed>> $images Image bodies: attachment_id plus image_url or image_data, focus_keyword and language.
+     *
+     * @return array<string, mixed>|WP_Error Decoded response ({batch_id, jobs: [{attachment_id, job_id}], status}) or error.
+     */
+    public function image_alt_batch( array $images ): array|WP_Error {
+        return $this->request( 'POST', $this->get_base_url() . '/v1/jobs/image-alt/batch', array( 'images' => $images ), false, self::UPLOAD_TIMEOUT );
+    }
+
+    /**
      * Check whether the cloud is marked as unreachable.
      *
      * @since 1.0.0
@@ -616,14 +642,15 @@ class ApiClient {
      *
      * @since 1.0.0
      *
-     * @param string               $method HTTP method (GET | POST).
-     * @param string               $url    Full request URL.
-     * @param array<string, mixed> $body   Request body (JSON-encoded for POST).
-     * @param bool                 $retry  Whether this is a retry after token refresh.
+     * @param string               $method  HTTP method (GET | POST).
+     * @param string               $url     Full request URL.
+     * @param array<string, mixed> $body    Request body (JSON-encoded for POST).
+     * @param bool                 $retry   Whether this is a retry after token refresh.
+     * @param int                  $timeout Request timeout in seconds.
      *
      * @return array<string, mixed>|WP_Error Decoded response body or error.
      */
-    private function request( string $method, string $url, array $body = array(), bool $retry = false ): array|WP_Error {
+    private function request( string $method, string $url, array $body = array(), bool $retry = false, int $timeout = self::TIMEOUT ): array|WP_Error {
         $account = $this->store->get_account();
         if ( ! $account ) {
             return new WP_Error(
@@ -645,7 +672,7 @@ class ApiClient {
 
         $args = array(
             'method'    => $method,
-            'timeout'   => self::TIMEOUT,
+            'timeout'   => $timeout,
             'sslverify' => apply_filters( 'statute_seo_sslverify', true ),
             'headers'   => array(
                 'Authorization'       => 'Bearer ' . $account->get_access_token(),
@@ -723,7 +750,7 @@ class ApiClient {
             if ( is_wp_error( $refreshed ) ) {
                 return $refreshed;
             }
-            return $this->request( $method, $url, $body, true );
+            return $this->request( $method, $url, $body, true, $timeout );
         }
 
         if ( $status >= 400 ) {

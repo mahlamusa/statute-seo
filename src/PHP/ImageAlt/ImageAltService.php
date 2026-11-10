@@ -1,0 +1,251 @@
+<?php
+/**
+ * Bulk image alt text service.
+ *
+ * @package StatuteSeo\ImageAlt
+ * @since   1.0.0
+ */
+
+namespace StatuteSeo\ImageAlt;
+
+use StatuteSeo\Plugin;
+use WP_Error;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Queues Statute Cloud alt text jobs for the images a user picked.
+ *
+ * Only images without alt text are sent, so alt text someone wrote is never
+ * replaced and never charged for. Images on a public https site are sent as
+ * URLs; images on a local or private site, or URLs the cloud refuses as
+ * unsafe, are sent as data in batches under the cloud's size cap. A batch the
+ * cloud finds too large, or that holds an image it cannot read, is split in
+ * half until the bad image is isolated and dropped. Any other cloud error
+ * (connection, credits, plan, outage) stops the run; batches queued before it
+ * stay queued.
+ *
+ * @since 1.0.0
+ */
+class ImageAltService {
+
+    /**
+     * Most images one run sends.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    public const MAX_PER_RUN = 50;
+
+    /**
+     * Attachment meta holding the image alt text.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const ALT_META_KEY = '_wp_attachment_image_alt';
+
+    /**
+     * Cloud error codes answered by splitting the batch.
+     *
+     * @since 1.0.0
+     *
+     * @var string[]
+     */
+    private const SPLIT_CODES = array( 'batch_too_large', 'invalid_image' );
+
+    /**
+     * Image describer.
+     *
+     * @since 1.0.0
+     *
+     * @var ImageAltRequestBuilder
+     */
+    private ImageAltRequestBuilder $builder;
+
+    /**
+     * Cloud client.
+     *
+     * @since 1.0.0
+     *
+     * @var ImageAltClient
+     */
+    private ImageAltClient $client;
+
+    /**
+     * Constructor.
+     *
+     * @since 1.0.0
+     *
+     * @param ImageAltRequestBuilder $builder Image describer.
+     * @param ImageAltClient         $client  Cloud client.
+     */
+    public function __construct( ImageAltRequestBuilder $builder, ImageAltClient $client ) {
+        $this->builder = $builder;
+        $this->client  = $client;
+    }
+
+    /**
+     * Build the service with the plugin's shared API client.
+     *
+     * @since 1.0.0
+     *
+     * @return self Service.
+     */
+    public static function create(): self {
+        return new self( new ImageAltRequestBuilder(), new ImageAltClient( Plugin::get_instance()->get_cloud_api() ) );
+    }
+
+    /**
+     * Whether an attachment already has alt text.
+     *
+     * @since 1.0.0
+     *
+     * @param int $attachment_id Attachment ID.
+     *
+     * @return bool True when the alt text is not empty.
+     */
+    public static function has_alt( int $attachment_id ): bool {
+        return '' !== trim( (string) get_post_meta( $attachment_id, self::ALT_META_KEY, true ) );
+    }
+
+    /**
+     * Queue alt text jobs for the picked images.
+     *
+     * @since 1.0.0
+     *
+     * @param int[] $attachment_ids Picked attachment IDs.
+     * @param int   $user_id        User who started the run.
+     * @param bool  $update_content Also fill the missing alt text of the image in posts that use it.
+     *
+     * @return array{queued: int, has_alt: int, unsupported: int, over_limit: int, failed: int, error: WP_Error|null} Counts per outcome and the cloud error that stopped the run, if any.
+     */
+    public function queue( array $attachment_ids, int $user_id, bool $update_content ): array {
+        $ids    = array_values( array_unique( array_filter( array_map( 'absint', $attachment_ids ) ) ) );
+        $result = array(
+            'queued'      => 0,
+            'has_alt'     => 0,
+            'unsupported' => 0,
+            'over_limit'  => max( 0, count( $ids ) - self::MAX_PER_RUN ),
+            'failed'      => 0,
+            'error'       => null,
+        );
+        $ids    = array_slice( $ids, 0, self::MAX_PER_RUN );
+
+        $public  = array();
+        $private = array();
+        foreach ( $ids as $id ) {
+            if ( 'attachment' !== get_post_type( $id ) || ! wp_attachment_is_image( $id ) || ! current_user_can( 'edit_post', $id ) ) {
+                ++$result['unsupported'];
+                continue;
+            }
+            if ( self::has_alt( $id ) ) {
+                ++$result['has_alt'];
+                continue;
+            }
+            $item = $this->builder->build( $id );
+            if ( null === $item ) {
+                ++$result['unsupported'];
+                continue;
+            }
+            if ( $item['public'] ) {
+                $public[] = $item;
+            } else {
+                $private[] = $item;
+            }
+        }
+
+        $job = array(
+            'user_id'        => $user_id,
+            'update_content' => $update_content,
+        );
+        $this->send( $public, false, $job, $result );
+        $this->send( $private, true, $job, $result );
+
+        return $result;
+    }
+
+    /**
+     * Send items in batches until one fails with an error that stops the run.
+     *
+     * @since 1.0.0
+     *
+     * @param array<int, array<string, mixed>> $items   Image items.
+     * @param bool                             $as_data Send the images as data.
+     * @param array<string, mixed>             $job     Extra pending-job fields.
+     * @param array<string, mixed>             $result  Run outcome, updated in place.
+     *
+     * @return void
+     */
+    private function send( array $items, bool $as_data, array $job, array &$result ): void {
+        foreach ( ImageAltBatcher::split( $items, $as_data ) as $batch ) {
+            if ( null !== $result['error'] ) {
+                return;
+            }
+            $this->send_batch( $batch, $as_data, $job, $result );
+        }
+    }
+
+    /**
+     * Send one batch, splitting it or switching to image data when the cloud asks for it.
+     *
+     * @since 1.0.0
+     *
+     * @param array<int, array<string, mixed>> $batch   Image items.
+     * @param bool                             $as_data Send the images as data.
+     * @param array<string, mixed>             $job     Extra pending-job fields.
+     * @param array<string, mixed>             $result  Run outcome, updated in place.
+     *
+     * @return void
+     */
+    private function send_batch( array $batch, bool $as_data, array $job, array &$result ): void {
+        $language = substr( (string) get_locale(), 0, 2 );
+        $bodies   = array();
+        foreach ( $batch as $item ) {
+            $body = ImageAltRequestBuilder::body( $item, $as_data, $language );
+            if ( null === $body ) {
+                ++$result['failed'];
+                continue;
+            }
+            $bodies[] = $body;
+        }
+        if ( empty( $bodies ) ) {
+            return;
+        }
+
+        $sent = count( $bodies );
+        $jobs = $this->client->queue( $bodies, $job );
+        unset( $bodies );
+        if ( ! is_wp_error( $jobs ) ) {
+            $result['queued'] += count( $jobs );
+            $result['failed'] += $sent - count( $jobs );
+            return;
+        }
+
+        $data   = $jobs->get_error_data();
+        $status = is_array( $data ) && isset( $data['status'] ) ? (int) $data['status'] : 0;
+        $code   = is_array( $data ) && isset( $data['code'] ) ? (string) $data['code'] : '';
+
+        if ( 413 === $status || ( 422 === $status && in_array( $code, self::SPLIT_CODES, true ) ) ) {
+            if ( count( $batch ) < 2 ) {
+                ++$result['failed'];
+                return;
+            }
+            $half = (int) ceil( count( $batch ) / 2 );
+            $this->send_batch( array_slice( $batch, 0, $half ), $as_data, $job, $result );
+            if ( null === $result['error'] ) {
+                $this->send_batch( array_slice( $batch, $half ), $as_data, $job, $result );
+            }
+            return;
+        }
+
+        if ( ! $as_data && 422 === $status && 'unsafe_image_url' === $code ) {
+            $this->send( $batch, true, $job, $result );
+            return;
+        }
+
+        $result['error'] = $jobs;
+    }
+}

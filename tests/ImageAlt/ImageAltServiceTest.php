@@ -1,0 +1,298 @@
+<?php
+/**
+ * Tests for the bulk image alt text service.
+ *
+ * @package StatuteSeo\Tests\ImageAlt
+ * @since   1.0.0
+ */
+
+namespace StatuteSeo\Tests\ImageAlt;
+
+use Brain\Monkey;
+use Brain\Monkey\Functions;
+use Mockery;
+use PHPUnit\Framework\TestCase;
+use StatuteSeo\ImageAlt\ImageAltClient;
+use StatuteSeo\ImageAlt\ImageAltRequestBuilder;
+use StatuteSeo\ImageAlt\ImageAltService;
+use WP_Error;
+
+/**
+ * ImageAltService test suite.
+ *
+ * @covers \StatuteSeo\ImageAlt\ImageAltService
+ */
+class ImageAltServiceTest extends TestCase {
+
+    /**
+     * Alt text per attachment ID.
+     *
+     * @var array<int, string>
+     */
+    private array $alts = array();
+
+    /**
+     * Temporary image file sent as data.
+     *
+     * @var string
+     */
+    private string $file = '';
+
+    /**
+     * Batches the client received.
+     *
+     * @var array<int, array<int, array<string, mixed>>>
+     */
+    private array $sent = array();
+
+    /**
+     * Set up Brain\Monkey and the WordPress stubs.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    protected function setUp(): void {
+        parent::setUp();
+        Monkey\setUp();
+
+        $this->alts = array();
+        $this->sent = array();
+        $this->file = (string) tempnam( sys_get_temp_dir(), 'alt' );
+        file_put_contents( $this->file, 'img' ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Test fixture.
+
+        Functions\when( 'absint' )->alias(
+            function ( $value ) {
+                return abs( (int) $value );
+            }
+        );
+        Functions\when( 'get_post_type' )->justReturn( 'attachment' );
+        Functions\when( 'wp_attachment_is_image' )->justReturn( true );
+        Functions\when( 'current_user_can' )->justReturn( true );
+        Functions\when( 'get_locale' )->justReturn( 'de_DE' );
+        Functions\when( 'get_post_meta' )->alias(
+            function ( $id ) {
+                return $this->alts[ $id ] ?? '';
+            }
+        );
+    }
+
+    /**
+     * Tear down Brain\Monkey and the fixture.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    protected function tearDown(): void {
+        if ( is_file( $this->file ) ) {
+            unlink( $this->file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Test fixture cleanup.
+        }
+        Monkey\tearDown();
+        Mockery::close();
+        parent::tearDown();
+    }
+
+    /**
+     * Images with alt text are skipped; the rest are sent as URLs with the run fields on each job.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_skips_images_with_alt_and_queues_the_rest(): void {
+        $this->alts[2] = 'Written by hand';
+        $service       = $this->service(
+            array( 1, 3 ),
+            true,
+            array( $this, 'accept' ),
+            array(
+                'user_id'        => 5,
+                'update_content' => true,
+            )
+        );
+
+        $result = $service->queue( array( 1, 2, 3, 3 ), 5, true );
+
+        $this->assertSame( 2, $result['queued'] );
+        $this->assertSame( 1, $result['has_alt'] );
+        $this->assertNull( $result['error'] );
+        $this->assertSame( array( 1, 3 ), array_column( $this->sent[0], 'attachment_id' ) );
+        $this->assertSame( 'https://example.com/1.jpg', $this->sent[0][0]['image_url'] );
+        $this->assertSame( 'de', $this->sent[0][0]['language'] );
+    }
+
+    /**
+     * Images on a private site go as base64 data.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_private_images_are_sent_as_data(): void {
+        $result = $this->service( array( 4 ), false, array( $this, 'accept' ) )->queue( array( 4 ), 5, false );
+
+        $this->assertSame( 1, $result['queued'] );
+        $this->assertSame( base64_encode( 'img' ), $this->sent[0][0]['image_data'] ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_encode -- Expected value.
+    }
+
+    /**
+     * A refused URL batch is sent again as data.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_unsafe_url_falls_back_to_data(): void {
+        $respond = function ( array $images ) {
+            if ( isset( $images[0]['image_url'] ) ) {
+                return new WP_Error(
+                    'api_error',
+                    'Unsafe',
+                    array(
+                        'status' => 422,
+                        'code'   => 'unsafe_image_url',
+                    )
+                );
+            }
+            return $this->accept( $images );
+        };
+
+        $result = $this->service( array( 1, 2 ), true, $respond )->queue( array( 1, 2 ), 5, false );
+
+        $this->assertSame( 2, $result['queued'] );
+        $this->assertCount( 1, $this->sent, 'Only the data batch is accepted.' );
+        $this->assertArrayHasKey( 'image_data', $this->sent[0][0] );
+    }
+
+    /**
+     * A 413 splits the batch until the oversized image is isolated and dropped.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_too_large_splits_the_batch(): void {
+        $respond = function ( array $images ) {
+            if ( in_array( 3, array_column( $images, 'attachment_id' ), true ) ) {
+                return new WP_Error(
+                    'api_error',
+                    'Too large',
+                    array(
+                        'status' => 413,
+                        'code'   => 'batch_too_large',
+                    )
+                );
+            }
+            return $this->accept( $images );
+        };
+
+        $result = $this->service( array( 1, 2, 3, 4 ), false, $respond )->queue( array( 1, 2, 3, 4 ), 5, false );
+
+        $this->assertSame( 3, $result['queued'] );
+        $this->assertSame( 1, $result['failed'] );
+        $this->assertNull( $result['error'] );
+    }
+
+    /**
+     * A credit error stops the run and is reported.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_credit_error_stops_the_run(): void {
+        $error   = new WP_Error(
+            'api_error',
+            'No credits',
+            array(
+                'status' => 429,
+                'code'   => 'credits_exhausted',
+            )
+        );
+        $respond = function () use ( $error ) {
+            return $error;
+        };
+
+        $result = $this->service( array( 1 ), true, $respond )->queue( array( 1 ), 5, false );
+
+        $this->assertSame( 0, $result['queued'] );
+        $this->assertSame( $error, $result['error'] );
+    }
+
+    /**
+     * Images the user may not edit, or that are not images, are not sent.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_unsupported_images_are_not_sent(): void {
+        Functions\when( 'current_user_can' )->justReturn( false );
+        $client = Mockery::mock( ImageAltClient::class );
+        $client->shouldNotReceive( 'queue' );
+
+        $result = ( new ImageAltService( Mockery::mock( ImageAltRequestBuilder::class ), $client ) )->queue( array( 1, 2 ), 5, false );
+
+        $this->assertSame( 2, $result['unsupported'] );
+        $this->assertSame( 0, $result['queued'] );
+    }
+
+    /**
+     * Client stand-in that accepts every image.
+     *
+     * @since 1.0.0
+     *
+     * @param array<int, array<string, mixed>> $images Image bodies.
+     *
+     * @return array<int, string> Job IDs keyed by attachment ID.
+     */
+    public function accept( array $images ): array {
+        $this->sent[] = $images;
+        $jobs         = array();
+        foreach ( $images as $image ) {
+            $jobs[ $image['attachment_id'] ] = 'job-' . $image['attachment_id'];
+        }
+        return $jobs;
+    }
+
+    /**
+     * Build the service with a stubbed builder and client.
+     *
+     * @since 1.0.0
+     *
+     * @param int[]                     $ids     Attachments the builder describes.
+     * @param bool                      $public  Whether their URLs are public.
+     * @param callable                  $respond Client response for a batch.
+     * @param array<string, mixed>|null $job     Expected pending-job fields, or null to not check.
+     *
+     * @return ImageAltService Service.
+     */
+    private function service( array $ids, bool $public, callable $respond, ?array $job = null ): ImageAltService {
+        $builder = Mockery::mock( ImageAltRequestBuilder::class );
+        foreach ( $ids as $id ) {
+            $builder->shouldReceive( 'build' )->with( $id )->andReturn(
+                array(
+                    'attachment_id' => $id,
+                    'path'          => $this->file,
+                    'url'           => 'https://example.com/' . $id . '.jpg',
+                    'bytes'         => 3,
+                    'public'        => $public,
+                    'focus_keyword' => '',
+                )
+            );
+        }
+
+        $client = Mockery::mock( ImageAltClient::class );
+        $client->shouldReceive( 'queue' )->andReturnUsing(
+            function ( array $images, array $fields ) use ( $respond, $job ) {
+                if ( null !== $job ) {
+                    $this->assertSame( $job, $fields );
+                }
+                return $respond( $images );
+            }
+        );
+
+        return new ImageAltService( $builder, $client );
+    }
+}

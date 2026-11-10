@@ -14,6 +14,7 @@ use StatuteSeo\Cloud\Jobs\BulkMetaHandler;
 use StatuteSeo\Cloud\Jobs\CloudAuditHandler;
 use StatuteSeo\Cloud\Jobs\FaqJobHandler;
 use StatuteSeo\Cloud\Jobs\GenerateMetaHandler;
+use StatuteSeo\Cloud\Jobs\ImageAltHandler;
 use StatuteSeo\Cloud\Jobs\InternalLinksHandler;
 use StatuteSeo\Cloud\Jobs\KeywordResearchHandler;
 use StatuteSeo\Cloud\Jobs\OptimizeJobHandler;
@@ -340,6 +341,9 @@ final class WebhookReceiver {
             case GenerateMetaHandler::TYPE:
                 GenerateMetaHandler::handle( $post_id, $result, $content_hash );
                 break;
+
+            case ImageAltHandler::TYPE:
+                return ImageAltHandler::handle( $post_id, $result, $job );
 
             case SuggestKeywordsHandler::TYPE:
                 SuggestKeywordsHandler::handle( $post_id, $result, $content_hash );

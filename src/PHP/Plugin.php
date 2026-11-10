@@ -2,6 +2,10 @@
 namespace StatuteSeo;
 
 use StatuteSeo\Admin\BulkActions;
+use StatuteSeo\Admin\MediaAltFilter;
+use StatuteSeo\Admin\MediaAltTextScript;
+use StatuteSeo\Admin\MediaBulkActions;
+use StatuteSeo\ImageAlt\ImageAltTool;
 use StatuteSeo\Admin\ClassicEditorTrigger;
 use StatuteSeo\Admin\PostListFilters;
 use StatuteSeo\Admin\PostListTableColumns;
@@ -249,6 +253,10 @@ class Plugin {
             $classic_trigger->register_hooks();
             $bulk_actions = new BulkActions();
             $bulk_actions->register_hooks();
+            ( new MediaBulkActions() )->register_hooks();
+            ( new MediaAltFilter() )->register_hooks();
+            ( new MediaAltTextScript() )->register_hooks();
+            ( new ImageAltTool() )->register_hooks();
         }
 
         // Frontend meta output (runs on frontend, not just admin).
