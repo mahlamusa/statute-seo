@@ -921,6 +921,10 @@ body.admin-bar :where(#statute-seo-drawer-root) .drawer-root {
     to { transform: rotate(360deg); }
 }
 
+:where(#statute-seo-drawer-root) .is-spinning {
+    animation: statute-imgpick-spin 0.8s linear infinite;
+}
+
 :where(#statute-seo-drawer-root) .imgpick__actions {
     position: absolute;
     top: 8px;

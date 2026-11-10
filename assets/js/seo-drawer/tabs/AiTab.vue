@@ -16,13 +16,16 @@
                 <button
                     type="button"
                     class="btn btn--accent"
-                    :disabled="optimize.busy || !postId"
+                    :disabled="optimize.busy || optimize.polling || !postId"
+                    :aria-busy="optimize.polling ? 'true' : 'false'"
                     @click="onOptimize"
                 >
-                    <Icon name="wand" :size="12" />
-                    {{ __( 'Optimize with AI', 'statute-seo' ) }}
+                    <Icon v-if="optimize.polling" name="refresh" :size="12" class="is-spinning" />
+                    <Icon v-else name="wand" :size="12" />
+                    {{ optimize.polling ? __( 'Optimizing…', 'statute-seo' ) : __( 'Optimize with AI', 'statute-seo' ) }}
                 </button>
                 <button
+                    v-if="optimize.canRevert"
                     type="button"
                     class="btn"
                     :disabled="optimize.busy || optimize.polling || !postId"
@@ -32,12 +35,8 @@
                     {{ __( 'Revert last optimization', 'statute-seo' ) }}
                 </button>
             </div>
-            <div v-if="optimize.message" class="dim" role="status" style="font-size: 12px; margin-top: 8px;">
+            <div v-if="optimize.message && !optimize.polling" class="dim" role="status" style="font-size: 12px; margin-top: 8px;">
                 {{ optimize.message }}
-                <DotPill v-if="optimize.polling" tone="neutral">
-                    <Icon name="refresh" :size="10" />
-                    {{ __( 'Waiting for the result…', 'statute-seo' ) }}
-                </DotPill>
             </div>
             <button
                 v-if="optimize.reload"
@@ -284,7 +283,7 @@
 </template>
 
 <script setup>
-import { computed, onUnmounted, reactive } from 'vue'
+import { computed, onUnmounted, reactive, watch } from 'vue'
 import { __ } from '@wordpress/i18n'
 import { useDrawerStore } from '../store'
 import { generateMeta, suggestKeywords, analyzeReadability, optimizePost, revertOptimization, fetchOptimizeStatus } from '../api'
@@ -302,13 +301,88 @@ const postId = computed(() => store.activeObject?.id || 0)
 const meta        = reactive({ busy: false, error: '', queued: false, cached: false, data: null })
 const keywords    = reactive({ busy: false, error: '', queued: false, cached: false, data: null })
 const readability = reactive({ busy: false, error: '', queued: false, cached: false, data: null })
-const optimize    = reactive({ busy: false, error: '', message: '', reload: false, polling: false })
+const optimize    = reactive({ busy: false, error: '', message: '', reload: false, polling: false, canRevert: false })
 
 const STATUS_POLL_MS  = 5000
 const STATUS_POLL_MAX = 120
 let statusTimer = null
 
 const RELOAD_HINT = __( 'Reload this page before you keep editing, otherwise saving the post would overwrite the changes.', 'statute-seo' )
+
+/**
+ * Whether this page has an editor open on the given post.
+ *
+ * The post edit screen holds its own copy of the content, which goes stale
+ * when the AI changes the post on the server. Other screens (the posts
+ * list) only show the drawer, which refreshes itself.
+ *
+ * @param {number} id Post ID.
+ * @returns {{ blockEditor: boolean, dirty: boolean }|null} Editor state, or null when no editor shows this post.
+ */
+function editorFor(id) {
+    if (window.pagenow !== 'post' && window.pagenow !== 'page' && !document.body.classList.contains('post-php')) {
+        return null
+    }
+    const data = window.wp && window.wp.data
+    const editor = data && typeof data.select === 'function' ? data.select('core/editor') : null
+    if (editor && typeof editor.getCurrentPostId === 'function' && editor.getCurrentPostId()) {
+        if (editor.getCurrentPostId() !== id) return null
+        return { blockEditor: true, dirty: Boolean(editor.isEditedPostDirty()) }
+    }
+    return { blockEditor: false, dirty: true }
+}
+
+/**
+ * Bring the page up to date after the server changed the post.
+ *
+ * The drawer refreshes in place. An editor open on the post reloads
+ * automatically when it has no unsaved edits; otherwise the user is asked
+ * to reload, so their edits are not thrown away silently.
+ *
+ * @param {number} id      Post ID.
+ * @param {string} message Outcome message.
+ * @returns {void}
+ */
+function afterServerChange(id, message) {
+    store.refresh()
+    refreshCanRevert(id)
+
+    const editor = editorFor(id)
+    if (!editor) {
+        optimize.message = message
+        optimize.reload = false
+        return
+    }
+    if (editor.blockEditor && !editor.dirty) {
+        optimize.message = message + ' ' + __( 'Reloading the editor…', 'statute-seo' )
+        optimize.reload = false
+        window.location.reload()
+        return
+    }
+    optimize.message = message + ' ' + RELOAD_HINT
+    optimize.reload = true
+}
+
+/**
+ * Ask the server whether the post's last optimization can be reverted.
+ *
+ * @param {number} id Post ID.
+ * @returns {Promise<void>}
+ */
+async function refreshCanRevert(id) {
+    if (!id) {
+        optimize.canRevert = false
+        return
+    }
+    try {
+        const status = await fetchOptimizeStatus(id)
+        if (id === postId.value) optimize.canRevert = Boolean(status && status.can_revert)
+    } catch (err) {
+        optimize.canRevert = false
+    }
+}
+
+watch(postId, (id) => refreshCanRevert(id), { immediate: true })
 
 /**
  * Stop polling the optimize status.
@@ -345,9 +419,7 @@ function pollStatus(id, attempts = 0) {
         }
         if (status && status.status === 'completed') {
             stopStatusPolling()
-            optimize.message = __( 'The AI changes were applied.', 'statute-seo' ) + ' ' + RELOAD_HINT
-            optimize.reload = true
-            store.refresh()
+            afterServerChange(id, __( 'The AI changes were applied.', 'statute-seo' ))
             return
         }
         if (status && status.status === 'failed') {
@@ -358,6 +430,7 @@ function pollStatus(id, attempts = 0) {
         }
         if (attempts + 1 >= STATUS_POLL_MAX) {
             stopStatusPolling()
+            optimize.message = __( 'The optimization is still running. Check back in a few minutes.', 'statute-seo' )
             return
         }
         pollStatus(id, attempts + 1)
@@ -382,7 +455,7 @@ function onOptimize() {
         postIds: [id],
         onConfirm: async (groups, options) => {
             const result = await optimizePost(id, groups, Boolean(options && options.featuredImage))
-            optimize.message = result.message || ''
+            optimize.message = result.queued ? '' : (result.message || '')
             if (result.queued) {
                 pollStatus(id)
             }
@@ -406,9 +479,8 @@ async function onRevert() {
     optimize.reload = false
     try {
         const result = await revertOptimization(postId.value)
-        optimize.message = (result.message || '') + ' ' + RELOAD_HINT
-        optimize.reload = true
-        store.refresh()
+        optimize.canRevert = false
+        afterServerChange(postId.value, result.message || __( 'Optimization reverted.', 'statute-seo' ))
     } catch (err) {
         optimize.error = err.message || __( 'Request failed.', 'statute-seo' )
     } finally {
