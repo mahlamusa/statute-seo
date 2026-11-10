@@ -9,6 +9,17 @@ use StatuteSeo\Settings;
 class SitemapRouter {
 
     /**
+     * Version of the rewrite rule set shipped with the plugin.
+     *
+     * Bumped when rules change so sites upgrading from an older version flush
+     * stale rules out of the `rewrite_rules` option on the next request.
+     *
+     * @since 1.1.0
+     * @var string
+     */
+    const RULES_VERSION = '2';
+
+    /**
      * Sitemap cache instance.
      *
      * @var SitemapCache
@@ -27,6 +38,7 @@ class SitemapRouter {
      */
     public function register_hooks(): void {
         add_action( 'init', array( $this, 'add_rewrite_rules' ) );
+        add_action( 'init', array( $this, 'maybe_flush_provider_rules' ), 99 );
         add_filter( 'query_vars', array( $this, 'register_query_vars' ) );
         add_action( 'template_redirect', array( $this, 'handle_request' ) );
         add_filter( 'robots_txt', array( $this, 'add_sitemap_to_robots' ), 10, 2 );
@@ -48,6 +60,33 @@ class SitemapRouter {
             'index.php?statute_seo_sitemap=$matches[1]&statute_seo_sitemap_page=$matches[2]',
             'top'
         );
+        // Generic rule for add-on provider sitemaps (e.g. `/news-sitemap.xml`).
+        add_rewrite_rule(
+            '^([a-z0-9_-]+)-sitemap\.xml$',
+            'index.php?statute_seo_sitemap_provider=$matches[1]',
+            'top'
+        );
+    }
+
+    /**
+     * Flush rewrite rules once when the ruleset gains provider support.
+     *
+     * Sites upgrading from 1.0.x keep the pre-provider rules in the
+     * `rewrite_rules` option until something flushes them, which would leave
+     * `/{slug}-sitemap.xml` URLs unrouted. Compares {@see SitemapRouter::RULES_VERSION}
+     * against the stored version and flushes a single time.
+     *
+     * @since 1.1.0
+     *
+     * @return void
+     */
+    public function maybe_flush_provider_rules(): void {
+        if ( (string) get_option( 'statute_seo_sitemap_rules_version', '' ) === self::RULES_VERSION ) {
+            return;
+        }
+
+        update_option( 'statute_seo_sitemap_rules_version', self::RULES_VERSION );
+        flush_rewrite_rules( false );
     }
 
     /**
@@ -59,6 +98,7 @@ class SitemapRouter {
     public function register_query_vars( array $vars ): array {
         $vars[] = 'statute_seo_sitemap';
         $vars[] = 'statute_seo_sitemap_page';
+        $vars[] = 'statute_seo_sitemap_provider';
         return $vars;
     }
 
@@ -66,6 +106,12 @@ class SitemapRouter {
      * Handle sitemap requests on template_redirect.
      */
     public function handle_request(): void {
+        $provider_slug = get_query_var( 'statute_seo_sitemap_provider' );
+        if ( $provider_slug ) {
+            $this->handle_provider_request( sanitize_key( (string) $provider_slug ) );
+            return;
+        }
+
         $sitemap_type = get_query_var( 'statute_seo_sitemap' );
         if ( ! $sitemap_type ) {
             return;
@@ -82,6 +128,38 @@ class SitemapRouter {
 
         if ( false === $xml ) {
             $xml = $this->generate_sitemap( $sitemap_type, $page );
+
+            if ( false === $xml ) {
+                global $wp_query;
+                $wp_query->set_404();
+                status_header( 404 );
+                return;
+            }
+
+            $this->cache->set( $cache_key, $xml );
+        }
+
+        $this->send_xml( $xml );
+    }
+
+    /**
+     * Serve a provider-contributed sitemap (e.g. `/news-sitemap.xml`).
+     *
+     * Unknown or disabled providers fall through to a 404 so the request does
+     * not leak a WordPress template. Provider output is cached like any other
+     * sitemap and invalidated by the same save_post hooks.
+     *
+     * @since 1.1.0
+     *
+     * @param string $slug Provider slug.
+     * @return void
+     */
+    private function handle_provider_request( string $slug ): void {
+        $cache_key = 'provider-' . $slug;
+        $xml       = $this->cache->get( $cache_key );
+
+        if ( false === $xml ) {
+            $xml = SitemapProviders::generate( $slug );
 
             if ( false === $xml ) {
                 global $wp_query;

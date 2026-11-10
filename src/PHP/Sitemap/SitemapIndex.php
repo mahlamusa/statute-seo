@@ -74,6 +74,11 @@ class SitemapIndex {
             }
         }
 
+        // Provider sitemaps contributed by add-on plugins (e.g. Statute SEO Pro).
+        foreach ( SitemapProviders::get_index_entries() as $entry ) {
+            $sitemaps[] = $entry;
+        }
+
         return $this->build_index_xml( $sitemaps );
     }
 
