@@ -111,7 +111,7 @@ class BulkActions {
      * Queue selected posts for a Statute Cloud bulk-optimize job.
      *
      * Delegates to {@see BulkOptimizeService} so the cloud contract (per-post
-     * content payload, 50-post cap, progress transient) stays in one place.
+     * metric payload, 50-post cap, progress transient) stays in one place.
      * The outcome is stored in a per-user transient and surfaced by
      * {@see self::show_admin_notice()} after the post-action redirect.
      *
@@ -131,8 +131,10 @@ class BulkActions {
         $notice = is_wp_error( $result )
             ? $this->build_optimize_error_notice( $result )
             : array(
-                'type'  => 'success',
-                'count' => (int) $result['queued'],
+                'type'     => 'success',
+                'count'    => (int) $result['queued'],
+                'skipped'  => (int) $result['skipped'],
+                'too_long' => (int) $result['too_long'],
             );
 
         set_transient( self::OPTIMIZE_NOTICE_PREFIX . $user_id, $notice, 5 * MINUTE_IN_SECONDS );
@@ -241,7 +243,7 @@ class BulkActions {
      * Render the post-redirect "Optimize SEO" notice, if one is pending.
      *
      * Reads and clears the per-user transient set by {@see self::handle_optimize()}.
-     * Shows a success count or the error returned by the cloud / service.
+     * Shows the queued and skipped counts or the error returned by the cloud / service.
      * Credit and plan errors explain the cause and link to the hub Billing page.
      *
      * @since 1.0.0
@@ -270,14 +272,28 @@ class BulkActions {
         if ( $count <= 0 ) {
             return;
         }
-        $this->render_notice(
-            'success',
-            sprintf(
-                /* translators: %d: number of posts queued */
-                _n( '%d post queued for SEO optimization.', '%d posts queued for SEO optimization.', $count, 'statute-seo' ),
-                $count
-            )
+        $message = sprintf(
+            /* translators: %d: number of posts queued */
+            _n( '%d post queued for SEO optimization.', '%d posts queued for SEO optimization.', $count, 'statute-seo' ),
+            $count
         );
+        $skipped = (int) ( $notice['skipped'] ?? 0 );
+        if ( $skipped > 0 ) {
+            $message .= ' ' . sprintf(
+                /* translators: %d: number of posts skipped */
+                _n( '%d post skipped: nothing to optimize.', '%d posts skipped: nothing to optimize.', $skipped, 'statute-seo' ),
+                $skipped
+            );
+        }
+        $too_long = (int) ( $notice['too_long'] ?? 0 );
+        if ( $too_long > 0 ) {
+            $message .= ' ' . sprintf(
+                /* translators: %d: number of posts skipped for length */
+                _n( '%d post skipped: too long to optimize with AI.', '%d posts skipped: too long to optimize with AI.', $too_long, 'statute-seo' ),
+                $too_long
+            );
+        }
+        $this->render_notice( 'success', $message );
     }
 
     /**

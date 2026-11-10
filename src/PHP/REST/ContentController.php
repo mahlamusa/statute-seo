@@ -7,6 +7,7 @@ use StatuteSeo\Plugin;
 use StatuteSeo\Utils\Logger;
 use StatuteSeo\Settings;
 use StatuteSeo\Audit\AuditEngine;
+use StatuteSeo\Optimize\OptimizeService;
 use StatuteSeo\Services\BulkOptimizeService;
 use StatuteSeo\Services\LinkExtractor;
 use StatuteSeo\Services\ModuleRegistry;
@@ -549,7 +550,9 @@ class ContentController {
     /**
      * Enqueue a Statute Cloud AI optimization job for a post.
      *
-     * Returns a job receipt immediately; actual results arrive via webhook.
+     * Runs the shared per-post pipeline ({@see OptimizeService}): audits the
+     * post and sends only its failing AI-fixable metrics. Returns a job
+     * receipt immediately; results arrive via webhook.
      *
      * @since 1.0.0
      *
@@ -564,9 +567,7 @@ class ContentController {
             return new WP_REST_Response( array( 'error' => 'Post not found' ), 404 );
         }
 
-        $api_client = Plugin::get_instance()->get_cloud_api();
-
-        if ( $api_client->is_cloud_unreachable() ) {
+        if ( Plugin::get_instance()->get_cloud_api()->is_cloud_unreachable() ) {
             return new WP_REST_Response(
                 array(
                     'error' => __( 'Statute Cloud unreachable — retry in 5 min. Check status at status.statuteseo.com.', 'statute-seo' ),
@@ -575,24 +576,22 @@ class ContentController {
             );
         }
 
-        // The cloud's optimize endpoint requires context.content (string,
-        // min:1); an empty body has nothing to optimize, so fail fast rather
-        // than round-trip to a guaranteed 422.
-        if ( '' === trim( (string) $post->post_content ) ) {
-            return new WP_REST_Response(
-                array( 'error' => __( 'This post has no content to optimize.', 'statute-seo' ) ),
-                400
-            );
-        }
-
-        $context = ( new BulkOptimizeService() )->build_context( $post );
-
-        $receipt = $api_client->optimize_post( $post_id, $context );
+        $receipt = ( new OptimizeService() )->queue_post( $post );
 
         if ( is_wp_error( $receipt ) ) {
+            if ( OptimizeService::NOTHING_TO_OPTIMIZE === $receipt->get_error_code() ) {
+                return new WP_REST_Response(
+                    array(
+                        'success' => true,
+                        'queued'  => false,
+                        'message' => $receipt->get_error_message(),
+                    ),
+                    200
+                );
+            }
             return new WP_REST_Response(
                 array( 'error' => $receipt->get_error_message() ),
-                503
+                OptimizeService::CONTENT_TOO_LONG === $receipt->get_error_code() ? 400 : 503
             );
         }
 
@@ -682,9 +681,11 @@ class ContentController {
 
         return new WP_REST_Response(
             array(
-                'success' => true,
-                'queued'  => $result['queued'],
-                'job_id'  => $result['job_id'],
+                'success'  => true,
+                'queued'   => $result['queued'],
+                'skipped'  => $result['skipped'],
+                'too_long' => $result['too_long'],
+                'job_id'   => $result['job_id'],
             ),
             202
         );
