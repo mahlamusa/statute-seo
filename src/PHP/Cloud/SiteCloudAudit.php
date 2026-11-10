@@ -189,9 +189,11 @@ class SiteCloudAudit {
      * Turn a failed submission into the error the Site Auditor shows.
      *
      * When none of Statute Cloud's authority data providers is available the
-     * cloud answers 503 `no_provider_available` before charging; that is
-     * reported as authority data being unavailable instead of the cloud
-     * being down. A 404 means the cloud does not offer the cloud audit yet.
+     * cloud answers 503 `no_provider_available` before charging, and the API
+     * client returns that coded answer as a `no_provider_available` error;
+     * that is reported as authority data being unavailable instead of the
+     * cloud being down. A 404 means the cloud does not offer the cloud audit
+     * yet. Any other error, including `cloud_unreachable`, is returned as is.
      *
      * @since 1.0.0
      *
@@ -209,7 +211,7 @@ class SiteCloudAudit {
             );
         }
 
-        if ( is_array( $data ) && 'no_provider_available' === ( $data['code'] ?? '' ) ) {
+        if ( 'no_provider_available' === $error->get_error_code() ) {
             return new WP_Error(
                 'authority_data_unavailable',
                 __( 'Authority data is not available right now. No credits were used. Try again later.', 'statute-seo' ),

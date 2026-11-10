@@ -325,14 +325,16 @@ class SiteCloudAuditTest extends TestCase {
     /**
      * No available authority data provider reads as authority data unavailable.
      *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_start_reports_unavailable_authority_data(): void {
         $api = Mockery::mock( ApiClient::class );
         $api->shouldReceive( 'cloud_audit' )->once()->andReturn(
             new WP_Error(
-                'cloud_unreachable',
-                'Unreachable',
+                'no_provider_available',
+                'No provider',
                 array(
                     'status' => 503,
                     'code'   => 'no_provider_available',
@@ -344,6 +346,29 @@ class SiteCloudAuditTest extends TestCase {
 
         $this->assertSame( 'authority_data_unavailable', $result->get_error_code() );
         $this->assertSame( 503, $result->get_error_data()['status'] );
+        $this->assertArrayNotHasKey( CloudAuditRun::OPTION_KEY, $this->options );
+    }
+
+    /**
+     * An unreachable cloud is passed on unchanged, not read as missing authority data.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_start_passes_on_an_unreachable_cloud(): void {
+        $error = new WP_Error(
+            'cloud_unreachable',
+            'Unreachable',
+            array(
+                'status' => 503,
+                'code'   => '',
+            )
+        );
+        $api   = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'cloud_audit' )->once()->andReturn( $error );
+
+        $this->assertSame( $error, $this->service( $api )->start() );
     }
 
     /**
