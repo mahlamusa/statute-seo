@@ -162,7 +162,7 @@ class OgImageController {
      *
      * @since 1.0.0
      *
-     * @param WP_REST_Request $request Request with template, primary_color, secondary_color and logo_url.
+     * @param WP_REST_Request $request Request with template, primary_color, secondary_color, logo_source and logo_url.
      *
      * @return WP_REST_Response The saved defaults.
      */

@@ -148,18 +148,21 @@ class OgImageService {
     }
 
     /**
-     * Replace the cloud message of a missing endpoint or an image fetch failure with one that says what to do.
+     * Replace the cloud message of a missing endpoint, an image fetch failure or a render failure with one that says what to do.
      *
      * A cloud without the social image endpoint answers 404: the tool is not
      * available yet. Statute Cloud fetches the featured image and the logo
      * itself and refuses addresses it cannot reach, for example a local or
-     * private site.
+     * private site (400 `unsafe_image_url`, 502 `image_fetch_failed`). A
+     * failed render answers 502 `render_failed`, or `og_image_failed` for any
+     * other failure. ApiClient returns a coded 5xx with the cloud code as the
+     * error code, so the cloud code is read from the error data.
      *
      * @since 1.0.0
      *
      * @param WP_Error $error Error from ApiClient.
      *
-     * @return WP_Error `not_available` for a missing endpoint, the same error, or one with a clearer message and the same data.
+     * @return WP_Error `not_available` for a missing endpoint, the same error, or one with a clearer message and the same code and data.
      */
     private function explain( WP_Error $error ): WP_Error {
         $data = $error->get_error_data();
@@ -168,14 +171,14 @@ class OgImageService {
         }
 
         $code = is_array( $data ) && isset( $data['code'] ) ? (string) $data['code'] : '';
-        if ( ! in_array( $code, array( 'unsafe_image_url', 'image_fetch_failed' ), true ) ) {
+        if ( in_array( $code, array( 'unsafe_image_url', 'image_fetch_failed' ), true ) ) {
+            $message = __( 'Statute Cloud could not fetch the featured image or logo. They must be publicly reachable from the internet, which a local or private site is not.', 'statute-seo' );
+        } elseif ( in_array( $code, array( 'render_failed', 'og_image_failed' ), true ) ) {
+            $message = __( 'Statute Cloud could not render the social image. Try again in a moment.', 'statute-seo' );
+        } else {
             return $error;
         }
 
-        return new WP_Error(
-            $error->get_error_code(),
-            __( 'Statute Cloud could not fetch the featured image or logo. They must be publicly reachable from the internet, which a local or private site is not.', 'statute-seo' ),
-            $data
-        );
+        return new WP_Error( $error->get_error_code(), $message, $data );
     }
 }

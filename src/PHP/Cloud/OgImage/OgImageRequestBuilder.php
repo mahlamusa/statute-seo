@@ -18,8 +18,9 @@ defined( 'ABSPATH' ) || exit;
  * Built only from saved data, so sending the same request again (while the
  * cloud finishes a slow render) matches the cloud cache instead of paying for
  * a second render. The title is the raw post title, so the Private and
- * Protected prefixes WordPress adds for display never reach the image. Without
- * a logo in the site defaults the theme custom logo is used. The featured
+ * Protected prefixes WordPress adds for display never reach the image. The logo
+ * is the theme custom logo, the custom logo URL or none, as the site defaults
+ * pick. The featured
  * image goes only to the `overlay` template, the one that shows it; the other
  * templates would not use it.
  *
@@ -59,8 +60,8 @@ final class OgImageRequestBuilder {
      *
      * @since 1.0.0
      *
-     * @param WP_Post                                                                                   $post     The post.
-     * @param array{template: string, primary_color: string, secondary_color: string, logo_url: string} $defaults Site defaults from OgImageDefaults.
+     * @param WP_Post                                                                                                        $post     The post.
+     * @param array{template: string, primary_color: string, secondary_color: string, logo_source: string, logo_url: string} $defaults Site defaults from OgImageDefaults.
      *
      * @return array<string, mixed> Request body; `title` is empty when the post has no title.
      */
@@ -75,7 +76,7 @@ final class OgImageRequestBuilder {
             array(
                 'primary_color'   => $defaults['primary_color'],
                 'secondary_color' => $defaults['secondary_color'],
-                'logo_url'        => '' !== $defaults['logo_url'] ? $defaults['logo_url'] : self::attachment_url( (int) get_theme_mod( 'custom_logo' ) ),
+                'logo_url'        => self::logo_url( $defaults ),
             )
         );
         if ( ! empty( $brand ) ) {
@@ -107,6 +108,26 @@ final class OgImageRequestBuilder {
         }
 
         return self::plain( wp_trim_words( strip_shortcodes( (string) $post->post_content ), self::EXCERPT_WORDS, '…' ) );
+    }
+
+    /**
+     * The logo URL the site defaults pick.
+     *
+     * @since 1.0.0
+     *
+     * @param array{logo_source: string, logo_url: string} $defaults Site defaults from OgImageDefaults.
+     *
+     * @return string The theme custom logo, the custom logo URL, or an empty string for no logo.
+     */
+    private static function logo_url( array $defaults ): string {
+        switch ( $defaults['logo_source'] ) {
+            case 'theme':
+                return self::attachment_url( (int) get_theme_mod( 'custom_logo' ) );
+            case 'custom':
+                return $defaults['logo_url'];
+            default:
+                return '';
+        }
     }
 
     /**

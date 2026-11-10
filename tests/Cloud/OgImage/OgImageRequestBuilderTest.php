@@ -93,17 +93,19 @@ class OgImageRequestBuilderTest extends TestCase {
      *
      * @since 1.0.0
      *
-     * @param string $template Template.
-     * @param string $primary  Primary colour.
-     * @param string $logo     Logo URL.
+     * @param string $template    Template.
+     * @param string $primary     Primary colour.
+     * @param string $logo_source Logo source: theme, custom or none.
+     * @param string $logo        Custom logo URL.
      *
-     * @return array{template: string, primary_color: string, secondary_color: string, logo_url: string} Defaults.
+     * @return array{template: string, primary_color: string, secondary_color: string, logo_source: string, logo_url: string} Defaults.
      */
-    private function defaults( string $template, string $primary = '', string $logo = '' ): array {
+    private function defaults( string $template, string $primary = '', string $logo_source = 'theme', string $logo = '' ): array {
         return array(
             'template'        => $template,
             'primary_color'   => $primary,
             'secondary_color' => '',
+            'logo_source'     => $logo_source,
             'logo_url'        => $logo,
         );
     }
@@ -173,7 +175,7 @@ class OgImageRequestBuilderTest extends TestCase {
     public function test_sends_set_brand_values(): void {
         $body = ( new OgImageRequestBuilder() )->build(
             $this->post( 'T', 'E' ),
-            $this->defaults( 'gradient', '#112233', 'https://example.com/logo.png' )
+            $this->defaults( 'gradient', '#112233', 'custom', 'https://example.com/logo.png' )
         );
 
         $this->assertSame(
@@ -214,18 +216,61 @@ class OgImageRequestBuilderTest extends TestCase {
     }
 
     /**
-     * Without a logo in the defaults the theme custom logo is sent.
+     * The theme logo source sends the theme custom logo, not the saved custom URL.
      *
      * @since 1.0.0
      *
      * @return void
      */
-    public function test_falls_back_to_theme_custom_logo(): void {
+    public function test_theme_logo_source_sends_theme_custom_logo(): void {
+        Functions\when( 'get_theme_mod' )->justReturn( 12 );
+
+        $body = ( new OgImageRequestBuilder() )->build( $this->post( 'T', 'E' ), $this->defaults( 'gradient', '', 'theme', 'https://example.com/logo.png' ) );
+
+        $this->assertSame( 'https://example.com/custom-logo.png', $body['brand']['logo_url'] );
+    }
+
+    /**
+     * The theme logo source sends no logo when the theme has none.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_theme_logo_source_without_theme_logo_sends_no_brand(): void {
+        $body = ( new OgImageRequestBuilder() )->build( $this->post( 'T', 'E' ), $this->defaults( 'gradient' ) );
+
+        $this->assertArrayNotHasKey( 'brand', $body );
+    }
+
+    /**
+     * The custom logo source sends the saved URL, never the theme custom logo.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_custom_logo_source_sends_custom_url(): void {
         Functions\when( 'get_theme_mod' )->justReturn( 12 );
 
         $builder = new OgImageRequestBuilder();
 
-        $this->assertSame( 'https://example.com/custom-logo.png', $builder->build( $this->post( 'T', 'E' ), $this->defaults( 'gradient' ) )['brand']['logo_url'] );
-        $this->assertSame( 'https://example.com/logo.png', $builder->build( $this->post( 'T', 'E' ), $this->defaults( 'gradient', '', 'https://example.com/logo.png' ) )['brand']['logo_url'] );
+        $this->assertSame( 'https://example.com/logo.png', $builder->build( $this->post( 'T', 'E' ), $this->defaults( 'gradient', '', 'custom', 'https://example.com/logo.png' ) )['brand']['logo_url'] );
+        $this->assertArrayNotHasKey( 'brand', $builder->build( $this->post( 'T', 'E' ), $this->defaults( 'gradient', '', 'custom' ) ) );
+    }
+
+    /**
+     * The none logo source sends no logo, even with a theme logo and a saved URL.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_none_logo_source_sends_no_logo(): void {
+        Functions\when( 'get_theme_mod' )->justReturn( 12 );
+
+        $body = ( new OgImageRequestBuilder() )->build( $this->post( 'T', 'E' ), $this->defaults( 'gradient', '#112233', 'none', 'https://example.com/logo.png' ) );
+
+        $this->assertSame( array( 'primary_color' => '#112233' ), $body['brand'] );
     }
 }

@@ -69,7 +69,7 @@ export async function generateOgImage(postId, wait = sleep) {
  *
  * @since 1.0.0
  *
- * @returns {Promise<{template: string, primary_color: string, secondary_color: string, logo_url: string, can_edit: boolean, templates: string[]}>} Defaults.
+ * @returns {Promise<{template: string, primary_color: string, secondary_color: string, logo_source: string, logo_url: string, can_edit: boolean, templates: string[]}>} Defaults.
  */
 export function fetchOgImageDefaults() {
     return cloudRequest('ai/og-image/defaults')
@@ -80,7 +80,7 @@ export function fetchOgImageDefaults() {
  *
  * @since 1.0.0
  *
- * @param {{template: string, primary_color: string, secondary_color: string, logo_url: string}} values New defaults.
+ * @param {{template: string, primary_color: string, secondary_color: string, logo_source: string, logo_url: string}} values New defaults.
  * @returns {Promise<Object>} The saved defaults, as fetchOgImageDefaults() returns them.
  */
 export function saveOgImageDefaults(values) {
@@ -90,6 +90,7 @@ export function saveOgImageDefaults(values) {
             template: values.template,
             primary_color: values.primary_color,
             secondary_color: values.secondary_color,
+            logo_source: values.logo_source,
             logo_url: values.logo_url,
         }),
     })

@@ -1,7 +1,7 @@
 <template>
     <div class="og-defaults">
         <p class="dim og-defaults__lead">
-            {{ __( 'Every social image generated from the Social tab of the SEO panel uses these settings. Empty colours use the Statute Cloud defaults; an empty logo uses the site logo set in the theme.', 'statute-seo' ) }}
+            {{ __( 'Every social image generated from the Social tab of the SEO panel uses these settings. Empty colours use the Statute Cloud defaults.', 'statute-seo' ) }}
         </p>
 
         <p v-if="loading" class="dim" role="status">{{ __( 'Loading…', 'statute-seo' ) }}</p>
@@ -36,9 +36,18 @@
                 </div>
             </Field>
 
+            <Field :label="__( 'Logo', 'statute-seo' )" :hint="__( 'Statute Cloud fetches the logo, so it must be reachable from the internet.', 'statute-seo' )">
+                <select v-model="values.logo_source" class="select" :disabled="!canEdit" :aria-label="__( 'Logo', 'statute-seo' )">
+                    <option value="theme">{{ __( 'Theme logo', 'statute-seo' ) }}</option>
+                    <option value="custom">{{ __( 'Custom logo URL', 'statute-seo' ) }}</option>
+                    <option value="none">{{ __( 'No logo', 'statute-seo' ) }}</option>
+                </select>
+            </Field>
+
             <Field
+                v-if="values.logo_source === 'custom'"
                 :label="__( 'Logo URL', 'statute-seo' )"
-                :hint="__( 'A public PNG or JPG address, for example from the Media Library. Leave empty to use the site logo set in the theme. Statute Cloud fetches the logo, so it must be reachable from the internet.', 'statute-seo' )"
+                :hint="__( 'A public PNG or JPG address, for example from the Media Library.', 'statute-seo' )"
             >
                 <input
                     v-model.trim="values.logo_url"
@@ -64,8 +73,8 @@
 /**
  * Statute SEO - Site-wide social image settings, opened from the AI page tool card.
  *
- * Template, primary and secondary colour and logo used by every image the
- * social image generator creates. Administrators can change them; other
+ * Template, primary and secondary colour and logo (theme logo, custom logo
+ * URL or no logo) used by every image the social image generator creates. Administrators can change them; other
  * users see them read-only. Receives the tool definition as `tool`.
  *
  * @since 1.0.0
@@ -92,7 +101,7 @@ const saving = ref(false)
 const saveError = ref('')
 const canEdit = ref(false)
 const templates = ref([])
-const values = reactive({ template: '', primary_color: '', secondary_color: '', logo_url: '' })
+const values = reactive({ template: '', primary_color: '', secondary_color: '', logo_source: 'theme', logo_url: '' })
 
 /**
  * Readable name of a template.
@@ -123,6 +132,7 @@ function apply(data) {
     values.template = data.template || ''
     values.primary_color = data.primary_color || ''
     values.secondary_color = data.secondary_color || ''
+    values.logo_source = data.logo_source || 'theme'
     values.logo_url = data.logo_url || ''
     canEdit.value = Boolean(data.can_edit)
     templates.value = Array.isArray(data.templates) ? data.templates : []

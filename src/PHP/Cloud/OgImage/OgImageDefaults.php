@@ -16,7 +16,8 @@ defined( 'ABSPATH' ) || exit;
  * Stored in its own option. Values are checked the same way Statute Cloud
  * checks them, so a saved default never makes a render request invalid: the
  * template is one of the cloud templates, colours are `#rrggbb` and the logo
- * is an http(s) URL. An empty colour or logo leaves the cloud default.
+ * is an http(s) URL. An empty colour leaves the cloud default. The logo source
+ * picks the theme custom logo, the custom logo URL or no logo at all.
  *
  * @since 1.0.0
  */
@@ -50,11 +51,29 @@ final class OgImageDefaults {
     public const DEFAULT_TEMPLATE = 'gradient';
 
     /**
+     * Logo sources: the theme custom logo, the custom logo URL, or no logo.
+     *
+     * @since 1.0.0
+     *
+     * @var string[]
+     */
+    public const LOGO_SOURCES = array( 'theme', 'custom', 'none' );
+
+    /**
+     * Logo source used until the site picks one.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const DEFAULT_LOGO_SOURCE = 'theme';
+
+    /**
      * The saved defaults, with every key present.
      *
      * @since 1.0.0
      *
-     * @return array{template: string, primary_color: string, secondary_color: string, logo_url: string} Defaults.
+     * @return array{template: string, primary_color: string, secondary_color: string, logo_source: string, logo_url: string} Defaults.
      */
     public function get(): array {
         $saved = get_option( self::OPTION, array() );
@@ -69,7 +88,7 @@ final class OgImageDefaults {
      *
      * @param array<string, mixed> $values Submitted values; unknown keys are ignored.
      *
-     * @return array{template: string, primary_color: string, secondary_color: string, logo_url: string} The saved defaults.
+     * @return array{template: string, primary_color: string, secondary_color: string, logo_source: string, logo_url: string} The saved defaults.
      */
     public function save( array $values ): array {
         $defaults = $this->sanitize( $values );
@@ -85,15 +104,17 @@ final class OgImageDefaults {
      *
      * @param array<string, mixed> $values Raw values.
      *
-     * @return array{template: string, primary_color: string, secondary_color: string, logo_url: string} Clean defaults.
+     * @return array{template: string, primary_color: string, secondary_color: string, logo_source: string, logo_url: string} Clean defaults.
      */
     public function sanitize( array $values ): array {
-        $template = isset( $values['template'] ) ? (string) $values['template'] : '';
+        $template    = isset( $values['template'] ) ? (string) $values['template'] : '';
+        $logo_source = isset( $values['logo_source'] ) ? (string) $values['logo_source'] : '';
 
         return array(
             'template'        => in_array( $template, self::TEMPLATES, true ) ? $template : self::DEFAULT_TEMPLATE,
             'primary_color'   => self::color( $values['primary_color'] ?? '' ),
             'secondary_color' => self::color( $values['secondary_color'] ?? '' ),
+            'logo_source'     => in_array( $logo_source, self::LOGO_SOURCES, true ) ? $logo_source : self::DEFAULT_LOGO_SOURCE,
             'logo_url'        => self::http_url( $values['logo_url'] ?? '' ),
         );
     }

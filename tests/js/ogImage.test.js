@@ -79,12 +79,12 @@ describe('social image api', () => {
         expect(error.payload).toEqual(body)
     })
 
-    it('saves only the four default fields', async () => {
+    it('saves only the five default fields', async () => {
         const fetch = respond([200, { template: 'minimal' }])
         const api = await loadApi(fetch)
 
-        await api.saveOgImageDefaults({ template: 'minimal', primary_color: '#000000', secondary_color: '', logo_url: '', can_edit: true })
-        expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ template: 'minimal', primary_color: '#000000', secondary_color: '', logo_url: '' })
+        await api.saveOgImageDefaults({ template: 'minimal', primary_color: '#000000', secondary_color: '', logo_source: 'none', logo_url: '', can_edit: true })
+        expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ template: 'minimal', primary_color: '#000000', secondary_color: '', logo_source: 'none', logo_url: '' })
     })
 
     it('asks before replacing a different image the user chose', async () => {

@@ -266,6 +266,48 @@ class OgImageServiceTest extends TestCase {
     }
 
     /**
+     * A coded 502 keeps its cloud code as the error code and gets a message that says what to do.
+     *
+     * @since 1.0.0
+     *
+     * @dataProvider coded_bad_gateway_errors
+     *
+     * @param string $code     Cloud error code.
+     * @param string $expected Text the clearer message contains.
+     *
+     * @return void
+     */
+    public function test_coded_bad_gateway_error_is_explained( string $code, string $expected ): void {
+        $this->given_post( 'Hello' );
+        $data = array(
+            'status' => 502,
+            'code'   => $code,
+        );
+        $this->api->shouldReceive( 'og_image_generate' )->once()->andReturn( new WP_Error( $code, 'Cloud message.', $data ) );
+
+        $result = $this->service()->generate( 5 );
+
+        $this->assertSame( $code, $result->get_error_code() );
+        $this->assertStringContainsString( $expected, $result->get_error_message() );
+        $this->assertSame( $data, $result->get_error_data() );
+    }
+
+    /**
+     * Coded 502 errors Statute Cloud answers for a social image, with the text of their clearer message.
+     *
+     * @since 1.0.0
+     *
+     * @return array<string, array{0: string, 1: string}> Cloud code and expected text.
+     */
+    public static function coded_bad_gateway_errors(): array {
+        return array(
+            'image fetch failed'   => array( 'image_fetch_failed', 'publicly reachable' ),
+            'render failed'        => array( 'render_failed', 'could not render the social image' ),
+            'other render failure' => array( 'og_image_failed', 'could not render the social image' ),
+        );
+    }
+
+    /**
      * A cloud without the social image endpoint reports the tool as not available yet.
      *
      * @since 1.0.0

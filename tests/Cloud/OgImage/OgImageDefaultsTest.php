@@ -61,6 +61,7 @@ class OgImageDefaultsTest extends TestCase {
                 'template'        => 'gradient',
                 'primary_color'   => '',
                 'secondary_color' => '',
+                'logo_source'     => 'theme',
                 'logo_url'        => '',
             ),
             ( new OgImageDefaults() )->get()
@@ -80,6 +81,7 @@ class OgImageDefaultsTest extends TestCase {
                 'template'        => 'overlay',
                 'primary_color'   => '#0f2a47',
                 'secondary_color' => '#c9a227',
+                'logo_source'     => 'custom',
                 'logo_url'        => 'https://example.com/logo.png',
             ),
             ( new OgImageDefaults() )->sanitize(
@@ -87,6 +89,7 @@ class OgImageDefaultsTest extends TestCase {
                     'template'        => 'overlay',
                     'primary_color'   => '#0F2A47',
                     'secondary_color' => '#c9a227',
+                    'logo_source'     => 'custom',
                     'logo_url'        => 'https://example.com/logo.png',
                     'unknown'         => 'dropped',
                 )
@@ -95,7 +98,7 @@ class OgImageDefaultsTest extends TestCase {
     }
 
     /**
-     * Unknown templates, short or named colours and non-http logos are dropped.
+     * Unknown templates and logo sources, short or named colours and non-http logos are dropped.
      *
      * @since 1.0.0
      *
@@ -107,6 +110,7 @@ class OgImageDefaultsTest extends TestCase {
                 'template'        => 'gradient',
                 'primary_color'   => '',
                 'secondary_color' => '',
+                'logo_source'     => 'theme',
                 'logo_url'        => '',
             ),
             ( new OgImageDefaults() )->sanitize(
@@ -114,6 +118,7 @@ class OgImageDefaultsTest extends TestCase {
                     'template'        => 'neon',
                     'primary_color'   => '#fff',
                     'secondary_color' => 'red;}body{',
+                    'logo_source'     => 'site',
                     'logo_url'        => 'javascript:alert(1)',
                 )
             )
@@ -136,13 +141,20 @@ class OgImageDefaultsTest extends TestCase {
                     'template'        => 'minimal',
                     'primary_color'   => '',
                     'secondary_color' => '',
+                    'logo_source'     => 'none',
                     'logo_url'        => '',
                 ),
                 false
             );
 
-        $saved = ( new OgImageDefaults() )->save( array( 'template' => 'minimal' ) );
+        $saved = ( new OgImageDefaults() )->save(
+            array(
+                'template'    => 'minimal',
+                'logo_source' => 'none',
+            )
+        );
 
         $this->assertSame( 'minimal', $saved['template'] );
+        $this->assertSame( 'none', $saved['logo_source'] );
     }
 }
