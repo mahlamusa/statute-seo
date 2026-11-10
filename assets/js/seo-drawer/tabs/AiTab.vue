@@ -33,7 +33,7 @@
                 >
                     <Icon v-if="optimize.reverting" name="refresh" :size="12" class="is-spinning" />
                     <Icon v-else name="arrow-right" :size="12" />
-                    {{ optimize.reverting ? __( 'Reverting…', 'statute-seo' ) : __( 'Revert last optimization', 'statute-seo' ) }}
+                    {{ optimize.reverting ? __( 'Reverting…', 'statute-seo' ) : __( 'Revert last AI change', 'statute-seo' ) }}
                 </button>
             </div>
             <div v-if="optimize.message && !optimizeJob.polling.value" class="dim" role="status" style="font-size: 12px; margin-top: 8px;">
@@ -474,7 +474,7 @@ function onOptimize() {
  * @returns {Promise<void>}
  */
 async function onRevert() {
-    if (!window.confirm(__( 'Revert the last AI optimization? The post content, SEO fields and featured image go back to how they were before it.', 'statute-seo' ))) {
+    if (!window.confirm(__( 'Revert the last AI change? This undoes the last AI optimization or inserted internal link: the post content, SEO fields and featured image go back to how they were before it.', 'statute-seo' ))) {
         return
     }
     const id = postId.value
