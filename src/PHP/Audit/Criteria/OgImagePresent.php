@@ -4,11 +4,13 @@ namespace StatuteSeo\Audit\Criteria;
 use WP_Post;
 use StatuteSeo\Audit\AuditContext;
 use StatuteSeo\Audit\CriterionResult;
+use StatuteSeo\Frontend\SocialImageSource;
 
 /**
  * Checks that an Open Graph image is present and resolves successfully.
  *
- * Image source priority: _statute_seo_facebook_image → featured image → absent.
+ * Image source: {@see SocialImageSource::og_image_url()} (Facebook image →
+ * featured image → Web Story poster), the same one the head output uses.
  * Uses a HEAD request to check image availability and Content-Length for size.
  *
  * @since 1.0.0
@@ -66,15 +68,8 @@ final class OgImagePresent extends AbstractCriterion {
      * @return CriterionResult
      */
     public function evaluate( WP_Post $post, AuditContext $ctx ): CriterionResult {
-        // Check post-specific OG image first, then fall back to featured image.
-        $image_url = (string) get_post_meta( $post->ID, '_statute_seo_facebook_image', true );
-
-        if ( '' === $image_url && has_post_thumbnail( $post->ID ) ) {
-            $thumb = wp_get_attachment_image_src( (int) get_post_thumbnail_id( $post->ID ), 'full' );
-            if ( $thumb ) {
-                $image_url = $thumb[0];
-            }
-        }
+        // Same source the head output uses, so this passes exactly when an image is output.
+        $image_url = SocialImageSource::og_image_url( (int) $post->ID );
 
         if ( '' === $image_url ) {
             return $this->fail( __( 'No Open Graph image is set for this post.', 'statute-seo' ) );

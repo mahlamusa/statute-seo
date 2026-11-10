@@ -2,13 +2,14 @@
 namespace StatuteSeo\Frontend;
 
 use StatuteSeo\Settings;
-use StatuteSeo\Frontend\WebStories;
 use StatuteSeo\Utils\TitleTemplate;
 use WP_Term;
 use WP_User;
 
 /**
  * Twitter Card meta tag output in wp_head.
+ *
+ * @since 1.0.0
  */
 class TwitterCardOutput {
 
@@ -55,6 +56,8 @@ class TwitterCardOutput {
 
     /**
      * Build Twitter Card tags for the current page context.
+     *
+     * @since 1.0.0
      *
      * @return array<string, string>
      */
@@ -106,20 +109,23 @@ class TwitterCardOutput {
                 $description = get_bloginfo( 'description' );
             }
             $tags['twitter:description'] = is_string( $description ) ? $description : '';
-        } elseif ( is_singular() ) {
-            $post_id      = get_queried_object_id();
-            $use_facebook = get_post_meta( $post_id, '_statute_seo_twitter_use_facebook', true );
 
-            if ( $use_facebook && 'off' !== $use_facebook ) {
+            // A static front page shares its post image, like any other page.
+            $front_page_id = (int) get_option( 'page_on_front' );
+            if ( $front_page_id > 0 ) {
+                $tags['twitter:image'] = SocialImageSource::twitter_image_url( $front_page_id );
+            }
+        } elseif ( is_singular() ) {
+            $post_id = get_queried_object_id();
+            if ( SocialImageSource::twitter_uses_facebook( $post_id ) ) {
                 // Mirror Facebook values.
                 $tags['twitter:title']       = $this->get_facebook_title( $post_id );
                 $tags['twitter:description'] = $this->get_facebook_description( $post_id );
-                $tags['twitter:image']       = $this->get_facebook_image( $post_id );
             } else {
                 $tags['twitter:title']       = $this->get_twitter_title( $post_id );
                 $tags['twitter:description'] = $this->get_twitter_description( $post_id );
-                $tags['twitter:image']       = $this->get_twitter_image( $post_id );
             }
+            $tags['twitter:image'] = SocialImageSource::twitter_image_url( $post_id );
         } elseif ( is_category() || is_tag() || is_tax() ) {
             $term = get_queried_object();
 
@@ -179,21 +185,6 @@ class TwitterCardOutput {
     }
 
     /**
-     * Get Twitter image for a post. Fallback: twitter_image -> facebook_image -> featured image.
-     *
-     * @param int $post_id Post ID.
-     * @return string
-     */
-    private function get_twitter_image( $post_id ) {
-        $twitter_image = get_post_meta( $post_id, '_statute_seo_twitter_image', true );
-        if ( is_string( $twitter_image ) && '' !== $twitter_image ) {
-            return $twitter_image;
-        }
-
-        return $this->get_facebook_image( $post_id );
-    }
-
-    /**
      * Get Facebook title for a post (used as fallback). Fallback: facebook_title -> SEO title -> post title.
      *
      * @param int $post_id Post ID.
@@ -236,32 +227,6 @@ class TwitterCardOutput {
         }
 
         return '';
-    }
-
-    /**
-     * Get Facebook image for a post (used as fallback). Fallback: facebook_image -> featured image.
-     *
-     * @param int $post_id Post ID.
-     * @return string
-     */
-    private function get_facebook_image( $post_id ) {
-        $fb_image = get_post_meta( $post_id, '_statute_seo_facebook_image', true );
-        if ( is_string( $fb_image ) && '' !== $fb_image ) {
-            return $fb_image;
-        }
-
-        $image_url = '';
-        if ( is_singular() ) {
-            $post_id   = get_queried_object_id();
-            $thumbnail = get_post_thumbnail_id( $post_id );
-            if ( $thumbnail ) {
-                $image_url = wp_get_attachment_url( $thumbnail );
-            } elseif ( WebStories::is_web_story_post( $post_id ) ) {
-                $image_url = WebStories::get_poster_url( $post_id );
-            }
-        }
-
-        return $image_url;
     }
 
     /**

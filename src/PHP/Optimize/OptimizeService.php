@@ -20,7 +20,8 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Runs the per-post optimize pipeline shared by single and bulk optimize.
  *
- * Audits the post, picks its failing AI-fixable metrics and builds the request;
+ * Fixes the image checks it can without the AI, audits the post, picks its
+ * failing AI-fixable metrics and builds the request;
  * single optimize then submits it directly, bulk collects many and submits them
  * as one batch.
  *
@@ -67,6 +68,8 @@ class OptimizeService {
     /**
      * Audit a post and build its optimize request.
      *
+     * Sets a missing featured image from the content first.
+     *
      * @since 1.0.0
      *
      * @param WP_Post       $post   Post to optimize.
@@ -75,6 +78,9 @@ class OptimizeService {
      * @return array<string, mixed>|WP_Error Request payload, or why the post is not sent.
      */
     public function prepare( WP_Post $post, ?array $groups = null ): array|WP_Error {
+        // Image checks are fixed locally before the audit, so they never cost credits.
+        ( new FeaturedImageFallback() )->apply( $post );
+
         $audit = ( new AuditEngine() )->run_quick_audit( (int) $post->ID );
         if ( ! empty( $audit['error'] ) ) {
             return new WP_Error( 'audit_failed', (string) $audit['error'] );
