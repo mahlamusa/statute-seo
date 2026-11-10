@@ -112,6 +112,8 @@
         </aside>
     </div>
     <OptimizeScopeModal />
+    <ConnectDialog />
+    <CreditsDialog />
 </template>
 
 <script setup>
@@ -131,6 +133,8 @@ import SchemaTab   from './tabs/SchemaTab.vue'
 import AiTab       from './tabs/AiTab.vue'
 import LinksTab    from './tabs/LinksTab.vue'
 import OptimizeScopeModal from './optimize/OptimizeScopeModal.vue'
+import ConnectDialog from '@/js/components/ai/ConnectDialog.vue'
+import CreditsDialog from '@/js/components/ai/CreditsDialog.vue'
 
 configureMessage()
 

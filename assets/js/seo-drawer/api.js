@@ -302,12 +302,12 @@ async function postJson(path, body = {}) {
 }
 
 /**
- * Failing-check counts per scope group for posts, plus optimize pricing.
+ * Failing-check counts per scope group for posts.
  *
  * @since 1.0.0
  *
  * @param {number[]} postIds Post IDs.
- * @returns {Promise<{groups: string[], posts: Object<string, Object<string, number>>, pricing: ?{base: number, per_metric: number, max: number}}>}
+ * @returns {Promise<{groups: string[], posts: Object<string, Object<string, number>>, missing_featured_image: number[], limited: boolean, max_posts: number}>}
  */
 export function fetchOptimizePreview(postIds) {
     return postJson('posts/optimize-preview', { post_ids: postIds })

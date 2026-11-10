@@ -13,7 +13,6 @@ use StatuteSeo\Optimize\BulkProgress;
 use StatuteSeo\Optimize\OptimizationSnapshot;
 use StatuteSeo\Optimize\OptimizeMetrics;
 use StatuteSeo\Optimize\OptimizePreview;
-use StatuteSeo\Optimize\OptimizePricing;
 use StatuteSeo\Optimize\OptimizeService;
 use StatuteSeo\Optimize\OptimizeStatus;
 use StatuteSeo\Plugin;
@@ -91,19 +90,21 @@ class OptimizeController {
     }
 
     /**
-     * Failing-check counts per scope group for the posts the user may edit, plus the credit pricing.
+     * Failing-check counts per scope group for the posts the user may edit.
+     *
+     * The scope modal takes the credit pricing from the cloud context, so
+     * opening it never waits on Statute Cloud.
      *
      * @since 1.0.0
      *
      * @param WP_REST_Request $request Request with post_ids.
      *
      * @return WP_REST_Response Counts keyed by post ID and group, groups in order, posts without a featured
-     *                          image, whether the selection was cut to the batch limit, and pricing (null when unknown).
+     *                          image, and whether the selection was cut to the batch limit.
      */
     public function preview( WP_REST_Request $request ): WP_REST_Response {
         $post_ids = (array) $request->get_param( 'post_ids' );
         $preview  = new OptimizePreview();
-        $api      = Plugin::get_instance()->get_cloud_api();
 
         return new WP_REST_Response(
             array(
@@ -112,7 +113,6 @@ class OptimizeController {
                 'missing_featured_image' => $preview->missing_featured_image( $post_ids ),
                 'limited'                => OptimizePreview::is_limited( $post_ids ),
                 'max_posts'              => OptimizePreview::MAX_POSTS,
-                'pricing'                => OptimizePricing::from_account( $api->get_account() ),
             ),
             200
         );

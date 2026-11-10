@@ -148,6 +148,6 @@ class OptimizePermissionsTest extends TestCase {
         ( new BulkActions() )->handle_bulk_action( 'edit.php', BulkActions::ACTION_OPTIMIZE, array( 5 ) );
 
         $this->assertSame( 'error', $stored['type'] );
-        $this->assertSame( 403, $stored['status'] );
+        $this->assertSame( 'You are not allowed to optimize posts with AI.', $stored['message'] );
     }
 }
