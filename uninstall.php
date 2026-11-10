@@ -92,15 +92,30 @@ $wpdb->query(
     )
 );
 
-// Delete all transients with statute_seo_ prefix.
+// Delete all transients and site transients with statute_seo_ prefix. On a
+// single site, site transients are stored in the options table too.
 // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
 $wpdb->query(
     $wpdb->prepare(
-        "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s",
+        "DELETE FROM {$wpdb->options} WHERE option_name LIKE %s OR option_name LIKE %s OR option_name LIKE %s OR option_name LIKE %s",
         $wpdb->esc_like( '_transient_statute_seo_' ) . '%',
-        $wpdb->esc_like( '_transient_timeout_statute_seo_' ) . '%'
+        $wpdb->esc_like( '_transient_timeout_statute_seo_' ) . '%',
+        $wpdb->esc_like( '_site_transient_statute_seo_' ) . '%',
+        $wpdb->esc_like( '_site_transient_timeout_statute_seo_' ) . '%'
     )
 );
+
+// On multisite, site transients are stored in the network meta table.
+if ( is_multisite() ) {
+    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+    $wpdb->query(
+        $wpdb->prepare(
+            "DELETE FROM {$wpdb->sitemeta} WHERE meta_key LIKE %s OR meta_key LIKE %s",
+            $wpdb->esc_like( '_site_transient_statute_seo_' ) . '%',
+            $wpdb->esc_like( '_site_transient_timeout_statute_seo_' ) . '%'
+        )
+    );
+}
 
 // Drop custom tables.
 $tables = array(
