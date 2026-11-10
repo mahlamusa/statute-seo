@@ -8,8 +8,17 @@
  * link suggestions, OG image, bulk titles and descriptions, bulk alt text,
  * FAQ generator, content brief and rank tracking tools register here.
  *
- * Definition: `{ id, label, description?, action?, icon?, ...extra }` where
- * `action` is the cost key in the cloud `pricing.actions` map.
+ * Definition: `{ id, label, description?, action?, icon?, component?, url?, ...extra }`
+ * where `action` is the cost key in the cloud `pricing.actions` map.
+ *
+ * How the AI page shows a tool card:
+ * - `component`: a Vue component; Open renders it in place on the AI page
+ *   and passes the definition as its `tool` prop. Pass the component itself
+ *   (the definition is stored raw, so it is not made reactive).
+ * - `url`: an http(s) link; Open navigates to it (for tools with their own page).
+ * - neither: the card reads "Not available yet", for example while the cloud
+ *   endpoint the tool needs is not deployed.
+ * The card shows the cost of `action` when the cloud reports a price for it.
  *
  * @since 1.0.0
  */

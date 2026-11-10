@@ -1,0 +1,110 @@
+/**
+ * Tests for the AI page cost table and credit meter helpers.
+ *
+ * @since 1.0.0
+ */
+import { describe, expect, it } from 'vitest'
+import { builtInFeatures, costRows, creditMeter, httpUrl, humanizeAction, isSubscribed } from '@/js/pages/ai/aiCatalog'
+
+describe('costRows', () => {
+    it('lists optimize, then known actions in catalog order, then new actions', () => {
+        const rows = costRows({
+            pricing: {
+                optimize: { base: 1, per_metric: 1, max: 10 },
+                actions: { bulk_alt_text: 1, suggest_keywords: 1, generate_meta: 2, dataforseo_keywords: 1 },
+            },
+        })
+
+        expect(rows.map((row) => row.action)).toEqual(['optimize', 'generate_meta', 'suggest_keywords', 'dataforseo_keywords', 'bulk_alt_text'])
+        expect(rows[0]).toMatchObject({ kind: 'optimize', base: 1, perMetric: 1, max: 10 })
+        expect(rows[1]).toMatchObject({ kind: 'flat', cost: 2 })
+        expect(rows[3]).toMatchObject({ kind: 'per_ten', cost: 1 })
+        expect(rows[4]).toMatchObject({ kind: 'flat', cost: 1, label: 'Bulk alt text', description: '' })
+    })
+
+    it('uses the costs exactly as the cloud reports them', () => {
+        const rows = costRows({ pricing: { actions: { generate_meta: 0, cloud_audit: 7 }, optimize: null } })
+
+        expect(rows).toEqual([
+            expect.objectContaining({ action: 'generate_meta', cost: 0 }),
+            expect.objectContaining({ action: 'cloud_audit', cost: 7 }),
+        ])
+    })
+
+    it('is empty when the cloud reports no prices', () => {
+        expect(costRows({ pricing: { actions: null, optimize: null } })).toEqual([])
+        expect(costRows({})).toEqual([])
+        expect(costRows(null)).toEqual([])
+    })
+
+    it('skips an incomplete optimize price and non-numeric costs', () => {
+        const rows = costRows({ pricing: { optimize: { base: 1 }, actions: { generate_meta: '1' } } })
+
+        expect(rows).toEqual([])
+    })
+})
+
+describe('creditMeter', () => {
+    it('reports balance, allowance, share left and renewal date', () => {
+        const meter = creditMeter({ credit_balance: 312, credits_per_period: 500, period_renews_at: '2026-12-03T00:00:00+00:00' })
+
+        expect(meter.balance).toBe(312)
+        expect(meter.allowance).toBe(500)
+        expect(meter.percent).toBe(62)
+        expect(meter.renewsAt.toISOString()).toBe('2026-12-03T00:00:00.000Z')
+    })
+
+    it('caps the share at 100 when top-ups exceed the allowance', () => {
+        expect(creditMeter({ credit_balance: 900, credits_per_period: 500 }).percent).toBe(100)
+    })
+
+    it('leaves unknown parts null', () => {
+        expect(creditMeter({ credit_balance: 100, credits_per_period: 0, period_renews_at: 'not a date' })).toEqual({
+            balance: 100,
+            allowance: null,
+            percent: null,
+            renewsAt: null,
+        })
+        expect(creditMeter(null)).toEqual({ balance: null, allowance: null, percent: null, renewsAt: null })
+    })
+})
+
+describe('humanizeAction', () => {
+    it('turns a key into a sentence-case name', () => {
+        expect(humanizeAction('faq_schema')).toBe('Faq schema')
+        expect(humanizeAction('content-brief')).toBe('Content brief')
+        expect(humanizeAction('')).toBe('')
+    })
+})
+
+describe('isSubscribed', () => {
+    it('is true for any plan but free', () => {
+        expect(isSubscribed({ plan: 'starter' })).toBe(true)
+        expect(isSubscribed({ plan: 'free' })).toBe(false)
+        expect(isSubscribed({ plan: null })).toBe(false)
+        expect(isSubscribed(null)).toBe(false)
+    })
+})
+
+describe('builtInFeatures', () => {
+    it('describes the AI features the plugin ships', () => {
+        const features = builtInFeatures()
+
+        expect(features.map((feature) => feature.action)).toEqual(['optimize', 'generate_meta', 'suggest_keywords', 'analyze_readability'])
+        features.forEach((feature) => {
+            expect(feature.label).toBeTruthy()
+            expect(feature.description).toBeTruthy()
+        })
+    })
+})
+
+describe('httpUrl', () => {
+    it('keeps http and https links and drops anything else', () => {
+        expect(httpUrl('https://hub.statuteseo.com/billing')).toBe('https://hub.statuteseo.com/billing')
+        expect(httpUrl('HTTP://example.test/x')).toBe('HTTP://example.test/x')
+        expect(httpUrl('javascript:alert(1)')).toBe('')
+        expect(httpUrl('//evil.test')).toBe('')
+        expect(httpUrl('/wp-admin/admin.php')).toBe('')
+        expect(httpUrl(null)).toBe('')
+    })
+})

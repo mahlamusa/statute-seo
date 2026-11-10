@@ -85,7 +85,7 @@
             {{ connecting ? __( 'Opening cloud…', 'statute-seo' ) : __( 'Connect Statute Cloud', 'statute-seo' ) }}
           </button>
           <span class="dim done-step__skip-hint">
-            {{ __( "You can also connect later from Settings.", 'statute-seo' ) }}
+            {{ __( 'You can also connect later from the AI page.', 'statute-seo' ) }}
           </span>
         </div>
       </div>
@@ -108,18 +108,19 @@
  * surfaced here because it is genuinely optional.
  *
  * Behavior:
- *  - On mount we read /v1/cloud/account to detect an already-connected site
- *    (e.g. after the OAuth callback redirected back with ?cloud_connected=1).
- *  - If not connected, the Connect button POSTs /v1/cloud/connect with
- *    return_page=statute-seo-onboarding so the cloud's OAuth redirect lands
- *    back on the wizard (where the parent OnboardingWizard auto-jumps to
- *    this step via the ?cloud_connected=1 URL flag).
+ *  - On mount we read /v1/cloud/account to detect an already-connected site.
+ *  - Connect (or Reconnect) marks onboarding complete, then starts the OAuth
+ *    flow with return_page=statute-seo-ai, so the user lands on the AI page
+ *    with their credits once Statute Cloud authorizes the site. Onboarding is
+ *    completed first because an unfinished wizard redirects every Statute
+ *    SEO page back to itself.
  *
  * @since 1.0.0
  */
 import { computed, onMounted } from 'vue'
 import { __, sprintf, _n } from '@wordpress/i18n'
 import Icon from '@/js/components/ui/Icon.vue'
+import api from '@/js/api'
 import { useCloudAccount } from '@/js/composables/useCloudAccount'
 
 defineProps({
@@ -139,22 +140,31 @@ const {
   disconnecting,
   planLabel,
   fetchAccount,
-  connect: startConnect,
+  connect,
   disconnect,
-} = useCloudAccount('statute-seo-onboarding')
+} = useCloudAccount('statute-seo-ai')
+
+/**
+ * Finish onboarding, then connect; the browser leaves for Statute Cloud.
+ *
+ * @since 1.0.0
+ *
+ * @returns {Promise<void>}
+ */
+async function startConnect() {
+  try {
+    await api.post('/settings/onboarding-complete')
+  } catch {
+    // Connecting still works; the wizard simply shows again next time.
+  }
+  await connect()
+}
 
 function finish(destination) {
   emit('finish', destination)
 }
 
-onMounted(() => {
-  // Surface an inbound OAuth error from Connector::maybe_handle_oauth_callback.
-  const params = new URLSearchParams(window.location.search)
-  if (params.get('cloud_error')) {
-    error.value = params.get('cloud_error')
-  }
-  fetchAccount()
-})
+onMounted(fetchAccount)
 </script>
 
 <style scoped>

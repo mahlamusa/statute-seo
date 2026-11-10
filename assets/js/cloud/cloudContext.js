@@ -153,8 +153,9 @@ export function canAfford(context, cost) {
 /**
  * Start connecting the site and send the browser to Statute Cloud.
  *
- * Returns to the current Statute SEO page afterwards; other screens return
- * to the Settings page, which is the only place the OAuth callback accepts.
+ * Returns to the current Statute SEO page afterwards; other screens, such as
+ * the post editor, return to the AI page, because the OAuth callback only
+ * accepts Statute SEO pages.
  *
  * @since 1.0.0
  *
@@ -165,7 +166,7 @@ export async function startCloudConnect() {
     const page = new URLSearchParams(window.location.search).get('page') || ''
     const data = await cloudRequest('cloud/connect', {
         method: 'POST',
-        body: JSON.stringify({ return_page: page.indexOf('statute-seo') === 0 ? page : 'statute-seo-settings' }),
+        body: JSON.stringify({ return_page: page.indexOf('statute-seo') === 0 ? page : 'statute-seo-ai' }),
     })
     if (!data || typeof data.authorize_url !== 'string' || !/^https?:\/\//i.test(data.authorize_url)) {
         throw new Error('missing authorize_url')

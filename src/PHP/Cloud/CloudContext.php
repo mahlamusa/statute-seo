@@ -383,7 +383,7 @@ final class CloudContext {
                 'optimize' => null,
             ),
             'urls'               => array(
-                'connect'   => admin_url( 'admin.php?page=statute-seo-settings#statute_cloud' ),
+                'connect'   => admin_url( 'admin.php?page=statute-seo-ai' ),
                 'billing'   => $billing,
                 'top_up'    => $billing,
                 'subscribe' => $billing,

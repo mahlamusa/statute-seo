@@ -96,7 +96,8 @@ class Settings {
      *
      * Groups without an entry here are still saveable via REST but do not appear
      * in the sub-nav (matches the historical behavior for internal-only groups
-     * like `modules`).
+     * like `modules`, and `content_ai`, whose AI preferences are edited on the
+     * AI page instead).
      *
      * @since 1.0.0
      *
@@ -139,12 +140,6 @@ class Settings {
             'rich_snippet'       => array(
                 'nav_group' => 'output',
                 'icon'      => 'code',
-            ),
-            'content_ai'         => array(
-                'nav_group'       => 'tools',
-                'icon'            => 'wand',
-                'gated_by_module' => 'content-ai',
-                'gated_by_cloud'  => true,
             ),
             '404_monitor'        => array(
                 'nav_group'       => 'tools',
