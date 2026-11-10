@@ -1,15 +1,21 @@
 /**
  * Statute SEO - Posts-list "Optimize SEO" bulk action interceptor.
  *
- * Opens the optimize scope modal before the bulk action request is sent. On
+ * Opens the optimize scope modal before the bulk action request is sent, or
+ * the Connect dialog when the site is not connected to Statute Cloud. On
  * confirm the chosen groups are added to the list-table form as hidden fields
  * and the form is submitted, so BulkActions::handle_optimize() receives them
- * together with core's bulk-posts nonce.
+ * together with core's bulk-posts nonce. A connection, credit or plan error
+ * the submit ran into comes back on the next page load and opens the matching
+ * dialog.
  *
  * @since 1.0.0
  */
 import { BULK_OPTIMIZE_ACTION, OPTIMIZE_FEATURED_IMAGE_FIELD, OPTIMIZE_GROUPS_FIELD } from '../constants'
 import { openOptimizeScope } from '../optimize/useOptimizeScope'
+import { useCloudContext } from '@/js/cloud/cloudContext'
+import { openConnectDialog } from '@/js/cloud/cloudDialogs'
+import { handleCloudError } from '@/js/cloud/handleCloudError'
 
 /**
  * Bulk action core will run for a submit.
@@ -28,13 +34,55 @@ function chosenAction(form) {
 }
 
 /**
+ * Open the dialog that comes before a bulk optimize.
+ *
+ * The scope modal when the site is connected to Statute Cloud, else the
+ * Connect dialog, so the request never goes out without a connection.
+ *
+ * @since 1.0.0
+ *
+ * @param {number[]|string[]} postIds   Selected posts.
+ * @param {Function}          onConfirm Scope modal confirm callback.
+ * @param {Object}            cloud     Cloud context.
+ * @returns {boolean} True when the scope modal opened.
+ */
+export function openBulkOptimize(postIds, onConfirm, cloud = useCloudContext()) {
+    if (!cloud.connected) {
+        openConnectDialog()
+        return false
+    }
+    openOptimizeScope({ postIds, onConfirm })
+    return true
+}
+
+/**
+ * Open the dialog for the cloud error the last bulk optimize submit returned.
+ *
+ * BulkActions hands the mapped error to the drawer config after the
+ * post-action redirect.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object} config Drawer config (`window.statuteSeoDrawer`).
+ * @returns {boolean} True when a dialog opened.
+ */
+export function showBulkOptimizeError(config) {
+    return Boolean(config && config.bulkOptimizeError) && handleCloudError(config.bulkOptimizeError)
+}
+
+/**
  * Install the submit interceptor on the Posts list.
+ *
+ * A pending bulk optimize error opens its dialog on any drawer screen, since
+ * the notice is shown on whichever admin page loads next.
  *
  * @since 1.0.0
  *
  * @returns {void}
  */
 export function installBulkOptimizeTrigger() {
+    showBulkOptimizeError(window.statuteSeoDrawer)
+
     const form = document.getElementById('posts-filter')
     if (!form) return
 
@@ -45,25 +93,22 @@ export function installBulkOptimizeTrigger() {
         if (!postIds.length) return
 
         event.preventDefault()
-        openOptimizeScope({
-            postIds,
-            onConfirm: (groups, options) => {
-                form.querySelectorAll(`input[name="${OPTIMIZE_GROUPS_FIELD}[]"], input[name="${OPTIMIZE_FEATURED_IMAGE_FIELD}"]`).forEach((input) => input.remove())
-                const addField = (name, value) => {
-                    const input = document.createElement('input')
-                    input.type = 'hidden'
-                    input.name = name
-                    input.value = value
-                    form.appendChild(input)
-                }
-                groups.forEach((group) => addField(`${OPTIMIZE_GROUPS_FIELD}[]`, group))
-                if (options && options.featuredImage) {
-                    addField(OPTIMIZE_FEATURED_IMAGE_FIELD, '1')
-                }
-                // Native submit() skips this listener, so the request goes out as-is.
-                form.submit()
-                return new Promise(() => {})
-            },
+        openBulkOptimize(postIds, (groups, options) => {
+            form.querySelectorAll(`input[name="${OPTIMIZE_GROUPS_FIELD}[]"], input[name="${OPTIMIZE_FEATURED_IMAGE_FIELD}"]`).forEach((input) => input.remove())
+            const addField = (name, value) => {
+                const input = document.createElement('input')
+                input.type = 'hidden'
+                input.name = name
+                input.value = value
+                form.appendChild(input)
+            }
+            groups.forEach((group) => addField(`${OPTIMIZE_GROUPS_FIELD}[]`, group))
+            if (options && options.featuredImage) {
+                addField(OPTIMIZE_FEATURED_IMAGE_FIELD, '1')
+            }
+            // Native submit() skips this listener, so the request goes out as-is.
+            form.submit()
+            return new Promise(() => {})
         })
     })
 }

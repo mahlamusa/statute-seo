@@ -92,6 +92,7 @@
 import { computed, nextTick, ref, watch } from 'vue'
 import { __, _n, sprintf } from '@wordpress/i18n'
 import Icon from '@/js/components/ui/Icon.vue'
+import { ensureCloudContext, useCloudContext } from '@/js/cloud/cloudContext'
 import { fetchOptimizePreview } from '../api'
 import { OPTIMIZE_GROUPS, SEO_META_ONLY_GROUPS } from '../constants'
 import { closeOptimizeScope, postCost, useOptimizeScope } from './useOptimizeScope'
@@ -99,6 +100,7 @@ import { closeOptimizeScope, postCost, useOptimizeScope } from './useOptimizeSco
 const FOCUSABLE = 'button:not([disabled]), input:not([disabled]), [href], [tabindex]:not([tabindex="-1"])'
 
 const scope = useOptimizeScope()
+const cloud = useCloudContext()
 
 const dialog          = ref(null)
 const loading         = ref(false)
@@ -106,7 +108,6 @@ const loadError       = ref('')
 const submitting      = ref(false)
 const submitError     = ref('')
 const posts           = ref({})
-const pricing         = ref(null)
 const selected        = ref([])
 const missingFeatured = ref([])
 const featuredImage   = ref(false)
@@ -114,6 +115,9 @@ const limited         = ref(false)
 const maxPosts        = ref(50)
 
 let returnFocus = null
+
+// Optimize pricing Statute Cloud publishes on the account; null when it does not.
+const pricing = computed(() => (cloud.pricing && cloud.pricing.optimize) || null)
 
 const postCount = computed(() => scope.postIds.length)
 
@@ -200,7 +204,7 @@ function applyPreset() {
 }
 
 /**
- * Load the per-group counts and pricing for the posts.
+ * Load the per-group counts for the posts and the cloud pricing when only cached data is known.
  *
  * @returns {Promise<void>}
  */
@@ -210,14 +214,12 @@ async function load() {
     submitError.value = ''
     selected.value = []
     posts.value = {}
-    pricing.value = null
     missingFeatured.value = []
     featuredImage.value = false
     limited.value = false
     try {
-        const data = await fetchOptimizePreview(scope.postIds)
+        const [data] = await Promise.all([fetchOptimizePreview(scope.postIds), ensureCloudContext()])
         posts.value = data.posts || {}
-        pricing.value = data.pricing || null
         missingFeatured.value = Array.isArray(data.missing_featured_image) ? data.missing_featured_image : []
         limited.value = Boolean(data.limited)
         maxPosts.value = Number(data.max_posts || 50)

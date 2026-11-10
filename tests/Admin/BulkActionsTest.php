@@ -1,6 +1,6 @@
 <?php
 /**
- * Tests for the bulk "Optimize SEO" admin notice.
+ * Tests for the bulk "Optimize SEO" admin notice and dialog hand-off.
  *
  * @package StatuteSeo\Tests\Admin
  * @since   1.0.0
@@ -40,10 +40,6 @@ class BulkActionsTest extends TestCase {
     protected function setUp(): void {
         parent::setUp();
         Monkey\setUp();
-
-        if ( ! defined( 'STATUTE_SEO_HUB_BASE_URL' ) ) {
-            define( 'STATUTE_SEO_HUB_BASE_URL', 'https://hub.statuteseo.com' );
-        }
 
         $this->notice = false;
 
@@ -111,136 +107,193 @@ class BulkActionsTest extends TestCase {
     }
 
     /**
-     * Cloud errors keep the HTTP status and API error code in the notice.
+     * Credit, plan and connection errors are kept as the mapped cloud error, without the status.
      *
      * @since 1.0.0
      *
      * @return void
      */
-    public function test_error_notice_keeps_status_and_code(): void {
-        $error = new WP_Error(
-            'api_error',
-            'Insufficient credits to submit job.',
-            array(
-                'status' => 402,
-                'code'   => 'insufficient_credits',
+    public function test_dialog_errors_keep_the_mapped_cloud_error(): void {
+        $credits = $this->build_notice(
+            new WP_Error(
+                'api_error',
+                'Insufficient credits to submit job.',
+                array(
+                    'status'         => 402,
+                    'code'           => 'insufficient_credits',
+                    'credit_balance' => 3,
+                )
             )
         );
 
-        $this->assertSame(
-            array(
-                'type'    => 'error',
-                'message' => 'Insufficient credits to submit job.',
-                'status'  => 402,
-                'code'    => 'insufficient_credits',
-            ),
-            $this->build_notice( $error )
+        $this->assertSame( 'cloud', $credits['type'] );
+        $this->assertSame( 'insufficient_credits', $credits['error']['code'] );
+        $this->assertSame( 'top_up', $credits['error']['cta'] );
+        $this->assertSame( 3, $credits['error']['credit_balance'] );
+        $this->assertArrayNotHasKey( 'status', $credits['error'] );
+
+        $exhausted = $this->build_notice(
+            new WP_Error(
+                'api_error',
+                'Not enough credits for this batch.',
+                array(
+                    'status' => 429,
+                    'code'   => 'credits_exhausted',
+                )
+            )
         );
+        $this->assertSame( 'insufficient_credits', $exhausted['error']['code'] );
+
+        $plan = $this->build_notice(
+            new WP_Error(
+                'api_error',
+                'Plan upgrade required.',
+                array(
+                    'status' => 426,
+                    'code'   => 'plan_upgrade_required',
+                )
+            )
+        );
+        $this->assertSame( 'plan_required', $plan['error']['code'] );
+
+        $connect = $this->build_notice( new WP_Error( 'not_connected', 'Not connected.' ) );
+        $this->assertSame( 'not_connected', $connect['error']['code'] );
     }
 
     /**
-     * Errors raised before reaching the cloud have no status or code.
+     * Any other error, including an outdated plugin 426, keeps its own message.
      *
      * @since 1.0.0
      *
      * @return void
      */
-    public function test_error_notice_without_data_has_empty_status_and_code(): void {
-        $notice = $this->build_notice( new WP_Error( 'no_valid_posts', 'No posts with content to optimize.' ) );
+    public function test_other_errors_keep_their_message(): void {
+        $outdated = $this->build_notice(
+            new WP_Error(
+                'api_error',
+                'Please update Statute SEO to use the latest cloud features.',
+                array(
+                    'status' => 426,
+                    'code'   => 'connector_outdated',
+                )
+            )
+        );
 
-        $this->assertSame( 0, $notice['status'] );
-        $this->assertSame( '', $notice['code'] );
+        $this->assertSame( 'error', $outdated['type'] );
+        $this->assertSame( 'Please update Statute SEO to use the latest cloud features.', $outdated['message'] );
+
+        $local = $this->build_notice( new WP_Error( 'no_valid_posts', 'No posts with content to optimize.' ) );
+        $this->assertSame( 'error', $local['type'] );
+        $this->assertArrayHasKey( 'message', $local );
     }
 
     /**
-     * A 402 explains the credit shortfall and links to Billing.
+     * A cloud error is handed to the drawer script instead of rendering a notice.
      *
      * @since 1.0.0
      *
      * @return void
      */
-    public function test_insufficient_credits_links_to_billing(): void {
+    public function test_cloud_error_is_handed_to_the_drawer(): void {
+        $added = array();
+        Functions\when( 'wp_script_is' )->alias(
+            function ( $handle, $state ) {
+                return 'statute-seo-drawer' === $handle && 'enqueued' === $state;
+            }
+        );
+        Functions\when( 'wp_json_encode' )->alias( 'json_encode' );
+        Functions\when( 'wp_add_inline_script' )->alias(
+            function ( $handle, $data, $position ) use ( &$added ) {
+                $added[] = array( $handle, $data, $position );
+                return true;
+            }
+        );
+
         $html = $this->render(
             array(
-                'type'    => 'error',
-                'message' => 'Insufficient credits to submit job.',
-                'status'  => 402,
-                'code'    => '',
+                'type'  => 'cloud',
+                'error' => array(
+                    'code'    => 'insufficient_credits',
+                    'message' => 'Not enough credits.',
+                    'cta'     => 'top_up',
+                ),
+            )
+        );
+
+        $this->assertSame( '', $html );
+        $this->assertCount( 1, $added );
+        $this->assertSame( 'statute-seo-drawer', $added[0][0] );
+        $this->assertSame( 'before', $added[0][2] );
+        $this->assertStringContainsString( 'window.statuteSeoDrawer.bulkOptimizeError = {"code":"insufficient_credits"', $added[0][1] );
+    }
+
+    /**
+     * Markup in a cloud-supplied field cannot close or confuse the inline script.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_cloud_error_hand_off_escapes_markup(): void {
+        $added = '';
+        Functions\when( 'wp_script_is' )->alias(
+            function ( $handle, $state ) {
+                return 'enqueued' === $state;
+            }
+        );
+        Functions\when( 'wp_json_encode' )->alias( 'json_encode' );
+        Functions\when( 'wp_add_inline_script' )->alias(
+            function ( $handle, $data ) use ( &$added ) {
+                $added = $data;
+                return true;
+            }
+        );
+
+        $this->render(
+            array(
+                'type'  => 'cloud',
+                'error' => array(
+                    'code'          => 'plan_required',
+                    'message'       => 'Upgrade.',
+                    'cta'           => 'upgrade',
+                    'required_plan' => '<!--<script></script><img src=x onerror=alert(1)>&',
+                ),
+            )
+        );
+
+        $this->assertStringNotContainsString( '<', $added );
+        $this->assertStringNotContainsString( '>', $added );
+        $this->assertStringNotContainsString( '&', $added );
+        $this->assertStringContainsString( trim( wp_json_encode( '<!--<script>', JSON_HEX_TAG ), '"' ), $added );
+    }
+
+    /**
+     * Without the drawer a cloud error falls back to a notice with its message.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_cloud_error_without_drawer_renders_its_message(): void {
+        Functions\when( 'wp_script_is' )->justReturn( false );
+
+        $html = $this->render(
+            array(
+                'type'  => 'cloud',
+                'error' => array(
+                    'code'    => 'plan_required',
+                    'message' => 'Upgrade your plan.',
+                    'cta'     => 'upgrade',
+                ),
             )
         );
 
         $this->assertStringContainsString( 'notice-error', $html );
-        $this->assertStringContainsString( 'enough Statute Cloud credits', $html );
-        $this->assertStringContainsString( 'href="https://hub.statuteseo.com/billing"', $html );
-        $this->assertStringContainsString( 'Go to Billing', $html );
-        $this->assertStringNotContainsString( 'Insufficient credits to submit job.', $html );
+        $this->assertStringContainsString( 'Upgrade your plan.', $html );
     }
 
     /**
-     * A 429 credits_exhausted batch rejection explains the shortfall and links to Billing.
-     *
-     * @since 1.0.0
-     *
-     * @return void
-     */
-    public function test_batch_credits_exhausted_links_to_billing(): void {
-        $html = $this->render(
-            array(
-                'type'    => 'error',
-                'message' => 'Not enough credits for this batch.',
-                'status'  => 429,
-                'code'    => 'credits_exhausted',
-            )
-        );
-
-        $this->assertStringContainsString( 'enough Statute Cloud credits', $html );
-        $this->assertStringContainsString( 'href="https://hub.statuteseo.com/billing"', $html );
-    }
-
-    /**
-     * A 426 plan gate explains the plan limit and links to Billing.
-     *
-     * @since 1.0.0
-     *
-     * @return void
-     */
-    public function test_plan_upgrade_required_links_to_billing(): void {
-        $html = $this->render(
-            array(
-                'type'    => 'error',
-                'message' => 'Please update Statute SEO to use the latest cloud features.',
-                'status'  => 426,
-                'code'    => 'plan_upgrade_required',
-            )
-        );
-
-        $this->assertStringContainsString( 'not included in your current Statute Cloud plan', $html );
-        $this->assertStringContainsString( 'href="https://hub.statuteseo.com/billing"', $html );
-    }
-
-    /**
-     * Any other 426 is an outdated plugin, so it keeps the original message and no Billing link.
-     *
-     * @since 1.0.0
-     *
-     * @return void
-     */
-    public function test_other_upgrade_required_keeps_original_message(): void {
-        $html = $this->render(
-            array(
-                'type'    => 'error',
-                'message' => 'Please update Statute SEO to use the latest cloud features.',
-                'status'  => 426,
-                'code'    => 'connector_outdated',
-            )
-        );
-
-        $this->assertStringContainsString( 'Please update Statute SEO to use the latest cloud features.', $html );
-        $this->assertStringNotContainsString( '/billing', $html );
-    }
-
-    /**
-     * Other errors render their own message without a Billing link.
+     * Other errors render their own message.
      *
      * @since 1.0.0
      *
@@ -251,39 +304,11 @@ class BulkActionsTest extends TestCase {
             array(
                 'type'    => 'error',
                 'message' => 'No posts with content to optimize.',
-                'status'  => 0,
-                'code'    => '',
             )
         );
 
+        $this->assertStringContainsString( 'notice-error', $html );
         $this->assertStringContainsString( 'No posts with content to optimize.', $html );
-        $this->assertStringNotContainsString( '/billing', $html );
-    }
-
-    /**
-     * The Billing link follows the statute_seo_hub_web_url filter.
-     *
-     * @since 1.0.0
-     *
-     * @return void
-     */
-    public function test_billing_link_uses_hub_web_url_filter(): void {
-        Functions\when( 'apply_filters' )->alias(
-            function ( $hook, $value ) {
-                return 'statute_seo_hub_web_url' === $hook ? 'https://hub.example.test' : $value;
-            }
-        );
-
-        $html = $this->render(
-            array(
-                'type'    => 'error',
-                'message' => 'Insufficient credits to submit job.',
-                'status'  => 402,
-                'code'    => '',
-            )
-        );
-
-        $this->assertStringContainsString( 'href="https://hub.example.test/billing"', $html );
     }
 
     /**

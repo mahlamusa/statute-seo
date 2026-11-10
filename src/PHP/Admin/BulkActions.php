@@ -9,7 +9,7 @@
 
 namespace StatuteSeo\Admin;
 
-use StatuteSeo\Cloud\Hub\HubClient;
+use StatuteSeo\Cloud\CloudErrorMapper;
 use StatuteSeo\Jobs\JobDispatcher;
 use StatuteSeo\Jobs\RunAuditJob;
 use StatuteSeo\Optimize\OptimizeMetrics;
@@ -59,6 +59,28 @@ class BulkActions {
      * @var string
      */
     private const OPTIMIZE_NOTICE_PREFIX = 'statute_seo_optimize_notice_';
+
+    /**
+     * Script handle of the SEO drawer app, which hosts the Connect and credits dialogs.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    private const DRAWER_HANDLE = 'statute-seo-drawer';
+
+    /**
+     * Mapped cloud error codes the drawer answers with the Connect or credits dialog.
+     *
+     * @since 1.0.0
+     *
+     * @var string[]
+     */
+    private const DIALOG_ERROR_CODES = array(
+        CloudErrorMapper::NOT_CONNECTED,
+        CloudErrorMapper::INSUFFICIENT_CREDITS,
+        CloudErrorMapper::PLAN_REQUIRED,
+    );
 
     /**
      * Get post types that have SEO optimization enabled.
@@ -153,8 +175,6 @@ class BulkActions {
                 array(
                     'type'    => 'error',
                     'message' => __( 'You are not allowed to optimize posts with AI.', 'statute-seo' ),
-                    'status'  => 403,
-                    'code'    => 'forbidden',
                 ),
                 5 * MINUTE_IN_SECONDS
             );
@@ -208,25 +228,30 @@ class BulkActions {
     /**
      * Build the optimize notice payload for a failed bulk-optimize request.
      *
-     * Keeps the HTTP status and API error code that ApiClient stores in the
-     * error data so the notice can tell a credit shortfall (402) from a plan
-     * gate (426 plan_upgrade_required). Errors raised before reaching the
-     * cloud carry no data and get a zero status and empty code.
+     * A missing connection, a credit shortfall or a plan gate is kept as the
+     * mapped cloud error, which the drawer turns into the Connect or credits
+     * dialog after the redirect. Anything else is a plain error message.
      *
      * @since 1.0.0
      *
      * @param WP_Error $error Error returned by BulkOptimizeService::queue().
      *
-     * @return array{type: string, message: string, status: int, code: string} Notice payload.
+     * @return array{type: string, message?: string, error?: array<string, mixed>} Notice payload: type `cloud` with the mapped error, or `error` with a message.
      */
     private function build_optimize_error_notice( WP_Error $error ): array {
-        $data = $error->get_error_data();
+        $mapped = CloudErrorMapper::map( $error );
+        if ( in_array( $mapped['code'], self::DIALOG_ERROR_CODES, true ) ) {
+            unset( $mapped['status'] );
+
+            return array(
+                'type'  => 'cloud',
+                'error' => $mapped,
+            );
+        }
 
         return array(
             'type'    => 'error',
             'message' => OptimizeService::error_message( $error ),
-            'status'  => is_array( $data ) && isset( $data['status'] ) ? (int) $data['status'] : 0,
-            'code'    => is_array( $data ) && isset( $data['code'] ) ? (string) $data['code'] : '',
         );
     }
 
@@ -307,7 +332,7 @@ class BulkActions {
      *
      * Reads and clears the per-user transient set by {@see self::handle_optimize()}.
      * Shows the queued and skipped counts or the error returned by the cloud / service.
-     * Credit and plan errors explain the cause and link to the hub Billing page.
+     * Connection, credit and plan errors open the matching dialog instead.
      *
      * @since 1.0.0
      *
@@ -321,12 +346,11 @@ class BulkActions {
         }
         delete_transient( self::OPTIMIZE_NOTICE_PREFIX . $user_id );
 
+        if ( 'cloud' === ( $notice['type'] ?? '' ) && is_array( $notice['error'] ?? null ) ) {
+            $this->show_cloud_error( $notice['error'] );
+            return;
+        }
         if ( 'error' === ( $notice['type'] ?? '' ) ) {
-            $billing_message = $this->get_billing_error_message( (int) $notice['status'], (string) $notice['code'] );
-            if ( null !== $billing_message ) {
-                $this->render_billing_notice( $billing_message );
-                return;
-            }
             $this->render_notice( 'error', (string) ( $notice['message'] ?? '' ) );
             return;
         }
@@ -360,45 +384,29 @@ class BulkActions {
     }
 
     /**
-     * Explain a bulk-optimize error that the user can resolve on the Billing page.
+     * Hand a connection, credit or plan error to the drawer, which opens the matching dialog.
      *
-     * Statute Cloud answers 402 when the account has no credits left, 429
-     * `credits_exhausted` when it cannot afford the whole batch, and 426
-     * with `plan_upgrade_required` when the plan does not include the feature.
-     * Any other 426 means the plugin itself is outdated, which Billing cannot fix.
-     *
-     * @since 1.0.0
-     *
-     * @param int    $status HTTP status returned by Statute Cloud.
-     * @param string $code   API error code returned by Statute Cloud.
-     *
-     * @return string|null Translated message, or null when Billing does not apply.
-     */
-    private function get_billing_error_message( int $status, string $code ): ?string {
-        if ( 402 === $status || ( 429 === $status && 'credits_exhausted' === $code ) ) {
-            return __( 'You do not have enough Statute Cloud credits to optimize these posts. Buy more credits or upgrade your plan to continue.', 'statute-seo' );
-        }
-        if ( 426 === $status && 'plan_upgrade_required' === $code ) {
-            return __( 'Bulk SEO optimization is not included in your current Statute Cloud plan. Upgrade your plan to use it.', 'statute-seo' );
-        }
-        return null;
-    }
-
-    /**
-     * Render a dismissible error notice with a link to the hub Billing page.
+     * The drawer script prints in the footer, after the admin notices, so the
+     * error is added in front of it. Its plan names come from the cloud, so
+     * angle brackets and ampersands are hex-escaped to keep the JSON inert
+     * inside the script tag. Without the drawer the error's message is shown
+     * as a plain notice.
      *
      * @since 1.0.0
      *
-     * @param string $message Already-translated message; escaped here.
+     * @param array<string, mixed> $error Mapped cloud error from CloudErrorMapper::map(), without the status.
      *
      * @return void
      */
-    private function render_billing_notice( string $message ): void {
-        printf(
-            '<div class="notice notice-error is-dismissible"><p>%s <a href="%s" target="_blank" rel="noopener noreferrer">%s</a></p></div>',
-            esc_html( $message ),
-            esc_url( HubClient::get_hub_web_url() . '/billing' ),
-            esc_html__( 'Go to Billing', 'statute-seo' )
-        );
+    private function show_cloud_error( array $error ): void {
+        if ( wp_script_is( self::DRAWER_HANDLE, 'enqueued' ) && ! wp_script_is( self::DRAWER_HANDLE, 'done' ) ) {
+            wp_add_inline_script(
+                self::DRAWER_HANDLE,
+                'window.statuteSeoDrawer.bulkOptimizeError = ' . wp_json_encode( $error, JSON_HEX_TAG | JSON_HEX_AMP ) . ';',
+                'before'
+            );
+            return;
+        }
+        $this->render_notice( 'error', (string) ( $error['message'] ?? '' ) );
     }
 }
