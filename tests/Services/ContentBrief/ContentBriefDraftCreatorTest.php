@@ -147,6 +147,38 @@ class ContentBriefDraftCreatorTest extends TestCase {
     }
 
     /**
+     * Markup in a stored heading is written as text, never as tags or block delimiters.
+     *
+     * @return void
+     */
+    public function test_heading_markup_is_escaped(): void {
+        ContentBriefStore::save(
+            5,
+            array(
+                'status'  => 'completed',
+                'keyword' => 'trail shoes',
+                'job_id'  => 'j1',
+                'brief'   => array(
+                    'outline' => array(
+                        array(
+                            'level' => 2,
+                            'text'  => 'Grip</h2><!-- /wp:heading --><!-- wp:html --><script>alert(1)</script>',
+                        ),
+                    ),
+                ),
+            )
+        );
+
+        ( new ContentBriefDraftCreator() )->create( 5 );
+
+        $content = $this->inserted[0]['post_content'];
+        $this->assertStringNotContainsString( '<script', $content );
+        $this->assertStringNotContainsString( '<!-- wp:html', $content );
+        $this->assertSame( 1, substr_count( $content, '</h2>' ) );
+        $this->assertStringContainsString( 'Grip&lt;/h2&gt;&lt;!-- /wp:heading --&gt;', $content );
+    }
+
+    /**
      * Asking again returns the draft made before instead of a second one.
      *
      * @return void

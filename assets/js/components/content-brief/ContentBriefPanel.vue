@@ -228,11 +228,12 @@ async function run() {
  */
 function show(found) {
     if (!found || typeof found !== 'object') return
+    // A pending record replaces the old brief, so its draft button is not offered while the server has no brief to draft.
+    record.value = found
     if (found.status === 'pending') {
         job.start()
         return
     }
-    record.value = found
     errorText.value = found.status === 'failed' ? found.message : ''
 }
 

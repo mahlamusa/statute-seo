@@ -42,6 +42,12 @@ describe('costRows', () => {
 
         expect(rows).toEqual([])
     })
+    it('names the content brief action', () => {
+        const rows = costRows({ pricing: { actions: { content_brief: 5 } } })
+
+        expect(rows).toEqual([expect.objectContaining({ action: 'content_brief', label: 'Content brief', kind: 'flat', cost: 5 })])
+        expect(rows[0].description).not.toBe('')
+    })
 })
 
 describe('creditMeter', () => {

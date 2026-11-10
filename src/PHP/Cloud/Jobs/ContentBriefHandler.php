@@ -66,7 +66,7 @@ final class ContentBriefHandler {
             return false;
         }
         $job_id = (string) ( $job['job_id'] ?? '' );
-        if ( ! self::is_current( $user_id, $job_id, $job ) ) {
+        if ( ! UserJobGuard::is_current( ContentBriefStore::get( $user_id ), $job_id, $job ) ) {
             return true;
         }
 
@@ -104,7 +104,7 @@ final class ContentBriefHandler {
      */
     public static function failed( string $job_id, array $job, array $payload ): void {
         $user_id = (int) ( $job['user_id'] ?? 0 );
-        if ( self::TYPE !== ( $job['type'] ?? '' ) || $user_id < 1 || ! self::is_current( $user_id, $job_id, $job ) ) {
+        if ( self::TYPE !== ( $job['type'] ?? '' ) || $user_id < 1 || ! UserJobGuard::is_current( ContentBriefStore::get( $user_id ), $job_id, $job ) ) {
             return;
         }
 
@@ -143,29 +143,6 @@ final class ContentBriefHandler {
             default:
                 return __( 'The content brief failed on Statute Cloud. The credits for this brief were refunded. Try again in a few minutes.', 'statute-seo' );
         }
-    }
-
-    /**
-     * Whether a job may write the user's record.
-     *
-     * A job may not overwrite a newer brief: one still pending, or one saved
-     * after this job was submitted.
-     *
-     * @since 1.0.0
-     *
-     * @param int                  $user_id User ID.
-     * @param string               $job_id  Job ID.
-     * @param array<string, mixed> $job     Pending job record (carries `submitted_at`).
-     *
-     * @return bool True when the record belongs to this job or predates it.
-     */
-    private static function is_current( int $user_id, string $job_id, array $job ): bool {
-        $current = ContentBriefStore::get( $user_id );
-        if ( '' === $current['job_id'] || $current['job_id'] === $job_id ) {
-            return true;
-        }
-
-        return 'pending' !== $current['status'] && $current['updated_at'] <= (int) ( $job['submitted_at'] ?? 0 );
     }
 
     /**
