@@ -5,7 +5,8 @@
  * "%title% %sep% %sitename%") into the rendered string so the SERP/social
  * preview and the character counter reflect what search engines actually show.
  * Keeping the variable values in one place means the two tabs can never drift.
- * The block editor draft read here is also what the Content AI requests send.
+ * The block or classic editor draft read here is also what the Content AI
+ * requests send.
  *
  * @since 1.0.0
  */
@@ -16,15 +17,12 @@ import { useDrawerStore } from './store'
  * Read the unsaved post title/content/slug from the block editor when the
  * drawer is open inside it.
  *
- * Returns null elsewhere (posts list, dashboard, classic editor, term and
- * user screens): there is no draft there, so callers use the saved post.
- *
  * @since 1.0.0
  *
  * @returns {{ post_title: string, post_content: string, post_slug: string }|null} The draft, or null without a block editor post.
  */
-export function getGutenbergDraft() {
-    const data = typeof window !== 'undefined' && window.wp && window.wp.data
+function getBlockEditorDraft() {
+    const data = window.wp && window.wp.data
     const editor = data && typeof data.select === 'function' ? data.select('core/editor') : null
     if (!editor || typeof editor.getCurrentPostId !== 'function' || !editor.getCurrentPostId()) {
         return null
@@ -37,10 +35,58 @@ export function getGutenbergDraft() {
 }
 
 /**
- * Overrides for a Content AI request: the block editor draft when there is
- * one, the drawer's current focus keywords, and `force` to regenerate.
+ * Read the unsaved post title/content/slug from the classic edit screen.
  *
- * Draft keys are left out without a block editor, so the server reads the
+ * Content comes from TinyMCE while the Visual tab is showing, because the
+ * textarea is only synced on save or tab switch; otherwise from the textarea.
+ *
+ * @since 1.0.0
+ *
+ * @returns {{ post_title: string, post_content: string, post_slug: string }|null} The draft, or null without the classic title field.
+ */
+function getClassicEditorDraft() {
+    const doc = window.document
+    const title = doc && typeof doc.getElementById === 'function' ? doc.getElementById('title') : null
+    if (!title) {
+        return null
+    }
+    const visual = window.tinymce && typeof window.tinymce.get === 'function' ? window.tinymce.get('content') : null
+    const textarea = doc.getElementById('content')
+    const slug = doc.getElementById('post_name')
+    let content = textarea ? textarea.value : ''
+    if (visual && !visual.isHidden()) {
+        content = visual.getContent()
+    }
+    return {
+        post_title: title.value || '',
+        post_content: content || '',
+        post_slug: (slug && slug.value) || '',
+    }
+}
+
+/**
+ * Read the unsaved post title/content/slug from the block or classic editor
+ * the drawer is open in.
+ *
+ * Returns null elsewhere (posts list, dashboard, term and user screens):
+ * there is no draft there, so callers use the saved post.
+ *
+ * @since 1.0.0
+ *
+ * @returns {{ post_title: string, post_content: string, post_slug: string }|null} The draft, or null outside a post editor.
+ */
+export function getEditorDraft() {
+    if (typeof window === 'undefined') {
+        return null
+    }
+    return getBlockEditorDraft() || getClassicEditorDraft()
+}
+
+/**
+ * Overrides for a Content AI request: the editor draft when there is one,
+ * the drawer's current focus keywords, and `force` to regenerate.
+ *
+ * Draft keys are left out outside a post editor, so the server reads the
  * saved post instead of an empty draft.
  *
  * @since 1.0.0
@@ -50,7 +96,7 @@ export function getGutenbergDraft() {
  * @returns {Object} Request overrides.
  */
 export function contentAiOverrides(focusKeywords, force) {
-    const overrides = { ...(getGutenbergDraft() || {}), focus_keywords: focusKeywords }
+    const overrides = { ...(getEditorDraft() || {}), focus_keywords: focusKeywords }
     if (force) {
         overrides.force = true
     }
@@ -71,7 +117,7 @@ export function useTemplateResolver() {
     const config = window.statuteSeoDrawer || {}
 
     const resolvedVars = computed(() => {
-        const draft = getGutenbergDraft()
+        const draft = getEditorDraft()
         const title = (draft && draft.post_title) || store.objectLabel || ''
         const excerpt = ((draft && draft.post_content) || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()
         return {
