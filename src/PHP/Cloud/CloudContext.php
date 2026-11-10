@@ -135,17 +135,6 @@ final class CloudContext {
     }
 
     /**
-     * Clear the cached snapshot.
-     *
-     * @since 1.0.0
-     *
-     * @return void
-     */
-    public function flush(): void {
-        delete_transient( self::CACHE_TRANSIENT );
-    }
-
-    /**
      * The cloud part of the context from a GET /v1/account response.
      *
      * @since 1.0.0
@@ -213,7 +202,7 @@ final class CloudContext {
         $cache_key = self::cache_key( $account );
         $cached    = $refresh ? null : $this->read_cache( $cache_key );
         if ( null === $cached && $allow_fetch ) {
-            $cached = $this->fetch_snapshot( $cache_key );
+            $cached = $this->fetch_snapshot();
         }
 
         if ( null === $cached ) {
@@ -234,28 +223,31 @@ final class CloudContext {
      *
      * Failures are cached briefly so a broken connection does not call the
      * cloud on every request; an unreachable cloud is already remembered by
-     * ApiClient.
+     * ApiClient. The cache key is read after the call because the call may
+     * refresh the token, and a snapshot keyed by the old token would never be
+     * read again.
      *
      * @since 1.0.0
      *
-     * @param string $cache_key Cache key for the connected account.
-     *
      * @return array<string, mixed> Snapshot, or `['error' => code]` on failure.
      */
-    private function fetch_snapshot( string $cache_key ): array {
+    private function fetch_snapshot(): array {
         $response = $this->api->get_account();
+        $account  = $this->store->get_account();
 
         if ( is_wp_error( $response ) ) {
             $snapshot = array( 'error' => CloudErrorMapper::map( $response )['code'] );
-            if ( 'cloud_unreachable' !== $snapshot['error'] ) {
-                $this->write_cache( $cache_key, $snapshot, self::ERROR_TTL );
+            if ( null !== $account && 'cloud_unreachable' !== $snapshot['error'] ) {
+                $this->write_cache( self::cache_key( $account ), $snapshot, self::ERROR_TTL );
             }
 
             return $snapshot;
         }
 
         $snapshot = self::snapshot_from_account( $response );
-        $this->write_cache( $cache_key, $snapshot, self::CACHE_TTL );
+        if ( null !== $account ) {
+            $this->write_cache( self::cache_key( $account ), $snapshot, self::CACHE_TTL );
+        }
 
         return $snapshot;
     }
@@ -337,7 +329,7 @@ final class CloudContext {
      * @return array<string, mixed> Context.
      */
     private function build( bool $connected, bool $unreachable, ?array $snapshot, ?string $plan = null, bool $stale = false ): array {
-        $billing = HubClient::get_hub_web_url() . '/billing';
+        $billing = esc_url_raw( HubClient::get_hub_web_url() . '/billing' );
 
         return array(
             'connected'          => $connected,

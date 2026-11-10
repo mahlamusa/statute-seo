@@ -53,6 +53,7 @@ class CloudContextTest extends TestCase {
                 return 'https://example.test/wp-admin/' . $path;
             }
         );
+        Functions\when( 'esc_url_raw' )->returnArg();
         Functions\when( 'current_user_can' )->justReturn( true );
         Functions\when( 'is_wp_error' )->alias(
             function ( $thing ) {
@@ -232,6 +233,27 @@ class CloudContextTest extends TestCase {
         $context     = ( new CloudContext( $this->store( $reconnected ), $api ) )->get();
         $this->assertTrue( $context['connected'] );
         $this->assertTrue( $context['stale'] );
+    }
+
+    /**
+     * A token refresh during the fetch caches the snapshot for the new token.
+     *
+     * @return void
+     */
+    public function test_snapshot_cached_for_refreshed_token(): void {
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
+        $api->shouldReceive( 'get_account' )->once()->andReturn( $this->account_response() );
+
+        $refreshed = new Account( 'acc_1', 'a@b.test', 'starter', 'new-token', 'refresh', 'secret', 4102448400 );
+        $store     = Mockery::mock( CredentialStore::class );
+        $store->shouldReceive( 'get_account' )->andReturn( $this->account(), $refreshed );
+
+        ( new CloudContext( $store, $api ) )->fetch( false );
+
+        $context = ( new CloudContext( $this->store( $refreshed ), $api ) )->get();
+        $this->assertFalse( $context['stale'] );
+        $this->assertSame( 94, $context['credit_balance'] );
     }
 
     /**

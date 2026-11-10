@@ -158,7 +158,7 @@ export function canAfford(context, cost) {
  * @since 1.0.0
  *
  * @returns {Promise<void>}
- * @throws {Error} When the server does not return an authorize URL.
+ * @throws {Error} When the server does not return an http(s) authorize URL.
  */
 export async function startCloudConnect() {
     const page = new URLSearchParams(window.location.search).get('page') || ''
@@ -166,7 +166,7 @@ export async function startCloudConnect() {
         method: 'POST',
         body: JSON.stringify({ return_page: page.indexOf('statute-seo') === 0 ? page : 'statute-seo-settings' }),
     })
-    if (!data || !data.authorize_url) {
+    if (!data || typeof data.authorize_url !== 'string' || !/^https?:\/\//i.test(data.authorize_url)) {
         throw new Error('missing authorize_url')
     }
     window.location.href = data.authorize_url
