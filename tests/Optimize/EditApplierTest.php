@@ -189,7 +189,11 @@ class EditApplierTest extends TestCase {
             HtmlFragment::image( $blocks[4]['innerHTML'] )
         );
         $this->assertSame( array( $blocks[4]['innerHTML'] ), $blocks[4]['innerContent'] );
-        $this->assertSame( 'Lawyer "meeting" client', $blocks[4]['attrs']['alt'] );
+        $this->assertArrayNotHasKey( 'alt', $blocks[4]['attrs'] );
+        $this->assertSame(
+            "\n<figure class=\"wp-block-image\"><img src=\"https://example.test/a.jpg\" alt=\"Lawyer &quot;meeting&quot; client\" class=\"wp-image-9\"/></figure>\n",
+            $blocks[4]['innerHTML']
+        );
         $this->assertSame( 9, $blocks[4]['attrs']['id'] );
     }
 
@@ -596,5 +600,79 @@ class EditApplierTest extends TestCase {
 
         $this->assertSame( "<h2 class=\"x\">Old <em>title</em></h2>\n<p>Body</p>", $document->to_content() );
         $this->assertSame( 1, $counts['skipped'] );
+    }
+
+    /**
+     * On one block, text is replaced before a link is added, whatever order the edits arrive in.
+     *
+     * @return void
+     */
+    public function test_add_link_before_replace_text_keeps_the_link(): void {
+        $document = new ClassicDocument( '<p>Old text.</p>' );
+        $counts   = ( new EditApplier() )->apply(
+            $document,
+            array(
+                array(
+                    'op'      => 'add_link',
+                    'index'   => 0,
+                    'phrase'  => 'divorce mediation',
+                    'post_id' => 7,
+                ),
+                array(
+                    'op'    => 'replace_text',
+                    'index' => 0,
+                    'text'  => 'All about divorce mediation.',
+                ),
+            ),
+            $this->resolver()
+        );
+
+        $this->assertSame( '<p>All about <a href="https://example.test/divorce-mediation/">divorce mediation</a>.</p>', $document->to_content() );
+        $this->assertSame( 2, $counts['applied'] );
+    }
+
+    /**
+     * New text is refused for a block holding a link or image; a heading level change still applies.
+     *
+     * @return void
+     */
+    public function test_replace_text_keeps_existing_links_and_images(): void {
+        $html     = "<p>See <a href=\"/x\">this</a>.</p>\n<h1>Big <img src=\"i.png\"></h1>\n<p><code>divorce mediation</code> divorce mediation</p>";
+        $document = new ClassicDocument( $html );
+        $counts   = ( new EditApplier() )->apply(
+            $document,
+            array(
+                array(
+                    'op'    => 'replace_text',
+                    'index' => 0,
+                    'text'  => 'Linkless rewrite',
+                ),
+                array(
+                    'op'    => 'replace_text',
+                    'index' => 1,
+                    'text'  => 'Would drop the image',
+                    'level' => 2,
+                ),
+                array(
+                    'op'      => 'add_link',
+                    'index'   => 2,
+                    'phrase'  => 'divorce mediation',
+                    'post_id' => 7,
+                ),
+            ),
+            $this->resolver()
+        );
+
+        $this->assertSame(
+            "<p>See <a href=\"/x\">this</a>.</p>\n<h2>Big <img src=\"i.png\"></h2>\n<p><code>divorce mediation</code> <a href=\"https://example.test/divorce-mediation/\">divorce mediation</a></p>",
+            $document->to_content()
+        );
+        $this->assertSame(
+            array(
+                'applied' => 2,
+                'skipped' => 1,
+            ),
+            $counts
+        );
     }
 }

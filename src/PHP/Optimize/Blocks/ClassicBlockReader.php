@@ -8,158 +8,123 @@
 
 namespace StatuteSeo\Optimize\Blocks;
 
-use DOMElement;
-use DOMNode;
-use DOMText;
-
 defined( 'ABSPATH' ) || exit;
 
 /**
  * Describes classic (non-block) post content as top-level blocks for Statute Cloud.
  *
- * Each top-level DOM node is one block: p, h1-h6, img, figure, ul and ol are
- * typed; anything else is `other`. Whitespace-only text between elements is
- * not a block. Expects HTML that already went through `wpautop()` so
- * paragraphs are real p elements.
+ * Each segment from {@see ClassicSegmenter} is one block, read from the content
+ * as stored: p (or a paragraph of loose text), h1-h6, ul/ol, and images (img,
+ * figure, or a paragraph that only holds an image) are typed; anything else —
+ * and any paragraph or list whose text holds a shortcode — is `other`, so the
+ * AI never rewrites it.
  *
  * @since 1.0.0
  */
 final class ClassicBlockReader {
 
     /**
+     * Pattern matching a shortcode tag such as [gallery] or [/caption].
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    private const SHORTCODE_PATTERN = '/\[\/?[a-zA-Z_][\w-]*(?:\s[^\]]*)?\]/';
+
+    /**
      * Describe the top-level blocks of classic content.
      *
      * @since 1.0.0
      *
-     * @param string $html Paragraph-wrapped post content.
+     * @param string $content Raw post content.
      *
      * @return array<int, array<string, mixed>> Block descriptors (contract shape).
      */
-    public function read( string $html ): array {
+    public function read( string $content ): array {
         $blocks = array();
-        foreach ( self::nodes( HtmlFragment::load( $html ) ) as $index => $node ) {
-            $blocks[] = array( 'index' => $index ) + self::describe( $node );
+        foreach ( ( new ClassicSegmenter() )->segments( $content ) as $index => $segment ) {
+            $html     = substr( $content, $segment['start'], $segment['length'] );
+            $blocks[] = array( 'index' => $index ) + self::describe( $segment, $html );
         }
         return $blocks;
     }
 
     /**
-     * Top-level nodes that count as blocks, keyed by block index.
+     * Contract type of a segment.
      *
      * @since 1.0.0
      *
-     * @param DOMElement $root Fragment wrapper from HtmlFragment::load().
-     *
-     * @return array<int, DOMNode> Nodes keyed by block index.
-     */
-    public static function nodes( DOMElement $root ): array {
-        $nodes = array();
-        foreach ( $root->childNodes as $node ) {
-            if ( $node instanceof DOMText && '' === trim( $node->textContent ) ) {
-                continue;
-            }
-            $nodes[] = $node;
-        }
-        return $nodes;
-    }
-
-    /**
-     * Block type of a top-level node.
-     *
-     * @since 1.0.0
-     *
-     * @param DOMNode $node Top-level node.
+     * @param array{kind: string, tag: string} $segment Segment.
+     * @param string                           $html    Segment HTML.
      *
      * @return string One of paragraph, heading, image, list, other.
      */
-    public static function type_of( DOMNode $node ): string {
-        if ( ! $node instanceof DOMElement ) {
+    public static function type_of( array $segment, string $html ): string {
+        $tag = $segment['tag'];
+        if ( 'comment' === $segment['kind'] ) {
             return 'other';
-        }
-
-        $tag = strtolower( $node->tagName );
-        if ( 'img' === $tag || ( 'figure' === $tag && null !== HtmlFragment::first_element( $node, array( 'img' ) ) ) ) {
-            return 'image';
-        }
-        if ( 'p' === $tag ) {
-            return self::is_image_paragraph( $node ) ? 'image' : 'paragraph';
         }
         if ( preg_match( '/^h[1-6]$/', $tag ) ) {
             return 'heading';
         }
         if ( 'ul' === $tag || 'ol' === $tag ) {
-            return 'list';
+            return preg_match( self::SHORTCODE_PATTERN, HtmlFragment::text( $html ) ) ? 'other' : 'list';
         }
-        return 'other';
+        if ( 'figure' === $tag ) {
+            return false !== stripos( $html, '<img' ) ? 'image' : 'other';
+        }
+        if ( 'text' !== $segment['kind'] && 'p' !== $tag ) {
+            return 'other';
+        }
+
+        $text = HtmlFragment::text( $html );
+        if ( preg_match( self::SHORTCODE_PATTERN, $text ) ) {
+            return 'other';
+        }
+        $has_image = false !== stripos( $html, '<img' );
+        if ( '' === $text ) {
+            return $has_image ? 'image' : 'other';
+        }
+        return 'paragraph';
     }
 
     /**
-     * The img element of an image block node.
+     * Describe one segment in the contract shape (without its index).
      *
      * @since 1.0.0
      *
-     * @param DOMNode $node Image block node (img, figure, or p wrapping an img).
-     *
-     * @return DOMElement|null The img element, or null.
-     */
-    public static function image_element( DOMNode $node ): ?DOMElement {
-        if ( $node instanceof DOMElement && 'img' === strtolower( $node->tagName ) ) {
-            return $node;
-        }
-        return HtmlFragment::first_element( $node, array( 'img' ) );
-    }
-
-    /**
-     * Describe one top-level node in the contract shape (without its index).
-     *
-     * @since 1.0.0
-     *
-     * @param DOMNode $node Top-level node.
+     * @param array{kind: string, tag: string} $segment Segment.
+     * @param string                           $html    Segment HTML.
      *
      * @return array<string, mixed> Descriptor fields.
      */
-    private static function describe( DOMNode $node ): array {
-        $type = self::type_of( $node );
-
-        switch ( $type ) {
+    private static function describe( array $segment, string $html ): array {
+        switch ( self::type_of( $segment, $html ) ) {
             case 'paragraph':
                 return array(
                     'type' => 'paragraph',
-                    'text' => HtmlFragment::node_text( $node ),
+                    'text' => HtmlFragment::text( $html ),
                 );
 
             case 'heading':
                 return array(
                     'type'  => 'heading',
-                    'level' => $node instanceof DOMElement ? (int) substr( $node->tagName, 1 ) : 2,
-                    'text'  => HtmlFragment::node_text( $node ),
+                    'level' => (int) substr( $segment['tag'], 1 ),
+                    'text'  => HtmlFragment::text( $html ),
                 );
 
             case 'image':
-                return array( 'type' => 'image' ) + HtmlFragment::element_image( self::image_element( $node ) );
+                return array( 'type' => 'image' ) + HtmlFragment::image( $html );
 
             case 'list':
                 return array(
                     'type' => 'list',
-                    'text' => $node instanceof DOMElement ? implode( "\n", HtmlFragment::element_list_lines( $node ) ) : '',
+                    'text' => implode( "\n", HtmlFragment::list_lines( $html ) ),
                 );
 
             default:
                 return array( 'type' => 'other' );
         }
-    }
-
-    /**
-     * Whether a p element only wraps an image (what wpautop makes of a bare img).
-     *
-     * @since 1.0.0
-     *
-     * @param DOMElement $paragraph The p element.
-     *
-     * @return bool True when the paragraph holds an img and no text.
-     */
-    private static function is_image_paragraph( DOMElement $paragraph ): bool {
-        return null !== HtmlFragment::first_element( $paragraph, array( 'img' ) )
-            && '' === HtmlFragment::node_text( $paragraph );
     }
 }
