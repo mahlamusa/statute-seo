@@ -1,0 +1,447 @@
+<template>
+    <div class="rank">
+        <div class="rank__head">
+            <p class="dim rank__note">{{ usageLabel }}</p>
+            <label class="rank__range">
+                <span>{{ __( 'History', 'statute-seo' ) }}</span>
+                <select v-model.number="days" class="input" @change="load">
+                    <option v-for="range in RANK_RANGES" :key="range" :value="range">{{ rangeLabel(range) }}</option>
+                </select>
+            </label>
+        </div>
+
+        <form class="rank__form" @submit.prevent>
+            <label class="rank__label" for="statute-seo-rank-keywords">{{ __( 'Keywords to track', 'statute-seo' ) }}</label>
+            <textarea
+                id="statute-seo-rank-keywords"
+                v-model="input"
+                class="input"
+                rows="2"
+                :placeholder="__( 'One per line, or separated by commas', 'statute-seo' )"
+            />
+            <div class="rank__actions">
+                <AiActionButton
+                    :label="__( 'Track keywords', 'statute-seo' )"
+                    :busy-label="__( 'Adding…', 'statute-seo' )"
+                    icon="plus"
+                    :run="trackTyped"
+                    :disabled="!parseKeywords(input).length"
+                    @error="onError"
+                />
+                <button type="button" class="btn btn--sm" :aria-expanded="showCandidates ? 'true' : 'false'" @click="toggleCandidates">
+                    {{ showCandidates ? __( 'Hide focus keywords', 'statute-seo' ) : __( 'Add from focus keywords', 'statute-seo' ) }}
+                </button>
+            </div>
+        </form>
+
+        <div v-if="showCandidates" class="rank__candidates">
+            <p v-if="candidatesLoading" class="dim rank__note">{{ __( 'Loading focus keywords…', 'statute-seo' ) }}</p>
+            <p v-else-if="!candidates.length" class="dim rank__note">
+                {{ __( 'Every focus keyword of your published content is tracked, or none is set yet.', 'statute-seo' ) }}
+            </p>
+            <ul v-else class="rank__candidate-list">
+                <li v-for="candidate in candidates" :key="candidate.keyword" class="rank__candidate">
+                    <span>
+                        {{ candidate.keyword }}
+                        <span class="dim rank__post">{{ candidate.post_title }}</span>
+                    </span>
+                    <button
+                        type="button"
+                        class="btn btn--sm"
+                        :disabled="busyKeyword !== ''"
+                        @click="trackCandidate(candidate)"
+                    >
+                        <Icon name="plus" :size="11" />
+                        {{ busyKeyword === candidate.keyword ? __( 'Adding…', 'statute-seo' ) : __( 'Track', 'statute-seo' ) }}
+                    </button>
+                </li>
+            </ul>
+        </div>
+
+        <p v-if="errorText" class="rank__error" role="alert">{{ errorText }}</p>
+
+        <div v-if="cloudError" class="rank__notice" role="status">
+            <p>{{ cloudErrorText }}</p>
+            <button v-if="cloudError.code === 'plan_required'" type="button" class="btn btn--sm btn--accent" @click="openCreditsDialog(cloudError)">
+                {{ __( 'Upgrade plan', 'statute-seo' ) }}
+            </button>
+            <button v-else-if="cloudError.code !== 'not_available'" type="button" class="btn btn--sm" :disabled="loading" @click="load">
+                {{ __( 'Try again', 'statute-seo' ) }}
+            </button>
+        </div>
+        <p v-else-if="overview.count && !overview.data_available && !loading" class="rank__notice" role="status">
+            {{ __( 'Rank data is not available yet. Statute Cloud checks positions once a day, so the first positions appear after the next daily check.', 'statute-seo' ) }}
+        </p>
+
+        <p v-if="loading && !overview.count" class="dim rank__note">{{ __( 'Loading tracked keywords…', 'statute-seo' ) }}</p>
+        <p v-else-if="!overview.count" class="dim rank__note">
+            {{ __( 'No keywords tracked yet. Add keywords above, or pick from the focus keywords of your content.', 'statute-seo' ) }}
+        </p>
+
+        <div v-else class="rank__results">
+            <table class="rank__table">
+                <thead>
+                    <tr>
+                        <th scope="col">{{ __( 'Keyword', 'statute-seo' ) }}</th>
+                        <th scope="col" class="rank__num">{{ __( 'Position', 'statute-seo' ) }}</th>
+                        <th scope="col" class="rank__num">{{ __( 'Change', 'statute-seo' ) }}</th>
+                        <th scope="col">{{ __( 'History', 'statute-seo' ) }}</th>
+                        <th scope="col"><span class="screen-reader-text">{{ __( 'Actions', 'statute-seo' ) }}</span></th>
+                    </tr>
+                </thead>
+                <tbody>
+                    <tr v-for="row in overview.keywords" :key="row.keyword">
+                        <td>
+                            <div>{{ row.keyword }}</div>
+                            <div v-if="row.post_title" class="dim rank__post">{{ row.post_title }}</div>
+                            <a v-if="httpUrl(row.url)" class="rank__url" :href="httpUrl(row.url)" target="_blank" rel="noopener noreferrer">{{ row.url }}</a>
+                        </td>
+                        <td class="rank__num mono">{{ positionLabel(row.current_position) }}</td>
+                        <td class="rank__num"><RankDelta :delta="row.delta" /></td>
+                        <td>
+                            <Spark v-if="row.history.length > 1" :data="historyPoints(row.history)" :w="120" :h="28" />
+                            <span v-else class="dim">—</span>
+                        </td>
+                        <td class="rank__action">
+                            <button
+                                type="button"
+                                class="btn btn--sm btn--ghost"
+                                :disabled="busyKeyword !== ''"
+                                :aria-label="removeLabel(row.keyword)"
+                                @click="remove(row.keyword)"
+                            >
+                                <Icon name="trash" :size="11" />
+                                {{ busyKeyword === row.keyword ? __( 'Removing…', 'statute-seo' ) : __( 'Stop tracking', 'statute-seo' ) }}
+                            </button>
+                        </td>
+                    </tr>
+                </tbody>
+            </table>
+        </div>
+    </div>
+</template>
+
+<script setup>
+/**
+ * Statute SEO - Rank tracking panel on the AI page.
+ *
+ * Adds keywords to track on Statute Cloud, typed or picked from the focus
+ * keywords of published content, and lists every tracked keyword with its
+ * current position, change since the previous check and a history chart.
+ * Shows how many keywords are tracked and, once Statute Cloud reported it,
+ * the plan's limit; going over the limit opens the upgrade dialog. Statute
+ * Cloud checks positions once a day, so until the first check the panel
+ * says rank data is not available yet. Rank tracking costs no credits.
+ *
+ * @since 1.0.0
+ */
+import { computed, onMounted, ref } from 'vue'
+import { __, _n, sprintf } from '@wordpress/i18n'
+import Icon from '@/js/components/ui/Icon.vue'
+import Spark from '@/js/components/ui/Spark.vue'
+import AiActionButton from '@/js/components/ai/AiActionButton.vue'
+import RankDelta from './RankDelta.vue'
+import { useCloudContext } from '@/js/cloud/cloudContext'
+import { openCreditsDialog } from '@/js/cloud/cloudDialogs'
+import { handleCloudError } from '@/js/cloud/handleCloudError'
+import { httpUrl } from '@/js/pages/ai/aiCatalog'
+import {
+    RANK_RANGES,
+    fetchRankCandidates,
+    fetchRankTracking,
+    historyPoints,
+    isKeywordLimitError,
+    keywordLimit,
+    parseKeywords,
+    trackKeywords,
+    untrackKeyword,
+} from '@/js/cloud/rankTracking'
+
+defineProps({
+    // Tool definition from the AI page.
+    tool: { type: Object, default: null },
+})
+
+const cloud = useCloudContext()
+
+const days = ref(RANK_RANGES[0])
+const overview = ref({ keywords: [], count: 0, limit: null, data_available: false, cloud_error: null })
+const loading = ref(false)
+const input = ref('')
+const errorText = ref('')
+const busyKeyword = ref('')
+const showCandidates = ref(false)
+const candidates = ref([])
+const candidatesLoading = ref(false)
+
+const cloudError = computed(() => overview.value.cloud_error || null)
+
+const cloudErrorText = computed(() => {
+    if (!cloudError.value) return ''
+    if (cloudError.value.code === 'plan_required') {
+        return __( 'Your Statute Cloud plan does not include rank tracking. Upgrade your plan to see positions.', 'statute-seo' )
+    }
+    return cloudError.value.message || __( 'Statute Cloud could not load the positions. Try again in a few minutes.', 'statute-seo' )
+})
+
+const usageLabel = computed(() => {
+    const count = overview.value.count
+    const limit = keywordLimit(overview.value, cloud.plan)
+    if (limit !== null) {
+        /* translators: 1: keywords tracked, 2: keywords the plan may track */
+        return sprintf( _n( '%1$d of %2$d keyword tracked on your plan. Positions are checked once a day.', '%1$d of %2$d keywords tracked on your plan. Positions are checked once a day.', limit, 'statute-seo' ), count, limit )
+    }
+    /* translators: %d: keywords tracked */
+    return sprintf( _n( '%d keyword tracked. Positions are checked once a day.', '%d keywords tracked. Positions are checked once a day.', count, 'statute-seo' ), count )
+})
+
+/**
+ * Label of a history range.
+ *
+ * @param {number} range Days.
+ * @returns {string} For example "Last 30 days".
+ */
+function rangeLabel(range) {
+    /* translators: %d: days of history */
+    return sprintf( __( 'Last %d days', 'statute-seo' ), range )
+}
+
+/**
+ * Position as shown in the table.
+ *
+ * @param {number|null} position Position, or null when not ranking or not checked yet.
+ * @returns {string}
+ */
+function positionLabel(position) {
+    return typeof position === 'number' ? String(position) : '—'
+}
+
+/**
+ * Accessible label of a keyword's remove button.
+ *
+ * @param {string} keyword Keyword.
+ * @returns {string}
+ */
+function removeLabel(keyword) {
+    /* translators: %s: keyword */
+    return sprintf( __( 'Stop tracking “%s”', 'statute-seo' ), keyword )
+}
+
+/**
+ * Load the tracked keywords and their positions.
+ *
+ * @returns {Promise<void>}
+ */
+async function load() {
+    loading.value = true
+    try {
+        overview.value = await fetchRankTracking(days.value)
+    } catch (err) {
+        errorText.value = (err && err.message) || __( 'Could not load the tracked keywords.', 'statute-seo' )
+    } finally {
+        loading.value = false
+    }
+}
+
+/**
+ * Track keywords and show the new overview.
+ *
+ * @param {string[]} keywords Keywords.
+ * @param {number}   postId   Post they are added for, 0 for none.
+ * @returns {Promise<void>}
+ * @throws {Error} The cloud error, for the caller to route.
+ */
+async function track(keywords, postId) {
+    errorText.value = ''
+    overview.value = await trackKeywords(keywords, postId, days.value)
+    candidates.value = candidates.value.filter((candidate) => !keywords.includes(candidate.keyword))
+}
+
+/**
+ * Track the typed keywords.
+ *
+ * @returns {Promise<void>}
+ */
+async function trackTyped() {
+    await track(parseKeywords(input.value), 0)
+    input.value = ''
+}
+
+/**
+ * Track one focus keyword for its post.
+ *
+ * @param {{keyword: string, post_id: number}} candidate Focus keyword.
+ * @returns {Promise<void>}
+ */
+async function trackCandidate(candidate) {
+    busyKeyword.value = candidate.keyword
+    try {
+        await track([candidate.keyword], candidate.post_id)
+    } catch (err) {
+        if (!handleCloudError(err)) onError(err)
+    } finally {
+        busyKeyword.value = ''
+    }
+}
+
+/**
+ * Stop tracking a keyword.
+ *
+ * @param {string} keyword Keyword.
+ * @returns {Promise<void>}
+ */
+async function remove(keyword) {
+    busyKeyword.value = keyword
+    errorText.value = ''
+    try {
+        overview.value = await untrackKeyword(keyword, days.value)
+    } catch (err) {
+        if (!handleCloudError(err)) onError(err)
+    } finally {
+        busyKeyword.value = ''
+    }
+}
+
+/**
+ * Show the candidates, loading them the first time.
+ *
+ * @returns {Promise<void>}
+ */
+async function toggleCandidates() {
+    showCandidates.value = !showCandidates.value
+    if (!showCandidates.value) return
+    candidatesLoading.value = true
+    try {
+        const found = await fetchRankCandidates()
+        candidates.value = Array.isArray(found.candidates) ? found.candidates : []
+    } catch (err) {
+        errorText.value = (err && err.message) || __( 'Could not load the focus keywords.', 'statute-seo' )
+    } finally {
+        candidatesLoading.value = false
+    }
+}
+
+/**
+ * Show an error the dialogs did not handle; over the keyword limit opens the upgrade dialog.
+ *
+ * @param {Error} err Error from a request.
+ * @returns {void}
+ */
+function onError(err) {
+    errorText.value = (err && err.message) || __( 'Statute Cloud could not update the tracked keywords. Try again.', 'statute-seo' )
+    if (isKeywordLimitError(err)) {
+        openCreditsDialog({ code: 'plan_required', message: errorText.value, current_plan: cloud.plan || null })
+    }
+}
+
+onMounted(load)
+</script>
+
+<style scoped>
+.rank__head {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    flex-wrap: wrap;
+    gap: 8px 16px;
+    margin-bottom: 12px;
+}
+.rank__range {
+    display: inline-flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 12px;
+    font-weight: 600;
+}
+.rank__range .input {
+    width: auto;
+}
+.rank__form {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+}
+.rank__label {
+    font-size: 12px;
+    font-weight: 600;
+}
+.rank__actions {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 8px;
+}
+.rank__candidates {
+    margin-top: 12px;
+}
+.rank__candidate-list {
+    list-style: none;
+    margin: 0;
+    padding: 0;
+    max-height: 260px;
+    overflow-y: auto;
+}
+.rank__candidate {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    padding: 6px 0;
+    border-bottom: 1px solid var(--line, #e4e4e7);
+    font-size: 13px;
+}
+.rank__post,
+.rank__url {
+    display: block;
+    font-size: 11.5px;
+    overflow-wrap: anywhere;
+}
+.rank__note {
+    font-size: 12px;
+    margin: 10px 0 0;
+}
+.rank__head .rank__note {
+    margin: 0;
+}
+.rank__error {
+    font-size: 12px;
+    margin: 10px 0 0;
+    color: var(--red);
+}
+.rank__notice {
+    margin: 12px 0 0;
+    padding: 10px 12px;
+    border: 1px solid var(--line, #e4e4e7);
+    border-radius: 6px;
+    font-size: 12.5px;
+}
+.rank__notice p {
+    margin: 0 0 8px;
+}
+.rank__results {
+    overflow-x: auto;
+    margin-top: 8px;
+}
+.rank__table {
+    width: 100%;
+    border-collapse: collapse;
+    font-size: 13px;
+}
+.rank__table th,
+.rank__table td {
+    padding: 7px 8px;
+    border-bottom: 1px solid var(--line, #e4e4e7);
+    text-align: left;
+    vertical-align: middle;
+}
+.rank__table th {
+    font-size: 11px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+}
+.rank__num,
+.rank__action {
+    text-align: right !important;
+    white-space: nowrap;
+}
+</style>

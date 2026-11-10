@@ -1,0 +1,202 @@
+<?php
+/**
+ * Statute Cloud client for rank tracking.
+ *
+ * @package StatuteSeo\Cloud
+ * @since   1.0.0
+ */
+
+namespace StatuteSeo\Cloud;
+
+use WP_Error;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Tracks and untracks keywords and reads their positions on Statute Cloud
+ * (`POST` and `DELETE /v1/rankings/track`, `GET /v1/rankings/positions`).
+ *
+ * Statute Cloud checks the positions of tracked keywords once a day. A
+ * keyword list for positions goes in the query string, which the cloud caps
+ * at 8192 characters, so long lists are split over several requests. A cloud
+ * that does not offer rank tracking yet (HTTP 404 or 405) becomes a
+ * `not_available` error; every other error passes through for
+ * {@see CloudErrorMapper}.
+ *
+ * @since 1.0.0
+ */
+class RankingsClient {
+
+    /**
+     * Longest keyword list, in characters, sent in one positions request.
+     *
+     * Below the 8192 characters the cloud accepts, to leave room for URL encoding.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    private const POSITIONS_CHUNK_LENGTH = 6000;
+
+    /**
+     * Statute Cloud client.
+     *
+     * @since 1.0.0
+     *
+     * @var ApiClient
+     */
+    private ApiClient $api;
+
+    /**
+     * Constructor.
+     *
+     * @since 1.0.0
+     *
+     * @param ApiClient $api Statute Cloud client.
+     */
+    public function __construct( ApiClient $api ) {
+        $this->api = $api;
+    }
+
+    /**
+     * Start tracking keywords for a site.
+     *
+     * @since 1.0.0
+     *
+     * @param string[] $keywords Normalised keywords.
+     * @param string   $site_url Site the positions are checked for.
+     *
+     * @return array<string, mixed>|WP_Error `{ tracked, skipped }`, or error.
+     */
+    public function track( array $keywords, string $site_url ): array|WP_Error {
+        return $this->call(
+            'POST',
+            'track',
+            array(
+                'site_url' => $site_url,
+                'keywords' => array_values( $keywords ),
+            )
+        );
+    }
+
+    /**
+     * Stop tracking keywords for a site; the cloud keeps their history.
+     *
+     * @since 1.0.0
+     *
+     * @param string[] $keywords Normalised keywords.
+     * @param string   $site_url Site the keywords were tracked for.
+     *
+     * @return array<string, mixed>|WP_Error `{ untracked }`, or error.
+     */
+    public function untrack( array $keywords, string $site_url ): array|WP_Error {
+        return $this->call(
+            'DELETE',
+            'track',
+            array(
+                'site_url' => $site_url,
+                'keywords' => array_values( $keywords ),
+            )
+        );
+    }
+
+    /**
+     * Current position, change and history of each keyword.
+     *
+     * @since 1.0.0
+     *
+     * @param string[] $keywords Normalised keywords.
+     * @param string   $from     First day of the history, as Y-m-d.
+     *
+     * @return array<string, array<string, mixed>>|WP_Error Positions keyed by keyword, or error.
+     */
+    public function positions( array $keywords, string $from ): array|WP_Error {
+        $positions = array();
+        foreach ( $this->chunks( $keywords ) as $chunk ) {
+            $response = $this->call(
+                'GET',
+                'positions',
+                array(
+                    'keywords' => implode( ',', $chunk ),
+                    'from'     => $from,
+                )
+            );
+            if ( is_wp_error( $response ) ) {
+                return $response;
+            }
+            if ( isset( $response['keywords'] ) && is_array( $response['keywords'] ) ) {
+                $positions = array_merge( $positions, $response['keywords'] );
+            }
+        }
+
+        return $positions;
+    }
+
+    /**
+     * Split keywords into lists that fit in one positions request.
+     *
+     * @since 1.0.0
+     *
+     * @param string[] $keywords Keywords.
+     *
+     * @return array<int, string[]> Keyword lists.
+     */
+    private function chunks( array $keywords ): array {
+        $chunks  = array();
+        $current = array();
+        $length  = 0;
+        foreach ( $keywords as $keyword ) {
+            $size = mb_strlen( $keyword ) + 1;
+            if ( $current && $length + $size > self::POSITIONS_CHUNK_LENGTH ) {
+                $chunks[] = $current;
+                $current  = array();
+                $length   = 0;
+            }
+            $current[] = $keyword;
+            $length   += $size;
+        }
+        if ( $current ) {
+            $chunks[] = $current;
+        }
+
+        return $chunks;
+    }
+
+    /**
+     * Call an endpoint and turn a missing one into `not_available`.
+     *
+     * @since 1.0.0
+     *
+     * @param string               $method HTTP method.
+     * @param string               $path   URL segment under /v1/rankings.
+     * @param array<string, mixed> $params Query parameters or request body.
+     *
+     * @return array<string, mixed>|WP_Error Decoded response, or error.
+     */
+    private function call( string $method, string $path, array $params ): array|WP_Error {
+        $response = $this->api->rankings( $method, $path, $params );
+        if ( is_wp_error( $response ) && $this->not_deployed( $response ) ) {
+            return new WP_Error(
+                'not_available',
+                __( 'Rank tracking is not available on Statute Cloud yet.', 'statute-seo' ),
+                array( 'status' => 501 )
+            );
+        }
+
+        return $response;
+    }
+
+    /**
+     * Whether an error means Statute Cloud does not offer the endpoint yet.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_Error $error Error from the request.
+     *
+     * @return bool True for a 404 or 405 answer.
+     */
+    private function not_deployed( WP_Error $error ): bool {
+        $data = $error->get_error_data();
+        return is_array( $data ) && in_array( (int) ( $data['status'] ?? 0 ), array( 404, 405 ), true );
+    }
+}

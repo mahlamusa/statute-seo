@@ -32,6 +32,7 @@ use StatuteSeo\REST\BulkMetaController;
 use StatuteSeo\REST\ContentAiController;
 use StatuteSeo\REST\KeywordResearchController;
 use StatuteSeo\REST\ContentBriefController;
+use StatuteSeo\REST\RankTrackingController;
 use StatuteSeo\REST\InternalLinksController;
 use StatuteSeo\REST\FaqController;
 use StatuteSeo\REST\GscController;
@@ -63,6 +64,7 @@ use StatuteSeo\Services\BrokenLinkService;
 use StatuteSeo\Services\GscService;
 use StatuteSeo\Services\KeywordResearch\KeywordResearchTool;
 use StatuteSeo\Services\ContentBrief\ContentBriefTool;
+use StatuteSeo\Services\RankTracking\RankTrackingTool;
 use StatuteSeo\Services\MigrationService;
 use StatuteSeo\Jobs\BrokenLinkCheckPostJob;
 use StatuteSeo\Jobs\BrokenLinkScanJob;
@@ -421,6 +423,9 @@ class Plugin {
         // Content brief AI tool (registry entry and failed-brief handling).
         ( new ContentBriefTool() )->register_hooks();
 
+        // Rank tracking AI tool (registry entry).
+        ( new RankTrackingTool() )->register_hooks();
+
         // Internal link suggestions: AI tools list entry and failed-job marker.
         add_filter( AiToolRegistry::FILTER, array( InternalLinksTool::class, 'register' ) );
         add_action( 'statute_seo_cloud_job_failed', array( InternalLinksHandler::class, 'failed' ), 10, 3 );
@@ -546,6 +551,7 @@ class Plugin {
             new LazyChecksController(),
             new CloudContextController(),
             new KeywordResearchController(),
+            new RankTrackingController(),
             new BulkMetaController(),
             new OgImageController(),
             new CloudAuditController(),

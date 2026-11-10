@@ -1,0 +1,343 @@
+<?php
+/**
+ * Rank tracking service.
+ *
+ * @package StatuteSeo\Services\RankTracking
+ * @since   1.0.0
+ */
+
+namespace StatuteSeo\Services\RankTracking;
+
+use StatuteSeo\Cloud\CloudErrorMapper;
+use StatuteSeo\Cloud\RankingsClient;
+use WP_Error;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Adds and removes tracked keywords and reads their positions.
+ *
+ * Statute Cloud enforces the plan's keyword limit when keywords are added:
+ * over the limit it answers HTTP 429 with the `keyword_limit_reached` code,
+ * which becomes a `keyword_limit_reached` error the rank tracking panel
+ * answers with the upgrade dialog. The limit that answer reports is kept, so
+ * the panel can show it afterwards. Reading positions never hides the tracked
+ * keywords: when the cloud fails, the keywords come back without positions
+ * and with the mapped cloud error.
+ *
+ * Positions come from a daily check on Statute Cloud, so a new keyword, or a
+ * cloud without a ranking data provider, has no positions yet; the result
+ * says so with `data_available`.
+ *
+ * @since 1.0.0
+ */
+final class RankTrackingService {
+
+    /**
+     * History ranges the tool offers, in days.
+     *
+     * @since 1.0.0
+     *
+     * @var int[]
+     */
+    public const RANGES = array( 30, 90 );
+
+    /**
+     * Most keywords added in one request, as Statute Cloud accepts.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    public const MAX_KEYWORDS_PER_ADD = 1000;
+
+    /**
+     * Statute Cloud rank tracking client.
+     *
+     * @since 1.0.0
+     *
+     * @var RankingsClient
+     */
+    private RankingsClient $client;
+
+    /**
+     * Site the keywords are tracked for.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    private string $site_url;
+
+    /**
+     * Constructor.
+     *
+     * @since 1.0.0
+     *
+     * @param RankingsClient $client   Statute Cloud rank tracking client.
+     * @param string         $site_url Site the keywords are tracked for.
+     */
+    public function __construct( RankingsClient $client, string $site_url ) {
+        $this->client   = $client;
+        $this->site_url = $site_url;
+    }
+
+    /**
+     * Every tracked keyword with its position, change and history.
+     *
+     * @since 1.0.0
+     *
+     * @param int $days Days of history.
+     *
+     * @return array{keywords: array<int, array<string, mixed>>, count: int, limit: array{limit: int, plan: string}|null, data_available: bool, cloud_error: array<string, mixed>|null} Overview.
+     */
+    public function overview( int $days ): array {
+        return $this->with_positions( RankTrackingStore::all(), $days );
+    }
+
+    /**
+     * Tracked keywords of a post with their positions.
+     *
+     * A post's keywords are the tracked keywords added for it and its tracked
+     * focus keywords. Its focus keywords that are not tracked are listed too.
+     *
+     * @since 1.0.0
+     *
+     * @param int      $post_id        Post ID.
+     * @param string[] $focus_keywords The post's focus keywords.
+     * @param int      $days           Days of history.
+     *
+     * @return array{keywords: array<int, array<string, mixed>>, count: int, limit: array{limit: int, plan: string}|null, data_available: bool, cloud_error: array<string, mixed>|null, untracked_focus_keywords: string[]} Overview of the post.
+     */
+    public function for_post( int $post_id, array $focus_keywords, int $days ): array {
+        $focus   = $this->normalise_list( $focus_keywords );
+        $tracked = array_filter(
+            RankTrackingStore::all(),
+            static function ( array $entry, $keyword ) use ( $post_id, $focus ): bool {
+                return $post_id === $entry['post_id'] || in_array( (string) $keyword, $focus, true );
+            },
+            ARRAY_FILTER_USE_BOTH
+        );
+
+        $overview                             = $this->with_positions( $tracked, $days );
+        $overview['untracked_focus_keywords'] = array_values( array_diff( $focus, array_map( 'strval', array_keys( RankTrackingStore::all() ) ) ) );
+
+        return $overview;
+    }
+
+    /**
+     * Start tracking keywords.
+     *
+     * @since 1.0.0
+     *
+     * @param string[] $keywords Keywords as typed; commas and new lines separate keywords.
+     * @param int      $post_id  Post they are added for, 0 for none.
+     *
+     * @return string[]|WP_Error Keywords now tracked, or error.
+     */
+    public function add( array $keywords, int $post_id ): array|WP_Error {
+        $keywords = $this->normalise_list( $keywords );
+        if ( empty( $keywords ) ) {
+            return new WP_Error( 'invalid_keywords', __( 'Enter at least one keyword to track.', 'statute-seo' ), array( 'status' => 400 ) );
+        }
+        if ( count( $keywords ) > self::MAX_KEYWORDS_PER_ADD ) {
+            /* translators: %d: most keywords added at once */
+            return new WP_Error( 'invalid_keywords', sprintf( __( 'Add up to %d keywords at a time.', 'statute-seo' ), self::MAX_KEYWORDS_PER_ADD ), array( 'status' => 400 ) );
+        }
+        foreach ( $keywords as $keyword ) {
+            if ( mb_strlen( $keyword ) > RankTrackingStore::KEYWORD_MAX_LENGTH ) {
+                /* translators: %d: longest keyword allowed, in characters */
+                return new WP_Error( 'invalid_keywords', sprintf( __( 'Keywords can be up to %d characters long.', 'statute-seo' ), RankTrackingStore::KEYWORD_MAX_LENGTH ), array( 'status' => 400 ) );
+            }
+        }
+
+        $response = $this->client->track( $keywords, $this->site_url );
+        if ( is_wp_error( $response ) ) {
+            return $this->limit_or( $response );
+        }
+
+        RankTrackingStore::add( $keywords, $post_id );
+
+        return $keywords;
+    }
+
+    /**
+     * Stop tracking a keyword.
+     *
+     * @since 1.0.0
+     *
+     * @param string $keyword Keyword.
+     *
+     * @return true|WP_Error True when it is no longer tracked, or error.
+     */
+    public function remove( string $keyword ): bool|WP_Error {
+        $keyword = RankTrackingStore::normalise( $keyword );
+        if ( '' === $keyword ) {
+            return new WP_Error( 'invalid_keywords', __( 'Choose a keyword to stop tracking.', 'statute-seo' ), array( 'status' => 400 ) );
+        }
+
+        $response = $this->client->untrack( array( $keyword ), $this->site_url );
+        if ( is_wp_error( $response ) ) {
+            return $response;
+        }
+
+        RankTrackingStore::remove( $keyword );
+
+        return true;
+    }
+
+    /**
+     * Attach positions to tracked keywords.
+     *
+     * @since 1.0.0
+     *
+     * @param array<int|string, array{post_id: int, added_at: int}> $entries Tracked keywords.
+     * @param int                                                   $days    Days of history.
+     *
+     * @return array{keywords: array<int, array<string, mixed>>, count: int, limit: array{limit: int, plan: string}|null, data_available: bool, cloud_error: array<string, mixed>|null} Overview.
+     */
+    private function with_positions( array $entries, int $days ): array {
+        $positions   = array();
+        $cloud_error = null;
+        if ( ! empty( $entries ) ) {
+            $from      = gmdate( 'Y-m-d', time() - $this->range( $days ) * DAY_IN_SECONDS );
+            $positions = $this->client->positions( array_map( 'strval', array_keys( $entries ) ), $from );
+            if ( is_wp_error( $positions ) ) {
+                $cloud_error = CloudErrorMapper::map( $positions );
+                unset( $cloud_error['status'] );
+                $positions = array();
+            }
+        }
+
+        $rows           = array();
+        $data_available = false;
+        foreach ( $entries as $keyword => $entry ) {
+            $row            = $this->row( (string) $keyword, $entry, $positions[ $keyword ] ?? array() );
+            $data_available = $data_available || null !== $row['current_position'] || ! empty( $row['history'] );
+            $rows[]         = $row;
+        }
+
+        return array(
+            'keywords'       => $rows,
+            'count'          => count( $rows ),
+            'limit'          => RankTrackingStore::limit(),
+            'data_available' => $data_available,
+            'cloud_error'    => $cloud_error,
+        );
+    }
+
+    /**
+     * One keyword row.
+     *
+     * @since 1.0.0
+     *
+     * @param string                             $keyword  Keyword.
+     * @param array{post_id: int, added_at: int} $entry    Stored entry.
+     * @param mixed                              $position Position data from the cloud.
+     *
+     * @return array<string, mixed> Row: keyword, post, current and previous position, change, ranking URL and history.
+     */
+    private function row( string $keyword, array $entry, $position ): array {
+        $position = is_array( $position ) ? $position : array();
+        $history  = array();
+        foreach ( (array) ( $position['history'] ?? array() ) as $point ) {
+            if ( is_array( $point ) && isset( $point['date'] ) ) {
+                $history[] = array(
+                    'date'     => (string) $point['date'],
+                    'position' => isset( $point['position'] ) ? (int) $point['position'] : null,
+                );
+            }
+        }
+
+        return array(
+            'keyword'           => $keyword,
+            'post_id'           => $entry['post_id'],
+            'post_title'        => $entry['post_id'] > 0 ? get_the_title( $entry['post_id'] ) : '',
+            'current_position'  => isset( $position['current_position'] ) ? (int) $position['current_position'] : null,
+            'previous_position' => isset( $position['previous_position'] ) ? (int) $position['previous_position'] : null,
+            'delta'             => isset( $position['delta'] ) ? (int) $position['delta'] : null,
+            'url'               => isset( $position['url'] ) ? esc_url_raw( (string) $position['url'] ) : '',
+            'history'           => $history,
+        );
+    }
+
+    /**
+     * A supported history range.
+     *
+     * @since 1.0.0
+     *
+     * @param int $days Days asked for.
+     *
+     * @return int The days when supported, otherwise the shortest range.
+     */
+    private function range( int $days ): int {
+        return in_array( $days, self::RANGES, true ) ? $days : self::RANGES[0];
+    }
+
+    /**
+     * Split, normalise and dedupe keywords.
+     *
+     * Commas separate keywords because Statute Cloud reads keyword lists as
+     * comma separated text.
+     *
+     * @since 1.0.0
+     *
+     * @param array<int, mixed> $keywords Keywords as typed.
+     *
+     * @return string[] Unique normalised keywords.
+     */
+    private function normalise_list( array $keywords ): array {
+        $list = array();
+        foreach ( $keywords as $keyword ) {
+            if ( ! is_string( $keyword ) ) {
+                continue;
+            }
+            foreach ( preg_split( '/[,\r\n]+/', $keyword ) as $part ) {
+                $part = RankTrackingStore::normalise( $part );
+                if ( '' !== $part ) {
+                    $list[] = $part;
+                }
+            }
+        }
+
+        return array_values( array_unique( $list ) );
+    }
+
+    /**
+     * Turn a keyword limit answer into a `keyword_limit_reached` error.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_Error $error Cloud error.
+     *
+     * @return WP_Error The keyword limit error, otherwise the error unchanged.
+     */
+    private function limit_or( WP_Error $error ): WP_Error {
+        $data = $error->get_error_data();
+        if ( ! is_array( $data ) || 429 !== (int) ( $data['status'] ?? 0 ) || 'keyword_limit_reached' !== ( $data['code'] ?? '' ) ) {
+            return $error;
+        }
+
+        if ( ! isset( $data['limit'] ) ) {
+            $message = __( 'Tracking these keywords would go over the keyword limit of your Statute Cloud plan. Upgrade your plan or stop tracking other keywords.', 'statute-seo' );
+        } elseif ( 0 === (int) $data['limit'] ) {
+            $message = __( 'Your Statute Cloud plan does not include rank tracking. Upgrade your plan to track keywords.', 'statute-seo' );
+        } else {
+            $message = sprintf(
+                /* translators: %d: keywords the plan may track */
+                _n(
+                    'Your Statute Cloud plan tracks up to %d keyword. Upgrade your plan or stop tracking other keywords.',
+                    'Your Statute Cloud plan tracks up to %d keywords. Upgrade your plan or stop tracking other keywords.',
+                    (int) $data['limit'],
+                    'statute-seo'
+                ),
+                (int) $data['limit']
+            );
+        }
+        if ( isset( $data['limit'] ) ) {
+            RankTrackingStore::save_limit( (int) $data['limit'], isset( $data['plan'] ) ? (string) $data['plan'] : '' );
+        }
+
+        return new WP_Error( 'keyword_limit_reached', $message, array( 'status' => 429 ) );
+    }
+}

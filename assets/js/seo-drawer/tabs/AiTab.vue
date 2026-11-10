@@ -292,6 +292,9 @@
         <!-- Section 4: FAQ generator -->
         <FaqGenerator :post-id="postId" />
 
+        <!-- Section 5: Google positions of the post's tracked keywords -->
+        <PostRankings :post-id="postId" />
+
     </div>
 </template>
 
@@ -302,7 +305,8 @@
  * Optimize with AI (scope picker, live status, revert) and the Content AI
  * tools (meta, keywords, readability). Every action is an AiActionButton, so
  * it shows its cost and opens the Connect or credits dialog when needed, and
- * every result shows up on its own.
+ * every result shows up on its own. It ends with the FAQ generator and the
+ * Google positions of the post's tracked keywords.
  *
  * @since 1.0.0
  */
@@ -325,6 +329,7 @@ import KeywordResearchPanel from '@/js/components/keyword-research/KeywordResear
 import { keywordResearchAvailable } from '@/js/cloud/keywordResearch'
 import FaqGenerator from '../faq/FaqGenerator.vue'
 import { contentBriefAvailable } from '@/js/cloud/contentBrief'
+import PostRankings from '../rankings/PostRankings.vue'
 
 const store = useDrawerStore()
 const keywordResearchEnabled = keywordResearchAvailable()
