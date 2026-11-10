@@ -21,8 +21,8 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Handles completed AI content optimization job callbacks from Statute Cloud.
  *
- * Receives the webhook payload (title, meta_description, h1, focus_keywords,
- * internal_links), writes the values to corresponding post meta keys,
+ * Receives the webhook payload (title, meta_description, h1, focus_keywords),
+ * writes the values to corresponding post meta keys,
  * invalidates the cached audit and queues a re-audit so the SEO score reflects
  * the new content, then broadcasts a live update via RealtimeService.
  *
@@ -76,11 +76,6 @@ final class OptimizeJobHandler {
         if ( ! empty( $payload['focus_keywords'] ) && is_array( $payload['focus_keywords'] ) ) {
             $keywords = MetaFields::sanitize_keywords( $payload['focus_keywords'] );
             update_post_meta( $post_id, '_statute_seo_focus_keywords', $keywords );
-        }
-
-        if ( ! empty( $payload['internal_links'] ) && is_array( $payload['internal_links'] ) ) {
-            $links = array_slice( array_map( 'esc_url_raw', $payload['internal_links'] ), 0, 5 );
-            update_post_meta( $post_id, '_statute_seo_internal_links', $links );
         }
 
         update_post_meta( $post_id, '_statute_seo_last_optimization', current_time( 'mysql' ) );
