@@ -331,6 +331,7 @@ import { keywordResearchAvailable } from '@/js/cloud/keywordResearch'
 import FaqGenerator from '../faq/FaqGenerator.vue'
 import { contentBriefAvailable } from '@/js/cloud/contentBrief'
 import PostRankings from '../rankings/PostRankings.vue'
+import { editorReloadAction } from '../editorReload'
 
 const store = useDrawerStore()
 const keywordResearchEnabled = keywordResearchAvailable()
@@ -350,34 +351,14 @@ const optimizeJob = useJobResult({ fetchStatus: fetchOptimizeStatus })
 const RELOAD_HINT = __( 'Reload this page before you keep editing, otherwise saving the post would overwrite the changes.', 'statute-seo' )
 
 /**
- * Whether this page has an editor open on the given post.
- *
- * The post edit screen holds its own copy of the content, which goes stale
- * when the AI changes the post on the server. Other screens (the posts
- * list) only show the drawer, which refreshes itself.
- *
- * @param {number} id Post ID.
- * @returns {{ blockEditor: boolean, dirty: boolean }|null} Editor state, or null when no editor shows this post.
- */
-function editorFor(id) {
-    if (window.pagenow !== 'post' && window.pagenow !== 'page' && !document.body.classList.contains('post-php')) {
-        return null
-    }
-    const data = window.wp && window.wp.data
-    const editor = data && typeof data.select === 'function' ? data.select('core/editor') : null
-    if (editor && typeof editor.getCurrentPostId === 'function' && editor.getCurrentPostId()) {
-        if (editor.getCurrentPostId() !== id) return null
-        return { blockEditor: true, dirty: Boolean(editor.isEditedPostDirty()) }
-    }
-    return { blockEditor: false, dirty: true }
-}
-
-/**
  * Bring the page up to date after the server changed the post.
  *
- * The drawer refreshes in place. An editor open on the post reloads
- * automatically when it has no unsaved edits; otherwise the user is asked
- * to reload, so their edits are not thrown away silently.
+ * The drawer refreshes in place, keeping unsaved SEO field edits. An
+ * editor open on the post reloads automatically when neither it nor the
+ * drawer holds unsaved edits; otherwise the user is asked to reload, so
+ * their edits are not thrown away silently.
+ *
+ * @since 1.0.0
  *
  * @param {number} id      Post ID.
  * @param {string} message Outcome message.
@@ -387,13 +368,13 @@ function afterServerChange(id, message) {
     store.refresh()
     refreshCanRevert(id)
 
-    const editor = editorFor(id)
-    if (!editor) {
+    const action = editorReloadAction(id, store.dirty)
+    if (!action) {
         optimize.message = message
         optimize.reload = false
         return
     }
-    if (editor.blockEditor && !editor.dirty) {
+    if (action === 'reload') {
         optimize.message = message + ' ' + __( 'Reloading the editor…', 'statute-seo' )
         optimize.reload = false
         window.location.reload()

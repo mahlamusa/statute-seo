@@ -142,6 +142,7 @@ import { OBJECT_TYPES } from '../constants'
 import DotPill from '@/js/components/ui/DotPill.vue'
 import Icon    from '@/js/components/ui/Icon.vue'
 import InternalLinksPanel from '@/js/internal-links/InternalLinksPanel.vue'
+import { editorReloadAction } from '../editorReload'
 
 const store = useDrawerStore()
 const brokenLinks = computed(() => store.brokenLinks)
@@ -158,27 +159,24 @@ watch(postId, () => {
 /**
  * Bring the page up to date after a suggested link was inserted on the server.
  *
- * The drawer refreshes in place. A block editor open on the post with no
- * unsaved edits reloads; any other editor open on the post asks the user to
- * reload, so saving the post does not overwrite the new link.
+ * The drawer refreshes in place, keeping unsaved SEO field edits. A block
+ * editor open on the post reloads when neither it nor the drawer holds
+ * unsaved edits; any other editor open on the post asks the user to reload,
+ * so saving the post does not overwrite the new link.
+ *
+ * @since 1.0.0
  *
  * @returns {void}
  */
 function onLinkInserted() {
     store.refresh()
 
-    const onEditScreen = window.pagenow === 'post' || window.pagenow === 'page' || document.body.classList.contains('post-php')
-    if (!onEditScreen) return
-
-    const data   = window.wp && window.wp.data
-    const editor = data && typeof data.select === 'function' ? data.select('core/editor') : null
-    if (editor && typeof editor.getCurrentPostId === 'function' && editor.getCurrentPostId()) {
-        if (editor.getCurrentPostId() !== postId.value) return
-        if (!editor.isEditedPostDirty()) {
-            reloadHint.value = __( 'Reloading the editor…', 'statute-seo' )
-            window.location.reload()
-            return
-        }
+    const action = editorReloadAction(postId.value, store.dirty)
+    if (!action) return
+    if (action === 'reload') {
+        reloadHint.value = __( 'Reloading the editor…', 'statute-seo' )
+        window.location.reload()
+        return
     }
     reloadHint.value = __( 'Reload this page before you keep editing, otherwise saving the post would overwrite the new link.', 'statute-seo' )
     needsReload.value = true
