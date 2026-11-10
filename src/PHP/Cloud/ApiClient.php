@@ -8,6 +8,7 @@
 
 namespace StatuteSeo\Cloud;
 
+use StatuteSeo\Cloud\Faq\FaqRequestBuilder;
 use StatuteSeo\Cloud\Jobs\AnalyzeReadabilityHandler;
 use StatuteSeo\Cloud\Jobs\ContentBriefHandler;
 use StatuteSeo\Cloud\Jobs\FaqJobHandler;
@@ -415,6 +416,9 @@ class ApiClient {
     /**
      * Enqueue a FAQ generator job for a post.
      *
+     * Records the job as pending and as the post's latest FAQ job, so the
+     * same request is not sent again while this one runs.
+     *
      * @since 1.0.0
      *
      * @param array<string, mixed> $body Request built by FaqRequestBuilder (post_id, content, title, focus_keyword).
@@ -429,7 +433,9 @@ class ApiClient {
         }
 
         $receipt = $this->parse_receipt( $result );
-        $this->store_pending_job( $receipt->job_id, (int) ( $body['post_id'] ?? 0 ), FaqJobHandler::TYPE );
+        $post_id = (int) ( $body['post_id'] ?? 0 );
+        $this->store_pending_job( $receipt->job_id, $post_id, FaqJobHandler::TYPE );
+        LatestPostJob::remember( $post_id, FaqJobHandler::TYPE, $receipt->job_id, FaqRequestBuilder::hash( $body ) );
 
         return $receipt;
     }

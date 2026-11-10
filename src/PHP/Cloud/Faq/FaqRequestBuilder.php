@@ -73,4 +73,20 @@ class FaqRequestBuilder {
 
         return $body;
     }
+
+    /**
+     * Fingerprint of a job body.
+     *
+     * Two requests with the same fingerprint would get the same FAQ, so a
+     * running job for it is reused instead of paying for a second one.
+     *
+     * @since 1.0.0
+     *
+     * @param array<string, mixed> $body Job body from build() or body().
+     *
+     * @return string 64-character hex SHA-256 hash.
+     */
+    public static function hash( array $body ): string {
+        return hash( 'sha256', (string) wp_json_encode( $body ) );
+    }
 }

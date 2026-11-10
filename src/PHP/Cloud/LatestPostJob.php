@@ -20,8 +20,9 @@ defined( 'ABSPATH' ) || exit;
  * webhook arrives or expires, so a lost webhook never blocks a new request.
  * Used by the Content AI tools (meta, keywords, readability), internal
  * link suggestions, single and bulk AI optimize, which never send a second
- * paid optimize for a post while one is still running, and bulk image alt
- * text, which skips images whose alt text job is still running.
+ * paid optimize for a post while one is still running, the FAQ generator,
+ * which never sends the same FAQ request twice while it runs, and bulk image
+ * alt text, which skips images whose alt text job is still running.
  *
  * @since 1.0.0
  */
