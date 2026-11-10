@@ -15,7 +15,7 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Adds the "Bulk titles and descriptions" tool to the AI tools registry.
  *
- * The script side (`assets/js/cloud/tools/bulkMeta.js`) adds the panel the
+ * The script side (`assets/js/cloud/tools/bulk-meta.js`) adds the panel the
  * AI page opens. The tool is shown to users with the Statute SEO optimizer
  * capability, the same audience the bulk meta REST routes allow.
  *

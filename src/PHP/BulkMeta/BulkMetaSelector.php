@@ -8,6 +8,7 @@
 
 namespace StatuteSeo\BulkMeta;
 
+use StatuteSeo\Admin\BulkActions;
 use StatuteSeo\Optimize\OptimizePreview;
 use WP_Post;
 
@@ -18,8 +19,9 @@ defined( 'ABSPATH' ) || exit;
  *
  * A field is needed when it is empty or, in the "also failing" mode, when the
  * post's stored audit rates one of the field's checks as failing or as a
- * warning. Only posts the current user may edit are selected, and at most
- * {@see self::MAX_POSTS}, the Statute Cloud batch limit.
+ * warning. Only posts of a type with SEO enabled that the current user may
+ * edit are selected, and at most {@see self::MAX_POSTS}, the Statute Cloud
+ * batch limit.
  *
  * @since 1.0.0
  */
@@ -64,12 +66,14 @@ class BulkMetaSelector {
      * @return array<int, string[]> Needed field keys keyed by post ID, at most MAX_POSTS posts.
      */
     public function select( array $post_ids, array $fields, string $mode ): array {
-        $selected = array();
+        $selected   = array();
+        $post_types = BulkActions::get_post_types();
         foreach ( array_unique( array_map( 'intval', $post_ids ) ) as $post_id ) {
             if ( count( $selected ) >= self::MAX_POSTS ) {
                 break;
             }
-            if ( $post_id < 1 || ! get_post( $post_id ) instanceof WP_Post || ! current_user_can( 'edit_post', $post_id ) ) {
+            $post = $post_id > 0 ? get_post( $post_id ) : null;
+            if ( ! $post instanceof WP_Post || ! in_array( $post->post_type, $post_types, true ) || ! current_user_can( 'edit_post', $post_id ) ) {
                 continue;
             }
             $needed = $this->needed_fields( $post_id, $fields, $mode );

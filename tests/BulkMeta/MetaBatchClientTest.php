@@ -51,9 +51,16 @@ class MetaBatchClientTest extends TestCase {
 
         Functions\when( 'get_post' )->alias(
             static function ( $id ) {
-                return new WP_Post( (object) array( 'ID' => $id ) );
+                return new WP_Post(
+                    (object) array(
+                        'ID'        => $id,
+                        'post_type' => 5 === $id ? 'attachment' : 'post',
+                    )
+                );
             }
         );
+        Functions\when( 'get_option' )->justReturn( array() );
+        Functions\when( 'sanitize_key' )->returnArg();
         Functions\when( 'current_user_can' )->alias(
             static function ( $cap, $id ) {
                 return 99 !== $id;
@@ -143,7 +150,8 @@ class MetaBatchClientTest extends TestCase {
     }
 
     /**
-     * Empty fields are always picked; set ones only when failing mode finds a failing check.
+     * Empty fields are always picked; set ones only when failing mode finds a
+     * failing check. Posts the user may not edit and post types without SEO are skipped.
      *
      * @return void
      */
@@ -174,6 +182,7 @@ class MetaBatchClientTest extends TestCase {
                 '_statute_seo_meta_description' => 'Too short.',
                 '_statute_seo_audit_data'       => $audit,
             ),
+            5  => array(),
             99 => array(),
         );
 
@@ -181,14 +190,14 @@ class MetaBatchClientTest extends TestCase {
 
         $this->assertSame(
             array( 1 => array( 'description' ) ),
-            $selector->select( array( 1, 2, 99 ), array( 'title', 'description' ), 'empty' )
+            $selector->select( array( 1, 2, 5, 99 ), array( 'title', 'description' ), 'empty' )
         );
         $this->assertSame(
             array(
                 1 => array( 'description' ),
                 2 => array( 'description' ),
             ),
-            $selector->select( array( 1, 2, 99 ), array( 'title', 'description' ), 'failing' )
+            $selector->select( array( 1, 2, 5, 99 ), array( 'title', 'description' ), 'failing' )
         );
     }
 }

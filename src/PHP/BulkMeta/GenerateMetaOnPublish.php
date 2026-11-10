@@ -24,6 +24,8 @@ defined( 'ABSPATH' ) || exit;
  *
  * Only post types with SEO enabled are covered. The job decides which fields
  * are still empty, so a title or description saved with the publish is kept.
+ * The run is made as the user who published the post, who may edit it; a
+ * scheduled post published by cron has no current user, so its author is used.
  *
  * @since 1.0.0
  */
@@ -74,6 +76,7 @@ class GenerateMetaOnPublish {
             return;
         }
 
-        JobDispatcher::async( new GenerateMetaOnPublishJob( (int) $post->ID, (int) $post->post_author ) );
+        $user_id = get_current_user_id();
+        JobDispatcher::async( new GenerateMetaOnPublishJob( (int) $post->ID, $user_id > 0 ? $user_id : (int) $post->post_author ) );
     }
 }

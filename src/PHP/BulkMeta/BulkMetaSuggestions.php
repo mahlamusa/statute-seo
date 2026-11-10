@@ -8,6 +8,8 @@
 
 namespace StatuteSeo\BulkMeta;
 
+use StatuteSeo\Admin\BulkActions;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -110,6 +112,8 @@ class BulkMetaSuggestions {
     /**
      * IDs of posts with suggestions the current user may edit, most recently modified first.
      *
+     * Covers the post types with SEO enabled, the only ones the bulk tool selects.
+     *
      * @since 1.0.0
      *
      * @return int[] Post IDs, at most LIST_LIMIT.
@@ -117,7 +121,7 @@ class BulkMetaSuggestions {
     public function pending_post_ids(): array {
         $ids = get_posts(
             array(
-                'post_type'      => 'any',
+                'post_type'      => BulkActions::get_post_types(),
                 'post_status'    => 'any',
                 'posts_per_page' => self::LIST_LIMIT,
                 'fields'         => 'ids',

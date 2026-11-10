@@ -26,6 +26,15 @@ defined( 'ABSPATH' ) || exit;
 final class MetaCandidatePicker {
 
     /**
+     * Most suggestions read per field; Statute Cloud sends at most this many.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    public const MAX_CANDIDATES = 5;
+
+    /**
      * Suggestions for a field that pass its checks, in the cloud's order.
      *
      * @since 1.0.0
@@ -34,7 +43,7 @@ final class MetaCandidatePicker {
      * @param mixed  $candidates Suggestions from the webhook result.
      * @param string $focus      Primary focus keyword, empty when none is set.
      *
-     * @return string[] Sanitized passing suggestions, without duplicates.
+     * @return string[] Sanitized passing suggestions among the first MAX_CANDIDATES, without duplicates.
      */
     public function passing( string $field, $candidates, string $focus ): array {
         if ( ! is_array( $candidates ) ) {
@@ -43,7 +52,7 @@ final class MetaCandidatePicker {
 
         $focus   = mb_strtolower( trim( $focus ) );
         $passing = array();
-        foreach ( $candidates as $candidate ) {
+        foreach ( array_slice( $candidates, 0, self::MAX_CANDIDATES ) as $candidate ) {
             if ( ! is_string( $candidate ) ) {
                 continue;
             }

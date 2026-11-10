@@ -20,7 +20,8 @@ defined( 'ABSPATH' ) || exit;
  *
  * Runs after the publish request, so fields the editor saved alongside the
  * publish are already stored and only fields that are still empty are sent.
- * The run is made as the post author, whose edit rights it checks.
+ * The run is made as the user who published the post (the author for a
+ * scheduled post), whose edit rights it checks.
  *
  * @since 1.0.0
  */
@@ -50,7 +51,7 @@ class GenerateMetaOnPublishJob extends AbstractJob {
      * @since 1.0.0
      *
      * @param int $post_id Published post.
-     * @param int $user_id Post author.
+     * @param int $user_id User the run is made as: the publisher, or the author for a scheduled post.
      */
     public function __construct( int $post_id = 0, int $user_id = 0 ) {
         $this->post_id = $post_id;

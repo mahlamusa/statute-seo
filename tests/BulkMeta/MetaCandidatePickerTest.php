@@ -45,7 +45,7 @@ class MetaCandidatePickerTest extends TestCase {
     }
 
     /**
-     * Only titles of 50 to 60 characters pass.
+     * Only titles of 50 to 60 characters pass, both ends included.
      *
      * @return void
      */
@@ -57,27 +57,45 @@ class MetaCandidatePickerTest extends TestCase {
             array( $ok_50, $ok_60 ),
             ( new MetaCandidatePicker() )->passing(
                 BulkMetaFields::TITLE,
-                array( 'Too short', $ok_50, str_pad( 'Long', 75, 'z' ), $ok_60, 42 ),
+                array( str_pad( 'Short', 49, 's' ), $ok_50, str_pad( 'Long', 61, 'z' ), $ok_60, 42 ),
                 ''
             )
         );
     }
 
     /**
-     * Only descriptions of 120 to 160 characters pass.
+     * Only descriptions of 120 to 160 characters pass, both ends included, without duplicates.
      *
      * @return void
      */
     public function test_keeps_descriptions_in_the_ideal_length_range(): void {
-        $ok = str_pad( 'Description', 140, 'd' );
+        $ok_120 = str_pad( 'Description', 120, 'd' );
+        $ok_160 = str_pad( 'Other', 160, 'o' );
 
         $this->assertSame(
-            array( $ok ),
+            array( $ok_120, $ok_160 ),
             ( new MetaCandidatePicker() )->passing(
                 BulkMetaFields::DESCRIPTION,
-                array( str_pad( 'Short', 100, 's' ), $ok, $ok ),
+                array( str_pad( 'Short', 119, 's' ), $ok_120, $ok_120, str_pad( 'Long', 161, 'l' ), $ok_160 ),
                 ''
             )
+        );
+    }
+
+    /**
+     * Only the first five suggestions are read, however many the result holds.
+     *
+     * @return void
+     */
+    public function test_reads_at_most_five_suggestions(): void {
+        $candidates = array();
+        for ( $i = 0; $i < 8; $i++ ) {
+            $candidates[] = str_pad( "Title {$i}", 55, '.' );
+        }
+
+        $this->assertSame(
+            array_slice( $candidates, 0, MetaCandidatePicker::MAX_CANDIDATES ),
+            ( new MetaCandidatePicker() )->passing( BulkMetaFields::TITLE, $candidates, '' )
         );
     }
 

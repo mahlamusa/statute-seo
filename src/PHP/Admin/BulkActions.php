@@ -27,7 +27,8 @@ use WP_Error;
  * {@see BulkOptimizeService}; "Run SEO Audit" queues local audit jobs.
  * "Generate SEO titles and descriptions" is handled in the browser: the
  * drawer app opens its dialog and queues the run through the bulk meta REST
- * route, so the form never submits that action.
+ * route, so the form only submits that action when JavaScript is off, and
+ * then gets a notice saying the action needs JavaScript.
  *
  * @since 1.0.0
  */
@@ -162,6 +163,34 @@ class BulkActions {
         if ( self::ACTION_AUDIT === $action ) {
             return $this->handle_audit( $redirect_to, $post_ids );
         }
+        if ( self::ACTION_META === $action ) {
+            return $this->handle_meta_without_script( $redirect_to );
+        }
+        return $redirect_to;
+    }
+
+    /**
+     * Explain that the titles and descriptions bulk action needs JavaScript.
+     *
+     * The drawer app intercepts this action in the browser, so the form only
+     * submits it when scripts are off. Nothing is queued; the notice tells
+     * the user why.
+     *
+     * @since 1.0.0
+     *
+     * @param string $redirect_to Redirect URL.
+     *
+     * @return string Unmodified redirect URL.
+     */
+    private function handle_meta_without_script( string $redirect_to ): string {
+        set_transient(
+            self::OPTIMIZE_NOTICE_PREFIX . get_current_user_id(),
+            array(
+                'type'    => 'error',
+                'message' => __( 'Generating SEO titles and descriptions needs JavaScript. Turn it on in your browser and try again.', 'statute-seo' ),
+            ),
+            5 * MINUTE_IN_SECONDS
+        );
         return $redirect_to;
     }
 

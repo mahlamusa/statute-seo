@@ -8,6 +8,7 @@
  *
  * @since 1.0.0
  */
+import { __ } from '@wordpress/i18n'
 import { actionCost, cloudRequest } from '@/js/cloud/cloudContext'
 
 /**
@@ -27,6 +28,20 @@ export const GENERATE_META_ACTION = 'generate_meta'
  * @type {string[]}
  */
 export const BULK_META_FIELDS = Object.freeze(['title', 'description'])
+
+/**
+ * Field keys with their labels, in display order.
+ *
+ * @since 1.0.0
+ *
+ * @returns {Array<{key: string, label: string}>}
+ */
+export function bulkMetaFieldOptions() {
+    return [
+        { key: 'title', label: __( 'SEO title', 'statute-seo' ) },
+        { key: 'description', label: __( 'Meta description', 'statute-seo' ) },
+    ]
+}
 
 /**
  * Selection modes (BulkMetaFields::modes()).

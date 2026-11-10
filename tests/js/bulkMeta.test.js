@@ -4,7 +4,7 @@
  * @since 1.0.0
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { acceptSuggestion, bulkMetaCost, scopeBody } from '@/js/bulk-meta/bulkMeta'
+import { BULK_META_FIELDS, acceptSuggestion, bulkMetaCost, bulkMetaFieldOptions, scopeBody } from '@/js/bulk-meta/bulkMeta'
 import { closeBulkMetaDialog, openBulkMetaReview, useBulkMetaDialog } from '@/js/bulk-meta/useBulkMetaDialog'
 import { openBulkMeta } from '@/js/seo-drawer/triggers/bulkMeta'
 import { closeCloudDialog, useCloudDialogs } from '@/js/cloud/cloudDialogs'
@@ -28,6 +28,14 @@ describe('bulkMetaCost', () => {
     it('is unknown when the cloud does not report the price', () => {
         expect(bulkMetaCost({ pricing: { actions: {} } }, 5)).toBeNull()
         expect(bulkMetaCost({ pricing: { actions: null } }, 5)).toBeNull()
+    })
+})
+
+describe('bulkMetaFieldOptions', () => {
+    it('labels every field in field order', () => {
+        const options = bulkMetaFieldOptions()
+        expect(options.map((option) => option.key)).toEqual(BULK_META_FIELDS)
+        options.forEach((option) => expect(option.label).toBeTruthy())
     })
 })
 

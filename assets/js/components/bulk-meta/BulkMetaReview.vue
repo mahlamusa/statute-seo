@@ -24,7 +24,7 @@
                     </div>
                     <label class="bmr__choice">
                         <span class="bmr__tag">{{ __( 'New', 'statute-seo' ) }}</span>
-                        <select v-model.number="choices[ item.post_id ][ field.key ]" class="select" :aria-label="field.label">
+                        <select v-model.number="choices[ item.post_id ][ field.key ]" class="select" :aria-label="choiceLabel( item, field )">
                             <option v-for="(option, index) in item.fields[ field.key ].options" :key="index" :value="index">{{ option }}</option>
                             <option :value="-1">{{ __( 'Keep the current value', 'statute-seo' ) }}</option>
                         </select>
@@ -62,14 +62,11 @@
 import { onMounted, reactive, ref } from 'vue'
 import { __, sprintf } from '@wordpress/i18n'
 import Icon from '@/js/components/ui/Icon.vue'
-import { acceptSuggestion, fetchSuggestions, rejectSuggestion } from '@/js/bulk-meta/bulkMeta'
+import { acceptSuggestion, bulkMetaFieldOptions, fetchSuggestions, rejectSuggestion } from '@/js/bulk-meta/bulkMeta'
 
 const emit = defineEmits(['changed'])
 
-const FIELD_LABELS = [
-    { key: 'title', label: __( 'SEO title', 'statute-seo' ) },
-    { key: 'description', label: __( 'Meta description', 'statute-seo' ) },
-]
+const FIELD_LABELS = bulkMetaFieldOptions()
 
 const items = ref([])
 const loading = ref(false)
@@ -97,6 +94,18 @@ function fieldsOf(item) {
 function fallbackTitle(item) {
     /* translators: %d: post ID */
     return sprintf( __( 'Post #%d', 'statute-seo' ), item.post_id )
+}
+
+/**
+ * Accessible name of a field's suggestion picker, naming the post.
+ *
+ * @param {Object}                       item  Review item.
+ * @param {{key: string, label: string}} field Field.
+ * @returns {string}
+ */
+function choiceLabel(item, field) {
+    /* translators: 1: field name, for example SEO title, 2: post title */
+    return sprintf( __( '%1$s for %2$s', 'statute-seo' ), field.label, item.title || fallbackTitle( item ) )
 }
 
 /**

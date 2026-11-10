@@ -68,7 +68,7 @@ import { computed, onMounted, ref, watch } from 'vue'
 import { __, _n, sprintf } from '@wordpress/i18n'
 import AiActionButton from '@/js/components/ai/AiActionButton.vue'
 import { ensureCloudContext, useCloudContext } from '@/js/cloud/cloudContext'
-import { BULK_META_FIELDS, BULK_META_MODES, bulkMetaCost, previewBulkMeta, queueBulkMeta } from '@/js/bulk-meta/bulkMeta'
+import { BULK_META_FIELDS, BULK_META_MODES, bulkMetaCost, bulkMetaFieldOptions, previewBulkMeta, queueBulkMeta } from '@/js/bulk-meta/bulkMeta'
 
 const props = defineProps({
     // Selected post IDs; used when no post type is given.
@@ -79,10 +79,7 @@ const props = defineProps({
 
 const emit = defineEmits(['queued'])
 
-const FIELD_OPTIONS = [
-    { key: 'title', label: __( 'SEO title', 'statute-seo' ) },
-    { key: 'description', label: __( 'Meta description', 'statute-seo' ) },
-]
+const FIELD_OPTIONS = bulkMetaFieldOptions()
 
 const cloud = useCloudContext()
 
