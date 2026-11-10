@@ -13,6 +13,7 @@ use Brain\Monkey\Functions;
 use Brain\Monkey\Actions;
 use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
+use RuntimeException;
 use StatuteSeo\Cloud\Account;
 use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\CredentialStore;
@@ -27,6 +28,8 @@ use WP_Error;
  * @covers \StatuteSeo\Cloud\WebhookReceiver
  */
 class WebhookReceiverTest extends TestCase {
+
+    use StubsPendingJobs;
 
     /**
      * Set up Brain\Monkey.
@@ -405,30 +408,11 @@ class WebhookReceiverTest extends TestCase {
         Functions\when( 'sanitize_text_field' )->returnArg( 1 );
         Functions\when( 'sanitize_key' )->returnArg( 1 );
 
-        // Mock job array.
-        $jobs = array(
-            'j1' => array(
-                'type'    => 'optimize',
-                'post_id' => 1,
-            ),
-        );
-        Functions\when( 'get_option' )->alias(
-            function ( $option, $fallback = array() ) use ( $jobs ) {
-                if ( ApiClient::PENDING_JOBS_OPTION === $option ) {
-                    return $jobs;
-                }
-                return $fallback;
-            }
-        );
-
-        $update_option_called = false;
-        Functions\when( 'update_option' )->alias(
-            function ( $key, $value ) use ( &$update_option_called ) {
-                if ( ApiClient::PENDING_JOBS_OPTION === $key && empty( $value ) ) {
-                    $update_option_called = true;
-                }
-                return true;
-            }
+        $this->stub_pending_jobs();
+        Functions\when( 'get_post_field' )->justReturn( 0 );
+        $this->pending_jobs['j1'] = array(
+            'type'    => 'optimize',
+            'post_id' => 1,
         );
 
         Actions\expectDone( 'statute_seo_cloud_job_failed' )
@@ -451,7 +435,7 @@ class WebhookReceiverTest extends TestCase {
         $response = $receiver->handle( $request );
         $this->assertInstanceOf( WP_REST_Response::class, $response );
         $this->assertSame( 200, $response->get_status() );
-        $this->assertTrue( $update_option_called );
+        $this->assertSame( array(), $this->pending_jobs );
     }
 
     /**
@@ -477,17 +461,15 @@ class WebhookReceiverTest extends TestCase {
 
         Functions\when( 'sanitize_text_field' )->returnArg( 1 );
         Functions\when( 'sanitize_key' )->returnArg( 1 );
-        Functions\when( 'get_option' )->justReturn(
-            array(
-                'j1' => array(
-                    'type'     => 'optimize',
-                    'post_id'  => 4,
-                    'batch_id' => 'b1',
-                    'user_id'  => 2,
-                ),
-            )
+        $this->stub_pending_jobs();
+        Functions\when( 'get_post_field' )->justReturn( 0 );
+        $this->pending_jobs['j1'] = array(
+            'type'     => 'optimize',
+            'post_id'  => 4,
+            'batch_id' => 'b1',
+            'user_id'  => 2,
         );
-        Functions\when( 'update_option' )->justReturn( true );
+        Functions\when( 'rest_url' )->justReturn( '' );
         Functions\expect( 'update_post_meta' )
             ->once()
             ->with(
@@ -501,5 +483,59 @@ class WebhookReceiverTest extends TestCase {
 
         $response = $receiver->handle( $request );
         $this->assertSame( 200, $response->get_status() );
+    }
+
+    /**
+     * A handler that throws is logged, recorded as failed and still answered with 200.
+     *
+     * @return void
+     */
+    public function test_handle_records_handler_exception_as_failure(): void {
+        $receiver = new WebhookReceiver( $this->createMock( CredentialStore::class ) );
+
+        $request = $this->createMock( WP_REST_Request::class );
+        $request->method( 'get_param' )->with( 'job_id' )->willReturn( 'j9' );
+        $request->method( 'get_json_params' )->willReturn(
+            array(
+                'job_id' => 'j9',
+                'result' => array( 'post_id' => 4 ),
+            )
+        );
+
+        $this->stub_pending_jobs();
+        $this->pending_jobs['j9'] = array(
+            'type'     => 'optimize',
+            'post_id'  => 4,
+            'batch_id' => 'b1',
+        );
+        Functions\when( 'sanitize_text_field' )->returnArg( 1 );
+        Functions\when( '__' )->returnArg( 1 );
+        Functions\when( 'get_post_field' )->justReturn( 0 );
+        Functions\when( 'get_post' )->alias(
+            static function () {
+                throw new RuntimeException( 'Boom' );
+            }
+        );
+        Functions\when( 'get_option' )->justReturn( array() );
+        Functions\when( 'update_option' )->justReturn( true );
+        Functions\when( 'current_time' )->justReturn( '2026-11-10 10:00:00' );
+        Functions\when( 'wp_json_encode' )->alias( 'json_encode' );
+        Functions\when( 'apply_filters' )->returnArg( 2 );
+        Functions\expect( 'update_post_meta' )
+            ->once()
+            ->with(
+                4,
+                '_statute_seo_optimize_batch',
+                array(
+                    'batch_id' => 'b1',
+                    'status'   => 'failed',
+                )
+            );
+        Actions\expectDone( 'statute_seo_cloud_job_failed' )->once();
+
+        $response = $receiver->handle( $request );
+
+        $this->assertSame( 200, $response->get_status() );
+        $this->assertArrayNotHasKey( 'j9', $this->pending_jobs );
     }
 }

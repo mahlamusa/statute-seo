@@ -729,7 +729,7 @@ class ContentController {
         return new WP_REST_Response(
             array(
                 'success' => true,
-                'message' => 'Bulk operation cancelled',
+                'message' => __( 'Bulk optimization cancelled. Posts Statute Cloud already started may still finish and use credits, but their results are not applied.', 'statute-seo' ),
             ),
             200
         );

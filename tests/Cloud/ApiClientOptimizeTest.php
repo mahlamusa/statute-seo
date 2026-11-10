@@ -39,12 +39,7 @@ class ApiClientOptimizeTest extends TestCase {
      */
     private string $url = '';
 
-    /**
-     * Pending-jobs option as last written.
-     *
-     * @var array<string, mixed>
-     */
-    private array $pending = array();
+    use StubsPendingJobs;
 
     /**
      * Set up Brain\Monkey and HTTP/option stubs.
@@ -55,9 +50,8 @@ class ApiClientOptimizeTest extends TestCase {
         parent::setUp();
         Monkey\setUp();
 
-        $this->sent    = array();
-        $this->url     = '';
-        $this->pending = array();
+        $this->sent = array();
+        $this->url  = '';
 
         Functions\when( '__' )->returnArg();
         Functions\when( 'is_wp_error' )->alias(
@@ -66,18 +60,7 @@ class ApiClientOptimizeTest extends TestCase {
             }
         );
         Functions\when( 'wp_json_encode' )->alias( 'json_encode' );
-        Functions\when( 'get_transient' )->justReturn( 1 );
-        Functions\when( 'get_option' )->alias(
-            function () {
-                return $this->pending;
-            }
-        );
-        Functions\when( 'update_option' )->alias(
-            function ( $key, $value ) {
-                $this->pending = $value;
-                return true;
-            }
-        );
+        $this->stub_pending_jobs();
         Functions\when( 'wp_remote_request' )->alias(
             function ( $url, $args ) {
                 $this->url  = $url;
@@ -125,14 +108,23 @@ class ApiClientOptimizeTest extends TestCase {
             'metrics' => array( 'title_power_word' ),
             'blocks'  => array(),
         );
-        $receipt = $this->client()->optimize_post( $payload, 'hash-1' );
+        $receipt = $this->client()->optimize_post(
+            $payload,
+            array(
+                'content_hash'  => 'hash-1',
+                'site_post_ids' => array( 7 ),
+                'user_id'       => 3,
+            )
+        );
 
         $this->assertSame( 'job-1', $receipt->job_id );
         $this->assertStringEndsWith( '/v1/jobs/optimize', $this->url );
         $this->assertSame( $payload, $this->sent );
-        $this->assertSame( 42, $this->pending['job-1']['post_id'] );
-        $this->assertSame( 'optimize', $this->pending['job-1']['type'] );
-        $this->assertSame( 'hash-1', $this->pending['job-1']['content_hash'] );
+        $this->assertSame( 42, $this->pending_jobs['job-1']['post_id'] );
+        $this->assertSame( 'optimize', $this->pending_jobs['job-1']['type'] );
+        $this->assertSame( 'hash-1', $this->pending_jobs['job-1']['content_hash'] );
+        $this->assertSame( array( 7 ), $this->pending_jobs['job-1']['site_post_ids'] );
+        $this->assertSame( 3, $this->pending_jobs['job-1']['user_id'] );
     }
 
     /**
@@ -158,8 +150,11 @@ class ApiClientOptimizeTest extends TestCase {
         $receipt = $this->client()->bulk_optimize(
             $posts,
             array(
-                1 => 'h1',
-                2 => 'h2',
+                1 => array( 'content_hash' => 'h1' ),
+                2 => array(
+                    'content_hash'  => 'h2',
+                    'site_post_ids' => array( 9 ),
+                ),
             ),
             5
         );
@@ -174,11 +169,12 @@ class ApiClientOptimizeTest extends TestCase {
             ),
             $receipt->jobs
         );
-        $this->assertSame( array( 'j-1', 'j-2' ), array_keys( $this->pending ) );
-        $this->assertSame( 'optimize', $this->pending['j-2']['type'] );
-        $this->assertSame( 2, $this->pending['j-2']['post_id'] );
-        $this->assertSame( 'h2', $this->pending['j-2']['content_hash'] );
-        $this->assertSame( 'b-1', $this->pending['j-2']['batch_id'] );
-        $this->assertSame( 5, $this->pending['j-2']['user_id'] );
+        $this->assertSame( array( 'j-1', 'j-2' ), array_keys( $this->pending_jobs ) );
+        $this->assertSame( 'optimize', $this->pending_jobs['j-2']['type'] );
+        $this->assertSame( 2, $this->pending_jobs['j-2']['post_id'] );
+        $this->assertSame( 'h2', $this->pending_jobs['j-2']['content_hash'] );
+        $this->assertSame( 'b-1', $this->pending_jobs['j-2']['batch_id'] );
+        $this->assertSame( 5, $this->pending_jobs['j-2']['user_id'] );
+        $this->assertSame( array( 9 ), $this->pending_jobs['j-2']['site_post_ids'] );
     }
 }

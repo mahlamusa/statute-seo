@@ -8,7 +8,6 @@
 
 namespace StatuteSeo\Services;
 
-use StatuteSeo\Optimize\Blocks\ContentBlocks;
 use StatuteSeo\Optimize\BulkProgress;
 use StatuteSeo\Optimize\OptimizeService;
 use StatuteSeo\Plugin;
@@ -72,7 +71,7 @@ class BulkOptimizeService {
 
         $optimizer = new OptimizeService();
         $posts     = array();
-        $hashes    = array();
+        $jobs      = array();
         $skipped   = 0;
         $too_long  = 0;
         // Statute Cloud rejects a whole batch with a repeated post ID.
@@ -91,8 +90,8 @@ class BulkOptimizeService {
                 }
                 continue;
             }
-            $posts[]       = $payload;
-            $hashes[ $id ] = ContentBlocks::hash( (string) $post->post_content );
+            $posts[]     = $payload;
+            $jobs[ $id ] = OptimizeService::job_record( $post, $payload );
         }
 
         if ( empty( $posts ) ) {
@@ -104,7 +103,7 @@ class BulkOptimizeService {
             );
         }
 
-        $receipt = $api_client->bulk_optimize( $posts, $hashes, $user_id );
+        $receipt = $api_client->bulk_optimize( $posts, $jobs, $user_id );
         if ( is_wp_error( $receipt ) ) {
             return $receipt;
         }

@@ -288,6 +288,7 @@ function renderBulk(status) {
         el.classList.remove('notice-info', 'notice-success');
         el.classList.add('notice-warning');
         titleEl.textContent = __('Optimization cancelled', 'statute-seo');
+        textEl.textContent = `${bulkText(total, completed, failed)} · ${__('Posts already started may still finish and use credits; their results are not applied.', 'statute-seo')}`;
     } else {
         el.classList.remove('notice-info', 'notice-warning');
         el.classList.add('notice-success');

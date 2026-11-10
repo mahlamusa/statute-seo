@@ -27,12 +27,7 @@ use WP_REST_Request;
  */
 class CloudAuditDispatcherTest extends TestCase {
 
-    /**
-     * In-memory mirror of the pending-jobs option for the test.
-     *
-     * @var array<string, array<string, mixed>>
-     */
-    private array $pending_jobs = array();
+    use StubsPendingJobs;
 
     /**
      * Captured post-meta writes during the test.
@@ -49,7 +44,6 @@ class CloudAuditDispatcherTest extends TestCase {
     protected function setUp(): void {
         parent::setUp();
         Monkey\setUp();
-        $this->pending_jobs  = array();
         $this->captured_meta = array();
 
         $self = $this;
@@ -58,24 +52,7 @@ class CloudAuditDispatcherTest extends TestCase {
         Functions\when( 'sanitize_key' )->returnArg();
         Functions\when( 'current_time' )->justReturn( '2026-05-29 12:00:00' );
 
-        Functions\when( 'get_option' )->alias(
-            function ( $name, $default = array() ) use ( $self ) {
-                if ( ApiClient::PENDING_JOBS_OPTION === $name ) {
-                    return $self->pending_jobs;
-                }
-                return $default;
-            }
-        );
-
-        Functions\when( 'update_option' )->alias(
-            function ( $name, $value, $autoload = null ) use ( $self ) {
-                if ( ApiClient::PENDING_JOBS_OPTION === $name && is_array( $value ) ) {
-                    $self->pending_jobs = $value;
-                    return true;
-                }
-                return true;
-            }
-        );
+        $this->stub_pending_jobs();
 
         Functions\when( 'update_post_meta' )->alias(
             function ( $post_id, $key, $value ) use ( $self ) {
@@ -112,7 +89,6 @@ class CloudAuditDispatcherTest extends TestCase {
         $request = new WP_REST_Request();
         $request->set_param( 'job_id', $job_id );
         // phpstan-wordpress's WP_REST_Request stub omits set_json_params(); the method exists in WP core.
-        // @phpstan-ignore-next-line method.notFound
         $request->set_json_params( $payload );
         return $request;
     }
@@ -145,7 +121,6 @@ class CloudAuditDispatcherTest extends TestCase {
             'summary'    => array( 'authority' => 42 ),
         );
 
-        /** @var CredentialStore&Mockery\MockInterface $store */
         $store    = Mockery::mock( CredentialStore::class );
         $receiver = new WebhookReceiver( $store );
         $request  = $this->build_request( 'job_xyz', $payload );
@@ -184,7 +159,6 @@ class CloudAuditDispatcherTest extends TestCase {
             ),
         );
 
-        /** @var CredentialStore&Mockery\MockInterface $store */
         $store    = Mockery::mock( CredentialStore::class );
         $receiver = new WebhookReceiver( $store );
         $request  = $this->build_request(
@@ -221,7 +195,6 @@ class CloudAuditDispatcherTest extends TestCase {
             ),
         );
 
-        /** @var CredentialStore&Mockery\MockInterface $store */
         $store    = Mockery::mock( CredentialStore::class );
         $receiver = new WebhookReceiver( $store );
         $request  = $this->build_request(
@@ -253,14 +226,9 @@ class CloudAuditDispatcherTest extends TestCase {
      * @return void
      */
     public function test_existing_audit_arm_still_resolves(): void {
-        Functions\when( 'get_post' )->alias(
-            function ( $post_id ) {
-                // Return null so AuditJobHandler::handle() early-returns
-                // without touching the meta — keeps the test independent
-                // of audit-handler internals.
-                return null;
-            }
-        );
+        // Return null so AuditJobHandler::handle() early-returns without
+        // touching the meta — keeps the test independent of handler internals.
+        Functions\when( 'get_post' )->justReturn( null );
         Functions\when( 'get_current_user_id' )->justReturn( 1 );
 
         $this->pending_jobs = array(
@@ -271,7 +239,6 @@ class CloudAuditDispatcherTest extends TestCase {
             ),
         );
 
-        /** @var CredentialStore&Mockery\MockInterface $store */
         $store    = Mockery::mock( CredentialStore::class );
         $receiver = new WebhookReceiver( $store );
         $request  = $this->build_request(
@@ -311,7 +278,6 @@ class CloudAuditDispatcherTest extends TestCase {
             ),
         );
 
-        /* @var CredentialStore&Mockery\MockInterface $store */
         $store    = Mockery::mock( CredentialStore::class );
         $receiver = new WebhookReceiver( $store );
         $request  = $this->build_request( 'job_failed_id', $payload );
