@@ -21,6 +21,7 @@ use StatuteSeo\Cloud\Faq\FaqStatus;
 use StatuteSeo\Cloud\JobReceipt;
 use StatuteSeo\Cloud\Jobs\FaqJobHandler;
 use StatuteSeo\Cloud\OAuthClient;
+use StatuteSeo\Cloud\PendingJobs;
 use StatuteSeo\Tests\Cloud\StubsPendingJobs;
 use WP_Error;
 use WP_Post;
@@ -33,6 +34,7 @@ use WP_Post;
  * @covers \StatuteSeo\Cloud\Faq\FaqStatus
  * @covers \StatuteSeo\Cloud\Jobs\FaqJobHandler
  * @covers \StatuteSeo\Cloud\ApiClient::faq
+ * @covers \StatuteSeo\Cloud\PendingJobs::outlived
  */
 class FaqServiceTest extends TestCase {
 
@@ -403,5 +405,41 @@ class FaqServiceTest extends TestCase {
         $status = FaqStatus::get( 3 );
         $this->assertSame( FaqStatus::FAILED, $status['status'] );
         $this->assertSame( 'Model error', $status['message'] );
+    }
+
+    /**
+     * A queued run older than the pending-job lifetime is reported as failed; a recent one stays queued.
+     *
+     * @return void
+     */
+    public function test_queued_status_older_than_pending_job_lifetime_is_failed(): void {
+        FaqStatus::set( 3, FaqStatus::QUEUED );
+        $this->assertSame( FaqStatus::QUEUED, FaqStatus::get( 3 )['status'] );
+
+        $this->meta[3]['_statute_seo_faq_status']['at'] = time() - PendingJobs::ttl() - 1;
+        $status = FaqStatus::get( 3 );
+        $this->assertSame( FaqStatus::FAILED, $status['status'] );
+        $this->assertSame( 'No result arrived from Statute Cloud. Run it again.', $status['message'] );
+        $this->assertSame( array(), $status['faqs'] );
+    }
+
+    /**
+     * An old completed run keeps its pairs.
+     *
+     * @return void
+     */
+    public function test_old_completed_status_is_unchanged(): void {
+        $faqs = array(
+            array(
+                'question' => 'Q?',
+                'answer'   => 'A.',
+            ),
+        );
+        FaqStatus::set( 3, FaqStatus::COMPLETED, $faqs );
+        $this->meta[3]['_statute_seo_faq_status']['at'] = time() - PendingJobs::ttl() - 1;
+
+        $status = FaqStatus::get( 3 );
+        $this->assertSame( FaqStatus::COMPLETED, $status['status'] );
+        $this->assertSame( $faqs, $status['faqs'] );
     }
 }
