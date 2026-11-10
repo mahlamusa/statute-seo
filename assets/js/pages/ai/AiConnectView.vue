@@ -59,19 +59,16 @@ import { actionCost, startCloudConnect, useCloudContext } from '@/js/cloud/cloud
 import { getAiTools } from '@/js/cloud/aiTools'
 import { builtInFeatures } from './aiCatalog'
 
-const props = defineProps({
-    // Error carried back by the OAuth callback.
-    initialError: { type: String, default: '' },
-})
-
 const cloud = useCloudContext()
 const tools = getAiTools()
 
 const connecting = ref(false)
-const error = ref(props.initialError)
+const error = ref('')
 
 /**
  * Cost label for an action, or empty when the cloud does not report it.
+ *
+ * @since 1.0.0
  *
  * @param {string} action Pricing action key.
  * @returns {string} For example "1 credit".
@@ -89,6 +86,8 @@ const features = computed(() => [
 
 /**
  * Start connecting; the browser leaves the page on success.
+ *
+ * @since 1.0.0
  *
  * @returns {Promise<void>}
  */
@@ -122,8 +121,6 @@ async function connect() {
 .ai-connect__error {
     margin: 0 0 14px;
     font-size: 13px;
-}
-.ai-connect__error {
     color: var(--red);
 }
 .ai-connect__list-title {

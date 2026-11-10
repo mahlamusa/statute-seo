@@ -9,14 +9,20 @@
             </h1>
         </header>
 
-        <div v-if="cloud.unreachable" class="card ai-page__notice" role="status">
-            <p>{{ __( 'Statute Cloud is unreachable right now. Try again in a few minutes.', 'statute-seo' ) }}</p>
-            <button type="button" class="btn btn--sm" :disabled="cloud.loading" @click="refreshCloudContext(true)">
-                {{ cloud.loading ? __( 'Checking…', 'statute-seo' ) : __( 'Try again', 'statute-seo' ) }}
-            </button>
-        </div>
+        <p v-if="callbackError" class="card ai-page__notice ai-page__error" role="alert">{{ callbackError }}</p>
 
-        <AiConnectView v-else-if="!cloud.connected" :initial-error="callbackError" />
+        <template v-if="cloud.unreachable">
+            <div class="card ai-page__notice" role="status">
+                <p>{{ __( 'Statute Cloud is unreachable right now. Try again in a few minutes.', 'statute-seo' ) }}</p>
+                <button type="button" class="btn btn--sm" :disabled="cloud.loading" @click="refreshCloudContext(true)">
+                    {{ cloud.loading ? __( 'Checking…', 'statute-seo' ) : __( 'Try again', 'statute-seo' ) }}
+                </button>
+            </div>
+            <!-- Admins can still reconnect or disconnect while the cloud is down. -->
+            <AiAccountCard v-if="cloud.can_connect" class="ai-page__notice" />
+        </template>
+
+        <AiConnectView v-else-if="!cloud.connected" />
 
         <template v-else>
             <div class="ai-page__top">
@@ -52,7 +58,7 @@
  * @since 1.0.0
  */
 import { onBeforeUnmount, onMounted, ref } from 'vue'
-import { __ } from '@wordpress/i18n'
+import { __, sprintf } from '@wordpress/i18n'
 import { message } from 'ant-design-vue'
 import AppTopbar from '@/js/components/AppTopbar.vue'
 import Icon from '@/js/components/ui/Icon.vue'
@@ -76,6 +82,11 @@ const billing = watchBillingReturn(() => refreshCloudContext(true), document, wi
 /**
  * Read the OAuth callback flags, then drop them so a reload does not repeat them.
  *
+ * The error text comes from the URL, so it is shown as plain text behind a
+ * fixed lead-in and never as HTML.
+ *
+ * @since 1.0.0
+ *
  * @returns {void}
  */
 function handleCallbackParams() {
@@ -83,7 +94,8 @@ function handleCallbackParams() {
     if (!params.has('cloud_connected') && !params.has('cloud_error')) return
 
     if (params.get('cloud_error')) {
-        callbackError.value = params.get('cloud_error')
+        /* translators: %s: reason Statute Cloud gave for not connecting */
+        callbackError.value = sprintf( __( 'Statute Cloud did not connect: %s', 'statute-seo' ), params.get('cloud_error') )
     } else {
         message.success(__( 'Connected to Statute Cloud.', 'statute-seo' ))
     }
@@ -111,7 +123,11 @@ onBeforeUnmount(() => billing.stop())
 }
 .ai-page__notice {
     max-width: 720px;
+    margin-bottom: 18px;
     font-size: 13.5px;
+}
+.ai-page__error {
+    color: var(--red);
 }
 .ai-page__notice p {
     margin: 0 0 12px;

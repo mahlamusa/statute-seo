@@ -2,7 +2,7 @@
     <section class="card ai-meter" :aria-busy="cloud.loading ? 'true' : 'false'">
         <div class="eyebrow">{{ __( 'Credits', 'statute-seo' ) }}</div>
 
-        <div class="ai-meter__balance">
+        <div class="ai-meter__balance" aria-live="polite">
             <template v-if="meter.balance !== null">
                 <span class="ai-meter__num mono">{{ meter.balance }}</span>
                 <span v-if="meter.allowance !== null" class="dim">
@@ -31,9 +31,9 @@
 
         <div class="ai-meter__actions">
             <a
-                v-if="cloud.urls.top_up"
+                v-if="topUpUrl"
                 class="btn"
-                :href="cloud.urls.top_up"
+                :href="topUpUrl"
                 target="_blank"
                 rel="noopener noreferrer"
                 @click="emit('billing')"
@@ -72,7 +72,7 @@ import { __, _n, sprintf } from '@wordpress/i18n'
 import Bar from '@/js/components/ui/Bar.vue'
 import Icon from '@/js/components/ui/Icon.vue'
 import { useCloudContext } from '@/js/cloud/cloudContext'
-import { creditMeter, isSubscribed } from './aiCatalog'
+import { creditMeter, httpUrl, isSubscribed } from './aiCatalog'
 
 const emit = defineEmits(['billing'])
 
@@ -82,7 +82,9 @@ const meter = computed(() => creditMeter(cloud))
 
 const subscribed = computed(() => isSubscribed(cloud))
 
-const planUrl = computed(() => (subscribed.value ? cloud.urls.upgrade : cloud.urls.subscribe) || '')
+const topUpUrl = computed(() => httpUrl(cloud.urls.top_up))
+
+const planUrl = computed(() => httpUrl(subscribed.value ? cloud.urls.upgrade : cloud.urls.subscribe))
 
 const renewsLabel = computed(() => (meter.value.renewsAt
     ? meter.value.renewsAt.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })

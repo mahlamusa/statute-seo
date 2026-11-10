@@ -7,7 +7,7 @@
             </button>
         </div>
 
-        <div v-if="active" class="card ai-tools__panel">
+        <div v-if="active" ref="panel" class="card ai-tools__panel" tabindex="-1">
             <component :is="active.component" :tool="active" />
         </div>
 
@@ -19,10 +19,10 @@
                     <p v-if="tool.description" class="dim ai-tools__desc">{{ tool.description }}</p>
                     <div class="ai-tools__foot">
                         <span v-if="costLabel(tool)" class="dim mono ai-tools__cost">{{ costLabel(tool) }}</span>
-                        <button v-if="tool.component" type="button" class="btn btn--sm" @click="active = tool">
+                        <button v-if="tool.component" type="button" class="btn btn--sm" @click="openTool(tool)">
                             {{ __( 'Open', 'statute-seo' ) }}
                         </button>
-                        <a v-else-if="tool.url" class="btn btn--sm" :href="tool.url">
+                        <a v-else-if="httpUrl(tool.url)" class="btn btn--sm" :href="httpUrl(tool.url)">
                             {{ __( 'Open', 'statute-seo' ) }}
                         </a>
                         <span v-else class="dim ai-tools__unavailable">{{ __( 'Not available yet', 'statute-seo' ) }}</span>
@@ -48,19 +48,37 @@
  *
  * @since 1.0.0
  */
-import { shallowRef } from 'vue'
+import { nextTick, ref, shallowRef } from 'vue'
 import { __, _n, sprintf } from '@wordpress/i18n'
 import Icon from '@/js/components/ui/Icon.vue'
 import { actionCost, useCloudContext } from '@/js/cloud/cloudContext'
 import { getAiTools } from '@/js/cloud/aiTools'
+import { httpUrl } from './aiCatalog'
 
 const cloud = useCloudContext()
 const tools = getAiTools()
 
 const active = shallowRef(null)
+const panel = ref(null)
+
+/**
+ * Open a tool in place and move focus to it, for keyboard and screen reader users.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object} tool Tool definition with a `component`.
+ * @returns {Promise<void>}
+ */
+async function openTool(tool) {
+    active.value = tool
+    await nextTick()
+    if (panel.value) panel.value.focus()
+}
 
 /**
  * Cost label for a tool, or empty when the cloud does not report it.
+ *
+ * @since 1.0.0
  *
  * @param {Object} tool Tool definition.
  * @returns {string} For example "2 credits".

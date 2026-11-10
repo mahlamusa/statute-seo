@@ -24,6 +24,8 @@ export function watchBillingReturn(onReturn, doc, win) {
     /**
      * Call back when armed and the page is visible again.
      *
+     * @since 1.0.0
+     *
      * @returns {void}
      */
     function check() {

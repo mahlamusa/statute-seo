@@ -207,3 +207,18 @@ export function creditMeter(context) {
 export function isSubscribed(context) {
     return Boolean(context && context.plan) && context.plan !== 'free'
 }
+
+/**
+ * A link the AI page may open, or empty when it is not an http(s) URL.
+ *
+ * Billing and tool links come from filterable PHP data and from scripts, so
+ * anything else (for example a `javascript:` URL) is dropped.
+ *
+ * @since 1.0.0
+ *
+ * @param {*} url Candidate URL.
+ * @returns {string} The URL, or an empty string.
+ */
+export function httpUrl(url) {
+    return typeof url === 'string' && /^https?:\/\//i.test(url) ? url : ''
+}

@@ -5,6 +5,8 @@ use StatuteSeo\Settings;
 
 /**
  * Static registry of all Statute SEO modules.
+ *
+ * @since 1.0.0
  */
 class ModuleRegistry {
 
@@ -38,7 +40,7 @@ class ModuleRegistry {
                 'icon'           => 'robot',
                 'is_featured'    => true,
                 'has_settings'   => true,
-                'settings_url'   => 'admin.php?page=statute-seo-settings#content_ai',
+                'settings_url'   => 'admin.php?page=statute-seo-ai',
                 'requires_cloud' => true,
             ),
             '404-monitor'      => array(

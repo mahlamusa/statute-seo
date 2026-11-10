@@ -7,15 +7,15 @@
                 <dt>{{ __( 'Email', 'statute-seo' ) }}</dt>
                 <dd>{{ account.email }}</dd>
             </div>
-            <div>
+            <div v-if="plan">
                 <dt>{{ __( 'Plan', 'statute-seo' ) }}</dt>
-                <dd>{{ planLabel(cloud.plan) }}</dd>
+                <dd>{{ planLabel(plan) }}</dd>
             </div>
         </dl>
 
         <p v-if="error" class="ai-account__error" role="alert">{{ error }}</p>
 
-        <div v-if="cloud.can_connect" class="ai-account__actions">
+        <div v-if="cloud.can_connect && connected" class="ai-account__actions">
             <button
                 type="button"
                 class="btn btn--ghost btn--sm"
@@ -42,11 +42,13 @@
  * Statute SEO - Statute Cloud account card on the AI page.
  *
  * The connected email and plan, with Reconnect and Disconnect for users who
- * may manage the connection. Reconnecting returns to the AI page.
+ * may manage the connection. Reconnecting returns to the AI page. Also shown
+ * while Statute Cloud is unreachable, so the site can still be disconnected;
+ * the actions follow the stored connection, not the cloud context.
  *
  * @since 1.0.0
  */
-import { onMounted } from 'vue'
+import { computed, onMounted } from 'vue'
 import { __ } from '@wordpress/i18n'
 import Icon from '@/js/components/ui/Icon.vue'
 import { refreshCloudContext, useCloudContext } from '@/js/cloud/cloudContext'
@@ -55,6 +57,7 @@ import { useCloudAccount } from '@/js/composables/useCloudAccount'
 const cloud = useCloudContext()
 
 const {
+    connected,
     account,
     error,
     connecting,
@@ -65,8 +68,13 @@ const {
     disconnect,
 } = useCloudAccount('statute-seo-ai')
 
+// The stored plan stands in while the cloud is unreachable.
+const plan = computed(() => cloud.plan || account.value.plan || '')
+
 /**
  * Disconnect, then refresh the context so the page shows the Connect view.
+ *
+ * @since 1.0.0
  *
  * @returns {Promise<void>}
  */

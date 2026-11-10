@@ -27,21 +27,21 @@
         <template v-else-if="fields">
             <template v-for="(field, key) in fields" :key="key">
                 <Field v-if="field.type === 'boolean'" :label="field.label" :hint="field.help || ''">
-                    <Toggle v-model="values[key]" />
+                    <Toggle v-model="values[key]" :aria-label="field.label" />
                 </Field>
                 <Field v-else-if="field.type === 'select'" :label="field.label" :hint="field.help || ''">
-                    <select v-model="values[key]" class="select">
+                    <select v-model="values[key]" class="select" :aria-label="field.label">
                         <option v-for="opt in (field.options || [])" :key="opt.value" :value="opt.value">{{ opt.label }}</option>
                     </select>
                 </Field>
                 <Field v-else-if="field.type === 'textarea'" :label="field.label" :hint="field.help || ''">
-                    <textarea v-model="values[key]" class="input" rows="3" :placeholder="placeholders[key] || ''" />
+                    <textarea v-model="values[key]" class="input" rows="3" :aria-label="field.label" :placeholder="placeholders[key] || ''" />
                 </Field>
                 <Field v-else-if="field.type === 'integer'" :label="field.label" :hint="field.help || ''">
-                    <input v-model.number="values[key]" type="number" class="input ai-prefs__number" />
+                    <input v-model.number="values[key]" type="number" class="input ai-prefs__number" :aria-label="field.label" />
                 </Field>
                 <Field v-else :label="field.label" :hint="field.help || ''">
-                    <input v-model="values[key]" type="text" class="input" :placeholder="placeholders[key] || ''" />
+                    <input v-model="values[key]" type="text" class="input" :aria-label="field.label" :placeholder="placeholders[key] || ''" />
                 </Field>
             </template>
             <p v-if="saveError" class="ai-prefs__error" role="alert">{{ saveError }}</p>
@@ -89,6 +89,8 @@ const dirty = computed(() => JSON.stringify(values) !== saved.value)
 /**
  * Copy a group's stored values over the schema defaults.
  *
+ * @since 1.0.0
+ *
  * @param {Object} stored Stored values of the group.
  * @returns {void}
  */
@@ -101,6 +103,8 @@ function applyValues(stored) {
 
 /**
  * Load the group's schema and values.
+ *
+ * @since 1.0.0
  *
  * @returns {Promise<void>}
  */
@@ -121,6 +125,8 @@ async function load() {
 
 /**
  * Save the group.
+ *
+ * @since 1.0.0
  *
  * @returns {Promise<void>}
  */

@@ -48,6 +48,8 @@ const rows = computed(() => costRows(cloud))
 /**
  * Cost text for a row.
  *
+ * @since 1.0.0
+ *
  * @param {Object} row Row from costRows().
  * @returns {string} For example "2", "1 per 10 keywords" or "1 + 1 per check fixed, up to 10".
  */
