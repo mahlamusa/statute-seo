@@ -33,6 +33,17 @@ interface BlockDocument {
     public function type_at( int $index ): ?string;
 
     /**
+     * Current HTML of a block.
+     *
+     * @since 1.0.0
+     *
+     * @param int $index Original block index.
+     *
+     * @return string Block HTML, or an empty string when no such block exists.
+     */
+    public function html_at( int $index ): string;
+
+    /**
      * Replace the text of a paragraph, heading or list block.
      *
      * @since 1.0.0

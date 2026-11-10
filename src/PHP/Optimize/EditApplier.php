@@ -9,6 +9,7 @@
 namespace StatuteSeo\Optimize;
 
 use StatuteSeo\Optimize\Blocks\BlockDocument;
+use StatuteSeo\Optimize\Blocks\HtmlEditor;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -17,7 +18,8 @@ defined( 'ABSPATH' ) || exit;
  *
  * Edits run in descending index order against the original block list, so an
  * insert never shifts a block a later edit points at. Edits on the same index
- * change the block first, then insert after it in the order received. Any edit
+ * change the block first (replace_text, then set_alt, then add_link, whatever
+ * order they arrived in), then insert after it in the order received. Any edit
  * that is malformed or points at a missing or wrong-type block is skipped.
  * Link targets come from the resolver only, never from the edit.
  *
@@ -57,6 +59,20 @@ final class EditApplier {
     private const RELEVEL_HEADING_LEVELS = array( 2, 3, 4, 5, 6 );
 
     /**
+     * Order of in-place operations on one block: text first, then alt, then links,
+     * so a link is never lost to a later text replacement.
+     *
+     * @since 1.0.0
+     *
+     * @var array<string, int>
+     */
+    private const IN_PLACE_ORDER = array(
+        'replace_text' => 0,
+        'set_alt'      => 1,
+        'add_link'     => 2,
+    );
+
+    /**
      * Apply edits to a document.
      *
      * @since 1.0.0
@@ -73,7 +89,7 @@ final class EditApplier {
 
         foreach ( $this->group_by_index( $edits, $skipped ) as $index => $group ) {
             $inserts = array();
-            foreach ( $group as $edit ) {
+            foreach ( $this->in_place_order( $group ) as $edit ) {
                 if ( 'insert_after' === $edit['op'] ) {
                     $block = $this->insert_block( $document, $index, $edit );
                     if ( null === $block ) {
@@ -101,6 +117,28 @@ final class EditApplier {
             'applied' => $applied,
             'skipped' => $skipped,
         );
+    }
+
+    /**
+     * Sort one block's edits: replace_text, set_alt, add_link, then everything else, keeping received order otherwise.
+     *
+     * @since 1.0.0
+     *
+     * @param array<int, array<string, mixed>> $group Edits on one block.
+     *
+     * @return array<int, array<string, mixed>> Sorted edits.
+     */
+    private function in_place_order( array $group ): array {
+        $rank = static function ( array $edit ): int {
+            return self::IN_PLACE_ORDER[ $edit['op'] ] ?? count( self::IN_PLACE_ORDER );
+        };
+        usort(
+            $group,
+            static function ( array $a, array $b ) use ( $rank ): int {
+                return $rank( $a ) <=> $rank( $b );
+            }
+        );
+        return $group;
     }
 
     /**
@@ -163,7 +201,9 @@ final class EditApplier {
      * Apply a replace_text edit: new text, and for headings an optional new level.
      *
      * A heading edit may carry only a level (to fix single_h1 or
-     * heading_hierarchy); an invalid level skips the whole edit.
+     * heading_hierarchy); an invalid level skips the whole edit. New text is
+     * refused for a block that holds a link or an image, so they are never lost
+     * (a level change still applies).
      *
      * @since 1.0.0
      *
@@ -184,6 +224,14 @@ final class EditApplier {
         }
         if ( '' === $text && null === $level ) {
             return false;
+        }
+
+        // Never let new text drop the block's existing links or images.
+        if ( '' !== $text && HtmlEditor::has_link_or_image( $document->html_at( $index ) ) ) {
+            if ( null === $level ) {
+                return false;
+            }
+            $text = '';
         }
 
         $changed = '' !== $text && $document->replace_text( $index, $text );

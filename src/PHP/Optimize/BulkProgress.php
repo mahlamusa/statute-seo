@@ -8,8 +8,8 @@
 
 namespace StatuteSeo\Optimize;
 
-use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\BatchReceipt;
+use StatuteSeo\Cloud\PendingJobs;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -77,6 +77,7 @@ class BulkProgress {
             array(
                 'batch_id'   => $receipt->batch_id,
                 'post_ids'   => array_keys( $receipt->jobs ),
+                'jobs'       => $receipt->jobs,
                 'cancelled'  => false,
                 'started_at' => current_time( 'mysql' ),
             ),
@@ -159,6 +160,7 @@ class BulkProgress {
      *
      * Drops the batch's pending jobs so results that arrive later are refused
      * (the webhook answers 404 for unknown jobs) and never change the posts.
+     * Statute Cloud may still finish posts it already started and charge for them.
      *
      * @since 1.0.0
      *
@@ -175,17 +177,8 @@ class BulkProgress {
         $batch['cancelled'] = true;
         set_transient( self::TRANSIENT_PREFIX . $user_id, $batch, HOUR_IN_SECONDS );
 
-        $jobs = get_option( ApiClient::PENDING_JOBS_OPTION, array() );
-        if ( is_array( $jobs ) ) {
-            $kept = array_filter(
-                $jobs,
-                static function ( $job ) use ( $batch ) {
-                    return ! is_array( $job ) || ( $job['batch_id'] ?? '' ) !== $batch['batch_id'];
-                }
-            );
-            if ( count( $kept ) !== count( $jobs ) ) {
-                update_option( ApiClient::PENDING_JOBS_OPTION, $kept, false );
-            }
+        foreach ( (array) ( $batch['jobs'] ?? array() ) as $job_id ) {
+            PendingJobs::delete( (string) $job_id );
         }
         return true;
     }

@@ -11,9 +11,9 @@ namespace StatuteSeo\Tests\Optimize;
 use Brain\Monkey;
 use Brain\Monkey\Functions;
 use PHPUnit\Framework\TestCase;
-use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\BatchReceipt;
 use StatuteSeo\Optimize\BulkProgress;
+use StatuteSeo\Tests\Cloud\StubsPendingJobs;
 
 /**
  * Covers per-post bulk progress counting, failures and cancel.
@@ -23,12 +23,7 @@ use StatuteSeo\Optimize\BulkProgress;
  */
 class BulkProgressTest extends TestCase {
 
-    /**
-     * Transient store.
-     *
-     * @var array<string, mixed>
-     */
-    private array $transients = array();
+    use StubsPendingJobs;
 
     /**
      * Post meta store keyed by post ID.
@@ -36,13 +31,6 @@ class BulkProgressTest extends TestCase {
      * @var array<int, mixed>
      */
     private array $meta = array();
-
-    /**
-     * Options store.
-     *
-     * @var array<string, mixed>
-     */
-    private array $options = array();
 
     /**
      * Set up Brain\Monkey and storage stubs.
@@ -53,23 +41,11 @@ class BulkProgressTest extends TestCase {
         parent::setUp();
         Monkey\setUp();
 
-        $this->transients = array();
-        $this->meta       = array();
-        $this->options    = array();
+        $this->meta = array();
+        $this->stub_pending_jobs();
 
         Functions\when( 'current_time' )->justReturn( '2026-11-10 10:00:00' );
         Functions\when( 'update_meta_cache' )->justReturn( array() );
-        Functions\when( 'set_transient' )->alias(
-            function ( $key, $value ) {
-                $this->transients[ $key ] = $value;
-                return true;
-            }
-        );
-        Functions\when( 'get_transient' )->alias(
-            function ( $key ) {
-                return $this->transients[ $key ] ?? false;
-            }
-        );
         Functions\when( 'update_post_meta' )->alias(
             function ( $id, $key, $value ) {
                 $this->meta[ $id ] = $value;
@@ -79,17 +55,6 @@ class BulkProgressTest extends TestCase {
         Functions\when( 'get_post_meta' )->alias(
             function ( $id ) {
                 return $this->meta[ $id ] ?? '';
-            }
-        );
-        Functions\when( 'get_option' )->alias(
-            function ( $key, $fallback = false ) {
-                return $this->options[ $key ] ?? $fallback;
-            }
-        );
-        Functions\when( 'update_option' )->alias(
-            function ( $key, $value ) {
-                $this->options[ $key ] = $value;
-                return true;
             }
         );
     }
@@ -130,7 +95,8 @@ class BulkProgressTest extends TestCase {
                             'job_id'  => 'j-12',
                         ),
                     ),
-                )
+                ),
+                array( 10, 11, 12 )
             )
         );
         return $progress;
@@ -226,7 +192,7 @@ class BulkProgressTest extends TestCase {
     public function test_cancel_drops_batch_pending_jobs(): void {
         $progress = $this->started();
 
-        $this->options[ ApiClient::PENDING_JOBS_OPTION ] = array(
+        $this->pending_jobs = array(
             'j-10'  => array(
                 'post_id'  => 10,
                 'batch_id' => 'b-1',
@@ -242,7 +208,7 @@ class BulkProgressTest extends TestCase {
         );
 
         $this->assertTrue( $progress->cancel( 3 ) );
-        $this->assertSame( array( 'other' ), array_keys( $this->options[ ApiClient::PENDING_JOBS_OPTION ] ) );
+        $this->assertSame( array( 'other' ), array_keys( $this->pending_jobs ) );
 
         $status = $progress->status( 3 );
         $this->assertTrue( $status['cancelled'] );

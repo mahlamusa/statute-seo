@@ -20,8 +20,10 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Applies one post's optimize result from Statute Cloud.
  *
- * Order: snapshot (revision + SEO fields) → block edits → SEO fields → re-audit,
- * so the stored score reflects every change and Revert can undo all of them.
+ * Order: snapshot (revision, content, SEO fields) → block edits → SEO fields →
+ * record the result for Revert → re-audit, so the stored score reflects every
+ * change and Revert can undo all of them. If the new content cannot be saved,
+ * nothing else is changed.
  *
  * @since 1.0.0
  */
@@ -32,24 +34,37 @@ class OptimizeResultApplier {
      *
      * @since 1.0.0
      *
-     * @param WP_Post              $post         Post that was optimized.
-     * @param array<string, mixed> $result       Webhook `result` object.
-     * @param string               $content_hash Hash of the content the request was built from.
+     * @param WP_Post              $post   Post that was optimized.
+     * @param array<string, mixed> $result Webhook `result` object.
+     * @param array<string, mixed> $job    Pending job (content_hash, site_post_ids).
      *
-     * @return array{edits_applied: int, edits_skipped: int, seo_title: string} Summary.
+     * @return array{success: bool, edits_applied: int, edits_skipped: int, seo_title: string} Summary;
+     *         success is false when the new content could not be saved (nothing else is changed then).
      */
-    public function apply( WP_Post $post, array $result, string $content_hash ): array {
-        $post_id = (int) $post->ID;
+    public function apply( WP_Post $post, array $result, array $job ): array {
+        $post_id  = (int) $post->ID;
+        $snapshot = new OptimizationSnapshot();
 
-        ( new OptimizationSnapshot() )->capture( $post_id );
+        $snapshot->capture( $post_id );
 
-        $edits = $this->apply_edits( $post, $result, $content_hash );
+        $edits = $this->apply_edits( $post, $result, $job );
+        if ( null === $edits ) {
+            return array(
+                'success'       => false,
+                'edits_applied' => 0,
+                'edits_skipped' => isset( $result['edits'] ) && is_array( $result['edits'] ) ? count( $result['edits'] ) : 0,
+                'seo_title'     => '',
+            );
+        }
+
         $title = $this->write_seo_fields( $post_id, $result );
+        $snapshot->record_result( $post_id, (string) get_post_field( 'post_content', $post_id, 'raw' ) );
 
         update_post_meta( $post_id, '_statute_seo_last_optimization', current_time( 'mysql' ) );
         ( new RunAuditJob() )->handle( $post_id );
 
         return array(
+            'success'       => true,
             'edits_applied' => $edits['applied'],
             'edits_skipped' => $edits['skipped'],
             'seo_title'     => $title,
@@ -64,13 +79,13 @@ class OptimizeResultApplier {
      *
      * @since 1.0.0
      *
-     * @param WP_Post              $post         Post.
-     * @param array<string, mixed> $result       Webhook result.
-     * @param string               $content_hash Hash of the content the request was built from.
+     * @param WP_Post              $post   Post.
+     * @param array<string, mixed> $result Webhook result.
+     * @param array<string, mixed> $job    Pending job (content_hash, site_post_ids).
      *
-     * @return array{applied: int, skipped: int} Counts.
+     * @return array{applied: int, skipped: int}|null Counts, or null when saving the new content failed.
      */
-    private function apply_edits( WP_Post $post, array $result, string $content_hash ): array {
+    private function apply_edits( WP_Post $post, array $result, array $job ): ?array {
         $edits = isset( $result['edits'] ) && is_array( $result['edits'] ) ? $result['edits'] : array();
         if ( empty( $edits ) ) {
             return array(
@@ -80,7 +95,7 @@ class OptimizeResultApplier {
         }
 
         $content = (string) $post->post_content;
-        if ( ContentBlocks::hash( $content ) !== $content_hash ) {
+        if ( ContentBlocks::hash( $content ) !== (string) ( $job['content_hash'] ?? '' ) ) {
             Logger::log(
                 'optimize',
                 'skipped',
@@ -95,9 +110,19 @@ class OptimizeResultApplier {
             );
         }
 
-        $edited = ( new ContentEditor() )->apply( $content, $edits, new InternalLinkResolver( (int) $post->ID ) );
-        if ( $edited['applied'] > 0 && $edited['content'] !== $content ) {
-            ( new PostContentWriter() )->write( (int) $post->ID, $edited['content'] );
+        $edited = ( new ContentEditor() )->apply( $content, $edits, new InternalLinkResolver( (int) $post->ID, (array) ( $job['site_post_ids'] ?? array() ) ) );
+        if ( $edited['applied'] > 0 && $edited['content'] !== $content
+            && ! ( new PostContentWriter() )->write( (int) $post->ID, $edited['content'] )
+        ) {
+            Logger::log(
+                'optimize',
+                'error',
+                array(
+                    'post_id' => (int) $post->ID,
+                    'message' => 'Saving the optimized content failed.',
+                )
+            );
+            return null;
         }
 
         return array(

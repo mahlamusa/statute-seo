@@ -15,9 +15,9 @@ defined( 'ABSPATH' ) || exit;
 /**
  * WordPress-facing entry point for applying optimize edits to post content.
  *
- * Opens Gutenberg content with `parse_blocks()` and classic content with
- * `wpautop()` — the same way {@see ContentBlocks} read it when the request was
- * built — so edit indexes line up.
+ * Opens Gutenberg content with `parse_blocks()` and classic content as stored —
+ * the same way {@see ContentBlocks} read it when the request was built — so
+ * edit indexes line up.
  *
  * @since 1.0.0
  */
@@ -25,6 +25,10 @@ final class ContentEditor {
 
     /**
      * Apply edits to post content.
+     *
+     * Block content that `serialize_blocks()` would not write back byte for
+     * byte is left alone (every edit counted as skipped), so an optimize can
+     * never rewrite parts of a post it did not mean to touch.
      *
      * @since 1.0.0
      *
@@ -35,9 +39,19 @@ final class ContentEditor {
      * @return array{content: string, applied: int, skipped: int} New content and counts.
      */
     public function apply( string $content, array $edits, callable $link_resolver ): array {
-        $document = ( new ContentBlocks() )->is_block_content( $content )
-            ? new GutenbergDocument( parse_blocks( $content ) )
-            : new ClassicDocument( wpautop( $content ) );
+        if ( ( new ContentBlocks() )->is_block_content( $content ) ) {
+            $parsed = parse_blocks( $content );
+            if ( serialize_blocks( $parsed ) !== $content ) {
+                return array(
+                    'content' => $content,
+                    'applied' => 0,
+                    'skipped' => count( $edits ),
+                );
+            }
+            $document = new GutenbergDocument( $parsed );
+        } else {
+            $document = new ClassicDocument( $content );
+        }
 
         $result = ( new EditApplier() )->apply( $document, $edits, $link_resolver );
 

@@ -104,6 +104,28 @@ class OptimizeService {
             return $payload;
         }
 
-        return Plugin::get_instance()->get_cloud_api()->optimize_post( $payload, ContentBlocks::hash( (string) $post->post_content ) );
+        $job            = self::job_record( $post, $payload );
+        $job['user_id'] = get_current_user_id();
+
+        return Plugin::get_instance()->get_cloud_api()->optimize_post( $payload, $job );
+    }
+
+    /**
+     * Fields kept on the pending job so the webhook result can be checked and applied safely.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_Post              $post    Post being optimized.
+     * @param array<string, mixed> $payload Request sent for it.
+     *
+     * @return array{content_hash: string, site_post_ids: int[]} Hash of the content the request was built from
+     *         and the link targets that were offered.
+     */
+    public static function job_record( WP_Post $post, array $payload ): array {
+        $site_posts = isset( $payload['site_posts'] ) && is_array( $payload['site_posts'] ) ? $payload['site_posts'] : array();
+        return array(
+            'content_hash'  => ContentBlocks::hash( (string) $post->post_content ),
+            'site_post_ids' => array_map( 'intval', array_column( $site_posts, 'id' ) ),
+        );
     }
 }
