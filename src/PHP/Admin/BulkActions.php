@@ -387,8 +387,10 @@ class BulkActions {
      * Hand a connection, credit or plan error to the drawer, which opens the matching dialog.
      *
      * The drawer script prints in the footer, after the admin notices, so the
-     * error is added in front of it. Without the drawer the error's message
-     * is shown as a plain notice.
+     * error is added in front of it. Its plan names come from the cloud, so
+     * angle brackets and ampersands are hex-escaped to keep the JSON inert
+     * inside the script tag. Without the drawer the error's message is shown
+     * as a plain notice.
      *
      * @since 1.0.0
      *
@@ -400,7 +402,7 @@ class BulkActions {
         if ( wp_script_is( self::DRAWER_HANDLE, 'enqueued' ) && ! wp_script_is( self::DRAWER_HANDLE, 'done' ) ) {
             wp_add_inline_script(
                 self::DRAWER_HANDLE,
-                'window.statuteSeoDrawer.bulkOptimizeError = ' . wp_json_encode( $error ) . ';',
+                'window.statuteSeoDrawer.bulkOptimizeError = ' . wp_json_encode( $error, JSON_HEX_TAG | JSON_HEX_AMP ) . ';',
                 'before'
             );
             return;

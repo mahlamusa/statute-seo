@@ -228,6 +228,46 @@ class BulkActionsTest extends TestCase {
     }
 
     /**
+     * Markup in a cloud-supplied field cannot close or confuse the inline script.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_cloud_error_hand_off_escapes_markup(): void {
+        $added = '';
+        Functions\when( 'wp_script_is' )->alias(
+            function ( $handle, $state ) {
+                return 'enqueued' === $state;
+            }
+        );
+        Functions\when( 'wp_json_encode' )->alias( 'json_encode' );
+        Functions\when( 'wp_add_inline_script' )->alias(
+            function ( $handle, $data ) use ( &$added ) {
+                $added = $data;
+                return true;
+            }
+        );
+
+        $this->render(
+            array(
+                'type'  => 'cloud',
+                'error' => array(
+                    'code'          => 'plan_required',
+                    'message'       => 'Upgrade.',
+                    'cta'           => 'upgrade',
+                    'required_plan' => '<!--<script></script><img src=x onerror=alert(1)>&',
+                ),
+            )
+        );
+
+        $this->assertStringNotContainsString( '<', $added );
+        $this->assertStringNotContainsString( '>', $added );
+        $this->assertStringNotContainsString( '&', $added );
+        $this->assertStringContainsString( trim( wp_json_encode( '<!--<script>', JSON_HEX_TAG ), '"' ), $added );
+    }
+
+    /**
      * Without the drawer a cloud error falls back to a notice with its message.
      *
      * @since 1.0.0
