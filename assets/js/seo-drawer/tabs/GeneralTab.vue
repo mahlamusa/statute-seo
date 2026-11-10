@@ -24,22 +24,28 @@
                     <h2 class="dh2">{{ __( 'SEO title', 'statute-seo' ) }}</h2>
                 </div>
                 <div style="display: flex; align-items: center; gap: 8px;">
-                    <!-- Magic Deck Indicator -->
-                    <span v-if="decks._statute_seo_title.suggestions.length > 0" class="ai-deck-indicator">
-                        <Icon name="check" :size="10" />
-                        {{ decks._statute_seo_title.currentIndex + 1 }}/{{ decks._statute_seo_title.suggestions.length }}
-                    </span>
-                    <!-- Generate with AI button -->
+                    <!-- Suggestions already fetched: show them again without asking Statute Cloud. -->
                     <button
-                        v-if="isContentAiEnabled"
+                        v-if="isContentAiEnabled && canShow('_statute_seo_title')"
                         type="button"
-                        class="btn-ai-gen"
-                        :disabled="decks._statute_seo_title.busy"
-                        @click="handleGenerate('_statute_seo_title')"
+                        class="btn btn--sm"
+                        :disabled="ai.state.polling"
+                        @click="show('_statute_seo_title')"
                     >
-                        <Icon :name="decks._statute_seo_title.busy ? 'refresh' : 'bolt'" :size="10" />
-                        {{ decks._statute_seo_title.busy ? __( 'Generating…', 'statute-seo' ) : (decks._statute_seo_title.suggestions.length > 0 && decks._statute_seo_title.currentIndex >= decks._statute_seo_title.suggestions.length - 1 ? __( 'Regenerate', 'statute-seo' ) : __( 'Generate with AI', 'statute-seo' )) }}
+                        {{ __( 'Show AI suggestions', 'statute-seo' ) }}
                     </button>
+                    <!-- Generate with AI: suggestions to pick from, never applied silently. -->
+                    <AiActionButton
+                        v-else-if="isContentAiEnabled"
+                        small
+                        :label="decks._statute_seo_title.open ? __( 'Regenerate', 'statute-seo' ) : __( 'Generate with AI', 'statute-seo' )"
+                        :busy-label="__( 'Generating…', 'statute-seo' )"
+                        action="generate_meta"
+                        :run="() => generate('_statute_seo_title')"
+                        :loading="ai.state.polling && aiField === '_statute_seo_title'"
+                        :disabled="ai.state.polling"
+                        @error="ai.fail"
+                    />
                     <!-- Counter -->
                     <div :class="['counter', `counter--${titleState}`]">
                         <span class="mono">{{ titleLen }}</span>
@@ -54,9 +60,17 @@
                 @update:model-value="store.update('_statute_seo_title', $event)"
             />
             <div class="hint">{{ __( 'Type @ to insert a variable, or click the × on a chip to remove it.', 'statute-seo' ) }}</div>
-            <div v-if="decks._statute_seo_title.error" class="dim" style="font-size: 11px; margin-top: 4px; color: var(--red);">
-                {{ decks._statute_seo_title.error }}
+            <div v-if="ai.state.error && aiField === '_statute_seo_title'" class="dim" role="alert" style="font-size: 11px; margin-top: 4px; color: var(--red);">
+                {{ ai.state.error }}
             </div>
+            <AiSuggestionPicker
+                v-if="isContentAiEnabled"
+                :suggestions="decks._statute_seo_title.open ? suggestionsFor('_statute_seo_title') : []"
+                :can-undo="decks._statute_seo_title.previous !== null"
+                @pick="pick('_statute_seo_title', $event)"
+                @undo="undo('_statute_seo_title')"
+                @close="decks._statute_seo_title.open = false"
+            />
             <Bar :value="titleBarValue" :tone="titleTone" />
             <div class="hint">
                 {{ __( 'Use the focus keyword early. Aim for 40–60 characters.', 'statute-seo' ) }}
@@ -71,22 +85,28 @@
                     <h2 class="dh2">{{ __( 'Snippet copy', 'statute-seo' ) }}</h2>
                 </div>
                 <div style="display: flex; align-items: center; gap: 8px;">
-                    <!-- Magic Deck Indicator -->
-                    <span v-if="decks._statute_seo_meta_description.suggestions.length > 0" class="ai-deck-indicator">
-                        <Icon name="check" :size="10" />
-                        {{ decks._statute_seo_meta_description.currentIndex + 1 }}/{{ decks._statute_seo_meta_description.suggestions.length }}
-                    </span>
-                    <!-- Generate with AI button -->
+                    <!-- Suggestions already fetched: show them again without asking Statute Cloud. -->
                     <button
-                        v-if="isContentAiEnabled"
+                        v-if="isContentAiEnabled && canShow('_statute_seo_meta_description')"
                         type="button"
-                        class="btn-ai-gen"
-                        :disabled="decks._statute_seo_meta_description.busy"
-                        @click="handleGenerate('_statute_seo_meta_description')"
+                        class="btn btn--sm"
+                        :disabled="ai.state.polling"
+                        @click="show('_statute_seo_meta_description')"
                     >
-                        <Icon :name="decks._statute_seo_meta_description.busy ? 'refresh' : 'bolt'" :size="10" />
-                        {{ decks._statute_seo_meta_description.busy ? __( 'Generating…', 'statute-seo' ) : (decks._statute_seo_meta_description.suggestions.length > 0 && decks._statute_seo_meta_description.currentIndex >= decks._statute_seo_meta_description.suggestions.length - 1 ? __( 'Regenerate', 'statute-seo' ) : __( 'Generate with AI', 'statute-seo' )) }}
+                        {{ __( 'Show AI suggestions', 'statute-seo' ) }}
                     </button>
+                    <!-- Generate with AI: suggestions to pick from, never applied silently. -->
+                    <AiActionButton
+                        v-else-if="isContentAiEnabled"
+                        small
+                        :label="decks._statute_seo_meta_description.open ? __( 'Regenerate', 'statute-seo' ) : __( 'Generate with AI', 'statute-seo' )"
+                        :busy-label="__( 'Generating…', 'statute-seo' )"
+                        action="generate_meta"
+                        :run="() => generate('_statute_seo_meta_description')"
+                        :loading="ai.state.polling && aiField === '_statute_seo_meta_description'"
+                        :disabled="ai.state.polling"
+                        @error="ai.fail"
+                    />
                     <!-- Counter -->
                     <div :class="['counter', `counter--${descState}`]">
                         <span class="mono">{{ descLen }}</span>
@@ -102,9 +122,17 @@
                 @update:model-value="store.update('_statute_seo_meta_description', $event)"
             />
             <div class="hint">{{ __( 'Type @ to insert a variable, or click the × on a chip to remove it.', 'statute-seo' ) }}</div>
-            <div v-if="decks._statute_seo_meta_description.error" class="dim" style="font-size: 11px; margin-top: 4px; color: var(--red);">
-                {{ decks._statute_seo_meta_description.error }}
+            <div v-if="ai.state.error && aiField === '_statute_seo_meta_description'" class="dim" role="alert" style="font-size: 11px; margin-top: 4px; color: var(--red);">
+                {{ ai.state.error }}
             </div>
+            <AiSuggestionPicker
+                v-if="isContentAiEnabled"
+                :suggestions="decks._statute_seo_meta_description.open ? suggestionsFor('_statute_seo_meta_description') : []"
+                :can-undo="decks._statute_seo_meta_description.previous !== null"
+                @pick="pick('_statute_seo_meta_description', $event)"
+                @undo="undo('_statute_seo_meta_description')"
+                @close="decks._statute_seo_meta_description.open = false"
+            />
             <Bar :value="descBarValue" :tone="descTone" />
         </section>
 
@@ -166,12 +194,15 @@
 </template>
 
 <script setup>
-import { computed, ref, reactive } from 'vue'
+import { computed, ref, reactive, watch } from 'vue'
 import { __ } from '@wordpress/i18n'
 import { useDrawerStore } from '../store'
 import { generateMeta } from '../api'
 import { TEMPLATE_VARIABLES } from '../constants'
 import { useTemplateResolver, getGutenbergDraft } from '../useTemplateResolver'
+import { useContentAi } from '../useContentAi'
+import AiSuggestionPicker from '../components/AiSuggestionPicker.vue'
+import AiActionButton from '@/js/components/ai/AiActionButton.vue'
 import AuditChecklist from '../components/AuditChecklist.vue'
 import VariableInput from '../components/VariableInput.vue'
 import Bar  from '@/js/components/ui/Bar.vue'
@@ -182,78 +213,108 @@ const enabledModules = (window.statuteSeoDrawer && window.statuteSeoDrawer.modul
 const isContentAiEnabled = computed(() => isPost.value && !!enabledModules['contentAi'])
 const postId = computed(() => store.activeObject?.id || 0)
 
+// Response key of the suggestions for each field.
+const SUGGESTION_KEYS = {
+    _statute_seo_title: 'titles',
+    _statute_seo_meta_description: 'descriptions',
+}
+
+// One request suggests both titles and descriptions.
+const ai = useContentAi('generate-meta', generateMeta)
+// Field whose Generate with AI button ran last; its errors show under it.
+const aiField = ref('')
+
+// Per field: whether its suggestions are shown, and the value before a pick (null: nothing to undo).
 const decks = reactive({
-    _statute_seo_title: {
-        suggestions: [],
-        currentIndex: -1,
-        busy: false,
-        error: '',
-    },
-    _statute_seo_meta_description: {
-        suggestions: [],
-        currentIndex: -1,
-        busy: false,
-        error: '',
-    }
+    _statute_seo_title: { open: false, previous: null },
+    _statute_seo_meta_description: { open: false, previous: null },
 })
 
-async function handleGenerate(field) {
+/**
+ * AI suggestions for a field.
+ *
+ * @param {string} field Field key.
+ * @returns {string[]} Suggestions, empty until a result arrives.
+ */
+function suggestionsFor(field) {
+    const list = ai.state.data && ai.state.data[SUGGESTION_KEYS[field]]
+    return Array.isArray(list) ? list : []
+}
+
+/**
+ * Whether a field's suggestions are already fetched but hidden.
+ *
+ * @param {string} field Field key.
+ * @returns {boolean} True when they can be shown without a new request.
+ */
+function canShow(field) {
+    return !decks[field].open && suggestionsFor(field).length > 0
+}
+
+/**
+ * Show suggestions that are already fetched, without asking Statute Cloud.
+ *
+ * @param {string} field Field key.
+ * @returns {void}
+ */
+function show(field) {
+    aiField.value = field
+    decks[field].open = true
+}
+
+/**
+ * Ask Statute Cloud for suggestions for a field.
+ *
+ * Regenerate (suggestions already shown) asks for fresh ones. Nothing is
+ * applied until the user picks a suggestion.
+ *
+ * @param {string} field Field key.
+ * @returns {Promise<Object|null>} The cached or queued response.
+ * @throws {Error} When the request fails.
+ */
+function generate(field) {
+    aiField.value = field
     const deck = decks[field]
-    const isTitle = field === '_statute_seo_title'
-    
     const draft = getGutenbergDraft()
-    const focusKws = keywords.value.join(', ')
-    
     const overrides = {
         post_title: draft.post_title,
         post_content: draft.post_content,
         post_slug: draft.post_slug,
-        focus_keywords: focusKws,
+        focus_keywords: keywords.value.join(', '),
     }
+    if (deck.open) {
+        overrides.force = true
+    }
+    deck.open = true
+    return ai.run(postId.value, overrides)
+}
 
-    // Check if we need to call the API
-    const needsApiCall = deck.suggestions.length === 0 || deck.currentIndex >= deck.suggestions.length - 1
-    
-    if (needsApiCall) {
-        deck.busy = true
-        deck.error = ''
-        try {
-            const useForce = deck.suggestions.length > 0 // Force if we are regenerating/cycling again
-            if (useForce) {
-                overrides.force = true
-            }
-            
-            const result = await generateMeta(postId.value, overrides)
-            
-            // Populating both if they are empty, otherwise update the specific one or both
-            if (result && result.data) {
-                decks._statute_seo_title.suggestions = result.data.titles || []
-                decks._statute_seo_meta_description.suggestions = result.data.descriptions || []
-                
-                decks._statute_seo_title.currentIndex = 0
-                decks._statute_seo_meta_description.currentIndex = 0
-                
-                // Apply the first suggestion to the active field
-                const currentSuggestions = isTitle ? result.data.titles : result.data.descriptions
-                if (currentSuggestions && currentSuggestions.length > 0) {
-                    store.update(field, currentSuggestions[0])
-                }
-            } else if (result && result.queued) {
-                deck.error = __( 'Generation queued. Please try again in a few seconds.', 'statute-seo' )
-            }
-        } catch (err) {
-            deck.error = err.message || __( 'Failed to generate.', 'statute-seo' )
-        } finally {
-            deck.busy = false
-        }
-    } else {
-        // We have remaining suggestions in the pool, just cycle to the next one!
-        deck.currentIndex++
-        const nextVal = deck.suggestions[deck.currentIndex]
-        if (nextVal) {
-            store.update(field, nextVal)
-        }
+/**
+ * Apply a suggestion, remembering the value it replaces for Undo.
+ *
+ * @param {string} field Field key.
+ * @param {string} value Suggestion.
+ * @returns {void}
+ */
+function pick(field, value) {
+    const deck = decks[field]
+    if (deck.previous === null) {
+        deck.previous = store.fields[field] || ''
     }
+    store.update(field, value)
+}
+
+/**
+ * Put back the value from before the first pick.
+ *
+ * @param {string} field Field key.
+ * @returns {void}
+ */
+function undo(field) {
+    const deck = decks[field]
+    if (deck.previous === null) return
+    store.update(field, deck.previous)
+    deck.previous = null
 }
 
 const store  = useDrawerStore()
@@ -404,46 +465,15 @@ function onKeywordKeydown(e) {
 function onKeywordBlur() {
     commitDraft()
 }
+
+// Another post opened: its fields get their own suggestions and undo.
+watch(postId, () => {
+    ai.reset()
+    aiField.value = ''
+    Object.values(decks).forEach((deck) => {
+        deck.open = false
+        deck.previous = null
+    })
+})
 </script>
 
-<style scoped>
-.btn-ai-gen {
-    display: inline-flex;
-    align-items: center;
-    gap: 4px;
-    padding: 5px 10px;
-    font-size: 13.5px;
-    font-weight: 600;
-    color: var(--gold);
-    background: var(--accent);
-    border: 1px solid var(--accent);
-    border-radius: var(--radius-sm);
-    cursor: pointer;
-    transition: all 0.2s ease;
-    box-shadow: var(--shadow-sm);
-    line-height: 1.4;
-}
-.btn-ai-gen:hover:not(:disabled) {
-    transform: translateY(-1px);
-    filter: brightness(1.12);
-    box-shadow: var(--shadow);
-}
-.btn-ai-gen:disabled {
-    opacity: 0.45;
-    cursor: not-allowed;
-    box-shadow: none;
-}
-.ai-deck-indicator {
-    font-size: 13.5px;
-    font-weight: 600;
-    color: var(--accent);
-    background: var(--gold-soft);
-    border: 1px solid var(--line-2);
-    padding: 5px 10px;
-    border-radius: var(--radius-sm);
-    display: inline-flex;
-    align-items: center;
-    gap: 2px;
-    line-height: 1.4;
-}
-</style>

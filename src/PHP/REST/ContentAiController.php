@@ -8,10 +8,10 @@
 
 namespace StatuteSeo\REST;
 
+use StatuteSeo\Cloud\CloudErrorMapper;
 use StatuteSeo\Plugin;
 use StatuteSeo\Services\ContentAiService;
 use StatuteSeo\Services\ModuleRegistry;
-use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
@@ -25,9 +25,14 @@ defined( 'ABSPATH' ) || exit;
  * user who can edit the target post; the Statute Cloud (not the plugin) is
  * responsible for credit accounting and rejecting unfunded requests.
  *
- * Each route returns one of two shapes:
+ * Each POST route returns one of two shapes:
  *   - 200 { cached: true, hash, data: {...} } when a cached result exists.
  *   - 202 { cached: false, hash, job_id, message } when an async job was queued.
+ *
+ * A queued job is then polled through `GET /ai/{tool}/status` until its
+ * result is stored, so the result shows up without a second click. Cloud
+ * errors go through {@see CloudErrorMapper} so the browser can open the
+ * Connect or credits dialog.
  *
  * @since 1.0.0
  */
@@ -41,6 +46,19 @@ class ContentAiController {
      * @var string
      */
     private const NAMESPACE_V1 = 'statute-seo/v1';
+
+    /**
+     * Job type of each tool, keyed by the route segment.
+     *
+     * @since 1.0.0
+     *
+     * @var array<string, string>
+     */
+    private const TOOL_TYPES = array(
+        'generate-meta' => 'generate_meta',
+        'keywords'      => 'suggest_keywords',
+        'readability'   => 'analyze_readability',
+    );
 
     /**
      * Register every /ai/* route.
@@ -117,6 +135,29 @@ class ContentAiController {
                 'args'                => $shared_args,
             )
         );
+
+        register_rest_route(
+            self::NAMESPACE_V1,
+            '/ai/(?P<tool>generate-meta|keywords|readability)/status',
+            array(
+                'methods'             => WP_REST_Server::READABLE,
+                'callback'            => array( $this, 'job_status' ),
+                'permission_callback' => array( $this, 'check_permission' ),
+                'args'                => array(
+                    'post_id' => $shared_args['post_id'],
+                    'job_id'  => array(
+                        'type'              => 'string',
+                        'required'          => true,
+                        'sanitize_callback' => 'sanitize_text_field',
+                    ),
+                    'hash'    => array(
+                        'type'              => 'string',
+                        'required'          => true,
+                        'sanitize_callback' => 'sanitize_text_field',
+                    ),
+                ),
+            )
+        );
     }
 
     /**
@@ -180,6 +221,29 @@ class ContentAiController {
     }
 
     /**
+     * GET /ai/{tool}/status — status of a queued suggestions job.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_REST_Request $request Request with tool, post_id, job_id and hash.
+     *
+     * @return WP_REST_Response Status `queued`, `completed` (with `data`) or `failed` (with `message`).
+     */
+    public function job_status( WP_REST_Request $request ): WP_REST_Response {
+        $service = new ContentAiService( Plugin::get_instance()->get_cloud_api() );
+
+        return new WP_REST_Response(
+            $service->job_status(
+                self::TOOL_TYPES[ (string) $request->get_param( 'tool' ) ] ?? '',
+                (int) $request->get_param( 'post_id' ),
+                (string) $request->get_param( 'job_id' ),
+                (string) $request->get_param( 'hash' )
+            ),
+            200
+        );
+    }
+
+    /**
      * Dispatch the call to the matching service method and shape the response.
      *
      * @since 1.0.0
@@ -213,7 +277,7 @@ class ContentAiController {
         $result = $service->{$method}( $post_id, $overrides );
 
         if ( is_wp_error( $result ) ) {
-            return $this->error_response( $result );
+            return CloudErrorMapper::to_rest_response( $result );
         }
 
         if ( ! empty( $result['cached'] ) ) {
@@ -237,66 +301,11 @@ class ContentAiController {
                 'hash'    => $result['hash'],
                 'queued'  => true,
                 'job_id'  => $receipt->job_id,
-                'message' => __( 'Suggestions queued. Re-click in a few seconds to load the cached result.', 'statute-seo' ),
+                'message' => __( 'Suggestions queued. They appear here as soon as they are ready.', 'statute-seo' ),
             ),
             202
         );
     }
-
-    /**
-     * Convert a WP_Error from the service into an HTTP response.
-     *
-     * Error data with an explicit `status` key wins; otherwise the code is
-     * looked up in {@see ERROR_STATUS_MAP}. Unknown codes default to 400.
-     *
-     * @since 1.0.0
-     *
-     * @param WP_Error $error Service error.
-     *
-     * @return WP_REST_Response
-     */
-    private function error_response( WP_Error $error ): WP_REST_Response {
-        $code = $error->get_error_code();
-        $data = $error->get_error_data();
-
-        if ( is_array( $data ) && isset( $data['status'] ) ) {
-            $status = (int) $data['status'];
-        } else {
-            $status = self::ERROR_STATUS_MAP[ $code ] ?? 400;
-        }
-
-        return new WP_REST_Response(
-            array(
-                'success' => false,
-                'code'    => $code,
-                'message' => $error->get_error_message(),
-            ),
-            $status
-        );
-    }
-
-    /**
-     * Map of WP_Error codes returned by the service to HTTP status codes.
-     *
-     * @since 1.0.0
-     *
-     * @var array<string, int>
-     */
-    private const ERROR_STATUS_MAP = array(
-        'cloud_unreachable' => 503,
-        'not_connected'     => 503,
-        'upgrade_required'  => 426,
-        'post_not_found'    => 404,
-        // ApiClient::request() uses 'api_error' for all >=400 responses that are
-        // not 401 / 426 / 5xx. The data['status'] field carries the real HTTP status
-        // and is checked first in error_response(). This entry is the fallback for
-        // callers that use the map directly or when structured data is absent.
-        'api_error'         => 400,
-        // ApiClient::request() emits 'invalid_response' when the cloud returns a
-        // non-JSON body on an otherwise successful status. 502 (Bad Gateway) is
-        // the correct semantic: valid transport, garbled upstream payload.
-        'invalid_response'  => 502,
-    );
 
     /**
      * Sanitize a post-slug value for use as a REST API argument.

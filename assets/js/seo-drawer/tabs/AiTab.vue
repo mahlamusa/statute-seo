@@ -13,29 +13,30 @@
                 </div>
             </div>
             <div class="row" style="gap: 8px; flex-wrap: wrap;">
-                <button
-                    type="button"
-                    class="btn btn--accent"
-                    :disabled="optimize.busy || optimize.polling || !postId"
-                    :aria-busy="optimize.polling ? 'true' : 'false'"
-                    @click="onOptimize"
-                >
-                    <Icon v-if="optimize.polling" name="refresh" :size="12" class="is-spinning" />
-                    <Icon v-else name="wand" :size="12" />
-                    {{ optimize.polling ? __( 'Optimizing…', 'statute-seo' ) : __( 'Optimize with AI', 'statute-seo' ) }}
-                </button>
+                <AiActionButton
+                    :label="__( 'Optimize with AI', 'statute-seo' )"
+                    :busy-label="__( 'Optimizing…', 'statute-seo' )"
+                    icon="wand"
+                    :run="onOptimize"
+                    :loading="optimizeJob.polling.value"
+                    :disabled="optimize.reverting || !postId"
+                    @error="onOptimizeError"
+                />
+                <!-- Revert restores a local snapshot: no Statute Cloud call, so no credit cost. -->
                 <button
                     v-if="optimize.canRevert"
                     type="button"
                     class="btn"
-                    :disabled="optimize.busy || optimize.polling || !postId"
+                    :disabled="optimize.reverting || optimizeJob.polling.value || !postId"
+                    :aria-busy="optimize.reverting ? 'true' : 'false'"
                     @click="onRevert"
                 >
-                    <Icon :name="optimize.busy ? 'refresh' : 'arrow-right'" :size="12" />
-                    {{ __( 'Revert last optimization', 'statute-seo' ) }}
+                    <Icon v-if="optimize.reverting" name="refresh" :size="12" class="is-spinning" />
+                    <Icon v-else name="arrow-right" :size="12" />
+                    {{ optimize.reverting ? __( 'Reverting…', 'statute-seo' ) : __( 'Revert last optimization', 'statute-seo' ) }}
                 </button>
             </div>
-            <div v-if="optimize.message && !optimize.polling" class="dim" role="status" style="font-size: 12px; margin-top: 8px;">
+            <div v-if="optimize.message && !optimizeJob.polling.value" class="dim" role="status" style="font-size: 12px; margin-top: 8px;">
                 {{ optimize.message }}
             </div>
             <button
@@ -67,60 +68,54 @@
                 </div>
             </div>
             <div class="row" style="gap: 8px; flex-wrap: wrap;">
-                <button
-                    type="button"
-                    class="btn btn--accent"
-                    :disabled="meta.busy || !postId"
-                    @click="onGenerateMeta"
-                >
-                    <Icon :name="meta.busy ? 'refresh' : 'bolt'" :size="12" />
-                    {{ meta.busy ? __( 'Generating…', 'statute-seo' ) : __( 'Generate meta', 'statute-seo' ) }}
-                </button>
-                <DotPill v-if="meta.queued" tone="neutral">
-                    <Icon name="refresh" :size="10" />
-                    {{ __( 'Queued — re-click in a few seconds', 'statute-seo' ) }}
-                </DotPill>
-                <DotPill v-else-if="meta.cached" tone="green">
-                    <Icon name="check" :size="10" />
-                    {{ __( 'Cached', 'statute-seo' ) }}
-                </DotPill>
+                <AiActionButton
+                    :label="__( 'Generate meta', 'statute-seo' )"
+                    :busy-label="__( 'Generating…', 'statute-seo' )"
+                    action="generate_meta"
+                    :run="() => meta.run(postId)"
+                    :loading="meta.state.polling"
+                    :disabled="!postId"
+                    @error="meta.fail"
+                />
             </div>
-            <div v-if="meta.error" class="dim" style="font-size: 12px; margin-top: 8px; color: var(--red);">
-                {{ meta.error }}
+            <div v-if="meta.state.error" class="dim" role="alert" style="font-size: 12px; margin-top: 8px; color: var(--red);">
+                {{ meta.state.error }}
             </div>
 
-            <div v-if="meta.data" style="margin-top: 14px;">
-                <Field :label="__( 'Suggested titles', 'statute-seo' )">
-                    <ul class="ai-list">
-                        <li
-                            v-for="(title, i) in meta.data.titles"
-                            :key="`t-${i}`"
-                            class="ai-list__row"
-                        >
-                            <span class="ai-list__text">{{ title }}</span>
-                            <button type="button" class="btn btn--sm" @click="applyTitle(title)">
-                                <Icon name="check" :size="11" />
-                                {{ __( 'Apply', 'statute-seo' ) }}
-                            </button>
-                        </li>
-                    </ul>
-                </Field>
+            <div aria-live="polite">
+                <div v-if="meta.state.data" style="margin-top: 14px;">
+                    <Field :label="__( 'Suggested titles', 'statute-seo' )">
+                        <ul class="ai-list">
+                            <li
+                                v-for="(title, i) in meta.state.data.titles"
+                                :key="`t-${i}`"
+                                class="ai-list__row"
+                            >
+                                <span class="ai-list__text">{{ title }}</span>
+                                <button type="button" class="btn btn--sm" @click="applyTitle(title)">
+                                    <Icon name="check" :size="11" />
+                                    {{ __( 'Apply', 'statute-seo' ) }}
+                                </button>
+                            </li>
+                        </ul>
+                    </Field>
 
-                <Field :label="__( 'Suggested descriptions', 'statute-seo' )">
-                    <ul class="ai-list">
-                        <li
-                            v-for="(desc, i) in meta.data.descriptions"
-                            :key="`d-${i}`"
-                            class="ai-list__row"
-                        >
-                            <span class="ai-list__text">{{ desc }}</span>
-                            <button type="button" class="btn btn--sm" @click="applyDescription(desc)">
-                                <Icon name="check" :size="11" />
-                                {{ __( 'Apply', 'statute-seo' ) }}
-                            </button>
-                        </li>
-                    </ul>
-                </Field>
+                    <Field :label="__( 'Suggested descriptions', 'statute-seo' )">
+                        <ul class="ai-list">
+                            <li
+                                v-for="(desc, i) in meta.state.data.descriptions"
+                                :key="`d-${i}`"
+                                class="ai-list__row"
+                            >
+                                <span class="ai-list__text">{{ desc }}</span>
+                                <button type="button" class="btn btn--sm" @click="applyDescription(desc)">
+                                    <Icon name="check" :size="11" />
+                                    {{ __( 'Apply', 'statute-seo' ) }}
+                                </button>
+                            </li>
+                        </ul>
+                    </Field>
+                </div>
             </div>
         </section>
 
@@ -136,79 +131,73 @@
                 </div>
             </div>
             <div class="row" style="gap: 8px; flex-wrap: wrap;">
-                <button
-                    type="button"
-                    class="btn btn--accent"
-                    :disabled="keywords.busy || !postId"
-                    @click="onSuggestKeywords"
-                >
-                    <Icon :name="keywords.busy ? 'refresh' : 'bolt'" :size="12" />
-                    {{ keywords.busy ? __( 'Suggesting…', 'statute-seo' ) : __( 'Suggest keywords', 'statute-seo' ) }}
-                </button>
-                <DotPill v-if="keywords.queued" tone="neutral">
-                    <Icon name="refresh" :size="10" />
-                    {{ __( 'Queued — re-click in a few seconds', 'statute-seo' ) }}
-                </DotPill>
-                <DotPill v-else-if="keywords.cached" tone="green">
-                    <Icon name="check" :size="10" />
-                    {{ __( 'Cached', 'statute-seo' ) }}
-                </DotPill>
+                <AiActionButton
+                    :label="__( 'Suggest keywords', 'statute-seo' )"
+                    :busy-label="__( 'Suggesting…', 'statute-seo' )"
+                    action="suggest_keywords"
+                    :run="() => keywords.run(postId)"
+                    :loading="keywords.state.polling"
+                    :disabled="!postId"
+                    @error="keywords.fail"
+                />
             </div>
-            <div v-if="keywords.error" class="dim" style="font-size: 12px; margin-top: 8px; color: var(--red);">
-                {{ keywords.error }}
+            <div v-if="keywords.state.error" class="dim" role="alert" style="font-size: 12px; margin-top: 8px; color: var(--red);">
+                {{ keywords.state.error }}
             </div>
 
-            <div v-if="keywords.data" style="margin-top: 14px;">
-                <Field
-                    v-if="keywords.data.related_keywords && keywords.data.related_keywords.length"
-                    :label="__( 'Related', 'statute-seo' )"
-                >
-                    <div class="row" style="flex-wrap: wrap; gap: 6px;">
-                        <button
-                            v-for="(kw, i) in keywords.data.related_keywords"
-                            :key="`r-${i}`"
-                            type="button"
-                            class="tag-action"
-                            @click="addFocusKeyword(kw)"
-                        >
-                            <Tag>{{ kw }}</Tag>
-                            <Icon name="check" :size="10" />
-                        </button>
-                    </div>
-                </Field>
+            <div aria-live="polite">
+                <div v-if="keywords.state.data" style="margin-top: 14px;">
+                    <Field
+                        v-if="keywords.state.data.related_keywords && keywords.state.data.related_keywords.length"
+                        :label="__( 'Related', 'statute-seo' )"
+                    >
+                        <div class="row" style="flex-wrap: wrap; gap: 6px;">
+                            <button
+                                v-for="(kw, i) in keywords.state.data.related_keywords"
+                                :key="`r-${i}`"
+                                type="button"
+                                class="tag-action"
+                                @click="addFocusKeyword(kw)"
+                            >
+                                <Tag>{{ kw }}</Tag>
+                                <Icon name="check" :size="10" />
+                            </button>
+                        </div>
+                    </Field>
 
-                <Field
-                    v-if="keywords.data.lsi_keywords && keywords.data.lsi_keywords.length"
-                    :label="__( 'LSI', 'statute-seo' )"
-                >
-                    <div class="row" style="flex-wrap: wrap; gap: 6px;">
-                        <button
-                            v-for="(kw, i) in keywords.data.lsi_keywords"
-                            :key="`l-${i}`"
-                            type="button"
-                            class="tag-action"
-                            @click="addFocusKeyword(kw)"
-                        >
-                            <Tag>{{ kw }}</Tag>
-                            <Icon name="check" :size="10" />
-                        </button>
-                    </div>
-                </Field>
+                    <Field
+                        v-if="keywords.state.data.lsi_keywords && keywords.state.data.lsi_keywords.length"
+                        :label="__( 'LSI', 'statute-seo' )"
+                    >
+                        <div class="row" style="flex-wrap: wrap; gap: 6px;">
+                            <button
+                                v-for="(kw, i) in keywords.state.data.lsi_keywords"
+                                :key="`l-${i}`"
+                                type="button"
+                                class="tag-action"
+                                @click="addFocusKeyword(kw)"
+                            >
+                                <Tag>{{ kw }}</Tag>
+                                <Icon name="check" :size="10" />
+                            </button>
+                        </div>
+                    </Field>
 
-                <Field
-                    v-if="keywords.data.questions && keywords.data.questions.length"
-                    :label="__( 'Questions', 'statute-seo' )"
-                >
-                    <ul class="ai-list">
-                        <li
-                            v-for="(q, i) in keywords.data.questions"
-                            :key="`q-${i}`"
-                            class="ai-list__row"
-                        >
-                            <span class="ai-list__text">{{ q }}</span>
-                        </li>
-                    </ul>
-                </Field>
+                    <Field
+                        v-if="keywords.state.data.questions && keywords.state.data.questions.length"
+                        :label="__( 'Questions', 'statute-seo' )"
+                    >
+                        <ul class="ai-list">
+                            <li
+                                v-for="(q, i) in keywords.state.data.questions"
+                                :key="`q-${i}`"
+                                class="ai-list__row"
+                            >
+                                <span class="ai-list__text">{{ q }}</span>
+                            </li>
+                        </ul>
+                    </Field>
+                </div>
             </div>
         </section>
 
@@ -222,58 +211,52 @@
                         {{ __( 'Spot long sentences, passive voice, and missed keyword placements — with rewrite suggestions where possible.', 'statute-seo' ) }}
                     </p>
                 </div>
-                <ScoreChip v-if="readability.data && readability.data.score !== null" :score="readability.data.score" />
+                <ScoreChip v-if="readability.state.data && readability.state.data.score !== null" :score="readability.state.data.score" />
             </div>
             <div class="row" style="gap: 8px; flex-wrap: wrap;">
-                <button
-                    type="button"
-                    class="btn btn--accent"
-                    :disabled="readability.busy || !postId"
-                    @click="onAnalyzeReadability"
-                >
-                    <Icon :name="readability.busy ? 'refresh' : 'bolt'" :size="12" />
-                    {{ readability.busy ? __( 'Analyzing…', 'statute-seo' ) : __( 'Analyze readability', 'statute-seo' ) }}
-                </button>
-                <DotPill v-if="readability.queued" tone="neutral">
-                    <Icon name="refresh" :size="10" />
-                    {{ __( 'Queued — re-click in a few seconds', 'statute-seo' ) }}
-                </DotPill>
-                <DotPill v-else-if="readability.cached" tone="green">
-                    <Icon name="check" :size="10" />
-                    {{ __( 'Cached', 'statute-seo' ) }}
-                </DotPill>
+                <AiActionButton
+                    :label="__( 'Analyze readability', 'statute-seo' )"
+                    :busy-label="__( 'Analyzing…', 'statute-seo' )"
+                    action="analyze_readability"
+                    :run="() => readability.run(postId)"
+                    :loading="readability.state.polling"
+                    :disabled="!postId"
+                    @error="readability.fail"
+                />
             </div>
-            <div v-if="readability.error" class="dim" style="font-size: 12px; margin-top: 8px; color: var(--red);">
-                {{ readability.error }}
+            <div v-if="readability.state.error" class="dim" role="alert" style="font-size: 12px; margin-top: 8px; color: var(--red);">
+                {{ readability.state.error }}
             </div>
 
-            <div v-if="readability.data" style="margin-top: 14px;">
-                <p v-if="readability.data.summary" class="dim" style="font-size: 13px; line-height: 1.5;">
-                    {{ readability.data.summary }}
-                </p>
+            <div aria-live="polite">
+                <div v-if="readability.state.data" style="margin-top: 14px;">
+                    <p v-if="readability.state.data.summary" class="dim" style="font-size: 13px; line-height: 1.5;">
+                        {{ readability.state.data.summary }}
+                    </p>
 
-                <ul v-if="readability.data.paragraphs && readability.data.paragraphs.length" class="ai-log" style="margin-top: 10px;">
-                    <li
-                        v-for="(p, i) in readability.data.paragraphs"
-                        :key="`p-${i}`"
-                        class="ai-log__row"
-                        style="flex-direction: column; align-items: stretch; gap: 6px;"
-                    >
-                        <div class="row" style="justify-content: space-between; gap: 8px;">
-                            <DotPill :tone="severityTone(p.severity)">
-                                {{ severityLabel(p.severity) }}
-                            </DotPill>
-                            <span class="dim" style="font-size: 11.5px;">¶ {{ p.index + 1 }}</span>
-                        </div>
-                        <div style="font-size: 13px;">{{ p.issue }}</div>
-                        <div v-if="p.excerpt" class="dim" style="font-size: 12px; font-style: italic;">
-                            “{{ p.excerpt }}”
-                        </div>
-                        <div v-if="p.suggestion" style="font-size: 12.5px;">
-                            <strong>{{ __( 'Try:', 'statute-seo' ) }}</strong> {{ p.suggestion }}
-                        </div>
-                    </li>
-                </ul>
+                    <ul v-if="readability.state.data.paragraphs && readability.state.data.paragraphs.length" class="ai-log" style="margin-top: 10px;">
+                        <li
+                            v-for="(p, i) in readability.state.data.paragraphs"
+                            :key="`p-${i}`"
+                            class="ai-log__row"
+                            style="flex-direction: column; align-items: stretch; gap: 6px;"
+                        >
+                            <div class="row" style="justify-content: space-between; gap: 8px;">
+                                <DotPill :tone="severityTone(p.severity)">
+                                    {{ severityLabel(p.severity) }}
+                                </DotPill>
+                                <span class="dim" style="font-size: 11.5px;">¶ {{ p.index + 1 }}</span>
+                            </div>
+                            <div style="font-size: 13px;">{{ p.issue }}</div>
+                            <div v-if="p.excerpt" class="dim" style="font-size: 12px; font-style: italic;">
+                                “{{ p.excerpt }}”
+                            </div>
+                            <div v-if="p.suggestion" style="font-size: 12.5px;">
+                                <strong>{{ __( 'Try:', 'statute-seo' ) }}</strong> {{ p.suggestion }}
+                            </div>
+                        </li>
+                    </ul>
+                </div>
             </div>
         </section>
 
@@ -283,11 +266,26 @@
 </template>
 
 <script setup>
-import { computed, onUnmounted, reactive, watch } from 'vue'
+/**
+ * Statute SEO - Editor drawer AI tab.
+ *
+ * Optimize with AI (scope picker, live status, revert) and the Content AI
+ * tools (meta, keywords, readability). Every action is an AiActionButton, so
+ * it shows its cost and opens the Connect or credits dialog when needed, and
+ * every result shows up on its own.
+ *
+ * @since 1.0.0
+ */
+import { computed, reactive, watch } from 'vue'
 import { __ } from '@wordpress/i18n'
 import { useDrawerStore } from '../store'
 import { generateMeta, suggestKeywords, analyzeReadability, optimizePost, revertOptimization, fetchOptimizeStatus } from '../api'
 import { openOptimizeScope } from '../optimize/useOptimizeScope'
+import { useContentAi } from '../useContentAi'
+import { useJobResult } from '@/js/composables/useJobResult'
+import { handleCloudError } from '@/js/cloud/handleCloudError'
+import { refreshCloudContext } from '@/js/cloud/cloudContext'
+import AiActionButton from '@/js/components/ai/AiActionButton.vue'
 import DotPill   from '@/js/components/ui/DotPill.vue'
 import Field     from '@/js/components/ui/Field.vue'
 import Icon      from '@/js/components/ui/Icon.vue'
@@ -298,14 +296,11 @@ const store = useDrawerStore()
 const contentAiEnabled = Boolean(window.statuteSeoDrawer && window.statuteSeoDrawer.modules && window.statuteSeoDrawer.modules.contentAi)
 const postId = computed(() => store.activeObject?.id || 0)
 
-const meta        = reactive({ busy: false, error: '', queued: false, cached: false, data: null })
-const keywords    = reactive({ busy: false, error: '', queued: false, cached: false, data: null })
-const readability = reactive({ busy: false, error: '', queued: false, cached: false, data: null })
-const optimize    = reactive({ busy: false, error: '', message: '', reload: false, polling: false, canRevert: false })
-
-const STATUS_POLL_MS  = 5000
-const STATUS_POLL_MAX = 120
-let statusTimer = null
+const meta        = useContentAi('generate-meta', generateMeta)
+const keywords    = useContentAi('keywords', suggestKeywords)
+const readability = useContentAi('readability', analyzeReadability)
+const optimize    = reactive({ reverting: false, error: '', message: '', reload: false, canRevert: false })
+const optimizeJob = useJobResult({ fetchStatus: fetchOptimizeStatus })
 
 const RELOAD_HINT = __( 'Reload this page before you keep editing, otherwise saving the post would overwrite the changes.', 'statute-seo' )
 
@@ -382,82 +377,66 @@ async function refreshCanRevert(id) {
     }
 }
 
-watch(postId, (id) => refreshCanRevert(id), { immediate: true })
-
 /**
- * Stop polling the optimize status.
+ * Forget the previous post's results and polling when another post opens.
  *
+ * @param {number} id Post ID now shown.
  * @returns {void}
  */
-function stopStatusPolling() {
-    if (statusTimer) {
-        window.clearTimeout(statusTimer)
-        statusTimer = null
+function onPostChange(id) {
+    optimizeJob.stop()
+    optimize.error = ''
+    optimize.message = ''
+    optimize.reload = false
+    meta.reset()
+    keywords.reset()
+    readability.reset()
+    refreshCanRevert(id)
+}
+
+watch(postId, onPostChange, { immediate: true })
+
+watch(optimizeJob.status, (status) => {
+    if (status === 'completed') {
+        afterServerChange(postId.value, __( 'The AI changes were applied.', 'statute-seo' ))
+        refreshCloudContext(true)
+    } else if (status === 'failed') {
+        optimize.message = ''
+        optimize.error = optimizeJob.error.value || __( 'The optimization failed. Try again.', 'statute-seo' )
+    } else if (status === 'timeout') {
+        optimize.message = __( 'The optimization is still running. Check back in a few minutes.', 'statute-seo' )
     }
-    optimize.polling = false
-}
-
-/**
- * Poll the post's optimize status until the result is applied or fails.
- *
- * @param {number} id       Post ID.
- * @param {number} attempts Polls so far.
- * @returns {void}
- */
-function pollStatus(id, attempts = 0) {
-    optimize.polling = true
-    statusTimer = window.setTimeout(async () => {
-        let status = null
-        try {
-            status = await fetchOptimizeStatus(id)
-        } catch (err) {
-            status = null
-        }
-        if (id !== postId.value) {
-            stopStatusPolling()
-            return
-        }
-        if (status && status.status === 'completed') {
-            stopStatusPolling()
-            afterServerChange(id, __( 'The AI changes were applied.', 'statute-seo' ))
-            return
-        }
-        if (status && status.status === 'failed') {
-            stopStatusPolling()
-            optimize.message = ''
-            optimize.error = status.message || __( 'The optimization failed.', 'statute-seo' )
-            return
-        }
-        if (attempts + 1 >= STATUS_POLL_MAX) {
-            stopStatusPolling()
-            optimize.message = __( 'The optimization is still running. Check back in a few minutes.', 'statute-seo' )
-            return
-        }
-        pollStatus(id, attempts + 1)
-    }, STATUS_POLL_MS)
-}
+})
 
 /**
  * Open the scope modal and queue a single-post optimize for the chosen groups.
  *
- * Errors are shown inside the modal (it stays open); the outcome is then
- * polled and shown here.
+ * The modal shows the cost estimate before anything runs. A cloud error
+ * (not connected, out of credits, plan) closes the modal and opens the
+ * matching dialog; any other error stays inside the modal. A queued job is
+ * then polled and its outcome shown here.
  *
  * @returns {void}
  */
 function onOptimize() {
     const id = postId.value
-    stopStatusPolling()
+    optimizeJob.stop()
     optimize.error = ''
     optimize.message = ''
     optimize.reload = false
     openOptimizeScope({
         postIds: [id],
         onConfirm: async (groups, options) => {
-            const result = await optimizePost(id, groups, Boolean(options && options.featuredImage))
+            let result
+            try {
+                result = await optimizePost(id, groups, Boolean(options && options.featuredImage))
+            } catch (err) {
+                if (handleCloudError(err)) return
+                throw err
+            }
             optimize.message = result.queued ? '' : (result.message || '')
             if (result.queued) {
-                pollStatus(id)
+                optimizeJob.start(id)
             }
         },
     })
@@ -466,26 +445,40 @@ function onOptimize() {
 /**
  * Revert the last AI optimize of this post, after the user confirms.
  *
+ * Restores the local snapshot, so it needs no Statute Cloud connection; a
+ * failure shows below the buttons and Revert stays clickable to retry.
+ *
  * @returns {Promise<void>}
  */
 async function onRevert() {
     if (!window.confirm(__( 'Revert the last AI optimization? The post content, SEO fields and featured image go back to how they were before it.', 'statute-seo' ))) {
         return
     }
-    stopStatusPolling()
-    optimize.busy = true
+    const id = postId.value
+    optimizeJob.stop()
+    optimize.reverting = true
     optimize.error = ''
     optimize.message = ''
     optimize.reload = false
     try {
-        const result = await revertOptimization(postId.value)
+        const result = await revertOptimization(id)
         optimize.canRevert = false
-        afterServerChange(postId.value, result.message || __( 'Optimization reverted.', 'statute-seo' ))
+        afterServerChange(id, result.message || __( 'Optimization reverted.', 'statute-seo' ))
     } catch (err) {
-        optimize.error = err.message || __( 'Request failed.', 'statute-seo' )
+        onOptimizeError(err)
     } finally {
-        optimize.busy = false
+        optimize.reverting = false
     }
+}
+
+/**
+ * Show an optimize or revert error that no dialog handled.
+ *
+ * @param {Error} err Error from the request.
+ * @returns {void}
+ */
+function onOptimizeError(err) {
+    optimize.error = (err && err.message) || __( 'Request failed. Try again.', 'statute-seo' )
 }
 
 /**
@@ -496,8 +489,6 @@ async function onRevert() {
 function reloadPage() {
     window.location.reload()
 }
-
-onUnmounted(stopStatusPolling)
 
 function severityTone(severity) {
     if (severity === 'high' || severity === 'error') return 'red'
@@ -514,38 +505,6 @@ function severityLabel(severity) {
         case 'warn':   return __( 'Warning', 'statute-seo' )
         default:       return __( 'Info', 'statute-seo' )
     }
-}
-
-async function runSection(section, fn) {
-    section.busy   = true
-    section.error  = ''
-    section.queued = false
-    section.cached = false
-    try {
-        const result = await fn(postId.value)
-        if (result.cached) {
-            section.cached = true
-            section.data   = result.data || null
-        } else {
-            section.queued = true
-        }
-    } catch (err) {
-        section.error = err.message || __( 'Request failed.', 'statute-seo' )
-    } finally {
-        section.busy = false
-    }
-}
-
-function onGenerateMeta() {
-    return runSection(meta, generateMeta)
-}
-
-function onSuggestKeywords() {
-    return runSection(keywords, suggestKeywords)
-}
-
-function onAnalyzeReadability() {
-    return runSection(readability, analyzeReadability)
 }
 
 function applyTitle(title) {
