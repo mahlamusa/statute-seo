@@ -31,6 +31,8 @@ export function useContentAi(path, request) {
         fetchStatus: (postId, jobId, hash) => fetchContentAiStatus(path, postId, jobId, hash),
     })
     const state = reactive({ data: null, error: '', polling: job.polling })
+    // Bumped by run() and reset(), so a request that answers after a newer run or a reset is ignored.
+    let current = 0
 
     watch(job.status, (status) => {
         if (status === 'completed') {
@@ -45,15 +47,26 @@ export function useContentAi(path, request) {
     /**
      * Send the request; a queued job is polled until its result arrives.
      *
+     * A response or error that arrives after reset() or a newer run() is
+     * ignored, so another post never shows this post's result or error.
+     *
      * @param {number} postId    Post ID.
      * @param {Object} overrides Draft overrides sent with the request.
-     * @returns {Promise<Object>} The cached or queued response.
+     * @returns {Promise<Object|null>} The cached or queued response; null when a stale request failed.
      * @throws {Error} When the request fails.
      */
     async function run(postId, overrides = {}) {
         job.stop()
         state.error = ''
-        const result = await request(postId, overrides)
+        const mine = ++current
+        let result
+        try {
+            result = await request(postId, overrides)
+        } catch (err) {
+            if (mine !== current) return null
+            throw err
+        }
+        if (mine !== current) return result
         if (result && result.cached) {
             state.data = result.data || null
         } else if (result && result.job_id) {
@@ -78,6 +91,7 @@ export function useContentAi(path, request) {
      * @returns {void}
      */
     function reset() {
+        current++
         job.stop()
         state.data = null
         state.error = ''

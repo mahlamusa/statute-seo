@@ -72,6 +72,28 @@ describe('useContentAi', () => {
         expect(ai.state.error).toBe('Boom')
     })
 
+    it('ignores a response that arrives after reset', async () => {
+        let answer
+        const request = vi.fn(() => new Promise((resolve) => { answer = resolve }))
+        const ai = useContentAi('keywords', request)
+
+        const pending = ai.run(7)
+        ai.reset()
+        answer({ cached: false, job_id: 'job-1', hash: 'abc' })
+        await pending
+        await vi.advanceTimersByTimeAsync(INTERVAL)
+
+        expect(ai.state.polling).toBe(false)
+        expect(ai.state.data).toBeNull()
+        expect(fetchContentAiStatus).not.toHaveBeenCalled()
+
+        const cached = useContentAi('keywords', vi.fn(() => Promise.resolve({ cached: true, data: { questions: ['Old'] } })))
+        const late = cached.run(7)
+        cached.reset()
+        await late
+        expect(cached.state.data).toBeNull()
+    })
+
     it('reset stops polling and clears the result', async () => {
         const ai = useContentAi('keywords', vi.fn().mockResolvedValue({ cached: false, job_id: 'job-1', hash: 'abc' }))
 

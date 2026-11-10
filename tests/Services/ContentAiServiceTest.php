@@ -266,6 +266,32 @@ class ContentAiServiceTest extends TestCase {
     }
 
     /**
+     * A forced request deletes the previous result before it submits, so a
+     * failed regenerate is not reported as completed with the old result.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_forced_generate_meta_deletes_the_previous_result_and_submits(): void {
+        Functions\when( 'get_post' )->justReturn( $this->fake_post( 7, 'Hello.' ) );
+        Functions\when( 'get_post_meta' )->justReturn( '' );
+        Functions\when( 'get_option' )->justReturn( array() );
+        Functions\expect( 'delete_post_meta' )
+            ->once()
+            ->with( 7, GenerateMetaHandler::META_KEY );
+
+        $receipt = new JobReceipt( 'job-abc', 'queued', 10 );
+        $api     = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'generate_meta' )->once()->andReturn( $receipt );
+
+        $result = ( new ContentAiService( $api ) )->generate_meta( 7, array( 'force' => true ) );
+
+        $this->assertFalse( $result['cached'] );
+        $this->assertSame( $receipt, $result['receipt'] );
+    }
+
+    /**
      * Suggest-keywords should return the cached payload on a hit.
      *
      * @return void
@@ -468,6 +494,30 @@ class ContentAiServiceTest extends TestCase {
 
         $this->assertSame( 'failed', $status['status'] );
         $this->assertNotEmpty( $status['message'] );
+    }
+
+    /**
+     * A job ID of another post or tool is never reported as queued.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_job_status_fails_for_a_job_of_another_post_or_tool(): void {
+        $this->stub_pending_jobs();
+        $this->pending_jobs['job-1'] = array(
+            'post_id' => 8,
+            'type'    => 'generate_meta',
+        );
+        $this->pending_jobs['job-2'] = array(
+            'post_id' => 7,
+            'type'    => 'suggest_keywords',
+        );
+
+        $service = new ContentAiService( Mockery::mock( ApiClient::class ) );
+
+        $this->assertSame( 'failed', $service->job_status( 'generate_meta', 7, 'job-1', 'abc' )['status'] );
+        $this->assertSame( 'failed', $service->job_status( 'generate_meta', 7, 'job-2', 'abc' )['status'] );
     }
 
     /**

@@ -1,32 +1,35 @@
 <template>
-    <div v-if="suggestions.length || canUndo" class="ai-picks">
-        <div class="ai-picks__head">
-            <span class="eyebrow">{{ __( 'AI suggestions', 'statute-seo' ) }}</span>
-            <div class="row" style="gap: 6px;">
-                <button v-if="canUndo" type="button" class="btn btn--sm" @click="emit('undo')">
-                    <Icon name="refresh" :size="11" />
-                    {{ __( 'Undo', 'statute-seo' ) }}
-                </button>
-                <button
-                    v-if="suggestions.length"
-                    type="button"
-                    class="btn btn--sm"
-                    :aria-label="__( 'Hide AI suggestions', 'statute-seo' )"
-                    @click="emit('close')"
-                >
-                    <Icon name="x" :size="11" />
-                </button>
+    <!-- Always rendered, so screen readers announce suggestions when they arrive. -->
+    <div aria-live="polite">
+        <div v-if="suggestions.length || canUndo" class="ai-picks">
+            <div class="ai-picks__head">
+                <span class="eyebrow">{{ __( 'AI suggestions', 'statute-seo' ) }}</span>
+                <div class="row" style="gap: 6px;">
+                    <button v-if="canUndo" type="button" class="btn btn--sm" @click="emit('undo')">
+                        <Icon name="refresh" :size="11" />
+                        {{ __( 'Undo', 'statute-seo' ) }}
+                    </button>
+                    <button
+                        v-if="suggestions.length"
+                        type="button"
+                        class="btn btn--sm"
+                        :aria-label="__( 'Hide AI suggestions', 'statute-seo' )"
+                        @click="emit('close')"
+                    >
+                        <Icon name="x" :size="11" />
+                    </button>
+                </div>
             </div>
+            <ul v-if="suggestions.length" class="ai-picks__list">
+                <li v-for="(text, i) in suggestions" :key="i" class="ai-picks__row">
+                    <span class="ai-picks__text">{{ text }}</span>
+                    <button type="button" class="btn btn--sm" @click="emit('pick', text)">
+                        <Icon name="check" :size="11" />
+                        {{ __( 'Use', 'statute-seo' ) }}
+                    </button>
+                </li>
+            </ul>
         </div>
-        <ul v-if="suggestions.length" class="ai-picks__list">
-            <li v-for="(text, i) in suggestions" :key="i" class="ai-picks__row">
-                <span class="ai-picks__text">{{ text }}</span>
-                <button type="button" class="btn btn--sm" @click="emit('pick', text)">
-                    <Icon name="check" :size="11" />
-                    {{ __( 'Use', 'statute-seo' ) }}
-                </button>
-            </li>
-        </ul>
     </div>
 </template>
 

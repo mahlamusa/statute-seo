@@ -116,7 +116,8 @@ class ContentAiService {
      * The job is still running while its pending record exists. The webhook
      * stores the result before it forgets the record, so once the record is
      * gone the result is either in the cache under the submitted hash or the
-     * job failed.
+     * job failed. A pending record of another post or tool is reported as
+     * failed, so a job ID never reads another request.
      *
      * @since 1.0.0
      *
@@ -135,7 +136,14 @@ class ContentAiService {
             );
         }
 
-        if ( null !== PendingJobs::get( $job_id ) ) {
+        $pending = PendingJobs::get( $job_id );
+        if ( null !== $pending ) {
+            if ( (int) ( $pending['post_id'] ?? 0 ) !== $post_id || ( $pending['type'] ?? '' ) !== $type ) {
+                return array(
+                    'status'  => 'failed',
+                    'message' => __( 'This AI request belongs to another post or tool. Run it again.', 'statute-seo' ),
+                );
+            }
             return array( 'status' => 'queued' );
         }
 
@@ -175,6 +183,10 @@ class ContentAiService {
     /**
      * Shared cache-or-submit pipeline for the three AI endpoints.
      *
+     * A forced request skips the cache and deletes the stored result, so the
+     * job status reports a failed regenerate as failed instead of returning
+     * the previous result.
+     *
      * @since 1.0.0
      *
      * @param int    $post_id       Target post.
@@ -204,7 +216,11 @@ class ContentAiService {
         $hash    = $this->content_hash_from( $content, $context );
 
         $force = ! empty( $overrides['force'] );
-        if ( ! $force ) {
+        if ( $force ) {
+            // Drop the previous result first: the content hash is unchanged, so
+            // a forced job that fails would otherwise look completed with it.
+            delete_post_meta( $post_id, $handler_class::META_KEY );
+        } else {
             $cached = $handler_class::get_cached( $post_id, $hash );
             if ( null !== $cached ) {
                 return array(

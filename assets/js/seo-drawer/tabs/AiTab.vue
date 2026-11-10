@@ -22,15 +22,19 @@
                     :disabled="optimize.reverting || !postId"
                     @error="onOptimizeError"
                 />
-                <AiActionButton
+                <!-- Revert restores a local snapshot: no Statute Cloud call, so no credit cost. -->
+                <button
                     v-if="optimize.canRevert"
-                    :label="__( 'Revert last optimization', 'statute-seo' )"
-                    :busy-label="__( 'Reverting…', 'statute-seo' )"
-                    icon="arrow-right"
-                    :run="onRevert"
-                    :disabled="optimizeJob.polling.value || !postId"
-                    @error="onOptimizeError"
-                />
+                    type="button"
+                    class="btn"
+                    :disabled="optimize.reverting || optimizeJob.polling.value || !postId"
+                    :aria-busy="optimize.reverting ? 'true' : 'false'"
+                    @click="onRevert"
+                >
+                    <Icon v-if="optimize.reverting" name="refresh" :size="12" class="is-spinning" />
+                    <Icon v-else name="arrow-right" :size="12" />
+                    {{ optimize.reverting ? __( 'Reverting…', 'statute-seo' ) : __( 'Revert last optimization', 'statute-seo' ) }}
+                </button>
             </div>
             <div v-if="optimize.message && !optimizeJob.polling.value" class="dim" role="status" style="font-size: 12px; margin-top: 8px;">
                 {{ optimize.message }}
@@ -78,38 +82,40 @@
                 {{ meta.state.error }}
             </div>
 
-            <div v-if="meta.state.data" style="margin-top: 14px;">
-                <Field :label="__( 'Suggested titles', 'statute-seo' )">
-                    <ul class="ai-list">
-                        <li
-                            v-for="(title, i) in meta.state.data.titles"
-                            :key="`t-${i}`"
-                            class="ai-list__row"
-                        >
-                            <span class="ai-list__text">{{ title }}</span>
-                            <button type="button" class="btn btn--sm" @click="applyTitle(title)">
-                                <Icon name="check" :size="11" />
-                                {{ __( 'Apply', 'statute-seo' ) }}
-                            </button>
-                        </li>
-                    </ul>
-                </Field>
+            <div aria-live="polite">
+                <div v-if="meta.state.data" style="margin-top: 14px;">
+                    <Field :label="__( 'Suggested titles', 'statute-seo' )">
+                        <ul class="ai-list">
+                            <li
+                                v-for="(title, i) in meta.state.data.titles"
+                                :key="`t-${i}`"
+                                class="ai-list__row"
+                            >
+                                <span class="ai-list__text">{{ title }}</span>
+                                <button type="button" class="btn btn--sm" @click="applyTitle(title)">
+                                    <Icon name="check" :size="11" />
+                                    {{ __( 'Apply', 'statute-seo' ) }}
+                                </button>
+                            </li>
+                        </ul>
+                    </Field>
 
-                <Field :label="__( 'Suggested descriptions', 'statute-seo' )">
-                    <ul class="ai-list">
-                        <li
-                            v-for="(desc, i) in meta.state.data.descriptions"
-                            :key="`d-${i}`"
-                            class="ai-list__row"
-                        >
-                            <span class="ai-list__text">{{ desc }}</span>
-                            <button type="button" class="btn btn--sm" @click="applyDescription(desc)">
-                                <Icon name="check" :size="11" />
-                                {{ __( 'Apply', 'statute-seo' ) }}
-                            </button>
-                        </li>
-                    </ul>
-                </Field>
+                    <Field :label="__( 'Suggested descriptions', 'statute-seo' )">
+                        <ul class="ai-list">
+                            <li
+                                v-for="(desc, i) in meta.state.data.descriptions"
+                                :key="`d-${i}`"
+                                class="ai-list__row"
+                            >
+                                <span class="ai-list__text">{{ desc }}</span>
+                                <button type="button" class="btn btn--sm" @click="applyDescription(desc)">
+                                    <Icon name="check" :size="11" />
+                                    {{ __( 'Apply', 'statute-seo' ) }}
+                                </button>
+                            </li>
+                        </ul>
+                    </Field>
+                </div>
             </div>
         </section>
 
@@ -139,57 +145,59 @@
                 {{ keywords.state.error }}
             </div>
 
-            <div v-if="keywords.state.data" style="margin-top: 14px;">
-                <Field
-                    v-if="keywords.state.data.related_keywords && keywords.state.data.related_keywords.length"
-                    :label="__( 'Related', 'statute-seo' )"
-                >
-                    <div class="row" style="flex-wrap: wrap; gap: 6px;">
-                        <button
-                            v-for="(kw, i) in keywords.state.data.related_keywords"
-                            :key="`r-${i}`"
-                            type="button"
-                            class="tag-action"
-                            @click="addFocusKeyword(kw)"
-                        >
-                            <Tag>{{ kw }}</Tag>
-                            <Icon name="check" :size="10" />
-                        </button>
-                    </div>
-                </Field>
+            <div aria-live="polite">
+                <div v-if="keywords.state.data" style="margin-top: 14px;">
+                    <Field
+                        v-if="keywords.state.data.related_keywords && keywords.state.data.related_keywords.length"
+                        :label="__( 'Related', 'statute-seo' )"
+                    >
+                        <div class="row" style="flex-wrap: wrap; gap: 6px;">
+                            <button
+                                v-for="(kw, i) in keywords.state.data.related_keywords"
+                                :key="`r-${i}`"
+                                type="button"
+                                class="tag-action"
+                                @click="addFocusKeyword(kw)"
+                            >
+                                <Tag>{{ kw }}</Tag>
+                                <Icon name="check" :size="10" />
+                            </button>
+                        </div>
+                    </Field>
 
-                <Field
-                    v-if="keywords.state.data.lsi_keywords && keywords.state.data.lsi_keywords.length"
-                    :label="__( 'LSI', 'statute-seo' )"
-                >
-                    <div class="row" style="flex-wrap: wrap; gap: 6px;">
-                        <button
-                            v-for="(kw, i) in keywords.state.data.lsi_keywords"
-                            :key="`l-${i}`"
-                            type="button"
-                            class="tag-action"
-                            @click="addFocusKeyword(kw)"
-                        >
-                            <Tag>{{ kw }}</Tag>
-                            <Icon name="check" :size="10" />
-                        </button>
-                    </div>
-                </Field>
+                    <Field
+                        v-if="keywords.state.data.lsi_keywords && keywords.state.data.lsi_keywords.length"
+                        :label="__( 'LSI', 'statute-seo' )"
+                    >
+                        <div class="row" style="flex-wrap: wrap; gap: 6px;">
+                            <button
+                                v-for="(kw, i) in keywords.state.data.lsi_keywords"
+                                :key="`l-${i}`"
+                                type="button"
+                                class="tag-action"
+                                @click="addFocusKeyword(kw)"
+                            >
+                                <Tag>{{ kw }}</Tag>
+                                <Icon name="check" :size="10" />
+                            </button>
+                        </div>
+                    </Field>
 
-                <Field
-                    v-if="keywords.state.data.questions && keywords.state.data.questions.length"
-                    :label="__( 'Questions', 'statute-seo' )"
-                >
-                    <ul class="ai-list">
-                        <li
-                            v-for="(q, i) in keywords.state.data.questions"
-                            :key="`q-${i}`"
-                            class="ai-list__row"
-                        >
-                            <span class="ai-list__text">{{ q }}</span>
-                        </li>
-                    </ul>
-                </Field>
+                    <Field
+                        v-if="keywords.state.data.questions && keywords.state.data.questions.length"
+                        :label="__( 'Questions', 'statute-seo' )"
+                    >
+                        <ul class="ai-list">
+                            <li
+                                v-for="(q, i) in keywords.state.data.questions"
+                                :key="`q-${i}`"
+                                class="ai-list__row"
+                            >
+                                <span class="ai-list__text">{{ q }}</span>
+                            </li>
+                        </ul>
+                    </Field>
+                </div>
             </div>
         </section>
 
@@ -220,33 +228,35 @@
                 {{ readability.state.error }}
             </div>
 
-            <div v-if="readability.state.data" style="margin-top: 14px;">
-                <p v-if="readability.state.data.summary" class="dim" style="font-size: 13px; line-height: 1.5;">
-                    {{ readability.state.data.summary }}
-                </p>
+            <div aria-live="polite">
+                <div v-if="readability.state.data" style="margin-top: 14px;">
+                    <p v-if="readability.state.data.summary" class="dim" style="font-size: 13px; line-height: 1.5;">
+                        {{ readability.state.data.summary }}
+                    </p>
 
-                <ul v-if="readability.state.data.paragraphs && readability.state.data.paragraphs.length" class="ai-log" style="margin-top: 10px;">
-                    <li
-                        v-for="(p, i) in readability.state.data.paragraphs"
-                        :key="`p-${i}`"
-                        class="ai-log__row"
-                        style="flex-direction: column; align-items: stretch; gap: 6px;"
-                    >
-                        <div class="row" style="justify-content: space-between; gap: 8px;">
-                            <DotPill :tone="severityTone(p.severity)">
-                                {{ severityLabel(p.severity) }}
-                            </DotPill>
-                            <span class="dim" style="font-size: 11.5px;">¶ {{ p.index + 1 }}</span>
-                        </div>
-                        <div style="font-size: 13px;">{{ p.issue }}</div>
-                        <div v-if="p.excerpt" class="dim" style="font-size: 12px; font-style: italic;">
-                            “{{ p.excerpt }}”
-                        </div>
-                        <div v-if="p.suggestion" style="font-size: 12.5px;">
-                            <strong>{{ __( 'Try:', 'statute-seo' ) }}</strong> {{ p.suggestion }}
-                        </div>
-                    </li>
-                </ul>
+                    <ul v-if="readability.state.data.paragraphs && readability.state.data.paragraphs.length" class="ai-log" style="margin-top: 10px;">
+                        <li
+                            v-for="(p, i) in readability.state.data.paragraphs"
+                            :key="`p-${i}`"
+                            class="ai-log__row"
+                            style="flex-direction: column; align-items: stretch; gap: 6px;"
+                        >
+                            <div class="row" style="justify-content: space-between; gap: 8px;">
+                                <DotPill :tone="severityTone(p.severity)">
+                                    {{ severityLabel(p.severity) }}
+                                </DotPill>
+                                <span class="dim" style="font-size: 11.5px;">¶ {{ p.index + 1 }}</span>
+                            </div>
+                            <div style="font-size: 13px;">{{ p.issue }}</div>
+                            <div v-if="p.excerpt" class="dim" style="font-size: 12px; font-style: italic;">
+                                “{{ p.excerpt }}”
+                            </div>
+                            <div v-if="p.suggestion" style="font-size: 12.5px;">
+                                <strong>{{ __( 'Try:', 'statute-seo' ) }}</strong> {{ p.suggestion }}
+                            </div>
+                        </li>
+                    </ul>
+                </div>
             </div>
         </section>
 
@@ -435,8 +445,10 @@ function onOptimize() {
 /**
  * Revert the last AI optimize of this post, after the user confirms.
  *
+ * Restores the local snapshot, so it needs no Statute Cloud connection; a
+ * failure shows below the buttons and Revert stays clickable to retry.
+ *
  * @returns {Promise<void>}
- * @throws {Error} When the revert request fails.
  */
 async function onRevert() {
     if (!window.confirm(__( 'Revert the last AI optimization? The post content, SEO fields and featured image go back to how they were before it.', 'statute-seo' ))) {
@@ -452,6 +464,8 @@ async function onRevert() {
         const result = await revertOptimization(id)
         optimize.canRevert = false
         afterServerChange(id, result.message || __( 'Optimization reverted.', 'statute-seo' ))
+    } catch (err) {
+        onOptimizeError(err)
     } finally {
         optimize.reverting = false
     }
