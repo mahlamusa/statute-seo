@@ -58,6 +58,9 @@ final class KeywordResearchTool {
             'description' => __( 'Expand a seed keyword into ideas with search volume, difficulty and intent.', 'statute-seo' ),
             'action'      => 'keyword_research',
             'icon'        => 'search',
+            // A run spends site credits without a post, so only Content
+            // Optimizers see it; administrators hold that capability too.
+            'capability'  => 'statute_seo_optimizer',
         );
 
         return $tools;

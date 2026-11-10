@@ -53,8 +53,8 @@
             </div>
         </section>
 
-        <!-- Keyword research: a cloud tool, not part of the Content AI module. -->
-        <section class="dcard">
+        <!-- Keyword research: a cloud tool, not part of the Content AI module; only for users who may spend credits on it. -->
+        <section v-if="keywordResearchEnabled" class="dcard">
             <div class="dcard__head">
                 <div>
                     <div class="eyebrow">{{ __( 'Keyword research', 'statute-seo' ) }}</div>
@@ -310,9 +310,11 @@ import Icon      from '@/js/components/ui/Icon.vue'
 import Tag       from '@/js/components/ui/Tag.vue'
 import ScoreChip from '@/js/components/ui/ScoreChip.vue'
 import KeywordResearchPanel from '@/js/components/keyword-research/KeywordResearchPanel.vue'
+import { keywordResearchAvailable } from '@/js/cloud/keywordResearch'
 
 const store = useDrawerStore()
 const contentAiEnabled = Boolean(window.statuteSeoDrawer && window.statuteSeoDrawer.modules && window.statuteSeoDrawer.modules.contentAi)
+const keywordResearchEnabled = keywordResearchAvailable()
 const postId = computed(() => store.activeObject?.id || 0)
 const focusKeywordList = computed(() => (Array.isArray(store.fields._statute_seo_focus_keywords) ? store.fields._statute_seo_focus_keywords : []))
 const firstFocusKeyword = computed(() => String(focusKeywordList.value[0] || ''))

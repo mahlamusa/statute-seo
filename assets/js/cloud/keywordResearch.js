@@ -8,7 +8,7 @@
  *
  * @since 1.0.0
  */
-import { actionCost, cloudRequest } from './cloudContext'
+import { actionCost, cloudConfig, cloudRequest } from './cloudContext'
 
 /**
  * Most focus keywords a post holds, as the General tab allows.
@@ -16,6 +16,13 @@ import { actionCost, cloudRequest } from './cloudContext'
  * @since 1.0.0
  */
 export const MAX_FOCUS_KEYWORDS = 5
+
+/**
+ * ID of the keyword research tool in the AI tools registry.
+ *
+ * @since 1.0.0
+ */
+export const KEYWORD_RESEARCH_TOOL = 'keyword-research'
 
 /**
  * Cost key of the live DataForSEO keyword ideas lookup.
@@ -79,4 +86,21 @@ export function liveDataOffered(context) {
 export function hasFocusKeyword(current, term) {
     const value = String(term || '').toLowerCase()
     return Array.isArray(current) && current.some((keyword) => String(keyword).toLowerCase() === value)
+}
+
+/**
+ * Whether the current user may use keyword research.
+ *
+ * Reads the tools PHP localized, which leave out the tool for users without
+ * the capability to run it, so the panel never shows a button that the
+ * server would refuse.
+ *
+ * @since 1.0.0
+ *
+ * @returns {boolean} True when PHP registered the tool for this user.
+ */
+export function keywordResearchAvailable() {
+    const cloud = cloudConfig().cloud
+    const tools = cloud && Array.isArray(cloud.tools) ? cloud.tools : []
+    return tools.some((tool) => tool && tool.id === KEYWORD_RESEARCH_TOOL)
 }

@@ -27,7 +27,9 @@ defined( 'ABSPATH' ) || exit;
  *   status is `completed` or `failed`.
  *
  * Cloud errors come back through {@see CloudErrorMapper} so the panel can
- * open the Connect or credits dialog. Open to users who can edit posts.
+ * open the Connect or credits dialog. A run spends site credits without a
+ * post to check edit rights against, so it needs the Content Optimizer
+ * capability or `manage_options`, like the bulk meta tool.
  *
  * @since 1.0.0
  */
@@ -76,10 +78,10 @@ class KeywordResearchController {
      *
      * @since 1.0.0
      *
-     * @return bool True when the user can edit posts.
+     * @return bool True when the user has the Content Optimizer capability or can manage options.
      */
     public function check_permission(): bool {
-        return current_user_can( 'edit_posts' );
+        return current_user_can( 'statute_seo_optimizer' ) || current_user_can( 'manage_options' );
     }
 
     /**

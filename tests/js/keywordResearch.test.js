@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
     fetchKeywordResearch,
     hasFocusKeyword,
+    keywordResearchAvailable,
     liveDataOffered,
     startKeywordResearch,
 } from '@/js/cloud/keywordResearch'
@@ -24,6 +25,23 @@ describe('hasFocusKeyword', () => {
         expect(hasFocusKeyword(['Running Shoes'], 'running shoes')).toBe(true)
         expect(hasFocusKeyword(['trail'], 'running shoes')).toBe(false)
         expect(hasFocusKeyword(null, 'x')).toBe(false)
+    })
+})
+
+describe('keywordResearchAvailable', () => {
+    afterEach(() => {
+        vi.unstubAllGlobals()
+    })
+
+    it('is true only when PHP registered the tool for this user', () => {
+        vi.stubGlobal('window', { statuteSeoDrawer: { cloud: { tools: [{ id: 'keyword-research', label: 'Keyword research' }] } } })
+        expect(keywordResearchAvailable()).toBe(true)
+
+        vi.stubGlobal('window', { statuteSeoDrawer: { cloud: { tools: [{ id: 'other', label: 'Other' }] } } })
+        expect(keywordResearchAvailable()).toBe(false)
+
+        vi.stubGlobal('window', { statuteSeoDrawer: {} })
+        expect(keywordResearchAvailable()).toBe(false)
     })
 })
 

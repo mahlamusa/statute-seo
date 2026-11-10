@@ -68,5 +68,6 @@ class KeywordResearchToolTest extends TestCase {
         $this->assertSame( 'keyword-research', $tools[1]['id'] );
         $this->assertSame( 'keyword_research', $tools[1]['action'] );
         $this->assertSame( 'Keyword research', $tools[1]['label'] );
+        $this->assertSame( 'statute_seo_optimizer', $tools[1]['capability'] );
     }
 }

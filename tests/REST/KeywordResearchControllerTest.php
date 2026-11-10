@@ -41,14 +41,37 @@ class KeywordResearchControllerTest extends TestCase {
     }
 
     /**
-     * Only users who can edit posts may use the tool.
+     * Content Optimizers and administrators may use the tool; others may not.
+     *
+     * @dataProvider permission_cases
+     *
+     * @param string[] $caps    Capabilities the user holds.
+     * @param bool     $allowed Expected result.
      *
      * @return void
      */
-    public function test_permission_requires_edit_posts(): void {
-        Functions\expect( 'current_user_can' )->once()->with( 'edit_posts' )->andReturn( false );
+    public function test_permission_requires_optimizer_or_manage_options( array $caps, bool $allowed ): void {
+        Functions\when( 'current_user_can' )->alias(
+            static function ( string $cap ) use ( $caps ): bool {
+                return in_array( $cap, $caps, true );
+            }
+        );
 
-        $this->assertFalse( ( new KeywordResearchController() )->check_permission() );
+        $this->assertSame( $allowed, ( new KeywordResearchController() )->check_permission() );
+    }
+
+    /**
+     * Capability sets for the permission check.
+     *
+     * @return array<string, array{0: string[], 1: bool}>
+     */
+    public static function permission_cases(): array {
+        return array(
+            'content optimizer'             => array( array( 'statute_seo_optimizer' ), true ),
+            'manage options'                => array( array( 'manage_options' ), true ),
+            'edit posts only (contributor)' => array( array( 'edit_posts' ), false ),
+            'no capability'                 => array( array(), false ),
+        );
     }
 
     /**
