@@ -56,31 +56,111 @@ class UninstallTest extends TestCase {
         $this->queries   = array();
         $queries         = &$this->queries;
         $wpdb            = new class( $queries ) {
-            // phpcs:disable Squiz.Commenting
-            public $options  = 'wp_options';
+            /**
+             * Options table name.
+             *
+             * @since 1.0.0
+             *
+             * @var string
+             */
+            public $options = 'wp_options';
+
+            /**
+             * Post meta table name.
+             *
+             * @since 1.0.0
+             *
+             * @var string
+             */
             public $postmeta = 'wp_postmeta';
+
+            /**
+             * Term meta table name.
+             *
+             * @since 1.0.0
+             *
+             * @var string
+             */
             public $termmeta = 'wp_termmeta';
+
+            /**
+             * User meta table name.
+             *
+             * @since 1.0.0
+             *
+             * @var string
+             */
             public $usermeta = 'wp_usermeta';
-            public $prefix   = 'wp_';
+
+            /**
+             * Table prefix.
+             *
+             * @since 1.0.0
+             *
+             * @var string
+             */
+            public $prefix = 'wp_';
+
+            /**
+             * Shared list the executed queries are appended to.
+             *
+             * @since 1.0.0
+             *
+             * @var string[]
+             */
             private $log;
 
+            /**
+             * Bind the query log.
+             *
+             * @since 1.0.0
+             *
+             * @param array $log Query log, passed by reference.
+             */
             public function __construct( array &$log ) {
                 $this->log = &$log;
             }
 
+            /**
+             * Escape LIKE wildcards the way wpdb does.
+             *
+             * @since 1.0.0
+             *
+             * @param string $text Text to escape.
+             *
+             * @return string The escaped text.
+             */
             public function esc_like( $text ) {
                 return addcslashes( $text, '_%\\' );
             }
 
+            /**
+             * Substitute quoted string placeholders.
+             *
+             * @since 1.0.0
+             *
+             * @param string $query   Query with %s placeholders.
+             * @param mixed  ...$args Placeholder values.
+             *
+             * @return string The prepared query.
+             */
             public function prepare( $query, ...$args ) {
                 return vsprintf( str_replace( '%s', "'%s'", $query ), $args );
             }
 
+            /**
+             * Record a query instead of running it.
+             *
+             * @since 1.0.0
+             *
+             * @param string $query The SQL query.
+             *
+             * @return int Rows affected.
+             */
             public function query( $query ) {
                 $this->log[] = $query;
                 return 1;
             }
-            // phpcs:enable Squiz.Commenting
         };
         $GLOBALS['wpdb'] = $wpdb; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
     }
