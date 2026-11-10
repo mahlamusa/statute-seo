@@ -136,22 +136,49 @@ class ApiClientOptimizeTest extends TestCase {
     }
 
     /**
-     * Bulk optimize wraps the per-post requests in a posts array.
+     * Bulk optimize sends a posts array and stores one pending optimize job per post.
      *
      * @return void
      */
-    public function test_bulk_optimize_sends_posts_array(): void {
-        Functions\when( 'wp_remote_retrieve_body' )->justReturn( '{"job_id":"bulk-1","status":"queued"}' );
+    public function test_bulk_optimize_stores_a_pending_job_per_post(): void {
+        Functions\when( 'wp_remote_retrieve_body' )->justReturn(
+            '{"batch_id":"b-1","status":"queued","jobs":[{"post_id":1,"job_id":"j-1"},{"post_id":2,"job_id":"j-2"},{"post_id":0,"job_id":"bad"}]}'
+        );
 
-        $posts = array(
+        $posts   = array(
             array(
                 'post_id' => 1,
                 'metrics' => array( 'single_h1' ),
             ),
+            array(
+                'post_id' => 2,
+                'metrics' => array( 'passive_voice' ),
+            ),
         );
-        $this->client()->bulk_optimize( $posts );
+        $receipt = $this->client()->bulk_optimize(
+            $posts,
+            array(
+                1 => 'h1',
+                2 => 'h2',
+            ),
+            5
+        );
 
         $this->assertStringEndsWith( '/v1/jobs/bulk-optimize', $this->url );
         $this->assertSame( array( 'posts' => $posts ), $this->sent );
+        $this->assertSame( 'b-1', $receipt->batch_id );
+        $this->assertSame(
+            array(
+                1 => 'j-1',
+                2 => 'j-2',
+            ),
+            $receipt->jobs
+        );
+        $this->assertSame( array( 'j-1', 'j-2' ), array_keys( $this->pending ) );
+        $this->assertSame( 'optimize', $this->pending['j-2']['type'] );
+        $this->assertSame( 2, $this->pending['j-2']['post_id'] );
+        $this->assertSame( 'h2', $this->pending['j-2']['content_hash'] );
+        $this->assertSame( 'b-1', $this->pending['j-2']['batch_id'] );
+        $this->assertSame( 5, $this->pending['j-2']['user_id'] );
     }
 }

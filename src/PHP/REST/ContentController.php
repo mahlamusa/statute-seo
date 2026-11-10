@@ -7,6 +7,7 @@ use StatuteSeo\Plugin;
 use StatuteSeo\Utils\Logger;
 use StatuteSeo\Settings;
 use StatuteSeo\Audit\AuditEngine;
+use StatuteSeo\Optimize\BulkProgress;
 use StatuteSeo\Optimize\OptimizationSnapshot;
 use StatuteSeo\Optimize\OptimizeService;
 use StatuteSeo\Services\BulkOptimizeService;
@@ -665,82 +666,48 @@ class ContentController {
                 'queued'   => $result['queued'],
                 'skipped'  => $result['skipped'],
                 'too_long' => $result['too_long'],
-                'job_id'   => $result['job_id'],
+                'batch_id' => $result['batch_id'],
             ),
             202
         );
     }
 
     /**
-     * Get bulk operation progress for the current user.
+     * Get bulk optimize progress for the current user.
+     *
+     * Counts each post of the batch as completed or failed once its own
+     * webhook arrives ({@see BulkProgress}).
+     *
+     * @since 1.0.0
      *
      * @param WP_REST_Request $request Request object.
+     *
      * @return WP_REST_Response
      */
     public function get_bulk_status( WP_REST_Request $request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST callback signature; user derived from session.
         unset( $request );
-        $user_id   = get_current_user_id();
-        $bulk_data = get_transient( 'statute_seo_bulk_' . $user_id );
+        $status = ( new BulkProgress() )->status( get_current_user_id() );
 
-        if ( ! $bulk_data || ! is_array( $bulk_data ) ) {
-            return new WP_REST_Response(
-                array(
-                    'active' => false,
-                ),
-                200
-            );
-        }
-
-        // For async jobs, recalculate progress from post meta.
-        if ( ! empty( $bulk_data['post_ids'] ) ) {
-            $started   = isset( $bulk_data['started_at'] ) ? $bulk_data['started_at'] : '';
-            $completed = 0;
-            // Prime the meta cache for the whole batch in one query so the
-            // per-post reads below are cache hits — this endpoint is polled
-            // every few seconds while a bulk run is in progress.
-            update_meta_cache( 'post', $bulk_data['post_ids'] );
-            foreach ( $bulk_data['post_ids'] as $id ) {
-                $last_opt = get_post_meta( $id, '_statute_seo_last_optimization', true );
-                if ( $last_opt && $last_opt > $started ) {
-                    $bulk_data['post_statuses'][ $id ] = 'completed';
-                    ++$completed;
-                }
-            }
-            $bulk_data['completed'] = $completed;
-        }
-
-        $done = ( $bulk_data['completed'] + $bulk_data['failed'] ) >= $bulk_data['total'] || ! empty( $bulk_data['cancelled'] );
-
-        return new WP_REST_Response(
-            array(
-                'active'        => ! $done,
-                'total'         => $bulk_data['total'],
-                'completed'     => $bulk_data['completed'],
-                'failed'        => $bulk_data['failed'],
-                'cancelled'     => ! empty( $bulk_data['cancelled'] ),
-                'post_statuses' => $bulk_data['post_statuses'],
-            ),
-            200
-        );
+        return new WP_REST_Response( null === $status ? array( 'active' => false ) : $status, 200 );
     }
 
     /**
-     * Cancel an in-progress bulk optimize operation.
+     * Cancel the current user's bulk optimize batch.
+     *
+     * Results that arrive after the cancel are refused and not applied.
+     *
+     * @since 1.0.0
      *
      * @param WP_REST_Request $request Request object.
+     *
      * @return WP_REST_Response
      */
     public function cancel_bulk_optimize( WP_REST_Request $request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST callback signature; user derived from session.
         unset( $request );
-        $user_id   = get_current_user_id();
-        $bulk_data = get_transient( 'statute_seo_bulk_' . $user_id );
 
-        if ( ! $bulk_data || ! is_array( $bulk_data ) ) {
+        if ( ! ( new BulkProgress() )->cancel( get_current_user_id() ) ) {
             return new WP_REST_Response( array( 'error' => 'No active bulk operation' ), 404 );
         }
-
-        $bulk_data['cancelled'] = true;
-        set_transient( 'statute_seo_bulk_' . $user_id, $bulk_data, HOUR_IN_SECONDS );
 
         return new WP_REST_Response(
             array(

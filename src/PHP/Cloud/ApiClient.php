@@ -160,23 +160,39 @@ class ApiClient {
     }
 
     /**
-     * Enqueue a bulk optimization job for multiple posts.
+     * Enqueue a bulk optimization batch: one optimize job per post.
+     *
+     * Each returned job is stored as its own pending `optimize` job carrying
+     * the batch ID and the user who started it, so each per-post webhook
+     * applies its result and updates that user's batch progress.
      *
      * @since 1.0.0
      *
-     * @param array<int, array<string, mixed>> $posts Optimize requests built by OptimizeRequestBuilder.
+     * @param array<int, array<string, mixed>> $posts          Optimize requests built by OptimizeRequestBuilder.
+     * @param array<int, string>               $content_hashes Content hash per post ID the requests were built from.
+     * @param int                              $user_id        User who started the batch.
      *
-     * @return JobReceipt|WP_Error The job receipt or a WP_Error on failure.
+     * @return BatchReceipt|WP_Error The batch receipt or a WP_Error on failure.
      */
-    public function bulk_optimize( array $posts ): JobReceipt|WP_Error {
+    public function bulk_optimize( array $posts, array $content_hashes, int $user_id ): BatchReceipt|WP_Error {
         $result = $this->request( 'POST', $this->get_base_url() . '/v1/jobs/bulk-optimize', array( 'posts' => $posts ) );
 
         if ( is_wp_error( $result ) ) {
             return $result;
         }
 
-        $receipt = $this->parse_receipt( $result );
-        $this->store_pending_job( $receipt->job_id, 0, 'bulk_optimize' );
+        $receipt = BatchReceipt::from_response( $result );
+        $records = array();
+        foreach ( $receipt->jobs as $post_id => $job_id ) {
+            $records[ $job_id ] = array(
+                'post_id'      => $post_id,
+                'type'         => 'optimize',
+                'content_hash' => $content_hashes[ $post_id ] ?? '',
+                'batch_id'     => $receipt->batch_id,
+                'user_id'      => $user_id,
+            );
+        }
+        $this->store_pending_jobs( $records );
 
         return $receipt;
     }
@@ -665,7 +681,31 @@ class ApiClient {
      * @return void
      */
     private function store_pending_job( string $job_id, int $post_id, string $type, array $extra = array() ): void {
-        if ( '' === $job_id ) {
+        $this->store_pending_jobs(
+            array(
+                $job_id => array_merge(
+                    $extra,
+                    array(
+                        'post_id' => $post_id,
+                        'type'    => $type,
+                    )
+                ),
+            )
+        );
+    }
+
+    /**
+     * Persist several pending-job records in one option write.
+     *
+     * @since 1.0.0
+     *
+     * @param array<string, array<string, mixed>> $records Records keyed by job ID (post_id, type and extras).
+     *
+     * @return void
+     */
+    private function store_pending_jobs( array $records ): void {
+        unset( $records[''] );
+        if ( empty( $records ) ) {
             return;
         }
 
@@ -678,14 +718,10 @@ class ApiClient {
             $jobs = array();
         }
 
-        $jobs[ $job_id ] = array_merge(
-            $extra,
-            array(
-                'post_id'      => $post_id,
-                'type'         => $type,
-                'submitted_at' => time(),
-            )
-        );
+        foreach ( $records as $job_id => $record ) {
+            $record['submitted_at'] = time();
+            $jobs[ $job_id ]        = $record;
+        }
 
         update_option( self::PENDING_JOBS_OPTION, $jobs, false );
     }

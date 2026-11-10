@@ -62,33 +62,26 @@ class WebhookReceiverTest extends TestCase {
     }
 
     /**
-     * A bulk_optimize envelope yields the inner results array.
+     * A bulk optimize post envelope yields its own result, not the batch fields.
      *
      * @return void
      */
-    public function test_unwraps_enveloped_bulk_results(): void {
+    public function test_unwraps_enveloped_batch_post_result(): void {
         $payload = array(
-            'job_id'  => 'j1',
-            'type'    => 'bulk_optimize',
-            'post_id' => 0,
-            'result'  => array(
-                'results' => array(
-                    array(
-                        'post_id' => 5,
-                        'title'   => 'X',
-                    ),
-                ),
+            'job_id'   => 'j1',
+            'type'     => 'optimize',
+            'post_id'  => 5,
+            'batch_id' => 'b1',
+            'result'   => array(
+                'post_id'   => 5,
+                'seo_title' => 'X',
             ),
         );
 
         $this->assertSame(
             array(
-                'results' => array(
-                    array(
-                        'post_id' => 5,
-                        'title'   => 'X',
-                    ),
-                ),
+                'post_id'   => 5,
+                'seo_title' => 'X',
             ),
             $this->unwrap( $payload )
         );
@@ -143,7 +136,7 @@ class WebhookReceiverTest extends TestCase {
     }
 
     /**
-     * check_permission returns false when disconnected.
+     * The check_permission method returns false when disconnected.
      *
      * @return void
      */
@@ -158,14 +151,14 @@ class WebhookReceiverTest extends TestCase {
     }
 
     /**
-     * check_permission returns false when headers are missing.
+     * The check_permission method returns false when headers are missing.
      *
      * @return void
      */
     public function test_check_permission_returns_false_when_headers_missing(): void {
         $store = $this->createMock( CredentialStore::class );
         $store->method( 'is_connected' )->willReturn( true );
-        
+
         $account = new Account( 'acct-1', 'owner@example.test', 'pro', 'access-token', 'refresh-token', 'my-secret', 12345678, 1 );
         $store->method( 'get_account' )->willReturn( $account );
 
@@ -177,30 +170,34 @@ class WebhookReceiverTest extends TestCase {
     }
 
     /**
-     * check_permission returns WP_Error when nonce is replayed.
+     * The check_permission method returns WP_Error when nonce is replayed.
      *
      * @return void
      */
     public function test_check_permission_returns_error_on_nonce_replay(): void {
         $store = $this->createMock( CredentialStore::class );
         $store->method( 'is_connected' )->willReturn( true );
-        
+
         $account = new Account( 'acct-1', 'owner@example.test', 'pro', 'access-token', 'refresh-token', 'my-secret', 12345678, 1 );
         $store->method( 'get_account' )->willReturn( $account );
 
         $receiver = new WebhookReceiver( $store );
         $request  = $this->createMock( WP_REST_Request::class );
-        $request->method( 'get_header' )->willReturnCallback( function( $header ) {
-            return 'header-val';
-        });
+        $request->method( 'get_header' )->willReturnCallback(
+            function () {
+                return 'header-val';
+            }
+        );
 
         Functions\when( 'sanitize_key' )->returnArg( 1 );
-        Functions\when( 'get_transient' )->alias( function( $key ) {
-            if ( 'statute_seo_webhook_nonce_header-val' === $key ) {
-                return true;
+        Functions\when( 'get_transient' )->alias(
+            function ( $key ) {
+                if ( 'statute_seo_webhook_nonce_header-val' === $key ) {
+                    return true;
+                }
+                return false;
             }
-            return false;
-        } );
+        );
         Functions\when( '__' )->returnArg( 1 );
 
         $result = $receiver->check_permission( $request );
@@ -209,25 +206,27 @@ class WebhookReceiverTest extends TestCase {
     }
 
     /**
-     * check_permission returns false when timestamp is outside tolerance.
+     * The check_permission method returns false when timestamp is outside tolerance.
      *
      * @return void
      */
     public function test_check_permission_returns_false_on_timestamp_drift(): void {
         $store = $this->createMock( CredentialStore::class );
         $store->method( 'is_connected' )->willReturn( true );
-        
+
         $account = new Account( 'acct-1', 'owner@example.test', 'pro', 'access-token', 'refresh-token', 'my-secret', 12345678, 1 );
         $store->method( 'get_account' )->willReturn( $account );
 
         $receiver = new WebhookReceiver( $store );
         $request  = $this->createMock( WP_REST_Request::class );
-        $request->method( 'get_header' )->willReturnCallback( function( $header ) {
-            if ( 'x-statute-timestamp' === $header ) {
-                return (string) ( time() - 400 ); // More than 5 mins
+        $request->method( 'get_header' )->willReturnCallback(
+            function ( $header ) {
+                if ( 'x-statute-timestamp' === $header ) {
+                    return (string) ( time() - 400 ); // More than 5 mins.
+                }
+                return 'valid-val';
             }
-            return 'valid-val';
-        });
+        );
 
         Functions\when( 'sanitize_key' )->returnArg( 1 );
         Functions\when( 'get_transient' )->justReturn( false );
@@ -236,7 +235,7 @@ class WebhookReceiverTest extends TestCase {
     }
 
     /**
-     * check_permission verifies HMAC signature correctly.
+     * The check_permission method verifies HMAC signature correctly.
      *
      * @return void
      */
@@ -253,30 +252,34 @@ class WebhookReceiverTest extends TestCase {
         $expected  = 'sha256=' . hash_hmac( 'sha256', $timestamp . '.' . $nonce . '.' . $body, 'my-secret' );
 
         $request = $this->createMock( WP_REST_Request::class );
-        $request->method( 'get_header' )->willReturnCallback( function( $header ) use ( $expected, $timestamp, $nonce ) {
-            if ( 'x-statute-signature' === $header ) {
-                return $expected;
+        $request->method( 'get_header' )->willReturnCallback(
+            function ( $header ) use ( $expected, $timestamp, $nonce ) {
+                if ( 'x-statute-signature' === $header ) {
+                    return $expected;
+                }
+                if ( 'x-statute-timestamp' === $header ) {
+                    return $timestamp;
+                }
+                if ( 'x-statute-nonce' === $header ) {
+                    return $nonce;
+                }
+                return null;
             }
-            if ( 'x-statute-timestamp' === $header ) {
-                return $timestamp;
-            }
-            if ( 'x-statute-nonce' === $header ) {
-                return $nonce;
-            }
-            return null;
-        });
+        );
         $request->method( 'get_body' )->willReturn( $body );
 
         Functions\when( 'sanitize_key' )->returnArg( 1 );
         Functions\when( 'get_transient' )->justReturn( false );
-        
+
         $set_transient_called = false;
-        Functions\when( 'set_transient' )->alias( function( $key, $value, $ttl ) use ( &$set_transient_called, $nonce ) {
-            if ( 'statute_seo_webhook_nonce_' . $nonce === $key && 1 === $value && 600 === $ttl ) {
-                $set_transient_called = true;
+        Functions\when( 'set_transient' )->alias(
+            function ( $key, $value, $ttl ) use ( &$set_transient_called, $nonce ) {
+                if ( 'statute_seo_webhook_nonce_' . $nonce === $key && 1 === $value && 600 === $ttl ) {
+                    $set_transient_called = true;
+                }
+                return true;
             }
-            return true;
-        } );
+        );
 
         $receiver = new WebhookReceiver( $store );
         $result   = $receiver->check_permission( $request );
@@ -286,7 +289,7 @@ class WebhookReceiverTest extends TestCase {
     }
 
     /**
-     * check_permission returns false on invalid signature.
+     * The check_permission method returns false on invalid signature.
      *
      * @return void
      */
@@ -302,28 +305,32 @@ class WebhookReceiverTest extends TestCase {
         $body      = '{"job_id":"job-1"}';
 
         $request = $this->createMock( WP_REST_Request::class );
-        $request->method( 'get_header' )->willReturnCallback( function( $header ) use ( $timestamp, $nonce ) {
-            if ( 'x-statute-signature' === $header ) {
-                return 'sha256=invalid-signature';
+        $request->method( 'get_header' )->willReturnCallback(
+            function ( $header ) use ( $timestamp, $nonce ) {
+                if ( 'x-statute-signature' === $header ) {
+                    return 'sha256=invalid-signature';
+                }
+                if ( 'x-statute-timestamp' === $header ) {
+                    return $timestamp;
+                }
+                if ( 'x-statute-nonce' === $header ) {
+                    return $nonce;
+                }
+                return null;
             }
-            if ( 'x-statute-timestamp' === $header ) {
-                return $timestamp;
-            }
-            if ( 'x-statute-nonce' === $header ) {
-                return $nonce;
-            }
-            return null;
-        });
+        );
         $request->method( 'get_body' )->willReturn( $body );
 
         Functions\when( 'sanitize_key' )->returnArg( 1 );
         Functions\when( 'get_transient' )->justReturn( false );
-        
+
         $set_transient_called = false;
-        Functions\when( 'set_transient' )->alias( function() use ( &$set_transient_called ) {
-            $set_transient_called = true;
-            return true;
-        } );
+        Functions\when( 'set_transient' )->alias(
+            function () use ( &$set_transient_called ) {
+                $set_transient_called = true;
+                return true;
+            }
+        );
 
         $receiver = new WebhookReceiver( $store );
         $result   = $receiver->check_permission( $request );
@@ -333,7 +340,7 @@ class WebhookReceiverTest extends TestCase {
     }
 
     /**
-     * handle rejects non-array payload.
+     * The handle method rejects non-array payload.
      *
      * @return void
      */
@@ -354,7 +361,7 @@ class WebhookReceiverTest extends TestCase {
     }
 
     /**
-     * handle rejects job_id mismatch between URI param and payload.
+     * The handle method rejects job_id mismatch between URI param and payload.
      *
      * @return void
      */
@@ -375,7 +382,7 @@ class WebhookReceiverTest extends TestCase {
     }
 
     /**
-     * handle sanitizes the error structure when error is present.
+     * The handle method sanitizes the error structure when error is present.
      *
      * @return void
      */
@@ -385,39 +392,53 @@ class WebhookReceiverTest extends TestCase {
 
         $request = $this->createMock( WP_REST_Request::class );
         $request->method( 'get_param' )->with( 'job_id' )->willReturn( 'j1' );
-        $request->method( 'get_json_params' )->willReturn( array(
-            'job_id' => 'j1',
-            'error'  => array(
-                'code'    => 'ERR-123',
-                'message' => 'Something went wrong',
+        $request->method( 'get_json_params' )->willReturn(
+            array(
+                'job_id' => 'j1',
+                'error'  => array(
+                    'code'    => 'ERR-123',
+                    'message' => 'Something went wrong',
+                ),
             )
-        ) );
+        );
 
         Functions\when( 'sanitize_text_field' )->returnArg( 1 );
         Functions\when( 'sanitize_key' )->returnArg( 1 );
 
-        // Mock job array
-        $jobs = array( 'j1' => array( 'type' => 'optimize', 'post_id' => 1 ) );
-        Functions\when( 'get_option' )->alias( function( $option, $default = array() ) use ( $jobs ) {
-            if ( ApiClient::PENDING_JOBS_OPTION === $option ) {
-                return $jobs;
+        // Mock job array.
+        $jobs = array(
+            'j1' => array(
+                'type'    => 'optimize',
+                'post_id' => 1,
+            ),
+        );
+        Functions\when( 'get_option' )->alias(
+            function ( $option, $fallback = array() ) use ( $jobs ) {
+                if ( ApiClient::PENDING_JOBS_OPTION === $option ) {
+                    return $jobs;
+                }
+                return $fallback;
             }
-            return $default;
-        } );
-        
+        );
+
         $update_option_called = false;
-        Functions\when( 'update_option' )->alias( function( $key, $value, $autoload ) use ( &$update_option_called ) {
-            if ( ApiClient::PENDING_JOBS_OPTION === $key && empty( $value ) ) {
-                $update_option_called = true;
+        Functions\when( 'update_option' )->alias(
+            function ( $key, $value ) use ( &$update_option_called ) {
+                if ( ApiClient::PENDING_JOBS_OPTION === $key && empty( $value ) ) {
+                    $update_option_called = true;
+                }
+                return true;
             }
-            return true;
-        } );
+        );
 
         Actions\expectDone( 'statute_seo_cloud_job_failed' )
             ->once()
             ->with(
                 'j1',
-                array( 'type' => 'optimize', 'post_id' => 1 ),
+                array(
+                    'type'    => 'optimize',
+                    'post_id' => 1,
+                ),
                 array(
                     'job_id' => 'j1',
                     'error'  => array(
@@ -431,5 +452,54 @@ class WebhookReceiverTest extends TestCase {
         $this->assertInstanceOf( WP_REST_Response::class, $response );
         $this->assertSame( 200, $response->get_status() );
         $this->assertTrue( $update_option_called );
+    }
+
+    /**
+     * An error webhook for a bulk post counts that post as failed in its batch.
+     *
+     * @return void
+     */
+    public function test_handle_records_failed_batch_post(): void {
+        $receiver = new WebhookReceiver( $this->createMock( CredentialStore::class ) );
+
+        $request = $this->createMock( WP_REST_Request::class );
+        $request->method( 'get_param' )->with( 'job_id' )->willReturn( 'j1' );
+        $request->method( 'get_json_params' )->willReturn(
+            array(
+                'job_id'   => 'j1',
+                'batch_id' => 'b1',
+                'error'    => array(
+                    'code'    => 'ai_failed',
+                    'message' => 'Model error',
+                ),
+            )
+        );
+
+        Functions\when( 'sanitize_text_field' )->returnArg( 1 );
+        Functions\when( 'sanitize_key' )->returnArg( 1 );
+        Functions\when( 'get_option' )->justReturn(
+            array(
+                'j1' => array(
+                    'type'     => 'optimize',
+                    'post_id'  => 4,
+                    'batch_id' => 'b1',
+                    'user_id'  => 2,
+                ),
+            )
+        );
+        Functions\when( 'update_option' )->justReturn( true );
+        Functions\expect( 'update_post_meta' )
+            ->once()
+            ->with(
+                4,
+                '_statute_seo_optimize_batch',
+                array(
+                    'batch_id' => 'b1',
+                    'status'   => 'failed',
+                )
+            );
+
+        $response = $receiver->handle( $request );
+        $this->assertSame( 200, $response->get_status() );
     }
 }

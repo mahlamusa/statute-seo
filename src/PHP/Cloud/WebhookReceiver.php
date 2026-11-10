@@ -10,12 +10,12 @@ namespace StatuteSeo\Cloud;
 
 use StatuteSeo\Cloud\Jobs\AnalyzeReadabilityHandler;
 use StatuteSeo\Cloud\Jobs\AuditJobHandler;
-use StatuteSeo\Cloud\Jobs\BulkOptimizeHandler;
 use StatuteSeo\Cloud\Jobs\CloudAuditHandler;
 use StatuteSeo\Cloud\Jobs\GenerateMetaHandler;
 use StatuteSeo\Cloud\Jobs\KeywordResearchHandler;
 use StatuteSeo\Cloud\Jobs\OptimizeJobHandler;
 use StatuteSeo\Cloud\Jobs\SuggestKeywordsHandler;
+use StatuteSeo\Optimize\BulkProgress;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
@@ -170,8 +170,8 @@ final class WebhookReceiver {
     /**
      * Handle a validated webhook callback from Statute Cloud.
      *
-     * Looks up the pending job, dispatches to the appropriate handler, and
-     * removes the job from the pending list.
+     * Looks up the pending job, dispatches to the appropriate handler, records
+     * bulk optimize progress, and removes the job from the pending list.
      *
      * @since 1.0.0
      *
@@ -225,6 +225,9 @@ final class WebhookReceiver {
             $this->dispatch( $job, $payload );
         }
 
+        // A bulk optimize post counts towards its batch whether it succeeded or failed.
+        ( new BulkProgress() )->record( $job, isset( $payload['error'] ) );
+
         unset( $jobs[ $job_id ] );
         update_option( ApiClient::PENDING_JOBS_OPTION, $jobs, false );
 
@@ -258,10 +261,6 @@ final class WebhookReceiver {
 
             case 'optimize':
                 OptimizeJobHandler::handle( $post_id, $result, $content_hash );
-                break;
-
-            case 'bulk_optimize':
-                BulkOptimizeHandler::handle( $result );
                 break;
 
             case 'keyword_research':
