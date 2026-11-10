@@ -133,14 +133,6 @@ final class OptimizeRequestBuilder {
             );
         }
 
-        $blocks = self::fit_field_limits( $this->blocks->describe( (string) $post->post_content ) );
-        if ( self::exceeds_limits( $blocks ) ) {
-            return new WP_Error(
-                OptimizeService::CONTENT_TOO_LONG,
-                __( 'This post is too long to optimize with AI.', 'statute-seo' )
-            );
-        }
-
         $payload = array(
             'post_id'          => (int) $post->ID,
             'post_type'        => (string) $post->post_type,
@@ -151,11 +143,18 @@ final class OptimizeRequestBuilder {
             'focus_keywords'   => Sanitizer::string_list( get_post_meta( $post->ID, '_statute_seo_focus_keywords', true ), self::MAX_KEYWORDS ),
             'language'         => $language,
             'metrics'          => $metrics,
-            'blocks'           => $blocks,
+            'blocks'           => self::fit_field_limits( $this->blocks->describe( (string) $post->post_content ) ),
         );
 
         if ( in_array( 'internal_links', $metrics, true ) ) {
             $payload['site_posts'] = $this->site_posts->list( (int) $post->ID );
+        }
+
+        if ( self::exceeds_limits( $payload ) ) {
+            return new WP_Error(
+                OptimizeService::CONTENT_TOO_LONG,
+                __( 'This post is too long to optimize with AI.', 'statute-seo' )
+            );
         }
 
         return $payload;
@@ -173,24 +172,30 @@ final class OptimizeRequestBuilder {
     }
 
     /**
-     * Whether blocks exceed what Statute Cloud accepts for one post.
+     * Whether a request exceeds what Statute Cloud accepts for one post.
      *
-     * Blocks are never truncated (their indexes must match the post), so a
-     * longer post is not sent at all.
+     * Counts the text Connect counts towards its cap: block text, image alt
+     * text and the titles of the link candidates. Blocks are never truncated
+     * (their indexes must match the post), so a longer post is not sent.
      *
      * @since 1.0.0
      *
-     * @param array<int, array<string, mixed>> $blocks Block descriptors.
+     * @param array<string, mixed> $payload Request payload (blocks and optional site_posts).
      *
      * @return bool True when the post is too long.
      */
-    public static function exceeds_limits( array $blocks ): bool {
+    public static function exceeds_limits( array $payload ): bool {
+        $blocks = isset( $payload['blocks'] ) && is_array( $payload['blocks'] ) ? $payload['blocks'] : array();
         if ( count( $blocks ) > self::MAX_BLOCKS ) {
             return true;
         }
+
         $chars = 0;
         foreach ( $blocks as $block ) {
-            $chars += isset( $block['text'] ) ? mb_strlen( (string) $block['text'], 'UTF-8' ) : 0;
+            $chars += mb_strlen( (string) ( $block['text'] ?? '' ), 'UTF-8' ) + mb_strlen( (string) ( $block['alt'] ?? '' ), 'UTF-8' );
+        }
+        foreach ( (array) ( $payload['site_posts'] ?? array() ) as $site_post ) {
+            $chars += mb_strlen( (string) ( $site_post['title'] ?? '' ), 'UTF-8' );
         }
         return $chars > self::MAX_CONTENT_CHARS;
     }
