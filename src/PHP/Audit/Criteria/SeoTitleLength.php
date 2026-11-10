@@ -13,6 +13,24 @@ use StatuteSeo\Audit\CriterionResult;
 final class SeoTitleLength extends AbstractCriterion {
 
     /**
+     * Shortest SEO title, in characters, that passes.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    public const MIN_LENGTH = 50;
+
+    /**
+     * Longest SEO title, in characters, that passes.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    public const MAX_LENGTH = 60;
+
+    /**
      * Criterion identifier.
      *
      * @since 1.0.0
@@ -58,7 +76,7 @@ final class SeoTitleLength extends AbstractCriterion {
     public function evaluate( WP_Post $post, AuditContext $ctx ): CriterionResult {
         $length = mb_strlen( $ctx->seo_title );
 
-        if ( $length >= 50 && $length <= 60 ) {
+        if ( $length >= self::MIN_LENGTH && $length <= self::MAX_LENGTH ) {
             return $this->pass(
                 sprintf(
                     /* translators: %d is the title length in characters */
@@ -68,7 +86,7 @@ final class SeoTitleLength extends AbstractCriterion {
             );
         }
 
-        if ( ( $length >= 30 && $length < 50 ) || ( $length > 60 && $length <= 70 ) ) {
+        if ( ( $length >= 30 && $length < self::MIN_LENGTH ) || ( $length > self::MAX_LENGTH && $length <= 70 ) ) {
             return $this->warning(
                 sprintf(
                     /* translators: %d is the title length in characters */

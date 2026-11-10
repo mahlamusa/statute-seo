@@ -14,9 +14,13 @@ use StatuteSeo\Cloud\PendingJobs;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Tracks a user's bulk optimize batch post by post.
+ * Tracks a user's bulk AI batch post by post.
  *
- * The batch (posts, start time, cancel flag) lives in a per-user transient
+ * A batch is either a bulk optimize or a bulk titles and descriptions run;
+ * its kind tells the Posts list progress banner what to say. A user has one
+ * tracked batch at a time: starting a new one replaces the previous one.
+ *
+ * The batch (kind, posts, start time, cancel flag) lives in a per-user transient
  * written only when the batch starts or is cancelled. Each post's outcome is
  * written to that post's own meta by its webhook, so parallel webhooks never
  * overwrite each other's progress.
@@ -62,19 +66,39 @@ class BulkProgress {
     public const FAILED = 'failed';
 
     /**
+     * Batch kind of a bulk optimize run.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const KIND_OPTIMIZE = 'optimize';
+
+    /**
+     * Batch kind of a bulk titles and descriptions run.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const KIND_META = 'meta';
+
+    /**
      * Record a newly queued batch for a user.
      *
      * @since 1.0.0
      *
      * @param int          $user_id User who started the batch.
      * @param BatchReceipt $receipt Batch receipt.
+     * @param string       $kind    Batch kind, {@see self::KIND_OPTIMIZE} or {@see self::KIND_META}.
      *
      * @return void
      */
-    public function start( int $user_id, BatchReceipt $receipt ): void {
+    public function start( int $user_id, BatchReceipt $receipt, string $kind ): void {
         set_transient(
             self::TRANSIENT_PREFIX . $user_id,
             array(
+                'kind'       => $kind,
                 'batch_id'   => $receipt->batch_id,
                 'post_ids'   => array_keys( $receipt->jobs ),
                 'jobs'       => $receipt->jobs,
@@ -121,7 +145,7 @@ class BulkProgress {
      *
      * @param int $user_id User ID.
      *
-     * @return array{active: bool, total: int, completed: int, failed: int, cancelled: bool, post_statuses: array<int, string>}|null Progress, or null when no batch is recorded.
+     * @return array{kind: string, active: bool, total: int, completed: int, failed: int, cancelled: bool, post_statuses: array<int, string>}|null Progress, or null when no batch is recorded.
      */
     public function status( int $user_id ): ?array {
         $batch = $this->batch( $user_id );
@@ -146,6 +170,7 @@ class BulkProgress {
         $cancelled = ! empty( $batch['cancelled'] );
 
         return array(
+            'kind'          => (string) $batch['kind'],
             'active'        => ! $cancelled && ( $completed + $failed ) < $total,
             'total'         => $total,
             'completed'     => $completed,
@@ -194,6 +219,6 @@ class BulkProgress {
      */
     private function batch( int $user_id ): ?array {
         $batch = get_transient( self::TRANSIENT_PREFIX . $user_id );
-        return is_array( $batch ) && ! empty( $batch['batch_id'] ) && isset( $batch['post_ids'] ) ? $batch : null;
+        return is_array( $batch ) && ! empty( $batch['batch_id'] ) && isset( $batch['post_ids'], $batch['kind'] ) ? $batch : null;
     }
 }

@@ -139,11 +139,11 @@ class AuditContext {
         // — seo_title/meta_desc are readonly.
         $this->seo_title    = TitleTemplate::resolve_title_template( $effective_title, $post );
         $this->meta_desc    = TitleTemplate::resolve_description_template( $effective_desc, $post );
-        $this->focus        = $this->resolve_focus( $focus_keywords );
+        $this->focus        = self::resolve_focus( $focus_keywords );
         $this->focus_lower  = mb_strtolower( $this->focus );
         $this->slug         = $post->post_name;
         $this->content_html = $this->extract_content( $post );
-        
+
         // 1. Space tags so stripped elements don't squish together
         $spaced_html = str_replace( array( '<', '>' ), array( ' <', '> ' ), $this->content_html );
         // 2. Strip all tags (and script/style contents)
@@ -152,8 +152,8 @@ class AuditContext {
         $decoded = html_entity_decode( $stripped, ENT_QUOTES, 'UTF-8' );
         // 4. Normalize all whitespace (including unicode NBSP) to a single space
         $this->content_text = trim( (string) preg_replace( '/\s+/u', ' ', $decoded ) );
-        
-        $this->word_count   = str_word_count( $this->content_text );
+
+        $this->word_count = str_word_count( $this->content_text );
     }
 
     /**
@@ -176,7 +176,7 @@ class AuditContext {
         // Elementor integration: extract parsed widget HTML instead of raw shortcodes.
         if ( class_exists( \Elementor\Plugin::class ) && 'builder' === get_post_meta( $post->ID, '_elementor_edit_mode', true ) ) {
             $elementor = \Elementor\Plugin::$instance;
-            
+
             // In REST/Admin contexts, the frontend instance may not be loaded yet.
             if ( ! isset( $elementor->frontend ) && class_exists( \Elementor\Frontend::class ) ) {
                 $elementor->frontend = new \Elementor\Frontend();
@@ -309,13 +309,16 @@ class AuditContext {
     /**
      * Resolve primary focus keyword from meta value.
      *
+     * Also used by the bulk titles and descriptions tool to check AI
+     * suggestions against the same keyword the audit uses.
+     *
      * @since 1.0.0
      *
      * @param mixed $focus_keywords Raw meta value.
      *
      * @return string Primary keyword or empty string.
      */
-    private function resolve_focus( mixed $focus_keywords ): string {
+    public static function resolve_focus( mixed $focus_keywords ): string {
         if ( is_array( $focus_keywords ) && ! empty( $focus_keywords ) ) {
             return sanitize_text_field( (string) reset( $focus_keywords ) );
         }

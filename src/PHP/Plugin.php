@@ -20,6 +20,7 @@ use StatuteSeo\REST\LazyChecksController;
 use StatuteSeo\REST\LogsController;
 use StatuteSeo\REST\MigrationController;
 use StatuteSeo\REST\BrokenLinksController;
+use StatuteSeo\REST\BulkMetaController;
 use StatuteSeo\REST\ContentAiController;
 use StatuteSeo\REST\KeywordResearchController;
 use StatuteSeo\REST\InternalLinksController;
@@ -32,6 +33,8 @@ use StatuteSeo\REST\ScheduledActionsController;
 use StatuteSeo\REST\SiteAuditController;
 use StatuteSeo\Audit\AuditEngine;
 use StatuteSeo\Cloud\AiToolRegistry;
+use StatuteSeo\BulkMeta\BulkMetaTool;
+use StatuteSeo\BulkMeta\GenerateMetaOnPublish;
 use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\Connector;
 use StatuteSeo\Cloud\CredentialStore;
@@ -53,6 +56,7 @@ use StatuteSeo\Jobs\HubHeartbeatJob;
 use StatuteSeo\Jobs\RedirectHitsPruneJob;
 use StatuteSeo\Jobs\EmailReportJob;
 use StatuteSeo\Jobs\EmailReportRetryJob;
+use StatuteSeo\Jobs\GenerateMetaOnPublishJob;
 use StatuteSeo\Jobs\HourlyMaintenanceJob;
 use StatuteSeo\Jobs\IndexNowBatchSubmitJob;
 use StatuteSeo\Jobs\JobDispatcher;
@@ -374,6 +378,10 @@ class Plugin {
         add_action( 'rest_api_init', array( $this, 'register_rest_routes' ) );
         add_action( 'save_post', array( $this, 'on_post_save' ), 20, 2 );
 
+        // Bulk SEO titles and descriptions: the AI page tool and the generate on publish setting.
+        ( new BulkMetaTool() )->register_hooks();
+        ( new GenerateMetaOnPublish() )->register_hooks();
+
         // Cloud connector (OAuth, webhook receiver, admin REST routes).
         $this->cloud_connector->register_hooks();
 
@@ -386,6 +394,7 @@ class Plugin {
 
         // Background job handlers — every job's hook is bound by JobDispatcher::register().
         JobDispatcher::register( new RunAuditJob() );
+        JobDispatcher::register( new GenerateMetaOnPublishJob() );
         JobDispatcher::register( new SiteAuditBatchJob() );
         JobDispatcher::register( new MigratePluginDataJob() );
         JobDispatcher::register( new IndexNowBatchSubmitJob() );
@@ -496,6 +505,7 @@ class Plugin {
             new LazyChecksController(),
             new CloudContextController(),
             new KeywordResearchController(),
+            new BulkMetaController(),
         );
         foreach ( $controllers as $controller ) {
             if ( method_exists( $controller, 'register_routes' ) ) {

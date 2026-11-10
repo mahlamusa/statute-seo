@@ -5,7 +5,8 @@
  * across post lists, term lists, user lists, classic editor, and the block
  * editor dispatches a `statute-seo:open` CustomEvent that this app listens to.
  * The app also hosts the optimize scope modal used by the AI tab and the
- * Posts-list "Optimize SEO" bulk action.
+ * Posts-list "Optimize SEO" bulk action, and the dialog of the Posts-list
+ * "Generate SEO titles and descriptions" bulk action.
  *
  * @since 1.0.0
  */
@@ -19,6 +20,7 @@ import { installClassicTrigger } from './triggers/classic'
 import { installGutenbergTrigger } from './triggers/gutenberg'
 import { installBulkOptimizeTrigger } from './triggers/bulkOptimize'
 import '../cloud/tools'
+import { installBulkMetaTrigger } from './triggers/bulkMeta'
 
 function ensureRoot() {
     let root = document.getElementById('statute-seo-drawer-root')
@@ -50,6 +52,7 @@ function boot() {
     installClassicTrigger()
     installGutenbergTrigger()
     installBulkOptimizeTrigger()
+    installBulkMetaTrigger()
 }
 
 if (document.readyState === 'loading') {

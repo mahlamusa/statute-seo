@@ -97,7 +97,8 @@ class BulkProgressTest extends TestCase {
                     ),
                 ),
                 array( 10, 11, 12 )
-            )
+            ),
+            BulkProgress::KIND_OPTIMIZE
         );
         return $progress;
     }
@@ -112,6 +113,7 @@ class BulkProgressTest extends TestCase {
 
         $this->assertSame(
             array(
+                'kind'          => 'optimize',
                 'active'        => true,
                 'total'         => 3,
                 'completed'     => 0,

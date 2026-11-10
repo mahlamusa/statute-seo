@@ -1,0 +1,84 @@
+/**
+ * Tests for the bulk titles and descriptions helpers, dialog state and trigger.
+ *
+ * @since 1.0.0
+ */
+import { afterEach, describe, expect, it, vi } from 'vitest'
+import { acceptSuggestion, bulkMetaCost, scopeBody } from '@/js/bulk-meta/bulkMeta'
+import { closeBulkMetaDialog, openBulkMetaReview, useBulkMetaDialog } from '@/js/bulk-meta/useBulkMetaDialog'
+import { openBulkMeta } from '@/js/seo-drawer/triggers/bulkMeta'
+import { closeCloudDialog, useCloudDialogs } from '@/js/cloud/cloudDialogs'
+
+afterEach(() => {
+    closeBulkMetaDialog()
+    closeCloudDialog()
+    vi.unstubAllGlobals()
+})
+
+describe('bulkMetaCost', () => {
+    it('charges the per-post price for every post sent', () => {
+        expect(bulkMetaCost({ pricing: { actions: { generate_meta: 1 } } }, 12)).toBe(12)
+        expect(bulkMetaCost({ pricing: { actions: { generate_meta: 2 } } }, 3)).toBe(6)
+    })
+
+    it('is zero for no posts', () => {
+        expect(bulkMetaCost({ pricing: { actions: { generate_meta: 1 } } }, 0)).toBe(0)
+    })
+
+    it('is unknown when the cloud does not report the price', () => {
+        expect(bulkMetaCost({ pricing: { actions: {} } }, 5)).toBeNull()
+        expect(bulkMetaCost({ pricing: { actions: null } }, 5)).toBeNull()
+    })
+})
+
+describe('scopeBody', () => {
+    it('sends the selected posts with the fields in field order', () => {
+        expect(scopeBody({ postIds: ['4', 7, 'x'], fields: ['description', 'title', 'other'], mode: 'empty' })).toEqual({
+            fields: ['title', 'description'],
+            mode: 'empty',
+            post_ids: [4, 7],
+        })
+    })
+
+    it('sends the post type instead of posts when one is given', () => {
+        expect(scopeBody({ postIds: [1], postType: 'page', fields: ['title'], mode: 'failing' })).toEqual({
+            fields: ['title'],
+            mode: 'failing',
+            post_type: 'page',
+        })
+    })
+})
+
+describe('acceptSuggestion', () => {
+    it('sends -1 for fields without a choice', async () => {
+        const fetch = vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve({ applied: {} }) })
+        vi.stubGlobal('fetch', fetch)
+
+        await acceptSuggestion(9, { title: 2 })
+
+        expect(fetch.mock.calls[0][0]).toMatch(/bulk-meta\/suggestions\/9$/)
+        expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ title: 2, description: -1 })
+    })
+})
+
+describe('openBulkMeta', () => {
+    it('opens the generate dialog when the site is connected', () => {
+        expect(openBulkMeta(['4', '7'], { connected: true })).toBe(true)
+        expect(useBulkMetaDialog().view).toBe('generate')
+        expect(useBulkMetaDialog().postIds).toEqual([4, 7])
+        expect(useCloudDialogs().dialog).toBe('')
+    })
+
+    it('opens the Connect dialog instead when the site is not connected', () => {
+        expect(openBulkMeta(['4'], { connected: false })).toBe(false)
+        expect(useBulkMetaDialog().view).toBe('')
+        expect(useCloudDialogs().dialog).toBe('connect')
+    })
+})
+
+describe('review dialog', () => {
+    it('opens on the review list', () => {
+        openBulkMetaReview()
+        expect(useBulkMetaDialog().view).toBe('review')
+    })
+})

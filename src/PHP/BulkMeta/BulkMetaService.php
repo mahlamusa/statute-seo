@@ -1,0 +1,119 @@
+<?php
+/**
+ * Bulk titles and descriptions orchestration.
+ *
+ * @package StatuteSeo\BulkMeta
+ * @since   1.0.0
+ */
+
+namespace StatuteSeo\BulkMeta;
+
+use StatuteSeo\Cloud\ApiClient;
+use StatuteSeo\Cloud\BatchReceipt;
+use StatuteSeo\Cloud\MetaBatchClient;
+use StatuteSeo\Plugin;
+use WP_Error;
+use WP_Post;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Queues a Statute Cloud batch that writes SEO titles and meta descriptions.
+ *
+ * Shared by the Posts list bulk action, the AI page tool and the generate on
+ * publish setting: selects the fields each post needs, builds the batch and
+ * submits it. Recording the batch progress is left to the caller, since a
+ * run started by publishing a post is not shown as a progress banner.
+ *
+ * @since 1.0.0
+ */
+class BulkMetaService {
+
+    /**
+     * Statute Cloud client, or null to use the plugin's.
+     *
+     * @since 1.0.0
+     *
+     * @var ApiClient|null
+     */
+    private ?ApiClient $api_client;
+
+    /**
+     * Post and field selector.
+     *
+     * @since 1.0.0
+     *
+     * @var BulkMetaSelector
+     */
+    private BulkMetaSelector $selector;
+
+    /**
+     * Constructor.
+     *
+     * @since 1.0.0
+     *
+     * @param ApiClient|null        $api_client Statute Cloud client; defaults to the plugin's.
+     * @param BulkMetaSelector|null $selector   Post and field selector; defaults to a new one.
+     */
+    public function __construct( ?ApiClient $api_client = null, ?BulkMetaSelector $selector = null ) {
+        $this->api_client = $api_client;
+        $this->selector   = $selector ?? new BulkMetaSelector();
+    }
+
+    /**
+     * Queue a batch for the posts that need any of the chosen fields.
+     *
+     * @since 1.0.0
+     *
+     * @param int[]    $post_ids Candidate post IDs.
+     * @param int      $user_id  User the batch runs for.
+     * @param string[] $fields   Field keys to fill.
+     * @param string   $mode     {@see BulkMetaFields::MODE_EMPTY} or {@see BulkMetaFields::MODE_FAILING}.
+     *
+     * @return array{receipt: BatchReceipt, queued: int, skipped: int}|WP_Error Receipt and counts
+     *         (skipped: not editable, nothing to fill or no text), or error.
+     */
+    public function queue( array $post_ids, int $user_id, array $fields, string $mode ): array|WP_Error {
+        $fields = BulkMetaFields::sanitize( $fields );
+        if ( empty( $fields ) ) {
+            return new WP_Error( 'no_fields', __( 'Choose the SEO title, the meta description or both.', 'statute-seo' ), array( 'status' => 400 ) );
+        }
+
+        $api_client = $this->api_client ?? Plugin::get_instance()->get_cloud_api();
+        if ( $api_client->is_cloud_unreachable() ) {
+            return new WP_Error( 'cloud_unreachable', __( 'Statute Cloud unreachable — retry in 5 min.', 'statute-seo' ) );
+        }
+
+        $builder = new BulkMetaRequestBuilder();
+        $posts   = array();
+        $needed  = array();
+        foreach ( $this->selector->select( $post_ids, $fields, $mode ) as $post_id => $post_fields ) {
+            $post  = get_post( $post_id );
+            $entry = $post instanceof WP_Post ? $builder->build( $post ) : null;
+            if ( null !== $entry ) {
+                $posts[]            = $entry;
+                $needed[ $post_id ] = $post_fields;
+            }
+        }
+
+        if ( empty( $posts ) ) {
+            return new WP_Error(
+                'no_valid_posts',
+                __( 'Nothing to generate: the selected posts already have the chosen fields, or have no text to work from.', 'statute-seo' ),
+                array( 'status' => 400 )
+            );
+        }
+
+        $receipt = ( new MetaBatchClient( $api_client ) )->submit( $posts, $needed, $user_id );
+        if ( is_wp_error( $receipt ) ) {
+            return $receipt;
+        }
+
+        $queued = count( $receipt->jobs );
+        return array(
+            'receipt' => $receipt,
+            'queued'  => $queued,
+            'skipped' => max( 0, count( array_unique( array_map( 'intval', $post_ids ) ) ) - $queued ),
+        );
+    }
+}

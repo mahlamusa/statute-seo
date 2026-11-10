@@ -21,12 +21,15 @@ import { handleCloudError } from '@/js/cloud/handleCloudError'
  * Bulk action core will run for a submit.
  *
  * Mirrors WP_List_Table::current_action(): the top select wins unless it is
- * left at -1, then the bottom one is used.
+ * left at -1, then the bottom one is used. Also used by the bulk titles and
+ * descriptions trigger.
+ *
+ * @since 1.0.0
  *
  * @param {HTMLFormElement} form List-table form.
  * @returns {string} Action value.
  */
-function chosenAction(form) {
+export function chosenAction(form) {
     const top = form.querySelector('select[name="action"]')
     if (top && top.value !== '-1') return top.value
     const bottom = form.querySelector('select[name="action2"]')

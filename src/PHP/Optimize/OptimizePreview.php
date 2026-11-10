@@ -51,7 +51,7 @@ class OptimizePreview {
 
         foreach ( $this->editable( $post_ids ) as $post_id ) {
             $counts[ $post_id ] = $selector->count_by_group(
-                $this->audit( $post_id ),
+                self::stored_audit( $post_id ),
                 $language,
                 FailingMetricsSelector::content_has_images( (string) get_post_field( 'post_content', $post_id ) )
             );
@@ -118,13 +118,15 @@ class OptimizePreview {
     /**
      * Stored audit of a post, or a fresh one when none is stored.
      *
+     * Also read by the bulk titles and descriptions tool to find failing fields.
+     *
      * @since 1.0.0
      *
      * @param int $post_id Post ID.
      *
      * @return array<string, mixed> Audit result.
      */
-    private function audit( int $post_id ): array {
+    public static function stored_audit( int $post_id ): array {
         $stored = get_post_meta( $post_id, '_statute_seo_audit_data', true );
         if ( is_string( $stored ) && '' !== $stored ) {
             $decoded = json_decode( $stored, true );

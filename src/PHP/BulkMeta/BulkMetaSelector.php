@@ -1,0 +1,163 @@
+<?php
+/**
+ * Selects the posts and fields a bulk titles and descriptions run covers.
+ *
+ * @package StatuteSeo\BulkMeta
+ * @since   1.0.0
+ */
+
+namespace StatuteSeo\BulkMeta;
+
+use StatuteSeo\Optimize\OptimizePreview;
+use WP_Post;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Works out which of the chosen fields each post needs.
+ *
+ * A field is needed when it is empty or, in the "also failing" mode, when the
+ * post's stored audit rates one of the field's checks as failing or as a
+ * warning. Only posts the current user may edit are selected, and at most
+ * {@see self::MAX_POSTS}, the Statute Cloud batch limit.
+ *
+ * @since 1.0.0
+ */
+class BulkMetaSelector {
+
+    /**
+     * Maximum posts in one batch (the cloud rejects larger batches).
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    public const MAX_POSTS = 50;
+
+    /**
+     * Posts of a type scanned when the AI page picks posts by type.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    public const SCAN_LIMIT = 200;
+
+    /**
+     * Audit statuses that mean a check still needs work.
+     *
+     * @since 1.0.0
+     *
+     * @var string[]
+     */
+    private const FAILING_STATUSES = array( 'fail', 'warning' );
+
+    /**
+     * Fields each post needs, for the first editable posts that need any.
+     *
+     * @since 1.0.0
+     *
+     * @param int[]    $post_ids Candidate post IDs, in order.
+     * @param string[] $fields   Field keys to consider.
+     * @param string   $mode     {@see BulkMetaFields::MODE_EMPTY} or {@see BulkMetaFields::MODE_FAILING}.
+     *
+     * @return array<int, string[]> Needed field keys keyed by post ID, at most MAX_POSTS posts.
+     */
+    public function select( array $post_ids, array $fields, string $mode ): array {
+        $selected = array();
+        foreach ( array_unique( array_map( 'intval', $post_ids ) ) as $post_id ) {
+            if ( count( $selected ) >= self::MAX_POSTS ) {
+                break;
+            }
+            if ( $post_id < 1 || ! get_post( $post_id ) instanceof WP_Post || ! current_user_can( 'edit_post', $post_id ) ) {
+                continue;
+            }
+            $needed = $this->needed_fields( $post_id, $fields, $mode );
+            if ( ! empty( $needed ) ) {
+                $selected[ $post_id ] = $needed;
+            }
+        }
+        return $selected;
+    }
+
+    /**
+     * Recent posts of a type to consider, for the AI page.
+     *
+     * @since 1.0.0
+     *
+     * @param string $post_type Post type.
+     *
+     * @return int[] Post IDs, newest first, at most SCAN_LIMIT.
+     */
+    public function recent_posts( string $post_type ): array {
+        return array_map(
+            'intval',
+            get_posts(
+                array(
+                    'post_type'      => $post_type,
+                    'post_status'    => array( 'publish', 'future', 'draft', 'pending', 'private' ),
+                    'posts_per_page' => self::SCAN_LIMIT,
+                    'orderby'        => 'date',
+                    'order'          => 'DESC',
+                    'fields'         => 'ids',
+                    'no_found_rows'  => true,
+                )
+            )
+        );
+    }
+
+    /**
+     * The chosen fields one post needs.
+     *
+     * @since 1.0.0
+     *
+     * @param int      $post_id Post ID.
+     * @param string[] $fields  Field keys.
+     * @param string   $mode    Selection mode.
+     *
+     * @return string[] Needed field keys.
+     */
+    private function needed_fields( int $post_id, array $fields, string $mode ): array {
+        $needed   = array();
+        $statuses = null;
+        foreach ( $fields as $field ) {
+            if ( '' === BulkMetaFields::value( $post_id, $field ) ) {
+                $needed[] = $field;
+                continue;
+            }
+            if ( BulkMetaFields::MODE_FAILING !== $mode ) {
+                continue;
+            }
+            $statuses = $statuses ?? $this->check_statuses( $post_id );
+            foreach ( BulkMetaFields::CHECKS[ $field ] as $check ) {
+                if ( in_array( $statuses[ $check ] ?? '', self::FAILING_STATUSES, true ) ) {
+                    $needed[] = $field;
+                    break;
+                }
+            }
+        }
+        return $needed;
+    }
+
+    /**
+     * Audit status of each check, from the post's stored audit.
+     *
+     * @since 1.0.0
+     *
+     * @param int $post_id Post ID.
+     *
+     * @return array<string, string> Status keyed by check ID.
+     */
+    private function check_statuses( int $post_id ): array {
+        $audit    = OptimizePreview::stored_audit( $post_id );
+        $statuses = array();
+        foreach ( (array) ( $audit['criteria'] ?? array() ) as $section ) {
+            foreach ( (array) $section as $criterion ) {
+                if ( is_array( $criterion ) && isset( $criterion['id'], $criterion['status'] ) ) {
+                    $statuses[ (string) $criterion['id'] ] = (string) $criterion['status'];
+                }
+            }
+        }
+        return $statuses;
+    }
+}
