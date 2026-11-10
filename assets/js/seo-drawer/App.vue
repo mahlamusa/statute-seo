@@ -112,6 +112,12 @@
         </aside>
     </div>
     <OptimizeScopeModal />
+    <!--
+        The one ConnectDialog and CreditsDialog of the drawer app, on every
+        screen the drawer loads. The Posts list bulk optimize and the drawer
+        AI tab open them through cloudDialogs / handleCloudError; do not
+        mount them again in a tab or child component.
+    -->
     <ConnectDialog />
     <CreditsDialog />
 </template>

@@ -73,15 +73,18 @@ export function showBulkOptimizeError(config) {
 /**
  * Install the submit interceptor on the Posts list.
  *
+ * A pending bulk optimize error opens its dialog on any drawer screen, since
+ * the notice is shown on whichever admin page loads next.
+ *
  * @since 1.0.0
  *
  * @returns {void}
  */
 export function installBulkOptimizeTrigger() {
+    showBulkOptimizeError(window.statuteSeoDrawer)
+
     const form = document.getElementById('posts-filter')
     if (!form) return
-
-    showBulkOptimizeError(window.statuteSeoDrawer)
 
     form.addEventListener('submit', (event) => {
         if (chosenAction(form) !== BULK_OPTIMIZE_ACTION) return
