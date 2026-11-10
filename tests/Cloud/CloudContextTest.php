@@ -405,7 +405,7 @@ class CloudContextTest extends TestCase {
         $this->assertSame( '2026-12-03T00:00:00+00:00', $context['period_renews_at'] );
         $this->assertSame(
             array(
-                'connect'   => 'https://example.test/wp-admin/admin.php?page=statute-seo-settings#statute_cloud',
+                'connect'   => 'https://example.test/wp-admin/admin.php?page=statute-seo-ai',
                 'billing'   => 'https://hub.example.test/billing?org=org_1',
                 'top_up'    => 'https://hub.example.test/billing?org=org_1&top_up=1',
                 'subscribe' => 'https://hub.example.test/billing?org=org_1&subscribe=1',
