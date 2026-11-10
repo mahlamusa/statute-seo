@@ -55,6 +55,7 @@ class CloudContextTest extends TestCase {
         );
         Functions\when( 'esc_url_raw' )->returnArg();
         Functions\when( 'current_user_can' )->justReturn( true );
+        Functions\when( 'get_current_user_id' )->justReturn( 7 );
         Functions\when( 'is_wp_error' )->alias(
             function ( $thing ) {
                 return $thing instanceof WP_Error;
@@ -268,6 +269,43 @@ class CloudContextTest extends TestCase {
 
         $cloud = new CloudContext( $this->store( $this->account() ), $api );
         $cloud->fetch( false );
+        $cloud->fetch( true );
+
+        $this->addToAssertionCount( 1 );
+    }
+
+    /**
+     * A second forced refresh within the throttle window is served from the cache.
+     *
+     * @return void
+     */
+    public function test_refresh_is_throttled_per_user(): void {
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
+        $api->shouldReceive( 'get_account' )->once()->andReturn( $this->account_response() );
+
+        $cloud  = new CloudContext( $this->store( $this->account() ), $api );
+        $first  = $cloud->fetch( true );
+        $second = $cloud->fetch( true );
+
+        $this->assertSame( 94, $second['credit_balance'] );
+        $this->assertSame( $first, $second );
+        $this->assertArrayHasKey( CloudContext::REFRESH_TRANSIENT_PREFIX . '7', $this->transients );
+    }
+
+    /**
+     * Another user may force a refresh while the first one waits.
+     *
+     * @return void
+     */
+    public function test_refresh_throttle_is_per_user(): void {
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
+        $api->shouldReceive( 'get_account' )->twice()->andReturn( $this->account_response() );
+
+        $cloud = new CloudContext( $this->store( $this->account() ), $api );
+        $cloud->fetch( true );
+        Functions\when( 'get_current_user_id' )->justReturn( 8 );
         $cloud->fetch( true );
 
         $this->addToAssertionCount( 1 );

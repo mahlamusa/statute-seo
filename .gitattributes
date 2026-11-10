@@ -23,6 +23,7 @@
 /phpstan.neon            export-ignore
 /phpstan-bootstrap.php   export-ignore
 /phpunit.xml.dist        export-ignore
+/vitest.config.mjs       export-ignore
 /composer.json           export-ignore
 /composer.lock           export-ignore
 

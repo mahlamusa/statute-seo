@@ -66,6 +66,9 @@ class CloudContextController {
     /**
      * Return the cloud context, fetching from the cloud when not cached.
      *
+     * `refresh` skips the cache at most once every few seconds per user;
+     * see {@see CloudContext::fetch()}.
+     *
      * @since 1.0.0
      *
      * @param WP_REST_Request $request Request with an optional `refresh` flag.

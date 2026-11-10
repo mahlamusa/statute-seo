@@ -67,7 +67,7 @@ export function useCloudContext() {
  * @param {string} path    Route relative to the statute-seo/v1 namespace.
  * @param {Object} options fetch options.
  * @returns {Promise<Object>} Decoded JSON body.
- * @throws {Error} With the server message, and the body as `payload`, on a non-2xx response.
+ * @throws {Error} With the server message, the HTTP status as `status` and the body as `payload`, on a non-2xx response.
  */
 export async function cloudRequest(path, options = {}) {
     const config = cloudConfig()
@@ -80,6 +80,7 @@ export async function cloudRequest(path, options = {}) {
     const payload = await res.json().catch(() => ({}))
     if (!res.ok) {
         const error = new Error(payload.message || `Request failed: ${res.status}`)
+        error.status = res.status
         error.payload = payload
         throw error
     }

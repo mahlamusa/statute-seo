@@ -65,6 +65,24 @@ final class CloudContext {
     private const ERROR_TTL = 60;
 
     /**
+     * Transient prefix, completed with the user ID, marking a recent forced refresh.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const REFRESH_TRANSIENT_PREFIX = 'statute_seo_cloud_context_refresh_';
+
+    /**
+     * Seconds a user waits between forced refreshes; within them the cache is served.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    private const REFRESH_THROTTLE = 30;
+
+    /**
      * Credential store.
      *
      * @since 1.0.0
@@ -124,6 +142,10 @@ final class CloudContext {
     /**
      * The context, calling the cloud when the cache is empty or a refresh is asked for.
      *
+     * A user may force a refresh once every {@see self::REFRESH_THROTTLE}
+     * seconds; a refresh asked for sooner is served from the cache, so
+     * repeated requests cannot hammer Statute Cloud.
+     *
      * @since 1.0.0
      *
      * @param bool $refresh Skip the cache, for example after credits were spent.
@@ -131,7 +153,24 @@ final class CloudContext {
      * @return array<string, mixed> Context, see {@see self::build()}.
      */
     public function fetch( bool $refresh ): array {
-        return $this->resolve( true, $refresh );
+        return $this->resolve( true, $refresh && $this->claim_refresh() );
+    }
+
+    /**
+     * Whether the current user may force a refresh now; if so, start their wait.
+     *
+     * @since 1.0.0
+     *
+     * @return bool True when the user has not forced a refresh in the last few seconds.
+     */
+    private function claim_refresh(): bool {
+        $key = self::REFRESH_TRANSIENT_PREFIX . get_current_user_id();
+        if ( false !== get_transient( $key ) ) {
+            return false;
+        }
+        set_transient( $key, 1, self::REFRESH_THROTTLE );
+
+        return true;
     }
 
     /**
