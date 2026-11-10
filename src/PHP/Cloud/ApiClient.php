@@ -24,8 +24,11 @@ defined( 'ABSPATH' ) || exit;
  * result arrives later via webhook callback handled by WebhookReceiver.
  *
  * On 401 the client auto-refreshes the access token once via OAuthClient. On
- * network errors or 5xx responses a 5-minute "cloud unreachable" transient is
- * set so the UI can show a meaningful error without hammering the cloud.
+ * network errors, timeouts or 5xx responses without a coded Statute error body
+ * a 5-minute "cloud unreachable" transient is set so the UI can show a
+ * meaningful error without hammering the cloud. A 5xx that carries a coded
+ * error (for example no provider available) means the cloud answered, so it
+ * is returned as that error and does not set the transient.
  *
  * @since 1.0.0
  */
@@ -578,7 +581,10 @@ class ApiClient {
      * Execute a signed HTTP request against the cloud API.
      *
      * Handles token refresh on 401 (once per call) and sets the unreachable
-     * transient on network failures or 5xx responses. WP_Errors raised from
+     * transient on network failures, timeouts and 5xx responses whose body
+     * carries no Statute error code. A 5xx with a coded error body returns a
+     * WP_Error whose code is that error code and does not set the transient,
+     * because Statute Cloud answered. WP_Errors raised from
      * an HTTP-status response (>= 400, including 426 / 5xx) carry a
      * structured data payload with `status` (int HTTP status code) and,
      * when the body decoded to JSON containing one, `code` (the API-side
@@ -648,20 +654,31 @@ class ApiClient {
         $status = (int) wp_remote_retrieve_response_code( $response );
 
         if ( $status >= 500 ) {
-            set_transient( self::UNREACHABLE_TRANSIENT, 1, 5 * MINUTE_IN_SECONDS );
+            $parsed = $this->parse_error_body( wp_remote_retrieve_body( $response ) );
 
-            $body_content = wp_remote_retrieve_body( $response );
-            $decoded      = json_decode( $body_content, true );
-            $api_code     = ( is_array( $decoded ) && isset( $decoded['code'] ) && is_string( $decoded['code'] ) )
-                ? $decoded['code']
-                : '';
+            // A coded error means Statute Cloud answered: pass it on without marking the cloud unreachable.
+            if ( '' !== $parsed['code'] ) {
+                return new WP_Error(
+                    $parsed['code'],
+                    '' !== $parsed['message'] ? $parsed['message'] : __( 'Statute Cloud returned an error.', 'statute-seo' ),
+                    array_merge(
+                        array(
+                            'status' => $status,
+                            'code'   => $parsed['code'],
+                        ),
+                        $parsed['details']
+                    )
+                );
+            }
+
+            set_transient( self::UNREACHABLE_TRANSIENT, 1, 5 * MINUTE_IN_SECONDS );
 
             return new WP_Error(
                 'cloud_unreachable',
                 __( 'Statute Cloud unreachable — retry in 5 min. Check status at status.statuteseo.com.', 'statute-seo' ),
                 array(
                     'status' => $status,
-                    'code'   => $api_code,
+                    'code'   => '',
                 )
             );
         }
