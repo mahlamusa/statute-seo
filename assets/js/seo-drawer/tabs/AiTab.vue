@@ -275,6 +275,9 @@
             </div>
         </section>
 
+        <!-- Section 4: FAQ generator -->
+        <FaqGenerator :post-id="postId" />
+
     </div>
 </template>
 
@@ -306,6 +309,7 @@ import Tag       from '@/js/components/ui/Tag.vue'
 import ScoreChip from '@/js/components/ui/ScoreChip.vue'
 import KeywordResearchPanel from '@/js/components/keyword-research/KeywordResearchPanel.vue'
 import { keywordResearchAvailable } from '@/js/cloud/keywordResearch'
+import FaqGenerator from '../faq/FaqGenerator.vue'
 
 const store = useDrawerStore()
 const keywordResearchEnabled = keywordResearchAvailable()

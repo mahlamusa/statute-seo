@@ -635,4 +635,64 @@ class WebhookReceiverTest extends TestCase {
         $this->assertSame( 'shoes', $saved[8]['keywords'][0]['term'] );
         $this->assertArrayNotHasKey( 'd1', $this->pending_jobs );
     }
+
+    /**
+     * A FAQ webhook stores the pairs on the post's FAQ status.
+     *
+     * @return void
+     */
+    public function test_handle_stores_faq_result(): void {
+        $receiver = new WebhookReceiver( $this->createMock( CredentialStore::class ) );
+
+        $request = $this->createMock( WP_REST_Request::class );
+        $request->method( 'get_param' )->with( 'job_id' )->willReturn( 'j1' );
+        $request->method( 'get_json_params' )->willReturn(
+            array(
+                'job_id'  => 'j1',
+                'type'    => 'faq',
+                'post_id' => 4,
+                'result'  => array(
+                    'post_id' => 4,
+                    'faqs'    => array(
+                        array(
+                            'question' => 'Q?',
+                            'answer'   => 'A.',
+                        ),
+                    ),
+                ),
+            )
+        );
+
+        Functions\when( 'sanitize_text_field' )->returnArg( 1 );
+        Functions\when( 'sanitize_textarea_field' )->returnArg( 1 );
+        Functions\when( 'wp_specialchars_decode' )->returnArg( 1 );
+        Functions\when( 'get_post_field' )->justReturn( 0 );
+        $this->stub_pending_jobs();
+        $this->pending_jobs['j1'] = array(
+            'type'    => 'faq',
+            'post_id' => 4,
+        );
+        $stored                   = array();
+        Functions\when( 'update_post_meta' )->alias(
+            function ( $post_id, $key, $value ) use ( &$stored ) {
+                $stored[ $post_id ][ $key ] = $value;
+                return true;
+            }
+        );
+
+        $response = $receiver->handle( $request );
+
+        $this->assertSame( 200, $response->get_status() );
+        $this->assertSame( 'completed', $stored[4]['_statute_seo_faq_status']['status'] );
+        $this->assertSame(
+            array(
+                array(
+                    'question' => 'Q?',
+                    'answer'   => 'A.',
+                ),
+            ),
+            $stored[4]['_statute_seo_faq_status']['faqs']
+        );
+        $this->assertSame( array(), $this->pending_jobs );
+    }
 }
