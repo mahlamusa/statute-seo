@@ -13,9 +13,10 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Turns an AI-chosen link target post ID into a local permalink.
  *
- * Only posts from the same candidate list sent with the request (published
- * posts and pages, never the post itself) resolve; the URL is always built
- * locally with `get_permalink()`, never taken from Statute Cloud.
+ * Only the link targets actually sent with the request (stored on the pending
+ * job) resolve, and only while still published and never to the post itself;
+ * the URL is always built locally with `get_permalink()`, never taken from
+ * Statute Cloud.
  *
  * @since 1.0.0
  */
@@ -31,23 +32,25 @@ final class InternalLinkResolver {
     private int $self_id;
 
     /**
-     * Allowed target IDs, loaded on first use.
+     * Link target IDs that were sent with the request.
      *
      * @since 1.0.0
      *
-     * @var int[]|null
+     * @var int[]
      */
-    private ?array $allowed = null;
+    private array $allowed;
 
     /**
      * Constructor.
      *
      * @since 1.0.0
      *
-     * @param int $self_id Post being optimized.
+     * @param int   $self_id Post being optimized.
+     * @param int[] $allowed Link target IDs sent with the request (site_posts).
      */
-    public function __construct( int $self_id ) {
+    public function __construct( int $self_id, array $allowed ) {
         $this->self_id = $self_id;
+        $this->allowed = array_map( 'intval', $allowed );
     }
 
     /**
@@ -57,13 +60,10 @@ final class InternalLinkResolver {
      *
      * @param int $post_id Target post ID from an add_link edit.
      *
-     * @return string|null Permalink, or null when the target is not an allowed site post.
+     * @return string|null Permalink, or null when the target was not offered or is no longer published.
      */
     public function __invoke( int $post_id ): ?string {
-        if ( null === $this->allowed ) {
-            $this->allowed = ( new SitePostsProvider() )->ids( $this->self_id );
-        }
-        if ( ! in_array( $post_id, $this->allowed, true ) ) {
+        if ( $post_id === $this->self_id || ! in_array( $post_id, $this->allowed, true ) || 'publish' !== get_post_status( $post_id ) ) {
             return null;
         }
         $url = get_permalink( $post_id );

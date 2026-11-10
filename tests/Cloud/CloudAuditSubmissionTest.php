@@ -26,12 +26,7 @@ use WP_Error;
  */
 class CloudAuditSubmissionTest extends TestCase {
 
-    /**
-     * Captured value passed to the last update_option() call during a test.
-     *
-     * @var array<string, mixed>|null
-     */
-    private ?array $captured_pending_jobs = null;
+    use StubsPendingJobs;
 
     /**
      * Set up Brain\Monkey, stub translator, and reset captured state.
@@ -49,13 +44,10 @@ class CloudAuditSubmissionTest extends TestCase {
         );
         Functions\when( 'wp_json_encode' )->alias(
             function ( $value ) {
-                return json_encode( $value );
+                return json_encode( $value ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Stub for wp_json_encode() in unit tests.
             }
         );
-        Functions\when( 'get_transient' )->justReturn( false );
-        Functions\when( 'set_transient' )->justReturn( true );
-
-        $this->captured_pending_jobs = null;
+        $this->stub_pending_jobs();
     }
 
     /**
@@ -87,44 +79,14 @@ class CloudAuditSubmissionTest extends TestCase {
     }
 
     /**
-     * Stub get_option/update_option so the test can assert what was stored
-     * in the pending-jobs option.
-     *
-     * @return void
-     */
-    private function stub_pending_jobs_option(): void {
-        $self = $this;
-
-        Functions\when( 'get_option' )->alias(
-            function ( $name, $default = array() ) {
-                if ( ApiClient::PENDING_JOBS_OPTION === $name ) {
-                    return array();
-                }
-                return $default;
-            }
-        );
-
-        Functions\when( 'update_option' )->alias(
-            function ( $name, $value, $autoload = null ) use ( $self ) {
-                if ( ApiClient::PENDING_JOBS_OPTION === $name && is_array( $value ) ) {
-                    $self->captured_pending_jobs = $value;
-                }
-                return true;
-            }
-        );
-    }
-
-    /**
      * Successful 202 response stores a `cloud_audit` pending row and returns
      * a JobReceipt populated from the body.
      *
      * @return void
      */
     public function test_cloud_audit_posts_to_v1_audit_and_stores_pending_row(): void {
-        /** @var CredentialStore&Mockery\MockInterface $store */
         $store = Mockery::mock( CredentialStore::class );
         $store->shouldReceive( 'get_account' )->andReturn( $this->build_account() );
-        /** @var OAuthClient&Mockery\MockInterface $oauth */
         $oauth = Mockery::mock( OAuthClient::class );
 
         $captured_url  = null;
@@ -147,8 +109,6 @@ class CloudAuditSubmissionTest extends TestCase {
         Functions\expect( 'wp_remote_retrieve_body' )->andReturn(
             '{"job_id":"job_abc","status":"queued","eta_seconds":30}'
         );
-
-        $this->stub_pending_jobs_option();
 
         $client = new ApiClient( $store, $oauth );
         $result = $client->cloud_audit(
@@ -176,9 +136,9 @@ class CloudAuditSubmissionTest extends TestCase {
         $this->assertSame( 'POST', $captured_args['method'] );
 
         // Pending row stored under correct shape.
-        $this->assertIsArray( $this->captured_pending_jobs );
-        $this->assertArrayHasKey( 'job_abc', $this->captured_pending_jobs );
-        $row = $this->captured_pending_jobs['job_abc'];
+        $this->assertIsArray( $this->pending_jobs );
+        $this->assertArrayHasKey( 'job_abc', $this->pending_jobs );
+        $row = $this->pending_jobs['job_abc'];
         $this->assertSame( 'cloud_audit', $row['type'] );
         $this->assertSame( 42, $row['post_id'] );
     }
@@ -190,10 +150,8 @@ class CloudAuditSubmissionTest extends TestCase {
      * @return void
      */
     public function test_cloud_audit_defaults_post_id_to_zero_for_site_level(): void {
-        /** @var CredentialStore&Mockery\MockInterface $store */
         $store = Mockery::mock( CredentialStore::class );
         $store->shouldReceive( 'get_account' )->andReturn( $this->build_account() );
-        /** @var OAuthClient&Mockery\MockInterface $oauth */
         $oauth = Mockery::mock( OAuthClient::class );
 
         Functions\expect( 'wp_remote_request' )
@@ -209,16 +167,14 @@ class CloudAuditSubmissionTest extends TestCase {
             '{"job_id":"job_site","status":"queued","eta_seconds":15}'
         );
 
-        $this->stub_pending_jobs_option();
-
         $client = new ApiClient( $store, $oauth );
         $result = $client->cloud_audit( array( 'site_url' => 'https://example.test' ) );
 
         $this->assertInstanceOf( JobReceipt::class, $result );
-        $this->assertIsArray( $this->captured_pending_jobs );
-        $this->assertArrayHasKey( 'job_site', $this->captured_pending_jobs );
-        $this->assertSame( 0, $this->captured_pending_jobs['job_site']['post_id'] );
-        $this->assertSame( 'cloud_audit', $this->captured_pending_jobs['job_site']['type'] );
+        $this->assertIsArray( $this->pending_jobs );
+        $this->assertArrayHasKey( 'job_site', $this->pending_jobs );
+        $this->assertSame( 0, $this->pending_jobs['job_site']['post_id'] );
+        $this->assertSame( 'cloud_audit', $this->pending_jobs['job_site']['type'] );
     }
 
     /**
@@ -276,10 +232,8 @@ class CloudAuditSubmissionTest extends TestCase {
      * @return void
      */
     private function assert_error_envelope_for_status( int $status, string $body, string $api_code ): void {
-        /** @var CredentialStore&Mockery\MockInterface $store */
         $store = Mockery::mock( CredentialStore::class );
         $store->shouldReceive( 'get_account' )->andReturn( $this->build_account() );
-        /** @var OAuthClient&Mockery\MockInterface $oauth */
         $oauth = Mockery::mock( OAuthClient::class );
 
         Functions\expect( 'wp_remote_request' )
@@ -298,8 +252,6 @@ class CloudAuditSubmissionTest extends TestCase {
             Functions\when( 'set_transient' )->justReturn( true );
         }
 
-        $this->stub_pending_jobs_option();
-
         $client = new ApiClient( $store, $oauth );
         $result = $client->cloud_audit( array( 'site_url' => 'https://example.test' ) );
 
@@ -312,6 +264,6 @@ class CloudAuditSubmissionTest extends TestCase {
         $this->assertSame( $api_code, $data['code'] );
 
         // No pending row stored on error.
-        $this->assertNull( $this->captured_pending_jobs );
+        $this->assertSame( array(), $this->pending_jobs );
     }
 }

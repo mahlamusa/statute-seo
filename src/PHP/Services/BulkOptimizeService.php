@@ -8,6 +8,7 @@
 
 namespace StatuteSeo\Services;
 
+use StatuteSeo\Optimize\BulkProgress;
 use StatuteSeo\Optimize\OptimizeService;
 use StatuteSeo\Plugin;
 use StatuteSeo\REST\ContentController;
@@ -45,17 +46,17 @@ class BulkOptimizeService {
      * Runs the same per-post pipeline as single optimize
      * ({@see OptimizeService::prepare()}) for each post, skips posts with no
      * failing AI-fixable metric or over the size limits, and caps the batch at {@see self::MAX_POSTS}.
-     * On success records the `statute_seo_bulk_{user_id}` transient that
+     * On success records the batch with {@see BulkProgress}, which
      * {@see ContentController::get_bulk_status()} and
      * {@see ContentController::cancel_bulk_optimize()} read.
      *
      * @since 1.0.0
      *
      * @param int[]         $post_ids Candidate post IDs.
-     * @param int           $user_id  User the progress transient is keyed to.
+     * @param int           $user_id  User the batch progress is recorded for.
      * @param string[]|null $groups   Scope groups to limit metrics to, or null for every group.
      *
-     * @return array{job_id: string, queued: int, skipped: int, too_long: int}|WP_Error Receipt summary
+     * @return array{batch_id: string, queued: int, skipped: int, too_long: int}|WP_Error Batch summary
      *         (skipped: nothing to optimize; too_long: over the size limits), or error.
      */
     public function queue( array $post_ids, int $user_id, ?array $groups = null ): array|WP_Error {
@@ -70,6 +71,7 @@ class BulkOptimizeService {
 
         $optimizer = new OptimizeService();
         $posts     = array();
+        $jobs      = array();
         $skipped   = 0;
         $too_long  = 0;
         // Statute Cloud rejects a whole batch with a repeated post ID.
@@ -88,7 +90,8 @@ class BulkOptimizeService {
                 }
                 continue;
             }
-            $posts[] = $payload;
+            $posts[]     = $payload;
+            $jobs[ $id ] = OptimizeService::job_record( $post, $payload );
         }
 
         if ( empty( $posts ) ) {
@@ -100,34 +103,16 @@ class BulkOptimizeService {
             );
         }
 
-        $valid_ids = array_column( $posts, 'post_id' );
-
-        $receipt = $api_client->bulk_optimize( $posts );
+        $receipt = $api_client->bulk_optimize( $posts, $jobs, $user_id );
         if ( is_wp_error( $receipt ) ) {
             return $receipt;
         }
 
-        // Record the operation so get_bulk_status()/cancel_bulk_optimize() can
-        // report progress and accept a cancel. Progress is recomputed there
-        // from each post's _statute_seo_last_optimization timestamp.
-        set_transient(
-            'statute_seo_bulk_' . $user_id,
-            array(
-                'total'         => count( $valid_ids ),
-                'completed'     => 0,
-                'failed'        => 0,
-                'cancelled'     => false,
-                'post_ids'      => $valid_ids,
-                'post_statuses' => array(),
-                'started_at'    => current_time( 'mysql' ),
-                'job_id'        => $receipt->job_id,
-            ),
-            HOUR_IN_SECONDS
-        );
+        ( new BulkProgress() )->start( $user_id, $receipt );
 
         return array(
-            'job_id'   => $receipt->job_id,
-            'queued'   => count( $valid_ids ),
+            'batch_id' => $receipt->batch_id,
+            'queued'   => count( $receipt->jobs ),
             'skipped'  => $skipped,
             'too_long' => $too_long,
         );

@@ -10,12 +10,14 @@ namespace StatuteSeo\Cloud;
 
 use StatuteSeo\Cloud\Jobs\AnalyzeReadabilityHandler;
 use StatuteSeo\Cloud\Jobs\AuditJobHandler;
-use StatuteSeo\Cloud\Jobs\BulkOptimizeHandler;
 use StatuteSeo\Cloud\Jobs\CloudAuditHandler;
 use StatuteSeo\Cloud\Jobs\GenerateMetaHandler;
 use StatuteSeo\Cloud\Jobs\KeywordResearchHandler;
 use StatuteSeo\Cloud\Jobs\OptimizeJobHandler;
 use StatuteSeo\Cloud\Jobs\SuggestKeywordsHandler;
+use StatuteSeo\Optimize\BulkProgress;
+use StatuteSeo\Utils\Logger;
+use Throwable;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
@@ -170,8 +172,10 @@ final class WebhookReceiver {
     /**
      * Handle a validated webhook callback from Statute Cloud.
      *
-     * Looks up the pending job, dispatches to the appropriate handler, and
-     * removes the job from the pending list.
+     * Looks up the pending job, dispatches to the appropriate handler, records
+     * bulk optimize progress, and forgets the job. A handler that fails or
+     * throws is recorded as a failed job, and the cloud still gets 200 so it
+     * does not retry into the replay guard.
      *
      * @since 1.0.0
      *
@@ -191,14 +195,13 @@ final class WebhookReceiver {
             return new WP_REST_Response( array( 'error' => 'Payload job_id mismatch' ), 400 );
         }
 
-        $jobs = get_option( ApiClient::PENDING_JOBS_OPTION, array() );
-        if ( ! is_array( $jobs ) || ! isset( $jobs[ $job_id ] ) ) {
+        $job = PendingJobs::get( $job_id );
+        if ( null === $job ) {
             return new WP_REST_Response( array( 'error' => 'Unknown job' ), 404 );
         }
 
-        $job = $jobs[ $job_id ];
-
-        if ( isset( $payload['error'] ) ) {
+        $failed = isset( $payload['error'] );
+        if ( $failed ) {
             if ( ! is_array( $payload['error'] ) ) {
                 $payload['error'] = array(
                     'code'    => 'unknown_error',
@@ -221,14 +224,77 @@ final class WebhookReceiver {
              * @param array<string, mixed> $payload Error payload.
              */
             do_action( 'statute_seo_cloud_job_failed', $job_id, $job, $payload );
+            $this->notify_optimize_failure( $job, (string) $payload['error']['message'] );
         } else {
-            $this->dispatch( $job, $payload );
+            $failed = ! $this->dispatch_safely( $job_id, $job, $payload );
         }
 
-        unset( $jobs[ $job_id ] );
-        update_option( ApiClient::PENDING_JOBS_OPTION, $jobs, false );
+        // A bulk optimize post counts towards its batch whether it succeeded or failed.
+        ( new BulkProgress() )->record( $job, $failed );
 
+        PendingJobs::delete( $job_id );
+
+        // Always 200 once the job is known: a retry would only hit the replay guard.
         return new WP_REST_Response( array( 'ok' => true ), 200 );
+    }
+
+    /**
+     * Dispatch a completed job, turning a handler crash into a recorded job failure.
+     *
+     * @since 1.0.0
+     *
+     * @param string               $job_id  Job ID.
+     * @param array<string, mixed> $job     Pending job record.
+     * @param array<string, mixed> $payload Webhook payload.
+     *
+     * @return bool False when the handler failed or threw.
+     */
+    private function dispatch_safely( string $job_id, array $job, array $payload ): bool {
+        try {
+            return $this->dispatch( $job, $payload );
+        } catch ( Throwable $e ) {
+            Logger::log(
+                'cloud_job',
+                'error',
+                array(
+                    'job_id'  => $job_id,
+                    'type'    => (string) ( $job['type'] ?? '' ),
+                    'post_id' => (int) ( $job['post_id'] ?? 0 ),
+                    'message' => $e->getMessage(),
+                )
+            );
+
+            /** This action is documented in WebhookReceiver::handle(). */
+            do_action(
+                'statute_seo_cloud_job_failed',
+                $job_id,
+                $job,
+                array(
+                    'error' => array(
+                        'code'    => 'handler_exception',
+                        'message' => $e->getMessage(),
+                    ),
+                )
+            );
+            $this->notify_optimize_failure( $job, __( 'The optimization result could not be applied.', 'statute-seo' ) );
+            return false;
+        }
+    }
+
+    /**
+     * Tell the user who started an optimize job that it failed.
+     *
+     * @since 1.0.0
+     *
+     * @param array<string, mixed> $job     Pending job record.
+     * @param string               $message Failure message.
+     *
+     * @return void
+     */
+    private function notify_optimize_failure( array $job, string $message ): void {
+        if ( 'optimize' === ( $job['type'] ?? '' ) ) {
+            OptimizeJobHandler::failed( $job, '' !== $message ? $message : __( 'The optimization failed.', 'statute-seo' ) );
+        }
     }
 
     /**
@@ -239,9 +305,9 @@ final class WebhookReceiver {
      * @param array<string, mixed> $job     Pending job record from the option.
      * @param array<string, mixed> $payload Webhook payload from Statute Cloud.
      *
-     * @return void
+     * @return bool False when the handler reports a failure.
      */
-    private function dispatch( array $job, array $payload ): void {
+    private function dispatch( array $job, array $payload ): bool {
         $type         = $job['type'] ?? '';
         $post_id      = (int) ( $job['post_id'] ?? 0 );
         $content_hash = isset( $job['content_hash'] ) ? (string) $job['content_hash'] : '';
@@ -257,12 +323,7 @@ final class WebhookReceiver {
                 break;
 
             case 'optimize':
-                OptimizeJobHandler::handle( $post_id, $result, $content_hash );
-                break;
-
-            case 'bulk_optimize':
-                BulkOptimizeHandler::handle( $result );
-                break;
+                return OptimizeJobHandler::handle( $post_id, $result, $job );
 
             case 'keyword_research':
                 // Connect embeds user_id in the result payload (ProcessKeywordResearchJob::callProvider).
@@ -300,6 +361,8 @@ final class WebhookReceiver {
                 do_action( 'statute_seo_cloud_job_received', $type, $post_id, $payload );
                 break;
         }
+
+        return true;
     }
 
     /**

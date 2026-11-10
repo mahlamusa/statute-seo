@@ -39,15 +39,6 @@ class ApiClient {
     public const UNREACHABLE_TRANSIENT = 'statute_seo_cloud_unreachable';
 
     /**
-     * WordPress option key for pending jobs, keyed by job_id.
-     *
-     * @since 1.0.0
-     *
-     * @var string
-     */
-    public const PENDING_JOBS_OPTION = 'statute_seo_pending_jobs';
-
-    /**
      * Request timeout in seconds (fail-closed at 5s).
      *
      * @since 1.0.0
@@ -141,12 +132,12 @@ class ApiClient {
      *
      * @since 1.0.0
      *
-     * @param array<string, mixed> $payload      Optimize request built by OptimizeRequestBuilder (carries post_id).
-     * @param string               $content_hash Hash of the post content the request was built from.
+     * @param array<string, mixed> $payload Optimize request built by OptimizeRequestBuilder (carries post_id).
+     * @param array<string, mixed> $job     Extra fields kept on the pending job (content hash, user, sent link targets).
      *
      * @return JobReceipt|WP_Error The job receipt or a WP_Error on failure.
      */
-    public function optimize_post( array $payload, string $content_hash ): JobReceipt|WP_Error {
+    public function optimize_post( array $payload, array $job ): JobReceipt|WP_Error {
         $result = $this->request( 'POST', $this->get_base_url() . '/v1/jobs/optimize', $payload );
 
         if ( is_wp_error( $result ) ) {
@@ -154,29 +145,47 @@ class ApiClient {
         }
 
         $receipt = $this->parse_receipt( $result );
-        $this->store_pending_job( $receipt->job_id, (int) ( $payload['post_id'] ?? 0 ), 'optimize', array( 'content_hash' => $content_hash ) );
+        $this->store_pending_job( $receipt->job_id, (int) ( $payload['post_id'] ?? 0 ), 'optimize', $job );
 
         return $receipt;
     }
 
     /**
-     * Enqueue a bulk optimization job for multiple posts.
+     * Enqueue a bulk optimization batch: one optimize job per post.
+     *
+     * Each returned job is stored as its own pending `optimize` job carrying
+     * the batch ID and the user who started it, so each per-post webhook
+     * applies its result and updates that user's batch progress.
      *
      * @since 1.0.0
      *
-     * @param array<int, array<string, mixed>> $posts Optimize requests built by OptimizeRequestBuilder.
+     * @param array<int, array<string, mixed>> $posts   Optimize requests built by OptimizeRequestBuilder.
+     * @param array<int, array<string, mixed>> $jobs    Extra pending-job fields per post ID (content hash, sent link targets).
+     * @param int                              $user_id User who started the batch.
      *
-     * @return JobReceipt|WP_Error The job receipt or a WP_Error on failure.
+     * @return BatchReceipt|WP_Error The batch receipt or a WP_Error on failure.
      */
-    public function bulk_optimize( array $posts ): JobReceipt|WP_Error {
+    public function bulk_optimize( array $posts, array $jobs, int $user_id ): BatchReceipt|WP_Error {
         $result = $this->request( 'POST', $this->get_base_url() . '/v1/jobs/bulk-optimize', array( 'posts' => $posts ) );
 
         if ( is_wp_error( $result ) ) {
             return $result;
         }
 
-        $receipt = $this->parse_receipt( $result );
-        $this->store_pending_job( $receipt->job_id, 0, 'bulk_optimize' );
+        $receipt = BatchReceipt::from_response( $result, array_map( 'intval', array_column( $posts, 'post_id' ) ) );
+        $records = array();
+        foreach ( $receipt->jobs as $post_id => $job_id ) {
+            $records[ $job_id ] = array_merge(
+                $jobs[ $post_id ] ?? array(),
+                array(
+                    'post_id'  => $post_id,
+                    'type'     => 'optimize',
+                    'batch_id' => $receipt->batch_id,
+                    'user_id'  => $user_id,
+                )
+            );
+        }
+        $this->store_pending_jobs( $records );
 
         return $receipt;
     }
@@ -653,7 +662,7 @@ class ApiClient {
     }
 
     /**
-     * Persist a job receipt to the pending-jobs option for later webhook lookup.
+     * Persist a job receipt as a pending job for later webhook lookup.
      *
      * @since 1.0.0
      *
@@ -665,50 +674,33 @@ class ApiClient {
      * @return void
      */
     private function store_pending_job( string $job_id, int $post_id, string $type, array $extra = array() ): void {
-        if ( '' === $job_id ) {
-            return;
-        }
-
-        // Opportunistic pruning: remove stale jobs that never received a callback.
-        // The prune_stale_jobs() method is self-throttled by a transient.
-        $this->prune_stale_jobs();
-
-        $jobs = get_option( self::PENDING_JOBS_OPTION, array() );
-        if ( ! is_array( $jobs ) ) {
-            $jobs = array();
-        }
-
-        $jobs[ $job_id ] = array_merge(
-            $extra,
+        $this->store_pending_jobs(
             array(
-                'post_id'      => $post_id,
-                'type'         => $type,
-                'submitted_at' => time(),
+                $job_id => array_merge(
+                    $extra,
+                    array(
+                        'post_id' => $post_id,
+                        'type'    => $type,
+                    )
+                ),
             )
         );
-
-        update_option( self::PENDING_JOBS_OPTION, $jobs, false );
     }
 
     /**
-     * Transient key for the pruning-lock that prevents repeated scans.
+     * Persist several pending-job records, one record per job.
      *
      * @since 1.0.0
      *
-     * @var string
+     * @param array<string, array<string, mixed>> $records Records keyed by job ID (post_id, type and extras).
+     *
+     * @return void
      */
-    private const PRUNE_LOCK_TRANSIENT = 'statute_seo_pending_jobs_pruned';
-
-    /**
-     * Default maximum age (in seconds) before a pending job is considered stale.
-     *
-     * Filterable via 'statute_seo_pending_job_ttl'.
-     *
-     * @since 1.0.0
-     *
-     * @var int
-     */
-    private const PENDING_JOB_TTL = 2 * HOUR_IN_SECONDS;
+    private function store_pending_jobs( array $records ): void {
+        foreach ( $records as $job_id => $record ) {
+            PendingJobs::add( (string) $job_id, $record );
+        }
+    }
 
     /**
      * Retrieve the Statute Cloud base URL (filtered by statute-connect mock when active).
@@ -721,50 +713,5 @@ class ApiClient {
         $default = defined( 'STATUTE_SEO_API_BASE_URL' ) ? STATUTE_SEO_API_BASE_URL : 'https://api.statuteseo.com';
         $url     = apply_filters( 'statute_seo_api_base_url', $default );
         return rtrim( (string) $url, '/' );
-    }
-
-    /**
-     * Remove pending-job rows whose submitted_at is older than the TTL.
-     *
-     * Runs with a 1-hour cooldown transient so a single slow site does not
-     * re-scan on every job submission. Jobs that lack a submitted_at field
-     * are pruned unconditionally (they are pre-1.0.0 orphans).
-     *
-     * The TTL is filterable via 'statute_seo_pending_job_ttl' so integration
-     * tests can set it to 0 and exercise the pruning path without sleeping.
-     *
-     * @since 1.0.0
-     *
-     * @return void
-     */
-    private function prune_stale_jobs(): void {
-        if ( get_transient( self::PRUNE_LOCK_TRANSIENT ) ) {
-            return;
-        }
-
-        $ttl = (int) apply_filters( 'statute_seo_pending_job_ttl', self::PENDING_JOB_TTL );
-        $now = time();
-
-        $jobs = get_option( self::PENDING_JOBS_OPTION, array() );
-        if ( ! is_array( $jobs ) || empty( $jobs ) ) {
-            set_transient( self::PRUNE_LOCK_TRANSIENT, 1, HOUR_IN_SECONDS );
-            return;
-        }
-
-        $pruned = false;
-        foreach ( $jobs as $job_id => $job ) {
-            $submitted_at = isset( $job['submitted_at'] ) ? (int) $job['submitted_at'] : 0;
-            if ( 0 === $submitted_at || ( $now - $submitted_at ) > $ttl ) {
-                unset( $jobs[ $job_id ] );
-                $pruned = true;
-                do_action( 'statute_seo_pending_job_pruned', $job_id, $job );
-            }
-        }
-
-        if ( $pruned ) {
-            update_option( self::PENDING_JOBS_OPTION, $jobs, false );
-        }
-
-        set_transient( self::PRUNE_LOCK_TRANSIENT, 1, HOUR_IN_SECONDS );
     }
 }

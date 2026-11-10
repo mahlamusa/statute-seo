@@ -18,7 +18,8 @@ defined( 'ABSPATH' ) || exit;
  * Handles completed AI content optimization job callbacks from Statute Cloud.
  *
  * Delegates the work to {@see OptimizeResultApplier} (revision, block edits,
- * SEO fields, re-audit) and broadcasts a live update to the post author.
+ * SEO fields, re-audit) and broadcasts the outcome to the user who started
+ * the job and to the post author.
  *
  * @since 1.0.0
  */
@@ -29,30 +30,79 @@ final class OptimizeJobHandler {
      *
      * @since 1.0.0
      *
-     * @param int                  $post_id      The post that was optimized.
-     * @param array<string, mixed> $result       Webhook `result` object.
-     * @param string               $content_hash Hash of the content the request was built from.
+     * @param int                  $post_id The post that was optimized.
+     * @param array<string, mixed> $result  Webhook `result` object.
+     * @param array<string, mixed> $job     Pending job (content_hash, site_post_ids, user_id).
+     *
+     * @return bool False when the result could not be applied.
+     */
+    public static function handle( int $post_id, array $result, array $job ): bool {
+        $post = get_post( $post_id );
+        if ( ! $post instanceof WP_Post ) {
+            return false;
+        }
+
+        $summary = ( new OptimizeResultApplier() )->apply( $post, $result, $job );
+        if ( ! $summary['success'] ) {
+            self::failed( $job, __( 'The optimized content could not be saved.', 'statute-seo' ) );
+            return false;
+        }
+
+        self::broadcast(
+            $job,
+            'optimization_complete',
+            array(
+                'post_id' => $post_id,
+                'title'   => $summary['seo_title'],
+            )
+        );
+        return true;
+    }
+
+    /**
+     * Tell the user who started an optimize job that it failed.
+     *
+     * @since 1.0.0
+     *
+     * @param array<string, mixed> $job     Pending job.
+     * @param string               $message Why it failed.
      *
      * @return void
      */
-    public static function handle( int $post_id, array $result, string $content_hash ): void {
-        $post = get_post( $post_id );
-        if ( ! $post instanceof WP_Post ) {
-            return;
-        }
+    public static function failed( array $job, string $message ): void {
+        self::broadcast(
+            $job,
+            'optimization_failed',
+            array(
+                'post_id' => (int) ( $job['post_id'] ?? 0 ),
+                'message' => $message,
+            )
+        );
+    }
 
-        $summary = ( new OptimizeResultApplier() )->apply( $post, $result, $content_hash );
-
-        $author_id = (int) $post->post_author;
-        if ( $author_id > 0 ) {
-            RealtimeService::broadcast(
-                $author_id,
-                'optimization_complete',
+    /**
+     * Broadcast an optimize event to the user who started the job and the post author.
+     *
+     * @since 1.0.0
+     *
+     * @param array<string, mixed> $job   Pending job.
+     * @param string               $event Event name.
+     * @param array<string, mixed> $data  Event data.
+     *
+     * @return void
+     */
+    private static function broadcast( array $job, string $event, array $data ): void {
+        $post_id = (int) ( $job['post_id'] ?? 0 );
+        $users   = array_unique(
+            array_filter(
                 array(
-                    'post_id' => $post_id,
-                    'title'   => $summary['seo_title'],
+                    (int) ( $job['user_id'] ?? 0 ),
+                    $post_id > 0 ? (int) get_post_field( 'post_author', $post_id ) : 0,
                 )
-            );
+            )
+        );
+        foreach ( $users as $user_id ) {
+            RealtimeService::broadcast( $user_id, $event, $data );
         }
     }
 }

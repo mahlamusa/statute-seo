@@ -1,0 +1,112 @@
+<?php
+/**
+ * Pending Statute Cloud job store.
+ *
+ * @package StatuteSeo\Cloud
+ * @since   1.0.0
+ */
+
+namespace StatuteSeo\Cloud;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Stores each queued Statute Cloud job under its own key until its webhook arrives.
+ *
+ * One record per job (a transient keyed by job ID) instead of one shared
+ * option, so parallel webhooks, cancels and new submissions never overwrite
+ * each other. Records expire on their own after the pending-job TTL, which
+ * replaces the old pruning pass.
+ *
+ * @since 1.0.0
+ */
+final class PendingJobs {
+
+    /**
+     * Transient key prefix, followed by the job ID.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const PREFIX = 'statute_seo_job_';
+
+    /**
+     * Default lifetime of a pending job (seconds), filterable via `statute_seo_pending_job_ttl`.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    private const TTL = 2 * HOUR_IN_SECONDS;
+
+    /**
+     * Store a pending job.
+     *
+     * @since 1.0.0
+     *
+     * @param string               $job_id Job ID from the cloud.
+     * @param array<string, mixed> $record Job record (post_id, type and extras).
+     *
+     * @return void
+     */
+    public static function add( string $job_id, array $record ): void {
+        if ( '' === $job_id ) {
+            return;
+        }
+
+        /**
+         * Filter how long a queued job waits for its webhook before it is forgotten.
+         *
+         * @since 1.0.0
+         *
+         * @param int $ttl Lifetime in seconds.
+         */
+        $ttl = (int) apply_filters( 'statute_seo_pending_job_ttl', self::TTL );
+
+        $record['submitted_at'] = time();
+        set_transient( self::key( $job_id ), $record, max( 1, $ttl ) );
+    }
+
+    /**
+     * A pending job.
+     *
+     * @since 1.0.0
+     *
+     * @param string $job_id Job ID.
+     *
+     * @return array<string, mixed>|null Record, or null when unknown or expired.
+     */
+    public static function get( string $job_id ): ?array {
+        $record = '' === $job_id ? false : get_transient( self::key( $job_id ) );
+        return is_array( $record ) ? $record : null;
+    }
+
+    /**
+     * Forget a pending job.
+     *
+     * @since 1.0.0
+     *
+     * @param string $job_id Job ID.
+     *
+     * @return void
+     */
+    public static function delete( string $job_id ): void {
+        if ( '' !== $job_id ) {
+            delete_transient( self::key( $job_id ) );
+        }
+    }
+
+    /**
+     * Transient key of a job.
+     *
+     * @since 1.0.0
+     *
+     * @param string $job_id Job ID.
+     *
+     * @return string Key; an unusually long ID is hashed so the key fits the transient name limit.
+     */
+    public static function key( string $job_id ): string {
+        return self::PREFIX . ( strlen( $job_id ) > 100 ? md5( $job_id ) : $job_id );
+    }
+}

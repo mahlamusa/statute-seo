@@ -177,6 +177,27 @@ class BulkActionsTest extends TestCase {
     }
 
     /**
+     * A 429 credits_exhausted batch rejection explains the shortfall and links to Billing.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_batch_credits_exhausted_links_to_billing(): void {
+        $html = $this->render(
+            array(
+                'type'    => 'error',
+                'message' => 'Not enough credits for this batch.',
+                'status'  => 429,
+                'code'    => 'credits_exhausted',
+            )
+        );
+
+        $this->assertStringContainsString( 'enough Statute Cloud credits', $html );
+        $this->assertStringContainsString( 'href="https://hub.statuteseo.com/billing"', $html );
+    }
+
+    /**
      * A 426 plan gate explains the plan limit and links to Billing.
      *
      * @since 1.0.0

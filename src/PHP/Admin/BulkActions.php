@@ -299,7 +299,8 @@ class BulkActions {
     /**
      * Explain a bulk-optimize error that the user can resolve on the Billing page.
      *
-     * Statute Cloud answers 402 when the account has no credits left and 426
+     * Statute Cloud answers 402 when the account has no credits left, 429
+     * `credits_exhausted` when it cannot afford the whole batch, and 426
      * with `plan_upgrade_required` when the plan does not include the feature.
      * Any other 426 means the plugin itself is outdated, which Billing cannot fix.
      *
@@ -311,7 +312,7 @@ class BulkActions {
      * @return string|null Translated message, or null when Billing does not apply.
      */
     private function get_billing_error_message( int $status, string $code ): ?string {
-        if ( 402 === $status ) {
+        if ( 402 === $status || ( 429 === $status && 'credits_exhausted' === $code ) ) {
             return __( 'You do not have enough Statute Cloud credits to optimize these posts. Buy more credits or upgrade your plan to continue.', 'statute-seo' );
         }
         if ( 426 === $status && 'plan_upgrade_required' === $code ) {
