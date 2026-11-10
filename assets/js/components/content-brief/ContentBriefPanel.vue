@@ -88,7 +88,7 @@
             <template v-if="pages.length">
                 <h3 class="cbrief__heading">{{ __( 'Competing pages', 'statute-seo' ) }}</h3>
                 <ol class="cbrief__list">
-                    <li v-for="page in pages" :key="page.url">
+                    <li v-for="(page, i) in pages" :key="`p-${i}`">
                         <a :href="page.url" target="_blank" rel="noopener noreferrer">{{ page.title || page.url }}</a>
                         <span class="dim"> · {{ page.domain }}</span>
                     </li>
@@ -215,7 +215,9 @@ async function run() {
     announcement.value = ''
     draftUrl.value = ''
     draftError.value = ''
-    show(await startContentBrief(keyword.value.trim(), country.value))
+    const started = await startContentBrief(keyword.value.trim(), country.value)
+    show(started)
+    if (started && started.status === 'completed') announcement.value = __( 'The content brief is ready.', 'statute-seo' )
 }
 
 /**
