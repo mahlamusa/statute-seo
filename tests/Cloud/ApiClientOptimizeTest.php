@@ -39,6 +39,13 @@ class ApiClientOptimizeTest extends TestCase {
      */
     private string $url = '';
 
+    /**
+     * Timeout captured from wp_remote_request().
+     *
+     * @var int
+     */
+    private int $timeout = 0;
+
     use StubsPendingJobs;
 
     /**
@@ -50,8 +57,9 @@ class ApiClientOptimizeTest extends TestCase {
         parent::setUp();
         Monkey\setUp();
 
-        $this->sent = array();
-        $this->url  = '';
+        $this->sent    = array();
+        $this->url     = '';
+        $this->timeout = 0;
 
         Functions\when( '__' )->returnArg();
         Functions\when( 'is_wp_error' )->alias(
@@ -63,8 +71,9 @@ class ApiClientOptimizeTest extends TestCase {
         $this->stub_pending_jobs();
         Functions\when( 'wp_remote_request' )->alias(
             function ( $url, $args ) {
-                $this->url  = $url;
-                $this->sent = json_decode( $args['body'], true );
+                $this->url     = $url;
+                $this->sent    = json_decode( $args['body'], true );
+                $this->timeout = $args['timeout'];
                 return array( 'response' => array( 'code' => 202 ) );
             }
         );
@@ -125,6 +134,7 @@ class ApiClientOptimizeTest extends TestCase {
         $this->assertSame( 'hash-1', $this->pending_jobs['job-1']['content_hash'] );
         $this->assertSame( array( 7 ), $this->pending_jobs['job-1']['site_post_ids'] );
         $this->assertSame( 3, $this->pending_jobs['job-1']['user_id'] );
+        $this->assertSame( 5, $this->timeout );
     }
 
     /**
@@ -161,6 +171,7 @@ class ApiClientOptimizeTest extends TestCase {
 
         $this->assertStringEndsWith( '/v1/jobs/bulk-optimize', $this->url );
         $this->assertSame( array( 'posts' => $posts ), $this->sent );
+        $this->assertSame( 30, $this->timeout );
         $this->assertSame( 'b-1', $receipt->batch_id );
         $this->assertSame(
             array(
@@ -176,5 +187,21 @@ class ApiClientOptimizeTest extends TestCase {
         $this->assertSame( 'b-1', $this->pending_jobs['j-2']['batch_id'] );
         $this->assertSame( 5, $this->pending_jobs['j-2']['user_id'] );
         $this->assertSame( array( 9 ), $this->pending_jobs['j-2']['site_post_ids'] );
+    }
+
+    /**
+     * A batch job submission goes to its jobs endpoint with the longer batch timeout.
+     *
+     * @return void
+     */
+    public function test_post_batch_job_uses_batch_timeout(): void {
+        Functions\when( 'wp_remote_retrieve_body' )->justReturn( '{"batch_id":"b-1","jobs":[]}' );
+
+        $body = array( 'posts' => array( array( 'post_id' => 1 ) ) );
+        $this->client()->post_batch_job( 'generate-meta/batch', $body );
+
+        $this->assertStringEndsWith( '/v1/jobs/generate-meta/batch', $this->url );
+        $this->assertSame( $body, $this->sent );
+        $this->assertSame( 30, $this->timeout );
     }
 }

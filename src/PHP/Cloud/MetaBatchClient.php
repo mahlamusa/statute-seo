@@ -67,7 +67,7 @@ class MetaBatchClient {
      * @return BatchReceipt|WP_Error Receipt of the queued jobs, or error.
      */
     public function submit( array $posts, array $fields, int $user_id ): BatchReceipt|WP_Error {
-        $response = $this->api->post_job( self::ENDPOINT, array( 'posts' => array_values( $posts ) ) );
+        $response = $this->api->post_batch_job( self::ENDPOINT, array( 'posts' => array_values( $posts ) ) );
         if ( is_wp_error( $response ) ) {
             return $this->not_deployed( $response ) ? $this->unavailable() : $response;
         }
