@@ -79,6 +79,19 @@ final class CloudContext {
     public const REFRESH_TRANSIENT_PREFIX = 'statute_seo_cloud_context_refresh_';
 
     /**
+     * Transient prefix, completed with the user ID, marking a recent refresh after a billing visit.
+     *
+     * Kept apart from {@see self::REFRESH_TRANSIENT_PREFIX} so a refresh made
+     * just before the user left to top up, subscribe or upgrade cannot hold
+     * back the one made when they come back.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const BILLING_REFRESH_TRANSIENT_PREFIX = 'statute_seo_cloud_context_billing_refresh_';
+
+    /**
      * Seconds a user waits between forced refreshes; within them the cache is served.
      *
      * @since 1.0.0
@@ -149,16 +162,23 @@ final class CloudContext {
      *
      * A user may force a refresh once every {@see self::REFRESH_THROTTLE}
      * seconds; a refresh asked for sooner is served from the cache, so
-     * repeated requests cannot hammer Statute Cloud.
+     * repeated requests cannot hammer Statute Cloud. A refresh after a
+     * billing visit has its own allowance of one per window, so coming back
+     * from topping up always reaches the cloud even when a refresh ran just
+     * before the user left, while the cloud still sees at most two forced
+     * calls per user per window.
      *
      * @since 1.0.0
      *
-     * @param bool $refresh Skip the cache, for example after credits were spent.
+     * @param bool $refresh       Skip the cache, for example after credits were spent.
+     * @param bool $after_billing The user just came back from topping up, subscribing or upgrading.
      *
      * @return array<string, mixed> Context, see {@see self::build()}.
      */
-    public function fetch( bool $refresh ): array {
-        return $this->resolve( true, $refresh && $this->claim_refresh() );
+    public function fetch( bool $refresh, bool $after_billing ): array {
+        $prefix = $after_billing ? self::BILLING_REFRESH_TRANSIENT_PREFIX : self::REFRESH_TRANSIENT_PREFIX;
+
+        return $this->resolve( true, $refresh && $this->claim_refresh( $prefix ) );
     }
 
     /**
@@ -166,10 +186,12 @@ final class CloudContext {
      *
      * @since 1.0.0
      *
-     * @return bool True when the user has not forced a refresh in the last few seconds.
+     * @param string $prefix Transient prefix of the allowance to use.
+     *
+     * @return bool True when the user has not used this allowance in the last few seconds.
      */
-    private function claim_refresh(): bool {
-        $key = self::REFRESH_TRANSIENT_PREFIX . get_current_user_id();
+    private function claim_refresh( string $prefix ): bool {
+        $key = $prefix . get_current_user_id();
         if ( false !== get_transient( $key ) ) {
             return false;
         }

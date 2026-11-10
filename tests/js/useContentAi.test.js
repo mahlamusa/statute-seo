@@ -6,8 +6,10 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { useContentAi } from '@/js/seo-drawer/useContentAi'
 import { fetchContentAiStatus } from '@/js/seo-drawer/api'
+import { refreshCloudContext } from '@/js/cloud/cloudContext'
 
 vi.mock('@/js/seo-drawer/api', () => ({ fetchContentAiStatus: vi.fn() }))
+vi.mock('@/js/cloud/cloudContext', () => ({ refreshCloudContext: vi.fn() }))
 
 const INTERVAL = 5000
 
@@ -16,6 +18,7 @@ describe('useContentAi', () => {
         vi.stubGlobal('window', globalThis)
         vi.useFakeTimers()
         fetchContentAiStatus.mockReset()
+        refreshCloudContext.mockReset()
     })
 
     afterEach(() => {
@@ -51,7 +54,7 @@ describe('useContentAi', () => {
         expect(ai.state.polling).toBe(false)
     })
 
-    it('reports a failed job', async () => {
+    it('reports a failed job and refreshes the refunded balance', async () => {
         fetchContentAiStatus.mockResolvedValue({ status: 'failed', message: 'No result' })
         const ai = useContentAi('readability', vi.fn().mockResolvedValue({ cached: false, job_id: 'job-1', hash: 'abc' }))
 
@@ -60,6 +63,7 @@ describe('useContentAi', () => {
 
         expect(ai.state.error).toBe('No result')
         expect(ai.state.data).toBeNull()
+        expect(refreshCloudContext).toHaveBeenCalledWith(true)
     })
 
     it('leaves request errors to the caller and records them on fail', async () => {

@@ -153,7 +153,7 @@ class CloudContextTest extends TestCase {
         $api = Mockery::mock( ApiClient::class );
         $api->shouldNotReceive( 'get_account' );
 
-        $context = ( new CloudContext( $this->store( null ), $api ) )->fetch( false );
+        $context = ( new CloudContext( $this->store( null ), $api ) )->fetch( false, false );
 
         $this->assertFalse( $context['connected'] );
         $this->assertFalse( $context['stale'] );
@@ -173,7 +173,7 @@ class CloudContextTest extends TestCase {
         $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( true );
         $api->shouldNotReceive( 'get_account' );
 
-        $context = ( new CloudContext( $this->store( $this->account() ), $api ) )->fetch( false );
+        $context = ( new CloudContext( $this->store( $this->account() ), $api ) )->fetch( false, false );
 
         $this->assertFalse( $context['connected'] );
         $this->assertTrue( $context['unreachable'] );
@@ -208,7 +208,7 @@ class CloudContextTest extends TestCase {
         $api->shouldReceive( 'get_account' )->once()->andReturn( $this->account_response() );
 
         $cloud = new CloudContext( $this->store( $this->account() ), $api );
-        $cloud->fetch( false );
+        $cloud->fetch( false, false );
         $context = $cloud->get();
 
         $this->assertTrue( $context['connected'] );
@@ -234,7 +234,7 @@ class CloudContextTest extends TestCase {
         $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
         $api->shouldReceive( 'get_account' )->once()->andReturn( new WP_Error( 'refresh_failed', 'x' ) );
 
-        ( new CloudContext( $this->store( $this->account() ), $api ) )->fetch( false );
+        ( new CloudContext( $this->store( $this->account() ), $api ) )->fetch( false, false );
 
         $other_account = ( new CloudContext( $this->store( $this->account( 'acc_other' ) ), $api ) )->get();
         $this->assertTrue( $other_account['connected'] );
@@ -260,7 +260,7 @@ class CloudContextTest extends TestCase {
         $store     = Mockery::mock( CredentialStore::class );
         $store->shouldReceive( 'get_account' )->andReturn( $this->account(), $refreshed );
 
-        ( new CloudContext( $store, $api ) )->fetch( false );
+        ( new CloudContext( $store, $api ) )->fetch( false, false );
 
         $context = ( new CloudContext( $this->store( $refreshed ), $api ) )->get();
         $this->assertFalse( $context['stale'] );
@@ -278,8 +278,8 @@ class CloudContextTest extends TestCase {
         $api->shouldReceive( 'get_account' )->twice()->andReturn( $this->account_response() );
 
         $cloud = new CloudContext( $this->store( $this->account() ), $api );
-        $cloud->fetch( false );
-        $cloud->fetch( true );
+        $cloud->fetch( false, false );
+        $cloud->fetch( true, false );
 
         $this->addToAssertionCount( 1 );
     }
@@ -295,8 +295,8 @@ class CloudContextTest extends TestCase {
         $api->shouldReceive( 'get_account' )->once()->andReturn( $this->account_response() );
 
         $cloud  = new CloudContext( $this->store( $this->account() ), $api );
-        $first  = $cloud->fetch( true );
-        $second = $cloud->fetch( true );
+        $first  = $cloud->fetch( true, false );
+        $second = $cloud->fetch( true, false );
 
         $this->assertSame( 94, $second['credit_balance'] );
         $this->assertSame( $first, $second );
@@ -314,11 +314,34 @@ class CloudContextTest extends TestCase {
         $api->shouldReceive( 'get_account' )->twice()->andReturn( $this->account_response() );
 
         $cloud = new CloudContext( $this->store( $this->account() ), $api );
-        $cloud->fetch( true );
+        $cloud->fetch( true, false );
         Functions\when( 'get_current_user_id' )->justReturn( 8 );
-        $cloud->fetch( true );
+        $cloud->fetch( true, false );
 
         $this->addToAssertionCount( 1 );
+    }
+
+    /**
+     * A refresh after a billing visit reaches the cloud even right after an ordinary one, and is throttled itself.
+     *
+     * @return void
+     */
+    public function test_billing_return_refresh_has_its_own_allowance(): void {
+        $topped_up                              = $this->account_response();
+        $topped_up['billing']['credit_balance'] = 594;
+
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
+        $api->shouldReceive( 'get_account' )->twice()->andReturn( $this->account_response(), $topped_up );
+
+        $cloud = new CloudContext( $this->store( $this->account() ), $api );
+        $cloud->fetch( true, false );
+        $back  = $cloud->fetch( true, true );
+        $again = $cloud->fetch( true, true );
+
+        $this->assertSame( 594, $back['credit_balance'] );
+        $this->assertSame( 594, $again['credit_balance'] );
+        $this->assertArrayHasKey( CloudContext::BILLING_REFRESH_TRANSIENT_PREFIX . '7', $this->transients );
     }
 
     /**
@@ -332,7 +355,7 @@ class CloudContextTest extends TestCase {
         $api->shouldReceive( 'get_account' )->once()->andReturn( new WP_Error( 'refresh_failed', 'x' ) );
 
         $cloud   = new CloudContext( $this->store( $this->account() ), $api );
-        $context = $cloud->fetch( false );
+        $context = $cloud->fetch( false, false );
 
         $this->assertFalse( $context['connected'] );
         $this->assertFalse( $cloud->get()['connected'] );
@@ -348,7 +371,7 @@ class CloudContextTest extends TestCase {
         $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
         $api->shouldReceive( 'get_account' )->andReturn( new WP_Error( 'invalid_response', 'x' ) );
 
-        $context = ( new CloudContext( $this->store( $this->account() ), $api ) )->fetch( false );
+        $context = ( new CloudContext( $this->store( $this->account() ), $api ) )->fetch( false, false );
 
         $this->assertTrue( $context['connected'] );
         $this->assertFalse( $context['stale'] );
@@ -366,7 +389,7 @@ class CloudContextTest extends TestCase {
         $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
         $api->shouldReceive( 'get_account' )->andReturn( new WP_Error( 'cloud_unreachable', 'x' ) );
 
-        $context = ( new CloudContext( $this->store( $this->account() ), $api ) )->fetch( false );
+        $context = ( new CloudContext( $this->store( $this->account() ), $api ) )->fetch( false, false );
 
         $this->assertFalse( $context['connected'] );
         $this->assertTrue( $context['unreachable'] );
@@ -397,7 +420,7 @@ class CloudContextTest extends TestCase {
         $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
         $api->shouldReceive( 'get_account' )->once()->andReturn( $this->account_response() );
 
-        $context = ( new CloudContext( $this->store( $this->account() ), $api ) )->fetch( false );
+        $context = ( new CloudContext( $this->store( $this->account() ), $api ) )->fetch( false, false );
 
         $this->assertSame( 'starter', $context['plan'] );
         $this->assertSame( 94, $context['credit_balance'] );

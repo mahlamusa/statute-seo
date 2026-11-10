@@ -26,7 +26,7 @@
 
         <template v-else>
             <div class="ai-page__top">
-                <AiCreditMeter @billing="billing.arm()" />
+                <AiCreditMeter />
                 <AiAccountCard />
             </div>
 
@@ -57,7 +57,7 @@
  *
  * @since 1.0.0
  */
-import { onBeforeUnmount, onMounted, ref } from 'vue'
+import { onMounted, ref } from 'vue'
 import { __, sprintf } from '@wordpress/i18n'
 import { message } from 'ant-design-vue'
 import AppTopbar from '@/js/components/AppTopbar.vue'
@@ -71,13 +71,10 @@ import AiAccountCard from './ai/AiAccountCard.vue'
 import AiToolGrid from './ai/AiToolGrid.vue'
 import AiCostTable from './ai/AiCostTable.vue'
 import AiPreferences from './ai/AiPreferences.vue'
-import { watchBillingReturn } from './ai/billingReturn'
 
 const cloud = useCloudContext()
 
 const callbackError = ref('')
-
-const billing = watchBillingReturn(() => refreshCloudContext(true), document, window)
 
 /**
  * Read the OAuth callback flags, then drop them so a reload does not repeat them.
@@ -110,8 +107,6 @@ onMounted(() => {
     handleCallbackParams()
     ensureCloudContext()
 })
-
-onBeforeUnmount(() => billing.stop())
 </script>
 
 <style scoped>

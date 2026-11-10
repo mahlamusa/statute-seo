@@ -91,17 +91,24 @@ export async function cloudRequest(path, options = {}) {
 /**
  * Fetch the context from the server and update the shared state.
  *
+ * The server lets each user skip its cache only every few seconds. A
+ * refresh made when the user comes back from billing has its own allowance
+ * there, so it is not held back by one that ran just before they left.
+ *
  * @since 1.0.0
  *
- * @param {boolean} refresh Skip the server cache, for example after credits were spent.
+ * @param {boolean} refresh      Skip the server cache, for example after credits were spent.
+ * @param {boolean} afterBilling The user just came back from topping up, subscribing or upgrading.
  * @returns {Promise<void>}
  */
-export function refreshCloudContext(refresh = false) {
+export function refreshCloudContext(refresh = false, afterBilling = false) {
     if (inflight) {
-        return refresh ? inflight.then(() => refreshCloudContext(true)) : inflight
+        return refresh ? inflight.then(() => refreshCloudContext(true, afterBilling)) : inflight
     }
+    let query = refresh ? '?refresh=1' : ''
+    if (refresh && afterBilling) query += '&billing=1'
     state.loading = true
-    inflight = cloudRequest('cloud/context' + (refresh ? '?refresh=1' : ''))
+    inflight = cloudRequest('cloud/context' + query)
         .then((context) => { Object.assign(state, EMPTY, context) })
         .catch(() => { /* Keep the last known context. */ })
         .finally(() => {
@@ -149,6 +156,23 @@ export function actionCost(context, action) {
 export function canAfford(context, cost) {
     if (cost === null || !context || typeof context.credit_balance !== 'number') return null
     return context.credit_balance >= cost
+}
+
+/**
+ * Whether the balance covers an action, asking the server once when the cached balance says no.
+ *
+ * The cached balance can be out of date, for example right after a top-up,
+ * so a button checks with the server before showing the credits dialog.
+ *
+ * @since 1.0.0
+ *
+ * @param {Function} getCost Returns the credits the action costs, or null when unknown; read again after the refresh.
+ * @returns {Promise<boolean>} False only when the balance is known to be too low after the check.
+ */
+export async function confirmCredits(getCost) {
+    if (canAfford(state, getCost()) !== false) return true
+    await refreshCloudContext(true)
+    return canAfford(state, getCost()) !== false
 }
 
 /**

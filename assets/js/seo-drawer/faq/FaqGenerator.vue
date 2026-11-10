@@ -70,6 +70,7 @@ import { __, sprintf } from '@wordpress/i18n'
 import AiActionButton from '@/js/components/ai/AiActionButton.vue'
 import Icon from '@/js/components/ui/Icon.vue'
 import { useJobResult } from '@/js/composables/useJobResult'
+import { refreshCloudContext } from '@/js/cloud/cloudContext'
 import { fetchFaqStatus, startFaq } from './faqApi'
 import { canInsertFaq, cleanPairs, insertFaq } from './faqBlocks'
 
@@ -188,6 +189,8 @@ watch(job.status, (status) => {
         showPairs(job.result.value && job.result.value.faqs)
     } else if (status === 'failed') {
         error.value = job.error.value || __( 'The FAQ could not be generated.', 'statute-seo' )
+        // A failed run is refunded; show the balance as it is now.
+        refreshCloudContext(true)
     } else if (status === 'timeout') {
         message.value = __( 'The FAQ is still being generated. Check back in a few minutes.', 'statute-seo' )
     }
