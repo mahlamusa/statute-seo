@@ -31,6 +31,7 @@ use StatuteSeo\REST\BrokenLinksController;
 use StatuteSeo\REST\BulkMetaController;
 use StatuteSeo\REST\ContentAiController;
 use StatuteSeo\REST\KeywordResearchController;
+use StatuteSeo\REST\ContentBriefController;
 use StatuteSeo\REST\InternalLinksController;
 use StatuteSeo\REST\FaqController;
 use StatuteSeo\REST\GscController;
@@ -61,6 +62,7 @@ use StatuteSeo\InternalLinks\InternalLinksTool;
 use StatuteSeo\Services\BrokenLinkService;
 use StatuteSeo\Services\GscService;
 use StatuteSeo\Services\KeywordResearch\KeywordResearchTool;
+use StatuteSeo\Services\ContentBrief\ContentBriefTool;
 use StatuteSeo\Services\MigrationService;
 use StatuteSeo\Jobs\BrokenLinkCheckPostJob;
 use StatuteSeo\Jobs\BrokenLinkScanJob;
@@ -416,6 +418,9 @@ class Plugin {
         // Keyword research AI tool (registry entry and failed-run handling).
         ( new KeywordResearchTool() )->register_hooks();
 
+        // Content brief AI tool (registry entry and failed-brief handling).
+        ( new ContentBriefTool() )->register_hooks();
+
         // Internal link suggestions: AI tools list entry and failed-job marker.
         add_filter( AiToolRegistry::FILTER, array( InternalLinksTool::class, 'register' ) );
         add_action( 'statute_seo_cloud_job_failed', array( InternalLinksHandler::class, 'failed' ), 10, 3 );
@@ -544,6 +549,7 @@ class Plugin {
             new BulkMetaController(),
             new OgImageController(),
             new CloudAuditController(),
+            new ContentBriefController(),
         );
         foreach ( $controllers as $controller ) {
             if ( method_exists( $controller, 'register_routes' ) ) {

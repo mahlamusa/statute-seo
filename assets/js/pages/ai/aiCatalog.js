@@ -57,6 +57,10 @@ export function actionCatalog() {
             label: __( 'Keyword research', 'statute-seo' ),
             description: __( 'Finds keyword ideas for a topic.', 'statute-seo' ),
         },
+        content_brief: {
+            label: __( 'Content brief', 'statute-seo' ),
+            description: __( 'Outlines a post for a keyword from the live search results, ready to turn into a draft.', 'statute-seo' ),
+        },
         internal_links: {
             label: __( 'Internal link suggestions', 'statute-seo' ),
             description: __( 'Suggests links to your own posts.', 'statute-seo' ),

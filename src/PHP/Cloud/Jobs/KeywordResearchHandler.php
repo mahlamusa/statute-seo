@@ -67,7 +67,7 @@ final class KeywordResearchHandler {
         if ( $user_id < 1 ) {
             return false;
         }
-        if ( ! self::is_current( $user_id, (string) ( $job['job_id'] ?? '' ), $job ) ) {
+        if ( ! UserJobGuard::is_current( KeywordResearchStore::get( $user_id ), (string) ( $job['job_id'] ?? '' ), $job ) ) {
             return true;
         }
 
@@ -106,7 +106,7 @@ final class KeywordResearchHandler {
     public static function failed( string $job_id, array $job ): void {
         $type    = (string) ( $job['type'] ?? '' );
         $user_id = (int) ( $job['user_id'] ?? 0 );
-        if ( ! in_array( $type, self::TYPES, true ) || $user_id < 1 || ! self::is_current( $user_id, $job_id, $job ) ) {
+        if ( ! in_array( $type, self::TYPES, true ) || $user_id < 1 || ! UserJobGuard::is_current( KeywordResearchStore::get( $user_id ), $job_id, $job ) ) {
             return;
         }
 
@@ -126,29 +126,6 @@ final class KeywordResearchHandler {
                 )
             )
         );
-    }
-
-    /**
-     * Whether a job may write the user's record.
-     *
-     * A job may not overwrite a newer run: one still pending, or one saved
-     * after this job was submitted.
-     *
-     * @since 1.0.0
-     *
-     * @param int                  $user_id User ID.
-     * @param string               $job_id  Job ID.
-     * @param array<string, mixed> $job     Pending job record (carries `submitted_at`).
-     *
-     * @return bool True when the record belongs to this job or predates it.
-     */
-    private static function is_current( int $user_id, string $job_id, array $job ): bool {
-        $current = KeywordResearchStore::get( $user_id );
-        if ( '' === $current['job_id'] || $current['job_id'] === $job_id ) {
-            return true;
-        }
-
-        return 'pending' !== $current['status'] && $current['updated_at'] <= (int) ( $job['submitted_at'] ?? 0 );
     }
 
     /**
