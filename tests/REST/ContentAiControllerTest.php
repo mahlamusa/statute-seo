@@ -31,13 +31,6 @@ class ContentAiControllerTest extends TestCase {
         Monkey\setUp();
         Functions\when( '__' )->returnArg();
         Functions\when( 'sanitize_text_field' )->returnArg();
-        Functions\when( 'get_option' )->justReturn(
-            array(
-                'modules' => array(
-                    'enabled' => array( 'content-ai' ),
-                ),
-            )
-        );
     }
 
     /**

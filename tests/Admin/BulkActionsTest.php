@@ -171,7 +171,7 @@ class BulkActionsTest extends TestCase {
         $outdated = $this->build_notice(
             new WP_Error(
                 'api_error',
-                'Please update Statute SEO to use the latest cloud features.',
+                'Please update Statute SEO to use the latest Statute Cloud features.',
                 array(
                     'status' => 426,
                     'code'   => 'connector_outdated',
@@ -180,7 +180,7 @@ class BulkActionsTest extends TestCase {
         );
 
         $this->assertSame( 'error', $outdated['type'] );
-        $this->assertSame( 'Please update Statute SEO to use the latest cloud features.', $outdated['message'] );
+        $this->assertSame( 'Please update Statute SEO to use the latest Statute Cloud features.', $outdated['message'] );
 
         $local = $this->build_notice( new WP_Error( 'no_valid_posts', 'No posts with content to optimize.' ) );
         $this->assertSame( 'error', $local['type'] );

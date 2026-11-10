@@ -179,7 +179,7 @@ class HubClient {
         if ( is_wp_error( $response ) ) {
             return new WP_Error(
                 'hub_unreachable',
-                __( 'Hub enrollment failed: could not reach the hub.', 'statute-seo' )
+                __( 'Statute Cloud enrollment failed: could not reach Statute Cloud.', 'statute-seo' )
             );
         }
 
@@ -193,7 +193,7 @@ class HubClient {
                 'hub_enrollment_failed',
                 sprintf(
                     /* translators: %d: HTTP status code */
-                    __( 'Hub enrollment failed with status %d.', 'statute-seo' ),
+                    __( 'Statute Cloud enrollment failed with status %d.', 'statute-seo' ),
                     $status
                 )
             );
@@ -203,7 +203,7 @@ class HubClient {
         if ( ! is_array( $decoded ) || empty( $decoded['site_id'] ) || empty( $decoded['shared_secret'] ) ) {
             return new WP_Error(
                 'hub_invalid_response',
-                __( 'Hub enrollment returned an unexpected response.', 'statute-seo' )
+                __( 'Statute Cloud enrollment returned an unexpected response.', 'statute-seo' )
             );
         }
 
@@ -264,7 +264,7 @@ class HubClient {
         if ( null === $site_id || null === $secret ) {
             return new WP_Error(
                 'hub_not_enrolled',
-                __( 'Hub enrollment data is missing.', 'statute-seo' )
+                __( 'Statute Cloud enrollment data is missing.', 'statute-seo' )
             );
         }
 
@@ -297,7 +297,7 @@ class HubClient {
         if ( is_wp_error( $response ) ) {
             return new WP_Error(
                 'hub_unreachable',
-                __( 'Hub heartbeat failed: could not reach the hub.', 'statute-seo' )
+                __( 'Statute Cloud sync failed: could not reach Statute Cloud.', 'statute-seo' )
             );
         }
 
@@ -324,7 +324,7 @@ class HubClient {
                 'hub_heartbeat_failed',
                 sprintf(
                     /* translators: %d: HTTP status code */
-                    __( 'Hub heartbeat failed with status %d.', 'statute-seo' ),
+                    __( 'Statute Cloud sync failed with status %d.', 'statute-seo' ),
                     $status
                 )
             );

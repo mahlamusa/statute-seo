@@ -22,6 +22,26 @@
             <div style="margin-top: 8px;">{{ __( 'Loading…', 'statute-seo' ) }}</div>
         </div>
 
+        <!-- State 0: Statute Cloud not connected. Search Console data is fetched
+             through Statute Cloud, so the site has to be connected first. -->
+        <template v-else-if="!cloudConnected">
+            <div class="card card--lg" style="text-align: center; padding: 56px 36px;">
+                <div style="margin-bottom: 16px; display: inline-flex;">
+                    <Pill tone="gold">{{ __( 'Statute Cloud connection required', 'statute-seo' ) }}</Pill>
+                </div>
+                <div class="h2" style="margin: 12px 0 8px;">
+                    {{ __( 'Connect Statute Cloud first', 'statute-seo' ) }}
+                </div>
+                <p class="dim" style="max-width: 560px; margin: 0 auto 24px; font-size: 14px;">
+                    {{ __( 'Search Console data is fetched through Statute Cloud. Connect your site to Statute Cloud, then connect your Google Search Console property.', 'statute-seo' ) }}
+                </p>
+                <button class="btn btn--accent" type="button" :disabled="cloudConnecting" @click="onConnectCloud">
+                    <Icon v-if="cloudConnecting" name="refresh" :size="13" />
+                    {{ cloudConnecting ? __( 'Opening Statute Cloud…', 'statute-seo' ) : __( 'Connect Statute Cloud', 'statute-seo' ) }}
+                </button>
+            </div>
+        </template>
+
         <!-- State 1: Not connected -->
         <template v-else-if="!status.connected">
             <div class="card card--lg" style="text-align: center; padding: 56px 36px;">
@@ -210,6 +230,7 @@ import api from '@/js/api'
 import AppTopbar from '@/js/components/AppTopbar.vue'
 import Icon from '@/js/components/ui/Icon.vue'
 import Pill from '@/js/components/ui/Pill.vue'
+import { startCloudOAuth } from '@/js/lib/cloudConnect'
 
 defineProps({
     standalone: { type: Boolean, default: false },
@@ -232,6 +253,8 @@ const status = reactive({
 
 const loading = ref(true)
 const error = ref('')
+const cloudConnected = Boolean((window.statuteSeoConfig || {}).cloudConnected)
+const cloudConnecting = ref(false)
 const connecting = ref(false)
 const disconnecting = ref(false)
 const refreshing = ref(false)
@@ -378,6 +401,25 @@ async function onConnect() {
     } catch (e) {
         error.value = (e?.response?.data?.message) || __( 'Could not start the connection flow.', 'statute-seo' )
         connecting.value = false
+    }
+}
+
+/**
+ * Start the Statute Cloud OAuth flow and return to this page afterwards.
+ *
+ * @since 1.0.0
+ *
+ * @returns {Promise<void>}
+ */
+async function onConnectCloud() {
+    cloudConnecting.value = true
+    error.value = ''
+    try {
+        await startCloudOAuth('statute-seo-search-console')
+        // On success the helper redirects; we never reach here.
+    } catch (e) {
+        error.value = e.message
+        cloudConnecting.value = false
     }
 }
 

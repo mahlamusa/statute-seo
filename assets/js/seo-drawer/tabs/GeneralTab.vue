@@ -26,7 +26,7 @@
                 <div style="display: flex; align-items: center; gap: 8px;">
                     <!-- Suggestions already fetched: show them again without asking Statute Cloud. -->
                     <button
-                        v-if="isContentAiEnabled && canShow('_statute_seo_title')"
+                        v-if="isPost && canShow('_statute_seo_title')"
                         type="button"
                         class="btn btn--sm"
                         :disabled="ai.state.polling"
@@ -36,7 +36,7 @@
                     </button>
                     <!-- Generate with AI: suggestions to pick from, never applied silently. -->
                     <AiActionButton
-                        v-else-if="isContentAiEnabled"
+                        v-else-if="isPost"
                         small
                         :label="decks._statute_seo_title.open ? __( 'Regenerate', 'statute-seo' ) : __( 'Generate with AI', 'statute-seo' )"
                         :busy-label="__( 'Generating…', 'statute-seo' )"
@@ -64,7 +64,7 @@
                 {{ ai.state.error }}
             </div>
             <AiSuggestionPicker
-                v-if="isContentAiEnabled"
+                v-if="isPost"
                 :suggestions="decks._statute_seo_title.open ? suggestionsFor('_statute_seo_title') : []"
                 :can-undo="decks._statute_seo_title.previous !== null"
                 @pick="pick('_statute_seo_title', $event)"
@@ -87,7 +87,7 @@
                 <div style="display: flex; align-items: center; gap: 8px;">
                     <!-- Suggestions already fetched: show them again without asking Statute Cloud. -->
                     <button
-                        v-if="isContentAiEnabled && canShow('_statute_seo_meta_description')"
+                        v-if="isPost && canShow('_statute_seo_meta_description')"
                         type="button"
                         class="btn btn--sm"
                         :disabled="ai.state.polling"
@@ -97,7 +97,7 @@
                     </button>
                     <!-- Generate with AI: suggestions to pick from, never applied silently. -->
                     <AiActionButton
-                        v-else-if="isContentAiEnabled"
+                        v-else-if="isPost"
                         small
                         :label="decks._statute_seo_meta_description.open ? __( 'Regenerate', 'statute-seo' ) : __( 'Generate with AI', 'statute-seo' )"
                         :busy-label="__( 'Generating…', 'statute-seo' )"
@@ -126,7 +126,7 @@
                 {{ ai.state.error }}
             </div>
             <AiSuggestionPicker
-                v-if="isContentAiEnabled"
+                v-if="isPost"
                 :suggestions="decks._statute_seo_meta_description.open ? suggestionsFor('_statute_seo_meta_description') : []"
                 :can-undo="decks._statute_seo_meta_description.previous !== null"
                 @pick="pick('_statute_seo_meta_description', $event)"
@@ -209,8 +209,6 @@ import Bar  from '@/js/components/ui/Bar.vue'
 import Icon from '@/js/components/ui/Icon.vue'
 import Tag  from '@/js/components/ui/Tag.vue'
 
-const enabledModules = (window.statuteSeoDrawer && window.statuteSeoDrawer.modules) || {}
-const isContentAiEnabled = computed(() => isPost.value && !!enabledModules['contentAi'])
 const postId = computed(() => store.activeObject?.id || 0)
 
 // Response key of the suggestions for each field.

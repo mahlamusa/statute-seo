@@ -117,10 +117,6 @@ const FIELD_PLACEHOLDERS = {
   member_description:         'View this member\'s profile on %sitename%.',
   group_title:                '%group_name% - %sitename%',
   group_description:          '%group_description%',
-  // api
-  openai_api_key:             'sk-…',
-  openai_key:                 'sk-…',
-  rate_limit:                 '10',
   // generic
   custom_canonical:           'https://example.com/canonical-url',
 }
@@ -141,10 +137,6 @@ const activeGroup = ref('titles')
 
 // Password visibility toggled per field path ("groupId.fieldKey")
 const showPassword = reactive({})
-
-// Test-key state for openai_key
-const testingKey = ref(false)
-const testKeyResult = ref(null) // { success: bool, message: string } | null
 
 // Test-email state for the email_reports group (spec 044).
 const testingEmail = ref(false)
@@ -625,7 +617,6 @@ function discard() {
  */
 function selectGroup(groupId) {
   activeGroup.value = groupId
-  testKeyResult.value = null
   if (window.history?.replaceState) {
     const newHash = '#' + groupId
     if (window.location.hash !== newHash) {
@@ -681,26 +672,6 @@ function passwordStrength(val) {
   if (score <= 2) return { width: '40%', color: 'var(--gold)', label: __( 'Fair', 'statute-seo' ) }
   if (score <= 3) return { width: '65%', color: 'var(--green)', label: __( 'Good', 'statute-seo' ) }
   return { width: '100%', color: 'var(--green)', label: __( 'Strong', 'statute-seo' ) }
-}
-
-/**
- * Call the test-api-key endpoint for the OpenAI key field.
- *
- * @param {string} groupId  The group key (expects "api").
- * @param {string} fieldKey The field key (expects "openai_key").
- * @returns {Promise<void>}
- */
-async function testApiKey(groupId, fieldKey) {
-  testingKey.value = true
-  testKeyResult.value = null
-  try {
-    const { data } = await api.post('/settings/test-api-key', { api_key: values[groupId][fieldKey] })
-    testKeyResult.value = { success: data.success, message: data.message || (data.success ? __( 'Key is valid.', 'statute-seo' ) : __( 'Key invalid.', 'statute-seo' )) }
-  } catch (e) {
-    testKeyResult.value = { success: false, message: e.response?.data?.message || __( 'Request failed.', 'statute-seo' ) }
-  } finally {
-    testingKey.value = false
-  }
 }
 
 /**
@@ -821,7 +792,7 @@ onUnmounted(() => {
             <a
               :href="onboardingUrl"
               class="btn btn--ghost"
-              :title="__( 'Re-run the first-run setup wizard (post types, migration, cloud connect).', 'statute-seo' )"
+              :title="__( 'Re-run the first-run setup wizard (post types, migration, Statute Cloud connection).', 'statute-seo' )"
             >
               <Icon name="play" :size="13" />
               {{ __( 'Run setup wizard', 'statute-seo' ) }}
@@ -1109,11 +1080,11 @@ onUnmounted(() => {
             <!-- Cloud-gated section: any settings group whose PHP schema sets
                  gated_by_cloud=true renders a connect-required card instead of
                  the form until the site is connected to Statute Cloud. Generic
-                 so Pro plugins can reuse the gating without writing Vue. -->
+                 so add-on plugins can reuse the gating without writing Vue. -->
             <template v-else-if="schema[activeGroup]?.gated_by_cloud && !cloudConnected">
               <div class="card card--lg" style="text-align: center; padding: 56px 36px;">
                 <Pill tone="gold" style="display: inline-flex; margin-bottom: 16px;">
-                  {{ __( 'Cloud connection required', 'statute-seo' ) }}
+                  {{ __( 'Statute Cloud connection required', 'statute-seo' ) }}
                 </Pill>
                 <div class="h2" style="margin: 12px 0 8px;">
                   {{ sprintf( __( 'Connect Statute Cloud to use %s', 'statute-seo' ), sectionLabel(activeGroup) ) }}
@@ -1310,23 +1281,6 @@ onUnmounted(() => {
                       </div>
                     </div>
 
-                    <!-- Test key button (OpenAI key only) -->
-                    <div v-if="activeGroup === 'api' && fieldKey === 'openai_key'" style="margin-top: 10px; display: flex; align-items: center; gap: 10px;">
-                      <button
-                        type="button"
-                        class="btn btn--sm"
-                        :disabled="testingKey"
-                        @click="testApiKey(activeGroup, fieldKey)"
-                      >
-                        {{ testingKey ? __( 'Testing…', 'statute-seo' ) : __( 'Test key', 'statute-seo' ) }}
-                      </button>
-                      <span
-                        v-if="testKeyResult"
-                        :style="{ fontSize: '12.5px', color: testKeyResult.success ? 'var(--green)' : 'var(--red)' }"
-                      >
-                        {{ testKeyResult.message }}
-                      </span>
-                    </div>
                   </div>
                 </Field>
 

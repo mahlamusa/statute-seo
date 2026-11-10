@@ -14,11 +14,17 @@ use StatuteSeo\Frontend\IndexNowKeyFile;
 
 /**
  * Handles plugin activation logic.
+ *
+ * @since 1.0.0
  */
 class Activate {
 
     /**
      * Run activation tasks.
+     *
+     * @since 1.0.0
+     *
+     * @return void
      */
     public static function run(): void {
         if ( class_exists( Database::class ) && method_exists( Database::class, 'install' ) ) {
@@ -66,48 +72,6 @@ class Activate {
         flush_rewrite_rules();
 
         self::cleanup_legacy_audit_data();
-        self::cleanup_legacy_ai_options();
-    }
-
-    /**
-     * Remove legacy OpenAI and audit-service options.
-     *
-     * Idempotent — safe to re-run on every activation. Deletes the encrypted
-     * OpenAI key option and strips legacy API key fields from the settings
-     * option.
-     *
-     * @since 1.0.0
-     *
-     * @return void
-     */
-    public static function cleanup_legacy_ai_options(): void {
-        // 1. Remove the standalone encrypted OpenAI key option.
-        delete_option( 'statute_seo_openai_key_encrypted' );
-
-        // 2. Strip legacy keys from the statute_seo_settings nested option.
-        $settings = get_option( 'statute_seo_settings', array() );
-        if ( is_array( $settings ) ) {
-            $changed = false;
-
-            $api_keys_to_remove = array( 'openai_api_key', 'openai_model', 'rate_limit' );
-            if ( isset( $settings['api'] ) && is_array( $settings['api'] ) ) {
-                foreach ( $api_keys_to_remove as $key ) {
-                    if ( array_key_exists( $key, $settings['api'] ) ) {
-                        unset( $settings['api'][ $key ] );
-                        $changed = true;
-                    }
-                }
-            }
-
-            if ( isset( $settings['audit'] ) && is_array( $settings['audit'] ) && array_key_exists( 'audit_service', $settings['audit'] ) ) {
-                unset( $settings['audit']['audit_service'] );
-                $changed = true;
-            }
-
-            if ( $changed ) {
-                update_option( 'statute_seo_settings', $settings );
-            }
-        }
     }
 
     /**
