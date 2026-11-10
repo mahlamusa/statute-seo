@@ -8,6 +8,8 @@
 
 namespace StatuteSeo\ImageAlt;
 
+use StatuteSeo\Cloud\Jobs\ImageAltHandler;
+use StatuteSeo\Cloud\LatestPostJob;
 use StatuteSeo\Plugin;
 use WP_Error;
 
@@ -17,7 +19,8 @@ defined( 'ABSPATH' ) || exit;
  * Queues Statute Cloud alt text jobs for the images a user picked.
  *
  * Only images without alt text are sent, so alt text someone wrote is never
- * replaced and never charged for. Images on a public https site are sent as
+ * replaced and never charged for. An image whose alt text job is still
+ * running is not sent again either, so it is never paid for twice. Images on a public https site are sent as
  * URLs; images on a local or private site, or URLs the cloud refuses as
  * unsafe, are sent as data in batches under the cloud's size cap. A batch the
  * cloud finds too large, or that holds an image it cannot read, is split in
@@ -154,13 +157,15 @@ class ImageAltService {
      * @param int   $user_id        User who started the run.
      * @param bool  $update_content Also fill the missing alt text of the image in posts that use it.
      *
-     * @return array{queued: int, has_alt: int, unsupported: int, over_limit: int, failed: int, out_of_time: int, error: WP_Error|null} Counts per outcome and the cloud error that stopped the run, if any.
+     * @return array{queued: int, has_alt: int, in_progress: int, unsupported: int, over_limit: int, failed: int, out_of_time: int, error: WP_Error|null} Counts per outcome
+     *         (in_progress: an alt text job is still running for the image) and the cloud error that stopped the run, if any.
      */
     public function queue( array $attachment_ids, int $user_id, bool $update_content ): array {
         $ids    = array_values( array_unique( array_filter( array_map( 'absint', $attachment_ids ) ) ) );
         $result = array(
             'queued'      => 0,
             'has_alt'     => 0,
+            'in_progress' => 0,
             'unsupported' => 0,
             'over_limit'  => max( 0, count( $ids ) - self::MAX_PER_RUN ),
             'failed'      => 0,
@@ -178,6 +183,10 @@ class ImageAltService {
             }
             if ( self::has_alt( $id ) ) {
                 ++$result['has_alt'];
+                continue;
+            }
+            if ( null !== LatestPostJob::in_flight( $id, ImageAltHandler::TYPE ) ) {
+                ++$result['in_progress'];
                 continue;
             }
             $item = $this->builder->build( $id );

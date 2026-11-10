@@ -10,6 +10,7 @@ namespace StatuteSeo\ImageAlt;
 
 use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\Jobs\ImageAltHandler;
+use StatuteSeo\Cloud\LatestPostJob;
 use StatuteSeo\Cloud\PendingJobs;
 use WP_Error;
 
@@ -21,10 +22,24 @@ defined( 'ABSPATH' ) || exit;
  * Each image's job carries the attachment as its post ID, so the webhook
  * routes the result to {@see ImageAltHandler}, plus the extra fields the
  * caller passes (who started the run and whether post content is updated).
+ * Each job is also remembered as the image's latest alt text job, so a later
+ * run skips the image while the job still runs.
  *
  * @since 1.0.0
  */
 class ImageAltClient {
+
+    /**
+     * Hash stored with the latest alt text job of an image.
+     *
+     * The in-flight check only needs the job ID, and an image's alt text job
+     * does not depend on post content, so one constant value is enough.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    private const JOB_HASH = 'image_alt';
 
     /**
      * Cloud API client.
@@ -81,6 +96,7 @@ class ImageAltClient {
                     )
                 )
             );
+            LatestPostJob::remember( $attachment_id, ImageAltHandler::TYPE, $job_id, self::JOB_HASH );
             $jobs[ $attachment_id ] = $job_id;
         }
 

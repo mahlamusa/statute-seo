@@ -19,8 +19,9 @@ defined( 'ABSPATH' ) || exit;
  * running while its pending record exists; the record is forgotten when its
  * webhook arrives or expires, so a lost webhook never blocks a new request.
  * Used by the Content AI tools (meta, keywords, readability), internal
- * link suggestions, and single and bulk AI optimize, which never send a
- * second paid optimize for a post while one is still running.
+ * link suggestions, single and bulk AI optimize, which never send a second
+ * paid optimize for a post while one is still running, and bulk image alt
+ * text, which skips images whose alt text job is still running.
  *
  * @since 1.0.0
  */

@@ -197,6 +197,8 @@ class MediaBulkActions {
             /* translators: %d: number of images skipped */
             'has_alt'     => _n_noop( '%d image already had alt text and was skipped.', '%d images already had alt text and were skipped.', 'statute-seo' ),
             /* translators: %d: number of images skipped */
+            'in_progress' => _n_noop( '%d image skipped: its AI alt text is already being written.', '%d images skipped: their AI alt text is already being written.', 'statute-seo' ),
+            /* translators: %d: number of images skipped */
             'unsupported' => _n_noop( '%d file skipped: only JPEG, PNG and WebP images up to 4 MB are supported.', '%d files skipped: only JPEG, PNG and WebP images up to 4 MB are supported.', 'statute-seo' ),
             /* translators: %d: number of images not sent */
             'over_limit'  => _n_noop( '%d image not sent: one run handles up to 50 images.', '%d images not sent: one run handles up to 50 images.', 'statute-seo' ),
