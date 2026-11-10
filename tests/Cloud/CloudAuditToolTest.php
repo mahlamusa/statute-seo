@@ -69,7 +69,7 @@ class CloudAuditToolTest extends TestCase {
     }
 
     /**
-     * The tool is appended with its cost key and the Site Auditor capability.
+     * The tool is appended with its cost key and the Site Auditor submenu capability.
      *
      * @since 1.0.0
      *
@@ -82,7 +82,7 @@ class CloudAuditToolTest extends TestCase {
         $this->assertCount( 2, $tools );
         $this->assertSame( 'cloud-audit', $tools[1]['id'] );
         $this->assertSame( 'cloud_audit', $tools[1]['action'] );
-        $this->assertSame( 'statute_seo_site_auditor', $tools[1]['capability'] );
+        $this->assertSame( 'manage_options', $tools[1]['capability'] );
     }
 
     /**

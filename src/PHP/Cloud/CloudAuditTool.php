@@ -56,8 +56,8 @@ final class CloudAuditTool {
             'description' => __( 'Domain authority, backlinks, referring domains and search traffic estimates for your site, in the Site Auditor.', 'statute-seo' ),
             'action'      => 'cloud_audit',
             'icon'        => 'audit',
-            // Same users as the Site Auditor page the card opens.
-            'capability'  => 'statute_seo_site_auditor',
+            // Same capability as the Site Auditor submenu the card opens.
+            'capability'  => 'manage_options',
         );
         return $tools;
     }

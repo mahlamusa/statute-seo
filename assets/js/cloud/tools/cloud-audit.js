@@ -2,7 +2,7 @@
  * Statute SEO - Register the cloud audit tool for the AI page.
  *
  * The cloud audit runs from the Site Auditor page, so the AI page card links
- * there. PHP lists the tool (with its cost key and the Site Auditor
+ * there. PHP lists the tool (with its cost key and the Site Auditor submenu
  * capability) through the `statute_seo_ai_tools` filter; the registry keeps
  * no URLs, so this file adds the link. Skipped when PHP left the tool out for
  * this user or the config has no absolute admin URL (for example in the
