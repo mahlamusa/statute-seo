@@ -110,8 +110,14 @@ class GenerateMetaOnPublishJob extends AbstractJob {
             return;
         }
 
+        // Action Scheduler runs several jobs per request, so restore the user afterwards.
+        $previous_user = get_current_user_id();
         wp_set_current_user( $user_id );
-        $result = ( new BulkMetaService() )->queue( array( $post_id ), $user_id, BulkMetaFields::keys(), BulkMetaFields::MODE_EMPTY );
+        try {
+            $result = ( new BulkMetaService() )->queue( array( $post_id ), $user_id, BulkMetaFields::keys(), BulkMetaFields::MODE_EMPTY );
+        } finally {
+            wp_set_current_user( $previous_user );
+        }
 
         if ( is_wp_error( $result ) && 'no_valid_posts' !== $result->get_error_code() ) {
             Logger::log(
