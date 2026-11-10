@@ -36,6 +36,20 @@
                     {{ optimize.reverting ? __( 'Reverting…', 'statute-seo' ) : __( 'Revert last AI change', 'statute-seo' ) }}
                 </button>
             </div>
+            <div v-if="optimize.saveFirst" class="dim" role="status" style="font-size: 12px; margin-top: 8px;">
+                {{ optimize.saveFirst === 'manual' ? SAVE_FIRST_MANUAL : SAVE_FIRST }}
+            </div>
+            <button
+                v-if="optimize.saveFirst === 'save'"
+                type="button"
+                class="btn btn--sm"
+                style="margin-top: 8px;"
+                :disabled="optimize.saving || store.saving"
+                :aria-busy="optimize.saving ? 'true' : 'false'"
+                @click="onSaveAndOptimize"
+            >
+                {{ optimize.saving ? __( 'Saving…', 'statute-seo' ) : __( 'Save and continue', 'statute-seo' ) }}
+            </button>
             <div v-if="optimize.message && !optimizeJob.polling.value" class="dim" role="status" style="font-size: 12px; margin-top: 8px;">
                 {{ optimize.message }}
             </div>
@@ -331,7 +345,7 @@ import { keywordResearchAvailable } from '@/js/cloud/keywordResearch'
 import FaqGenerator from '../faq/FaqGenerator.vue'
 import { contentBriefAvailable } from '@/js/cloud/contentBrief'
 import PostRankings from '../rankings/PostRankings.vue'
-import { editorReloadAction } from '../editorReload'
+import { editorReloadAction, saveFirstAction, saveBlockEditorPost } from '../editorReload'
 
 const store = useDrawerStore()
 const keywordResearchEnabled = keywordResearchAvailable()
@@ -345,10 +359,12 @@ const firstFocusKeyword = computed(() => String(focusKeywordList.value[0] || '')
 const meta        = useContentAi('generate-meta', generateMeta)
 const keywords    = useContentAi('keywords', suggestKeywords)
 const readability = useContentAi('readability', analyzeReadability)
-const optimize    = reactive({ reverting: false, error: '', message: '', reload: false, canRevert: false })
+const optimize    = reactive({ reverting: false, error: '', message: '', reload: false, canRevert: false, saveFirst: '', saving: false })
 const optimizeJob = useJobResult({ fetchStatus: fetchOptimizeStatus })
 
 const RELOAD_HINT = __( 'Reload this page before you keep editing, otherwise saving the post would overwrite the changes.', 'statute-seo' )
+const SAVE_FIRST  = __( 'Save your changes first; the AI works on the saved post.', 'statute-seo' )
+const SAVE_FIRST_MANUAL = __( 'Save your changes first; the AI works on the saved post. Save any SEO field changes here, click Update to save the post, then run Optimize with AI again.', 'statute-seo' )
 
 /**
  * Bring the page up to date after the server changed the post.
@@ -423,6 +439,7 @@ function onPostChange(id) {
     optimize.error = ''
     optimize.message = ''
     optimize.reload = false
+    optimize.saveFirst = ''
     meta.reset()
     keywords.reset()
     readability.reset()
@@ -449,12 +466,13 @@ watch(optimizeJob.status, (status) => {
 })
 
 /**
- * Open the scope modal and queue a single-post optimize for the chosen groups.
+ * Start a single-post optimize, once the post's edits are saved.
  *
- * The modal shows the cost estimate before anything runs. A cloud error
- * (not connected, out of credits, plan) closes the modal and opens the
- * matching dialog; any other error stays inside the modal. A queued job is
- * then polled and its outcome shown here.
+ * The AI works on the saved post, so unsaved block editor or drawer edits
+ * show a prompt to save first instead of the scope modal; unsaved classic
+ * editor edits ask the user to click Update.
+ *
+ * @since 1.0.0
  *
  * @returns {void}
  */
@@ -464,6 +482,57 @@ function onOptimize() {
     optimize.error = ''
     optimize.message = ''
     optimize.reload = false
+    optimize.saveFirst = saveFirstAction(id, store.dirty)
+    if (!optimize.saveFirst) {
+        openScope(id)
+    }
+}
+
+/**
+ * Save the block editor post and the drawer fields, then open the scope modal.
+ *
+ * The modal opens only when nothing is left unsaved afterwards, so a failed
+ * or refused save keeps the prompt and shows an error instead.
+ *
+ * @since 1.0.0
+ *
+ * @returns {Promise<void>}
+ */
+async function onSaveAndOptimize() {
+    const id = postId.value
+    optimize.saving = true
+    optimize.error = ''
+    try {
+        await saveBlockEditorPost(id)
+        await store.save()
+    } catch (err) {
+        // The check below finds what is still unsaved.
+    } finally {
+        optimize.saving = false
+    }
+    if (id !== postId.value) return
+    optimize.saveFirst = saveFirstAction(id, store.dirty)
+    if (optimize.saveFirst) {
+        optimize.error = (store.dirty && store.error) || __( 'The changes could not be saved. Save the post, then try again.', 'statute-seo' )
+        return
+    }
+    openScope(id)
+}
+
+/**
+ * Open the scope modal and queue a single-post optimize for the chosen groups.
+ *
+ * The modal shows the cost estimate before anything runs. A cloud error
+ * (not connected, out of credits, plan) closes the modal and opens the
+ * matching dialog; any other error stays inside the modal. A queued job is
+ * then polled and its outcome shown here.
+ *
+ * @since 1.0.0
+ *
+ * @param {number} id Post to optimize.
+ * @returns {void}
+ */
+function openScope(id) {
     openOptimizeScope({
         postIds: [id],
         onConfirm: async (groups, options) => {
