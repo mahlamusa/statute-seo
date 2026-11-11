@@ -3,7 +3,6 @@ namespace StatuteSeo\REST;
 
 use StatuteSeo\Admin\ScoreChipRenderer;
 use StatuteSeo\Meta\RobotsDirectives;
-use StatuteSeo\Sitemap\SitemapCache;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
@@ -139,12 +138,6 @@ class TermSettingsController {
             }
             $value = RobotsDirectives::META_KEY === $key ? RobotsDirectives::normalize( $fields[ $key ] ) : $fields[ $key ];
             update_term_meta( $term_id, $key, $value );
-        }
-
-        // Robots meta writes do not fire save_post, so clear the sitemap
-        // cache here or a noindex archive stays listed until expiry.
-        if ( array_key_exists( RobotsDirectives::META_KEY, $fields ) ) {
-            ( new SitemapCache() )->invalidate_all();
         }
 
         $score = ( new ScoreChipRenderer() )->resolve_score( $term_id, 'term' );

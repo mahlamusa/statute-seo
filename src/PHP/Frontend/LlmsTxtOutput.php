@@ -1,6 +1,7 @@
 <?php
 namespace StatuteSeo\Frontend;
 
+use StatuteSeo\Meta\RobotsDirectives;
 use StatuteSeo\Settings;
 use WP_Post;
 use WP_Query;
@@ -91,6 +92,33 @@ class LlmsTxtOutput {
         // handles drift.
         add_action( 'save_post', array( $this, 'maybe_invalidate_on_save' ), 10, 2 );
         add_action( 'delete_post', array( $this, 'invalidate_cache' ) );
+
+        // Robots meta written outside save_post (drawer, REST, bulk edits and
+        // importers) can add or drop a noindex post.
+        foreach ( array( 'added', 'updated', 'deleted' ) as $verb ) {
+            add_action( "{$verb}_post_meta", array( $this, 'on_meta_change' ), 10, 3 );
+        }
+    }
+
+    /**
+     * Invalidate when a post robots meta is added, updated or deleted.
+     *
+     * The deleted action passes a list of meta IDs as the first argument,
+     * which is not used.
+     *
+     * @since 1.0.0
+     *
+     * @param int|array<int, int> $meta_id   Meta ID, or list of meta IDs on delete.
+     * @param int                 $object_id Post ID.
+     * @param string              $meta_key  Meta key that changed.
+     *
+     * @return void
+     */
+    public function on_meta_change( $meta_id, $object_id, $meta_key ): void {
+        unset( $meta_id, $object_id );
+        if ( RobotsDirectives::META_KEY === $meta_key ) {
+            $this->invalidate_cache();
+        }
     }
 
     /**
