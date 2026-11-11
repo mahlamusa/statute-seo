@@ -12,13 +12,14 @@ use Brain\Monkey;
 use Brain\Monkey\Functions;
 use PHPUnit\Framework\TestCase;
 use StatuteSeo\Cloud\BatchReceipt;
+use StatuteSeo\Cloud\ConnectionStamp;
 use StatuteSeo\Cloud\PendingJobs;
 use StatuteSeo\Optimize\BulkProgress;
 use StatuteSeo\Tests\Cloud\StubsPendingJobs;
 
 /**
- * Covers per-post bulk progress counting, failures, cancel, and several
- * batches of one user tracked side by side.
+ * Covers per-post bulk progress counting, failures, cancel, several
+ * batches of one user tracked side by side, and batches dropped by a disconnect.
  *
  * @covers \StatuteSeo\Optimize\BulkProgress
  * @covers \StatuteSeo\Cloud\BatchReceipt
@@ -481,5 +482,21 @@ class BulkProgressTest extends TestCase {
         $this->assertTrue( $status['cancelled'] );
         $this->assertSame( 1, $status['completed'] );
         $this->assertSame( '2 queued posts cancelled and refunded.', $status['cancel_message'] );
+    }
+
+    /**
+     * A batch started before the site disconnected from Statute Cloud is no longer tracked.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_batch_from_before_a_disconnect_is_no_longer_tracked(): void {
+        $progress = $this->started();
+
+        ConnectionStamp::rotate();
+
+        $this->assertSame( array(), $progress->statuses( 3 ) );
+        $this->assertFalse( $progress->has( 3, 'b-1' ) );
     }
 }

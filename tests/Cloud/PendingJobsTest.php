@@ -11,10 +11,11 @@ namespace StatuteSeo\Tests\Cloud;
 use Brain\Monkey;
 use Brain\Monkey\Filters;
 use PHPUnit\Framework\TestCase;
+use StatuteSeo\Cloud\ConnectionStamp;
 use StatuteSeo\Cloud\PendingJobs;
 
 /**
- * Covers how long a pending job waits for its webhook.
+ * Covers how long a pending job waits for its webhook, and that a disconnect forgets it.
  *
  * @covers \StatuteSeo\Cloud\PendingJobs
  */
@@ -93,5 +94,20 @@ class PendingJobsTest extends TestCase {
         $this->clock = 3 * HOUR_IN_SECONDS;
 
         $this->assertSame( 'faq', PendingJobs::get( 'j1' )['type'] ?? null );
+    }
+
+    /**
+     * A job queued before the site disconnected from Statute Cloud reads as unknown.
+     *
+     * @return void
+     */
+    public function test_job_queued_before_a_disconnect_is_unknown(): void {
+        PendingJobs::add( 'j1', array( 'type' => 'faq' ) );
+
+        ConnectionStamp::rotate();
+        PendingJobs::add( 'j2', array( 'type' => 'faq' ) );
+
+        $this->assertNull( PendingJobs::get( 'j1' ) );
+        $this->assertSame( 'faq', PendingJobs::get( 'j2' )['type'] ?? null );
     }
 }
