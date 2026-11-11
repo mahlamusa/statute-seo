@@ -26,6 +26,13 @@ use WP_Error;
 class OAuthClientTest extends TestCase {
 
     /**
+     * Options table stand-in holding the refresh lock.
+     *
+     * @var FakeClaimDb
+     */
+    private FakeClaimDb $db;
+
+    /**
      * Set up Brain\Monkey and the WordPress helpers OAuthClient uses.
      *
      * @since 1.0.0
@@ -53,8 +60,8 @@ class OAuthClientTest extends TestCase {
             }
         );
         Filters\expectApplied( 'statute_seo_oauth_base_url' )->andReturn( 'https://connect.example.test' );
-        Functions\when( 'add_option' )->justReturn( true );
-        Functions\when( 'delete_option' )->justReturn( true );
+        $this->db        = new FakeClaimDb();
+        $GLOBALS['wpdb'] = $this->db; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Database stand-in for the test.
     }
 
     /**
@@ -65,6 +72,7 @@ class OAuthClientTest extends TestCase {
      * @return void
      */
     protected function tearDown(): void {
+        unset( $GLOBALS['wpdb'] ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Database stand-in for the test.
         Monkey\tearDown();
         Mockery::close();
         parent::tearDown();
@@ -93,6 +101,7 @@ class OAuthClientTest extends TestCase {
         $sent = null;
         Functions\expect( 'wp_remote_post' )->once()->andReturnUsing(
             function ( $url, $args ) use ( &$sent ) {
+                $this->assertArrayHasKey( 'statute_seo_cloud_refresh_lock', $this->db->rows );
                 $sent = array(
                     'url'  => $url,
                     'body' => json_decode( $args['body'], true ),
@@ -127,6 +136,7 @@ class OAuthClientTest extends TestCase {
             ),
             $sent['body']
         );
+        $this->assertSame( array(), $this->db->rows );
     }
 
     /**
@@ -151,6 +161,7 @@ class OAuthClientTest extends TestCase {
         $result = ( new OAuthClient( $store ) )->refresh_token( $this->account() );
 
         $this->assertInstanceOf( \WP_Error::class, $result );
+        $this->assertSame( array(), $this->db->rows );
     }
 
     /**
@@ -186,9 +197,8 @@ class OAuthClientTest extends TestCase {
     public function test_refresh_waits_for_lock_holder(): void {
         $rotated = new Account( 'site_1', 'owner@example.test', 'free', 'other-access', 'other-refresh', 'old-secret', time() + 3600 );
 
-        Functions\when( 'add_option' )->justReturn( false );
-        Functions\when( 'get_option' )->justReturn( time() );
-        Functions\expect( 'delete_option' )->never();
+        $held = (string) time();
+        $this->db->rows['statute_seo_cloud_refresh_lock'] = $held;
         Functions\expect( 'wp_remote_post' )->never();
 
         $store = Mockery::mock( CredentialStore::class );
@@ -197,6 +207,65 @@ class OAuthClientTest extends TestCase {
         $result = ( new OAuthClient( $store ) )->refresh_token( $this->account() );
 
         $this->assertSame( $rotated, $result );
+        $this->assertSame( array( 'statute_seo_cloud_refresh_lock' => $held ), $this->db->rows );
+    }
+
+    /**
+     * When another request takes the lock just before this one, only that request
+     * refreshes; this one waits for its result instead of sending the refresh token too.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_overlapping_refresh_does_not_send_refresh_token_twice(): void {
+        $rotated = new Account( 'site_1', 'owner@example.test', 'free', 'other-access', 'other-refresh', 'old-secret', time() + 3600 );
+
+        $this->db->before_insert = function (): void {
+            $this->db->before_insert                          = null;
+            $this->db->rows['statute_seo_cloud_refresh_lock'] = (string) time();
+        };
+        Functions\expect( 'wp_remote_post' )->never();
+
+        $store = Mockery::mock( CredentialStore::class );
+        $store->shouldReceive( 'get_fresh_account' )->andReturn( $rotated );
+
+        $result = ( new OAuthClient( $store ) )->refresh_token( $this->account() );
+
+        $this->assertSame( $rotated, $result );
+        $this->assertArrayHasKey( 'statute_seo_cloud_refresh_lock', $this->db->rows );
+    }
+
+    /**
+     * A lock left by a request that died is taken over, so the refresh still runs.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_stale_refresh_lock_is_taken_over(): void {
+        $this->db->rows['statute_seo_cloud_refresh_lock'] = (string) ( time() - 31 );
+        Functions\expect( 'wp_remote_post' )->once()->andReturn(
+            array(
+                'response' => array( 'code' => 200 ),
+                'body'     => wp_json_encode(
+                    array(
+                        'access_token'  => 'new-access',
+                        'refresh_token' => 'new-refresh',
+                        'expires_in'    => 3600,
+                    )
+                ),
+            )
+        );
+
+        $store = Mockery::mock( CredentialStore::class );
+        $store->shouldReceive( 'get_fresh_account' )->andReturn( $this->account() );
+        $store->shouldReceive( 'save_account' )->once();
+
+        $result = ( new OAuthClient( $store ) )->refresh_token( $this->account() );
+
+        $this->assertSame( 'new-access', $result->get_access_token() );
+        $this->assertSame( array(), $this->db->rows );
     }
 
     /**

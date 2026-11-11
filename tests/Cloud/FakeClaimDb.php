@@ -1,6 +1,6 @@
 <?php
 /**
- * In-memory options table for job claim tests.
+ * In-memory options table for option lock tests.
  *
  * @package StatuteSeo\Tests\Cloud
  * @since   1.0.0
@@ -9,7 +9,7 @@
 namespace StatuteSeo\Tests\Cloud;
 
 /**
- * Stands in for $wpdb with just the queries {@see \StatuteSeo\Cloud\JobClaim} runs.
+ * Stands in for $wpdb with just the queries {@see \StatuteSeo\Cloud\OptionLock} runs.
  *
  * Rows live in `$rows`, keyed by option name. INSERT IGNORE inserts only a
  * missing name, as the unique option_name key does.
@@ -40,6 +40,13 @@ class FakeClaimDb {
     public $before_insert = null;
 
     /**
+     * Hook called before each DELETE, so a test can let another request act first.
+     *
+     * @var callable|null
+     */
+    public $before_delete = null;
+
+    /**
      * Keep the query and its arguments together.
      *
      * @since 1.0.0
@@ -54,7 +61,7 @@ class FakeClaimDb {
     }
 
     /**
-     * Run an INSERT IGNORE of a claim.
+     * Run an INSERT IGNORE of a lock.
      *
      * @since 1.0.0
      *
@@ -75,7 +82,7 @@ class FakeClaimDb {
     }
 
     /**
-     * Read a claim's value.
+     * Read a lock's value.
      *
      * @since 1.0.0
      *
@@ -98,6 +105,9 @@ class FakeClaimDb {
      * @return int Rows deleted.
      */
     public function delete( $table, $where ) {
+        if ( null !== $this->before_delete ) {
+            ( $this->before_delete )();
+        }
         $name = $where['option_name'];
         if ( ! isset( $this->rows[ $name ] ) || ( isset( $where['option_value'] ) && $this->rows[ $name ] !== $where['option_value'] ) ) {
             return 0;
