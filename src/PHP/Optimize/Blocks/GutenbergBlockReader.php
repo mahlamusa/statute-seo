@@ -18,7 +18,8 @@ defined( 'ABSPATH' ) || exit;
  * emits between blocks) are not real blocks: they get no index and are kept
  * untouched on write-back. A paragraph, heading or list whose text holds a
  * shortcode, and a list that holds a nested list, is `other`, so the AI never
- * rewrites it.
+ * rewrites it. Every descriptor carries `rewritable`: whether a replace_text
+ * edit on it would be applied ({@see HtmlEditor::is_rewritable()}).
  *
  * @since 1.0.0
  */
@@ -43,7 +44,8 @@ final class GutenbergBlockReader {
                 continue;
             }
             $index               = count( $blocks );
-            $blocks[]            = array( 'index' => $index ) + $this->describe( $block );
+            $descriptor          = $this->describe( $block );
+            $blocks[]            = array( 'index' => $index ) + $descriptor + array( 'rewritable' => HtmlEditor::is_rewritable( $descriptor['type'], self::block_html( $block ) ) );
             $positions[ $index ] = $position;
         }
 

@@ -227,7 +227,7 @@ final class EditApplier {
         }
 
         // Never let new text drop the block's existing links, images, formatting or line breaks.
-        if ( '' !== $text && HtmlEditor::has_inline_markup( $document->html_at( $index ) ) ) {
+        if ( '' !== $text && ! HtmlEditor::is_rewritable( (string) $document->type_at( $index ), $document->html_at( $index ) ) ) {
             if ( null === $level ) {
                 return false;
             }

@@ -17,7 +17,9 @@ defined( 'ABSPATH' ) || exit;
  * as stored: p (or a paragraph of loose text), h1-h6, ul/ol, and images (img,
  * figure, or a paragraph that only holds an image) are typed; anything else —
  * any paragraph, heading or list whose text holds a shortcode, and any list
- * that holds a nested list — is `other`, so the AI never rewrites it.
+ * that holds a nested list — is `other`, so the AI never rewrites it. Every
+ * descriptor carries `rewritable`: whether a replace_text edit on it would be
+ * applied ({@see HtmlEditor::is_rewritable()}).
  *
  * @since 1.0.0
  */
@@ -35,8 +37,9 @@ final class ClassicBlockReader {
     public function read( string $content ): array {
         $blocks = array();
         foreach ( ( new ClassicSegmenter() )->segments( $content ) as $index => $segment ) {
-            $html     = substr( $content, $segment['start'], $segment['length'] );
-            $blocks[] = array( 'index' => $index ) + self::describe( $segment, $html );
+            $html       = substr( $content, $segment['start'], $segment['length'] );
+            $descriptor = self::describe( $segment, $html );
+            $blocks[]   = array( 'index' => $index ) + $descriptor + array( 'rewritable' => HtmlEditor::is_rewritable( $descriptor['type'], $html ) );
         }
         return $blocks;
     }

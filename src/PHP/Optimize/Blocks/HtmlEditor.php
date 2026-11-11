@@ -229,8 +229,8 @@ final class HtmlEditor {
      * Whether a fragment holds markup that new plain text would drop.
      *
      * Links, images, inline formatting (strong, b, em, i, code, sup, sub, mark,
-     * span) and line breaks all live inside the text, so replacing the text
-     * would lose them.
+     * span, u, s, del, ins, kbd, abbr, small, q) and line breaks all live inside
+     * the text, so replacing the text would lose them.
      *
      * @since 1.0.0
      *
@@ -239,7 +239,25 @@ final class HtmlEditor {
      * @return bool True when it contains one of those tags.
      */
     public static function has_inline_markup( string $html ): bool {
-        return 1 === preg_match( '/<(a|img|strong|b|em|i|code|br|sup|sub|mark|span)\b/i', $html );
+        return 1 === preg_match( '/<(a|img|strong|b|em|i|code|br|sup|sub|mark|span|u|s|del|ins|kbd|abbr|small|q)\b/i', $html );
+    }
+
+    /**
+     * Whether a block may take new text from a replace_text edit.
+     *
+     * Only paragraphs, headings and lists without inline markup can. The block
+     * readers send this to Statute Cloud and the edit applier enforces it, so
+     * the two never disagree.
+     *
+     * @since 1.0.0
+     *
+     * @param string $type Contract block type.
+     * @param string $html Block HTML.
+     *
+     * @return bool True when new text would lose nothing.
+     */
+    public static function is_rewritable( string $type, string $html ): bool {
+        return in_array( $type, array( 'paragraph', 'heading', 'list' ), true ) && ! self::has_inline_markup( $html );
     }
 
     /**

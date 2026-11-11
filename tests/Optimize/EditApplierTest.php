@@ -706,6 +706,14 @@ class EditApplierTest extends TestCase {
             'sub'    => array( '<p>H<sub>2</sub>O.</p>' ),
             'mark'   => array( '<p>A <mark>key</mark> point.</p>' ),
             'span'   => array( '<p>A <span class="has-red-color">red</span> word.</p>' ),
+            'u'      => array( '<p>An <u>underlined</u> word.</p>' ),
+            's'      => array( '<p>Was <s>10</s> now 8.</p>' ),
+            'del'    => array( '<p>Was <del>10</del> now 8.</p>' ),
+            'ins'    => array( '<p>Now <ins>8</ins>.</p>' ),
+            'kbd'    => array( '<p>Press <kbd>Ctrl</kbd>.</p>' ),
+            'abbr'   => array( '<p>The <abbr title="Search engine optimization">SEO</abbr> plan.</p>' ),
+            'small'  => array( '<p>Terms <small>apply</small>.</p>' ),
+            'q'      => array( '<p>She said <q>yes</q>.</p>' ),
         );
     }
 
