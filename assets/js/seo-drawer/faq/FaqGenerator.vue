@@ -15,7 +15,7 @@
                 :busy-label="__( 'Generating…', 'statute-seo' )"
                 action="faq"
                 :run="onGenerate"
-                :loading="job.polling.value"
+                :loading="job.polling.value || requesting"
                 :disabled="!postId || saveFirst.state.saving"
                 @error="onError"
             />
@@ -94,6 +94,8 @@ const pairs = ref([])
 const error = ref('')
 const message = ref('')
 const canInsert = ref(false)
+// Whether a FAQ request runs; also covers one held behind the save prompt, which runs outside the AI button.
+const requesting = ref(false)
 let nextKey = 0
 
 const job = useJobResult({ fetchStatus: fetchFaqStatus })
@@ -145,9 +147,14 @@ async function onGenerate() {
  * @throws {Error} When the request fails.
  */
 async function generate() {
-    await startFaq(props.postId)
-    pairs.value = []
-    job.start(props.postId)
+    requesting.value = true
+    try {
+        await startFaq(props.postId)
+        pairs.value = []
+        job.start(props.postId)
+    } finally {
+        requesting.value = false
+    }
 }
 
 /**

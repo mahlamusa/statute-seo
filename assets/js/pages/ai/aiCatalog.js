@@ -194,7 +194,9 @@ export function costRows(context) {
  * When the cloud splits the balance and the plan has a monthly allowance,
  * the balance and share count only what is left of the allowance and the
  * top-up credits, which stay after the renewal, are reported apart.
- * Otherwise the balance is the total and `topUp` is null.
+ * Otherwise the balance is the total and `topUp` is null. The renewal date
+ * is null without a monthly allowance or once it has passed, as the cloud
+ * can still report the old date of a subscription that ended.
  *
  * @since 1.0.0
  *
@@ -213,7 +215,7 @@ export function creditMeter(context) {
         allowance,
         percent: balance !== null && allowance !== null ? Math.max(0, Math.min(100, Math.round((balance / allowance) * 100))) : null,
         topUp: split ? context.top_up_balance : null,
-        renewsAt: renews && !Number.isNaN(renews.getTime()) ? renews : null,
+        renewsAt: allowance !== null && renews && renews.getTime() > Date.now() ? renews : null,
     }
 }
 
