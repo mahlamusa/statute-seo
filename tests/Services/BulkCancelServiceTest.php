@@ -40,6 +40,15 @@ class BulkCancelServiceTest extends TestCase {
     use StubsPendingJobs;
 
     /**
+     * Batch ID of user 3's batch started in setUp.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    private const BATCH = '7d1c6a52-5d3e-4f0e-9a51-2a3f1b9c0d11';
+
+    /**
      * Requests sent to Statute Cloud: method and URL.
      *
      * @var array<int, array{method: string, url: string}>
@@ -137,7 +146,7 @@ class BulkCancelServiceTest extends TestCase {
             3,
             BatchReceipt::from_response(
                 array(
-                    'batch_id' => '7d1c6a52-5d3e-4f0e-9a51-2a3f1b9c0d11',
+                    'batch_id' => self::BATCH,
                     'jobs'     => array(
                         array(
                             'post_id' => 10,
@@ -157,12 +166,12 @@ class BulkCancelServiceTest extends TestCase {
             'j-10' => array(
                 'post_id'  => 10,
                 'type'     => 'optimize',
-                'batch_id' => '7d1c6a52-5d3e-4f0e-9a51-2a3f1b9c0d11',
+                'batch_id' => self::BATCH,
             ),
             'j-11' => array(
                 'post_id'  => 11,
                 'type'     => 'optimize',
-                'batch_id' => '7d1c6a52-5d3e-4f0e-9a51-2a3f1b9c0d11',
+                'batch_id' => self::BATCH,
             ),
         );
         LatestPostJob::remember( 10, 'optimize', 'j-10', 'h10' );
@@ -209,7 +218,7 @@ class BulkCancelServiceTest extends TestCase {
     public function test_cancel_calls_cloud_and_reports_refund(): void {
         $this->body = '{"batch_id":"7d1c6a52-5d3e-4f0e-9a51-2a3f1b9c0d11","cancelled":3,"running":1,"completed":0}';
 
-        $result = $this->service()->cancel( 3 );
+        $result = $this->service()->cancel( 3, self::BATCH );
 
         $this->assertCount( 1, $this->requests );
         $this->assertSame( 'POST', $this->requests[0]['method'] );
@@ -228,7 +237,7 @@ class BulkCancelServiceTest extends TestCase {
         $this->assertSame( array( 'j-10', 'j-11' ), array_keys( $this->pending_jobs ) );
         $this->assertNotNull( LatestPostJob::in_flight( 10, 'optimize' ), 'Without cancelled job IDs the records are left to expire.' );
 
-        $status = ( new BulkProgress() )->status( 3 );
+        $status = ( new BulkProgress() )->statuses( 3 )[0];
         $this->assertTrue( $status['cancelled'] );
         $this->assertSame( $message, $status['cancel_message'] );
     }
@@ -249,7 +258,7 @@ class BulkCancelServiceTest extends TestCase {
         LatestPostJob::remember( 12, 'optimize', 'j-other', 'h12' );
         $this->body = '{"cancelled":1,"running":1,"completed":0,"cancelled_job_ids":["j-10","j-other","unknown"]}';
 
-        $this->service()->cancel( 3 );
+        $this->service()->cancel( 3, self::BATCH );
 
         $this->assertSame( array( 'j-11', 'j-other' ), array_keys( $this->pending_jobs ) );
         $this->assertNull( LatestPostJob::get( 10, 'optimize' ) );
@@ -273,14 +282,14 @@ class BulkCancelServiceTest extends TestCase {
         $this->pending_jobs['j-20'] = array(
             'post_id'  => 20,
             'type'     => 'bulk_meta',
-            'batch_id' => '7d1c6a52-5d3e-4f0e-9a51-2a3f1b9c0d11',
+            'batch_id' => self::BATCH,
             'fields'   => array( 'title' ),
         );
         LatestPostJob::remember( 20, 'bulk_meta', 'j-20', 'h20' );
         OptimizeStatus::set( 20, OptimizeStatus::QUEUED );
         $this->body = '{"cancelled":1,"running":0,"completed":0,"cancelled_job_ids":["j-20"]}';
 
-        $this->service()->cancel( 3 );
+        $this->service()->cancel( 3, self::BATCH );
 
         $this->assertSame( OptimizeStatus::QUEUED, OptimizeStatus::get( 20 )['status'], 'A titles and descriptions job never touches the optimize status.' );
 
@@ -299,7 +308,7 @@ class BulkCancelServiceTest extends TestCase {
     public function test_message_without_running_posts(): void {
         $this->body = '{"cancelled":1,"running":0,"completed":1}';
 
-        $result = $this->service()->cancel( 3 );
+        $result = $this->service()->cancel( 3, self::BATCH );
 
         $this->assertSame( '1 queued post cancelled and refunded.', $result['message'] );
     }
@@ -315,7 +324,7 @@ class BulkCancelServiceTest extends TestCase {
         $this->status = 404;
         $this->body   = '{"message":"The route could not be found."}';
 
-        $result = $this->service()->cancel( 3 );
+        $result = $this->service()->cancel( 3, self::BATCH );
 
         $this->assertFalse( $result['refunded'] );
         $this->assertStringStartsWith( 'Cancelled on this site only', $result['message'] );
@@ -323,7 +332,7 @@ class BulkCancelServiceTest extends TestCase {
         $this->assertSame( OptimizeStatus::FAILED, OptimizeStatus::get( 10 )['status'] );
         $this->assertSame( OptimizeStatus::FAILED, OptimizeStatus::get( 11 )['status'] );
 
-        $status = ( new BulkProgress() )->status( 3 );
+        $status = ( new BulkProgress() )->statuses( 3 )[0];
         $this->assertTrue( $status['cancelled'] );
         $this->assertSame( $result['message'], $status['cancel_message'] );
     }
@@ -340,7 +349,7 @@ class BulkCancelServiceTest extends TestCase {
         OptimizeStatus::set( 10, OptimizeStatus::COMPLETED );
         $this->status = 404;
 
-        $this->service()->cancel( 3 );
+        $this->service()->cancel( 3, self::BATCH );
 
         $this->assertSame( OptimizeStatus::COMPLETED, OptimizeStatus::get( 10 )['status'] );
         $this->assertSame( OptimizeStatus::FAILED, OptimizeStatus::get( 11 )['status'] );
@@ -357,26 +366,119 @@ class BulkCancelServiceTest extends TestCase {
         $this->status = 429;
         $this->body   = '{"error":{"code":"rate_limited","message":"Too many requests."}}';
 
-        $result = $this->service()->cancel( 3 );
+        $result = $this->service()->cancel( 3, self::BATCH );
 
         $this->assertInstanceOf( WP_Error::class, $result );
         $this->assertSame( 2, count( $this->pending_jobs ) );
         $this->assertSame( OptimizeStatus::QUEUED, OptimizeStatus::get( 10 )['status'] );
-        $this->assertFalse( ( new BulkProgress() )->status( 3 )['cancelled'] );
+        $this->assertFalse( ( new BulkProgress() )->statuses( 3 )[0]['cancelled'] );
     }
 
     /**
-     * Without a recorded batch nothing is sent.
+     * Another user's batch cannot be cancelled: nothing is sent.
      *
      * @since 1.0.0
      *
      * @return void
      */
     public function test_no_batch_returns_error(): void {
-        $result = $this->service()->cancel( 99 );
+        $result = $this->service()->cancel( 99, self::BATCH );
 
         $this->assertInstanceOf( WP_Error::class, $result );
         $this->assertSame( 'no_active_bulk', $result->get_error_code() );
+        $this->assertSame( array(), $this->requests );
+    }
+
+    /**
+     * Start a second batch for user 3 with one queued optimize post.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    private function start_second_batch(): void {
+        ( new BulkProgress() )->start(
+            3,
+            BatchReceipt::from_response(
+                array(
+                    'batch_id' => 'second-batch',
+                    'jobs'     => array(
+                        array(
+                            'post_id' => 30,
+                            'job_id'  => 'j-30',
+                        ),
+                    ),
+                ),
+                array( 30 )
+            ),
+            BulkProgress::KIND_META
+        );
+        $this->pending_jobs['j-30'] = array(
+            'post_id'  => 30,
+            'type'     => 'bulk_meta',
+            'batch_id' => 'second-batch',
+        );
+        LatestPostJob::remember( 30, 'bulk_meta', 'j-30', 'h30' );
+    }
+
+    /**
+     * Cancelling one of two batches cancels only that batch on Statute Cloud and here.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_cancel_reaches_only_the_chosen_batch(): void {
+        $this->start_second_batch();
+        $this->body = '{"cancelled":1,"running":0,"completed":0,"cancelled_job_ids":["j-30"]}';
+
+        $result = $this->service()->cancel( 3, 'second-batch' );
+
+        $this->assertTrue( $result['refunded'] );
+        $this->assertCount( 1, $this->requests );
+        $this->assertStringEndsWith( '/v1/jobs/batches/second-batch/cancel', $this->requests[0]['url'] );
+        $this->assertSame( array( 'j-10', 'j-11' ), array_keys( $this->pending_jobs ) );
+        $this->assertNull( LatestPostJob::in_flight( 30, 'bulk_meta' ) );
+        $this->assertSame( OptimizeStatus::QUEUED, OptimizeStatus::get( 10 )['status'] );
+
+        $statuses = ( new BulkProgress() )->statuses( 3 );
+        $this->assertSame( array( self::BATCH, 'second-batch' ), array_column( $statuses, 'batch_id' ) );
+        $this->assertTrue( $statuses[0]['active'], 'The other batch keeps running.' );
+        $this->assertFalse( $statuses[0]['cancelled'] );
+        $this->assertTrue( $statuses[1]['cancelled'] );
+    }
+
+    /**
+     * A local-only cancel of one batch drops only that batch's pending jobs.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_local_cancel_leaves_the_other_batch(): void {
+        $this->start_second_batch();
+        $this->status = 404;
+
+        $this->service()->cancel( 3, self::BATCH );
+
+        $this->assertSame( array( 'j-30' ), array_keys( $this->pending_jobs ) );
+        $this->assertTrue( ( new BulkProgress() )->statuses( 3 )[1]['active'] );
+    }
+
+    /**
+     * A batch ID the user does not have, including another user's, sends nothing.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_unknown_batch_returns_error(): void {
+        foreach ( array( 'unknown', '' ) as $batch_id ) {
+            $result = $this->service()->cancel( 3, $batch_id );
+
+            $this->assertInstanceOf( WP_Error::class, $result );
+            $this->assertSame( 'no_active_bulk', $result->get_error_code() );
+        }
         $this->assertSame( array(), $this->requests );
     }
 }

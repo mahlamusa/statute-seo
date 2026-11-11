@@ -88,7 +88,18 @@ class OptimizeController {
             )
         );
         $this->route( '/posts/bulk-status', WP_REST_Server::READABLE, 'get_bulk_status' );
-        $this->route( '/posts/bulk-cancel', WP_REST_Server::CREATABLE, 'cancel_bulk_optimize' );
+        $this->route(
+            '/posts/bulk-cancel',
+            WP_REST_Server::CREATABLE,
+            'cancel_bulk_optimize',
+            array(
+                'batch_id' => array(
+                    'type'              => 'string',
+                    'required'          => true,
+                    'sanitize_callback' => 'sanitize_text_field',
+                ),
+            )
+        );
     }
 
     /**
@@ -272,41 +283,39 @@ class OptimizeController {
     }
 
     /**
-     * Get bulk optimize progress for the current user.
+     * Get the progress of the current user's bulk batches.
      *
-     * Counts each post of the batch as completed or failed once its own
-     * webhook arrives ({@see BulkProgress}).
+     * Lists every batch still tracked, running or finished, oldest first;
+     * each post counts as completed or failed once its own webhook arrives
+     * ({@see BulkProgress}).
      *
      * @since 1.0.0
      *
      * @param WP_REST_Request $request Request object.
      *
-     * @return WP_REST_Response
+     * @return WP_REST_Response Batches, each with its batch ID, kind and progress.
      */
     public function get_bulk_status( WP_REST_Request $request ): WP_REST_Response { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST callback signature; user derived from session.
         unset( $request );
-        $status = ( new BulkProgress() )->status( get_current_user_id() );
 
-        return new WP_REST_Response( null === $status ? array( 'active' => false ) : $status, 200 );
+        return new WP_REST_Response( array( 'batches' => ( new BulkProgress() )->statuses( get_current_user_id() ) ), 200 );
     }
 
     /**
-     * Cancel the current user's bulk batch.
+     * Cancel one of the current user's bulk batches.
      *
-     * Statute Cloud cancels and refunds the posts it has not started; posts
-     * already running still finish and their results are applied
-     * ({@see BulkCancelService}).
+     * Statute Cloud cancels and refunds the posts of that batch it has not
+     * started; posts already running still finish and their results are
+     * applied. The user's other batches keep running ({@see BulkCancelService}).
      *
      * @since 1.0.0
      *
-     * @param WP_REST_Request $request Request object.
+     * @param WP_REST_Request $request Request with batch_id.
      *
      * @return WP_REST_Response What the cancel did (message, refunded, cancelled, running), or error.
      */
-    public function cancel_bulk_optimize( WP_REST_Request $request ): WP_REST_Response { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST callback signature; user derived from session.
-        unset( $request );
-
-        $result = ( new BulkCancelService() )->cancel( get_current_user_id() );
+    public function cancel_bulk_optimize( WP_REST_Request $request ): WP_REST_Response {
+        $result = ( new BulkCancelService() )->cancel( get_current_user_id(), (string) $request->get_param( 'batch_id' ) );
         if ( is_wp_error( $result ) ) {
             return $this->error_response( $result );
         }

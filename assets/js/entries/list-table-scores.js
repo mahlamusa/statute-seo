@@ -14,6 +14,7 @@
  */
 
 import { bulkPollDelay } from '../lib/bulkPoll';
+import { anyActive, batchesToShow } from '../lib/bulkBatches';
 
 const CONFIG = window.statuteSeoLazyChecks || {};
 const BATCH_SIZE = Number.isInteger(CONFIG.batchSize) && CONFIG.batchSize > 0 ? CONFIG.batchSize : 40;
@@ -181,11 +182,13 @@ async function hydrate() {
  * After a bulk "Optimize SEO" or "Generate SEO titles and descriptions"
  * action queues a Statute Cloud job, the cloud processes posts
  * asynchronously and writes each result back via webhook. We poll
- * /statute-seo/v1/posts/bulk-status (the per-user BulkProgress transient)
- * and render a live progress banner on the list table until the run ends —
- * completed, cancelled, or expired. The batch `kind` (optimize or meta)
- * picks the wording; a finished titles and descriptions run offers its
- * review list. No banner is shown when no operation is in flight.
+ * /statute-seo/v1/posts/bulk-status (the per-user BulkProgress batches)
+ * and render a live progress banner on the list table with one line per
+ * batch, each with its own Cancel, until every batch ends — completed,
+ * cancelled, or expired. A user can start a batch while another runs; both
+ * are shown. Each batch `kind` (optimize or meta) picks its wording; a
+ * finished titles and descriptions run offers its review list. No banner is
+ * shown when no operation is in flight.
  * ------------------------------------------------------------------ */
 
 const I18N = window.wp && window.wp.i18n ? window.wp.i18n : null;
@@ -196,8 +199,8 @@ const BULK_POLL_MS = 3000;
 let bulkTimer = null;
 // Status requests in a row that failed; polling backs off and then gives up.
 let bulkFailures = 0;
-// Why the last cancel failed, shown with the progress until the batch ends.
-let cancelError = '';
+// Why the last cancel of a batch failed, keyed by batch ID, shown with its progress until it ends.
+const cancelErrors = new Map();
 
 // Batch kind of a bulk titles and descriptions run (BulkProgress::KIND_META).
 const KIND_META = 'meta';
@@ -226,6 +229,13 @@ function bulkText(total, completed, failed, kind) {
     return base;
 }
 
+/**
+ * The banner holding one line per batch, created on first use.
+ *
+ * @since 1.0.0
+ *
+ * @returns {HTMLElement} Banner.
+ */
 function ensureBulkBanner() {
     let el = document.getElementById('statute-seo-bulk-progress');
     if (el) {
@@ -233,19 +243,9 @@ function ensureBulkBanner() {
     }
     el = document.createElement('div');
     el.id = 'statute-seo-bulk-progress';
-    el.className = 'notice statute-seo-bulk-progress';
     el.setAttribute('role', 'status');
     el.setAttribute('aria-live', 'polite');
-    el.style.cssText = 'padding:12px 14px;margin:12px 0;';
-    el.innerHTML =
-        '<div class="statute-seo-bulk-progress__row" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">' +
-            '<strong class="statute-seo-bulk-progress__title" style="white-space:nowrap;"></strong>' +
-            '<span class="statute-seo-bulk-progress__text" style="color:#646970;white-space:nowrap;"></span>' +
-            '<span class="statute-seo-bulk-progress__bar" style="flex:1 1 160px;height:8px;border-radius:6px;background:#dcdcde;overflow:hidden;min-width:120px;">' +
-                '<span class="statute-seo-bulk-progress__fill" style="display:block;height:100%;width:0;background:#1f8a5b;transition:width .4s ease;"></span>' +
-            '</span>' +
-            `<button type="button" class="button button-secondary statute-seo-bulk-progress__cancel">${escapeHtml(__('Cancel', 'statute-seo'))}</button>` +
-        '</div>';
+    el.style.cssText = 'margin:12px 0;';
 
     const headerEnd = document.querySelector('.wp-header-end');
     if (headerEnd && headerEnd.parentNode) {
@@ -258,10 +258,56 @@ function ensureBulkBanner() {
             (document.querySelector('#wpbody-content .wrap') || document.body).appendChild(el);
         }
     }
+    return el;
+}
+
+/**
+ * Lines on the banner, keyed by batch ID.
+ *
+ * @since 1.0.0
+ *
+ * @returns {Map<string, HTMLElement>} Lines.
+ */
+function bulkLines() {
+    const lines = new Map();
+    document.querySelectorAll('#statute-seo-bulk-progress .statute-seo-bulk-progress').forEach((line) => {
+        lines.set(line.dataset.batchId, line);
+    });
+    return lines;
+}
+
+/**
+ * The line of one batch, added to the banner on first use.
+ *
+ * @since 1.0.0
+ *
+ * @param {HTMLElement} banner  Banner.
+ * @param {string}      batchId Batch ID.
+ * @returns {HTMLElement} Line.
+ */
+function ensureBulkLine(banner, batchId) {
+    let el = bulkLines().get(batchId);
+    if (el) {
+        return el;
+    }
+    el = document.createElement('div');
+    el.className = 'notice statute-seo-bulk-progress';
+    el.dataset.batchId = batchId;
+    el.style.cssText = 'padding:12px 14px;margin:0 0 8px;';
+    el.innerHTML =
+        '<div class="statute-seo-bulk-progress__row" style="display:flex;align-items:center;gap:12px;flex-wrap:wrap;">' +
+            '<strong class="statute-seo-bulk-progress__title" style="white-space:nowrap;"></strong>' +
+            '<span class="statute-seo-bulk-progress__text" style="color:#646970;white-space:nowrap;"></span>' +
+            '<span class="statute-seo-bulk-progress__bar" style="flex:1 1 160px;height:8px;border-radius:6px;background:#dcdcde;overflow:hidden;min-width:120px;">' +
+                '<span class="statute-seo-bulk-progress__fill" style="display:block;height:100%;width:0;background:#1f8a5b;transition:width .4s ease;"></span>' +
+            '</span>' +
+            `<button type="button" class="button button-secondary statute-seo-bulk-progress__cancel">${escapeHtml(__('Cancel', 'statute-seo'))}</button>` +
+        '</div>';
+    banner.appendChild(el);
 
     const cancelBtn = el.querySelector('.statute-seo-bulk-progress__cancel');
     if (cancelBtn) {
-        cancelBtn.addEventListener('click', cancelBulk);
+        cancelBtn.addEventListener('click', () => cancelBulk(batchId, cancelBtn));
     }
     return el;
 }
@@ -296,8 +342,16 @@ function removeEndActions(el) {
     el.querySelectorAll('.statute-seo-bulk-progress__reload, .statute-seo-bulk-progress__review').forEach((btn) => btn.remove());
 }
 
-function renderBulk(status) {
-    const el = ensureBulkBanner();
+/**
+ * Render one batch's line.
+ *
+ * @since 1.0.0
+ *
+ * @param {HTMLElement} el     The batch's line.
+ * @param {Object}      status The batch from the bulk status endpoint.
+ * @returns {void}
+ */
+function renderBulk(el, status) {
     const total = Number(status.total || 0);
     const completed = Number(status.completed || 0);
     const failed = Number(status.failed || 0);
@@ -314,6 +368,7 @@ function renderBulk(status) {
     textEl.textContent = bulkText(total, completed, failed, kind);
 
     if (status.active) {
+        const cancelError = cancelErrors.get(status.batch_id);
         if (cancelError) {
             textEl.textContent = `${bulkText(total, completed, failed, kind)} · ${cancelError}`;
         }
@@ -332,6 +387,7 @@ function renderBulk(status) {
     }
 
     // Terminal state — stop offering cancel, offer a reload to refresh chips.
+    cancelErrors.delete(status.batch_id);
     if (cancelBtn) {
         cancelBtn.style.display = 'none';
     }
@@ -359,15 +415,21 @@ function renderBulk(status) {
     addReloadAction(el);
 }
 
-async function cancelBulk() {
+/**
+ * Cancel one batch; the user's other batches keep running.
+ *
+ * @since 1.0.0
+ *
+ * @param {string}            batchId Batch ID.
+ * @param {HTMLButtonElement} btn     The batch's Cancel button.
+ * @returns {Promise<void>}
+ */
+async function cancelBulk(batchId, btn) {
     if (!CONFIG.restUrl) {
         return;
     }
-    const btn = document.querySelector('.statute-seo-bulk-progress__cancel');
-    if (btn) {
-        btn.disabled = true;
-        btn.textContent = __('Cancelling…', 'statute-seo');
-    }
+    btn.disabled = true;
+    btn.textContent = __('Cancelling…', 'statute-seo');
     try {
         const response = await fetch(`${CONFIG.restUrl}posts/bulk-cancel`, {
             method: 'POST',
@@ -376,23 +438,22 @@ async function cancelBulk() {
                 'Content-Type': 'application/json',
                 'X-WP-Nonce': CONFIG.nonce || '',
             },
+            body: JSON.stringify({ batch_id: batchId }),
         });
         if (!response.ok) {
             // Statute Cloud did not cancel: the batch keeps running, so let the user retry.
             const body = await response.json().catch(() => ({}));
-            cancelError = body.message || body.error || __('Could not cancel. Try again.', 'statute-seo');
+            cancelErrors.set(batchId, body.message || body.error || __('Could not cancel. Try again.', 'statute-seo'));
         } else {
-            cancelError = '';
+            cancelErrors.delete(batchId);
         }
     } catch (error) {
         // eslint-disable-next-line no-console
         console.warn('[statute-seo] bulk cancel failed', error);
         // The request never reached the server: the batch keeps running, so let the user retry.
-        cancelError = __('Could not reach the server to cancel. Try again.', 'statute-seo');
-        if (btn) {
-            btn.disabled = false;
-            btn.textContent = __('Cancel', 'statute-seo');
-        }
+        cancelErrors.set(batchId, __('Could not reach the server to cancel. Try again.', 'statute-seo'));
+        btn.disabled = false;
+        btn.textContent = __('Cancel', 'statute-seo');
     }
     // Reflect the cancelled state on the next poll immediately.
     pollBulk();
@@ -406,16 +467,14 @@ async function cancelBulk() {
  * @returns {void}
  */
 function showBulkPollStopped() {
-    const el = document.getElementById('statute-seo-bulk-progress');
-    if (!el) {
-        return;
-    }
-    const textEl = el.querySelector('.statute-seo-bulk-progress__text');
     const note = __('Could not check the progress. Reload the page to see it.', 'statute-seo');
-    if (!textEl.textContent.includes(note)) {
-        textEl.textContent = `${textEl.textContent} · ${note}`;
-    }
-    addReloadAction(el);
+    bulkLines().forEach((el) => {
+        const textEl = el.querySelector('.statute-seo-bulk-progress__text');
+        if (!textEl.textContent.includes(note)) {
+            textEl.textContent = `${textEl.textContent} · ${note}`;
+        }
+        addReloadAction(el);
+    });
 }
 
 function stopBulkPolling() {
@@ -455,16 +514,30 @@ async function pollBulk() {
     }
     bulkFailures = 0;
 
-    // Nothing in flight and no banner yet → don't render anything.
-    if (!status || (!status.active && !document.getElementById('statute-seo-bulk-progress'))) {
+    // Running batches, plus finished ones whose line is already on the banner.
+    const lines = bulkLines();
+    const batches = batchesToShow(status && status.batches, new Set(lines.keys()));
+    const shown = new Set(batches.map((batch) => batch.batch_id));
+    lines.forEach((el, batchId) => {
+        if (!shown.has(batchId)) {
+            el.remove();
+        }
+    });
+
+    if (batches.length === 0) {
+        const banner = document.getElementById('statute-seo-bulk-progress');
+        if (banner) {
+            banner.remove();
+        }
         stopBulkPolling();
         return;
     }
 
-    renderBulk(status);
+    const banner = ensureBulkBanner();
+    batches.forEach((batch) => renderBulk(ensureBulkLine(banner, batch.batch_id), batch));
 
     stopBulkPolling();
-    if (status.active) {
+    if (anyActive(batches)) {
         bulkTimer = window.setTimeout(pollBulk, BULK_POLL_MS);
     }
 }
