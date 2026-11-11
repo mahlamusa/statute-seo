@@ -829,7 +829,7 @@ class WebhookReceiverTest extends TestCase {
      * @return void
      */
     public function test_optimize_result_for_a_changed_post_keeps_the_content_and_says_so(): void {
-        $outcome = $this->run_optimize_webhook( md5( 'content the request was built from' ) );
+        $outcome = $this->run_optimize_webhook( false );
 
         $this->assertSame( self::OPTIMIZE_CONTENT, $outcome['content'] );
         $this->assertSame( 'completed', $outcome['meta']['_statute_seo_optimize_status']['status'] );
@@ -844,7 +844,7 @@ class WebhookReceiverTest extends TestCase {
      * @return void
      */
     public function test_optimize_result_for_an_unchanged_post_applies_the_edits(): void {
-        $outcome = $this->run_optimize_webhook( md5( self::OPTIMIZE_CONTENT ) );
+        $outcome = $this->run_optimize_webhook( true );
 
         $this->assertSame( '<!-- wp:paragraph --><p>New</p><!-- /wp:paragraph -->', $outcome['content'] );
         $this->assertSame( 'completed', $outcome['meta']['_statute_seo_optimize_status']['status'] );
@@ -853,14 +853,42 @@ class WebhookReceiverTest extends TestCase {
     }
 
     /**
-     * Deliver a bulk optimize webhook for post 4 whose pending job carries the given content hash.
+     * An optimize result for a changed post leaves the featured image alone but still writes the SEO fields.
      *
-     * @param string $content_hash Content hash stored when the request was built.
+     * The editor page still holds the old featured image, so setting one here
+     * would be undone by the next save.
+     *
+     * @return void
+     */
+    public function test_optimize_result_for_a_changed_post_does_not_set_the_featured_image(): void {
+        $outcome = $this->run_optimize_webhook( false, true );
+
+        $this->assertArrayNotHasKey( '_thumbnail_id', $outcome['meta'] );
+        $this->assertSame( 'New title', $outcome['meta']['_statute_seo_title'] );
+    }
+
+    /**
+     * An optimize result for an unchanged post sets the featured image when the user asked for it.
+     *
+     * @return void
+     */
+    public function test_optimize_result_for_an_unchanged_post_sets_the_featured_image(): void {
+        $outcome = $this->run_optimize_webhook( true, true );
+
+        $this->assertSame( 20, $outcome['meta']['_thumbnail_id'] );
+    }
+
+    /**
+     * Deliver a bulk optimize webhook for post 4.
+     *
+     * @param bool $content_matches    Whether the pending job's content hash matches the post content.
+     * @param bool $set_featured_image Whether the user asked for a featured image; the post then
+     *                                 also holds a media-library image (attachment 20) and has none set.
      *
      * @return array{content: string, meta: array<string, mixed>, batch_row: array<string, mixed>} Post content
-     *         afterwards, post meta written, and the post's batch outcome row.
+     *         afterwards, post meta written (set_post_thumbnail writes `_thumbnail_id`), and the post's batch outcome row.
      */
-    private function run_optimize_webhook( string $content_hash ): array {
+    private function run_optimize_webhook( bool $content_matches, bool $set_featured_image = false ): array {
         $receiver = new WebhookReceiver( $this->createMock( CredentialStore::class ) );
 
         $request = $this->createMock( WP_REST_Request::class );
@@ -882,27 +910,45 @@ class WebhookReceiverTest extends TestCase {
             )
         );
 
+        $blocks = array( BlockFixtures::block( 'core/paragraph', '<p>Old</p>' ) );
+        if ( $set_featured_image ) {
+            $blocks[] = BlockFixtures::block( 'core/image', '<figure><img src="a.jpg" class="wp-image-20"/></figure>', array( 'id' => 20 ) );
+        }
+        $content = BlockFixtures::serialize( $blocks );
+        $meta    = array();
+        $row     = array();
+
         $this->stub_pending_jobs();
         $this->pending_jobs['j1'] = array(
-            'type'         => 'optimize',
-            'post_id'      => 4,
-            'batch_id'     => 'b1',
-            'content_hash' => $content_hash,
+            'type'               => 'optimize',
+            'post_id'            => 4,
+            'batch_id'           => 'b1',
+            'content_hash'       => $content_matches ? md5( $content ) : md5( 'content the request was built from' ),
+            'set_featured_image' => $set_featured_image,
         );
         // Hold the audit lock so the re-audit after the apply is skipped.
         $this->transients['statute_seo_audit_lock_4'] = 1;
 
-        $content = self::OPTIMIZE_CONTENT;
-        $meta    = array();
-        $row     = array();
-        $post    = new WP_Post();
-
-        $post->ID           = 4;
-        $post->post_content = $content;
-
         Functions\when( '__' )->returnArg( 1 );
         Functions\when( 'sanitize_text_field' )->returnArg( 1 );
-        Functions\when( 'get_post' )->justReturn( $post );
+        Functions\when( 'get_post' )->alias(
+            static function () use ( &$content ) {
+                $post               = new WP_Post();
+                $post->ID           = 4;
+                $post->post_type    = 'post';
+                $post->post_content = $content;
+                return $post;
+            }
+        );
+        Functions\when( 'has_post_thumbnail' )->justReturn( false );
+        Functions\when( 'post_type_supports' )->justReturn( true );
+        Functions\when( 'wp_attachment_is_image' )->justReturn( true );
+        Functions\when( 'set_post_thumbnail' )->alias(
+            static function ( $post, $attachment_id ) use ( &$meta ) {
+                $meta['_thumbnail_id'] = $attachment_id;
+                return true;
+            }
+        );
         Functions\when( 'get_post_field' )->alias(
             static function ( $field ) use ( &$content ) {
                 return 'post_content' === $field ? $content : 0;
@@ -916,7 +962,7 @@ class WebhookReceiverTest extends TestCase {
         Functions\when( 'rest_url' )->justReturn( '' );
         Functions\when( 'has_blocks' )->justReturn( true );
         Functions\when( 'wp_strip_all_tags' )->alias( 'strip_tags' );
-        Functions\when( 'parse_blocks' )->justReturn( array( BlockFixtures::block( 'core/paragraph', '<p>Old</p>' ) ) );
+        Functions\when( 'parse_blocks' )->justReturn( $blocks );
         Functions\when( 'serialize_blocks' )->alias( array( BlockFixtures::class, 'serialize' ) );
         Functions\when( 'has_filter' )->justReturn( false );
         Functions\when( 'wp_slash' )->returnArg( 1 );
