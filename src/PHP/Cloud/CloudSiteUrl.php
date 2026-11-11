@@ -72,14 +72,23 @@ final class CloudSiteUrl {
     /**
      * Whether this site's address differs from the one Statute Cloud has.
      *
+     * WordPress gives an https home address on any request over TLS, even when
+     * the home option is http, so a site connected from an https admin screen
+     * is remembered with https. The same home reached over https is therefore
+     * not a move, so cron, WP-CLI and http visits keep working. A switch from
+     * http to https, or another host, path or port, is still a move.
+     *
      * @since 1.0.0
      *
      * @return bool True when an address is remembered and it is not this site's address.
      */
     public static function has_moved(): bool {
         $site_url = get_option( self::OPTION, '' );
+        if ( ! is_string( $site_url ) || '' === $site_url ) {
+            return false;
+        }
 
-        return is_string( $site_url ) && '' !== $site_url && ! self::same( $site_url, home_url( '/' ) );
+        return ! self::same( $site_url, home_url( '/' ) ) && ! self::same( $site_url, home_url( '/', 'https' ) );
     }
 
     /**

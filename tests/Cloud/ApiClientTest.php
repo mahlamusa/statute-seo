@@ -473,6 +473,26 @@ class ApiClientTest extends TestCase {
     }
 
     /**
+     * An http home connected from an https request still submits jobs on a request without TLS.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_http_home_connected_over_https_is_sent(): void {
+        Functions\when( 'get_option' )->justReturn( 'https://example.test/' );
+        Functions\when( 'home_url' )->alias(
+            static function ( $path = '', $scheme = null ) {
+                return 'https' === $scheme ? 'https://example.test/' : 'http://example.test/';
+            }
+        );
+        Functions\when( 'set_transient' )->justReturn( true );
+        $this->mock_response( 202, '{"job_id":"job_1","status":"queued"}' );
+
+        $this->assertNotInstanceOf( WP_Error::class, $this->new_client()->post_batch_job( 'generate-meta/batch', array( 'posts' => array() ) ) );
+    }
+
+    /**
      * The account read remembers the site address Statute Cloud reports, and forgets it when none is sent.
      *
      * @since 1.0.0

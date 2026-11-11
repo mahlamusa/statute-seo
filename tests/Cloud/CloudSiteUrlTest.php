@@ -99,4 +99,68 @@ class CloudSiteUrlTest extends TestCase {
         Functions\when( 'get_option' )->justReturn( 'https://Example.test' );
         $this->assertFalse( CloudSiteUrl::has_moved() );
     }
+
+    /**
+     * An http home connected from an https request is not a move on a request without TLS.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_not_moved_when_http_home_was_connected_over_https(): void {
+        $this->home_option( 'http://example.test/' );
+        Functions\when( 'get_option' )->justReturn( 'https://example.test/' );
+
+        $this->assertFalse( CloudSiteUrl::has_moved() );
+    }
+
+    /**
+     * Switching the home from http to https is a move.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_moved_when_home_switched_from_http_to_https(): void {
+        $this->home_option( 'https://example.test/' );
+        Functions\when( 'get_option' )->justReturn( 'http://example.test/' );
+
+        $this->assertTrue( CloudSiteUrl::has_moved() );
+    }
+
+    /**
+     * Another host or path is a move even when only the scheme would match.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_moved_when_http_home_has_another_host_or_path(): void {
+        $this->home_option( 'http://example.test/' );
+
+        Functions\when( 'get_option' )->justReturn( 'https://www.example.test/' );
+        $this->assertTrue( CloudSiteUrl::has_moved() );
+
+        Functions\when( 'get_option' )->justReturn( 'https://example.test/blog/' );
+        $this->assertTrue( CloudSiteUrl::has_moved() );
+    }
+
+    /**
+     * Stub home_url() for a home option on a request without TLS.
+     *
+     * Like WordPress, the https scheme argument forces https.
+     *
+     * @since 1.0.0
+     *
+     * @param string $home Home option.
+     *
+     * @return void
+     */
+    private function home_option( string $home ): void {
+        Functions\when( 'home_url' )->alias(
+            static function ( $path = '', $scheme = null ) use ( $home ) {
+                return 'https' === $scheme ? preg_replace( '#^http://#', 'https://', $home ) : $home;
+            }
+        );
+    }
 }
