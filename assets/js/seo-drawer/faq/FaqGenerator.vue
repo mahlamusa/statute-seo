@@ -16,10 +16,18 @@
                 action="faq"
                 :run="onGenerate"
                 :loading="job.polling.value"
-                :disabled="!postId"
+                :disabled="!postId || saveFirst.state.saving"
                 @error="onError"
             />
         </div>
+        <SaveFirstPrompt
+            :action="saveFirst.state.action"
+            :saving="saveFirst.state.saving"
+            :error="saveFirst.state.error"
+            :message="__( 'Save your changes first; the FAQ is written from the saved post.', 'statute-seo' )"
+            :manual-message="__( 'Save your changes first; the FAQ is written from the saved post. Click Update to save the post, then generate the FAQ again.', 'statute-seo' )"
+            @save="saveFirst.saveAndContinue"
+        />
         <div v-if="error" class="dim" role="alert" style="font-size: 12px; margin-top: 8px; color: var(--red);">
             {{ error }}
         </div>
@@ -61,7 +69,8 @@
  *
  * Starts a FAQ job, polls the post's FAQ status, lets the user edit or remove
  * the question and answer pairs, and inserts the rest as a FAQ block at the
- * end of the post in the block editor.
+ * end of the post in the block editor. The FAQ is written from the saved
+ * post, so unsaved post editor edits are saved first.
  *
  * @since 1.0.0
  */
@@ -69,8 +78,11 @@ import { computed, ref, watch } from 'vue'
 import { __, sprintf } from '@wordpress/i18n'
 import AiActionButton from '@/js/components/ai/AiActionButton.vue'
 import Icon from '@/js/components/ui/Icon.vue'
+import SaveFirstPrompt from '../components/SaveFirstPrompt.vue'
 import { useJobResult } from '@/js/composables/useJobResult'
+import { useSaveFirst } from '../useSaveFirst'
 import { refreshCloudContext } from '@/js/cloud/cloudContext'
+import { handleCloudError } from '@/js/cloud/handleCloudError'
 import { fetchFaqStatus, startFaq } from './faqApi'
 import { canInsertFaq, cleanPairs, insertFaq } from './faqBlocks'
 
@@ -85,6 +97,7 @@ const canInsert = ref(false)
 let nextKey = 0
 
 const job = useJobResult({ fetchStatus: fetchFaqStatus })
+const saveFirst = useSaveFirst()
 
 const insertable = computed(() => cleanPairs(pairs.value).length > 0)
 
@@ -105,18 +118,55 @@ function showPairs(faqs) {
 }
 
 /**
+ * Queue a FAQ job, once the post editor's edits are saved; run by the AI button.
+ *
+ * The FAQ is written from the saved post, so unsaved block editor edits
+ * wait behind the save prompt instead of being left out of a paid FAQ;
+ * unsaved classic editor edits ask the user to click Update.
+ *
+ * @since 1.0.0
+ *
+ * @returns {Promise<void>}
+ * @throws {Error} When the request fails; the AI button handles it.
+ */
+async function onGenerate() {
+    error.value = ''
+    message.value = ''
+    if (!saveFirst.guard(props.postId, generateAfterSave)) return
+    await generate()
+}
+
+/**
  * Queue a FAQ job and poll for the result.
  *
  * @since 1.0.0
  *
  * @returns {Promise<void>}
+ * @throws {Error} When the request fails.
  */
-async function onGenerate() {
-    error.value = ''
-    message.value = ''
+async function generate() {
     await startFaq(props.postId)
     pairs.value = []
     job.start(props.postId)
+}
+
+/**
+ * Queue the FAQ job held back by the save prompt.
+ *
+ * Runs outside the AI button, so a cloud error opens its dialog here and
+ * the balance is refreshed once the job is queued.
+ *
+ * @since 1.0.0
+ *
+ * @returns {Promise<void>}
+ */
+async function generateAfterSave() {
+    try {
+        await generate()
+        refreshCloudContext(true)
+    } catch (err) {
+        if (!handleCloudError(err)) onError(err)
+    }
 }
 
 /**
@@ -198,6 +248,7 @@ watch(job.status, (status) => {
 
 watch(() => props.postId, async (id) => {
     job.stop()
+    saveFirst.reset()
     pairs.value = []
     error.value = ''
     message.value = ''
