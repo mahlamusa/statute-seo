@@ -10,7 +10,8 @@
             {{ __( 'Statute Cloud is unreachable right now. Try again in a few minutes.', 'statute-seo' ) }}
         </p>
         <template v-else>
-            <p>{{ __( 'AI features run on Statute Cloud. Connect this site to use them; new accounts start with free credits.', 'statute-seo' ) }}</p>
+            <p v-if="lockedMessage">{{ lockedMessage }}</p>
+            <p v-else>{{ __( 'AI features run on Statute Cloud. Connect this site to use them; new accounts start with free credits.', 'statute-seo' ) }}</p>
             <p v-if="!cloud.can_connect">{{ __( 'Ask a site administrator to connect Statute Cloud.', 'statute-seo' ) }}</p>
         </template>
         <p v-if="error" class="cdlg-error" role="alert">{{ error }}</p>
@@ -38,8 +39,9 @@
  * Statute SEO - Connect dialog.
  *
  * Opened by an AI button (or handleCloudError) when the site is not connected
- * to Statute Cloud. Administrators start the connection from here; other
- * users are told to ask one. Mount once per app. Used by the Content AI page,
+ * to Statute Cloud, or was removed from or paused in it (then the dialog shows
+ * the server explanation and the button reconnects the site). Administrators
+ * start the connection from here; other users are told to ask one. Mount once per app. Used by the Content AI page,
  * the editor drawer AI tab, the Posts list bulk actions and every AI tool.
  *
  * @since 1.0.0
@@ -56,6 +58,8 @@ const dialogs = useCloudDialogs()
 
 const connecting = ref(false)
 const error = ref('')
+
+const lockedMessage = computed(() => (dialogs.error && dialogs.error.code === 'site_locked' ? dialogs.error.message : ''))
 
 const title = computed(() => (cloud.unreachable
     ? __( 'Statute Cloud is unavailable', 'statute-seo' )

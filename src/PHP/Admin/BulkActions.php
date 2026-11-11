@@ -94,6 +94,7 @@ class BulkActions {
         CloudErrorMapper::NOT_CONNECTED,
         CloudErrorMapper::INSUFFICIENT_CREDITS,
         CloudErrorMapper::PLAN_REQUIRED,
+        CloudErrorMapper::SITE_LOCKED,
     );
 
     /**

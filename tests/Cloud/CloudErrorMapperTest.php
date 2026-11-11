@@ -169,6 +169,51 @@ class CloudErrorMapperTest extends TestCase {
     }
 
     /**
+     * A 423 site_locked, sent for a site removed or paused in Statute Cloud, asks the user to reconnect.
+     *
+     * @return void
+     */
+    public function test_maps_site_locked(): void {
+        $mapped = CloudErrorMapper::map(
+            new WP_Error(
+                'api_error',
+                'Site Locked',
+                array(
+                    'status' => 423,
+                    'code'   => 'site_locked',
+                )
+            )
+        );
+
+        $this->assertSame( CloudErrorMapper::SITE_LOCKED, $mapped['code'] );
+        $this->assertSame( 'This site was removed from or paused in Statute Cloud. Reconnect it from the settings page.', $mapped['message'] );
+        $this->assertSame( 'connect', $mapped['cta'] );
+        $this->assertSame( 423, $mapped['status'] );
+    }
+
+    /**
+     * A 423 without the site_locked code passes through.
+     *
+     * @return void
+     */
+    public function test_other_423_passes_through(): void {
+        $mapped = CloudErrorMapper::map(
+            new WP_Error(
+                'api_error',
+                'Locked',
+                array(
+                    'status' => 423,
+                    'code'   => '',
+                )
+            )
+        );
+
+        $this->assertSame( 'api_error', $mapped['code'] );
+        $this->assertSame( 'Locked', $mapped['message'] );
+        $this->assertSame( '', $mapped['cta'] );
+    }
+
+    /**
      * Errors without an HTTP status get a sensible one.
      *
      * @return void

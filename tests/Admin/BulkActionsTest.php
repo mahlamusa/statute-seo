@@ -158,6 +158,19 @@ class BulkActionsTest extends TestCase {
 
         $connect = $this->build_notice( new WP_Error( 'not_connected', 'Not connected.' ) );
         $this->assertSame( 'not_connected', $connect['error']['code'] );
+
+        $locked = $this->build_notice(
+            new WP_Error(
+                'api_error',
+                'Site Locked',
+                array(
+                    'status' => 423,
+                    'code'   => 'site_locked',
+                )
+            )
+        );
+        $this->assertSame( 'cloud', $locked['type'] );
+        $this->assertSame( 'site_locked', $locked['error']['code'] );
     }
 
     /**
