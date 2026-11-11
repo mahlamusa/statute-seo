@@ -254,7 +254,7 @@
                         {{ __( 'Spot long sentences, passive voice, and missed keyword placements — with rewrite suggestions where possible.', 'statute-seo' ) }}
                     </p>
                 </div>
-                <ScoreChip v-if="readability.state.data && readability.state.data.score !== null" :score="readability.state.data.score" />
+                <ScoreChip v-if="readability.state.data && readability.state.data.score !== null" :value="readability.state.data.score" />
             </div>
             <div class="row" style="gap: 8px; flex-wrap: wrap;">
                 <AiActionButton
