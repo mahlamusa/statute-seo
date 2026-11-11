@@ -10,6 +10,7 @@ namespace StatuteSeo\Services\RankTracking;
 
 use StatuteSeo\Cloud\CloudErrorMapper;
 use StatuteSeo\Cloud\RankingsClient;
+use StatuteSeo\Utils\Logger;
 use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
@@ -46,7 +47,7 @@ final class RankTrackingService {
     public const RANGES = array( 30, 90 );
 
     /**
-     * Most keywords added in one request, as Statute Cloud accepts.
+     * Most keywords added or removed in one request, as Statute Cloud accepts.
      *
      * @since 1.0.0
      *
@@ -187,6 +188,43 @@ final class RankTrackingService {
         RankTrackingStore::remove( $keyword );
 
         return true;
+    }
+
+    /**
+     * Stop tracking every keyword on Statute Cloud and forget them locally.
+     *
+     * Runs before the site disconnects or the plugin is uninstalled, so
+     * Statute Cloud stops charging for daily checks of keywords nobody reads
+     * any more. Best effort: a failed request is logged and the local list is
+     * kept; the caller goes on either way. Keywords go in lists of at most
+     * the number Statute Cloud accepts in one request.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function untrack_all(): void {
+        $keywords = array_map( 'strval', array_keys( RankTrackingStore::all() ) );
+        if ( empty( $keywords ) ) {
+            return;
+        }
+
+        foreach ( array_chunk( $keywords, self::MAX_KEYWORDS_PER_ADD ) as $chunk ) {
+            $response = $this->client->untrack( $chunk, $this->site_url );
+            if ( is_wp_error( $response ) ) {
+                Logger::log(
+                    'rank_tracking_untrack_all',
+                    'error',
+                    array(
+                        'code'    => $response->get_error_code(),
+                        'message' => $response->get_error_message(),
+                    )
+                );
+                return;
+            }
+        }
+
+        RankTrackingStore::clear();
     }
 
     /**

@@ -6,8 +6,11 @@
  * @since   1.0.0
  */
 
+use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\CredentialStore;
 use StatuteSeo\Cloud\OAuthClient;
+use StatuteSeo\Cloud\RankingsClient;
+use StatuteSeo\Services\RankTracking\RankTrackingService;
 
 defined( 'WP_UNINSTALL_PLUGIN' ) || exit;
 
@@ -42,14 +45,19 @@ if ( ! $delete_all ) {
     return;
 }
 
-// Revoke the cloud token first, while the stored credentials still exist, so
-// Statute Cloud stops treating the site as connected. Best effort: a failed
-// or slow request never stops the cleanup below.
+// Stop tracking the site's keywords and revoke the cloud token first, while
+// the stored credentials still exist, so Statute Cloud stops charging for
+// daily rank checks and stops treating the site as connected. Best effort:
+// a failed or slow request never stops the cleanup below. The account is read
+// after untracking because that request may have refreshed the token.
 if ( class_exists( 'StatuteSeo\Cloud\CredentialStore' ) ) {
-    $cloud_store   = new CredentialStore();
+    $cloud_store = new CredentialStore();
+    $cloud_oauth = new OAuthClient( $cloud_store );
+    ( new RankTrackingService( new RankingsClient( new ApiClient( $cloud_store, $cloud_oauth ) ), home_url( '/' ) ) )->untrack_all();
+
     $cloud_account = $cloud_store->get_account();
     if ( $cloud_account ) {
-        ( new OAuthClient( $cloud_store ) )->revoke_token( $cloud_account->get_access_token() );
+        $cloud_oauth->revoke_token( $cloud_account->get_access_token() );
     }
 }
 

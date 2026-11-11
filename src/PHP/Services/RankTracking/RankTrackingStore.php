@@ -178,4 +178,16 @@ final class RankTrackingStore {
         unset( $entries[ $keyword ] );
         update_option( self::OPTION, $entries, false );
     }
+
+    /**
+     * Forget every tracked keyword and the plan's keyword limit.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public static function clear(): void {
+        delete_option( self::OPTION );
+        delete_option( self::LIMIT_OPTION );
+    }
 }
