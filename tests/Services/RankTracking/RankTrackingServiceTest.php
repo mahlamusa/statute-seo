@@ -101,6 +101,21 @@ class RankTrackingServiceTest extends TestCase {
     }
 
     /**
+     * A positions answer of the client.
+     *
+     * @param array<string, mixed>      $keywords Positions keyed by keyword.
+     * @param array<string, mixed>|null $tracking Rank tracking status.
+     *
+     * @return array{keywords: array<string, mixed>, tracking: array<string, mixed>|null} Answer.
+     */
+    private function answer( array $keywords, ?array $tracking = null ): array {
+        return array(
+            'keywords' => $keywords,
+            'tracking' => $tracking,
+        );
+    }
+
+    /**
      * Keywords are split on commas, normalised and deduped before tracking.
      *
      * @return void
@@ -213,6 +228,7 @@ class RankTrackingServiceTest extends TestCase {
         $this->assertSame( 0, $overview['count'] );
         $this->assertFalse( $overview['data_available'] );
         $this->assertNull( $overview['cloud_error'] );
+        $this->assertNull( $overview['tracking'] );
     }
 
     /**
@@ -224,27 +240,29 @@ class RankTrackingServiceTest extends TestCase {
         RankTrackingStore::add( array( 'shoes', 'boots' ), 3 );
         $client = Mockery::mock( RankingsClient::class );
         $client->shouldReceive( 'positions' )->once()->with( array( 'shoes', 'boots' ), Mockery::type( 'string' ) )->andReturn(
-            array(
-                'shoes' => array(
-                    'current_position'  => 4,
-                    'previous_position' => 6,
-                    'delta'             => 2,
-                    'url'               => 'https://example.test/shoes/',
-                    'history'           => array(
-                        array(
-                            'date'     => '2026-11-09',
-                            'position' => 6,
-                        ),
-                        array(
-                            'date'     => '2026-11-10',
-                            'position' => 4,
+            $this->answer(
+                array(
+                    'shoes' => array(
+                        'current_position'  => 4,
+                        'previous_position' => 6,
+                        'delta'             => 2,
+                        'url'               => 'https://example.test/shoes/',
+                        'history'           => array(
+                            array(
+                                'date'     => '2026-11-09',
+                                'position' => 6,
+                            ),
+                            array(
+                                'date'     => '2026-11-10',
+                                'position' => 4,
+                            ),
                         ),
                     ),
-                ),
-                'boots' => array(
-                    'current_position' => null,
-                    'history'          => array(),
-                ),
+                    'boots' => array(
+                        'current_position' => null,
+                        'history'          => array(),
+                    ),
+                )
             )
         );
 
@@ -267,7 +285,7 @@ class RankTrackingServiceTest extends TestCase {
         RankTrackingStore::add( array( '404' ), 0 );
         $client = Mockery::mock( RankingsClient::class );
         $client->shouldReceive( 'positions' )->once()->with( array( '404' ), Mockery::type( 'string' ) )->andReturn(
-            json_decode( '{"404":{"current_position":8,"history":[]}}', true )
+            $this->answer( json_decode( '{"404":{"current_position":8,"history":[]}}', true ) )
         );
 
         $overview = $this->service( $client )->overview( 30 );
@@ -285,11 +303,13 @@ class RankTrackingServiceTest extends TestCase {
         RankTrackingStore::add( array( 'shoes' ), 0 );
         $client = Mockery::mock( RankingsClient::class );
         $client->shouldReceive( 'positions' )->andReturn(
-            array(
-                'shoes' => array(
-                    'current_position' => null,
-                    'history'          => array(),
-                ),
+            $this->answer(
+                array(
+                    'shoes' => array(
+                        'current_position' => null,
+                        'history'          => array(),
+                    ),
+                )
             )
         );
 
@@ -297,6 +317,30 @@ class RankTrackingServiceTest extends TestCase {
 
         $this->assertFalse( $overview['data_available'] );
         $this->assertSame( 1, $overview['count'] );
+        $this->assertNull( $overview['tracking'] );
+    }
+
+    /**
+     * The rank tracking status from the cloud reaches the overview.
+     *
+     * @return void
+     */
+    public function test_overview_passes_the_tracking_status_through(): void {
+        RankTrackingStore::add( array( 'shoes' ), 0 );
+        $tracking = array(
+            'status'         => 'paused',
+            'reason'         => 'credits_exhausted',
+            'price'          => array(
+                'credits'      => 1,
+                'per_keywords' => 10,
+            ),
+            'daily_cost'     => 1,
+            'credit_balance' => 0,
+        );
+        $client   = Mockery::mock( RankingsClient::class );
+        $client->shouldReceive( 'positions' )->andReturn( $this->answer( array(), $tracking ) );
+
+        $this->assertSame( $tracking, $this->service( $client )->overview( 30 )['tracking'] );
     }
 
     /**
@@ -323,6 +367,7 @@ class RankTrackingServiceTest extends TestCase {
         $this->assertSame( 'shoes', $overview['keywords'][0]['keyword'] );
         $this->assertSame( 'plan_required', $overview['cloud_error']['code'] );
         $this->assertArrayNotHasKey( 'status', $overview['cloud_error'] );
+        $this->assertNull( $overview['tracking'] );
     }
 
     /**
@@ -335,7 +380,7 @@ class RankTrackingServiceTest extends TestCase {
         RankTrackingStore::add( array( 'boots' ), 0 );
         RankTrackingStore::add( array( 'hats' ), 9 );
         $client = Mockery::mock( RankingsClient::class );
-        $client->shouldReceive( 'positions' )->once()->with( array( 'shoes', 'boots' ), Mockery::type( 'string' ) )->andReturn( array() );
+        $client->shouldReceive( 'positions' )->once()->with( array( 'shoes', 'boots' ), Mockery::type( 'string' ) )->andReturn( $this->answer( array() ) );
 
         $overview = $this->service( $client )->for_post( 5, array( 'Boots', 'Sandals' ), 30 );
 

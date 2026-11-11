@@ -12,8 +12,10 @@ import {
     isKeywordLimitError,
     keywordLimit,
     parseKeywords,
+    rankCheckPrice,
     rankTrackingAvailable,
     trackKeywords,
+    trackingNotice,
     untrackKeyword,
 } from '@/js/cloud/rankTracking'
 
@@ -112,5 +114,49 @@ describe('requests', () => {
         expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ keywords: ['shoes'], post_id: 4, days: 30 })
         expect(fetchMock.mock.calls[1][1].method).toBe('DELETE')
         expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ keyword: 'shoes', days: 30 })
+    })
+})
+
+describe('rankCheckPrice', () => {
+    it('reads the rank check price from the cloud context', () => {
+        expect(rankCheckPrice({ pricing: { rank_check: { credits: 1, per_keywords: 10 } } })).toEqual({ credits: 1, per_keywords: 10 })
+    })
+
+    it('is null when the price is missing, malformed or free', () => {
+        expect(rankCheckPrice(null)).toBeNull()
+        expect(rankCheckPrice({ pricing: { actions: null, optimize: null } })).toBeNull()
+        expect(rankCheckPrice({ pricing: { rank_check: 1 } })).toBeNull()
+        expect(rankCheckPrice({ pricing: { rank_check: { credits: 1, per_keywords: 0 } } })).toBeNull()
+        expect(rankCheckPrice({ pricing: { rank_check: { credits: 0, per_keywords: 10 } } })).toBeNull()
+    })
+})
+
+describe('trackingNotice', () => {
+    const tracking = (status, balance) => ({
+        status,
+        reason: status === 'active' ? null : 'credits_exhausted',
+        price: { credits: 1, per_keywords: 10 },
+        daily_cost: 5,
+        credit_balance: balance,
+    })
+
+    it('shows nothing when tracking is active or unknown', () => {
+        expect(trackingNotice(tracking('active', 9))).toBeNull()
+        expect(trackingNotice(null)).toBeNull()
+        expect(trackingNotice(undefined)).toBeNull()
+        expect(trackingNotice({ status: 'stopped' })).toBeNull()
+    })
+
+    it('reports a paused check with the balance', () => {
+        expect(trackingNotice(tracking('paused', 0))).toEqual({ status: 'paused', balance: 0, covered: 0 })
+    })
+
+    it('reports how many keywords a limited balance covers, in whole batches', () => {
+        expect(trackingNotice(tracking('limited', 3))).toEqual({ status: 'limited', balance: 3, covered: 30 })
+        expect(trackingNotice({ ...tracking('limited', 7), price: { credits: 2, per_keywords: 10 } })).toEqual({ status: 'limited', balance: 7, covered: 30 })
+    })
+
+    it('reports a limited check without a count when the price is unknown', () => {
+        expect(trackingNotice({ ...tracking('limited', 3), price: null })).toEqual({ status: 'limited', balance: 3, covered: null })
     })
 })

@@ -27,7 +27,10 @@ defined( 'ABSPATH' ) || exit;
  *
  * Positions come from a daily check on Statute Cloud, so a new keyword, or a
  * cloud without a ranking data provider, has no positions yet; the result
- * says so with `data_available`.
+ * says so with `data_available`. Statute Cloud charges credits for the
+ * daily check and limits or pauses it when the balance runs low; `tracking`
+ * reports that status ({@see RankTrackingStatus}), or null when the cloud
+ * does not send it or no keyword is tracked.
  *
  * @since 1.0.0
  */
@@ -89,7 +92,7 @@ final class RankTrackingService {
      *
      * @param int $days Days of history.
      *
-     * @return array{keywords: array<int, array<string, mixed>>, count: int, limit: array{limit: int, plan: string}|null, data_available: bool, cloud_error: array<string, mixed>|null} Overview.
+     * @return array{keywords: array<int, array<string, mixed>>, count: int, limit: array{limit: int, plan: string}|null, data_available: bool, cloud_error: array<string, mixed>|null, tracking: array<string, mixed>|null} Overview.
      */
     public function overview( int $days ): array {
         return $this->with_positions( RankTrackingStore::all(), $days );
@@ -107,7 +110,7 @@ final class RankTrackingService {
      * @param string[] $focus_keywords The post's focus keywords.
      * @param int      $days           Days of history.
      *
-     * @return array{keywords: array<int, array<string, mixed>>, count: int, limit: array{limit: int, plan: string}|null, data_available: bool, cloud_error: array<string, mixed>|null, untracked_focus_keywords: string[]} Overview of the post.
+     * @return array{keywords: array<int, array<string, mixed>>, count: int, limit: array{limit: int, plan: string}|null, data_available: bool, cloud_error: array<string, mixed>|null, tracking: array<string, mixed>|null, untracked_focus_keywords: string[]} Overview of the post.
      */
     public function for_post( int $post_id, array $focus_keywords, int $days ): array {
         $focus   = $this->normalise_list( $focus_keywords );
@@ -194,18 +197,21 @@ final class RankTrackingService {
      * @param array<int|string, array{post_id: int, added_at: int}> $entries Tracked keywords.
      * @param int                                                   $days    Days of history.
      *
-     * @return array{keywords: array<int, array<string, mixed>>, count: int, limit: array{limit: int, plan: string}|null, data_available: bool, cloud_error: array<string, mixed>|null} Overview.
+     * @return array{keywords: array<int, array<string, mixed>>, count: int, limit: array{limit: int, plan: string}|null, data_available: bool, cloud_error: array<string, mixed>|null, tracking: array<string, mixed>|null} Overview.
      */
     private function with_positions( array $entries, int $days ): array {
         $positions   = array();
+        $tracking    = null;
         $cloud_error = null;
         if ( ! empty( $entries ) ) {
-            $from      = gmdate( 'Y-m-d', time() - $this->range( $days ) * DAY_IN_SECONDS );
-            $positions = $this->client->positions( array_map( 'strval', array_keys( $entries ) ), $from );
-            if ( is_wp_error( $positions ) ) {
-                $cloud_error = CloudErrorMapper::map( $positions );
+            $from     = gmdate( 'Y-m-d', time() - $this->range( $days ) * DAY_IN_SECONDS );
+            $response = $this->client->positions( array_map( 'strval', array_keys( $entries ) ), $from );
+            if ( is_wp_error( $response ) ) {
+                $cloud_error = CloudErrorMapper::map( $response );
                 unset( $cloud_error['status'] );
-                $positions = array();
+            } else {
+                $positions = $response['keywords'];
+                $tracking  = $response['tracking'];
             }
         }
 
@@ -223,6 +229,7 @@ final class RankTrackingService {
             'limit'          => RankTrackingStore::limit(),
             'data_available' => $data_available,
             'cloud_error'    => $cloud_error,
+            'tracking'       => $tracking,
         );
     }
 

@@ -1,7 +1,10 @@
 <template>
     <div class="rank">
         <div class="rank__head">
-            <p class="dim rank__note" aria-live="polite">{{ usageLabel }}</p>
+            <div>
+                <p class="dim rank__note" aria-live="polite">{{ usageLabel }}</p>
+                <p v-if="priceLabel" class="dim rank__note">{{ priceLabel }}</p>
+            </div>
             <label class="rank__range">
                 <span>{{ __( 'History', 'statute-seo' ) }}</span>
                 <select v-model.number="days" class="input" @change="load">
@@ -59,6 +62,13 @@
         </div>
 
         <p v-if="errorText" class="rank__error" role="alert">{{ errorText }}</p>
+
+        <div v-if="notice" class="rank__notice" role="status">
+            <p>{{ noticeText }}</p>
+            <button type="button" class="btn btn--sm btn--accent" @click="topUp">
+                {{ __( 'Top up credits', 'statute-seo' ) }}
+            </button>
+        </div>
 
         <div v-if="cloudError" class="rank__notice" role="status">
             <p>{{ cloudErrorText }}</p>
@@ -134,7 +144,10 @@
  * Shows how many keywords are tracked and, once Statute Cloud reported it,
  * the plan's limit; going over the limit opens the upgrade dialog. Statute
  * Cloud checks positions once a day, so until the first check the panel
- * says rank data is not available yet. Rank tracking costs no credits.
+ * says rank data is not available yet. Each daily check costs credits per
+ * batch of keywords; the panel shows that price and the daily cost when
+ * Statute Cloud reports them, and a notice with a top-up action when the
+ * check is limited or paused for lack of credits.
  *
  * @since 1.0.0
  */
@@ -156,7 +169,9 @@ import {
     isKeywordLimitError,
     keywordLimit,
     parseKeywords,
+    rankCheckPrice,
     trackKeywords,
+    trackingNotice,
     untrackKeyword,
 } from '@/js/cloud/rankTracking'
 
@@ -168,7 +183,7 @@ defineProps({
 const cloud = useCloudContext()
 
 const days = ref(RANK_RANGES[0])
-const overview = ref({ keywords: [], count: 0, limit: null, data_available: false, cloud_error: null })
+const overview = ref({ keywords: [], count: 0, limit: null, data_available: false, cloud_error: null, tracking: null })
 const loading = ref(false)
 const input = ref('')
 const errorText = ref('')
@@ -197,6 +212,46 @@ const usageLabel = computed(() => {
     /* translators: %d: keywords tracked */
     return sprintf( _n( '%d keyword tracked. Positions are checked once a day.', '%d keywords tracked. Positions are checked once a day.', count, 'statute-seo' ), count )
 })
+
+const priceLabel = computed(() => {
+    const price = rankCheckPrice(cloud)
+    if (!price) return ''
+    let rate
+    if (price.per_keywords === 1) {
+        /* translators: %d: credits per keyword */
+        rate = sprintf( _n( 'Rank tracking costs %d credit per keyword per day.', 'Rank tracking costs %d credits per keyword per day.', price.credits, 'statute-seo' ), price.credits )
+    } else {
+        /* translators: 1: credits per batch, 2: keywords in a batch */
+        rate = sprintf( _n( 'Rank tracking costs %1$d credit per %2$d keywords per day.', 'Rank tracking costs %1$d credits per %2$d keywords per day.', price.credits, 'statute-seo' ), price.credits, price.per_keywords )
+    }
+    const tracking = overview.value.tracking
+    if (!tracking || typeof tracking.daily_cost !== 'number' || tracking.daily_cost < 1) return rate
+    /* translators: 1: price sentence, 2: credits a day for every keyword tracked on the account */
+    return sprintf( _n( '%1$s Your tracked keywords cost %2$d credit a day.', '%1$s Your tracked keywords cost %2$d credits a day.', tracking.daily_cost, 'statute-seo' ), rate, tracking.daily_cost )
+})
+
+const notice = computed(() => trackingNotice(overview.value.tracking))
+
+const noticeText = computed(() => {
+    if (!notice.value) return ''
+    if (notice.value.status === 'paused') {
+        return __( 'Rank tracking is paused: your credit balance does not cover a daily check, so positions are not updated. Top up credits to resume tracking.', 'statute-seo' )
+    }
+    if (notice.value.covered === null) {
+        return __( 'Rank tracking is limited: your credit balance does not cover a daily check of every keyword, so only the oldest keywords are checked. Top up credits to check them all.', 'statute-seo' )
+    }
+    /* translators: %d: keywords the credit balance covers each day */
+    return sprintf( _n( 'Rank tracking is limited: your credit balance covers %d keyword a day, so only the oldest keywords are checked. Top up credits to check them all.', 'Rank tracking is limited: your credit balance covers %d keywords a day, so only the oldest keywords are checked. Top up credits to check them all.', notice.value.covered, 'statute-seo' ), notice.value.covered )
+})
+
+/**
+ * Open the credits dialog to top up.
+ *
+ * @returns {void}
+ */
+function topUp() {
+    openCreditsDialog({ code: 'insufficient_credits', credit_balance: notice.value.balance !== null ? notice.value.balance : cloud.credit_balance })
+}
 
 /**
  * Label of a history range.
@@ -405,6 +460,9 @@ onMounted(load)
 }
 .rank__head .rank__note {
     margin: 0;
+}
+.rank__head .rank__note + .rank__note {
+    margin-top: 2px;
 }
 .rank__error {
     font-size: 12px;

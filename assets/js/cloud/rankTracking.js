@@ -4,8 +4,9 @@
  * Talks to `statute-seo/v1/rank-tracking` (tracked keywords with their
  * positions, add, remove, focus keyword candidates, one post's keywords) and
  * holds the small rules the rank tracking panel and the editor drawer show:
- * how typed keywords are split, the change arrow, the history chart points
- * and the plan's keyword limit.
+ * how typed keywords are split, the change arrow, the history chart points,
+ * the plan's keyword limit, the rank check price and whether Statute Cloud
+ * limited or paused the daily check for lack of credits.
  *
  * @since 1.0.0
  */
@@ -38,7 +39,7 @@ const DEEPEST_POSITION = 100
  * @since 1.0.0
  *
  * @param {number} days Days of history.
- * @returns {Promise<Object>} `{ keywords, count, limit, data_available, cloud_error }`.
+ * @returns {Promise<Object>} `{ keywords, count, limit, data_available, cloud_error, tracking }`.
  */
 export function fetchRankTracking(days) {
     return cloudRequest(`rank-tracking?days=${encodeURIComponent(days)}`)
@@ -173,6 +174,60 @@ export function keywordLimit(overview, plan) {
     const limit = overview && overview.limit
     if (!limit || typeof limit.limit !== 'number' || !plan || limit.plan !== plan) return null
     return limit.limit
+}
+
+/**
+ * A rank check price, when it is well formed.
+ *
+ * @since 1.0.0
+ *
+ * @param {*} price `{ credits, per_keywords }` from Statute Cloud.
+ * @returns {{credits: number, per_keywords: number}|null} Price, or null when missing or malformed.
+ */
+function validPrice(price) {
+    if (!price || typeof price.credits !== 'number' || typeof price.per_keywords !== 'number' || price.per_keywords < 1) return null
+    return { credits: price.credits, per_keywords: price.per_keywords }
+}
+
+/**
+ * The rank check price Statute Cloud reports on the account.
+ *
+ * Each daily check costs `credits` for every started batch of
+ * `per_keywords` keywords. A free check (0 credits) has no price to show.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object} context Cloud context.
+ * @returns {{credits: number, per_keywords: number}|null} Price, or null when unknown or free.
+ */
+export function rankCheckPrice(context) {
+    const price = validPrice(context && context.pricing && context.pricing.rank_check)
+    return price && price.credits > 0 ? price : null
+}
+
+/**
+ * The notice to show when Statute Cloud limits or pauses the daily rank check.
+ *
+ * Paused means the balance does not cover one batch of keywords, so
+ * nothing is checked. Limited means it does not cover the daily cost, so
+ * only the oldest keywords it covers, in whole batches, are checked;
+ * `covered` is that number of keywords, or null when the price is unknown.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object|null} tracking `tracking` from the overview.
+ * @returns {{status: string, balance: number|null, covered: number|null}|null} Notice, or null when tracking is active or unknown.
+ */
+export function trackingNotice(tracking) {
+    if (!tracking || (tracking.status !== 'paused' && tracking.status !== 'limited')) return null
+    const balance = typeof tracking.credit_balance === 'number' ? tracking.credit_balance : null
+    if (tracking.status === 'paused') return { status: 'paused', balance, covered: 0 }
+
+    const price = validPrice(tracking.price)
+    const covered = price && price.credits > 0 && balance !== null
+        ? Math.floor(Math.max(0, balance) / price.credits) * price.per_keywords
+        : null
+    return { status: 'limited', balance, covered }
 }
 
 /**

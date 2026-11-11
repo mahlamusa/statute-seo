@@ -17,9 +17,11 @@ use StatuteSeo\Cloud\RankingsClient;
 use WP_Error;
 
 /**
- * Covers the rank tracking requests and the not deployed answer.
+ * Covers the rank tracking requests, the tracking status and the not deployed answer.
  *
  * @covers \StatuteSeo\Cloud\RankingsClient
+ * @covers \StatuteSeo\Services\RankTracking\RankTrackingStatus
+ * @covers \StatuteSeo\Services\RankTracking\RankCheckPricing
  */
 class RankingsClientTest extends TestCase {
 
@@ -126,7 +128,7 @@ class RankingsClientTest extends TestCase {
             $this->assertLessThanOrEqual( 8192, strlen( rawurlencode( $params['keywords'] ) ) );
             $this->assertSame( '2026-10-01', $params['from'] );
         }
-        $this->assertCount( 60, $positions );
+        $this->assertCount( 60, $positions['keywords'] );
     }
 
     /**
@@ -179,8 +181,65 @@ class RankingsClientTest extends TestCase {
 
         $positions = ( new RankingsClient( $api ) )->positions( array( '404', 'shoes' ), '2026-10-01' );
 
-        $this->assertSame( 4, $positions['404']['current_position'] );
-        $this->assertSame( 9, $positions['shoes']['current_position'] );
+        $this->assertSame( 4, $positions['keywords']['404']['current_position'] );
+        $this->assertSame( 9, $positions['keywords']['shoes']['current_position'] );
+        $this->assertNull( $positions['tracking'] );
+    }
+
+    /**
+     * The rank tracking status passes through, read from the answers that carry one.
+     *
+     * @return void
+     */
+    public function test_positions_pass_the_tracking_status_through(): void {
+        $tracking = array(
+            'status'         => 'limited',
+            'reason'         => 'credits_exhausted',
+            'price'          => array(
+                'credits'      => 1,
+                'per_keywords' => 10,
+            ),
+            'daily_cost'     => 5,
+            'credit_balance' => 3,
+        );
+        $answers  = array(
+            array(
+                'keywords' => array(),
+                'tracking' => $tracking,
+            ),
+            array( 'keywords' => array() ),
+        );
+        $keywords = array();
+        for ( $i = 0; $i < 60; $i++ ) {
+            $keywords[] = str_repeat( 'k', 200 ) . $i;
+        }
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'rankings' )->andReturnUsing(
+            static function () use ( &$answers ) {
+                return array_shift( $answers ) ?? array( 'keywords' => array() );
+            }
+        );
+
+        $positions = ( new RankingsClient( $api ) )->positions( $keywords, '2026-10-01' );
+
+        $this->assertSame( $tracking, $positions['tracking'] );
+    }
+
+    /**
+     * A malformed tracking status is dropped, so the panel behaves as without one.
+     *
+     * @return void
+     */
+    public function test_positions_drop_a_malformed_tracking_status(): void {
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'rankings' )->once()->andReturn(
+            array(
+                'keywords' => array(),
+                'tracking' => array( 'status' => 'stopped' ),
+            )
+        );
+
+        $this->assertNull( ( new RankingsClient( $api ) )->positions( array( 'shoes' ), '2026-10-01' )['tracking'] );
     }
 
     /**

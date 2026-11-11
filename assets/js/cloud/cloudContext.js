@@ -25,7 +25,7 @@ const EMPTY = {
     period_renews_at: null,
     allowance_balance: null,
     top_up_balance: null,
-    pricing: { actions: null, optimize: null },
+    pricing: { actions: null, optimize: null, rank_check: null },
     urls: {},
     can_connect: false,
 }
