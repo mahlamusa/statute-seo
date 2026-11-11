@@ -11,8 +11,8 @@ namespace StatuteSeo\Cloud;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Remembers the site address Statute Cloud has for this connection and tells
- * whether the site has moved away from it.
+ * Remembers the site address and the callback address Statute Cloud has for
+ * this connection and tells whether the site has moved away from either.
  *
  * Statute Cloud sends AI results by webhook to the address the site had when
  * it connected. After a domain move, an http to https or www switch, or a
@@ -22,8 +22,15 @@ defined( 'ABSPATH' ) || exit;
  * GET /v1/account and is kept in an option, so the check works without a
  * cloud call, including for bulk actions and the on-publish meta job. Without
  * a `site_url` in the account response nothing is remembered and nothing is
- * blocked. Used by the API client, the cloud context, the connect callback
- * and the disconnect route.
+ * blocked.
+ *
+ * The callback address is the REST route results are posted to. It is sent
+ * once when the site connects and remembered when the connection completes.
+ * Switching permalinks to Plain or renaming the REST prefix changes it, and
+ * the cloud's callbacks then fail, so that also counts as a move. A
+ * connection without a remembered callback address is not blocked. Used by
+ * the API client, the cloud context, the connect callback and the disconnect
+ * route.
  *
  * @since 1.0.0
  */
@@ -37,6 +44,24 @@ final class CloudSiteUrl {
      * @var string
      */
     public const OPTION = 'statute_seo_cloud_site_url';
+
+    /**
+     * Option holding the callback address sent when the site connected.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const CALLBACK_OPTION = 'statute_seo_cloud_callback_url';
+
+    /**
+     * REST route Statute Cloud posts job results to.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const CALLBACK_ROUTE = 'statute-seo/v1/cloud-callback';
 
     /**
      * Remember the site address from a GET /v1/account response.
@@ -59,7 +84,20 @@ final class CloudSiteUrl {
     }
 
     /**
-     * Forget the remembered address, when the site connects again or disconnects.
+     * Remember the callback address sent to Statute Cloud when the site connected.
+     *
+     * @since 1.0.0
+     *
+     * @param string $callback_url Callback address sent with the connection.
+     *
+     * @return void
+     */
+    public static function remember_callback_url( string $callback_url ): void {
+        update_option( self::CALLBACK_OPTION, $callback_url, true );
+    }
+
+    /**
+     * Forget the remembered addresses, when the site connects again or disconnects.
      *
      * @since 1.0.0
      *
@@ -67,6 +105,18 @@ final class CloudSiteUrl {
      */
     public static function forget(): void {
         delete_option( self::OPTION );
+        delete_option( self::CALLBACK_OPTION );
+    }
+
+    /**
+     * Whether this site's address or callback address differs from the one Statute Cloud has.
+     *
+     * @since 1.0.0
+     *
+     * @return bool True when a remembered address is not this site's current one.
+     */
+    public static function has_moved(): bool {
+        return self::home_moved() || self::callback_moved();
     }
 
     /**
@@ -82,13 +132,32 @@ final class CloudSiteUrl {
      *
      * @return bool True when an address is remembered and it is not this site's address.
      */
-    public static function has_moved(): bool {
+    private static function home_moved(): bool {
         $site_url = get_option( self::OPTION, '' );
         if ( ! is_string( $site_url ) || '' === $site_url ) {
             return false;
         }
 
         return ! self::same( $site_url, home_url( '/' ) ) && ! self::same( $site_url, home_url( '/', 'https' ) );
+    }
+
+    /**
+     * Whether this site's callback address differs from the one sent when it connected.
+     *
+     * Like the home check, the https form of the same callback address is not
+     * a move.
+     *
+     * @since 1.0.0
+     *
+     * @return bool True when a callback address is remembered and it is not this site's callback address.
+     */
+    private static function callback_moved(): bool {
+        $callback_url = get_option( self::CALLBACK_OPTION, '' );
+        if ( ! is_string( $callback_url ) || '' === $callback_url ) {
+            return false;
+        }
+
+        return ! self::same( $callback_url, rest_url( self::CALLBACK_ROUTE ) ) && ! self::same( $callback_url, rest_url( self::CALLBACK_ROUTE, 'https' ) );
     }
 
     /**

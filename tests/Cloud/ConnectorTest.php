@@ -293,14 +293,15 @@ class ConnectorTest extends TestCase {
     }
 
     /**
-     * A site whose address changed can still disconnect, and the remembered address goes with the connection.
+     * A site whose address changed can still disconnect, and the remembered addresses go with the connection.
      *
      * @since 1.0.0
      *
      * @return void
      */
     public function test_disconnect_after_a_move_forgets_the_site_address(): void {
-        $this->options[ CloudSiteUrl::OPTION ] = 'https://old.example.test/';
+        $this->options[ CloudSiteUrl::OPTION ]          = 'https://old.example.test/';
+        $this->options[ CloudSiteUrl::CALLBACK_OPTION ] = 'https://example.test/?rest_route=/statute-seo/v1/cloud-callback';
 
         $response = $this->disconnect();
 
@@ -308,6 +309,7 @@ class ConnectorTest extends TestCase {
         $this->assertStringEndsWith( '/oauth/revoke', $this->requests[0]['request'] );
         $this->assertArrayNotHasKey( self::ACCOUNT_OPTION, $this->options );
         $this->assertArrayNotHasKey( CloudSiteUrl::OPTION, $this->options );
+        $this->assertArrayNotHasKey( CloudSiteUrl::CALLBACK_OPTION, $this->options );
     }
 
     /**
@@ -328,7 +330,7 @@ class ConnectorTest extends TestCase {
     }
 
     /**
-     * Reconnecting forgets the address remembered for the old connection, so the move no longer blocks AI.
+     * Reconnecting forgets the addresses remembered for the old connection and remembers the callback address it sent, so the move no longer blocks AI.
      *
      * @since 1.0.0
      *
@@ -336,12 +338,15 @@ class ConnectorTest extends TestCase {
      */
     public function test_reconnect_after_a_move_forgets_the_site_address(): void {
         $this->stub_connect_flow();
-        $this->options[ CloudSiteUrl::OPTION ] = 'https://old.example.test/';
+        $this->options[ CloudSiteUrl::OPTION ]          = 'https://old.example.test/';
+        $this->options[ CloudSiteUrl::CALLBACK_OPTION ] = 'https://example.test/?rest_route=/statute-seo/v1/cloud-callback';
+        $this->assertTrue( CloudSiteUrl::has_moved() );
 
         $this->connect( 'statute-seo-ai', 'https://example.test/wp-admin/admin.php?page=statute-seo-ai' );
         $this->run_callback( $this->token_ok() );
 
         $this->assertArrayNotHasKey( CloudSiteUrl::OPTION, $this->options );
+        $this->assertSame( 'https://example.test/wp-json/statute-seo/v1/cloud-callback', $this->options[ CloudSiteUrl::CALLBACK_OPTION ] );
         $this->assertFalse( CloudSiteUrl::has_moved() );
     }
 

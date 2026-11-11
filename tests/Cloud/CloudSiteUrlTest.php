@@ -21,6 +21,24 @@ use StatuteSeo\Cloud\CloudSiteUrl;
 class CloudSiteUrlTest extends TestCase {
 
     /**
+     * Callback address of the test site with pretty permalinks.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    private const CALLBACK_URL = 'http://example.test/wp-json/statute-seo/v1/cloud-callback';
+
+    /**
+     * Options keyed by name, backing the get_option, update_option and delete_option stubs.
+     *
+     * @since 1.0.0
+     *
+     * @var array<string, mixed>
+     */
+    private array $options = array();
+
+    /**
      * Set up Brain\Monkey.
      *
      * @since 1.0.0
@@ -30,7 +48,26 @@ class CloudSiteUrlTest extends TestCase {
     protected function setUp(): void {
         parent::setUp();
         Monkey\setUp();
+        $this->options = array();
         Functions\when( 'home_url' )->justReturn( 'https://example.test/' );
+        Functions\when( 'get_option' )->alias(
+            function ( $name, $fallback = false ) {
+                return $this->options[ $name ] ?? $fallback;
+            }
+        );
+        Functions\when( 'update_option' )->alias(
+            function ( $name, $value ) {
+                $this->options[ $name ] = $value;
+                return true;
+            }
+        );
+        Functions\when( 'delete_option' )->alias(
+            function ( $name ) {
+                unset( $this->options[ $name ] );
+                return true;
+            }
+        );
+        $this->callback_url( self::CALLBACK_URL );
     }
 
     /**
@@ -80,8 +117,6 @@ class CloudSiteUrlTest extends TestCase {
      * @return void
      */
     public function test_not_moved_without_a_remembered_address(): void {
-        Functions\when( 'get_option' )->justReturn( '' );
-
         $this->assertFalse( CloudSiteUrl::has_moved() );
     }
 
@@ -93,10 +128,10 @@ class CloudSiteUrlTest extends TestCase {
      * @return void
      */
     public function test_moved_when_remembered_address_differs(): void {
-        Functions\when( 'get_option' )->justReturn( 'https://old.example.test/' );
+        $this->options[ CloudSiteUrl::OPTION ] = 'https://old.example.test/';
         $this->assertTrue( CloudSiteUrl::has_moved() );
 
-        Functions\when( 'get_option' )->justReturn( 'https://Example.test' );
+        $this->options[ CloudSiteUrl::OPTION ] = 'https://Example.test';
         $this->assertFalse( CloudSiteUrl::has_moved() );
     }
 
@@ -109,7 +144,7 @@ class CloudSiteUrlTest extends TestCase {
      */
     public function test_not_moved_when_http_home_was_connected_over_https(): void {
         $this->home_option( 'http://example.test/' );
-        Functions\when( 'get_option' )->justReturn( 'https://example.test/' );
+        $this->options[ CloudSiteUrl::OPTION ] = 'https://example.test/';
 
         $this->assertFalse( CloudSiteUrl::has_moved() );
     }
@@ -123,7 +158,7 @@ class CloudSiteUrlTest extends TestCase {
      */
     public function test_moved_when_home_switched_from_http_to_https(): void {
         $this->home_option( 'https://example.test/' );
-        Functions\when( 'get_option' )->justReturn( 'http://example.test/' );
+        $this->options[ CloudSiteUrl::OPTION ] = 'http://example.test/';
 
         $this->assertTrue( CloudSiteUrl::has_moved() );
     }
@@ -138,11 +173,88 @@ class CloudSiteUrlTest extends TestCase {
     public function test_moved_when_http_home_has_another_host_or_path(): void {
         $this->home_option( 'http://example.test/' );
 
-        Functions\when( 'get_option' )->justReturn( 'https://www.example.test/' );
+        $this->options[ CloudSiteUrl::OPTION ] = 'https://www.example.test/';
         $this->assertTrue( CloudSiteUrl::has_moved() );
 
-        Functions\when( 'get_option' )->justReturn( 'https://example.test/blog/' );
+        $this->options[ CloudSiteUrl::OPTION ] = 'https://example.test/blog/';
         $this->assertTrue( CloudSiteUrl::has_moved() );
+    }
+
+    /**
+     * The same callback address as the one sent when connecting is not a move.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_not_moved_when_callback_address_is_unchanged(): void {
+        CloudSiteUrl::remember_callback_url( self::CALLBACK_URL );
+
+        $this->assertFalse( CloudSiteUrl::has_moved() );
+    }
+
+    /**
+     * Switching permalinks to Plain after connecting changes the callback address, which is a move.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_moved_when_permalinks_switched_to_plain(): void {
+        CloudSiteUrl::remember_callback_url( self::CALLBACK_URL );
+        $this->callback_url( 'http://example.test/index.php?rest_route=/statute-seo/v1/cloud-callback' );
+
+        $this->assertTrue( CloudSiteUrl::has_moved() );
+    }
+
+    /**
+     * A callback address sent from an https admin screen is not a move on a request without TLS.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_not_moved_when_callback_address_was_sent_over_https(): void {
+        CloudSiteUrl::remember_callback_url( 'https://example.test/wp-json/statute-seo/v1/cloud-callback' );
+
+        $this->assertFalse( CloudSiteUrl::has_moved() );
+    }
+
+    /**
+     * Forgetting the connection forgets the callback address too, so a reconnect starts clean.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_forget_clears_both_addresses(): void {
+        $this->options[ CloudSiteUrl::OPTION ] = 'https://old.example.test/';
+        CloudSiteUrl::remember_callback_url( 'http://example.test/old-prefix/statute-seo/v1/cloud-callback' );
+        $this->assertTrue( CloudSiteUrl::has_moved() );
+
+        CloudSiteUrl::forget();
+
+        $this->assertSame( array(), $this->options );
+        $this->assertFalse( CloudSiteUrl::has_moved() );
+    }
+
+    /**
+     * Stub rest_url() for the callback route on a request without TLS.
+     *
+     * Like WordPress, the https scheme argument forces https.
+     *
+     * @since 1.0.0
+     *
+     * @param string $callback_url Callback address rest_url() gives for the route.
+     *
+     * @return void
+     */
+    private function callback_url( string $callback_url ): void {
+        Functions\when( 'rest_url' )->alias(
+            static function ( $path = '', $scheme = 'rest' ) use ( $callback_url ) {
+                return 'https' === $scheme ? preg_replace( '#^http://#', 'https://', $callback_url ) : $callback_url;
+            }
+        );
     }
 
     /**

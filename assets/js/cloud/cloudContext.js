@@ -168,7 +168,7 @@ export function ensureCloudContext() {
 export function siteMovedError() {
     return {
         code: 'site_moved',
-        message: __( 'This site’s address changed since it was connected to Statute Cloud. Reconnect to keep using AI.', 'statute-seo' ),
+        message: __( 'This site’s address or permalink settings changed since it was connected to Statute Cloud. Reconnect to keep using AI.', 'statute-seo' ),
         cta: 'connect',
         credit_balance: null,
         current_plan: null,
