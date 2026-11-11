@@ -3,7 +3,7 @@
  *
  * @since 1.0.0
  */
-import { describe, expect, it } from 'vitest'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { builtInFeatures, costRows, creditMeter, humanizeAction, isSubscribed, planLabel, planNote } from '@/js/pages/ai/aiCatalog'
 
 describe('costRows', () => {
@@ -51,6 +51,15 @@ describe('costRows', () => {
 })
 
 describe('creditMeter', () => {
+    beforeEach(() => {
+        vi.useFakeTimers()
+        vi.setSystemTime(new Date('2026-11-11T12:00:00Z'))
+    })
+
+    afterEach(() => {
+        vi.useRealTimers()
+    })
+
     it('reports balance, allowance, share left and renewal date', () => {
         const meter = creditMeter({ credit_balance: 312, credits_per_period: 500, period_renews_at: '2026-12-03T00:00:00+00:00' })
 
@@ -58,6 +67,15 @@ describe('creditMeter', () => {
         expect(meter.allowance).toBe(500)
         expect(meter.percent).toBe(62)
         expect(meter.renewsAt.toISOString()).toBe('2026-12-03T00:00:00.000Z')
+    })
+
+    it('hides the renewal date when the plan has no monthly allowance', () => {
+        expect(creditMeter({ credit_balance: 100, credits_per_period: 0, period_renews_at: '2026-12-03T00:00:00+00:00' }).renewsAt).toBeNull()
+        expect(creditMeter({ credit_balance: 100, period_renews_at: '2026-12-03T00:00:00+00:00' }).renewsAt).toBeNull()
+    })
+
+    it('hides a renewal date that has passed', () => {
+        expect(creditMeter({ credit_balance: 100, credits_per_period: 500, period_renews_at: '2026-10-03T00:00:00+00:00' }).renewsAt).toBeNull()
     })
 
     it('caps the share at 100 when top-ups exceed the allowance', () => {
