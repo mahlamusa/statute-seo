@@ -6,6 +6,8 @@
 import { afterEach, describe, expect, it } from 'vitest'
 import { handleCloudError, normalizeCloudError } from '@/js/cloud/handleCloudError'
 import { closeCloudDialog, useCloudDialogs } from '@/js/cloud/cloudDialogs'
+import { useCloudContext } from '@/js/cloud/cloudContext'
+import { creditsDialogCopy, useCreditsDialogState } from '@/js/cloud/creditsDialogState'
 
 const body = (code, extra = {}) => ({ code, message: 'Message', cta: 'cta', ...extra })
 
@@ -68,5 +70,58 @@ describe('handleCloudError', () => {
     it('leaves other errors to the caller', () => {
         expect(handleCloudError(new Error('network'))).toBe(false)
         expect(useCloudDialogs().dialog).toBe('')
+    })
+})
+
+describe('handleCloudError and the cached cloud context', () => {
+    const cloud = useCloudContext()
+    const cached = { plan: cloud.plan, credit_balance: cloud.credit_balance, pricing: cloud.pricing }
+
+    afterEach(() => {
+        closeCloudDialog()
+        Object.assign(cloud, cached)
+    })
+
+    it('opens a plan gate with Subscribe when the cached plan is out of date', () => {
+        Object.assign(cloud, { plan: 'starter', credit_balance: 5, pricing: { plan_order: ['free', 'payg', 'starter', 'business'] } })
+        const state = useCreditsDialogState(cloud, useCloudDialogs())
+
+        handleCloudError(body('plan_required', { current_plan: 'free', required_plan: 'starter' }))
+
+        expect(cloud.plan).toBe('free')
+        expect(cloud.credit_balance).toBe(5)
+        expect(state.resolved.value).toBe(false)
+        expect(creditsDialogCopy({ planRequired: state.planRequired.value, resolved: false, subscribed: false })).toMatchObject({
+            title: 'Subscribe to use this',
+            planLink: 'subscribe',
+        })
+
+        cloud.plan = 'starter'
+        expect(state.resolved.value).toBe(true)
+    })
+
+    it('opens Not enough credits with the server balance when the cached balance is out of date', () => {
+        Object.assign(cloud, { plan: 'free', credit_balance: 5 })
+        const state = useCreditsDialogState(cloud, useCloudDialogs())
+
+        handleCloudError(body('insufficient_credits', { credit_balance: 1 }))
+
+        expect(cloud.credit_balance).toBe(1)
+        expect(state.resolved.value).toBe(false)
+        expect(state.balance.value).toBe(1)
+        expect(creditsDialogCopy({ planRequired: false, resolved: false, subscribed: false }).title).toBe('Not enough credits')
+
+        cloud.credit_balance = 51
+        expect(state.resolved.value).toBe(true)
+        expect(state.balance.value).toBe(51)
+    })
+
+    it('keeps the cached plan and balance when the error does not report them', () => {
+        Object.assign(cloud, { plan: 'starter', credit_balance: 5 })
+
+        handleCloudError(body('insufficient_credits'))
+
+        expect(cloud.plan).toBe('starter')
+        expect(cloud.credit_balance).toBe(5)
     })
 })
