@@ -336,6 +336,11 @@ class MetaOutput {
     /**
      * Output meta description tag.
      *
+     * A stored custom meta description always wins; the web story and
+     * WooCommerce product description templates apply only when none is set.
+     *
+     * @since 1.0.0
+     *
      * @return void
      */
     private function output_meta_description() {
@@ -393,15 +398,16 @@ class MetaOutput {
                 }
             }
 
-            if ( is_singular() && WebStories::is_web_story_post( get_queried_object_id() ) ) {
+            // Web story description template, used only when no custom description is stored.
+            if ( empty( $description ) && is_singular() && WebStories::is_web_story_post( get_queried_object_id() ) ) {
                 $template = Settings::get( 'web_stories', 'description_format', '' );
                 if ( ! empty( $template ) ) {
                     $description = $this->replace_title_vars( $template, get_queried_object_id() );
                 }
             }
 
-            // WooCommerce product description fallback.
-            if ( is_singular() && WooCommerce::is_product_page( get_queried_object_id() ) ) {
+            // WooCommerce product description fallback, used only when no custom description is stored.
+            if ( empty( $description ) && is_singular() && WooCommerce::is_product_page( get_queried_object_id() ) ) {
                 $template = Settings::get( 'woocommerce', 'product_desc_format', '' );
                 if ( ! empty( $template ) ) {
                     $description = $this->replace_title_vars( $template, get_queried_object_id() );
