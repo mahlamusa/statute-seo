@@ -269,6 +269,40 @@ class OAuthClientTest extends TestCase {
     }
 
     /**
+     * A refresh that outlived the lock age, so another request took the lock over,
+     * leaves that request's lock in place when it finishes.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_refresh_that_lost_the_lock_keeps_the_new_holders_lock(): void {
+        Functions\expect( 'wp_remote_post' )->once()->andReturnUsing(
+            function () {
+                $this->db->rows['statute_seo_cloud_refresh_lock'] = time() . '-other';
+                return array(
+                    'response' => array( 'code' => 200 ),
+                    'body'     => wp_json_encode(
+                        array(
+                            'access_token'  => 'new-access',
+                            'refresh_token' => 'new-refresh',
+                            'expires_in'    => 3600,
+                        )
+                    ),
+                );
+            }
+        );
+
+        $store = Mockery::mock( CredentialStore::class );
+        $store->shouldReceive( 'get_fresh_account' )->andReturn( $this->account() );
+        $store->shouldReceive( 'save_account' )->once();
+
+        ( new OAuthClient( $store ) )->refresh_token( $this->account() );
+
+        $this->assertSame( array( 'statute_seo_cloud_refresh_lock' => time() . '-other' ), $this->db->rows );
+    }
+
+    /**
      * The authorize URL carries the site callback address from rest_url(),
      * encoded so its query string survives on sites with plain permalinks,
      * and the flow keeps the address as sent so the callback can remember it.

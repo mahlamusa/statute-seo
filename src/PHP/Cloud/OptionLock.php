@@ -19,10 +19,13 @@ defined( 'ABSPATH' ) || exit;
  * cache first and then upserts, so two overlapping requests can both get
  * true.
  *
- * A lock older than its stale age was left by a request that died (out of
- * memory or time), so a later request takes it over. The takeover deletes
- * only the exact row it read, so of two requests taking over the same stale
- * lock only one succeeds.
+ * The row holds a token unique to the holder: the time it was taken, then a
+ * random suffix. A lock older than its stale age was left by a request that
+ * died (out of memory or time), so a later request takes it over. The
+ * takeover deletes only the exact row it read, so of two requests taking over
+ * the same stale lock only one succeeds. Release deletes only the row holding
+ * the caller's token, so a holder that outlived the stale age and lost the
+ * lock cannot release the new holder's lock.
  *
  * Used by the webhook job claim and the access token refresh.
  *
@@ -38,19 +41,21 @@ final class OptionLock {
      * @param string $name        Option name of the lock.
      * @param int    $stale_after Seconds after which a held lock counts as abandoned.
      *
-     * @return bool True when this request holds the lock, false when another request holds a fresh one.
+     * @return string|null The token this request holds the lock with, or null when another request holds a fresh one.
      */
-    public static function acquire( string $name, int $stale_after ): bool {
-        if ( self::insert( $name ) ) {
-            return true;
+    public static function acquire( string $name, int $stale_after ): ?string {
+        $token = time() . '-' . bin2hex( random_bytes( 8 ) );
+        if ( self::insert( $name, $token ) ) {
+            return $token;
         }
 
         global $wpdb;
         $held_since = $wpdb->get_var(
             $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", $name )
         );
+        // The token starts with the time it was taken.
         if ( null === $held_since || time() - (int) $held_since <= $stale_after ) {
-            return false;
+            return null;
         }
 
         // Delete only the stale lock that was read, so of two requests taking it over only one succeeds.
@@ -62,21 +67,30 @@ final class OptionLock {
             )
         );
 
-        return 1 === $removed && self::insert( $name );
+        return 1 === $removed && self::insert( $name, $token ) ? $token : null;
     }
 
     /**
-     * Release a lock.
+     * Release a lock this request holds.
+     *
+     * Does nothing when the lock was taken over by another request meanwhile.
      *
      * @since 1.0.0
      *
-     * @param string $name Option name of the lock.
+     * @param string $name  Option name of the lock.
+     * @param string $token Token returned by {@see self::acquire()}.
      *
      * @return void
      */
-    public static function release( string $name ): void {
+    public static function release( string $name, string $token ): void {
         global $wpdb;
-        $wpdb->delete( $wpdb->options, array( 'option_name' => $name ) );
+        $wpdb->delete(
+            $wpdb->options,
+            array(
+                'option_name'  => $name,
+                'option_value' => $token,
+            )
+        );
     }
 
     /**
@@ -84,17 +98,18 @@ final class OptionLock {
      *
      * @since 1.0.0
      *
-     * @param string $name Option name of the lock.
+     * @param string $name  Option name of the lock.
+     * @param string $token Value identifying this holder.
      *
      * @return bool True when the row was inserted.
      */
-    private static function insert( string $name ): bool {
+    private static function insert( string $name, string $token ): bool {
         global $wpdb;
         $inserted = $wpdb->query(
             $wpdb->prepare(
                 "INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'off')",
                 $name,
-                (string) time()
+                $token
             )
         );
 

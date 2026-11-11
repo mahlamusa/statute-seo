@@ -52,9 +52,9 @@ final class JobClaim {
      *
      * @param string $job_id Job ID.
      *
-     * @return bool True when this request holds the claim, false when another delivery holds a fresh one.
+     * @return string|null Token of the claim this request holds, or null when another delivery holds a fresh one.
      */
-    public static function claim( string $job_id ): bool {
+    public static function claim( string $job_id ): ?string {
         return OptionLock::acquire( self::name( $job_id ), self::STALE_AFTER );
     }
 
@@ -64,11 +64,12 @@ final class JobClaim {
      * @since 1.0.0
      *
      * @param string $job_id Job ID.
+     * @param string $token  Token returned by {@see self::claim()}.
      *
      * @return void
      */
-    public static function release( string $job_id ): void {
-        OptionLock::release( self::name( $job_id ) );
+    public static function release( string $job_id, string $token ): void {
+        OptionLock::release( self::name( $job_id ), $token );
     }
 
     /**

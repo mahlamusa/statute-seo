@@ -72,13 +72,30 @@ class OptionLockTest extends TestCase {
      * @return void
      */
     public function test_lock_is_held_until_released(): void {
-        $this->assertTrue( OptionLock::acquire( self::NAME, self::STALE_AFTER ) );
-        $this->assertFalse( OptionLock::acquire( self::NAME, self::STALE_AFTER ) );
+        $token = OptionLock::acquire( self::NAME, self::STALE_AFTER );
+        $this->assertNotNull( $token );
+        $this->assertSame( array( self::NAME => $token ), $this->db->rows );
+        $this->assertNull( OptionLock::acquire( self::NAME, self::STALE_AFTER ) );
 
-        OptionLock::release( self::NAME );
+        OptionLock::release( self::NAME, $token );
 
         $this->assertSame( array(), $this->db->rows );
-        $this->assertTrue( OptionLock::acquire( self::NAME, self::STALE_AFTER ) );
+        $this->assertNotNull( OptionLock::acquire( self::NAME, self::STALE_AFTER ) );
+    }
+
+    /**
+     * Two holders taking the lock in the same second get different tokens.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_tokens_differ_within_the_same_second(): void {
+        $first = OptionLock::acquire( self::NAME, self::STALE_AFTER );
+        OptionLock::release( self::NAME, $first );
+        $second = OptionLock::acquire( self::NAME, self::STALE_AFTER );
+
+        $this->assertNotSame( $first, $second );
     }
 
     /**
@@ -95,8 +112,9 @@ class OptionLockTest extends TestCase {
             $rival                   = OptionLock::acquire( self::NAME, self::STALE_AFTER );
         };
 
-        $this->assertFalse( OptionLock::acquire( self::NAME, self::STALE_AFTER ) );
-        $this->assertTrue( $rival );
+        $this->assertNull( OptionLock::acquire( self::NAME, self::STALE_AFTER ) );
+        $this->assertNotNull( $rival );
+        $this->assertSame( array( self::NAME => $rival ), $this->db->rows );
     }
 
     /**
@@ -107,10 +125,12 @@ class OptionLockTest extends TestCase {
      * @return void
      */
     public function test_stale_lock_is_taken_over(): void {
-        $this->db->rows[ self::NAME ] = (string) ( time() - self::STALE_AFTER - 1 );
+        $this->db->rows[ self::NAME ] = ( time() - self::STALE_AFTER - 1 ) . '-old';
 
-        $this->assertTrue( OptionLock::acquire( self::NAME, self::STALE_AFTER ) );
-        $this->assertSame( array( self::NAME => (string) time() ), $this->db->rows );
+        $token = OptionLock::acquire( self::NAME, self::STALE_AFTER );
+
+        $this->assertNotNull( $token );
+        $this->assertSame( array( self::NAME => $token ), $this->db->rows );
     }
 
     /**
@@ -121,10 +141,10 @@ class OptionLockTest extends TestCase {
      * @return void
      */
     public function test_fresh_lock_is_not_taken_over(): void {
-        $held                         = (string) ( time() - self::STALE_AFTER );
+        $held                         = ( time() - self::STALE_AFTER ) . '-held';
         $this->db->rows[ self::NAME ] = $held;
 
-        $this->assertFalse( OptionLock::acquire( self::NAME, self::STALE_AFTER ) );
+        $this->assertNull( OptionLock::acquire( self::NAME, self::STALE_AFTER ) );
         $this->assertSame( array( self::NAME => $held ), $this->db->rows );
     }
 
@@ -137,15 +157,33 @@ class OptionLockTest extends TestCase {
      * @return void
      */
     public function test_only_one_of_two_racing_stale_takeovers_wins(): void {
-        $this->db->rows[ self::NAME ] = (string) ( time() - self::STALE_AFTER - 1 );
+        $this->db->rows[ self::NAME ] = ( time() - self::STALE_AFTER - 1 ) . '-old';
         $rival                        = null;
         $this->db->before_delete      = function () use ( &$rival ): void {
             $this->db->before_delete = null;
             $rival                   = OptionLock::acquire( self::NAME, self::STALE_AFTER );
         };
 
-        $this->assertFalse( OptionLock::acquire( self::NAME, self::STALE_AFTER ) );
-        $this->assertTrue( $rival );
-        $this->assertSame( array( self::NAME => (string) time() ), $this->db->rows );
+        $this->assertNull( OptionLock::acquire( self::NAME, self::STALE_AFTER ) );
+        $this->assertNotNull( $rival );
+        $this->assertSame( array( self::NAME => $rival ), $this->db->rows );
+    }
+
+    /**
+     * A holder that outlived the stale age and lost the lock does not release the new holder's lock.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_holder_that_lost_the_lock_does_not_release_the_new_holder(): void {
+        $old_token = OptionLock::acquire( self::NAME, self::STALE_AFTER );
+        // A stale age below zero makes the old holder's lock count as abandoned now.
+        $new_token = OptionLock::acquire( self::NAME, -1 );
+
+        OptionLock::release( self::NAME, $old_token );
+
+        $this->assertNotNull( $new_token );
+        $this->assertSame( array( self::NAME => $new_token ), $this->db->rows );
     }
 }

@@ -286,7 +286,8 @@ class OAuthClient {
      * @return Account|WP_Error Updated account or WP_Error on failure.
      */
     public function refresh_token( Account $account ): Account|WP_Error {
-        if ( ! $this->acquire_refresh_lock() ) {
+        $lock = $this->acquire_refresh_lock();
+        if ( null === $lock ) {
             // Another request is refreshing; wait for its result.
             $deadline = microtime( true ) + self::REFRESH_WAIT_SECONDS;
             do {
@@ -305,7 +306,7 @@ class OAuthClient {
 
             return $rotated ? $rotated : $this->request_refresh( $account );
         } finally {
-            OptionLock::release( self::REFRESH_LOCK_OPTION );
+            OptionLock::release( self::REFRESH_LOCK_OPTION, $lock );
         }
     }
 
@@ -318,9 +319,9 @@ class OAuthClient {
      *
      * @since 1.0.0
      *
-     * @return bool True when this request now holds the lock.
+     * @return string|null Token of the lock this request now holds, or null when another request holds it.
      */
-    private function acquire_refresh_lock(): bool {
+    private function acquire_refresh_lock(): ?string {
         return OptionLock::acquire( self::REFRESH_LOCK_OPTION, self::REFRESH_LOCK_TTL );
     }
 
