@@ -32,6 +32,15 @@ class UninstallTest extends TestCase {
     private array $queries = array();
 
     /**
+     * Cloud requests sent, in order, as `METHOD url` with the decoded body.
+     *
+     * @since 1.0.0
+     *
+     * @var array<int, array{request: string, body: mixed}>
+     */
+    private array $requests = array();
+
+    /**
      * Set up Brain\Monkey, the stubs uninstall.php needs and the database double.
      *
      * @since 1.0.0
@@ -53,6 +62,22 @@ class UninstallTest extends TestCase {
         Functions\when( 'wp_json_encode' )->alias( 'json_encode' );
         Functions\when( 'wp_cache_delete' )->justReturn( true );
         Functions\when( 'is_multisite' )->justReturn( false );
+        Functions\when( 'home_url' )->justReturn( 'https://example.test/' );
+        Functions\when( 'current_time' )->justReturn( '2026-01-01 00:00:00' );
+        Functions\when( 'update_option' )->justReturn( true );
+        Functions\when( 'set_transient' )->justReturn( true );
+        Functions\when( 'wp_remote_retrieve_response_code' )->alias(
+            static function ( $response ) {
+                return $response['response']['code'] ?? 0;
+            }
+        );
+        Functions\when( 'wp_remote_retrieve_body' )->alias(
+            static function ( $response ) {
+                return $response['body'] ?? '';
+            }
+        );
+
+        $this->requests = array();
 
         $this->queries   = array();
         $queries         = &$this->queries;
@@ -193,11 +218,20 @@ class UninstallTest extends TestCase {
      *
      * @since 1.0.0
      *
-     * @param bool $delete_data Whether data deletion on uninstall is chosen.
+     * @param bool     $delete_data Whether data deletion on uninstall is chosen.
+     * @param string[] $tracked     Keywords tracked for rank tracking.
      *
      * @return void
      */
-    private function stub_options( bool $delete_data ): void {
+    private function stub_options( bool $delete_data, array $tracked = array() ): void {
+        $tracking = array();
+        foreach ( $tracked as $keyword ) {
+            $tracking[ $keyword ] = array(
+                'post_id'  => 0,
+                'added_at' => 1,
+            );
+        }
+
         $options = array(
             'statute_seo_settings'      => array( 'general' => array( 'delete_data_on_uninstall' => $delete_data ) ),
             'statute_seo_cloud_account' => array(
@@ -206,11 +240,42 @@ class UninstallTest extends TestCase {
                 'refresh_token'  => Encryption::encrypt( 'refresh-token-value' ),
                 'webhook_secret' => '',
             ),
+            'statute_seo_rank_tracking' => $tracking,
         );
 
         Functions\when( 'get_option' )->alias(
             function ( $name, $default_value = false ) use ( $options ) {
                 return $options[ $name ] ?? $default_value;
+            }
+        );
+    }
+
+    /**
+     * Record untrack and revoke requests in the order they are sent.
+     *
+     * @since 1.0.0
+     *
+     * @param array|WP_Error $untrack_response Answer to the untrack request.
+     *
+     * @return void
+     */
+    private function record_requests( $untrack_response ): void {
+        Functions\when( 'wp_remote_request' )->alias(
+            function ( $url, $args ) use ( $untrack_response ) {
+                $this->requests[] = array(
+                    'request' => $args['method'] . ' ' . $url,
+                    'body'    => json_decode( $args['body'] ?? '', true ),
+                );
+                return $untrack_response;
+            }
+        );
+        Functions\when( 'wp_remote_post' )->alias(
+            function ( $url, $args ) {
+                $this->requests[] = array(
+                    'request' => 'POST ' . $url,
+                    'body'    => json_decode( $args['body'], true ),
+                );
+                return array( 'response' => array( 'code' => 200 ) );
             }
         );
     }
@@ -312,16 +377,86 @@ class UninstallTest extends TestCase {
     }
 
     /**
-     * Without data deletion, nothing is revoked and options stay.
+     * With data deletion chosen, every tracked keyword is untracked for the
+     * site before the token is revoked.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_data_deletion_untracks_keywords_before_revoke(): void {
+        $this->stub_options( true, array( 'blue widgets', '404' ) );
+        Functions\when( 'delete_option' )->justReturn( true );
+        $this->record_requests(
+            array(
+                'response' => array( 'code' => 200 ),
+                'body'     => '{"untracked":2}',
+            )
+        );
+
+        $this->run_uninstall();
+
+        $this->assertCount( 2, $this->requests );
+        $this->assertStringEndsWith( '/v1/rankings/track', $this->requests[0]['request'] );
+        $this->assertStringStartsWith( 'DELETE ', $this->requests[0]['request'] );
+        $this->assertSame(
+            array(
+                'site_url' => 'https://example.test/',
+                'keywords' => array( 'blue widgets', '404' ),
+            ),
+            $this->requests[0]['body']
+        );
+        $this->assertStringEndsWith( '/oauth/revoke', $this->requests[1]['request'] );
+        $this->assertContains( "DELETE FROM wp_options WHERE option_name LIKE 'statute\\_seo\\_%'", $this->queries );
+    }
+
+    /**
+     * A failed untrack request still revokes the token and runs the cleanup.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_untrack_failure_still_revokes_and_cleans_up(): void {
+        $this->stub_options( true, array( 'blue widgets' ) );
+        $this->record_requests( new WP_Error( 'http_request_failed', 'timeout' ) );
+
+        $this->run_uninstall();
+
+        $this->assertCount( 2, $this->requests );
+        $this->assertStringEndsWith( '/oauth/revoke', $this->requests[1]['request'] );
+        $this->assertContains( "DELETE FROM wp_options WHERE option_name LIKE 'statute\\_seo\\_%'", $this->queries );
+    }
+
+    /**
+     * With no tracked keywords, no untrack request is sent.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_data_deletion_without_tracked_keywords_sends_no_untrack(): void {
+        $this->stub_options( true );
+        Functions\expect( 'wp_remote_request' )->never();
+        Functions\expect( 'wp_remote_post' )->once()->andReturn( array( 'response' => array( 'code' => 200 ) ) );
+
+        $this->run_uninstall();
+
+        $this->assertContains( "DELETE FROM wp_options WHERE option_name LIKE 'statute\\_seo\\_%'", $this->queries );
+    }
+
+    /**
+     * Without data deletion, nothing is untracked or revoked and options stay.
      *
      * @since 1.0.0
      *
      * @return void
      */
     public function test_without_data_deletion_options_stay_and_token_is_kept(): void {
-        $this->stub_options( false );
+        $this->stub_options( false, array( 'blue widgets' ) );
 
         Functions\expect( 'wp_remote_post' )->never();
+        Functions\expect( 'wp_remote_request' )->never();
 
         $this->run_uninstall();
 

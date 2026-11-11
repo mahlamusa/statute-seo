@@ -11,6 +11,7 @@ namespace StatuteSeo\Cloud;
 use StatuteSeo\Cloud\Hub\HubClient;
 use StatuteSeo\Cloud\Hub\HubCredentials;
 use StatuteSeo\Cloud\Hub\HubSigner;
+use StatuteSeo\Services\RankTracking\RankTrackingService;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
@@ -176,6 +177,10 @@ final class Connector {
     /**
      * Revoke the cloud connection and clear stored credentials.
      *
+     * Stops tracking the site's keywords first, while the token still works,
+     * so Statute Cloud stops charging for their daily rank checks. That step
+     * is best effort and never blocks the disconnect.
+     *
      * @since 1.0.0
      *
      * @param WP_REST_Request $request Unused; no parameters needed.
@@ -183,6 +188,9 @@ final class Connector {
      * @return WP_REST_Response Success response.
      */
     public function rest_disconnect( WP_REST_Request $request ): WP_REST_Response { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found
+        ( new RankTrackingService( new RankingsClient( $this->api_client ), home_url( '/' ) ) )->untrack_all();
+
+        // Read the account after untracking: that request may have refreshed the token.
         $account = $this->store->get_account();
         if ( $account ) {
             $this->oauth->revoke_token( $account->get_access_token() );
