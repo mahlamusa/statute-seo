@@ -12,6 +12,7 @@ use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Mockery;
 use PHPUnit\Framework\TestCase;
+use ReflectionMethod;
 use StatuteSeo\Frontend\MetaOutput;
 
 /**
@@ -116,5 +117,140 @@ class MetaOutputTest extends TestCase {
         $title = ( new MetaOutput() )->filter_pre_get_document_title( 'WordPress default' );
 
         $this->assertSame( 'Nimbly Mail - Just another site', $title );
+    }
+
+    /**
+     * Stub a singular product or web story request for the meta description.
+     *
+     * @param bool   $is_product        Whether the queried post is a WooCommerce product.
+     * @param bool   $is_web_story      Whether the queried post is a web story.
+     * @param string $meta_description  Stored custom meta description, or empty.
+     *
+     * @return void
+     */
+    private function stub_singular_description( bool $is_product, bool $is_web_story, string $meta_description ): void {
+        Functions\when( 'is_front_page' )->justReturn( false );
+        Functions\when( 'is_singular' )->justReturn( true );
+        Functions\when( 'get_queried_object_id' )->justReturn( 42 );
+        Functions\when( 'get_queried_object' )->justReturn( null );
+        Functions\when( 'get_the_excerpt' )->justReturn( 'Story excerpt' );
+        Functions\when( 'wp_strip_all_tags' )->returnArg();
+        Functions\when( 'esc_attr' )->returnArg();
+        Functions\when( 'get_post_meta' )->alias(
+            function ( $post_id, $key ) use ( $meta_description ) {
+                return '_statute_seo_meta_description' === $key ? $meta_description : '';
+            }
+        );
+
+        $settings = Mockery::mock( 'alias:\StatuteSeo\Settings' );
+        $settings->shouldReceive( 'get' )->andReturnUsing(
+            function ( $group, $key, $default_value ) {
+                if ( 'product_desc_format' === $key ) {
+                    return '%product_shortdesc%';
+                }
+                if ( 'description_format' === $key ) {
+                    return '%excerpt%';
+                }
+                return $default_value;
+            }
+        );
+
+        $web_stories = Mockery::mock( 'alias:\StatuteSeo\Frontend\WebStories' );
+        $web_stories->shouldReceive( 'is_web_story_post' )->andReturn( $is_web_story );
+        $web_stories->shouldReceive( 'get_poster_url' )->andReturn( '' );
+
+        $product = Mockery::mock();
+        $product->shouldReceive( 'get_name' )->andReturn( 'Blue Mug' );
+        $product->shouldReceive( 'get_price_html' )->andReturn( '' );
+        $product->shouldReceive( 'get_sku' )->andReturn( '' );
+        $product->shouldReceive( 'get_short_description' )->andReturn( 'Product short description' );
+
+        $woocommerce = Mockery::mock( 'alias:\StatuteSeo\Frontend\WooCommerce' );
+        $woocommerce->shouldReceive( 'is_product_page' )->andReturn( $is_product );
+        $woocommerce->shouldReceive( 'is_product_taxonomy' )->andReturn( false );
+        $woocommerce->shouldReceive( 'get_product' )->andReturn( $product );
+    }
+
+    /**
+     * Render the meta description tag for the stubbed request.
+     *
+     * @return string Printed meta description markup.
+     */
+    private function render_meta_description(): string {
+        $method = new ReflectionMethod( MetaOutput::class, 'output_meta_description' );
+        $method->setAccessible( true );
+
+        ob_start();
+        $method->invoke( new MetaOutput() );
+
+        return (string) ob_get_clean();
+    }
+
+    /**
+     * A product with a custom meta description outputs it instead of the product template.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_product_custom_meta_description_wins_over_template(): void {
+        $this->stub_singular_description( true, false, 'Custom product description' );
+
+        $this->assertSame(
+            '<meta name="description" content="Custom product description" />' . "\n",
+            $this->render_meta_description()
+        );
+    }
+
+    /**
+     * A product without a custom meta description outputs the product template result.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_product_without_custom_meta_description_uses_template(): void {
+        $this->stub_singular_description( true, false, '' );
+
+        $this->assertSame(
+            '<meta name="description" content="Product short description" />' . "\n",
+            $this->render_meta_description()
+        );
+    }
+
+    /**
+     * A web story with a custom meta description outputs it instead of the web story template.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_web_story_custom_meta_description_wins_over_template(): void {
+        $this->stub_singular_description( false, true, 'Custom story description' );
+
+        $this->assertSame(
+            '<meta name="description" content="Custom story description" />' . "\n",
+            $this->render_meta_description()
+        );
+    }
+
+    /**
+     * A web story without a custom meta description outputs the web story template result.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_web_story_without_custom_meta_description_uses_template(): void {
+        $this->stub_singular_description( false, true, '' );
+
+        $this->assertSame(
+            '<meta name="description" content="Story excerpt" />' . "\n",
+            $this->render_meta_description()
+        );
     }
 }
