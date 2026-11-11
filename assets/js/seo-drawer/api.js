@@ -3,6 +3,7 @@
  *
  * @since 1.0.0
  */
+import { withQuery } from '@/js/cloud/urls'
 
 const config = () => window.statuteSeoDrawer || {}
 
@@ -306,7 +307,7 @@ export async function analyzeReadability(postId, overrides = {}) {
  */
 export async function fetchContentAiStatus(path, postId, jobId, hash) {
     const query = new URLSearchParams({ post_id: String(postId), job_id: jobId, hash })
-    const res = await fetch(`${restUrl()}ai/${path}/status?${query.toString()}`, {
+    const res = await fetch(withQuery(`${restUrl()}ai/${path}/status`, query), {
         credentials: 'same-origin',
         headers: { 'X-WP-Nonce': nonce() },
     })

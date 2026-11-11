@@ -200,6 +200,30 @@ class OAuthClientTest extends TestCase {
     }
 
     /**
+     * The authorize URL carries the site callback address from rest_url(),
+     * encoded so its query string survives on sites with plain permalinks.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_start_authorization_flow_sends_webhook_url(): void {
+        $sent = null;
+        Functions\when( 'set_transient' )->justReturn( true );
+        Functions\expect( 'rest_url' )->once()->with( 'statute-seo/v1/cloud-callback' )->andReturn( 'https://example.test/?rest_route=/statute-seo/v1/cloud-callback' );
+        Functions\when( 'add_query_arg' )->alias(
+            function ( $query, $url ) use ( &$sent ) {
+                $sent = $query;
+                return $url;
+            }
+        );
+
+        ( new OAuthClient( Mockery::mock( CredentialStore::class ) ) )->start_authorization_flow( 'https://example.test/wp-admin/admin.php', 'https://example.test/', '' );
+
+        $this->assertSame( 'https%3A%2F%2Fexample.test%2F%3Frest_route%3D%2Fstatute-seo%2Fv1%2Fcloud-callback', $sent['webhook_url'] );
+    }
+
+    /**
      * Revoking posts the access token to the cloud revoke endpoint with a
      * short timeout.
      *

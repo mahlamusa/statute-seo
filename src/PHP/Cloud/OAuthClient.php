@@ -106,6 +106,10 @@ class OAuthClient {
      * resulting access token can be bound to a specific Site at the
      * consent step (one OAuth grant = one site enrollment).
      *
+     * The `webhook_url` query param tells the cloud where to send job
+     * results. It comes from rest_url(), so it carries the `?rest_route=`
+     * form on sites with plain permalinks and follows a renamed REST prefix.
+     *
      * The validated return URL is kept in the same transient, never in the
      * authorization URL, so the callback can send the user back to the
      * screen they connected from.
@@ -144,6 +148,7 @@ class OAuthClient {
             'code_challenge'        => $code_challenge,
             'code_challenge_method' => 'S256',
             'state'                 => $state,
+            'webhook_url'           => rawurlencode( rest_url( 'statute-seo/v1/cloud-callback' ) ),
         );
 
         if ( '' !== $site_url ) {

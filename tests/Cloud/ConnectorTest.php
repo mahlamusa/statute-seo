@@ -350,6 +350,11 @@ class ConnectorTest extends TestCase {
                 return $url . ( false === strpos( $url, '?' ) ? '?' : '&' ) . http_build_query( $params );
             }
         );
+        Functions\when( 'rest_url' )->alias(
+            static function ( $path ) {
+                return 'https://example.test/wp-json/' . $path;
+            }
+        );
         Functions\when( 'set_transient' )->alias(
             function ( $name, $value ) {
                 $this->transients[ $name ] = $value;
