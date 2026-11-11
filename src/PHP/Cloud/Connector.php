@@ -26,6 +26,7 @@ defined( 'ABSPATH' ) || exit;
  * Registers:
  *   - The statute_seo_cloud_base_url filter default value.
  *   - The WebhookReceiver REST callback route.
+ *   - The exemption that lets that route past a site REST lockdown.
  *   - Admin REST endpoints for connect / disconnect / account status.
  *
  * @since 1.0.0
@@ -89,6 +90,7 @@ final class Connector {
      */
     public function register_hooks(): void {
         add_action( 'rest_api_init', array( $this, 'register_rest_routes' ) );
+        ( new CallbackLockdownExemption() )->register_hooks();
 
         // Handle the OAuth callback that arrives in the admin URL query string.
         add_action( 'admin_init', array( $this, 'maybe_handle_oauth_callback' ) );

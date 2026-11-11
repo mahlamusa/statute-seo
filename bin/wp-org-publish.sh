@@ -204,7 +204,7 @@ cat > "$TMP_DIR/composer.json" <<EOF
     "type": "wordpress-plugin",
     "license": "GPL-2.0-or-later",
     "require": {
-        "php": ">=8.0",
+        "php": ">=8.1",
         "woocommerce/action-scheduler": "^3.8"
     },
     "autoload": {
