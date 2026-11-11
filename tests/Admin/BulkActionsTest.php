@@ -325,6 +325,33 @@ class BulkActionsTest extends TestCase {
     }
 
     /**
+     * The success notice counts the posts skipped for lack of an SEO audit.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_success_notice_counts_posts_without_an_audit(): void {
+        Functions\when( '_n' )->alias(
+            static function ( $single, $plural, $number ) {
+                return 1 === $number ? $single : $plural;
+            }
+        );
+
+        $html = $this->render(
+            array(
+                'type'        => 'success',
+                'count'       => 3,
+                'not_audited' => 2,
+            )
+        );
+
+        $this->assertStringContainsString( 'notice-success', $html );
+        $this->assertStringContainsString( '3 posts queued for SEO optimization.', $html );
+        $this->assertStringContainsString( '2 posts skipped: they have no SEO audit yet.', $html );
+    }
+
+    /**
      * Scope groups posted by the optimize modal are reduced to known keys.
      *
      * @since 1.0.0

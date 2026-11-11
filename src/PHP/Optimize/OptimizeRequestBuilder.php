@@ -117,7 +117,7 @@ final class OptimizeRequestBuilder {
      * @since 1.0.0
      *
      * @param WP_Post              $post   Post to optimize.
-     * @param array<string, mixed> $audit  Fresh audit result for the post.
+     * @param array<string, mixed> $audit  Audit result for the post: a fresh one, or the stored one for bulk optimize.
      * @param string[]             $groups Scope groups the user chose.
      *
      * @return array<string, mixed>|WP_Error Request payload, or an error coded

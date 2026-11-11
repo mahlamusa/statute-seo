@@ -9,6 +9,8 @@
 namespace StatuteSeo\Optimize;
 
 use StatuteSeo\Audit\AuditEngine;
+use StatuteSeo\Jobs\JobDispatcher;
+use StatuteSeo\Jobs\RunAuditJob;
 use WP_Post;
 
 defined( 'ABSPATH' ) || exit;
@@ -18,9 +20,11 @@ defined( 'ABSPATH' ) || exit;
  *
  * Only posts the current user may edit are previewed.
  *
- * Drives the optimize scope modal. Reads each post's stored audit and only
- * runs a fresh audit for posts that have none, so opening the modal stays
- * fast for a full page of posts.
+ * Drives the optimize scope modal. For a single post it reads the stored
+ * audit and only runs a fresh audit when none is stored. For a bulk run it
+ * reads the stored audit alone ({@see self::saved_audit()}) and never audits
+ * inline: a post without one is reported as not audited yet and a background
+ * audit is queued for it, as bulk optimize itself does.
  *
  * @since 1.0.0
  */
@@ -38,25 +42,40 @@ class OptimizePreview {
     /**
      * Failing AI-fixable check counts per group for each post.
      *
+     * In a bulk preview a post without a stored audit is left out of the
+     * counts, listed as not audited and given a background audit.
+     *
      * @since 1.0.0
      *
      * @param int[] $post_ids Post IDs.
+     * @param bool  $bulk     Whether the preview is for a bulk run, which never audits inline.
      *
-     * @return array<int, array<string, int>> Counts keyed by post ID, then group key.
+     * @return array{posts: array<int, array<string, int>>, not_audited: int[]} Counts keyed by post ID, then group
+     *         key, and the IDs of posts with no stored audit yet (bulk only).
      */
-    public function counts( array $post_ids ): array {
-        $selector = new FailingMetricsSelector();
-        $language = OptimizeRequestBuilder::site_language();
-        $counts   = array();
+    public function counts( array $post_ids, bool $bulk ): array {
+        $selector    = new FailingMetricsSelector();
+        $language    = OptimizeRequestBuilder::site_language();
+        $counts      = array();
+        $not_audited = array();
 
         foreach ( $this->editable( $post_ids ) as $post_id ) {
+            $audit = $bulk ? self::saved_audit( $post_id ) : self::stored_audit( $post_id );
+            if ( null === $audit ) {
+                $not_audited[] = $post_id;
+                JobDispatcher::async( new RunAuditJob( $post_id ) );
+                continue;
+            }
             $counts[ $post_id ] = $selector->count_by_group(
-                self::stored_audit( $post_id ),
+                $audit,
                 $language,
                 FailingMetricsSelector::content_has_images( (string) get_post_field( 'post_content', $post_id ) )
             );
         }
-        return $counts;
+        return array(
+            'posts'       => $counts,
+            'not_audited' => $not_audited,
+        );
     }
 
     /**
@@ -118,7 +137,7 @@ class OptimizePreview {
     /**
      * Stored audit of a post, or a fresh one when none is stored.
      *
-     * Also read by the bulk titles and descriptions tool to find failing fields.
+     * Used by the optimize scope modal when it previews a single post.
      *
      * @since 1.0.0
      *
@@ -127,6 +146,22 @@ class OptimizePreview {
      * @return array<string, mixed> Audit result.
      */
     public static function stored_audit( int $post_id ): array {
+        return self::saved_audit( $post_id ) ?? ( new AuditEngine() )->run_quick_audit( $post_id );
+    }
+
+    /**
+     * Stored audit of a post, without auditing it.
+     *
+     * Read by bulk optimize and the bulk titles and descriptions tool, which
+     * must not run the full audit inline for every post of a batch.
+     *
+     * @since 1.0.0
+     *
+     * @param int $post_id Post ID.
+     *
+     * @return array<string, mixed>|null Audit result, or null when the post has no stored audit.
+     */
+    public static function saved_audit( int $post_id ): ?array {
         $stored = get_post_meta( $post_id, '_statute_seo_audit_data', true );
         if ( is_string( $stored ) && '' !== $stored ) {
             $decoded = json_decode( $stored, true );
@@ -134,6 +169,6 @@ class OptimizePreview {
                 return $decoded;
             }
         }
-        return ( new AuditEngine() )->run_quick_audit( $post_id );
+        return null;
     }
 }

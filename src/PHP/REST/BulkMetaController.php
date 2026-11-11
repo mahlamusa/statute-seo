@@ -108,7 +108,8 @@ class BulkMetaController {
      *
      * @param WP_REST_Request $request Request with fields, mode and post_ids or post_type.
      *
-     * @return WP_REST_Response Eligible post IDs, field counts, and whether the batch limit cut the list.
+     * @return WP_REST_Response Eligible post IDs, field counts, whether the batch limit cut the list, and how many
+     *                          posts have no stored audit yet (their filled-in fields were not checked; an audit is queued).
      */
     public function preview( WP_REST_Request $request ): WP_REST_Response {
         $selector  = new BulkMetaSelector();
@@ -132,10 +133,11 @@ class BulkMetaController {
 
         return new WP_REST_Response(
             array(
-                'post_ids'  => array_keys( $selected ),
-                'counts'    => $counts,
-                'limited'   => count( $selected ) >= BulkMetaSelector::MAX_POSTS,
-                'max_posts' => BulkMetaSelector::MAX_POSTS,
+                'post_ids'    => array_keys( $selected ),
+                'counts'      => $counts,
+                'limited'     => count( $selected ) >= BulkMetaSelector::MAX_POSTS,
+                'max_posts'   => BulkMetaSelector::MAX_POSTS,
+                'not_audited' => count( $selector->not_audited() ),
             ),
             200
         );
@@ -192,6 +194,7 @@ class BulkMetaController {
                 'queued'      => $result['queued'],
                 'skipped'     => $result['skipped'],
                 'in_progress' => $result['in_progress'],
+                'not_audited' => $result['not_audited'],
             ),
             202
         );

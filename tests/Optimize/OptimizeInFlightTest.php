@@ -89,6 +89,7 @@ class OptimizeInFlightTest extends TestCase {
      * @return void
      */
     protected function tearDown(): void {
+        unset( $GLOBALS['wpdb'] ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Database stand-in for the test.
         Monkey\tearDown();
         Mockery::close();
         parent::tearDown();
@@ -170,7 +171,7 @@ class OptimizeInFlightTest extends TestCase {
         OptimizeStatus::set( 7, OptimizeStatus::COMPLETED );
 
         $optimizer = Mockery::mock( OptimizeService::class );
-        $optimizer->shouldReceive( 'prepare' )->andReturn( array( 'post_id' => 1 ) );
+        $optimizer->shouldReceive( 'prepare_stored' )->andReturn( array( 'post_id' => 1 ) );
         $api = Mockery::mock( ApiClient::class );
         $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
         $api->shouldReceive( 'bulk_optimize' )
@@ -208,7 +209,7 @@ class OptimizeInFlightTest extends TestCase {
         Functions\when( 'update_meta_cache' )->justReturn( array() );
 
         $optimizer = Mockery::mock( OptimizeService::class );
-        $optimizer->shouldReceive( 'prepare' )->andReturn( array( 'post_id' => 1 ) );
+        $optimizer->shouldReceive( 'prepare_stored' )->andReturn( array( 'post_id' => 1 ) );
         $api = Mockery::mock( ApiClient::class );
         $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
         $api->shouldReceive( 'bulk_optimize' )
@@ -225,5 +226,145 @@ class OptimizeInFlightTest extends TestCase {
         $statuses = ( new BulkProgress() )->statuses( 3 );
         $this->assertSame( array( 'batch-1', 'batch-2' ), array_column( $statuses, 'batch_id' ) );
         $this->assertSame( array( true, true ), array_column( $statuses, 'active' ) );
+    }
+
+    /**
+     * A bulk run builds each request from the stored audit and never audits inline.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_bulk_optimize_uses_the_stored_audit(): void {
+        $this->stub_bulk_run();
+        $post_ids = range( 10, 59 );
+        foreach ( $post_ids as $post_id ) {
+            $this->meta[ $post_id ]['_statute_seo_audit_data'] = $this->failing_audit();
+        }
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
+        $api->shouldReceive( 'bulk_optimize' )
+            ->once()
+            ->with( Mockery::on( static fn( $posts ) => 50 === count( $posts ) ), Mockery::type( 'array' ), 3 )
+            ->andReturn( new BatchReceipt( 'batch-1', array( 10 => 'job-10' ), 'queued' ) );
+
+        $result = ( new BulkOptimizeService( $api ) )->queue( $post_ids, 3, array( 'seo_title' ) );
+
+        $this->assertSame( 1, $result['queued'] );
+        $this->assertSame( 0, $result['not_audited'] );
+    }
+
+    /**
+     * A post without a stored audit is not sent: it is counted as not audited and an audit is queued for it.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_bulk_optimize_reports_and_queues_unaudited_posts(): void {
+        $this->stub_bulk_run();
+        $queued = array();
+        Functions\when( 'as_has_scheduled_action' )->justReturn( false );
+        Functions\when( 'as_enqueue_async_action' )->alias(
+            static function ( $hook, $args ) use ( &$queued ) {
+                $queued[] = array( $hook, $args );
+                return 1;
+            }
+        );
+        $this->meta[5]['_statute_seo_audit_data'] = $this->failing_audit();
+        $api                                      = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
+        $api->shouldReceive( 'bulk_optimize' )
+            ->once()
+            ->with( Mockery::on( static fn( $posts ) => array( 5 ) === array_column( $posts, 'post_id' ) ), Mockery::type( 'array' ), 3 )
+            ->andReturn( new BatchReceipt( 'batch-1', array( 5 => 'job-5' ), 'queued' ) );
+
+        $result = ( new BulkOptimizeService( $api ) )->queue( array( 5, 6 ), 3, array( 'seo_title' ) );
+
+        $this->assertSame( 1, $result['queued'] );
+        $this->assertSame( 1, $result['not_audited'] );
+        $this->assertSame( 0, $result['skipped'] );
+        $this->assertSame( array( array( 'statute_seo_run_audit_post', array( 6 ) ) ), $queued );
+    }
+
+    /**
+     * A bulk run where no post has a stored audit sends nothing and says an audit is on its way.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_bulk_optimize_of_only_unaudited_posts_explains_the_wait(): void {
+        $this->stub_bulk_run();
+        Functions\when( 'as_has_scheduled_action' )->justReturn( false );
+        Functions\when( 'as_enqueue_async_action' )->justReturn( 1 );
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
+        $api->shouldNotReceive( 'bulk_optimize' );
+
+        $result = ( new BulkOptimizeService( $api ) )->queue( array( 5, 6 ), 3, array( 'seo_title' ) );
+
+        $this->assertInstanceOf( WP_Error::class, $result );
+        $this->assertSame( 'no_valid_posts', $result->get_error_code() );
+        $this->assertStringContainsString( 'no SEO audit yet', $result->get_error_message() );
+    }
+
+    /**
+     * Stub what building an optimize request needs, and fail on any HTTP request or database query.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    private function stub_bulk_run(): void {
+        Functions\when( 'get_post' )->alias(
+            static function ( $id ) {
+                return new WP_Post(
+                    (object) array(
+                        'ID'           => (int) $id,
+                        'post_type'    => 'post',
+                        'post_title'   => 'Post ' . $id,
+                        'post_content' => '<p>Text of post ' . $id . '.</p>',
+                    )
+                );
+            }
+        );
+        Functions\when( 'get_locale' )->justReturn( 'en_US' );
+        Functions\when( 'sanitize_text_field' )->returnArg();
+        Functions\when( 'has_blocks' )->justReturn( false );
+        Functions\when( 'wpautop' )->returnArg();
+        Functions\when( 'get_permalink' )->justReturn( 'https://example.test/post/' );
+        Functions\when( 'current_time' )->justReturn( '2026-11-11 10:00:00' );
+        Functions\when( 'is_wp_error' )->alias(
+            static function ( $thing ) {
+                return $thing instanceof WP_Error;
+            }
+        );
+        foreach ( array( 'wp_remote_get', 'wp_remote_head', 'wp_remote_request', 'wp_safe_remote_get', 'wp_safe_remote_head' ) as $http ) {
+            Functions\expect( $http )->never();
+        }
+        $GLOBALS['wpdb'] = Mockery::mock( 'wpdb' ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Any database query fails the test.
+    }
+
+    /**
+     * Stored audit JSON with a failing SEO title check.
+     *
+     * @since 1.0.0
+     *
+     * @return string Meta value.
+     */
+    private function failing_audit(): string {
+        return (string) json_encode( // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Test fixture outside WordPress.
+            array(
+                'criteria' => array(
+                    'basic_seo' => array(
+                        array(
+                            'id'     => 'seo_title_length',
+                            'status' => 'fail',
+                        ),
+                    ),
+                ),
+            )
+        );
     }
 }
