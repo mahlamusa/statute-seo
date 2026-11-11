@@ -188,22 +188,30 @@ export function costRows(context) {
 }
 
 /**
- * The credit meter: balance, monthly allowance, share left and renewal date.
+ * The credit meter: balance, monthly allowance, share left, top-up credits and renewal date.
+ *
+ * When the cloud splits the balance and the plan has a monthly allowance,
+ * the balance and share count only what is left of the allowance and the
+ * top-up credits, which stay after the renewal, are reported apart.
+ * Otherwise the balance is the total and `topUp` is null.
  *
  * @since 1.0.0
  *
  * @param {Object} context Cloud context.
- * @returns {{balance: number|null, allowance: number|null, percent: number|null, renewsAt: Date|null}} Unknown parts are null.
+ * @returns {{balance: number|null, allowance: number|null, percent: number|null, topUp: number|null, renewsAt: Date|null}} Unknown parts are null.
  */
 export function creditMeter(context) {
-    const balance = context && typeof context.credit_balance === 'number' ? context.credit_balance : null
+    const total = context && typeof context.credit_balance === 'number' ? context.credit_balance : null
     const allowance = context && typeof context.credits_per_period === 'number' && context.credits_per_period > 0 ? context.credits_per_period : null
+    const split = allowance !== null && typeof context.allowance_balance === 'number' && typeof context.top_up_balance === 'number'
+    const balance = split ? context.allowance_balance : total
     const renews = context && typeof context.period_renews_at === 'string' ? new Date(context.period_renews_at) : null
 
     return {
         balance,
         allowance,
         percent: balance !== null && allowance !== null ? Math.max(0, Math.min(100, Math.round((balance / allowance) * 100))) : null,
+        topUp: split ? context.top_up_balance : null,
         renewsAt: renews && !Number.isNaN(renews.getTime()) ? renews : null,
     }
 }

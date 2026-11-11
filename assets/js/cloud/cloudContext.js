@@ -23,6 +23,8 @@ const EMPTY = {
     credit_balance: null,
     credits_per_period: null,
     period_renews_at: null,
+    allowance_balance: null,
+    top_up_balance: null,
     pricing: { actions: null, optimize: null },
     urls: {},
     can_connect: false,

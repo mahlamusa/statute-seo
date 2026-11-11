@@ -5,7 +5,14 @@
         <div class="ai-meter__balance" aria-live="polite">
             <template v-if="meter.balance !== null">
                 <span class="ai-meter__num mono">{{ meter.balance }}</span>
-                <span v-if="meter.allowance !== null" class="dim">
+                <span v-if="meter.topUp !== null" class="dim">
+                    {{ sprintf(
+                        /* translators: %d: credits included in the plan each month */
+                        __( 'of %d monthly credits left', 'statute-seo' ),
+                        meter.allowance,
+                    ) }}
+                </span>
+                <span v-else-if="meter.allowance !== null" class="dim">
                     {{ sprintf(
                         /* translators: %d: credits included in the plan each month */
                         __( 'of %d credits left', 'statute-seo' ),
@@ -20,6 +27,14 @@
         </div>
 
         <Bar v-if="meter.percent !== null" :value="meter.percent" />
+
+        <p v-if="meter.topUp" class="ai-meter__top-up">
+            {{ sprintf(
+                /* translators: %s: number of top-up credits */
+                _n( '%s top-up credit, kept when monthly credits renew.', '%s top-up credits, kept when monthly credits renew.', meter.topUp, 'statute-seo' ),
+                meter.topUp.toLocaleString(),
+            ) }}
+        </p>
 
         <p v-if="meter.renewsAt" class="dim ai-meter__renews">
             {{ sprintf(
@@ -60,7 +75,8 @@
 /**
  * Statute SEO - Credit meter on the AI page.
  *
- * Balance against the monthly allowance, the renewal date and the Top up and
+ * Balance against the monthly allowance, top-up credits kept after the
+ * renewal (when the cloud splits the balance), the renewal date and the Top up and
  * Subscribe (or Upgrade) links, all from the cloud context. The links open
  * billing in a new tab and the balance is refreshed when the user comes back.
  *
@@ -111,6 +127,10 @@ const renewsLabel = computed(() => (meter.value.renewsAt
 .ai-meter__renews {
     margin: 0;
     font-size: 12.5px;
+}
+.ai-meter__top-up {
+    margin: 0;
+    font-size: 13px;
 }
 .ai-meter__actions {
     display: flex;
