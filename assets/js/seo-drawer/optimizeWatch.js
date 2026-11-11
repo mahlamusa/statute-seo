@@ -10,7 +10,7 @@
  *
  * @since 1.0.0
  */
-import { watch } from 'vue'
+import { effectScope, watch } from 'vue'
 import { __ } from '@wordpress/i18n'
 import { useJobResult } from '@/js/composables/useJobResult'
 import { refreshCloudContext } from '@/js/cloud/cloudContext'
@@ -32,6 +32,10 @@ let shared = null
  * resumed on this page load, so an optimize finished before the page loaded
  * triggers nothing.
  *
+ * The poller and the completion watch live in their own detached effect
+ * scope, so creating the watcher from a component (the AI tab) does not tie
+ * them to it: they keep running after the component unmounts.
+ *
  * @since 1.0.0
  *
  * @param {Function} fetchStatus Returns a Promise of a post's optimize status; receives the post ID.
@@ -40,7 +44,8 @@ let shared = null
  * @returns {{job: Object, postId: Function, start: Function, stop: Function, catchUp: Function, attach: Function}}
  */
 export function createOptimizeWatch(fetchStatus, onDone, options = {}) {
-    const job = useJobResult({ fetchStatus, ...options })
+    const scope = effectScope(true)
+    const job = scope.run(() => useJobResult({ fetchStatus, ...options }))
     let pending = 0
     let handler = null
 
@@ -58,9 +63,9 @@ export function createOptimizeWatch(fetchStatus, onDone, options = {}) {
         notify(id)
     }
 
-    watch(job.status, (status) => {
+    scope.run(() => watch(job.status, (status) => {
         if (status === 'completed' && pending) complete(pending)
-    }, { flush: 'sync' })
+    }, { flush: 'sync' }))
 
     return {
         job,

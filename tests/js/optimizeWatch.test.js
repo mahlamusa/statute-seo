@@ -3,6 +3,7 @@
  *
  * @since 1.0.0
  */
+import { effectScope } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { createOptimizeWatch, showReloadNotice } from '@/js/seo-drawer/optimizeWatch'
 
@@ -91,6 +92,33 @@ describe('createOptimizeWatch', () => {
         expect(watcher.catchUp(7, { status: 'completed' })).toBe(false)
         expect(watcher.catchUp(42, { status: 'queued' })).toBe(false)
         expect(onDone).not.toHaveBeenCalled()
+    })
+
+    it('keeps polling and handles the completion after the component that created it unmounts', async () => {
+        const onDone = vi.fn()
+        const fetchStatus = statuses('queued', 'queued', 'completed')
+        const component = effectScope()
+        const watcher = component.run(() => createOptimizeWatch(fetchStatus, onDone, { intervalMs: 10 }))
+
+        watcher.start(42)
+        await vi.advanceTimersByTimeAsync(10)
+        component.stop()
+        await vi.advanceTimersByTimeAsync(30)
+
+        expect(fetchStatus).toHaveBeenCalledTimes(3)
+        expect(onDone).toHaveBeenCalledWith(42)
+    })
+
+    it('handles the completion of a run started after the component that created it unmounted', async () => {
+        const onDone = vi.fn()
+        const component = effectScope()
+        const watcher = component.run(() => createOptimizeWatch(statuses('queued', 'completed'), onDone, { intervalMs: 10 }))
+
+        component.stop()
+        watcher.start(42)
+        await vi.advanceTimersByTimeAsync(30)
+
+        expect(onDone).toHaveBeenCalledWith(42)
     })
 
     it('forgets the watched run when stopped', async () => {
