@@ -67,7 +67,7 @@ final class OptimizeStatus {
      *
      * @param int    $post_id Post ID.
      * @param string $status  QUEUED, COMPLETED or FAILED.
-     * @param string $message Message to show (failures).
+     * @param string $message Message to show: why it failed, or what a completed run could not apply.
      *
      * @return void
      */

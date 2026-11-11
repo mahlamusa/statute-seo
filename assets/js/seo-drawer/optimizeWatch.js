@@ -22,6 +22,22 @@ export const RELOAD_HINT = __( 'Reload this page before you keep editing, otherw
 
 const NOTICE_ID = 'statute-seo-optimize-reload'
 
+/**
+ * What to tell the user about a completed optimize.
+ *
+ * The server sends a message with a completed status when it could not
+ * apply everything, such as content edits dropped because the post changed
+ * while the AI worked; otherwise every change was applied.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object|null} status Completed optimize status from the server.
+ * @returns {string} The server message, or the applied text when there is none.
+ */
+export function optimizeDoneMessage(status) {
+    return (status && status.message) || __( 'The AI changes were applied.', 'statute-seo' )
+}
+
 let shared = null
 
 /**
@@ -39,7 +55,7 @@ let shared = null
  * @since 1.0.0
  *
  * @param {Function} fetchStatus Returns a Promise of a post's optimize status; receives the post ID.
- * @param {Function} onDone      Called with the post ID when a run completes and no handler is attached.
+ * @param {Function} onDone      Called with the post ID and the completed status when a run completes and no handler is attached.
  * @param {Object}   [options]   Extra useJobResult options, such as intervalMs and maxAttempts.
  * @returns {{job: Object, postId: Function, start: Function, stop: Function, catchUp: Function, attach: Function}}
  */
@@ -54,17 +70,18 @@ export function createOptimizeWatch(fetchStatus, onDone, options = {}) {
      *
      * @since 1.0.0
      *
-     * @param {number} id Post ID.
+     * @param {number} id     Post ID.
+     * @param {Object} status Completed optimize status from the server.
      * @returns {void}
      */
-    function complete(id) {
+    function complete(id, status) {
         const notify = handler || onDone
         pending = 0
-        notify(id)
+        notify(id, status)
     }
 
     scope.run(() => watch(job.status, (status) => {
-        if (status === 'completed' && pending) complete(pending)
+        if (status === 'completed' && pending) complete(pending, job.result.value)
     }, { flush: 'sync' }))
 
     return {
@@ -119,7 +136,7 @@ export function createOptimizeWatch(fetchStatus, onDone, options = {}) {
          */
         catchUp(id, status) {
             if (!status || status.status !== 'completed' || !pending || pending !== id || job.polling.value) return false
-            complete(id)
+            complete(id, status)
             return true
         },
 
@@ -128,7 +145,7 @@ export function createOptimizeWatch(fetchStatus, onDone, options = {}) {
          *
          * @since 1.0.0
          *
-         * @param {Function} fn Called with the post ID when a run completes.
+         * @param {Function} fn Called with the post ID and the completed status when a run completes.
          * @returns {Function} Detach; call it when the tab unmounts.
          */
         attach(fn) {
@@ -186,10 +203,11 @@ export function showReloadNotice(text) {
  *
  * @since 1.0.0
  *
- * @param {number} id Post ID.
+ * @param {number} id     Post ID.
+ * @param {Object} status Completed optimize status from the server.
  * @returns {void}
  */
-function catchUpInBackground(id) {
+function catchUpInBackground(id, status) {
     const store = useDrawerStore()
     refreshCloudContext(true)
     if (store.isOpen) store.refresh()
@@ -197,7 +215,7 @@ function catchUpInBackground(id) {
     if (action === 'reload') {
         window.location.reload()
     } else if (action === 'hint') {
-        showReloadNotice(__( 'The AI changes were applied.', 'statute-seo' ) + ' ' + RELOAD_HINT)
+        showReloadNotice(optimizeDoneMessage(status) + ' ' + RELOAD_HINT)
     }
 }
 

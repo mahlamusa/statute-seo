@@ -20,6 +20,8 @@ use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\CredentialStore;
 use StatuteSeo\Cloud\PendingJobs;
 use StatuteSeo\Cloud\WebhookReceiver;
+use StatuteSeo\Tests\Optimize\BlockFixtures;
+use WP_Post;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_Error;
@@ -32,6 +34,13 @@ use WP_Error;
 class WebhookReceiverTest extends TestCase {
 
     use StubsPendingJobs;
+
+    /**
+     * Post content the optimize tests start from.
+     *
+     * @var string
+     */
+    private const OPTIMIZE_CONTENT = '<!-- wp:paragraph --><p>Old</p><!-- /wp:paragraph -->';
 
     /**
      * Set up Brain\Monkey.
@@ -812,5 +821,139 @@ class WebhookReceiverTest extends TestCase {
         $this->assertSame( 'Intro', $saved[8]['brief']['outline'][0]['text'] );
         $this->assertSame( 1200, $saved[8]['brief']['target_word_count'] );
         $this->assertArrayNotHasKey( 'c1', $this->pending_jobs );
+    }
+
+    /**
+     * An optimize result for a post that changed since the request keeps its content and says why.
+     *
+     * @return void
+     */
+    public function test_optimize_result_for_a_changed_post_keeps_the_content_and_says_so(): void {
+        $outcome = $this->run_optimize_webhook( md5( 'content the request was built from' ) );
+
+        $this->assertSame( self::OPTIMIZE_CONTENT, $outcome['content'] );
+        $this->assertSame( 'completed', $outcome['meta']['_statute_seo_optimize_status']['status'] );
+        $this->assertStringStartsWith( 'The post changed while the AI worked', $outcome['meta']['_statute_seo_optimize_status']['message'] );
+        $this->assertSame( 'New title', $outcome['meta']['_statute_seo_title'] );
+        $this->assertSame( 'content_kept', $outcome['batch_row']['status'] );
+    }
+
+    /**
+     * An optimize result for an unchanged post applies its edits with an empty message.
+     *
+     * @return void
+     */
+    public function test_optimize_result_for_an_unchanged_post_applies_the_edits(): void {
+        $outcome = $this->run_optimize_webhook( md5( self::OPTIMIZE_CONTENT ) );
+
+        $this->assertSame( '<!-- wp:paragraph --><p>New</p><!-- /wp:paragraph -->', $outcome['content'] );
+        $this->assertSame( 'completed', $outcome['meta']['_statute_seo_optimize_status']['status'] );
+        $this->assertSame( '', $outcome['meta']['_statute_seo_optimize_status']['message'] );
+        $this->assertSame( 'completed', $outcome['batch_row']['status'] );
+    }
+
+    /**
+     * Deliver a bulk optimize webhook for post 4 whose pending job carries the given content hash.
+     *
+     * @param string $content_hash Content hash stored when the request was built.
+     *
+     * @return array{content: string, meta: array<string, mixed>, batch_row: array<string, mixed>} Post content
+     *         afterwards, post meta written, and the post's batch outcome row.
+     */
+    private function run_optimize_webhook( string $content_hash ): array {
+        $receiver = new WebhookReceiver( $this->createMock( CredentialStore::class ) );
+
+        $request = $this->createMock( WP_REST_Request::class );
+        $request->method( 'get_param' )->with( 'job_id' )->willReturn( 'j1' );
+        $request->method( 'get_json_params' )->willReturn(
+            array(
+                'job_id' => 'j1',
+                'type'   => 'optimize',
+                'result' => array(
+                    'seo_title' => 'New title',
+                    'edits'     => array(
+                        array(
+                            'op'    => 'replace_text',
+                            'index' => 0,
+                            'text'  => 'New',
+                        ),
+                    ),
+                ),
+            )
+        );
+
+        $this->stub_pending_jobs();
+        $this->pending_jobs['j1'] = array(
+            'type'         => 'optimize',
+            'post_id'      => 4,
+            'batch_id'     => 'b1',
+            'content_hash' => $content_hash,
+        );
+        // Hold the audit lock so the re-audit after the apply is skipped.
+        $this->transients['statute_seo_audit_lock_4'] = 1;
+
+        $content = self::OPTIMIZE_CONTENT;
+        $meta    = array();
+        $row     = array();
+        $post    = new WP_Post();
+
+        $post->ID           = 4;
+        $post->post_content = $content;
+
+        Functions\when( '__' )->returnArg( 1 );
+        Functions\when( 'sanitize_text_field' )->returnArg( 1 );
+        Functions\when( 'get_post' )->justReturn( $post );
+        Functions\when( 'get_post_field' )->alias(
+            static function ( $field ) use ( &$content ) {
+                return 'post_content' === $field ? $content : 0;
+            }
+        );
+        Functions\when( 'wp_save_post_revision' )->justReturn( 0 );
+        Functions\when( 'get_post_thumbnail_id' )->justReturn( 0 );
+        Functions\when( 'get_option' )->justReturn( array() );
+        Functions\when( 'update_option' )->justReturn( true );
+        Functions\when( 'current_time' )->justReturn( '2026-11-10 10:00:00' );
+        Functions\when( 'rest_url' )->justReturn( '' );
+        Functions\when( 'has_blocks' )->justReturn( true );
+        Functions\when( 'wp_strip_all_tags' )->alias( 'strip_tags' );
+        Functions\when( 'parse_blocks' )->justReturn( array( BlockFixtures::block( 'core/paragraph', '<p>Old</p>' ) ) );
+        Functions\when( 'serialize_blocks' )->alias( array( BlockFixtures::class, 'serialize' ) );
+        Functions\when( 'has_filter' )->justReturn( false );
+        Functions\when( 'wp_slash' )->returnArg( 1 );
+        Functions\when( 'wp_update_post' )->alias(
+            static function ( $data ) use ( &$content ) {
+                $content = $data['post_content'];
+                return $data['ID'];
+            }
+        );
+        Functions\when( 'update_post_meta' )->alias(
+            static function ( $post_id, $key, $value ) use ( &$meta ) {
+                $meta[ $key ] = $value;
+                return true;
+            }
+        );
+        Functions\when( 'get_post_meta' )->alias(
+            static function ( $post_id, $key, $single = false ) use ( &$meta ) {
+                if ( $single ) {
+                    return $meta[ $key ] ?? '';
+                }
+                return array();
+            }
+        );
+        Functions\when( 'add_post_meta' )->alias(
+            static function ( $post_id, $key, $value ) use ( &$row ) {
+                $row = $value;
+                return true;
+            }
+        );
+
+        $response = $receiver->handle( $request );
+        $this->assertSame( 200, $response->get_status() );
+
+        return array(
+            'content'   => $content,
+            'meta'      => $meta,
+            'batch_row' => $row,
+        );
     }
 }

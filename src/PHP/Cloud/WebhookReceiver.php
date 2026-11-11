@@ -21,6 +21,7 @@ use StatuteSeo\Cloud\Jobs\KeywordResearchHandler;
 use StatuteSeo\Cloud\Jobs\OptimizeJobHandler;
 use StatuteSeo\Cloud\Jobs\SuggestKeywordsHandler;
 use StatuteSeo\Optimize\BulkProgress;
+use StatuteSeo\Optimize\OptimizeStatus;
 use StatuteSeo\Utils\Logger;
 use Throwable;
 use WP_REST_Request;
@@ -253,12 +254,38 @@ final class WebhookReceiver {
         }
 
         // A bulk optimize or bulk titles and descriptions post counts towards its batch whether it succeeded or failed.
-        ( new BulkProgress() )->record( $job, $failed );
+        ( new BulkProgress() )->record( $job, $this->bulk_outcome( $job, $failed ) );
 
         PendingJobs::delete( $job_id );
 
         // Always 200 once the job is known: a retry would only hit the replay guard.
         return new WP_REST_Response( array( 'ok' => true ), 200 );
+    }
+
+    /**
+     * A bulk post's outcome for its batch progress.
+     *
+     * An optimize that completed with a message kept the post content, because
+     * the post changed while the AI worked, so it does not count as fully optimized.
+     *
+     * @since 1.0.0
+     *
+     * @param array<string, mixed> $job    Pending job record.
+     * @param bool                 $failed Whether the job failed.
+     *
+     * @return string A {@see BulkProgress} post outcome.
+     */
+    private function bulk_outcome( array $job, bool $failed ): string {
+        if ( $failed ) {
+            return BulkProgress::FAILED;
+        }
+        if ( 'optimize' === ( $job['type'] ?? '' ) ) {
+            $status = OptimizeStatus::get( (int) ( $job['post_id'] ?? 0 ) );
+            if ( null !== $status && OptimizeStatus::COMPLETED === $status['status'] && '' !== $status['message'] ) {
+                return BulkProgress::CONTENT_KEPT;
+            }
+        }
+        return BulkProgress::COMPLETED;
     }
 
     /**

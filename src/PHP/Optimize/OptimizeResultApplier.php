@@ -39,8 +39,9 @@ class OptimizeResultApplier {
      * @param array<string, mixed> $result Webhook `result` object.
      * @param array<string, mixed> $job    Pending job (content_hash, site_post_ids).
      *
-     * @return array{success: bool, edits_applied: int, edits_skipped: int, seo_title: string} Summary;
-     *         success is false when the new content could not be saved (nothing else is changed then).
+     * @return array{success: bool, edits_applied: int, edits_skipped: int, content_changed: bool, seo_title: string} Summary;
+     *         success is false when the new content could not be saved (nothing else is changed then);
+     *         content_changed is true when every edit was skipped because the post changed since the request.
      */
     public function apply( WP_Post $post, array $result, array $job ): array {
         $post_id  = (int) $post->ID;
@@ -51,10 +52,11 @@ class OptimizeResultApplier {
         $edits = $this->apply_edits( $post, $result, $job );
         if ( null === $edits ) {
             return array(
-                'success'       => false,
-                'edits_applied' => 0,
-                'edits_skipped' => isset( $result['edits'] ) && is_array( $result['edits'] ) ? count( $result['edits'] ) : 0,
-                'seo_title'     => '',
+                'success'         => false,
+                'edits_applied'   => 0,
+                'edits_skipped'   => isset( $result['edits'] ) && is_array( $result['edits'] ) ? count( $result['edits'] ) : 0,
+                'content_changed' => false,
+                'seo_title'       => '',
             );
         }
 
@@ -71,10 +73,11 @@ class OptimizeResultApplier {
         ( new RunAuditJob() )->handle( $post_id );
 
         return array(
-            'success'       => true,
-            'edits_applied' => $edits['applied'],
-            'edits_skipped' => $edits['skipped'],
-            'seo_title'     => $title,
+            'success'         => true,
+            'edits_applied'   => $edits['applied'],
+            'edits_skipped'   => $edits['skipped'],
+            'content_changed' => $edits['content_changed'],
+            'seo_title'       => $title,
         );
     }
 
@@ -90,14 +93,16 @@ class OptimizeResultApplier {
      * @param array<string, mixed> $result Webhook result.
      * @param array<string, mixed> $job    Pending job (content_hash, site_post_ids).
      *
-     * @return array{applied: int, skipped: int}|null Counts, or null when saving the new content failed.
+     * @return array{applied: int, skipped: int, content_changed: bool}|null Counts and whether the post changed
+     *         since the request, or null when saving the new content failed.
      */
     private function apply_edits( WP_Post $post, array $result, array $job ): ?array {
         $edits = isset( $result['edits'] ) && is_array( $result['edits'] ) ? $result['edits'] : array();
         if ( empty( $edits ) ) {
             return array(
-                'applied' => 0,
-                'skipped' => 0,
+                'applied'         => 0,
+                'skipped'         => 0,
+                'content_changed' => false,
             );
         }
 
@@ -112,8 +117,9 @@ class OptimizeResultApplier {
                 )
             );
             return array(
-                'applied' => 0,
-                'skipped' => count( $edits ),
+                'applied'         => 0,
+                'skipped'         => count( $edits ),
+                'content_changed' => true,
             );
         }
 
@@ -133,8 +139,9 @@ class OptimizeResultApplier {
         }
 
         return array(
-            'applied' => $edited['applied'],
-            'skipped' => $edited['skipped'],
+            'applied'         => $edited['applied'],
+            'skipped'         => $edited['skipped'],
+            'content_changed' => false,
         );
     }
 

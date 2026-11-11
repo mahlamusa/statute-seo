@@ -345,7 +345,7 @@ import FaqGenerator from '../faq/FaqGenerator.vue'
 import { contentBriefAvailable } from '@/js/cloud/contentBrief'
 import PostRankings from '../rankings/PostRankings.vue'
 import { editorReloadAction, saveFirstAction, saveBlockEditorPost } from '../editorReload'
-import { optimizeWatch, RELOAD_HINT } from '../optimizeWatch'
+import { optimizeWatch, optimizeDoneMessage, RELOAD_HINT } from '../optimizeWatch'
 
 const store = useDrawerStore()
 const keywordResearchEnabled = keywordResearchAvailable()
@@ -460,8 +460,8 @@ function onPostChange(id) {
     }
 }
 
-onUnmounted(optimizeWatcher.attach((id) => {
-    afterServerChange(id, __( 'The AI changes were applied.', 'statute-seo' ))
+onUnmounted(optimizeWatcher.attach((id, status) => {
+    afterServerChange(id, optimizeDoneMessage(status))
     refreshCloudContext(true)
 }))
 
