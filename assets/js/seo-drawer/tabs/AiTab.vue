@@ -345,7 +345,7 @@ import FaqGenerator from '../faq/FaqGenerator.vue'
 import { contentBriefAvailable } from '@/js/cloud/contentBrief'
 import PostRankings from '../rankings/PostRankings.vue'
 import { editorReloadAction, saveFirstAction, saveBlockEditorPost } from '../editorReload'
-import { optimizeWatch, RELOAD_HINT } from '../optimizeWatch'
+import { completionAction, optimizeWatch, optimizeDoneMessage, RELOAD_HINT } from '../optimizeWatch'
 
 const store = useDrawerStore()
 const keywordResearchEnabled = keywordResearchAvailable()
@@ -373,20 +373,21 @@ const SAVE_FIRST_MANUAL = __( 'Save your changes first; the AI works on the save
  * The drawer refreshes in place, keeping unsaved SEO field edits. An
  * editor open on the post reloads automatically when neither it nor the
  * drawer holds unsaved edits; otherwise the user is asked to reload, so
- * their edits are not thrown away silently.
+ * their edits are not thrown away silently. A change that left the post
+ * content as it was only shows its message.
  *
  * @since 1.0.0
  *
  * @param {number} id      Post ID.
  * @param {string} message Outcome message.
+ * @param {string} action  How to catch up: notice, reload, hint, or an empty string when no editor shows the post.
  * @returns {void}
  */
-function afterServerChange(id, message) {
+function afterServerChange(id, message, action) {
     store.refresh()
     refreshCanRevert(id)
 
-    const action = editorReloadAction(id, store.dirty)
-    if (!action) {
+    if (!action || action === 'notice') {
         optimize.message = message
         optimize.reload = false
         return
@@ -460,8 +461,8 @@ function onPostChange(id) {
     }
 }
 
-onUnmounted(optimizeWatcher.attach((id) => {
-    afterServerChange(id, __( 'The AI changes were applied.', 'statute-seo' ))
+onUnmounted(optimizeWatcher.attach((id, status) => {
+    afterServerChange(id, optimizeDoneMessage(status), completionAction(id, status, store.dirty))
     refreshCloudContext(true)
 }))
 
@@ -583,7 +584,7 @@ async function onRevert() {
     try {
         const result = await revertOptimization(id)
         optimize.canRevert = false
-        afterServerChange(id, result.message || __( 'Optimization reverted.', 'statute-seo' ))
+        afterServerChange(id, result.message || __( 'Optimization reverted.', 'statute-seo' ), editorReloadAction(id, store.dirty))
     } catch (err) {
         onOptimizeError(err)
     } finally {

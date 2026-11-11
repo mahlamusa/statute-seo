@@ -142,17 +142,17 @@ class BulkProgressTest extends TestCase {
      * @param BulkProgress $progress Tracker.
      * @param string       $batch_id Batch ID.
      * @param int          $post_id  Post ID.
-     * @param bool         $failed   Whether the webhook reported an error.
+     * @param string       $outcome  Post outcome.
      *
      * @return void
      */
-    private function record( BulkProgress $progress, string $batch_id, int $post_id, bool $failed = false ): void {
+    private function record( BulkProgress $progress, string $batch_id, int $post_id, string $outcome = BulkProgress::COMPLETED ): void {
         $progress->record(
             array(
                 'post_id'  => $post_id,
                 'batch_id' => $batch_id,
             ),
-            $failed
+            $outcome
         );
     }
 
@@ -211,6 +211,7 @@ class BulkProgressTest extends TestCase {
                     'active'         => true,
                     'total'          => 3,
                     'completed'      => 0,
+                    'content_kept'   => 0,
                     'failed'         => 0,
                     'cancelled'      => false,
                     'cancel_message' => '',
@@ -221,7 +222,7 @@ class BulkProgressTest extends TestCase {
         );
 
         $this->record( $progress, 'b-1', 10 );
-        $this->record( $progress, 'b-1', 11, true );
+        $this->record( $progress, 'b-1', 11, BulkProgress::FAILED );
         $status = $this->batch_status( $progress, 'b-1' );
         $this->assertTrue( $status['active'] );
         $this->assertSame( 1, $status['completed'] );
@@ -234,8 +235,13 @@ class BulkProgressTest extends TestCase {
             $status['post_statuses']
         );
 
-        $this->record( $progress, 'b-1', 12 );
-        $this->assertFalse( $this->batch_status( $progress, 'b-1' )['active'] );
+        // A post whose content was kept because it changed meanwhile ends its run without counting as optimized.
+        $this->record( $progress, 'b-1', 12, BulkProgress::CONTENT_KEPT );
+        $status = $this->batch_status( $progress, 'b-1' );
+        $this->assertFalse( $status['active'] );
+        $this->assertSame( 1, $status['completed'] );
+        $this->assertSame( 1, $status['content_kept'] );
+        $this->assertSame( 'content_kept', $status['post_statuses'][12] );
     }
 
     /**
@@ -260,7 +266,7 @@ class BulkProgressTest extends TestCase {
                 'post_id' => 11,
                 'type'    => 'optimize',
             ),
-            false
+            BulkProgress::COMPLETED
         );
 
         $this->assertSame( 0, $this->batch_status( $progress, 'b-1' )['completed'] );
@@ -299,7 +305,7 @@ class BulkProgressTest extends TestCase {
 
         // Post 12 is in both batches: each batch counts its own outcome.
         $this->record( $progress, 'b-1', 12 );
-        $this->record( $progress, 'b-2', 12, true );
+        $this->record( $progress, 'b-2', 12, BulkProgress::FAILED );
         $this->record( $progress, 'b-2', 13 );
 
         $first  = $this->batch_status( $progress, 'b-1' );
@@ -470,7 +476,7 @@ class BulkProgressTest extends TestCase {
         $this->assertTrue( $progress->cancel( 3, 'b-1', '2 queued posts cancelled and refunded.', false ) );
         $this->assertSame( array( 'j-10', 'j-11', 'other' ), array_keys( $this->pending_jobs ) );
 
-        $progress->record( $this->pending_jobs['j-10'], false );
+        $progress->record( $this->pending_jobs['j-10'], BulkProgress::COMPLETED );
         $status = $this->batch_status( $progress, 'b-1' );
         $this->assertTrue( $status['cancelled'] );
         $this->assertSame( 1, $status['completed'] );

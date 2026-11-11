@@ -208,7 +208,7 @@ const KIND_META = 'meta';
 const BULK_STARTED_EVENT = 'statute-seo:bulk-started';
 const BULK_META_REVIEW_EVENT = 'statute-seo:bulk-meta-review';
 
-function bulkText(total, completed, failed, kind) {
+function bulkText(total, completed, contentKept, failed, kind) {
     let base;
     if (kind === KIND_META) {
         base = sprintf
@@ -220,6 +220,11 @@ function bulkText(total, completed, failed, kind) {
             /* translators: 1: posts optimized so far, 2: posts in the batch */
             ? sprintf(__('%1$d of %2$d posts optimized', 'statute-seo'), completed, total)
             : `${completed} of ${total} posts optimized`;
+    }
+    if (contentKept > 0) {
+        /* translators: %d: number of posts whose content the AI did not change because the post was edited meanwhile */
+        const k = sprintf ? sprintf(__('%d not rewritten because they changed while the AI worked', 'statute-seo'), contentKept) : `${contentKept} not rewritten because they changed while the AI worked`;
+        base = `${base} · ${k}`;
     }
     if (failed > 0) {
         /* translators: %d: number of posts that failed */
@@ -354,10 +359,11 @@ function removeEndActions(el) {
 function renderBulk(el, status) {
     const total = Number(status.total || 0);
     const completed = Number(status.completed || 0);
+    const contentKept = Number(status.content_kept || 0);
     const failed = Number(status.failed || 0);
     const kind = status.kind || '';
     const isMeta = kind === KIND_META;
-    const pct = total > 0 ? Math.min(100, Math.round(((completed + failed) / total) * 100)) : 0;
+    const pct = total > 0 ? Math.min(100, Math.round(((completed + contentKept + failed) / total) * 100)) : 0;
 
     const titleEl = el.querySelector('.statute-seo-bulk-progress__title');
     const textEl = el.querySelector('.statute-seo-bulk-progress__text');
@@ -365,12 +371,12 @@ function renderBulk(el, status) {
     const cancelBtn = el.querySelector('.statute-seo-bulk-progress__cancel');
 
     fillEl.style.width = `${pct}%`;
-    textEl.textContent = bulkText(total, completed, failed, kind);
+    textEl.textContent = bulkText(total, completed, contentKept, failed, kind);
 
     if (status.active) {
         const cancelError = cancelErrors.get(status.batch_id);
         if (cancelError) {
-            textEl.textContent = `${bulkText(total, completed, failed, kind)} · ${cancelError}`;
+            textEl.textContent = `${bulkText(total, completed, contentKept, failed, kind)} · ${cancelError}`;
         }
         el.classList.remove('notice-success', 'notice-warning');
         el.classList.add('notice-info');
@@ -399,8 +405,8 @@ function renderBulk(el, status) {
             : __('Optimization cancelled', 'statute-seo');
         // The server tells what the cancel did: refunded queued posts, or a cancel on this site only.
         textEl.textContent = status.cancel_message
-            ? `${bulkText(total, completed, failed, kind)} · ${status.cancel_message}`
-            : bulkText(total, completed, failed, kind);
+            ? `${bulkText(total, completed, contentKept, failed, kind)} · ${status.cancel_message}`
+            : bulkText(total, completed, contentKept, failed, kind);
     } else {
         el.classList.remove('notice-info', 'notice-warning');
         el.classList.add('notice-success');

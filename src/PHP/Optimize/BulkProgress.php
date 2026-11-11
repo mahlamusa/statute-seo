@@ -60,6 +60,16 @@ class BulkProgress {
     public const COMPLETED = 'completed';
 
     /**
+     * Post outcome after an optimize whose content edits were not applied
+     * because the post changed while the AI worked; only its SEO fields changed.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const CONTENT_KEPT = 'content_kept';
+
+    /**
      * Post outcome after an error webhook.
      *
      * @since 1.0.0
@@ -121,12 +131,12 @@ class BulkProgress {
      *
      * @since 1.0.0
      *
-     * @param array<string, mixed> $job    Pending job record.
-     * @param bool                 $failed Whether the webhook reported an error.
+     * @param array<string, mixed> $job     Pending job record.
+     * @param string               $outcome {@see self::COMPLETED}, {@see self::CONTENT_KEPT} or {@see self::FAILED}.
      *
      * @return void
      */
-    public function record( array $job, bool $failed ): void {
+    public function record( array $job, string $outcome ): void {
         $batch_id = isset( $job['batch_id'] ) ? (string) $job['batch_id'] : '';
         $post_id  = (int) ( $job['post_id'] ?? 0 );
         if ( '' === $batch_id || $post_id < 1 ) {
@@ -144,7 +154,7 @@ class BulkProgress {
             self::META_KEY,
             array(
                 'batch_id' => $batch_id,
-                'status'   => $failed ? self::FAILED : self::COMPLETED,
+                'status'   => $outcome,
                 'at'       => time(),
             )
         );
@@ -157,7 +167,7 @@ class BulkProgress {
      *
      * @param int $user_id User ID.
      *
-     * @return array<int, array{batch_id: string, kind: string, active: bool, total: int, completed: int, failed: int, cancelled: bool, cancel_message: string, post_statuses: array<int, string>}> Progress per batch, empty when none is recorded.
+     * @return array<int, array{batch_id: string, kind: string, active: bool, total: int, completed: int, content_kept: int, failed: int, cancelled: bool, cancel_message: string, post_statuses: array<int, string>}> Progress per batch, empty when none is recorded.
      */
     public function statuses( int $user_id ): array {
         $statuses = array();
@@ -241,7 +251,7 @@ class BulkProgress {
      *
      * @param array<string, mixed> $batch Batch record.
      *
-     * @return array{batch_id: string, kind: string, active: bool, total: int, completed: int, failed: int, cancelled: bool, cancel_message: string, post_statuses: array<int, string>} Progress.
+     * @return array{batch_id: string, kind: string, active: bool, total: int, completed: int, content_kept: int, failed: int, cancelled: bool, cancel_message: string, post_statuses: array<int, string>} Progress.
      */
     private function progress( array $batch ): array {
         $post_ids = array_map( 'intval', (array) $batch['post_ids'] );
@@ -256,17 +266,19 @@ class BulkProgress {
             }
         }
 
-        $completed = count( array_keys( $statuses, self::COMPLETED, true ) );
-        $failed    = count( array_keys( $statuses, self::FAILED, true ) );
-        $total     = count( $post_ids );
-        $cancelled = ! empty( $batch['cancelled'] );
+        $completed    = count( array_keys( $statuses, self::COMPLETED, true ) );
+        $content_kept = count( array_keys( $statuses, self::CONTENT_KEPT, true ) );
+        $failed       = count( array_keys( $statuses, self::FAILED, true ) );
+        $total        = count( $post_ids );
+        $cancelled    = ! empty( $batch['cancelled'] );
 
         return array(
             'batch_id'       => (string) $batch['batch_id'],
             'kind'           => (string) $batch['kind'],
-            'active'         => ! $cancelled && ( $completed + $failed ) < $total,
+            'active'         => ! $cancelled && ( $completed + $content_kept + $failed ) < $total,
             'total'          => $total,
             'completed'      => $completed,
+            'content_kept'   => $content_kept,
             'failed'         => $failed,
             'cancelled'      => $cancelled,
             'cancel_message' => (string) ( $batch['cancel_message'] ?? '' ),

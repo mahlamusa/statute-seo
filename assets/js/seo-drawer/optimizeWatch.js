@@ -6,7 +6,9 @@
  * the post editor holding the old content, which the next save writes back.
  * One watcher is shared by the whole page instead: the AI tab shows the
  * outcome while it is open, and otherwise the page reloads a clean editor or
- * shows a notice asking the user to reload. Used by the drawer AI tab.
+ * shows a notice asking the user to reload. A run that left the post content
+ * as it was only shows its message, since the editor still holds the current
+ * content. Used by the drawer AI tab.
  *
  * @since 1.0.0
  */
@@ -22,7 +24,42 @@ export const RELOAD_HINT = __( 'Reload this page before you keep editing, otherw
 
 const NOTICE_ID = 'statute-seo-optimize-reload'
 
+/**
+ * What to tell the user about a completed optimize.
+ *
+ * The server sends a message with a completed status when it could not
+ * apply everything, such as content edits dropped because the post changed
+ * while the AI worked; otherwise every change was applied.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object|null} status Completed optimize status from the server.
+ * @returns {string} The server message, or the applied text when there is none.
+ */
+export function optimizeDoneMessage(status) {
+    return (status && status.message) || __( 'The AI changes were applied.', 'statute-seo' )
+}
+
 let shared = null
+
+/**
+ * How the page should catch up after an optimize completed.
+ *
+ * A completion with a message did not change the post content (its edits
+ * were dropped because the post changed while the AI worked), so the editor
+ * still holds the current content and only the message is shown. Any other
+ * completion follows {@see editorReloadAction}.
+ *
+ * @since 1.0.0
+ *
+ * @param {number}      id          Post ID.
+ * @param {Object|null} status      Completed optimize status from the server.
+ * @param {boolean}     drawerDirty Whether the drawer holds unsaved SEO field edits.
+ * @returns {string} notice to only show the message, reload, hint, or an empty string when no editor shows the post.
+ */
+export function completionAction(id, status, drawerDirty) {
+    return status && status.message ? 'notice' : editorReloadAction(id, drawerDirty)
+}
 
 /**
  * Create an optimize watcher.
@@ -39,7 +76,7 @@ let shared = null
  * @since 1.0.0
  *
  * @param {Function} fetchStatus Returns a Promise of a post's optimize status; receives the post ID.
- * @param {Function} onDone      Called with the post ID when a run completes and no handler is attached.
+ * @param {Function} onDone      Called with the post ID and the completed status when a run completes and no handler is attached.
  * @param {Object}   [options]   Extra useJobResult options, such as intervalMs and maxAttempts.
  * @returns {{job: Object, postId: Function, start: Function, stop: Function, catchUp: Function, attach: Function}}
  */
@@ -54,17 +91,18 @@ export function createOptimizeWatch(fetchStatus, onDone, options = {}) {
      *
      * @since 1.0.0
      *
-     * @param {number} id Post ID.
+     * @param {number} id     Post ID.
+     * @param {Object} status Completed optimize status from the server.
      * @returns {void}
      */
-    function complete(id) {
+    function complete(id, status) {
         const notify = handler || onDone
         pending = 0
-        notify(id)
+        notify(id, status)
     }
 
     scope.run(() => watch(job.status, (status) => {
-        if (status === 'completed' && pending) complete(pending)
+        if (status === 'completed' && pending) complete(pending, job.result.value)
     }, { flush: 'sync' }))
 
     return {
@@ -119,7 +157,7 @@ export function createOptimizeWatch(fetchStatus, onDone, options = {}) {
          */
         catchUp(id, status) {
             if (!status || status.status !== 'completed' || !pending || pending !== id || job.polling.value) return false
-            complete(id)
+            complete(id, status)
             return true
         },
 
@@ -128,7 +166,7 @@ export function createOptimizeWatch(fetchStatus, onDone, options = {}) {
          *
          * @since 1.0.0
          *
-         * @param {Function} fn Called with the post ID when a run completes.
+         * @param {Function} fn Called with the post ID and the completed status when a run completes.
          * @returns {Function} Detach; call it when the tab unmounts.
          */
         attach(fn) {
@@ -141,14 +179,15 @@ export function createOptimizeWatch(fetchStatus, onDone, options = {}) {
 }
 
 /**
- * Ask the user to reload, in the block editor notices or as an admin notice.
+ * Show an optimize notice, in the block editor notices or as an admin notice.
  *
  * @since 1.0.0
  *
- * @param {string} text Notice text.
+ * @param {string}  text       Notice text.
+ * @param {boolean} withReload Whether to offer a Reload button.
  * @returns {void}
  */
-export function showReloadNotice(text) {
+export function showOptimizeNotice(text, withReload) {
     const data    = window.wp && window.wp.data
     const notices = document.body.classList.contains('block-editor-page') && data && typeof data.dispatch === 'function'
         ? data.dispatch('core/notices')
@@ -157,7 +196,7 @@ export function showReloadNotice(text) {
         notices.createNotice('warning', text, {
             id: NOTICE_ID,
             isDismissible: true,
-            actions: [{ label: __( 'Reload', 'statute-seo' ), onClick: () => window.location.reload() }],
+            actions: withReload ? [{ label: __( 'Reload', 'statute-seo' ), onClick: () => window.location.reload() }] : [],
         })
         return
     }
@@ -170,13 +209,16 @@ export function showReloadNotice(text) {
     notice.id = NOTICE_ID
     notice.className = 'notice notice-warning'
     const p = document.createElement('p')
-    p.textContent = text + ' '
-    const button = document.createElement('button')
-    button.type = 'button'
-    button.className = 'button-link'
-    button.textContent = __( 'Reload', 'statute-seo' )
-    button.addEventListener('click', () => window.location.reload())
-    p.appendChild(button)
+    p.textContent = text
+    if (withReload) {
+        p.textContent = text + ' '
+        const button = document.createElement('button')
+        button.type = 'button'
+        button.className = 'button-link'
+        button.textContent = __( 'Reload', 'statute-seo' )
+        button.addEventListener('click', () => window.location.reload())
+        p.appendChild(button)
+    }
     notice.appendChild(p)
     anchor.after(notice)
 }
@@ -186,18 +228,21 @@ export function showReloadNotice(text) {
  *
  * @since 1.0.0
  *
- * @param {number} id Post ID.
+ * @param {number} id     Post ID.
+ * @param {Object} status Completed optimize status from the server.
  * @returns {void}
  */
-function catchUpInBackground(id) {
+function catchUpInBackground(id, status) {
     const store = useDrawerStore()
     refreshCloudContext(true)
     if (store.isOpen) store.refresh()
-    const action = editorReloadAction(id, store.dirty)
-    if (action === 'reload') {
+    const action = completionAction(id, status, store.dirty)
+    if (action === 'notice') {
+        showOptimizeNotice(optimizeDoneMessage(status), false)
+    } else if (action === 'reload') {
         window.location.reload()
     } else if (action === 'hint') {
-        showReloadNotice(__( 'The AI changes were applied.', 'statute-seo' ) + ' ' + RELOAD_HINT)
+        showOptimizeNotice(optimizeDoneMessage(status) + ' ' + RELOAD_HINT, true)
     }
 }
 
