@@ -144,9 +144,9 @@ class ContentAiService {
      * Status of a queued suggestions job.
      *
      * The job is still running while its pending record exists. The webhook
-     * forgets the record just before it stores the result, so once the record
-     * is gone the result is either in the cache under the submitted hash or
-     * the job failed. A pending record of another post or tool is reported as
+     * stores the result before it forgets the record, so once the record is
+     * gone the result is either in the cache under the submitted hash or the
+     * job failed. A pending record of another post or tool is reported as
      * failed, so a job ID never reads another request.
      *
      * @since 1.0.0

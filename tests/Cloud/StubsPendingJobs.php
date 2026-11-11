@@ -85,18 +85,14 @@ trait StubsPendingJobs {
                 return $this->transients[ $key ] ?? false;
             }
         );
-        // Like WordPress, report whether the transient existed, so a claim by delete can be tested.
         Functions\when( 'delete_transient' )->alias(
             function ( $key ) {
                 if ( 0 === strpos( $key, PendingJobs::PREFIX ) ) {
-                    $job_id  = substr( $key, strlen( PendingJobs::PREFIX ) );
-                    $existed = isset( $this->pending_jobs[ $job_id ] );
-                    unset( $this->pending_jobs[ $job_id ] );
+                    unset( $this->pending_jobs[ substr( $key, strlen( PendingJobs::PREFIX ) ) ] );
                 } else {
-                    $existed = isset( $this->transients[ $key ] );
                     unset( $this->transients[ $key ] );
                 }
-                return $existed;
+                return true;
             }
         );
     }

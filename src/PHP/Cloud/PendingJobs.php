@@ -118,17 +118,16 @@ final class PendingJobs {
     /**
      * Forget a pending job.
      *
-     * Only one of several overlapping calls for the same job gets true, so
-     * the webhook receiver uses this to claim a job before applying it.
-     *
      * @since 1.0.0
      *
      * @param string $job_id Job ID.
      *
-     * @return bool True when this call removed the record, false when it was already gone.
+     * @return void
      */
-    public static function delete( string $job_id ): bool {
-        return '' !== $job_id && delete_transient( self::key( $job_id ) );
+    public static function delete( string $job_id ): void {
+        if ( '' !== $job_id ) {
+            delete_transient( self::key( $job_id ) );
+        }
     }
 
     /**
