@@ -7,6 +7,8 @@ use WP_Query;
 
 /**
  * Generates XML sitemaps for post types, taxonomies, and authors.
+ *
+ * @since 1.0.0
  */
 class SitemapGenerator {
 
@@ -52,18 +54,22 @@ class SitemapGenerator {
             $args['post__not_in'] = $exclude_posts;
         }
 
-        // Exclude noindex posts via meta query.
+        // Exclude noindex posts and posts flagged as excluded from the sitemap.
         $args['meta_query'] = array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
-            'relation' => 'OR',
+            'relation' => 'AND',
             array(
-                'key'     => '_statute_seo_robots',
-                'compare' => 'NOT EXISTS',
+                'relation' => 'OR',
+                array(
+                    'key'     => '_statute_seo_robots',
+                    'compare' => 'NOT EXISTS',
+                ),
+                array(
+                    'key'     => '_statute_seo_robots',
+                    'value'   => 'noindex',
+                    'compare' => 'NOT LIKE',
+                ),
             ),
-            array(
-                'key'     => '_statute_seo_robots',
-                'value'   => 'noindex',
-                'compare' => 'NOT LIKE',
-            ),
+            SitemapCache::get_exclude_flag_meta_query(),
         );
 
         $query = new WP_Query( $args );
@@ -90,6 +96,8 @@ class SitemapGenerator {
 
     /**
      * Generate a taxonomy sitemap.
+     *
+     * @since 1.0.0
      *
      * @param string $taxonomy Taxonomy slug.
      * @param int    $page     Page number (1-based).
@@ -124,9 +132,12 @@ class SitemapGenerator {
 
         $urls = array();
         foreach ( $terms as $term ) {
-            // Skip noindex terms.
+            // Skip noindex terms and terms flagged as excluded from the sitemap.
             $robots = get_term_meta( $term->term_id, '_statute_seo_robots', true );
             if ( is_array( $robots ) && in_array( 'noindex', $robots, true ) ) {
+                continue;
+            }
+            if ( SitemapCache::is_term_flagged_excluded( (int) $term->term_id ) ) {
                 continue;
             }
 

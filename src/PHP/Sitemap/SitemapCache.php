@@ -5,6 +5,8 @@ use StatuteSeo\Settings;
 
 /**
  * Transient-based cache for generated sitemap XML.
+ *
+ * @since 1.0.0
  */
 class SitemapCache {
 
@@ -21,6 +23,13 @@ class SitemapCache {
      * @var int
      */
     const DEFAULT_TTL = 43200;
+
+    /**
+     * Post and term meta key that excludes a single object from the sitemap.
+     *
+     * @var string
+     */
+    const EXCLUDE_META_KEY = '_statute_seo_exclude_sitemap';
 
     /**
      * Register cache invalidation hooks.
@@ -108,5 +117,43 @@ class SitemapCache {
             return array();
         }
         return array_filter( array_map( 'absint', explode( ',', $exclude ) ) );
+    }
+
+    /**
+     * Meta query clause that leaves out posts flagged as excluded from the sitemap.
+     *
+     * The flag is stored as a boolean, so a set flag is the string 1 and a
+     * cleared flag is an empty string or no row at all.
+     *
+     * @since 1.0.0
+     *
+     * @return array<int|string, mixed> Meta query group for WP_Query.
+     */
+    public static function get_exclude_flag_meta_query(): array {
+        return array(
+            'relation' => 'OR',
+            array(
+                'key'     => self::EXCLUDE_META_KEY,
+                'compare' => 'NOT EXISTS',
+            ),
+            array(
+                'key'     => self::EXCLUDE_META_KEY,
+                'value'   => '1',
+                'compare' => '!=',
+            ),
+        );
+    }
+
+    /**
+     * Whether a term is flagged as excluded from the sitemap.
+     *
+     * @since 1.0.0
+     *
+     * @param int $term_id Term ID.
+     *
+     * @return bool True when the term carries the exclude flag.
+     */
+    public static function is_term_flagged_excluded( int $term_id ): bool {
+        return (bool) get_term_meta( $term_id, self::EXCLUDE_META_KEY, true );
     }
 }
