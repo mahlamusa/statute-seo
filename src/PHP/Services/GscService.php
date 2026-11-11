@@ -10,7 +10,6 @@ namespace StatuteSeo\Services;
 
 use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Database;
-use StatuteSeo\Plugin;
 use StatuteSeo\Settings;
 use WP_Error;
 
@@ -25,7 +24,7 @@ use WP_Error;
  *   {
  *     account_email:     string,
  *     property:          string|null,
- *     properties:        array<int, array{siteUrl: string, permissionLevel: string}>,
+ *     properties:        array<int, array{siteUrl: string, permissionLevel: string, coversSite?: bool}>,
  *     connected_at:      int,
  *     last_synced_at:    int|null,
  *   }
@@ -57,6 +56,54 @@ class GscService {
     public const RETURN_QUERY_VAR = 'statute_gsc';
 
     /**
+     * Error code returned when Connect has no Search Console property for this site.
+     *
+     * The local property is cleared at the same time, so the admin page
+     * reloads its status and shows the property picker.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const PROPERTY_REQUIRED = 'gsc_property_required';
+
+    /**
+     * Connect error code sent when the site has no Google connection.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const NOT_CONNECTED = 'gsc_not_connected';
+
+    /**
+     * Connect error code sent when the chosen property does not cover this site's address.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const PROPERTY_NOT_FOR_SITE = 'property_not_for_site';
+
+    /**
+     * Connect error codes that mean Connect holds no usable property for this site.
+     *
+     * @since 1.0.0
+     *
+     * @var string[]
+     */
+    private const PROPERTY_CODES = array( 'property_not_owned', 'gsc_property_not_selected', self::PROPERTY_NOT_FOR_SITE );
+
+    /**
+     * Statute Cloud API client every Search Console call goes through.
+     *
+     * @since 1.0.0
+     *
+     * @var ApiClient
+     */
+    private ApiClient $api;
+
+    /**
      * Request-scoped cache of the connection handle so back-to-back calls
      * inside the same request don't all hit the options API.
      *
@@ -65,6 +112,37 @@ class GscService {
      * @var array<string, mixed>|null|false `false` = not yet loaded; null = no connection.
      */
     private array|null|false $connection_cache = false;
+
+    /**
+     * Constructor.
+     *
+     * @since 1.0.0
+     *
+     * @param ApiClient $api Statute Cloud API client.
+     */
+    public function __construct( ApiClient $api ) {
+        $this->api = $api;
+    }
+
+    /**
+     * Read the Connect error code from an error.
+     *
+     * ApiClient wraps a Connect 4xx answer as `api_error` and keeps Connect's
+     * own code in the error data, so the data code wins when there is one.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_Error $error Error returned by ApiClient or this service.
+     *
+     * @return string The Connect error code, or the WP_Error code when the data has none.
+     */
+    public static function error_code( WP_Error $error ): string {
+        $data = $error->get_error_data();
+        if ( is_array( $data ) && ! empty( $data['code'] ) && is_string( $data['code'] ) ) {
+            return $data['code'];
+        }
+        return (string) $error->get_error_code();
+    }
 
     /**
      * Whether a GSC connection has been established for this site.
@@ -111,8 +189,7 @@ class GscService {
      * @return string|WP_Error The authorize URL on success, WP_Error otherwise.
      */
     public function start_oauth( string $return_url ): string|WP_Error {
-        $api    = $this->get_api();
-        $result = $api->gsc_auth_url( $return_url );
+        $result = $this->api->gsc_auth_url( $return_url );
         if ( is_wp_error( $result ) ) {
             return $result;
         }
@@ -127,9 +204,10 @@ class GscService {
      * Finalize the OAuth flow after Connect redirects back with a session token.
      *
      * Exchanges the session token for `{ account_email, properties[] }`,
-     * persists the connection handle (auto-selecting the property whose
-     * `siteUrl` host matches the current site when possible), and returns
-     * the stored record.
+     * persists the connection handle, and returns the stored record. The
+     * first property Connect flags as covering this site is selected on
+     * Connect and stored only when Connect accepts it, so the plugin never
+     * holds a property Connect does not have.
      *
      * @since 1.0.0
      *
@@ -142,8 +220,7 @@ class GscService {
             return new WP_Error( 'invalid_session', __( 'Missing session token from Statute Cloud.', 'statute-seo' ) );
         }
 
-        $api    = $this->get_api();
-        $result = $api->gsc_exchange_session( $session_token );
+        $result = $this->api->gsc_exchange_session( $session_token );
         if ( is_wp_error( $result ) ) {
             return $result;
         }
@@ -155,6 +232,9 @@ class GscService {
         }
 
         $auto_property = $this->detect_matching_property( $properties );
+        if ( null !== $auto_property && is_wp_error( $this->api->gsc_select_property( $auto_property ) ) ) {
+            $auto_property = null;
+        }
 
         $record = array(
             'account_email'  => $account_email,
@@ -166,11 +246,6 @@ class GscService {
         update_option( self::CONNECTION_OPTION, $record, true );
         $this->connection_cache = $record;
 
-        if ( null !== $auto_property ) {
-            // Best-effort persist on Connect; the local handle is still authoritative for UI purposes.
-            $api->gsc_select_property( $auto_property );
-        }
-
         return $record;
     }
 
@@ -178,7 +253,9 @@ class GscService {
      * Switch the selected property.
      *
      * Updates both the local handle and Connect's record so subsequent
-     * proxy calls receive the right `siteUrl`.
+     * proxy calls receive the right `siteUrl`. A property Connect refuses
+     * because it does not cover this site returns `property_not_for_site`
+     * with a message the admin page can show.
      *
      * @since 1.0.0
      *
@@ -197,8 +274,15 @@ class GscService {
             return new WP_Error( 'unknown_property', __( 'Selected property is not in the connected account.', 'statute-seo' ) );
         }
 
-        $remote = $this->get_api()->gsc_select_property( $site_url );
+        $remote = $this->api->gsc_select_property( $site_url );
         if ( is_wp_error( $remote ) ) {
+            if ( self::PROPERTY_NOT_FOR_SITE === self::error_code( $remote ) ) {
+                return new WP_Error(
+                    self::PROPERTY_NOT_FOR_SITE,
+                    __( 'This property does not cover this site’s address.', 'statute-seo' ),
+                    array( 'status' => 400 )
+                );
+            }
             return $remote;
         }
 
@@ -224,7 +308,7 @@ class GscService {
             return true;
         }
 
-        $remote = $this->get_api()->gsc_disconnect();
+        $remote = $this->api->gsc_disconnect();
         // Best-effort: even if Connect call fails (e.g. cloud unreachable) we
         // still clear the local handle + cache so the user is not stuck.
         delete_option( self::CONNECTION_OPTION );
@@ -261,6 +345,8 @@ class GscService {
      * Result is cached in the statute_seo_gsc_cache table keyed on
      * (property, dimension, start_date, end_date, row_limit). The cache TTL
      * is configurable via the `search_console.cache_duration_hours` setting.
+     * When Connect has no property for this site the local property is
+     * cleared and a `gsc_property_required` error is returned.
      *
      * @since 1.0.0
      *
@@ -308,9 +394,9 @@ class GscService {
             $params['dimensions'] = array( $dimension );
         }
 
-        $result = $this->get_api()->gsc_proxy( 'webmasters.searchanalytics.query', $params );
+        $result = $this->api->gsc_proxy( 'webmasters.searchanalytics.query', $params );
         if ( is_wp_error( $result ) ) {
-            return $result;
+            return $this->handle_connect_error( $result );
         }
 
         $this->cache_set( $cache_key, $result );
@@ -397,6 +483,8 @@ class GscService {
      * The summary is computed and cached on the Connect side via a daily
      * URL Inspection sampling job. The plugin treats the response as an
      * opaque payload (`indexed`, `error`, `warning`, `excluded`, `errors[]`).
+     * When Connect has no property for this site the local property is
+     * cleared and a `gsc_property_required` error is returned.
      *
      * @since 1.0.0
      *
@@ -405,11 +493,12 @@ class GscService {
      * @return array<string, mixed>|WP_Error Coverage summary or an error.
      */
     public function get_index_coverage( bool $bypass_cache = false ): array|WP_Error {
-        if ( ! $this->is_connected() ) {
-            return new WP_Error( 'not_connected', __( 'Search Console is not connected.', 'statute-seo' ) );
+        $record = $this->get_connection();
+        if ( null === $record || empty( $record['property'] ) ) {
+            return new WP_Error( 'not_connected', __( 'Search Console is not connected or no property is selected.', 'statute-seo' ) );
         }
 
-        $cache_key = sha1( 'coverage|' . (string) ( $this->get_connection()['property'] ?? '' ) );
+        $cache_key = sha1( 'coverage|' . (string) $record['property'] );
         if ( ! $bypass_cache ) {
             $cached = $this->cache_get( $cache_key );
             if ( null !== $cached ) {
@@ -417,9 +506,9 @@ class GscService {
             }
         }
 
-        $result = $this->get_api()->gsc_coverage();
+        $result = $this->api->gsc_coverage();
         if ( is_wp_error( $result ) ) {
-            return $result;
+            return $this->handle_connect_error( $result );
         }
 
         $this->cache_set( $cache_key, $result );
@@ -466,50 +555,67 @@ class GscService {
     }
 
     /**
-     * Find the property whose siteUrl host matches the current site.
+     * Find the first property Connect says covers this site.
      *
-     * Used at connect-time to pre-select the obviously-correct property.
+     * Connect flags each property it returns with `coversSite`, using the
+     * same host rule it enforces when a property is selected. A list without
+     * the flag yields no pick, so the user chooses.
      *
      * @since 1.0.0
      *
      * @param array<int, array<string, mixed>> $properties List from Connect.
      *
-     * @return string|null The matched siteUrl, or null when nothing matches.
+     * @return string|null The covering siteUrl, or null when none is flagged.
      */
     private function detect_matching_property( array $properties ): ?string {
-        $home_host = strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
-        if ( '' === $home_host ) {
-            return null;
-        }
         foreach ( $properties as $prop ) {
-            $site_url = isset( $prop['siteUrl'] ) ? (string) $prop['siteUrl'] : '';
-            if ( '' === $site_url ) {
-                continue;
-            }
-            // Handle both URL-prefix (https://example.com/) and Domain (sc-domain:example.com) formats.
-            if ( str_starts_with( $site_url, 'sc-domain:' ) ) {
-                $domain = strtolower( substr( $site_url, strlen( 'sc-domain:' ) ) );
-                if ( $domain === $home_host || ltrim( $home_host, 'www.' ) === ltrim( $domain, 'www.' ) ) {
-                    return $site_url;
-                }
-                continue;
-            }
-            $prop_host = strtolower( (string) wp_parse_url( $site_url, PHP_URL_HOST ) );
-            if ( $prop_host === $home_host ) {
-                return $site_url;
+            if ( true === ( $prop['coversSite'] ?? null ) && ! empty( $prop['siteUrl'] ) ) {
+                return (string) $prop['siteUrl'];
             }
         }
         return null;
     }
 
     /**
-     * Resolve the plugin's ApiClient instance.
+     * Bring the local handle in line with a Connect refusal.
+     *
+     * When Connect has no property for this site the local property and the
+     * cached payloads are cleared and a `gsc_property_required` error is
+     * returned. When the site has no Google connection at Connect the local
+     * handle and cache are removed. Any other error passes through.
      *
      * @since 1.0.0
      *
-     * @return ApiClient
+     * @param WP_Error $error Error returned by ApiClient.
+     *
+     * @return WP_Error The error to return to the caller.
      */
-    private function get_api(): ApiClient {
-        return Plugin::get_instance()->get_cloud_api();
+    private function handle_connect_error( WP_Error $error ): WP_Error {
+        $code = self::error_code( $error );
+
+        if ( self::NOT_CONNECTED === $code ) {
+            delete_option( self::CONNECTION_OPTION );
+            $this->connection_cache = null;
+            $this->clear_cache();
+            return $error;
+        }
+
+        if ( ! in_array( $code, self::PROPERTY_CODES, true ) ) {
+            return $error;
+        }
+
+        $record = $this->get_connection();
+        if ( null !== $record ) {
+            $record['property'] = null;
+            update_option( self::CONNECTION_OPTION, $record, true );
+            $this->connection_cache = $record;
+        }
+        $this->clear_cache();
+
+        return new WP_Error(
+            self::PROPERTY_REQUIRED,
+            __( 'Statute Cloud has no Search Console property for this site. Choose the property to monitor.', 'statute-seo' ),
+            array( 'status' => 409 )
+        );
     }
 }
