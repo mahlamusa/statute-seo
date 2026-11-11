@@ -288,6 +288,45 @@ class OptimizeInFlightTest extends TestCase {
     }
 
     /**
+     * Only the first fifty selected posts are considered, as the scope modal previews and prices them.
+     *
+     * A post among the first fifty that is skipped does not pull in a post
+     * beyond them, so the batch never holds a post the modal did not price.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_bulk_optimize_considers_only_the_first_fifty_posts(): void {
+        $this->stub_bulk_run();
+        $queued = array();
+        Functions\when( 'as_has_scheduled_action' )->justReturn( false );
+        Functions\when( 'as_enqueue_async_action' )->alias(
+            static function ( $hook, $args ) use ( &$queued ) {
+                $queued[] = $args[0];
+                return 1;
+            }
+        );
+        $post_ids = range( 10, 69 );
+        foreach ( $post_ids as $post_id ) {
+            if ( $post_id >= 15 ) {
+                $this->meta[ $post_id ]['_statute_seo_audit_data'] = $this->failing_audit();
+            }
+        }
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
+        $api->shouldReceive( 'bulk_optimize' )
+            ->once()
+            ->with( Mockery::on( static fn( $posts ) => range( 15, 59 ) === array_column( $posts, 'post_id' ) ), Mockery::type( 'array' ), 3 )
+            ->andReturn( new BatchReceipt( 'batch-1', array( 15 => 'job-15' ), 'queued' ) );
+
+        $result = ( new BulkOptimizeService( $api ) )->queue( $post_ids, 3, array( 'seo_title' ) );
+
+        $this->assertSame( 5, $result['not_audited'] );
+        $this->assertSame( range( 10, 14 ), $queued );
+    }
+
+    /**
      * A bulk run where no post has a stored audit sends nothing and says an audit is on its way.
      *
      * @since 1.0.0

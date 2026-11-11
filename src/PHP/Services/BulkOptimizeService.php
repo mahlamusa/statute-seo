@@ -82,8 +82,10 @@ class BulkOptimizeService {
      * ({@see OptimizeService::prepare_stored()}), so no audit runs inline,
      * skips posts the user may not edit, posts with no failing AI-fixable
      * metric, posts over the size limits and posts whose optimize job (single
-     * or bulk) is still running, so they are not paid for twice, and caps the
-     * batch at {@see self::MAX_POSTS}. A post with no stored audit yet is not
+     * or bulk) is still running, so they are not paid for twice, and only
+     * considers the first {@see self::MAX_POSTS} unique IDs, the window the
+     * optimize scope modal previews and prices, so a skipped post never pulls
+     * in one the modal did not price. A post with no stored audit yet is not
      * sent: a background audit is queued for it so a later run can include it.
      * On success marks each queued post's {@see OptimizeStatus} as queued, as
      * single optimize does, so an editor open on the post watches the run,
@@ -121,11 +123,9 @@ class BulkOptimizeService {
         $too_long    = 0;
         $in_progress = 0;
         $not_audited = 0;
-        // Statute Cloud rejects a whole batch with a repeated post ID.
-        foreach ( array_unique( array_map( 'intval', $post_ids ) ) as $id ) {
-            if ( count( $posts ) >= self::MAX_POSTS ) {
-                break;
-            }
+        // Statute Cloud rejects a whole batch with a repeated post ID. Only the
+        // first MAX_POSTS are considered, the posts the scope modal priced.
+        foreach ( array_slice( array_unique( array_map( 'intval', $post_ids ) ), 0, self::MAX_POSTS ) as $id ) {
             $id       = (int) $id;
             $post     = $id > 0 ? get_post( $id ) : null;
             $editable = $post instanceof WP_Post && current_user_can( 'edit_post', $id );

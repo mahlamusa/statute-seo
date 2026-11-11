@@ -23,7 +23,8 @@ const state = reactive({
  *
  * @param {Object}   options
  * @param {number[]} options.postIds   Posts to optimize.
- * @param {Function} options.onConfirm Called with the chosen group keys and `{ featuredImage }`; may return a Promise.
+ * @param {Function} options.onConfirm Called with the chosen group keys and `{ featuredImage, postIds, notAudited }`
+ *                                     (the previewed posts and the count left out for lack of an audit); may return a Promise.
  * @param {boolean}  [options.bulk]    Bulk run: the preview reads stored audits only and never audits inline.
  * @returns {void}
  */

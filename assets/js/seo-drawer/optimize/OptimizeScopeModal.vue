@@ -303,6 +303,9 @@ function close() {
 /**
  * Hand the chosen groups and options to the opener and close when it finishes.
  *
+ * The options carry the previewed posts, the only ones the cost covers, and
+ * how many selected posts were left out for lack of an audit.
+ *
  * @returns {Promise<void>}
  */
 async function confirm() {
@@ -310,7 +313,11 @@ async function confirm() {
     submitting.value = true
     submitError.value = ''
     try {
-        await scope.onConfirm(selected.value.slice(), { featuredImage: featuredImage.value && missingFeatured.value.length > 0 })
+        await scope.onConfirm(selected.value.slice(), {
+            featuredImage: featuredImage.value && missingFeatured.value.length > 0,
+            postIds: Object.keys(posts.value).map(Number),
+            notAudited: notAudited.value,
+        })
         close()
     } catch (err) {
         submitError.value = err.message || __( 'Optimization failed.', 'statute-seo' )
