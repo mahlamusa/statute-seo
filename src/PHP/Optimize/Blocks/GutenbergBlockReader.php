@@ -17,7 +17,9 @@ defined( 'ABSPATH' ) || exit;
  * dependency. Whitespace-only freeform entries (the newlines `parse_blocks()`
  * emits between blocks) are not real blocks: they get no index and are kept
  * untouched on write-back. A paragraph, heading or list whose text holds a
- * shortcode is `other`, so the AI never rewrites it.
+ * shortcode, and a list that holds a nested list, is `other`, so the AI never
+ * rewrites it. Every descriptor carries `rewritable`: whether a replace_text
+ * edit on it would be applied ({@see HtmlEditor::is_rewritable()}).
  *
  * @since 1.0.0
  */
@@ -42,7 +44,8 @@ final class GutenbergBlockReader {
                 continue;
             }
             $index               = count( $blocks );
-            $blocks[]            = array( 'index' => $index ) + $this->describe( $block );
+            $descriptor          = $this->describe( $block );
+            $blocks[]            = array( 'index' => $index ) + $descriptor + array( 'rewritable' => HtmlEditor::is_rewritable( $descriptor['type'], self::block_html( $block ) ) );
             $positions[ $index ] = $position;
         }
 
@@ -147,6 +150,9 @@ final class GutenbergBlockReader {
                 return array( 'type' => 'image' ) + HtmlFragment::image( $html );
 
             case 'core/list':
+                if ( HtmlFragment::has_nested_list( $html ) ) {
+                    return array( 'type' => 'other' );
+                }
                 return array(
                     'type' => 'list',
                     'text' => implode( "\n", HtmlFragment::list_lines( $html ) ),

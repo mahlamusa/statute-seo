@@ -32,36 +32,42 @@ class BlockReadersTest extends TestCase {
         $this->assertSame(
             array(
                 array(
-                    'index' => 0,
-                    'type'  => 'paragraph',
-                    'text'  => 'First para about divorce mediation.',
+                    'index'      => 0,
+                    'type'       => 'paragraph',
+                    'text'       => 'First para about divorce mediation.',
+                    'rewritable' => false,
                 ),
                 array(
-                    'index' => 1,
-                    'type'  => 'heading',
-                    'level' => 2,
-                    'text'  => 'Default level',
+                    'index'      => 1,
+                    'type'       => 'heading',
+                    'level'      => 2,
+                    'text'       => 'Default level',
+                    'rewritable' => true,
                 ),
                 array(
-                    'index' => 2,
-                    'type'  => 'image',
-                    'src'   => 'https://example.test/a.jpg',
-                    'alt'   => '',
+                    'index'      => 2,
+                    'type'       => 'image',
+                    'src'        => 'https://example.test/a.jpg',
+                    'alt'        => '',
+                    'rewritable' => false,
                 ),
                 array(
-                    'index' => 3,
-                    'type'  => 'list',
-                    'text'  => "One\nTwo items",
+                    'index'      => 3,
+                    'type'       => 'list',
+                    'text'       => "One\nTwo items",
+                    'rewritable' => false,
                 ),
                 array(
-                    'index' => 4,
-                    'type'  => 'heading',
-                    'level' => 3,
-                    'text'  => 'Third',
+                    'index'      => 4,
+                    'type'       => 'heading',
+                    'level'      => 3,
+                    'text'       => 'Third',
+                    'rewritable' => true,
                 ),
                 array(
-                    'index' => 5,
-                    'type'  => 'other',
+                    'index'      => 5,
+                    'type'       => 'other',
+                    'rewritable' => false,
                 ),
             ),
             $result['blocks']
@@ -93,46 +99,54 @@ class BlockReadersTest extends TestCase {
         $this->assertSame(
             array(
                 array(
-                    'index' => 0,
-                    'type'  => 'paragraph',
-                    'text'  => 'Héllo & world',
+                    'index'      => 0,
+                    'type'       => 'paragraph',
+                    'text'       => 'Héllo & world',
+                    'rewritable' => false,
                 ),
                 array(
-                    'index' => 1,
-                    'type'  => 'heading',
-                    'level' => 1,
-                    'text'  => 'Title',
+                    'index'      => 1,
+                    'type'       => 'heading',
+                    'level'      => 1,
+                    'text'       => 'Title',
+                    'rewritable' => true,
                 ),
                 array(
-                    'index' => 2,
-                    'type'  => 'image',
-                    'src'   => 'b.jpg',
-                    'alt'   => 'Old',
+                    'index'      => 2,
+                    'type'       => 'image',
+                    'src'        => 'b.jpg',
+                    'alt'        => 'Old',
+                    'rewritable' => false,
                 ),
                 array(
-                    'index' => 3,
-                    'type'  => 'image',
-                    'src'   => 'c.jpg',
-                    'alt'   => '',
+                    'index'      => 3,
+                    'type'       => 'image',
+                    'src'        => 'c.jpg',
+                    'alt'        => '',
+                    'rewritable' => false,
                 ),
                 array(
-                    'index' => 4,
-                    'type'  => 'image',
-                    'src'   => 'd.jpg',
-                    'alt'   => 'D',
+                    'index'      => 4,
+                    'type'       => 'image',
+                    'src'        => 'd.jpg',
+                    'alt'        => 'D',
+                    'rewritable' => false,
                 ),
                 array(
-                    'index' => 5,
-                    'type'  => 'other',
+                    'index'      => 5,
+                    'type'       => 'other',
+                    'rewritable' => false,
                 ),
                 array(
-                    'index' => 6,
-                    'type'  => 'list',
-                    'text'  => "X\nY",
+                    'index'      => 6,
+                    'type'       => 'list',
+                    'text'       => "X\nY",
+                    'rewritable' => true,
                 ),
                 array(
-                    'index' => 7,
-                    'type'  => 'other',
+                    'index'      => 7,
+                    'type'       => 'other',
+                    'rewritable' => false,
                 ),
             ),
             ( new ClassicBlockReader() )->read( $html )
@@ -155,21 +169,25 @@ class BlockReadersTest extends TestCase {
         $this->assertSame(
             array(
                 array(
-                    'index' => 0,
-                    'type'  => 'other',
+                    'index'      => 0,
+                    'type'       => 'other',
+                    'rewritable' => false,
                 ),
                 array(
-                    'index' => 1,
-                    'type'  => 'other',
+                    'index'      => 1,
+                    'type'       => 'other',
+                    'rewritable' => false,
                 ),
                 array(
-                    'index' => 2,
-                    'type'  => 'other',
+                    'index'      => 2,
+                    'type'       => 'other',
+                    'rewritable' => false,
                 ),
                 array(
-                    'index' => 3,
-                    'type'  => 'paragraph',
-                    'text'  => 'Plain text.',
+                    'index'      => 3,
+                    'type'       => 'paragraph',
+                    'text'       => 'Plain text.',
+                    'rewritable' => true,
                 ),
             ),
             ( new GutenbergBlockReader() )->read( $parsed )['blocks']
@@ -187,9 +205,10 @@ class BlockReadersTest extends TestCase {
         $this->assertSame(
             array(
                 array(
-                    'index' => 0,
-                    'type'  => 'paragraph',
-                    'text'  => 'See note [1] and [ citation ].',
+                    'index'      => 0,
+                    'type'       => 'paragraph',
+                    'text'       => 'See note [1] and [ citation ].',
+                    'rewritable' => true,
                 ),
             ),
             ( new GutenbergBlockReader() )->read( $parsed )['blocks']
@@ -207,26 +226,132 @@ class BlockReadersTest extends TestCase {
         $this->assertSame(
             array(
                 array(
-                    'index' => 0,
-                    'type'  => 'other',
+                    'index'      => 0,
+                    'type'       => 'other',
+                    'rewritable' => false,
                 ),
                 array(
-                    'index' => 1,
-                    'type'  => 'other',
+                    'index'      => 1,
+                    'type'       => 'other',
+                    'rewritable' => false,
                 ),
                 array(
-                    'index' => 2,
-                    'type'  => 'other',
+                    'index'      => 2,
+                    'type'       => 'other',
+                    'rewritable' => false,
                 ),
                 array(
-                    'index' => 3,
-                    'type'  => 'heading',
-                    'level' => 3,
-                    'text'  => 'Plain',
+                    'index'      => 3,
+                    'type'       => 'heading',
+                    'level'      => 3,
+                    'text'       => 'Plain',
+                    'rewritable' => true,
                 ),
             ),
             ( new ClassicBlockReader() )->read( $html )
         );
+    }
+
+    /**
+     * Nested lists are `other` in the block editor (nested core/list or legacy markup); a flat list stays a list.
+     *
+     * @return void
+     */
+    public function test_gutenberg_nested_lists_are_other(): void {
+        $parsed = array(
+            BlockFixtures::nested_list_block(),
+            BlockFixtures::block( 'core/list', '<ul><li>Fruit<ol><li>Apple</li></ol></li><li>Veg</li></ul>' ),
+            BlockFixtures::list_block( array( 'Fruit', 'Veg' ) ),
+        );
+
+        $this->assertSame(
+            array(
+                array(
+                    'index'      => 0,
+                    'type'       => 'other',
+                    'rewritable' => false,
+                ),
+                array(
+                    'index'      => 1,
+                    'type'       => 'other',
+                    'rewritable' => false,
+                ),
+                array(
+                    'index'      => 2,
+                    'type'       => 'list',
+                    'text'       => "Fruit\nVeg",
+                    'rewritable' => true,
+                ),
+            ),
+            ( new GutenbergBlockReader() )->read( $parsed )['blocks']
+        );
+    }
+
+    /**
+     * A classic list holding a nested list is `other`; a flat list stays a list.
+     *
+     * @return void
+     */
+    public function test_classic_nested_list_is_other(): void {
+        $html = "<ul><li>Fruit<ul><li>Apple</li><li>Banana</li></ul></li><li>Veg</li></ul>\n<ol><li>One</li><li>Two</li></ol>";
+
+        $this->assertSame(
+            array(
+                array(
+                    'index'      => 0,
+                    'type'       => 'other',
+                    'rewritable' => false,
+                ),
+                array(
+                    'index'      => 1,
+                    'type'       => 'list',
+                    'text'       => "One\nTwo",
+                    'rewritable' => true,
+                ),
+            ),
+            ( new ClassicBlockReader() )->read( $html )
+        );
+    }
+
+    /**
+     * Words either side of a line break stay separated in the text sent to the AI.
+     *
+     * @return void
+     */
+    public function test_line_breaks_keep_words_apart(): void {
+        $paragraph = '<p><strong>Warning:</strong> never mix <code>bleach</code> and ammonia.<br>Call 555 0100.</p>';
+        $gutenberg = ( new GutenbergBlockReader() )->read(
+            array(
+                BlockFixtures::block( 'core/paragraph', "\n" . $paragraph . "\n" ),
+                BlockFixtures::list_block( array( 'First line<br/>second line' ) ),
+            )
+        )['blocks'];
+        $classic   = ( new ClassicBlockReader() )->read( $paragraph );
+
+        $this->assertSame( 'Warning: never mix bleach and ammonia. Call 555 0100.', $gutenberg[0]['text'] );
+        $this->assertSame( 'First line second line', $gutenberg[1]['text'] );
+        $this->assertSame( 'Warning: never mix bleach and ammonia. Call 555 0100.', $classic[0]['text'] );
+    }
+
+    /**
+     * The rewritable flag matches what replace_text will accept, in both editors.
+     *
+     * @return void
+     */
+    public function test_rewritable_flag_follows_inline_markup(): void {
+        $gutenberg = ( new GutenbergBlockReader() )->read(
+            array(
+                BlockFixtures::block( 'core/paragraph', '<p>Plain text.</p>' ),
+                BlockFixtures::block( 'core/paragraph', '<p>Press <kbd>Ctrl</kbd> now.</p>' ),
+                BlockFixtures::block( 'core/heading', '<h2 class="wp-block-heading">Old <em>title</em></h2>' ),
+                BlockFixtures::list_block( array( 'One', 'Two' ) ),
+                BlockFixtures::list_block( array( 'One', 'Line<br>two' ) ),
+            )
+        )['blocks'];
+        $classic   = ( new ClassicBlockReader() )->read( "<p>Plain text.</p>\n<p>Was <del>10</del> now 8.</p>\n<ul><li>One</li></ul>\n<figure><img src=\"a.jpg\"></figure>" );
+
+        $this->assertSame( array( true, false, false, true, false ), array_column( $gutenberg, 'rewritable' ) );
+        $this->assertSame( array( true, false, true, false ), array_column( $classic, 'rewritable' ) );
     }
 
     /**
