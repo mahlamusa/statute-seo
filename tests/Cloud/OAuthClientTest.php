@@ -201,15 +201,22 @@ class OAuthClientTest extends TestCase {
 
     /**
      * The authorize URL carries the site callback address from rest_url(),
-     * encoded so its query string survives on sites with plain permalinks.
+     * encoded so its query string survives on sites with plain permalinks,
+     * and the flow keeps the address as sent so the callback can remember it.
      *
      * @since 1.0.0
      *
      * @return void
      */
     public function test_start_authorization_flow_sends_webhook_url(): void {
-        $sent = null;
-        Functions\when( 'set_transient' )->justReturn( true );
+        $sent   = null;
+        $stored = null;
+        Functions\when( 'set_transient' )->alias(
+            function ( $name, $value ) use ( &$stored ) {
+                $stored = $value;
+                return true;
+            }
+        );
         Functions\expect( 'rest_url' )->once()->with( 'statute-seo/v1/cloud-callback' )->andReturn( 'https://example.test/?rest_route=/statute-seo/v1/cloud-callback' );
         Functions\when( 'add_query_arg' )->alias(
             function ( $query, $url ) use ( &$sent ) {
@@ -221,6 +228,7 @@ class OAuthClientTest extends TestCase {
         ( new OAuthClient( Mockery::mock( CredentialStore::class ) ) )->start_authorization_flow( 'https://example.test/wp-admin/admin.php', 'https://example.test/', '' );
 
         $this->assertSame( 'https%3A%2F%2Fexample.test%2F%3Frest_route%3D%2Fstatute-seo%2Fv1%2Fcloud-callback', $sent['webhook_url'] );
+        $this->assertSame( 'https://example.test/?rest_route=/statute-seo/v1/cloud-callback', $stored['webhook_url'] );
     }
 
     /**
