@@ -20,8 +20,9 @@
  *
  * Shows the action, its cost and the balance left ("Generate · 1 credit ·
  * 94 left") when the cloud reports them, and hides them when it does not.
- * Not connected opens the Connect dialog; a balance below the cost is checked
- * with the server once and, if still too low, opens the credits dialog; a
+ * Not connected opens the Connect dialog; a plan below the one the action
+ * needs, then a balance below the cost, is checked with the server once and,
+ * if still too low, opens the credits dialog as a plan gate or a top-up; a
  * cloud error thrown by `run` opens the matching dialog.
  * Any other error is emitted as `error` for the caller to show. Needs
  * ConnectDialog and CreditsDialog mounted in the app. Used by the Content AI
@@ -32,7 +33,7 @@
 import { computed, onMounted, ref } from 'vue'
 import { __, _n, sprintf } from '@wordpress/i18n'
 import Icon from '@/js/components/ui/Icon.vue'
-import { actionCost, confirmCredits, ensureCloudContext, refreshCloudContext, useCloudContext } from '@/js/cloud/cloudContext'
+import { actionCost, confirmCredits, confirmPlan, ensureCloudContext, refreshCloudContext, useCloudContext } from '@/js/cloud/cloudContext'
 import { openConnectDialog, openCreditsDialog } from '@/js/cloud/cloudDialogs'
 import { handleCloudError } from '@/js/cloud/handleCloudError'
 
@@ -77,7 +78,7 @@ const balanceLabel = computed(() => {
 })
 
 /**
- * Check connection and balance, then run the action.
+ * Check connection, plan and balance, then run the action.
  *
  * @since 1.0.0
  *
@@ -92,6 +93,11 @@ async function onClick() {
 
     running.value = true
     try {
+        const required = await confirmPlan(props.action)
+        if (required) {
+            openCreditsDialog({ code: 'plan_required', current_plan: cloud.plan, required_plan: required })
+            return
+        }
         if (!(await confirmCredits(() => credits.value))) {
             openCreditsDialog({ code: 'insufficient_credits', credit_balance: cloud.credit_balance })
             return

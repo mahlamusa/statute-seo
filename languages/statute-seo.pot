@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-11-11T11:13:19+00:00\n"
+"POT-Creation-Date: 2026-11-11T11:35:01+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.7.1\n"
 "X-Domain: statute-seo\n"
@@ -76,39 +76,6 @@ msgid "Ask a site administrator to connect Statute Cloud."
 msgstr ""
 
 #: assets/js/components/ai/CreditsDialog.vue
-msgid "Plan updated"
-msgstr ""
-
-#: assets/js/components/ai/CreditsDialog.vue
-msgid "Credits added"
-msgstr ""
-
-#: assets/js/components/ai/CreditsDialog.vue
-msgid "Upgrade your plan"
-msgstr ""
-
-#: assets/js/components/ai/CreditsDialog.vue
-msgid "Not enough credits"
-msgstr ""
-
-#: assets/js/components/ai/CreditsDialog.vue
-msgid "Thanks. You can carry on where you left off."
-msgstr ""
-
-#: assets/js/components/ai/CreditsDialog.vue
-#: src/PHP/Cloud/CloudErrorMapper.php:133
-msgid "Your Statute Cloud plan does not include this. Upgrade your plan to use it."
-msgstr ""
-
-#: assets/js/components/ai/CreditsDialog.vue
-msgid "You do not have enough credits for this. Top up, or upgrade for a bigger monthly allowance."
-msgstr ""
-
-#: assets/js/components/ai/CreditsDialog.vue
-msgid "You do not have enough credits for this. Top up, or subscribe for a monthly allowance."
-msgstr ""
-
-#: assets/js/components/ai/CreditsDialog.vue
 msgid "You now have %d credit."
 msgid_plural "You now have %d credits."
 msgstr[0] ""
@@ -119,17 +86,6 @@ msgid "You have %d credit left."
 msgid_plural "You have %d credits left."
 msgstr[0] ""
 msgstr[1] ""
-
-#: assets/js/components/ai/CreditsDialog.vue
-#: assets/js/components/rank-tracking/RankTrackingPanel.vue
-#: assets/js/pages/ai/AiCreditMeter.vue
-msgid "Upgrade plan"
-msgstr ""
-
-#: assets/js/components/ai/CreditsDialog.vue
-#: assets/js/pages/ai/AiCreditMeter.vue
-msgid "Subscribe"
-msgstr ""
 
 #: assets/js/components/ai/CreditsDialog.vue
 msgid "Statute Cloud credits"
@@ -789,6 +745,12 @@ msgid "Top up credits"
 msgstr ""
 
 #: assets/js/components/rank-tracking/RankTrackingPanel.vue
+#: assets/js/pages/ai/AiCreditMeter.vue
+#: assets/js/cloud/creditsDialogState.js:72
+msgid "Upgrade plan"
+msgstr ""
+
+#: assets/js/components/rank-tracking/RankTrackingPanel.vue
 msgid "Connect to Statute Cloud"
 msgstr ""
 
@@ -1382,6 +1344,11 @@ msgstr[1] ""
 #. translators: %s: date the monthly credits renew
 #: assets/js/pages/ai/AiCreditMeter.vue
 msgid "Monthly credits renew on %s."
+msgstr ""
+
+#: assets/js/pages/ai/AiCreditMeter.vue
+#: assets/js/cloud/creditsDialogState.js:73
+msgid "Subscribe"
 msgstr ""
 
 #: assets/js/pages/ai/AiPreferences.vue
@@ -6490,6 +6457,11 @@ msgstr ""
 msgid "You do not have enough Statute Cloud credits for this. Top up or subscribe to continue."
 msgstr ""
 
+#: src/PHP/Cloud/CloudErrorMapper.php:133
+#: assets/js/cloud/creditsDialogState.js:85
+msgid "Your Statute Cloud plan does not include this. Upgrade your plan to use it."
+msgstr ""
+
 #: src/PHP/Cloud/Connector.php:254
 msgid "Connect to Statute Cloud before syncing."
 msgstr ""
@@ -8665,6 +8637,42 @@ msgstr ""
 
 #: statute-seo.php:48
 msgid "Statute SEO requires the Action Scheduler library, which is missing from vendor/. Reinstall Composer dependencies."
+msgstr ""
+
+#: assets/js/cloud/creditsDialogState.js:77
+msgid "Plan updated"
+msgstr ""
+
+#: assets/js/cloud/creditsDialogState.js:77
+msgid "Credits added"
+msgstr ""
+
+#: assets/js/cloud/creditsDialogState.js:78
+msgid "Thanks. You can carry on where you left off."
+msgstr ""
+
+#: assets/js/cloud/creditsDialogState.js:84
+msgid "Upgrade your plan"
+msgstr ""
+
+#: assets/js/cloud/creditsDialogState.js:91
+msgid "Subscribe to use this"
+msgstr ""
+
+#: assets/js/cloud/creditsDialogState.js:92
+msgid "Your Statute Cloud plan does not include this. Subscribe to a plan that does to use it."
+msgstr ""
+
+#: assets/js/cloud/creditsDialogState.js:97
+msgid "Not enough credits"
+msgstr ""
+
+#: assets/js/cloud/creditsDialogState.js:99
+msgid "You do not have enough credits for this. Top up, or upgrade for a bigger monthly allowance."
+msgstr ""
+
+#: assets/js/cloud/creditsDialogState.js:100
+msgid "You do not have enough credits for this. Top up, or subscribe for a monthly allowance."
 msgstr ""
 
 #: assets/js/cloud/tools/faq.js:28

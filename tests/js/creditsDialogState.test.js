@@ -5,7 +5,7 @@
  */
 import { describe, expect, it } from 'vitest'
 import { reactive } from 'vue'
-import { useCreditsDialogState } from '@/js/cloud/creditsDialogState'
+import { creditsDialogCopy, useCreditsDialogState } from '@/js/cloud/creditsDialogState'
 
 /**
  * Reactive cloud context and dialog state stand-ins.
@@ -89,5 +89,41 @@ describe('useCreditsDialogState', () => {
         open(dialogs, { code: 'insufficient_credits', credit_balance: 500 })
         expect(state.resolved.value).toBe(false)
         expect(state.balance.value).toBe(500)
+    })
+})
+
+describe('creditsDialogCopy', () => {
+    it('offers a free account Subscribe on a plan gate', () => {
+        const copy = creditsDialogCopy({ planRequired: true, resolved: false, subscribed: false })
+
+        expect(copy.title).toBe('Subscribe to use this')
+        expect(copy.planLabel).toBe('Subscribe')
+        expect(copy.planLink).toBe('subscribe')
+    })
+
+    it('offers a subscriber Upgrade on a plan gate', () => {
+        const copy = creditsDialogCopy({ planRequired: true, resolved: false, subscribed: true })
+
+        expect(copy.title).toBe('Upgrade your plan')
+        expect(copy.planLabel).toBe('Upgrade plan')
+        expect(copy.planLink).toBe('upgrade')
+    })
+
+    it('says Not enough credits when the balance is short', () => {
+        expect(creditsDialogCopy({ planRequired: false, resolved: false, subscribed: false })).toMatchObject({
+            title: 'Not enough credits',
+            planLabel: 'Subscribe',
+            planLink: 'subscribe',
+        })
+        expect(creditsDialogCopy({ planRequired: false, resolved: false, subscribed: true })).toMatchObject({
+            title: 'Not enough credits',
+            planLabel: 'Upgrade plan',
+            planLink: 'upgrade',
+        })
+    })
+
+    it('confirms the change once billing resolved it', () => {
+        expect(creditsDialogCopy({ planRequired: true, resolved: true, subscribed: true }).title).toBe('Plan updated')
+        expect(creditsDialogCopy({ planRequired: false, resolved: true, subscribed: false }).title).toBe('Credits added')
     })
 })

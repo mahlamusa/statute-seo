@@ -132,12 +132,18 @@ class CloudContextTest extends TestCase {
                 'top_up_balance'    => '50',
             ),
             'pricing'            => array(
-                'optimize' => array(
+                'optimize'       => array(
                     'base'       => 1,
                     'per_metric' => 1,
                     'max'        => 10,
                 ),
-                'actions'  => array(
+                'required_plans' => array(
+                    'internal_links' => 'starter',
+                    'og_image'       => 'business',
+                    'broken'         => 3,
+                ),
+                'plan_order'     => array( 'free', 'payg', 'starter', 7, 'business', 'agency' ),
+                'actions'        => array(
                     'generate_meta'     => 1,
                     'keyword_research'  => '3',
                     'bad'               => 'x',
@@ -202,6 +208,8 @@ class CloudContextTest extends TestCase {
         $this->assertTrue( $context['stale'] );
         $this->assertSame( 'starter', $context['plan'] );
         $this->assertNull( $context['pricing']['actions'] );
+        $this->assertNull( $context['pricing']['required_plans'] );
+        $this->assertNull( $context['pricing']['plan_order'] );
     }
 
     /**
@@ -237,6 +245,14 @@ class CloudContextTest extends TestCase {
             ),
             $context['pricing']['rank_check']
         );
+        $this->assertSame(
+            array(
+                'internal_links' => 'starter',
+                'og_image'       => 'business',
+            ),
+            $context['pricing']['required_plans']
+        );
+        $this->assertSame( array( 'free', 'payg', 'starter', 'business', 'agency' ), $context['pricing']['plan_order'] );
     }
 
     /**
@@ -422,6 +438,8 @@ class CloudContextTest extends TestCase {
         $this->assertNull( $snapshot['pricing']['actions'] );
         $this->assertNull( $snapshot['pricing']['optimize'] );
         $this->assertNull( $snapshot['pricing']['rank_check'] );
+        $this->assertNull( $snapshot['pricing']['required_plans'] );
+        $this->assertNull( $snapshot['pricing']['plan_order'] );
         $this->assertNull( $snapshot['credit_balance'] );
         $this->assertSame( 'free', $snapshot['plan'] );
     }

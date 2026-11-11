@@ -4,7 +4,7 @@
  * @since 1.0.0
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { actionCost, canAfford, confirmCredits, useCloudContext } from '@/js/cloud/cloudContext'
+import { actionCost, canAfford, confirmCredits, confirmPlan, requiredPlan, useCloudContext } from '@/js/cloud/cloudContext'
 
 describe('actionCost', () => {
     const context = { pricing: { actions: { generate_meta: 1, free_thing: 0, broken: '3' } } }
@@ -86,6 +86,88 @@ describe('confirmCredits', () => {
         const fetchMock = serverBalance(2)
 
         expect(await confirmCredits(() => 5)).toBe(false)
+        expect(fetchMock).toHaveBeenCalledTimes(1)
+    })
+})
+
+describe('requiredPlan', () => {
+    const pricing = {
+        required_plans: { internal_links: 'starter', hub: 'business' },
+        plan_order: ['free', 'payg', 'starter', 'business', 'agency'],
+    }
+
+    it('returns the plan an action needs when the current plan ranks below it', () => {
+        expect(requiredPlan({ plan: 'free', pricing }, 'internal_links')).toBe('starter')
+        expect(requiredPlan({ plan: 'payg', pricing }, 'internal_links')).toBe('starter')
+        expect(requiredPlan({ plan: 'starter', pricing }, 'hub')).toBe('business')
+    })
+
+    it('returns null when the current plan includes the action', () => {
+        expect(requiredPlan({ plan: 'starter', pricing }, 'internal_links')).toBeNull()
+        expect(requiredPlan({ plan: 'agency', pricing }, 'hub')).toBeNull()
+    })
+
+    it('returns null for an action that is not plan-gated', () => {
+        expect(requiredPlan({ plan: 'free', pricing }, 'generate_meta')).toBeNull()
+        expect(requiredPlan({ plan: 'free', pricing }, '')).toBeNull()
+    })
+
+    it('returns null when the cloud does not send the plan keys', () => {
+        expect(requiredPlan({ plan: 'free', pricing: { actions: {} } }, 'internal_links')).toBeNull()
+        expect(requiredPlan({ plan: 'free', pricing: { required_plans: pricing.required_plans, plan_order: null } }, 'internal_links')).toBeNull()
+        expect(requiredPlan({ plan: 'free', pricing: { required_plans: null, plan_order: pricing.plan_order } }, 'internal_links')).toBeNull()
+        expect(requiredPlan({ plan: 'free' }, 'internal_links')).toBeNull()
+        expect(requiredPlan(null, 'internal_links')).toBeNull()
+    })
+
+    it('returns null when the current or required plan is not in the order', () => {
+        expect(requiredPlan({ plan: null, pricing }, 'internal_links')).toBeNull()
+        expect(requiredPlan({ plan: 'legacy', pricing }, 'internal_links')).toBeNull()
+        expect(requiredPlan({ plan: 'free', pricing: { ...pricing, required_plans: { internal_links: 'enterprise' } } }, 'internal_links')).toBeNull()
+    })
+})
+
+describe('confirmPlan', () => {
+    const pricing = { required_plans: { internal_links: 'starter' }, plan_order: ['free', 'payg', 'starter'] }
+
+    /**
+     * Stub fetch so the context route answers with the given plan.
+     *
+     * @param {string} plan Plan the server reports.
+     * @returns {Function} The fetch mock.
+     */
+    function serverPlan(plan) {
+        const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve({ connected: true, plan, pricing }) })
+        vi.stubGlobal('fetch', fetchMock)
+        return fetchMock
+    }
+
+    afterEach(() => {
+        vi.unstubAllGlobals()
+    })
+
+    it('does not ask the server when the cached plan includes the action', async () => {
+        Object.assign(useCloudContext(), { plan: 'starter', pricing })
+        const fetchMock = serverPlan('starter')
+
+        expect(await confirmPlan('internal_links')).toBeNull()
+        expect(fetchMock).not.toHaveBeenCalled()
+    })
+
+    it('checks with the server once when the cached plan is too low', async () => {
+        Object.assign(useCloudContext(), { plan: 'free', pricing })
+        const fetchMock = serverPlan('starter')
+
+        expect(await confirmPlan('internal_links')).toBeNull()
+        expect(fetchMock).toHaveBeenCalledTimes(1)
+        expect(useCloudContext().plan).toBe('starter')
+    })
+
+    it('reports the required plan when the server confirms the plan is too low', async () => {
+        Object.assign(useCloudContext(), { plan: 'free', pricing })
+        const fetchMock = serverPlan('free')
+
+        expect(await confirmPlan('internal_links')).toBe('starter')
         expect(fetchMock).toHaveBeenCalledTimes(1)
     })
 })
