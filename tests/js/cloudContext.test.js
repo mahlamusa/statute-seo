@@ -4,7 +4,7 @@
  * @since 1.0.0
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { actionCost, canAfford, confirmCredits, confirmPlan, requiredPlan, useCloudContext } from '@/js/cloud/cloudContext'
+import { actionCost, canAfford, confirmCredits, confirmPlan, planIncludes, requiredPlan, useCloudContext } from '@/js/cloud/cloudContext'
 
 describe('actionCost', () => {
     const context = { pricing: { actions: { generate_meta: 1, free_thing: 0, broken: '3' } } }
@@ -87,6 +87,24 @@ describe('confirmCredits', () => {
 
         expect(await confirmCredits(() => 5)).toBe(false)
         expect(fetchMock).toHaveBeenCalledTimes(1)
+    })
+})
+
+describe('planIncludes', () => {
+    const pricing = { plan_order: ['free', 'payg', 'starter', 'business', 'agency'] }
+
+    it('compares the current plan with a plan by rank', () => {
+        expect(planIncludes({ plan: 'starter', pricing }, 'starter')).toBe(true)
+        expect(planIncludes({ plan: 'agency', pricing }, 'starter')).toBe(true)
+        expect(planIncludes({ plan: 'payg', pricing }, 'starter')).toBe(false)
+    })
+
+    it('returns null when the order is missing or a plan is not in it', () => {
+        expect(planIncludes({ plan: 'free', pricing: { plan_order: null } }, 'starter')).toBeNull()
+        expect(planIncludes({ plan: 'free' }, 'starter')).toBeNull()
+        expect(planIncludes({ plan: 'free', pricing }, null)).toBeNull()
+        expect(planIncludes({ plan: 'legacy', pricing }, 'starter')).toBeNull()
+        expect(planIncludes({ plan: 'free', pricing }, 'enterprise')).toBeNull()
     })
 })
 
