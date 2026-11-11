@@ -15,36 +15,10 @@
 
 import { bulkPollDelay } from '../lib/bulkPoll';
 import { anyActive, batchesToShow } from '../lib/bulkBatches';
+import { scoreBand } from '../lib/scoreBands';
 
 const CONFIG = window.statuteSeoLazyChecks || {};
 const BATCH_SIZE = Number.isInteger(CONFIG.batchSize) && CONFIG.batchSize > 0 ? CONFIG.batchSize : 40;
-
-const BAND_STYLES = {
-    excellent: {
-        tone: 'var(--green, #1f8a5b)',
-        soft: 'color-mix(in oklab, var(--green, #1f8a5b) 10%, transparent)',
-    },
-    good: {
-        tone: 'var(--green, #1f8a5b)',
-        soft: 'color-mix(in oklab, var(--green, #1f8a5b) 8%, transparent)',
-    },
-    'needs-work': {
-        tone: 'var(--gold, #c89020)',
-        soft: 'color-mix(in oklab, var(--gold, #c89020) 12%, transparent)',
-    },
-    poor: {
-        tone: '#d97a2b',
-        soft: 'color-mix(in oklab, #d97a2b 12%, transparent)',
-    },
-    critical: {
-        tone: 'var(--red, #c83a3a)',
-        soft: 'color-mix(in oklab, var(--red, #c83a3a) 12%, transparent)',
-    },
-    'no-data': {
-        tone: 'var(--ink-3, #7d8290)',
-        soft: 'var(--surface-2, #f0f0f1)',
-    },
-};
 
 function escapeHtml(value) {
     return String(value)
@@ -72,13 +46,15 @@ function renderRing(score) {
 }
 
 function buildChipHtml(summary, postId) {
-    const band = summary.band || 'no-data';
-    const styles = BAND_STYLES[band] || BAND_STYLES['no-data'];
+    const styles = scoreBand(summary.score);
     const num = summary.score === null || summary.score === undefined ? '—' : String(summary.score);
     const label = summary.label || '';
     const aria = summary.score === null || summary.score === undefined
-        ? 'Open SEO drawer.'
-        : `SEO score ${summary.score}. Open SEO drawer.`;
+        ? __('Open SEO drawer.', 'statute-seo')
+        : sprintf
+            /* translators: %d: SEO score 0-100. */
+            ? sprintf(__('SEO score %d. Open SEO drawer.', 'statute-seo'), summary.score)
+            : `SEO score ${summary.score}. Open SEO drawer.`;
     const inlineStyle = `background: ${styles.soft}; color: ${styles.tone}; border-color: color-mix(in oklab, ${styles.tone} 28%, transparent);`;
     const inner =
         `<span class="statute-seo-score-chip__ring">${renderRing(summary.score)}</span>` +
