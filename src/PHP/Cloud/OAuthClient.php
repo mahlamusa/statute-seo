@@ -106,14 +106,19 @@ class OAuthClient {
      * resulting access token can be bound to a specific Site at the
      * consent step (one OAuth grant = one site enrollment).
      *
+     * The validated return URL is kept in the same transient, never in the
+     * authorization URL, so the callback can send the user back to the
+     * screen they connected from.
+     *
      * @since 1.0.0
      *
      * @param string $redirect_uri The admin URL the cloud will redirect back to.
      * @param string $site_url     The WordPress site URL (e.g. home_url('/')) being connected.
+     * @param string $return_url   Validated admin screen to return to after connecting, or an empty string.
      *
      * @return string The authorization URL to redirect the browser to.
      */
-    public function start_authorization_flow( string $redirect_uri, string $site_url = '' ): string {
+    public function start_authorization_flow( string $redirect_uri, string $site_url, string $return_url ): string {
         $code_verifier  = $this->generate_code_verifier();
         $code_challenge = $this->derive_code_challenge( $code_verifier );
         $state          = bin2hex( random_bytes( 16 ) );
@@ -125,6 +130,7 @@ class OAuthClient {
             array(
                 'verifier'     => $code_verifier,
                 'redirect_uri' => $redirect_uri,
+                'return_url'   => $return_url,
             ),
             600
         );
@@ -145,6 +151,24 @@ class OAuthClient {
         }
 
         return add_query_arg( $query, $base_url . '/oauth/authorize' );
+    }
+
+    /**
+     * Return the screen URL stored for an authorization flow.
+     *
+     * Reads without deleting, so it must run before handle_callback(),
+     * which removes the transient.
+     *
+     * @since 1.0.0
+     *
+     * @param string $state The state nonce returned by the cloud.
+     *
+     * @return string The stored return URL, or an empty string when there is none.
+     */
+    public function get_return_url( string $state ): string {
+        $stored = get_transient( self::VERIFIER_TRANSIENT . $state );
+
+        return is_array( $stored ) && isset( $stored['return_url'] ) ? (string) $stored['return_url'] : '';
     }
 
     /**

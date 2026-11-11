@@ -150,9 +150,13 @@ final class Connector {
     /**
      * Start the OAuth authorization flow and return the redirect URL.
      *
+     * The callback lands on the `return_page` Statute SEO page. A valid
+     * `return_url` (the admin screen the user connected from) is kept with
+     * the OAuth state so the callback can send the user back there.
+     *
      * @since 1.0.0
      *
-     * @param WP_REST_Request $request Unused; no parameters needed.
+     * @param WP_REST_Request $request Request with optional `return_page` and `return_url` parameters.
      *
      * @return WP_REST_Response Response containing the authorization URL.
      */
@@ -166,7 +170,8 @@ final class Connector {
 
         $redirect_uri  = admin_url( 'admin.php?page=' . $return_page . '&statute_cloud_oauth=1' );
         $site_url      = (string) home_url( '/' );
-        $authorize_url = $this->oauth->start_authorization_flow( $redirect_uri, $site_url );
+        $return_url    = ( new ConnectReturnUrl() )->validate( (string) $request->get_param( 'return_url' ) );
+        $authorize_url = $this->oauth->start_authorization_flow( $redirect_uri, $site_url, $return_url );
 
         return new WP_REST_Response(
             array( 'authorize_url' => $authorize_url ),
@@ -291,8 +296,9 @@ final class Connector {
      * Detect and process the OAuth callback query parameters in the admin URL.
      *
      * Runs on admin_init. If ?statute_cloud_oauth=1&code=...&state=... is
-     * present, completes the token exchange and redirects back to the settings
-     * page without the OAuth params.
+     * present, completes the token exchange and redirects without the OAuth
+     * params: on success to the screen the user connected from when it is
+     * still valid, otherwise to the Statute SEO page the callback landed on.
      *
      * @since 1.0.0
      *
@@ -316,10 +322,13 @@ final class Connector {
             return;
         }
 
-        $result = $this->oauth->handle_callback( $code, $state );
+        // Read the return URL first: handle_callback() deletes the state transient.
+        $return_url = $this->oauth->get_return_url( $state );
+        $result     = $this->oauth->handle_callback( $code, $state );
 
-        // Redirect back to whichever Statute SEO page kicked off the OAuth
-        // flow — falls back to the Dashboard for unknown / missing pages.
+        // Errors, and a missing or no longer valid return URL, land on the
+        // Statute SEO page the callback arrived on (the Dashboard for unknown
+        // pages), which shows the result.
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display-only read of the admin page slug.
         $return_page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( (string) $_GET['page'] ) ) : 'statute-seo';
         if ( 0 !== strpos( $return_page, 'statute-seo' ) ) {
@@ -330,7 +339,9 @@ final class Connector {
         if ( is_wp_error( $result ) ) {
             $redirect = add_query_arg( 'cloud_error', rawurlencode( $result->get_error_message() ), $redirect );
         } else {
-            $redirect = add_query_arg( 'cloud_connected', '1', $redirect );
+            // Re-check now: the post may have changed since the flow started.
+            $return_url = ( new ConnectReturnUrl() )->validate( $return_url );
+            $redirect   = add_query_arg( 'cloud_connected', '1', '' !== $return_url ? $return_url : $redirect );
         }
 
         wp_safe_redirect( $redirect );
