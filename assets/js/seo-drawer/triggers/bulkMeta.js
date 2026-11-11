@@ -14,6 +14,7 @@ import { REVIEW_EVENT } from '@/js/bulk-meta/bulkMeta'
 import { openBulkMetaGenerate, openBulkMetaReview } from '@/js/bulk-meta/useBulkMetaDialog'
 import { useCloudContext } from '@/js/cloud/cloudContext'
 import { openConnectWhenNeeded } from '@/js/cloud/cloudDialogs'
+import { isFilterSubmit } from '@/js/lib/filterSubmit'
 import { chosenAction } from './bulkOptimize'
 
 /**
@@ -45,7 +46,7 @@ export function installBulkMetaTrigger() {
     if (!form) return
 
     form.addEventListener('submit', (event) => {
-        if (chosenAction(form) !== BULK_META_ACTION) return
+        if (isFilterSubmit(event) || chosenAction(form) !== BULK_META_ACTION) return
         event.preventDefault()
 
         const postIds = Array.from(form.querySelectorAll('input[name="post[]"]:checked')).map((input) => input.value)
