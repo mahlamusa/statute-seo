@@ -10,10 +10,7 @@ namespace StatuteSeo\Tests\REST;
 
 use Brain\Monkey;
 use Brain\Monkey\Functions;
-use Mockery;
 use PHPUnit\Framework\TestCase;
-use ReflectionProperty;
-use StatuteSeo\Sitemap\SitemapCache;
 use StatuteSeo\REST\UserSettingsController;
 use WP_REST_Request;
 
@@ -34,16 +31,7 @@ class UserSettingsControllerTest extends TestCase {
     private array $meta = array();
 
     /**
-     * Number of sitemap cache lookups, one per invalidation.
-     *
-     * @since 1.0.0
-     *
-     * @var int
-     */
-    private int $sitemap_flushes = 0;
-
-    /**
-     * Set up Brain\Monkey, meta stubs and a wpdb double.
+     * Set up Brain\Monkey and meta stubs.
      *
      * @since 1.0.0
      *
@@ -52,8 +40,7 @@ class UserSettingsControllerTest extends TestCase {
     protected function setUp(): void {
         parent::setUp();
         Monkey\setUp();
-        $this->meta            = array();
-        $this->sitemap_flushes = 0;
+        $this->meta = array();
 
         Functions\when( 'get_user_meta' )->alias(
             function ( $id, $key ) {
@@ -67,40 +54,18 @@ class UserSettingsControllerTest extends TestCase {
             }
         );
 
-        $wpdb          = Mockery::mock();
-        $wpdb->options = 'wp_options';
-        $wpdb->shouldReceive( 'esc_like' )->andReturnUsing( 'strval' );
-        $wpdb->shouldReceive( 'prepare' )->andReturnUsing(
-            static function ( $sql ) {
-                return $sql;
-            }
-        );
-        $wpdb->shouldReceive( 'get_col' )->andReturnUsing(
-            function () {
-                ++$this->sitemap_flushes;
-                return array();
-            }
-        );
-        $GLOBALS['wpdb'] = $wpdb; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
-
         Functions\when( 'get_userdata' )->justReturn( (object) array( 'display_name' => 'Ann' ) );
         Functions\when( 'get_author_posts_url' )->justReturn( 'https://example.test/author/ann/' );
-
-        $flag = new ReflectionProperty( SitemapCache::class, 'invalidated' );
-        $flag->setAccessible( true );
-        $flag->setValue( null, false );
     }
 
     /**
-     * Tear down Brain\Monkey and the wpdb double.
+     * Tear down Brain\Monkey.
      *
      * @since 1.0.0
      *
      * @return void
      */
     protected function tearDown(): void {
-        unset( $GLOBALS['wpdb'] );
-        Mockery::close();
         Monkey\tearDown();
         parent::tearDown();
     }
@@ -122,20 +87,19 @@ class UserSettingsControllerTest extends TestCase {
     }
 
     /**
-     * Saving the drawer's robots list stores it as the robots meta and clears the sitemap cache.
+     * Saving the drawer's robots list stores it as the robots meta.
      *
      * @since 1.0.0
      *
      * @return void
      */
-    public function test_save_stores_robots_list_and_clears_sitemap_cache(): void {
+    public function test_save_stores_robots_list(): void {
         $response = ( new UserSettingsController() )->save_settings(
             $this->save_request( array( '_statute_seo_robots' => array( 'noarchive', 'noindex', '' ) ) )
         );
 
         $this->assertSame( 200, $response->get_status() );
         $this->assertSame( array( 'noarchive', 'noindex' ), $this->meta['_statute_seo_robots'] );
-        $this->assertSame( 1, $this->sitemap_flushes );
     }
 
     /**
@@ -154,17 +118,16 @@ class UserSettingsControllerTest extends TestCase {
     }
 
     /**
-     * Saving other fields leaves the sitemap cache alone.
+     * Saving other fields leaves the robots meta alone.
      *
      * @since 1.0.0
      *
      * @return void
      */
-    public function test_save_without_robots_keeps_sitemap_cache(): void {
+    public function test_save_without_robots_leaves_robots_meta_alone(): void {
         ( new UserSettingsController() )->save_settings( $this->save_request( array( '_statute_seo_title' => 'Hello' ) ) );
 
         $this->assertArrayNotHasKey( '_statute_seo_robots', $this->meta );
-        $this->assertSame( 0, $this->sitemap_flushes );
     }
 
     /**

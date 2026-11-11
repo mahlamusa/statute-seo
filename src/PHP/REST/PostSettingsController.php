@@ -2,9 +2,7 @@
 namespace StatuteSeo\REST;
 
 use StatuteSeo\Audit\AuditEngine;
-use StatuteSeo\Frontend\LlmsTxtOutput;
 use StatuteSeo\Meta\RobotsDirectives;
-use StatuteSeo\Sitemap\SitemapCache;
 use StatuteSeo\Utils\TitleTemplate;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -159,13 +157,6 @@ class PostSettingsController {
                 continue;
             }
             update_post_meta( $post_id, $key, $this->sanitize_field( $key, $fields[ $key ] ) );
-        }
-
-        // Robots meta writes do not fire save_post, so clear the caches that
-        // list indexable URLs here or a noindex page stays listed until expiry.
-        if ( array_key_exists( RobotsDirectives::META_KEY, $fields ) ) {
-            ( new SitemapCache() )->invalidate_all();
-            ( new LlmsTxtOutput() )->invalidate_cache();
         }
 
         // Refresh the persisted audit so the post list, dashboard, and any

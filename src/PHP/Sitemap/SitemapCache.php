@@ -1,10 +1,16 @@
 <?php
 namespace StatuteSeo\Sitemap;
 
+use StatuteSeo\Meta\RobotsDirectives;
 use StatuteSeo\Settings;
 
 /**
- * Transient-based cache for generated sitemap XML.
+ * Transient cache for generated sitemap XML.
+ *
+ * Every key is salted with a generation number kept in an option, and
+ * invalidation bumps that number. Old entries are never read again and expire
+ * on their own, so invalidation works with any cache backend, including a
+ * persistent object cache where transients never reach wp_options.
  *
  * @since 1.0.0
  */
@@ -16,6 +22,13 @@ class SitemapCache {
      * @var string
      */
     const PREFIX = 'statute_seo_sitemap_';
+
+    /**
+     * Option holding the current cache generation.
+     *
+     * @var string
+     */
+    const GENERATION_OPTION = 'statute_seo_sitemap_gen';
 
     /**
      * Default TTL in seconds (12 hours).
@@ -32,36 +45,6 @@ class SitemapCache {
     const EXCLUDE_META_KEY = '_statute_seo_exclude_sitemap';
 
     /**
-     * Register cache invalidation hooks.
-     */
-    public function register_hooks(): void {
-        add_action( 'save_post', array( $this, 'invalidate_all' ) );
-        add_action( 'delete_post', array( $this, 'invalidate_all' ) );
-        add_action( 'transition_post_status', array( $this, 'invalidate_all' ) );
-    }
-
-    /**
-     * Get cached sitemap XML.
-     *
-     * @param string $key Cache key identifier (e.g. 'index', 'post-1').
-     * @return string|false Cached XML or false if not found.
-     */
-    public function get( string $key ) {
-        return get_transient( self::PREFIX . $key );
-    }
-
-    /**
-     * Store sitemap XML in cache.
-     *
-     * @param string $key Cache key identifier.
-     * @param string $xml XML content to cache.
-     * @param int    $ttl Time to live in seconds.
-     */
-    public function set( string $key, string $xml, int $ttl = self::DEFAULT_TTL ): void {
-        set_transient( self::PREFIX . $key, $xml, $ttl );
-    }
-
-    /**
      * Whether invalidation has already run in this request.
      *
      * @var bool
@@ -69,7 +52,71 @@ class SitemapCache {
     private static $invalidated = false;
 
     /**
-     * Invalidate all sitemap transients. Runs once per request.
+     * Register cache invalidation hooks.
+     *
+     * Covers post, term and user changes, plus robots and exclude meta written
+     * from anywhere (drawer, REST, bulk edits and importers).
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function register_hooks(): void {
+        $actions = array(
+            'save_post',
+            'delete_post',
+            'transition_post_status',
+            'created_term',
+            'edited_term',
+            'delete_term',
+            'profile_update',
+            'deleted_user',
+        );
+        foreach ( $actions as $action ) {
+            add_action( $action, array( $this, 'invalidate_all' ) );
+        }
+
+        foreach ( array( 'post', 'term', 'user' ) as $type ) {
+            foreach ( array( 'added', 'updated', 'deleted' ) as $verb ) {
+                add_action( "{$verb}_{$type}_meta", array( $this, 'on_meta_change' ), 10, 3 );
+            }
+        }
+    }
+
+    /**
+     * Get cached sitemap XML.
+     *
+     * @since 1.0.0
+     *
+     * @param string $key Cache key identifier (e.g. 'index', 'post-1').
+     *
+     * @return string|false Cached XML or false if not found.
+     */
+    public function get( string $key ) {
+        return get_transient( $this->transient_name( $key ) );
+    }
+
+    /**
+     * Store sitemap XML in cache.
+     *
+     * @since 1.0.0
+     *
+     * @param string $key Cache key identifier.
+     * @param string $xml XML content to cache.
+     * @param int    $ttl Time to live in seconds.
+     *
+     * @return void
+     */
+    public function set( string $key, string $xml, int $ttl = self::DEFAULT_TTL ): void {
+        set_transient( $this->transient_name( $key ), $xml, $ttl );
+    }
+
+    /**
+     * Invalidate all cached sitemaps by bumping the generation. Runs once per request.
+     *
+     * @since 1.0.0
+     *
+     * @return void
      */
     public function invalidate_all(): void {
         if ( self::$invalidated ) {
@@ -77,20 +124,53 @@ class SitemapCache {
         }
         self::$invalidated = true;
 
-        global $wpdb;
+        update_option( self::GENERATION_OPTION, self::generation() + 1, false );
+    }
 
-		// phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
-        $transients = $wpdb->get_col(
-            $wpdb->prepare(
-                "SELECT option_name FROM {$wpdb->options} WHERE option_name LIKE %s",
-                $wpdb->esc_like( '_transient_' . self::PREFIX ) . '%'
-            )
-        );
-
-        foreach ( $transients as $transient ) {
-            $key = str_replace( '_transient_', '', $transient );
-            delete_transient( $key );
+    /**
+     * Invalidate when robots or exclude meta is added, updated or deleted.
+     *
+     * Hooked to the added, updated and deleted meta actions for posts, terms
+     * and users. The deleted actions pass a list of meta IDs as the first
+     * argument, which is not used.
+     *
+     * @since 1.0.0
+     *
+     * @param int|array<int, int> $meta_id   Meta ID, or list of meta IDs on delete.
+     * @param int                 $object_id Post, term or user ID.
+     * @param string              $meta_key  Meta key that changed.
+     *
+     * @return void
+     */
+    public function on_meta_change( $meta_id, $object_id, $meta_key ): void {
+        unset( $meta_id, $object_id );
+        if ( RobotsDirectives::META_KEY === $meta_key || self::EXCLUDE_META_KEY === $meta_key ) {
+            $this->invalidate_all();
         }
+    }
+
+    /**
+     * Current cache generation.
+     *
+     * @since 1.0.0
+     *
+     * @return int Generation number, 0 before the first invalidation.
+     */
+    private static function generation(): int {
+        return (int) get_option( self::GENERATION_OPTION, 0 );
+    }
+
+    /**
+     * Transient name for a cache key under the current generation.
+     *
+     * @since 1.0.0
+     *
+     * @param string $key Cache key identifier.
+     *
+     * @return string Transient name.
+     */
+    private function transient_name( string $key ): string {
+        return self::PREFIX . self::generation() . '_' . $key;
     }
 
     /**
