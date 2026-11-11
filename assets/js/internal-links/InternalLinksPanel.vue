@@ -6,7 +6,7 @@
                 :busy-label="__( 'Finding links…', 'statute-seo' )"
                 action="internal_links"
                 icon="link"
-                :loading="job.polling.value"
+                :loading="job.polling.value || requesting"
                 :disabled="!postId || saveFirst.state.saving"
                 small
                 :run="suggest"
@@ -80,10 +80,10 @@
  * Asks Statute Cloud for links from a post to the site's own published posts
  * and lists them with the anchor phrase, target post and confidence. Nothing
  * changes in the post until the user clicks Insert on a suggestion; Dismiss
- * drops it. Suggestions are read from the saved post and Insert writes the
- * link into it, so unsaved post editor edits are saved first. Shown in the editor drawer Links tab and in
- * the internal link suggestions tool on the AI page. Needs ConnectDialog and
- * CreditsDialog mounted in the app.
+ * drops it. Suggestions are read from the saved post and Insert writes
+ * the link into it, so unsaved post editor edits are saved first. Shown in
+ * the editor drawer Links tab and in the internal link suggestions tool on
+ * the AI page. Needs ConnectDialog and CreditsDialog mounted in the app.
  *
  * @since 1.0.0
  */
@@ -122,6 +122,8 @@ const error = ref('')
 const notice = ref('')
 const loaded = ref(false)
 const busyId = ref(0)
+// Whether a suggestions request runs; also covers one held behind the save prompt, which runs outside the AI button.
+const requesting = ref(false)
 const rowErrors = reactive({})
 const saveFirst = useSaveFirst()
 
@@ -196,12 +198,17 @@ async function suggest() {
  * @throws {Error} When the request fails.
  */
 async function requestAndShow() {
-    const status = await requestSuggestions(props.postId, suggestions.value.length > 0)
-    if (status.status === 'pending') {
-        job.start(status.hash)
-        return
+    requesting.value = true
+    try {
+        const status = await requestSuggestions(props.postId, suggestions.value.length > 0)
+        if (status.status === 'pending') {
+            job.start(status.hash)
+            return
+        }
+        show(status)
+    } finally {
+        requesting.value = false
     }
-    show(status)
 }
 
 /**
