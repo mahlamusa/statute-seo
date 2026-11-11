@@ -13,19 +13,23 @@ use Brain\Monkey\Functions;
 use Mockery;
 use PHPUnit\Framework\TestCase;
 use StatuteSeo\Cloud\ApiClient;
+use StatuteSeo\Cloud\BatchReceipt;
 use StatuteSeo\Cloud\LatestPostJob;
 use StatuteSeo\Cloud\PendingJobs;
 use StatuteSeo\Optimize\OptimizeService;
+use StatuteSeo\Optimize\OptimizeStatus;
 use StatuteSeo\Services\BulkOptimizeService;
 use StatuteSeo\Tests\Cloud\StubsPendingJobs;
 use WP_Error;
 use WP_Post;
 
 /**
- * Covers the in-flight guard of single and bulk optimize.
+ * Covers the in-flight guard of single and bulk optimize, and the queued
+ * status a bulk run gives its posts.
  *
  * @covers \StatuteSeo\Optimize\OptimizeService
  * @covers \StatuteSeo\Services\BulkOptimizeService
+ * @covers \StatuteSeo\Optimize\OptimizeStatus
  */
 class OptimizeInFlightTest extends TestCase {
 
@@ -145,5 +149,47 @@ class OptimizeInFlightTest extends TestCase {
         $this->assertInstanceOf( WP_Error::class, $result );
         $this->assertSame( 'no_valid_posts', $result->get_error_code() );
         $this->assertStringContainsString( 'already being optimized', $result->get_error_message() );
+    }
+
+    /**
+     * A bulk run marks each post Statute Cloud queued as queued, so an editor
+     * open on it watches the run; posts it did not send keep their status.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_bulk_optimize_marks_queued_posts_as_queued(): void {
+        Functions\when( 'current_time' )->justReturn( '2026-11-11 10:00:00' );
+        OptimizeStatus::set( 5, OptimizeStatus::COMPLETED );
+        OptimizeStatus::set( 6, OptimizeStatus::FAILED, 'Old failure.' );
+        $this->running_job( 7, 'job-7' );
+        OptimizeStatus::set( 7, OptimizeStatus::COMPLETED );
+
+        $optimizer = Mockery::mock( OptimizeService::class );
+        $optimizer->shouldReceive( 'prepare' )->andReturn( array( 'post_id' => 1 ) );
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
+        $api->shouldReceive( 'bulk_optimize' )
+            ->once()
+            ->andReturn(
+                new BatchReceipt(
+                    'batch-1',
+                    array(
+                        5 => 'job-5',
+                        6 => 'job-6',
+                    ),
+                    'queued'
+                )
+            );
+
+        $result = ( new BulkOptimizeService( $api, $optimizer ) )->queue( array( 5, 6, 7 ), 3, array( 'basic' ) );
+
+        $this->assertSame( 2, $result['queued'] );
+        $this->assertSame( 1, $result['in_progress'] );
+        $this->assertSame( OptimizeStatus::QUEUED, OptimizeStatus::get( 5 )['status'] );
+        $this->assertSame( OptimizeStatus::QUEUED, OptimizeStatus::get( 6 )['status'] );
+        $this->assertSame( '', OptimizeStatus::get( 6 )['message'] );
+        $this->assertSame( OptimizeStatus::COMPLETED, OptimizeStatus::get( 7 )['status'], 'A post that was not sent keeps its status.' );
     }
 }

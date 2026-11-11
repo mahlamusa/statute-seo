@@ -197,6 +197,20 @@ class BulkProgress {
     }
 
     /**
+     * Job IDs of a user's batch.
+     *
+     * @since 1.0.0
+     *
+     * @param int $user_id User ID.
+     *
+     * @return array<int, string> Job IDs keyed by post ID, empty when no batch is recorded.
+     */
+    public function jobs( int $user_id ): array {
+        $batch = $this->batch( $user_id );
+        return null === $batch ? array() : (array) ( $batch['jobs'] ?? array() );
+    }
+
+    /**
      * Mark a user's batch cancelled.
      *
      * Stores the message that tells the user what the cancel did, for the

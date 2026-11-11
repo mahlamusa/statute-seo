@@ -188,9 +188,10 @@ class BulkMetaController {
 
         return new WP_REST_Response(
             array(
-                'batch_id' => $result['receipt']->batch_id,
-                'queued'   => $result['queued'],
-                'skipped'  => $result['skipped'],
+                'batch_id'    => $result['receipt']->batch_id,
+                'queued'      => $result['queued'],
+                'skipped'     => $result['skipped'],
+                'in_progress' => $result['in_progress'],
             ),
             202
         );
