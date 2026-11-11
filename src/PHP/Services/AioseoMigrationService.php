@@ -9,6 +9,7 @@
 namespace StatuteSeo\Services;
 
 use StatuteSeo\Database;
+use StatuteSeo\Meta\RobotsDirectives;
 
 /**
  * Multi-phase All in One SEO migration.
@@ -279,12 +280,17 @@ class AioseoMigrationService {
                 $wrote = true;
             }
 
-            if ( ! empty( $table_row['robots_noindex'] ) && '' === (string) get_post_meta( $post_id, '_statute_seo_robots_noindex', true ) ) {
-                update_post_meta( $post_id, '_statute_seo_robots_noindex', true );
-                $wrote = true;
+            $flags = array();
+            if ( ! empty( $table_row['robots_noindex'] ) ) {
+                $flags[] = 'noindex';
             }
-            if ( ! empty( $table_row['robots_nofollow'] ) && '' === (string) get_post_meta( $post_id, '_statute_seo_robots_nofollow', true ) ) {
-                update_post_meta( $post_id, '_statute_seo_robots_nofollow', true );
+            if ( ! empty( $table_row['robots_nofollow'] ) ) {
+                $flags[] = 'nofollow';
+            }
+            $robots = RobotsDirectives::normalize( get_post_meta( $post_id, RobotsDirectives::META_KEY, true ) );
+            $merged = RobotsDirectives::merge( $robots, $flags );
+            if ( $merged !== $robots ) {
+                update_post_meta( $post_id, RobotsDirectives::META_KEY, $merged );
                 $wrote = true;
             }
             if ( ! empty( $table_row['pillar_content'] ) && '' === (string) get_post_meta( $post_id, '_statute_seo_pillar_content', true ) ) {

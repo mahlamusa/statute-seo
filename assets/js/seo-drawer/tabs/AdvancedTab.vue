@@ -29,8 +29,8 @@
                     <label class="check">
                         <input
                             type="checkbox"
-                            :checked="store.fields._statute_seo_robots_noindex"
-                            @change="store.update('_statute_seo_robots_noindex', $event.target.checked)"
+                            :checked="hasDirective(store.fields._statute_seo_robots, 'noindex')"
+                            @change="store.update('_statute_seo_robots', withDirective(store.fields._statute_seo_robots, 'noindex', $event.target.checked))"
                         />
                         <span>
                             <strong>noindex</strong>
@@ -40,8 +40,8 @@
                     <label class="check">
                         <input
                             type="checkbox"
-                            :checked="store.fields._statute_seo_robots_nofollow"
-                            @change="store.update('_statute_seo_robots_nofollow', $event.target.checked)"
+                            :checked="hasDirective(store.fields._statute_seo_robots, 'nofollow')"
+                            @change="store.update('_statute_seo_robots', withDirective(store.fields._statute_seo_robots, 'nofollow', $event.target.checked))"
                         />
                         <span>
                             <strong>nofollow</strong>
@@ -126,6 +126,7 @@
 import { ref } from 'vue'
 import { __ } from '@wordpress/i18n'
 import { useDrawerStore } from '../store'
+import { hasDirective, withDirective } from '../robots'
 import Field  from '@/js/components/ui/Field.vue'
 import Toggle from '@/js/components/ui/Toggle.vue'
 

@@ -14,6 +14,8 @@ use Brain\Monkey\Functions;
 use StatuteSeo\Services\AioseoMigrationService;
 
 /**
+ * AioseoMigrationService test suite.
+ *
  * @covers \StatuteSeo\Services\AioseoMigrationService
  */
 class AioseoMigrationServiceTest extends TestCase {
@@ -37,6 +39,10 @@ class AioseoMigrationServiceTest extends TestCase {
     private array $written_meta = array();
 
     /**
+     * Set up Brain\Monkey and meta stubs.
+     *
+     * @since 1.0.0
+     *
      * @return void
      */
     protected function setUp(): void {
@@ -63,6 +69,10 @@ class AioseoMigrationServiceTest extends TestCase {
     }
 
     /**
+     * Tear down Brain\Monkey and the wpdb double.
+     *
+     * @since 1.0.0
+     *
      * @return void
      */
     protected function tearDown(): void {
@@ -72,6 +82,13 @@ class AioseoMigrationServiceTest extends TestCase {
         parent::tearDown();
     }
 
+    /**
+     * Install a wpdb double for a site without the AIOSEO posts table.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
     private function mock_wpdb_no_table(): void {
         $wpdb           = \Mockery::mock();
         $wpdb->postmeta = 'wp_postmeta';
@@ -85,9 +102,18 @@ class AioseoMigrationServiceTest extends TestCase {
         $wpdb->shouldReceive( 'get_var' )->andReturn( null );
         $wpdb->shouldReceive( 'get_col' )->andReturn( array( 11 ) );
         $wpdb->shouldReceive( 'get_results' )->andReturn( array() );
-        $GLOBALS['wpdb'] = $wpdb;
+        $GLOBALS['wpdb'] = $wpdb; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
     }
 
+    /**
+     * Install a wpdb double whose AIOSEO posts table returns one row.
+     *
+     * @since 1.0.0
+     *
+     * @param array<string, mixed> $row AIOSEO posts table row.
+     *
+     * @return void
+     */
     private function mock_wpdb_with_table_row( array $row ): void {
         $wpdb           = \Mockery::mock();
         $wpdb->postmeta = 'wp_postmeta';
@@ -110,10 +136,14 @@ class AioseoMigrationServiceTest extends TestCase {
             }
         );
         $wpdb->shouldReceive( 'get_results' )->andReturn( array( $row ) );
-        $GLOBALS['wpdb'] = $wpdb;
+        $GLOBALS['wpdb'] = $wpdb; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
     }
 
     /**
+     * Postmeta path migrates aioseo title when target empty.
+     *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_postmeta_path_migrates_aioseo_title_when_target_empty(): void {
@@ -126,6 +156,10 @@ class AioseoMigrationServiceTest extends TestCase {
     }
 
     /**
+     * Table path writes title when postmeta missing.
+     *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_table_path_writes_title_when_postmeta_missing(): void {
@@ -144,6 +178,10 @@ class AioseoMigrationServiceTest extends TestCase {
     }
 
     /**
+     * Table path keyphrases json is extracted into array.
+     *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_table_path_keyphrases_json_is_extracted_into_array(): void {
@@ -170,9 +208,13 @@ class AioseoMigrationServiceTest extends TestCase {
     }
 
     /**
+     * Robots noindex in table adds noindex to robots.
+     *
+     * @since 1.0.0
+     *
      * @return void
      */
-    public function test_robots_noindex_in_table_writes_statute_noindex_true(): void {
+    public function test_robots_noindex_in_table_adds_noindex_to_robots(): void {
         $this->mock_wpdb_with_table_row(
             array(
                 'post_id'        => 11,
@@ -182,10 +224,14 @@ class AioseoMigrationServiceTest extends TestCase {
 
         AioseoMigrationService::migrate_content_meta();
 
-        $this->assertTrue( $this->written_meta['11._statute_seo_robots_noindex'] ?? null );
+        $this->assertSame( array( 'noindex' ), $this->written_meta['11._statute_seo_robots'] ?? null );
     }
 
     /**
+     * Missing table yields no table path writes.
+     *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_missing_table_yields_no_table_path_writes(): void {
@@ -196,10 +242,14 @@ class AioseoMigrationServiceTest extends TestCase {
 
         // Postmeta-side title was written, but no table fields appeared.
         $this->assertSame( 'Has Postmeta', $this->written_meta['11._statute_seo_title'] ?? null );
-        $this->assertArrayNotHasKey( '11._statute_seo_robots_noindex', $this->written_meta );
+        $this->assertArrayNotHasKey( '11._statute_seo_robots', $this->written_meta );
     }
 
     /**
+     * Keywords postmeta comma separated string is parsed.
+     *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_keywords_postmeta_comma_separated_string_is_parsed(): void {
@@ -225,7 +275,7 @@ if ( ! function_exists( __NAMESPACE__ . '\\wp_json_encode_or_serialize' ) ) {
      *
      * @return string JSON string.
      */
-    function wp_json_encode_or_serialize( $value ): string {
+    function wp_json_encode_or_serialize( $value ): string { // phpcs:ignore Universal.Files.SeparateFunctionsFromOO.Mixed
         return (string) json_encode( $value ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode
     }
 }
