@@ -8,6 +8,16 @@
         <button class="btn btn--ghost btn--sm" @click="showImportExport = !showImportExport">
           <Icon name="filter" :size="13" /> {{ __( 'Import / Export', 'statute-seo' ) }}
         </button>
+        <button
+          v-for="action in extToolbarActions"
+          :key="action.id"
+          class="btn btn--ghost btn--sm"
+          type="button"
+          :data-redirect-extension-action="action.id"
+          @click="runExtensionAction(action.onClick, extensionApi)"
+        >
+          {{ action.label }}
+        </button>
         <button class="btn btn--primary" @click="openCreateModal">
           {{ __( 'Add Redirect', 'statute-seo' ) }}
         </button>
@@ -232,6 +242,7 @@
           <option value="activate">{{ __( 'Activate', 'statute-seo' ) }}</option>
           <option value="deactivate">{{ __( 'Deactivate', 'statute-seo' ) }}</option>
           <option value="delete">{{ __( 'Delete', 'statute-seo' ) }}</option>
+          <option v-for="action in extBulkActions" :key="action.id" :value="EXT_BULK_PREFIX + action.id">{{ action.label }}</option>
         </select>
         <button class="btn btn--sm" :disabled="!bulkAction" @click="applyBulk">
           {{ __( 'Apply', 'statute-seo' ) }}
@@ -254,12 +265,13 @@
               <th style="width: 80px;">{{ __( 'Hits', 'statute-seo' ) }}</th>
               <th style="width: 140px;">{{ __( 'Last Accessed', 'statute-seo' ) }}</th>
               <th style="width: 90px;">{{ __( 'Status', 'statute-seo' ) }}</th>
+              <th v-for="column in extColumns" :key="column.id" :data-redirect-extension-column="column.id">{{ column.label }}</th>
               <th style="width: 110px; text-align: right;">{{ __( 'Actions', 'statute-seo' ) }}</th>
             </tr>
           </thead>
           <tbody>
             <tr v-if="loading">
-              <td colspan="8" style="text-align: center; padding: 32px;" class="dim">{{ __( 'Loading…', 'statute-seo' ) }}</td>
+              <td :colspan="tableColspan" style="text-align: center; padding: 32px;" class="dim">{{ __( 'Loading…', 'statute-seo' ) }}</td>
             </tr>
             <template v-else>
               <tr v-for="row in rows" :key="row.id">
@@ -285,6 +297,16 @@
                 <td>
                   <Toggle :model-value="row.status === 'active'" @update:model-value="toggleStatus(row)" />
                 </td>
+                <td v-for="column in extColumns" :key="column.id">
+                  <ExtensionMount
+                    :key="`${column.id}-${extVersion}`"
+                    :render="column.render"
+                    :context="row"
+                    :where="`column ${column.id}`"
+                    :data-redirect-extension-cell="column.id"
+                    :data-redirect-id="row.id"
+                  />
+                </td>
                 <td class="redir-actions-cell">
                   <div class="redir-row-actions">
                     <button
@@ -305,6 +327,19 @@
                     >
                       <Icon name="wand" :size="14" />
                     </button>
+                    <button
+                      v-for="action in extRowActions[row.id] || []"
+                      :key="action.id"
+                      :class="['redir-icon-btn', { 'redir-icon-btn--text': !action.icon }]"
+                      type="button"
+                      :title="action.label"
+                      :aria-label="action.label"
+                      :data-redirect-extension-action="action.id"
+                      @click="runExtensionAction(action.onClick, row, extensionApi)"
+                    >
+                      <Icon v-if="action.icon" :name="action.icon" :size="14" />
+                      <template v-else>{{ action.label }}</template>
+                    </button>
                     <a-popconfirm :title="__( 'Delete this redirect?', 'statute-seo' )" @confirm="deleteRow(row)">
                       <button
                         class="redir-icon-btn redir-icon-btn--danger"
@@ -319,7 +354,7 @@
                 </td>
               </tr>
               <tr v-if="!rows.length">
-                <td colspan="8" style="text-align: center; padding: 32px;" class="dim">{{ __( 'No redirects found.', 'statute-seo' ) }}</td>
+                <td :colspan="tableColspan" style="text-align: center; padding: 32px;" class="dim">{{ __( 'No redirects found.', 'statute-seo' ) }}</td>
               </tr>
             </template>
           </tbody>
@@ -404,6 +439,18 @@
             <p v-else class="redir-field__hint">{{ __( 'Relative path on this site. Trailing slashes are normalized.', 'statute-seo' ) }}</p>
           </div>
 
+          <!-- Extension fields after the source URL -->
+          <ExtensionMount
+            v-for="field in extFormFields.afterSource"
+            :id="`statute-seo-redirect-field-${field.id}`"
+            :key="`${field.id}-${formSession}-${extVersion}`"
+            class="redir-field"
+            :render="field.render"
+            :context="extFormContext"
+            :where="`form field ${field.id}`"
+            :data-redirect-extension-field="field.id"
+          />
+
           <!-- Redirect type chips -->
           <div class="redir-field">
             <label class="redir-field__label">{{ __( 'Redirect type', 'statute-seo' ) }}</label>
@@ -451,6 +498,18 @@
             </div>
             <Toggle v-model="statusActive" :aria-label="__( 'Toggle active status', 'statute-seo' )" />
           </div>
+
+          <!-- Extension fields before the Advanced disclosure -->
+          <ExtensionMount
+            v-for="field in extFormFields.beforeAdvanced"
+            :id="`statute-seo-redirect-field-${field.id}`"
+            :key="`${field.id}-${formSession}-${extVersion}`"
+            class="redir-field"
+            :render="field.render"
+            :context="extFormContext"
+            :where="`form field ${field.id}`"
+            :data-redirect-extension-field="field.id"
+          />
 
           <!-- Advanced disclosure -->
           <details class="redir-advanced" :open="form.position > 0">
@@ -608,11 +667,13 @@
 import { __, sprintf, _n } from '@wordpress/i18n'
 import { ref, reactive, computed } from 'vue'
 import { message } from 'ant-design-vue'
-import { onMounted } from 'vue'
+import { onMounted, onBeforeUnmount } from 'vue'
 import api from '../api'
 import Pill from '@/js/components/ui/Pill.vue'
 import Icon from '@/js/components/ui/Icon.vue'
 import Toggle from '@/js/components/ui/Toggle.vue'
+import ExtensionMount from '@/js/components/ui/ExtensionMount.vue'
+import { createRedirectionExtensions, reportExtensionError, runSafely } from '../lib/redirectionExtensions'
 
 // ---------------------------------------------------------------------------
 // List state
@@ -632,6 +693,67 @@ const allSelected = computed(() => rows.value.length > 0 && selectedIds.value.le
 
 const activeCount = computed(() => rows.value.filter((r) => r.status === 'active').length)
 const totalHits = computed(() => rows.value.reduce((sum, r) => sum + (Number(r.hits) || 0), 0))
+
+// ---------------------------------------------------------------------------
+// Extensions (see lib/redirectionExtensions.js for the hook API)
+// ---------------------------------------------------------------------------
+const EXT_BULK_PREFIX = 'ext:'
+
+const extensions = createRedirectionExtensions(typeof window !== 'undefined' ? window.wp?.hooks : null)
+
+// Bumped when an extension adds or removes a hook, so late registrations render.
+const extVersion = ref(0)
+
+const extensionApi = Object.freeze({ reload: () => fetchRedirects() })
+
+const extColumns = computed(() => {
+  extVersion.value
+  return extensions.listColumns()
+})
+const extBulkActions = computed(() => {
+  extVersion.value
+  return extensions.bulkActions()
+})
+const extToolbarActions = computed(() => {
+  extVersion.value
+  return extensions.toolbarActions()
+})
+
+const tableColspan = computed(() => 8 + extColumns.value.length)
+
+// Extension row actions by redirect id, so the filter runs once per list load.
+const extRowActions = computed(() => {
+  extVersion.value
+  const byId = {}
+  for (const row of rows.value) {
+    byId[row.id] = extensions.rowActions(row)
+  }
+  return byId
+})
+
+/**
+ * Run an extension click handler, reporting a thrown or rejected error.
+ *
+ * @since 1.0.0
+ *
+ * @param {Function} handler Extension handler.
+ * @param {...*}     args    Handler arguments.
+ * @returns {void}
+ */
+function runExtensionAction(handler, ...args) {
+  const result = runSafely('action', handler, ...args)
+  if (result && typeof result.catch === 'function') {
+    result.catch((error) => reportExtensionError('action', error))
+  }
+}
+
+const stopExtensionChange = extensions.onChange(() => { extVersion.value++ })
+const stopExtensionReload = extensions.onReload(() => fetchRedirects())
+
+onBeforeUnmount(() => {
+  stopExtensionChange()
+  stopExtensionReload()
+})
 
 // ---------------------------------------------------------------------------
 // Import / Export
@@ -812,8 +934,19 @@ function toggleAll(e) {
 // ---------------------------------------------------------------------------
 // Bulk actions
 // ---------------------------------------------------------------------------
+/**
+ * Apply the selected bulk action to the selected redirects.
+ *
+ * @since 1.0.0 Apply a core bulk action. Hands extension bulk actions to applyExtensionBulk().
+ *
+ * @returns {Promise<void>}
+ */
 async function applyBulk() {
   if (!bulkAction.value || !selectedIds.value.length) return
+  if (bulkAction.value.startsWith(EXT_BULK_PREFIX)) {
+    await applyExtensionBulk()
+    return
+  }
   try {
     await api.post('redirections/bulk', { action: bulkAction.value, ids: selectedIds.value })
     message.success( __( 'Bulk action applied.', 'statute-seo' ) )
@@ -821,6 +954,27 @@ async function applyBulk() {
     bulkAction.value = ''
     fetchRedirects()
   } catch {
+    message.error( __( 'Bulk action failed.', 'statute-seo' ) )
+  }
+}
+
+/**
+ * Run the selected extension bulk action on the selected redirects.
+ *
+ * @since 1.0.0
+ *
+ * @returns {Promise<void>}
+ */
+async function applyExtensionBulk() {
+  const action = extBulkActions.value.find((a) => EXT_BULK_PREFIX + a.id === bulkAction.value)
+  if (!action) return
+  try {
+    await action.onApply([...selectedIds.value], extensionApi)
+    selectedIds.value = []
+    bulkAction.value = ''
+    fetchRedirects()
+  } catch (error) {
+    reportExtensionError(`bulk action ${action.id}`, error)
     message.error( __( 'Bulk action failed.', 'statute-seo' ) )
   }
 }
@@ -858,6 +1012,8 @@ const formModalVisible = ref(false)
 const formSaving = ref(false)
 const editingRow = ref(null)
 const formErrors = reactive({ source_url: '', target_url: '' })
+// Bumped each time the modal opens so extension fields render for the new redirect.
+const formSession = ref(0)
 
 const form = reactive({
   source_url: '',
@@ -902,8 +1058,30 @@ const statusActive = computed({
 })
 
 const previewSource = computed(() => form.source_url || '/…')
+
+const extFormContext = computed(() => ({
+  mode: editingRow.value ? 'edit' : 'create',
+  row: editingRow.value,
+  form,
+}))
+
+const extFormFields = computed(() => {
+  extVersion.value
+  const fields = extensions.formFields({ mode: extFormContext.value.mode, row: editingRow.value })
+  return {
+    afterSource: fields.filter((f) => f.slot === 'afterSource'),
+    beforeAdvanced: fields.filter((f) => f.slot === 'beforeAdvanced'),
+  }
+})
 const hasPreviewContent = computed(() => Boolean(sourcePath.value || form.target_url))
 
+/**
+ * Open the form for a new redirect.
+ *
+ * @since 1.0.0 Open the add form. Starts a new form session for extension fields.
+ *
+ * @returns {void}
+ */
 function openCreateModal() {
   editingRow.value = null
   form.source_url = ''
@@ -913,9 +1091,18 @@ function openCreateModal() {
   form.position = null
   formErrors.source_url = ''
   formErrors.target_url = ''
+  formSession.value++
   formModalVisible.value = true
 }
 
+/**
+ * Open the form for an existing redirect.
+ *
+ * @since 1.0.0 Open the edit form. Starts a new form session for extension fields.
+ *
+ * @param {object} row Redirect row.
+ * @returns {void}
+ */
 function openEditModal(row) {
   editingRow.value = row
   form.source_url = row.source_url
@@ -925,6 +1112,7 @@ function openEditModal(row) {
   form.position = row.position ?? null
   formErrors.source_url = ''
   formErrors.target_url = ''
+  formSession.value++
   formModalVisible.value = true
 }
 
@@ -943,6 +1131,13 @@ function validateForm() {
   return valid
 }
 
+/**
+ * Validate and save the form, then reload the list.
+ *
+ * @since 1.0.0 Save the redirect. Runs the savePayload filter and fires the saved action.
+ *
+ * @returns {Promise<void>}
+ */
 async function submitForm() {
   if (!validateForm()) return
   formSaving.value = true
@@ -957,13 +1152,18 @@ async function submitForm() {
       payload.position = form.position
     }
 
-    if (editingRow.value) {
-      await api.put(`redirections/${editingRow.value.id}`, payload)
+    const row = editingRow.value
+    const mode = row ? 'edit' : 'create'
+    const body = extensions.savePayload(payload, { mode, id: row ? row.id : null, row, form })
+    let saved
+    if (row) {
+      ({ data: saved } = await api.put(`redirections/${row.id}`, body))
       message.success( __( 'Redirect updated.', 'statute-seo' ) )
     } else {
-      await api.post('redirections', payload)
+      ({ data: saved } = await api.post('redirections', body))
       message.success( __( 'Redirect created.', 'statute-seo' ) )
     }
+    extensions.saved({ mode, id: Number(saved?.id ?? row?.id) || null, redirect: saved ?? null, payload: body })
     formModalVisible.value = false
     fetchRedirects()
   } catch (e) {
@@ -1079,6 +1279,12 @@ onMounted(fetchRedirects)
   color: var(--ink-2);
   cursor: pointer;
   transition: background 0.12s, border-color 0.12s, color 0.12s;
+}
+
+.redir-icon-btn--text {
+  width: auto;
+  padding: 0 8px;
+  font-size: 12px;
 }
 
 .redir-icon-btn:hover {
