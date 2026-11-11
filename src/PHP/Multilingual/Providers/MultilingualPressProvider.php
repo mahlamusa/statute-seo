@@ -69,7 +69,7 @@ class MultilingualPressProvider extends AbstractProvider {
      *
      * @param int $post_id Post ID.
      *
-     * @return array<string, string>
+     * @return array<string, array{id: int, url: string}>
      */
     public function get_translations( int $post_id ): array {
         if ( $post_id <= 0 || ! $this->is_active() ) {
@@ -86,7 +86,10 @@ class MultilingualPressProvider extends AbstractProvider {
             if ( ! is_string( $url ) || '' === $url ) {
                 continue;
             }
-            $result[ $this->normalize_locale( (string) $locale ) ] = $url;
+            $result[ $this->normalize_locale( (string) $locale ) ] = array(
+                'id'  => 0,
+                'url' => $url,
+            );
         }
 
         return $result;
@@ -102,7 +105,7 @@ class MultilingualPressProvider extends AbstractProvider {
      * @param int    $term_id  Term ID.
      * @param string $taxonomy Taxonomy slug (unused, MLP scopes by request).
      *
-     * @return array<string, string>
+     * @return array<string, array{id: int, url: string}>
      */
     public function get_term_translations( int $term_id, string $taxonomy ): array {
         unset( $taxonomy );
