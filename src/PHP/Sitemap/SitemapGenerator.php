@@ -199,17 +199,42 @@ class SitemapGenerator {
     /**
      * Extract images from a post (content and featured image).
      *
+     * Leaves out images whose attachment is flagged as excluded from the
+     * sitemap, the per image exclusion Rank Math offers in its media modal.
+     * Content images are matched to their attachment through the
+     * wp-image-{id} class the editors add.
+     *
+     * @since 1.0.0
+     *
      * @param WP_Post $post Post object.
+     *
      * @return array<int, array{loc: string, title?: string}> Array of image data.
      */
     public function get_images_for_post( WP_Post $post ): array {
         $images = array();
         $seen   = array();
 
-        // Featured image.
         $include_featured = (bool) Settings::get( 'sitemap', 'include_featured_image', true );
-        if ( $include_featured && has_post_thumbnail( $post->ID ) ) {
-            $thumb_id  = get_post_thumbnail_id( $post->ID );
+        $thumb_id         = $include_featured && has_post_thumbnail( $post->ID ) ? (int) get_post_thumbnail_id( $post->ID ) : 0;
+
+        $content_images = array();
+        if ( preg_match_all( '/<img[^>]+src=["\']([^"\']+)["\'][^>]*>/i', $post->post_content, $matches, PREG_SET_ORDER ) ) {
+            foreach ( $matches as $match ) {
+                $content_images[] = array(
+                    'src'           => $match[1],
+                    'attachment_id' => preg_match( '/\bwp-image-(\d+)\b/', $match[0], $id_match ) ? (int) $id_match[1] : 0,
+                );
+            }
+        }
+
+        $attachment_ids = array_filter( array_merge( array( $thumb_id ), array_column( $content_images, 'attachment_id' ) ) );
+        if ( ! empty( $attachment_ids ) ) {
+            // One query primes the meta of every attachment the post uses.
+            update_meta_cache( 'post', array_unique( $attachment_ids ) );
+        }
+
+        // Featured image.
+        if ( $thumb_id && ! $this->is_attachment_excluded( $thumb_id ) ) {
             $thumb_url = wp_get_attachment_url( $thumb_id );
             if ( $thumb_url ) {
                 $images[] = array(
@@ -221,17 +246,31 @@ class SitemapGenerator {
         }
 
         // Content images.
-        if ( preg_match_all( '/<img[^>]+src=["\']([^"\']+)["\'][^>]*>/i', $post->post_content, $matches ) ) {
-            foreach ( $matches[1] as $src ) {
-                $src = esc_url( $src );
-                if ( $src && ! in_array( $src, $seen, true ) ) {
-                    $images[] = array( 'loc' => $src );
-                    $seen[]   = $src;
-                }
+        foreach ( $content_images as $content_image ) {
+            if ( $content_image['attachment_id'] && $this->is_attachment_excluded( $content_image['attachment_id'] ) ) {
+                continue;
+            }
+            $src = esc_url( $content_image['src'] );
+            if ( $src && ! in_array( $src, $seen, true ) ) {
+                $images[] = array( 'loc' => $src );
+                $seen[]   = $src;
             }
         }
 
         return $images;
+    }
+
+    /**
+     * Whether an attachment is flagged as excluded from the sitemap.
+     *
+     * @since 1.0.0
+     *
+     * @param int $attachment_id Attachment ID.
+     *
+     * @return bool True when the attachment carries the exclude flag.
+     */
+    private function is_attachment_excluded( int $attachment_id ): bool {
+        return '1' === (string) get_post_meta( $attachment_id, SitemapCache::EXCLUDE_META_KEY, true );
     }
 
     /**

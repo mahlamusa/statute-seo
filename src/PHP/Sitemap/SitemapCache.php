@@ -154,6 +154,6 @@ class SitemapCache {
      * @return bool True when the term carries the exclude flag.
      */
     public static function is_term_flagged_excluded( int $term_id ): bool {
-        return (bool) get_term_meta( $term_id, self::EXCLUDE_META_KEY, true );
+        return '1' === (string) get_term_meta( $term_id, self::EXCLUDE_META_KEY, true );
     }
 }

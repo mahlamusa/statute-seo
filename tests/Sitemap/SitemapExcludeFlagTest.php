@@ -15,6 +15,7 @@ use ReflectionMethod;
 use StatuteSeo\Sitemap\SitemapCache;
 use StatuteSeo\Sitemap\SitemapGenerator;
 use StatuteSeo\Sitemap\SitemapIndex;
+use WP_Post;
 use WP_Query;
 
 require_once __DIR__ . '/stubs/WP_Query.php';
@@ -45,6 +46,13 @@ class SitemapExcludeFlagTest extends TestCase {
     private const KEPT_TERM = 8;
 
     /**
+     * Recorded update_meta_cache calls from the attachment stubs.
+     *
+     * @var array<int, array<int, int>>
+     */
+    private array $primed = array();
+
+    /**
      * Stub the WordPress functions the sitemap classes call.
      *
      * @since 1.0.0
@@ -58,6 +66,7 @@ class SitemapExcludeFlagTest extends TestCase {
         Functions\stubEscapeFunctions();
 
         WP_Query::$last_args = array();
+        $this->primed        = array();
 
         Functions\when( 'get_option' )->alias(
             static function ( $name, $fallback = false ) {
@@ -206,5 +215,96 @@ class SitemapExcludeFlagTest extends TestCase {
         $method->setAccessible( true );
 
         $this->assertSame( 1, $method->invoke( new SitemapIndex(), 'category' ) );
+    }
+
+    /**
+     * Stub the attachment functions with attachment 11 flagged and 12 kept.
+     *
+     * @since 1.0.0
+     *
+     * @param int $thumb_id Featured image attachment ID, or 0 for none.
+     *
+     * @return void
+     */
+    private function stub_attachments( int $thumb_id ): void {
+        Functions\when( 'has_post_thumbnail' )->justReturn( $thumb_id > 0 );
+        Functions\when( 'get_post_thumbnail_id' )->justReturn( $thumb_id );
+        Functions\when( 'wp_get_attachment_url' )->alias(
+            static function ( $id ) {
+                return 'https://example.test/uploads/image-' . $id . '.jpg';
+            }
+        );
+        Functions\when( 'get_the_title' )->justReturn( 'Image' );
+        Functions\when( 'get_post_meta' )->alias(
+            static function ( $id, $key ) {
+                return SitemapCache::EXCLUDE_META_KEY === $key && 11 === (int) $id ? '1' : '';
+            }
+        );
+        Functions\when( 'update_meta_cache' )->alias(
+            function ( $type, $ids ) {
+                $this->primed[] = array_values( $ids );
+                return true;
+            }
+        );
+    }
+
+    /**
+     * Build a post with the given content.
+     *
+     * @since 1.0.0
+     *
+     * @param string $content Post content.
+     *
+     * @return WP_Post Post double.
+     */
+    private function post( string $content ): WP_Post {
+        return new WP_Post(
+            (object) array(
+                'ID'           => 5,
+                'post_content' => $content,
+            )
+        );
+    }
+
+    /**
+     * A flagged featured image is left out of the post's images.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_flagged_featured_image_is_left_out(): void {
+        $this->stub_attachments( 11 );
+
+        $images = ( new SitemapGenerator() )->get_images_for_post( $this->post( '' ) );
+
+        $this->assertSame( array(), $images );
+    }
+
+    /**
+     * Flagged content images are left out, others and unmatched images stay,
+     * and attachment meta is primed in one batch.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_flagged_content_images_are_left_out(): void {
+        $this->stub_attachments( 12 );
+        $content = '<img class="wp-image-11" src="https://example.test/uploads/flagged.jpg" />'
+            . '<img src="https://example.test/uploads/kept.jpg" class="aligncenter wp-image-13" />'
+            . '<img src="https://example.test/external.jpg" />';
+
+        $images = ( new SitemapGenerator() )->get_images_for_post( $this->post( $content ) );
+
+        $this->assertSame(
+            array(
+                'https://example.test/uploads/image-12.jpg',
+                'https://example.test/uploads/kept.jpg',
+                'https://example.test/external.jpg',
+            ),
+            array_column( $images, 'loc' )
+        );
+        $this->assertSame( array( array( 12, 11, 13 ) ), $this->primed );
     }
 }
