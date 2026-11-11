@@ -371,4 +371,30 @@ class BulkActionsTest extends TestCase {
 
         $this->assertSame( array(), $method->invoke( new BulkActions() ) );
     }
+
+    /**
+     * The count of posts the optimize modal left out for lack of an audit is a non-negative number capped at one batch.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_requested_not_audited_is_a_capped_count(): void {
+        Functions\when( 'wp_unslash' )->returnArg();
+        Functions\when( 'absint' )->alias(
+            static function ( $value ) {
+                return abs( (int) $value );
+            }
+        );
+        $method = new ReflectionMethod( BulkActions::class, 'requested_not_audited' );
+
+        $_REQUEST[ BulkActions::NOT_AUDITED_FIELD ] = '4';
+        $this->assertSame( 4, $method->invoke( new BulkActions() ) );
+
+        $_REQUEST[ BulkActions::NOT_AUDITED_FIELD ] = '999';
+        $this->assertSame( 50, $method->invoke( new BulkActions() ) );
+
+        unset( $_REQUEST[ BulkActions::NOT_AUDITED_FIELD ] );
+        $this->assertSame( 0, $method->invoke( new BulkActions() ) );
+    }
 }

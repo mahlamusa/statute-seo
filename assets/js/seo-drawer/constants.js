@@ -64,6 +64,13 @@ export const OPTIMIZE_GROUPS_FIELD = 'statute_seo_optimize_groups'
 export const OPTIMIZE_FEATURED_IMAGE_FIELD = 'statute_seo_optimize_featured_image'
 
 /**
+ * Request field with how many selected posts the modal left out for lack of an audit (BulkActions::NOT_AUDITED_FIELD).
+ *
+ * @since 1.0.0
+ */
+export const OPTIMIZE_NOT_AUDITED_FIELD = 'statute_seo_optimize_not_audited'
+
+/**
  * Optimize scope groups, in display order (keys match OptimizeMetrics::GROUPS).
  *
  * @since 1.0.0

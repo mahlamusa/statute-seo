@@ -66,6 +66,18 @@ class BulkActions {
     public const FEATURED_IMAGE_FIELD = 'statute_seo_optimize_featured_image';
 
     /**
+     * Request field carrying how many selected posts the optimize modal left out for lack of an SEO audit.
+     *
+     * The modal submits only the posts it priced, so these posts never reach
+     * the service; the count keeps them in the notice.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const NOT_AUDITED_FIELD = 'statute_seo_optimize_not_audited';
+
+    /**
      * Transient key prefix for the post-redirect optimize notice, keyed per user.
      *
      * @since 1.0.0
@@ -238,7 +250,7 @@ class BulkActions {
                 'skipped'     => (int) $result['skipped'],
                 'too_long'    => (int) $result['too_long'],
                 'in_progress' => (int) $result['in_progress'],
-                'not_audited' => (int) $result['not_audited'],
+                'not_audited' => (int) $result['not_audited'] + $this->requested_not_audited(),
             );
 
         set_transient( self::OPTIMIZE_NOTICE_PREFIX . $user_id, $notice, 5 * MINUTE_IN_SECONDS );
@@ -272,6 +284,22 @@ class BulkActions {
     private function requested_featured_image(): bool {
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Bulk action request; core checks the bulk-posts nonce before handle_bulk_actions runs.
         return isset( $_REQUEST[ self::FEATURED_IMAGE_FIELD ] ) && '1' === sanitize_text_field( wp_unslash( (string) $_REQUEST[ self::FEATURED_IMAGE_FIELD ] ) );
+    }
+
+    /**
+     * How many selected posts the optimize scope modal left out for lack of an SEO audit.
+     *
+     * The modal unchecks them before it submits, so the service never sees
+     * them; the count only feeds the notice and is capped at one batch.
+     *
+     * @since 1.0.0
+     *
+     * @return int Number of posts, 0 to {@see BulkOptimizeService::MAX_POSTS}.
+     */
+    private function requested_not_audited(): int {
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Bulk action request; core checks the bulk-posts nonce before handle_bulk_actions runs. Display-only count, capped below.
+        $raw = isset( $_REQUEST[ self::NOT_AUDITED_FIELD ] ) ? absint( wp_unslash( $_REQUEST[ self::NOT_AUDITED_FIELD ] ) ) : 0;
+        return min( $raw, BulkOptimizeService::MAX_POSTS );
     }
 
     /**
