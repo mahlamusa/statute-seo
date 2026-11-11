@@ -8,6 +8,8 @@
 
 namespace StatuteSeo\Services;
 
+use StatuteSeo\Meta\RobotsDirectives;
+
 /**
  * Multi-phase Yoast SEO migration.
  *
@@ -213,14 +215,17 @@ class YoastMigrationService {
         // Robots flags: Yoast value `1` means "noindex/nofollow this URL"; `2` means
         // "explicit index/follow" — skip the latter so we don't downgrade Statute SEO's
         // default of follow/index inheritance.
-        $noindex = get_post_meta( $post_id, '_yoast_wpseo_meta-robots-noindex', true );
-        if ( '1' === (string) $noindex && '' === (string) get_post_meta( $post_id, '_statute_seo_robots_noindex', true ) ) {
-            update_post_meta( $post_id, '_statute_seo_robots_noindex', true );
-            $wrote = true;
+        $flags = array();
+        if ( '1' === (string) get_post_meta( $post_id, '_yoast_wpseo_meta-robots-noindex', true ) ) {
+            $flags[] = 'noindex';
         }
-        $nofollow = get_post_meta( $post_id, '_yoast_wpseo_meta-robots-nofollow', true );
-        if ( '1' === (string) $nofollow && '' === (string) get_post_meta( $post_id, '_statute_seo_robots_nofollow', true ) ) {
-            update_post_meta( $post_id, '_statute_seo_robots_nofollow', true );
+        if ( '1' === (string) get_post_meta( $post_id, '_yoast_wpseo_meta-robots-nofollow', true ) ) {
+            $flags[] = 'nofollow';
+        }
+        $robots = RobotsDirectives::normalize( get_post_meta( $post_id, RobotsDirectives::META_KEY, true ) );
+        $merged = RobotsDirectives::merge( $robots, $flags );
+        if ( $merged !== $robots ) {
+            update_post_meta( $post_id, RobotsDirectives::META_KEY, $merged );
             $wrote = true;
         }
 
@@ -337,8 +342,10 @@ class YoastMigrationService {
         }
 
         if ( isset( $meta['wpseo_noindex'] ) && 'noindex' === $meta['wpseo_noindex'] ) {
-            if ( '' === (string) get_term_meta( $term_id, '_statute_seo_robots_noindex', true ) ) {
-                update_term_meta( $term_id, '_statute_seo_robots_noindex', true );
+            $robots = RobotsDirectives::normalize( get_term_meta( $term_id, RobotsDirectives::META_KEY, true ) );
+            $merged = RobotsDirectives::merge( $robots, array( 'noindex' ) );
+            if ( $merged !== $robots ) {
+                update_term_meta( $term_id, RobotsDirectives::META_KEY, $merged );
                 $wrote = true;
             }
         }

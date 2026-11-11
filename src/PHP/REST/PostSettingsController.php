@@ -2,6 +2,9 @@
 namespace StatuteSeo\REST;
 
 use StatuteSeo\Audit\AuditEngine;
+use StatuteSeo\Frontend\LlmsTxtOutput;
+use StatuteSeo\Meta\RobotsDirectives;
+use StatuteSeo\Sitemap\SitemapCache;
 use StatuteSeo\Utils\TitleTemplate;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -34,8 +37,7 @@ class PostSettingsController {
         '_statute_seo_geo_target',
         '_statute_seo_pillar_content',
         '_statute_seo_canonical_url',
-        '_statute_seo_robots_noindex',
-        '_statute_seo_robots_nofollow',
+        '_statute_seo_robots',
         '_statute_seo_schema_type',
         '_statute_seo_facebook_title',
         '_statute_seo_facebook_description',
@@ -108,6 +110,7 @@ class PostSettingsController {
         foreach ( self::EDITABLE_KEYS as $key ) {
             $fields[ $key ] = get_post_meta( $post_id, $key, true );
         }
+        $fields[ RobotsDirectives::META_KEY ] = RobotsDirectives::normalize( $fields[ RobotsDirectives::META_KEY ] );
 
         $thumbnail_id       = get_post_thumbnail_id( $post_id );
         $featured_image_url = $thumbnail_id ? wp_get_attachment_image_url( $thumbnail_id, 'full' ) : '';
@@ -158,6 +161,13 @@ class PostSettingsController {
             update_post_meta( $post_id, $key, $this->sanitize_field( $key, $fields[ $key ] ) );
         }
 
+        // Robots meta writes do not fire save_post, so clear the caches that
+        // list indexable URLs here or a noindex page stays listed until expiry.
+        if ( array_key_exists( RobotsDirectives::META_KEY, $fields ) ) {
+            ( new SitemapCache() )->invalidate_all();
+            ( new LlmsTxtOutput() )->invalidate_cache();
+        }
+
         // Refresh the persisted audit so the post list, dashboard, and any
         // other cached score reader sees the new value immediately — not on
         // some later async tick. Without this, edits made in the drawer
@@ -192,6 +202,10 @@ class PostSettingsController {
      * @return mixed Sanitized value ready for update_post_meta().
      */
     private function sanitize_field( string $key, $value ) {
+        if ( RobotsDirectives::META_KEY === $key ) {
+            return array_map( 'sanitize_text_field', RobotsDirectives::normalize( $value ) );
+        }
+
         if ( '_statute_seo_focus_keywords' === $key ) {
             return is_array( $value )
                 ? array_values( array_map( 'sanitize_text_field', $value ) )

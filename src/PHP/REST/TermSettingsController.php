@@ -2,6 +2,8 @@
 namespace StatuteSeo\REST;
 
 use StatuteSeo\Admin\ScoreChipRenderer;
+use StatuteSeo\Meta\RobotsDirectives;
+use StatuteSeo\Sitemap\SitemapCache;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
@@ -27,8 +29,7 @@ class TermSettingsController {
         '_statute_seo_meta_description',
         '_statute_seo_focus_keywords',
         '_statute_seo_canonical_url',
-        '_statute_seo_robots_noindex',
-        '_statute_seo_robots_nofollow',
+        '_statute_seo_robots',
         '_statute_seo_facebook_title',
         '_statute_seo_facebook_description',
         '_statute_seo_facebook_image',
@@ -97,6 +98,7 @@ class TermSettingsController {
         foreach ( self::EDITABLE_KEYS as $key ) {
             $fields[ $key ] = get_term_meta( $term_id, $key, true );
         }
+        $fields[ RobotsDirectives::META_KEY ] = RobotsDirectives::normalize( $fields[ RobotsDirectives::META_KEY ] );
 
         $link = get_term_link( $term );
         return new WP_REST_Response(
@@ -135,7 +137,14 @@ class TermSettingsController {
             if ( ! array_key_exists( $key, $fields ) ) {
                 continue;
             }
-            update_term_meta( $term_id, $key, $fields[ $key ] );
+            $value = RobotsDirectives::META_KEY === $key ? RobotsDirectives::normalize( $fields[ $key ] ) : $fields[ $key ];
+            update_term_meta( $term_id, $key, $value );
+        }
+
+        // Robots meta writes do not fire save_post, so clear the sitemap
+        // cache here or a noindex archive stays listed until expiry.
+        if ( array_key_exists( RobotsDirectives::META_KEY, $fields ) ) {
+            ( new SitemapCache() )->invalidate_all();
         }
 
         $score = ( new ScoreChipRenderer() )->resolve_score( $term_id, 'term' );
