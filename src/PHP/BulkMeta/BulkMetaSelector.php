@@ -9,6 +9,8 @@
 namespace StatuteSeo\BulkMeta;
 
 use StatuteSeo\Admin\BulkActions;
+use StatuteSeo\Cloud\Jobs\BulkMetaHandler;
+use StatuteSeo\Cloud\LatestPostJob;
 use StatuteSeo\Optimize\OptimizePreview;
 use WP_Post;
 
@@ -19,8 +21,11 @@ defined( 'ABSPATH' ) || exit;
  *
  * A field is needed when it is empty or, in the "also failing" mode, when the
  * post's stored audit rates one of the field's checks as failing or as a
- * warning. Only posts of a type with SEO enabled that the current user may
- * edit are selected, and at most {@see self::MAX_POSTS}, the Statute Cloud
+ * warning. A field whose suggestions still wait for review is not needed, and
+ * a post whose bulk titles and descriptions job still runs needs nothing, so
+ * a second run neither pays for the same posts again nor stops at posts
+ * awaiting review. Only posts of a type with SEO enabled that the current user
+ * may edit are selected, and at most {@see self::MAX_POSTS}, the Statute Cloud
  * batch limit.
  *
  * @since 1.0.0
@@ -113,6 +118,9 @@ class BulkMetaSelector {
     /**
      * The chosen fields one post needs.
      *
+     * None while the post's bulk titles and descriptions job still runs, and
+     * never a field whose suggestions still wait for review.
+     *
      * @since 1.0.0
      *
      * @param int      $post_id Post ID.
@@ -122,9 +130,17 @@ class BulkMetaSelector {
      * @return string[] Needed field keys.
      */
     private function needed_fields( int $post_id, array $fields, string $mode ): array {
+        if ( null !== LatestPostJob::in_flight( $post_id, BulkMetaHandler::TYPE ) ) {
+            return array();
+        }
+
+        $pending  = ( new BulkMetaSuggestions() )->get( $post_id )['fields'] ?? array();
         $needed   = array();
         $statuses = null;
         foreach ( $fields as $field ) {
+            if ( isset( $pending[ $field ] ) ) {
+                continue;
+            }
             if ( '' === BulkMetaFields::value( $post_id, $field ) ) {
                 $needed[] = $field;
                 continue;

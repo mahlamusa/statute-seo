@@ -21,6 +21,8 @@ defined( 'ABSPATH' ) || exit;
  * fields to fill, so its webhook ({@see BulkMetaHandler}) knows what to apply
  * or offer for review and updates that user's batch progress. Posts the
  * cloud reports as failed on submission get no webhook and are left out.
+ * Each job is also remembered as the post's latest bulk titles and
+ * descriptions job, so a second run skips the post while the job still runs.
  *
  * @since 1.0.0
  */
@@ -85,6 +87,7 @@ class MetaBatchClient {
             return new WP_Error( 'batch_failed', __( 'Statute Cloud could not queue any of the posts. Try again later.', 'statute-seo' ) );
         }
 
+        $hashes = array_column( $posts, 'content_hash', 'post_id' );
         foreach ( $receipt->jobs as $post_id => $job_id ) {
             PendingJobs::add(
                 $job_id,
@@ -96,6 +99,7 @@ class MetaBatchClient {
                     'fields'   => $fields[ $post_id ] ?? array(),
                 )
             );
+            LatestPostJob::remember( $post_id, BulkMetaHandler::TYPE, $job_id, (string) $hashes[ $post_id ] );
         }
 
         return $receipt;

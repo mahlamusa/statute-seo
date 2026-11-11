@@ -21,8 +21,9 @@ defined( 'ABSPATH' ) || exit;
  * Used by the Content AI tools (meta, keywords, readability), internal
  * link suggestions, single and bulk AI optimize, which never send a second
  * paid optimize for a post while one is still running, the FAQ generator,
- * which never sends the same FAQ request twice while it runs, and bulk image
- * alt text, which skips images whose alt text job is still running.
+ * which never sends the same FAQ request twice while it runs, bulk image alt
+ * text, which skips images whose alt text job is still running, and bulk
+ * titles and descriptions, which skips posts whose job is still running.
  *
  * @since 1.0.0
  */
