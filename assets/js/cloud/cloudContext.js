@@ -178,6 +178,27 @@ export async function confirmCredits(getCost) {
 }
 
 /**
+ * Whether the current plan ranks at or above a plan.
+ *
+ * Reads `pricing.plan_order`. Used to decide whether a plan-gated action
+ * is included, and whether a plan gate in the credits dialog is resolved.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object}      context Cloud context.
+ * @param {string|null} plan    Plan slug to compare against.
+ * @returns {boolean|null} Whether the current plan includes the plan, or null when the order is missing or either plan is not in it.
+ */
+export function planIncludes(context, plan) {
+    const pricing = context && context.pricing
+    const order = pricing && Array.isArray(pricing.plan_order) ? pricing.plan_order : null
+    if (!order || typeof plan !== 'string') return null
+    const current = order.indexOf(context.plan)
+    const needed = order.indexOf(plan)
+    return current !== -1 && needed !== -1 ? current >= needed : null
+}
+
+/**
  * The plan an action needs when the current plan ranks below it.
  *
  * Reads `pricing.required_plans` and `pricing.plan_order`. When either is
@@ -192,12 +213,8 @@ export async function confirmCredits(getCost) {
  */
 export function requiredPlan(context, action) {
     const pricing = context && context.pricing
-    const order = pricing && Array.isArray(pricing.plan_order) ? pricing.plan_order : null
     const required = action && pricing && pricing.required_plans ? pricing.required_plans[action] : null
-    if (!order || typeof required !== 'string') return null
-    const current = order.indexOf(context.plan)
-    const needed = order.indexOf(required)
-    return current !== -1 && needed !== -1 && current < needed ? required : null
+    return planIncludes(context, required) === false ? required : null
 }
 
 /**

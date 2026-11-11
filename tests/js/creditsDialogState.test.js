@@ -7,6 +7,8 @@ import { describe, expect, it } from 'vitest'
 import { reactive } from 'vue'
 import { creditsDialogCopy, useCreditsDialogState } from '@/js/cloud/creditsDialogState'
 
+const PLAN_ORDER = ['free', 'payg', 'starter', 'business', 'agency']
+
 /**
  * Reactive cloud context and dialog state stand-ins.
  *
@@ -65,17 +67,56 @@ describe('useCreditsDialogState', () => {
         expect(state.resolved.value).toBe(true)
     })
 
-    it('resolves a plan gate when the plan changes', () => {
-        const { cloud, dialogs } = setup()
+    it('keeps a plan gate open when a top-up moves a free account to pay as you go', () => {
+        const { cloud, dialogs } = setup({ pricing: { plan_order: PLAN_ORDER } })
         const state = useCreditsDialogState(cloud, dialogs)
-        open(dialogs, { code: 'plan_required', current_plan: 'free' })
+        open(dialogs, { code: 'plan_required', current_plan: 'free', required_plan: 'starter' })
 
         expect(state.planRequired.value).toBe(true)
         cloud.credit_balance = 500
+        cloud.plan = 'payg'
         expect(state.resolved.value).toBe(false)
+        expect(creditsDialogCopy({ planRequired: true, resolved: state.resolved.value, subscribed: false })).toMatchObject({
+            title: 'Subscribe to use this',
+            planLabel: 'Subscribe',
+        })
+    })
 
-        cloud.plan = 'pro'
+    it('resolves a plan gate once the plan ranks at or above the required plan', () => {
+        const { cloud, dialogs } = setup({ pricing: { plan_order: PLAN_ORDER } })
+        const state = useCreditsDialogState(cloud, dialogs)
+        open(dialogs, { code: 'plan_required', current_plan: 'free', required_plan: 'starter' })
+
+        cloud.plan = 'starter'
         expect(state.resolved.value).toBe(true)
+        cloud.plan = 'agency'
+        expect(state.resolved.value).toBe(true)
+    })
+
+    it('never resolves a plan gate on a downgrade', () => {
+        const { cloud, dialogs } = setup({ plan: 'starter', pricing: { plan_order: PLAN_ORDER } })
+        const state = useCreditsDialogState(cloud, dialogs)
+        open(dialogs, { code: 'plan_required', current_plan: 'starter', required_plan: 'business' })
+
+        cloud.plan = 'payg'
+        expect(state.resolved.value).toBe(false)
+        cloud.plan = 'free'
+        expect(state.resolved.value).toBe(false)
+    })
+
+    it('resolves a plan gate on any plan change when the required plan or plan order is unknown', () => {
+        const withoutRequired = setup({ pricing: { plan_order: PLAN_ORDER } })
+        const first = useCreditsDialogState(withoutRequired.cloud, withoutRequired.dialogs)
+        open(withoutRequired.dialogs, { code: 'plan_required', current_plan: 'free' })
+        withoutRequired.cloud.plan = 'payg'
+        expect(first.resolved.value).toBe(true)
+
+        const withoutOrder = setup()
+        const second = useCreditsDialogState(withoutOrder.cloud, withoutOrder.dialogs)
+        open(withoutOrder.dialogs, { code: 'plan_required', current_plan: 'free', required_plan: 'starter' })
+        expect(second.resolved.value).toBe(false)
+        withoutOrder.cloud.plan = 'payg'
+        expect(second.resolved.value).toBe(true)
     })
 
     it('takes a fresh snapshot each time the dialog opens', () => {

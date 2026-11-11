@@ -3,8 +3,10 @@
  *
  * The dialog opens with the balance and plan from the error that caused it.
  * When the user comes back from billing the cloud context is refreshed; once
- * the balance rises above that snapshot, or the plan changes for a plan gate,
- * the dialog stops asking for a top-up and confirms the change instead. Also
+ * the balance rises above that snapshot, or for a plan gate the plan now
+ * ranks at or above the required plan, the dialog stops asking for a top-up
+ * and confirms the change instead. When the required plan or the plan order
+ * is unknown, any plan change resolves a plan gate. Also
  * picks the dialog wording: free accounts are offered Subscribe, subscribers
  * Upgrade, for a plan gate as for a low balance. Used by the credits dialog
  * only.
@@ -13,6 +15,7 @@
  */
 import { computed, reactive, watch } from 'vue'
 import { __ } from '@wordpress/i18n'
+import { planIncludes } from './cloudContext'
 
 /**
  * Track the credits dialog snapshot against the live cloud context.
@@ -26,7 +29,7 @@ import { __ } from '@wordpress/i18n'
  * @returns {{planRequired: Object, resolved: Object, balance: Object}} Computed refs: the dialog is a plan gate, billing resolved it, and the balance to show (or null).
  */
 export function useCreditsDialogState(cloud, dialogs) {
-    const opened = reactive({ balance: null, plan: null })
+    const opened = reactive({ balance: null, plan: null, requiredPlan: null })
 
     watch(
         () => [dialogs.dialog, dialogs.error],
@@ -35,6 +38,7 @@ export function useCreditsDialogState(cloud, dialogs) {
             const live = typeof cloud.credit_balance === 'number' ? cloud.credit_balance : null
             opened.balance = error && typeof error.credit_balance === 'number' ? error.credit_balance : live
             opened.plan = (error && error.current_plan) || cloud.plan || null
+            opened.requiredPlan = (error && error.required_plan) || null
         },
         { immediate: true, flush: 'sync' }
     )
@@ -44,7 +48,10 @@ export function useCreditsDialogState(cloud, dialogs) {
     const live = computed(() => (typeof cloud.credit_balance === 'number' ? cloud.credit_balance : null))
 
     const resolved = computed(() => {
-        if (planRequired.value) return Boolean(cloud.plan) && cloud.plan !== opened.plan
+        if (planRequired.value) {
+            const included = planIncludes(cloud, opened.requiredPlan)
+            return included !== null ? included : Boolean(cloud.plan) && cloud.plan !== opened.plan
+        }
         return live.value !== null && opened.balance !== null && live.value > opened.balance
     })
 
