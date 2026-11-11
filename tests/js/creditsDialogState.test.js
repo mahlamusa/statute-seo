@@ -190,7 +190,7 @@ describe('creditsDialogCopy', () => {
         })
         expect(gate).toMatchObject({
             title: 'Subscribe to use this',
-            lead: 'Your Statute Cloud plan does not include this. Ask a site administrator to top up or change the Statute Cloud plan.',
+            lead: 'Your Statute Cloud plan does not include this. Ask a site administrator to change the Statute Cloud plan.',
             topUp: false,
             plan: false,
         })

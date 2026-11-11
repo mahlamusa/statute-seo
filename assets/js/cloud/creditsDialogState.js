@@ -103,7 +103,7 @@ export function creditsDialogCopy({ planRequired, resolved, subscribed, canManag
     if (planRequired && !canManage) {
         return {
             title: subscribed ? __( 'Upgrade your plan', 'statute-seo' ) : __( 'Subscribe to use this', 'statute-seo' ),
-            lead: __( 'Your Statute Cloud plan does not include this. Ask a site administrator to top up or change the Statute Cloud plan.', 'statute-seo' ),
+            lead: __( 'Your Statute Cloud plan does not include this. Ask a site administrator to change the Statute Cloud plan.', 'statute-seo' ),
             ...plan,
         }
     }
