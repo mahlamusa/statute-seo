@@ -313,6 +313,10 @@ final class RankTrackingService {
     /**
      * Turn a keyword limit answer into a `keyword_limit_reached` error.
      *
+     * A plan without rank tracking gets a neutral message: the rank tracking
+     * panel opens the plan dialog with it, and that dialog offers Subscribe or
+     * Upgrade for the account.
+     *
      * @since 1.0.0
      *
      * @param WP_Error $error Cloud error.
@@ -328,7 +332,7 @@ final class RankTrackingService {
         if ( ! isset( $data['limit'] ) ) {
             $message = __( 'Tracking these keywords would go over the keyword limit of your Statute Cloud plan. Upgrade your plan or stop tracking other keywords.', 'statute-seo' );
         } elseif ( 0 === (int) $data['limit'] ) {
-            $message = __( 'Your Statute Cloud plan does not include rank tracking. Upgrade your plan to track keywords.', 'statute-seo' );
+            $message = __( 'Your Statute Cloud plan does not include rank tracking.', 'statute-seo' );
         } else {
             $message = sprintf(
                 /* translators: %d: keywords the plan may track */

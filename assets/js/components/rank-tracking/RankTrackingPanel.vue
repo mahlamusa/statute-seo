@@ -73,8 +73,8 @@
 
         <div v-if="cloudError" class="rank__notice" role="status">
             <p>{{ cloudErrorText }}</p>
-            <button v-if="cloudError.code === 'plan_required'" type="button" class="btn btn--sm btn--accent" @click="handleCloudError(cloudError)">
-                {{ __( 'Upgrade plan', 'statute-seo' ) }}
+            <button v-if="planGated" type="button" class="btn btn--sm btn--accent" @click="handleCloudError(cloudError)">
+                {{ planGate.button }}
             </button>
             <button v-else-if="cloudError.code === 'not_connected'" type="button" class="btn btn--sm btn--accent" @click="handleCloudError(cloudError)">
                 {{ __( 'Connect to Statute Cloud', 'statute-seo' ) }}
@@ -145,7 +145,8 @@
  * Shows how many keywords are tracked and, once Statute Cloud reported it,
  * the plan's limit; going over the limit opens the upgrade dialog, and a
  * plan below the one rank tracking needs opens the plan dialog before any
- * keyword is sent. Statute
+ * keyword is sent. The plan gate offers Subscribe or Upgrade the way that
+ * dialog does, and reloads the overview once the plan changes. Statute
  * Cloud checks positions once a day, so until the first check the panel
  * says rank data is not available yet. Each daily check costs credits per
  * batch of keywords; the panel shows that price and the daily cost when
@@ -176,6 +177,7 @@ import {
     keywordLimit,
     parseKeywords,
     rankCheckPrice,
+    rankPlanGateCopy,
     trackKeywords,
     trackingNotice,
     untrackKeyword,
@@ -199,12 +201,12 @@ const candidates = ref([])
 const candidatesLoading = ref(false)
 
 const cloudError = computed(() => overview.value.cloud_error || null)
+const planGated = computed(() => Boolean(cloudError.value) && cloudError.value.code === 'plan_required')
+const planGate = computed(() => rankPlanGateCopy(cloud))
 
 const cloudErrorText = computed(() => {
     if (!cloudError.value) return ''
-    if (cloudError.value.code === 'plan_required') {
-        return __( 'Your Statute Cloud plan does not include rank tracking. Upgrade your plan to see positions.', 'statute-seo' )
-    }
+    if (planGated.value) return planGate.value.text
     return cloudError.value.message || __( 'Statute Cloud could not load the positions. Try again in a few minutes.', 'statute-seo' )
 })
 
@@ -403,7 +405,7 @@ function onError(err) {
     }
 }
 
-useRankNoticeReload(cloud, notice, load)
+useRankNoticeReload(cloud, notice, planGated, load)
 
 onMounted(load)
 </script>

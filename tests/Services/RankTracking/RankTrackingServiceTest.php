@@ -195,6 +195,34 @@ class RankTrackingServiceTest extends TestCase {
     }
 
     /**
+     * A plan without rank tracking gets a neutral message, as the dialog it opens words the plan action.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_zero_limit_answer_says_the_plan_does_not_include_rank_tracking(): void {
+        $client = Mockery::mock( RankingsClient::class );
+        $client->shouldReceive( 'track' )->andReturn(
+            new WP_Error(
+                'api_error',
+                'Over the limit.',
+                array(
+                    'status' => 429,
+                    'code'   => 'keyword_limit_reached',
+                    'plan'   => 'payg',
+                    'limit'  => 0,
+                )
+            )
+        );
+
+        $error = $this->service( $client )->add( array( 'shoes' ), 0 );
+
+        $this->assertSame( 'keyword_limit_reached', $error->get_error_code() );
+        $this->assertSame( 'Your Statute Cloud plan does not include rank tracking.', $error->get_error_message() );
+    }
+
+    /**
      * A plan gate passes through for the cloud error mapper.
      *
      * @return void

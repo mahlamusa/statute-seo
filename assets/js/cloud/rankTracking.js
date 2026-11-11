@@ -5,12 +5,15 @@
  * positions, add, remove, focus keyword candidates, one post's keywords) and
  * holds the small rules the rank tracking panel and the editor drawer show:
  * how typed keywords are split, the change arrow, the history chart points,
- * the plan's keyword limit, the rank check price and whether Statute Cloud
- * limited or paused the daily check for lack of credits.
+ * the plan's keyword limit, the rank check price, whether Statute Cloud
+ * limited or paused the daily check for lack of credits and the wording of
+ * the plan gate.
  *
  * @since 1.0.0
  */
+import { __ } from '@wordpress/i18n'
 import { cloudConfig, cloudRequest } from './cloudContext'
+import { isSubscribed } from '@/js/pages/ai/aiCatalog'
 
 /**
  * ID of the rank tracking tool in the AI tools registry.
@@ -257,4 +260,29 @@ export function rankTrackingAvailable() {
     const cloud = cloudConfig().cloud
     const tools = cloud && Array.isArray(cloud.tools) ? cloud.tools : []
     return tools.some((tool) => tool && tool.id === RANK_TRACKING_TOOL)
+}
+
+/**
+ * Wording of the notice shown when the plan does not include rank tracking.
+ *
+ * Matches the credits dialog the notice opens: Subscribe for the free plan
+ * and pay as you go, Upgrade for a paid plan. Used by the rank tracking panel
+ * and the editor drawer rankings.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object} context Cloud context.
+ * @returns {{text: string, button: string}} Notice text and its button label.
+ */
+export function rankPlanGateCopy(context) {
+    if (isSubscribed(context)) {
+        return {
+            text: __( 'Your Statute Cloud plan does not include rank tracking. Upgrade your plan to see positions.', 'statute-seo' ),
+            button: __( 'Upgrade plan', 'statute-seo' ),
+        }
+    }
+    return {
+        text: __( 'Your Statute Cloud plan does not include rank tracking. Subscribe to a plan that does to see positions.', 'statute-seo' ),
+        button: __( 'Subscribe', 'statute-seo' ),
+    }
 }
