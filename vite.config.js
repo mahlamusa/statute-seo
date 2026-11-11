@@ -10,6 +10,8 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './assets'),
+      // Use the global wp.i18n so WordPress script translations reach the apps.
+      '@wordpress/i18n': path.resolve(__dirname, './assets/js/lib/wpI18n.js'),
     },
   },
   server: {
