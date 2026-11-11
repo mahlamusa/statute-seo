@@ -7,6 +7,8 @@ use WP_Query;
 
 /**
  * Generates and serves /llms.txt and /llms-full.txt per the llms.txt specification.
+ *
+ * @since 1.0.0
  */
 class LlmsTxtOutput {
 
@@ -71,11 +73,16 @@ class LlmsTxtOutput {
 
     /**
      * Register all hooks.
+     *
+     * @since 1.0.0
+     *
+     * @return void
      */
     public function register_hooks(): void {
         add_action( 'init', array( $this, 'add_rewrite_rules' ) );
         add_filter( 'query_vars', array( $this, 'register_query_vars' ) );
         add_action( 'template_redirect', array( $this, 'handle_request' ) );
+        add_filter( 'redirect_canonical', array( $this, 'disable_canonical_redirect' ) );
         add_filter( 'robots_txt', array( $this, 'add_llms_txt_to_robots' ), 11, 2 );
 
         // Cache invalidation: edits to a published post in an included post type
@@ -131,6 +138,22 @@ class LlmsTxtOutput {
     public function register_query_vars( array $vars ): array {
         $vars[] = 'statute_seo_llms';
         return $vars;
+    }
+
+    /**
+     * Stop the canonical redirect for llms.txt and llms-full.txt requests.
+     *
+     * These requests parse as a home query, so core would append a trailing
+     * slash and answer the llms.txt URL with a 301.
+     *
+     * @since 1.0.0
+     *
+     * @param string|false $redirect_url The URL core wants to redirect to.
+     *
+     * @return string|false False for llms.txt requests, the URL otherwise.
+     */
+    public function disable_canonical_redirect( $redirect_url ) {
+        return get_query_var( 'statute_seo_llms' ) ? false : $redirect_url;
     }
 
     /**
