@@ -87,7 +87,7 @@ class WpmlProvider extends AbstractProvider {
      *
      * @param int $post_id Post ID.
      *
-     * @return array<string, string>
+     * @return array<string, array{id: int, url: string}>
      */
     public function get_translations( int $post_id ): array {
         if ( $post_id <= 0 || ! $this->is_active() ) {
@@ -114,7 +114,10 @@ class WpmlProvider extends AbstractProvider {
             if ( ! is_string( $url ) || '' === $url ) {
                 continue;
             }
-            $result[ $locale ] = $url;
+            $result[ $locale ] = array(
+                'id'  => (int) $translated_id,
+                'url' => $url,
+            );
         }
 
         return $result;
@@ -128,7 +131,7 @@ class WpmlProvider extends AbstractProvider {
      * @param int    $term_id  Term ID.
      * @param string $taxonomy Taxonomy slug — WPML needs this for object IDs.
      *
-     * @return array<string, string>
+     * @return array<string, array{id: int, url: string}>
      */
     public function get_term_translations( int $term_id, string $taxonomy ): array {
         if ( $term_id <= 0 || '' === $taxonomy || ! $this->is_active() ) {
@@ -150,7 +153,10 @@ class WpmlProvider extends AbstractProvider {
             if ( ! is_string( $link ) || '' === $link ) {
                 continue;
             }
-            $result[ $locale ] = $link;
+            $result[ $locale ] = array(
+                'id'  => (int) $translated_id,
+                'url' => $link,
+            );
         }
 
         return $result;
