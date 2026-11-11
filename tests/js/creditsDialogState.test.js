@@ -163,6 +163,16 @@ describe('creditsDialogCopy', () => {
         })
     })
 
+    it('never offers Top up on a plan gate', () => {
+        expect(creditsDialogCopy({ planRequired: true, resolved: false, subscribed: false }).topUp).toBe(false)
+        expect(creditsDialogCopy({ planRequired: true, resolved: false, subscribed: true }).topUp).toBe(false)
+    })
+
+    it('offers Top up when the balance is short', () => {
+        expect(creditsDialogCopy({ planRequired: false, resolved: false, subscribed: false }).topUp).toBe(true)
+        expect(creditsDialogCopy({ planRequired: false, resolved: false, subscribed: true }).topUp).toBe(true)
+    })
+
     it('confirms the change once billing resolved it', () => {
         expect(creditsDialogCopy({ planRequired: true, resolved: true, subscribed: true }).title).toBe('Plan updated')
         expect(creditsDialogCopy({ planRequired: false, resolved: true, subscribed: false }).title).toBe('Credits added')
