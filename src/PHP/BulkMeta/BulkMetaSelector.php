@@ -116,6 +116,19 @@ class BulkMetaSelector {
     }
 
     /**
+     * Whether a post's bulk titles and descriptions job still runs.
+     *
+     * @since 1.0.0
+     *
+     * @param int $post_id Post ID.
+     *
+     * @return bool True while the job runs.
+     */
+    public function in_flight( int $post_id ): bool {
+        return null !== LatestPostJob::in_flight( $post_id, BulkMetaHandler::TYPE );
+    }
+
+    /**
      * The chosen fields one post needs.
      *
      * None while the post's bulk titles and descriptions job still runs, and
@@ -130,7 +143,7 @@ class BulkMetaSelector {
      * @return string[] Needed field keys.
      */
     private function needed_fields( int $post_id, array $fields, string $mode ): array {
-        if ( null !== LatestPostJob::in_flight( $post_id, BulkMetaHandler::TYPE ) ) {
+        if ( $this->in_flight( $post_id ) ) {
             return array();
         }
 

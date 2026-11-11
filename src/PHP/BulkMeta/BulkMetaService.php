@@ -70,8 +70,9 @@ class BulkMetaService {
      * @param string[] $fields   Field keys to fill.
      * @param string   $mode     {@see BulkMetaFields::MODE_EMPTY} or {@see BulkMetaFields::MODE_FAILING}.
      *
-     * @return array{receipt: BatchReceipt, queued: int, skipped: int}|WP_Error Receipt and counts
-     *         (skipped: not editable, nothing to fill or no text), or error.
+     * @return array{receipt: BatchReceipt, queued: int, skipped: int, in_progress: int}|WP_Error Receipt and counts
+     *         (skipped: not editable, nothing to fill or no text; in_progress: a titles and descriptions job is still
+     *         running), or error.
      */
     public function queue( array $post_ids, int $user_id, array $fields, string $mode ): array|WP_Error {
         $fields = BulkMetaFields::sanitize( $fields );
@@ -96,7 +97,22 @@ class BulkMetaService {
             }
         }
 
+        $candidates  = array_unique( array_map( 'intval', $post_ids ) );
+        $in_progress = 0;
+        foreach ( $candidates as $post_id ) {
+            if ( ! isset( $needed[ $post_id ] ) && $this->selector->in_flight( $post_id ) ) {
+                ++$in_progress;
+            }
+        }
+
         if ( empty( $posts ) ) {
+            if ( $in_progress > 0 ) {
+                return new WP_Error(
+                    'no_valid_posts',
+                    __( 'Nothing to generate: the selected posts already have titles and descriptions being written, or already have the chosen fields.', 'statute-seo' ),
+                    array( 'status' => 400 )
+                );
+            }
             return new WP_Error(
                 'no_valid_posts',
                 __( 'Nothing to generate: the selected posts already have the chosen fields, or have no text to work from.', 'statute-seo' ),
@@ -111,9 +127,10 @@ class BulkMetaService {
 
         $queued = count( $receipt->jobs );
         return array(
-            'receipt' => $receipt,
-            'queued'  => $queued,
-            'skipped' => max( 0, count( array_unique( array_map( 'intval', $post_ids ) ) ) - $queued ),
+            'receipt'     => $receipt,
+            'queued'      => $queued,
+            'skipped'     => max( 0, count( $candidates ) - $queued - $in_progress ),
+            'in_progress' => $in_progress,
         );
     }
 }

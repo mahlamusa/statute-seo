@@ -19,17 +19,20 @@ use StatuteSeo\Cloud\CredentialStore;
 use StatuteSeo\Cloud\LatestPostJob;
 use StatuteSeo\Cloud\OAuthClient;
 use StatuteSeo\Optimize\BulkProgress;
+use StatuteSeo\Optimize\OptimizeStatus;
 use StatuteSeo\Services\BulkCancelService;
 use StatuteSeo\Tests\Cloud\StubsPendingJobs;
 use WP_Error;
 
 /**
  * Covers the Statute Cloud batch cancel call, the 404 fallback for a cloud
- * without it, errors that leave the batch running, and the messages.
+ * without it, errors that leave the batch running, the messages, and the
+ * optimize status of posts whose result will never arrive.
  *
  * @covers \StatuteSeo\Services\BulkCancelService
  * @covers \StatuteSeo\Cloud\ApiClient::cancel_batch
  * @covers \StatuteSeo\Optimize\BulkProgress
+ * @covers \StatuteSeo\Optimize\OptimizeStatus
  * @since 1.0.0
  */
 class BulkCancelServiceTest extends TestCase {
@@ -164,6 +167,8 @@ class BulkCancelServiceTest extends TestCase {
         );
         LatestPostJob::remember( 10, 'optimize', 'j-10', 'h10' );
         LatestPostJob::remember( 11, 'optimize', 'j-11', 'h11' );
+        OptimizeStatus::set( 10, OptimizeStatus::QUEUED );
+        OptimizeStatus::set( 11, OptimizeStatus::QUEUED );
     }
 
     /**
@@ -251,6 +256,9 @@ class BulkCancelServiceTest extends TestCase {
         $this->assertNull( LatestPostJob::in_flight( 10, 'optimize' ) );
         $this->assertSame( 'j-11', LatestPostJob::in_flight( 11, 'optimize' )['job_id'] ?? null );
         $this->assertSame( 'j-other', LatestPostJob::in_flight( 12, 'optimize' )['job_id'] ?? null, 'A job of another batch is never forgotten.' );
+        $this->assertSame( OptimizeStatus::FAILED, OptimizeStatus::get( 10 )['status'] );
+        $this->assertSame( 'The optimization was cancelled.', OptimizeStatus::get( 10 )['message'] );
+        $this->assertSame( OptimizeStatus::QUEUED, OptimizeStatus::get( 11 )['status'], 'A running job still sends its result.' );
     }
 
     /**
@@ -269,9 +277,12 @@ class BulkCancelServiceTest extends TestCase {
             'fields'   => array( 'title' ),
         );
         LatestPostJob::remember( 20, 'bulk_meta', 'j-20', 'h20' );
+        OptimizeStatus::set( 20, OptimizeStatus::QUEUED );
         $this->body = '{"cancelled":1,"running":0,"completed":0,"cancelled_job_ids":["j-20"]}';
 
         $this->service()->cancel( 3 );
+
+        $this->assertSame( OptimizeStatus::QUEUED, OptimizeStatus::get( 20 )['status'], 'A titles and descriptions job never touches the optimize status.' );
 
         $this->assertArrayNotHasKey( 'j-20', $this->pending_jobs );
         $this->assertNull( LatestPostJob::get( 20, 'bulk_meta' ) );
@@ -309,10 +320,30 @@ class BulkCancelServiceTest extends TestCase {
         $this->assertFalse( $result['refunded'] );
         $this->assertStringStartsWith( 'Cancelled on this site only', $result['message'] );
         $this->assertSame( array(), $this->pending_jobs );
+        $this->assertSame( OptimizeStatus::FAILED, OptimizeStatus::get( 10 )['status'] );
+        $this->assertSame( OptimizeStatus::FAILED, OptimizeStatus::get( 11 )['status'] );
 
         $status = ( new BulkProgress() )->status( 3 );
         $this->assertTrue( $status['cancelled'] );
         $this->assertSame( $result['message'], $status['cancel_message'] );
+    }
+
+    /**
+     * A local-only cancel keeps the status of a post whose result already arrived.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_local_cancel_keeps_an_arrived_result(): void {
+        unset( $this->pending_jobs['j-10'] );
+        OptimizeStatus::set( 10, OptimizeStatus::COMPLETED );
+        $this->status = 404;
+
+        $this->service()->cancel( 3 );
+
+        $this->assertSame( OptimizeStatus::COMPLETED, OptimizeStatus::get( 10 )['status'] );
+        $this->assertSame( OptimizeStatus::FAILED, OptimizeStatus::get( 11 )['status'] );
     }
 
     /**
@@ -330,6 +361,7 @@ class BulkCancelServiceTest extends TestCase {
 
         $this->assertInstanceOf( WP_Error::class, $result );
         $this->assertSame( 2, count( $this->pending_jobs ) );
+        $this->assertSame( OptimizeStatus::QUEUED, OptimizeStatus::get( 10 )['status'] );
         $this->assertFalse( ( new BulkProgress() )->status( 3 )['cancelled'] );
     }
 

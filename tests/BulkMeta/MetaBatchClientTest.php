@@ -311,11 +311,57 @@ class MetaBatchClientTest extends TestCase {
     }
 
     /**
-     * Queueing the same posts again before any webhook sends nothing and charges nothing.
+     * Queueing the same posts again before any webhook sends nothing, charges nothing and says why.
      *
      * @return void
      */
     public function test_second_queue_of_the_same_posts_submits_nothing(): void {
+        $this->stub_queueable_posts();
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
+        $api->shouldReceive( 'post_batch_job' )
+            ->once()
+            ->andReturn( $this->batch_response( 'b-1', array( 1, 2 ) ) );
+        $service = new BulkMetaService( $api );
+
+        $first  = $service->queue( array( 1, 2 ), 7, array( 'title', 'description' ), 'empty' );
+        $second = $service->queue( array( 1, 2 ), 7, array( 'title', 'description' ), 'empty' );
+
+        $this->assertSame( 2, $first['queued'] );
+        $this->assertSame( 0, $first['in_progress'] );
+        $this->assertInstanceOf( WP_Error::class, $second );
+        $this->assertSame( 'no_valid_posts', $second->get_error_code() );
+        $this->assertStringContainsString( 'being written', $second->get_error_message() );
+    }
+
+    /**
+     * A post whose titles and descriptions job still runs is counted as in progress, not as skipped.
+     *
+     * @return void
+     */
+    public function test_running_post_counts_as_in_progress(): void {
+        $this->stub_queueable_posts();
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
+        $api->shouldReceive( 'post_batch_job' )
+            ->twice()
+            ->andReturn( $this->batch_response( 'b-1', array( 1 ) ), $this->batch_response( 'b-2', array( 2 ) ) );
+        $service = new BulkMetaService( $api );
+
+        $service->queue( array( 1 ), 7, array( 'title', 'description' ), 'empty' );
+        $second = $service->queue( array( 1, 2, 99 ), 7, array( 'title', 'description' ), 'empty' );
+
+        $this->assertSame( 1, $second['queued'] );
+        $this->assertSame( 1, $second['in_progress'] );
+        $this->assertSame( 1, $second['skipped'], 'Only the post the user may not edit is skipped.' );
+    }
+
+    /**
+     * Stub posts with text, and what queueing a batch needs.
+     *
+     * @return void
+     */
+    private function stub_queueable_posts(): void {
         Functions\when( 'get_post' )->alias(
             static function ( $id ) {
                 return new WP_Post(
@@ -337,34 +383,29 @@ class MetaBatchClientTest extends TestCase {
                 return $thing instanceof WP_Error;
             }
         );
+    }
 
-        $api = Mockery::mock( ApiClient::class );
-        $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
-        $api->shouldReceive( 'post_batch_job' )
-            ->once()
-            ->andReturn(
-                array(
-                    'batch_id' => 'b-1',
-                    'jobs'     => array(
-                        array(
-                            'post_id' => 1,
-                            'job_id'  => 'j-1',
-                        ),
-                        array(
-                            'post_id' => 2,
-                            'job_id'  => 'j-2',
-                        ),
-                    ),
-                )
-            );
-        $service = new BulkMetaService( $api );
-
-        $first  = $service->queue( array( 1, 2 ), 7, array( 'title', 'description' ), 'empty' );
-        $second = $service->queue( array( 1, 2 ), 7, array( 'title', 'description' ), 'empty' );
-
-        $this->assertSame( 2, $first['queued'] );
-        $this->assertInstanceOf( WP_Error::class, $second );
-        $this->assertSame( 'no_valid_posts', $second->get_error_code() );
+    /**
+     * A generate-meta batch response queueing the given posts.
+     *
+     * @param string $batch_id Batch ID.
+     * @param int[]  $post_ids Queued post IDs.
+     *
+     * @return array<string, mixed> Response body.
+     */
+    private function batch_response( string $batch_id, array $post_ids ): array {
+        return array(
+            'batch_id' => $batch_id,
+            'jobs'     => array_map(
+                static function ( $post_id ) {
+                    return array(
+                        'post_id' => $post_id,
+                        'job_id'  => 'j-' . $post_id,
+                    );
+                },
+                $post_ids
+            ),
+        );
     }
 
     /**

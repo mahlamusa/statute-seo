@@ -87,6 +87,27 @@ final class OptimizeStatus {
     }
 
     /**
+     * Mark a post's queued optimize as cancelled.
+     *
+     * Used when a bulk batch is cancelled and the post's job will never send
+     * a result. The run is recorded as failed with a cancel message, so an
+     * editor watching it stops waiting. A post whose result already arrived
+     * keeps its status.
+     *
+     * @since 1.0.0
+     *
+     * @param int $post_id Post ID.
+     *
+     * @return void
+     */
+    public static function cancel( int $post_id ): void {
+        $value = get_post_meta( $post_id, self::META_KEY, true );
+        if ( is_array( $value ) && self::QUEUED === ( $value['status'] ?? '' ) ) {
+            self::set( $post_id, self::FAILED, __( 'The optimization was cancelled.', 'statute-seo' ) );
+        }
+    }
+
+    /**
      * A post's latest optimize status.
      *
      * A queued run older than the pending-job lifetime is returned as failed

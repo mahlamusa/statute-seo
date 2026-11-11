@@ -12,6 +12,7 @@ use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\LatestPostJob;
 use StatuteSeo\Optimize\BulkProgress;
 use StatuteSeo\Optimize\OptimizeService;
+use StatuteSeo\Optimize\OptimizeStatus;
 use StatuteSeo\Plugin;
 use WP_Error;
 use WP_Post;
@@ -51,14 +52,25 @@ class BulkOptimizeService {
     private ?ApiClient $api_client;
 
     /**
+     * Per-post optimize pipeline.
+     *
+     * @since 1.0.0
+     *
+     * @var OptimizeService
+     */
+    private OptimizeService $optimizer;
+
+    /**
      * Constructor.
      *
      * @since 1.0.0
      *
-     * @param ApiClient|null $api_client Statute Cloud client; defaults to the plugin's.
+     * @param ApiClient|null       $api_client Statute Cloud client; defaults to the plugin's.
+     * @param OptimizeService|null $optimizer  Per-post optimize pipeline; defaults to a new one.
      */
-    public function __construct( ?ApiClient $api_client = null ) {
+    public function __construct( ?ApiClient $api_client = null, ?OptimizeService $optimizer = null ) {
         $this->api_client = $api_client;
+        $this->optimizer  = $optimizer ?? new OptimizeService();
     }
 
     /**
@@ -70,8 +82,10 @@ class BulkOptimizeService {
      * size limits and posts whose optimize job (single or bulk) is still
      * running, so they are not paid for twice, and caps the batch at
      * {@see self::MAX_POSTS}.
-     * On success records the batch with {@see BulkProgress}, which
-     * the bulk status and cancel endpoints read.
+     * On success marks each queued post's {@see OptimizeStatus} as queued, as
+     * single optimize does, so an editor open on the post watches the run,
+     * and records the batch with {@see BulkProgress}, which the bulk status
+     * and cancel endpoints read.
      *
      * @since 1.0.0
      *
@@ -98,7 +112,6 @@ class BulkOptimizeService {
             );
         }
 
-        $optimizer   = new OptimizeService();
         $posts       = array();
         $jobs        = array();
         $skipped     = 0;
@@ -116,7 +129,7 @@ class BulkOptimizeService {
                 ++$in_progress;
                 continue;
             }
-            $payload = $editable ? $optimizer->prepare( $post, $groups ) : null;
+            $payload = $editable ? $this->optimizer->prepare( $post, $groups ) : null;
             if ( ! is_array( $payload ) ) {
                 if ( is_wp_error( $payload ) && OptimizeService::CONTENT_TOO_LONG === $payload->get_error_code() ) {
                     ++$too_long;
@@ -146,6 +159,9 @@ class BulkOptimizeService {
             return $receipt;
         }
 
+        foreach ( array_keys( $receipt->jobs ) as $queued_id ) {
+            OptimizeStatus::set( (int) $queued_id, OptimizeStatus::QUEUED );
+        }
         ( new BulkProgress() )->start( $user_id, $receipt, BulkProgress::KIND_OPTIMIZE );
 
         return array(
