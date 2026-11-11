@@ -9,6 +9,7 @@
 namespace StatuteSeo\REST;
 
 use StatuteSeo\Cloud\CloudErrorMapper;
+use StatuteSeo\Cloud\Jobs\UserJobStatus;
 use StatuteSeo\Plugin;
 use StatuteSeo\Services\KeywordResearch\KeywordResearchService;
 use StatuteSeo\Services\KeywordResearch\KeywordResearchStore;
@@ -87,12 +88,14 @@ class KeywordResearchController {
     /**
      * Return the current user's latest run.
      *
+     * A pending run whose pending job is gone reads as failed.
+     *
      * @since 1.0.0
      *
      * @return WP_REST_Response The record.
      */
     public function get_results(): WP_REST_Response {
-        return new WP_REST_Response( KeywordResearchStore::get( get_current_user_id() ), 200 );
+        return new WP_REST_Response( UserJobStatus::present( KeywordResearchStore::get( get_current_user_id() ) ), 200 );
     }
 
     /**

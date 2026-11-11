@@ -42,6 +42,8 @@ class KeywordResearchServiceTest extends TestCase {
             }
         );
         $this->stub_user_meta();
+        // The API client stores the pending job when it submits one.
+        Functions\when( 'get_transient' )->justReturn( array( 'type' => 'keyword_research' ) );
     }
 
     /**
@@ -158,5 +160,21 @@ class KeywordResearchServiceTest extends TestCase {
 
         $this->assertSame( 'completed', $record['status'] );
         $this->assertCount( 1, $record['keywords'] );
+    }
+
+    /**
+     * A run whose pending job is already gone is returned as failed.
+     *
+     * @return void
+     */
+    public function test_run_without_pending_job_is_returned_as_failed(): void {
+        Functions\when( 'get_transient' )->justReturn( false );
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'keyword_research' )->andReturn( new JobReceipt( 'j1', 'queued', 10 ) );
+
+        $record = ( new KeywordResearchService( $api ) )->start( 4, 'shoes', 'ai' );
+
+        $this->assertSame( 'failed', $record['status'] );
+        $this->assertSame( 'pending', KeywordResearchStore::get( 4 )['status'] );
     }
 }

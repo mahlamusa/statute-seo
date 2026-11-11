@@ -95,4 +95,50 @@ class KeywordResearchControllerTest extends TestCase {
         $this->assertSame( 'completed', $response->get_data()['status'] );
         $this->assertSame( 'shoes', $response->get_data()['keywords'][0]['term'] );
     }
+
+    /**
+     * GET reports a pending run whose pending job is gone as failed, without touching the stored record.
+     *
+     * @return void
+     */
+    public function test_get_results_fails_a_run_whose_pending_job_is_gone(): void {
+        Functions\when( '__' )->returnArg();
+        Functions\when( 'get_current_user_id' )->justReturn( 3 );
+        Functions\when( 'get_user_meta' )->justReturn(
+            array(
+                'status' => 'pending',
+                'seed'   => 'shoes',
+                'job_id' => 'j1',
+            )
+        );
+        Functions\expect( 'get_transient' )->once()->with( 'statute_seo_job_j1' )->andReturn( false );
+        Functions\expect( 'update_user_meta' )->never();
+
+        $data = ( new KeywordResearchController() )->get_results()->get_data();
+
+        $this->assertSame( 'failed', $data['status'] );
+        $this->assertNotSame( '', $data['message'] );
+        $this->assertSame( 'shoes', $data['seed'] );
+    }
+
+    /**
+     * GET keeps a run pending while its pending job is stored.
+     *
+     * @return void
+     */
+    public function test_get_results_keeps_a_run_with_a_pending_job_pending(): void {
+        Functions\when( 'get_current_user_id' )->justReturn( 3 );
+        Functions\when( 'get_user_meta' )->justReturn(
+            array(
+                'status' => 'pending',
+                'job_id' => 'j1',
+            )
+        );
+        Functions\when( 'get_transient' )->justReturn( array( 'type' => 'keyword_research' ) );
+
+        $data = ( new KeywordResearchController() )->get_results()->get_data();
+
+        $this->assertSame( 'pending', $data['status'] );
+        $this->assertSame( '', $data['message'] );
+    }
 }
