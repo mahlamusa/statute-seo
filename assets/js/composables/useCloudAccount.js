@@ -2,6 +2,7 @@ import { ref } from 'vue'
 import { __ } from '@wordpress/i18n'
 import api from '@/js/api'
 import { startCloudOAuth } from '@/js/lib/cloudConnect'
+import { planLabel } from '@/js/pages/ai/aiCatalog'
 
 /**
  * Statute Cloud account state and actions shared by every screen that lets
@@ -26,21 +27,6 @@ export function useCloudAccount(returnPage) {
   const error = ref('')
   const connecting = ref(false)
   const disconnecting = ref(false)
-
-  /**
-   * Human label for a Statute Cloud plan slug (free, starter, business, agency).
-   *
-   * @since 1.0.0
-   *
-   * @param {string} plan Plan slug returned by /cloud/account.
-   * @returns {string} Translated plan label.
-   */
-  function planLabel(plan) {
-    if (plan === 'starter')  return __( 'Solo', 'statute-seo' )
-    if (plan === 'business') return __( 'Business', 'statute-seo' )
-    if (plan === 'agency')   return __( 'Agency', 'statute-seo' )
-    return __( 'Free', 'statute-seo' )
-  }
 
   /**
    * Load the connection state from /cloud/account.

@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-11-11T11:35:01+00:00\n"
+"POT-Creation-Date: 2026-11-11T11:52:31+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.7.1\n"
 "X-Domain: statute-seo\n"
@@ -4947,7 +4947,7 @@ msgstr ""
 #: assets/js/seo-drawer/tabs/AiTab.vue
 #: src/PHP/Services/KeywordResearch/KeywordResearchTool.php:57
 #: assets/js/cloud/tools/keywordResearch.js:18
-#: assets/js/pages/ai/aiCatalog.js:57
+#: assets/js/pages/ai/aiCatalog.js:58
 msgid "Keyword research"
 msgstr ""
 
@@ -4962,7 +4962,7 @@ msgstr ""
 #: assets/js/seo-drawer/tabs/AiTab.vue
 #: src/PHP/Services/ContentBrief/ContentBriefTool.php:57
 #: assets/js/cloud/tools/content-brief.js:18
-#: assets/js/pages/ai/aiCatalog.js:61
+#: assets/js/pages/ai/aiCatalog.js:62
 msgid "Content brief"
 msgstr ""
 
@@ -5210,7 +5210,7 @@ msgstr ""
 #: assets/js/seo-drawer/tabs/LinksTab.vue
 #: src/PHP/InternalLinks/InternalLinksTool.php:45
 #: assets/js/cloud/tools/internal-links.js:27
-#: assets/js/pages/ai/aiCatalog.js:65
+#: assets/js/pages/ai/aiCatalog.js:66
 msgid "Internal link suggestions"
 msgstr ""
 
@@ -6441,7 +6441,7 @@ msgstr ""
 
 #: src/PHP/Cloud/CloudAuditTool.php:55
 #: assets/js/cloud/tools/cloud-audit.js:49
-#: assets/js/pages/ai/aiCatalog.js:77
+#: assets/js/pages/ai/aiCatalog.js:78
 msgid "Cloud audit"
 msgstr ""
 
@@ -6613,7 +6613,7 @@ msgstr ""
 
 #: src/PHP/Cloud/OgImage/OgImageTool.php:47
 #: assets/js/cloud/tools/og-image.js:28
-#: assets/js/pages/ai/aiCatalog.js:85
+#: assets/js/pages/ai/aiCatalog.js:86
 msgid "Social image"
 msgstr ""
 
@@ -8676,7 +8676,7 @@ msgid "You do not have enough credits for this. Top up, or subscribe for a month
 msgstr ""
 
 #: assets/js/cloud/tools/faq.js:28
-#: assets/js/pages/ai/aiCatalog.js:81
+#: assets/js/pages/ai/aiCatalog.js:82
 msgid "FAQ generator"
 msgstr ""
 
@@ -8684,23 +8684,7 @@ msgstr ""
 msgid "Generate questions and answers from a post, review them and insert them as a FAQ block with FAQPage schema. Open a post and use the AI tab of the SEO panel."
 msgstr ""
 
-#: assets/js/composables/useCloudAccount.js:39
-msgid "Solo"
-msgstr ""
-
-#: assets/js/composables/useCloudAccount.js:40
-msgid "Business"
-msgstr ""
-
-#: assets/js/composables/useCloudAccount.js:41
-msgid "Agency"
-msgstr ""
-
-#: assets/js/composables/useCloudAccount.js:42
-msgid "Free"
-msgstr ""
-
-#: assets/js/composables/useCloudAccount.js:106
+#: assets/js/composables/useCloudAccount.js:92
 msgid "Disconnect failed. Please try again."
 msgstr ""
 
@@ -8801,117 +8785,138 @@ msgstr ""
 msgid "The image is still being generated. Try again in a minute."
 msgstr ""
 
-#: assets/js/pages/ai/aiCatalog.js:41
+#: assets/js/pages/ai/aiCatalog.js:42
 msgid "Optimize a post"
 msgstr ""
 
-#: assets/js/pages/ai/aiCatalog.js:42
+#: assets/js/pages/ai/aiCatalog.js:43
 msgid "Fixes the SEO checks a post fails, then lets you review or revert the changes."
 msgstr ""
 
-#: assets/js/pages/ai/aiCatalog.js:45
+#: assets/js/pages/ai/aiCatalog.js:46
 msgid "Title and description suggestions"
 msgstr ""
 
-#: assets/js/pages/ai/aiCatalog.js:46
+#: assets/js/pages/ai/aiCatalog.js:47
 msgid "Writes SEO title and meta description options for a post."
 msgstr ""
 
-#: assets/js/pages/ai/aiCatalog.js:49
+#: assets/js/pages/ai/aiCatalog.js:50
 msgid "Keyword suggestions"
 msgstr ""
 
-#: assets/js/pages/ai/aiCatalog.js:50
+#: assets/js/pages/ai/aiCatalog.js:51
 msgid "Suggests related keywords and questions for a post."
 msgstr ""
 
-#: assets/js/pages/ai/aiCatalog.js:53
+#: assets/js/pages/ai/aiCatalog.js:54
 msgid "Readability analysis"
 msgstr ""
 
-#: assets/js/pages/ai/aiCatalog.js:54
+#: assets/js/pages/ai/aiCatalog.js:55
 msgid "Points out passages that are hard to read and how to fix them."
 msgstr ""
 
-#: assets/js/pages/ai/aiCatalog.js:58
+#: assets/js/pages/ai/aiCatalog.js:59
 msgid "Finds keyword ideas for a topic."
 msgstr ""
 
-#: assets/js/pages/ai/aiCatalog.js:62
+#: assets/js/pages/ai/aiCatalog.js:63
 msgid "Outlines a post for a keyword from the live search results, ready to turn into a draft."
 msgstr ""
 
-#: assets/js/pages/ai/aiCatalog.js:66
+#: assets/js/pages/ai/aiCatalog.js:67
 msgid "Suggests links to your own posts."
 msgstr ""
 
-#: assets/js/pages/ai/aiCatalog.js:69
+#: assets/js/pages/ai/aiCatalog.js:70
 msgid "AI post audit"
 msgstr ""
 
-#: assets/js/pages/ai/aiCatalog.js:70
+#: assets/js/pages/ai/aiCatalog.js:71
 msgid "Reviews a post with AI and lists what to improve."
 msgstr ""
 
-#: assets/js/pages/ai/aiCatalog.js:73
+#: assets/js/pages/ai/aiCatalog.js:74
 msgid "Authority data"
 msgstr ""
 
-#: assets/js/pages/ai/aiCatalog.js:74
+#: assets/js/pages/ai/aiCatalog.js:75
 msgid "Adds domain authority data to an audit."
 msgstr ""
 
-#: assets/js/pages/ai/aiCatalog.js:78
+#: assets/js/pages/ai/aiCatalog.js:79
 msgid "Audits a page from Statute Cloud with authority data."
 msgstr ""
 
-#: assets/js/pages/ai/aiCatalog.js:82
+#: assets/js/pages/ai/aiCatalog.js:83
 msgid "Writes questions and answers from a post, added as a FAQ block with FAQPage schema."
 msgstr ""
 
-#: assets/js/pages/ai/aiCatalog.js:86
+#: assets/js/pages/ai/aiCatalog.js:87
 msgid "Generates the image shown when a post is shared."
 msgstr ""
 
-#: assets/js/pages/ai/aiCatalog.js:89
+#: assets/js/pages/ai/aiCatalog.js:90
 #: assets/js/seo-drawer/constants.js:77
 msgid "Image alt text"
 msgstr ""
 
-#: assets/js/pages/ai/aiCatalog.js:90
+#: assets/js/pages/ai/aiCatalog.js:91
 msgid "Writes alt text for an image in the Media Library, per image."
 msgstr ""
 
-#: assets/js/pages/ai/aiCatalog.js:93
+#: assets/js/pages/ai/aiCatalog.js:94
 msgid "Keyword volumes"
 msgstr ""
 
-#: assets/js/pages/ai/aiCatalog.js:94
+#: assets/js/pages/ai/aiCatalog.js:95
 msgid "Search volume and difficulty for your keywords."
 msgstr ""
 
-#: assets/js/pages/ai/aiCatalog.js:97
+#: assets/js/pages/ai/aiCatalog.js:98
 msgid "Search results snapshot"
 msgstr ""
 
-#: assets/js/pages/ai/aiCatalog.js:98
+#: assets/js/pages/ai/aiCatalog.js:99
 msgid "The live search results for a keyword."
 msgstr ""
 
-#: assets/js/pages/ai/aiCatalog.js:101
+#: assets/js/pages/ai/aiCatalog.js:102
 msgid "Backlink data"
 msgstr ""
 
-#: assets/js/pages/ai/aiCatalog.js:102
+#: assets/js/pages/ai/aiCatalog.js:103
 msgid "Backlinks pointing at a page."
 msgstr ""
 
-#: assets/js/pages/ai/aiCatalog.js:105
+#: assets/js/pages/ai/aiCatalog.js:106
 msgid "Keyword ideas"
 msgstr ""
 
-#: assets/js/pages/ai/aiCatalog.js:106
+#: assets/js/pages/ai/aiCatalog.js:107
 msgid "Related keyword ideas with search volumes."
+msgstr ""
+
+#: assets/js/pages/ai/aiCatalog.js:245
+msgid "Solo"
+msgstr ""
+
+#: assets/js/pages/ai/aiCatalog.js:246
+msgid "Business"
+msgstr ""
+
+#: assets/js/pages/ai/aiCatalog.js:247
+msgid "Agency"
+msgstr ""
+
+#: assets/js/pages/ai/aiCatalog.js:248
+msgid "Free"
+msgstr ""
+
+#. translators: %s: plan name, for example Solo
+#: assets/js/pages/ai/aiCatalog.js:267
+msgid "Needs the %s plan"
 msgstr ""
 
 #: assets/js/pages/site-auditor/cloudAudit.js:75

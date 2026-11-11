@@ -19,6 +19,7 @@
                 <label class="kwr__source">
                     <input v-model="source" type="radio" value="dataforseo">
                     {{ __( 'Live search data', 'statute-seo' ) }}
+                    <span v-if="livePlanNote" class="dim kwr__plan">({{ livePlanNote }})</span>
                 </label>
             </fieldset>
             <div>
@@ -98,7 +99,8 @@
  *
  * Seed keyword in, a table of keyword ideas out (keyword, search volume,
  * difficulty, intent). Runs AI keyword research on Statute Cloud, or live
- * DataForSEO keyword ideas when the cloud prices them. Results arrive by
+ * DataForSEO keyword ideas when the cloud prices them, naming the plan the
+ * live data needs when the current plan ranks too low. Results arrive by
  * polling and stay saved for the user, so a reload shows the last run.
  *
  * Shown as a tool on the AI page and as a section of the editor drawer AI
@@ -115,6 +117,7 @@ import Icon from '@/js/components/ui/Icon.vue'
 import AiActionButton from '@/js/components/ai/AiActionButton.vue'
 import { refreshCloudContext, useCloudContext } from '@/js/cloud/cloudContext'
 import { useJobResult } from '@/js/composables/useJobResult'
+import { planNote } from '@/js/pages/ai/aiCatalog'
 import {
     DATAFORSEO_ACTION,
     MAX_FOCUS_KEYWORDS,
@@ -155,6 +158,7 @@ const errorText = ref('')
 const announcement = ref('')
 
 const liveOffered = computed(() => liveDataOffered(cloud))
+const livePlanNote = computed(() => planNote(cloud, DATAFORSEO_ACTION))
 const action = computed(() => (source.value === 'dataforseo' && liveOffered.value ? DATAFORSEO_ACTION : 'keyword_research'))
 const rows = computed(() => (Array.isArray(record.value.keywords) ? record.value.keywords : []))
 const canAdd = computed(() => Array.isArray(props.focusKeywords))
@@ -321,6 +325,9 @@ onMounted(async () => {
     align-items: center;
     gap: 6px;
     font-size: 13px;
+}
+.kwr__plan {
+    font-size: 12px;
 }
 .kwr__note {
     font-size: 12px;
