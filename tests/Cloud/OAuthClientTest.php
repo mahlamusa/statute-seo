@@ -14,6 +14,7 @@ use Brain\Monkey\Functions;
 use Mockery;
 use PHPUnit\Framework\TestCase;
 use StatuteSeo\Cloud\Account;
+use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\CredentialStore;
 use StatuteSeo\Cloud\OAuthClient;
 use WP_Error;
@@ -140,19 +141,25 @@ class OAuthClientTest extends TestCase {
     }
 
     /**
-     * A rejected refresh still disconnects, so the admin is asked to reconnect.
+     * A refresh token or client that Connect rejects disconnects, so the admin is asked to reconnect.
      *
      * @since 1.0.0
      *
+     * @dataProvider rejected_refresh_provider
+     *
+     * @param int    $status HTTP status Connect answers with.
+     * @param string $body   Response body.
+     *
      * @return void
      */
-    public function test_rejected_refresh_disconnects(): void {
+    public function test_rejected_refresh_disconnects( int $status, string $body ): void {
         Functions\expect( 'wp_remote_post' )->once()->andReturn(
             array(
-                'response' => array( 'code' => 400 ),
-                'body'     => '{"error":"invalid_grant"}',
+                'response' => array( 'code' => $status ),
+                'body'     => $body,
             )
         );
+        Functions\expect( 'set_transient' )->never();
 
         $store = Mockery::mock( CredentialStore::class );
         $store->shouldReceive( 'get_fresh_account' )->andReturn( $this->account() );
@@ -160,8 +167,91 @@ class OAuthClientTest extends TestCase {
 
         $result = ( new OAuthClient( $store ) )->refresh_token( $this->account() );
 
-        $this->assertInstanceOf( \WP_Error::class, $result );
+        $this->assertInstanceOf( WP_Error::class, $result );
+        $this->assertSame( 'refresh_failed', $result->get_error_code() );
         $this->assertSame( array(), $this->db->rows );
+    }
+
+    /**
+     * Rejections Connect answers for a dead, reused or foreign refresh token or an unknown client.
+     *
+     * @since 1.0.0
+     *
+     * @return array<string, array{0: int, 1: string}>
+     */
+    public static function rejected_refresh_provider(): array {
+        return array(
+            'invalid grant'              => array( 400, '{"error":"invalid_grant"}' ),
+            'missing refresh token'      => array( 400, '{"error":"invalid_request"}' ),
+            'expired or revoked refresh' => array( 401, '{"error":"invalid_request","hint":"Token has been revoked"}' ),
+            'unknown client'             => array( 401, '{"error":"invalid_client"}' ),
+        );
+    }
+
+    /**
+     * A rate limited, failing or unreachable Connect keeps the account and marks the cloud unreachable.
+     *
+     * @since 1.0.0
+     *
+     * @dataProvider retryable_refresh_provider
+     *
+     * @param array|WP_Error $response The wp_remote_post() result.
+     *
+     * @return void
+     */
+    public function test_retryable_refresh_failure_keeps_account( $response ): void {
+        Functions\expect( 'wp_remote_post' )->once()->andReturn( $response );
+        Functions\expect( 'set_transient' )
+            ->once()
+            ->with( ApiClient::UNREACHABLE_TRANSIENT, 1, 5 * MINUTE_IN_SECONDS );
+
+        $store = Mockery::mock( CredentialStore::class );
+        $store->shouldReceive( 'get_fresh_account' )->andReturn( $this->account() );
+        $store->shouldReceive( 'disconnect' )->never();
+        $store->shouldReceive( 'save_account' )->never();
+
+        $result = ( new OAuthClient( $store ) )->refresh_token( $this->account() );
+
+        $this->assertInstanceOf( WP_Error::class, $result );
+        $this->assertSame( 'cloud_unreachable', $result->get_error_code() );
+        $this->assertSame( array(), $this->db->rows );
+    }
+
+    /**
+     * Refresh answers that say nothing about the refresh token itself.
+     *
+     * @since 1.0.0
+     *
+     * @return array<string, array{0: array|WP_Error}>
+     */
+    public static function retryable_refresh_provider(): array {
+        return array(
+            'rate limited'     => array(
+                array(
+                    'response' => array( 'code' => 429 ),
+                    'body'     => '{"error":"rate_limited"}',
+                ),
+            ),
+            'server error'     => array(
+                array(
+                    'response' => array( 'code' => 500 ),
+                    'body'     => '{"message":"Server Error"}',
+                ),
+            ),
+            'maintenance page' => array(
+                array(
+                    'response' => array( 'code' => 503 ),
+                    'body'     => '<html>Down for maintenance</html>',
+                ),
+            ),
+            'non JSON success' => array(
+                array(
+                    'response' => array( 'code' => 200 ),
+                    'body'     => '<html>Proxy page</html>',
+                ),
+            ),
+            'transport error'  => array( new WP_Error( 'http_request_failed', 'cURL error 28' ) ),
+        );
     }
 
     /**

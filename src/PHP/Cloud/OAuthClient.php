@@ -351,11 +351,16 @@ class OAuthClient {
      * it on every token refresh). Sends the public client_id, which the cloud
      * requires on every refresh_token grant.
      *
+     * Only a 400 or 401 answer, which Connect gives when it rejects the
+     * refresh token or the client, disconnects the site. A rate limit, a
+     * server error, a non-JSON answer or a transport error keeps the account
+     * so the next request can retry the refresh.
+     *
      * @since 1.0.0
      *
      * @param Account $account Current account with the refresh token.
      *
-     * @return Account|WP_Error Updated account or WP_Error on failure.
+     * @return Account|WP_Error Updated account, `refresh_failed` after a rejection, or `cloud_unreachable` when the refresh can be retried.
      */
     private function request_refresh( Account $account ): Account|WP_Error {
         $base_url  = $this->get_base_url();
@@ -381,23 +386,21 @@ class OAuthClient {
         );
 
         if ( is_wp_error( $response ) ) {
-            return new WP_Error(
-                'refresh_failed',
-                sprintf(
-                    /* translators: %s: error message */
-                    __( 'Failed to refresh Statute Cloud token: %s', 'statute-seo' ),
-                    $response->get_error_message()
-                )
-            );
+            return $this->refresh_unavailable();
         }
 
         $status = (int) wp_remote_retrieve_response_code( $response );
-        $body   = json_decode( wp_remote_retrieve_body( $response ), true );
 
-        if ( 200 !== $status || ! is_array( $body ) ) {
-            // Refresh failed — disconnect.
+        // Connect answers 400 or 401 only when it rejects the refresh token or the client.
+        if ( 400 === $status || 401 === $status ) {
             $this->store->disconnect();
             return new WP_Error( 'refresh_failed', __( 'Statute Cloud token refresh failed. Please reconnect.', 'statute-seo' ) );
+        }
+
+        $body = json_decode( wp_remote_retrieve_body( $response ), true );
+
+        if ( 200 !== $status || ! is_array( $body ) ) {
+            return $this->refresh_unavailable();
         }
 
         $updated = new Account(
@@ -414,6 +417,26 @@ class OAuthClient {
         $this->store->save_account( $updated );
 
         return $updated;
+    }
+
+    /**
+     * Mark Statute Cloud unreachable after a refresh that can be retried.
+     *
+     * Sets the same 5-minute flag ApiClient sets for other temporary cloud
+     * failures, so callers back off instead of retrying the refresh on every
+     * request, and the error is not mistaken for a lost connection.
+     *
+     * @since 1.0.0
+     *
+     * @return WP_Error The `cloud_unreachable` error.
+     */
+    private function refresh_unavailable(): WP_Error {
+        set_transient( ApiClient::UNREACHABLE_TRANSIENT, 1, 5 * MINUTE_IN_SECONDS );
+
+        return new WP_Error(
+            'cloud_unreachable',
+            __( 'Statute Cloud unreachable — retry in 5 min. Check status at status.statuteseo.com.', 'statute-seo' )
+        );
     }
 
     /**
