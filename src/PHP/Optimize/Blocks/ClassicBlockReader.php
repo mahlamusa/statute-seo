@@ -16,8 +16,8 @@ defined( 'ABSPATH' ) || exit;
  * Each segment from {@see ClassicSegmenter} is one block, read from the content
  * as stored: p (or a paragraph of loose text), h1-h6, ul/ol, and images (img,
  * figure, or a paragraph that only holds an image) are typed; anything else —
- * and any paragraph, heading or list whose text holds a shortcode — is `other`,
- * so the AI never rewrites it.
+ * any paragraph, heading or list whose text holds a shortcode, and any list
+ * that holds a nested list — is `other`, so the AI never rewrites it.
  *
  * @since 1.0.0
  */
@@ -60,7 +60,7 @@ final class ClassicBlockReader {
             return HtmlFragment::has_shortcode( $html ) ? 'other' : 'heading';
         }
         if ( 'ul' === $tag || 'ol' === $tag ) {
-            return HtmlFragment::has_shortcode( $html ) ? 'other' : 'list';
+            return HtmlFragment::has_shortcode( $html ) || HtmlFragment::has_nested_list( $html ) ? 'other' : 'list';
         }
         if ( 'figure' === $tag ) {
             return false !== stripos( $html, '<img' ) ? 'image' : 'other';

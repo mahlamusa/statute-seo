@@ -8,9 +8,11 @@
 
 namespace StatuteSeo\Optimize\Blocks;
 
+use DOMComment;
 use DOMDocument;
 use DOMElement;
 use DOMNode;
+use DOMText;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -114,7 +116,53 @@ final class HtmlFragment {
      * @return string Plain text.
      */
     public static function node_text( DOMNode $node ): string {
-        return trim( (string) preg_replace( '/\s+/u', ' ', $node->textContent ) );
+        return trim( (string) preg_replace( '/\s+/u', ' ', self::raw_text( $node ) ) );
+    }
+
+    /**
+     * Text content of a DOM node with a line break at every br element.
+     *
+     * Like `textContent`, but words on either side of a br stay separated.
+     *
+     * @since 1.0.0
+     *
+     * @param DOMNode $node Node to read.
+     *
+     * @return string Raw text, whitespace not collapsed.
+     */
+    private static function raw_text( DOMNode $node ): string {
+        if ( $node instanceof DOMText ) {
+            return $node->data;
+        }
+        if ( $node instanceof DOMElement && 'br' === strtolower( $node->tagName ) ) {
+            return "\n";
+        }
+        if ( $node instanceof DOMComment ) {
+            return '';
+        }
+
+        $text = '';
+        foreach ( $node->childNodes as $child ) {
+            $text .= self::raw_text( $child );
+        }
+        return $text;
+    }
+
+    /**
+     * Whether the first list in an HTML fragment holds another list.
+     *
+     * Nested lists are never rewritten: their items are sent and rebuilt as one
+     * flat list, so the sub-list would be lost.
+     *
+     * @since 1.0.0
+     *
+     * @param string $html HTML fragment holding a ul or ol.
+     *
+     * @return bool True when a ul or ol sits inside the first list.
+     */
+    public static function has_nested_list( string $html ): bool {
+        $list_element = self::first_element( self::load( $html ), array( 'ul', 'ol' ) );
+        return null !== $list_element && null !== self::first_element( $list_element, array( 'ul', 'ol' ) );
     }
 
     /**

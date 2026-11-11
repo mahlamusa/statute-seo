@@ -17,7 +17,8 @@ defined( 'ABSPATH' ) || exit;
  * dependency. Whitespace-only freeform entries (the newlines `parse_blocks()`
  * emits between blocks) are not real blocks: they get no index and are kept
  * untouched on write-back. A paragraph, heading or list whose text holds a
- * shortcode is `other`, so the AI never rewrites it.
+ * shortcode, and a list that holds a nested list, is `other`, so the AI never
+ * rewrites it.
  *
  * @since 1.0.0
  */
@@ -147,6 +148,9 @@ final class GutenbergBlockReader {
                 return array( 'type' => 'image' ) + HtmlFragment::image( $html );
 
             case 'core/list':
+                if ( HtmlFragment::has_nested_list( $html ) ) {
+                    return array( 'type' => 'other' );
+                }
                 return array(
                     'type' => 'list',
                     'text' => implode( "\n", HtmlFragment::list_lines( $html ) ),

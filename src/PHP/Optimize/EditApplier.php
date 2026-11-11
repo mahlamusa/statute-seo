@@ -202,8 +202,8 @@ final class EditApplier {
      *
      * A heading edit may carry only a level (to fix single_h1 or
      * heading_hierarchy); an invalid level skips the whole edit. New text is
-     * refused for a block that holds a link or an image, so they are never lost
-     * (a level change still applies).
+     * refused for a block that holds a link, an image, inline formatting or a
+     * line break, so they are never lost (a level change still applies).
      *
      * @since 1.0.0
      *
@@ -226,8 +226,8 @@ final class EditApplier {
             return false;
         }
 
-        // Never let new text drop the block's existing links or images.
-        if ( '' !== $text && HtmlEditor::has_link_or_image( $document->html_at( $index ) ) ) {
+        // Never let new text drop the block's existing links, images, formatting or line breaks.
+        if ( '' !== $text && HtmlEditor::has_inline_markup( $document->html_at( $index ) ) ) {
             if ( null === $level ) {
                 return false;
             }

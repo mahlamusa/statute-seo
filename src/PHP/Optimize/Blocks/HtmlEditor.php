@@ -226,16 +226,20 @@ final class HtmlEditor {
     }
 
     /**
-     * Whether a fragment holds a link or an image.
+     * Whether a fragment holds markup that new plain text would drop.
+     *
+     * Links, images, inline formatting (strong, b, em, i, code, sup, sub, mark,
+     * span) and line breaks all live inside the text, so replacing the text
+     * would lose them.
      *
      * @since 1.0.0
      *
      * @param string $html Fragment.
      *
-     * @return bool True when it contains an a or img tag.
+     * @return bool True when it contains one of those tags.
      */
-    public static function has_link_or_image( string $html ): bool {
-        return 1 === preg_match( '/<(a|img)\b/i', $html );
+    public static function has_inline_markup( string $html ): bool {
+        return 1 === preg_match( '/<(a|img|strong|b|em|i|code|br|sup|sub|mark|span)\b/i', $html );
     }
 
     /**

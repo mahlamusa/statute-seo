@@ -230,6 +230,82 @@ class BlockReadersTest extends TestCase {
     }
 
     /**
+     * Nested lists are `other` in the block editor (nested core/list or legacy markup); a flat list stays a list.
+     *
+     * @return void
+     */
+    public function test_gutenberg_nested_lists_are_other(): void {
+        $parsed = array(
+            BlockFixtures::nested_list_block(),
+            BlockFixtures::block( 'core/list', '<ul><li>Fruit<ol><li>Apple</li></ol></li><li>Veg</li></ul>' ),
+            BlockFixtures::list_block( array( 'Fruit', 'Veg' ) ),
+        );
+
+        $this->assertSame(
+            array(
+                array(
+                    'index' => 0,
+                    'type'  => 'other',
+                ),
+                array(
+                    'index' => 1,
+                    'type'  => 'other',
+                ),
+                array(
+                    'index' => 2,
+                    'type'  => 'list',
+                    'text'  => "Fruit\nVeg",
+                ),
+            ),
+            ( new GutenbergBlockReader() )->read( $parsed )['blocks']
+        );
+    }
+
+    /**
+     * A classic list holding a nested list is `other`; a flat list stays a list.
+     *
+     * @return void
+     */
+    public function test_classic_nested_list_is_other(): void {
+        $html = "<ul><li>Fruit<ul><li>Apple</li><li>Banana</li></ul></li><li>Veg</li></ul>\n<ol><li>One</li><li>Two</li></ol>";
+
+        $this->assertSame(
+            array(
+                array(
+                    'index' => 0,
+                    'type'  => 'other',
+                ),
+                array(
+                    'index' => 1,
+                    'type'  => 'list',
+                    'text'  => "One\nTwo",
+                ),
+            ),
+            ( new ClassicBlockReader() )->read( $html )
+        );
+    }
+
+    /**
+     * Words either side of a line break stay separated in the text sent to the AI.
+     *
+     * @return void
+     */
+    public function test_line_breaks_keep_words_apart(): void {
+        $paragraph = '<p><strong>Warning:</strong> never mix <code>bleach</code> and ammonia.<br>Call 555 0100.</p>';
+        $gutenberg = ( new GutenbergBlockReader() )->read(
+            array(
+                BlockFixtures::block( 'core/paragraph', "\n" . $paragraph . "\n" ),
+                BlockFixtures::list_block( array( 'First line<br/>second line' ) ),
+            )
+        )['blocks'];
+        $classic   = ( new ClassicBlockReader() )->read( $paragraph );
+
+        $this->assertSame( 'Warning: never mix bleach and ammonia. Call 555 0100.', $gutenberg[0]['text'] );
+        $this->assertSame( 'First line second line', $gutenberg[1]['text'] );
+        $this->assertSame( 'Warning: never mix bleach and ammonia. Call 555 0100.', $classic[0]['text'] );
+    }
+
+    /**
      * Empty classic content has no blocks.
      *
      * @return void
