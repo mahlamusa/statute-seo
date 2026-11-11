@@ -147,7 +147,9 @@
  * says rank data is not available yet. Each daily check costs credits per
  * batch of keywords; the panel shows that price and the daily cost when
  * Statute Cloud reports them, and a notice with a top-up action when the
- * check is limited or paused for lack of credits.
+ * check is limited or paused for lack of credits. Topping up from that
+ * notice reloads the overview once the credit balance rises, so the notice
+ * clears without a page reload.
  *
  * @since 1.0.0
  */
@@ -161,6 +163,7 @@ import { useCloudContext } from '@/js/cloud/cloudContext'
 import { openCreditsDialog } from '@/js/cloud/cloudDialogs'
 import { handleCloudError } from '@/js/cloud/handleCloudError'
 import { httpUrl } from '@/js/cloud/urls'
+import { useRankNoticeReload } from '@/js/cloud/rankNoticeReload'
 import {
     RANK_RANGES,
     fetchRankCandidates,
@@ -247,10 +250,14 @@ const noticeText = computed(() => {
 /**
  * Open the credits dialog to top up.
  *
+ * Prefers the live cloud balance as the dialog's snapshot: the overview's
+ * balance can be older and lower, which would make the dialog confirm a
+ * top-up that has not happened.
+ *
  * @returns {void}
  */
 function topUp() {
-    openCreditsDialog({ code: 'insufficient_credits', credit_balance: notice.value.balance !== null ? notice.value.balance : cloud.credit_balance })
+    openCreditsDialog({ code: 'insufficient_credits', credit_balance: typeof cloud.credit_balance === 'number' ? cloud.credit_balance : notice.value.balance })
 }
 
 /**
@@ -392,6 +399,8 @@ function onError(err) {
         openCreditsDialog({ code: 'plan_required', message: errorText.value, current_plan: cloud.plan || null })
     }
 }
+
+useRankNoticeReload(cloud, notice, load)
 
 onMounted(load)
 </script>
