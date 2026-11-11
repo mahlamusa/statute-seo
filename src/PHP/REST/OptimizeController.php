@@ -276,6 +276,7 @@ class OptimizeController {
                 'skipped'     => $result['skipped'],
                 'too_long'    => $result['too_long'],
                 'in_progress' => $result['in_progress'],
+                'not_audited' => $result['not_audited'],
                 'batch_id'    => $result['batch_id'],
             ),
             202

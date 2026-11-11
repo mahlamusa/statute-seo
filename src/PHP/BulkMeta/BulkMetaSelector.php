@@ -11,6 +11,8 @@ namespace StatuteSeo\BulkMeta;
 use StatuteSeo\Admin\BulkActions;
 use StatuteSeo\Cloud\Jobs\BulkMetaHandler;
 use StatuteSeo\Cloud\LatestPostJob;
+use StatuteSeo\Jobs\JobDispatcher;
+use StatuteSeo\Jobs\RunAuditJob;
 use StatuteSeo\Optimize\OptimizePreview;
 use WP_Post;
 
@@ -27,6 +29,11 @@ defined( 'ABSPATH' ) || exit;
  * awaiting review. Only posts of a type with SEO enabled that the current user
  * may edit are selected, and at most {@see self::MAX_POSTS}, the Statute Cloud
  * batch limit.
+ *
+ * The audit is never run inline, since one audit fetches the post and its
+ * images and scans every post's content: a post with no stored audit is
+ * reported as not audited yet ({@see self::not_audited()}) and a background
+ * audit is queued for it, so a later run can check its filled-in fields.
  *
  * @since 1.0.0
  */
@@ -60,7 +67,18 @@ class BulkMetaSelector {
     private const FAILING_STATUSES = array( 'fail', 'warning' );
 
     /**
+     * Posts of the last selection whose filled-in fields could not be checked for lack of a stored audit.
+     *
+     * @since 1.0.0
+     *
+     * @var int[]
+     */
+    private array $not_audited = array();
+
+    /**
      * Fields each post needs, for the first editable posts that need any.
+     *
+     * Queues a background audit for each post reported by {@see self::not_audited()}.
      *
      * @since 1.0.0
      *
@@ -71,8 +89,9 @@ class BulkMetaSelector {
      * @return array<int, string[]> Needed field keys keyed by post ID, at most MAX_POSTS posts.
      */
     public function select( array $post_ids, array $fields, string $mode ): array {
-        $selected   = array();
-        $post_types = BulkActions::get_post_types();
+        $selected          = array();
+        $this->not_audited = array();
+        $post_types        = BulkActions::get_post_types();
         foreach ( array_unique( array_map( 'intval', $post_ids ) ) as $post_id ) {
             if ( count( $selected ) >= self::MAX_POSTS ) {
                 break;
@@ -86,7 +105,25 @@ class BulkMetaSelector {
                 $selected[ $post_id ] = $needed;
             }
         }
+        foreach ( $this->not_audited as $post_id ) {
+            JobDispatcher::async( new RunAuditJob( $post_id ) );
+        }
         return $selected;
+    }
+
+    /**
+     * Posts of the last selection that have no stored audit yet.
+     *
+     * Their empty fields are still selected; their filled-in fields were not
+     * checked against the audit. Only posts examined before the batch limit
+     * was reached are listed.
+     *
+     * @since 1.0.0
+     *
+     * @return int[] Post IDs.
+     */
+    public function not_audited(): array {
+        return $this->not_audited;
     }
 
     /**
@@ -132,7 +169,8 @@ class BulkMetaSelector {
      * The chosen fields one post needs.
      *
      * None while the post's bulk titles and descriptions job still runs, and
-     * never a field whose suggestions still wait for review.
+     * never a field whose suggestions still wait for review. In failing mode a
+     * post without a stored audit is recorded as not audited yet.
      *
      * @since 1.0.0
      *
@@ -161,7 +199,13 @@ class BulkMetaSelector {
             if ( BulkMetaFields::MODE_FAILING !== $mode ) {
                 continue;
             }
-            $statuses = $statuses ?? $this->check_statuses( $post_id );
+            if ( null === $statuses ) {
+                $statuses = $this->check_statuses( $post_id );
+                if ( null === $statuses ) {
+                    $this->not_audited[] = $post_id;
+                    $statuses            = array();
+                }
+            }
             foreach ( BulkMetaFields::CHECKS[ $field ] as $check ) {
                 if ( in_array( $statuses[ $check ] ?? '', self::FAILING_STATUSES, true ) ) {
                     $needed[] = $field;
@@ -179,12 +223,15 @@ class BulkMetaSelector {
      *
      * @param int $post_id Post ID.
      *
-     * @return array<string, string> Status keyed by check ID.
+     * @return array<string, string>|null Status keyed by check ID, or null when the post has no stored audit.
      */
-    private function check_statuses( int $post_id ): array {
-        $audit    = OptimizePreview::stored_audit( $post_id );
+    private function check_statuses( int $post_id ): ?array {
+        $audit = OptimizePreview::saved_audit( $post_id );
+        if ( null === $audit ) {
+            return null;
+        }
         $statuses = array();
-        foreach ( (array) ( $audit['criteria'] ?? array() ) as $section ) {
+        foreach ( (array) $audit['criteria'] as $section ) {
             foreach ( (array) $section as $criterion ) {
                 if ( is_array( $criterion ) && isset( $criterion['id'], $criterion['status'] ) ) {
                     $statuses[ (string) $criterion['id'] ] = (string) $criterion['status'];

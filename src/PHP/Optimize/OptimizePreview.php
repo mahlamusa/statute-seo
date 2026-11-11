@@ -19,8 +19,8 @@ defined( 'ABSPATH' ) || exit;
  * Only posts the current user may edit are previewed.
  *
  * Drives the optimize scope modal. Reads each post's stored audit and only
- * runs a fresh audit for posts that have none, so opening the modal stays
- * fast for a full page of posts.
+ * runs a fresh audit for posts that have none. Bulk runs read the stored
+ * audit alone ({@see self::saved_audit()}) and never audit inline.
  *
  * @since 1.0.0
  */
@@ -118,7 +118,7 @@ class OptimizePreview {
     /**
      * Stored audit of a post, or a fresh one when none is stored.
      *
-     * Also read by the bulk titles and descriptions tool to find failing fields.
+     * Used by the optimize scope modal, which a single post opens too.
      *
      * @since 1.0.0
      *
@@ -127,6 +127,22 @@ class OptimizePreview {
      * @return array<string, mixed> Audit result.
      */
     public static function stored_audit( int $post_id ): array {
+        return self::saved_audit( $post_id ) ?? ( new AuditEngine() )->run_quick_audit( $post_id );
+    }
+
+    /**
+     * Stored audit of a post, without auditing it.
+     *
+     * Read by bulk optimize and the bulk titles and descriptions tool, which
+     * must not run the full audit inline for every post of a batch.
+     *
+     * @since 1.0.0
+     *
+     * @param int $post_id Post ID.
+     *
+     * @return array<string, mixed>|null Audit result, or null when the post has no stored audit.
+     */
+    public static function saved_audit( int $post_id ): ?array {
         $stored = get_post_meta( $post_id, '_statute_seo_audit_data', true );
         if ( is_string( $stored ) && '' !== $stored ) {
             $decoded = json_decode( $stored, true );
@@ -134,6 +150,6 @@ class OptimizePreview {
                 return $decoded;
             }
         }
-        return ( new AuditEngine() )->run_quick_audit( $post_id );
+        return null;
     }
 }

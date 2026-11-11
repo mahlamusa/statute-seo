@@ -238,6 +238,7 @@ class BulkActions {
                 'skipped'     => (int) $result['skipped'],
                 'too_long'    => (int) $result['too_long'],
                 'in_progress' => (int) $result['in_progress'],
+                'not_audited' => (int) $result['not_audited'],
             );
 
         set_transient( self::OPTIMIZE_NOTICE_PREFIX . $user_id, $notice, 5 * MINUTE_IN_SECONDS );
@@ -434,6 +435,14 @@ class BulkActions {
                 /* translators: %d: number of posts skipped because an AI optimization is still running for them */
                 _n( '%d post skipped: an AI optimization is already running for it.', '%d posts skipped: an AI optimization is already running for them.', $in_progress, 'statute-seo' ),
                 $in_progress
+            );
+        }
+        $not_audited = (int) ( $notice['not_audited'] ?? 0 );
+        if ( $not_audited > 0 ) {
+            $message .= ' ' . sprintf(
+                /* translators: %d: number of posts skipped because they have no SEO audit yet */
+                _n( '%d post skipped: it has no SEO audit yet. An audit is now running in the background; optimize it again in a few minutes.', '%d posts skipped: they have no SEO audit yet. An audit is now running for them in the background; optimize them again in a few minutes.', $not_audited, 'statute-seo' ),
+                $not_audited
             );
         }
         $this->render_notice( 'success', $message );

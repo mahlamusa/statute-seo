@@ -70,9 +70,10 @@ class BulkMetaService {
      * @param string[] $fields   Field keys to fill.
      * @param string   $mode     {@see BulkMetaFields::MODE_EMPTY} or {@see BulkMetaFields::MODE_FAILING}.
      *
-     * @return array{receipt: BatchReceipt, queued: int, skipped: int, in_progress: int}|WP_Error Receipt and counts
-     *         (skipped: not editable, nothing to fill or no text; in_progress: a titles and descriptions job is still
-     *         running), or error.
+     * @return array{receipt: BatchReceipt, queued: int, skipped: int, in_progress: int, not_audited: int}|WP_Error Receipt
+     *         and counts (skipped: not editable, nothing to fill or no text; in_progress: a titles and descriptions job is
+     *         still running; not_audited: no stored audit yet, so filled-in fields were not checked and a background
+     *         audit was queued), or error.
      */
     public function queue( array $post_ids, int $user_id, array $fields, string $mode ): array|WP_Error {
         $fields = BulkMetaFields::sanitize( $fields );
@@ -105,7 +106,16 @@ class BulkMetaService {
             }
         }
 
+        $not_audited = count( $this->selector->not_audited() );
+
         if ( empty( $posts ) ) {
+            if ( $not_audited > 0 ) {
+                return new WP_Error(
+                    'no_valid_posts',
+                    __( 'Nothing to generate yet: the selected posts have no SEO audit yet. An audit is now running for them in the background; try again in a few minutes.', 'statute-seo' ),
+                    array( 'status' => 400 )
+                );
+            }
             if ( $in_progress > 0 ) {
                 return new WP_Error(
                     'no_valid_posts',
@@ -126,11 +136,14 @@ class BulkMetaService {
         }
 
         $queued = count( $receipt->jobs );
+        // A post queued for its empty fields is counted as queued, not as waiting for its audit.
+        $waiting = count( array_diff( $this->selector->not_audited(), array_keys( $receipt->jobs ) ) );
         return array(
             'receipt'     => $receipt,
             'queued'      => $queued,
-            'skipped'     => max( 0, count( $candidates ) - $queued - $in_progress ),
+            'skipped'     => max( 0, count( $candidates ) - $queued - $in_progress - $waiting ),
             'in_progress' => $in_progress,
+            'not_audited' => $not_audited,
         );
     }
 }
