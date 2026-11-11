@@ -120,6 +120,52 @@ class ContentBriefControllerTest extends TestCase {
     }
 
     /**
+     * GET reports a pending brief whose pending job is gone as failed, without touching the stored record.
+     *
+     * @return void
+     */
+    public function test_get_brief_fails_a_brief_whose_pending_job_is_gone(): void {
+        Functions\when( '__' )->returnArg();
+        Functions\when( 'get_current_user_id' )->justReturn( 3 );
+        Functions\when( 'get_user_meta' )->justReturn(
+            array(
+                'status'  => 'pending',
+                'keyword' => 'shoes',
+                'job_id'  => 'j1',
+            )
+        );
+        Functions\expect( 'get_transient' )->once()->with( 'statute_seo_job_j1' )->andReturn( false );
+        Functions\expect( 'update_user_meta' )->never();
+
+        $data = ( new ContentBriefController() )->get_brief()->get_data();
+
+        $this->assertSame( 'failed', $data['status'] );
+        $this->assertNotSame( '', $data['message'] );
+        $this->assertSame( 'shoes', $data['keyword'] );
+    }
+
+    /**
+     * GET keeps a brief pending while its pending job is stored.
+     *
+     * @return void
+     */
+    public function test_get_brief_keeps_a_brief_with_a_pending_job_pending(): void {
+        Functions\when( 'get_current_user_id' )->justReturn( 3 );
+        Functions\when( 'get_user_meta' )->justReturn(
+            array(
+                'status' => 'pending',
+                'job_id' => 'j1',
+            )
+        );
+        Functions\when( 'get_transient' )->justReturn( array( 'type' => 'content_brief' ) );
+
+        $data = ( new ContentBriefController() )->get_brief()->get_data();
+
+        $this->assertSame( 'pending', $data['status'] );
+        $this->assertSame( '', $data['message'] );
+    }
+
+    /**
      * Drafting without a brief answers 400 with the reason.
      *
      * @return void

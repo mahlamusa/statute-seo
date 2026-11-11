@@ -44,6 +44,8 @@ class ContentBriefServiceTest extends TestCase {
             }
         );
         $this->stub_user_meta();
+        // The API client stores the pending job when it submits one.
+        Functions\when( 'get_transient' )->justReturn( array( 'type' => 'content_brief' ) );
     }
 
     /**
@@ -121,6 +123,22 @@ class ContentBriefServiceTest extends TestCase {
 
         $this->assertSame( 'completed', $record['status'] );
         $this->assertSame( 'Intro', $record['brief']['outline'][0]['text'] );
+    }
+
+    /**
+     * A brief whose pending job is already gone is returned as failed.
+     *
+     * @return void
+     */
+    public function test_brief_without_pending_job_is_returned_as_failed(): void {
+        Functions\when( 'get_transient' )->justReturn( false );
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'content_brief' )->andReturn( new JobReceipt( 'j1', 'queued', 30 ) );
+
+        $record = ( new ContentBriefService( $api ) )->start( 4, 'shoes', 'US', 'en' );
+
+        $this->assertSame( 'failed', $record['status'] );
+        $this->assertSame( 'pending', ContentBriefStore::get( 4 )['status'] );
     }
 
     /**

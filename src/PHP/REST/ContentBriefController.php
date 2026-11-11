@@ -9,6 +9,7 @@
 namespace StatuteSeo\REST;
 
 use StatuteSeo\Cloud\CloudErrorMapper;
+use StatuteSeo\Cloud\Jobs\UserJobStatus;
 use StatuteSeo\Plugin;
 use StatuteSeo\Services\ContentBrief\ContentBriefDraftCreator;
 use StatuteSeo\Services\ContentBrief\ContentBriefService;
@@ -113,12 +114,14 @@ class ContentBriefController {
     /**
      * Return the current user's latest brief.
      *
+     * A pending brief whose pending job is gone reads as failed.
+     *
      * @since 1.0.0
      *
      * @return WP_REST_Response The record.
      */
     public function get_brief(): WP_REST_Response {
-        return new WP_REST_Response( ContentBriefStore::get( get_current_user_id() ), 200 );
+        return new WP_REST_Response( UserJobStatus::present( ContentBriefStore::get( get_current_user_id() ) ), 200 );
     }
 
     /**

@@ -9,6 +9,7 @@
 namespace StatuteSeo\Services\ContentBrief;
 
 use StatuteSeo\Cloud\ApiClient;
+use StatuteSeo\Cloud\Jobs\UserJobStatus;
 use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
@@ -125,7 +126,7 @@ final class ContentBriefService {
             );
         }
 
-        return ContentBriefStore::get( $user_id );
+        return UserJobStatus::present( ContentBriefStore::get( $user_id ) );
     }
 
     /**
