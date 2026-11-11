@@ -15,7 +15,11 @@
  * every plugin handle through the relative path filter in
  * src/PHP/Admin/ScriptTranslationPath.php, which must name the same bundle.
  *
- * Both commands need WP-CLI (`wp`) on the PATH.
+ * Both commands need WP-CLI. They run `wp` from the PATH unless
+ * STATUTE_WP_CLI names another binary (bin/release.sh passes the one it
+ * selects). Both read and write languages/ unless STATUTE_I18N_LANGUAGES names
+ * another directory, which lets a release build its translation files in the
+ * staged copy without touching the working tree.
  *
  * @since 1.0.0
  */
@@ -27,7 +31,7 @@ import { fileURLToPath } from 'url'
 import { compileTemplate, parse } from 'vue/compiler-sfc'
 
 const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
-const languages = path.join(root, 'languages')
+const languages = path.resolve(process.env.STATUTE_I18N_LANGUAGES || path.join(root, 'languages'))
 const pot = path.join(languages, 'statute-seo.pot')
 const domain = 'statute-seo'
 
@@ -85,11 +89,11 @@ function vueToJs(file) {
  * @returns {void}
  */
 function wpI18n(args) {
-    execFileSync('wp', ['i18n', ...args], { cwd: root, stdio: 'inherit' })
+    execFileSync(process.env.STATUTE_WP_CLI || 'wp', ['i18n', ...args], { cwd: root, stdio: 'inherit' })
 }
 
 /**
- * Write languages/statute-seo.pot from the PHP, JS and Vue sources.
+ * Write statute-seo.pot in the languages directory from the PHP, JS and Vue sources.
  *
  * @since 1.0.0
  *
@@ -113,14 +117,14 @@ function makePot() {
         const vueStrings = readFileSync(vuePot, 'utf8').replace(/(\S+\.vue)\.js:\d+/g, '$1')
         writeFileSync(vuePot, vueStrings)
 
-        wpI18n(['make-pot', '.', pot, `--domain=${domain}`, `--slug=${domain}`, '--exclude=node_modules,vendor,assets/dist,tests', `--merge=${vuePot}`])
+        wpI18n(['make-pot', '.', pot, `--domain=${domain}`, `--slug=${domain}`, '--exclude=node_modules,vendor,assets/dist,tests,specs,.playwright-cli,.release,bin,releases', `--merge=${vuePot}`])
     } finally {
         rmSync(work, { recursive: true, force: true })
     }
 }
 
 /**
- * Write the script translation JSON for every languages/*.po file.
+ * Write the script translation JSON for every .po file in the languages directory.
  *
  * @since 1.0.0
  *
@@ -130,7 +134,7 @@ function makeJson() {
     const sources = new Set(readFileSync(pot, 'utf8').match(/assets\/js\/\S+\.(?:js|vue)/g) || [])
     const map = Object.fromEntries([...sources].map((source) => [source, bundle]))
 
-    wpI18n(['make-json', 'languages', '--no-purge', `--use-map=${JSON.stringify(map)}`])
+    wpI18n(['make-json', languages, '--no-purge', `--use-map=${JSON.stringify(map)}`])
 }
 
 const command = process.argv[2]
