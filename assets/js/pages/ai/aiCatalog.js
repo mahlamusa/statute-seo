@@ -8,7 +8,8 @@
  *
  * @since 1.0.0
  */
-import { __ } from '@wordpress/i18n'
+import { __, sprintf } from '@wordpress/i18n'
+import { requiredPlan } from '@/js/cloud/cloudContext'
 
 /**
  * Pricing key of the optimize action, priced as base + per check, capped.
@@ -230,4 +231,38 @@ export function creditMeter(context) {
  */
 export function isSubscribed(context) {
     return Boolean(context && context.plan) && context.plan !== 'free' && context.plan !== 'payg'
+}
+
+/**
+ * Human label for a Statute Cloud plan slug (free, starter, business, agency).
+ *
+ * @since 1.0.0
+ *
+ * @param {string} plan Plan slug from the cloud account.
+ * @returns {string} Translated plan label.
+ */
+export function planLabel(plan) {
+    if (plan === 'starter')  return __( 'Solo', 'statute-seo' )
+    if (plan === 'business') return __( 'Business', 'statute-seo' )
+    if (plan === 'agency')   return __( 'Agency', 'statute-seo' )
+    return __( 'Free', 'statute-seo' )
+}
+
+/**
+ * Note naming the plan an action needs when the current plan ranks below it.
+ *
+ * Shown next to a cost so a user on a lower plan learns about the gate
+ * before buying credits for it. Used by the AI tools grid, the cost table
+ * and the keyword research live data option.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object} context Cloud context.
+ * @param {string} action  Action key from `pricing.actions`.
+ * @returns {string} For example "Needs the Solo plan", or empty when the plan allows the action or the cloud does not report plans.
+ */
+export function planNote(context, action) {
+    const plan = requiredPlan(context, action)
+    /* translators: %s: plan name, for example Solo */
+    return plan === null ? '' : sprintf( __( 'Needs the %s plan', 'statute-seo' ), planLabel(plan) )
 }

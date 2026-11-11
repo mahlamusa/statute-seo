@@ -17,6 +17,7 @@
                     <div class="ai-tools__icon"><Icon :name="tool.icon || 'spark'" :size="16" /></div>
                     <h3 class="h3 ai-tools__label">{{ tool.label }}</h3>
                     <p v-if="tool.description" class="dim ai-tools__desc">{{ tool.description }}</p>
+                    <p v-if="planNote(cloud, tool.action)" class="ai-tools__plan">{{ planNote(cloud, tool.action) }}</p>
                     <div class="ai-tools__foot">
                         <span v-if="costLabel(tool)" class="dim mono ai-tools__cost">{{ costLabel(tool) }}</span>
                         <button v-if="tool.component" type="button" class="btn btn--sm" @click="openTool(tool)">
@@ -41,7 +42,7 @@
  * Statute SEO - Grid of AI tools on the AI page.
  *
  * One card per tool in the AI tools registry, with its cost from the cloud
- * context. A tool opens in place when its definition has a `component` (the
+ * context and, when the current plan ranks too low, the plan it needs. A tool opens in place when its definition has a `component` (the
  * Vue component that renders it, given the definition as the `tool` prop),
  * or links away when it has a `url`; without either it shows as not
  * available yet.
@@ -54,6 +55,7 @@ import Icon from '@/js/components/ui/Icon.vue'
 import { actionCost, useCloudContext } from '@/js/cloud/cloudContext'
 import { getAiTools } from '@/js/cloud/aiTools'
 import { httpUrl } from '@/js/cloud/urls'
+import { planNote } from './aiCatalog'
 
 const cloud = useCloudContext()
 const tools = getAiTools()
@@ -119,6 +121,12 @@ function costLabel(tool) {
     font-size: 12.5px;
     line-height: 1.5;
     flex: 1 1 auto;
+}
+.ai-tools__plan {
+    margin: 0;
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--ink-2);
 }
 .ai-tools__foot {
     display: flex;
