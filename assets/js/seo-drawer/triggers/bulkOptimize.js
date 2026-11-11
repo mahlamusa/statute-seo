@@ -18,6 +18,7 @@ import { openOptimizeScope } from '../optimize/useOptimizeScope'
 import { useCloudContext } from '@/js/cloud/cloudContext'
 import { openConnectWhenNeeded } from '@/js/cloud/cloudDialogs'
 import { handleCloudError } from '@/js/cloud/handleCloudError'
+import { isFilterSubmit } from '@/js/lib/filterSubmit'
 
 /**
  * Bulk action core will run for a submit.
@@ -127,7 +128,7 @@ export function installBulkOptimizeTrigger() {
     if (!form) return
 
     form.addEventListener('submit', (event) => {
-        if (chosenAction(form) !== BULK_OPTIMIZE_ACTION) return
+        if (isFilterSubmit(event) || chosenAction(form) !== BULK_OPTIMIZE_ACTION) return
 
         const postIds = Array.from(form.querySelectorAll('input[name="post[]"]:checked')).map((input) => input.value)
         if (!postIds.length) return

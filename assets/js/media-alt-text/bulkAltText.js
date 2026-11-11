@@ -17,6 +17,7 @@ import { ALT_UPDATE_CONTENT_FIELD, BULK_ALT_TEXT_ACTION, openBulkAltText } from 
 import { useCloudContext } from '@/js/cloud/cloudContext'
 import { openConnectWhenNeeded } from '@/js/cloud/cloudDialogs'
 import { handleCloudError } from '@/js/cloud/handleCloudError'
+import { isFilterSubmit } from '@/js/lib/filterSubmit'
 
 /**
  * Bulk action core will run for a submit.
@@ -78,7 +79,7 @@ export function installBulkAltTextTrigger() {
     if (!form) return
 
     form.addEventListener('submit', (event) => {
-        if (chosenAction(form) !== BULK_ALT_TEXT_ACTION) return
+        if (isFilterSubmit(event) || chosenAction(form) !== BULK_ALT_TEXT_ACTION) return
 
         const count = form.querySelectorAll('input[name="media[]"]:checked').length
         if (!count) return
