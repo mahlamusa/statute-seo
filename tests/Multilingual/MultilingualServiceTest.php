@@ -65,6 +65,13 @@ class MultilingualServiceTest extends TestCase {
     private ?array $map = null;
 
     /**
+     * Slug the stub provider reports.
+     *
+     * @var string
+     */
+    private string $slug = 'stub';
+
+    /**
      * Stub the WordPress functions and make the stub provider active.
      *
      * @since 1.0.0
@@ -77,10 +84,11 @@ class MultilingualServiceTest extends TestCase {
         Functions\stubEscapeFunctions();
         ProviderRegistry::reset();
 
-        $this->map = null;
+        $this->map  = null;
+        $this->slug = 'stub';
         Filters\expectApplied( 'statute_seo_multilingual_active_provider' )->andReturnUsing(
             function () {
-                return $this->stub_provider( $this->map );
+                return $this->stub_provider( $this->map, $this->slug );
             }
         );
 
@@ -237,6 +245,92 @@ class MultilingualServiceTest extends TestCase {
     }
 
     /**
+     * Polylang head hreflang is emptied on a post while our Polylang provider is active.
+     *
+     * Our own set still prints, so the page carries one hreflang set.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_polylang_head_hreflang_is_suppressed_on_post(): void {
+        $this->slug = 'polylang';
+        Functions\when( 'is_singular' )->justReturn( true );
+        Functions\when( 'get_queried_object_id' )->justReturn( self::PUBLISHED );
+
+        $service = new MultilingualService();
+        $this->assertSame( array(), $service->filter_polylang_hreflang( array( 'en' => 'https://example.com/en/' ) ) );
+        $this->assertStringContainsString( 'hreflang="en-US"', $this->capture_head() );
+    }
+
+    /**
+     * Polylang head hreflang is emptied on a term archive while our Polylang provider is active.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_polylang_head_hreflang_is_suppressed_on_term(): void {
+        $this->slug     = 'polylang';
+        $term           = new WP_Term();
+        $term->term_id  = self::PUBLISHED;
+        $term->taxonomy = 'category';
+
+        Functions\when( 'is_singular' )->justReturn( false );
+        Functions\when( 'is_category' )->justReturn( true );
+        Functions\when( 'get_queried_object' )->justReturn( $term );
+
+        $this->assertSame( array(), ( new MultilingualService() )->filter_polylang_hreflang( array( 'en' => 'https://example.com/en/' ) ) );
+    }
+
+    /**
+     * Polylang keeps its hreflang on pages we print none for, such as date archives or a blog front page.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_polylang_head_hreflang_is_kept_where_we_print_none(): void {
+        $this->slug = 'polylang';
+        Functions\when( 'is_singular' )->justReturn( false );
+        Functions\when( 'is_category' )->justReturn( false );
+        Functions\when( 'is_tag' )->justReturn( false );
+        Functions\when( 'is_tax' )->justReturn( false );
+
+        $hreflangs = array( 'en' => 'https://example.com/en/' );
+        $this->assertSame( $hreflangs, ( new MultilingualService() )->filter_polylang_hreflang( $hreflangs ) );
+    }
+
+    /**
+     * Polylang hreflang is left alone when another provider is the active one.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_polylang_head_hreflang_is_kept_when_another_provider_is_active(): void {
+        Functions\when( 'is_singular' )->justReturn( true );
+        Functions\when( 'get_queried_object_id' )->justReturn( self::PUBLISHED );
+
+        $hreflangs = array( 'en' => 'https://example.com/en/' );
+        $this->assertSame( $hreflangs, ( new MultilingualService() )->filter_polylang_hreflang( $hreflangs ) );
+    }
+
+    /**
+     * The Polylang filter is registered with the other multilingual hooks.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_polylang_filter_is_registered(): void {
+        $service = new MultilingualService();
+        $service->register_hooks();
+
+        $this->assertNotFalse( has_filter( 'pll_rel_hreflang_attributes', array( $service, 'filter_polylang_hreflang' ) ) );
+    }
+
+    /**
      * Run the head output and return what it printed.
      *
      * @since 1.0.0
@@ -254,11 +348,12 @@ class MultilingualServiceTest extends TestCase {
      *
      * @since 1.0.0
      *
-     * @param array<string, array{id: int, url: string}>|null $map Translations to return, or null for the default set.
+     * @param array<string, array{id: int, url: string}>|null $map  Translations to return, or null for the default set.
+     * @param string                                          $slug Slug the provider reports.
      *
      * @return ProviderInterface
      */
-    private function stub_provider( ?array $map = null ): ProviderInterface {
+    private function stub_provider( ?array $map, string $slug ): ProviderInterface {
         $map = $map ?? array(
             'en-US' => array(
                 'id'  => self::PUBLISHED,
@@ -278,7 +373,7 @@ class MultilingualServiceTest extends TestCase {
             ),
         );
 
-        return new class( $map ) implements ProviderInterface {
+        return new class( $map, $slug ) implements ProviderInterface {
 
             /**
              * Translations returned for posts and terms.
@@ -288,12 +383,21 @@ class MultilingualServiceTest extends TestCase {
             private array $map;
 
             /**
-             * Store the translations map.
+             * Provider slug.
              *
-             * @param array<string, array{id: int, url: string}> $map Translations map.
+             * @var string
              */
-            public function __construct( array $map ) {
-                $this->map = $map;
+            private string $slug;
+
+            /**
+             * Store the translations map and slug.
+             *
+             * @param array<string, array{id: int, url: string}> $map  Translations map.
+             * @param string                                     $slug Provider slug.
+             */
+            public function __construct( array $map, string $slug ) {
+                $this->map  = $map;
+                $this->slug = $slug;
             }
 
             /**
@@ -311,7 +415,7 @@ class MultilingualServiceTest extends TestCase {
              * @return string
              */
             public function get_slug(): string {
-                return 'stub';
+                return $this->slug;
             }
 
             /**

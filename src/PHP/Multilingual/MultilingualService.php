@@ -18,7 +18,9 @@ use WP_Term;
  *
  *   - hooks `statute_seo_head` to emit `<link rel="alternate" hreflang="…">`;
  *   - hooks `statute_seo_sitemap_namespaces` to register `xmlns:xhtml`;
- *   - hooks `statute_seo_sitemap_url_entry` to attach per-URL alternates.
+ *   - hooks `statute_seo_sitemap_url_entry` to attach per-URL alternates;
+ *   - hooks `pll_rel_hreflang_attributes` to stop Polylang printing a second
+ *     hreflang set where ours prints.
  *
  * No-ops gracefully when no translation plugin is active.
  *
@@ -39,8 +41,7 @@ class MultilingualService {
      * Register WordPress hooks.
      *
      * Always-on. If no provider is active at request time, every callback
-     * short-circuits — there is no setup cost beyond the four `add_*()`
-     * calls.
+     * short-circuits — there is no setup cost beyond the `add_*()` calls.
      *
      * @since 1.0.0
      *
@@ -50,6 +51,33 @@ class MultilingualService {
         add_action( 'statute_seo_head', array( $this, 'output_hreflang' ), 90 );
         add_filter( 'statute_seo_sitemap_namespaces', array( $this, 'add_xhtml_namespace' ) );
         add_filter( 'statute_seo_sitemap_url_entry', array( $this, 'annotate_sitemap_entry' ), 10, 2 );
+        add_filter( 'pll_rel_hreflang_attributes', array( $this, 'filter_polylang_hreflang' ) );
+    }
+
+    /**
+     * Empty Polylang's head hreflang list where our own set prints.
+     *
+     * Polylang prints its own hreflang links in `wp_head`, so without this a
+     * page carries two sets that can disagree (ours drops unpublished and
+     * noindex translations, Polylang's does not). The list is emptied only
+     * while our Polylang provider is the active one and the request is a
+     * singular post or a term archive, the pages we handle. Elsewhere, such
+     * as date archives or a blog front page, Polylang's list is kept because
+     * we print none there.
+     *
+     * @since 1.0.0
+     *
+     * @param array<string, string> $hreflangs Polylang map of language code to URL.
+     *
+     * @return array<string, string>
+     */
+    public function filter_polylang_hreflang( $hreflangs ) {
+        $provider = ProviderRegistry::get_active();
+        if ( null === $provider || 'polylang' !== $provider->get_slug() || null === $this->resolve_queried_object() ) {
+            return $hreflangs;
+        }
+
+        return array();
     }
 
     /**
