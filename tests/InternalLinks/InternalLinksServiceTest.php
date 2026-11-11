@@ -212,11 +212,7 @@ class InternalLinksServiceTest extends TestCase {
      * @return void
      */
     public function test_asking_again_uses_a_new_hash(): void {
-        $api = Mockery::mock( ApiClient::class );
-        $api->shouldReceive( 'suggest_internal_links' )
-            ->times( 3 )
-            ->andReturn( new JobReceipt( 'job-1', 'queued', null ) );
-        $service = $this->service( $api );
+        $service = $this->service( $this->queuing_api( 3 ) );
         $first   = $service->request( 5, false )['hash'];
 
         $this->meta[ InternalLinksHandler::META_KEY ] = array(
@@ -235,7 +231,7 @@ class InternalLinksServiceTest extends TestCase {
         $this->assertSame( InternalLinksService::PENDING, $forced['status'] );
         $this->assertNotSame( $first, $forced['hash'] );
         $this->assertSame( InternalLinksService::PENDING, $service->status( 5, $forced['hash'] )['status'] );
-        $this->assertCount( 1, $service->status( 5, '' )['suggestions'] );
+        $this->assertSame( $forced['hash'], $service->status( 5, '' )['hash'] );
 
         $this->meta[ InternalLinksHandler::META_KEY ] = array(
             'hash' => $forced['hash'],
@@ -279,24 +275,66 @@ class InternalLinksServiceTest extends TestCase {
     }
 
     /**
-     * Polling reports pending, then failed when the job failed.
+     * Polling reports pending while the job runs, then failed when the job failed.
      *
      * @return void
      */
     public function test_status_reports_pending_then_failed(): void {
-        $service = $this->service( Mockery::mock( ApiClient::class ) );
+        $service = $this->service( $this->queuing_api( 1 ) );
+        $hash    = $service->request( 5, false )['hash'];
 
-        $this->assertSame( InternalLinksService::PENDING, $service->status( 5, 'hash1' )['status'] );
-        $this->assertSame( InternalLinksService::IDLE, $service->status( 5, '' )['status'] );
+        $this->assertSame( InternalLinksService::PENDING, $service->status( 5, $hash )['status'] );
 
         $this->meta[ InternalLinksHandler::FAILED_META_KEY ] = array(
-            'hash'    => 'hash1',
+            'hash'    => $hash,
             'message' => 'Provider failed.',
         );
-        $status = $service->status( 5, 'hash1' );
+        $status = $service->status( 5, $hash );
 
         $this->assertSame( InternalLinksService::FAILED, $status['status'] );
         $this->assertSame( 'Provider failed.', $status['message'] );
+    }
+
+    /**
+     * A job that is no longer in flight and left no result, for example after a
+     * reconnect or an expired pending record, reads as failed instead of pending forever.
+     *
+     * @return void
+     */
+    public function test_status_reports_a_vanished_job_as_failed(): void {
+        $service = $this->service( $this->queuing_api( 1 ) );
+        $hash    = $service->request( 5, false )['hash'];
+
+        $this->pending_jobs = array();
+        $status             = $service->status( 5, $hash );
+
+        $this->assertSame( InternalLinksService::FAILED, $status['status'] );
+        $this->assertSame( $hash, $status['hash'] );
+        $this->assertSame( 'Statute Cloud did not return a result. Try again.', $status['message'] );
+    }
+
+    /**
+     * Each focus keyword is cut to the 120 characters Statute Cloud accepts, and empty ones are dropped.
+     *
+     * @return void
+     */
+    public function test_request_caps_focus_keyword_length(): void {
+        $this->meta['_statute_seo_focus_keywords'] = array( str_repeat( 'a', 130 ), '', 'mediation' );
+
+        $sent = array();
+        $api  = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'suggest_internal_links' )
+            ->once()
+            ->andReturnUsing(
+                static function ( $post_id, $hash, $context ) use ( &$sent ) {
+                    $sent = $context['focus_keywords'];
+                    return new JobReceipt( 'job-1', 'queued', null );
+                }
+            );
+
+        $this->service( $api )->request( 5, false );
+
+        $this->assertSame( array( str_repeat( 'a', 120 ), 'mediation' ), $sent );
     }
 
     /**
