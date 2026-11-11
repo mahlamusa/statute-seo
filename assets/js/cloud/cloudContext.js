@@ -13,6 +13,7 @@
  * @since 1.0.0
  */
 import { reactive } from 'vue'
+import { __ } from '@wordpress/i18n'
 import { httpUrl } from './urls'
 
 const EMPTY = {
@@ -28,6 +29,7 @@ const EMPTY = {
     pricing: { actions: null, optimize: null, rank_check: null, required_plans: null, plan_order: null },
     urls: {},
     can_connect: false,
+    site_moved: false,
 }
 
 /**
@@ -148,6 +150,28 @@ export function applyCloudError(error) {
  */
 export function ensureCloudContext() {
     return state.stale ? refreshCloudContext(false) : Promise.resolve()
+}
+
+/**
+ * The error shown when the site address changed since the site connected to Statute Cloud.
+ *
+ * Matches the `site_moved` error the server returns for a job it did not
+ * send, so a button can open the Connect dialog with the same explanation
+ * before calling the server.
+ *
+ * @since 1.0.0
+ *
+ * @returns {Object} Normalized cloud error with the reconnect explanation.
+ */
+export function siteMovedError() {
+    return {
+        code: 'site_moved',
+        message: __( 'This site’s address changed since it was connected to Statute Cloud. Reconnect to keep using AI.', 'statute-seo' ),
+        cta: 'connect',
+        credit_balance: null,
+        current_plan: null,
+        required_plan: null,
+    }
 }
 
 /**

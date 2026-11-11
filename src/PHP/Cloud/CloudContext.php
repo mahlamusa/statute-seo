@@ -40,7 +40,9 @@ defined( 'ABSPATH' ) || exit;
  * send it, and the cloud then reports the gate itself when the action runs.
  * The plan, balance, allowance, renewal date and billing links come from the
  * account's `billing` block; without it they are null and the links are
- * empty strings, so the dialogs hide those buttons.
+ * empty strings, so the dialogs hide those buttons. `site_moved` reports a
+ * connected site whose address no longer matches the one Statute Cloud has
+ * ({@see CloudSiteUrl}); the AI buttons then ask the user to reconnect.
  *
  * @since 1.0.0
  */
@@ -476,7 +478,9 @@ final class CloudContext {
      * base / per_metric / max or null, `rank_check` credits / per_keywords or null,
      * `required_plans` action to plan slug map or null, `plan_order` plan slugs lowest first or null), `urls` (`connect`, and the
      * `billing`, `top_up`, `subscribe` and `upgrade` links from the cloud,
-     * empty when unknown) and `can_connect` (the user may connect the site).
+     * empty when unknown), `can_connect` (the user may connect the site) and
+     * `site_moved` (connected, but the site address changed since it
+     * connected, so AI actions are not sent until it reconnects).
      *
      * @since 1.0.0
      *
@@ -515,6 +519,7 @@ final class CloudContext {
             ),
             'urls'               => array( 'connect' => admin_url( 'admin.php?page=statute-seo-ai' ) ) + $billing_urls,
             'can_connect'        => current_user_can( 'manage_options' ),
+            'site_moved'         => $connected && CloudSiteUrl::has_moved(),
         );
     }
 }

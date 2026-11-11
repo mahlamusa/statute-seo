@@ -57,6 +57,8 @@ class FaqServiceTest extends TestCase {
     protected function setUp(): void {
         parent::setUp();
         Monkey\setUp();
+        // No site address remembered: job submissions are not held back.
+        Functions\when( 'get_option' )->justReturn( '' );
 
         $this->meta = array();
         Functions\when( '__' )->returnArg();

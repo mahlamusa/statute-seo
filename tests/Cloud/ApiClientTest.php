@@ -14,6 +14,7 @@ use Mockery;
 use PHPUnit\Framework\TestCase;
 use StatuteSeo\Cloud\Account;
 use StatuteSeo\Cloud\ApiClient;
+use StatuteSeo\Cloud\CloudSiteUrl;
 use StatuteSeo\Cloud\CredentialStore;
 use StatuteSeo\Cloud\OAuthClient;
 use WP_Error;
@@ -33,6 +34,8 @@ class ApiClientTest extends TestCase {
     protected function setUp(): void {
         parent::setUp();
         Monkey\setUp();
+        // No site address remembered: job submissions are not held back.
+        Functions\when( 'get_option' )->justReturn( '' );
         Functions\when( '__' )->returnArg();
         Functions\when( 'is_wp_error' )->alias(
             function ( $thing ) {
@@ -404,6 +407,119 @@ class ApiClientTest extends TestCase {
 
         $this->assertInstanceOf( WP_Error::class, $result );
         $this->assertSame( 'cloud_unreachable', $result->get_error_code() );
+    }
+
+    /**
+     * Every job submission is held back while the site address differs from the one Statute Cloud has.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_job_submissions_are_not_sent_after_a_move(): void {
+        $this->site_moved_from( 'https://old.example.test/' );
+        Functions\expect( 'wp_remote_request' )->never();
+        $client = $this->new_client();
+
+        $results = array(
+            $client->generate_meta( 12, 'hash' ),
+            $client->post_batch_job( 'generate-meta/batch', array( 'posts' => array() ) ),
+            $client->image_alt_batch( array() ),
+            $client->faq( array( 'post_id' => 12 ) ),
+            $client->cloud_audit( array( 'site_url' => 'https://example.test/' ) ),
+        );
+
+        foreach ( $results as $result ) {
+            $this->assertInstanceOf( WP_Error::class, $result );
+            $this->assertSame( 'site_moved', $result->get_error_code() );
+        }
+    }
+
+    /**
+     * Cancelling a batch and reading the account still reach Statute Cloud after a move.
+     *
+     * Cancelling refunds the jobs, and the account read is how the plugin
+     * learns the address Statute Cloud has.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_cancel_and_account_still_sent_after_a_move(): void {
+        $this->site_moved_from( 'https://old.example.test/' );
+        Functions\when( 'update_option' )->justReturn( true );
+        Functions\expect( 'wp_remote_request' )->twice()->andReturn( array() );
+        Functions\when( 'wp_remote_retrieve_response_code' )->justReturn( 200 );
+        Functions\when( 'wp_remote_retrieve_body' )->justReturn( '{"cancelled":1,"site_url":"https://old.example.test/"}' );
+        $client = $this->new_client();
+
+        $this->assertIsArray( $client->cancel_batch( 'batch_1' ) );
+        $this->assertIsArray( $client->get_account() );
+    }
+
+    /**
+     * The same address apart from a trailing slash or letter case is not a move.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_same_address_in_other_case_is_sent(): void {
+        $this->site_moved_from( 'HTTPS://Example.TEST' );
+        Functions\when( 'set_transient' )->justReturn( true );
+        $this->mock_response( 202, '{"job_id":"job_1","status":"queued"}' );
+
+        $this->assertNotInstanceOf( WP_Error::class, $this->new_client()->post_batch_job( 'generate-meta/batch', array( 'posts' => array() ) ) );
+    }
+
+    /**
+     * The account read remembers the site address Statute Cloud reports, and forgets it when none is sent.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_account_read_remembers_site_address(): void {
+        $options = array();
+        Functions\when( 'get_option' )->alias(
+            static function ( $name, $fallback = false ) use ( &$options ) {
+                return $options[ $name ] ?? $fallback;
+            }
+        );
+        Functions\when( 'update_option' )->alias(
+            static function ( $name, $value ) use ( &$options ) {
+                $options[ $name ] = $value;
+                return true;
+            }
+        );
+        Functions\when( 'delete_option' )->alias(
+            static function ( $name ) use ( &$options ) {
+                unset( $options[ $name ] );
+                return true;
+            }
+        );
+
+        $this->mock_response( 200, '{"site_url":"https://example.test/"}' );
+        $this->new_client()->get_account();
+        $this->assertSame( 'https://example.test/', $options[ CloudSiteUrl::OPTION ] );
+
+        $this->mock_response( 200, '{"plan":"free"}' );
+        $this->new_client()->get_account();
+        $this->assertArrayNotHasKey( CloudSiteUrl::OPTION, $options );
+    }
+
+    /**
+     * Pretend Statute Cloud has another address for this site than `https://example.test/`.
+     *
+     * @since 1.0.0
+     *
+     * @param string $site_url Address Statute Cloud has.
+     *
+     * @return void
+     */
+    private function site_moved_from( string $site_url ): void {
+        Functions\when( 'get_option' )->justReturn( $site_url );
+        Functions\when( 'home_url' )->justReturn( 'https://example.test/' );
     }
 
     /**

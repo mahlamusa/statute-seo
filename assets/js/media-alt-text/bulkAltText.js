@@ -3,7 +3,8 @@
  *
  * Opens the confirm dialog (selected images, most credits the run can cost,
  * the option to fill the alt text in posts) before the bulk action request is
- * sent, or the Connect dialog when the site is not connected to Statute Cloud.
+ * sent, or the Connect dialog when the site is not connected to Statute Cloud
+ * or its address changed since it connected.
  * On confirm the option is added to the list-table form as a hidden field and
  * the form is submitted, so MediaBulkActions::handle_bulk_action() receives it
  * together with core's bulk-media nonce. A connection, credit or plan error
@@ -14,7 +15,7 @@
  */
 import { ALT_UPDATE_CONTENT_FIELD, BULK_ALT_TEXT_ACTION, openBulkAltText } from './useBulkAltText'
 import { useCloudContext } from '@/js/cloud/cloudContext'
-import { openConnectDialog } from '@/js/cloud/cloudDialogs'
+import { openConnectWhenNeeded } from '@/js/cloud/cloudDialogs'
 import { handleCloudError } from '@/js/cloud/handleCloudError'
 
 /**
@@ -46,10 +47,7 @@ export function chosenAction(form) {
  * @returns {boolean} True when the confirm dialog opened.
  */
 export function startBulkAltText(count, onConfirm, cloud = useCloudContext()) {
-    if (!cloud.connected) {
-        openConnectDialog()
-        return false
-    }
+    if (openConnectWhenNeeded(cloud)) return false
     openBulkAltText({ count, onConfirm })
     return true
 }

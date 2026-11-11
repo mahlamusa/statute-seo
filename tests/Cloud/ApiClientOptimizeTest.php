@@ -65,6 +65,8 @@ class ApiClientOptimizeTest extends TestCase {
     protected function setUp(): void {
         parent::setUp();
         Monkey\setUp();
+        // No site address remembered: job submissions are not held back.
+        Functions\when( 'get_option' )->justReturn( '' );
 
         $this->sent    = array();
         $this->url     = '';

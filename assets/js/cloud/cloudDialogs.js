@@ -9,6 +9,7 @@
  * @since 1.0.0
  */
 import { reactive } from 'vue'
+import { siteMovedError } from './cloudContext'
 
 const state = reactive({
     dialog: '',
@@ -26,6 +27,29 @@ const state = reactive({
 export function openConnectDialog(error = null) {
     state.error = error
     state.dialog = 'connect'
+}
+
+/**
+ * Open the Connect dialog when the site cannot send AI actions to Statute Cloud.
+ *
+ * That is when the site is not connected, or when its address changed since
+ * it connected; the dialog then explains the change before reconnecting.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object} cloud Cloud context.
+ * @returns {boolean} True when the Connect dialog opened and the action must not run.
+ */
+export function openConnectWhenNeeded(cloud) {
+    if (!cloud.connected) {
+        openConnectDialog()
+        return true
+    }
+    if (cloud.site_moved) {
+        openConnectDialog(siteMovedError())
+        return true
+    }
+    return false
 }
 
 /**

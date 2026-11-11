@@ -192,6 +192,20 @@ class CloudErrorMapperTest extends TestCase {
     }
 
     /**
+     * A job held back because the site address changed keeps its message and asks the user to reconnect.
+     *
+     * @return void
+     */
+    public function test_maps_site_moved(): void {
+        $mapped = CloudErrorMapper::map( new WP_Error( 'site_moved', 'Reconnect to keep using AI.' ) );
+
+        $this->assertSame( CloudErrorMapper::SITE_MOVED, $mapped['code'] );
+        $this->assertSame( 'Reconnect to keep using AI.', $mapped['message'] );
+        $this->assertSame( 'connect', $mapped['cta'] );
+        $this->assertSame( 409, $mapped['status'] );
+    }
+
+    /**
      * A 423 without the site_locked code passes through.
      *
      * @return void

@@ -64,6 +64,13 @@ describe('handleCloudError', () => {
         expect(useCloudDialogs().error.message).toBe('Message')
     })
 
+    it('opens the Connect dialog with the explanation when the site address changed', () => {
+        expect(handleCloudError(body('site_moved'))).toBe(true)
+        expect(useCloudDialogs().dialog).toBe('connect')
+        expect(useCloudDialogs().error.code).toBe('site_moved')
+        expect(useCloudDialogs().error.message).toBe('Message')
+    })
+
     it('opens the credits dialog for missing credits and plan gates', () => {
         expect(handleCloudError(body('insufficient_credits'))).toBe(true)
         expect(useCloudDialogs().dialog).toBe('credits')

@@ -14,6 +14,7 @@ import { openConnectDialog, openCreditsDialog } from './cloudDialogs'
 const DIALOG_BY_CODE = {
     not_connected: 'connect',
     site_locked: 'connect',
+    site_moved: 'connect',
     insufficient_credits: 'credits',
     plan_required: 'credits',
 }
