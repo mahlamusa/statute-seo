@@ -25,9 +25,10 @@ defined( 'ABSPATH' ) || exit;
  * Runs only when the user inserts a suggestion. The link goes on the first
  * paragraph or list block that holds the anchor text as plain text, through
  * the optimizer's block-aware `add_link` edit, so it never lands inside an
- * existing link, code or markup. Blocks that hold a shortcode are skipped so
- * the link never lands inside one. The URL is the target's local permalink and
- * the target must still be a published post or page of this site. The post's
+ * existing link, code or markup. Blocks that hold a shortcode are read as
+ * `other`, so the link never lands inside one. The URL is the target's local
+ * permalink and the target must still be a published post or page of this
+ * site. The post's
  * previous content is kept as a revision and as the AI snapshot, so the AI
  * tab's Revert can undo the link.
  *
@@ -43,15 +44,6 @@ final class InternalLinkInserter {
      * @var string[]
      */
     private const LINKABLE_TYPES = array( 'paragraph', 'list' );
-
-    /**
-     * Shortcode-shaped text, such as `[gallery ids="1,2"]` or `[/caption]`.
-     *
-     * @since 1.0.0
-     *
-     * @var string
-     */
-    private const SHORTCODE = '/\[\/?[a-zA-Z][\w-]*(?:\s[^\]]*)?\]/';
 
     /**
      * Insert the stored suggestion that points at a target post.
@@ -137,10 +129,6 @@ final class InternalLinkInserter {
         foreach ( ( new ContentBlocks() )->describe( $content ) as $block ) {
             $text = (string) ( $block['text'] ?? '' );
             if ( ! in_array( $block['type'] ?? '', self::LINKABLE_TYPES, true ) || false === mb_stripos( $text, $anchor ) ) {
-                continue;
-            }
-            // The link edit only knows HTML, so it could land inside a shortcode; skip blocks that hold one.
-            if ( preg_match( self::SHORTCODE, $text ) ) {
                 continue;
             }
 

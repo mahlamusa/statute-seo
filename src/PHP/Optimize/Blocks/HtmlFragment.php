@@ -34,6 +34,15 @@ final class HtmlFragment {
     private const ROOT_ID = 'statute-seo-fragment-root';
 
     /**
+     * Pattern matching a shortcode tag such as [gallery ids="1,2"] or [/caption].
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    private const SHORTCODE_PATTERN = '/\[\/?[a-zA-Z_][\w-]*(?:\s[^\]]*)?\]/';
+
+    /**
      * Load an HTML fragment and return its wrapper element.
      *
      * The fragment's top-level nodes are the wrapper's child nodes.
@@ -77,6 +86,22 @@ final class HtmlFragment {
      */
     public static function text( string $html ): string {
         return self::node_text( self::load( $html ) );
+    }
+
+    /**
+     * Whether the plain text of an HTML fragment holds a shortcode.
+     *
+     * Blocks whose text holds a shortcode are never edited: a rewrite could drop
+     * the shortcode, escape its attributes or put a link inside it.
+     *
+     * @since 1.0.0
+     *
+     * @param string $html HTML fragment.
+     *
+     * @return bool True when a shortcode tag is present.
+     */
+    public static function has_shortcode( string $html ): bool {
+        return 1 === preg_match( self::SHORTCODE_PATTERN, self::text( $html ) );
     }
 
     /**

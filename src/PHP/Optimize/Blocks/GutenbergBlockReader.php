@@ -16,7 +16,8 @@ defined( 'ABSPATH' ) || exit;
  * Works on the array `parse_blocks()` returns, so it has no WordPress
  * dependency. Whitespace-only freeform entries (the newlines `parse_blocks()`
  * emits between blocks) are not real blocks: they get no index and are kept
- * untouched on write-back.
+ * untouched on write-back. A paragraph, heading or list whose text holds a
+ * shortcode is `other`, so the AI never rewrites it.
  *
  * @since 1.0.0
  */
@@ -123,6 +124,10 @@ final class GutenbergBlockReader {
     private function describe( array $block ): array {
         $name = (string) ( $block['blockName'] ?? '' );
         $html = self::block_html( $block );
+
+        if ( in_array( $name, array( 'core/paragraph', 'core/heading', 'core/list' ), true ) && HtmlFragment::has_shortcode( $html ) ) {
+            return array( 'type' => 'other' );
+        }
 
         switch ( $name ) {
             case 'core/paragraph':
