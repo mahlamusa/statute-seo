@@ -1,0 +1,145 @@
+/**
+ * Translation file builder for the plugin.
+ *
+ *   node bin/i18n.mjs pot   Write languages/statute-seo.pot, including .vue strings.
+ *   node bin/i18n.mjs json  Write one JSON file per languages/*.po for the admin scripts.
+ *
+ * `wp i18n make-pot` cannot parse .vue files, so `pot` first compiles each
+ * single-file component into plain JS (its script blocks plus its compiled
+ * template) in a temporary tree, extracts that tree, and merges the result
+ * into the main extraction with references pointing back at the .vue files.
+ *
+ * Every plugin script reads strings from the one global `wp.i18n` store, and
+ * the shared chunks have no script handle of their own, so `json` maps every
+ * JS and Vue source to a single bundle file. WordPress loads that file for
+ * every plugin handle through the relative path filter in
+ * src/PHP/Admin/ScriptTranslationPath.php, which must name the same bundle.
+ *
+ * Both commands need WP-CLI (`wp`) on the PATH.
+ *
+ * @since 1.0.0
+ */
+import { execFileSync } from 'child_process'
+import { mkdirSync, mkdtempSync, readFileSync, readdirSync, rmSync, writeFileSync } from 'fs'
+import { tmpdir } from 'os'
+import path from 'path'
+import { fileURLToPath } from 'url'
+import { compileTemplate, parse } from 'vue/compiler-sfc'
+
+const root = path.resolve(path.dirname(fileURLToPath(import.meta.url)), '..')
+const languages = path.join(root, 'languages')
+const pot = path.join(languages, 'statute-seo.pot')
+const domain = 'statute-seo'
+
+// Must match ScriptTranslationPath::BUNDLE in PHP.
+const bundle = 'assets/dist/js/statute-seo.js'
+
+/**
+ * List every .vue file under a directory, relative to the plugin root.
+ *
+ * @since 1.0.0
+ *
+ * @param {string} dir Directory relative to the plugin root.
+ *
+ * @returns {string[]} Relative .vue paths.
+ */
+function vueFiles(dir) {
+    return readdirSync(path.join(root, dir), { recursive: true })
+        .filter((file) => file.endsWith('.vue'))
+        .map((file) => path.posix.join(dir, file.split(path.sep).join('/')))
+}
+
+/**
+ * Turn one single-file component into JS that `wp i18n make-pot` can scan.
+ *
+ * Script blocks keep their source text, translator comments included. The
+ * template compiles to render code, where `__()` becomes `_ctx.__()`, a call
+ * shape the WP-CLI scanner recognises.
+ *
+ * @since 1.0.0
+ *
+ * @param {string} file Relative .vue path.
+ *
+ * @returns {string} Extractable JS.
+ */
+function vueToJs(file) {
+    const { descriptor } = parse(readFileSync(path.join(root, file), 'utf8'), { filename: file })
+    const parts = [descriptor.script, descriptor.scriptSetup]
+        .filter(Boolean)
+        .map((block) => block.content)
+
+    if (descriptor.template) {
+        parts.push(compileTemplate({ source: descriptor.template.content, filename: file, id: file }).code)
+    }
+
+    return parts.join('\n')
+}
+
+/**
+ * Run a WP-CLI i18n command.
+ *
+ * @since 1.0.0
+ *
+ * @param {string[]} args Arguments after `wp i18n`.
+ *
+ * @returns {void}
+ */
+function wpI18n(args) {
+    execFileSync('wp', ['i18n', ...args], { cwd: root, stdio: 'inherit' })
+}
+
+/**
+ * Write languages/statute-seo.pot from the PHP, JS and Vue sources.
+ *
+ * @since 1.0.0
+ *
+ * @returns {void}
+ */
+function makePot() {
+    const work = mkdtempSync(path.join(tmpdir(), 'statute-seo-i18n-'))
+
+    try {
+        for (const file of vueFiles('assets/js')) {
+            const target = path.join(work, 'src', `${file}.js`)
+            mkdirSync(path.dirname(target), { recursive: true })
+            writeFileSync(target, vueToJs(file))
+        }
+
+        const vuePot = path.join(work, 'vue.pot')
+        wpI18n(['make-pot', path.join(work, 'src'), vuePot, `--domain=${domain}`, '--skip-php', '--skip-block-json', '--skip-theme-json'])
+
+        // Point the references at the .vue files. Lines in the generated JS
+        // do not match the .vue file, so they are dropped rather than left wrong.
+        const vueStrings = readFileSync(vuePot, 'utf8').replace(/(\S+\.vue)\.js:\d+/g, '$1')
+        writeFileSync(vuePot, vueStrings)
+
+        wpI18n(['make-pot', '.', pot, `--domain=${domain}`, `--slug=${domain}`, '--exclude=node_modules,vendor,assets/dist,tests', `--merge=${vuePot}`])
+    } finally {
+        rmSync(work, { recursive: true, force: true })
+    }
+}
+
+/**
+ * Write the script translation JSON for every languages/*.po file.
+ *
+ * @since 1.0.0
+ *
+ * @returns {void}
+ */
+function makeJson() {
+    const sources = new Set(readFileSync(pot, 'utf8').match(/assets\/js\/\S+\.(?:js|vue)/g) || [])
+    const map = Object.fromEntries([...sources].map((source) => [source, bundle]))
+
+    wpI18n(['make-json', 'languages', '--no-purge', `--use-map=${JSON.stringify(map)}`])
+}
+
+const command = process.argv[2]
+
+if ('pot' === command) {
+    makePot()
+} else if ('json' === command) {
+    makeJson()
+} else {
+    console.error('Usage: node bin/i18n.mjs pot|json')
+    process.exit(1)
+}

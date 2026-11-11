@@ -6,6 +6,7 @@ use StatuteSeo\Admin\BulkActions;
 use StatuteSeo\Admin\MediaAltFilter;
 use StatuteSeo\Admin\MediaAltTextScript;
 use StatuteSeo\Admin\MediaBulkActions;
+use StatuteSeo\Admin\ScriptTranslationPath;
 use StatuteSeo\Admin\ViteManifest;
 use StatuteSeo\ImageAlt\ImageAltTool;
 use StatuteSeo\Admin\ClassicEditorTrigger;
@@ -271,6 +272,7 @@ class Plugin {
             ( new MediaAltFilter() )->register_hooks();
             $media_styles = new AdminStyles( new ViteManifest( STATUTE_SEO_DIR . '/assets/dist/manifest.json' ), STATUTE_SEO_DIR, STATUTE_SEO_URL );
             ( new MediaAltTextScript( $media_styles ) )->register_hooks();
+            ( new ScriptTranslationPath( STATUTE_SEO_URL ) )->register_hooks();
             ( new ImageAltTool() )->register_hooks();
         }
 
