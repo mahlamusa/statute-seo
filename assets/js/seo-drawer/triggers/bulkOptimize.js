@@ -52,7 +52,7 @@ export function chosenAction(form) {
  */
 export function openBulkOptimize(postIds, onConfirm, cloud = useCloudContext()) {
     if (openConnectWhenNeeded(cloud)) return false
-    openOptimizeScope({ postIds, onConfirm })
+    openOptimizeScope({ postIds, onConfirm, bulk: true })
     return true
 }
 

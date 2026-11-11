@@ -5,7 +5,7 @@
  */
 import { afterEach, describe, expect, it } from 'vitest'
 import { openBulkOptimize, showBulkOptimizeError } from '@/js/seo-drawer/triggers/bulkOptimize'
-import { closeOptimizeScope, useOptimizeScope } from '@/js/seo-drawer/optimize/useOptimizeScope'
+import { closeOptimizeScope, openOptimizeScope, useOptimizeScope } from '@/js/seo-drawer/optimize/useOptimizeScope'
 import { closeCloudDialog, useCloudDialogs } from '@/js/cloud/cloudDialogs'
 
 afterEach(() => {
@@ -20,7 +20,14 @@ describe('openBulkOptimize', () => {
         expect(openBulkOptimize(['4', '7'], onConfirm, { connected: true })).toBe(true)
         expect(useOptimizeScope().open).toBe(true)
         expect(useOptimizeScope().postIds).toEqual([4, 7])
+        expect(useOptimizeScope().bulk).toBe(true)
         expect(useCloudDialogs().dialog).toBe('')
+    })
+
+    it('leaves the single-post scope modal as a fresh-audit preview', () => {
+        openOptimizeScope({ postIds: [4], onConfirm: () => {} })
+
+        expect(useOptimizeScope().bulk).toBe(false)
     })
 
     it('opens the Connect dialog instead when the site is not connected', () => {

@@ -65,7 +65,18 @@ class OptimizeController {
             'default' => false,
         );
 
-        $this->route( '/posts/optimize-preview', WP_REST_Server::CREATABLE, 'preview', array( 'post_ids' => $post_ids ) );
+        $this->route(
+            '/posts/optimize-preview',
+            WP_REST_Server::CREATABLE,
+            'preview',
+            array(
+                'post_ids' => $post_ids,
+                'bulk'     => array(
+                    'type'    => 'boolean',
+                    'default' => false,
+                ),
+            )
+        );
         $this->route(
             '/posts/(?P<id>\d+)/optimize',
             WP_REST_Server::CREATABLE,
@@ -106,24 +117,29 @@ class OptimizeController {
      * Failing-check counts per scope group for the posts the user may edit.
      *
      * The scope modal takes the credit pricing from the cloud context, so
-     * opening it never waits on Statute Cloud.
+     * opening it never waits on Statute Cloud. A bulk preview never audits
+     * inline: posts without a stored audit are counted as not audited and
+     * left out of the counts, as bulk optimize leaves them out of the batch.
      *
      * @since 1.0.0
      *
-     * @param WP_REST_Request $request Request with post_ids.
+     * @param WP_REST_Request $request Request with post_ids and bulk.
      *
      * @return WP_REST_Response Counts keyed by post ID and group, groups in order, posts without a featured
-     *                          image, and whether the selection was cut to the batch limit.
+     *                          image, whether the selection was cut to the batch limit, and how many posts have
+     *                          no stored audit yet.
      */
     public function preview( WP_REST_Request $request ): WP_REST_Response {
         $post_ids = (array) $request->get_param( 'post_ids' );
         $preview  = new OptimizePreview();
+        $counts   = $preview->counts( $post_ids, (bool) $request->get_param( 'bulk' ) );
 
         return new WP_REST_Response(
             array(
                 'groups'                 => OptimizeMetrics::group_keys(),
-                'posts'                  => $preview->counts( $post_ids ),
-                'missing_featured_image' => $preview->missing_featured_image( $post_ids ),
+                'posts'                  => $counts['posts'],
+                'not_audited'            => count( $counts['not_audited'] ),
+                'missing_featured_image' => array_values( array_diff( $preview->missing_featured_image( $post_ids ), $counts['not_audited'] ) ),
                 'limited'                => OptimizePreview::is_limited( $post_ids ),
                 'max_posts'              => OptimizePreview::MAX_POSTS,
             ),
