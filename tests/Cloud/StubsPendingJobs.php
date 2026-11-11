@@ -9,6 +9,7 @@
 namespace StatuteSeo\Tests\Cloud;
 
 use Brain\Monkey\Functions;
+use StatuteSeo\Cloud\ConnectionStamp;
 use StatuteSeo\Cloud\PendingJobs;
 
 /**
@@ -16,7 +17,9 @@ use StatuteSeo\Cloud\PendingJobs;
  *
  * Other transients go to `$transients`. Every transient expires once
  * `$clock` reaches its write time plus its expiration, so a test can move
- * the clock forward to see what is still stored later.
+ * the clock forward to see what is still stored later. The connection stamp
+ * option lives in `$connection_stamp`, so a test can disconnect with
+ * {@see ConnectionStamp::rotate()}; every other option reads as its default.
  *
  * @since 1.0.0
  */
@@ -51,6 +54,13 @@ trait StubsPendingJobs {
     protected array $transient_expires = array();
 
     /**
+     * Stored connection stamp option.
+     *
+     * @var string
+     */
+    protected string $connection_stamp = '';
+
+    /**
      * Install the transient stubs.
      *
      * @since 1.0.0
@@ -62,6 +72,26 @@ trait StubsPendingJobs {
         $this->transients        = array();
         $this->clock             = 0;
         $this->transient_expires = array();
+        $this->connection_stamp  = '';
+
+        Functions\when( 'get_option' )->alias(
+            function ( $name, $fallback = false ) {
+                return ConnectionStamp::OPTION === $name ? $this->connection_stamp : $fallback;
+            }
+        );
+        Functions\when( 'update_option' )->alias(
+            function ( $name, $value ) {
+                if ( ConnectionStamp::OPTION === $name ) {
+                    $this->connection_stamp = (string) $value;
+                }
+                return true;
+            }
+        );
+        Functions\when( 'wp_generate_uuid4' )->alias(
+            static function () {
+                return uniqid( 'stamp-', true );
+            }
+        );
 
         Functions\when( 'set_transient' )->alias(
             function ( $key, $value, $expiration = 0 ) {

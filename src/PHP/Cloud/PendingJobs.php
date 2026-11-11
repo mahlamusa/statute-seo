@@ -16,7 +16,9 @@ defined( 'ABSPATH' ) || exit;
  * One record per job (a transient keyed by job ID) instead of one shared
  * option, so parallel webhooks, cancels and new submissions never overwrite
  * each other. Records expire on their own after the pending-job TTL, which
- * replaces the old pruning pass.
+ * replaces the old pruning pass. Each record keeps the connection stamp it
+ * was queued under, and a record from before the last disconnect reads as
+ * unknown, because its result was refused while the site was disconnected.
  *
  * @since 1.0.0
  */
@@ -98,6 +100,7 @@ final class PendingJobs {
         }
 
         $record['submitted_at'] = time();
+        $record['connection']   = ConnectionStamp::current();
         set_transient( self::key( $job_id ), $record, self::ttl() );
     }
 
@@ -108,11 +111,11 @@ final class PendingJobs {
      *
      * @param string $job_id Job ID.
      *
-     * @return array<string, mixed>|null Record, or null when unknown or expired.
+     * @return array<string, mixed>|null Record, or null when unknown, expired or queued before the last disconnect.
      */
     public static function get( string $job_id ): ?array {
         $record = '' === $job_id ? false : get_transient( self::key( $job_id ) );
-        return is_array( $record ) ? $record : null;
+        return is_array( $record ) && ConnectionStamp::matches( $record ) ? $record : null;
     }
 
     /**

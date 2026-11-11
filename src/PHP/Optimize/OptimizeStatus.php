@@ -8,6 +8,7 @@
 
 namespace StatuteSeo\Optimize;
 
+use StatuteSeo\Cloud\ConnectionStamp;
 use StatuteSeo\Cloud\PendingJobs;
 
 defined( 'ABSPATH' ) || exit;
@@ -17,8 +18,9 @@ defined( 'ABSPATH' ) || exit;
  *
  * Written when the job is queued and when its webhook succeeds or fails; the
  * drawer's AI tab polls it after starting an optimize. A queued run older
- * than the pending-job lifetime is read as failed, because its result can
- * no longer arrive.
+ * than the pending-job lifetime, or queued before the site last disconnected
+ * from Statute Cloud, is read as failed, because its result can no longer
+ * arrive.
  *
  * @since 1.0.0
  */
@@ -79,9 +81,10 @@ final class OptimizeStatus {
             $post_id,
             self::META_KEY,
             array(
-                'status'  => $status,
-                'message' => $message,
-                'at'      => time(),
+                'status'     => $status,
+                'message'    => $message,
+                'at'         => time(),
+                'connection' => ConnectionStamp::current(),
             )
         );
     }
@@ -110,8 +113,9 @@ final class OptimizeStatus {
     /**
      * A post's latest optimize status.
      *
-     * A queued run older than the pending-job lifetime is returned as failed
-     * with a message to run it again, so the editor stops waiting for it.
+     * A queued run older than the pending-job lifetime, or queued before the
+     * site last disconnected, is returned as failed with a message to run it
+     * again, so the editor stops waiting for it.
      *
      * @since 1.0.0
      *
@@ -129,7 +133,13 @@ final class OptimizeStatus {
             'message' => (string) ( $value['message'] ?? '' ),
             'at'      => (int) ( $value['at'] ?? 0 ),
         );
-        if ( self::QUEUED === $status['status'] && PendingJobs::outlived( $status['at'] ) ) {
+        if ( self::QUEUED !== $status['status'] ) {
+            return $status;
+        }
+        if ( ! ConnectionStamp::matches( $value ) ) {
+            $status['status']  = self::FAILED;
+            $status['message'] = __( 'The site was disconnected from Statute Cloud before the result arrived. Run it again.', 'statute-seo' );
+        } elseif ( PendingJobs::outlived( $status['at'] ) ) {
             $status['status']  = self::FAILED;
             $status['message'] = __( 'No result arrived from Statute Cloud. Run it again.', 'statute-seo' );
         }

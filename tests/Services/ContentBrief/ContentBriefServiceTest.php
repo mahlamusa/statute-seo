@@ -45,7 +45,13 @@ class ContentBriefServiceTest extends TestCase {
         );
         $this->stub_user_meta();
         // The API client stores the pending job when it submits one.
-        Functions\when( 'get_transient' )->justReturn( array( 'type' => 'content_brief' ) );
+        Functions\when( 'get_option' )->justReturn( '' );
+        Functions\when( 'get_transient' )->justReturn(
+            array(
+                'type'       => 'content_brief',
+                'connection' => '',
+            )
+        );
     }
 
     /**

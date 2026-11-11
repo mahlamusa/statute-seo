@@ -13,6 +13,7 @@ use Brain\Monkey\Functions;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
 use StatuteSeo\Cloud\CloudSiteUrl;
+use StatuteSeo\Cloud\ConnectionStamp;
 use StatuteSeo\Cloud\Connector;
 use StatuteSeo\Services\RankTracking\RankTrackingStore;
 use StatuteSeo\Utils\Encryption;
@@ -90,6 +91,11 @@ class ConnectorTest extends TestCase {
         Functions\when( 'home_url' )->justReturn( 'https://example.test/' );
         Functions\when( 'current_time' )->justReturn( '2026-01-01 00:00:00' );
         Functions\when( 'set_transient' )->justReturn( true );
+        Functions\when( 'wp_generate_uuid4' )->alias(
+            static function () {
+                return uniqid( 'stamp-', true );
+            }
+        );
         Functions\when( 'is_wp_error' )->alias(
             static function ( $thing ) {
                 return $thing instanceof WP_Error;
@@ -302,6 +308,23 @@ class ConnectorTest extends TestCase {
         $this->assertStringEndsWith( '/oauth/revoke', $this->requests[0]['request'] );
         $this->assertArrayNotHasKey( self::ACCOUNT_OPTION, $this->options );
         $this->assertArrayNotHasKey( CloudSiteUrl::OPTION, $this->options );
+    }
+
+    /**
+     * Each disconnect writes a new connection stamp, so AI work queued before it stops counting as running.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_disconnect_writes_a_new_connection_stamp(): void {
+        $this->disconnect();
+        $first = $this->options[ ConnectionStamp::OPTION ] ?? '';
+
+        $this->disconnect();
+
+        $this->assertNotSame( '', $first );
+        $this->assertNotSame( $first, $this->options[ ConnectionStamp::OPTION ] );
     }
 
     /**

@@ -9,6 +9,7 @@
 namespace StatuteSeo\Optimize;
 
 use StatuteSeo\Cloud\BatchReceipt;
+use StatuteSeo\Cloud\ConnectionStamp;
 use StatuteSeo\Cloud\PendingJobs;
 
 defined( 'ABSPATH' ) || exit;
@@ -24,7 +25,8 @@ defined( 'ABSPATH' ) || exit;
  * The batches (kind, posts, start time, cancel flag and message), keyed by
  * batch ID, live in a per-user transient written only when a batch starts or
  * is cancelled. Each batch is dropped once it is older than a pending job, so
- * the banner keeps it until every result can have arrived. Each post's
+ * the banner keeps it until every result can have arrived, or once the site
+ * disconnects from Statute Cloud, which refuses its results. Each post's
  * outcome is added to that post's own meta by its webhook, one row per batch,
  * so parallel webhooks never overwrite each other's progress.
  *
@@ -117,6 +119,7 @@ class BulkProgress {
             'cancelled'  => false,
             'started_at' => current_time( 'mysql' ),
             'queued_at'  => time(),
+            'connection' => ConnectionStamp::current(),
         );
         $this->save( $user_id, $batches );
     }
@@ -287,7 +290,7 @@ class BulkProgress {
     }
 
     /**
-     * The user's batch records still within the pending-job lifetime.
+     * The user's batch records still within the pending-job lifetime and queued since the last disconnect.
      *
      * Entries that are not a batch record are left out, so a stored value
      * of another shape reads as no batches.
@@ -307,6 +310,7 @@ class BulkProgress {
                 && ! empty( $batch['batch_id'] )
                 && isset( $batch['post_ids'], $batch['kind'], $batch['jobs'], $batch['queued_at'] )
                 && ! PendingJobs::outlived( (int) $batch['queued_at'] )
+                && ConnectionStamp::matches( $batch )
             ) {
                 $batches[ (string) $batch['batch_id'] ] = $batch;
             }

@@ -187,7 +187,9 @@ final class Connector {
      * Stops tracking the site's keywords first, while the token still works,
      * so Statute Cloud stops charging for their daily rank checks. That step
      * is best effort and never blocks the disconnect. The site address
-     * remembered for the connection is forgotten with the credentials.
+     * remembered for the connection is forgotten with the credentials, and a
+     * new connection stamp drops the AI jobs, bulk batches and queued optimize
+     * statuses still waiting on results, which are refused from now on.
      *
      * @since 1.0.0
      *
@@ -206,6 +208,7 @@ final class Connector {
 
         $this->store->disconnect();
         CloudSiteUrl::forget();
+        ConnectionStamp::rotate();
 
         return new WP_REST_Response( array( 'disconnected' => true ), 200 );
     }

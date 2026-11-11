@@ -698,9 +698,12 @@ class ContentAiServiceTest extends TestCase {
      */
     public function test_job_status_is_queued_while_the_job_is_pending(): void {
         $this->stub_pending_jobs();
-        $this->pending_jobs['job-1'] = array(
-            'post_id' => 7,
-            'type'    => 'generate_meta',
+        PendingJobs::add(
+            'job-1',
+            array(
+                'post_id' => 7,
+                'type'    => 'generate_meta',
+            )
         );
 
         $service = new ContentAiService( Mockery::mock( ApiClient::class ) );
@@ -771,13 +774,19 @@ class ContentAiServiceTest extends TestCase {
      */
     public function test_job_status_fails_for_a_job_of_another_post_or_tool(): void {
         $this->stub_pending_jobs();
-        $this->pending_jobs['job-1'] = array(
-            'post_id' => 8,
-            'type'    => 'generate_meta',
+        PendingJobs::add(
+            'job-1',
+            array(
+                'post_id' => 8,
+                'type'    => 'generate_meta',
+            )
         );
-        $this->pending_jobs['job-2'] = array(
-            'post_id' => 7,
-            'type'    => 'suggest_keywords',
+        PendingJobs::add(
+            'job-2',
+            array(
+                'post_id' => 7,
+                'type'    => 'suggest_keywords',
+            )
         );
 
         $service = new ContentAiService( Mockery::mock( ApiClient::class ) );
