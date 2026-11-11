@@ -313,6 +313,8 @@ class MetaBatchClientTest extends TestCase {
     /**
      * Queueing the same posts again before any webhook sends nothing, charges nothing and says why.
      *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_second_queue_of_the_same_posts_submits_nothing(): void {
@@ -337,6 +339,8 @@ class MetaBatchClientTest extends TestCase {
     /**
      * A post whose titles and descriptions job still runs is counted as in progress, not as skipped.
      *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_running_post_counts_as_in_progress(): void {
@@ -358,6 +362,8 @@ class MetaBatchClientTest extends TestCase {
 
     /**
      * Stub posts with text, and what queueing a batch needs.
+     *
+     * @since 1.0.0
      *
      * @return void
      */
@@ -387,6 +393,8 @@ class MetaBatchClientTest extends TestCase {
 
     /**
      * A generate-meta batch response queueing the given posts.
+     *
+     * @since 1.0.0
      *
      * @param string $batch_id Batch ID.
      * @param int[]  $post_ids Queued post IDs.
