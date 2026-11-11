@@ -18,6 +18,7 @@ use RuntimeException;
 use StatuteSeo\Cloud\Account;
 use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\CredentialStore;
+use StatuteSeo\Cloud\JobClaim;
 use StatuteSeo\Cloud\PendingJobs;
 use StatuteSeo\Cloud\WebhookReceiver;
 use StatuteSeo\Tests\Optimize\BlockFixtures;
@@ -43,21 +44,31 @@ class WebhookReceiverTest extends TestCase {
     private const OPTIMIZE_CONTENT = '<!-- wp:paragraph --><p>Old</p><!-- /wp:paragraph -->';
 
     /**
-     * Set up Brain\Monkey.
+     * Options table holding the job claims.
+     *
+     * @var FakeClaimDb
+     */
+    private FakeClaimDb $db;
+
+    /**
+     * Set up Brain\Monkey and the claim table.
      *
      * @return void
      */
     protected function setUp(): void {
         parent::setUp();
         Monkey\setUp();
+        $this->db        = new FakeClaimDb();
+        $GLOBALS['wpdb'] = $this->db; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Database stand-in for the test.
     }
 
     /**
-     * Tear down Brain\Monkey.
+     * Tear down Brain\Monkey and the claim table.
      *
      * @return void
      */
     protected function tearDown(): void {
+        unset( $GLOBALS['wpdb'] ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Database stand-in for the test.
         Monkey\tearDown();
         parent::tearDown();
     }
@@ -897,16 +908,124 @@ class WebhookReceiverTest extends TestCase {
     }
 
     /**
+     * The optimize webhook queues the re-audit instead of running it while Connect waits.
+     *
+     * @return void
+     */
+    public function test_optimize_result_queues_the_re_audit(): void {
+        $outcome = $this->run_optimize_webhook( true );
+
+        $this->assertSame( array( array( 'statute_seo_run_audit_post', array( 4 ) ) ), $outcome['queued'] );
+        $this->assertArrayNotHasKey( 'statute_seo_audit_lock_4', $this->transients );
+    }
+
+    /**
+     * A second delivery of a job while the first is still being applied is asked to retry later and changes nothing.
+     *
+     * @return void
+     */
+    public function test_second_delivery_while_the_first_runs_is_refused(): void {
+        $outcome = $this->run_optimize_webhook( true, false, true );
+
+        $this->assertSame( 429, $outcome['redelivery']->get_status() );
+        $this->assertSame( (string) JobClaim::STALE_AFTER, $outcome['redelivery']->get_headers()['Retry-After'] );
+        $this->assertSame( 1, $outcome['writes'] );
+        $this->assertSame( '<!-- wp:paragraph --><p>New</p><!-- /wp:paragraph -->', $outcome['content'] );
+        $this->assertSame( 'completed', $outcome['batch_row']['status'] );
+        $this->assertSame( array(), $this->pending_jobs );
+        $this->assertSame( array(), $this->db->rows );
+    }
+
+    /**
+     * The pending record stays while the result is applied, so status reads keep reporting the job as queued.
+     *
+     * @return void
+     */
+    public function test_pending_record_stays_until_the_result_is_applied(): void {
+        $outcome = $this->run_optimize_webhook( true );
+
+        $this->assertTrue( $outcome['pending_during_write'] );
+        $this->assertSame( array(), $this->pending_jobs );
+        $this->assertSame( array(), $this->db->rows );
+    }
+
+    /**
+     * A claim left by a delivery that died long ago is taken over, so a retry still applies the result.
+     *
+     * @return void
+     */
+    public function test_stale_claim_is_taken_over(): void {
+        $this->db->before_insert = function (): void {
+            $this->db->before_insert                          = null;
+            $this->db->rows[ JobClaim::PREFIX . md5( 'j1' ) ] = (string) ( time() - JobClaim::STALE_AFTER - 1 );
+        };
+
+        $outcome = $this->run_optimize_webhook( true );
+
+        $this->assertSame( 1, $outcome['writes'] );
+        $this->assertSame( '<!-- wp:paragraph --><p>New</p><!-- /wp:paragraph -->', $outcome['content'] );
+        $this->assertSame( array(), $this->db->rows );
+    }
+
+    /**
+     * A fresh claim held by another delivery is not taken over.
+     *
+     * @return void
+     */
+    public function test_fresh_claim_is_not_taken_over(): void {
+        $receiver = new WebhookReceiver( $this->createMock( CredentialStore::class ) );
+        $request  = $this->createMock( WP_REST_Request::class );
+        $request->method( 'get_param' )->with( 'job_id' )->willReturn( 'j1' );
+        $request->method( 'get_json_params' )->willReturn( array( 'job_id' => 'j1' ) );
+        Functions\when( 'sanitize_text_field' )->returnArg( 1 );
+        $this->stub_pending_jobs();
+        $this->pending_jobs['j1'] = array(
+            'type'    => 'faq',
+            'post_id' => 4,
+        );
+        $held                     = (string) ( time() - JobClaim::STALE_AFTER + 30 );
+        $this->db->rows[ JobClaim::PREFIX . md5( 'j1' ) ] = $held;
+
+        $response = $receiver->handle( $request );
+
+        $this->assertSame( 429, $response->get_status() );
+        $this->assertArrayHasKey( 'j1', $this->pending_jobs );
+        $this->assertSame( array( JobClaim::PREFIX . md5( 'j1' ) => $held ), $this->db->rows );
+    }
+
+    /**
+     * A delivery for a job that is already forgotten is refused as unknown and leaves no claim behind.
+     *
+     * @return void
+     */
+    public function test_unknown_job_is_refused_without_leaving_a_claim(): void {
+        $receiver = new WebhookReceiver( $this->createMock( CredentialStore::class ) );
+        $request  = $this->createMock( WP_REST_Request::class );
+        $request->method( 'get_param' )->with( 'job_id' )->willReturn( 'j1' );
+        $request->method( 'get_json_params' )->willReturn( array( 'job_id' => 'j1' ) );
+        Functions\when( 'sanitize_text_field' )->returnArg( 1 );
+        $this->stub_pending_jobs();
+
+        $response = $receiver->handle( $request );
+
+        $this->assertSame( 404, $response->get_status() );
+        $this->assertSame( array(), $this->db->rows );
+    }
+
+    /**
      * Deliver a bulk optimize webhook for post 4.
      *
      * @param bool $content_matches    Whether the pending job's content hash matches the post content.
      * @param bool $set_featured_image Whether the user asked for a featured image; the post then
      *                                 also holds a media-library image (attachment 20) and has none set.
+     * @param bool $redeliver          Whether the same webhook is delivered again while the first delivery saves the post.
      *
-     * @return array{content: string, meta: array<string, mixed>, batch_row: array<string, mixed>} Post content
-     *         afterwards, post meta written (set_post_thumbnail writes `_thumbnail_id`), and the post's batch outcome row.
+     * @return array{content: string, meta: array<string, mixed>, batch_row: array<string, mixed>, queued: array<int, array{0: string, 1: array<int, int>}>, writes: int, redelivery: WP_REST_Response|null, pending_during_write: bool} Post content
+     *         afterwards, post meta written (set_post_thumbnail writes `_thumbnail_id`), the post's batch outcome row,
+     *         background actions queued (hook and args), how often the content was saved, the response to the second
+     *         delivery (null when none), and whether the pending record still existed while the content was saved.
      */
-    private function run_optimize_webhook( bool $content_matches, bool $set_featured_image = false ): array {
+    private function run_optimize_webhook( bool $content_matches, bool $set_featured_image = false, bool $redeliver = false ): array {
         $receiver = new WebhookReceiver( $this->createMock( CredentialStore::class ) );
 
         $request = $this->createMock( WP_REST_Request::class );
@@ -932,9 +1051,13 @@ class WebhookReceiverTest extends TestCase {
         if ( $set_featured_image ) {
             $blocks[] = BlockFixtures::block( 'core/image', '<figure><img src="a.jpg" class="wp-image-20"/></figure>', array( 'id' => 20 ) );
         }
-        $content = BlockFixtures::serialize( $blocks );
-        $meta    = array();
-        $row     = array();
+        $content    = BlockFixtures::serialize( $blocks );
+        $meta       = array();
+        $row        = array();
+        $queued     = array();
+        $writes     = 0;
+        $redelivery = null;
+        $pending    = false;
 
         $this->stub_pending_jobs();
         PendingJobs::add(
@@ -947,9 +1070,14 @@ class WebhookReceiverTest extends TestCase {
                 'set_featured_image' => $set_featured_image,
             )
         );
-        // Hold the audit lock so the re-audit after the apply is skipped.
-        $this->transients['statute_seo_audit_lock_4'] = 1;
 
+        Functions\when( 'as_has_scheduled_action' )->justReturn( false );
+        Functions\when( 'as_enqueue_async_action' )->alias(
+            static function ( $hook, $args ) use ( &$queued ) {
+                $queued[] = array( $hook, $args );
+                return 1;
+            }
+        );
         Functions\when( '__' )->returnArg( 1 );
         Functions\when( 'sanitize_text_field' )->returnArg( 1 );
         Functions\when( 'get_post' )->alias(
@@ -988,8 +1116,13 @@ class WebhookReceiverTest extends TestCase {
         Functions\when( 'has_filter' )->justReturn( false );
         Functions\when( 'wp_slash' )->returnArg( 1 );
         Functions\when( 'wp_update_post' )->alias(
-            static function ( $data ) use ( &$content ) {
+            static function ( $data ) use ( &$content, &$writes, &$redelivery, &$pending, $redeliver, $receiver, $request ) {
                 $content = $data['post_content'];
+                ++$writes;
+                $pending = null !== PendingJobs::get( 'j1' );
+                if ( $redeliver && null === $redelivery ) {
+                    $redelivery = $receiver->handle( $request );
+                }
                 return $data['ID'];
             }
         );
@@ -1018,9 +1151,13 @@ class WebhookReceiverTest extends TestCase {
         $this->assertSame( 200, $response->get_status() );
 
         return array(
-            'content'   => $content,
-            'meta'      => $meta,
-            'batch_row' => $row,
+            'content'              => $content,
+            'meta'                 => $meta,
+            'batch_row'            => $row,
+            'queued'               => $queued,
+            'writes'               => $writes,
+            'redelivery'           => $redelivery,
+            'pending_during_write' => $pending,
         );
     }
 }
