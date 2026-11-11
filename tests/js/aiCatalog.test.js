@@ -69,9 +69,33 @@ describe('creditMeter', () => {
             balance: 100,
             allowance: null,
             percent: null,
+            topUp: null,
             renewsAt: null,
         })
-        expect(creditMeter(null)).toEqual({ balance: null, allowance: null, percent: null, renewsAt: null })
+        expect(creditMeter(null)).toEqual({ balance: null, allowance: null, percent: null, topUp: null, renewsAt: null })
+    })
+
+    it('splits the monthly allowance from top-up credits when the cloud sends both', () => {
+        const meter = creditMeter({ credit_balance: 2450, allowance_balance: 450, top_up_balance: 2000, credits_per_period: 500 })
+
+        expect(meter.balance).toBe(450)
+        expect(meter.allowance).toBe(500)
+        expect(meter.percent).toBe(90)
+        expect(meter.topUp).toBe(2000)
+    })
+
+    it('shows an empty allowance when only top-up credits are left', () => {
+        const meter = creditMeter({ credit_balance: 100, allowance_balance: 0, top_up_balance: 100, credits_per_period: 500 })
+
+        expect(meter.balance).toBe(0)
+        expect(meter.percent).toBe(0)
+        expect(meter.topUp).toBe(100)
+    })
+
+    it('keeps the total when the split is missing or the plan has no allowance', () => {
+        expect(creditMeter({ credit_balance: 2450, credits_per_period: 500 })).toMatchObject({ balance: 2450, percent: 100, topUp: null })
+        expect(creditMeter({ credit_balance: 2450, allowance_balance: null, top_up_balance: null, credits_per_period: 500 }).topUp).toBeNull()
+        expect(creditMeter({ credit_balance: 120, allowance_balance: 0, top_up_balance: 120, credits_per_period: 0 })).toMatchObject({ balance: 120, allowance: null, topUp: null })
     })
 })
 

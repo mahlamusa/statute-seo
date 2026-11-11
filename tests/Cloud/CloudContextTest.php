@@ -128,6 +128,8 @@ class CloudContextTest extends TestCase {
                 'monthly_allowance' => 500,
                 'renews_at'         => '2026-12-03T00:00:00+00:00',
                 'credit_balance'    => 94,
+                'allowance_balance' => 44,
+                'top_up_balance'    => '50',
             ),
             'pricing'            => array(
                 'optimize' => array(
@@ -426,6 +428,8 @@ class CloudContextTest extends TestCase {
         $this->assertSame( 94, $context['credit_balance'] );
         $this->assertSame( 500, $context['credits_per_period'] );
         $this->assertSame( '2026-12-03T00:00:00+00:00', $context['period_renews_at'] );
+        $this->assertSame( 44, $context['allowance_balance'] );
+        $this->assertSame( 50, $context['top_up_balance'] );
         $this->assertSame(
             array(
                 'connect'   => 'https://example.test/wp-admin/admin.php?page=statute-seo-ai',
@@ -453,6 +457,8 @@ class CloudContextTest extends TestCase {
         $this->assertNull( $snapshot['credit_balance'] );
         $this->assertNull( $snapshot['credits_per_period'] );
         $this->assertNull( $snapshot['period_renews_at'] );
+        $this->assertNull( $snapshot['allowance_balance'] );
+        $this->assertNull( $snapshot['top_up_balance'] );
         $this->assertSame(
             array(
                 'billing'   => '',
@@ -462,6 +468,22 @@ class CloudContextTest extends TestCase {
             ),
             $snapshot['urls']
         );
+    }
+
+    /**
+     * A billing block without the balance split keeps the total and leaves the split unknown.
+     *
+     * @return void
+     */
+    public function test_missing_balance_split_is_null(): void {
+        $response = $this->account_response();
+        unset( $response['billing']['allowance_balance'], $response['billing']['top_up_balance'] );
+
+        $snapshot = CloudContext::snapshot_from_account( $response );
+
+        $this->assertSame( 94, $snapshot['credit_balance'] );
+        $this->assertNull( $snapshot['allowance_balance'] );
+        $this->assertNull( $snapshot['top_up_balance'] );
     }
 
     /**
