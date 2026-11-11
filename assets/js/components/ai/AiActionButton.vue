@@ -20,7 +20,8 @@
  *
  * Shows the action, its cost and the balance left ("Generate · 1 credit ·
  * 94 left") when the cloud reports them, and hides them when it does not.
- * Not connected opens the Connect dialog; a plan below the one the action
+ * Not connected, or connected from an address that has since changed, opens
+ * the Connect dialog; a plan below the one the action
  * needs, then a balance below the cost, is checked with the server once and,
  * if still too low, opens the credits dialog as a plan gate or a top-up; a
  * cloud error thrown by `run` opens the matching dialog.
@@ -34,7 +35,7 @@ import { computed, onMounted, ref } from 'vue'
 import { __, _n, sprintf } from '@wordpress/i18n'
 import Icon from '@/js/components/ui/Icon.vue'
 import { actionCost, confirmCredits, confirmPlan, ensureCloudContext, refreshCloudContext, useCloudContext } from '@/js/cloud/cloudContext'
-import { openConnectDialog, openCreditsDialog } from '@/js/cloud/cloudDialogs'
+import { openConnectWhenNeeded, openCreditsDialog } from '@/js/cloud/cloudDialogs'
 import { handleCloudError } from '@/js/cloud/handleCloudError'
 
 const props = defineProps({
@@ -86,10 +87,7 @@ const balanceLabel = computed(() => {
  */
 async function onClick() {
     if (busy.value) return
-    if (!cloud.connected) {
-        openConnectDialog()
-        return
-    }
+    if (openConnectWhenNeeded(cloud)) return
 
     running.value = true
     try {

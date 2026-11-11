@@ -32,6 +32,8 @@ defined( 'ABSPATH' ) || exit;
  *   426 means the plugin is outdated and passes through. Call to action `upgrade`.
  * - `site_locked`: HTTP 423 with the `site_locked` code, sent when the site was
  *   removed from or paused in Statute Cloud. Call to action `connect`.
+ * - `site_moved`: ApiClient did not submit a job because the site address no
+ *   longer matches the one Statute Cloud has. Call to action `connect`.
  * - anything else passes through with its own code and message and no call to action.
  *
  * The REST body built by {@see self::to_rest_response()} is the contract the
@@ -77,6 +79,15 @@ final class CloudErrorMapper {
      * @var string
      */
     public const SITE_LOCKED = 'site_locked';
+
+    /**
+     * Mapped code: the site address changed since the site connected to Statute Cloud.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const SITE_MOVED = 'site_moved';
 
     /**
      * WP_Error codes that mean the site must connect (again).
@@ -156,6 +167,16 @@ final class CloudErrorMapper {
                     'message' => __( 'This site was removed from or paused in Statute Cloud. Reconnect it from the settings page.', 'statute-seo' ),
                     'cta'     => 'connect',
                     'status'  => 423,
+                )
+            );
+        }
+
+        if ( self::SITE_MOVED === $mapped['code'] ) {
+            return array_merge(
+                $mapped,
+                array(
+                    'cta'    => 'connect',
+                    'status' => 409,
                 )
             );
         }

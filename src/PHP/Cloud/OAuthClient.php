@@ -176,6 +176,8 @@ class OAuthClient {
      *
      * Verifies the state parameter against the stored transient, then POSTs to
      * the token endpoint with the code_verifier to complete PKCE verification.
+     * Forgets the site address remembered for the previous connection, so a
+     * site that reconnects after moving is not held back by its old address.
      *
      * @since 1.0.0
      *
@@ -253,6 +255,7 @@ class OAuthClient {
         );
 
         $this->store->save_account( $account );
+        CloudSiteUrl::forget();
 
         return $account;
     }

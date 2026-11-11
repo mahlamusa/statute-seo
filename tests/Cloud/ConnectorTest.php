@@ -12,6 +12,7 @@ use Brain\Monkey;
 use Brain\Monkey\Functions;
 use PHPUnit\Framework\TestCase;
 use RuntimeException;
+use StatuteSeo\Cloud\CloudSiteUrl;
 use StatuteSeo\Cloud\Connector;
 use StatuteSeo\Services\RankTracking\RankTrackingStore;
 use StatuteSeo\Utils\Encryption;
@@ -283,6 +284,42 @@ class ConnectorTest extends TestCase {
         $this->assertCount( 1, $this->requests );
         $this->assertStringEndsWith( '/oauth/revoke', $this->requests[0]['request'] );
         $this->assertArrayNotHasKey( self::ACCOUNT_OPTION, $this->options );
+    }
+
+    /**
+     * A site whose address changed can still disconnect, and the remembered address goes with the connection.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_disconnect_after_a_move_forgets_the_site_address(): void {
+        $this->options[ CloudSiteUrl::OPTION ] = 'https://old.example.test/';
+
+        $response = $this->disconnect();
+
+        $this->assertSame( 200, $response->get_status() );
+        $this->assertStringEndsWith( '/oauth/revoke', $this->requests[0]['request'] );
+        $this->assertArrayNotHasKey( self::ACCOUNT_OPTION, $this->options );
+        $this->assertArrayNotHasKey( CloudSiteUrl::OPTION, $this->options );
+    }
+
+    /**
+     * Reconnecting forgets the address remembered for the old connection, so the move no longer blocks AI.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_reconnect_after_a_move_forgets_the_site_address(): void {
+        $this->stub_connect_flow();
+        $this->options[ CloudSiteUrl::OPTION ] = 'https://old.example.test/';
+
+        $this->connect( 'statute-seo-ai', 'https://example.test/wp-admin/admin.php?page=statute-seo-ai' );
+        $this->run_callback( $this->token_ok() );
+
+        $this->assertArrayNotHasKey( CloudSiteUrl::OPTION, $this->options );
+        $this->assertFalse( CloudSiteUrl::has_moved() );
     }
 
     /**

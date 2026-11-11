@@ -2,7 +2,8 @@
  * Statute SEO - Posts-list "Optimize SEO" bulk action interceptor.
  *
  * Opens the optimize scope modal before the bulk action request is sent, or
- * the Connect dialog when the site is not connected to Statute Cloud. On
+ * the Connect dialog when the site is not connected to Statute Cloud or its
+ * address changed since it connected. On
  * confirm the chosen groups are added to the list-table form as hidden fields
  * and the form is submitted, so BulkActions::handle_optimize() receives them
  * together with core's bulk-posts nonce. A connection, credit or plan error
@@ -14,7 +15,7 @@
 import { BULK_OPTIMIZE_ACTION, OPTIMIZE_FEATURED_IMAGE_FIELD, OPTIMIZE_GROUPS_FIELD } from '../constants'
 import { openOptimizeScope } from '../optimize/useOptimizeScope'
 import { useCloudContext } from '@/js/cloud/cloudContext'
-import { openConnectDialog } from '@/js/cloud/cloudDialogs'
+import { openConnectWhenNeeded } from '@/js/cloud/cloudDialogs'
 import { handleCloudError } from '@/js/cloud/handleCloudError'
 
 /**
@@ -39,8 +40,8 @@ export function chosenAction(form) {
 /**
  * Open the dialog that comes before a bulk optimize.
  *
- * The scope modal when the site is connected to Statute Cloud, else the
- * Connect dialog, so the request never goes out without a connection.
+ * The scope modal when the site can use Statute Cloud, else the Connect
+ * dialog, so the request never goes out without a usable connection.
  *
  * @since 1.0.0
  *
@@ -50,10 +51,7 @@ export function chosenAction(form) {
  * @returns {boolean} True when the scope modal opened.
  */
 export function openBulkOptimize(postIds, onConfirm, cloud = useCloudContext()) {
-    if (!cloud.connected) {
-        openConnectDialog()
-        return false
-    }
+    if (openConnectWhenNeeded(cloud)) return false
     openOptimizeScope({ postIds, onConfirm })
     return true
 }

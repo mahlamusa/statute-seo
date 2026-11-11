@@ -15,6 +15,7 @@ use PHPUnit\Framework\TestCase;
 use StatuteSeo\Cloud\Account;
 use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\CloudContext;
+use StatuteSeo\Cloud\CloudSiteUrl;
 use StatuteSeo\Cloud\CredentialStore;
 use WP_Error;
 
@@ -33,6 +34,13 @@ class CloudContextTest extends TestCase {
     private array $transients = array();
 
     /**
+     * Option values set for a test.
+     *
+     * @var array<string, mixed>
+     */
+    private array $options = array();
+
+    /**
      * Set up Brain\Monkey and WordPress stubs.
      *
      * @return void
@@ -46,6 +54,13 @@ class CloudContextTest extends TestCase {
         }
 
         $this->transients = array();
+        $this->options    = array();
+        Functions\when( 'get_option' )->alias(
+            function ( $key, $default_value = false ) {
+                return $this->options[ $key ] ?? $default_value;
+            }
+        );
+        Functions\when( 'home_url' )->justReturn( 'https://example.test/' );
         Functions\when( '__' )->returnArg();
         Functions\when( 'apply_filters' )->returnArg( 2 );
         Functions\when( 'admin_url' )->alias(
@@ -253,6 +268,52 @@ class CloudContextTest extends TestCase {
             $context['pricing']['required_plans']
         );
         $this->assertSame( array( 'free', 'payg', 'starter', 'business', 'agency' ), $context['pricing']['plan_order'] );
+    }
+
+    /**
+     * A connected site whose address differs from the one Statute Cloud has reports site_moved.
+     *
+     * @return void
+     */
+    public function test_site_moved_when_address_differs(): void {
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
+
+        $this->options[ CloudSiteUrl::OPTION ] = 'https://old.example.test/';
+
+        $context = ( new CloudContext( $this->store( $this->account() ), $api ) )->get();
+
+        $this->assertTrue( $context['connected'] );
+        $this->assertTrue( $context['site_moved'] );
+    }
+
+    /**
+     * The same address apart from a trailing slash or letter case, or no address at all, is not a move.
+     *
+     * @return void
+     */
+    public function test_site_not_moved_for_same_or_unknown_address(): void {
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
+        $cloud = new CloudContext( $this->store( $this->account() ), $api );
+
+        $this->assertFalse( $cloud->get()['site_moved'] );
+
+        $this->options[ CloudSiteUrl::OPTION ] = 'HTTPS://Example.TEST';
+        $this->assertFalse( $cloud->get()['site_moved'] );
+    }
+
+    /**
+     * A site that is not connected never reports site_moved.
+     *
+     * @return void
+     */
+    public function test_site_moved_needs_a_connection(): void {
+        $this->options[ CloudSiteUrl::OPTION ] = 'https://old.example.test/';
+
+        $context = ( new CloudContext( $this->store( null ), Mockery::mock( ApiClient::class ) ) )->get();
+
+        $this->assertFalse( $context['site_moved'] );
     }
 
     /**

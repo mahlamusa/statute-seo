@@ -25,6 +25,13 @@
         <AiConnectView v-else-if="!cloud.connected" />
 
         <template v-else>
+            <div v-if="cloud.site_moved" class="card ai-page__notice" role="alert">
+                <p>{{ siteMovedError().message }}</p>
+                <button type="button" class="btn btn--sm btn--accent" @click="openConnectDialog(siteMovedError())">
+                    {{ __( 'Connect Statute Cloud', 'statute-seo' ) }}
+                </button>
+            </div>
+
             <div class="ai-page__top">
                 <AiCreditMeter />
                 <AiAccountCard />
@@ -51,7 +58,8 @@
  * shows the free-credit offer, what each AI feature does and the Connect
  * button. Connected, it shows the credit meter with Top up and Subscribe or
  * Upgrade, the account, the AI tools, the cost of each action and the AI
- * preferences. Everything about the connection, plan, balance and prices
+ * preferences, after a reconnect prompt when the site address changed since
+ * it connected. Everything about the connection, plan, balance and prices
  * comes from the cloud context. The OAuth callback returns here with
  * `cloud_connected` or `cloud_error` in the query string.
  *
@@ -64,7 +72,8 @@ import AppTopbar from '@/js/components/AppTopbar.vue'
 import Icon from '@/js/components/ui/Icon.vue'
 import ConnectDialog from '@/js/components/ai/ConnectDialog.vue'
 import CreditsDialog from '@/js/components/ai/CreditsDialog.vue'
-import { ensureCloudContext, refreshCloudContext, useCloudContext } from '@/js/cloud/cloudContext'
+import { ensureCloudContext, refreshCloudContext, siteMovedError, useCloudContext } from '@/js/cloud/cloudContext'
+import { openConnectDialog } from '@/js/cloud/cloudDialogs'
 import AiConnectView from './ai/AiConnectView.vue'
 import AiCreditMeter from './ai/AiCreditMeter.vue'
 import AiAccountCard from './ai/AiAccountCard.vue'

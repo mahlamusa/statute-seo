@@ -124,6 +124,9 @@ class ApiClient {
     /**
      * Retrieve current account information from the cloud.
      *
+     * Remembers the site address Statute Cloud reports, which the job
+     * submission guard in {@see self::request()} compares with this site's.
+     *
      * @since 1.0.0
      *
      * @return array<string, mixed>|WP_Error Account data or error.
@@ -135,6 +138,8 @@ class ApiClient {
         if ( is_wp_error( $response ) ) {
             return $response;
         }
+
+        CloudSiteUrl::remember( $response );
 
         return $response;
     }
@@ -772,6 +777,12 @@ class ApiClient {
      * error-status fallback maps (ContentAiController::ERROR_STATUS_MAP,
      * GscController::wp_error_status) still resolve the correct HTTP status.
      *
+     * A job submission is not sent while the site address differs from the
+     * one Statute Cloud has ({@see self::is_job_submission()}): its result
+     * would go to the old address after the credits were spent. It returns a
+     * bare `site_moved` error that CloudErrorMapper turns into a reconnect
+     * prompt.
+     *
      * @since 1.0.0
      *
      * @param string               $method  HTTP method (GET | POST | DELETE).
@@ -788,6 +799,13 @@ class ApiClient {
             return new WP_Error(
                 'not_connected',
                 __( 'Statute Cloud is not connected.', 'statute-seo' )
+            );
+        }
+
+        if ( $this->is_job_submission( $method, $url ) && CloudSiteUrl::has_moved() ) {
+            return new WP_Error(
+                CloudErrorMapper::SITE_MOVED,
+                __( 'This site’s address changed since it was connected to Statute Cloud. Reconnect to keep using AI.', 'statute-seo' )
             );
         }
 
@@ -910,6 +928,30 @@ class ApiClient {
         }
 
         return $decoded;
+    }
+
+    /**
+     * Whether a request submits work whose result Statute Cloud sends back by webhook.
+     *
+     * Covers every POST under /v1/jobs and the cloud audit, but not the batch
+     * routes under /v1/jobs/batches: cancelling a batch refunds its jobs and
+     * must keep working.
+     *
+     * @since 1.0.0
+     *
+     * @param string $method HTTP method.
+     * @param string $url    Full request URL.
+     *
+     * @return bool True for a job submission.
+     */
+    private function is_job_submission( string $method, string $url ): bool {
+        if ( 'POST' !== $method ) {
+            return false;
+        }
+        $base = $this->get_base_url();
+
+        return $base . '/v1/audit' === $url
+            || ( str_starts_with( $url, $base . '/v1/jobs/' ) && ! str_starts_with( $url, $base . '/v1/jobs/batches/' ) );
     }
 
     /**

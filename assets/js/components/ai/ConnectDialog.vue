@@ -39,8 +39,9 @@
  * Statute SEO - Connect dialog.
  *
  * Opened by an AI button (or handleCloudError) when the site is not connected
- * to Statute Cloud, or was removed from or paused in it (then the dialog shows
- * the server explanation and the button reconnects the site). Administrators
+ * to Statute Cloud, was removed from or paused in it, or its address changed
+ * since it connected (then the dialog shows the explanation and the button
+ * reconnects the site). Administrators
  * start the connection from here; other users are told to ask one. Mount once per app. Used by the Content AI page,
  * the editor drawer AI tab, the Posts list bulk actions and every AI tool.
  *
@@ -59,7 +60,7 @@ const dialogs = useCloudDialogs()
 const connecting = ref(false)
 const error = ref('')
 
-const lockedMessage = computed(() => (dialogs.error && dialogs.error.code === 'site_locked' ? dialogs.error.message : ''))
+const lockedMessage = computed(() => (dialogs.error && ['site_locked', 'site_moved'].includes(dialogs.error.code) ? dialogs.error.message : ''))
 
 const title = computed(() => (cloud.unreachable
     ? __( 'Statute Cloud is unavailable', 'statute-seo' )
