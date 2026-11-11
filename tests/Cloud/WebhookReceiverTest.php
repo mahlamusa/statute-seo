@@ -879,16 +879,44 @@ class WebhookReceiverTest extends TestCase {
     }
 
     /**
+     * The optimize webhook queues the re-audit instead of running it while Connect waits.
+     *
+     * @return void
+     */
+    public function test_optimize_result_queues_the_re_audit(): void {
+        $outcome = $this->run_optimize_webhook( true );
+
+        $this->assertSame( array( array( 'statute_seo_run_audit_post', array( 4 ) ) ), $outcome['queued'] );
+        $this->assertArrayNotHasKey( 'statute_seo_audit_lock_4', $this->transients );
+    }
+
+    /**
+     * A second delivery of a job while the first is still being applied is refused and changes nothing.
+     *
+     * @return void
+     */
+    public function test_second_delivery_while_the_first_runs_is_refused(): void {
+        $outcome = $this->run_optimize_webhook( true, false, true );
+
+        $this->assertSame( 404, $outcome['redelivery_status'] );
+        $this->assertSame( 1, $outcome['writes'] );
+        $this->assertSame( '<!-- wp:paragraph --><p>New</p><!-- /wp:paragraph -->', $outcome['content'] );
+        $this->assertSame( 'completed', $outcome['batch_row']['status'] );
+    }
+
+    /**
      * Deliver a bulk optimize webhook for post 4.
      *
      * @param bool $content_matches    Whether the pending job's content hash matches the post content.
      * @param bool $set_featured_image Whether the user asked for a featured image; the post then
      *                                 also holds a media-library image (attachment 20) and has none set.
+     * @param bool $redeliver          Whether the same webhook is delivered again while the first delivery saves the post.
      *
-     * @return array{content: string, meta: array<string, mixed>, batch_row: array<string, mixed>} Post content
-     *         afterwards, post meta written (set_post_thumbnail writes `_thumbnail_id`), and the post's batch outcome row.
+     * @return array{content: string, meta: array<string, mixed>, batch_row: array<string, mixed>, queued: array<int, array{0: string, 1: array<int, int>}>, writes: int, redelivery_status: int} Post content
+     *         afterwards, post meta written (set_post_thumbnail writes `_thumbnail_id`), the post's batch outcome row,
+     *         background actions queued (hook and args), how often the content was saved, and the status of the second delivery (0 when none).
      */
-    private function run_optimize_webhook( bool $content_matches, bool $set_featured_image = false ): array {
+    private function run_optimize_webhook( bool $content_matches, bool $set_featured_image = false, bool $redeliver = false ): array {
         $receiver = new WebhookReceiver( $this->createMock( CredentialStore::class ) );
 
         $request = $this->createMock( WP_REST_Request::class );
@@ -914,9 +942,12 @@ class WebhookReceiverTest extends TestCase {
         if ( $set_featured_image ) {
             $blocks[] = BlockFixtures::block( 'core/image', '<figure><img src="a.jpg" class="wp-image-20"/></figure>', array( 'id' => 20 ) );
         }
-        $content = BlockFixtures::serialize( $blocks );
-        $meta    = array();
-        $row     = array();
+        $content           = BlockFixtures::serialize( $blocks );
+        $meta              = array();
+        $row               = array();
+        $queued            = array();
+        $writes            = 0;
+        $redelivery_status = 0;
 
         $this->stub_pending_jobs();
         $this->pending_jobs['j1'] = array(
@@ -926,9 +957,14 @@ class WebhookReceiverTest extends TestCase {
             'content_hash'       => $content_matches ? md5( $content ) : md5( 'content the request was built from' ),
             'set_featured_image' => $set_featured_image,
         );
-        // Hold the audit lock so the re-audit after the apply is skipped.
-        $this->transients['statute_seo_audit_lock_4'] = 1;
 
+        Functions\when( 'as_has_scheduled_action' )->justReturn( false );
+        Functions\when( 'as_enqueue_async_action' )->alias(
+            static function ( $hook, $args ) use ( &$queued ) {
+                $queued[] = array( $hook, $args );
+                return 1;
+            }
+        );
         Functions\when( '__' )->returnArg( 1 );
         Functions\when( 'sanitize_text_field' )->returnArg( 1 );
         Functions\when( 'get_post' )->alias(
@@ -967,8 +1003,12 @@ class WebhookReceiverTest extends TestCase {
         Functions\when( 'has_filter' )->justReturn( false );
         Functions\when( 'wp_slash' )->returnArg( 1 );
         Functions\when( 'wp_update_post' )->alias(
-            static function ( $data ) use ( &$content ) {
+            static function ( $data ) use ( &$content, &$writes, &$redelivery_status, $redeliver, $receiver, $request ) {
                 $content = $data['post_content'];
+                ++$writes;
+                if ( $redeliver && 0 === $redelivery_status ) {
+                    $redelivery_status = $receiver->handle( $request )->get_status();
+                }
                 return $data['ID'];
             }
         );
@@ -997,9 +1037,12 @@ class WebhookReceiverTest extends TestCase {
         $this->assertSame( 200, $response->get_status() );
 
         return array(
-            'content'   => $content,
-            'meta'      => $meta,
-            'batch_row' => $row,
+            'content'           => $content,
+            'meta'              => $meta,
+            'batch_row'         => $row,
+            'queued'            => $queued,
+            'writes'            => $writes,
+            'redelivery_status' => $redelivery_status,
         );
     }
 }

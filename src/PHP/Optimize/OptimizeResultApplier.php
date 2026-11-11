@@ -8,6 +8,7 @@
 
 namespace StatuteSeo\Optimize;
 
+use StatuteSeo\Jobs\JobDispatcher;
 use StatuteSeo\Jobs\RunAuditJob;
 use StatuteSeo\Optimize\Blocks\ContentBlocks;
 use StatuteSeo\Optimize\Blocks\ContentEditor;
@@ -23,9 +24,9 @@ defined( 'ABSPATH' ) || exit;
  * Order: snapshot (revision, content, SEO fields, featured image) → block edits
  * → SEO fields → featured image (when the user asked for it and the content
  * edits were not skipped because the post changed) → record the
- * result for Revert → re-audit, so the stored score reflects every
- * change and Revert can undo all of them. If the new content cannot be saved,
- * nothing else is changed.
+ * result for Revert → queue the re-audit, so the stored score reflects every
+ * change once it runs and Revert can undo all of them. If the new content
+ * cannot be saved, nothing else is changed.
  *
  * @since 1.0.0
  */
@@ -72,7 +73,8 @@ class OptimizeResultApplier {
         $snapshot->record_result( $post_id, (string) get_post_field( 'post_content', $post_id, 'raw' ) );
 
         update_post_meta( $post_id, '_statute_seo_last_optimization', current_time( 'mysql' ) );
-        ( new RunAuditJob() )->handle( $post_id );
+        // Queued, not run here: the audit makes slow loopback and image requests while Connect waits on this webhook.
+        JobDispatcher::async( new RunAuditJob( $post_id ) );
 
         return array(
             'success'         => true,

@@ -196,10 +196,11 @@ final class WebhookReceiver {
     /**
      * Handle a validated webhook callback from Statute Cloud.
      *
-     * Looks up the pending job, dispatches to the appropriate handler, records
-     * bulk optimize and bulk titles and descriptions progress, and forgets the job. A handler that fails or
-     * throws is recorded as a failed job, and the cloud still gets 200 so it
-     * does not retry into the replay guard.
+     * Claims the pending job (forgets it, so a second delivery of the same
+     * job is refused as unknown), dispatches to the appropriate handler and
+     * records bulk optimize and bulk titles and descriptions progress. A
+     * handler that fails or throws is recorded as a failed job, and the cloud
+     * still gets 200 so it does not retry into the replay guard.
      *
      * @since 1.0.0
      *
@@ -219,8 +220,9 @@ final class WebhookReceiver {
             return new WP_REST_Response( array( 'error' => 'Payload job_id mismatch' ), 400 );
         }
 
+        // Claim the job before applying it: a retry that lands while this delivery is still running finds it gone.
         $job = PendingJobs::get( $job_id );
-        if ( null === $job ) {
+        if ( null === $job || ! PendingJobs::delete( $job_id ) ) {
             return new WP_REST_Response( array( 'error' => 'Unknown job' ), 404 );
         }
 
@@ -255,8 +257,6 @@ final class WebhookReceiver {
 
         // A bulk optimize or bulk titles and descriptions post counts towards its batch whether it succeeded or failed.
         ( new BulkProgress() )->record( $job, $this->bulk_outcome( $job, $failed ) );
-
-        PendingJobs::delete( $job_id );
 
         // Always 200 once the job is known: a retry would only hit the replay guard.
         return new WP_REST_Response( array( 'ok' => true ), 200 );
