@@ -19,6 +19,7 @@ use StatuteSeo\Cloud\Hub\HubCredentials;
 use StatuteSeo\Cloud\Hub\HubSigner;
 use StatuteSeo\Cloud\OAuthClient;
 use StatuteSeo\Services\ScoreHistoryService;
+use WP_Error;
 
 /**
  * HubClient test suite.
@@ -403,7 +404,8 @@ class HubClientTest extends TestCase {
         list( $store, $credentials ) = $this->enrolled_site( $expired );
 
         $oauth = Mockery::mock( OAuthClient::class );
-        $oauth->shouldReceive( 'refresh_token' )->once()->with( $expired )->andReturn( $refreshed );
+        $oauth->shouldReceive( 'refresh_expired_token' )->once()->with( $expired )->andReturn( $refreshed );
+        $oauth->shouldNotReceive( 'refresh_token' );
 
         $sent_auth = null;
         Functions\expect( 'wp_remote_post' )->once()->andReturnUsing(
@@ -423,6 +425,29 @@ class HubClientTest extends TestCase {
     }
 
     /**
+     * An expired token that cannot be refreshed while Statute Cloud is unreachable skips the heartbeat.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_send_heartbeat_skipped_when_expired_token_cannot_refresh(): void {
+        $expired = new Account( 'site_1', 'a@example.test', 'free', 'old-token', 'refresh', 'secret', time() - 60 );
+
+        list( $store, $credentials ) = $this->enrolled_site( $expired );
+
+        $oauth = Mockery::mock( OAuthClient::class );
+        $oauth->shouldReceive( 'refresh_expired_token' )->once()->with( $expired )->andReturn( new WP_Error( 'cloud_unreachable', 'Unreachable' ) );
+        Functions\expect( 'wp_remote_post' )->never();
+
+        $client = new HubClient( $store, $credentials, new HubSigner(), $oauth );
+        $result = $client->send_heartbeat();
+
+        $this->assertInstanceOf( WP_Error::class, $result );
+        $this->assertSame( 'cloud_unreachable', $result->get_error_code() );
+    }
+
+    /**
      * A 401 from the hub refreshes the token once and retries the heartbeat.
      *
      * @since 1.0.0
@@ -437,6 +462,7 @@ class HubClientTest extends TestCase {
 
         $oauth = Mockery::mock( OAuthClient::class );
         $oauth->shouldReceive( 'refresh_token' )->once()->andReturn( $refreshed );
+        $oauth->shouldNotReceive( 'refresh_expired_token' );
 
         $auth_headers = array();
         Functions\expect( 'wp_remote_post' )->twice()->andReturnUsing(

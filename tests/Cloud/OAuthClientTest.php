@@ -8,6 +8,7 @@
 
 namespace StatuteSeo\Tests\Cloud;
 
+use ArrayObject;
 use Brain\Monkey;
 use Brain\Monkey\Filters;
 use Brain\Monkey\Functions;
@@ -60,6 +61,10 @@ class OAuthClientTest extends TestCase {
                 return $response['body'];
             }
         );
+        Functions\when( 'get_transient' )->justReturn( false );
+        Functions\when( 'delete_transient' )->justReturn( true );
+        Functions\when( 'wp_using_ext_object_cache' )->justReturn( false );
+        Functions\when( 'wp_cache_delete' )->justReturn( true );
         Filters\expectApplied( 'statute_seo_oauth_base_url' )->andReturn( 'https://connect.example.test' );
         $this->db        = new FakeClaimDb();
         $GLOBALS['wpdb'] = $this->db; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Database stand-in for the test.
@@ -88,6 +93,25 @@ class OAuthClientTest extends TestCase {
      */
     private function account(): Account {
         return new Account( 'site_1', 'owner@example.test', 'free', 'old-access', 'old-refresh', 'old-secret', time() - 10 );
+    }
+
+    /**
+     * Record the names of transients deleted during the test.
+     *
+     * @since 1.0.0
+     *
+     * @return ArrayObject Names of the deleted transients, in order.
+     */
+    private function record_deleted_transients(): ArrayObject {
+        $deleted = new ArrayObject();
+        Functions\when( 'delete_transient' )->alias(
+            function ( $name ) use ( $deleted ) {
+                $deleted[] = $name;
+                return true;
+            }
+        );
+
+        return $deleted;
     }
 
     /**
@@ -123,6 +147,7 @@ class OAuthClientTest extends TestCase {
         $store = Mockery::mock( CredentialStore::class );
         $store->shouldReceive( 'get_fresh_account' )->andReturn( $this->account() );
         $store->shouldReceive( 'save_account' )->once();
+        $deleted = $this->record_deleted_transients();
 
         $result = ( new OAuthClient( $store ) )->refresh_token( $this->account() );
 
@@ -137,6 +162,7 @@ class OAuthClientTest extends TestCase {
             ),
             $sent['body']
         );
+        $this->assertSame( array( ApiClient::UNREACHABLE_TRANSIENT ), $deleted->getArrayCopy() );
         $this->assertSame( array(), $this->db->rows );
     }
 
@@ -204,6 +230,7 @@ class OAuthClientTest extends TestCase {
         Functions\expect( 'set_transient' )
             ->once()
             ->with( ApiClient::UNREACHABLE_TRANSIENT, 1, 5 * MINUTE_IN_SECONDS );
+        $deleted = $this->record_deleted_transients();
 
         $store = Mockery::mock( CredentialStore::class );
         $store->shouldReceive( 'get_fresh_account' )->andReturn( $this->account() );
@@ -214,6 +241,7 @@ class OAuthClientTest extends TestCase {
 
         $this->assertInstanceOf( WP_Error::class, $result );
         $this->assertSame( 'cloud_unreachable', $result->get_error_code() );
+        $this->assertSame( array(), $deleted->getArrayCopy() );
         $this->assertSame( array(), $this->db->rows );
     }
 
@@ -390,6 +418,159 @@ class OAuthClientTest extends TestCase {
         ( new OAuthClient( $store ) )->refresh_token( $this->account() );
 
         $this->assertSame( array( 'statute_seo_cloud_refresh_lock' => time() . '-other' ), $this->db->rows );
+    }
+
+    /**
+     * An expired token is not refreshed while Statute Cloud is marked unreachable.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_expired_token_is_not_refreshed_while_cloud_unreachable(): void {
+        Functions\when( 'get_transient' )->justReturn( 1 );
+        Functions\expect( 'wp_remote_post' )->never();
+        Functions\expect( 'set_transient' )->never();
+
+        $store = Mockery::mock( CredentialStore::class );
+        $store->shouldNotReceive( 'get_fresh_account' );
+
+        $result = ( new OAuthClient( $store ) )->refresh_expired_token( $this->account() );
+
+        $this->assertInstanceOf( WP_Error::class, $result );
+        $this->assertSame( 'cloud_unreachable', $result->get_error_code() );
+        $this->assertSame( array(), $this->db->rows );
+    }
+
+    /**
+     * An expired token is refreshed when Statute Cloud is not marked unreachable.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_expired_token_is_refreshed_when_cloud_reachable(): void {
+        Functions\expect( 'wp_remote_post' )->once()->andReturn(
+            array(
+                'response' => array( 'code' => 200 ),
+                'body'     => wp_json_encode(
+                    array(
+                        'access_token'  => 'new-access',
+                        'refresh_token' => 'new-refresh',
+                        'expires_in'    => 3600,
+                    )
+                ),
+            )
+        );
+
+        $store = Mockery::mock( CredentialStore::class );
+        $store->shouldReceive( 'get_fresh_account' )->andReturn( $this->account() );
+        $store->shouldReceive( 'save_account' )->once();
+
+        $result = ( new OAuthClient( $store ) )->refresh_expired_token( $this->account() );
+
+        $this->assertSame( 'new-access', $result->get_access_token() );
+    }
+
+    /**
+     * A waiter stops with the unreachable error once the lock holder's refresh marks the cloud unreachable,
+     * reading the flag past the request's option cache.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_waiter_stops_when_holder_marks_cloud_unreachable(): void {
+        $this->db->rows['statute_seo_cloud_refresh_lock'] = (string) time();
+        $reads = 0;
+        Functions\when( 'get_transient' )->alias(
+            function () use ( &$reads ) {
+                return ++$reads > 1 ? 1 : false;
+            }
+        );
+        $busted = new ArrayObject();
+        Functions\when( 'wp_cache_delete' )->alias(
+            function ( $key, $group ) use ( $busted ) {
+                $busted[] = $group . ':' . $key;
+                return true;
+            }
+        );
+        Functions\expect( 'wp_remote_post' )->never();
+
+        $store = Mockery::mock( CredentialStore::class );
+        $store->shouldReceive( 'get_fresh_account' )->andReturn( $this->account() );
+
+        $started = microtime( true );
+        $result  = ( new OAuthClient( $store ) )->refresh_token( $this->account() );
+
+        $this->assertInstanceOf( WP_Error::class, $result );
+        $this->assertSame( 'cloud_unreachable', $result->get_error_code() );
+        $this->assertSame( 2, $reads );
+        $this->assertContains( 'options:_transient_' . ApiClient::UNREACHABLE_TRANSIENT, $busted->getArrayCopy() );
+        $this->assertLessThan( 1, microtime( true ) - $started );
+    }
+
+    /**
+     * A waiter stops with refresh_failed once the lock holder's refresh disconnected the site.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_waiter_stops_when_holder_disconnected(): void {
+        $this->db->rows['statute_seo_cloud_refresh_lock'] = (string) time();
+        Functions\expect( 'wp_remote_post' )->never();
+
+        $store = Mockery::mock( CredentialStore::class );
+        $store->shouldReceive( 'get_fresh_account' )->andReturn( null );
+
+        $started = microtime( true );
+        $result  = ( new OAuthClient( $store ) )->refresh_token( $this->account() );
+
+        $this->assertInstanceOf( WP_Error::class, $result );
+        $this->assertSame( 'refresh_failed', $result->get_error_code() );
+        $this->assertLessThan( 1, microtime( true ) - $started );
+    }
+
+    /**
+     * A successful connect clears the unreachable flag so AI tools work straight away.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_handle_callback_clears_unreachable_flag(): void {
+        Functions\when( 'get_transient' )->justReturn(
+            array(
+                'verifier'     => 'verifier',
+                'redirect_uri' => 'https://example.test/wp-admin/admin.php',
+                'webhook_url'  => 'https://example.test/wp-json/statute-seo/v1/cloud-callback',
+            )
+        );
+        Functions\when( 'delete_option' )->justReturn( true );
+        Functions\when( 'update_option' )->justReturn( true );
+        $deleted = $this->record_deleted_transients();
+        Functions\expect( 'wp_remote_post' )->once()->andReturn(
+            array(
+                'response' => array( 'code' => 200 ),
+                'body'     => wp_json_encode(
+                    array(
+                        'account_id'    => 'site_1',
+                        'access_token'  => 'new-access',
+                        'refresh_token' => 'new-refresh',
+                        'expires_in'    => 3600,
+                    )
+                ),
+            )
+        );
+
+        $store = Mockery::mock( CredentialStore::class );
+        $store->shouldReceive( 'save_account' )->once();
+
+        $result = ( new OAuthClient( $store ) )->handle_callback( 'code', 'state' );
+
+        $this->assertInstanceOf( Account::class, $result );
+        $this->assertContains( ApiClient::UNREACHABLE_TRANSIENT, $deleted->getArrayCopy() );
     }
 
     /**
