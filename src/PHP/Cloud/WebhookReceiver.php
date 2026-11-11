@@ -223,13 +223,14 @@ final class WebhookReceiver {
 
         // A retry that lands while another delivery applies this job is told to come back, so it changes nothing now
         // and can still apply the result if that delivery died. Connect retries a 429 and treats most other 4xx as final.
-        if ( ! JobClaim::claim( $job_id ) ) {
+        $claim = JobClaim::claim( $job_id );
+        if ( null === $claim ) {
             return new WP_REST_Response( array( 'error' => 'Job is being applied' ), 429, array( 'Retry-After' => (string) JobClaim::STALE_AFTER ) );
         }
 
         $job = PendingJobs::get( $job_id );
         if ( null === $job ) {
-            JobClaim::release( $job_id );
+            JobClaim::release( $job_id, $claim );
             return new WP_REST_Response( array( 'error' => 'Unknown job' ), 404 );
         }
 
@@ -267,7 +268,7 @@ final class WebhookReceiver {
 
         // Forgotten only now, so status reads see the job queued until its result is stored.
         PendingJobs::delete( $job_id );
-        JobClaim::release( $job_id );
+        JobClaim::release( $job_id, $claim );
 
         // Always 200 once the job is known: a retry would only hit the replay guard.
         return new WP_REST_Response( array( 'ok' => true ), 200 );

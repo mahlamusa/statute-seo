@@ -286,7 +286,8 @@ class OAuthClient {
      * @return Account|WP_Error Updated account or WP_Error on failure.
      */
     public function refresh_token( Account $account ): Account|WP_Error {
-        if ( ! $this->acquire_refresh_lock() ) {
+        $lock = $this->acquire_refresh_lock();
+        if ( null === $lock ) {
             // Another request is refreshing; wait for its result.
             $deadline = microtime( true ) + self::REFRESH_WAIT_SECONDS;
             do {
@@ -305,33 +306,23 @@ class OAuthClient {
 
             return $rotated ? $rotated : $this->request_refresh( $account );
         } finally {
-            delete_option( self::REFRESH_LOCK_OPTION );
+            OptionLock::release( self::REFRESH_LOCK_OPTION, $lock );
         }
     }
 
     /**
      * Take the refresh lock, replacing it when a previous holder died.
      *
-     * The add_option() call only inserts when the option is missing, so it works as an
-     * atomic lock across PHP processes.
+     * Uses {@see OptionLock} so that of two overlapping requests only one sends the
+     * refresh token: Connect revokes the whole token family when a refresh token is
+     * presented twice.
      *
      * @since 1.0.0
      *
-     * @return bool True when this request now holds the lock.
+     * @return string|null Token of the lock this request now holds, or null when another request holds it.
      */
-    private function acquire_refresh_lock(): bool {
-        if ( add_option( self::REFRESH_LOCK_OPTION, time(), '', false ) ) {
-            return true;
-        }
-
-        $locked_at = (int) get_option( self::REFRESH_LOCK_OPTION, 0 );
-        if ( $locked_at > time() - self::REFRESH_LOCK_TTL ) {
-            return false;
-        }
-
-        delete_option( self::REFRESH_LOCK_OPTION );
-
-        return add_option( self::REFRESH_LOCK_OPTION, time(), '', false );
+    private function acquire_refresh_lock(): ?string {
+        return OptionLock::acquire( self::REFRESH_LOCK_OPTION, self::REFRESH_LOCK_TTL );
     }
 
     /**
