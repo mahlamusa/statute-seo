@@ -157,7 +157,13 @@ class ContentBriefControllerTest extends TestCase {
                 'job_id' => 'j1',
             )
         );
-        Functions\when( 'get_transient' )->justReturn( array( 'type' => 'content_brief' ) );
+        Functions\when( 'get_option' )->justReturn( '' );
+        Functions\when( 'get_transient' )->justReturn(
+            array(
+                'type'       => 'content_brief',
+                'connection' => '',
+            )
+        );
 
         $data = ( new ContentBriefController() )->get_brief()->get_data();
 

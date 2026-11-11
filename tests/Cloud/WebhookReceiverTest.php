@@ -432,9 +432,12 @@ class WebhookReceiverTest extends TestCase {
 
         $this->stub_pending_jobs();
         Functions\when( 'get_post_field' )->justReturn( 0 );
-        $this->pending_jobs['j1'] = array(
-            'type'    => 'optimize',
-            'post_id' => 1,
+        PendingJobs::add(
+            'j1',
+            array(
+                'type'    => 'optimize',
+                'post_id' => 1,
+            )
         );
         Functions\when( 'update_post_meta' )->justReturn( true );
 
@@ -442,10 +445,7 @@ class WebhookReceiverTest extends TestCase {
             ->once()
             ->with(
                 'j1',
-                array(
-                    'type'    => 'optimize',
-                    'post_id' => 1,
-                ),
+                PendingJobs::get( 'j1' ),
                 array(
                     'job_id' => 'j1',
                     'error'  => array(
@@ -486,11 +486,14 @@ class WebhookReceiverTest extends TestCase {
         Functions\when( 'sanitize_key' )->returnArg( 1 );
         $this->stub_pending_jobs();
         Functions\when( 'get_post_field' )->justReturn( 0 );
-        $this->pending_jobs['j1'] = array(
-            'type'     => 'optimize',
-            'post_id'  => 4,
-            'batch_id' => 'b1',
-            'user_id'  => 2,
+        PendingJobs::add(
+            'j1',
+            array(
+                'type'     => 'optimize',
+                'post_id'  => 4,
+                'batch_id' => 'b1',
+                'user_id'  => 2,
+            )
         );
         Functions\when( 'rest_url' )->justReturn( '' );
         Functions\when( 'update_post_meta' )->justReturn( true );
@@ -529,10 +532,13 @@ class WebhookReceiverTest extends TestCase {
         );
 
         $this->stub_pending_jobs();
-        $this->pending_jobs['j9'] = array(
-            'type'     => 'optimize',
-            'post_id'  => 4,
-            'batch_id' => 'b1',
+        PendingJobs::add(
+            'j9',
+            array(
+                'type'     => 'optimize',
+                'post_id'  => 4,
+                'batch_id' => 'b1',
+            )
         );
         Functions\when( 'sanitize_text_field' )->returnArg( 1 );
         Functions\when( '__' )->returnArg( 1 );
@@ -593,11 +599,14 @@ class WebhookReceiverTest extends TestCase {
         );
 
         $this->stub_pending_jobs();
-        $this->pending_jobs['k1'] = array(
-            'type'    => 'keyword_research',
-            'post_id' => 0,
-            'job_id'  => 'k1',
-            'user_id' => 8,
+        PendingJobs::add(
+            'k1',
+            array(
+                'type'    => 'keyword_research',
+                'post_id' => 0,
+                'job_id'  => 'k1',
+                'user_id' => 8,
+            )
         );
         Functions\when( 'sanitize_text_field' )->returnArg( 1 );
         Functions\when( 'get_user_meta' )->justReturn( '' );
@@ -638,11 +647,14 @@ class WebhookReceiverTest extends TestCase {
         );
 
         $this->stub_pending_jobs();
-        $this->pending_jobs['d1'] = array(
-            'type'    => 'dataforseo_keyword_ideas',
-            'post_id' => 0,
-            'job_id'  => 'd1',
-            'user_id' => 8,
+        PendingJobs::add(
+            'd1',
+            array(
+                'type'    => 'dataforseo_keyword_ideas',
+                'post_id' => 0,
+                'job_id'  => 'd1',
+                'user_id' => 8,
+            )
         );
         Functions\when( 'sanitize_text_field' )->returnArg( 1 );
         Functions\when( 'get_user_meta' )->justReturn( '' );
@@ -695,11 +707,14 @@ class WebhookReceiverTest extends TestCase {
         Functions\when( 'wp_specialchars_decode' )->returnArg( 1 );
         Functions\when( 'get_post_field' )->justReturn( 0 );
         $this->stub_pending_jobs();
-        $this->pending_jobs['j1'] = array(
-            'type'    => 'faq',
-            'post_id' => 4,
+        PendingJobs::add(
+            'j1',
+            array(
+                'type'    => 'faq',
+                'post_id' => 4,
+            )
         );
-        $stored                   = array();
+        $stored = array();
         Functions\when( 'update_post_meta' )->alias(
             function ( $post_id, $key, $value ) use ( &$stored ) {
                 $stored[ $post_id ][ $key ] = $value;
@@ -807,11 +822,14 @@ class WebhookReceiverTest extends TestCase {
         );
 
         $this->stub_pending_jobs();
-        $this->pending_jobs['c1'] = array(
-            'type'    => 'content_brief',
-            'post_id' => 0,
-            'job_id'  => 'c1',
-            'user_id' => 8,
+        PendingJobs::add(
+            'c1',
+            array(
+                'type'    => 'content_brief',
+                'post_id' => 0,
+                'job_id'  => 'c1',
+                'user_id' => 8,
+            )
         );
         Functions\when( 'sanitize_text_field' )->returnArg( 1 );
         Functions\when( 'sanitize_key' )->returnArg( 1 );
@@ -1042,12 +1060,15 @@ class WebhookReceiverTest extends TestCase {
         $pending    = false;
 
         $this->stub_pending_jobs();
-        $this->pending_jobs['j1'] = array(
-            'type'               => 'optimize',
-            'post_id'            => 4,
-            'batch_id'           => 'b1',
-            'content_hash'       => $content_matches ? md5( $content ) : md5( 'content the request was built from' ),
-            'set_featured_image' => $set_featured_image,
+        PendingJobs::add(
+            'j1',
+            array(
+                'type'               => 'optimize',
+                'post_id'            => 4,
+                'batch_id'           => 'b1',
+                'content_hash'       => $content_matches ? md5( $content ) : md5( 'content the request was built from' ),
+                'set_featured_image' => $set_featured_image,
+            )
         );
 
         Functions\when( 'as_has_scheduled_action' )->justReturn( false );

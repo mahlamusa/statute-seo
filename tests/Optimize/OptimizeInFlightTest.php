@@ -14,6 +14,7 @@ use Mockery;
 use PHPUnit\Framework\TestCase;
 use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\BatchReceipt;
+use StatuteSeo\Cloud\ConnectionStamp;
 use StatuteSeo\Cloud\LatestPostJob;
 use StatuteSeo\Cloud\PendingJobs;
 use StatuteSeo\Optimize\BulkProgress;
@@ -27,7 +28,8 @@ use WP_Post;
 /**
  * Covers the in-flight guard of single and bulk optimize, and the queued
  * status a bulk run gives its posts, and that bulk runs started back to back
- * are both tracked.
+ * are both tracked, and that a disconnect frees posts whose job can no
+ * longer finish.
  *
  * @covers \StatuteSeo\Optimize\OptimizeService
  * @covers \StatuteSeo\Services\BulkOptimizeService
@@ -153,6 +155,39 @@ class OptimizeInFlightTest extends TestCase {
         $this->assertInstanceOf( WP_Error::class, $result );
         $this->assertSame( 'no_valid_posts', $result->get_error_code() );
         $this->assertStringContainsString( 'already being optimized', $result->get_error_message() );
+    }
+
+    /**
+     * After a disconnect and reconnect, an optimize queued before it no longer
+     * counts as running: the post is sent again and its old status reads failed.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_optimize_queued_before_a_disconnect_no_longer_blocks_the_post(): void {
+        Functions\when( 'current_time' )->justReturn( '2026-11-11 10:00:00' );
+        $this->running_job( 5, 'job-old' );
+        OptimizeStatus::set( 5, OptimizeStatus::QUEUED );
+
+        ConnectionStamp::rotate();
+
+        $this->assertNull( LatestPostJob::in_flight( 5, 'optimize' ) );
+        $this->assertSame( OptimizeStatus::FAILED, OptimizeStatus::get( 5 )['status'] );
+
+        $optimizer = Mockery::mock( OptimizeService::class );
+        $optimizer->shouldReceive( 'prepare_stored' )->andReturn( array( 'post_id' => 5 ) );
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
+        $api->shouldReceive( 'bulk_optimize' )
+            ->once()
+            ->andReturn( new BatchReceipt( 'batch-1', array( 5 => 'job-new' ), 'queued' ) );
+
+        $result = ( new BulkOptimizeService( $api, $optimizer ) )->queue( array( 5 ), 3, array( 'basic' ) );
+
+        $this->assertSame( 1, $result['queued'] );
+        $this->assertSame( 0, $result['in_progress'] );
+        $this->assertSame( OptimizeStatus::QUEUED, OptimizeStatus::get( 5 )['status'] );
     }
 
     /**

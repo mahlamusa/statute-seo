@@ -356,9 +356,12 @@ class MetaBatchClientTest extends TestCase {
      * @return void
      */
     public function test_skips_posts_with_a_running_job(): void {
-        $this->pending_jobs['j-1'] = array(
-            'post_id' => 1,
-            'type'    => 'bulk_meta',
+        PendingJobs::add(
+            'j-1',
+            array(
+                'post_id' => 1,
+                'type'    => 'bulk_meta',
+            )
         );
         LatestPostJob::remember( 1, 'bulk_meta', 'j-1', 'h-1' );
         $selector = new BulkMetaSelector();

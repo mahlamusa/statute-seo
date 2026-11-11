@@ -134,7 +134,13 @@ class KeywordResearchControllerTest extends TestCase {
                 'job_id' => 'j1',
             )
         );
-        Functions\when( 'get_transient' )->justReturn( array( 'type' => 'keyword_research' ) );
+        Functions\when( 'get_option' )->justReturn( '' );
+        Functions\when( 'get_transient' )->justReturn(
+            array(
+                'type'       => 'keyword_research',
+                'connection' => '',
+            )
+        );
 
         $data = ( new KeywordResearchController() )->get_results()->get_data();
 
