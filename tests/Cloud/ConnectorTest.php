@@ -11,6 +11,7 @@ namespace StatuteSeo\Tests\Cloud;
 use Brain\Monkey;
 use Brain\Monkey\Functions;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
 use StatuteSeo\Cloud\Connector;
 use StatuteSeo\Services\RankTracking\RankTrackingStore;
 use StatuteSeo\Utils\Encryption;
@@ -19,7 +20,7 @@ use WP_REST_Request;
 use WP_REST_Response;
 
 /**
- * Covers disconnecting from Statute Cloud.
+ * Covers connecting to and disconnecting from Statute Cloud.
  *
  * @covers \StatuteSeo\Cloud\Connector
  */
@@ -51,6 +52,24 @@ class ConnectorTest extends TestCase {
      * @var array<int, array{request: string, body: mixed}>
      */
     private array $requests = array();
+
+    /**
+     * Transients keyed by name.
+     *
+     * @since 1.0.0
+     *
+     * @var array<string, mixed>
+     */
+    private array $transients = array();
+
+    /**
+     * Post IDs the current user can edit.
+     *
+     * @since 1.0.0
+     *
+     * @var int[]
+     */
+    private array $editable = array( 5 );
 
     /**
      * Set up Brain\Monkey, in-memory options and a connected account.
@@ -264,5 +283,222 @@ class ConnectorTest extends TestCase {
         $this->assertCount( 1, $this->requests );
         $this->assertStringEndsWith( '/oauth/revoke', $this->requests[0]['request'] );
         $this->assertArrayNotHasKey( self::ACCOUNT_OPTION, $this->options );
+    }
+
+    /**
+     * Stub the helpers the connect flow and its OAuth callback use.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    private function stub_connect_flow(): void {
+        ConnectReturnUrlStubs::register();
+        Functions\when( 'sanitize_key' )->alias(
+            static function ( $key ) {
+                return preg_replace( '/[^a-z0-9_\-]/', '', strtolower( (string) $key ) );
+            }
+        );
+        Functions\when( 'sanitize_text_field' )->returnArg();
+        Functions\when( 'wp_unslash' )->returnArg();
+        Functions\when( 'current_user_can' )->alias(
+            function ( $capability, $post_id = 0 ) {
+                return 'manage_options' === $capability || ( 'edit_post' === $capability && in_array( $post_id, $this->editable, true ) );
+            }
+        );
+        Functions\when( 'add_query_arg' )->alias(
+            static function ( ...$args ) {
+                $url    = array_pop( $args );
+                $params = is_array( $args[0] ) ? $args[0] : array( $args[0] => $args[1] );
+                return $url . ( false === strpos( $url, '?' ) ? '?' : '&' ) . http_build_query( $params );
+            }
+        );
+        Functions\when( 'set_transient' )->alias(
+            function ( $name, $value ) {
+                $this->transients[ $name ] = $value;
+                return true;
+            }
+        );
+        Functions\when( 'get_transient' )->alias(
+            function ( $name ) {
+                return $this->transients[ $name ] ?? false;
+            }
+        );
+        Functions\when( 'delete_transient' )->alias(
+            function ( $name ) {
+                unset( $this->transients[ $name ] );
+                return true;
+            }
+        );
+        Functions\when( 'wp_safe_redirect' )->alias(
+            static function ( $url ) {
+                throw new RuntimeException( $url ); // phpcs:ignore WordPress.Security.EscapeOutput.ExceptionNotEscaped -- Test double carrying the redirect URL, never output.
+            }
+        );
+    }
+
+    /**
+     * Start connecting through the REST callback.
+     *
+     * @since 1.0.0
+     *
+     * @param string $return_page Statute SEO page the callback lands on.
+     * @param string $return_url  Screen the user connected from.
+     *
+     * @return array<string, mixed> The stored OAuth state transient.
+     */
+    private function connect( string $return_page, string $return_url ): array {
+        $request = new WP_REST_Request();
+        $request->set_param( 'return_page', $return_page );
+        $request->set_param( 'return_url', $return_url );
+
+        $response = ( new Connector() )->rest_connect( $request );
+
+        $this->assertSame( 200, $response->get_status() );
+        $this->assertStringNotContainsString( 'return_url', $response->get_data()['authorize_url'] );
+        $this->assertCount( 1, $this->transients );
+
+        return (array) reset( $this->transients );
+    }
+
+    /**
+     * Run the OAuth callback for the stored flow and return where it redirects.
+     *
+     * @since 1.0.0
+     *
+     * @param array $token_response Answer to the token request.
+     *
+     * @return string The redirect URL.
+     */
+    private function run_callback( array $token_response ): string {
+        Functions\when( 'wp_remote_post' )->justReturn( $token_response );
+        $state = substr( (string) key( $this->transients ), strlen( 'statute_seo_oauth_verifier_' ) );
+        parse_str( (string) wp_parse_url( reset( $this->transients )['redirect_uri'], PHP_URL_QUERY ), $query );
+        $_GET = array_merge(
+            $query,
+            array(
+                'code'  => 'auth-code',
+                'state' => $state,
+            )
+        );
+
+        try {
+            ( new Connector() )->maybe_handle_oauth_callback();
+        } catch ( RuntimeException $redirect ) {
+            return $redirect->getMessage();
+        } finally {
+            $_GET = array();
+        }
+
+        $this->fail( 'The callback did not redirect.' );
+    }
+
+    /**
+     * A successful token response.
+     *
+     * @since 1.0.0
+     *
+     * @return array The response.
+     */
+    private function token_ok(): array {
+        return array(
+            'response' => array( 'code' => 200 ),
+            'body'     => '{"account_id":"a1","email":"a@example.test","plan":"free","access_token":"t","refresh_token":"r","expires_in":3600}',
+        );
+    }
+
+    /**
+     * Connecting from the post editor stores that screen in the OAuth state,
+     * keeps the AI page as the callback, and returns to the editor.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_connect_from_post_editor_returns_to_it(): void {
+        $this->stub_connect_flow();
+
+        $stored = $this->connect( 'statute-seo-ai', 'https://example.test/wp-admin/post.php?post=5&action=edit' );
+
+        $this->assertSame( 'https://example.test/wp-admin/post.php?post=5&action=edit', $stored['return_url'] );
+        $this->assertSame( 'https://example.test/wp-admin/admin.php?page=statute-seo-ai&statute_cloud_oauth=1', $stored['redirect_uri'] );
+        $this->assertSame( 'https://example.test/wp-admin/post.php?post=5&action=edit&cloud_connected=1', $this->run_callback( $this->token_ok() ) );
+    }
+
+    /**
+     * Connecting from the Media Library returns there.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_connect_from_media_library_returns_to_it(): void {
+        $this->stub_connect_flow();
+
+        $this->connect( 'statute-seo-ai', 'https://example.test/wp-admin/upload.php' );
+
+        $this->assertSame( 'https://example.test/wp-admin/upload.php?cloud_connected=1', $this->run_callback( $this->token_ok() ) );
+    }
+
+    /**
+     * A return URL outside admin is not stored and the callback lands on the AI page.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_url_outside_admin_falls_back_to_ai_page(): void {
+        $this->stub_connect_flow();
+
+        $stored = $this->connect( 'statute-seo-ai', 'https://evil.test/wp-admin/post.php?post=5&action=edit' );
+
+        $this->assertSame( '', $stored['return_url'] );
+        $this->assertSame( 'https://example.test/wp-admin/admin.php?page=statute-seo-ai&cloud_connected=1', $this->run_callback( $this->token_ok() ) );
+    }
+
+    /**
+     * A post the user can no longer edit when the callback runs falls back to the AI page.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_post_not_editable_at_callback_falls_back_to_ai_page(): void {
+        $this->stub_connect_flow();
+        $this->connect( 'statute-seo-ai', 'https://example.test/wp-admin/post.php?post=5&action=edit' );
+        $this->editable = array();
+
+        $this->assertSame( 'https://example.test/wp-admin/admin.php?page=statute-seo-ai&cloud_connected=1', $this->run_callback( $this->token_ok() ) );
+    }
+
+    /**
+     * A failed token exchange lands on the AI page with the error, which shows it.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_failed_connect_lands_on_ai_page_with_error(): void {
+        $this->stub_connect_flow();
+        $this->connect( 'statute-seo-ai', 'https://example.test/wp-admin/upload.php' );
+
+        $redirect = $this->run_callback( array( 'response' => array( 'code' => 500 ) ) );
+
+        $this->assertStringStartsWith( 'https://example.test/wp-admin/admin.php?page=statute-seo-ai&cloud_error=', $redirect );
+    }
+
+    /**
+     * Connecting from a Statute SEO page returns to that page as before.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_connect_from_statute_page_returns_to_it(): void {
+        $this->stub_connect_flow();
+
+        $this->connect( 'statute-seo-search-console', 'https://example.test/wp-admin/admin.php?page=statute-seo-search-console' );
+
+        $this->assertSame( 'https://example.test/wp-admin/admin.php?page=statute-seo-search-console&cloud_connected=1', $this->run_callback( $this->token_ok() ) );
     }
 }

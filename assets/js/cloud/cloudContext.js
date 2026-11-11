@@ -257,9 +257,10 @@ export async function confirmPlan(action) {
 /**
  * Start connecting the site and send the browser to Statute Cloud.
  *
- * Returns to the current Statute SEO page afterwards; other screens, such as
- * the post editor, return to the AI page, because the OAuth callback only
- * accepts Statute SEO pages.
+ * Sends the current screen URL so the server can return there after
+ * connecting. The callback itself lands on the current Statute SEO page, or
+ * the AI page from other screens such as the post editor, which is also
+ * where the user ends up when the server rejects the return URL.
  *
  * @since 1.0.0
  *
@@ -270,7 +271,10 @@ export async function startCloudConnect() {
     const page = new URLSearchParams(window.location.search).get('page') || ''
     const data = await cloudRequest('cloud/connect', {
         method: 'POST',
-        body: JSON.stringify({ return_page: page.indexOf('statute-seo') === 0 ? page : 'statute-seo-ai' }),
+        body: JSON.stringify({
+            return_page: page.indexOf('statute-seo') === 0 ? page : 'statute-seo-ai',
+            return_url: window.location.href,
+        }),
     })
     if (!data || !httpUrl(data.authorize_url)) {
         throw new Error('missing authorize_url')
