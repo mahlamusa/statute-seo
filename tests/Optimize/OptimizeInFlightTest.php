@@ -16,6 +16,7 @@ use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\BatchReceipt;
 use StatuteSeo\Cloud\LatestPostJob;
 use StatuteSeo\Cloud\PendingJobs;
+use StatuteSeo\Optimize\BulkProgress;
 use StatuteSeo\Optimize\OptimizeService;
 use StatuteSeo\Optimize\OptimizeStatus;
 use StatuteSeo\Services\BulkOptimizeService;
@@ -25,11 +26,13 @@ use WP_Post;
 
 /**
  * Covers the in-flight guard of single and bulk optimize, and the queued
- * status a bulk run gives its posts.
+ * status a bulk run gives its posts, and that bulk runs started back to back
+ * are both tracked.
  *
  * @covers \StatuteSeo\Optimize\OptimizeService
  * @covers \StatuteSeo\Services\BulkOptimizeService
  * @covers \StatuteSeo\Optimize\OptimizeStatus
+ * @covers \StatuteSeo\Optimize\BulkProgress
  */
 class OptimizeInFlightTest extends TestCase {
 
@@ -191,5 +194,36 @@ class OptimizeInFlightTest extends TestCase {
         $this->assertSame( OptimizeStatus::QUEUED, OptimizeStatus::get( 6 )['status'] );
         $this->assertSame( '', OptimizeStatus::get( 6 )['message'] );
         $this->assertSame( OptimizeStatus::COMPLETED, OptimizeStatus::get( 7 )['status'], 'A post that was not sent keeps its status.' );
+    }
+
+    /**
+     * A second bulk run is tracked next to the first instead of replacing it.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_bulk_optimize_runs_back_to_back_are_both_tracked(): void {
+        Functions\when( 'current_time' )->justReturn( '2026-11-11 10:00:00' );
+        Functions\when( 'update_meta_cache' )->justReturn( array() );
+
+        $optimizer = Mockery::mock( OptimizeService::class );
+        $optimizer->shouldReceive( 'prepare' )->andReturn( array( 'post_id' => 1 ) );
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
+        $api->shouldReceive( 'bulk_optimize' )
+            ->twice()
+            ->andReturn(
+                new BatchReceipt( 'batch-1', array( 5 => 'job-5' ), 'queued' ),
+                new BatchReceipt( 'batch-2', array( 6 => 'job-6' ), 'queued' )
+            );
+        $service = new BulkOptimizeService( $api, $optimizer );
+
+        $service->queue( array( 5 ), 3, array( 'basic' ) );
+        $service->queue( array( 6 ), 3, array( 'basic' ) );
+
+        $statuses = ( new BulkProgress() )->statuses( 3 );
+        $this->assertSame( array( 'batch-1', 'batch-2' ), array_column( $statuses, 'batch_id' ) );
+        $this->assertSame( array( true, true ), array_column( $statuses, 'active' ) );
     }
 }

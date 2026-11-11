@@ -11,6 +11,7 @@ namespace StatuteSeo\Tests\Cloud;
 use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Brain\Monkey\Actions;
+use Mockery;
 use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
 use RuntimeException;
@@ -472,14 +473,17 @@ class WebhookReceiverTest extends TestCase {
             'user_id'  => 2,
         );
         Functions\when( 'rest_url' )->justReturn( '' );
-        Functions\expect( 'update_post_meta' )
+        Functions\when( 'update_post_meta' )->justReturn( true );
+        Functions\when( 'get_post_meta' )->justReturn( array() );
+        Functions\expect( 'add_post_meta' )
             ->once()
             ->with(
                 4,
                 '_statute_seo_optimize_batch',
-                array(
-                    'batch_id' => 'b1',
-                    'status'   => 'failed',
+                Mockery::on(
+                    static function ( $row ) {
+                        return 'b1' === $row['batch_id'] && 'failed' === $row['status'] && is_int( $row['at'] );
+                    }
                 )
             );
 
@@ -530,19 +534,21 @@ class WebhookReceiverTest extends TestCase {
                 return true;
             }
         );
+        Functions\when( 'get_post_meta' )->justReturn( array() );
+        Functions\when( 'add_post_meta' )->alias(
+            static function ( $post_id, $key, $value ) use ( &$meta ) {
+                $meta[ $key ] = $value;
+                return true;
+            }
+        );
         Actions\expectDone( 'statute_seo_cloud_job_failed' )->once();
 
         $response = $receiver->handle( $request );
 
         $this->assertSame( 200, $response->get_status() );
         $this->assertArrayNotHasKey( 'j9', $this->pending_jobs );
-        $this->assertSame(
-            array(
-                'batch_id' => 'b1',
-                'status'   => 'failed',
-            ),
-            $meta['_statute_seo_optimize_batch']
-        );
+        $this->assertSame( 'b1', $meta['_statute_seo_optimize_batch']['batch_id'] );
+        $this->assertSame( 'failed', $meta['_statute_seo_optimize_batch']['status'] );
         $this->assertSame( 'failed', $meta['_statute_seo_optimize_status']['status'] );
     }
 

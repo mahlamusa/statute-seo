@@ -19,7 +19,7 @@ use WP_Error;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Cancels a user's bulk AI batch on Statute Cloud and locally.
+ * Cancels one of a user's bulk AI batches on Statute Cloud and locally.
  *
  * Used by the Posts list progress banner for bulk optimize and bulk titles
  * and descriptions batches. Statute Cloud cancels and refunds the posts it
@@ -58,23 +58,25 @@ class BulkCancelService {
     }
 
     /**
-     * Cancel a user's batch.
+     * Cancel one of a user's batches.
      *
+     * Only a batch recorded for the user can be cancelled, so a user never
+     * cancels another user's batch; the user's other batches keep running.
      * Asks Statute Cloud first and records the cancel only once it answered,
      * so a failed request leaves the batch running and the user can retry
      * and still get the refund.
      *
      * @since 1.0.0
      *
-     * @param int $user_id User ID.
+     * @param int    $user_id  User ID.
+     * @param string $batch_id Batch ID.
      *
      * @return array{message: string, refunded: bool, cancelled: int, running: int}|WP_Error What the cancel did, or
-     *         error (`no_active_bulk` when no batch is recorded, or the Statute Cloud error).
+     *         error (`no_active_bulk` when the user has no such batch, or the Statute Cloud error).
      */
-    public function cancel( int $user_id ): array|WP_Error {
+    public function cancel( int $user_id, string $batch_id ): array|WP_Error {
         $progress = new BulkProgress();
-        $batch_id = $progress->batch_id( $user_id );
-        if ( null === $batch_id ) {
+        if ( ! $progress->has( $user_id, $batch_id ) ) {
             return new WP_Error( 'no_active_bulk', __( 'No active bulk operation.', 'statute-seo' ), array( 'status' => 404 ) );
         }
 
@@ -94,8 +96,8 @@ class BulkCancelService {
                 'running'   => 0,
             );
             // Read before the cancel drops the batch's pending jobs.
-            $this->cancel_optimize_statuses( $this->batch_jobs( $batch_id, $progress->jobs( $user_id ) ) );
-            $progress->cancel( $user_id, $outcome['message'], true );
+            $this->cancel_optimize_statuses( $this->batch_jobs( $batch_id, $progress->jobs( $user_id, $batch_id ) ) );
+            $progress->cancel( $user_id, $batch_id, $outcome['message'], true );
             return $outcome;
         }
 
@@ -107,7 +109,7 @@ class BulkCancelService {
             'cancelled' => $cancelled,
             'running'   => $running,
         );
-        $progress->cancel( $user_id, $outcome['message'], false );
+        $progress->cancel( $user_id, $batch_id, $outcome['message'], false );
         if ( isset( $result['cancelled_job_ids'] ) && is_array( $result['cancelled_job_ids'] ) ) {
             $this->forget_cancelled( $batch_id, $result['cancelled_job_ids'] );
         }

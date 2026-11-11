@@ -14,24 +14,26 @@ use StatuteSeo\Cloud\PendingJobs;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Tracks a user's bulk AI batch post by post.
+ * Tracks a user's bulk AI batches post by post.
  *
  * A batch is either a bulk optimize or a bulk titles and descriptions run;
- * its kind tells the Posts list progress banner what to say. A user has one
- * tracked batch at a time: starting a new one replaces the previous one.
+ * its kind tells the Posts list progress banner what to say. A user can have
+ * several batches at once: starting a new one adds it next to the others, and
+ * each is cancelled on its own.
  *
- * The batch (kind, posts, start time, cancel flag and message) lives in a
- * per-user transient written only when the batch starts or is cancelled,
- * kept as long as a pending job so the banner stays until every result can
- * have arrived. Each post's outcome is written to that post's own meta by its
- * webhook, so parallel webhooks never overwrite each other's progress.
+ * The batches (kind, posts, start time, cancel flag and message), keyed by
+ * batch ID, live in a per-user transient written only when a batch starts or
+ * is cancelled. Each batch is dropped once it is older than a pending job, so
+ * the banner keeps it until every result can have arrived. Each post's
+ * outcome is added to that post's own meta by its webhook, one row per batch,
+ * so parallel webhooks never overwrite each other's progress.
  *
  * @since 1.0.0
  */
 class BulkProgress {
 
     /**
-     * Per-user batch transient prefix.
+     * Per-user batches transient prefix.
      *
      * @since 1.0.0
      *
@@ -40,7 +42,7 @@ class BulkProgress {
     public const TRANSIENT_PREFIX = 'statute_seo_bulk_';
 
     /**
-     * Post meta holding the post's outcome in its latest batch.
+     * Post meta holding the post's outcome in each batch, one row per batch.
      *
      * @since 1.0.0
      *
@@ -85,7 +87,7 @@ class BulkProgress {
     public const KIND_META = 'meta';
 
     /**
-     * Record a newly queued batch for a user.
+     * Record a newly queued batch for a user, next to the user's other batches.
      *
      * @since 1.0.0
      *
@@ -96,24 +98,26 @@ class BulkProgress {
      * @return void
      */
     public function start( int $user_id, BatchReceipt $receipt, string $kind ): void {
-        set_transient(
-            self::TRANSIENT_PREFIX . $user_id,
-            array(
-                'kind'       => $kind,
-                'batch_id'   => $receipt->batch_id,
-                'post_ids'   => array_keys( $receipt->jobs ),
-                'jobs'       => $receipt->jobs,
-                'cancelled'  => false,
-                'started_at' => current_time( 'mysql' ),
-            ),
-            PendingJobs::ttl()
+        $batches                       = $this->batches( $user_id );
+        $batches[ $receipt->batch_id ] = array(
+            'kind'       => $kind,
+            'batch_id'   => $receipt->batch_id,
+            'post_ids'   => array_keys( $receipt->jobs ),
+            'jobs'       => $receipt->jobs,
+            'cancelled'  => false,
+            'started_at' => current_time( 'mysql' ),
+            'queued_at'  => time(),
         );
+        $this->save( $user_id, $batches );
     }
 
     /**
      * Record one post's outcome from its webhook.
      *
-     * Jobs that are not part of a batch are ignored.
+     * Adds a row for the post's batch, so the outcome of the same post in
+     * another batch is kept, and drops rows older than a pending job, whose
+     * batch can no longer be tracked. Jobs that are not part of a batch are
+     * ignored.
      *
      * @since 1.0.0
      *
@@ -129,39 +133,126 @@ class BulkProgress {
             return;
         }
 
-        update_post_meta(
+        foreach ( (array) get_post_meta( $post_id, self::META_KEY, false ) as $row ) {
+            if ( is_array( $row ) && PendingJobs::outlived( (int) ( $row['at'] ?? 0 ) ) ) {
+                delete_post_meta( $post_id, self::META_KEY, $row );
+            }
+        }
+
+        add_post_meta(
             $post_id,
             self::META_KEY,
             array(
                 'batch_id' => $batch_id,
                 'status'   => $failed ? self::FAILED : self::COMPLETED,
+                'at'       => time(),
             )
         );
     }
 
     /**
-     * Progress of a user's batch.
+     * Progress of each of a user's batches, oldest first.
      *
      * @since 1.0.0
      *
      * @param int $user_id User ID.
      *
-     * @return array{kind: string, active: bool, total: int, completed: int, failed: int, cancelled: bool, cancel_message: string, post_statuses: array<int, string>}|null Progress, or null when no batch is recorded.
+     * @return array<int, array{batch_id: string, kind: string, active: bool, total: int, completed: int, failed: int, cancelled: bool, cancel_message: string, post_statuses: array<int, string>}> Progress per batch, empty when none is recorded.
      */
-    public function status( int $user_id ): ?array {
-        $batch = $this->batch( $user_id );
-        if ( null === $batch ) {
-            return null;
+    public function statuses( int $user_id ): array {
+        $statuses = array();
+        foreach ( $this->batches( $user_id ) as $batch ) {
+            $statuses[] = $this->progress( $batch );
+        }
+        return $statuses;
+    }
+
+    /**
+     * Whether a user has a batch with this ID.
+     *
+     * @since 1.0.0
+     *
+     * @param int    $user_id  User ID.
+     * @param string $batch_id Batch ID.
+     *
+     * @return bool True when the batch is recorded for the user.
+     */
+    public function has( int $user_id, string $batch_id ): bool {
+        return isset( $this->batches( $user_id )[ $batch_id ] );
+    }
+
+    /**
+     * Job IDs of one of a user's batches.
+     *
+     * @since 1.0.0
+     *
+     * @param int    $user_id  User ID.
+     * @param string $batch_id Batch ID.
+     *
+     * @return array<int, string> Job IDs keyed by post ID, empty when the batch is not recorded.
+     */
+    public function jobs( int $user_id, string $batch_id ): array {
+        return (array) ( $this->batches( $user_id )[ $batch_id ]['jobs'] ?? array() );
+    }
+
+    /**
+     * Mark one of a user's batches cancelled.
+     *
+     * The user's other batches are left as they are. Stores the message that
+     * tells the user what the cancel did, for the progress banner. When
+     * Statute Cloud cancelled its queued jobs, the pending jobs are kept so
+     * the results of jobs it had already started are still applied; the
+     * cancelled jobs send no result and their pending records expire on their
+     * own. When Statute Cloud could not cancel, the pending jobs are dropped
+     * so results that arrive later are refused (the webhook answers 404 for
+     * unknown jobs) and never change the posts.
+     *
+     * @since 1.0.0
+     *
+     * @param int    $user_id     User ID.
+     * @param string $batch_id    Batch ID.
+     * @param string $message     What the cancel did, shown to the user.
+     * @param bool   $forget_jobs Whether to drop the batch's pending jobs.
+     *
+     * @return bool False when the batch is not recorded.
+     */
+    public function cancel( int $user_id, string $batch_id, string $message, bool $forget_jobs ): bool {
+        $batches = $this->batches( $user_id );
+        if ( ! isset( $batches[ $batch_id ] ) ) {
+            return false;
         }
 
+        $batches[ $batch_id ]['cancelled']      = true;
+        $batches[ $batch_id ]['cancel_message'] = $message;
+        $this->save( $user_id, $batches );
+
+        if ( $forget_jobs ) {
+            foreach ( (array) $batches[ $batch_id ]['jobs'] as $job_id ) {
+                PendingJobs::delete( (string) $job_id );
+            }
+        }
+        return true;
+    }
+
+    /**
+     * Progress of one batch, counted from its posts' outcome rows.
+     *
+     * @since 1.0.0
+     *
+     * @param array<string, mixed> $batch Batch record.
+     *
+     * @return array{batch_id: string, kind: string, active: bool, total: int, completed: int, failed: int, cancelled: bool, cancel_message: string, post_statuses: array<int, string>} Progress.
+     */
+    private function progress( array $batch ): array {
         $post_ids = array_map( 'intval', (array) $batch['post_ids'] );
         update_meta_cache( 'post', $post_ids );
 
         $statuses = array();
         foreach ( $post_ids as $post_id ) {
-            $outcome = get_post_meta( $post_id, self::META_KEY, true );
-            if ( is_array( $outcome ) && ( $outcome['batch_id'] ?? '' ) === $batch['batch_id'] ) {
-                $statuses[ $post_id ] = (string) $outcome['status'];
+            foreach ( (array) get_post_meta( $post_id, self::META_KEY, false ) as $row ) {
+                if ( is_array( $row ) && ( $row['batch_id'] ?? '' ) === $batch['batch_id'] ) {
+                    $statuses[ $post_id ] = (string) ( $row['status'] ?? '' );
+                }
             }
         }
 
@@ -171,6 +262,7 @@ class BulkProgress {
         $cancelled = ! empty( $batch['cancelled'] );
 
         return array(
+            'batch_id'       => (string) $batch['batch_id'],
             'kind'           => (string) $batch['kind'],
             'active'         => ! $cancelled && ( $completed + $failed ) < $total,
             'total'          => $total,
@@ -183,81 +275,44 @@ class BulkProgress {
     }
 
     /**
-     * Batch ID of a user's batch.
+     * The user's batch records still within the pending-job lifetime.
+     *
+     * Entries that are not a batch record are left out, so a stored value
+     * of another shape reads as no batches.
      *
      * @since 1.0.0
      *
      * @param int $user_id User ID.
      *
-     * @return string|null Batch ID, or null when no batch is recorded.
+     * @return array<string, array<string, mixed>> Batches keyed by batch ID, oldest first.
      */
-    public function batch_id( int $user_id ): ?string {
-        $batch = $this->batch( $user_id );
-        return null === $batch ? null : (string) $batch['batch_id'];
-    }
-
-    /**
-     * Job IDs of a user's batch.
-     *
-     * @since 1.0.0
-     *
-     * @param int $user_id User ID.
-     *
-     * @return array<int, string> Job IDs keyed by post ID, empty when no batch is recorded.
-     */
-    public function jobs( int $user_id ): array {
-        $batch = $this->batch( $user_id );
-        return null === $batch ? array() : (array) ( $batch['jobs'] ?? array() );
-    }
-
-    /**
-     * Mark a user's batch cancelled.
-     *
-     * Stores the message that tells the user what the cancel did, for the
-     * progress banner. When Statute Cloud cancelled its queued jobs, the
-     * pending jobs are kept so the results of jobs it had already started
-     * are still applied; the cancelled jobs send no result and their pending
-     * records expire on their own. When Statute Cloud could not cancel, the
-     * pending jobs are dropped so results that arrive later are refused (the
-     * webhook answers 404 for unknown jobs) and never change the posts.
-     *
-     * @since 1.0.0
-     *
-     * @param int    $user_id     User ID.
-     * @param string $message     What the cancel did, shown to the user.
-     * @param bool   $forget_jobs Whether to drop the batch's pending jobs.
-     *
-     * @return bool False when no batch is recorded.
-     */
-    public function cancel( int $user_id, string $message, bool $forget_jobs ): bool {
-        $batch = $this->batch( $user_id );
-        if ( null === $batch ) {
-            return false;
-        }
-
-        $batch['cancelled']      = true;
-        $batch['cancel_message'] = $message;
-        set_transient( self::TRANSIENT_PREFIX . $user_id, $batch, PendingJobs::ttl() );
-
-        if ( $forget_jobs ) {
-            foreach ( (array) ( $batch['jobs'] ?? array() ) as $job_id ) {
-                PendingJobs::delete( (string) $job_id );
+    private function batches( int $user_id ): array {
+        $stored  = get_transient( self::TRANSIENT_PREFIX . $user_id );
+        $batches = array();
+        foreach ( is_array( $stored ) ? $stored : array() as $batch ) {
+            if (
+                is_array( $batch )
+                && ! empty( $batch['batch_id'] )
+                && isset( $batch['post_ids'], $batch['kind'], $batch['jobs'], $batch['queued_at'] )
+                && ! PendingJobs::outlived( (int) $batch['queued_at'] )
+            ) {
+                $batches[ (string) $batch['batch_id'] ] = $batch;
             }
         }
-        return true;
+        return $batches;
     }
 
     /**
-     * The user's batch record.
+     * Store the user's batches for as long as a pending job.
      *
      * @since 1.0.0
      *
-     * @param int $user_id User ID.
+     * @param int                                 $user_id User ID.
+     * @param array<string, array<string, mixed>> $batches Batches keyed by batch ID.
      *
-     * @return array<string, mixed>|null Batch, or null when none is recorded.
+     * @return void
      */
-    private function batch( int $user_id ): ?array {
-        $batch = get_transient( self::TRANSIENT_PREFIX . $user_id );
-        return is_array( $batch ) && ! empty( $batch['batch_id'] ) && isset( $batch['post_ids'], $batch['kind'] ) ? $batch : null;
+    private function save( int $user_id, array $batches ): void {
+        set_transient( self::TRANSIENT_PREFIX . $user_id, $batches, PendingJobs::ttl() );
     }
 }
