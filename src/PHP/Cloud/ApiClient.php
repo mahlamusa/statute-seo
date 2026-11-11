@@ -777,9 +777,10 @@ class ApiClient {
      * error-status fallback maps (ContentAiController::ERROR_STATUS_MAP,
      * GscController::wp_error_status) still resolve the correct HTTP status.
      *
-     * A job submission is not sent while the site address differs from the
-     * one Statute Cloud has ({@see self::is_job_submission()}): its result
-     * would go to the old address after the credits were spent. It returns a
+     * A job submission is not sent while the site address or callback
+     * address differs from the one Statute Cloud has
+     * ({@see self::is_job_submission()}): its result would go to the old
+     * address after the credits were spent. It returns a
      * bare `site_moved` error that CloudErrorMapper turns into a reconnect
      * prompt.
      *
@@ -805,7 +806,7 @@ class ApiClient {
         if ( $this->is_job_submission( $method, $url ) && CloudSiteUrl::has_moved() ) {
             return new WP_Error(
                 CloudErrorMapper::SITE_MOVED,
-                __( 'This site’s address changed since it was connected to Statute Cloud. Reconnect to keep using AI.', 'statute-seo' )
+                __( 'This site’s address or permalink settings changed since it was connected to Statute Cloud. Reconnect to keep using AI.', 'statute-seo' )
             );
         }
 

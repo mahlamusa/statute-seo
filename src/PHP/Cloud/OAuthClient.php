@@ -109,6 +109,8 @@ class OAuthClient {
      * The `webhook_url` query param tells the cloud where to send job
      * results. It comes from rest_url(), so it carries the `?rest_route=`
      * form on sites with plain permalinks and follows a renamed REST prefix.
+     * It is kept in the transient too, so handle_callback() can remember the
+     * address the cloud was given.
      *
      * The validated return URL is kept in the same transient, never in the
      * authorization URL, so the callback can send the user back to the
@@ -126,6 +128,7 @@ class OAuthClient {
         $code_verifier  = $this->generate_code_verifier();
         $code_challenge = $this->derive_code_challenge( $code_verifier );
         $state          = bin2hex( random_bytes( 16 ) );
+        $webhook_url    = rest_url( CloudSiteUrl::CALLBACK_ROUTE );
 
         // Store the verifier AND redirect_uri so handle_callback() can
         // resupply the redirect_uri verbatim in the token request.
@@ -135,6 +138,7 @@ class OAuthClient {
                 'verifier'     => $code_verifier,
                 'redirect_uri' => $redirect_uri,
                 'return_url'   => $return_url,
+                'webhook_url'  => $webhook_url,
             ),
             600
         );
@@ -148,7 +152,7 @@ class OAuthClient {
             'code_challenge'        => $code_challenge,
             'code_challenge_method' => 'S256',
             'state'                 => $state,
-            'webhook_url'           => rawurlencode( rest_url( 'statute-seo/v1/cloud-callback' ) ),
+            'webhook_url'           => rawurlencode( $webhook_url ),
         );
 
         if ( '' !== $site_url ) {
@@ -182,7 +186,8 @@ class OAuthClient {
      * Verifies the state parameter against the stored transient, then POSTs to
      * the token endpoint with the code_verifier to complete PKCE verification.
      * Forgets the site address remembered for the previous connection, so a
-     * site that reconnects after moving is not held back by its old address.
+     * site that reconnects after moving is not held back by its old address,
+     * and remembers the callback address sent with this connection.
      *
      * @since 1.0.0
      *
@@ -193,7 +198,7 @@ class OAuthClient {
      */
     public function handle_callback( string $code, string $state ): Account|WP_Error {
         $stored = get_transient( self::VERIFIER_TRANSIENT . $state );
-        if ( ! is_array( $stored ) || ! isset( $stored['verifier'], $stored['redirect_uri'] ) ) {
+        if ( ! is_array( $stored ) || ! isset( $stored['verifier'], $stored['redirect_uri'], $stored['webhook_url'] ) ) {
             return new WP_Error( 'invalid_state', __( 'OAuth state mismatch or expired. Please try connecting again.', 'statute-seo' ) );
         }
         delete_transient( self::VERIFIER_TRANSIENT . $state );
@@ -261,6 +266,7 @@ class OAuthClient {
 
         $this->store->save_account( $account );
         CloudSiteUrl::forget();
+        CloudSiteUrl::remember_callback_url( (string) $stored['webhook_url'] );
 
         return $account;
     }

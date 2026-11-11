@@ -480,7 +480,7 @@ class ApiClientTest extends TestCase {
      * @return void
      */
     public function test_http_home_connected_over_https_is_sent(): void {
-        Functions\when( 'get_option' )->justReturn( 'https://example.test/' );
+        $this->remembered( array( CloudSiteUrl::OPTION => 'https://example.test/' ) );
         Functions\when( 'home_url' )->alias(
             static function ( $path = '', $scheme = null ) {
                 return 'https' === $scheme ? 'https://example.test/' : 'http://example.test/';
@@ -490,6 +490,25 @@ class ApiClientTest extends TestCase {
         $this->mock_response( 202, '{"job_id":"job_1","status":"queued"}' );
 
         $this->assertNotInstanceOf( WP_Error::class, $this->new_client()->post_batch_job( 'generate-meta/batch', array( 'posts' => array() ) ) );
+    }
+
+    /**
+     * A job submission is held back when the callback address changed since connecting, as after switching to Plain permalinks.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_job_submission_is_not_sent_after_callback_address_changed(): void {
+        $this->remembered( array( CloudSiteUrl::CALLBACK_OPTION => 'https://example.test/wp-json/statute-seo/v1/cloud-callback' ) );
+        Functions\when( 'home_url' )->justReturn( 'https://example.test/' );
+        Functions\when( 'rest_url' )->justReturn( 'https://example.test/index.php?rest_route=/statute-seo/v1/cloud-callback' );
+        Functions\expect( 'wp_remote_request' )->never();
+
+        $result = $this->new_client()->post_batch_job( 'generate-meta/batch', array( 'posts' => array() ) );
+
+        $this->assertInstanceOf( WP_Error::class, $result );
+        $this->assertSame( 'site_moved', $result->get_error_code() );
     }
 
     /**
@@ -538,8 +557,25 @@ class ApiClientTest extends TestCase {
      * @return void
      */
     private function site_moved_from( string $site_url ): void {
-        Functions\when( 'get_option' )->justReturn( $site_url );
+        $this->remembered( array( CloudSiteUrl::OPTION => $site_url ) );
         Functions\when( 'home_url' )->justReturn( 'https://example.test/' );
+    }
+
+    /**
+     * Stub get_option() with the addresses remembered for the connection.
+     *
+     * @since 1.0.0
+     *
+     * @param array<string, string> $options Remembered options keyed by name.
+     *
+     * @return void
+     */
+    private function remembered( array $options ): void {
+        Functions\when( 'get_option' )->alias(
+            static function ( $name, $fallback = false ) use ( $options ) {
+                return $options[ $name ] ?? $fallback;
+            }
+        );
     }
 
     /**
