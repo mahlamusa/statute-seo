@@ -76,7 +76,7 @@
             <button v-if="planGated" type="button" class="btn btn--sm btn--accent" @click="handleCloudError(cloudError)">
                 {{ planGate.button }}
             </button>
-            <button v-else-if="cloudError.code === 'not_connected'" type="button" class="btn btn--sm btn--accent" @click="handleCloudError(cloudError)">
+            <button v-else-if="cloudError.code === 'not_connected' || cloudError.code === 'site_locked'" type="button" class="btn btn--sm btn--accent" @click="handleCloudError(cloudError)">
                 {{ __( 'Connect to Statute Cloud', 'statute-seo' ) }}
             </button>
             <button v-else-if="cloudError.code !== 'not_available'" type="button" class="btn btn--sm" :disabled="loading" @click="load">

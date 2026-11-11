@@ -57,6 +57,13 @@ describe('handleCloudError', () => {
         expect(useCloudDialogs().error.code).toBe('not_connected')
     })
 
+    it('opens the Connect dialog when the site was removed from or paused in Statute Cloud', () => {
+        expect(handleCloudError(body('site_locked'))).toBe(true)
+        expect(useCloudDialogs().dialog).toBe('connect')
+        expect(useCloudDialogs().error.code).toBe('site_locked')
+        expect(useCloudDialogs().error.message).toBe('Message')
+    })
+
     it('opens the credits dialog for missing credits and plan gates', () => {
         expect(handleCloudError(body('insufficient_credits'))).toBe(true)
         expect(useCloudDialogs().dialog).toBe('credits')
