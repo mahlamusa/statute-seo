@@ -13,6 +13,7 @@ import {
     keywordLimit,
     parseKeywords,
     rankCheckPrice,
+    rankPlanGateCopy,
     rankTrackingAvailable,
     trackKeywords,
     trackingNotice,
@@ -158,5 +159,22 @@ describe('trackingNotice', () => {
 
     it('reports a limited check without a count when the price is unknown', () => {
         expect(trackingNotice({ ...tracking('limited', 3), price: null })).toEqual({ status: 'limited', balance: 3, covered: null })
+    })
+})
+
+describe('rankPlanGateCopy', () => {
+    it('offers Subscribe to the free plan and pay as you go', () => {
+        for (const plan of ['free', 'payg', null]) {
+            const copy = rankPlanGateCopy({ plan })
+            expect(copy.button).toBe('Subscribe')
+            expect(copy.text).toContain('Subscribe to a plan')
+            expect(copy.text).not.toContain('Upgrade')
+        }
+    })
+
+    it('offers Upgrade to a paid plan', () => {
+        const copy = rankPlanGateCopy({ plan: 'starter' })
+        expect(copy.button).toBe('Upgrade plan')
+        expect(copy.text).toContain('Upgrade your plan')
     })
 })

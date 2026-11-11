@@ -57,7 +57,7 @@ import { __, sprintf } from '@wordpress/i18n'
 import Spark from '@/js/components/ui/Spark.vue'
 import RankDelta from '@/js/components/rank-tracking/RankDelta.vue'
 import { useCloudContext } from '@/js/cloud/cloudContext'
-import { RANK_RANGES, fetchPostRankings, historyPoints, rankTrackingAvailable } from '@/js/cloud/rankTracking'
+import { RANK_RANGES, fetchPostRankings, historyPoints, rankPlanGateCopy, rankTrackingAvailable } from '@/js/cloud/rankTracking'
 
 const props = defineProps({
     postId: { type: Number, default: 0 },
@@ -77,9 +77,7 @@ const trackUrl = computed(() => (cloud.urls && cloud.urls.connect) || '')
 const cloudErrorText = computed(() => {
     const error = overview.value.cloud_error
     if (!error) return ''
-    if (error.code === 'plan_required') {
-        return __( 'Your Statute Cloud plan does not include rank tracking.', 'statute-seo' )
-    }
+    if (error.code === 'plan_required') return rankPlanGateCopy(cloud).text
     return error.message || __( 'Statute Cloud could not load the positions.', 'statute-seo' )
 })
 
