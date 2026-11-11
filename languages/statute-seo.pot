@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-11-11T11:52:31+00:00\n"
+"POT-Creation-Date: 2026-11-11T20:49:10+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.7.1\n"
 "X-Domain: statute-seo\n"
@@ -37,6 +37,7 @@ msgstr ""
 
 #: assets/js/components/ai/ConnectDialog.vue
 #: assets/js/pages/ai/AiConnectView.vue
+#: assets/js/pages/AiPage.vue
 #: assets/js/pages/onboarding/DoneStep.vue
 #: assets/js/pages/SearchConsole.vue
 #: assets/js/pages/Settings.vue
@@ -164,7 +165,7 @@ msgid "Dashboard"
 msgstr ""
 
 #: assets/js/components/bulk-meta/BulkMetaDialog.vue
-#: assets/js/entries/list-table-scores.js:336
+#: assets/js/entries/list-table-scores.js:317
 msgid "Review suggestions"
 msgstr ""
 
@@ -198,9 +199,9 @@ msgstr ""
 #: assets/js/pages/SiteAuditor.vue
 #: assets/js/pages/StatusTools.vue
 #: assets/js/seo-drawer/optimize/OptimizeScopeModal.vue
-#: assets/js/entries/list-table-scores.js:304
-#: assets/js/entries/list-table-scores.js:384
-#: assets/js/entries/list-table-scores.js:456
+#: assets/js/entries/list-table-scores.js:285
+#: assets/js/entries/list-table-scores.js:366
+#: assets/js/entries/list-table-scores.js:438
 msgid "Cancel"
 msgstr ""
 
@@ -223,6 +224,13 @@ msgstr[1] ""
 #: assets/js/components/bulk-meta/BulkMetaForm.vue
 msgid "Only the first %d posts that need it are sent; run it again for the rest."
 msgstr ""
+
+#. translators: %d: number of posts with no SEO audit yet
+#: assets/js/components/bulk-meta/BulkMetaForm.vue
+msgid "%d post has no SEO audit yet, so its filled-in fields were not checked. An audit is now running in the background; check again in a few minutes."
+msgid_plural "%d posts have no SEO audit yet, so their filled-in fields were not checked. An audit is now running for them in the background; check again in a few minutes."
+msgstr[0] ""
+msgstr[1] ""
 
 #. translators: %d: estimated number of credits
 #: assets/js/components/bulk-meta/BulkMetaForm.vue
@@ -620,10 +628,6 @@ msgid "No change"
 msgstr ""
 
 #: assets/js/components/rank-tracking/RankTrackingPanel.vue
-msgid "Your Statute Cloud plan does not include rank tracking. Upgrade your plan to see positions."
-msgstr ""
-
-#: assets/js/components/rank-tracking/RankTrackingPanel.vue
 msgid "Statute Cloud could not load the positions. Try again in a few minutes."
 msgstr ""
 
@@ -745,12 +749,6 @@ msgid "Top up credits"
 msgstr ""
 
 #: assets/js/components/rank-tracking/RankTrackingPanel.vue
-#: assets/js/pages/ai/AiCreditMeter.vue
-#: assets/js/cloud/creditsDialogState.js:72
-msgid "Upgrade plan"
-msgstr ""
-
-#: assets/js/components/rank-tracking/RankTrackingPanel.vue
 msgid "Connect to Statute Cloud"
 msgstr ""
 
@@ -838,46 +836,6 @@ msgstr ""
 msgid "Show all (%d)"
 msgstr ""
 
-#: assets/js/components/ui/ScoreChip.vue
-#: assets/js/pages/SiteAuditor.vue
-#: src/PHP/Utils/ScoreBands.php:63
-msgid "Excellent"
-msgstr ""
-
-#: assets/js/components/ui/ScoreChip.vue
-#: assets/js/pages/Settings.vue
-#: assets/js/pages/SiteAuditor.vue
-#: assets/js/seo-drawer/App.vue
-#: src/PHP/Utils/ScoreBands.php:70
-msgid "Good"
-msgstr ""
-
-#: assets/js/components/ui/ScoreChip.vue
-#: assets/js/seo-drawer/App.vue
-#: assets/js/seo-drawer/components/AuditChecklist.vue
-#: src/PHP/Utils/ScoreBands.php:77
-msgid "Needs work"
-msgstr ""
-
-#: assets/js/components/ui/ScoreChip.vue
-#: assets/js/pages/SiteAuditor.vue
-#: assets/js/seo-drawer/App.vue
-#: src/PHP/Utils/ScoreBands.php:84
-msgid "Poor"
-msgstr ""
-
-#: assets/js/components/ui/ScoreChip.vue
-#: assets/js/pages/SiteAuditor.vue
-#: src/PHP/Email/templates/weekly-report-body.php:72
-#: src/PHP/Utils/ScoreBands.php:91
-msgid "Critical"
-msgstr ""
-
-#: assets/js/components/ui/ScoreChip.vue
-#: src/PHP/Utils/ScoreBands.php:99
-msgid "No data"
-msgstr ""
-
 #: assets/js/internal-links/InternalLinksPanel.vue
 msgid "High impact"
 msgstr ""
@@ -921,8 +879,8 @@ msgid "The suggestion could not be dismissed."
 msgstr ""
 
 #: assets/js/internal-links/InternalLinksPanel.vue
-#: src/PHP/REST/BulkMetaController.php:309
-#: src/PHP/REST/OptimizeController.php:372
+#: src/PHP/REST/BulkMetaController.php:312
+#: src/PHP/REST/OptimizeController.php:389
 msgid "You are not allowed to edit this post."
 msgstr ""
 
@@ -952,11 +910,11 @@ msgid "Statute Cloud is reading your post and your published posts. Suggestions 
 msgstr ""
 
 #: assets/js/internal-links/InternalLinksPanel.vue
-msgid "Save your changes first; the link is added to the saved post."
+msgid "Save your changes first; links are suggested for and added to the saved post."
 msgstr ""
 
 #: assets/js/internal-links/InternalLinksPanel.vue
-msgid "Save your changes first; the link is added to the saved post. Click Update to save the post, then insert the link again."
+msgid "Save your changes first; links are suggested for and added to the saved post. Click Update to save the post, then try again."
 msgstr ""
 
 #: assets/js/internal-links/InternalLinksPanel.vue
@@ -1211,6 +1169,14 @@ msgid "Generating…"
 msgstr ""
 
 #: assets/js/og-image/OgImageGenerator.vue
+msgid "Save your changes first; the image is made from the saved post title and excerpt."
+msgstr ""
+
+#: assets/js/og-image/OgImageGenerator.vue
+msgid "Save your changes first; the image is made from the saved post title and excerpt. Click Update to save the post, then generate the image again."
+msgstr ""
+
+#: assets/js/og-image/OgImageGenerator.vue
 msgid "Generated social image"
 msgstr ""
 
@@ -1227,7 +1193,7 @@ msgid "Statute Cloud account"
 msgstr ""
 
 #: assets/js/pages/ai/AiAccountCard.vue
-#: src/PHP/Settings.php:1241
+#: src/PHP/Settings.php:1243
 msgid "Email"
 msgstr ""
 
@@ -1347,7 +1313,14 @@ msgid "Monthly credits renew on %s."
 msgstr ""
 
 #: assets/js/pages/ai/AiCreditMeter.vue
-#: assets/js/cloud/creditsDialogState.js:73
+#: assets/js/cloud/creditsDialogState.js:90
+#: assets/js/cloud/rankTracking.js:281
+msgid "Upgrade plan"
+msgstr ""
+
+#: assets/js/pages/ai/AiCreditMeter.vue
+#: assets/js/cloud/creditsDialogState.js:91
+#: assets/js/cloud/rankTracking.js:286
 msgid "Subscribe"
 msgstr ""
 
@@ -2460,7 +2433,7 @@ msgstr ""
 #: assets/js/pages/Modules.vue
 #: src/PHP/Admin.php:151
 #: src/PHP/Admin.php:152
-#: src/PHP/Settings.php:263
+#: src/PHP/Settings.php:265
 msgid "Modules"
 msgstr ""
 
@@ -2516,7 +2489,7 @@ msgid "Off"
 msgstr ""
 
 #: assets/js/pages/Modules.vue
-#: src/PHP/Settings.php:80
+#: src/PHP/Settings.php:82
 msgid "Integrations"
 msgstr ""
 
@@ -2769,12 +2742,12 @@ msgid "Simple mode logs URI and hit count. Advanced mode also captures referer a
 msgstr ""
 
 #: assets/js/pages/Monitor404.vue
-#: src/PHP/Settings.php:1399
+#: src/PHP/Settings.php:1401
 msgid "Simple (URI only)"
 msgstr ""
 
 #: assets/js/pages/Monitor404.vue
-#: src/PHP/Settings.php:1403
+#: src/PHP/Settings.php:1405
 msgid "Advanced (full details)"
 msgstr ""
 
@@ -3208,7 +3181,7 @@ msgstr ""
 #: src/PHP/Admin.php:170
 #: src/PHP/Admin.php:171
 #: src/PHP/Services/ModuleRegistry.php:108
-#: src/PHP/Settings.php:1510
+#: src/PHP/Settings.php:1512
 msgid "Redirections"
 msgstr ""
 
@@ -3393,7 +3366,7 @@ msgid "Hits for %s"
 msgstr ""
 
 #: assets/js/pages/Redirections.vue
-#: src/PHP/Settings.php:457
+#: src/PHP/Settings.php:459
 msgid "Date"
 msgstr ""
 
@@ -3768,7 +3741,7 @@ msgstr ""
 #: assets/js/pages/SearchConsole.vue
 #: src/PHP/Admin.php:160
 #: src/PHP/Admin.php:161
-#: src/PHP/Settings.php:1486
+#: src/PHP/Settings.php:1488
 msgid "Search Console"
 msgstr ""
 
@@ -3910,6 +3883,13 @@ msgid "Fair"
 msgstr ""
 
 #: assets/js/pages/Settings.vue
+#: assets/js/pages/SiteAuditor.vue
+#: src/PHP/Utils/ScoreBands.php:70
+#: assets/js/lib/scoreBands.js:49
+msgid "Good"
+msgstr ""
+
+#: assets/js/pages/Settings.vue
 msgid "Strong"
 msgstr ""
 
@@ -3960,7 +3940,7 @@ msgid "Run setup wizard"
 msgstr ""
 
 #: assets/js/pages/Settings.vue
-#: src/PHP/Settings.php:1211
+#: src/PHP/Settings.php:1213
 msgid "City"
 msgstr ""
 
@@ -3969,7 +3949,7 @@ msgid "State"
 msgstr ""
 
 #: assets/js/pages/Settings.vue
-#: src/PHP/Settings.php:1223
+#: src/PHP/Settings.php:1225
 msgid "Postal code"
 msgstr ""
 
@@ -3986,12 +3966,12 @@ msgid "Registered company name (if different from business name)."
 msgstr ""
 
 #: assets/js/pages/Settings.vue
-#: src/PHP/Settings.php:1253
+#: src/PHP/Settings.php:1255
 msgid "Latitude"
 msgstr ""
 
 #: assets/js/pages/Settings.vue
-#: src/PHP/Settings.php:1259
+#: src/PHP/Settings.php:1261
 msgid "Longitude"
 msgstr ""
 
@@ -4144,7 +4124,26 @@ msgid "We scanned %1$s and surfaced %2$s worth your time."
 msgstr ""
 
 #: assets/js/pages/SiteAuditor.vue
+#: src/PHP/Utils/ScoreBands.php:63
+#: assets/js/lib/scoreBands.js:47
+msgid "Excellent"
+msgstr ""
+
+#: assets/js/pages/SiteAuditor.vue
 msgid "Average"
+msgstr ""
+
+#: assets/js/pages/SiteAuditor.vue
+#: src/PHP/Utils/ScoreBands.php:84
+#: assets/js/lib/scoreBands.js:53
+msgid "Poor"
+msgstr ""
+
+#: assets/js/pages/SiteAuditor.vue
+#: src/PHP/Email/templates/weekly-report-body.php:72
+#: src/PHP/Utils/ScoreBands.php:91
+#: assets/js/lib/scoreBands.js:55
+msgid "Critical"
 msgstr ""
 
 #: assets/js/pages/SiteAuditor.vue
@@ -4206,7 +4205,7 @@ msgstr ""
 
 #: assets/js/pages/SiteAuditor.vue
 #: assets/js/pages/StatusTools.vue
-#: assets/js/entries/list-table-scores.js:432
+#: assets/js/entries/list-table-scores.js:414
 msgid "Cancelling…"
 msgstr ""
 
@@ -4290,13 +4289,13 @@ msgstr ""
 
 #: assets/js/pages/StatusTools.vue
 #: src/PHP/Services/ModuleRegistry.php:80
-#: src/PHP/Settings.php:990
+#: src/PHP/Settings.php:992
 msgid "Instant Indexing"
 msgstr ""
 
 #: assets/js/pages/StatusTools.vue
 #: src/PHP/Services/ModuleRegistry.php:34
-#: src/PHP/Settings.php:1388
+#: src/PHP/Settings.php:1390
 msgid "404 Monitor"
 msgstr ""
 
@@ -4339,19 +4338,19 @@ msgstr ""
 
 #: assets/js/pages/StatusTools.vue
 #: src/PHP/Frontend/RichSnippet.php:165
-#: src/PHP/Settings.php:76
+#: src/PHP/Settings.php:78
 msgid "Tools"
 msgstr ""
 
 #: assets/js/seo-drawer/App.vue
 #: src/PHP/Admin.php:533
-#: src/PHP/Settings.php:808
+#: src/PHP/Settings.php:810
 msgid "General"
 msgstr ""
 
 #: assets/js/seo-drawer/App.vue
 #: src/PHP/Admin.php:534
-#: src/PHP/Settings.php:763
+#: src/PHP/Settings.php:765
 msgid "Social"
 msgstr ""
 
@@ -4458,6 +4457,12 @@ msgstr ""
 #: assets/js/seo-drawer/tabs/AiTab.vue
 #: src/PHP/Email/templates/weekly-report-body.php:78
 msgid "Warning"
+msgstr ""
+
+#: assets/js/seo-drawer/components/AuditChecklist.vue
+#: src/PHP/Utils/ScoreBands.php:77
+#: assets/js/lib/scoreBands.js:51
+msgid "Needs work"
 msgstr ""
 
 #: assets/js/seo-drawer/components/AuditChecklist.vue
@@ -4642,6 +4647,13 @@ msgstr[1] ""
 msgid "Only the first %d selected posts are optimized."
 msgstr ""
 
+#. translators: %d: number of selected posts with no SEO audit yet
+#: assets/js/seo-drawer/optimize/OptimizeScopeModal.vue
+msgid "%d post has no SEO audit yet and is skipped. An audit is now running in the background; optimize it again in a few minutes."
+msgid_plural "%d posts have no SEO audit yet and are skipped. An audit is now running for them in the background; optimize them again in a few minutes."
+msgstr[0] ""
+msgstr[1] ""
+
 #. translators: %d: estimated number of credits
 #: assets/js/seo-drawer/optimize/OptimizeScopeModal.vue
 msgid "Estimated cost: up to %d credit"
@@ -4710,10 +4722,6 @@ msgstr ""
 
 #: assets/js/seo-drawer/optimize/OptimizeScopeModal.vue
 msgid "Optimize"
-msgstr ""
-
-#: assets/js/seo-drawer/rankings/PostRankings.vue
-msgid "Your Statute Cloud plan does not include rank tracking."
 msgstr ""
 
 #: assets/js/seo-drawer/rankings/PostRankings.vue
@@ -4871,11 +4879,6 @@ msgid "Reloading the editor…"
 msgstr ""
 
 #: assets/js/seo-drawer/tabs/AiTab.vue
-#: assets/js/seo-drawer/optimizeWatch.js:200
-msgid "The AI changes were applied."
-msgstr ""
-
-#: assets/js/seo-drawer/tabs/AiTab.vue
 msgid "The optimization failed. Try again."
 msgstr ""
 
@@ -4884,7 +4887,7 @@ msgid "The optimization is still running. Check back in a few minutes."
 msgstr ""
 
 #: assets/js/seo-drawer/tabs/AiTab.vue
-#: assets/js/seo-drawer/useSaveFirst.js:71
+#: assets/js/seo-drawer/useSaveFirst.js:73
 msgid "The changes could not be saved. Save the post, then try again."
 msgstr ""
 
@@ -4893,7 +4896,7 @@ msgid "Revert the last AI change? This undoes the last AI optimization or insert
 msgstr ""
 
 #: assets/js/seo-drawer/tabs/AiTab.vue
-#: src/PHP/REST/OptimizeController.php:244
+#: src/PHP/REST/OptimizeController.php:260
 msgid "Optimization reverted."
 msgstr ""
 
@@ -4975,7 +4978,7 @@ msgid "An outline, questions to answer, a target length and related terms for a 
 msgstr ""
 
 #: assets/js/seo-drawer/tabs/AiTab.vue
-#: src/PHP/Settings.php:1568
+#: src/PHP/Settings.php:1570
 msgid "Content AI"
 msgstr ""
 
@@ -5083,7 +5086,7 @@ msgstr ""
 
 #: assets/js/seo-drawer/tabs/GeneralTab.vue
 #: assets/js/bulk-meta/bulkMeta.js:41
-#: assets/js/seo-drawer/constants.js:72
+#: assets/js/seo-drawer/constants.js:79
 msgid "SEO title"
 msgstr ""
 
@@ -5106,7 +5109,7 @@ msgstr ""
 
 #: assets/js/seo-drawer/tabs/GeneralTab.vue
 #: assets/js/bulk-meta/bulkMeta.js:42
-#: assets/js/seo-drawer/constants.js:73
+#: assets/js/seo-drawer/constants.js:80
 msgid "Meta description"
 msgstr ""
 
@@ -5115,7 +5118,7 @@ msgid "Snippet copy"
 msgstr ""
 
 #: assets/js/seo-drawer/tabs/GeneralTab.vue
-#: assets/js/seo-drawer/constants.js:74
+#: assets/js/seo-drawer/constants.js:81
 msgid "Focus keywords"
 msgstr ""
 
@@ -5260,12 +5263,12 @@ msgid "Author"
 msgstr ""
 
 #: assets/js/seo-drawer/tabs/SchemaTab.vue
-#: src/PHP/Settings.php:446
+#: src/PHP/Settings.php:448
 msgid "Author name"
 msgstr ""
 
 #: assets/js/seo-drawer/tabs/SchemaTab.vue
-#: src/PHP/Settings.php:72
+#: src/PHP/Settings.php:74
 msgid "Output"
 msgstr ""
 
@@ -5493,58 +5496,65 @@ msgstr ""
 msgid "Apply to fields"
 msgstr ""
 
-#: src/PHP/Admin/BulkActions.php:142
+#: src/PHP/Admin/BulkActions.php:156
 msgid "Optimize SEO"
 msgstr ""
 
-#: src/PHP/Admin/BulkActions.php:143
+#: src/PHP/Admin/BulkActions.php:157
 msgid "Generate SEO titles and descriptions"
 msgstr ""
 
-#: src/PHP/Admin/BulkActions.php:144
+#: src/PHP/Admin/BulkActions.php:158
 msgid "Run SEO Audit"
 msgstr ""
 
-#: src/PHP/Admin/BulkActions.php:190
+#: src/PHP/Admin/BulkActions.php:204
 msgid "Generating SEO titles and descriptions needs JavaScript. Turn it on in your browser and try again."
 msgstr ""
 
-#: src/PHP/Admin/BulkActions.php:222
+#: src/PHP/Admin/BulkActions.php:236
 msgid "You are not allowed to optimize posts with AI."
 msgstr ""
 
 #. translators: %d: number of posts queued
-#: src/PHP/Admin/BulkActions.php:352
+#: src/PHP/Admin/BulkActions.php:383
 msgid "%d post queued for SEO audit."
 msgid_plural "%d posts queued for SEO audit."
 msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: number of posts queued
-#: src/PHP/Admin/BulkActions.php:410
+#: src/PHP/Admin/BulkActions.php:441
 msgid "%d post queued for SEO optimization."
 msgid_plural "%d posts queued for SEO optimization."
 msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: number of posts skipped
-#: src/PHP/Admin/BulkActions.php:417
+#: src/PHP/Admin/BulkActions.php:448
 msgid "%d post skipped: nothing to optimize."
 msgid_plural "%d posts skipped: nothing to optimize."
 msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: number of posts skipped for length
-#: src/PHP/Admin/BulkActions.php:425
+#: src/PHP/Admin/BulkActions.php:456
 msgid "%d post skipped: too long to optimize with AI."
 msgid_plural "%d posts skipped: too long to optimize with AI."
 msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: number of posts skipped because an AI optimization is still running for them
-#: src/PHP/Admin/BulkActions.php:433
+#: src/PHP/Admin/BulkActions.php:464
 msgid "%d post skipped: an AI optimization is already running for it."
 msgid_plural "%d posts skipped: an AI optimization is already running for them."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: %d: number of posts skipped because they have no SEO audit yet
+#: src/PHP/Admin/BulkActions.php:472
+msgid "%d post skipped: it has no SEO audit yet. An audit is now running in the background; optimize it again in a few minutes."
+msgid_plural "%d posts skipped: they have no SEO audit yet. An audit is now running for them in the background; optimize them again in a few minutes."
 msgstr[0] ""
 msgstr[1] ""
 
@@ -5560,64 +5570,64 @@ msgstr ""
 msgid "Missing alt text"
 msgstr ""
 
-#: src/PHP/Admin/MediaBulkActions.php:95
+#: src/PHP/Admin/MediaBulkActions.php:97
 msgid "Generate alt text with AI"
 msgstr ""
 
-#: src/PHP/Admin/MediaBulkActions.php:122
+#: src/PHP/Admin/MediaBulkActions.php:124
 msgid "You are not allowed to edit media."
 msgstr ""
 
 #. translators: %d: number of images sent to Statute Cloud
-#: src/PHP/Admin/MediaBulkActions.php:191
+#: src/PHP/Admin/MediaBulkActions.php:193
 msgid "%d image queued for AI alt text. Its alt text is saved as soon as it is ready."
 msgid_plural "%d images queued for AI alt text. Their alt text is saved as each one is ready."
 msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: number of images skipped
-#: src/PHP/Admin/MediaBulkActions.php:198
+#: src/PHP/Admin/MediaBulkActions.php:200
 msgid "%d image already had alt text and was skipped."
 msgid_plural "%d images already had alt text and were skipped."
 msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: number of images skipped
-#: src/PHP/Admin/MediaBulkActions.php:200
+#: src/PHP/Admin/MediaBulkActions.php:202
 msgid "%d image skipped: its AI alt text is already being written."
 msgid_plural "%d images skipped: their AI alt text is already being written."
 msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: number of images skipped
-#: src/PHP/Admin/MediaBulkActions.php:202
+#: src/PHP/Admin/MediaBulkActions.php:204
 msgid "%d file skipped: only JPEG, PNG and WebP images up to 4 MB are supported."
 msgid_plural "%d files skipped: only JPEG, PNG and WebP images up to 4 MB are supported."
 msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: number of images not sent
-#: src/PHP/Admin/MediaBulkActions.php:204
+#: src/PHP/Admin/MediaBulkActions.php:206
 msgid "%d image not sent: one run handles up to 50 images."
 msgid_plural "%d images not sent: one run handles up to 50 images."
 msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: number of images that failed
-#: src/PHP/Admin/MediaBulkActions.php:206
+#: src/PHP/Admin/MediaBulkActions.php:208
 msgid "%d image could not be sent to Statute Cloud."
 msgid_plural "%d images could not be sent to Statute Cloud."
 msgstr[0] ""
 msgstr[1] ""
 
 #. translators: %d: number of images not sent in time
-#: src/PHP/Admin/MediaBulkActions.php:208
+#: src/PHP/Admin/MediaBulkActions.php:210
 msgid "%d image not sent: the run ran out of time. Select it again to send it."
 msgid_plural "%d images not sent: the run ran out of time. Select them again to send them."
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/PHP/Admin/MediaBulkActions.php:256
+#: src/PHP/Admin/MediaBulkActions.php:258
 msgid "AI alt text is not available on Statute Cloud yet."
 msgstr ""
 
@@ -5677,10 +5687,14 @@ msgstr ""
 
 #. translators: %d: SEO score 0-100.
 #: src/PHP/Admin/ScoreChipRenderer.php:66
+#: assets/js/entries/list-table-scores.js:56
+#: assets/js/seo-drawer/triggers/gutenberg.js:138
 msgid "SEO score %d. Open SEO drawer."
 msgstr ""
 
 #: src/PHP/Admin/ScoreChipRenderer.php:67
+#: assets/js/entries/list-table-scores.js:53
+#: assets/js/seo-drawer/triggers/gutenberg.js:139
 msgid "Open SEO drawer."
 msgstr ""
 
@@ -6060,11 +6074,11 @@ msgstr ""
 msgid "You are not using rich media like images or videos."
 msgstr ""
 
-#: src/PHP/Audit/Criteria/RobotsNotNoindex.php:65
+#: src/PHP/Audit/Criteria/RobotsNotNoindex.php:64
 msgid "This post is set to noindex and will not be indexed by search engines."
 msgstr ""
 
-#: src/PHP/Audit/Criteria/RobotsNotNoindex.php:68
+#: src/PHP/Audit/Criteria/RobotsNotNoindex.php:67
 msgid "This post is set to index, follow."
 msgstr ""
 
@@ -6384,20 +6398,24 @@ msgstr ""
 msgid "Add a meta description for each term so the archive page surfaces a useful snippet in search results."
 msgstr ""
 
-#: src/PHP/BulkMeta/BulkMetaService.php:80
+#: src/PHP/BulkMeta/BulkMetaService.php:81
 msgid "Choose the SEO title, the meta description or both."
 msgstr ""
 
-#: src/PHP/BulkMeta/BulkMetaService.php:85
-#: src/PHP/Services/BulkOptimizeService.php:111
+#: src/PHP/BulkMeta/BulkMetaService.php:86
+#: src/PHP/Services/BulkOptimizeService.php:116
 msgid "Statute Cloud unreachable — retry in 5 min."
 msgstr ""
 
-#: src/PHP/BulkMeta/BulkMetaService.php:112
+#: src/PHP/BulkMeta/BulkMetaService.php:115
+msgid "Nothing to generate yet: the selected posts have no SEO audit yet. An audit is now running for them in the background; try again in a few minutes."
+msgstr ""
+
+#: src/PHP/BulkMeta/BulkMetaService.php:122
 msgid "Nothing to generate: the selected posts already have titles and descriptions being written, or already have the chosen fields."
 msgstr ""
 
-#: src/PHP/BulkMeta/BulkMetaService.php:118
+#: src/PHP/BulkMeta/BulkMetaService.php:128
 msgid "Nothing to generate: the selected posts already have the chosen fields, or have no text to work from."
 msgstr ""
 
@@ -6410,27 +6428,33 @@ msgstr ""
 msgid "Writes SEO titles and meta descriptions for posts that have none, or whose current ones fail the audit."
 msgstr ""
 
-#: src/PHP/Cloud/ApiClient.php:790
+#: src/PHP/Cloud/ApiClient.php:807
 #: src/PHP/Cloud/Hub/HubClient.php:421
 msgid "Statute Cloud is not connected."
 msgstr ""
 
-#: src/PHP/Cloud/ApiClient.php:826
-#: src/PHP/Cloud/ApiClient.php:854
-#: src/PHP/REST/OptimizeController.php:387
+#: src/PHP/Cloud/ApiClient.php:814
+#: assets/js/cloud/cloudContext.js:171
+msgid "This site’s address or permalink settings changed since it was connected to Statute Cloud. Reconnect to keep using AI."
+msgstr ""
+
+#: src/PHP/Cloud/ApiClient.php:851
+#: src/PHP/Cloud/ApiClient.php:879
+#: src/PHP/Cloud/OAuthClient.php:519
+#: src/PHP/REST/OptimizeController.php:404
 msgid "Statute Cloud unreachable — retry in 5 min. Check status at status.statuteseo.com."
 msgstr ""
 
-#: src/PHP/Cloud/ApiClient.php:839
-#: src/PHP/Cloud/ApiClient.php:893
+#: src/PHP/Cloud/ApiClient.php:864
+#: src/PHP/Cloud/ApiClient.php:918
 msgid "Statute Cloud returned an error."
 msgstr ""
 
-#: src/PHP/Cloud/ApiClient.php:868
+#: src/PHP/Cloud/ApiClient.php:893
 msgid "Please update Statute SEO to use the latest Statute Cloud features."
 msgstr ""
 
-#: src/PHP/Cloud/ApiClient.php:908
+#: src/PHP/Cloud/ApiClient.php:933
 #: src/PHP/Cloud/SiteCloudAudit.php:134
 msgid "Statute Cloud returned an unexpected response."
 msgstr ""
@@ -6449,28 +6473,36 @@ msgstr ""
 msgid "Domain authority, backlinks, referring domains and search traffic estimates for your site, in the Site Auditor."
 msgstr ""
 
-#: src/PHP/Cloud/CloudErrorMapper.php:109
+#: src/PHP/Cloud/CloudErrorMapper.php:131
 msgid "Connect this site to Statute Cloud to use AI features."
 msgstr ""
 
-#: src/PHP/Cloud/CloudErrorMapper.php:121
+#: src/PHP/Cloud/CloudErrorMapper.php:143
 msgid "You do not have enough Statute Cloud credits for this. Top up or subscribe to continue."
 msgstr ""
 
-#: src/PHP/Cloud/CloudErrorMapper.php:133
-#: assets/js/cloud/creditsDialogState.js:85
+#: src/PHP/Cloud/CloudErrorMapper.php:155
+#: assets/js/cloud/creditsDialogState.js:113
 msgid "Your Statute Cloud plan does not include this. Upgrade your plan to use it."
 msgstr ""
 
-#: src/PHP/Cloud/Connector.php:254
+#: src/PHP/Cloud/CloudErrorMapper.php:167
+msgid "This site was removed from or paused in Statute Cloud. Reconnect it from the settings page."
+msgstr ""
+
+#: src/PHP/Cloud/ConnectionStamp.php:84
+msgid "The site was disconnected from Statute Cloud before the result arrived. Run it again."
+msgstr ""
+
+#: src/PHP/Cloud/Connector.php:271
 msgid "Connect to Statute Cloud before syncing."
 msgstr ""
 
 #: src/PHP/Cloud/Faq/FaqService.php:77
 #: src/PHP/Cloud/OgImage/OgImageService.php:122
 #: src/PHP/InternalLinks/InternalLinksService.php:138
-#: src/PHP/REST/OptimizeController.php:146
-#: src/PHP/REST/OptimizeController.php:222
+#: src/PHP/REST/OptimizeController.php:162
+#: src/PHP/REST/OptimizeController.php:238
 #: src/PHP/Services/ContentAiService.php:287
 msgid "Post not found."
 msgstr ""
@@ -6483,8 +6515,8 @@ msgstr ""
 msgid "The FAQ generator is not available on Statute Cloud yet."
 msgstr ""
 
-#: src/PHP/Cloud/Faq/FaqStatus.php:117
-#: src/PHP/Optimize/OptimizeStatus.php:134
+#: src/PHP/Cloud/Faq/FaqStatus.php:126
+#: src/PHP/Optimize/OptimizeStatus.php:144
 msgid "No result arrived from Statute Cloud. Run it again."
 msgstr ""
 
@@ -6542,8 +6574,16 @@ msgstr ""
 msgid "Keyword research failed on Statute Cloud. The credits for this search were refunded. Try again in a few minutes."
 msgstr ""
 
-#: src/PHP/Cloud/Jobs/OptimizeJobHandler.php:48
+#: src/PHP/Cloud/Jobs/OptimizeJobHandler.php:54
 msgid "The optimized content could not be saved."
+msgstr ""
+
+#: src/PHP/Cloud/Jobs/OptimizeJobHandler.php:59
+msgid "The post changed while the AI worked, so its content changes were not applied. Only the SEO title, description and keywords were updated. Run it again to improve the content."
+msgstr ""
+
+#: src/PHP/Cloud/Jobs/UserJobStatus.php:44
+msgid "Statute Cloud did not return a result. Try again."
 msgstr ""
 
 #: src/PHP/Cloud/MetaBatchClient.php:87
@@ -6554,29 +6594,24 @@ msgstr ""
 msgid "Bulk titles and descriptions are not available on Statute Cloud yet."
 msgstr ""
 
-#: src/PHP/Cloud/OAuthClient.php:166
+#: src/PHP/Cloud/OAuthClient.php:203
 msgid "OAuth state mismatch or expired. Please try connecting again."
 msgstr ""
 
 #. translators: %s: error message
-#: src/PHP/Cloud/OAuthClient.php:204
+#: src/PHP/Cloud/OAuthClient.php:241
 msgid "Failed to contact Statute Cloud: %s"
 msgstr ""
 
-#: src/PHP/Cloud/OAuthClient.php:216
+#: src/PHP/Cloud/OAuthClient.php:253
 msgid "Statute Cloud returned an unexpected response during token exchange."
 msgstr ""
 
-#: src/PHP/Cloud/OAuthClient.php:262
+#: src/PHP/Cloud/OAuthClient.php:314
 msgid "Statute Cloud is busy refreshing access. Please try again."
 msgstr ""
 
-#. translators: %s: error message
-#: src/PHP/Cloud/OAuthClient.php:359
-msgid "Failed to refresh Statute Cloud token: %s"
-msgstr ""
-
-#: src/PHP/Cloud/OAuthClient.php:371
+#: src/PHP/Cloud/OAuthClient.php:531
 msgid "Statute Cloud token refresh failed. Please reconnect."
 msgstr ""
 
@@ -6641,15 +6676,15 @@ msgstr ""
 msgid "Authority data is not available right now. No credits were used. Try again later."
 msgstr ""
 
-#: src/PHP/Cloud/WebhookReceiver.php:143
+#: src/PHP/Cloud/WebhookReceiver.php:162
 msgid "Webhook nonce already used."
 msgstr ""
 
-#: src/PHP/Cloud/WebhookReceiver.php:284
+#: src/PHP/Cloud/WebhookReceiver.php:341
 msgid "The optimization result could not be applied."
 msgstr ""
 
-#: src/PHP/Cloud/WebhookReceiver.php:301
+#: src/PHP/Cloud/WebhookReceiver.php:358
 msgid "The optimization failed."
 msgstr ""
 
@@ -7006,23 +7041,23 @@ msgid "Nothing to optimize: this post already passes every check the AI can fix.
 msgstr ""
 
 #: src/PHP/Optimize/OptimizeRequestBuilder.php:161
-#: src/PHP/Optimize/OptimizeService.php:182
+#: src/PHP/Optimize/OptimizeService.php:199
 msgid "This post is too long to optimize with AI."
 msgstr ""
 
-#: src/PHP/Optimize/OptimizeService.php:164
+#: src/PHP/Optimize/OptimizeService.php:181
 msgid "Choose what to optimize first."
 msgstr ""
 
-#: src/PHP/Optimize/OptimizeService.php:184
+#: src/PHP/Optimize/OptimizeService.php:201
 msgid "Statute Cloud found nothing it can fix in the selected checks."
 msgstr ""
 
-#: src/PHP/Optimize/OptimizeService.php:186
+#: src/PHP/Optimize/OptimizeService.php:203
 msgid "Statute Cloud could not read the post content. Save the post and try again."
 msgstr ""
 
-#: src/PHP/Optimize/OptimizeStatus.php:106
+#: src/PHP/Optimize/OptimizeStatus.php:109
 msgid "The optimization was cancelled."
 msgstr ""
 
@@ -7030,15 +7065,15 @@ msgstr ""
 msgid "Broken link entry not found."
 msgstr ""
 
-#: src/PHP/REST/BulkMetaController.php:118
+#: src/PHP/REST/BulkMetaController.php:119
 msgid "SEO is not enabled for this post type."
 msgstr ""
 
-#: src/PHP/REST/BulkMetaController.php:253
+#: src/PHP/REST/BulkMetaController.php:256
 msgid "That suggestion is no longer available."
 msgstr ""
 
-#: src/PHP/REST/BulkMetaController.php:313
+#: src/PHP/REST/BulkMetaController.php:316
 msgid "No suggestions are waiting for this post."
 msgstr ""
 
@@ -7106,11 +7141,11 @@ msgstr ""
 msgid "404 log entry not found."
 msgstr ""
 
-#: src/PHP/REST/OptimizeController.php:179
+#: src/PHP/REST/OptimizeController.php:195
 msgid "Optimization queued. Results will appear shortly."
 msgstr ""
 
-#: src/PHP/REST/OptimizeController.php:262
+#: src/PHP/REST/OptimizeController.php:278
 msgid "Invalid post_ids."
 msgstr ""
 
@@ -7207,15 +7242,19 @@ msgid_plural "%d posts still running: they will finish, use credits and their re
 msgstr[0] ""
 msgstr[1] ""
 
-#: src/PHP/Services/BulkOptimizeService.php:147
+#: src/PHP/Services/BulkOptimizeService.php:156
+msgid "Nothing to optimize yet: the selected posts have no SEO audit yet. An audit is now running for them in the background; try again in a few minutes."
+msgstr ""
+
+#: src/PHP/Services/BulkOptimizeService.php:159
 msgid "Nothing to optimize: the selected posts are already being optimized or have nothing the AI can fix."
 msgstr ""
 
-#: src/PHP/Services/BulkOptimizeService.php:152
+#: src/PHP/Services/BulkOptimizeService.php:164
 msgid "Nothing to optimize: the selected posts are too long to optimize with AI or already pass every check the AI can fix."
 msgstr ""
 
-#: src/PHP/Services/BulkOptimizeService.php:153
+#: src/PHP/Services/BulkOptimizeService.php:165
 msgid "Nothing to optimize: the selected posts already pass every check the AI can fix."
 msgstr ""
 
@@ -7241,19 +7280,19 @@ msgid "Create a content brief with an outline first."
 msgstr ""
 
 #. translators: %d: longest keyword allowed, in characters
-#: src/PHP/Services/ContentBrief/ContentBriefService.php:92
+#: src/PHP/Services/ContentBrief/ContentBriefService.php:93
 msgid "Enter a keyword of up to %d characters."
 msgstr ""
 
-#: src/PHP/Services/ContentBrief/ContentBriefService.php:101
+#: src/PHP/Services/ContentBrief/ContentBriefService.php:102
 msgid "Choose the country whose search results the brief should use."
 msgstr ""
 
-#: src/PHP/Services/ContentBrief/ContentBriefService.php:152
+#: src/PHP/Services/ContentBrief/ContentBriefService.php:153
 msgid "Content briefs are not available on Statute Cloud yet."
 msgstr ""
 
-#: src/PHP/Services/ContentBrief/ContentBriefService.php:160
+#: src/PHP/Services/ContentBrief/ContentBriefService.php:161
 msgid "Live search data is not configured on Statute Cloud yet, so content briefs cannot run. No credits were charged."
 msgstr ""
 
@@ -7287,11 +7326,11 @@ msgid "Search Console is not connected or no property is selected."
 msgstr ""
 
 #. translators: %d: longest seed keyword allowed, in characters
-#: src/PHP/Services/KeywordResearch/KeywordResearchService.php:92
+#: src/PHP/Services/KeywordResearch/KeywordResearchService.php:93
 msgid "Enter a seed keyword of up to %d characters."
 msgstr ""
 
-#: src/PHP/Services/KeywordResearch/KeywordResearchService.php:136
+#: src/PHP/Services/KeywordResearch/KeywordResearchService.php:137
 msgid "This keyword research source is not available on Statute Cloud yet."
 msgstr ""
 
@@ -7336,7 +7375,7 @@ msgid "Enable BuddyPress social network SEO features."
 msgstr ""
 
 #: src/PHP/Services/ModuleRegistry.php:73
-#: src/PHP/Settings.php:1026
+#: src/PHP/Settings.php:1028
 msgid "Image SEO"
 msgstr ""
 
@@ -7357,7 +7396,7 @@ msgid "Count and track internal and external links in content."
 msgstr ""
 
 #: src/PHP/Services/ModuleRegistry.php:94
-#: src/PHP/Settings.php:1170
+#: src/PHP/Settings.php:1172
 msgid "Local SEO"
 msgstr ""
 
@@ -7366,7 +7405,7 @@ msgid "Local business schema and location-based SEO features."
 msgstr ""
 
 #: src/PHP/Services/ModuleRegistry.php:101
-#: src/PHP/Settings.php:1294
+#: src/PHP/Settings.php:1296
 msgid "Rich Snippet"
 msgstr ""
 
@@ -7387,7 +7426,7 @@ msgid "Site-wide SEO analysis, logs, and scheduled-job status tools."
 msgstr ""
 
 #: src/PHP/Services/ModuleRegistry.php:132
-#: src/PHP/Settings.php:925
+#: src/PHP/Settings.php:927
 msgid "Sitemap"
 msgstr ""
 
@@ -7411,34 +7450,34 @@ msgstr ""
 msgid "Google Web Stories SEO support and optimization."
 msgstr ""
 
-#: src/PHP/Services/RankTracking/RankTrackingService.php:144
+#: src/PHP/Services/RankTracking/RankTrackingService.php:145
 msgid "Enter at least one keyword to track."
 msgstr ""
 
 #. translators: %d: most keywords added at once
-#: src/PHP/Services/RankTracking/RankTrackingService.php:148
+#: src/PHP/Services/RankTracking/RankTrackingService.php:149
 msgid "Add up to %d keywords at a time."
 msgstr ""
 
 #. translators: %d: longest keyword allowed, in characters
-#: src/PHP/Services/RankTracking/RankTrackingService.php:153
+#: src/PHP/Services/RankTracking/RankTrackingService.php:154
 msgid "Keywords can be up to %d characters long."
 msgstr ""
 
-#: src/PHP/Services/RankTracking/RankTrackingService.php:179
+#: src/PHP/Services/RankTracking/RankTrackingService.php:180
 msgid "Choose a keyword to stop tracking."
 msgstr ""
 
-#: src/PHP/Services/RankTracking/RankTrackingService.php:329
+#: src/PHP/Services/RankTracking/RankTrackingService.php:371
 msgid "Tracking these keywords would go over the keyword limit of your Statute Cloud plan. Upgrade your plan or stop tracking other keywords."
 msgstr ""
 
-#: src/PHP/Services/RankTracking/RankTrackingService.php:331
-msgid "Your Statute Cloud plan does not include rank tracking. Upgrade your plan to track keywords."
+#: src/PHP/Services/RankTracking/RankTrackingService.php:373
+msgid "Your Statute Cloud plan does not include rank tracking."
 msgstr ""
 
 #. translators: %d: keywords the plan may track
-#: src/PHP/Services/RankTracking/RankTrackingService.php:335
+#: src/PHP/Services/RankTracking/RankTrackingService.php:377
 msgid "Your Statute Cloud plan tracks up to %d keyword. Upgrade your plan or stop tracking other keywords."
 msgid_plural "Your Statute Cloud plan tracks up to %d keywords. Upgrade your plan or stop tracking other keywords."
 msgstr[0] ""
@@ -7448,1187 +7487,1192 @@ msgstr[1] ""
 msgid "Track where your keywords rank on Google, with the daily change and history."
 msgstr ""
 
-#: src/PHP/Services/RedirectionService.php:255
+#: src/PHP/Services/RedirectionService.php:258
 msgid "A redirect with this source URL already exists."
 msgstr ""
 
-#: src/PHP/Services/RedirectionService.php:257
+#: src/PHP/Services/RedirectionService.php:260
 msgid "Could not insert redirect."
 msgstr ""
 
-#: src/PHP/Services/RedirectionService.php:280
+#: src/PHP/Services/RedirectionService.php:283
 msgid "Invalid redirect ID."
 msgstr ""
 
-#: src/PHP/Services/RedirectionService.php:333
+#: src/PHP/Services/RedirectionService.php:336
 msgid "Could not update redirect."
 msgstr ""
 
-#: src/PHP/Services/RedirectionService.php:865
+#: src/PHP/Services/RedirectionService.php:868
 msgid "source_url is required."
 msgstr ""
 
-#: src/PHP/Services/RedirectionService.php:868
+#: src/PHP/Services/RedirectionService.php:871
 msgid "source_url must start with /."
 msgstr ""
 
-#: src/PHP/Services/RedirectionService.php:874
+#: src/PHP/Services/RedirectionService.php:877
 msgid "header_code is required."
 msgstr ""
 
-#: src/PHP/Services/RedirectionService.php:877
+#: src/PHP/Services/RedirectionService.php:880
 msgid "header_code must be one of 301, 302, 307, 410, 451."
 msgstr ""
 
-#: src/PHP/Services/RedirectionService.php:886
+#: src/PHP/Services/RedirectionService.php:889
 msgid "target_url is required for this header code."
 msgstr ""
 
-#: src/PHP/Settings.php:68
+#: src/PHP/Settings.php:70
 msgid "Core"
 msgstr ""
 
-#: src/PHP/Settings.php:232
+#: src/PHP/Settings.php:234
 msgid "Optimization"
 msgstr ""
 
-#: src/PHP/Settings.php:233
+#: src/PHP/Settings.php:235
 msgid "Control how and where optimizations are applied."
 msgstr ""
 
-#: src/PHP/Settings.php:236
-#: src/PHP/Settings.php:1796
+#: src/PHP/Settings.php:238
+#: src/PHP/Settings.php:1798
 msgid "Post types"
 msgstr ""
 
-#: src/PHP/Settings.php:237
+#: src/PHP/Settings.php:239
 msgid "Which post types appear in the SEO optimization queue. Only selected types will be analyzed and scored."
 msgstr ""
 
-#: src/PHP/Settings.php:264
-#: src/PHP/Settings.php:267
+#: src/PHP/Settings.php:266
+#: src/PHP/Settings.php:269
 msgid "Enabled modules"
 msgstr ""
 
-#: src/PHP/Settings.php:268
+#: src/PHP/Settings.php:270
 msgid "List of active plugin modules, one slug per line. Disabling a module turns off all of its features site-wide."
 msgstr ""
 
-#: src/PHP/Settings.php:275
+#: src/PHP/Settings.php:277
 msgid "ACF Integration"
 msgstr ""
 
-#: src/PHP/Settings.php:276
+#: src/PHP/Settings.php:278
 msgid "Control which ACF fields are included in SEO content analysis."
 msgstr ""
 
-#: src/PHP/Settings.php:279
+#: src/PHP/Settings.php:281
 msgid "Fields to analyze"
 msgstr ""
 
-#: src/PHP/Settings.php:280
+#: src/PHP/Settings.php:282
 msgid "Which ACF custom fields are included when calculating SEO scores. Choose \"all\" or select specific fields."
 msgstr ""
 
-#: src/PHP/Settings.php:288
+#: src/PHP/Settings.php:290
 msgid "bbPress SEO"
 msgstr ""
 
-#: src/PHP/Settings.php:289
+#: src/PHP/Settings.php:291
 msgid "Control SEO settings for bbPress forums, topics, and replies."
 msgstr ""
 
-#: src/PHP/Settings.php:292
+#: src/PHP/Settings.php:294
 msgid "Forum title format"
 msgstr ""
 
-#: src/PHP/Settings.php:293
+#: src/PHP/Settings.php:295
 msgid "Template for the browser title on individual forum pages. Supports the same variables as other title format fields."
 msgstr ""
 
-#: src/PHP/Settings.php:298
+#: src/PHP/Settings.php:300
 msgid "Topic title format"
 msgstr ""
 
-#: src/PHP/Settings.php:299
+#: src/PHP/Settings.php:301
 msgid "Template for the browser title on individual topic pages. Supports topic and forum name variables."
 msgstr ""
 
-#: src/PHP/Settings.php:304
+#: src/PHP/Settings.php:306
 msgid "Noindex forums"
 msgstr ""
 
-#: src/PHP/Settings.php:305
+#: src/PHP/Settings.php:307
 msgid "Forums selected here will carry a noindex directive so search engines do not index them."
 msgstr ""
 
-#: src/PHP/Settings.php:311
+#: src/PHP/Settings.php:313
 msgid "Enable QAPage schema"
 msgstr ""
 
-#: src/PHP/Settings.php:312
+#: src/PHP/Settings.php:314
 msgid "When on, topic pages output QAPage schema markup, which can earn rich results in Google Search."
 msgstr ""
 
-#: src/PHP/Settings.php:319
+#: src/PHP/Settings.php:321
 msgid "BuddyPress SEO"
 msgstr ""
 
-#: src/PHP/Settings.php:320
+#: src/PHP/Settings.php:322
 msgid "Control SEO settings for BuddyPress members, groups, and activity."
 msgstr ""
 
-#: src/PHP/Settings.php:323
+#: src/PHP/Settings.php:325
 msgid "Member profile title"
 msgstr ""
 
-#: src/PHP/Settings.php:324
+#: src/PHP/Settings.php:326
 msgid "Template for the browser title on BuddyPress member profile pages. Supports user name and site name variables."
 msgstr ""
 
-#: src/PHP/Settings.php:329
+#: src/PHP/Settings.php:331
 msgid "Member profile description"
 msgstr ""
 
-#: src/PHP/Settings.php:330
+#: src/PHP/Settings.php:332
 msgid "Default meta description for member profile pages when no bio is available."
 msgstr ""
 
-#: src/PHP/Settings.php:335
+#: src/PHP/Settings.php:337
 msgid "Group title"
 msgstr ""
 
-#: src/PHP/Settings.php:336
+#: src/PHP/Settings.php:338
 msgid "Template for the browser title on BuddyPress group pages. Supports group name and site name variables."
 msgstr ""
 
-#: src/PHP/Settings.php:341
+#: src/PHP/Settings.php:343
 msgid "Group description"
 msgstr ""
 
-#: src/PHP/Settings.php:342
+#: src/PHP/Settings.php:344
 msgid "Default meta description for BuddyPress group pages when no group description is available."
 msgstr ""
 
-#: src/PHP/Settings.php:347
+#: src/PHP/Settings.php:349
 msgid "Noindex member profiles"
 msgstr ""
 
-#: src/PHP/Settings.php:348
+#: src/PHP/Settings.php:350
 msgid "When on, member profile pages carry a noindex directive so search engines do not index individual profiles."
 msgstr ""
 
-#: src/PHP/Settings.php:353
+#: src/PHP/Settings.php:355
 msgid "Noindex groups"
 msgstr ""
 
-#: src/PHP/Settings.php:354
+#: src/PHP/Settings.php:356
 msgid "When on, BuddyPress group pages carry a noindex directive so they are excluded from search results."
 msgstr ""
 
-#: src/PHP/Settings.php:359
+#: src/PHP/Settings.php:361
 msgid "Noindex activity streams"
 msgstr ""
 
-#: src/PHP/Settings.php:360
+#: src/PHP/Settings.php:362
 msgid "When on, activity stream pages carry a noindex directive, preventing low-value stream URLs from appearing in search results."
 msgstr ""
 
-#: src/PHP/Settings.php:403
+#: src/PHP/Settings.php:405
 #: assets/js/seo-drawer/constants.js:34
 msgid "Separator"
 msgstr ""
 
-#: src/PHP/Settings.php:408
-#: src/PHP/Settings.php:423
+#: src/PHP/Settings.php:410
+#: src/PHP/Settings.php:425
 msgid "Post title"
 msgstr ""
 
-#: src/PHP/Settings.php:413
-#: src/PHP/Settings.php:427
-#: src/PHP/Settings.php:435
-#: src/PHP/Settings.php:451
-#: src/PHP/Settings.php:462
-#: src/PHP/Settings.php:468
-#: src/PHP/Settings.php:479
+#: src/PHP/Settings.php:415
+#: src/PHP/Settings.php:429
+#: src/PHP/Settings.php:437
+#: src/PHP/Settings.php:453
+#: src/PHP/Settings.php:464
+#: src/PHP/Settings.php:470
+#: src/PHP/Settings.php:481
 msgid "Site name"
 msgstr ""
 
-#: src/PHP/Settings.php:419
+#: src/PHP/Settings.php:421
 msgid "Excerpt"
 msgstr ""
 
-#: src/PHP/Settings.php:440
+#: src/PHP/Settings.php:442
 #: assets/js/seo-drawer/constants.js:33
 msgid "Tagline"
 msgstr ""
 
-#: src/PHP/Settings.php:474
+#: src/PHP/Settings.php:476
 msgid "Search query"
 msgstr ""
 
-#: src/PHP/Settings.php:484
+#: src/PHP/Settings.php:486
 msgid "Titles & Meta"
 msgstr ""
 
-#: src/PHP/Settings.php:487
+#: src/PHP/Settings.php:489
 msgid "Posts"
 msgstr ""
 
-#: src/PHP/Settings.php:488
+#: src/PHP/Settings.php:490
 msgid "Templates used for individual blog posts when no per-post SEO title or description is set."
 msgstr ""
 
-#: src/PHP/Settings.php:491
+#: src/PHP/Settings.php:493
 msgid "Pages"
 msgstr ""
 
-#: src/PHP/Settings.php:492
+#: src/PHP/Settings.php:494
 msgid "Templates used for standalone pages when no per-page SEO title or description is set."
 msgstr ""
 
-#: src/PHP/Settings.php:495
+#: src/PHP/Settings.php:497
 msgid "Homepage"
 msgstr ""
 
-#: src/PHP/Settings.php:496
+#: src/PHP/Settings.php:498
 msgid "SEO settings for your front page — the most-visited URL on most sites."
 msgstr ""
 
-#: src/PHP/Settings.php:499
+#: src/PHP/Settings.php:501
 msgid "Site identity & title formatting"
 msgstr ""
 
-#: src/PHP/Settings.php:500
+#: src/PHP/Settings.php:502
 msgid "Site name, brand identity, and global title formatting rules that apply across the entire site."
 msgstr ""
 
-#: src/PHP/Settings.php:503
+#: src/PHP/Settings.php:505
 msgid "Indexing & robots"
 msgstr ""
 
-#: src/PHP/Settings.php:504
+#: src/PHP/Settings.php:506
 msgid "Tell search engines which parts of the site to crawl and index. Misconfiguration here can hide the entire site from Google."
 msgstr ""
 
-#: src/PHP/Settings.php:507
+#: src/PHP/Settings.php:509
 msgid "Archive pages"
 msgstr ""
 
-#: src/PHP/Settings.php:508
+#: src/PHP/Settings.php:510
 msgid "Author and date-based archive listing pages."
 msgstr ""
 
-#: src/PHP/Settings.php:511
+#: src/PHP/Settings.php:513
 msgid "Special pages"
 msgstr ""
 
-#: src/PHP/Settings.php:512
+#: src/PHP/Settings.php:514
 msgid "404 error and internal search results pages."
 msgstr ""
 
-#: src/PHP/Settings.php:907
+#: src/PHP/Settings.php:909
 msgid "Delete all data on uninstall"
 msgstr ""
 
-#: src/PHP/Settings.php:908
+#: src/PHP/Settings.php:910
 msgid "When on, all plugin settings and post meta are permanently removed when the plugin is deleted. Leave off to preserve data between reinstalls."
 msgstr ""
 
-#: src/PHP/Settings.php:991
+#: src/PHP/Settings.php:993
 msgid "Submit URLs to search engines via the IndexNow protocol when content changes."
 msgstr ""
 
-#: src/PHP/Settings.php:994
+#: src/PHP/Settings.php:996
 msgid "Enable Instant Indexing"
 msgstr ""
 
-#: src/PHP/Settings.php:995
+#: src/PHP/Settings.php:997
 msgid "When on, published or updated URLs are automatically submitted to Bing, Yandex, and other IndexNow-compatible search engines."
 msgstr ""
 
-#: src/PHP/Settings.php:1000
+#: src/PHP/Settings.php:1002
 msgid "IndexNow API key"
 msgstr ""
 
-#: src/PHP/Settings.php:1001
+#: src/PHP/Settings.php:1003
 msgid "Your IndexNow API key. Generate one at bing.com/indexnow and paste it here; the matching key file is created automatically."
 msgstr ""
 
-#: src/PHP/Settings.php:1006
+#: src/PHP/Settings.php:1008
 msgid "Auto-submit post types"
 msgstr ""
 
-#: src/PHP/Settings.php:1007
+#: src/PHP/Settings.php:1009
 msgid "Only URLs belonging to the selected post types are automatically submitted when published or updated."
 msgstr ""
 
-#: src/PHP/Settings.php:1027
+#: src/PHP/Settings.php:1029
 msgid "Automatically add missing alt text and title attributes. Supports title, filename, category, and site name variables."
 msgstr ""
 
-#: src/PHP/Settings.php:1030
+#: src/PHP/Settings.php:1032
 msgid "Add missing alt text"
 msgstr ""
 
-#: src/PHP/Settings.php:1031
+#: src/PHP/Settings.php:1033
 msgid "When on, images that have no alt attribute automatically receive one based on the format template below."
 msgstr ""
 
-#: src/PHP/Settings.php:1036
+#: src/PHP/Settings.php:1038
 msgid "Alt text format"
 msgstr ""
 
-#: src/PHP/Settings.php:1037
+#: src/PHP/Settings.php:1039
 msgid "Template used to generate missing alt text. Supports the title, filename, category, and site name variables."
 msgstr ""
 
-#: src/PHP/Settings.php:1042
+#: src/PHP/Settings.php:1044
 msgid "Add missing title attributes"
 msgstr ""
 
-#: src/PHP/Settings.php:1043
+#: src/PHP/Settings.php:1045
 msgid "When on, images that have no title attribute automatically receive one based on the title format template below."
 msgstr ""
 
-#: src/PHP/Settings.php:1048
+#: src/PHP/Settings.php:1050
 msgid "Title format"
 msgstr ""
 
-#: src/PHP/Settings.php:1049
+#: src/PHP/Settings.php:1051
 msgid "Template used to generate missing image title attributes. Supports the title, filename, category, and site name variables."
 msgstr ""
 
-#: src/PHP/Settings.php:1171
+#: src/PHP/Settings.php:1173
 msgid "Configure your local business information for LocalBusiness schema and Google Maps integration."
 msgstr ""
 
-#: src/PHP/Settings.php:1174
+#: src/PHP/Settings.php:1176
 msgid "Business type"
 msgstr ""
 
-#: src/PHP/Settings.php:1175
+#: src/PHP/Settings.php:1177
 msgid "The schema.org business category used in LocalBusiness markup. Choose the type that best describes your business."
 msgstr ""
 
-#: src/PHP/Settings.php:1181
+#: src/PHP/Settings.php:1183
 msgid "Business name"
 msgstr ""
 
-#: src/PHP/Settings.php:1182
+#: src/PHP/Settings.php:1184
 msgid "The trading name of your business as it appears to customers, used in LocalBusiness schema markup."
 msgstr ""
 
-#: src/PHP/Settings.php:1187
+#: src/PHP/Settings.php:1189
 msgid "Legal name"
 msgstr ""
 
-#: src/PHP/Settings.php:1188
+#: src/PHP/Settings.php:1190
 msgid "The officially registered legal name of your business, if different from the trading name. Used in schema markup."
 msgstr ""
 
-#: src/PHP/Settings.php:1193
+#: src/PHP/Settings.php:1195
 msgid "Business description"
 msgstr ""
 
-#: src/PHP/Settings.php:1194
+#: src/PHP/Settings.php:1196
 msgid "A short description of what your business does, included in LocalBusiness schema markup."
 msgstr ""
 
-#: src/PHP/Settings.php:1199
+#: src/PHP/Settings.php:1201
 msgid "Logo ID"
 msgstr ""
 
-#: src/PHP/Settings.php:1200
+#: src/PHP/Settings.php:1202
 msgid "The WordPress media library attachment ID of your business logo, used in schema markup and the knowledge graph."
 msgstr ""
 
-#: src/PHP/Settings.php:1205
+#: src/PHP/Settings.php:1207
 msgid "Street address"
 msgstr ""
 
-#: src/PHP/Settings.php:1206
+#: src/PHP/Settings.php:1208
 msgid "Your business street address, included in LocalBusiness schema to help customers and search engines locate you."
 msgstr ""
 
-#: src/PHP/Settings.php:1212
+#: src/PHP/Settings.php:1214
 msgid "The city or town where your business is located, used in the schema postal address."
 msgstr ""
 
-#: src/PHP/Settings.php:1217
+#: src/PHP/Settings.php:1219
 msgid "State/Province"
 msgstr ""
 
-#: src/PHP/Settings.php:1218
+#: src/PHP/Settings.php:1220
 msgid "The state, province, or region where your business is located, used in the schema postal address."
 msgstr ""
 
-#: src/PHP/Settings.php:1224
+#: src/PHP/Settings.php:1226
 msgid "The postal or ZIP code of your business address, used in the schema postal address."
 msgstr ""
 
-#: src/PHP/Settings.php:1229
+#: src/PHP/Settings.php:1231
 msgid "Country code"
 msgstr ""
 
-#: src/PHP/Settings.php:1230
+#: src/PHP/Settings.php:1232
 msgid "Two-letter ISO country code for your business location, for example US, GB, or ZA."
 msgstr ""
 
-#: src/PHP/Settings.php:1235
+#: src/PHP/Settings.php:1237
 msgid "Phone number"
 msgstr ""
 
-#: src/PHP/Settings.php:1236
+#: src/PHP/Settings.php:1238
 msgid "Your business phone number in international format, included in LocalBusiness schema and Google Maps panels."
 msgstr ""
 
-#: src/PHP/Settings.php:1242
+#: src/PHP/Settings.php:1244
 msgid "The public contact email address for your business, included in LocalBusiness schema markup."
 msgstr ""
 
-#: src/PHP/Settings.php:1247
+#: src/PHP/Settings.php:1249
 msgid "Website URL"
 msgstr ""
 
-#: src/PHP/Settings.php:1248
+#: src/PHP/Settings.php:1250
 msgid "The primary URL of your business website, used in LocalBusiness schema. Defaults to your site URL if left blank."
 msgstr ""
 
-#: src/PHP/Settings.php:1254
+#: src/PHP/Settings.php:1256
 msgid "The decimal latitude of your business location, used in geo schema markup for map integrations."
 msgstr ""
 
-#: src/PHP/Settings.php:1260
+#: src/PHP/Settings.php:1262
 msgid "The decimal longitude of your business location, used in geo schema markup for map integrations."
 msgstr ""
 
-#: src/PHP/Settings.php:1265
+#: src/PHP/Settings.php:1267
 msgid "Opening hours"
 msgstr ""
 
-#: src/PHP/Settings.php:1266
+#: src/PHP/Settings.php:1268
 msgid "Business opening hours, one entry per line in schema.org format, for example \"Mo-Fr 09:00-17:00\"."
 msgstr ""
 
-#: src/PHP/Settings.php:1271
+#: src/PHP/Settings.php:1273
 msgid "Price range"
 msgstr ""
 
-#: src/PHP/Settings.php:1272
+#: src/PHP/Settings.php:1274
 msgid "Approximate price range of your business using dollar signs. Shown in schema markup and may appear in search knowledge panels."
 msgstr ""
 
-#: src/PHP/Settings.php:1278
+#: src/PHP/Settings.php:1280
 msgid "Social profile URLs"
 msgstr ""
 
-#: src/PHP/Settings.php:1279
+#: src/PHP/Settings.php:1281
 msgid "Your business social profile URLs, one per line. Included in schema sameAs to connect your site with social media profiles."
 msgstr ""
 
-#: src/PHP/Settings.php:1295
+#: src/PHP/Settings.php:1297
 msgid "Control schema markup and rich snippet settings."
 msgstr ""
 
-#: src/PHP/Settings.php:1298
+#: src/PHP/Settings.php:1300
 msgid "Default article type"
 msgstr ""
 
-#: src/PHP/Settings.php:1299
+#: src/PHP/Settings.php:1301
 msgid "The schema.org article subtype applied to posts by default. Choose BlogPosting for blogs, NewsArticle for news sites, or TechArticle for technical content."
 msgstr ""
 
-#: src/PHP/Settings.php:1322
+#: src/PHP/Settings.php:1324
 msgid "Enable Product schema for WooCommerce"
 msgstr ""
 
-#: src/PHP/Settings.php:1323
+#: src/PHP/Settings.php:1325
 msgid "When on, WooCommerce product pages include Product schema markup, enabling price and availability rich results in search."
 msgstr ""
 
-#: src/PHP/Settings.php:1338
+#: src/PHP/Settings.php:1340
 msgid "WooCommerce SEO"
 msgstr ""
 
-#: src/PHP/Settings.php:1339
+#: src/PHP/Settings.php:1341
 msgid "Control SEO settings for WooCommerce products, categories, and shop pages."
 msgstr ""
 
-#: src/PHP/Settings.php:1342
+#: src/PHP/Settings.php:1344
 msgid "Product title format"
 msgstr ""
 
-#: src/PHP/Settings.php:1343
+#: src/PHP/Settings.php:1345
 msgid "Template for the browser title on WooCommerce product pages. Supports product name and site name variables."
 msgstr ""
 
-#: src/PHP/Settings.php:1348
+#: src/PHP/Settings.php:1350
 msgid "Product description format"
 msgstr ""
 
-#: src/PHP/Settings.php:1349
+#: src/PHP/Settings.php:1351
 msgid "Template for the meta description on product pages. Supports the product short description variable."
 msgstr ""
 
-#: src/PHP/Settings.php:1354
+#: src/PHP/Settings.php:1356
 msgid "Category title format"
 msgstr ""
 
-#: src/PHP/Settings.php:1355
+#: src/PHP/Settings.php:1357
 msgid "Template for the browser title on WooCommerce product category archive pages. Supports term title and site name variables."
 msgstr ""
 
-#: src/PHP/Settings.php:1360
+#: src/PHP/Settings.php:1362
 msgid "Shop page title"
 msgstr ""
 
-#: src/PHP/Settings.php:1361
+#: src/PHP/Settings.php:1363
 msgid "Template for the browser title on the main WooCommerce shop page. Supports the site name variable."
 msgstr ""
 
-#: src/PHP/Settings.php:1366
+#: src/PHP/Settings.php:1368
 msgid "Enable Product schema"
 msgstr ""
 
-#: src/PHP/Settings.php:1367
+#: src/PHP/Settings.php:1369
 msgid "When on, product pages include Product schema markup so search engines can display price and availability as rich results."
 msgstr ""
 
-#: src/PHP/Settings.php:1372
+#: src/PHP/Settings.php:1374
 msgid "Enable Product OG tags"
 msgstr ""
 
-#: src/PHP/Settings.php:1373
+#: src/PHP/Settings.php:1375
 msgid "When on, product pages include Open Graph product tags (price, currency, availability) for richer social media sharing cards."
 msgstr ""
 
-#: src/PHP/Settings.php:1389
+#: src/PHP/Settings.php:1391
 msgid "Configure 404 error logging and redirect settings."
 msgstr ""
 
-#: src/PHP/Settings.php:1392
+#: src/PHP/Settings.php:1394
 msgid "Log mode"
 msgstr ""
 
-#: src/PHP/Settings.php:1393
+#: src/PHP/Settings.php:1395
 msgid "Simple logs only the URL; Advanced also captures referrer, user agent, and IP address for deeper diagnosis."
 msgstr ""
 
-#: src/PHP/Settings.php:1408
+#: src/PHP/Settings.php:1410
 msgid "Ignore query parameters"
 msgstr ""
 
-#: src/PHP/Settings.php:1409
+#: src/PHP/Settings.php:1411
 msgid "When on, URLs that differ only by query string are grouped as the same 404, reducing noise in the log."
 msgstr ""
 
-#: src/PHP/Settings.php:1414
+#: src/PHP/Settings.php:1416
 msgid "Exclude patterns"
 msgstr ""
 
-#: src/PHP/Settings.php:1415
+#: src/PHP/Settings.php:1417
 msgid "URL patterns to skip when logging 404 errors. One pattern per line; supports partial matches like /wp-admin/."
 msgstr ""
 
-#: src/PHP/Settings.php:1420
+#: src/PHP/Settings.php:1422
 msgid "Maximum log entries"
 msgstr ""
 
-#: src/PHP/Settings.php:1421
+#: src/PHP/Settings.php:1423
 msgid "The 404 log is automatically pruned once it exceeds this number of entries, keeping the database lean."
 msgstr ""
 
-#: src/PHP/Settings.php:1441
+#: src/PHP/Settings.php:1443
 msgid "Broken Link Detection"
 msgstr ""
 
-#: src/PHP/Settings.php:1442
+#: src/PHP/Settings.php:1444
 msgid "Detect 404s and other broken links inside post content and surface them in the editor."
 msgstr ""
 
-#: src/PHP/Settings.php:1445
+#: src/PHP/Settings.php:1447
 msgid "Enable broken link detection"
 msgstr ""
 
-#: src/PHP/Settings.php:1446
+#: src/PHP/Settings.php:1448
 msgid "When on, links inside post content are checked on save and a daily background scan walks older posts."
 msgstr ""
 
-#: src/PHP/Settings.php:1451
+#: src/PHP/Settings.php:1453
 msgid "Check external links"
 msgstr ""
 
-#: src/PHP/Settings.php:1452
+#: src/PHP/Settings.php:1454
 msgid "When on, links pointing to other domains are checked alongside internal links."
 msgstr ""
 
-#: src/PHP/Settings.php:1457
+#: src/PHP/Settings.php:1459
 msgid "Posts scanned per daily batch"
 msgstr ""
 
-#: src/PHP/Settings.php:1458
+#: src/PHP/Settings.php:1460
 msgid "Upper bound on posts the daily scan processes in a single run. Lower this on slower hosts."
 msgstr ""
 
-#: src/PHP/Settings.php:1463
+#: src/PHP/Settings.php:1465
 msgid "URL result cache (days)"
 msgstr ""
 
-#: src/PHP/Settings.php:1464
+#: src/PHP/Settings.php:1466
 msgid "How long a URL's last check is reused before being rechecked, regardless of which post links to it."
 msgstr ""
 
-#: src/PHP/Settings.php:1487
+#: src/PHP/Settings.php:1489
 msgid "Connect Google Search Console to surface clicks, impressions, and index coverage inside WordPress."
 msgstr ""
 
-#: src/PHP/Settings.php:1490
+#: src/PHP/Settings.php:1492
 msgid "Cache duration (hours)"
 msgstr ""
 
-#: src/PHP/Settings.php:1491
+#: src/PHP/Settings.php:1493
 msgid "How long fetched search-performance data is reused before requesting fresh numbers from Search Console."
 msgstr ""
 
-#: src/PHP/Settings.php:1511
+#: src/PHP/Settings.php:1513
 msgid "Manage URL redirects, auto-redirect on slug changes, and 404 promotion."
 msgstr ""
 
-#: src/PHP/Settings.php:1514
+#: src/PHP/Settings.php:1516
 msgid "Enable redirections"
 msgstr ""
 
-#: src/PHP/Settings.php:1515
+#: src/PHP/Settings.php:1517
 msgid "Master switch for redirect processing. Disable to bypass without losing stored rules."
 msgstr ""
 
-#: src/PHP/Settings.php:1520
+#: src/PHP/Settings.php:1522
 msgid "Auto-redirect slug changes"
 msgstr ""
 
-#: src/PHP/Settings.php:1521
+#: src/PHP/Settings.php:1523
 msgid "When a published post slug changes, create a 301 from the old URL to the new one."
 msgstr ""
 
-#: src/PHP/Settings.php:1526
+#: src/PHP/Settings.php:1528
 msgid "Auto-redirect deleted posts"
 msgstr ""
 
-#: src/PHP/Settings.php:1527
+#: src/PHP/Settings.php:1529
 msgid "When a post is permanently deleted, create a 301 from its URL to the homepage."
 msgstr ""
 
-#: src/PHP/Settings.php:1532
+#: src/PHP/Settings.php:1534
 msgid "Log redirect hits"
 msgstr ""
 
-#: src/PHP/Settings.php:1533
+#: src/PHP/Settings.php:1535
 msgid "Record each redirect access (hashed IP, user agent, referer) for analytics."
 msgstr ""
 
-#: src/PHP/Settings.php:1538
+#: src/PHP/Settings.php:1540
 msgid "Hit-log retention (days)"
 msgstr ""
 
-#: src/PHP/Settings.php:1539
+#: src/PHP/Settings.php:1541
 msgid "Older hit-log entries are pruned daily by a background job."
 msgstr ""
 
-#: src/PHP/Settings.php:1544
+#: src/PHP/Settings.php:1546
 msgid "Cache active redirect list"
 msgstr ""
 
-#: src/PHP/Settings.php:1545
+#: src/PHP/Settings.php:1547
 msgid "Cache the active redirect list in a transient (1-hour TTL) to avoid DB queries on every request."
 msgstr ""
 
-#: src/PHP/Settings.php:1569
+#: src/PHP/Settings.php:1571
 msgid "AI writing preferences. Suggestions are generated by Statute Cloud and may consume account credits."
 msgstr ""
 
-#: src/PHP/Settings.php:1572
+#: src/PHP/Settings.php:1574
 msgid "Tone"
 msgstr ""
 
-#: src/PHP/Settings.php:1573
+#: src/PHP/Settings.php:1575
 msgid "Default tone applied when generating AI meta and content suggestions."
 msgstr ""
 
-#: src/PHP/Settings.php:1579
+#: src/PHP/Settings.php:1581
 msgid "Professional"
 msgstr ""
 
-#: src/PHP/Settings.php:1583
+#: src/PHP/Settings.php:1585
 msgid "Conversational"
 msgstr ""
 
-#: src/PHP/Settings.php:1587
+#: src/PHP/Settings.php:1589
 msgid "Casual"
 msgstr ""
 
-#: src/PHP/Settings.php:1591
+#: src/PHP/Settings.php:1593
 msgid "Academic"
 msgstr ""
 
-#: src/PHP/Settings.php:1596
+#: src/PHP/Settings.php:1598
 msgid "Language"
 msgstr ""
 
-#: src/PHP/Settings.php:1597
+#: src/PHP/Settings.php:1599
 msgid "Language used when generating suggestions. Auto detects from the post content."
 msgstr ""
 
-#: src/PHP/Settings.php:1603
+#: src/PHP/Settings.php:1605
 msgid "Auto-detect"
 msgstr ""
 
-#: src/PHP/Settings.php:1607
+#: src/PHP/Settings.php:1609
 msgid "English"
 msgstr ""
 
-#: src/PHP/Settings.php:1611
+#: src/PHP/Settings.php:1613
 msgid "Spanish"
 msgstr ""
 
-#: src/PHP/Settings.php:1615
+#: src/PHP/Settings.php:1617
 msgid "French"
 msgstr ""
 
-#: src/PHP/Settings.php:1619
+#: src/PHP/Settings.php:1621
 msgid "German"
 msgstr ""
 
-#: src/PHP/Settings.php:1623
+#: src/PHP/Settings.php:1625
 msgid "Portuguese"
 msgstr ""
 
-#: src/PHP/Settings.php:1628
+#: src/PHP/Settings.php:1630
 msgid "Creativity"
 msgstr ""
 
-#: src/PHP/Settings.php:1629
+#: src/PHP/Settings.php:1631
 msgid "Controls how varied AI output is. Conservative stays close to the source; experimental takes more chances. Statute Cloud maps this to the underlying model temperature."
 msgstr ""
 
-#: src/PHP/Settings.php:1635
+#: src/PHP/Settings.php:1637
 msgid "Conservative — stay close to the content"
 msgstr ""
 
-#: src/PHP/Settings.php:1639
+#: src/PHP/Settings.php:1641
 msgid "Balanced — a mix of safe and novel options"
 msgstr ""
 
-#: src/PHP/Settings.php:1643
+#: src/PHP/Settings.php:1645
 msgid "Creative — push for fresh angles"
 msgstr ""
 
-#: src/PHP/Settings.php:1647
+#: src/PHP/Settings.php:1649
 msgid "Experimental — maximum variation"
 msgstr ""
 
-#: src/PHP/Settings.php:1652
+#: src/PHP/Settings.php:1654
 msgid "Target audience"
 msgstr ""
 
-#: src/PHP/Settings.php:1653
+#: src/PHP/Settings.php:1655
 msgid "Who the content is for. Example: \"small-business owners researching invoicing tools\". Sent to the model as part of the system prompt."
 msgstr ""
 
-#: src/PHP/Settings.php:1658
+#: src/PHP/Settings.php:1660
 msgid "Reading level"
 msgstr ""
 
-#: src/PHP/Settings.php:1659
+#: src/PHP/Settings.php:1661
 msgid "How accessible the AI should make the writing. Lower levels use shorter sentences and simpler words."
 msgstr ""
 
-#: src/PHP/Settings.php:1665
+#: src/PHP/Settings.php:1667
 msgid "Simple — broad reach, short sentences"
 msgstr ""
 
-#: src/PHP/Settings.php:1669
+#: src/PHP/Settings.php:1671
 msgid "General adult — newsroom default"
 msgstr ""
 
-#: src/PHP/Settings.php:1673
+#: src/PHP/Settings.php:1675
 msgid "Accessible expert — friendly but informed"
 msgstr ""
 
-#: src/PHP/Settings.php:1677
+#: src/PHP/Settings.php:1679
 msgid "Expert — assume domain knowledge"
 msgstr ""
 
-#: src/PHP/Settings.php:1682
+#: src/PHP/Settings.php:1684
 msgid "Brand voice"
 msgstr ""
 
-#: src/PHP/Settings.php:1683
+#: src/PHP/Settings.php:1685
 msgid "Free-text style guidance (max 500 characters). Example: \"Direct, technical, no marketing fluff. Lead with the benefit, never with adjectives.\""
 msgstr ""
 
-#: src/PHP/Settings.php:1688
+#: src/PHP/Settings.php:1690
 msgid "Required terms"
 msgstr ""
 
-#: src/PHP/Settings.php:1689
+#: src/PHP/Settings.php:1691
 msgid "Comma-separated terms the AI should try to incorporate when relevant (max 10). Useful for brand names, product names, and target keywords."
 msgstr ""
 
-#: src/PHP/Settings.php:1694
+#: src/PHP/Settings.php:1696
 msgid "Avoid terms"
 msgstr ""
 
-#: src/PHP/Settings.php:1695
+#: src/PHP/Settings.php:1697
 msgid "Comma-separated terms the AI must never use (max 20). Useful for blocking competitor names, off-brand phrasing, or banned wording."
 msgstr ""
 
-#: src/PHP/Settings.php:1700
+#: src/PHP/Settings.php:1702
 msgid "Suggestions per request"
 msgstr ""
 
-#: src/PHP/Settings.php:1701
+#: src/PHP/Settings.php:1703
 msgid "How many title and description variants to return per Generate Meta click (3–10). More options means more credits per request."
 msgstr ""
 
-#: src/PHP/Settings.php:1706
+#: src/PHP/Settings.php:1708
 msgid "Output length"
 msgstr ""
 
-#: src/PHP/Settings.php:1707
+#: src/PHP/Settings.php:1709
 msgid "Hint to the model about how verbose suggestions should be. Concise favors short, punchy variants; detailed favors longer, fuller copy."
 msgstr ""
 
-#: src/PHP/Settings.php:1713
+#: src/PHP/Settings.php:1715
 msgid "Concise — short and punchy"
 msgstr ""
 
-#: src/PHP/Settings.php:1717
+#: src/PHP/Settings.php:1719
 msgid "Balanced — a mix of short and long"
 msgstr ""
 
-#: src/PHP/Settings.php:1721
+#: src/PHP/Settings.php:1723
 msgid "Detailed — fuller, more descriptive copy"
 msgstr ""
 
-#: src/PHP/Settings.php:1726
+#: src/PHP/Settings.php:1728
 msgid "Allow emoji"
 msgstr ""
 
-#: src/PHP/Settings.php:1727
+#: src/PHP/Settings.php:1729
 msgid "When on, the model may include emoji in titles and descriptions. Off by default — most SEO best practice avoids emoji in meta tags."
 msgstr ""
 
-#: src/PHP/Settings.php:1732
+#: src/PHP/Settings.php:1734
 msgid "Apply bulk titles and descriptions without review"
 msgstr ""
 
-#: src/PHP/Settings.php:1733
+#: src/PHP/Settings.php:1735
 msgid "When on, AI titles and descriptions from a bulk run or from publishing fill empty fields straight away. A field that already has a value is never overwritten; its suggestions wait for your review."
 msgstr ""
 
-#: src/PHP/Settings.php:1738
+#: src/PHP/Settings.php:1740
 msgid "Generate a missing title and description on publish"
 msgstr ""
 
-#: src/PHP/Settings.php:1739
+#: src/PHP/Settings.php:1741
 msgid "When on, publishing a post without an SEO title or meta description asks Statute Cloud for them, using the credits it charges per post for titles and descriptions."
 msgstr ""
 
-#: src/PHP/Settings.php:1754
+#: src/PHP/Settings.php:1756
 msgid "Web Stories SEO"
 msgstr ""
 
-#: src/PHP/Settings.php:1755
+#: src/PHP/Settings.php:1757
 msgid "Control SEO settings for Google Web Stories."
 msgstr ""
 
-#: src/PHP/Settings.php:1758
+#: src/PHP/Settings.php:1760
 msgid "Story title format"
 msgstr ""
 
-#: src/PHP/Settings.php:1759
+#: src/PHP/Settings.php:1761
 msgid "Template for the browser title on Google Web Story pages. Supports the story title and site name variables."
 msgstr ""
 
-#: src/PHP/Settings.php:1764
+#: src/PHP/Settings.php:1766
 msgid "Story description format"
 msgstr ""
 
-#: src/PHP/Settings.php:1765
+#: src/PHP/Settings.php:1767
 msgid "Template for the meta description on Web Story pages. Supports the excerpt variable to pull the story summary."
 msgstr ""
 
-#: src/PHP/Settings.php:1770
+#: src/PHP/Settings.php:1772
 msgid "Enable WebStory schema"
 msgstr ""
 
-#: src/PHP/Settings.php:1771
+#: src/PHP/Settings.php:1773
 msgid "When on, Web Story pages include WebStory schema markup, which may improve how they appear in Google Discover."
 msgstr ""
 
-#: src/PHP/Settings.php:1786
+#: src/PHP/Settings.php:1788
 msgid "LLM txt"
 msgstr ""
 
-#: src/PHP/Settings.php:1787
+#: src/PHP/Settings.php:1789
 msgid "Configure llms.txt and llms-full.txt output for AI discoverability."
 msgstr ""
 
-#: src/PHP/Settings.php:1790
+#: src/PHP/Settings.php:1792
 msgid "Enable llms.txt"
 msgstr ""
 
-#: src/PHP/Settings.php:1791
+#: src/PHP/Settings.php:1793
 msgid "When on, a machine-readable llms.txt file is generated at your site root to help AI tools discover your content."
 msgstr ""
 
-#: src/PHP/Settings.php:1797
+#: src/PHP/Settings.php:1799
 msgid "Which post types are included in llms.txt. Only selected types will be listed for AI discovery."
 msgstr ""
 
-#: src/PHP/Settings.php:1803
+#: src/PHP/Settings.php:1805
 msgid "Max posts per type"
 msgstr ""
 
-#: src/PHP/Settings.php:1804
+#: src/PHP/Settings.php:1806
 msgid "The maximum number of posts to list per post type in llms.txt. Lower values keep the file size manageable."
 msgstr ""
 
-#: src/PHP/Settings.php:1809
+#: src/PHP/Settings.php:1811
 msgid "Enable llms-full.txt"
 msgstr ""
 
-#: src/PHP/Settings.php:1810
+#: src/PHP/Settings.php:1812
 msgid "When on, a second file (llms-full.txt) is generated that includes post content alongside URLs for richer AI indexing."
 msgstr ""
 
-#: src/PHP/Settings.php:1815
+#: src/PHP/Settings.php:1817
 msgid "Max words per entry (full)"
 msgstr ""
 
-#: src/PHP/Settings.php:1816
+#: src/PHP/Settings.php:1818
 msgid "Maximum number of words included per post in llms-full.txt. Keeps the full file from becoming excessively large."
 msgstr ""
 
-#: src/PHP/Settings.php:1821
+#: src/PHP/Settings.php:1823
 msgid "Custom about text"
 msgstr ""
 
-#: src/PHP/Settings.php:1822
+#: src/PHP/Settings.php:1824
 msgid "A short description of your site included at the top of llms.txt. Helps AI tools understand your site purpose at a glance."
 msgstr ""
 
-#: src/PHP/Settings.php:1827
+#: src/PHP/Settings.php:1829
 msgid "Excluded post IDs"
 msgstr ""
 
-#: src/PHP/Settings.php:1828
+#: src/PHP/Settings.php:1830
 msgid "Comma-separated post IDs to omit from llms.txt and llms-full.txt, for example private or sensitive content."
 msgstr ""
 
-#: src/PHP/Settings.php:1851
+#: src/PHP/Settings.php:1853
 msgid "Crawl Optimization"
 msgstr ""
 
-#: src/PHP/Settings.php:1852
+#: src/PHP/Settings.php:1854
 msgid "Remove unnecessary tags, scripts, and headers from the HTML head to reduce page bloat and save crawl budget."
 msgstr ""
 
-#: src/PHP/Settings.php:1855
+#: src/PHP/Settings.php:1857
 msgid "Remove shortlinks"
 msgstr ""
 
-#: src/PHP/Settings.php:1856
+#: src/PHP/Settings.php:1858
 msgid "Remove the <link rel=\"shortlink\"> tag and matching HTTP header. Useful when you do not use WordPress short URLs."
 msgstr ""
 
-#: src/PHP/Settings.php:1862
+#: src/PHP/Settings.php:1864
 msgid "Remove RSD link"
 msgstr ""
 
-#: src/PHP/Settings.php:1863
+#: src/PHP/Settings.php:1865
 msgid "Remove the Really Simple Discovery <link rel=\"EditURI\"> tag used by external blogging clients."
 msgstr ""
 
-#: src/PHP/Settings.php:1869
+#: src/PHP/Settings.php:1871
 msgid "Remove WLW manifest"
 msgstr ""
 
-#: src/PHP/Settings.php:1870
+#: src/PHP/Settings.php:1872
 msgid "Remove the Windows Live Writer manifest <link rel=\"wlwmanifest\"> tag. Safe to disable on modern sites."
 msgstr ""
 
-#: src/PHP/Settings.php:1876
+#: src/PHP/Settings.php:1878
 msgid "Remove WordPress generator"
 msgstr ""
 
-#: src/PHP/Settings.php:1877
+#: src/PHP/Settings.php:1879
 msgid "Remove the <meta name=\"generator\"> tag that exposes the running WordPress version."
 msgstr ""
 
-#: src/PHP/Settings.php:1883
+#: src/PHP/Settings.php:1885
 msgid "Remove emoji scripts"
 msgstr ""
 
-#: src/PHP/Settings.php:1884
+#: src/PHP/Settings.php:1886
 msgid "Remove the WordPress emoji detection script, styles, and related filters from frontend pages."
 msgstr ""
 
-#: src/PHP/Settings.php:1890
+#: src/PHP/Settings.php:1892
 msgid "Remove REST API link"
 msgstr ""
 
-#: src/PHP/Settings.php:1891
+#: src/PHP/Settings.php:1893
 msgid "Remove the <link rel=\"https://api.w.org/\"> tag and matching Link HTTP header. Does not disable the REST API itself."
 msgstr ""
 
-#: src/PHP/Settings.php:1897
+#: src/PHP/Settings.php:1899
 msgid "Remove oEmbed discovery links"
 msgstr ""
 
-#: src/PHP/Settings.php:1898
+#: src/PHP/Settings.php:1900
 msgid "Remove the JSON+XML oEmbed discovery <link> tags used by other sites to auto-embed your URLs."
 msgstr ""
 
-#: src/PHP/Settings.php:1904
+#: src/PHP/Settings.php:1906
 msgid "Remove adjacent post links"
 msgstr ""
 
-#: src/PHP/Settings.php:1905
+#: src/PHP/Settings.php:1907
 msgid "Remove the <link rel=\"prev\"> / <link rel=\"next\"> tags between sequential single posts."
 msgstr ""
 
-#: src/PHP/Settings.php:1911
+#: src/PHP/Settings.php:1913
 msgid "Remove feed links"
 msgstr ""
 
-#: src/PHP/Settings.php:1912
+#: src/PHP/Settings.php:1914
 msgid "Remove the RSS / Atom feed discovery <link> tags from the head. Disable only if you do not publish feeds."
 msgstr ""
 
-#: src/PHP/Settings.php:1917
+#: src/PHP/Settings.php:1919
 msgid "Remove DNS prefetch for s.w.org"
 msgstr ""
 
-#: src/PHP/Settings.php:1918
+#: src/PHP/Settings.php:1920
 msgid "Strip the dns-prefetch hint to s.w.org that WordPress adds to support its CDN-served emoji images."
 msgstr ""
 
-#: src/PHP/Settings.php:1923
+#: src/PHP/Settings.php:1925
 msgid "Remove global styles inline CSS"
 msgstr ""
 
-#: src/PHP/Settings.php:1924
+#: src/PHP/Settings.php:1926
 msgid "Remove the inline global-styles CSS block emitted by block themes. Disable only if your theme does not rely on it."
 msgstr ""
 
-#: src/PHP/Settings.php:1946
+#: src/PHP/Settings.php:1948
 msgid "Email Reports"
 msgstr ""
 
-#: src/PHP/Settings.php:1947
+#: src/PHP/Settings.php:1949
 msgid "Periodic SEO health summaries delivered by email."
 msgstr ""
 
-#: src/PHP/Settings.php:1950
+#: src/PHP/Settings.php:1952
 msgid "Enable email reports"
 msgstr ""
 
-#: src/PHP/Settings.php:1951
+#: src/PHP/Settings.php:1953
 msgid "When on, a recurring SEO summary email is sent to every configured recipient on the chosen schedule."
 msgstr ""
 
-#: src/PHP/Settings.php:1956
+#: src/PHP/Settings.php:1958
 msgid "Frequency"
 msgstr ""
 
-#: src/PHP/Settings.php:1957
+#: src/PHP/Settings.php:1959
 msgid "How often the report runs. Weekly sends every 7 days; monthly sends every 30 days."
 msgstr ""
 
-#: src/PHP/Settings.php:1961
+#: src/PHP/Settings.php:1963
 msgid "Weekly"
 msgstr ""
 
-#: src/PHP/Settings.php:1962
+#: src/PHP/Settings.php:1964
 msgid "Monthly"
 msgstr ""
 
-#: src/PHP/Settings.php:1966
+#: src/PHP/Settings.php:1968
 msgid "Recipients"
 msgstr ""
 
-#: src/PHP/Settings.php:1967
+#: src/PHP/Settings.php:1969
 msgid "Email addresses that receive the report. One per line. Invalid addresses are dropped on save."
 msgstr ""
 
-#: src/PHP/Settings.php:1973
+#: src/PHP/Settings.php:1975
 msgid "Send day"
 msgstr ""
 
-#: src/PHP/Settings.php:1974
+#: src/PHP/Settings.php:1976
 msgid "Day of the week the report is sent. Applies to both weekly and monthly schedules (first run lands on this day)."
 msgstr ""
 
-#: src/PHP/Settings.php:1978
+#: src/PHP/Settings.php:1980
 msgid "Monday"
 msgstr ""
 
-#: src/PHP/Settings.php:1979
+#: src/PHP/Settings.php:1981
 msgid "Tuesday"
 msgstr ""
 
-#: src/PHP/Settings.php:1980
+#: src/PHP/Settings.php:1982
 msgid "Wednesday"
 msgstr ""
 
-#: src/PHP/Settings.php:1981
+#: src/PHP/Settings.php:1983
 msgid "Thursday"
 msgstr ""
 
-#: src/PHP/Settings.php:1982
+#: src/PHP/Settings.php:1984
 msgid "Friday"
 msgstr ""
 
-#: src/PHP/Settings.php:1983
+#: src/PHP/Settings.php:1985
 msgid "Saturday"
 msgstr ""
 
-#: src/PHP/Settings.php:1984
+#: src/PHP/Settings.php:1986
 msgid "Sunday"
 msgstr ""
 
-#: src/PHP/Settings.php:1988
+#: src/PHP/Settings.php:1990
 msgid "Send hour (24h, site timezone)"
 msgstr ""
 
-#: src/PHP/Settings.php:1989
+#: src/PHP/Settings.php:1991
 msgid "Hour of the day the report runs, in the site timezone. Use 0 for midnight and 23 for 11pm."
 msgstr ""
 
-#: src/PHP/Settings.php:1994
+#: src/PHP/Settings.php:1996
 msgid "Include audit score"
 msgstr ""
 
-#: src/PHP/Settings.php:1995
+#: src/PHP/Settings.php:1997
 msgid "When on, the email shows the latest site-wide health score and its change since the previous report."
 msgstr ""
 
-#: src/PHP/Settings.php:2000
+#: src/PHP/Settings.php:2002
 msgid "Include 404 count"
 msgstr ""
 
-#: src/PHP/Settings.php:2001
+#: src/PHP/Settings.php:2003
 msgid "When on, the email shows the number of unresolved 404 errors logged since the previous report."
 msgstr ""
 
-#: src/PHP/Settings.php:2006
+#: src/PHP/Settings.php:2008
 msgid "Include top pages"
 msgstr ""
 
-#: src/PHP/Settings.php:2007
+#: src/PHP/Settings.php:2009
 msgid "When on, the email lists the five highest-scoring pages by SEO score."
+msgstr ""
+
+#: src/PHP/Utils/ScoreBands.php:99
+#: assets/js/lib/scoreBands.js:57
+msgid "No data"
 msgstr ""
 
 #: statute-seo.php:34
@@ -8639,40 +8683,59 @@ msgstr ""
 msgid "Statute SEO requires the Action Scheduler library, which is missing from vendor/. Reinstall Composer dependencies."
 msgstr ""
 
-#: assets/js/cloud/creditsDialogState.js:77
+#: assets/js/cloud/creditsDialogState.js:98
 msgid "Plan updated"
 msgstr ""
 
-#: assets/js/cloud/creditsDialogState.js:77
+#: assets/js/cloud/creditsDialogState.js:98
 msgid "Credits added"
 msgstr ""
 
-#: assets/js/cloud/creditsDialogState.js:78
+#: assets/js/cloud/creditsDialogState.js:99
 msgid "Thanks. You can carry on where you left off."
 msgstr ""
 
-#: assets/js/cloud/creditsDialogState.js:84
+#: assets/js/cloud/creditsDialogState.js:105
+#: assets/js/cloud/creditsDialogState.js:112
 msgid "Upgrade your plan"
 msgstr ""
 
-#: assets/js/cloud/creditsDialogState.js:91
+#: assets/js/cloud/creditsDialogState.js:105
+#: assets/js/cloud/creditsDialogState.js:119
 msgid "Subscribe to use this"
 msgstr ""
 
-#: assets/js/cloud/creditsDialogState.js:92
+#: assets/js/cloud/creditsDialogState.js:106
+msgid "Your Statute Cloud plan does not include this. Ask a site administrator to change the Statute Cloud plan."
+msgstr ""
+
+#: assets/js/cloud/creditsDialogState.js:120
 msgid "Your Statute Cloud plan does not include this. Subscribe to a plan that does to use it."
 msgstr ""
 
-#: assets/js/cloud/creditsDialogState.js:97
+#: assets/js/cloud/creditsDialogState.js:126
+#: assets/js/cloud/creditsDialogState.js:132
 msgid "Not enough credits"
 msgstr ""
 
-#: assets/js/cloud/creditsDialogState.js:99
+#: assets/js/cloud/creditsDialogState.js:127
+msgid "You do not have enough credits for this. Ask a site administrator to top up or change the Statute Cloud plan."
+msgstr ""
+
+#: assets/js/cloud/creditsDialogState.js:134
 msgid "You do not have enough credits for this. Top up, or upgrade for a bigger monthly allowance."
 msgstr ""
 
-#: assets/js/cloud/creditsDialogState.js:100
+#: assets/js/cloud/creditsDialogState.js:135
 msgid "You do not have enough credits for this. Top up, or subscribe for a monthly allowance."
+msgstr ""
+
+#: assets/js/cloud/rankTracking.js:280
+msgid "Your Statute Cloud plan does not include rank tracking. Upgrade your plan to see positions."
+msgstr ""
+
+#: assets/js/cloud/rankTracking.js:285
+msgid "Your Statute Cloud plan does not include rank tracking. Subscribe to a plan that does to see positions."
 msgstr ""
 
 #: assets/js/cloud/tools/faq.js:28
@@ -8728,56 +8791,61 @@ msgstr ""
 msgid "Could not check the job status. Reload the page to see the result."
 msgstr ""
 
-#: assets/js/entries/list-table-scores.js:216
+#: assets/js/entries/list-table-scores.js:192
 msgid "%1$d of %2$d posts done"
 msgstr ""
 
-#: assets/js/entries/list-table-scores.js:221
+#: assets/js/entries/list-table-scores.js:197
 msgid "%1$d of %2$d posts optimized"
 msgstr ""
 
+#. translators: %d: number of posts whose content the AI did not change because the post was edited meanwhile
+#: assets/js/entries/list-table-scores.js:202
+msgid "%d not rewritten because they changed while the AI worked"
+msgstr ""
+
 #. translators: %d: number of posts that failed
-#: assets/js/entries/list-table-scores.js:226
+#: assets/js/entries/list-table-scores.js:207
 msgid "%d failed"
 msgstr ""
 
-#: assets/js/entries/list-table-scores.js:323
+#: assets/js/entries/list-table-scores.js:304
 msgid "Reload to see updated scores"
 msgstr ""
 
-#: assets/js/entries/list-table-scores.js:379
+#: assets/js/entries/list-table-scores.js:361
 msgid "Generating SEO titles and descriptions…"
 msgstr ""
 
-#: assets/js/entries/list-table-scores.js:380
+#: assets/js/entries/list-table-scores.js:362
 msgid "Optimizing SEO…"
 msgstr ""
 
-#: assets/js/entries/list-table-scores.js:398
+#: assets/js/entries/list-table-scores.js:380
 msgid "Generation cancelled"
 msgstr ""
 
-#: assets/js/entries/list-table-scores.js:399
+#: assets/js/entries/list-table-scores.js:381
 msgid "Optimization cancelled"
 msgstr ""
 
-#: assets/js/entries/list-table-scores.js:409
+#: assets/js/entries/list-table-scores.js:391
 msgid "Titles and descriptions ready"
 msgstr ""
 
-#: assets/js/entries/list-table-scores.js:410
+#: assets/js/entries/list-table-scores.js:392
 msgid "Optimization complete"
 msgstr ""
 
-#: assets/js/entries/list-table-scores.js:446
+#: assets/js/entries/list-table-scores.js:428
 msgid "Could not cancel. Try again."
 msgstr ""
 
-#: assets/js/entries/list-table-scores.js:454
+#: assets/js/entries/list-table-scores.js:436
 msgid "Could not reach the server to cancel. Try again."
 msgstr ""
 
-#: assets/js/entries/list-table-scores.js:470
+#: assets/js/entries/list-table-scores.js:452
 msgid "Could not check the progress. Reload the page to see it."
 msgstr ""
 
@@ -8858,7 +8926,7 @@ msgid "Generates the image shown when a post is shared."
 msgstr ""
 
 #: assets/js/pages/ai/aiCatalog.js:90
-#: assets/js/seo-drawer/constants.js:77
+#: assets/js/seo-drawer/constants.js:84
 msgid "Image alt text"
 msgstr ""
 
@@ -8898,24 +8966,24 @@ msgstr ""
 msgid "Related keyword ideas with search volumes."
 msgstr ""
 
-#: assets/js/pages/ai/aiCatalog.js:245
+#: assets/js/pages/ai/aiCatalog.js:247
 msgid "Solo"
 msgstr ""
 
-#: assets/js/pages/ai/aiCatalog.js:246
+#: assets/js/pages/ai/aiCatalog.js:248
 msgid "Business"
 msgstr ""
 
-#: assets/js/pages/ai/aiCatalog.js:247
+#: assets/js/pages/ai/aiCatalog.js:249
 msgid "Agency"
 msgstr ""
 
-#: assets/js/pages/ai/aiCatalog.js:248
+#: assets/js/pages/ai/aiCatalog.js:250
 msgid "Free"
 msgstr ""
 
 #. translators: %s: plan name, for example Solo
-#: assets/js/pages/ai/aiCatalog.js:267
+#: assets/js/pages/ai/aiCatalog.js:269
 msgid "Needs the %s plan"
 msgstr ""
 
@@ -8995,20 +9063,24 @@ msgstr ""
 msgid "The name of the current category, tag, or taxonomy term."
 msgstr ""
 
-#: assets/js/seo-drawer/constants.js:75
+#: assets/js/seo-drawer/constants.js:82
 msgid "Body content"
 msgstr ""
 
-#: assets/js/seo-drawer/constants.js:76
+#: assets/js/seo-drawer/constants.js:83
 msgid "Internal links"
 msgstr ""
 
-#: assets/js/seo-drawer/optimizeWatch.js:21
+#: assets/js/seo-drawer/optimizeWatch.js:23
 msgid "Reload this page before you keep editing, otherwise saving the post would overwrite the changes."
 msgstr ""
 
-#: assets/js/seo-drawer/optimizeWatch.js:160
-#: assets/js/seo-drawer/optimizeWatch.js:177
+#: assets/js/seo-drawer/optimizeWatch.js:40
+msgid "The AI changes were applied."
+msgstr ""
+
+#: assets/js/seo-drawer/optimizeWatch.js:199
+#: assets/js/seo-drawer/optimizeWatch.js:218
 msgid "Reload"
 msgstr ""
 

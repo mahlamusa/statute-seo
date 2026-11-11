@@ -14,7 +14,9 @@
  * @since 1.0.0
  */
 import { createApp, defineComponent, h, onMounted, onUnmounted, ref } from 'vue'
+import { __, sprintf } from '@wordpress/i18n'
 import { OBJECT_TYPES } from '../constants'
+import { scoreBand } from '@/js/lib/scoreBands'
 
 const HOST_ID = 'statute-seo-gutenberg-trigger'
 const POST_TYPE_SELECTOR = '#post_type, [name="post_type"]'
@@ -47,22 +49,6 @@ function restRoot() {
 
 function nonce() {
     return (window.statuteSeoDrawer || {}).nonce || ''
-}
-
-/**
- * Map a 0-100 score to its band — label + soft bg + ink tone.
- * Mirrors `ScoreChipRenderer::score_band` so the chip looks identical to
- * the one rendered in the post list table.
- */
-function scoreBand(score) {
-    if (score === null || score === undefined) {
-        return { label: 'No data', tone: 'var(--ink-3, #7d8290)', soft: 'var(--surface-2, #f0f0f1)' }
-    }
-    if (score >= 90) return { label: 'Excellent', tone: 'var(--green, #1f8a5b)', soft: 'color-mix(in oklab, var(--green, #1f8a5b) 10%, transparent)' }
-    if (score >= 70) return { label: 'Good',      tone: 'var(--green, #1f8a5b)', soft: 'color-mix(in oklab, var(--green, #1f8a5b) 8%, transparent)' }
-    if (score >= 50) return { label: 'Needs work', tone: 'var(--gold, #c89020)', soft: 'color-mix(in oklab, var(--gold, #c89020) 12%, transparent)' }
-    if (score >= 30) return { label: 'Poor',       tone: '#d97a2b',              soft: 'color-mix(in oklab, #d97a2b 12%, transparent)' }
-    return                  { label: 'Critical',   tone: 'var(--red, #c83a3a)',  soft: 'color-mix(in oklab, var(--red, #c83a3a) 12%, transparent)' }
 }
 
 const ScoreChip = defineComponent({
@@ -148,8 +134,9 @@ const ScoreChip = defineComponent({
                     type: 'button',
                     class: 'statute-seo-trigger statute-seo-score-chip',
                     'aria-label': score.value !== null
-                        ? `SEO score ${score.value}. Open SEO drawer.`
-                        : 'Open SEO drawer.',
+                        /* translators: %d: SEO score 0-100. */
+                        ? sprintf(__('SEO score %d. Open SEO drawer.', 'statute-seo'), score.value)
+                        : __('Open SEO drawer.', 'statute-seo'),
                     style: {
                         background: band.soft,
                         color: band.tone,

@@ -130,6 +130,7 @@ import { message } from 'ant-design-vue'
 import { configureMessage } from '@/js/lib/configureMessage'
 import { useDrawerStore } from './store'
 import { OBJECT_TYPES } from './constants'
+import { scoreBand } from '@/js/lib/scoreBands'
 import Ring    from '@/js/components/ui/Ring.vue'
 import DotPill from '@/js/components/ui/DotPill.vue'
 import Icon    from '@/js/components/ui/Icon.vue'
@@ -182,17 +183,16 @@ const headScore = computed(() => {
     return typeof store.score === 'number' ? store.score : 0
 })
 
-const scoreTone = computed(() => {
-    if (headScore.value >= 70) return 'green'
-    if (headScore.value >= 40) return 'gold'
-    return 'red'
-})
+// The pill uses the shared score bands so it matches the editor and list
+// chips; DotPill only has green, gold and red tones, so the bands fold onto
+// those, and a missing score shows the neutral "No data" pill.
+const PILL_TONES = { excellent: 'green', good: 'green', 'needs-work': 'gold', poor: 'red', critical: 'red' }
 
-const scoreLabel = computed(() => {
-    if (headScore.value >= 70) return __( 'Good', 'statute-seo' )
-    if (headScore.value >= 40) return __( 'Needs work', 'statute-seo' )
-    return __( 'Poor', 'statute-seo' )
-})
+const headBand = computed(() => scoreBand(typeof store.score === 'number' ? store.score : null))
+
+const scoreTone = computed(() => PILL_TONES[headBand.value.band] || '')
+
+const scoreLabel = computed(() => headBand.value.label)
 
 // Toast on successful save.
 const wasSaving = ref(false)
