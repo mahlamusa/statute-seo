@@ -57,8 +57,6 @@ class GscServiceTest extends TestCase {
                 return $thing instanceof WP_Error;
             }
         );
-        Functions\when( 'home_url' )->justReturn( 'https://example.com/' );
-        Functions\when( 'wp_parse_url' )->alias( 'parse_url' );
         Functions\when( 'get_option' )->alias(
             function ( $name, $fallback = false ) {
                 return $this->options[ $name ] ?? $fallback;
@@ -292,7 +290,12 @@ class GscServiceTest extends TestCase {
         $this->api->shouldReceive( 'gsc_exchange_session' )->once()->andReturn(
             array(
                 'account_email' => 'owner@example.com',
-                'properties'    => array( array( 'siteUrl' => 'https://example.com/' ) ),
+                'properties'    => array(
+                    array(
+                        'siteUrl'    => 'https://example.com/',
+                        'coversSite' => true,
+                    ),
+                ),
             )
         );
         $this->api->shouldReceive( 'gsc_select_property' )->once()->with( 'https://example.com/' )->andReturn( $this->connect_error( 400, 'property_not_for_site' ) );
@@ -314,7 +317,12 @@ class GscServiceTest extends TestCase {
         $this->api->shouldReceive( 'gsc_exchange_session' )->once()->andReturn(
             array(
                 'account_email' => 'owner@example.com',
-                'properties'    => array( array( 'siteUrl' => 'https://example.com/' ) ),
+                'properties'    => array(
+                    array(
+                        'siteUrl'    => 'https://example.com/',
+                        'coversSite' => true,
+                    ),
+                ),
             )
         );
         $this->api->shouldReceive( 'gsc_select_property' )->once()->andReturn( array( 'success' => true ) );
@@ -335,5 +343,76 @@ class GscServiceTest extends TestCase {
         $this->assertSame( 'property_not_owned', GscService::error_code( $this->connect_error( 400, 'property_not_owned' ) ) );
         $this->assertSame( 'api_error', GscService::error_code( new WP_Error( 'api_error', 'x', array( 'code' => '' ) ) ) );
         $this->assertSame( 'cloud_unreachable', GscService::error_code( new WP_Error( 'cloud_unreachable', 'x' ) ) );
+    }
+
+    /**
+     * The first property Connect flags as covering the site is picked, not the first in the list.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_oauth_return_picks_first_covering_property(): void {
+        $this->api->shouldReceive( 'gsc_exchange_session' )->once()->andReturn(
+            array(
+                'account_email' => 'owner@example.com',
+                'properties'    => array(
+                    array(
+                        'siteUrl'    => 'sc-domain:web.com',
+                        'coversSite' => false,
+                    ),
+                    array(
+                        'siteUrl'    => 'https://www.example.com/',
+                        'coversSite' => true,
+                    ),
+                ),
+            )
+        );
+        $this->api->shouldReceive( 'gsc_select_property' )->once()->with( 'https://www.example.com/' )->andReturn( array( 'success' => true ) );
+
+        $record = ( new GscService( $this->api ) )->handle_oauth_return( 'session-token' );
+
+        $this->assertSame( 'https://www.example.com/', $record['property'] );
+    }
+
+    /**
+     * A property list without the coverage flag stores no pick and selects nothing at Connect.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_oauth_return_without_coverage_flag_stores_no_property(): void {
+        $this->api->shouldReceive( 'gsc_exchange_session' )->once()->andReturn(
+            array(
+                'account_email' => 'owner@example.com',
+                'properties'    => array( array( 'siteUrl' => 'https://example.com/' ) ),
+            )
+        );
+        $this->api->shouldNotReceive( 'gsc_select_property' );
+
+        $record = ( new GscService( $this->api ) )->handle_oauth_return( 'session-token' );
+
+        $this->assertNull( $record['property'] );
+    }
+
+    /**
+     * Choosing a property that does not cover the site returns a clear message and keeps the stored property.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_select_property_not_for_site_returns_clear_message(): void {
+        $this->given_connection();
+        $this->options[ GscService::CONNECTION_OPTION ]['properties'][] = array( 'siteUrl' => 'https://other.com/' );
+        $this->api->shouldReceive( 'gsc_select_property' )->once()->andReturn( $this->connect_error( 400, 'property_not_for_site' ) );
+
+        $result = ( new GscService( $this->api ) )->select_property( 'https://other.com/' );
+
+        $this->assertSame( GscService::PROPERTY_NOT_FOR_SITE, $result->get_error_code() );
+        $this->assertSame( 'This property does not cover this site’s address.', $result->get_error_message() );
+        $this->assertSame( 400, $result->get_error_data()['status'] );
+        $this->assertSame( 'https://example.com/', $this->options[ GscService::CONNECTION_OPTION ]['property'] );
     }
 }

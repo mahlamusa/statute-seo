@@ -24,7 +24,7 @@ use WP_Error;
  *   {
  *     account_email:     string,
  *     property:          string|null,
- *     properties:        array<int, array{siteUrl: string, permissionLevel: string}>,
+ *     properties:        array<int, array{siteUrl: string, permissionLevel: string, coversSite?: bool}>,
  *     connected_at:      int,
  *     last_synced_at:    int|null,
  *   }
@@ -77,13 +77,22 @@ class GscService {
     public const NOT_CONNECTED = 'gsc_not_connected';
 
     /**
+     * Connect error code sent when the chosen property does not cover this site's address.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const PROPERTY_NOT_FOR_SITE = 'property_not_for_site';
+
+    /**
      * Connect error codes that mean Connect holds no usable property for this site.
      *
      * @since 1.0.0
      *
      * @var string[]
      */
-    private const PROPERTY_CODES = array( 'property_not_owned', 'gsc_property_not_selected', 'property_not_for_site' );
+    private const PROPERTY_CODES = array( 'property_not_owned', 'gsc_property_not_selected', self::PROPERTY_NOT_FOR_SITE );
 
     /**
      * Statute Cloud API client every Search Console call goes through.
@@ -196,7 +205,7 @@ class GscService {
      *
      * Exchanges the session token for `{ account_email, properties[] }`,
      * persists the connection handle, and returns the stored record. The
-     * property whose `siteUrl` host matches the current site is selected on
+     * first property Connect flags as covering this site is selected on
      * Connect and stored only when Connect accepts it, so the plugin never
      * holds a property Connect does not have.
      *
@@ -244,7 +253,9 @@ class GscService {
      * Switch the selected property.
      *
      * Updates both the local handle and Connect's record so subsequent
-     * proxy calls receive the right `siteUrl`.
+     * proxy calls receive the right `siteUrl`. A property Connect refuses
+     * because it does not cover this site returns `property_not_for_site`
+     * with a message the admin page can show.
      *
      * @since 1.0.0
      *
@@ -265,6 +276,13 @@ class GscService {
 
         $remote = $this->api->gsc_select_property( $site_url );
         if ( is_wp_error( $remote ) ) {
+            if ( self::PROPERTY_NOT_FOR_SITE === self::error_code( $remote ) ) {
+                return new WP_Error(
+                    self::PROPERTY_NOT_FOR_SITE,
+                    __( 'This property does not cover this site’s address.', 'statute-seo' ),
+                    array( 'status' => 400 )
+                );
+            }
             return $remote;
         }
 
@@ -537,37 +555,22 @@ class GscService {
     }
 
     /**
-     * Find the property whose siteUrl host matches the current site.
+     * Find the first property Connect says covers this site.
      *
-     * Used at connect-time to pre-select the obviously-correct property.
+     * Connect flags each property it returns with `coversSite`, using the
+     * same host rule it enforces when a property is selected. A list without
+     * the flag yields no pick, so the user chooses.
      *
      * @since 1.0.0
      *
      * @param array<int, array<string, mixed>> $properties List from Connect.
      *
-     * @return string|null The matched siteUrl, or null when nothing matches.
+     * @return string|null The covering siteUrl, or null when none is flagged.
      */
     private function detect_matching_property( array $properties ): ?string {
-        $home_host = strtolower( (string) wp_parse_url( home_url(), PHP_URL_HOST ) );
-        if ( '' === $home_host ) {
-            return null;
-        }
         foreach ( $properties as $prop ) {
-            $site_url = isset( $prop['siteUrl'] ) ? (string) $prop['siteUrl'] : '';
-            if ( '' === $site_url ) {
-                continue;
-            }
-            // Handle both URL-prefix (https://example.com/) and Domain (sc-domain:example.com) formats.
-            if ( str_starts_with( $site_url, 'sc-domain:' ) ) {
-                $domain = strtolower( substr( $site_url, strlen( 'sc-domain:' ) ) );
-                if ( $domain === $home_host || ltrim( $home_host, 'www.' ) === ltrim( $domain, 'www.' ) ) {
-                    return $site_url;
-                }
-                continue;
-            }
-            $prop_host = strtolower( (string) wp_parse_url( $site_url, PHP_URL_HOST ) );
-            if ( $prop_host === $home_host ) {
-                return $site_url;
+            if ( true === ( $prop['coversSite'] ?? null ) && ! empty( $prop['siteUrl'] ) ) {
+                return (string) $prop['siteUrl'];
             }
         }
         return null;

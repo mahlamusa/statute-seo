@@ -89,8 +89,8 @@
                     {{ __( 'Statute Cloud has no Search Console property for this site, so the dashboard is paused until you choose one.', 'statute-seo' ) }}
                 </p>
                 <select v-model="selectedProperty" class="input" style="margin-bottom: 12px;">
-                    <option v-for="p in status.properties" :key="p.siteUrl" :value="p.siteUrl">
-                        {{ p.siteUrl }} ({{ p.permissionLevel }})
+                    <option v-for="p in status.properties" :key="p.siteUrl" :value="p.siteUrl" :disabled="isNotCovering(p)">
+                        {{ p.siteUrl }} ({{ p.permissionLevel }}){{ isNotCovering(p) ? ' — ' + __( 'does not cover this site', 'statute-seo' ) : '' }}
                     </option>
                 </select>
                 <button class="btn btn--accent" type="button" :disabled="!selectedProperty || saving" @click="onSelectProperty">
@@ -234,7 +234,7 @@ import AppTopbar from '@/js/components/AppTopbar.vue'
 import Icon from '@/js/components/ui/Icon.vue'
 import Pill from '@/js/components/ui/Pill.vue'
 import { startCloudConnect } from '@/js/cloud/cloudContext'
-import { needsStatusReload, selectPropertyErrorMessage } from '@/js/cloud/searchConsole'
+import { defaultProperty, isNotCovering, needsStatusReload, selectPropertyErrorMessage } from '@/js/cloud/searchConsole'
 
 defineProps({
     standalone: { type: Boolean, default: false },
@@ -320,7 +320,7 @@ async function loadStatus() {
     try {
         const { data } = await api.get('/gsc/status')
         Object.assign(status, data)
-        selectedProperty.value = status.property || (status.properties[0]?.siteUrl ?? null)
+        selectedProperty.value = status.property || defaultProperty(status.properties)
         if (status.connected && status.property) {
             await loadDashboard()
         }
