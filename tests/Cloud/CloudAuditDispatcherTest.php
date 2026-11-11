@@ -38,7 +38,7 @@ class CloudAuditDispatcherTest extends TestCase {
     private array $captured_meta = array();
 
     /**
-     * Set up Brain\Monkey and option/meta stubs.
+     * Set up Brain\Monkey, option/meta stubs and the job claim table.
      *
      * @return void
      */
@@ -54,6 +54,7 @@ class CloudAuditDispatcherTest extends TestCase {
         Functions\when( 'current_time' )->justReturn( '2026-05-29 12:00:00' );
 
         $this->stub_pending_jobs();
+        $GLOBALS['wpdb'] = new FakeClaimDb(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Holds the job claims.
 
         Functions\when( 'update_post_meta' )->alias(
             function ( $post_id, $key, $value ) use ( $self ) {
@@ -68,11 +69,12 @@ class CloudAuditDispatcherTest extends TestCase {
     }
 
     /**
-     * Tear down Brain\Monkey and Mockery.
+     * Tear down Brain\Monkey, Mockery and the job claim table.
      *
      * @return void
      */
     protected function tearDown(): void {
+        unset( $GLOBALS['wpdb'] ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Holds the job claims.
         Monkey\tearDown();
         Mockery::close();
         parent::tearDown();
