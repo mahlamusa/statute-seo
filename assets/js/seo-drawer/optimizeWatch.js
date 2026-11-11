@@ -6,7 +6,9 @@
  * the post editor holding the old content, which the next save writes back.
  * One watcher is shared by the whole page instead: the AI tab shows the
  * outcome while it is open, and otherwise the page reloads a clean editor or
- * shows a notice asking the user to reload. Used by the drawer AI tab.
+ * shows a notice asking the user to reload. A run that left the post content
+ * as it was only shows its message, since the editor still holds the current
+ * content. Used by the drawer AI tab.
  *
  * @since 1.0.0
  */
@@ -39,6 +41,25 @@ export function optimizeDoneMessage(status) {
 }
 
 let shared = null
+
+/**
+ * How the page should catch up after an optimize completed.
+ *
+ * A completion with a message did not change the post content (its edits
+ * were dropped because the post changed while the AI worked), so the editor
+ * still holds the current content and only the message is shown. Any other
+ * completion follows {@see editorReloadAction}.
+ *
+ * @since 1.0.0
+ *
+ * @param {number}      id          Post ID.
+ * @param {Object|null} status      Completed optimize status from the server.
+ * @param {boolean}     drawerDirty Whether the drawer holds unsaved SEO field edits.
+ * @returns {string} notice to only show the message, reload, hint, or an empty string when no editor shows the post.
+ */
+export function completionAction(id, status, drawerDirty) {
+    return status && status.message ? 'notice' : editorReloadAction(id, drawerDirty)
+}
 
 /**
  * Create an optimize watcher.
@@ -158,14 +179,15 @@ export function createOptimizeWatch(fetchStatus, onDone, options = {}) {
 }
 
 /**
- * Ask the user to reload, in the block editor notices or as an admin notice.
+ * Show an optimize notice, in the block editor notices or as an admin notice.
  *
  * @since 1.0.0
  *
- * @param {string} text Notice text.
+ * @param {string}  text       Notice text.
+ * @param {boolean} withReload Whether to offer a Reload button.
  * @returns {void}
  */
-export function showReloadNotice(text) {
+export function showOptimizeNotice(text, withReload) {
     const data    = window.wp && window.wp.data
     const notices = document.body.classList.contains('block-editor-page') && data && typeof data.dispatch === 'function'
         ? data.dispatch('core/notices')
@@ -174,7 +196,7 @@ export function showReloadNotice(text) {
         notices.createNotice('warning', text, {
             id: NOTICE_ID,
             isDismissible: true,
-            actions: [{ label: __( 'Reload', 'statute-seo' ), onClick: () => window.location.reload() }],
+            actions: withReload ? [{ label: __( 'Reload', 'statute-seo' ), onClick: () => window.location.reload() }] : [],
         })
         return
     }
@@ -187,13 +209,16 @@ export function showReloadNotice(text) {
     notice.id = NOTICE_ID
     notice.className = 'notice notice-warning'
     const p = document.createElement('p')
-    p.textContent = text + ' '
-    const button = document.createElement('button')
-    button.type = 'button'
-    button.className = 'button-link'
-    button.textContent = __( 'Reload', 'statute-seo' )
-    button.addEventListener('click', () => window.location.reload())
-    p.appendChild(button)
+    p.textContent = text
+    if (withReload) {
+        p.textContent = text + ' '
+        const button = document.createElement('button')
+        button.type = 'button'
+        button.className = 'button-link'
+        button.textContent = __( 'Reload', 'statute-seo' )
+        button.addEventListener('click', () => window.location.reload())
+        p.appendChild(button)
+    }
     notice.appendChild(p)
     anchor.after(notice)
 }
@@ -211,11 +236,13 @@ function catchUpInBackground(id, status) {
     const store = useDrawerStore()
     refreshCloudContext(true)
     if (store.isOpen) store.refresh()
-    const action = editorReloadAction(id, store.dirty)
-    if (action === 'reload') {
+    const action = completionAction(id, status, store.dirty)
+    if (action === 'notice') {
+        showOptimizeNotice(optimizeDoneMessage(status), false)
+    } else if (action === 'reload') {
         window.location.reload()
     } else if (action === 'hint') {
-        showReloadNotice(optimizeDoneMessage(status) + ' ' + RELOAD_HINT)
+        showOptimizeNotice(optimizeDoneMessage(status) + ' ' + RELOAD_HINT, true)
     }
 }
 

@@ -5,7 +5,7 @@
  */
 import { effectScope } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createOptimizeWatch, optimizeDoneMessage, showReloadNotice } from '@/js/seo-drawer/optimizeWatch'
+import { completionAction, createOptimizeWatch, optimizeDoneMessage, showOptimizeNotice } from '@/js/seo-drawer/optimizeWatch'
 
 /**
  * A fetchStatus stand-in that answers with the given statuses in order, then repeats the last.
@@ -146,6 +146,35 @@ describe('createOptimizeWatch', () => {
     })
 })
 
+describe('completionAction', () => {
+    /**
+     * Stub a block editor open on post 42 without unsaved edits.
+     *
+     * @returns {void}
+     */
+    function cleanBlockEditor() {
+        const editor = { getCurrentPostId: () => 42, isEditedPostDirty: () => false }
+        vi.stubGlobal('window', { wp: { data: { select: (name) => (name === 'core/editor' ? editor : undefined) } } })
+        vi.stubGlobal('document', { body: { classList: { contains: () => false } } })
+    }
+
+    afterEach(() => {
+        vi.unstubAllGlobals()
+    })
+
+    it('only shows the message, without a reload, when the run left the content as it was', () => {
+        cleanBlockEditor()
+
+        expect(completionAction(42, { status: 'completed', message: 'The post changed while the AI worked.' }, false)).toBe('notice')
+    })
+
+    it('reloads a clean editor after a run that applied its changes', () => {
+        cleanBlockEditor()
+
+        expect(completionAction(42, { status: 'completed', message: '' }, false)).toBe('reload')
+    })
+})
+
 describe('optimizeDoneMessage', () => {
     it('shows the server message of a run that could not apply everything', () => {
         expect(optimizeDoneMessage({ status: 'completed', message: 'Only the SEO fields were updated.' })).toBe('Only the SEO fields were updated.')
@@ -157,7 +186,7 @@ describe('optimizeDoneMessage', () => {
     })
 })
 
-describe('showReloadNotice', () => {
+describe('showOptimizeNotice', () => {
     afterEach(() => {
         vi.unstubAllGlobals()
     })
@@ -167,9 +196,20 @@ describe('showReloadNotice', () => {
         vi.stubGlobal('window', { wp: { data: { dispatch: (name) => (name === 'core/notices' ? { createNotice } : undefined) } } })
         vi.stubGlobal('document', { body: { classList: { contains: (name) => name === 'block-editor-page' } } })
 
-        showReloadNotice('Reload now.')
+        showOptimizeNotice('Reload now.', true)
 
         expect(createNotice).toHaveBeenCalledWith('warning', 'Reload now.', expect.objectContaining({ id: 'statute-seo-optimize-reload', isDismissible: true }))
+        expect(createNotice.mock.calls[0][2].actions).toHaveLength(1)
+    })
+
+    it('offers no Reload button for a notice that only informs', () => {
+        const createNotice = vi.fn()
+        vi.stubGlobal('window', { wp: { data: { dispatch: (name) => (name === 'core/notices' ? { createNotice } : undefined) } } })
+        vi.stubGlobal('document', { body: { classList: { contains: (name) => name === 'block-editor-page' } } })
+
+        showOptimizeNotice('Only the SEO fields were updated.', false)
+
+        expect(createNotice).toHaveBeenCalledWith('warning', 'Only the SEO fields were updated.', expect.objectContaining({ actions: [] }))
     })
 
     it('adds an admin notice after the screen heading elsewhere', () => {
@@ -183,7 +223,7 @@ describe('showReloadNotice', () => {
             createElement: element,
         })
 
-        showReloadNotice('Reload now.')
+        showOptimizeNotice('Reload now.', true)
 
         expect(after).toHaveBeenCalledTimes(1)
         expect(after.mock.calls[0][0].className).toBe('notice notice-warning')
