@@ -14,9 +14,11 @@ defined( 'ABSPATH' ) || exit;
  * Tells apart the AI work queued before and after the site disconnected from Statute Cloud.
  *
  * Results that arrive while the site is disconnected are refused, so a job
- * queued before a disconnect never finishes. Each disconnect writes a new
- * stamp; pending jobs, bulk batches and queued optimize statuses keep the
- * stamp they were recorded with and are ignored once it no longer matches.
+ * queued before a disconnect never finishes. Each disconnect, by the user or
+ * after a failed token refresh or an undecryptable token, writes a new stamp;
+ * pending jobs, bulk batches and queued optimize and FAQ generator statuses
+ * keep the stamp they were recorded with and are ignored once it no longer
+ * matches.
  * After reconnecting, a post can then be sent again at once instead of
  * waiting on a job that can no longer finish.
  *
@@ -67,5 +69,18 @@ final class ConnectionStamp {
      */
     public static function matches( array $record ): bool {
         return isset( $record['connection'] ) && self::current() === $record['connection'];
+    }
+
+    /**
+     * Message for a queued run whose result was lost to a disconnect.
+     *
+     * Shown by the optimize and FAQ generator statuses.
+     *
+     * @since 1.0.0
+     *
+     * @return string Translated message.
+     */
+    public static function disconnected_message(): string {
+        return __( 'The site was disconnected from Statute Cloud before the result arrived. Run it again.', 'statute-seo' );
     }
 }

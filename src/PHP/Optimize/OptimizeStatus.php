@@ -138,7 +138,7 @@ final class OptimizeStatus {
         }
         if ( ! ConnectionStamp::matches( $value ) ) {
             $status['status']  = self::FAILED;
-            $status['message'] = __( 'The site was disconnected from Statute Cloud before the result arrived. Run it again.', 'statute-seo' );
+            $status['message'] = ConnectionStamp::disconnected_message();
         } elseif ( PendingJobs::outlived( $status['at'] ) ) {
             $status['status']  = self::FAILED;
             $status['message'] = __( 'No result arrived from Statute Cloud. Run it again.', 'statute-seo' );

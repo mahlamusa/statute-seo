@@ -500,6 +500,22 @@ class FaqServiceTest extends TestCase {
     }
 
     /**
+     * A queued run from before the site disconnected is reported as failed, so the editor can run it again.
+     *
+     * @return void
+     */
+    public function test_queued_status_from_before_a_disconnect_is_failed(): void {
+        FaqStatus::set( 3, FaqStatus::QUEUED );
+
+        // A disconnect wrote a new connection stamp.
+        Functions\when( 'get_option' )->justReturn( 'new-stamp' );
+        $status = FaqStatus::get( 3 );
+
+        $this->assertSame( FaqStatus::FAILED, $status['status'] );
+        $this->assertSame( 'The site was disconnected from Statute Cloud before the result arrived. Run it again.', $status['message'] );
+    }
+
+    /**
      * An old completed run keeps its pairs.
      *
      * @return void
