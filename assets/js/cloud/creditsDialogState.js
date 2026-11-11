@@ -8,8 +8,9 @@
  * and confirms the change instead. When the required plan or the plan order
  * is unknown, any plan change resolves a plan gate. Also
  * picks the dialog wording: free accounts are offered Subscribe, subscribers
- * Upgrade, for a plan gate as for a low balance. Used by the credits dialog
- * only.
+ * Upgrade, for a plan gate as for a low balance. Top up is offered for a low
+ * balance only, because a top-up never unlocks a plan-gated action. Used by
+ * the credits dialog only.
  *
  * @since 1.0.0
  */
@@ -64,7 +65,11 @@ export function useCreditsDialogState(cloud, dialogs) {
 }
 
 /**
- * Title, lead and plan button of the credits dialog.
+ * Title, lead and buttons of the credits dialog.
+ *
+ * A plan gate never offers Top up: every plan-gated action needs a
+ * subscription, and buying credits only moves a free account to pay as you
+ * go, which still fails the gate.
  *
  * @since 1.0.0
  *
@@ -72,12 +77,15 @@ export function useCreditsDialogState(cloud, dialogs) {
  * @param {boolean} state.planRequired The dialog is a plan gate.
  * @param {boolean} state.resolved     Billing resolved it.
  * @param {boolean} state.subscribed   The account has a paid plan.
- * @returns {{title: string, lead: string, planLabel: string, planLink: string}} Wording, and `planLink` naming the cloud link of the plan button (`upgrade` or `subscribe`).
+ * @returns {{title: string, lead: string, planLabel: string, planLink: string, topUp: boolean}} Wording, `planLink` naming the cloud link of the plan button (`upgrade` or `subscribe`), and whether to offer Top up.
  */
 export function creditsDialogCopy({ planRequired, resolved, subscribed }) {
-    const plan = subscribed
-        ? { planLabel: __( 'Upgrade plan', 'statute-seo' ), planLink: 'upgrade' }
-        : { planLabel: __( 'Subscribe', 'statute-seo' ), planLink: 'subscribe' }
+    const plan = {
+        ...(subscribed
+            ? { planLabel: __( 'Upgrade plan', 'statute-seo' ), planLink: 'upgrade' }
+            : { planLabel: __( 'Subscribe', 'statute-seo' ), planLink: 'subscribe' }),
+        topUp: !planRequired,
+    }
 
     if (resolved) {
         return {

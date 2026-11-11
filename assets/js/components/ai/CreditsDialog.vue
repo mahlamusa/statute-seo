@@ -19,7 +19,7 @@
                 {{ __( 'Not now', 'statute-seo' ) }}
             </button>
             <a
-                v-if="cloud.urls.top_up"
+                v-if="copy.topUp && cloud.urls.top_up"
                 class="btn"
                 :href="cloud.urls.top_up"
                 target="_blank"
@@ -47,8 +47,10 @@
  * Statute SEO - Credits dialog: Top up, Subscribe or Upgrade.
  *
  * Opened when the balance does not cover an action or the plan does not
- * include it. Free and pay as you go accounts are offered a top-up and a subscription,
- * subscribers a top-up and an upgrade, for a plan gate as for a low balance.
+ * include it. For a low balance, free and pay as you go accounts are offered
+ * a top-up and a subscription, subscribers a top-up and an upgrade. A plan
+ * gate offers only Subscribe or Upgrade, because a top-up never unlocks a
+ * plan-gated action.
  * Links come from the cloud context and open in a new tab; the balance is
  * refreshed when the user comes back. Once the balance rises or the plan
  * changes, the dialog confirms it and only offers Close. Mount once per app.

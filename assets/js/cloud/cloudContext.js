@@ -121,6 +121,25 @@ export function refreshCloudContext(refresh = false, afterBilling = false) {
 }
 
 /**
+ * Take the plan and balance a cloud error reports into the shared context.
+ *
+ * A credits or plan error comes straight from Statute Cloud, so its plan and
+ * balance are newer than the cached context. Without this the credits dialog
+ * compares the error with an out of date context and can read as resolved
+ * before the user has paid. Fields the error does not report are left as
+ * they are.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object} error Normalized cloud error (`normalizeCloudError()`).
+ * @returns {void}
+ */
+export function applyCloudError(error) {
+    if (typeof error.current_plan === 'string') state.plan = error.current_plan
+    if (typeof error.credit_balance === 'number') state.credit_balance = error.credit_balance
+}
+
+/**
  * Fetch the context once when the page only had cached data.
  *
  * @since 1.0.0
