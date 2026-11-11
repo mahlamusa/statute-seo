@@ -27,6 +27,7 @@
                     :label="__( 'Track keywords', 'statute-seo' )"
                     :busy-label="__( 'Adding…', 'statute-seo' )"
                     icon="plus"
+                    action="rank_check"
                     :run="trackTyped"
                     :disabled="!parseKeywords(input).length"
                     @error="onError"
@@ -142,7 +143,9 @@
  * keywords of published content, and lists every tracked keyword with its
  * current position, change since the previous check and a history chart.
  * Shows how many keywords are tracked and, once Statute Cloud reported it,
- * the plan's limit; going over the limit opens the upgrade dialog. Statute
+ * the plan's limit; going over the limit opens the upgrade dialog, and a
+ * plan below the one rank tracking needs opens the plan dialog before any
+ * keyword is sent. Statute
  * Cloud checks positions once a day, so until the first check the panel
  * says rank data is not available yet. Each daily check costs credits per
  * batch of keywords; the panel shows that price and the daily cost when

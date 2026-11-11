@@ -111,6 +111,7 @@ describe('isSubscribed', () => {
     it('is true for any plan but free', () => {
         expect(isSubscribed({ plan: 'starter' })).toBe(true)
         expect(isSubscribed({ plan: 'free' })).toBe(false)
+        expect(isSubscribed({ plan: 'payg' })).toBe(false)
         expect(isSubscribed({ plan: null })).toBe(false)
         expect(isSubscribed(null)).toBe(false)
     })

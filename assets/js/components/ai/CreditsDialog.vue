@@ -2,11 +2,11 @@
     <CloudDialog
         :open="dialogs.dialog === 'credits'"
         :eyebrow="__( 'Statute Cloud credits', 'statute-seo' )"
-        :title="title"
+        :title="copy.title"
         title-id="statute-seo-credits-dialog-title"
         @close="closeCloudDialog"
     >
-        <p>{{ lead }}</p>
+        <p>{{ copy.lead }}</p>
         <p v-if="balance !== null">{{ balanceLabel }}</p>
 
         <template v-if="resolved" #actions>
@@ -36,7 +36,7 @@
                 rel="noopener noreferrer"
                 @click="armBillingReturn"
             >
-                {{ planLabel }}
+                {{ copy.planLabel }}
             </a>
         </template>
     </CloudDialog>
@@ -47,8 +47,8 @@
  * Statute SEO - Credits dialog: Top up, Subscribe or Upgrade.
  *
  * Opened when the balance does not cover an action or the plan does not
- * include it. Free accounts are offered a top-up and a subscription,
- * subscribers a top-up and an upgrade; a plan gate offers a top-up and an upgrade.
+ * include it. Free and pay as you go accounts are offered a top-up and a subscription,
+ * subscribers a top-up and an upgrade, for a plan gate as for a low balance.
  * Links come from the cloud context and open in a new tab; the balance is
  * refreshed when the user comes back. Once the balance rises or the plan
  * changes, the dialog confirms it and only offers Close. Mount once per app.
@@ -63,33 +63,21 @@ import CloudDialog from './CloudDialog.vue'
 import { useCloudContext } from '@/js/cloud/cloudContext'
 import { closeCloudDialog, useCloudDialogs } from '@/js/cloud/cloudDialogs'
 import { armBillingReturn } from '@/js/cloud/billingReturn'
-import { useCreditsDialogState } from '@/js/cloud/creditsDialogState'
+import { creditsDialogCopy, useCreditsDialogState } from '@/js/cloud/creditsDialogState'
+import { isSubscribed } from '@/js/pages/ai/aiCatalog'
 
 const cloud = useCloudContext()
 const dialogs = useCloudDialogs()
 
 const { planRequired, resolved, balance } = useCreditsDialogState(cloud, dialogs)
 
-const subscribed = computed(() => Boolean(cloud.plan) && cloud.plan !== 'free')
+const subscribed = computed(() => isSubscribed(cloud))
 
-const title = computed(() => {
-    if (resolved.value) {
-        return planRequired.value ? __( 'Plan updated', 'statute-seo' ) : __( 'Credits added', 'statute-seo' )
-    }
-    return planRequired.value ? __( 'Upgrade your plan', 'statute-seo' ) : __( 'Not enough credits', 'statute-seo' )
-})
-
-const lead = computed(() => {
-    if (resolved.value) {
-        return __( 'Thanks. You can carry on where you left off.', 'statute-seo' )
-    }
-    if (planRequired.value) {
-        return __( 'Your Statute Cloud plan does not include this. Upgrade your plan to use it.', 'statute-seo' )
-    }
-    return subscribed.value
-        ? __( 'You do not have enough credits for this. Top up, or upgrade for a bigger monthly allowance.', 'statute-seo' )
-        : __( 'You do not have enough credits for this. Top up, or subscribe for a monthly allowance.', 'statute-seo' )
-})
+const copy = computed(() => creditsDialogCopy({
+    planRequired: planRequired.value,
+    resolved: resolved.value,
+    subscribed: subscribed.value,
+}))
 
 const balanceLabel = computed(() => (resolved.value
     /* translators: %d: credits on the account after the top-up or plan change */
@@ -97,9 +85,5 @@ const balanceLabel = computed(() => (resolved.value
     /* translators: %d: credits left on the account */
     : sprintf( _n( 'You have %d credit left.', 'You have %d credits left.', balance.value, 'statute-seo' ), balance.value )))
 
-const planUrl = computed(() => ((subscribed.value || planRequired.value) ? cloud.urls.upgrade : cloud.urls.subscribe) || '')
-
-const planLabel = computed(() => ((subscribed.value || planRequired.value)
-    ? __( 'Upgrade plan', 'statute-seo' )
-    : __( 'Subscribe', 'statute-seo' )))
+const planUrl = computed(() => cloud.urls[copy.value.planLink] || '')
 </script>

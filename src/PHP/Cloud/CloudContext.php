@@ -34,6 +34,10 @@ defined( 'ABSPATH' ) || exit;
  * `pricing.actions` key means the costs are unknown and is reported as null.
  * `pricing.actions` keeps flat prices only; the rank check price, an object
  * of credits per batch of keywords, is reported apart as `rank_check`.
+ * `pricing.required_plans` (the lowest plan each plan-gated action needs) and
+ * `pricing.plan_order` (plan slugs, lowest first) let the buttons show the
+ * plan gate before the credits check; each is null when the cloud does not
+ * send it, and the cloud then reports the gate itself when the action runs.
  * The plan, balance, allowance, renewal date and billing links come from the
  * account's `billing` block; without it they are null and the links are
  * empty strings, so the dialogs hide those buttons.
@@ -52,7 +56,7 @@ final class CloudContext {
      *
      * @var string
      */
-    public const CACHE_TRANSIENT = 'statute_seo_cloud_context_v4';
+    public const CACHE_TRANSIENT = 'statute_seo_cloud_context_v5';
 
     /**
      * How long a successful account snapshot is cached, in seconds.
@@ -217,7 +221,7 @@ final class CloudContext {
      *
      * @param array<string, mixed> $account Account response.
      *
-     * @return array{plan: string|null, credit_balance: int|null, credits_per_period: int|null, period_renews_at: string|null, allowance_balance: int|null, top_up_balance: int|null, pricing: array{actions: array<string, int>|null, optimize: array{base: int, per_metric: int, max: int}|null, rank_check: array{credits: int, per_keywords: int}|null}, urls: array{billing: string, top_up: string, subscribe: string, upgrade: string}} Snapshot.
+     * @return array{plan: string|null, credit_balance: int|null, credits_per_period: int|null, period_renews_at: string|null, allowance_balance: int|null, top_up_balance: int|null, pricing: array{actions: array<string, int>|null, optimize: array{base: int, per_metric: int, max: int}|null, rank_check: array{credits: int, per_keywords: int}|null, required_plans: array<string, string>|null, plan_order: array<int, string>|null}, urls: array{billing: string, top_up: string, subscribe: string, upgrade: string}} Snapshot.
      */
     public static function snapshot_from_account( array $account ): array {
         $billing = isset( $account['billing'] ) && is_array( $account['billing'] ) ? $account['billing'] : array();
@@ -230,9 +234,11 @@ final class CloudContext {
             'allowance_balance'  => isset( $billing['allowance_balance'] ) && is_numeric( $billing['allowance_balance'] ) ? (int) $billing['allowance_balance'] : null,
             'top_up_balance'     => isset( $billing['top_up_balance'] ) && is_numeric( $billing['top_up_balance'] ) ? (int) $billing['top_up_balance'] : null,
             'pricing'            => array(
-                'actions'    => self::action_costs( $account ),
-                'optimize'   => OptimizePricing::from_account( $account ),
-                'rank_check' => RankCheckPricing::from_account( $account ),
+                'actions'        => self::action_costs( $account ),
+                'optimize'       => OptimizePricing::from_account( $account ),
+                'rank_check'     => RankCheckPricing::from_account( $account ),
+                'required_plans' => self::required_plans( $account ),
+                'plan_order'     => self::plan_order( $account ),
             ),
             'urls'               => array(
                 'billing'   => self::billing_url( $billing, 'billing_url' ),
@@ -283,6 +289,53 @@ final class CloudContext {
         }
 
         return $costs;
+    }
+
+    /**
+     * Lowest plan each plan-gated action needs, from `pricing.required_plans`.
+     *
+     * @since 1.0.0
+     *
+     * @param array<string, mixed> $account Account response.
+     *
+     * @return array<string, string>|null Plan slug keyed by action, or null when the cloud does not report it.
+     */
+    private static function required_plans( array $account ): ?array {
+        if ( ! isset( $account['pricing']['required_plans'] ) || ! is_array( $account['pricing']['required_plans'] ) ) {
+            return null;
+        }
+
+        return array_filter(
+            $account['pricing']['required_plans'],
+            static function ( $plan, $action ): bool {
+                return is_string( $action ) && is_string( $plan ) && '' !== $plan;
+            },
+            ARRAY_FILTER_USE_BOTH
+        );
+    }
+
+    /**
+     * Plan slugs from lowest to highest, from `pricing.plan_order`.
+     *
+     * @since 1.0.0
+     *
+     * @param array<string, mixed> $account Account response.
+     *
+     * @return array<int, string>|null Plan slugs, or null when the cloud does not report them.
+     */
+    private static function plan_order( array $account ): ?array {
+        if ( ! isset( $account['pricing']['plan_order'] ) || ! is_array( $account['pricing']['plan_order'] ) ) {
+            return null;
+        }
+
+        return array_values(
+            array_filter(
+                $account['pricing']['plan_order'],
+                static function ( $plan ): bool {
+                    return is_string( $plan ) && '' !== $plan;
+                }
+            )
+        );
     }
 
     /**
@@ -420,7 +473,8 @@ final class CloudContext {
      * from the REST route), `plan`, `credit_balance`, `credits_per_period`,
      * `period_renews_at`, `allowance_balance` and `top_up_balance` (the
      * balance split, null when the cloud does not send it), `pricing` (`actions` cost map or null, `optimize`
-     * base / per_metric / max or null, `rank_check` credits / per_keywords or null), `urls` (`connect`, and the
+     * base / per_metric / max or null, `rank_check` credits / per_keywords or null,
+     * `required_plans` action to plan slug map or null, `plan_order` plan slugs lowest first or null), `urls` (`connect`, and the
      * `billing`, `top_up`, `subscribe` and `upgrade` links from the cloud,
      * empty when unknown) and `can_connect` (the user may connect the site).
      *
@@ -453,9 +507,11 @@ final class CloudContext {
             'allowance_balance'  => null !== $snapshot ? $snapshot['allowance_balance'] : null,
             'top_up_balance'     => null !== $snapshot ? $snapshot['top_up_balance'] : null,
             'pricing'            => null !== $snapshot ? $snapshot['pricing'] : array(
-                'actions'    => null,
-                'optimize'   => null,
-                'rank_check' => null,
+                'actions'        => null,
+                'optimize'       => null,
+                'rank_check'     => null,
+                'required_plans' => null,
+                'plan_order'     => null,
             ),
             'urls'               => array( 'connect' => admin_url( 'admin.php?page=statute-seo-ai' ) ) + $billing_urls,
             'can_connect'        => current_user_can( 'manage_options' ),

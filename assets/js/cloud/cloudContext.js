@@ -25,7 +25,7 @@ const EMPTY = {
     period_renews_at: null,
     allowance_balance: null,
     top_up_balance: null,
-    pricing: { actions: null, optimize: null, rank_check: null },
+    pricing: { actions: null, optimize: null, rank_check: null, required_plans: null, plan_order: null },
     urls: {},
     can_connect: false,
 }
@@ -175,6 +175,47 @@ export async function confirmCredits(getCost) {
     if (canAfford(state, getCost()) !== false) return true
     await refreshCloudContext(true)
     return canAfford(state, getCost()) !== false
+}
+
+/**
+ * The plan an action needs when the current plan ranks below it.
+ *
+ * Reads `pricing.required_plans` and `pricing.plan_order`. When either is
+ * missing, or the current or required plan is not in the order, the plan is
+ * unknown here and the cloud reports the gate itself when the action runs.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object} context Cloud context.
+ * @param {string} action  Action key from `pricing.actions`.
+ * @returns {string|null} Required plan slug, or null when the plan allows the action or it is unknown.
+ */
+export function requiredPlan(context, action) {
+    const pricing = context && context.pricing
+    const order = pricing && Array.isArray(pricing.plan_order) ? pricing.plan_order : null
+    const required = action && pricing && pricing.required_plans ? pricing.required_plans[action] : null
+    if (!order || typeof required !== 'string') return null
+    const current = order.indexOf(context.plan)
+    const needed = order.indexOf(required)
+    return current !== -1 && needed !== -1 && current < needed ? required : null
+}
+
+/**
+ * The plan an action needs, asking the server once when the cached plan is too low.
+ *
+ * The cached plan can be out of date, for example right after an upgrade
+ * in another tab, so a button checks with the server before showing the
+ * plan gate.
+ *
+ * @since 1.0.0
+ *
+ * @param {string} action Action key from `pricing.actions`.
+ * @returns {Promise<string|null>} Required plan slug when the plan is known to be too low after the check, else null.
+ */
+export async function confirmPlan(action) {
+    if (requiredPlan(state, action) === null) return null
+    await refreshCloudContext(true)
+    return requiredPlan(state, action)
 }
 
 /**

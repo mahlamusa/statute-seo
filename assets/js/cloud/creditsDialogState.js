@@ -4,12 +4,15 @@
  * The dialog opens with the balance and plan from the error that caused it.
  * When the user comes back from billing the cloud context is refreshed; once
  * the balance rises above that snapshot, or the plan changes for a plan gate,
- * the dialog stops asking for a top-up and confirms the change instead. Used
- * by the credits dialog only.
+ * the dialog stops asking for a top-up and confirms the change instead. Also
+ * picks the dialog wording: free accounts are offered Subscribe, subscribers
+ * Upgrade, for a plan gate as for a low balance. Used by the credits dialog
+ * only.
  *
  * @since 1.0.0
  */
 import { computed, reactive, watch } from 'vue'
+import { __ } from '@wordpress/i18n'
 
 /**
  * Track the credits dialog snapshot against the live cloud context.
@@ -51,4 +54,50 @@ export function useCreditsDialogState(cloud, dialogs) {
     })
 
     return { planRequired, resolved, balance }
+}
+
+/**
+ * Title, lead and plan button of the credits dialog.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object}  state              Dialog state.
+ * @param {boolean} state.planRequired The dialog is a plan gate.
+ * @param {boolean} state.resolved     Billing resolved it.
+ * @param {boolean} state.subscribed   The account has a paid plan.
+ * @returns {{title: string, lead: string, planLabel: string, planLink: string}} Wording, and `planLink` naming the cloud link of the plan button (`upgrade` or `subscribe`).
+ */
+export function creditsDialogCopy({ planRequired, resolved, subscribed }) {
+    const plan = subscribed
+        ? { planLabel: __( 'Upgrade plan', 'statute-seo' ), planLink: 'upgrade' }
+        : { planLabel: __( 'Subscribe', 'statute-seo' ), planLink: 'subscribe' }
+
+    if (resolved) {
+        return {
+            title: planRequired ? __( 'Plan updated', 'statute-seo' ) : __( 'Credits added', 'statute-seo' ),
+            lead: __( 'Thanks. You can carry on where you left off.', 'statute-seo' ),
+            ...plan,
+        }
+    }
+    if (planRequired && subscribed) {
+        return {
+            title: __( 'Upgrade your plan', 'statute-seo' ),
+            lead: __( 'Your Statute Cloud plan does not include this. Upgrade your plan to use it.', 'statute-seo' ),
+            ...plan,
+        }
+    }
+    if (planRequired) {
+        return {
+            title: __( 'Subscribe to use this', 'statute-seo' ),
+            lead: __( 'Your Statute Cloud plan does not include this. Subscribe to a plan that does to use it.', 'statute-seo' ),
+            ...plan,
+        }
+    }
+    return {
+        title: __( 'Not enough credits', 'statute-seo' ),
+        lead: subscribed
+            ? __( 'You do not have enough credits for this. Top up, or upgrade for a bigger monthly allowance.', 'statute-seo' )
+            : __( 'You do not have enough credits for this. Top up, or subscribe for a monthly allowance.', 'statute-seo' ),
+        ...plan,
+    }
 }
