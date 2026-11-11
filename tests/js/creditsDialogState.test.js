@@ -76,7 +76,7 @@ describe('useCreditsDialogState', () => {
         cloud.credit_balance = 500
         cloud.plan = 'payg'
         expect(state.resolved.value).toBe(false)
-        expect(creditsDialogCopy({ planRequired: true, resolved: state.resolved.value, subscribed: false })).toMatchObject({
+        expect(creditsDialogCopy({ planRequired: true, resolved: state.resolved.value, subscribed: false, canManage: true })).toMatchObject({
             title: 'Subscribe to use this',
             planLabel: 'Subscribe',
         })
@@ -135,7 +135,7 @@ describe('useCreditsDialogState', () => {
 
 describe('creditsDialogCopy', () => {
     it('offers a free account Subscribe on a plan gate', () => {
-        const copy = creditsDialogCopy({ planRequired: true, resolved: false, subscribed: false })
+        const copy = creditsDialogCopy({ planRequired: true, resolved: false, subscribed: false, canManage: true })
 
         expect(copy.title).toBe('Subscribe to use this')
         expect(copy.planLabel).toBe('Subscribe')
@@ -143,7 +143,7 @@ describe('creditsDialogCopy', () => {
     })
 
     it('offers a subscriber Upgrade on a plan gate', () => {
-        const copy = creditsDialogCopy({ planRequired: true, resolved: false, subscribed: true })
+        const copy = creditsDialogCopy({ planRequired: true, resolved: false, subscribed: true, canManage: true })
 
         expect(copy.title).toBe('Upgrade your plan')
         expect(copy.planLabel).toBe('Upgrade plan')
@@ -151,12 +151,12 @@ describe('creditsDialogCopy', () => {
     })
 
     it('says Not enough credits when the balance is short', () => {
-        expect(creditsDialogCopy({ planRequired: false, resolved: false, subscribed: false })).toMatchObject({
+        expect(creditsDialogCopy({ planRequired: false, resolved: false, subscribed: false, canManage: true })).toMatchObject({
             title: 'Not enough credits',
             planLabel: 'Subscribe',
             planLink: 'subscribe',
         })
-        expect(creditsDialogCopy({ planRequired: false, resolved: false, subscribed: true })).toMatchObject({
+        expect(creditsDialogCopy({ planRequired: false, resolved: false, subscribed: true, canManage: true })).toMatchObject({
             title: 'Not enough credits',
             planLabel: 'Upgrade plan',
             planLink: 'upgrade',
@@ -164,17 +164,44 @@ describe('creditsDialogCopy', () => {
     })
 
     it('never offers Top up on a plan gate', () => {
-        expect(creditsDialogCopy({ planRequired: true, resolved: false, subscribed: false }).topUp).toBe(false)
-        expect(creditsDialogCopy({ planRequired: true, resolved: false, subscribed: true }).topUp).toBe(false)
+        expect(creditsDialogCopy({ planRequired: true, resolved: false, subscribed: false, canManage: true }).topUp).toBe(false)
+        expect(creditsDialogCopy({ planRequired: true, resolved: false, subscribed: true, canManage: true }).topUp).toBe(false)
     })
 
     it('offers Top up when the balance is short', () => {
-        expect(creditsDialogCopy({ planRequired: false, resolved: false, subscribed: false }).topUp).toBe(true)
-        expect(creditsDialogCopy({ planRequired: false, resolved: false, subscribed: true }).topUp).toBe(true)
+        expect(creditsDialogCopy({ planRequired: false, resolved: false, subscribed: false, canManage: true }).topUp).toBe(true)
+        expect(creditsDialogCopy({ planRequired: false, resolved: false, subscribed: true, canManage: true }).topUp).toBe(true)
     })
 
     it('confirms the change once billing resolved it', () => {
-        expect(creditsDialogCopy({ planRequired: true, resolved: true, subscribed: true }).title).toBe('Plan updated')
-        expect(creditsDialogCopy({ planRequired: false, resolved: true, subscribed: false }).title).toBe('Credits added')
+        expect(creditsDialogCopy({ planRequired: true, resolved: true, subscribed: true, canManage: true }).title).toBe('Plan updated')
+        expect(creditsDialogCopy({ planRequired: false, resolved: true, subscribed: false, canManage: true }).title).toBe('Credits added')
+    })
+
+    it('asks an administrator instead of offering billing when the user cannot manage it', () => {
+        const short = creditsDialogCopy({ planRequired: false, resolved: false, subscribed: true, canManage: false })
+        const gate = creditsDialogCopy({ planRequired: true, resolved: false, subscribed: false, canManage: false })
+
+        expect(short).toMatchObject({
+            title: 'Not enough credits',
+            lead: 'You do not have enough credits for this. Ask a site administrator to top up or change the Statute Cloud plan.',
+            topUp: false,
+            plan: false,
+        })
+        expect(gate).toMatchObject({
+            title: 'Subscribe to use this',
+            lead: 'Your Statute Cloud plan does not include this. Ask a site administrator to top up or change the Statute Cloud plan.',
+            topUp: false,
+            plan: false,
+        })
+    })
+
+    it('offers the plan button to users who manage billing', () => {
+        expect(creditsDialogCopy({ planRequired: true, resolved: false, subscribed: true, canManage: true }).plan).toBe(true)
+        expect(creditsDialogCopy({ planRequired: false, resolved: false, subscribed: false, canManage: true }).plan).toBe(true)
+    })
+
+    it('confirms a resolved change the same way for every user', () => {
+        expect(creditsDialogCopy({ planRequired: false, resolved: true, subscribed: false, canManage: false }).title).toBe('Credits added')
     })
 })

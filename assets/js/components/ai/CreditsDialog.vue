@@ -29,7 +29,7 @@
                 {{ __( 'Top up', 'statute-seo' ) }}
             </a>
             <a
-                v-if="planUrl"
+                v-if="copy.plan && planUrl"
                 class="btn btn--accent"
                 :href="planUrl"
                 target="_blank"
@@ -50,7 +50,8 @@
  * include it. For a low balance, free and pay as you go accounts are offered
  * a top-up and a subscription, subscribers a top-up and an upgrade. A plan
  * gate offers only Subscribe or Upgrade, because a top-up never unlocks a
- * plan-gated action.
+ * plan-gated action. Users who cannot manage the Statute Cloud connection
+ * are asked to contact a site administrator and offered no billing link.
  * Links come from the cloud context and open in a new tab; the balance is
  * refreshed when the user comes back. Once the balance rises or the plan
  * changes, the dialog confirms it and only offers Close. Mount once per app.
@@ -79,6 +80,7 @@ const copy = computed(() => creditsDialogCopy({
     planRequired: planRequired.value,
     resolved: resolved.value,
     subscribed: subscribed.value,
+    canManage: Boolean(cloud.can_connect),
 }))
 
 const balanceLabel = computed(() => (resolved.value

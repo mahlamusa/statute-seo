@@ -98,7 +98,7 @@ describe('handleCloudError and the cached cloud context', () => {
         expect(cloud.plan).toBe('free')
         expect(cloud.credit_balance).toBe(5)
         expect(state.resolved.value).toBe(false)
-        expect(creditsDialogCopy({ planRequired: state.planRequired.value, resolved: false, subscribed: false })).toMatchObject({
+        expect(creditsDialogCopy({ planRequired: state.planRequired.value, resolved: false, subscribed: false, canManage: true })).toMatchObject({
             title: 'Subscribe to use this',
             planLink: 'subscribe',
         })
@@ -116,7 +116,7 @@ describe('handleCloudError and the cached cloud context', () => {
         expect(cloud.credit_balance).toBe(1)
         expect(state.resolved.value).toBe(false)
         expect(state.balance.value).toBe(1)
-        expect(creditsDialogCopy({ planRequired: false, resolved: false, subscribed: false }).title).toBe('Not enough credits')
+        expect(creditsDialogCopy({ planRequired: false, resolved: false, subscribed: false, canManage: true }).title).toBe('Not enough credits')
 
         cloud.credit_balance = 51
         expect(state.resolved.value).toBe(true)
