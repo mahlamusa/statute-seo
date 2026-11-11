@@ -6,8 +6,8 @@
                 :busy-label="__( 'Finding links…', 'statute-seo' )"
                 action="internal_links"
                 icon="link"
-                :loading="job.polling.value"
-                :disabled="!postId"
+                :loading="job.polling.value || requesting"
+                :disabled="!postId || saveFirst.state.saving"
                 small
                 :run="suggest"
                 @error="onRequestError"
@@ -24,8 +24,8 @@
             :action="saveFirst.state.action"
             :saving="saveFirst.state.saving"
             :error="saveFirst.state.error"
-            :message="__( 'Save your changes first; the link is added to the saved post.', 'statute-seo' )"
-            :manual-message="__( 'Save your changes first; the link is added to the saved post. Click Update to save the post, then insert the link again.', 'statute-seo' )"
+            :message="__( 'Save your changes first; links are suggested for and added to the saved post.', 'statute-seo' )"
+            :manual-message="__( 'Save your changes first; links are suggested for and added to the saved post. Click Update to save the post, then try again.', 'statute-seo' )"
             @save="saveFirst.saveAndContinue"
         />
         <p v-if="error" class="ilinks__error" role="alert">{{ error }}</p>
@@ -80,10 +80,10 @@
  * Asks Statute Cloud for links from a post to the site's own published posts
  * and lists them with the anchor phrase, target post and confidence. Nothing
  * changes in the post until the user clicks Insert on a suggestion; Dismiss
- * drops it. Insert writes the link into the saved post, so unsaved post
- * editor edits are saved first. Shown in the editor drawer Links tab and in
- * the internal link suggestions tool on the AI page. Needs ConnectDialog and
- * CreditsDialog mounted in the app.
+ * drops it. Suggestions are read from the saved post and Insert writes
+ * the link into it, so unsaved post editor edits are saved first. Shown in
+ * the editor drawer Links tab and in the internal link suggestions tool on
+ * the AI page. Needs ConnectDialog and CreditsDialog mounted in the app.
  *
  * @since 1.0.0
  */
@@ -97,6 +97,7 @@ import { useSaveFirst } from '@/js/seo-drawer/useSaveFirst'
 import { useJobResult } from '@/js/composables/useJobResult'
 import { handleCloudError } from '@/js/cloud/handleCloudError'
 import { refreshCloudContext } from '@/js/cloud/cloudContext'
+import { runHeldAction } from '@/js/cloud/runHeldAction'
 import {
     confidencePercent,
     dismissSuggestion,
@@ -121,6 +122,8 @@ const error = ref('')
 const notice = ref('')
 const loaded = ref(false)
 const busyId = ref(0)
+// Whether a suggestions request runs; also covers one held behind the save prompt, which runs outside the AI button.
+const requesting = ref(false)
 const rowErrors = reactive({})
 const saveFirst = useSaveFirst()
 
@@ -168,19 +171,44 @@ function show(status) {
 }
 
 /**
- * Ask for suggestions; run by the AI button, which handles cloud errors.
+ * Ask for suggestions, once the post editor's edits are saved; run by the AI button.
+ *
+ * Suggestions are read from the saved post, so unsaved block editor edits
+ * wait behind the save prompt instead of being left out of a paid request;
+ * unsaved classic editor edits ask the user to click Update.
+ *
+ * @since 1.0.0
  *
  * @returns {Promise<void>}
+ * @throws {Error} When the request fails; the AI button handles it.
  */
 async function suggest() {
     error.value = ''
     notice.value = ''
-    const status = await requestSuggestions(props.postId, suggestions.value.length > 0)
-    if (status.status === 'pending') {
-        job.start(status.hash)
-        return
+    if (!saveFirst.guard(props.postId, () => runHeldAction(requestAndShow, onRequestError))) return
+    await requestAndShow()
+}
+
+/**
+ * Ask for suggestions and show them, or poll a job that is still running.
+ *
+ * @since 1.0.0
+ *
+ * @returns {Promise<void>}
+ * @throws {Error} When the request fails.
+ */
+async function requestAndShow() {
+    requesting.value = true
+    try {
+        const status = await requestSuggestions(props.postId, suggestions.value.length > 0)
+        if (status.status === 'pending') {
+            job.start(status.hash)
+            return
+        }
+        show(status)
+    } finally {
+        requesting.value = false
     }
-    show(status)
 }
 
 /**

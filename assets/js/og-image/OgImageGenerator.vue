@@ -16,9 +16,18 @@
             action="og_image"
             icon="image"
             small
-            :run="generate"
-            @done="onDone"
+            :run="onGenerate"
+            :loading="generating"
+            :disabled="saveFirst.state.saving"
             @error="onError"
+        />
+        <SaveFirstPrompt
+            :action="saveFirst.state.action"
+            :saving="saveFirst.state.saving"
+            :error="saveFirst.state.error"
+            :message="__( 'Save your changes first; the image is made from the saved post title and excerpt.', 'statute-seo' )"
+            :manual-message="__( 'Save your changes first; the image is made from the saved post title and excerpt. Click Update to save the post, then generate the image again.', 'statute-seo' )"
+            @save="saveFirst.saveAndContinue"
         />
 
         <p v-if="error" class="og-gen__error" role="alert">{{ error }}</p>
@@ -47,14 +56,18 @@
  * key `og_image`), shows it, and sets it as the Facebook or Twitter image
  * when the user asks. Setting it fills the same fields as the image picker,
  * so it is saved with the panel's Save button; a different image the user
- * already chose is only replaced after they confirm.
+ * already chose is only replaced after they confirm. The image is made from
+ * the saved post, so unsaved post editor edits are saved first.
  *
  * @since 1.0.0
  */
 import { ref, watch } from 'vue'
 import { __ } from '@wordpress/i18n'
 import AiActionButton from '@/js/components/ai/AiActionButton.vue'
+import SaveFirstPrompt from '@/js/seo-drawer/components/SaveFirstPrompt.vue'
+import { runHeldAction } from '@/js/cloud/runHeldAction'
 import { useDrawerStore } from '@/js/seo-drawer/store'
+import { useSaveFirst } from '@/js/seo-drawer/useSaveFirst'
 import { generateOgImage, replacesChosenImage } from './api'
 
 const store = useDrawerStore()
@@ -62,9 +75,13 @@ const store = useDrawerStore()
 const image = ref(null)
 const error = ref('')
 const notice = ref('')
+// Whether a request runs; also covers one held behind the save prompt, which runs outside the AI button.
+const generating = ref(false)
+const saveFirst = useSaveFirst()
 
 // Start over when the panel opens another post.
 watch(() => store.activeObject && store.activeObject.id, () => {
+    saveFirst.reset()
     image.value = null
     error.value = ''
     notice.value = ''
@@ -76,29 +93,42 @@ const FIELDS = {
 }
 
 /**
- * Generate the image of the open post.
+ * Generate the image of the open post, once the post editor's edits are saved; run by the AI button.
+ *
+ * The image is made from the saved title and excerpt, so unsaved block
+ * editor edits wait behind the save prompt instead of being left out of a
+ * paid image; unsaved classic editor edits ask the user to click Update.
  *
  * @since 1.0.0
  *
- * @returns {Promise<Object>} The image in the Media Library.
+ * @returns {Promise<void>}
+ * @throws {Error} When the request fails; the AI button handles it.
  */
-function generate() {
+async function onGenerate() {
     error.value = ''
     notice.value = ''
-    return generateOgImage(store.activeObject.id)
+    const postId = store.activeObject.id
+    if (!saveFirst.guard(postId, () => runHeldAction(() => generate(postId), onError))) return
+    await generate(postId)
 }
 
 /**
- * Show the generated image.
+ * Generate the image of a post and show it.
  *
  * @since 1.0.0
  *
- * @param {Object} result Image from generateOgImage().
- * @returns {void}
+ * @param {number} postId Post to make the image for.
+ * @returns {Promise<void>}
+ * @throws {Error} When the request fails.
  */
-function onDone(result) {
-    image.value = result
-    notice.value = __( 'The social image is ready. Set it as the Facebook or Twitter image.', 'statute-seo' )
+async function generate(postId) {
+    generating.value = true
+    try {
+        image.value = await generateOgImage(postId)
+        notice.value = __( 'The social image is ready. Set it as the Facebook or Twitter image.', 'statute-seo' )
+    } finally {
+        generating.value = false
+    }
 }
 
 /**

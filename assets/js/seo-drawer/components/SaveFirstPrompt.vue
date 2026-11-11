@@ -27,7 +27,8 @@
  * Shows why the action waits and, when the drawer can save the block editor
  * post, a Save and continue button; unsaved classic editor edits only get
  * the message asking the user to click Update. Driven by useSaveFirst; used
- * by the internal link suggestions panel and the FAQ generator.
+ * by the internal link suggestions panel, the FAQ generator and the social
+ * image generator.
  *
  * @since 1.0.0
  */

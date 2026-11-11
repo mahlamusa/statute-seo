@@ -1,13 +1,15 @@
 /**
  * Statute SEO - Hold an action back until the post editor's edits are saved.
  *
- * Inserting a suggested link and generating a FAQ both work on the saved
- * post, so unsaved block editor edits would be lost on the reload after a
- * link insert, or left out of a FAQ that costs credits. The action waits
+ * Inserting a suggested link, asking for link suggestions, generating a FAQ
+ * and generating a social image all work on the saved post, so unsaved block
+ * editor edits would be lost on the reload after a link insert, or left out
+ * of a paid request. The action waits
  * behind a Save and continue prompt; unsaved classic editor edits ask the
  * user to click Update. Without a post editor on the page (the AI page) the
- * action runs at once. Used by the internal link suggestions panel and the
- * FAQ generator, with SaveFirstPrompt showing the prompt.
+ * action runs at once. Used by the internal link suggestions panel, the FAQ
+ * generator and the social image generator, with SaveFirstPrompt showing the
+ * prompt.
  *
  * @since 1.0.0
  */
