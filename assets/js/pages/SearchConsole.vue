@@ -85,6 +85,9 @@
             <!-- Property selector when no property is selected yet -->
             <div v-if="!status.property" class="card" style="margin-bottom: 16px;">
                 <div class="h3" style="margin-bottom: 12px;">{{ __( 'Choose a property to monitor', 'statute-seo' ) }}</div>
+                <p v-if="propertyCleared" class="dim" style="margin: 0 0 12px; font-size: 13px;">
+                    {{ __( 'Statute Cloud has no Search Console property for this site, so the dashboard is paused until you choose one.', 'statute-seo' ) }}
+                </p>
                 <select v-model="selectedProperty" class="input" style="margin-bottom: 12px;">
                     <option v-for="p in status.properties" :key="p.siteUrl" :value="p.siteUrl">
                         {{ p.siteUrl }} ({{ p.permissionLevel }})
@@ -231,6 +234,7 @@ import AppTopbar from '@/js/components/AppTopbar.vue'
 import Icon from '@/js/components/ui/Icon.vue'
 import Pill from '@/js/components/ui/Pill.vue'
 import { startCloudConnect } from '@/js/cloud/cloudContext'
+import { needsStatusReload, selectPropertyErrorMessage } from '@/js/cloud/searchConsole'
 
 defineProps({
     standalone: { type: Boolean, default: false },
@@ -260,6 +264,8 @@ const disconnecting = ref(false)
 const refreshing = ref(false)
 const saving = ref(false)
 const selectedProperty = ref(null)
+const propertyCleared = ref(false)
+let statusChanged = false
 
 const activeDays = ref(28)
 const totals = ref(null)
@@ -327,6 +333,37 @@ async function loadStatus() {
 
 async function loadDashboard() {
     await Promise.all([loadTotals(), loadQueries(), loadPages(), loadCoverage()])
+    await reloadStatusIfChanged()
+}
+
+/**
+ * Remember a dashboard failure that changed the Search Console status on the server.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object} e Axios error.
+ * @returns {void}
+ */
+function noteDashboardError(e) {
+    if (needsStatusReload(e)) statusChanged = true
+}
+
+/**
+ * Reload the status once after the dashboard calls, when one of them changed it.
+ *
+ * The server has already cleared the property or the connection, so the
+ * reload shows the property picker or the connect button and does not load
+ * the dashboard again.
+ *
+ * @since 1.0.0
+ *
+ * @returns {Promise<void>}
+ */
+async function reloadStatusIfChanged() {
+    if (!statusChanged) return
+    statusChanged = false
+    propertyCleared.value = true
+    await loadStatus()
 }
 
 async function loadTotals() {
@@ -341,7 +378,8 @@ async function loadTotals() {
             ctr:         row.ctr         || 0,
             position:    row.position    || 0,
         } : null
-    } catch {
+    } catch (e) {
+        noteDashboardError(e)
         totals.value = null
     } finally {
         totalsLoading.value = false
@@ -354,7 +392,8 @@ async function loadQueries() {
         const range = dateRangeForDays(activeDays.value)
         const { data } = await api.get('/gsc/performance', { params: { ...range, dimension: 'query', row_limit: 10 } })
         queries.value = Array.isArray(data?.rows) ? data.rows : []
-    } catch {
+    } catch (e) {
+        noteDashboardError(e)
         queries.value = []
     } finally {
         queriesLoading.value = false
@@ -367,7 +406,8 @@ async function loadPages() {
         const range = dateRangeForDays(activeDays.value)
         const { data } = await api.get('/gsc/performance', { params: { ...range, dimension: 'page', row_limit: 10 } })
         pages.value = Array.isArray(data?.rows) ? data.rows : []
-    } catch {
+    } catch (e) {
+        noteDashboardError(e)
         pages.value = []
     } finally {
         pagesLoading.value = false
@@ -379,7 +419,8 @@ async function loadCoverage() {
     try {
         const { data } = await api.get('/gsc/coverage')
         coverage.value = data?.coverage || null
-    } catch {
+    } catch (e) {
+        noteDashboardError(e)
         coverage.value = null
     } finally {
         coverageLoading.value = false
@@ -389,6 +430,7 @@ async function loadCoverage() {
 async function setDateRange(days) {
     activeDays.value = days
     await Promise.all([loadTotals(), loadQueries(), loadPages()])
+    await reloadStatusIfChanged()
 }
 
 async function onConnect() {
@@ -452,9 +494,10 @@ async function onSelectProperty() {
     saving.value = true
     try {
         await api.post('/gsc/property', { site_url: selectedProperty.value })
+        propertyCleared.value = false
         await loadStatus()
     } catch (e) {
-        error.value = (e?.response?.data?.message) || __( 'Could not select that property.', 'statute-seo' )
+        error.value = selectPropertyErrorMessage(e)
     } finally {
         saving.value = false
     }

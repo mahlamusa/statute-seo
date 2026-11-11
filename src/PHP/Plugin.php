@@ -453,7 +453,7 @@ class Plugin {
         JobDispatcher::register( new EmailReportRetryJob() );
         JobDispatcher::register( new BrokenLinkCheckPostJob() );
         JobDispatcher::register( new BrokenLinkScanJob() );
-        JobDispatcher::register( new GscSyncJob() );
+        JobDispatcher::register( new GscSyncJob( new GscService( $this->get_cloud_api() ) ) );
         JobDispatcher::register( new RedirectHitsPruneJob() );
         JobDispatcher::register( new HubHeartbeatJob( $this->hub_client ) );
         ( new RetryHandler() )->register();
@@ -508,8 +508,9 @@ class Plugin {
 
         // Schedule the daily Search Console cache pre-warm whenever the user
         // is connected. Same idempotency reasoning as above.
-        if ( ( new GscService() )->is_connected() ) {
-            JobDispatcher::recurring( new GscSyncJob() );
+        $gsc = new GscService( $this->get_cloud_api() );
+        if ( $gsc->is_connected() ) {
+            JobDispatcher::recurring( new GscSyncJob( $gsc ) );
         }
 
         // Schedule the daily hub heartbeat only when the cloud account is connected.
@@ -794,7 +795,7 @@ class Plugin {
             return;
         }
 
-        $service = new GscService();
+        $service = new GscService( $this->get_cloud_api() );
         $result  = $service->handle_oauth_return( $session );
 
         $target = admin_url( 'admin.php?page=statute-seo-search-console' );
