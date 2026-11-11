@@ -219,11 +219,15 @@ export function creditMeter(context) {
 /**
  * Whether the account pays for a plan, so the page offers Upgrade instead of Subscribe.
  *
+ * Pay as you go buys credits without a subscription, so it is offered
+ * Subscribe like the free plan. Used by the AI page credit meter and the
+ * credits dialog.
+ *
  * @since 1.0.0
  *
  * @param {Object} context Cloud context.
- * @returns {boolean} True for any plan other than free.
+ * @returns {boolean} True for any plan other than free and pay as you go.
  */
 export function isSubscribed(context) {
-    return Boolean(context && context.plan) && context.plan !== 'free'
+    return Boolean(context && context.plan) && context.plan !== 'free' && context.plan !== 'payg'
 }

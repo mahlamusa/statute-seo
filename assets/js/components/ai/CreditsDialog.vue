@@ -47,7 +47,7 @@
  * Statute SEO - Credits dialog: Top up, Subscribe or Upgrade.
  *
  * Opened when the balance does not cover an action or the plan does not
- * include it. Free accounts are offered a top-up and a subscription,
+ * include it. Free and pay as you go accounts are offered a top-up and a subscription,
  * subscribers a top-up and an upgrade, for a plan gate as for a low balance.
  * Links come from the cloud context and open in a new tab; the balance is
  * refreshed when the user comes back. Once the balance rises or the plan
@@ -64,13 +64,14 @@ import { useCloudContext } from '@/js/cloud/cloudContext'
 import { closeCloudDialog, useCloudDialogs } from '@/js/cloud/cloudDialogs'
 import { armBillingReturn } from '@/js/cloud/billingReturn'
 import { creditsDialogCopy, useCreditsDialogState } from '@/js/cloud/creditsDialogState'
+import { isSubscribed } from '@/js/pages/ai/aiCatalog'
 
 const cloud = useCloudContext()
 const dialogs = useCloudDialogs()
 
 const { planRequired, resolved, balance } = useCreditsDialogState(cloud, dialogs)
 
-const subscribed = computed(() => Boolean(cloud.plan) && cloud.plan !== 'free')
+const subscribed = computed(() => isSubscribed(cloud))
 
 const copy = computed(() => creditsDialogCopy({
     planRequired: planRequired.value,
