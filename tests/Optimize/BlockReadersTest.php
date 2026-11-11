@@ -140,6 +140,96 @@ class BlockReadersTest extends TestCase {
     }
 
     /**
+     * Gutenberg paragraphs, headings and lists that hold a shortcode are `other`; the rest keep their type.
+     *
+     * @return void
+     */
+    public function test_gutenberg_blocks_with_a_shortcode_are_other(): void {
+        $parsed = array(
+            BlockFixtures::block( 'core/paragraph', '<p>Book a call: [contact-form-7 id="42" title="Pricing guide form"]</p>' ),
+            BlockFixtures::block( 'core/heading', '<h2 class="wp-block-heading">Prices [year]</h2>', array( 'level' => 2 ) ),
+            BlockFixtures::list_block( array( 'One', 'Two [gallery ids="1,2"]' ) ),
+            BlockFixtures::block( 'core/paragraph', '<p>Plain text.</p>' ),
+        );
+
+        $this->assertSame(
+            array(
+                array(
+                    'index' => 0,
+                    'type'  => 'other',
+                ),
+                array(
+                    'index' => 1,
+                    'type'  => 'other',
+                ),
+                array(
+                    'index' => 2,
+                    'type'  => 'other',
+                ),
+                array(
+                    'index' => 3,
+                    'type'  => 'paragraph',
+                    'text'  => 'Plain text.',
+                ),
+            ),
+            ( new GutenbergBlockReader() )->read( $parsed )['blocks']
+        );
+    }
+
+    /**
+     * Square brackets that cannot be a shortcode tag do not change the block type.
+     *
+     * @return void
+     */
+    public function test_gutenberg_brackets_without_a_shortcode_keep_their_type(): void {
+        $parsed = array( BlockFixtures::block( 'core/paragraph', '<p>See note [1] and [ citation ].</p>' ) );
+
+        $this->assertSame(
+            array(
+                array(
+                    'index' => 0,
+                    'type'  => 'paragraph',
+                    'text'  => 'See note [1] and [ citation ].',
+                ),
+            ),
+            ( new GutenbergBlockReader() )->read( $parsed )['blocks']
+        );
+    }
+
+    /**
+     * Classic headings, paragraphs and lists that hold a shortcode are `other`.
+     *
+     * @return void
+     */
+    public function test_classic_blocks_with_a_shortcode_are_other(): void {
+        $html = "<h2>Prices [year]</h2>\n<p>Book a call: [contact-form-7 id=\"42\"]</p>\n<ul><li>[gallery]</li></ul>\n<h3>Plain</h3>";
+
+        $this->assertSame(
+            array(
+                array(
+                    'index' => 0,
+                    'type'  => 'other',
+                ),
+                array(
+                    'index' => 1,
+                    'type'  => 'other',
+                ),
+                array(
+                    'index' => 2,
+                    'type'  => 'other',
+                ),
+                array(
+                    'index' => 3,
+                    'type'  => 'heading',
+                    'level' => 3,
+                    'text'  => 'Plain',
+                ),
+            ),
+            ( new ClassicBlockReader() )->read( $html )
+        );
+    }
+
+    /**
      * Empty classic content has no blocks.
      *
      * @return void
