@@ -37,7 +37,7 @@ export function requestSuggestions(postId, force = false) {
 export function fetchSuggestions(postId, hash = '') {
     const query = new URLSearchParams({ post_id: String(postId) })
     if (hash) query.set('hash', hash)
-    return cloudRequest(`${BASE}?${query.toString()}`)
+    return cloudRequest(BASE, { query })
 }
 
 /**

@@ -45,7 +45,7 @@ const DEEPEST_POSITION = 100
  * @returns {Promise<Object>} `{ keywords, count, limit, data_available, cloud_error, tracking }`.
  */
 export function fetchRankTracking(days) {
-    return cloudRequest(`rank-tracking?days=${encodeURIComponent(days)}`)
+    return cloudRequest('rank-tracking', { query: { days } })
 }
 
 /**
@@ -104,7 +104,7 @@ export function fetchRankCandidates() {
  * @returns {Promise<Object>} The overview plus `untracked_focus_keywords`.
  */
 export function fetchPostRankings(postId, days) {
-    return cloudRequest(`rank-tracking/posts/${encodeURIComponent(postId)}?days=${encodeURIComponent(days)}`)
+    return cloudRequest(`rank-tracking/posts/${encodeURIComponent(postId)}`, { query: { days } })
 }
 
 /**

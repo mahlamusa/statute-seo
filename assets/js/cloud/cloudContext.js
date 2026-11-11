@@ -14,7 +14,7 @@
  */
 import { reactive } from 'vue'
 import { __ } from '@wordpress/i18n'
-import { httpUrl } from './urls'
+import { httpUrl, withQuery } from './urls'
 
 const EMPTY = {
     connected: false,
@@ -69,18 +69,19 @@ export function useCloudContext() {
  *
  * @since 1.0.0
  *
- * @param {string} path    Route relative to the statute-seo/v1 namespace.
- * @param {Object} options fetch options.
+ * @param {string} path    Route relative to the statute-seo/v1 namespace, without a query string.
+ * @param {Object} options fetch options, plus `query` for the query parameters.
  * @returns {Promise<Object>} Decoded JSON body.
  * @throws {Error} With the server message, the HTTP status as `status` and the body as `payload`, on a non-2xx response.
  */
 export async function cloudRequest(path, options = {}) {
     const config = cloudConfig()
     const base = (config.restUrl || '/wp-json/statute-seo/v1/').replace(/\/?$/, '/')
-    const res = await fetch(base + path, {
+    const { query = {}, ...init } = options
+    const res = await fetch(withQuery(base + path, query), {
         credentials: 'same-origin',
-        ...options,
-        headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': config.nonce || '', ...(options.headers || {}) },
+        ...init,
+        headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': config.nonce || '', ...(init.headers || {}) },
     })
     const payload = await res.json().catch(() => ({}))
     if (!res.ok) {
@@ -109,10 +110,11 @@ export function refreshCloudContext(refresh = false, afterBilling = false) {
     if (inflight) {
         return refresh ? inflight.then(() => refreshCloudContext(true, afterBilling)) : inflight
     }
-    let query = refresh ? '?refresh=1' : ''
-    if (refresh && afterBilling) query += '&billing=1'
+    const query = {}
+    if (refresh) query.refresh = 1
+    if (refresh && afterBilling) query.billing = 1
     state.loading = true
-    inflight = cloudRequest('cloud/context' + query)
+    inflight = cloudRequest('cloud/context', { query })
         .then((context) => { Object.assign(state, EMPTY, context) })
         .catch(() => { /* Keep the last known context. */ })
         .finally(() => {

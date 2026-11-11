@@ -6,6 +6,7 @@
 import { ref, onMounted, onUnmounted } from 'vue';
 import { message } from 'ant-design-vue';
 import { __ } from './useI18n';
+import { withQuery } from '@/js/cloud/urls';
 
 /**
  * RealtimeConnection class for managing SSE connections.
@@ -52,7 +53,7 @@ class RealtimeConnection {
 			return;
 		}
 
-		const url = `${ restUrl }realtime?_wpnonce=${ nonce }`;
+		const url = withQuery( `${ restUrl }realtime`, { _wpnonce: nonce } );
 
 		try {
 			this.eventSource = new EventSource( url, {
