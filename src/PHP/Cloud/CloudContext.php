@@ -10,6 +10,7 @@ namespace StatuteSeo\Cloud;
 
 use StatuteSeo\Optimize\OptimizePricing;
 use StatuteSeo\Plugin;
+use StatuteSeo\Services\RankTracking\RankCheckPricing;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -31,6 +32,8 @@ defined( 'ABSPATH' ) || exit;
  * connected, the credentials are no longer valid or the cloud is unreachable
  * the context reports `connected: false`. A missing `pricing` or
  * `pricing.actions` key means the costs are unknown and is reported as null.
+ * `pricing.actions` keeps flat prices only; the rank check price, an object
+ * of credits per batch of keywords, is reported apart as `rank_check`.
  * The plan, balance, allowance, renewal date and billing links come from the
  * account's `billing` block; without it they are null and the links are
  * empty strings, so the dialogs hide those buttons.
@@ -49,7 +52,7 @@ final class CloudContext {
      *
      * @var string
      */
-    public const CACHE_TRANSIENT = 'statute_seo_cloud_context_v3';
+    public const CACHE_TRANSIENT = 'statute_seo_cloud_context_v4';
 
     /**
      * How long a successful account snapshot is cached, in seconds.
@@ -214,7 +217,7 @@ final class CloudContext {
      *
      * @param array<string, mixed> $account Account response.
      *
-     * @return array{plan: string|null, credit_balance: int|null, credits_per_period: int|null, period_renews_at: string|null, allowance_balance: int|null, top_up_balance: int|null, pricing: array{actions: array<string, int>|null, optimize: array{base: int, per_metric: int, max: int}|null}, urls: array{billing: string, top_up: string, subscribe: string, upgrade: string}} Snapshot.
+     * @return array{plan: string|null, credit_balance: int|null, credits_per_period: int|null, period_renews_at: string|null, allowance_balance: int|null, top_up_balance: int|null, pricing: array{actions: array<string, int>|null, optimize: array{base: int, per_metric: int, max: int}|null, rank_check: array{credits: int, per_keywords: int}|null}, urls: array{billing: string, top_up: string, subscribe: string, upgrade: string}} Snapshot.
      */
     public static function snapshot_from_account( array $account ): array {
         $billing = isset( $account['billing'] ) && is_array( $account['billing'] ) ? $account['billing'] : array();
@@ -227,8 +230,9 @@ final class CloudContext {
             'allowance_balance'  => isset( $billing['allowance_balance'] ) && is_numeric( $billing['allowance_balance'] ) ? (int) $billing['allowance_balance'] : null,
             'top_up_balance'     => isset( $billing['top_up_balance'] ) && is_numeric( $billing['top_up_balance'] ) ? (int) $billing['top_up_balance'] : null,
             'pricing'            => array(
-                'actions'  => self::action_costs( $account ),
-                'optimize' => OptimizePricing::from_account( $account ),
+                'actions'    => self::action_costs( $account ),
+                'optimize'   => OptimizePricing::from_account( $account ),
+                'rank_check' => RankCheckPricing::from_account( $account ),
             ),
             'urls'               => array(
                 'billing'   => self::billing_url( $billing, 'billing_url' ),
@@ -416,7 +420,7 @@ final class CloudContext {
      * from the REST route), `plan`, `credit_balance`, `credits_per_period`,
      * `period_renews_at`, `allowance_balance` and `top_up_balance` (the
      * balance split, null when the cloud does not send it), `pricing` (`actions` cost map or null, `optimize`
-     * base / per_metric / max or null), `urls` (`connect`, and the
+     * base / per_metric / max or null, `rank_check` credits / per_keywords or null), `urls` (`connect`, and the
      * `billing`, `top_up`, `subscribe` and `upgrade` links from the cloud,
      * empty when unknown) and `can_connect` (the user may connect the site).
      *
@@ -449,8 +453,9 @@ final class CloudContext {
             'allowance_balance'  => null !== $snapshot ? $snapshot['allowance_balance'] : null,
             'top_up_balance'     => null !== $snapshot ? $snapshot['top_up_balance'] : null,
             'pricing'            => null !== $snapshot ? $snapshot['pricing'] : array(
-                'actions'  => null,
-                'optimize' => null,
+                'actions'    => null,
+                'optimize'   => null,
+                'rank_check' => null,
             ),
             'urls'               => array( 'connect' => admin_url( 'admin.php?page=statute-seo-ai' ) ) + $billing_urls,
             'can_connect'        => current_user_can( 'manage_options' ),

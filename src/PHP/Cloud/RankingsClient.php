@@ -8,6 +8,7 @@
 
 namespace StatuteSeo\Cloud;
 
+use StatuteSeo\Services\RankTracking\RankTrackingStatus;
 use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
@@ -19,7 +20,9 @@ defined( 'ABSPATH' ) || exit;
  * Statute Cloud checks the positions of tracked keywords once a day. A
  * keyword list for positions goes in the query string, which the cloud caps
  * at 8192 characters and web servers cap at about 8 KB per request line, so
- * long lists are split over several requests. A cloud
+ * long lists are split over several requests. Each answer also carries the
+ * account's rank tracking status ({@see RankTrackingStatus}), which is the
+ * same for every request, so the last one read is kept. A cloud
  * that does not offer rank tracking yet (HTTP 404 or 405) becomes a
  * `not_available` error; every other error passes through for
  * {@see CloudErrorMapper}.
@@ -104,17 +107,18 @@ class RankingsClient {
     }
 
     /**
-     * Current position, change and history of each keyword.
+     * Current position, change and history of each keyword, and the rank tracking status.
      *
      * @since 1.0.0
      *
      * @param string[] $keywords Normalised keywords.
      * @param string   $from     First day of the history, as Y-m-d.
      *
-     * @return array<string, array<string, mixed>>|WP_Error Positions keyed by keyword, or error.
+     * @return array{keywords: array<string, array<string, mixed>>, tracking: array<string, mixed>|null}|WP_Error Positions keyed by keyword and the tracking status (null when the cloud does not send it), or error.
      */
     public function positions( array $keywords, string $from ): array|WP_Error {
         $positions = array();
+        $tracking  = null;
         foreach ( $this->chunks( $keywords ) as $chunk ) {
             $response = $this->call(
                 'GET',
@@ -131,9 +135,13 @@ class RankingsClient {
                 // Union keeps numeric keywords such as `404`, which array_merge() would renumber.
                 $positions += $response['keywords'];
             }
+            $tracking = RankTrackingStatus::from_response( $response ) ?? $tracking;
         }
 
-        return $positions;
+        return array(
+            'keywords' => $positions,
+            'tracking' => $tracking,
+        );
     }
 
     /**

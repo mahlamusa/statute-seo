@@ -9,7 +9,7 @@ msgstr ""
 "MIME-Version: 1.0\n"
 "Content-Type: text/plain; charset=UTF-8\n"
 "Content-Transfer-Encoding: 8bit\n"
-"POT-Creation-Date: 2026-11-11T07:04:30+00:00\n"
+"POT-Creation-Date: 2026-11-11T11:13:19+00:00\n"
 "PO-Revision-Date: YEAR-MO-DA HO:MI+ZONE\n"
 "X-Generator: WP-CLI 2.7.1\n"
 "X-Domain: statute-seo\n"
@@ -685,6 +685,42 @@ msgid_plural "%d keywords tracked. Positions are checked once a day."
 msgstr[0] ""
 msgstr[1] ""
 
+#. translators: %d: credits per keyword
+#: assets/js/components/rank-tracking/RankTrackingPanel.vue
+msgid "Rank tracking costs %d credit per keyword per day."
+msgid_plural "Rank tracking costs %d credits per keyword per day."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: 1: credits per batch, 2: keywords in a batch
+#: assets/js/components/rank-tracking/RankTrackingPanel.vue
+msgid "Rank tracking costs %1$d credit per %2$d keywords per day."
+msgid_plural "Rank tracking costs %1$d credits per %2$d keywords per day."
+msgstr[0] ""
+msgstr[1] ""
+
+#. translators: 1: price sentence, 2: credits a day for every keyword tracked on the account
+#: assets/js/components/rank-tracking/RankTrackingPanel.vue
+msgid "%1$s Your tracked keywords cost %2$d credit a day."
+msgid_plural "%1$s Your tracked keywords cost %2$d credits a day."
+msgstr[0] ""
+msgstr[1] ""
+
+#: assets/js/components/rank-tracking/RankTrackingPanel.vue
+msgid "Rank tracking is paused: your credit balance does not cover a daily check, so positions are not updated. Top up credits to resume tracking."
+msgstr ""
+
+#: assets/js/components/rank-tracking/RankTrackingPanel.vue
+msgid "Rank tracking is limited: your credit balance does not cover a daily check of every keyword, so only the oldest keywords are checked. Top up credits to check them all."
+msgstr ""
+
+#. translators: %d: keywords the credit balance covers each day
+#: assets/js/components/rank-tracking/RankTrackingPanel.vue
+msgid "Rank tracking is limited: your credit balance covers %d keyword a day, so only the oldest keywords are checked. Top up credits to check them all."
+msgid_plural "Rank tracking is limited: your credit balance covers %d keywords a day, so only the oldest keywords are checked. Top up credits to check them all."
+msgstr[0] ""
+msgstr[1] ""
+
 #. translators: %d: days of history
 #: assets/js/components/rank-tracking/RankTrackingPanel.vue
 msgid "Last %d days"
@@ -746,6 +782,10 @@ msgstr ""
 
 #: assets/js/components/rank-tracking/RankTrackingPanel.vue
 msgid "Track"
+msgstr ""
+
+#: assets/js/components/rank-tracking/RankTrackingPanel.vue
+msgid "Top up credits"
 msgstr ""
 
 #: assets/js/components/rank-tracking/RankTrackingPanel.vue
@@ -6609,7 +6649,7 @@ msgstr ""
 msgid "Generates a branded image for sharing a post on Facebook and Twitter. Set the template, colours and logo here, then generate from the Social tab of the SEO panel."
 msgstr ""
 
-#: src/PHP/Cloud/RankingsClient.php:186
+#: src/PHP/Cloud/RankingsClient.php:194
 msgid "Rank tracking is not available on Statute Cloud yet."
 msgstr ""
 
@@ -7399,34 +7439,34 @@ msgstr ""
 msgid "Google Web Stories SEO support and optimization."
 msgstr ""
 
-#: src/PHP/Services/RankTracking/RankTrackingService.php:141
+#: src/PHP/Services/RankTracking/RankTrackingService.php:144
 msgid "Enter at least one keyword to track."
 msgstr ""
 
 #. translators: %d: most keywords added at once
-#: src/PHP/Services/RankTracking/RankTrackingService.php:145
+#: src/PHP/Services/RankTracking/RankTrackingService.php:148
 msgid "Add up to %d keywords at a time."
 msgstr ""
 
 #. translators: %d: longest keyword allowed, in characters
-#: src/PHP/Services/RankTracking/RankTrackingService.php:150
+#: src/PHP/Services/RankTracking/RankTrackingService.php:153
 msgid "Keywords can be up to %d characters long."
 msgstr ""
 
-#: src/PHP/Services/RankTracking/RankTrackingService.php:176
+#: src/PHP/Services/RankTracking/RankTrackingService.php:179
 msgid "Choose a keyword to stop tracking."
 msgstr ""
 
-#: src/PHP/Services/RankTracking/RankTrackingService.php:322
+#: src/PHP/Services/RankTracking/RankTrackingService.php:329
 msgid "Tracking these keywords would go over the keyword limit of your Statute Cloud plan. Upgrade your plan or stop tracking other keywords."
 msgstr ""
 
-#: src/PHP/Services/RankTracking/RankTrackingService.php:324
+#: src/PHP/Services/RankTracking/RankTrackingService.php:331
 msgid "Your Statute Cloud plan does not include rank tracking. Upgrade your plan to track keywords."
 msgstr ""
 
 #. translators: %d: keywords the plan may track
-#: src/PHP/Services/RankTracking/RankTrackingService.php:328
+#: src/PHP/Services/RankTracking/RankTrackingService.php:335
 msgid "Your Statute Cloud plan tracks up to %d keyword. Upgrade your plan or stop tracking other keywords."
 msgid_plural "Your Statute Cloud plan tracks up to %d keywords. Upgrade your plan or stop tracking other keywords."
 msgstr[0] ""

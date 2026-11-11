@@ -138,9 +138,14 @@ class CloudContextTest extends TestCase {
                     'max'        => 10,
                 ),
                 'actions'  => array(
-                    'generate_meta'    => 1,
-                    'keyword_research' => '3',
-                    'bad'              => 'x',
+                    'generate_meta'     => 1,
+                    'keyword_research'  => '3',
+                    'bad'               => 'x',
+                    'pagespeed_analyze' => 1,
+                    'rank_check'        => array(
+                        'credits'      => 1,
+                        'per_keywords' => 10,
+                    ),
                 ),
             ),
         );
@@ -218,12 +223,20 @@ class CloudContextTest extends TestCase {
         $this->assertSame( 94, $context['credit_balance'] );
         $this->assertSame(
             array(
-                'generate_meta'    => 1,
-                'keyword_research' => 3,
+                'generate_meta'     => 1,
+                'keyword_research'  => 3,
+                'pagespeed_analyze' => 1,
             ),
             $context['pricing']['actions']
         );
         $this->assertSame( 10, $context['pricing']['optimize']['max'] );
+        $this->assertSame(
+            array(
+                'credits'      => 1,
+                'per_keywords' => 10,
+            ),
+            $context['pricing']['rank_check']
+        );
     }
 
     /**
@@ -408,6 +421,7 @@ class CloudContextTest extends TestCase {
 
         $this->assertNull( $snapshot['pricing']['actions'] );
         $this->assertNull( $snapshot['pricing']['optimize'] );
+        $this->assertNull( $snapshot['pricing']['rank_check'] );
         $this->assertNull( $snapshot['credit_balance'] );
         $this->assertSame( 'free', $snapshot['plan'] );
     }
