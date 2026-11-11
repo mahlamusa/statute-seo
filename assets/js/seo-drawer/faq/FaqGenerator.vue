@@ -82,7 +82,7 @@ import SaveFirstPrompt from '../components/SaveFirstPrompt.vue'
 import { useJobResult } from '@/js/composables/useJobResult'
 import { useSaveFirst } from '../useSaveFirst'
 import { refreshCloudContext } from '@/js/cloud/cloudContext'
-import { handleCloudError } from '@/js/cloud/handleCloudError'
+import { runHeldAction } from '@/js/cloud/runHeldAction'
 import { fetchFaqStatus, startFaq } from './faqApi'
 import { canInsertFaq, cleanPairs, insertFaq } from './faqBlocks'
 
@@ -132,7 +132,7 @@ function showPairs(faqs) {
 async function onGenerate() {
     error.value = ''
     message.value = ''
-    if (!saveFirst.guard(props.postId, generateAfterSave)) return
+    if (!saveFirst.guard(props.postId, () => runHeldAction(generate, onError))) return
     await generate()
 }
 
@@ -148,25 +148,6 @@ async function generate() {
     await startFaq(props.postId)
     pairs.value = []
     job.start(props.postId)
-}
-
-/**
- * Queue the FAQ job held back by the save prompt.
- *
- * Runs outside the AI button, so a cloud error opens its dialog here and
- * the balance is refreshed once the job is queued.
- *
- * @since 1.0.0
- *
- * @returns {Promise<void>}
- */
-async function generateAfterSave() {
-    try {
-        await generate()
-        refreshCloudContext(true)
-    } catch (err) {
-        if (!handleCloudError(err)) onError(err)
-    }
 }
 
 /**
