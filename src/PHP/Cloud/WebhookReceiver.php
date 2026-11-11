@@ -45,6 +45,24 @@ defined( 'ABSPATH' ) || exit;
 final class WebhookReceiver {
 
     /**
+     * REST namespace of the callback route.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const ROUTE_NAMESPACE = 'statute-seo/v1';
+
+    /**
+     * Callback route pattern within the namespace.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const ROUTE = '/cloud-callback/(?P<job_id>[a-zA-Z0-9_-]+)';
+
+    /**
      * Timestamp tolerance window in seconds (±5 minutes).
      *
      * @since 1.0.0
@@ -91,8 +109,8 @@ final class WebhookReceiver {
      */
     public function register_routes(): void {
         register_rest_route(
-            'statute-seo/v1',
-            '/cloud-callback/(?P<job_id>[a-zA-Z0-9_-]+)',
+            self::ROUTE_NAMESPACE,
+            self::ROUTE,
             array(
                 'methods'             => WP_REST_Server::CREATABLE,
                 'callback'            => array( $this, 'handle' ),
