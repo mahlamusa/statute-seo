@@ -777,6 +777,11 @@ class ApiClient {
      * error-status fallback maps (ContentAiController::ERROR_STATUS_MAP,
      * GscController::wp_error_status) still resolve the correct HTTP status.
      *
+     * An expired token is not refreshed while Statute Cloud is marked
+     * unreachable ({@see OAuthClient::refresh_expired_token()}): the request
+     * returns `cloud_unreachable` without an HTTP call. The refresh after a
+     * 401 is not held back, because Statute Cloud just answered.
+     *
      * A job submission is not sent while the site address or callback
      * address differs from the one Statute Cloud has
      * ({@see self::is_job_submission()}): its result would go to the old
@@ -811,10 +816,11 @@ class ApiClient {
         }
 
         // Proactively refresh an expired token before sending, avoiding a wasted
-        // round-trip. The 401 auto-refresh below is preserved as a fallback for
-        // clock-skew situations where the local expiry timestamp is stale.
+        // round-trip, unless Statute Cloud is marked unreachable. The 401
+        // auto-refresh below is preserved as a fallback for clock-skew
+        // situations where the local expiry timestamp is stale.
         if ( ! $retry && $account->is_token_expired() ) {
-            $refreshed = $this->oauth->refresh_token( $account );
+            $refreshed = $this->oauth->refresh_expired_token( $account );
             if ( is_wp_error( $refreshed ) ) {
                 return $refreshed;
             }

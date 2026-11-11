@@ -410,6 +410,70 @@ class ApiClientTest extends TestCase {
     }
 
     /**
+     * An expired token is refreshed through the unreachable-aware helper, and its error is returned without a request.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_expired_token_that_cannot_refresh_sends_no_request(): void {
+        $account = new Account( 'acc_123', 'test@test.com', 'pro', 'mock-token', 'mock-refresh-token', 'mock-webhook-secret', time() - 60 );
+        $store   = Mockery::mock( CredentialStore::class );
+        $store->shouldReceive( 'get_account' )->andReturn( $account );
+        $oauth = Mockery::mock( OAuthClient::class );
+        $oauth->shouldReceive( 'refresh_expired_token' )->once()->with( $account )->andReturn( new WP_Error( 'cloud_unreachable', 'Unreachable' ) );
+        $oauth->shouldNotReceive( 'refresh_token' );
+        Functions\expect( 'wp_remote_request' )->never();
+
+        $result = ( new ApiClient( $store, $oauth ) )->generate_meta( 12, 'hash' );
+
+        $this->assertInstanceOf( WP_Error::class, $result );
+        $this->assertSame( 'cloud_unreachable', $result->get_error_code() );
+    }
+
+    /**
+     * A 401 still refreshes the token directly, because Statute Cloud just answered.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_401_retry_refreshes_without_unreachable_gate(): void {
+        $account   = new Account( 'acc_123', 'test@test.com', 'pro', 'stale-token', 'mock-refresh-token', 'mock-webhook-secret', time() + 3600 );
+        $refreshed = new Account( 'acc_123', 'test@test.com', 'pro', 'new-token', 'new-refresh-token', 'mock-webhook-secret', time() + 3600 );
+        $store     = Mockery::mock( CredentialStore::class );
+        $store->shouldReceive( 'get_account' )->andReturn( $account, $refreshed );
+        $oauth = Mockery::mock( OAuthClient::class );
+        $oauth->shouldReceive( 'refresh_token' )->once()->with( $account )->andReturn( $refreshed );
+        $oauth->shouldNotReceive( 'refresh_expired_token' );
+        Functions\when( 'wp_remote_retrieve_response_code' )->alias(
+            function ( $response ) {
+                return $response['response']['code'];
+            }
+        );
+        Functions\when( 'wp_remote_retrieve_body' )->alias(
+            function ( $response ) {
+                return $response['body'];
+            }
+        );
+        Functions\when( 'wp_json_encode' )->alias( 'json_encode' );
+        $calls = 0;
+        Functions\expect( 'wp_remote_request' )->twice()->andReturnUsing(
+            function () use ( &$calls ) {
+                ++$calls;
+                return array(
+                    'response' => array( 'code' => 1 === $calls ? 401 : 200 ),
+                    'body'     => '{"pages":[]}',
+                );
+            }
+        );
+
+        $result = ( new ApiClient( $store, $oauth ) )->gsc_coverage();
+
+        $this->assertSame( array( 'pages' => array() ), $result );
+    }
+
+    /**
      * Every job submission is held back while the site address differs from the one Statute Cloud has.
      *
      * @since 1.0.0
