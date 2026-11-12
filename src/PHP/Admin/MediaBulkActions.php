@@ -68,6 +68,7 @@ class MediaBulkActions {
         CloudErrorMapper::PLAN_REQUIRED,
         CloudErrorMapper::SITE_LOCKED,
         CloudErrorMapper::SITE_MOVED,
+        CloudErrorMapper::ORGANIZATION_LOCKED,
     );
 
     /**

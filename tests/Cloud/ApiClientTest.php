@@ -302,6 +302,39 @@ class ApiClientTest extends TestCase {
     }
 
     /**
+     * A locked organization keeps its code and status, so the error mapper can say why it is locked.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_request_keeps_organization_status_on_423(): void {
+        $account = new Account( 'acc_123', 'test@test.com', 'free', 'mock-token', 'mock-refresh-token', 'mock-webhook-secret', time() + 3600 );
+
+        $store = Mockery::mock( CredentialStore::class );
+        $store->shouldReceive( 'get_account' )->andReturn( $account );
+
+        $mock_response = array( 'response' => array( 'code' => 423 ) );
+        Functions\expect( 'wp_remote_request' )->once()->andReturn( $mock_response );
+        Functions\expect( 'wp_remote_retrieve_response_code' )->once()->andReturn( 423 );
+        Functions\expect( 'wp_remote_retrieve_body' )
+            ->once()
+            ->andReturn( '{"error":"organization_locked","organization_status":"suspended"}' );
+
+        $result = ( new ApiClient( $store, Mockery::mock( OAuthClient::class ) ) )->generate_meta( 12, 'hash' );
+
+        $this->assertSame( 'api_error', $result->get_error_code() );
+        $this->assertSame(
+            array(
+                'status'              => 423,
+                'code'                => 'organization_locked',
+                'organization_status' => 'suspended',
+            ),
+            $result->get_error_data()
+        );
+    }
+
+    /**
      * Coded 5xx bodies Statute Cloud sends while it is up but cannot serve the request.
      *
      * @since 1.0.0

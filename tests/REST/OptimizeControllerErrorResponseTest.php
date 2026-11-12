@@ -15,6 +15,7 @@ use ReflectionMethod;
 use StatuteSeo\Optimize\OptimizeService;
 use StatuteSeo\REST\OptimizeController;
 use WP_Error;
+use WP_REST_Request;
 use WP_REST_Response;
 
 /**
@@ -73,6 +74,67 @@ class OptimizeControllerErrorResponseTest extends TestCase {
         $this->assertSame( 402, $response->get_status() );
         $this->assertSame( 'insufficient_credits', $response->get_data()['code'] );
         $this->assertSame( 'top_up', $response->get_data()['cta'] );
+    }
+
+    /**
+     * A locked organization uses the cloud error body, so the dialog explains the lock.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_organization_locked_uses_the_cloud_error_body(): void {
+        $response = $this->error_response(
+            new WP_Error(
+                'api_error',
+                'Organization Locked',
+                array(
+                    'status'              => 423,
+                    'code'                => 'organization_locked',
+                    'organization_status' => 'deleted',
+                )
+            )
+        );
+
+        $this->assertSame( 423, $response->get_status() );
+        $this->assertSame( 'organization_locked', $response->get_data()['code'] );
+        $this->assertSame( 'support', $response->get_data()['cta'] );
+    }
+
+    /**
+     * Users without the Content Optimizer permission are told which permission they need and who gives it.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_permission_denial_says_who_can(): void {
+        Functions\when( 'current_user_can' )->justReturn( false );
+        Functions\when( 'rest_authorization_required_code' )->justReturn( 403 );
+
+        $denied = ( new OptimizeController() )->check_permission( new WP_REST_Request() );
+
+        $this->assertInstanceOf( WP_Error::class, $denied );
+        $this->assertSame( 'rest_forbidden', $denied->get_error_code() );
+        $this->assertSame( 'Optimizing with AI needs the Content Optimizer permission of Statute SEO. Ask a site administrator to give it to your role in the Role Manager.', $denied->get_error_message() );
+        $this->assertSame( array( 'status' => 403 ), $denied->get_error_data() );
+    }
+
+    /**
+     * Users with the Content Optimizer permission may run it.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_optimizers_are_allowed(): void {
+        Functions\when( 'current_user_can' )->alias(
+            static function ( $cap ) {
+                return 'statute_seo_optimizer' === $cap;
+            }
+        );
+
+        $this->assertTrue( ( new OptimizeController() )->check_permission( new WP_REST_Request() ) );
     }
 
     /**

@@ -192,6 +192,63 @@ class CloudErrorMapperTest extends TestCase {
     }
 
     /**
+     * A 423 organization_locked says why the organization is locked, from the status Statute Cloud sends.
+     *
+     * @since 1.0.0
+     *
+     * @dataProvider organization_locked_cases
+     *
+     * @param array<string, string> $data     Error data besides status and code.
+     * @param string                $expected Expected message.
+     *
+     * @return void
+     */
+    public function test_maps_organization_locked( array $data, string $expected ): void {
+        $mapped = CloudErrorMapper::map(
+            new WP_Error(
+                'api_error',
+                'Organization Locked',
+                array_merge(
+                    array(
+                        'status' => 423,
+                        'code'   => 'organization_locked',
+                    ),
+                    $data
+                )
+            )
+        );
+
+        $this->assertSame( CloudErrorMapper::ORGANIZATION_LOCKED, $mapped['code'] );
+        $this->assertSame( $expected, $mapped['message'] );
+        $this->assertSame( 'support', $mapped['cta'] );
+        $this->assertSame( 423, $mapped['status'] );
+    }
+
+    /**
+     * Organization statuses and the message each gets; an unknown status is never shown.
+     *
+     * @since 1.0.0
+     *
+     * @return array<string, array{0: array<string, string>, 1: string}> Cases.
+     */
+    public static function organization_locked_cases(): array {
+        $general = 'Your Statute Cloud organization is locked, so AI features are paused. Contact Statute Cloud support to restore it.';
+
+        return array(
+            'suspended'      => array(
+                array( 'organization_status' => 'suspended' ),
+                'Your Statute Cloud organization is suspended, so AI features are paused on every site it owns. Contact Statute Cloud support to find out why and to restore it.',
+            ),
+            'deleted'        => array(
+                array( 'organization_status' => 'deleted' ),
+                'Your Statute Cloud organization was deleted, so this site can no longer use AI features. Contact Statute Cloud support if this is a mistake.',
+            ),
+            'unknown status' => array( array( 'organization_status' => '<b>frozen</b>' ), $general ),
+            'no status'      => array( array(), $general ),
+        );
+    }
+
+    /**
      * A job held back because the site address changed keeps its message and asks the user to reconnect.
      *
      * @return void

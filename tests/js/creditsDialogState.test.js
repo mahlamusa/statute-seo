@@ -205,3 +205,40 @@ describe('creditsDialogCopy', () => {
         expect(creditsDialogCopy({ planRequired: false, resolved: true, subscribed: false, canManage: false }).title).toBe('Credits added')
     })
 })
+
+describe('a locked organization', () => {
+    it('never reads as resolved and shows no balance, even when credits are added', () => {
+        const { cloud, dialogs } = setup({ credit_balance: 10 })
+        const state = useCreditsDialogState(cloud, dialogs)
+        open(dialogs, { code: 'organization_locked', message: 'Suspended.' })
+
+        expect(state.organizationLocked.value).toBe(true)
+        cloud.credit_balance = 500
+        expect(state.resolved.value).toBe(false)
+        expect(state.balance.value).toBeNull()
+    })
+
+    it('shows the server explanation with no top-up or plan button', () => {
+        expect(creditsDialogCopy({ planRequired: false, organizationLocked: true, message: 'Suspended.', resolved: false, subscribed: true, canManage: true })).toEqual({
+            eyebrow: 'Statute Cloud',
+            title: 'Statute Cloud organization locked',
+            lead: 'Suspended.',
+            planLabel: '',
+            planLink: '',
+            topUp: false,
+            plan: false,
+        })
+    })
+
+    it('asks users who cannot manage the connection to tell a site administrator', () => {
+        const copy = creditsDialogCopy({ planRequired: false, organizationLocked: true, message: 'Suspended.', resolved: false, subscribed: false, canManage: false })
+
+        expect(copy.lead).toBe('Suspended. Ask a site administrator to contact Statute Cloud support.')
+        expect(copy.topUp).toBe(false)
+        expect(copy.plan).toBe(false)
+    })
+
+    it('keeps the credits eyebrow for a low balance', () => {
+        expect(creditsDialogCopy({ planRequired: false, resolved: false, subscribed: false, canManage: true }).eyebrow).toBe('Statute Cloud credits')
+    })
+})

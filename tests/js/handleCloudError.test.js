@@ -81,6 +81,13 @@ describe('handleCloudError', () => {
         expect(useCloudDialogs().error.code).toBe('plan_required')
     })
 
+    it('opens the credits dialog with the explanation when the organization is locked', () => {
+        expect(handleCloudError(body('organization_locked'))).toBe(true)
+        expect(useCloudDialogs().dialog).toBe('credits')
+        expect(useCloudDialogs().error.code).toBe('organization_locked')
+        expect(useCloudDialogs().error.message).toBe('Message')
+    })
+
     it('leaves other errors to the caller', () => {
         expect(handleCloudError(new Error('network'))).toBe(false)
         expect(useCloudDialogs().dialog).toBe('')
