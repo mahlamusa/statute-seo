@@ -8,6 +8,8 @@ use WP_Post;
 
 /**
  * JSON-LD structured data output in wp_head.
+ *
+ * @since 1.0.0 Decodes HTML entities in WordPress-derived strings before building the graph.
  */
 class SchemaOutput {
 
@@ -103,6 +105,8 @@ class SchemaOutput {
     /**
      * Get WebSite schema.
      *
+     * @since 1.0.0 Decodes HTML entities in the site name.
+     *
      * @return array
      */
     private function get_website_schema() {
@@ -114,7 +118,7 @@ class SchemaOutput {
         return array(
             '@type'           => 'WebSite',
             '@id'             => home_url( '/#website' ),
-            'name'            => $name,
+            'name'            => self::plain_text( $name ),
             'url'             => home_url( '/' ),
             'potentialAction' => array(
                 array(
@@ -131,6 +135,8 @@ class SchemaOutput {
 
     /**
      * Get Organization or Person schema based on settings.
+     *
+     * @since 1.0.0 Decodes HTML entities in the publisher name.
      *
      * @return array
      */
@@ -149,7 +155,7 @@ class SchemaOutput {
         $schema = array(
             '@type' => ucfirst( $type ),
             '@id'   => home_url( '/#' . strtolower( $type ) ),
-            'name'  => $name,
+            'name'  => self::plain_text( $name ),
             'url'   => home_url( '/' ),
         );
 
@@ -172,6 +178,8 @@ class SchemaOutput {
 
     /**
      * Get WebPage schema for singular pages.
+     *
+     * @since 1.0.0 Decodes HTML entities in the page name and description.
      *
      * @return array
      */
@@ -222,8 +230,8 @@ class SchemaOutput {
         return array(
             '@type'         => 'WebPage',
             '@id'           => $canonical . '#webpage',
-            'name'          => $name,
-            'description'   => $description,
+            'name'          => self::plain_text( $name ),
+            'description'   => self::plain_text( $description ),
             'url'           => $canonical,
             'datePublished' => get_the_date( 'c', $post_id ),
             'dateModified'  => get_the_modified_date( 'c', $post_id ),
@@ -235,6 +243,8 @@ class SchemaOutput {
 
     /**
      * Get Article/BlogPosting schema for single posts.
+     *
+     * @since 1.0.0 Decodes HTML entities in the headline, description and author name.
      *
      * @param WP_Post $post Post object.
      * @param string  $type Optional override for the schema `@type` (e.g. `BlogPosting`, `NewsArticle`).
@@ -263,8 +273,8 @@ class SchemaOutput {
         $schema = array(
             '@type'         => '' !== $type ? $type : 'Article',
             '@id'           => $canonical . '#article',
-            'headline'      => $headline,
-            'description'   => $description,
+            'headline'      => self::plain_text( $headline ),
+            'description'   => self::plain_text( $description ),
             'datePublished' => get_the_date( 'c', $post->ID ),
             'dateModified'  => get_the_modified_date( 'c', $post->ID ),
             'isPartOf'      => array(
@@ -272,7 +282,7 @@ class SchemaOutput {
             ),
             'author'        => array(
                 '@type' => 'Person',
-                'name'  => get_the_author_meta( 'display_name', $post->post_author ),
+                'name'  => self::plain_text( get_the_author_meta( 'display_name', $post->post_author ) ),
                 'url'   => get_author_posts_url( $post->post_author ),
             ),
         );
@@ -315,6 +325,8 @@ class SchemaOutput {
     /**
      * Get BreadcrumbList schema. Delegates trail building to Breadcrumbs class.
      *
+     * @since 1.0.0 Decodes HTML entities in the breadcrumb item names.
+     *
      * @return array
      */
     private function get_breadcrumb_schema() {
@@ -329,7 +341,7 @@ class SchemaOutput {
             $list_items[] = array(
                 '@type'    => 'ListItem',
                 'position' => $position + 1,
-                'name'     => $item['name'],
+                'name'     => self::plain_text( $item['name'] ),
                 'item'     => $item['url'],
             );
         }
@@ -339,6 +351,24 @@ class SchemaOutput {
             '@id'             => $this->get_current_url() . '#breadcrumb',
             'itemListElement' => $list_items,
         );
+    }
+
+    /**
+     * Decode HTML entities in a WordPress-derived string for JSON-LD.
+     *
+     * WordPress stores the site name, post titles and display names HTML-escaped,
+     * and get_the_title() adds texturized entities such as &#8217;. JSON-LD is not
+     * HTML, so the graph must carry the plain text; wp_json_encode() with
+     * JSON_HEX_TAG and JSON_HEX_AMP keeps the decoded text safe inside the script tag.
+     *
+     * @since 1.0.0 Added to stop entities leaking into JSON-LD names, headlines and descriptions.
+     *
+     * @param mixed $value String that may contain HTML entities.
+     *
+     * @return string Decoded plain text.
+     */
+    public static function plain_text( $value ) {
+        return html_entity_decode( (string) $value, ENT_QUOTES, 'UTF-8' );
     }
 
     /**

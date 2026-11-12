@@ -8,6 +8,8 @@ use WP_Post;
 
 /**
  * WooCommerce SEO integration.
+ *
+ * @since 1.0.0 Decodes HTML entities in product and review strings in the schema.
  */
 class WooCommerce {
 
@@ -158,6 +160,8 @@ class WooCommerce {
     /**
      * Build Product schema for a single product.
      *
+     * @since 1.0.0 Decodes HTML entities in the product name, description and brand.
+     *
      * @param WP_Post $post Product post object.
      * @return array
      */
@@ -172,16 +176,16 @@ class WooCommerce {
         $schema = array(
             '@type' => 'Product',
             '@id'   => $permalink . '#product',
-            'name'  => $product->get_name(),
+            'name'  => SchemaOutput::plain_text( $product->get_name() ),
             'url'   => $permalink,
         );
 
         $seo_description = get_post_meta( $post->ID, '_statute_seo_meta_description', true );
         if ( is_string( $seo_description ) && '' !== $seo_description ) {
-            $schema['description'] = $seo_description;
+            $schema['description'] = SchemaOutput::plain_text( $seo_description );
         } else {
             $short_desc            = $product->get_short_description();
-            $schema['description'] = ! empty( $short_desc ) ? $short_desc : wp_strip_all_tags( $post->post_excerpt );
+            $schema['description'] = SchemaOutput::plain_text( ! empty( $short_desc ) ? $short_desc : wp_strip_all_tags( $post->post_excerpt ) );
         }
 
         $image_ids   = $product->get_gallery_image_ids();
@@ -212,7 +216,7 @@ class WooCommerce {
         if ( is_string( $brand ) && '' !== $brand ) {
             $schema['brand'] = array(
                 '@type' => 'Brand',
-                'name'  => $brand,
+                'name'  => SchemaOutput::plain_text( $brand ),
             );
         }
 
@@ -291,6 +295,8 @@ class WooCommerce {
     /**
      * Get product reviews as schema Review objects.
      *
+     * @since 1.0.0 Decodes HTML entities in the review author name and body.
+     *
      * @param int $post_id Product post ID.
      * @param int $limit   Max reviews to return.
      * @return array
@@ -320,10 +326,10 @@ class WooCommerce {
                 ),
                 'author'        => array(
                     '@type' => 'Person',
-                    'name'  => $comment->comment_author,
+                    'name'  => SchemaOutput::plain_text( $comment->comment_author ),
                 ),
                 'datePublished' => get_comment_date( 'c', $comment ),
-                'reviewBody'    => wp_strip_all_tags( $comment->comment_content ),
+                'reviewBody'    => SchemaOutput::plain_text( wp_strip_all_tags( $comment->comment_content ) ),
             );
         }
 
@@ -332,6 +338,8 @@ class WooCommerce {
 
     /**
      * Build ItemList schema for shop/category pages.
+     *
+     * @since 1.0.0 Decodes HTML entities in the product names.
      *
      * @return array
      */
@@ -356,7 +364,7 @@ class WooCommerce {
                 'position' => $position,
                 'item'     => array(
                     '@type' => 'Product',
-                    'name'  => $product_post->post_title,
+                    'name'  => SchemaOutput::plain_text( $product_post->post_title ),
                     'url'   => get_permalink( $product_post->ID ),
                 ),
             );
