@@ -9,7 +9,7 @@ use WP_Post;
 /**
  * WooCommerce SEO integration.
  *
- * @since 1.0.0 Decodes HTML entities in product and review strings in the schema.
+ * @since 1.0.0 Decodes HTML entities in product and review strings in the schema, and suppresses the WooCommerce footer structured data.
  */
 class WooCommerce {
 
@@ -22,14 +22,33 @@ class WooCommerce {
 
     /**
      * Register hooks.
+     *
+     * @since 1.0.0 Defers the removal of the WooCommerce footer structured data until WooCommerce has initialised.
+     *
+     * @return void
      */
     public function register_hooks(): void {
         // Suppress WooCommerce's built-in structured data output to avoid duplicates.
-        remove_action( 'wp_footer', array( WC()->structured_data, 'output_structured_data' ), 10 );
+        add_action( 'woocommerce_init', array( $this, 'remove_woocommerce_structured_data' ) );
         remove_action( 'woocommerce_email_order_details', array( WC()->structured_data, 'output_structured_data' ), 30 );
 
         add_filter( 'statute_seo_schema_graph', array( $this, 'add_schema_graph' ) );
         add_filter( 'statute_seo_robots_directives', array( $this, 'filter_robots_directives' ) );
+    }
+
+    /**
+     * Remove the WooCommerce footer structured data.
+     *
+     * WooCommerce creates its structured data handler on `init`, after this
+     * class registers its hooks, so the footer output can only be unhooked once
+     * WooCommerce has initialised. Statute SEO prints the product graph instead.
+     *
+     * @since 1.0.0 Added so the Product schema is output once.
+     *
+     * @return void
+     */
+    public function remove_woocommerce_structured_data(): void {
+        remove_action( 'wp_footer', array( WC()->structured_data, 'output_structured_data' ), 10 );
     }
 
     /**
