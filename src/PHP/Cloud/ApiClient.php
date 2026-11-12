@@ -24,6 +24,8 @@ defined( 'ABSPATH' ) || exit;
  *
  * Every method submits a job and returns a JobReceipt immediately. The actual
  * result arrives later via webhook callback handled by WebhookReceiver.
+ * Every AI job request carries the saved AI writing preferences
+ * ({@see AiPreferences}) as its top-level `preferences` object, once per batch.
  *
  * On 401 the client auto-refreshes the access token once via OAuthClient. On
  * network errors, timeouts or 5xx responses without a coded Statute error body
@@ -195,8 +197,9 @@ class ApiClient {
     /**
      * Enqueue an AI content optimization job for a post.
      *
-     * Records the job as pending and as the post's latest optimize job, so
-     * another optimize for the post is not sent while this one runs.
+     * Sends the AI preferences with the request. Records the job as pending
+     * and as the post's latest optimize job, so another optimize for the post
+     * is not sent while this one runs.
      *
      * @since 1.0.0
      *
@@ -206,7 +209,7 @@ class ApiClient {
      * @return JobReceipt|WP_Error The job receipt or a WP_Error on failure.
      */
     public function optimize_post( array $payload, array $job ): JobReceipt|WP_Error {
-        $result = $this->request( 'POST', $this->get_base_url() . '/v1/jobs/optimize', $payload );
+        $result = $this->request( 'POST', $this->get_base_url() . '/v1/jobs/optimize', $payload + array( 'preferences' => AiPreferences::read() ) );
 
         if ( is_wp_error( $result ) ) {
             return $result;
@@ -223,7 +226,8 @@ class ApiClient {
     /**
      * Enqueue a bulk optimization batch: one optimize job per post.
      *
-     * Each returned job is stored as its own pending `optimize` job carrying
+     * The AI preferences are sent once, next to the posts. Each returned job
+     * is stored as its own pending `optimize` job carrying
      * the batch ID and the user who started it, so each per-post webhook
      * applies its result and updates that user's batch progress. Each job is
      * also the post's latest optimize job, so another optimize for the post is
@@ -238,7 +242,16 @@ class ApiClient {
      * @return BatchReceipt|WP_Error The batch receipt or a WP_Error on failure.
      */
     public function bulk_optimize( array $posts, array $jobs, int $user_id ): BatchReceipt|WP_Error {
-        $result = $this->request( 'POST', $this->get_base_url() . '/v1/jobs/bulk-optimize', array( 'posts' => $posts ), false, self::BATCH_TIMEOUT );
+        $result = $this->request(
+            'POST',
+            $this->get_base_url() . '/v1/jobs/bulk-optimize',
+            array(
+                'posts'       => $posts,
+                'preferences' => AiPreferences::read(),
+            ),
+            false,
+            self::BATCH_TIMEOUT
+        );
 
         if ( is_wp_error( $result ) ) {
             return $result;
@@ -266,8 +279,9 @@ class ApiClient {
     /**
      * Enqueue an AI keyword research job for a user.
      *
-     * The pending job keeps the user, so the webhook stores the result for
-     * the user who asked whatever the cloud echoes back.
+     * Sends the AI preferences with the seed. The pending job keeps the user,
+     * so the webhook stores the result for the user who asked whatever the
+     * cloud echoes back.
      *
      * @since 1.0.0
      *
@@ -281,8 +295,9 @@ class ApiClient {
             'keyword-research',
             'keyword_research',
             array(
-                'seed'    => $seed,
-                'user_id' => $user_id,
+                'seed'        => $seed,
+                'user_id'     => $user_id,
+                'preferences' => AiPreferences::read(),
             ),
             $user_id
         );
@@ -315,7 +330,10 @@ class ApiClient {
      * Enqueue a content brief job for a user.
      *
      * Statute Cloud reads the live search results for the keyword and writes
-     * an outline, questions, a target length and related terms from them. The
+     * an outline, questions, a target length and related terms from them,
+     * following the AI preferences sent with the request. The language picked
+     * for this brief replaces the saved language preference, so the saved one
+     * never overrides the user's choice. The
      * cloud gates it by plan and answers 503 `serp_not_configured` before
      * reserving credits when live search data is not set up.
      *
@@ -333,9 +351,10 @@ class ApiClient {
             'content-brief',
             ContentBriefHandler::TYPE,
             array(
-                'keyword'  => $keyword,
-                'country'  => $country,
-                'language' => $language,
+                'keyword'     => $keyword,
+                'country'     => $country,
+                'language'    => $language,
+                'preferences' => array( 'language' => $language ) + AiPreferences::read(),
             ),
             $user_id
         );
@@ -421,8 +440,9 @@ class ApiClient {
     /**
      * Enqueue a FAQ generator job for a post.
      *
-     * Records the job as pending and as the post's latest FAQ job, so the
-     * same request is not sent again while this one runs.
+     * Sends the AI preferences with the request. Records the job as pending
+     * and as the post's latest FAQ job, so the same request is not sent
+     * again while this one runs.
      *
      * @since 1.0.0
      *
@@ -431,7 +451,7 @@ class ApiClient {
      * @return JobReceipt|WP_Error The job receipt or a WP_Error on failure.
      */
     public function faq( array $body ): JobReceipt|WP_Error {
-        $result = $this->request( 'POST', $this->get_base_url() . '/v1/jobs/faq', $body );
+        $result = $this->request( 'POST', $this->get_base_url() . '/v1/jobs/faq', $body + array( 'preferences' => AiPreferences::read() ) );
 
         if ( is_wp_error( $result ) ) {
             return $result;
@@ -512,7 +532,8 @@ class ApiClient {
      * Submit any Content AI job to the cloud and record the receipt.
      *
      * Shared boilerplate for {@see generate_meta()}, {@see suggest_keywords()},
-     * {@see analyze_readability()} and {@see suggest_internal_links()}. The supplied $content_hash is echoed
+     * {@see analyze_readability()} and {@see suggest_internal_links()}. Sends
+     * the AI preferences next to the context. The supplied $content_hash is echoed
      * back in the webhook payload so the local cache can be keyed correctly,
      * and is also stashed on the pending-job record as a fallback for the
      * webhook dispatcher.
@@ -535,6 +556,7 @@ class ApiClient {
                 'post_id'      => $post_id,
                 'content_hash' => $content_hash,
                 'context'      => $context,
+                'preferences'  => AiPreferences::read(),
             )
         );
 
@@ -636,8 +658,9 @@ class ApiClient {
     /**
      * Submit a batch of image alt text jobs.
      *
-     * Only sends the request; the bulk alt text tool builds the images and
-     * stores the pending jobs. Base64 image data makes the body up to a few
+     * Only sends the request, with the AI preferences once for the whole
+     * batch; the bulk alt text tool builds the images and stores the pending
+     * jobs. Base64 image data makes the body up to a few
      * megabytes, so the request gets a longer timeout than the other calls.
      *
      * @since 1.0.0
@@ -647,7 +670,16 @@ class ApiClient {
      * @return array<string, mixed>|WP_Error Decoded response ({batch_id, jobs: [{attachment_id, job_id}], status}) or error.
      */
     public function image_alt_batch( array $images ): array|WP_Error {
-        return $this->request( 'POST', $this->get_base_url() . '/v1/jobs/image-alt/batch', array( 'images' => $images ), false, self::UPLOAD_TIMEOUT );
+        return $this->request(
+            'POST',
+            $this->get_base_url() . '/v1/jobs/image-alt/batch',
+            array(
+                'images'      => $images,
+                'preferences' => AiPreferences::read(),
+            ),
+            false,
+            self::UPLOAD_TIMEOUT
+        );
     }
 
     /**

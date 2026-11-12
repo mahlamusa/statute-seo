@@ -19,7 +19,9 @@ use StatuteSeo\Cloud\PendingJobs;
  * `$clock` reaches its write time plus its expiration, so a test can move
  * the clock forward to see what is still stored later. The connection stamp
  * option lives in `$connection_stamp`, so a test can disconnect with
- * {@see ConnectionStamp::rotate()}; every other option reads as its default.
+ * {@see ConnectionStamp::rotate()}. The plugin settings option reads
+ * `$settings_option`, so a test can save AI preferences; every other option
+ * reads as its default.
  *
  * @since 1.0.0
  */
@@ -61,6 +63,13 @@ trait StubsPendingJobs {
     protected string $connection_stamp = '';
 
     /**
+     * Stored plugin settings option, grouped like the real one.
+     *
+     * @var array<string, mixed>
+     */
+    protected array $settings_option = array();
+
+    /**
      * Install the transient stubs.
      *
      * @since 1.0.0
@@ -76,6 +85,9 @@ trait StubsPendingJobs {
 
         Functions\when( 'get_option' )->alias(
             function ( $name, $fallback = false ) {
+                if ( 'statute_seo_settings' === $name ) {
+                    return $this->settings_option;
+                }
                 return ConnectionStamp::OPTION === $name ? $this->connection_stamp : $fallback;
             }
         );
