@@ -11,6 +11,7 @@ namespace StatuteSeo\Tests\Services;
 use Brain\Monkey;
 use Brain\Monkey\Functions;
 use PHPUnit\Framework\TestCase;
+use ReflectionClassConstant;
 use ReflectionProperty;
 use StatuteSeo\Services\ModuleRegistry;
 
@@ -113,6 +114,8 @@ class ModuleRegistryTest extends TestCase {
         Functions\when( 'get_option' )->justReturn( array() );
         $definitions = ModuleRegistry::get_definitions();
 
+        $requires = ( new ReflectionClassConstant( ModuleRegistry::class, 'REQUIRES' ) )->getValue();
+        $this->assertSame( array_keys( $requires ), array_keys( $definitions ), 'Every module lists its requires, and only modules do.' );
         $this->assertSame( array( 'WooCommerce' => 'class:WooCommerce' ), $definitions['woocommerce']['requires'] );
         $this->assertArrayNotHasKey( 'requires', $definitions['sitemap'] );
 
