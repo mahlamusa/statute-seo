@@ -90,7 +90,7 @@ class CallbackLockdownExemptionTest extends TestCase {
     }
 
     /**
-     * Callback routes have their lockdown error cleared.
+     * Callback routes, job results and the ownership challenge, have their lockdown error cleared.
      *
      * @dataProvider callback_routes
      *
@@ -111,9 +111,12 @@ class CallbackLockdownExemptionTest extends TestCase {
      */
     public static function callback_routes(): array {
         return array(
-            'job id'         => array( '/statute-seo/v1/cloud-callback/job_abc-123' ),
-            'trailing slash' => array( '/statute-seo/v1/cloud-callback/job_abc-123/' ),
-            'mixed case'     => array( '/Statute-SEO/v1/Cloud-Callback/job1' ),
+            'job id'                  => array( '/statute-seo/v1/cloud-callback/job_abc-123' ),
+            'trailing slash'          => array( '/statute-seo/v1/cloud-callback/job_abc-123/' ),
+            'mixed case'              => array( '/Statute-SEO/v1/Cloud-Callback/job1' ),
+            'ownership challenge'     => array( '/statute-seo/v1/cloud-callback' ),
+            'challenge with slash'    => array( '/statute-seo/v1/cloud-callback/' ),
+            'challenge in mixed case' => array( '/Statute-SEO/v1/Cloud-Callback' ),
         );
     }
 
@@ -142,7 +145,7 @@ class CallbackLockdownExemptionTest extends TestCase {
         return array(
             'core users'           => array( '/wp/v2/users' ),
             'plugin admin route'   => array( '/statute-seo/v1/cloud/connect' ),
-            'callback without job' => array( '/statute-seo/v1/cloud-callback' ),
+            'callback name prefix' => array( '/statute-seo/v1/cloud-callbacks' ),
             'callback prefix'      => array( '/statute-seo/v1/cloud-callback/job1/extra' ),
             'callback as suffix'   => array( '/wp/v2/users/statute-seo/v1/cloud-callback/job1' ),
             'callback in a query'  => array( '/wp/v2/users?x=/statute-seo/v1/cloud-callback/job1' ),
