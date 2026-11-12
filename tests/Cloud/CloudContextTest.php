@@ -170,6 +170,7 @@ class CloudContextTest extends TestCase {
                     ),
                 ),
             ),
+            'rankings'           => array( 'keyword_limit' => '50' ),
         );
     }
 
@@ -250,6 +251,7 @@ class CloudContextTest extends TestCase {
             ),
             $context['rankings']['keyword_limits']
         );
+        $this->assertNull( $context['rankings']['keyword_limit'] );
     }
 
     /**
@@ -384,7 +386,21 @@ class CloudContextTest extends TestCase {
         );
         $this->assertSame( array( 'free', 'payg', 'starter', 'business', 'agency' ), $context['pricing']['plan_order'] );
         $this->assertNull( $context['free_bonus_credits'] );
+        $this->assertSame( 50, $context['rankings']['keyword_limit'] );
         $this->assertNull( $context['rankings']['keyword_limits'] );
+    }
+
+    /**
+     * The account's keyword limit keeps 0 (cannot track) and is null when missing or malformed.
+     *
+     * @return void
+     */
+    public function test_account_keyword_limit(): void {
+        $this->assertSame( 0, CloudContext::snapshot_from_account( array( 'rankings' => array( 'keyword_limit' => 0 ) ) )['rankings']['keyword_limit'] );
+        $this->assertSame( 0, CloudContext::snapshot_from_account( array( 'rankings' => array( 'keyword_limit' => -3 ) ) )['rankings']['keyword_limit'] );
+        $this->assertNull( CloudContext::snapshot_from_account( array() )['rankings']['keyword_limit'] );
+        $this->assertNull( CloudContext::snapshot_from_account( array( 'rankings' => array( 'keyword_limit' => 'x' ) ) )['rankings']['keyword_limit'] );
+        $this->assertNull( CloudContext::snapshot_from_account( array( 'rankings' => 'x' ) )['rankings']['keyword_limit'] );
     }
 
     /**

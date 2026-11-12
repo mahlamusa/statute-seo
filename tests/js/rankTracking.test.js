@@ -5,12 +5,16 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+    accountAtKeywordLimit,
     deltaDirection,
     fetchPostRankings,
     fetchRankTracking,
     historyPoints,
     isKeywordLimitError,
     keywordLimit,
+    keywordLimitReachedCopy,
+    keywordLimitState,
+    keywordUsageLabel,
     parseKeywords,
     rankCheckPrice,
     rankPlanGateCopy,
@@ -49,12 +53,47 @@ describe('historyPoints', () => {
 })
 
 describe('keywordLimit', () => {
-    it('returns the limit only for the plan it was reported for', () => {
-        const overview = { limit: { limit: 50, plan: 'starter' } }
-        expect(keywordLimit(overview, 'starter')).toBe(50)
-        expect(keywordLimit(overview, 'business')).toBe(null)
-        expect(keywordLimit({ limit: null }, 'starter')).toBe(null)
-        expect(keywordLimit(overview, null)).toBe(null)
+    it('reads the keyword limit of the plan from the cloud context, keeping 0', () => {
+        expect(keywordLimit({ rankings: { keyword_limit: 50, keyword_limits: null } })).toBe(50)
+        expect(keywordLimit({ rankings: { keyword_limit: 0 } })).toBe(0)
+    })
+
+    it('is null when the context does not report it', () => {
+        expect(keywordLimit({ rankings: { keyword_limit: null, keyword_limits: { starter: 50 } } })).toBeNull()
+        expect(keywordLimit({ rankings: { keyword_limit: '50' } })).toBeNull()
+        expect(keywordLimit({})).toBeNull()
+        expect(keywordLimit(null)).toBeNull()
+    })
+})
+
+describe('keywordLimitState', () => {
+    it('tells below, reached and a plan without rank tracking apart', () => {
+        expect(keywordLimitState(3, 50)).toBe('below')
+        expect(keywordLimitState(50, 50)).toBe('reached')
+        expect(keywordLimitState(60, 50)).toBe('reached')
+        expect(keywordLimitState(0, 0)).toBe('none')
+        expect(keywordLimitState(undefined, 5)).toBe('below')
+    })
+
+    it('is empty while the limit is unknown', () => {
+        expect(keywordLimitState(3, null)).toBe('')
+    })
+})
+
+describe('keywordUsageLabel', () => {
+    it('states the plan limit across all sites and this site count apart', () => {
+        expect(keywordUsageLabel(3, 50)).toBe('Your plan tracks up to 50 keywords across all your sites. This site tracks 3.')
+        expect(keywordUsageLabel(1, 1)).toBe('Your plan tracks up to 1 keyword across all your sites. This site tracks 1.')
+        expect(keywordUsageLabel(3, 50)).not.toContain('of 50')
+    })
+})
+
+describe('keywordLimitReachedCopy', () => {
+    it('names the limit and offers the plan action the dialog offers', () => {
+        const paid = keywordLimitReachedCopy({ plan: 'starter' }, 50)
+        expect(paid.text).toContain('(50 keywords)')
+        expect(paid.button).toBe('Upgrade plan')
+        expect(keywordLimitReachedCopy({ plan: 'free' }, 5).button).toBe('Subscribe')
     })
 })
 
@@ -63,6 +102,18 @@ describe('isKeywordLimitError', () => {
         expect(isKeywordLimitError({ payload: { code: 'keyword_limit_reached' } })).toBe(true)
         expect(isKeywordLimitError({ payload: { code: 'plan_required' } })).toBe(false)
         expect(isKeywordLimitError(null)).toBe(false)
+    })
+})
+
+describe('accountAtKeywordLimit', () => {
+    const error = (data) => ({ payload: { code: 'keyword_limit_reached', ...data } })
+
+    it('is true only when the keywords tracked across all sites reach the limit', () => {
+        expect(accountAtKeywordLimit(error({ limit: 50, current_active: 50 }))).toBe(true)
+        expect(accountAtKeywordLimit(error({ limit: 50, current_active: 48 }))).toBe(false)
+        expect(accountAtKeywordLimit(error({ limit: 0, current_active: 0 }))).toBe(false)
+        expect(accountAtKeywordLimit(error({}))).toBe(false)
+        expect(accountAtKeywordLimit({ payload: { code: 'plan_required', limit: 1, current_active: 1 } })).toBe(false)
     })
 })
 

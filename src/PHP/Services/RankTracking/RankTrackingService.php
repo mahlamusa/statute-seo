@@ -21,8 +21,9 @@ defined( 'ABSPATH' ) || exit;
  * Statute Cloud enforces the plan's keyword limit when keywords are added:
  * over the limit it answers HTTP 429 with the `keyword_limit_reached` code,
  * which becomes a `keyword_limit_reached` error the rank tracking panel
- * answers with the upgrade dialog. The limit that answer reports is kept, so
- * the panel can show it afterwards. Reading positions never hides the tracked
+ * answers with the upgrade dialog. The panel and the editor drawer show the
+ * limit beforehand from the cloud context, against `count`, the keywords
+ * tracked on this site. Reading positions never hides the tracked
  * keywords: when the cloud fails, the keywords come back without positions
  * and with the mapped cloud error.
  *
@@ -93,7 +94,7 @@ final class RankTrackingService {
      *
      * @param int $days Days of history.
      *
-     * @return array{keywords: array<int, array<string, mixed>>, count: int, limit: array{limit: int, plan: string}|null, data_available: bool, cloud_error: array<string, mixed>|null, tracking: array<string, mixed>|null} Overview.
+     * @return array{keywords: array<int, array<string, mixed>>, count: int, data_available: bool, cloud_error: array<string, mixed>|null, tracking: array<string, mixed>|null} Overview.
      */
     public function overview( int $days ): array {
         return $this->with_positions( RankTrackingStore::all(), $days );
@@ -104,6 +105,8 @@ final class RankTrackingService {
      *
      * A post's keywords are the tracked keywords added for it and its tracked
      * focus keywords. Its focus keywords that are not tracked are listed too.
+     * `count` stays the number of keywords tracked on the whole site, the
+     * figure the plan's keyword limit is shown against.
      *
      * @since 1.0.0
      *
@@ -111,7 +114,7 @@ final class RankTrackingService {
      * @param string[] $focus_keywords The post's focus keywords.
      * @param int      $days           Days of history.
      *
-     * @return array{keywords: array<int, array<string, mixed>>, count: int, limit: array{limit: int, plan: string}|null, data_available: bool, cloud_error: array<string, mixed>|null, tracking: array<string, mixed>|null, untracked_focus_keywords: string[]} Overview of the post.
+     * @return array{keywords: array<int, array<string, mixed>>, count: int, data_available: bool, cloud_error: array<string, mixed>|null, tracking: array<string, mixed>|null, untracked_focus_keywords: string[]} Overview of the post.
      */
     public function for_post( int $post_id, array $focus_keywords, int $days ): array {
         $focus   = $this->normalise_list( $focus_keywords );
@@ -124,6 +127,7 @@ final class RankTrackingService {
         );
 
         $overview                             = $this->with_positions( $tracked, $days );
+        $overview['count']                    = count( RankTrackingStore::all() );
         $overview['untracked_focus_keywords'] = array_values( array_diff( $focus, array_map( 'strval', array_keys( RankTrackingStore::all() ) ) ) );
 
         return $overview;
@@ -235,7 +239,7 @@ final class RankTrackingService {
      * @param array<int|string, array{post_id: int, added_at: int}> $entries Tracked keywords.
      * @param int                                                   $days    Days of history.
      *
-     * @return array{keywords: array<int, array<string, mixed>>, count: int, limit: array{limit: int, plan: string}|null, data_available: bool, cloud_error: array<string, mixed>|null, tracking: array<string, mixed>|null} Overview.
+     * @return array{keywords: array<int, array<string, mixed>>, count: int, data_available: bool, cloud_error: array<string, mixed>|null, tracking: array<string, mixed>|null} Overview.
      */
     private function with_positions( array $entries, int $days ): array {
         $positions   = array();
@@ -264,7 +268,6 @@ final class RankTrackingService {
         return array(
             'keywords'       => $rows,
             'count'          => count( $rows ),
-            'limit'          => RankTrackingStore::limit(),
             'data_available' => $data_available,
             'cloud_error'    => $cloud_error,
             'tracking'       => $tracking,
@@ -353,7 +356,9 @@ final class RankTrackingService {
      *
      * A plan without rank tracking gets a neutral message: the rank tracking
      * panel opens the plan dialog with it, and that dialog offers Subscribe or
-     * Upgrade for the account.
+     * Upgrade for the account. The limit and the keywords the account already
+     * tracks across all its sites are passed on when the cloud reports them,
+     * so the panel can tell whether the account is at its limit.
      *
      * @since 1.0.0
      *
@@ -383,10 +388,13 @@ final class RankTrackingService {
                 (int) $data['limit']
             );
         }
-        if ( isset( $data['limit'] ) ) {
-            RankTrackingStore::save_limit( (int) $data['limit'], isset( $data['plan'] ) ? (string) $data['plan'] : '' );
+        $error_data = array( 'status' => 429 );
+        foreach ( array( 'limit', 'current_active' ) as $key ) {
+            if ( isset( $data[ $key ] ) ) {
+                $error_data[ $key ] = (int) $data[ $key ];
+            }
         }
 
-        return new WP_Error( 'keyword_limit_reached', $message, array( 'status' => 429 ) );
+        return new WP_Error( 'keyword_limit_reached', $message, $error_data );
     }
 }

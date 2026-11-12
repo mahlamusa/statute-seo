@@ -168,7 +168,7 @@ class RankTrackingServiceTest extends TestCase {
     }
 
     /**
-     * Going over the plan limit becomes keyword_limit_reached and the limit is kept.
+     * Going over the plan limit becomes keyword_limit_reached with the limit and active count.
      *
      * @return void
      */
@@ -179,10 +179,11 @@ class RankTrackingServiceTest extends TestCase {
                 'api_error',
                 'Over the limit.',
                 array(
-                    'status' => 429,
-                    'code'   => 'keyword_limit_reached',
-                    'plan'   => 'starter',
-                    'limit'  => 50,
+                    'status'         => 429,
+                    'code'           => 'keyword_limit_reached',
+                    'plan'           => 'starter',
+                    'limit'          => 50,
+                    'current_active' => 48,
                 )
             )
         );
@@ -192,13 +193,8 @@ class RankTrackingServiceTest extends TestCase {
         $this->assertSame( 'keyword_limit_reached', $error->get_error_code() );
         $this->assertSame( 429, $error->get_error_data()['status'] );
         $this->assertStringContainsString( 'up to 50 keywords', $error->get_error_message() );
-        $this->assertSame(
-            array(
-                'limit' => 50,
-                'plan'  => 'starter',
-            ),
-            RankTrackingStore::limit()
-        );
+        $this->assertSame( 50, $error->get_error_data()['limit'] );
+        $this->assertSame( 48, $error->get_error_data()['current_active'] );
         $this->assertSame( array(), RankTrackingStore::all() );
     }
 
@@ -407,7 +403,8 @@ class RankTrackingServiceTest extends TestCase {
     }
 
     /**
-     * A post's keywords are those added for it and its tracked focus keywords.
+     * A post's keywords are those added for it and its tracked focus keywords;
+     * the count stays the keywords tracked on the whole site.
      *
      * @return void
      */
@@ -422,6 +419,7 @@ class RankTrackingServiceTest extends TestCase {
 
         $this->assertSame( array( 'shoes', 'boots' ), array_column( $overview['keywords'], 'keyword' ) );
         $this->assertSame( array( 'sandals' ), $overview['untracked_focus_keywords'] );
+        $this->assertSame( 3, $overview['count'] );
     }
 
     /**
@@ -454,7 +452,7 @@ class RankTrackingServiceTest extends TestCase {
 
     /**
      * Untracking everything sends every keyword, numeric ones as strings,
-     * then forgets the keywords and the keyword limit.
+     * then forgets the keywords.
      *
      * @since 1.0.0
      *
@@ -462,14 +460,12 @@ class RankTrackingServiceTest extends TestCase {
      */
     public function test_untrack_all_untracks_every_keyword_and_clears_the_store(): void {
         RankTrackingStore::add( array( 'red shoes', '404' ), 0 );
-        RankTrackingStore::save_limit( 50, 'starter' );
         $client = Mockery::mock( RankingsClient::class );
         $client->shouldReceive( 'untrack' )->once()->with( array( 'red shoes', '404' ), 'https://example.test/' )->andReturn( array( 'untracked' => 2 ) );
 
         $this->service( $client )->untrack_all();
 
         $this->assertArrayNotHasKey( RankTrackingStore::OPTION, $this->options );
-        $this->assertArrayNotHasKey( RankTrackingStore::LIMIT_OPTION, $this->options );
     }
 
     /**

@@ -139,15 +139,11 @@ class ConnectorTest extends TestCase {
         );
 
         $this->options = array(
-            self::ACCOUNT_OPTION            => array(
+            self::ACCOUNT_OPTION => array(
                 'connected'      => true,
                 'access_token'   => Encryption::encrypt( 'access-token-value' ),
                 'refresh_token'  => Encryption::encrypt( 'refresh-token-value' ),
                 'webhook_secret' => '',
-            ),
-            RankTrackingStore::LIMIT_OPTION => array(
-                'limit' => 50,
-                'plan'  => 'starter',
             ),
         );
     }
@@ -247,7 +243,6 @@ class ConnectorTest extends TestCase {
         $this->assertStringEndsWith( '/oauth/revoke', $this->requests[1]['request'] );
         $this->assertSame( array( 'token' => 'access-token-value' ), $this->requests[1]['body'] );
         $this->assertArrayNotHasKey( RankTrackingStore::OPTION, $this->options );
-        $this->assertArrayNotHasKey( RankTrackingStore::LIMIT_OPTION, $this->options );
         $this->assertArrayNotHasKey( self::ACCOUNT_OPTION, $this->options );
     }
 

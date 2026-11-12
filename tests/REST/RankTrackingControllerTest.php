@@ -13,6 +13,7 @@ use Brain\Monkey\Functions;
 use PHPUnit\Framework\TestCase;
 use StatuteSeo\REST\RankTrackingController;
 use StatuteSeo\Services\RankTracking\RankTrackingTool;
+use WP_Error;
 use WP_REST_Request;
 
 /**
@@ -106,6 +107,45 @@ class RankTrackingControllerTest extends TestCase {
 
         $this->assertSame( 403, $response->get_status() );
         $this->assertSame( 'invalid_post', $response->get_data()['code'] );
+    }
+
+    /**
+     * The keyword limit error answer carries the limit and the keywords the account tracks.
+     *
+     * @return void
+     */
+    public function test_keyword_limit_answer_keeps_limit_and_active_count(): void {
+        Functions\when( '__' )->returnArg();
+        $error = new WP_Error(
+            'keyword_limit_reached',
+            'Your plan tracks up to 50 keywords.',
+            array(
+                'status'         => 429,
+                'limit'          => 50,
+                'current_active' => 50,
+            )
+        );
+
+        $response = RankTrackingController::add_error_response( $error );
+
+        $this->assertSame( 429, $response->get_status() );
+        $this->assertSame( 'keyword_limit_reached', $response->get_data()['code'] );
+        $this->assertSame( 50, $response->get_data()['limit'] );
+        $this->assertSame( 50, $response->get_data()['current_active'] );
+    }
+
+    /**
+     * Other add errors pass through the cloud error mapper unchanged.
+     *
+     * @return void
+     */
+    public function test_other_add_errors_have_no_limit(): void {
+        Functions\when( '__' )->returnArg();
+
+        $response = RankTrackingController::add_error_response( new WP_Error( 'invalid_keywords', 'Enter a keyword.', array( 'status' => 400 ) ) );
+
+        $this->assertSame( 400, $response->get_status() );
+        $this->assertArrayNotHasKey( 'limit', $response->get_data() );
     }
 
     /**

@@ -3,7 +3,7 @@
  *
  * Holds the connection state, plan, credit balance, per-action costs and
  * billing links (before connecting: the public costs, free credits and rank
- * tracking keyword limits) that PHP localizes into `window.statuteSeoConfig.cloud` (page
+ * tracking keyword limits; once connected: the keyword limit of the plan) that PHP localizes into `window.statuteSeoConfig.cloud` (page
  * apps) or `window.statuteSeoDrawer.cloud` (editor drawer), and refreshes them
  * from `GET statute-seo/v1/cloud/context`. Used by the Content AI page, the
  * editor drawer AI tab, the Posts list bulk actions and every AI tool.
@@ -28,7 +28,7 @@ const EMPTY = {
     allowance_balance: null,
     top_up_balance: null,
     free_bonus_credits: null,
-    rankings: { keyword_limits: null },
+    rankings: { keyword_limit: null, keyword_limits: null },
     pricing: { actions: null, optimize: null, rank_check: null, required_plans: null, plan_order: null },
     urls: {},
     can_connect: false,

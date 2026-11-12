@@ -30,7 +30,10 @@ defined( 'ABSPATH' ) || exit;
  * reconnect or token refresh never shows stale data. Page loads only read the cache ({@see self::get()});
  * the REST route fetches ({@see self::fetch()}). When the site is not
  * connected, the credentials are no longer valid or the cloud is unreachable
- * the context reports `connected: false`. While the site is not connected
+ * the context reports `connected: false`. Once connected, the rank tracking
+ * keyword limit of the account's plan comes from the account, so the rank
+ * tracking panel and the editor drawer show it before the limit is hit.
+ * While the site is not connected
  * (and the cloud is not unreachable) the prices, the free credits a new
  * account gets and the rank tracking keyword limit of every plan come from
  * the public price list ({@see PublicPricing}), so the Connect view, the
@@ -63,7 +66,7 @@ final class CloudContext {
      *
      * @var string
      */
-    public const CACHE_TRANSIENT = 'statute_seo_cloud_context_v6';
+    public const CACHE_TRANSIENT = 'statute_seo_cloud_context_v7';
 
     /**
      * How long a successful account snapshot is cached, in seconds.
@@ -233,13 +236,15 @@ final class CloudContext {
      * monthly allowance and top-up credits that survive the renewal; the
      * split is null when the cloud does not send it yet. The billing page
      * hosts both subscribing and upgrading, so the upgrade link is the
-     * billing link.
+     * billing link. The rank tracking keyword limit of the account's plan
+     * comes from the top-level `rankings.keyword_limit` (0 when the plan
+     * cannot track keywords, null when the cloud does not send it).
      *
      * @since 1.0.0
      *
      * @param array<string, mixed> $account Account response.
      *
-     * @return array{plan: string|null, credit_balance: int|null, credits_per_period: int|null, period_renews_at: string|null, allowance_balance: int|null, top_up_balance: int|null, free_bonus_credits: int|null, rankings: array{keyword_limits: array<string, int>|null}, pricing: array{actions: array<string, int>|null, optimize: array{base: int, per_metric: int, max: int}|null, rank_check: array{credits: int, per_keywords: int}|null, required_plans: array<string, string>|null, plan_order: array<int, string>|null}, urls: array{billing: string, top_up: string, subscribe: string, upgrade: string}} Snapshot.
+     * @return array{plan: string|null, credit_balance: int|null, credits_per_period: int|null, period_renews_at: string|null, allowance_balance: int|null, top_up_balance: int|null, free_bonus_credits: int|null, rankings: array{keyword_limit: int|null, keyword_limits: array<string, int>|null}, pricing: array{actions: array<string, int>|null, optimize: array{base: int, per_metric: int, max: int}|null, rank_check: array{credits: int, per_keywords: int}|null, required_plans: array<string, string>|null, plan_order: array<int, string>|null}, urls: array{billing: string, top_up: string, subscribe: string, upgrade: string}} Snapshot.
      */
     public static function snapshot_from_account( array $account ): array {
         $billing = isset( $account['billing'] ) && is_array( $account['billing'] ) ? $account['billing'] : array();
@@ -252,7 +257,10 @@ final class CloudContext {
             'allowance_balance'  => isset( $billing['allowance_balance'] ) && is_numeric( $billing['allowance_balance'] ) ? (int) $billing['allowance_balance'] : null,
             'top_up_balance'     => isset( $billing['top_up_balance'] ) && is_numeric( $billing['top_up_balance'] ) ? (int) $billing['top_up_balance'] : null,
             'free_bonus_credits' => null,
-            'rankings'           => array( 'keyword_limits' => null ),
+            'rankings'           => array(
+                'keyword_limit'  => self::keyword_limit( $account ),
+                'keyword_limits' => null,
+            ),
             'pricing'            => array(
                 'actions'        => self::action_costs( $account ),
                 'optimize'       => OptimizePricing::from_account( $account ),
@@ -290,9 +298,27 @@ final class CloudContext {
             self::snapshot_from_account( array( 'pricing' => $price_list['pricing'] ?? null ) ),
             array(
                 'free_bonus_credits' => is_numeric( $bonus ) ? max( 0, (int) $bonus ) : null,
-                'rankings'           => array( 'keyword_limits' => self::keyword_limits( $price_list ) ),
+                'rankings'           => array(
+                    'keyword_limit'  => null,
+                    'keyword_limits' => self::keyword_limits( $price_list ),
+                ),
             )
         );
+    }
+
+    /**
+     * Rank tracking keyword limit of the account's plan, from `rankings.keyword_limit`.
+     *
+     * @since 1.0.0
+     *
+     * @param array<string, mixed> $account Account response.
+     *
+     * @return int|null Keywords the plan may track (0 when it cannot track any), or null when the cloud does not report it.
+     */
+    private static function keyword_limit( array $account ): ?int {
+        $limit = $account['rankings']['keyword_limit'] ?? null;
+
+        return is_numeric( $limit ) ? max( 0, (int) $limit ) : null;
     }
 
     /**
@@ -564,8 +590,10 @@ final class CloudContext {
      * `period_renews_at`, `allowance_balance` and `top_up_balance` (the
      * balance split, null when the cloud does not send it), `free_bonus_credits`
      * (credits a new account gets, known only before connecting), `rankings`
-     * (`keyword_limits`, the rank tracking keyword limit of every plan keyed by
-     * plan slug, known only before connecting), `pricing` (`actions` cost map or null, `optimize`
+     * (`keyword_limit`, the rank tracking keyword limit of the account's plan,
+     * 0 when it cannot track keywords, known only once connected, and
+     * `keyword_limits`, the limit of every plan keyed by plan slug, known
+     * only before connecting), `pricing` (`actions` cost map or null, `optimize`
      * base / per_metric / max or null, `rank_check` credits / per_keywords or null,
      * `required_plans` action to plan slug map or null, `plan_order` plan slugs lowest first or null), `urls` (`connect`, and the
      * `billing`, `top_up`, `subscribe` and `upgrade` links from the cloud,
@@ -602,7 +630,10 @@ final class CloudContext {
             'allowance_balance'  => null !== $snapshot ? $snapshot['allowance_balance'] : null,
             'top_up_balance'     => null !== $snapshot ? $snapshot['top_up_balance'] : null,
             'free_bonus_credits' => null !== $snapshot ? $snapshot['free_bonus_credits'] : null,
-            'rankings'           => null !== $snapshot ? $snapshot['rankings'] : array( 'keyword_limits' => null ),
+            'rankings'           => null !== $snapshot ? $snapshot['rankings'] : array(
+                'keyword_limit'  => null,
+                'keyword_limits' => null,
+            ),
             'pricing'            => null !== $snapshot ? $snapshot['pricing'] : array(
                 'actions'        => null,
                 'optimize'       => null,

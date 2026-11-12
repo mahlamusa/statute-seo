@@ -7,14 +7,19 @@
                 <p class="dim" style="margin-top: 6px; font-size: 13px; line-height: 1.5;">
                     {{ __( 'Where the tracked keywords of this post rank, checked once a day by Statute Cloud.', 'statute-seo' ) }}
                 </p>
+                <p v-if="usageLabel" class="dim post-rank__note">{{ usageLabel }}</p>
             </div>
         </div>
 
         <p v-if="loading" class="dim post-rank__note">{{ __( 'Loading positions…', 'statute-seo' ) }}</p>
         <p v-else-if="errorText" class="post-rank__note post-rank__error" role="alert">{{ errorText }}</p>
         <template v-else>
-            <p v-if="cloudErrorText" class="post-rank__note" role="status">{{ cloudErrorText }}</p>
-            <p v-else-if="rows.length && !overview.data_available" class="dim post-rank__note" role="status">
+            <div v-if="planNotice" class="post-rank__notice" role="status">
+                <p>{{ planNotice.text }}</p>
+                <button type="button" class="btn btn--sm btn--accent" @click="openPlanDialog">{{ planNotice.button }}</button>
+            </div>
+            <p v-if="cloudErrorText && !planGated" class="post-rank__note" role="status">{{ cloudErrorText }}</p>
+            <p v-else-if="!overview.cloud_error && rows.length && !overview.data_available" class="dim post-rank__note" role="status">
                 {{ __( 'Rank data is not available yet. The first positions appear after the next daily check.', 'statute-seo' ) }}
             </p>
 
@@ -48,6 +53,9 @@
  * tracked focus keywords) with their current position, change and history,
  * and names the focus keywords that are not tracked yet, with a link to the
  * rank tracking tool on the AI page for users who may track keywords.
+ * Shows how many keywords the site tracks against the plan's keyword limit
+ * and, once the limit is reached or when the plan cannot track keywords, a
+ * notice that opens the plan dialog to subscribe or upgrade.
  * Read only, and hidden while the site is not connected to Statute Cloud.
  *
  * @since 1.0.0
@@ -57,7 +65,19 @@ import { __, sprintf } from '@wordpress/i18n'
 import Spark from '@/js/components/ui/Spark.vue'
 import RankDelta from '@/js/components/rank-tracking/RankDelta.vue'
 import { useCloudContext } from '@/js/cloud/cloudContext'
-import { RANK_RANGES, fetchPostRankings, historyPoints, rankPlanGateCopy, rankTrackingAvailable } from '@/js/cloud/rankTracking'
+import { openCreditsDialog } from '@/js/cloud/cloudDialogs'
+import { handleCloudError } from '@/js/cloud/handleCloudError'
+import {
+    RANK_RANGES,
+    fetchPostRankings,
+    historyPoints,
+    keywordLimit,
+    keywordLimitReachedCopy,
+    keywordLimitState,
+    keywordUsageLabel,
+    rankPlanGateCopy,
+    rankTrackingAvailable,
+} from '@/js/cloud/rankTracking'
 
 const props = defineProps({
     postId: { type: Number, default: 0 },
@@ -66,7 +86,7 @@ const props = defineProps({
 const cloud = useCloudContext()
 const canTrack = rankTrackingAvailable()
 
-const overview = ref({ keywords: [], data_available: false, cloud_error: null, untracked_focus_keywords: [] })
+const overview = ref({ keywords: [], count: 0, data_available: false, cloud_error: null, untracked_focus_keywords: [] })
 const loading = ref(false)
 const errorText = ref('')
 
@@ -74,15 +94,44 @@ const rows = computed(() => (Array.isArray(overview.value.keywords) ? overview.v
 const untracked = computed(() => (Array.isArray(overview.value.untracked_focus_keywords) ? overview.value.untracked_focus_keywords : []))
 const trackUrl = computed(() => (cloud.urls && cloud.urls.connect) || '')
 
+const limit = computed(() => keywordLimit(cloud))
+const limitState = computed(() => keywordLimitState(overview.value.count, limit.value))
+const usageLabel = computed(() => (limitState.value === 'below' || limitState.value === 'reached' ? keywordUsageLabel(overview.value.count, limit.value) : ''))
+
+const planGated = computed(() => {
+    const error = overview.value.cloud_error
+    return (Boolean(error) && error.code === 'plan_required') || limitState.value === 'none'
+})
+
+const planNotice = computed(() => {
+    const error = overview.value.cloud_error
+    if (planGated.value) return rankPlanGateCopy(cloud)
+    if (!error && limitState.value === 'reached') return keywordLimitReachedCopy(cloud, limit.value)
+    return null
+})
+
 const cloudErrorText = computed(() => {
     const error = overview.value.cloud_error
     if (!error) return ''
-    if (error.code === 'plan_required') return rankPlanGateCopy(cloud).text
     return error.message || __( 'Statute Cloud could not load the positions.', 'statute-seo' )
 })
 
 /* translators: %s: comma separated focus keywords */
 const untrackedLabel = computed(() => sprintf( __( 'Not tracked yet: %s.', 'statute-seo' ), untracked.value.join(', ') ))
+
+/**
+ * Open the plan dialog to subscribe or upgrade.
+ *
+ * A plan gate from Statute Cloud goes through the cloud error handler, which
+ * keeps the plan it requires.
+ *
+ * @returns {void}
+ */
+function openPlanDialog() {
+    const error = overview.value.cloud_error
+    if (error && error.code === 'plan_required' && handleCloudError(error)) return
+    openCreditsDialog({ code: 'plan_required', message: planNotice.value.text, current_plan: cloud.plan || null })
+}
 
 /**
  * Load the post's positions.
@@ -109,6 +158,16 @@ watch(() => [props.postId, cloud.connected], load, { immediate: true })
 .post-rank__note {
     font-size: 12px;
     margin: 8px 0 0;
+}
+.post-rank__notice {
+    margin: 8px 0 0;
+    padding: 10px 12px;
+    border: 1px solid var(--line, #e4e4e7);
+    border-radius: 6px;
+    font-size: 12.5px;
+}
+.post-rank__notice p {
+    margin: 0 0 8px;
 }
 .post-rank__error {
     color: var(--red);

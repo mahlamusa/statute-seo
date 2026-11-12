@@ -5,13 +5,14 @@
  * positions, add, remove, focus keyword candidates, one post's keywords) and
  * holds the small rules the rank tracking panel and the editor drawer show:
  * how typed keywords are split, the change arrow, the history chart points,
- * the plan's keyword limit, the rank check price, whether Statute Cloud
+ * the plan's keyword limit and where the tracked keywords stand against it,
+ * the rank check price, whether Statute Cloud
  * limited or paused the daily check for lack of credits and the wording of
  * the plan gate.
  *
  * @since 1.0.0
  */
-import { __ } from '@wordpress/i18n'
+import { __, _n, sprintf } from '@wordpress/i18n'
 import { cloudConfig, cloudRequest } from './cloudContext'
 import { isSubscribed } from '@/js/pages/ai/aiCatalog'
 
@@ -162,21 +163,78 @@ export function historyPoints(history) {
 }
 
 /**
- * The plan's keyword limit, when Statute Cloud reported it for the current plan.
+ * The keyword limit of the account's plan, from the cloud context.
  *
- * Statute Cloud only reports the limit when keywords would go over it, and
- * a limit reported for another plan no longer applies.
+ * Statute Cloud reports it on the account once the site is connected; 0
+ * means the plan cannot track keywords.
  *
  * @since 1.0.0
  *
- * @param {Object}      overview Overview from the server.
- * @param {string|null} plan     Current plan from the cloud context.
+ * @param {Object} context Cloud context.
  * @returns {number|null} Limit, or null when unknown.
  */
-export function keywordLimit(overview, plan) {
-    const limit = overview && overview.limit
-    if (!limit || typeof limit.limit !== 'number' || !plan || limit.plan !== plan) return null
-    return limit.limit
+export function keywordLimit(context) {
+    const limit = context && context.rankings ? context.rankings.keyword_limit : null
+    return typeof limit === 'number' && limit >= 0 ? limit : null
+}
+
+/**
+ * Where the tracked keywords stand against the plan's keyword limit.
+ *
+ * The count is the keywords tracked on this site while the limit covers
+ * every site of the account, so a count below the limit may still be refused;
+ * Statute Cloud then answers with the keyword limit error.
+ *
+ * @since 1.0.0
+ *
+ * @param {number}      count Keywords tracked on this site.
+ * @param {number|null} limit Plan's keyword limit, null when unknown.
+ * @returns {string} `none` (the plan cannot track keywords), `reached`, `below`, or '' when the limit is unknown.
+ */
+export function keywordLimitState(count, limit) {
+    if (typeof limit !== 'number') return ''
+    if (limit === 0) return 'none'
+    return (Number(count) || 0) >= limit ? 'reached' : 'below'
+}
+
+/**
+ * The plan's keyword limit and the keywords this site tracks.
+ *
+ * The limit covers every site of the account while the count is this
+ * site's only, so the two are stated apart rather than as "X of Y".
+ *
+ * @since 1.0.0
+ *
+ * @param {number} count Keywords tracked on this site.
+ * @param {number} limit Plan's keyword limit.
+ * @returns {string} For example "Your plan tracks up to 50 keywords across all your sites. This site tracks 3."
+ */
+export function keywordUsageLabel(count, limit) {
+    /* translators: %d: keywords the plan may track across all sites */
+    const plan = sprintf( _n( 'Your plan tracks up to %d keyword across all your sites.', 'Your plan tracks up to %d keywords across all your sites.', limit, 'statute-seo' ), limit )
+    /* translators: %d: keywords tracked on this site */
+    const site = sprintf( _n( 'This site tracks %d.', 'This site tracks %d.', count, 'statute-seo' ), count )
+    return `${plan} ${site}`
+}
+
+/**
+ * Wording of the notice shown once the plan's keyword limit is reached.
+ *
+ * The button matches the credits dialog it opens: Subscribe for the free
+ * plan and pay as you go, Upgrade for a paid plan.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object} context Cloud context.
+ * @param {number} limit   Plan's keyword limit.
+ * @returns {{text: string, button: string}} Notice text and its button label.
+ */
+export function keywordLimitReachedCopy(context, limit) {
+    return {
+        /* translators: %d: keywords the plan may track */
+        text: sprintf( _n( 'You have reached the keyword limit of your Statute Cloud plan (%d keyword). Upgrade your plan to track more keywords, or stop tracking some.', 'You have reached the keyword limit of your Statute Cloud plan (%d keywords). Upgrade your plan to track more keywords, or stop tracking some.', limit, 'statute-seo' ), limit ),
+        button: rankPlanGateCopy(context).button,
+    }
 }
 
 /**
@@ -244,6 +302,24 @@ export function trackingNotice(tracking) {
 export function isKeywordLimitError(error) {
     const body = error && typeof error === 'object' ? (error.payload || error) : null
     return Boolean(body) && body.code === 'keyword_limit_reached'
+}
+
+/**
+ * Whether a keyword limit error says the account is already at its limit.
+ *
+ * Statute Cloud refuses keywords that would go over the limit, which does
+ * not mean the account is full; it is when the keywords it already tracks
+ * across all sites reach the limit.
+ *
+ * @since 1.0.0
+ *
+ * @param {*} error Error thrown by a request.
+ * @returns {boolean} True when the error reports the account's keywords at or over a limit above 0.
+ */
+export function accountAtKeywordLimit(error) {
+    if (!isKeywordLimitError(error)) return false
+    const body = error.payload || error
+    return typeof body.limit === 'number' && body.limit > 0 && typeof body.current_active === 'number' && body.current_active >= body.limit
 }
 
 /**
