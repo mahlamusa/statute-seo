@@ -5,7 +5,7 @@
  */
 import { effectScope } from 'vue'
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { createOptimizeWatch, showReloadNotice } from '@/js/seo-drawer/optimizeWatch'
+import { completionAction, createOptimizeWatch, optimizeDoneMessage, showOptimizeNotice } from '@/js/seo-drawer/optimizeWatch'
 
 /**
  * A fetchStatus stand-in that answers with the given statuses in order, then repeats the last.
@@ -37,7 +37,7 @@ describe('createOptimizeWatch', () => {
         await vi.advanceTimersByTimeAsync(30)
 
         expect(onDone).toHaveBeenCalledTimes(1)
-        expect(onDone).toHaveBeenCalledWith(42)
+        expect(onDone).toHaveBeenCalledWith(42, { status: 'completed' })
         expect(watcher.postId()).toBe(0)
     })
 
@@ -49,13 +49,13 @@ describe('createOptimizeWatch', () => {
         const detach = watcher.attach(tab)
         watcher.start(42)
         await vi.advanceTimersByTimeAsync(10)
-        expect(tab).toHaveBeenCalledWith(42)
+        expect(tab).toHaveBeenCalledWith(42, { status: 'completed' })
         expect(onDone).not.toHaveBeenCalled()
 
         detach()
         watcher.start(42)
         await vi.advanceTimersByTimeAsync(10)
-        expect(onDone).toHaveBeenCalledWith(42)
+        expect(onDone).toHaveBeenCalledWith(42, { status: 'completed' })
         expect(tab).toHaveBeenCalledTimes(1)
     })
 
@@ -69,7 +69,7 @@ describe('createOptimizeWatch', () => {
         expect(onDone).not.toHaveBeenCalled()
 
         expect(watcher.catchUp(42, { status: 'completed' })).toBe(true)
-        expect(onDone).toHaveBeenCalledWith(42)
+        expect(onDone).toHaveBeenCalledWith(42, { status: 'completed' })
         expect(watcher.catchUp(42, { status: 'completed' })).toBe(false)
         expect(onDone).toHaveBeenCalledTimes(1)
     })
@@ -106,7 +106,7 @@ describe('createOptimizeWatch', () => {
         await vi.advanceTimersByTimeAsync(30)
 
         expect(fetchStatus).toHaveBeenCalledTimes(3)
-        expect(onDone).toHaveBeenCalledWith(42)
+        expect(onDone).toHaveBeenCalledWith(42, { status: 'completed' })
     })
 
     it('handles the completion of a run started after the component that created it unmounted', async () => {
@@ -118,7 +118,19 @@ describe('createOptimizeWatch', () => {
         watcher.start(42)
         await vi.advanceTimersByTimeAsync(30)
 
-        expect(onDone).toHaveBeenCalledWith(42)
+        expect(onDone).toHaveBeenCalledWith(42, { status: 'completed' })
+    })
+
+    it('hands the completed status with its message to the attached tab', async () => {
+        const tab = vi.fn()
+        const done = { status: 'completed', message: 'The post changed while the AI worked.' }
+        const watcher = createOptimizeWatch(vi.fn(async () => done), vi.fn(), { intervalMs: 10 })
+
+        watcher.attach(tab)
+        watcher.start(42)
+        await vi.advanceTimersByTimeAsync(10)
+
+        expect(tab).toHaveBeenCalledWith(42, done)
     })
 
     it('forgets the watched run when stopped', async () => {
@@ -134,7 +146,47 @@ describe('createOptimizeWatch', () => {
     })
 })
 
-describe('showReloadNotice', () => {
+describe('completionAction', () => {
+    /**
+     * Stub a block editor open on post 42 without unsaved edits.
+     *
+     * @returns {void}
+     */
+    function cleanBlockEditor() {
+        const editor = { getCurrentPostId: () => 42, isEditedPostDirty: () => false }
+        vi.stubGlobal('window', { wp: { data: { select: (name) => (name === 'core/editor' ? editor : undefined) } } })
+        vi.stubGlobal('document', { body: { classList: { contains: () => false } } })
+    }
+
+    afterEach(() => {
+        vi.unstubAllGlobals()
+    })
+
+    it('only shows the message, without a reload, when the run left the content as it was', () => {
+        cleanBlockEditor()
+
+        expect(completionAction(42, { status: 'completed', message: 'The post changed while the AI worked.' }, false)).toBe('notice')
+    })
+
+    it('reloads a clean editor after a run that applied its changes', () => {
+        cleanBlockEditor()
+
+        expect(completionAction(42, { status: 'completed', message: '' }, false)).toBe('reload')
+    })
+})
+
+describe('optimizeDoneMessage', () => {
+    it('shows the server message of a run that could not apply everything', () => {
+        expect(optimizeDoneMessage({ status: 'completed', message: 'Only the SEO fields were updated.' })).toBe('Only the SEO fields were updated.')
+    })
+
+    it('says the changes were applied when the server sent no message', () => {
+        expect(optimizeDoneMessage({ status: 'completed', message: '' })).toBe('The AI changes were applied.')
+        expect(optimizeDoneMessage(null)).toBe('The AI changes were applied.')
+    })
+})
+
+describe('showOptimizeNotice', () => {
     afterEach(() => {
         vi.unstubAllGlobals()
     })
@@ -144,9 +196,20 @@ describe('showReloadNotice', () => {
         vi.stubGlobal('window', { wp: { data: { dispatch: (name) => (name === 'core/notices' ? { createNotice } : undefined) } } })
         vi.stubGlobal('document', { body: { classList: { contains: (name) => name === 'block-editor-page' } } })
 
-        showReloadNotice('Reload now.')
+        showOptimizeNotice('Reload now.', true)
 
         expect(createNotice).toHaveBeenCalledWith('warning', 'Reload now.', expect.objectContaining({ id: 'statute-seo-optimize-reload', isDismissible: true }))
+        expect(createNotice.mock.calls[0][2].actions).toHaveLength(1)
+    })
+
+    it('offers no Reload button for a notice that only informs', () => {
+        const createNotice = vi.fn()
+        vi.stubGlobal('window', { wp: { data: { dispatch: (name) => (name === 'core/notices' ? { createNotice } : undefined) } } })
+        vi.stubGlobal('document', { body: { classList: { contains: (name) => name === 'block-editor-page' } } })
+
+        showOptimizeNotice('Only the SEO fields were updated.', false)
+
+        expect(createNotice).toHaveBeenCalledWith('warning', 'Only the SEO fields were updated.', expect.objectContaining({ actions: [] }))
     })
 
     it('adds an admin notice after the screen heading elsewhere', () => {
@@ -160,7 +223,7 @@ describe('showReloadNotice', () => {
             createElement: element,
         })
 
-        showReloadNotice('Reload now.')
+        showOptimizeNotice('Reload now.', true)
 
         expect(after).toHaveBeenCalledTimes(1)
         expect(after.mock.calls[0][0].className).toBe('notice notice-warning')

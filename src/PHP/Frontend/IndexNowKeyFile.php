@@ -5,16 +5,23 @@ use StatuteSeo\Settings;
 
 /**
  * Serves the IndexNow key verification file at /{api-key}.txt via rewrite rule.
+ *
+ * @since 1.0.0
  */
 class IndexNowKeyFile {
 
     /**
      * Register all hooks for key file serving.
+     *
+     * @since 1.0.0
+     *
+     * @return void
      */
     public function register_hooks(): void {
         add_action( 'init', array( $this, 'add_rewrite_rules' ) );
         add_filter( 'query_vars', array( $this, 'register_query_vars' ) );
         add_action( 'template_redirect', array( $this, 'handle_request' ) );
+        add_filter( 'redirect_canonical', array( $this, 'disable_canonical_redirect' ) );
     }
 
     /**
@@ -38,6 +45,22 @@ class IndexNowKeyFile {
     public function register_query_vars( array $vars ): array {
         $vars[] = 'statute_seo_indexnow_key';
         return $vars;
+    }
+
+    /**
+     * Stop the canonical redirect for IndexNow key file requests.
+     *
+     * These requests parse as a home query, so core would append a trailing
+     * slash and answer the IndexNow key file URL with a 301.
+     *
+     * @since 1.0.0
+     *
+     * @param string|false $redirect_url The URL core wants to redirect to.
+     *
+     * @return string|false False for IndexNow key file requests, the URL otherwise.
+     */
+    public function disable_canonical_redirect( $redirect_url ) {
+        return get_query_var( 'statute_seo_indexnow_key' ) ? false : $redirect_url;
     }
 
     /**

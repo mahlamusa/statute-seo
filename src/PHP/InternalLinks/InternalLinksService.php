@@ -180,6 +180,10 @@ final class InternalLinksService {
     /**
      * Status of a requested job, or the latest stored suggestions.
      *
+     * A job that is no longer in flight and left neither a result nor a
+     * failure, for example one lost to a reconnect or an expired pending
+     * record, reads as failed, since no result can arrive for it any more.
+     *
      * @since 1.0.0
      *
      * @param int    $post_id Post ID.
@@ -217,6 +221,16 @@ final class InternalLinksService {
                 'hash'        => $hash,
                 'suggestions' => array(),
                 'message'     => $failure,
+            );
+        }
+
+        if ( ! $this->in_flight( $post_id, $hash ) ) {
+            // No result arrived and the job is gone (expired, or lost to a reconnect), so none will.
+            return array(
+                'status'      => self::FAILED,
+                'hash'        => $hash,
+                'suggestions' => array(),
+                'message'     => __( 'Statute Cloud did not return a result. Try again.', 'statute-seo' ),
             );
         }
 
@@ -315,7 +329,7 @@ final class InternalLinksService {
         return array(
             'title'          => Sanitizer::truncate( (string) $post->post_title, self::MAX_TITLE ),
             'content'        => (string) $post->post_content,
-            'focus_keywords' => array_values( array_filter( Sanitizer::focus_keywords( get_post_meta( (int) $post->ID, '_statute_seo_focus_keywords', true ) ) ) ),
+            'focus_keywords' => Sanitizer::cloud_focus_keywords( get_post_meta( (int) $post->ID, '_statute_seo_focus_keywords', true ) ),
             'tone'           => (string) Settings::get( 'content_ai', 'tone', 'professional' ),
             'language'       => (string) Settings::get( 'content_ai', 'language', 'auto' ),
             'site_posts'     => $site_posts,

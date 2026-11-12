@@ -404,8 +404,8 @@ class HubClient {
     /**
      * Return the connected account with a usable access token.
      *
-     * Refreshes the token when it has expired, or when $force_refresh is set
-     * after the hub rejected it.
+     * Refreshes the token when $force_refresh is set after the hub rejected
+     * it, or when it has expired and Statute Cloud is not marked unreachable.
      *
      * @since 1.0.0
      *
@@ -422,8 +422,12 @@ class HubClient {
             );
         }
 
-        if ( $force_refresh || $account->is_token_expired() ) {
+        if ( $force_refresh ) {
             return $this->oauth->refresh_token( $account );
+        }
+
+        if ( $account->is_token_expired() ) {
+            return $this->oauth->refresh_expired_token( $account );
         }
 
         return $account;

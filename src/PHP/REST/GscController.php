@@ -8,7 +8,9 @@
 
 namespace StatuteSeo\REST;
 
+use StatuteSeo\Plugin;
 use StatuteSeo\Services\GscService;
+use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
@@ -170,7 +172,7 @@ class GscController {
      * @return WP_REST_Response
      */
     public function get_status( WP_REST_Request $_request ): WP_REST_Response { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
-        $service    = new GscService();
+        $service    = $this->service();
         $connection = $service->get_connection();
 
         return new WP_REST_Response(
@@ -199,17 +201,10 @@ class GscController {
      */
     public function connect( WP_REST_Request $_request ): WP_REST_Response { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
         $return_url = admin_url( 'admin.php?page=statute-seo-search-console' );
-        $result     = ( new GscService() )->start_oauth( $return_url );
+        $result     = $this->service()->start_oauth( $return_url );
 
         if ( is_wp_error( $result ) ) {
-            return new WP_REST_Response(
-                array(
-                    'success' => false,
-                    'code'    => $result->get_error_code(),
-                    'message' => $result->get_error_message(),
-                ),
-                $this->wp_error_status( $result )
-            );
+            return $this->error_response( $result );
         }
 
         return new WP_REST_Response(
@@ -232,17 +227,10 @@ class GscController {
      */
     public function select_property( WP_REST_Request $request ): WP_REST_Response {
         $site_url = (string) $request->get_param( 'site_url' );
-        $result   = ( new GscService() )->select_property( $site_url );
+        $result   = $this->service()->select_property( $site_url );
 
         if ( is_wp_error( $result ) ) {
-            return new WP_REST_Response(
-                array(
-                    'success' => false,
-                    'code'    => $result->get_error_code(),
-                    'message' => $result->get_error_message(),
-                ),
-                $this->wp_error_status( $result )
-            );
+            return $this->error_response( $result );
         }
 
         return new WP_REST_Response(
@@ -264,17 +252,10 @@ class GscController {
      * @return WP_REST_Response
      */
     public function disconnect( WP_REST_Request $_request ): WP_REST_Response { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
-        $result = ( new GscService() )->disconnect();
+        $result = $this->service()->disconnect();
 
         if ( is_wp_error( $result ) ) {
-            return new WP_REST_Response(
-                array(
-                    'success' => false,
-                    'code'    => $result->get_error_code(),
-                    'message' => $result->get_error_message(),
-                ),
-                $this->wp_error_status( $result )
-            );
+            return $this->error_response( $result );
         }
 
         return new WP_REST_Response( array( 'success' => true ), 200 );
@@ -295,17 +276,10 @@ class GscController {
         $dimension  = (string) $request->get_param( 'dimension' );
         $row_limit  = (int) $request->get_param( 'row_limit' );
 
-        $result = ( new GscService() )->get_search_performance( $start_date, $end_date, $dimension, $row_limit );
+        $result = $this->service()->get_search_performance( $start_date, $end_date, $dimension, $row_limit );
 
         if ( is_wp_error( $result ) ) {
-            return new WP_REST_Response(
-                array(
-                    'success' => false,
-                    'code'    => $result->get_error_code(),
-                    'message' => $result->get_error_message(),
-                ),
-                $this->wp_error_status( $result )
-            );
+            return $this->error_response( $result );
         }
 
         return new WP_REST_Response(
@@ -330,17 +304,10 @@ class GscController {
      * @return WP_REST_Response
      */
     public function get_coverage( WP_REST_Request $_request ): WP_REST_Response { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
-        $result = ( new GscService() )->get_index_coverage();
+        $result = $this->service()->get_index_coverage();
 
         if ( is_wp_error( $result ) ) {
-            return new WP_REST_Response(
-                array(
-                    'success' => false,
-                    'code'    => $result->get_error_code(),
-                    'message' => $result->get_error_message(),
-                ),
-                $this->wp_error_status( $result )
-            );
+            return $this->error_response( $result );
         }
 
         return new WP_REST_Response(
@@ -365,7 +332,7 @@ class GscController {
      * @return WP_REST_Response
      */
     public function refresh_cache( WP_REST_Request $_request ): WP_REST_Response { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
-        $cleared = ( new GscService() )->clear_cache();
+        $cleared = $this->service()->clear_cache();
         return new WP_REST_Response(
             array(
                 'success' => true,
@@ -376,15 +343,49 @@ class GscController {
     }
 
     /**
+     * Build the Search Console service with the plugin's Statute Cloud client.
+     *
+     * @since 1.0.0
+     *
+     * @return GscService The service.
+     */
+    private function service(): GscService {
+        return new GscService( Plugin::get_instance()->get_cloud_api() );
+    }
+
+    /**
+     * Turn a service error into the REST error body the Search Console page reads.
+     *
+     * The code is Connect's own code when the error carries one, so the page
+     * can tell a refused property from any other failure.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_Error $error The error.
+     *
+     * @return WP_REST_Response The error response.
+     */
+    private function error_response( WP_Error $error ): WP_REST_Response {
+        return new WP_REST_Response(
+            array(
+                'success' => false,
+                'code'    => GscService::error_code( $error ),
+                'message' => $error->get_error_message(),
+            ),
+            $this->wp_error_status( $error )
+        );
+    }
+
+    /**
      * Map a WP_Error to a sensible HTTP status code.
      *
      * @since 1.0.0
      *
-     * @param \WP_Error $error The error.
+     * @param WP_Error $error The error.
      *
      * @return int
      */
-    private function wp_error_status( \WP_Error $error ): int {
+    private function wp_error_status( WP_Error $error ): int {
         $data = $error->get_error_data();
         if ( is_array( $data ) && isset( $data['status'] ) ) {
             return (int) $data['status'];

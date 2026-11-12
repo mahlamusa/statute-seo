@@ -8,10 +8,13 @@
  *
  * @since 1.0.0
  */
+import { applyCloudError } from './cloudContext'
 import { openConnectDialog, openCreditsDialog } from './cloudDialogs'
 
 const DIALOG_BY_CODE = {
     not_connected: 'connect',
+    site_locked: 'connect',
+    site_moved: 'connect',
     insufficient_credits: 'credits',
     plan_required: 'credits',
 }
@@ -44,6 +47,10 @@ export function normalizeCloudError(error) {
 /**
  * Open the Connect or credits dialog for a cloud error.
  *
+ * A credits or plan error first updates the shared cloud context with the
+ * plan and balance it reports, so the dialog opens on what the server says
+ * rather than on a cached context.
+ *
  * @since 1.0.0
  *
  * @param {*} error Error or response body.
@@ -55,6 +62,7 @@ export function handleCloudError(error) {
     if (DIALOG_BY_CODE[mapped.code] === 'connect') {
         openConnectDialog(mapped)
     } else {
+        applyCloudError(mapped)
         openCreditsDialog(mapped)
     }
     return true

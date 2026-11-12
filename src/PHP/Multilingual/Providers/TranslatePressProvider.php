@@ -67,7 +67,7 @@ class TranslatePressProvider extends AbstractProvider {
      *
      * @param int $post_id Unused.
      *
-     * @return array<string, string>
+     * @return array<string, array{id: int, url: string}>
      */
     public function get_translations( int $post_id ): array {
         unset( $post_id );

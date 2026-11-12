@@ -8,6 +8,8 @@
 
 namespace StatuteSeo\Services;
 
+use StatuteSeo\Meta\RobotsDirectives;
+
 /**
  * Multi-phase SEOPress migration.
  *
@@ -202,17 +204,18 @@ class SEOPressMigrationService {
             }
         }
 
+        $flags = array();
         if ( 'yes' === (string) get_post_meta( $post_id, '_seopress_robots_index', true ) ) {
-            if ( '' === (string) get_post_meta( $post_id, '_statute_seo_robots_noindex', true ) ) {
-                update_post_meta( $post_id, '_statute_seo_robots_noindex', true );
-                $wrote = true;
-            }
+            $flags[] = 'noindex';
         }
         if ( 'yes' === (string) get_post_meta( $post_id, '_seopress_robots_follow', true ) ) {
-            if ( '' === (string) get_post_meta( $post_id, '_statute_seo_robots_nofollow', true ) ) {
-                update_post_meta( $post_id, '_statute_seo_robots_nofollow', true );
-                $wrote = true;
-            }
+            $flags[] = 'nofollow';
+        }
+        $robots = RobotsDirectives::normalize( get_post_meta( $post_id, RobotsDirectives::META_KEY, true ) );
+        $merged = RobotsDirectives::merge( $robots, $flags );
+        if ( $merged !== $robots ) {
+            update_post_meta( $post_id, RobotsDirectives::META_KEY, $merged );
+            $wrote = true;
         }
 
         $primary = get_post_meta( $post_id, '_seopress_robots_primary_cat', true );
@@ -273,8 +276,10 @@ class SEOPressMigrationService {
                 $wrote = true;
             }
             if ( isset( $meta['_seopress_robots_index'] ) && 'yes' === (string) $meta['_seopress_robots_index'] ) {
-                if ( '' === (string) get_term_meta( $term_id, '_statute_seo_robots_noindex', true ) ) {
-                    update_term_meta( $term_id, '_statute_seo_robots_noindex', true );
+                $robots = RobotsDirectives::normalize( get_term_meta( $term_id, RobotsDirectives::META_KEY, true ) );
+                $merged = RobotsDirectives::merge( $robots, array( 'noindex' ) );
+                if ( $merged !== $robots ) {
+                    update_term_meta( $term_id, RobotsDirectives::META_KEY, $merged );
                     $wrote = true;
                 }
             }

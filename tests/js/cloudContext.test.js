@@ -4,7 +4,7 @@
  * @since 1.0.0
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { actionCost, canAfford, confirmCredits, confirmPlan, planIncludes, requiredPlan, useCloudContext } from '@/js/cloud/cloudContext'
+import { actionCost, canAfford, cloudRequest, confirmCredits, confirmPlan, planIncludes, requiredPlan, startCloudConnect, useCloudContext } from '@/js/cloud/cloudContext'
 
 describe('actionCost', () => {
     const context = { pricing: { actions: { generate_meta: 1, free_thing: 0, broken: '3' } } }
@@ -187,5 +187,61 @@ describe('confirmPlan', () => {
 
         expect(await confirmPlan('internal_links')).toBe('starter')
         expect(fetchMock).toHaveBeenCalledTimes(1)
+    })
+})
+
+describe('startCloudConnect', () => {
+    afterEach(() => {
+        vi.unstubAllGlobals()
+    })
+
+    /**
+     * Stub the browser on the given screen and a server that returns an authorize URL.
+     *
+     * @param {string} href URL of the current admin screen.
+     * @returns {{ fetchMock: Function, location: Object }} The fetch mock and the stubbed location.
+     */
+    function onScreen(href) {
+        const location = { href, search: new URL(href).search }
+        vi.stubGlobal('window', { location })
+        const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve({ authorize_url: 'https://connect.test/oauth/authorize?state=abc' }) })
+        vi.stubGlobal('fetch', fetchMock)
+        return { fetchMock, location }
+    }
+
+    it('sends the post editor URL as the return URL and the AI page as the callback page', async () => {
+        const href = 'https://example.test/wp-admin/post.php?post=5&action=edit'
+        const { fetchMock, location } = onScreen(href)
+
+        await startCloudConnect()
+
+        expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ return_page: 'statute-seo-ai', return_url: href })
+        expect(location.href).toBe('https://connect.test/oauth/authorize?state=abc')
+    })
+
+    it('keeps the current Statute SEO page as the callback page', async () => {
+        const href = 'https://example.test/wp-admin/admin.php?page=statute-seo-search-console'
+        const { fetchMock } = onScreen(href)
+
+        await startCloudConnect()
+
+        expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ return_page: 'statute-seo-search-console', return_url: href })
+    })
+})
+
+describe('cloudRequest', () => {
+    afterEach(() => {
+        vi.unstubAllGlobals()
+    })
+
+    it('joins the query with an ampersand on a plain permalinks REST URL', async () => {
+        vi.stubGlobal('window', { statuteSeoDrawer: { restUrl: 'https://example.test/?rest_route=/statute-seo/v1/', nonce: 'n' } })
+        const fetchMock = vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve({}) })
+        vi.stubGlobal('fetch', fetchMock)
+
+        await cloudRequest('rank-tracking', { query: { days: 30 } })
+
+        expect(fetchMock.mock.calls[0][0]).toBe('https://example.test/?rest_route=/statute-seo/v1/rank-tracking&days=30')
+        expect(fetchMock.mock.calls[0][1]).not.toHaveProperty('query')
     })
 })

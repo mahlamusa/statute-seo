@@ -66,6 +66,8 @@ class MediaBulkActions {
         CloudErrorMapper::NOT_CONNECTED,
         CloudErrorMapper::INSUFFICIENT_CREDITS,
         CloudErrorMapper::PLAN_REQUIRED,
+        CloudErrorMapper::SITE_LOCKED,
+        CloudErrorMapper::SITE_MOVED,
     );
 
     /**

@@ -30,6 +30,10 @@ defined( 'ABSPATH' ) || exit;
  *   Call to action `top_up`.
  * - `plan_required`: HTTP 426 with the `plan_upgrade_required` code. Any other
  *   426 means the plugin is outdated and passes through. Call to action `upgrade`.
+ * - `site_locked`: HTTP 423 with the `site_locked` code, sent when the site was
+ *   removed from or paused in Statute Cloud. Call to action `connect`.
+ * - `site_moved`: ApiClient did not submit a job because the site address no
+ *   longer matches the one Statute Cloud has. Call to action `connect`.
  * - anything else passes through with its own code and message and no call to action.
  *
  * The REST body built by {@see self::to_rest_response()} is the contract the
@@ -66,6 +70,24 @@ final class CloudErrorMapper {
      * @var string
      */
     public const PLAN_REQUIRED = 'plan_required';
+
+    /**
+     * Mapped code: the site was removed from or paused in Statute Cloud.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const SITE_LOCKED = 'site_locked';
+
+    /**
+     * Mapped code: the site address changed since the site connected to Statute Cloud.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const SITE_MOVED = 'site_moved';
 
     /**
      * WP_Error codes that mean the site must connect (again).
@@ -133,6 +155,28 @@ final class CloudErrorMapper {
                     'message' => __( 'Your Statute Cloud plan does not include this. Upgrade your plan to use it.', 'statute-seo' ),
                     'cta'     => 'upgrade',
                     'status'  => 426,
+                )
+            );
+        }
+
+        if ( 423 === $status && 'site_locked' === $api_code ) {
+            return array_merge(
+                $mapped,
+                array(
+                    'code'    => self::SITE_LOCKED,
+                    'message' => __( 'This site was removed from or paused in Statute Cloud. Reconnect it from the settings page.', 'statute-seo' ),
+                    'cta'     => 'connect',
+                    'status'  => 423,
+                )
+            );
+        }
+
+        if ( self::SITE_MOVED === $mapped['code'] ) {
+            return array_merge(
+                $mapped,
+                array(
+                    'cta'    => 'connect',
+                    'status' => 409,
                 )
             );
         }

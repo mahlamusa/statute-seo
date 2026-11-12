@@ -29,6 +29,7 @@
             <template v-else-if="preview">
                 <div>{{ postsLabel }}</div>
                 <div v-if="preview.limited" class="bmf__muted">{{ limitLabel }}</div>
+                <div v-if="preview.not_audited > 0" class="bmf__muted">{{ notAuditedLabel }}</div>
                 <div v-if="cost !== null && postCount > 0" class="bmf__cost">{{ costLabel }}</div>
                 <div v-else-if="cost === null" class="bmf__muted">{{ __( 'Credit estimate unavailable.', 'statute-seo' ) }}</div>
             </template>
@@ -58,8 +59,8 @@
  *
  * Takes the selected posts (Posts list) or a post type (AI page), lets the
  * user pick the fields and whether failing fields are rewritten too, shows
- * how many posts would be sent and the credit estimate from the cloud
- * pricing, and queues the run with the shared AI button (which opens the
+ * how many posts would be sent, how many have no SEO audit yet, and the
+ * credit estimate from the cloud pricing, and queues the run with the shared AI button (which opens the
  * Connect or credits dialog when needed). Emits `queued` with the response.
  *
  * @since 1.0.0
@@ -112,6 +113,9 @@ const postsLabel = computed(() => {
 
 /* translators: %d: maximum number of posts in one run */
 const limitLabel = computed(() => sprintf( __( 'Only the first %d posts that need it are sent; run it again for the rest.', 'statute-seo' ), preview.value.max_posts ))
+
+/* translators: %d: number of posts with no SEO audit yet */
+const notAuditedLabel = computed(() => sprintf( _n( '%d post has no SEO audit yet, so its filled-in fields were not checked. An audit is now running in the background; check again in a few minutes.', '%d posts have no SEO audit yet, so their filled-in fields were not checked. An audit is now running for them in the background; check again in a few minutes.', preview.value.not_audited, 'statute-seo' ), preview.value.not_audited ))
 
 /* translators: %d: estimated number of credits */
 const costLabel = computed(() => sprintf( _n( 'Estimated cost: %d credit', 'Estimated cost: %d credits', cost.value, 'statute-seo' ), cost.value ))

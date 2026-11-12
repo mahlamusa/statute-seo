@@ -89,15 +89,17 @@ interface ProviderInterface {
     /**
      * All translations of a post keyed by BCP-47 locale.
      *
-     * Includes the current language entry. Returns an empty array when
-     * the post has no translations, the provider is inactive, or the
-     * provider owns its own hreflang output.
+     * Includes the current language entry. Each entry carries the local
+     * post ID of the translation (0 when it lives outside this site) so the
+     * orchestrator can drop unpublished and noindex translations, and its
+     * URL. Returns an empty array when the post has no translations, the
+     * provider is inactive, or the provider owns its own hreflang output.
      *
      * @since 1.0.0
      *
      * @param int $post_id Post ID to look up translations for.
      *
-     * @return array<string, string> Map of `locale => permalink`.
+     * @return array<string, array{id: int, url: string}> Map of `locale => { id, url }`.
      */
     public function get_translations( int $post_id ): array;
 
@@ -105,14 +107,14 @@ interface ProviderInterface {
      * All translations of a term keyed by BCP-47 locale.
      *
      * Same semantics as `get_translations()` but for category, tag, or
-     * custom-taxonomy terms.
+     * custom-taxonomy terms; `id` is the local term ID.
      *
      * @since 1.0.0
      *
      * @param int    $term_id  Term ID.
      * @param string $taxonomy Taxonomy slug (some providers need it).
      *
-     * @return array<string, string> Map of `locale => term link`.
+     * @return array<string, array{id: int, url: string}> Map of `locale => { id, url }`.
      */
     public function get_term_translations( int $term_id, string $taxonomy ): array;
 }

@@ -35,6 +35,8 @@ class RankTrackingServiceTest extends TestCase {
     /**
      * Set up Brain\Monkey and in-memory options.
      *
+     * @since 1.0.0
+     *
      * @return void
      */
     protected function setUp(): void {
@@ -73,6 +75,12 @@ class RankTrackingServiceTest extends TestCase {
         Functions\when( 'update_option' )->alias(
             function ( $name, $value ) {
                 $this->options[ $name ] = $value;
+                return true;
+            }
+        );
+        Functions\when( 'delete_option' )->alias(
+            function ( $name ) {
+                unset( $this->options[ $name ] );
                 return true;
             }
         );
@@ -192,6 +200,34 @@ class RankTrackingServiceTest extends TestCase {
             RankTrackingStore::limit()
         );
         $this->assertSame( array(), RankTrackingStore::all() );
+    }
+
+    /**
+     * A plan without rank tracking gets a neutral message, as the dialog it opens words the plan action.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_zero_limit_answer_says_the_plan_does_not_include_rank_tracking(): void {
+        $client = Mockery::mock( RankingsClient::class );
+        $client->shouldReceive( 'track' )->andReturn(
+            new WP_Error(
+                'api_error',
+                'Over the limit.',
+                array(
+                    'status' => 429,
+                    'code'   => 'keyword_limit_reached',
+                    'plan'   => 'payg',
+                    'limit'  => 0,
+                )
+            )
+        );
+
+        $error = $this->service( $client )->add( array( 'shoes' ), 0 );
+
+        $this->assertSame( 'keyword_limit_reached', $error->get_error_code() );
+        $this->assertSame( 'Your Statute Cloud plan does not include rank tracking.', $error->get_error_message() );
     }
 
     /**
@@ -414,5 +450,83 @@ class RankTrackingServiceTest extends TestCase {
 
         $this->assertInstanceOf( WP_Error::class, $this->service( $client )->remove( 'shoes' ) );
         $this->assertSame( array( 'shoes' ), array_keys( RankTrackingStore::all() ) );
+    }
+
+    /**
+     * Untracking everything sends every keyword, numeric ones as strings,
+     * then forgets the keywords and the keyword limit.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_untrack_all_untracks_every_keyword_and_clears_the_store(): void {
+        RankTrackingStore::add( array( 'red shoes', '404' ), 0 );
+        RankTrackingStore::save_limit( 50, 'starter' );
+        $client = Mockery::mock( RankingsClient::class );
+        $client->shouldReceive( 'untrack' )->once()->with( array( 'red shoes', '404' ), 'https://example.test/' )->andReturn( array( 'untracked' => 2 ) );
+
+        $this->service( $client )->untrack_all();
+
+        $this->assertArrayNotHasKey( RankTrackingStore::OPTION, $this->options );
+        $this->assertArrayNotHasKey( RankTrackingStore::LIMIT_OPTION, $this->options );
+    }
+
+    /**
+     * More keywords than Statute Cloud accepts in one request go in several requests.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_untrack_all_splits_long_lists(): void {
+        $keywords = array();
+        for ( $i = 0; $i < RankTrackingService::MAX_KEYWORDS_PER_ADD + 1; $i++ ) {
+            $keywords[] = 'keyword ' . $i;
+        }
+        RankTrackingStore::add( $keywords, 0 );
+        $client = Mockery::mock( RankingsClient::class );
+        $client->shouldReceive( 'untrack' )->once()->with( array_slice( $keywords, 0, RankTrackingService::MAX_KEYWORDS_PER_ADD ), 'https://example.test/' )->andReturn( array() );
+        $client->shouldReceive( 'untrack' )->once()->with( array( 'keyword 1000' ), 'https://example.test/' )->andReturn( array() );
+
+        $this->service( $client )->untrack_all();
+
+        $this->assertArrayNotHasKey( RankTrackingStore::OPTION, $this->options );
+    }
+
+    /**
+     * A failed untrack is logged and keeps the local keywords.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_untrack_all_failure_keeps_the_store(): void {
+        Functions\when( 'current_time' )->justReturn( '2026-01-01 00:00:00' );
+        RankTrackingStore::add( array( 'red shoes' ), 0 );
+        $client = Mockery::mock( RankingsClient::class );
+        $client->shouldReceive( 'untrack' )->once()->andReturn( new WP_Error( 'cloud_unreachable', 'Down' ) );
+
+        $this->service( $client )->untrack_all();
+
+        $this->assertArrayHasKey( 'red shoes', RankTrackingStore::all() );
+        $this->assertSame( 'rank_tracking_untrack_all', $this->options['statute_seo_logs'][0]['action'] );
+        $this->assertSame( 'error', $this->options['statute_seo_logs'][0]['status'] );
+    }
+
+    /**
+     * With no tracked keywords nothing is sent.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_untrack_all_without_keywords_sends_nothing(): void {
+        $client = Mockery::mock( RankingsClient::class );
+        $client->shouldNotReceive( 'untrack' );
+
+        $this->service( $client )->untrack_all();
+
+        $this->assertSame( array(), RankTrackingStore::all() );
     }
 }

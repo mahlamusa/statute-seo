@@ -2,7 +2,9 @@
 namespace StatuteSeo;
 
 use StatuteSeo\Cloud\CredentialStore;
+use StatuteSeo\Frontend\LlmsTxtOutput;
 use StatuteSeo\Services\ModuleRegistry;
+use StatuteSeo\Sitemap\SitemapCache;
 
 /**
  * Nested settings schema and get/set.
@@ -2288,6 +2290,17 @@ class Settings {
         // init by Plugin::maybe_flush_rewrite_rules().
         if ( isset( $nested['sitemap'] ) || isset( $nested['modules'] ) ) {
             update_option( 'statute_seo_flush_rewrite_rules', 1, false );
+        }
+
+        // The sitemap reads its exclude lists, post types, author toggle and
+        // empty-taxonomy noindex from these groups, and its invalidation hooks
+        // only run while the module is on, so re-enabling it must start fresh.
+        // llms.txt reads its own group.
+        if ( isset( $nested['sitemap'] ) || isset( $nested['optimization'] ) || isset( $nested['titles'] ) || isset( $nested['modules'] ) ) {
+            ( new SitemapCache() )->invalidate_all();
+        }
+        if ( isset( $nested['llms_txt'] ) ) {
+            ( new LlmsTxtOutput() )->invalidate_cache();
         }
     }
 

@@ -3,6 +3,7 @@ namespace StatuteSeo\Services;
 
 use StatuteSeo\Database;
 use StatuteSeo\Frontend\Monitor404;
+use StatuteSeo\Meta\RobotsDirectives;
 use StatuteSeo\Settings;
 
 /**
@@ -473,18 +474,8 @@ class SureRankMigrationService {
         if ( empty( $flags ) ) {
             return;
         }
-        $existing = self::read_meta( $kind, $object_id, '_statute_seo_robots' );
-        if ( ! is_array( $existing ) ) {
-            $existing = array();
-        }
-        $existing = array_filter(
-            $existing,
-            static function ( $value ) {
-                return is_string( $value ) && '' !== $value;
-            }
-        );
-        $merged   = array_values( array_unique( array_merge( $existing, $flags ) ) );
-        self::set_meta( $kind, $object_id, '_statute_seo_robots', $merged );
+        $existing = self::read_meta( $kind, $object_id, RobotsDirectives::META_KEY );
+        self::set_meta( $kind, $object_id, RobotsDirectives::META_KEY, RobotsDirectives::merge( $existing, $flags ) );
     }
 
     /**

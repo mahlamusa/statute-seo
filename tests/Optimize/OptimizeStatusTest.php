@@ -11,6 +11,7 @@ namespace StatuteSeo\Tests\Optimize;
 use Brain\Monkey;
 use Brain\Monkey\Functions;
 use PHPUnit\Framework\TestCase;
+use StatuteSeo\Cloud\ConnectionStamp;
 use StatuteSeo\Cloud\PendingJobs;
 use StatuteSeo\Optimize\OptimizeStatus;
 
@@ -30,6 +31,13 @@ class OptimizeStatusTest extends TestCase {
     private array $meta = array();
 
     /**
+     * Stored connection stamp option.
+     *
+     * @var string
+     */
+    private string $stamp = '';
+
+    /**
      * Set up Brain\Monkey with in-memory post meta.
      *
      * @since 1.0.0
@@ -40,8 +48,21 @@ class OptimizeStatusTest extends TestCase {
         parent::setUp();
         Monkey\setUp();
 
-        $this->meta = array();
+        $this->meta  = array();
+        $this->stamp = '';
         Functions\when( '__' )->returnArg();
+        Functions\when( 'get_option' )->alias(
+            function () {
+                return $this->stamp;
+            }
+        );
+        Functions\when( 'update_option' )->alias(
+            function ( $name, $value ) {
+                $this->stamp = $value;
+                return true;
+            }
+        );
+        Functions\when( 'wp_generate_uuid4' )->justReturn( 'new-stamp' );
         Functions\when( 'update_post_meta' )->alias(
             function ( $post_id, $key, $value ) {
                 $this->meta[ $post_id ][ $key ] = $value;
@@ -79,9 +100,10 @@ class OptimizeStatusTest extends TestCase {
      */
     private function store( string $status, int $age ): void {
         $this->meta[5]['_statute_seo_optimize_status'] = array(
-            'status'  => $status,
-            'message' => '',
-            'at'      => time() - $age,
+            'status'     => $status,
+            'message'    => '',
+            'at'         => time() - $age,
+            'connection' => '',
         );
     }
 
@@ -115,6 +137,23 @@ class OptimizeStatusTest extends TestCase {
 
         $this->assertSame( OptimizeStatus::FAILED, $status['status'] );
         $this->assertSame( 'No result arrived from Statute Cloud. Run it again.', $status['message'] );
+    }
+
+    /**
+     * A queued run from before the site disconnected is reported as failed, so the editor can run it again.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_queued_status_from_before_a_disconnect_is_failed(): void {
+        OptimizeStatus::set( 5, OptimizeStatus::QUEUED );
+
+        ConnectionStamp::rotate();
+        $status = OptimizeStatus::get( 5 );
+
+        $this->assertSame( OptimizeStatus::FAILED, $status['status'] );
+        $this->assertSame( 'The site was disconnected from Statute Cloud before the result arrived. Run it again.', $status['message'] );
     }
 
     /**

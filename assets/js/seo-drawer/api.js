@@ -3,6 +3,7 @@
  *
  * @since 1.0.0
  */
+import { withQuery } from '@/js/cloud/urls'
 
 const config = () => window.statuteSeoDrawer || {}
 
@@ -306,7 +307,7 @@ export async function analyzeReadability(postId, overrides = {}) {
  */
 export async function fetchContentAiStatus(path, postId, jobId, hash) {
     const query = new URLSearchParams({ post_id: String(postId), job_id: jobId, hash })
-    const res = await fetch(`${restUrl()}ai/${path}/status?${query.toString()}`, {
+    const res = await fetch(withQuery(`${restUrl()}ai/${path}/status`, query), {
         credentials: 'same-origin',
         headers: { 'X-WP-Nonce': nonce() },
     })
@@ -352,10 +353,11 @@ async function postJson(path, body = {}) {
  * @since 1.0.0
  *
  * @param {number[]} postIds Post IDs.
- * @returns {Promise<{groups: string[], posts: Object<string, Object<string, number>>, missing_featured_image: number[], limited: boolean, max_posts: number}>}
+ * @param {boolean}  bulk    Bulk run: read stored audits only; posts without one are counted in not_audited.
+ * @returns {Promise<{groups: string[], posts: Object<string, Object<string, number>>, not_audited: number, missing_featured_image: number[], limited: boolean, max_posts: number}>}
  */
-export function fetchOptimizePreview(postIds) {
-    return postJson('posts/optimize-preview', { post_ids: postIds })
+export function fetchOptimizePreview(postIds, bulk) {
+    return postJson('posts/optimize-preview', { post_ids: postIds, bulk })
 }
 
 /**

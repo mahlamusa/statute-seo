@@ -21,9 +21,10 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Runs the per-post optimize pipeline shared by single and bulk optimize.
  *
- * Audits the post, picks its failing AI-fixable metrics and builds the request;
- * single optimize then submits it directly, bulk collects many and submits them
- * as one batch.
+ * Single optimize audits the post afresh; bulk optimize reads each post's
+ * stored audit instead, so a batch never runs the full audit inline. Both pick
+ * the failing AI-fixable metrics and build the request; single optimize then
+ * submits it directly, bulk collects many and submits them as one batch.
  *
  * @since 1.0.0
  */
@@ -90,6 +91,22 @@ class OptimizeService {
             return new WP_Error( 'audit_failed', (string) $audit['error'] );
         }
         return $this->builder->build( $post, $audit, $groups );
+    }
+
+    /**
+     * Build a post's optimize request from its stored audit, without auditing it.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_Post  $post   Post to optimize.
+     * @param string[] $groups Scope groups the user chose.
+     *
+     * @return array<string, mixed>|WP_Error|null Request payload, why the post is not sent, or null when the post
+     *                                            has no stored audit yet.
+     */
+    public function prepare_stored( WP_Post $post, array $groups ): array|WP_Error|null {
+        $audit = OptimizePreview::saved_audit( (int) $post->ID );
+        return null === $audit ? null : $this->builder->build( $post, $audit, $groups );
     }
 
     /**

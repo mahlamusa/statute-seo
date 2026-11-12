@@ -142,6 +142,11 @@ class CredentialStore {
     /**
      * Remove the stored account and enter disconnected state.
      *
+     * Also writes a new connection stamp, because Statute Cloud results are
+     * refused from now on: AI jobs, bulk batches and queued statuses from
+     * before the disconnect stop counting as running, so the posts can be
+     * sent again after reconnecting.
+     *
      * @since 1.0.0
      *
      * @return void
@@ -149,6 +154,7 @@ class CredentialStore {
     public function disconnect(): void {
         delete_option( self::OPTION_KEY );
         self::$is_connected_cache = false;
+        ConnectionStamp::rotate();
     }
 
     /**

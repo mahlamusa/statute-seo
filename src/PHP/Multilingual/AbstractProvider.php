@@ -40,7 +40,7 @@ abstract class AbstractProvider implements ProviderInterface {
      * @param int    $term_id  Term ID.
      * @param string $taxonomy Taxonomy slug.
      *
-     * @return array<string, string>
+     * @return array<string, array{id: int, url: string}>
      */
     public function get_term_translations( int $term_id, string $taxonomy ): array {
         unset( $term_id, $taxonomy );

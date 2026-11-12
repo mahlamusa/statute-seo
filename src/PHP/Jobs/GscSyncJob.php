@@ -48,6 +48,26 @@ class GscSyncJob extends AbstractJob implements RecurringJobInterface {
     private const PRESET_DAYS = array( 7, 28, 90, 180 );
 
     /**
+     * Search Console service the job pre-warms through.
+     *
+     * @since 1.0.0
+     *
+     * @var GscService
+     */
+    private GscService $service;
+
+    /**
+     * Constructor.
+     *
+     * @since 1.0.0
+     *
+     * @param GscService $service Search Console service.
+     */
+    public function __construct( GscService $service ) {
+        $this->service = $service;
+    }
+
+    /**
      * Action Scheduler hook.
      *
      * @since 1.0.0
@@ -94,6 +114,8 @@ class GscSyncJob extends AbstractJob implements RecurringJobInterface {
     /**
      * Pre-warm the cache.
      *
+     * The last sync time is updated only when at least one call succeeded.
+     *
      * @since 1.0.0
      *
      * @param mixed ...$args Action Scheduler arguments (unused).
@@ -103,7 +125,7 @@ class GscSyncJob extends AbstractJob implements RecurringJobInterface {
     public function handle( ...$args ): void {
         unset( $args );
 
-        $service = new GscService();
+        $service = $this->service;
         if ( ! $service->is_connected() ) {
             return;
         }
@@ -148,7 +170,10 @@ class GscSyncJob extends AbstractJob implements RecurringJobInterface {
                     ++$fetched;
                 }
 
-                $service->mark_synced();
+                // Every call failing is not a sync, so the last sync time stays as it was.
+                if ( $fetched > 0 ) {
+                    $service->mark_synced();
+                }
 
                 Logger::log(
                     'gsc_sync',

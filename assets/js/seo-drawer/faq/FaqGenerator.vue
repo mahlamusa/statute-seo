@@ -15,7 +15,7 @@
                 :busy-label="__( 'Generating…', 'statute-seo' )"
                 action="faq"
                 :run="onGenerate"
-                :loading="job.polling.value"
+                :loading="job.polling.value || requesting"
                 :disabled="!postId || saveFirst.state.saving"
                 @error="onError"
             />
@@ -82,7 +82,7 @@ import SaveFirstPrompt from '../components/SaveFirstPrompt.vue'
 import { useJobResult } from '@/js/composables/useJobResult'
 import { useSaveFirst } from '../useSaveFirst'
 import { refreshCloudContext } from '@/js/cloud/cloudContext'
-import { handleCloudError } from '@/js/cloud/handleCloudError'
+import { runHeldAction } from '@/js/cloud/runHeldAction'
 import { fetchFaqStatus, startFaq } from './faqApi'
 import { canInsertFaq, cleanPairs, insertFaq } from './faqBlocks'
 
@@ -94,6 +94,8 @@ const pairs = ref([])
 const error = ref('')
 const message = ref('')
 const canInsert = ref(false)
+// Whether a FAQ request runs; also covers one held behind the save prompt, which runs outside the AI button.
+const requesting = ref(false)
 let nextKey = 0
 
 const job = useJobResult({ fetchStatus: fetchFaqStatus })
@@ -132,7 +134,7 @@ function showPairs(faqs) {
 async function onGenerate() {
     error.value = ''
     message.value = ''
-    if (!saveFirst.guard(props.postId, generateAfterSave)) return
+    if (!saveFirst.guard(props.postId, () => runHeldAction(generate, onError))) return
     await generate()
 }
 
@@ -145,27 +147,13 @@ async function onGenerate() {
  * @throws {Error} When the request fails.
  */
 async function generate() {
-    await startFaq(props.postId)
-    pairs.value = []
-    job.start(props.postId)
-}
-
-/**
- * Queue the FAQ job held back by the save prompt.
- *
- * Runs outside the AI button, so a cloud error opens its dialog here and
- * the balance is refreshed once the job is queued.
- *
- * @since 1.0.0
- *
- * @returns {Promise<void>}
- */
-async function generateAfterSave() {
+    requesting.value = true
     try {
-        await generate()
-        refreshCloudContext(true)
-    } catch (err) {
-        if (!handleCloudError(err)) onError(err)
+        await startFaq(props.postId)
+        pairs.value = []
+        job.start(props.postId)
+    } finally {
+        requesting.value = false
     }
 }
 

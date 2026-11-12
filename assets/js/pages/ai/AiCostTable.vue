@@ -14,6 +14,7 @@
                     <td>
                         <div class="ai-costs__label">{{ row.label }}</div>
                         <div v-if="row.description" class="dim ai-costs__desc">{{ row.description }}</div>
+                        <div v-if="planNote(cloud, row.action)" class="ai-costs__plan">{{ planNote(cloud, row.action) }}</div>
                     </td>
                     <td class="ai-costs__num mono">{{ formatCost(row) }}</td>
                 </tr>
@@ -31,15 +32,16 @@
  * Statute SEO - Cost table on the AI page.
  *
  * Lists what each action costs exactly as Statute Cloud publishes it in
- * `GET /v1/account`, read from the cloud context. Shows a "not available
- * yet" note when the cloud does not report prices.
+ * `GET /v1/account`, read from the cloud context, with the plan an action
+ * needs when the current plan ranks too low. Shows a "not available yet"
+ * note when the cloud does not report prices.
  *
  * @since 1.0.0
  */
 import { computed } from 'vue'
 import { __, sprintf } from '@wordpress/i18n'
 import { useCloudContext } from '@/js/cloud/cloudContext'
-import { costRows } from './aiCatalog'
+import { costRows, planNote } from './aiCatalog'
 
 const cloud = useCloudContext()
 
@@ -99,6 +101,12 @@ function formatCost(row) {
 }
 .ai-costs__desc {
     font-size: 12px;
+    margin-top: 2px;
+}
+.ai-costs__plan {
+    font-size: 12px;
+    font-weight: 500;
+    color: var(--ink-2);
     margin-top: 2px;
 }
 .ai-costs__empty {

@@ -116,9 +116,10 @@ class OptimizeRequestBuilderTest extends TestCase {
                 'metrics'          => array( 'title_power_word' ),
                 'blocks'           => array(
                     array(
-                        'index' => 0,
-                        'type'  => 'paragraph',
-                        'text'  => 'Body text.',
+                        'index'      => 0,
+                        'type'       => 'paragraph',
+                        'text'       => 'Body text.',
+                        'rewritable' => true,
                     ),
                 ),
             ),

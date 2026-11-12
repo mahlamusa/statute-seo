@@ -158,6 +158,19 @@ class BulkActionsTest extends TestCase {
 
         $connect = $this->build_notice( new WP_Error( 'not_connected', 'Not connected.' ) );
         $this->assertSame( 'not_connected', $connect['error']['code'] );
+
+        $locked = $this->build_notice(
+            new WP_Error(
+                'api_error',
+                'Site Locked',
+                array(
+                    'status' => 423,
+                    'code'   => 'site_locked',
+                )
+            )
+        );
+        $this->assertSame( 'cloud', $locked['type'] );
+        $this->assertSame( 'site_locked', $locked['error']['code'] );
     }
 
     /**
@@ -312,6 +325,33 @@ class BulkActionsTest extends TestCase {
     }
 
     /**
+     * The success notice counts the posts skipped for lack of an SEO audit.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_success_notice_counts_posts_without_an_audit(): void {
+        Functions\when( '_n' )->alias(
+            static function ( $single, $plural, $number ) {
+                return 1 === $number ? $single : $plural;
+            }
+        );
+
+        $html = $this->render(
+            array(
+                'type'        => 'success',
+                'count'       => 3,
+                'not_audited' => 2,
+            )
+        );
+
+        $this->assertStringContainsString( 'notice-success', $html );
+        $this->assertStringContainsString( '3 posts queued for SEO optimization.', $html );
+        $this->assertStringContainsString( '2 posts skipped: they have no SEO audit yet.', $html );
+    }
+
+    /**
      * Scope groups posted by the optimize modal are reduced to known keys.
      *
      * @since 1.0.0
@@ -330,5 +370,31 @@ class BulkActionsTest extends TestCase {
         $this->assertSame( array( 'seo_title', 'body' ), $groups );
 
         $this->assertSame( array(), $method->invoke( new BulkActions() ) );
+    }
+
+    /**
+     * The count of posts the optimize modal left out for lack of an audit is a non-negative number capped at one batch.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_requested_not_audited_is_a_capped_count(): void {
+        Functions\when( 'wp_unslash' )->returnArg();
+        Functions\when( 'absint' )->alias(
+            static function ( $value ) {
+                return abs( (int) $value );
+            }
+        );
+        $method = new ReflectionMethod( BulkActions::class, 'requested_not_audited' );
+
+        $_REQUEST[ BulkActions::NOT_AUDITED_FIELD ] = '4';
+        $this->assertSame( 4, $method->invoke( new BulkActions() ) );
+
+        $_REQUEST[ BulkActions::NOT_AUDITED_FIELD ] = '999';
+        $this->assertSame( 50, $method->invoke( new BulkActions() ) );
+
+        unset( $_REQUEST[ BulkActions::NOT_AUDITED_FIELD ] );
+        $this->assertSame( 0, $method->invoke( new BulkActions() ) );
     }
 }

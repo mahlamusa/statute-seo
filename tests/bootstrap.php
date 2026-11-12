@@ -75,14 +75,32 @@ if ( ! class_exists( 'WP_REST_Response' ) ) {
         public $status;
 
         /**
+         * HTTP headers.
+         *
+         * @var array<string, string>
+         */
+        public $headers = array();
+
+        /**
          * Constructor.
          *
-         * @param mixed $data   Response data.
-         * @param int   $status HTTP status.
+         * @param mixed                 $data    Response data.
+         * @param int                   $status  HTTP status.
+         * @param array<string, string> $headers HTTP headers.
          */
-        public function __construct( $data = null, $status = 200 ) {
-            $this->data   = $data;
-            $this->status = $status;
+        public function __construct( $data = null, $status = 200, $headers = array() ) {
+            $this->data    = $data;
+            $this->status  = $status;
+            $this->headers = $headers;
+        }
+
+        /**
+         * HTTP headers.
+         *
+         * @return array<string, string>
+         */
+        public function get_headers() {
+            return $this->headers;
         }
 
         /**

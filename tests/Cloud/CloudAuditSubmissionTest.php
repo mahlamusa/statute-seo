@@ -36,6 +36,8 @@ class CloudAuditSubmissionTest extends TestCase {
     protected function setUp(): void {
         parent::setUp();
         Monkey\setUp();
+        // No site address remembered: job submissions are not held back.
+        Functions\when( 'get_option' )->justReturn( '' );
         Functions\when( '__' )->returnArg();
         Functions\when( 'is_wp_error' )->alias(
             function ( $thing ) {

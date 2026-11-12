@@ -197,16 +197,6 @@ class MetaFields {
                 'sanitize' => $bool_sanitize,
                 'auth'     => 'edit_post',
             ),
-            '_statute_seo_robots_noindex'       => array(
-                'type'     => 'boolean',
-                'sanitize' => $bool_sanitize,
-                'auth'     => 'edit_post',
-            ),
-            '_statute_seo_robots_nofollow'      => array(
-                'type'     => 'boolean',
-                'sanitize' => $bool_sanitize,
-                'auth'     => 'edit_post',
-            ),
             '_statute_seo_schema_type'          => array(
                 'type'     => 'string',
                 'sanitize' => $string_sanitize,
@@ -248,8 +238,6 @@ class MetaFields {
             '_statute_seo_geo_target',
             '_statute_seo_pillar_content',
             '_statute_seo_canonical_url',
-            '_statute_seo_robots_noindex',
-            '_statute_seo_robots_nofollow',
             '_statute_seo_schema_type',
             '_statute_seo_facebook_title',
             '_statute_seo_facebook_description',

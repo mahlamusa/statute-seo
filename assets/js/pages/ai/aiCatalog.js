@@ -8,7 +8,8 @@
  *
  * @since 1.0.0
  */
-import { __ } from '@wordpress/i18n'
+import { __, sprintf } from '@wordpress/i18n'
+import { requiredPlan } from '@/js/cloud/cloudContext'
 
 /**
  * Pricing key of the optimize action, priced as base + per check, capped.
@@ -193,7 +194,9 @@ export function costRows(context) {
  * When the cloud splits the balance and the plan has a monthly allowance,
  * the balance and share count only what is left of the allowance and the
  * top-up credits, which stay after the renewal, are reported apart.
- * Otherwise the balance is the total and `topUp` is null.
+ * Otherwise the balance is the total and `topUp` is null. The renewal date
+ * is null without a monthly allowance or once it has passed, as the cloud
+ * can still report the old date of a subscription that ended.
  *
  * @since 1.0.0
  *
@@ -212,7 +215,7 @@ export function creditMeter(context) {
         allowance,
         percent: balance !== null && allowance !== null ? Math.max(0, Math.min(100, Math.round((balance / allowance) * 100))) : null,
         topUp: split ? context.top_up_balance : null,
-        renewsAt: renews && !Number.isNaN(renews.getTime()) ? renews : null,
+        renewsAt: allowance !== null && renews && renews.getTime() > Date.now() ? renews : null,
     }
 }
 
@@ -230,4 +233,38 @@ export function creditMeter(context) {
  */
 export function isSubscribed(context) {
     return Boolean(context && context.plan) && context.plan !== 'free' && context.plan !== 'payg'
+}
+
+/**
+ * Human label for a Statute Cloud plan slug (free, starter, business, agency).
+ *
+ * @since 1.0.0
+ *
+ * @param {string} plan Plan slug from the cloud account.
+ * @returns {string} Translated plan label.
+ */
+export function planLabel(plan) {
+    if (plan === 'starter')  return __( 'Solo', 'statute-seo' )
+    if (plan === 'business') return __( 'Business', 'statute-seo' )
+    if (plan === 'agency')   return __( 'Agency', 'statute-seo' )
+    return __( 'Free', 'statute-seo' )
+}
+
+/**
+ * Note naming the plan an action needs when the current plan ranks below it.
+ *
+ * Shown next to a cost so a user on a lower plan learns about the gate
+ * before buying credits for it. Used by the AI tools grid, the cost table
+ * and the keyword research live data option.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object} context Cloud context.
+ * @param {string} action  Action key from `pricing.actions`.
+ * @returns {string} For example "Needs the Solo plan", or empty when the plan allows the action or the cloud does not report plans.
+ */
+export function planNote(context, action) {
+    const plan = requiredPlan(context, action)
+    /* translators: %s: plan name, for example Solo */
+    return plan === null ? '' : sprintf( __( 'Needs the %s plan', 'statute-seo' ), planLabel(plan) )
 }

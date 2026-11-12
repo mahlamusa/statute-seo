@@ -8,6 +8,7 @@
 
 namespace StatuteSeo\Multilingual;
 
+use StatuteSeo\Meta\RobotsDirectives;
 use WP_Term;
 
 /**
@@ -17,7 +18,9 @@ use WP_Term;
  *
  *   - hooks `statute_seo_head` to emit `<link rel="alternate" hreflang="…">`;
  *   - hooks `statute_seo_sitemap_namespaces` to register `xmlns:xhtml`;
- *   - hooks `statute_seo_sitemap_url_entry` to attach per-URL alternates.
+ *   - hooks `statute_seo_sitemap_url_entry` to attach per-URL alternates;
+ *   - hooks `pll_rel_hreflang_attributes` to stop Polylang printing a second
+ *     hreflang set where ours prints.
  *
  * No-ops gracefully when no translation plugin is active.
  *
@@ -38,8 +41,7 @@ class MultilingualService {
      * Register WordPress hooks.
      *
      * Always-on. If no provider is active at request time, every callback
-     * short-circuits — there is no setup cost beyond the four `add_*()`
-     * calls.
+     * short-circuits — there is no setup cost beyond the `add_*()` calls.
      *
      * @since 1.0.0
      *
@@ -49,6 +51,33 @@ class MultilingualService {
         add_action( 'statute_seo_head', array( $this, 'output_hreflang' ), 90 );
         add_filter( 'statute_seo_sitemap_namespaces', array( $this, 'add_xhtml_namespace' ) );
         add_filter( 'statute_seo_sitemap_url_entry', array( $this, 'annotate_sitemap_entry' ), 10, 2 );
+        add_filter( 'pll_rel_hreflang_attributes', array( $this, 'filter_polylang_hreflang' ) );
+    }
+
+    /**
+     * Empty Polylang's head hreflang list where our own set prints.
+     *
+     * Polylang prints its own hreflang links in `wp_head`, so without this a
+     * page carries two sets that can disagree (ours drops unpublished and
+     * noindex translations, Polylang's does not). The list is emptied only
+     * while our Polylang provider is the active one and the request is a
+     * singular post or a term archive, the pages we handle. Elsewhere, such
+     * as date archives or a blog front page, Polylang's list is kept because
+     * we print none there.
+     *
+     * @since 1.0.0
+     *
+     * @param array<string, string> $hreflangs Polylang map of language code to URL.
+     *
+     * @return array<string, string>
+     */
+    public function filter_polylang_hreflang( $hreflangs ) {
+        $provider = ProviderRegistry::get_active();
+        if ( null === $provider || 'polylang' !== $provider->get_slug() || null === $this->resolve_queried_object() ) {
+            return $hreflangs;
+        }
+
+        return array();
     }
 
     /**
@@ -71,11 +100,11 @@ class MultilingualService {
         }
 
         $queried = $this->resolve_queried_object();
-        if ( null === $queried || $this->is_object_noindex( $queried ) ) {
+        if ( null === $queried || $this->is_object_noindex( $queried['type'], $queried['id'] ) ) {
             return;
         }
 
-        $translations = $this->fetch_translations( $provider, $queried );
+        $translations = $this->public_urls( $this->fetch_translations( $provider, $queried ), $queried['type'] );
         if ( empty( $translations ) ) {
             return;
         }
@@ -143,7 +172,8 @@ class MultilingualService {
      * Attach alternates to a sitemap URL entry.
      *
      * Routes to the right provider method based on `$context['type']`
-     * (`post` or `term`) and writes the resulting locale→url map into
+     * (`post` or `term`), drops translations that are not public or are
+     * noindex, and writes the resulting locale→url map into
      * `$entry['alternates']`.
      *
      * @since 1.0.0
@@ -173,6 +203,7 @@ class MultilingualService {
             $alternates = $provider->get_term_translations( $queried_id, $taxonomy );
         }
 
+        $alternates = $this->public_urls( $alternates, $type );
         if ( empty( $alternates ) ) {
             return $entry;
         }
@@ -227,7 +258,7 @@ class MultilingualService {
      * @param ProviderInterface                              $provider Active provider.
      * @param array{type: string, id: int, taxonomy: string} $queried   Resolved object struct.
      *
-     * @return array<string, string>
+     * @return array<string, array{id: int, url: string}>
      */
     private function fetch_translations( ProviderInterface $provider, array $queried ): array {
         if ( 'post' === $queried['type'] ) {
@@ -272,23 +303,49 @@ class MultilingualService {
     }
 
     /**
-     * Whether a resolved queried object should be noindexed.
+     * Reduce a provider map to the URLs that may be advertised.
      *
-     * Mirrors the small subset of {@see \StatuteSeo\Frontend\RobotsOutput}
-     * checks that matter for hreflang emission — when the post or term
-     * has `_statute_seo_robots` set to include `noindex`, we skip hreflang.
+     * Drops a translation whose local object is not publicly viewable (draft,
+     * pending, future or private posts) or is marked noindex, so hreflang and
+     * sitemap alternates never point at a 404 or an excluded page. Terms have
+     * no publish status, so only the noindex check applies to them. Entries
+     * without a local object ID (translations on another site) are kept.
      *
      * @since 1.0.0
      *
-     * @param array{type: string, id: int, taxonomy: string} $queried Resolved object struct.
+     * @param array<string, array{id: int, url: string}> $translations Provider map.
+     * @param string                                     $type         Object type: `post` or `term`.
+     *
+     * @return array<string, string> Map of `locale => url`.
+     */
+    private function public_urls( array $translations, string $type ): array {
+        $urls = array();
+        foreach ( $translations as $locale => $translation ) {
+            $id = $translation['id'];
+            if ( $id > 0 && ( $this->is_object_noindex( $type, $id ) || ( 'post' === $type && ! is_post_publicly_viewable( $id ) ) ) ) {
+                continue;
+            }
+            $urls[ $locale ] = $translation['url'];
+        }
+
+        return $urls;
+    }
+
+    /**
+     * Whether a post or term is marked noindex.
+     *
+     * @since 1.0.0
+     *
+     * @param string $type Object type: `post` or `term`.
+     * @param int    $id   Object ID.
      *
      * @return bool
      */
-    private function is_object_noindex( array $queried ): bool {
-        $robots = 'post' === $queried['type']
-            ? get_post_meta( $queried['id'], '_statute_seo_robots', true )
-            : get_term_meta( $queried['id'], '_statute_seo_robots', true );
+    private function is_object_noindex( string $type, int $id ): bool {
+        $robots = 'post' === $type
+            ? get_post_meta( $id, RobotsDirectives::META_KEY, true )
+            : get_term_meta( $id, RobotsDirectives::META_KEY, true );
 
-        return is_array( $robots ) && in_array( 'noindex', $robots, true );
+        return RobotsDirectives::has( $robots, 'noindex' );
     }
 }

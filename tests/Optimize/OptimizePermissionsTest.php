@@ -107,7 +107,7 @@ class OptimizePermissionsTest extends TestCase {
         Functions\when( 'get_post_meta' )->justReturn( '{"criteria":{"basic":[{"id":"seo_title_length","status":"fail"}]}}' );
         Functions\when( 'get_post_field' )->justReturn( '<p>Text only.</p>' );
 
-        $counts = ( new OptimizePreview() )->counts( array( 5, 9 ) );
+        $counts = ( new OptimizePreview() )->counts( array( 5, 9 ), true )['posts'];
 
         $this->assertSame( array( 5 ), array_keys( $counts ) );
         $this->assertSame( 1, $counts[5]['seo_title'] );

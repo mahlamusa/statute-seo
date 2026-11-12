@@ -20,7 +20,9 @@ defined( 'ABSPATH' ) || exit;
  *
  * Delegates the work to {@see OptimizeResultApplier} (revision, block edits,
  * SEO fields, re-audit) and broadcasts the outcome to the user who started
- * the job and to the post author.
+ * the job and to the post author. When the post changed while the AI worked,
+ * its content edits are not applied, and the completed status carries a
+ * message that says so.
  *
  * @since 1.0.0
  */
@@ -28,6 +30,10 @@ final class OptimizeJobHandler {
 
     /**
      * Handle a completed AI optimization webhook result.
+     *
+     * The completed status carries a message when the result's content edits
+     * were dropped because the post changed since the request, and an empty
+     * message otherwise.
      *
      * @since 1.0.0
      *
@@ -49,7 +55,10 @@ final class OptimizeJobHandler {
             return false;
         }
 
-        OptimizeStatus::set( $post_id, OptimizeStatus::COMPLETED );
+        $message = $summary['content_changed']
+            ? __( 'The post changed while the AI worked, so its content changes were not applied. Only the SEO title, description and keywords were updated. Run it again to improve the content.', 'statute-seo' )
+            : '';
+        OptimizeStatus::set( $post_id, OptimizeStatus::COMPLETED, $message );
         self::broadcast(
             $job,
             'optimization_complete',

@@ -83,7 +83,7 @@ class PolylangProvider extends AbstractProvider {
      *
      * @param int $post_id Post ID.
      *
-     * @return array<string, string>
+     * @return array<string, array{id: int, url: string}>
      */
     public function get_translations( int $post_id ): array {
         if ( $post_id <= 0 || ! function_exists( 'pll_get_post_translations' ) ) {
@@ -106,7 +106,10 @@ class PolylangProvider extends AbstractProvider {
             if ( '' === $locale || ! is_string( $url ) || '' === $url ) {
                 continue;
             }
-            $result[ $locale ] = $url;
+            $result[ $locale ] = array(
+                'id'  => $translated_id,
+                'url' => $url,
+            );
         }
 
         return $result;
@@ -120,7 +123,7 @@ class PolylangProvider extends AbstractProvider {
      * @param int    $term_id  Term ID.
      * @param string $taxonomy Taxonomy slug (unused — Polylang resolves it).
      *
-     * @return array<string, string>
+     * @return array<string, array{id: int, url: string}>
      */
     public function get_term_translations( int $term_id, string $taxonomy ): array {
         unset( $taxonomy );
@@ -144,7 +147,10 @@ class PolylangProvider extends AbstractProvider {
             if ( '' === $locale || ! is_string( $link ) || '' === $link ) {
                 continue;
             }
-            $result[ $locale ] = $link;
+            $result[ $locale ] = array(
+                'id'  => $translated_id,
+                'url' => $link,
+            );
         }
 
         return $result;

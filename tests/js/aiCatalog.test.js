@@ -3,8 +3,8 @@
  *
  * @since 1.0.0
  */
-import { describe, expect, it } from 'vitest'
-import { builtInFeatures, costRows, creditMeter, humanizeAction, isSubscribed } from '@/js/pages/ai/aiCatalog'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { builtInFeatures, costRows, creditMeter, humanizeAction, isSubscribed, planLabel, planNote } from '@/js/pages/ai/aiCatalog'
 
 describe('costRows', () => {
     it('lists optimize, then known actions in catalog order, then new actions', () => {
@@ -51,6 +51,15 @@ describe('costRows', () => {
 })
 
 describe('creditMeter', () => {
+    beforeEach(() => {
+        vi.useFakeTimers()
+        vi.setSystemTime(new Date('2026-11-11T12:00:00Z'))
+    })
+
+    afterEach(() => {
+        vi.useRealTimers()
+    })
+
     it('reports balance, allowance, share left and renewal date', () => {
         const meter = creditMeter({ credit_balance: 312, credits_per_period: 500, period_renews_at: '2026-12-03T00:00:00+00:00' })
 
@@ -58,6 +67,15 @@ describe('creditMeter', () => {
         expect(meter.allowance).toBe(500)
         expect(meter.percent).toBe(62)
         expect(meter.renewsAt.toISOString()).toBe('2026-12-03T00:00:00.000Z')
+    })
+
+    it('hides the renewal date when the plan has no monthly allowance', () => {
+        expect(creditMeter({ credit_balance: 100, credits_per_period: 0, period_renews_at: '2026-12-03T00:00:00+00:00' }).renewsAt).toBeNull()
+        expect(creditMeter({ credit_balance: 100, period_renews_at: '2026-12-03T00:00:00+00:00' }).renewsAt).toBeNull()
+    })
+
+    it('hides a renewal date that has passed', () => {
+        expect(creditMeter({ credit_balance: 100, credits_per_period: 500, period_renews_at: '2026-10-03T00:00:00+00:00' }).renewsAt).toBeNull()
     })
 
     it('caps the share at 100 when top-ups exceed the allowance', () => {
@@ -126,5 +144,45 @@ describe('builtInFeatures', () => {
             expect(feature.label).toBeTruthy()
             expect(feature.description).toBeTruthy()
         })
+    })
+})
+
+describe('planLabel', () => {
+    it('names each plan, and free for anything else', () => {
+        expect(planLabel('starter')).toBe('Solo')
+        expect(planLabel('business')).toBe('Business')
+        expect(planLabel('agency')).toBe('Agency')
+        expect(planLabel('free')).toBe('Free')
+        expect(planLabel(undefined)).toBe('Free')
+    })
+})
+
+describe('planNote', () => {
+    const pricing = {
+        required_plans: { content_brief: 'starter', hub: 'business' },
+        plan_order: ['free', 'payg', 'starter', 'business', 'agency'],
+    }
+
+    it('names the plan a gated action needs on a lower plan', () => {
+        expect(planNote({ plan: 'free', pricing }, 'content_brief')).toBe('Needs the Solo plan')
+        expect(planNote({ plan: 'payg', pricing }, 'content_brief')).toBe('Needs the Solo plan')
+        expect(planNote({ plan: 'starter', pricing }, 'hub')).toBe('Needs the Business plan')
+    })
+
+    it('is empty on a plan that allows the action', () => {
+        expect(planNote({ plan: 'starter', pricing }, 'content_brief')).toBe('')
+        expect(planNote({ plan: 'agency', pricing }, 'hub')).toBe('')
+    })
+
+    it('is empty for an action without a plan gate', () => {
+        expect(planNote({ plan: 'free', pricing }, 'generate_meta')).toBe('')
+        expect(planNote({ plan: 'free', pricing }, undefined)).toBe('')
+    })
+
+    it('is empty when the cloud does not report plans', () => {
+        expect(planNote({ plan: 'free', pricing: { required_plans: null, plan_order: null } }, 'content_brief')).toBe('')
+        expect(planNote({ plan: 'free', pricing: { required_plans: pricing.required_plans } }, 'content_brief')).toBe('')
+        expect(planNote({ plan: 'free' }, 'content_brief')).toBe('')
+        expect(planNote(null, 'content_brief')).toBe('')
     })
 })

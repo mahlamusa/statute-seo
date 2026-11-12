@@ -63,6 +63,7 @@
                 <div class="osm__summary" aria-live="polite">
                     <div>{{ postsLabel }}</div>
                     <div v-if="limited">{{ limitLabel }}</div>
+                    <div v-if="notAudited > 0">{{ notAuditedLabel }}</div>
                     <div v-if="pricing" class="osm__cost">{{ costLabel }}</div>
                     <div v-else class="osm__muted">{{ __( 'Credit estimate unavailable.', 'statute-seo' ) }}</div>
                 </div>
@@ -113,6 +114,7 @@ const missingFeatured = ref([])
 const featuredImage   = ref(false)
 const limited         = ref(false)
 const maxPosts        = ref(50)
+const notAudited      = ref(0)
 
 let returnFocus = null
 
@@ -147,8 +149,8 @@ const credits = computed(() => checksPerPost.value.reduce((sum, checks) => sum +
 
 const canConfirm = computed(() => !loading.value && !submitting.value && postsToSend.value > 0)
 
-// Posts in the batch window the user may not edit (the preview leaves them out).
-const notEditable = computed(() => Math.max(0, Math.min(postCount.value, maxPosts.value) - Object.keys(posts.value).length))
+// Posts in the batch window the user may not edit (the preview leaves them out, as it does posts not audited yet).
+const notEditable = computed(() => Math.max(0, Math.min(postCount.value, maxPosts.value) - Object.keys(posts.value).length - notAudited.value))
 
 const postsLabel = computed(() => {
     if (!selected.value.length) {
@@ -170,6 +172,9 @@ const postsLabel = computed(() => {
 
 /* translators: %d: maximum number of posts optimized at once */
 const limitLabel = computed(() => sprintf( __( 'Only the first %d selected posts are optimized.', 'statute-seo' ), maxPosts.value ))
+
+/* translators: %d: number of selected posts with no SEO audit yet */
+const notAuditedLabel = computed(() => sprintf( _n( '%d post has no SEO audit yet and is skipped. An audit is now running in the background; optimize it again in a few minutes.', '%d posts have no SEO audit yet and are skipped. An audit is now running for them in the background; optimize them again in a few minutes.', notAudited.value, 'statute-seo' ), notAudited.value ))
 
 /* translators: %d: estimated number of credits */
 const costLabel = computed(() => sprintf( _n( 'Estimated cost: up to %d credit', 'Estimated cost: up to %d credits', credits.value, 'statute-seo' ), credits.value ))
@@ -217,11 +222,13 @@ async function load() {
     missingFeatured.value = []
     featuredImage.value = false
     limited.value = false
+    notAudited.value = 0
     try {
-        const [data] = await Promise.all([fetchOptimizePreview(scope.postIds), ensureCloudContext()])
+        const [data] = await Promise.all([fetchOptimizePreview(scope.postIds, scope.bulk), ensureCloudContext()])
         posts.value = data.posts || {}
         missingFeatured.value = Array.isArray(data.missing_featured_image) ? data.missing_featured_image : []
         limited.value = Boolean(data.limited)
+        notAudited.value = Number(data.not_audited || 0)
         maxPosts.value = Number(data.max_posts || 50)
     } catch (err) {
         loadError.value = err.message || __( 'Could not check the selected posts.', 'statute-seo' )
@@ -296,6 +303,9 @@ function close() {
 /**
  * Hand the chosen groups and options to the opener and close when it finishes.
  *
+ * The options carry the previewed posts, the only ones the cost covers, and
+ * how many selected posts were left out for lack of an audit.
+ *
  * @returns {Promise<void>}
  */
 async function confirm() {
@@ -303,7 +313,11 @@ async function confirm() {
     submitting.value = true
     submitError.value = ''
     try {
-        await scope.onConfirm(selected.value.slice(), { featuredImage: featuredImage.value && missingFeatured.value.length > 0 })
+        await scope.onConfirm(selected.value.slice(), {
+            featuredImage: featuredImage.value && missingFeatured.value.length > 0,
+            postIds: Object.keys(posts.value).map(Number),
+            notAudited: notAudited.value,
+        })
         close()
     } catch (err) {
         submitError.value = err.message || __( 'Optimization failed.', 'statute-seo' )

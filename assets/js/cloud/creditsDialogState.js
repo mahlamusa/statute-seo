@@ -8,8 +8,10 @@
  * and confirms the change instead. When the required plan or the plan order
  * is unknown, any plan change resolves a plan gate. Also
  * picks the dialog wording: free accounts are offered Subscribe, subscribers
- * Upgrade, for a plan gate as for a low balance. Used by the credits dialog
- * only.
+ * Upgrade, for a plan gate as for a low balance. Top up is offered for a low
+ * balance only, because a top-up never unlocks a plan-gated action. Users who
+ * cannot manage the connection are asked to contact a site administrator
+ * instead. Used by the credits dialog only.
  *
  * @since 1.0.0
  */
@@ -64,7 +66,14 @@ export function useCreditsDialogState(cloud, dialogs) {
 }
 
 /**
- * Title, lead and plan button of the credits dialog.
+ * Title, lead and buttons of the credits dialog.
+ *
+ * A plan gate never offers Top up: every plan-gated action needs a
+ * subscription, and buying credits only moves a free account to pay as you
+ * go, which still fails the gate. A user who cannot manage the Statute Cloud
+ * connection is told to ask a site administrator and offered no billing
+ * button, because the billing pages need a Statute Cloud login they do not
+ * have.
  *
  * @since 1.0.0
  *
@@ -72,17 +81,29 @@ export function useCreditsDialogState(cloud, dialogs) {
  * @param {boolean} state.planRequired The dialog is a plan gate.
  * @param {boolean} state.resolved     Billing resolved it.
  * @param {boolean} state.subscribed   The account has a paid plan.
- * @returns {{title: string, lead: string, planLabel: string, planLink: string}} Wording, and `planLink` naming the cloud link of the plan button (`upgrade` or `subscribe`).
+ * @param {boolean} state.canManage    The user can manage the Statute Cloud connection and billing.
+ * @returns {{title: string, lead: string, planLabel: string, planLink: string, topUp: boolean, plan: boolean}} Wording, `planLink` naming the cloud link of the plan button (`upgrade` or `subscribe`), whether to offer Top up, and whether to offer the plan button.
  */
-export function creditsDialogCopy({ planRequired, resolved, subscribed }) {
-    const plan = subscribed
-        ? { planLabel: __( 'Upgrade plan', 'statute-seo' ), planLink: 'upgrade' }
-        : { planLabel: __( 'Subscribe', 'statute-seo' ), planLink: 'subscribe' }
+export function creditsDialogCopy({ planRequired, resolved, subscribed, canManage }) {
+    const plan = {
+        ...(subscribed
+            ? { planLabel: __( 'Upgrade plan', 'statute-seo' ), planLink: 'upgrade' }
+            : { planLabel: __( 'Subscribe', 'statute-seo' ), planLink: 'subscribe' }),
+        topUp: canManage && !planRequired,
+        plan: canManage,
+    }
 
     if (resolved) {
         return {
             title: planRequired ? __( 'Plan updated', 'statute-seo' ) : __( 'Credits added', 'statute-seo' ),
             lead: __( 'Thanks. You can carry on where you left off.', 'statute-seo' ),
+            ...plan,
+        }
+    }
+    if (planRequired && !canManage) {
+        return {
+            title: subscribed ? __( 'Upgrade your plan', 'statute-seo' ) : __( 'Subscribe to use this', 'statute-seo' ),
+            lead: __( 'Your Statute Cloud plan does not include this. Ask a site administrator to change the Statute Cloud plan.', 'statute-seo' ),
             ...plan,
         }
     }
@@ -97,6 +118,13 @@ export function creditsDialogCopy({ planRequired, resolved, subscribed }) {
         return {
             title: __( 'Subscribe to use this', 'statute-seo' ),
             lead: __( 'Your Statute Cloud plan does not include this. Subscribe to a plan that does to use it.', 'statute-seo' ),
+            ...plan,
+        }
+    }
+    if (!canManage) {
+        return {
+            title: __( 'Not enough credits', 'statute-seo' ),
+            lead: __( 'You do not have enough credits for this. Ask a site administrator to top up or change the Statute Cloud plan.', 'statute-seo' ),
             ...plan,
         }
     }

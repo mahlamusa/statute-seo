@@ -14,6 +14,7 @@ use Mockery;
 use PHPUnit\Framework\TestCase;
 use StatuteSeo\Cloud\Account;
 use StatuteSeo\Cloud\ApiClient;
+use StatuteSeo\Cloud\CloudSiteUrl;
 use StatuteSeo\Cloud\CredentialStore;
 use StatuteSeo\Cloud\OAuthClient;
 use WP_Error;
@@ -33,6 +34,8 @@ class ApiClientTest extends TestCase {
     protected function setUp(): void {
         parent::setUp();
         Monkey\setUp();
+        // No site address remembered: job submissions are not held back.
+        Functions\when( 'get_option' )->justReturn( '' );
         Functions\when( '__' )->returnArg();
         Functions\when( 'is_wp_error' )->alias(
             function ( $thing ) {
@@ -404,6 +407,239 @@ class ApiClientTest extends TestCase {
 
         $this->assertInstanceOf( WP_Error::class, $result );
         $this->assertSame( 'cloud_unreachable', $result->get_error_code() );
+    }
+
+    /**
+     * An expired token is refreshed through the unreachable-aware helper, and its error is returned without a request.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_expired_token_that_cannot_refresh_sends_no_request(): void {
+        $account = new Account( 'acc_123', 'test@test.com', 'pro', 'mock-token', 'mock-refresh-token', 'mock-webhook-secret', time() - 60 );
+        $store   = Mockery::mock( CredentialStore::class );
+        $store->shouldReceive( 'get_account' )->andReturn( $account );
+        $oauth = Mockery::mock( OAuthClient::class );
+        $oauth->shouldReceive( 'refresh_expired_token' )->once()->with( $account )->andReturn( new WP_Error( 'cloud_unreachable', 'Unreachable' ) );
+        $oauth->shouldNotReceive( 'refresh_token' );
+        Functions\expect( 'wp_remote_request' )->never();
+
+        $result = ( new ApiClient( $store, $oauth ) )->generate_meta( 12, 'hash' );
+
+        $this->assertInstanceOf( WP_Error::class, $result );
+        $this->assertSame( 'cloud_unreachable', $result->get_error_code() );
+    }
+
+    /**
+     * A 401 still refreshes the token directly, because Statute Cloud just answered.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_401_retry_refreshes_without_unreachable_gate(): void {
+        $account   = new Account( 'acc_123', 'test@test.com', 'pro', 'stale-token', 'mock-refresh-token', 'mock-webhook-secret', time() + 3600 );
+        $refreshed = new Account( 'acc_123', 'test@test.com', 'pro', 'new-token', 'new-refresh-token', 'mock-webhook-secret', time() + 3600 );
+        $store     = Mockery::mock( CredentialStore::class );
+        $store->shouldReceive( 'get_account' )->andReturn( $account, $refreshed );
+        $oauth = Mockery::mock( OAuthClient::class );
+        $oauth->shouldReceive( 'refresh_token' )->once()->with( $account )->andReturn( $refreshed );
+        $oauth->shouldNotReceive( 'refresh_expired_token' );
+        Functions\when( 'wp_remote_retrieve_response_code' )->alias(
+            function ( $response ) {
+                return $response['response']['code'];
+            }
+        );
+        Functions\when( 'wp_remote_retrieve_body' )->alias(
+            function ( $response ) {
+                return $response['body'];
+            }
+        );
+        Functions\when( 'wp_json_encode' )->alias( 'json_encode' );
+        $calls = 0;
+        Functions\expect( 'wp_remote_request' )->twice()->andReturnUsing(
+            function () use ( &$calls ) {
+                ++$calls;
+                return array(
+                    'response' => array( 'code' => 1 === $calls ? 401 : 200 ),
+                    'body'     => '{"pages":[]}',
+                );
+            }
+        );
+
+        $result = ( new ApiClient( $store, $oauth ) )->gsc_coverage();
+
+        $this->assertSame( array( 'pages' => array() ), $result );
+    }
+
+    /**
+     * Every job submission is held back while the site address differs from the one Statute Cloud has.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_job_submissions_are_not_sent_after_a_move(): void {
+        $this->site_moved_from( 'https://old.example.test/' );
+        Functions\expect( 'wp_remote_request' )->never();
+        $client = $this->new_client();
+
+        $results = array(
+            $client->generate_meta( 12, 'hash' ),
+            $client->post_batch_job( 'generate-meta/batch', array( 'posts' => array() ) ),
+            $client->image_alt_batch( array() ),
+            $client->faq( array( 'post_id' => 12 ) ),
+            $client->cloud_audit( array( 'site_url' => 'https://example.test/' ) ),
+        );
+
+        foreach ( $results as $result ) {
+            $this->assertInstanceOf( WP_Error::class, $result );
+            $this->assertSame( 'site_moved', $result->get_error_code() );
+        }
+    }
+
+    /**
+     * Cancelling a batch and reading the account still reach Statute Cloud after a move.
+     *
+     * Cancelling refunds the jobs, and the account read is how the plugin
+     * learns the address Statute Cloud has.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_cancel_and_account_still_sent_after_a_move(): void {
+        $this->site_moved_from( 'https://old.example.test/' );
+        Functions\when( 'update_option' )->justReturn( true );
+        Functions\expect( 'wp_remote_request' )->twice()->andReturn( array() );
+        Functions\when( 'wp_remote_retrieve_response_code' )->justReturn( 200 );
+        Functions\when( 'wp_remote_retrieve_body' )->justReturn( '{"cancelled":1,"site_url":"https://old.example.test/"}' );
+        $client = $this->new_client();
+
+        $this->assertIsArray( $client->cancel_batch( 'batch_1' ) );
+        $this->assertIsArray( $client->get_account() );
+    }
+
+    /**
+     * The same address apart from a trailing slash or letter case is not a move.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_same_address_in_other_case_is_sent(): void {
+        $this->site_moved_from( 'HTTPS://Example.TEST' );
+        Functions\when( 'set_transient' )->justReturn( true );
+        $this->mock_response( 202, '{"job_id":"job_1","status":"queued"}' );
+
+        $this->assertNotInstanceOf( WP_Error::class, $this->new_client()->post_batch_job( 'generate-meta/batch', array( 'posts' => array() ) ) );
+    }
+
+    /**
+     * An http home connected from an https request still submits jobs on a request without TLS.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_http_home_connected_over_https_is_sent(): void {
+        $this->remembered( array( CloudSiteUrl::OPTION => 'https://example.test/' ) );
+        Functions\when( 'home_url' )->alias(
+            static function ( $path = '', $scheme = null ) {
+                return 'https' === $scheme ? 'https://example.test/' : 'http://example.test/';
+            }
+        );
+        Functions\when( 'set_transient' )->justReturn( true );
+        $this->mock_response( 202, '{"job_id":"job_1","status":"queued"}' );
+
+        $this->assertNotInstanceOf( WP_Error::class, $this->new_client()->post_batch_job( 'generate-meta/batch', array( 'posts' => array() ) ) );
+    }
+
+    /**
+     * A job submission is held back when the callback address changed since connecting, as after switching to Plain permalinks.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_job_submission_is_not_sent_after_callback_address_changed(): void {
+        $this->remembered( array( CloudSiteUrl::CALLBACK_OPTION => 'https://example.test/wp-json/statute-seo/v1/cloud-callback' ) );
+        Functions\when( 'home_url' )->justReturn( 'https://example.test/' );
+        Functions\when( 'rest_url' )->justReturn( 'https://example.test/index.php?rest_route=/statute-seo/v1/cloud-callback' );
+        Functions\expect( 'wp_remote_request' )->never();
+
+        $result = $this->new_client()->post_batch_job( 'generate-meta/batch', array( 'posts' => array() ) );
+
+        $this->assertInstanceOf( WP_Error::class, $result );
+        $this->assertSame( 'site_moved', $result->get_error_code() );
+    }
+
+    /**
+     * The account read remembers the site address Statute Cloud reports, and forgets it when none is sent.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_account_read_remembers_site_address(): void {
+        $options = array();
+        Functions\when( 'get_option' )->alias(
+            static function ( $name, $fallback = false ) use ( &$options ) {
+                return $options[ $name ] ?? $fallback;
+            }
+        );
+        Functions\when( 'update_option' )->alias(
+            static function ( $name, $value ) use ( &$options ) {
+                $options[ $name ] = $value;
+                return true;
+            }
+        );
+        Functions\when( 'delete_option' )->alias(
+            static function ( $name ) use ( &$options ) {
+                unset( $options[ $name ] );
+                return true;
+            }
+        );
+
+        $this->mock_response( 200, '{"site_url":"https://example.test/"}' );
+        $this->new_client()->get_account();
+        $this->assertSame( 'https://example.test/', $options[ CloudSiteUrl::OPTION ] );
+
+        $this->mock_response( 200, '{"plan":"free"}' );
+        $this->new_client()->get_account();
+        $this->assertArrayNotHasKey( CloudSiteUrl::OPTION, $options );
+    }
+
+    /**
+     * Pretend Statute Cloud has another address for this site than `https://example.test/`.
+     *
+     * @since 1.0.0
+     *
+     * @param string $site_url Address Statute Cloud has.
+     *
+     * @return void
+     */
+    private function site_moved_from( string $site_url ): void {
+        $this->remembered( array( CloudSiteUrl::OPTION => $site_url ) );
+        Functions\when( 'home_url' )->justReturn( 'https://example.test/' );
+    }
+
+    /**
+     * Stub get_option() with the addresses remembered for the connection.
+     *
+     * @since 1.0.0
+     *
+     * @param array<string, string> $options Remembered options keyed by name.
+     *
+     * @return void
+     */
+    private function remembered( array $options ): void {
+        Functions\when( 'get_option' )->alias(
+            static function ( $name, $fallback = false ) use ( $options ) {
+                return $options[ $name ] ?? $fallback;
+            }
+        );
     }
 
     /**

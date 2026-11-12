@@ -21,6 +21,7 @@ use StatuteSeo\Cloud\Jobs\KeywordResearchHandler;
 use StatuteSeo\Cloud\Jobs\OptimizeJobHandler;
 use StatuteSeo\Cloud\Jobs\SuggestKeywordsHandler;
 use StatuteSeo\Optimize\BulkProgress;
+use StatuteSeo\Optimize\OptimizeStatus;
 use StatuteSeo\Utils\Logger;
 use Throwable;
 use WP_REST_Request;
@@ -43,6 +44,24 @@ defined( 'ABSPATH' ) || exit;
  * @since 1.0.0
  */
 final class WebhookReceiver {
+
+    /**
+     * REST namespace of the callback route.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const ROUTE_NAMESPACE = 'statute-seo/v1';
+
+    /**
+     * Callback route pattern within the namespace.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const ROUTE = '/cloud-callback/(?P<job_id>[a-zA-Z0-9_-]+)';
 
     /**
      * Timestamp tolerance window in seconds (±5 minutes).
@@ -91,8 +110,8 @@ final class WebhookReceiver {
      */
     public function register_routes(): void {
         register_rest_route(
-            'statute-seo/v1',
-            '/cloud-callback/(?P<job_id>[a-zA-Z0-9_-]+)',
+            self::ROUTE_NAMESPACE,
+            self::ROUTE,
             array(
                 'methods'             => WP_REST_Server::CREATABLE,
                 'callback'            => array( $this, 'handle' ),
@@ -177,10 +196,12 @@ final class WebhookReceiver {
     /**
      * Handle a validated webhook callback from Statute Cloud.
      *
-     * Looks up the pending job, dispatches to the appropriate handler, records
-     * bulk optimize and bulk titles and descriptions progress, and forgets the job. A handler that fails or
-     * throws is recorded as a failed job, and the cloud still gets 200 so it
-     * does not retry into the replay guard.
+     * Claims the job (see {@see JobClaim}), looks up the pending job,
+     * dispatches to the appropriate handler, records bulk optimize and bulk
+     * titles and descriptions progress, then forgets the job and releases the
+     * claim. A delivery that finds the job claimed gets 429 so Connect retries
+     * it later. A handler that fails or throws is recorded as a failed job,
+     * and the cloud still gets 200 so it does not retry into the replay guard.
      *
      * @since 1.0.0
      *
@@ -200,8 +221,16 @@ final class WebhookReceiver {
             return new WP_REST_Response( array( 'error' => 'Payload job_id mismatch' ), 400 );
         }
 
+        // A retry that lands while another delivery applies this job is told to come back, so it changes nothing now
+        // and can still apply the result if that delivery died. Connect retries a 429 and treats most other 4xx as final.
+        $claim = JobClaim::claim( $job_id );
+        if ( null === $claim ) {
+            return new WP_REST_Response( array( 'error' => 'Job is being applied' ), 429, array( 'Retry-After' => (string) JobClaim::STALE_AFTER ) );
+        }
+
         $job = PendingJobs::get( $job_id );
         if ( null === $job ) {
+            JobClaim::release( $job_id, $claim );
             return new WP_REST_Response( array( 'error' => 'Unknown job' ), 404 );
         }
 
@@ -235,12 +264,40 @@ final class WebhookReceiver {
         }
 
         // A bulk optimize or bulk titles and descriptions post counts towards its batch whether it succeeded or failed.
-        ( new BulkProgress() )->record( $job, $failed );
+        ( new BulkProgress() )->record( $job, $this->bulk_outcome( $job, $failed ) );
 
+        // Forgotten only now, so status reads see the job queued until its result is stored.
         PendingJobs::delete( $job_id );
+        JobClaim::release( $job_id, $claim );
 
         // Always 200 once the job is known: a retry would only hit the replay guard.
         return new WP_REST_Response( array( 'ok' => true ), 200 );
+    }
+
+    /**
+     * A bulk post's outcome for its batch progress.
+     *
+     * An optimize that completed with a message kept the post content, because
+     * the post changed while the AI worked, so it does not count as fully optimized.
+     *
+     * @since 1.0.0
+     *
+     * @param array<string, mixed> $job    Pending job record.
+     * @param bool                 $failed Whether the job failed.
+     *
+     * @return string A {@see BulkProgress} post outcome.
+     */
+    private function bulk_outcome( array $job, bool $failed ): string {
+        if ( $failed ) {
+            return BulkProgress::FAILED;
+        }
+        if ( 'optimize' === ( $job['type'] ?? '' ) ) {
+            $status = OptimizeStatus::get( (int) ( $job['post_id'] ?? 0 ) );
+            if ( null !== $status && OptimizeStatus::COMPLETED === $status['status'] && '' !== $status['message'] ) {
+                return BulkProgress::CONTENT_KEPT;
+            }
+        }
+        return BulkProgress::COMPLETED;
     }
 
     /**

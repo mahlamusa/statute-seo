@@ -20,6 +20,7 @@ use StatuteSeo\Cloud\LatestPostJob;
 use StatuteSeo\Cloud\MetaBatchClient;
 use StatuteSeo\Cloud\PendingJobs;
 use StatuteSeo\Tests\Cloud\StubsPendingJobs;
+use stdClass;
 use WP_Error;
 use WP_Post;
 
@@ -95,6 +96,7 @@ class MetaBatchClientTest extends TestCase {
      * @return void
      */
     protected function tearDown(): void {
+        unset( $GLOBALS['wpdb'] ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Database stand-in for the test.
         Mockery::close();
         Monkey\tearDown();
         parent::tearDown();
@@ -244,15 +246,122 @@ class MetaBatchClientTest extends TestCase {
     }
 
     /**
+     * In failing mode 200 posts with filled-in fields and no stored audit are
+     * not audited inline: no HTTP request, no database query, none selected,
+     * all reported as not audited and a background audit queued for each.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_failing_mode_never_audits_inline(): void {
+        $post_ids = range( 1000, 1199 );
+        foreach ( $post_ids as $post_id ) {
+            $this->meta[ $post_id ] = array(
+                '_statute_seo_title'            => 'Set title',
+                '_statute_seo_meta_description' => 'Set description.',
+            );
+        }
+        $queued = $this->capture_audit_jobs();
+        foreach ( array( 'wp_remote_get', 'wp_remote_head', 'wp_remote_request', 'wp_safe_remote_get', 'wp_safe_remote_head' ) as $http ) {
+            Functions\expect( $http )->never();
+        }
+        $GLOBALS['wpdb'] = Mockery::mock( 'wpdb' ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Any database query fails the test.
+        $selector        = new BulkMetaSelector();
+
+        $this->assertSame( array(), $selector->select( $post_ids, array( 'title', 'description' ), 'failing' ) );
+        $this->assertSame( $post_ids, $selector->not_audited() );
+        $this->assertCount( 200, $queued->jobs );
+        $this->assertSame( array( 'statute_seo_run_audit_post', array( 1000 ) ), $queued->jobs[0] );
+    }
+
+    /**
+     * A post with no stored audit still gets its empty fields, and is reported
+     * as not audited only once, for its filled-in field.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_unaudited_post_still_gets_its_empty_fields(): void {
+        $this->meta[1] = array( '_statute_seo_title' => 'Set title' );
+        $queued        = $this->capture_audit_jobs();
+        $selector      = new BulkMetaSelector();
+
+        $this->assertSame(
+            array( 1 => array( 'description' ) ),
+            $selector->select( array( 1 ), array( 'title', 'description' ), 'failing' )
+        );
+        $this->assertSame( array( 1 ), $selector->not_audited() );
+        $this->assertCount( 1, $queued->jobs );
+
+        $this->assertSame( array( 1 => array( 'description' ) ), $selector->select( array( 1 ), array( 'title', 'description' ), 'empty' ) );
+        $this->assertSame( array(), $selector->not_audited(), 'Empty mode never needs the audit.' );
+    }
+
+    /**
+     * Queueing only posts without a stored audit sends nothing and says an audit is on its way.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_queue_of_unaudited_posts_explains_the_wait(): void {
+        $this->stub_queueable_posts();
+        $this->meta[1] = array(
+            '_statute_seo_title'            => 'Set title',
+            '_statute_seo_meta_description' => 'Set description.',
+        );
+        $this->capture_audit_jobs();
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
+        $api->shouldNotReceive( 'post_batch_job' );
+
+        $result = ( new BulkMetaService( $api ) )->queue( array( 1 ), 7, array( 'title', 'description' ), 'failing' );
+
+        $this->assertInstanceOf( WP_Error::class, $result );
+        $this->assertSame( 'no_valid_posts', $result->get_error_code() );
+        $this->assertStringContainsString( 'no SEO audit yet', $result->get_error_message() );
+    }
+
+    /**
+     * A queued run reports the posts without a stored audit apart from the skipped ones.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_queue_counts_unaudited_posts(): void {
+        $this->stub_queueable_posts();
+        $this->meta[2] = array(
+            '_statute_seo_title'            => 'Set title',
+            '_statute_seo_meta_description' => 'Set description.',
+        );
+        $this->capture_audit_jobs();
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
+        $api->shouldReceive( 'post_batch_job' )->once()->andReturn( $this->batch_response( 'b-1', array( 1 ) ) );
+
+        $result = ( new BulkMetaService( $api ) )->queue( array( 1, 2, 99 ), 7, array( 'title', 'description' ), 'failing' );
+
+        $this->assertSame( 1, $result['queued'] );
+        $this->assertSame( 1, $result['not_audited'] );
+        $this->assertSame( 1, $result['skipped'], 'Only the post the user may not edit is skipped.' );
+    }
+
+    /**
      * A post whose bulk meta job still runs is skipped; once its pending job
      * is gone, as after a webhook or a bulk cancel, it is selected again.
      *
      * @return void
      */
     public function test_skips_posts_with_a_running_job(): void {
-        $this->pending_jobs['j-1'] = array(
-            'post_id' => 1,
-            'type'    => 'bulk_meta',
+        PendingJobs::add(
+            'j-1',
+            array(
+                'post_id' => 1,
+                'type'    => 'bulk_meta',
+            )
         );
         LatestPostJob::remember( 1, 'bulk_meta', 'j-1', 'h-1' );
         $selector = new BulkMetaSelector();
@@ -389,6 +498,26 @@ class MetaBatchClientTest extends TestCase {
                 return $thing instanceof WP_Error;
             }
         );
+    }
+
+    /**
+     * Record the background jobs queued through Action Scheduler.
+     *
+     * @since 1.0.0
+     *
+     * @return object Holder whose jobs property lists each queued hook and its args.
+     */
+    private function capture_audit_jobs(): object {
+        $queued       = new stdClass();
+        $queued->jobs = array();
+        Functions\when( 'as_has_scheduled_action' )->justReturn( false );
+        Functions\when( 'as_enqueue_async_action' )->alias(
+            static function ( $hook, $args ) use ( $queued ) {
+                $queued->jobs[] = array( $hook, $args );
+                return 1;
+            }
+        );
+        return $queued;
     }
 
     /**

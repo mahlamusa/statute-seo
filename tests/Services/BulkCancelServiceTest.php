@@ -18,6 +18,7 @@ use StatuteSeo\Cloud\BatchReceipt;
 use StatuteSeo\Cloud\CredentialStore;
 use StatuteSeo\Cloud\LatestPostJob;
 use StatuteSeo\Cloud\OAuthClient;
+use StatuteSeo\Cloud\PendingJobs;
 use StatuteSeo\Optimize\BulkProgress;
 use StatuteSeo\Optimize\OptimizeStatus;
 use StatuteSeo\Services\BulkCancelService;
@@ -162,18 +163,16 @@ class BulkCancelServiceTest extends TestCase {
             ),
             BulkProgress::KIND_OPTIMIZE
         );
-        $this->pending_jobs = array(
-            'j-10' => array(
-                'post_id'  => 10,
-                'type'     => 'optimize',
-                'batch_id' => self::BATCH,
-            ),
-            'j-11' => array(
-                'post_id'  => 11,
-                'type'     => 'optimize',
-                'batch_id' => self::BATCH,
-            ),
-        );
+        foreach ( array( 10, 11 ) as $post_id ) {
+            PendingJobs::add(
+                'j-' . $post_id,
+                array(
+                    'post_id'  => $post_id,
+                    'type'     => 'optimize',
+                    'batch_id' => self::BATCH,
+                )
+            );
+        }
         LatestPostJob::remember( 10, 'optimize', 'j-10', 'h10' );
         LatestPostJob::remember( 11, 'optimize', 'j-11', 'h11' );
         OptimizeStatus::set( 10, OptimizeStatus::QUEUED );
@@ -250,10 +249,13 @@ class BulkCancelServiceTest extends TestCase {
      * @return void
      */
     public function test_cancelled_job_ids_are_forgotten(): void {
-        $this->pending_jobs['j-other'] = array(
-            'post_id'  => 12,
-            'type'     => 'optimize',
-            'batch_id' => 'another-batch',
+        PendingJobs::add(
+            'j-other',
+            array(
+                'post_id'  => 12,
+                'type'     => 'optimize',
+                'batch_id' => 'another-batch',
+            )
         );
         LatestPostJob::remember( 12, 'optimize', 'j-other', 'h12' );
         $this->body = '{"cancelled":1,"running":1,"completed":0,"cancelled_job_ids":["j-10","j-other","unknown"]}';
@@ -279,11 +281,14 @@ class BulkCancelServiceTest extends TestCase {
      * @return void
      */
     public function test_cancelled_bulk_meta_job_frees_the_post(): void {
-        $this->pending_jobs['j-20'] = array(
-            'post_id'  => 20,
-            'type'     => 'bulk_meta',
-            'batch_id' => self::BATCH,
-            'fields'   => array( 'title' ),
+        PendingJobs::add(
+            'j-20',
+            array(
+                'post_id'  => 20,
+                'type'     => 'bulk_meta',
+                'batch_id' => self::BATCH,
+                'fields'   => array( 'title' ),
+            )
         );
         LatestPostJob::remember( 20, 'bulk_meta', 'j-20', 'h20' );
         OptimizeStatus::set( 20, OptimizeStatus::QUEUED );
@@ -413,10 +418,13 @@ class BulkCancelServiceTest extends TestCase {
             ),
             BulkProgress::KIND_META
         );
-        $this->pending_jobs['j-30'] = array(
-            'post_id'  => 30,
-            'type'     => 'bulk_meta',
-            'batch_id' => 'second-batch',
+        PendingJobs::add(
+            'j-30',
+            array(
+                'post_id'  => 30,
+                'type'     => 'bulk_meta',
+                'batch_id' => 'second-batch',
+            )
         );
         LatestPostJob::remember( 30, 'bulk_meta', 'j-30', 'h30' );
     }

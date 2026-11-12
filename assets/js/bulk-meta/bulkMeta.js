@@ -113,7 +113,7 @@ export function scopeBody({ postIds, postType, fields, mode }) {
  * @since 1.0.0
  *
  * @param {Object} scope See scopeBody().
- * @returns {Promise<{post_ids: number[], counts: Object<string, number>, limited: boolean, max_posts: number}>}
+ * @returns {Promise<{post_ids: number[], counts: Object<string, number>, limited: boolean, max_posts: number, not_audited: number}>}
  */
 export function previewBulkMeta(scope) {
     return cloudRequest('bulk-meta/preview', { method: 'POST', body: JSON.stringify(scopeBody(scope)) })
@@ -127,7 +127,7 @@ export function previewBulkMeta(scope) {
  * @param {number[]} postIds Posts from the preview.
  * @param {string[]} fields  Field keys.
  * @param {string}   mode    Selection mode.
- * @returns {Promise<{batch_id: string, queued: number, skipped: number}>}
+ * @returns {Promise<{batch_id: string, queued: number, skipped: number, in_progress: number, not_audited: number}>}
  */
 export function queueBulkMeta(postIds, fields, mode) {
     return cloudRequest('bulk-meta', { method: 'POST', body: JSON.stringify(scopeBody({ postIds, fields, mode })) })

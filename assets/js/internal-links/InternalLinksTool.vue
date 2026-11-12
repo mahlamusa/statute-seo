@@ -52,6 +52,7 @@
 import { ref } from 'vue'
 import { __ } from '@wordpress/i18n'
 import { cloudConfig } from '@/js/cloud/cloudContext'
+import { withQuery } from '@/js/cloud/urls'
 import InternalLinksPanel from './InternalLinksPanel.vue'
 import { decodeEntities } from './api'
 
@@ -89,7 +90,7 @@ async function find(term) {
     searchError.value = ''
     const query = new URLSearchParams({ search: term, type: 'post', subtype: 'post,page', per_page: '10', _fields: 'id,title,url' })
     try {
-        const res = await fetch(`${restRoot()}wp/v2/search${restRoot().includes('?') ? '&' : '?'}${query.toString()}`, {
+        const res = await fetch(withQuery(`${restRoot()}wp/v2/search`, query), {
             credentials: 'same-origin',
             headers: { 'X-WP-Nonce': cloudConfig().nonce || '' },
         })

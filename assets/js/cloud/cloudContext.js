@@ -13,7 +13,8 @@
  * @since 1.0.0
  */
 import { reactive } from 'vue'
-import { httpUrl } from './urls'
+import { __ } from '@wordpress/i18n'
+import { httpUrl, withQuery } from './urls'
 
 const EMPTY = {
     connected: false,
@@ -28,6 +29,7 @@ const EMPTY = {
     pricing: { actions: null, optimize: null, rank_check: null, required_plans: null, plan_order: null },
     urls: {},
     can_connect: false,
+    site_moved: false,
 }
 
 /**
@@ -67,18 +69,19 @@ export function useCloudContext() {
  *
  * @since 1.0.0
  *
- * @param {string} path    Route relative to the statute-seo/v1 namespace.
- * @param {Object} options fetch options.
+ * @param {string} path    Route relative to the statute-seo/v1 namespace, without a query string.
+ * @param {Object} options fetch options, plus `query` for the query parameters.
  * @returns {Promise<Object>} Decoded JSON body.
  * @throws {Error} With the server message, the HTTP status as `status` and the body as `payload`, on a non-2xx response.
  */
 export async function cloudRequest(path, options = {}) {
     const config = cloudConfig()
     const base = (config.restUrl || '/wp-json/statute-seo/v1/').replace(/\/?$/, '/')
-    const res = await fetch(base + path, {
+    const { query = {}, ...init } = options
+    const res = await fetch(withQuery(base + path, query), {
         credentials: 'same-origin',
-        ...options,
-        headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': config.nonce || '', ...(options.headers || {}) },
+        ...init,
+        headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': config.nonce || '', ...(init.headers || {}) },
     })
     const payload = await res.json().catch(() => ({}))
     if (!res.ok) {
@@ -107,10 +110,11 @@ export function refreshCloudContext(refresh = false, afterBilling = false) {
     if (inflight) {
         return refresh ? inflight.then(() => refreshCloudContext(true, afterBilling)) : inflight
     }
-    let query = refresh ? '?refresh=1' : ''
-    if (refresh && afterBilling) query += '&billing=1'
+    const query = {}
+    if (refresh) query.refresh = 1
+    if (refresh && afterBilling) query.billing = 1
     state.loading = true
-    inflight = cloudRequest('cloud/context' + query)
+    inflight = cloudRequest('cloud/context', { query })
         .then((context) => { Object.assign(state, EMPTY, context) })
         .catch(() => { /* Keep the last known context. */ })
         .finally(() => {
@@ -118,6 +122,25 @@ export function refreshCloudContext(refresh = false, afterBilling = false) {
             inflight = null
         })
     return inflight
+}
+
+/**
+ * Take the plan and balance a cloud error reports into the shared context.
+ *
+ * A credits or plan error comes straight from Statute Cloud, so its plan and
+ * balance are newer than the cached context. Without this the credits dialog
+ * compares the error with an out of date context and can read as resolved
+ * before the user has paid. Fields the error does not report are left as
+ * they are.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object} error Normalized cloud error (`normalizeCloudError()`).
+ * @returns {void}
+ */
+export function applyCloudError(error) {
+    if (typeof error.current_plan === 'string') state.plan = error.current_plan
+    if (typeof error.credit_balance === 'number') state.credit_balance = error.credit_balance
 }
 
 /**
@@ -129,6 +152,28 @@ export function refreshCloudContext(refresh = false, afterBilling = false) {
  */
 export function ensureCloudContext() {
     return state.stale ? refreshCloudContext(false) : Promise.resolve()
+}
+
+/**
+ * The error shown when the site address changed since the site connected to Statute Cloud.
+ *
+ * Matches the `site_moved` error the server returns for a job it did not
+ * send, so a button can open the Connect dialog with the same explanation
+ * before calling the server.
+ *
+ * @since 1.0.0
+ *
+ * @returns {Object} Normalized cloud error with the reconnect explanation.
+ */
+export function siteMovedError() {
+    return {
+        code: 'site_moved',
+        message: __( 'This site’s address or permalink settings changed since it was connected to Statute Cloud. Reconnect to keep using AI.', 'statute-seo' ),
+        cta: 'connect',
+        credit_balance: null,
+        current_plan: null,
+        required_plan: null,
+    }
 }
 
 /**
@@ -238,9 +283,10 @@ export async function confirmPlan(action) {
 /**
  * Start connecting the site and send the browser to Statute Cloud.
  *
- * Returns to the current Statute SEO page afterwards; other screens, such as
- * the post editor, return to the AI page, because the OAuth callback only
- * accepts Statute SEO pages.
+ * Sends the current screen URL so the server can return there after
+ * connecting. The callback itself lands on the current Statute SEO page, or
+ * the AI page from other screens such as the post editor, which is also
+ * where the user ends up when the server rejects the return URL.
  *
  * @since 1.0.0
  *
@@ -251,7 +297,10 @@ export async function startCloudConnect() {
     const page = new URLSearchParams(window.location.search).get('page') || ''
     const data = await cloudRequest('cloud/connect', {
         method: 'POST',
-        body: JSON.stringify({ return_page: page.indexOf('statute-seo') === 0 ? page : 'statute-seo-ai' }),
+        body: JSON.stringify({
+            return_page: page.indexOf('statute-seo') === 0 ? page : 'statute-seo-ai',
+            return_url: window.location.href,
+        }),
     })
     if (!data || !httpUrl(data.authorize_url)) {
         throw new Error('missing authorize_url')

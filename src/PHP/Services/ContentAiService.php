@@ -61,24 +61,6 @@ class ContentAiService {
     private const TITLE_MAX = 255;
 
     /**
-     * Longest focus keyword the cloud accepts.
-     *
-     * @since 1.0.0
-     *
-     * @var int
-     */
-    private const KEYWORD_MAX = 120;
-
-    /**
-     * Most focus keywords sent, matching the five the editor allows.
-     *
-     * @since 1.0.0
-     *
-     * @var int
-     */
-    private const KEYWORDS_LIMIT = 5;
-
-    /**
      * Cloud API client used to submit jobs.
      *
      * @since 1.0.0
@@ -363,7 +345,7 @@ class ContentAiService {
         $context = array(
             'title'             => Sanitizer::truncate( trim( $title ), self::TITLE_MAX ),
             'content'           => $this->content_text( $post, $overrides ),
-            'focus_keywords'    => self::focus_keywords( $focus_keywords ),
+            'focus_keywords'    => Sanitizer::cloud_focus_keywords( $focus_keywords ),
             'tone'              => (string) Settings::get( 'content_ai', 'tone', 'professional' ),
             'language'          => (string) Settings::get( 'content_ai', 'language', 'auto' ),
             'creativity'        => (string) Settings::get( 'content_ai', 'creativity', 'balanced' ),
@@ -408,30 +390,6 @@ class ContentAiService {
         }
 
         return ( new AuditContext( $post ) )->content_text;
-    }
-
-    /**
-     * Focus keywords as the list of strings the cloud accepts.
-     *
-     * Takes the stored array or the comma-separated draft value; drops empty
-     * entries, which the cloud rejects, and caps the length of each keyword.
-     *
-     * @since 1.0.0
-     *
-     * @param mixed $value Stored focus keywords (array) or a comma-separated string.
-     *
-     * @return array<int, string> Keywords.
-     */
-    private static function focus_keywords( $value ): array {
-        $list = is_array( $value ) ? $value : explode( ',', is_scalar( $value ) ? (string) $value : '' );
-        $list = array_filter( $list, 'is_scalar' );
-
-        return array_map(
-            static function ( string $keyword ): string {
-                return Sanitizer::truncate( $keyword, self::KEYWORD_MAX );
-            },
-            Sanitizer::string_list( $list, self::KEYWORDS_LIMIT )
-        );
     }
 
     /**

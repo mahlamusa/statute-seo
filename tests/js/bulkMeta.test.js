@@ -82,6 +82,13 @@ describe('openBulkMeta', () => {
         expect(useBulkMetaDialog().view).toBe('')
         expect(useCloudDialogs().dialog).toBe('connect')
     })
+
+    it('opens the Connect dialog instead when the site address changed since it connected', () => {
+        expect(openBulkMeta(['4'], { connected: true, site_moved: true })).toBe(false)
+        expect(useBulkMetaDialog().view).toBe('')
+        expect(useCloudDialogs().dialog).toBe('connect')
+        expect(useCloudDialogs().error.code).toBe('site_moved')
+    })
 })
 
 describe('review dialog', () => {

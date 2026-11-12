@@ -16,6 +16,7 @@ use PHPUnit\Framework\TestCase;
 use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\CredentialStore;
 use StatuteSeo\Cloud\Jobs\CloudAuditHandler;
+use StatuteSeo\Cloud\PendingJobs;
 use StatuteSeo\Cloud\WebhookReceiver;
 use WP_REST_Request;
 
@@ -37,7 +38,7 @@ class CloudAuditDispatcherTest extends TestCase {
     private array $captured_meta = array();
 
     /**
-     * Set up Brain\Monkey and option/meta stubs.
+     * Set up Brain\Monkey, option/meta stubs and the job claim table.
      *
      * @return void
      */
@@ -53,6 +54,7 @@ class CloudAuditDispatcherTest extends TestCase {
         Functions\when( 'current_time' )->justReturn( '2026-05-29 12:00:00' );
 
         $this->stub_pending_jobs();
+        $GLOBALS['wpdb'] = new FakeClaimDb(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Holds the job claims.
 
         Functions\when( 'update_post_meta' )->alias(
             function ( $post_id, $key, $value ) use ( $self ) {
@@ -67,11 +69,12 @@ class CloudAuditDispatcherTest extends TestCase {
     }
 
     /**
-     * Tear down Brain\Monkey and Mockery.
+     * Tear down Brain\Monkey, Mockery and the job claim table.
      *
      * @return void
      */
     protected function tearDown(): void {
+        unset( $GLOBALS['wpdb'] ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Holds the job claims.
         Monkey\tearDown();
         Mockery::close();
         parent::tearDown();
@@ -107,12 +110,12 @@ class CloudAuditDispatcherTest extends TestCase {
             }
         );
 
-        $this->pending_jobs = array(
-            'job_xyz' => array(
-                'post_id'      => 42,
-                'type'         => 'cloud_audit',
-                'submitted_at' => time(),
-            ),
+        PendingJobs::add(
+            'job_xyz',
+            array(
+                'post_id' => 42,
+                'type'    => 'cloud_audit',
+            )
         );
 
         $payload = array(
@@ -151,12 +154,12 @@ class CloudAuditDispatcherTest extends TestCase {
     public function test_pending_row_removed_when_post_missing(): void {
         Functions\when( 'get_post' )->justReturn( null );
 
-        $this->pending_jobs = array(
-            'job_missing' => array(
-                'post_id'      => 9999,
-                'type'         => 'cloud_audit',
-                'submitted_at' => time(),
-            ),
+        PendingJobs::add(
+            'job_missing',
+            array(
+                'post_id' => 9999,
+                'type'    => 'cloud_audit',
+            )
         );
 
         $store    = Mockery::mock( CredentialStore::class );
@@ -187,12 +190,12 @@ class CloudAuditDispatcherTest extends TestCase {
             }
         );
 
-        $this->pending_jobs = array(
-            'job_bad' => array(
-                'post_id'      => 42,
-                'type'         => 'cloud_audit',
-                'submitted_at' => time(),
-            ),
+        PendingJobs::add(
+            'job_bad',
+            array(
+                'post_id' => 42,
+                'type'    => 'cloud_audit',
+            )
         );
 
         $store    = Mockery::mock( CredentialStore::class );
@@ -231,12 +234,12 @@ class CloudAuditDispatcherTest extends TestCase {
         Functions\when( 'get_post' )->justReturn( null );
         Functions\when( 'get_current_user_id' )->justReturn( 1 );
 
-        $this->pending_jobs = array(
-            'job_legacy' => array(
-                'post_id'      => 42,
-                'type'         => 'audit',
-                'submitted_at' => time(),
-            ),
+        PendingJobs::add(
+            'job_legacy',
+            array(
+                'post_id' => 42,
+                'type'    => 'audit',
+            )
         );
 
         $store    = Mockery::mock( CredentialStore::class );
@@ -262,12 +265,12 @@ class CloudAuditDispatcherTest extends TestCase {
      * @return void
      */
     public function test_handles_error_payload_by_firing_action_and_removing_pending_row(): void {
-        $this->pending_jobs = array(
-            'job_failed_id' => array(
-                'post_id'      => 42,
-                'type'         => 'audit',
-                'submitted_at' => time(),
-            ),
+        PendingJobs::add(
+            'job_failed_id',
+            array(
+                'post_id' => 42,
+                'type'    => 'audit',
+            )
         );
 
         $payload = array(

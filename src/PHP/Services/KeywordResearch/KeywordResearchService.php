@@ -9,6 +9,7 @@
 namespace StatuteSeo\Services\KeywordResearch;
 
 use StatuteSeo\Cloud\ApiClient;
+use StatuteSeo\Cloud\Jobs\UserJobStatus;
 use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
@@ -116,7 +117,7 @@ final class KeywordResearchService {
             );
         }
 
-        return KeywordResearchStore::get( $user_id );
+        return UserJobStatus::present( KeywordResearchStore::get( $user_id ) );
     }
 
     /**
