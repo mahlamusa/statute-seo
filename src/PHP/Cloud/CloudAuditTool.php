@@ -36,6 +36,18 @@ final class CloudAuditTool {
     public const ID = 'cloud-audit';
 
     /**
+     * Capability needed to see the tool and to start or read the cloud audit.
+     *
+     * The Site Auditor submenu, where the cloud audit runs, needs the same
+     * capability, so the card, the page and the REST route agree.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const CAPABILITY = 'manage_options';
+
+    /**
      * Add the tool to the AI tools list when the Site Auditor module is enabled.
      *
      * @since 1.0.0
@@ -56,8 +68,7 @@ final class CloudAuditTool {
             'description' => __( 'Domain authority, backlinks, referring domains and search traffic estimates for your site, in the Site Auditor.', 'statute-seo' ),
             'action'      => 'cloud_audit',
             'icon'        => 'audit',
-            // Same capability as the Site Auditor submenu the card opens.
-            'capability'  => 'manage_options',
+            'capability'  => self::CAPABILITY,
         );
         return $tools;
     }

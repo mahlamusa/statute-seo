@@ -356,6 +356,50 @@ class UninstallTest extends TestCase {
     }
 
     /**
+     * Stub a network of two sites, of which only the first chose data deletion.
+     *
+     * Switching to a site points the database double at that site's tables
+     * and records the switch.
+     *
+     * @since 1.0.0
+     *
+     * @param array<int, string> $switches Switches made, as `to <id>` and `back`, passed by reference.
+     *
+     * @return void
+     */
+    private function stub_network( array &$switches ): void {
+        $current = 1;
+        Functions\when( 'is_multisite' )->justReturn( true );
+        Functions\when( 'get_sites' )->justReturn( array( 1, 2 ) );
+        Functions\when( 'switch_to_blog' )->alias(
+            static function ( $site_id ) use ( &$current, &$switches ) {
+                $current                   = $site_id;
+                $switches[]                = 'to ' . $site_id;
+                $prefix                    = 1 === $site_id ? 'wp_' : 'wp_' . $site_id . '_';
+                $GLOBALS['wpdb']->prefix   = $prefix;
+                $GLOBALS['wpdb']->options  = $prefix . 'options';
+                $GLOBALS['wpdb']->postmeta = $prefix . 'postmeta';
+                $GLOBALS['wpdb']->termmeta = $prefix . 'termmeta';
+                return true;
+            }
+        );
+        Functions\when( 'restore_current_blog' )->alias(
+            static function () use ( &$switches ) {
+                $switches[] = 'back';
+                return true;
+            }
+        );
+        Functions\when( 'get_option' )->alias(
+            static function ( $name, $default_value = false ) use ( &$current ) {
+                if ( 'statute_seo_settings' === $name ) {
+                    return array( 'general' => array( 'delete_data_on_uninstall' => 1 === $current ) );
+                }
+                return $default_value;
+            }
+        );
+    }
+
+    /**
      * On multisite, data deletion also removes the site transients and their
      * timeouts from network meta.
      *
@@ -364,9 +408,8 @@ class UninstallTest extends TestCase {
      * @return void
      */
     public function test_data_deletion_removes_site_transients_from_network_meta_on_multisite(): void {
-        $this->stub_options( true );
-        Functions\when( 'is_multisite' )->justReturn( true );
-        Functions\when( 'wp_remote_post' )->justReturn( array( 'response' => array( 'code' => 200 ) ) );
+        $switches = array();
+        $this->stub_network( $switches );
 
         $this->run_uninstall();
 
@@ -374,6 +417,28 @@ class UninstallTest extends TestCase {
             "DELETE FROM wp_sitemeta WHERE meta_key LIKE '\\_site\\_transient\\_statute\\_seo\\_%' OR meta_key LIKE '\\_site\\_transient\\_timeout\\_statute\\_seo\\_%'",
             $this->queries
         );
+    }
+
+    /**
+     * A network uninstall visits every site and cleans up each one by its own
+     * data deletion setting.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_network_uninstall_cleans_up_each_site_by_its_own_setting(): void {
+        $switches = array();
+        $this->stub_network( $switches );
+
+        $this->run_uninstall();
+
+        $this->assertSame( array( 'to 1', 'back', 'to 2', 'back' ), $switches );
+        $this->assertContains( "DELETE FROM wp_options WHERE option_name LIKE 'statute\\_seo\\_%'", $this->queries );
+        $this->assertContains( 'DROP TABLE IF EXISTS wp_statute_seo_404_logs', $this->queries );
+        foreach ( $this->queries as $query ) {
+            $this->assertStringNotContainsString( 'wp_2_', $query, 'The second site did not choose data deletion.' );
+        }
     }
 
     /**

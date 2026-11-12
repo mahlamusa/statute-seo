@@ -8,6 +8,7 @@
 
 namespace StatuteSeo\Services\ContentBrief;
 
+use StatuteSeo\Cloud\OptionLock;
 use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
@@ -19,11 +20,31 @@ defined( 'ABSPATH' ) || exit;
  * heading block per outline heading as its content, so the writer starts
  * from the brief's structure. The draft is built from the stored brief,
  * never from browser input. A brief makes one draft: asking again returns
- * the draft made before while it still exists.
+ * the draft made before while it still exists. A per-user {@see OptionLock}
+ * makes two overlapping requests (a double click, two tabs) create one
+ * draft: the second is refused while the first runs.
  *
  * @since 1.0.0
  */
 final class ContentBriefDraftCreator {
+
+    /**
+     * Option name prefix of the draft lock, followed by the user ID.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const LOCK_PREFIX = 'statute_seo_brief_draft_lock_';
+
+    /**
+     * Seconds after which a draft lock counts as left behind by a request that died.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    private const LOCK_STALE_AFTER = MINUTE_IN_SECONDS;
 
     /**
      * Create (or find) the draft for the user's latest brief.
@@ -32,9 +53,36 @@ final class ContentBriefDraftCreator {
      *
      * @param int $user_id User who owns the brief and becomes the draft author.
      *
-     * @return array{post_id: int, edit_url: string}|WP_Error The draft, or why there is none.
+     * @return array{post_id: int, edit_url: string}|WP_Error The draft, or why there is none (409 while another request creates it).
      */
     public function create( int $user_id ): array|WP_Error {
+        $lock_name = self::LOCK_PREFIX . $user_id;
+        $lock      = OptionLock::acquire( $lock_name, self::LOCK_STALE_AFTER );
+        if ( null === $lock ) {
+            return new WP_Error(
+                'draft_in_progress',
+                __( 'The draft is already being created. Try again in a moment.', 'statute-seo' ),
+                array( 'status' => 409 )
+            );
+        }
+
+        try {
+            return $this->create_locked( $user_id );
+        } finally {
+            OptionLock::release( $lock_name, $lock );
+        }
+    }
+
+    /**
+     * Create (or find) the draft, while the caller holds the user's draft lock.
+     *
+     * @since 1.0.0
+     *
+     * @param int $user_id User who owns the brief and becomes the draft author.
+     *
+     * @return array{post_id: int, edit_url: string}|WP_Error The draft, or why there is none.
+     */
+    private function create_locked( int $user_id ): array|WP_Error {
         $record = ContentBriefStore::get( $user_id );
         $brief  = $record['brief'];
         if ( 'completed' !== $record['status'] || empty( $brief['outline'] ) ) {

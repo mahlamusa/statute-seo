@@ -20,14 +20,11 @@ defined( 'ABSPATH' ) || exit;
  * variant exists in this code path; the boundary is a single endpoint, a
  * single job type, a single handler, and a single storage key.
  *
- * Persistence target:
- *   - post meta `_statute_seo_cloud_audit` when $post_id > 0 and the post
- *     exists;
- *   - site option `statute_seo_cloud_audit` when $post_id === 0 (site-level
- *     audit).
+ * The cloud audit is site-level: the payload is stored in the site option
+ * `statute_seo_cloud_audit`, which the Site Auditor reads.
  *
  * On every successful persist the handler fires
- * `do_action( 'statute_seo_cloud_audit_received', $post_id, $payload )` so
+ * `do_action( 'statute_seo_cloud_audit_received', $payload )` so
  * Pro / extensions can react.
  *
  * Defence-in-depth: the handler scans the payload for any of the native
@@ -41,18 +38,8 @@ defined( 'ABSPATH' ) || exit;
 final class CloudAuditHandler {
 
     /**
-     * Post-meta key under which the normalised cloud-audit payload is stored
-     * for per-post audits.
-     *
-     * @since 1.0.0
-     *
-     * @var string
-     */
-    public const POST_META_KEY = '_statute_seo_cloud_audit';
-
-    /**
      * Site-option key under which the normalised cloud-audit payload is
-     * stored when no specific post is targeted (post_id === 0).
+     * stored.
      *
      * @since 1.0.0
      *
@@ -86,27 +73,19 @@ final class CloudAuditHandler {
     /**
      * Handle a completed cloud-audit webhook payload.
      *
-     * Persists the normalised payload (plus received_at) to per-post meta
-     * when $post_id > 0 and the post exists, or to the site option when
-     * $post_id === 0. Logs and drops payloads that fail the forbidden-key
-     * scan, and logs and drops when the target post no longer exists. The
+     * Persists the normalised payload (plus received_at) to the site option.
+     * Logs and drops payloads that fail the forbidden-key scan. The
      * dispatcher removes the pending-job row regardless of outcome.
      *
      * @since 1.0.0
      *
-     * @param int                  $post_id Target post ID, or 0 for a site-level audit.
      * @param array<string, mixed> $payload Normalised webhook payload from Connect.
      *
      * @return void
      */
-    public static function handle( int $post_id, array $payload ): void {
+    public static function handle( array $payload ): void {
         if ( self::contains_forbidden_keys( $payload ) ) {
             self::log( 'cloud_audit payload rejected: contains forbidden provider-specific key (Connect normaliser regression suspected); not persisted.' );
-            return;
-        }
-
-        if ( $post_id > 0 && ! get_post( $post_id ) ) {
-            self::log( sprintf( 'cloud_audit payload dropped: post %d no longer exists.', $post_id ) );
             return;
         }
 
@@ -115,21 +94,16 @@ final class CloudAuditHandler {
             array( 'received_at' => current_time( 'mysql', true ) )
         );
 
-        if ( $post_id > 0 ) {
-            update_post_meta( $post_id, self::POST_META_KEY, $stored );
-        } else {
-            update_option( self::SITE_OPTION_KEY, $stored, false );
-        }
+        update_option( self::SITE_OPTION_KEY, $stored, false );
 
         /**
          * Fires after a normalised cloud-audit payload has been persisted.
          *
          * @since 1.0.0
          *
-         * @param int                  $post_id Target post ID, or 0 for a site-level audit.
          * @param array<string, mixed> $payload The normalised payload as received from Connect (without received_at).
          */
-        do_action( 'statute_seo_cloud_audit_received', $post_id, $payload );
+        do_action( 'statute_seo_cloud_audit_received', $payload );
     }
 
     /**

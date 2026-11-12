@@ -12,6 +12,7 @@ use Brain\Monkey;
 use Brain\Monkey\Functions;
 use PHPUnit\Framework\TestCase;
 use StatuteSeo\REST\ContentBriefController;
+use StatuteSeo\Tests\Cloud\FakeClaimDb;
 use WP_Error;
 
 /**
@@ -185,8 +186,10 @@ class ContentBriefControllerTest extends TestCase {
                 return $thing instanceof WP_Error;
             }
         );
+        $GLOBALS['wpdb'] = new FakeClaimDb(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Holds the draft lock.
 
         $response = ( new ContentBriefController() )->create_draft();
+        unset( $GLOBALS['wpdb'] ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Holds the draft lock.
 
         $this->assertSame( 400, $response->get_status() );
         $this->assertSame( 'no_brief', $response->get_data()['code'] );

@@ -1,6 +1,6 @@
 <script setup>
 import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue'
-import { __, sprintf, _n } from '@wordpress/i18n'
+import { __, _n } from '@wordpress/i18n'
 import { message } from 'ant-design-vue'
 import AppTopbar from '@/js/components/AppTopbar.vue'
 import SerpPreview from '@/js/components/SerpPreview.vue'
@@ -8,10 +8,8 @@ import Field from '@/js/components/ui/Field.vue'
 import TemplateEditor from '@/js/components/ui/TemplateEditor.vue'
 import Toggle from '@/js/components/ui/Toggle.vue'
 import Icon from '@/js/components/ui/Icon.vue'
-import Pill from '@/js/components/ui/Pill.vue'
 import cx from '@/js/components/ui/cx.js'
 import api from '@/js/api'
-import { startCloudOAuth } from '@/js/lib/cloudConnect'
 import RoleManager from '@/js/pages/RoleManager.vue'
 
 // Synthetic sub-section id for the embedded Role Manager. Not part of the
@@ -431,62 +429,6 @@ const onboardingUrl = computed(() => {
   return adminUrl.replace(/\/?$/, '/') + 'admin.php?page=statute-seo-onboarding'
 })
 
-// ── Statute Cloud connection (gates any section whose schema sets gated_by_cloud) ──
-
-const cloudConnected = ref(Boolean(window.statuteSeoConfig?.cloudConnected))
-const cloudConnecting = ref(false)
-const cloudConnectError = ref('')
-
-/**
- * Handle the OAuth callback query flags on page load.
- *
- * Connector::maybe_handle_oauth_callback() redirects back here with
- * `cloud_connected=1` or `cloud_error=...` after connecting from a
- * cloud-gated section. Show the result and drop the flags so a page refresh
- * does not repeat the notice.
- *
- * @since 1.0.0
- *
- * @returns {void}
- */
-function handleCloudCallbackParams() {
-  const params = new URLSearchParams(window.location.search)
-  if (!params.has('cloud_connected') && !params.has('cloud_error')) return
-
-  if (params.get('cloud_error')) {
-    cloudConnectError.value = params.get('cloud_error')
-  } else if (params.get('cloud_connected')) {
-    message.success(__( 'Connected to Statute Cloud.', 'statute-seo' ))
-  }
-
-  params.delete('cloud_connected')
-  params.delete('cloud_error')
-  if (window.history?.replaceState) {
-    const query = params.toString()
-    window.history.replaceState(null, '', window.location.pathname + (query ? '?' + query : '') + window.location.hash)
-  }
-}
-
-/**
- * Start the Statute Cloud OAuth flow and redirect back to the active settings
- * section once the user has authorized. Used by the cloud-gated section card.
- *
- * @since 1.0.0
- *
- * @returns {Promise<void>}
- */
-async function onConnectCloud() {
-  cloudConnecting.value = true
-  cloudConnectError.value = ''
-  try {
-    await startCloudOAuth('statute-seo-settings')
-    // On success the helper redirects; we never reach here.
-  } catch (e) {
-    cloudConnectError.value = e.message
-    cloudConnecting.value = false
-  }
-}
-
 // ---------------------------------------------------------------------------
 // Data loading
 // ---------------------------------------------------------------------------
@@ -504,12 +446,6 @@ async function loadSettings() {
     schema.value = data.schema || {}
     postTypeOptions.value = data.post_type_options || []
     navGroups.value = Array.isArray(data.nav_groups) ? data.nav_groups : []
-
-    // Cloud connection state is authoritative on the server; reuse here so the
-    // gating card renders correctly on first paint and after a connect callback.
-    if (typeof data.cloud_connected === 'boolean') {
-      cloudConnected.value = data.cloud_connected
-    }
 
     const raw = data.values || {}
     Object.keys(schema.value).forEach((groupId) => {
@@ -722,7 +658,6 @@ function enableRecommendedCrawlOptimization() {
 // Lifecycle
 // ---------------------------------------------------------------------------
 onMounted(() => {
-  handleCloudCallbackParams()
   loadSettings()
   window.addEventListener('hashchange', onHashChange)
 })
@@ -1074,38 +1009,6 @@ onUnmounted(() => {
                     </Field>
                   </div>
                 </details>
-              </div>
-            </template>
-
-            <!-- Cloud-gated section: any settings group whose PHP schema sets
-                 gated_by_cloud=true renders a connect-required card instead of
-                 the form until the site is connected to Statute Cloud. Generic
-                 so add-on plugins can reuse the gating without writing Vue. -->
-            <template v-else-if="schema[activeGroup]?.gated_by_cloud && !cloudConnected">
-              <div class="card card--lg" style="text-align: center; padding: 56px 36px;">
-                <Pill tone="gold" style="display: inline-flex; margin-bottom: 16px;">
-                  {{ __( 'Statute Cloud connection required', 'statute-seo' ) }}
-                </Pill>
-                <div class="h2" style="margin: 12px 0 8px;">
-                  {{ sprintf( __( 'Connect Statute Cloud to use %s', 'statute-seo' ), sectionLabel(activeGroup) ) }}
-                </div>
-                <p class="dim" style="max-width: 560px; margin: 0 auto 24px; font-size: 14px;">
-                  {{ __( 'This section sends data to Statute Cloud. Connecting authenticates your site, manages AI provider credentials for you, and meters credit usage. No keys to copy or rotate.', 'statute-seo' ) }}
-                </p>
-                <button
-                  class="btn btn--accent"
-                  type="button"
-                  :disabled="cloudConnecting"
-                  @click="onConnectCloud"
-                >
-                  <Icon v-if="cloudConnecting" name="refresh" :size="13" />
-                  {{ cloudConnecting
-                    ? __( 'Opening Statute Cloud…', 'statute-seo' )
-                    : __( 'Connect Statute Cloud', 'statute-seo' ) }}
-                </button>
-                <p v-if="cloudConnectError" class="dim" style="margin-top: 14px; color: var(--red); font-size: 12.5px;">
-                  {{ cloudConnectError }}
-                </p>
               </div>
             </template>
 

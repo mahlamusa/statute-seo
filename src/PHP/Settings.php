@@ -1,7 +1,6 @@
 <?php
 namespace StatuteSeo;
 
-use StatuteSeo\Cloud\CredentialStore;
 use StatuteSeo\Frontend\LlmsTxtOutput;
 use StatuteSeo\Services\ModuleRegistry;
 use StatuteSeo\Sitemap\SitemapCache;
@@ -94,7 +93,6 @@ class Settings {
      *   - `nav_group`         — which sub-nav group renders the section (key from {@see get_nav_groups()}).
      *   - `icon`              — icon slug rendered next to the sub-nav label.
      *   - `gated_by_module`   — optional; section is hidden when this module slug is not enabled.
-     *   - `gated_by_cloud`    — optional; section is gated behind a Statute Cloud connection.
      *
      * Groups without an entry here are still saveable via REST but do not appear
      * in the sub-nav (matches the historical behavior for internal-only groups
@@ -103,7 +101,7 @@ class Settings {
      *
      * @since 1.0.0
      *
-     * @return array<string, array{nav_group: string, icon: string, gated_by_module?: string, gated_by_cloud?: bool}>
+     * @return array<string, array{nav_group: string, icon: string, gated_by_module?: string}>
      */
     public static function get_nav_metadata() {
         if ( null !== self::$nav_metadata_cache ) {
@@ -219,7 +217,7 @@ class Settings {
      *
      * @since 1.0.0
      *
-     * @return array<string, array{label: string, description?: string, fields: array, nav_group?: string, icon?: string, gated_by_module?: string, gated_by_cloud?: bool}>
+     * @return array<string, array{label: string, description?: string, fields: array, nav_group?: string, icon?: string, gated_by_module?: string}>
      */
     public static function get_schema() {
         if ( null !== self::$schema_cache ) {
@@ -2130,7 +2128,9 @@ class Settings {
     /**
      * Get schema + values for the Vue app. Optionally inject dynamic options (e.g. post types).
      *
-     * @return array{schema: array, values: array, post_type_options?: array}
+     * @since 1.0.0
+     *
+     * @return array{schema: array, values: array, post_type_options: array, module_registry: array, nav_groups: array}
      */
     public static function get_for_app() {
         $schema            = self::get_schema();
@@ -2180,9 +2180,8 @@ class Settings {
         }
 
         // Server-side `is_hidden` so the Vue admin shows only sections the user
-        // can actually configure. Cloud-gated sections stay visible so the user
-        // can land on them and see the connect card; only module-gated sections
-        // disappear when the module is off.
+        // can actually configure: module-gated sections disappear when the
+        // module is off.
         foreach ( $schema as $group_id => &$group_def ) {
             $group_def['is_hidden'] = ! empty( $group_def['gated_by_module'] )
                 && empty( $enabled_modules[ $group_def['gated_by_module'] ] );
@@ -2195,7 +2194,6 @@ class Settings {
             'post_type_options' => $post_type_options,
             'module_registry'   => $module_registry,
             'nav_groups'        => self::get_nav_groups(),
-            'cloud_connected'   => ( new CredentialStore() )->is_connected(),
         );
     }
 

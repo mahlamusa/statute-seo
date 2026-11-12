@@ -30,6 +30,13 @@ defined( 'ABSPATH' ) || exit;
  * used its time budget no further batch is started: the images left are
  * counted as out of time and the user selects them again.
  *
+ * There is no undo, by design: alt text is only written where there was none
+ * (in the Media Library and, when asked, in the posts that show the image),
+ * so no text someone wrote is lost.
+ *
+ * The bulk action exists only in the list view of the Media Library: the grid
+ * view offers no hook for bulk actions, so the AI page links to the list view.
+ *
  * @since 1.0.0
  */
 class ImageAltService {

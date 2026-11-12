@@ -53,6 +53,7 @@ class SiteCloudAuditTest extends TestCase {
         Monkey\setUp();
         $this->options = array();
         $this->stub_pending_jobs();
+        $GLOBALS['wpdb'] = new FakeClaimDb(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Holds the start lock.
 
         Functions\when( '__' )->returnArg();
         Functions\when( 'home_url' )->justReturn( 'https://example.test/' );
@@ -91,6 +92,7 @@ class SiteCloudAuditTest extends TestCase {
      * @return void
      */
     protected function tearDown(): void {
+        unset( $GLOBALS['wpdb'] ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Holds the start lock.
         Monkey\tearDown();
         Mockery::close();
         parent::tearDown();
@@ -285,6 +287,7 @@ class SiteCloudAuditTest extends TestCase {
 
         $this->assertSame( 'pending', $state['status'] );
         $this->assertSame( 'job-2', $this->options[ CloudAuditRun::OPTION_KEY ]['job_id'] );
+        $this->assertSame( array(), $GLOBALS['wpdb']->rows, 'The start lock is released.' );
     }
 
     /**
@@ -315,6 +318,26 @@ class SiteCloudAuditTest extends TestCase {
     public function test_start_refuses_while_pending(): void {
         ( new CloudAuditRun() )->begin( 'job-2' );
         PendingJobs::add( 'job-2', array( 'type' => 'cloud_audit' ) );
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldNotReceive( 'cloud_audit' );
+
+        $result = $this->service( $api )->start();
+
+        $this->assertInstanceOf( WP_Error::class, $result );
+        $this->assertSame( 'cloud_audit_running', $result->get_error_code() );
+        $this->assertSame( 409, $result->get_error_data()['status'] );
+    }
+
+    /**
+     * A start while another request is submitting a cloud audit is refused
+     * without calling the cloud.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_start_refuses_while_another_request_submits(): void {
+        $GLOBALS['wpdb']->rows[ SiteCloudAudit::START_LOCK ] = time() . '-other';
         $api = Mockery::mock( ApiClient::class );
         $api->shouldNotReceive( 'cloud_audit' );
 

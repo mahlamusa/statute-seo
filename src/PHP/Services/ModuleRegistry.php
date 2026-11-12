@@ -11,6 +11,37 @@ use StatuteSeo\Settings;
 class ModuleRegistry {
 
     /**
+     * Plugins each module needs, by module slug.
+     *
+     * `[ 'Display label' => 'class:Name' | 'function:name' | 'const:NAME' ]`,
+     * empty for a module that needs none. Kept apart from the translated
+     * definitions because {@see self::is_enabled()} runs on plugins_loaded,
+     * before translations may load.
+     *
+     * @since 1.0.0
+     *
+     * @var array<string, array<string, string>>
+     */
+    private const REQUIRES = array(
+        '404-monitor'      => array(),
+        'acf'              => array( 'Advanced Custom Fields' => 'function:get_field_objects' ),
+        'amp'              => array( 'AMP' => 'function:amp_is_request' ),
+        'bbpress'          => array( 'bbPress' => 'function:bbpress' ),
+        'buddypress'       => array( 'BuddyPress' => 'function:buddypress' ),
+        'image-seo'        => array(),
+        'instant-indexing' => array(),
+        'link-counter'     => array(),
+        'local-seo'        => array(),
+        'rich-snippet'     => array(),
+        'redirections'     => array(),
+        'role-manager'     => array(),
+        'seo-analysis'     => array(),
+        'sitemap'          => array(),
+        'woocommerce'      => array( 'WooCommerce' => 'class:WooCommerce' ),
+        'web-stories'      => array( 'Web Stories' => 'const:WEBSTORIES_VERSION' ),
+    );
+
+    /**
      * Per-request cache for `get_definitions()` so callers like `is_enabled()`
      * that fire multiple times per request don't rebuild the definitions array.
      *
@@ -43,7 +74,6 @@ class ModuleRegistry {
                 'icon'         => 'appstore',
                 'has_settings' => true,
                 'settings_url' => 'admin.php?page=statute-seo-settings#acf',
-                'requires'     => array( 'Advanced Custom Fields' => 'function:get_field_objects' ),
             ),
             'amp'              => array(
                 'title'        => __( 'AMP', 'statute-seo' ),
@@ -51,7 +81,6 @@ class ModuleRegistry {
                 'icon'         => 'thunderbolt',
                 'has_settings' => false,
                 'settings_url' => '',
-                'requires'     => array( 'AMP' => 'function:amp_is_request' ),
             ),
             'bbpress'          => array(
                 'title'        => __( 'bbPress', 'statute-seo' ),
@@ -59,7 +88,6 @@ class ModuleRegistry {
                 'icon'         => 'message',
                 'has_settings' => true,
                 'settings_url' => 'admin.php?page=statute-seo-settings#bbpress',
-                'requires'     => array( 'bbPress' => 'function:bbpress' ),
             ),
             'buddypress'       => array(
                 'title'        => __( 'BuddyPress', 'statute-seo' ),
@@ -67,7 +95,6 @@ class ModuleRegistry {
                 'icon'         => 'team',
                 'has_settings' => true,
                 'settings_url' => 'admin.php?page=statute-seo-settings#buddypress',
-                'requires'     => array( 'BuddyPress' => 'function:buddypress' ),
             ),
             'image-seo'        => array(
                 'title'        => __( 'Image SEO', 'statute-seo' ),
@@ -141,7 +168,6 @@ class ModuleRegistry {
                 'icon'         => 'shopping-cart',
                 'has_settings' => true,
                 'settings_url' => 'admin.php?page=statute-seo-settings#woocommerce',
-                'requires'     => array( 'WooCommerce' => 'class:WooCommerce' ),
             ),
             'web-stories'      => array(
                 'title'        => __( 'Web Stories', 'statute-seo' ),
@@ -149,9 +175,14 @@ class ModuleRegistry {
                 'icon'         => 'play-circle',
                 'has_settings' => true,
                 'settings_url' => 'admin.php?page=statute-seo-settings#web_stories',
-                'requires'     => array( 'Web Stories' => 'const:WEBSTORIES_VERSION' ),
             ),
         );
+
+        foreach ( self::REQUIRES as $slug => $requires ) {
+            if ( ! empty( $requires ) ) {
+                self::$definitions_cache[ $slug ]['requires'] = $requires;
+            }
+        }
 
         return self::$definitions_cache;
     }
@@ -178,7 +209,7 @@ class ModuleRegistry {
         $enabled     = self::get_enabled_slugs();
 
         foreach ( $definitions as $slug => &$module ) {
-            $missing                    = self::resolve_missing_requires( $module );
+            $missing                    = self::resolve_missing_requires( self::REQUIRES[ $slug ] );
             $module['slug']             = $slug;
             $module['user_enabled']     = in_array( $slug, $enabled, true );
             $module['dependencies_met'] = empty( $missing );
@@ -193,21 +224,15 @@ class ModuleRegistry {
     /**
      * Resolve which of a module's `requires` entries are missing.
      *
-     * `requires` is `[ 'Display label' => 'class:Name' | 'function:name' | 'const:NAME' ]`.
-     *
      * @since 1.0.0
      *
-     * @param array $module A module definition.
+     * @param array<string, string> $requires The module's entry in {@see self::REQUIRES}.
      *
      * @return array<int, string> Human labels of missing dependencies (empty if all satisfied).
      */
-    private static function resolve_missing_requires( array $module ) {
-        if ( empty( $module['requires'] ) || ! is_array( $module['requires'] ) ) {
-            return array();
-        }
-
+    private static function resolve_missing_requires( array $requires ) {
         $missing = array();
-        foreach ( $module['requires'] as $label => $spec ) {
+        foreach ( $requires as $label => $spec ) {
             if ( ! self::check_requirement( (string) $spec ) ) {
                 $missing[] = (string) $label;
             }
@@ -253,11 +278,10 @@ class ModuleRegistry {
      * @return bool
      */
     public static function dependencies_met( $slug ) {
-        $defs = self::get_definitions();
-        if ( ! isset( $defs[ $slug ] ) ) {
+        if ( ! isset( self::REQUIRES[ $slug ] ) ) {
             return false;
         }
-        return empty( self::resolve_missing_requires( $defs[ $slug ] ) );
+        return empty( self::resolve_missing_requires( self::REQUIRES[ $slug ] ) );
     }
 
     /**

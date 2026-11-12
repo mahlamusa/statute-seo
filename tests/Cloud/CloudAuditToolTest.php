@@ -82,7 +82,8 @@ class CloudAuditToolTest extends TestCase {
         $this->assertCount( 2, $tools );
         $this->assertSame( 'cloud-audit', $tools[1]['id'] );
         $this->assertSame( 'cloud_audit', $tools[1]['action'] );
-        $this->assertSame( 'manage_options', $tools[1]['capability'] );
+        $this->assertSame( CloudAuditTool::CAPABILITY, $tools[1]['capability'] );
+        $this->assertSame( 'manage_options', CloudAuditTool::CAPABILITY );
     }
 
     /**

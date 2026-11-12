@@ -73,13 +73,14 @@ class CloudAuditControllerTest extends TestCase {
     }
 
     /**
-     * Site Auditor users and administrators may use the routes; others may not.
+     * Only users who can see the cloud audit card and the Site Auditor page
+     * may use the routes.
      *
      * @since 1.0.0
      *
      * @return void
      */
-    public function test_permission_follows_the_site_auditor(): void {
+    public function test_permission_matches_the_cloud_audit_card(): void {
         $caps = array();
         Functions\when( 'current_user_can' )->alias(
             function ( $cap ) use ( &$caps ) {
@@ -91,7 +92,7 @@ class CloudAuditControllerTest extends TestCase {
         $this->assertFalse( $controller->check_permission() );
 
         $caps = array( 'statute_seo_site_auditor' );
-        $this->assertTrue( $controller->check_permission() );
+        $this->assertFalse( $controller->check_permission() );
 
         $caps = array( 'manage_options' );
         $this->assertTrue( $controller->check_permission() );

@@ -13,6 +13,7 @@ use Brain\Monkey\Functions;
 use PHPUnit\Framework\TestCase;
 use StatuteSeo\Services\ContentBrief\ContentBriefDraftCreator;
 use StatuteSeo\Services\ContentBrief\ContentBriefStore;
+use StatuteSeo\Tests\Cloud\FakeClaimDb;
 use StatuteSeo\Tests\Services\KeywordResearch\StubsUserMeta;
 use WP_Error;
 
@@ -77,6 +78,7 @@ class ContentBriefDraftCreatorTest extends TestCase {
             }
         );
         $this->stub_user_meta();
+        $GLOBALS['wpdb'] = new FakeClaimDb(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Holds the draft lock.
     }
 
     /**
@@ -85,6 +87,7 @@ class ContentBriefDraftCreatorTest extends TestCase {
      * @return void
      */
     protected function tearDown(): void {
+        unset( $GLOBALS['wpdb'] ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Holds the draft lock.
         Monkey\tearDown();
         parent::tearDown();
     }
@@ -215,5 +218,26 @@ class ContentBriefDraftCreatorTest extends TestCase {
 
         $this->assertSame( 'no_brief', $result->get_error_code() );
         $this->assertSame( array(), $this->inserted );
+    }
+
+    /**
+     * While another request holds the user's draft lock, no second draft is
+     * made; the lock is released once the draft exists.
+     *
+     * @return void
+     */
+    public function test_refuses_while_another_request_creates_the_draft(): void {
+        $this->completed_brief();
+        $GLOBALS['wpdb']->rows[ ContentBriefDraftCreator::LOCK_PREFIX . '5' ] = time() . '-other';
+
+        $result = ( new ContentBriefDraftCreator() )->create( 5 );
+
+        $this->assertSame( 'draft_in_progress', $result->get_error_code() );
+        $this->assertSame( 409, $result->get_error_data()['status'] );
+        $this->assertSame( array(), $this->inserted );
+
+        unset( $GLOBALS['wpdb']->rows[ ContentBriefDraftCreator::LOCK_PREFIX . '5' ] );
+        $this->assertSame( 77, ( new ContentBriefDraftCreator() )->create( 5 )['post_id'] );
+        $this->assertSame( array(), $GLOBALS['wpdb']->rows );
     }
 }

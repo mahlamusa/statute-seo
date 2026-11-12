@@ -111,4 +111,13 @@ describe('social image tool registration', () => {
         expect(tools[0]).toMatchObject({ id: 'og-image', action: 'og_image', icon: 'image', description: 'From PHP' })
         expect(tools[0].component).toBeTruthy()
     })
+
+    it('adds no tool when PHP left it out for the user', async () => {
+        vi.resetModules()
+        vi.stubGlobal('window', { statuteSeoConfig: { cloud: { context: {}, tools: [] } } })
+        await import('@/js/cloud/tools/og-image')
+        const { getAiTools } = await import('@/js/cloud/aiTools')
+
+        expect(getAiTools()).toHaveLength(0)
+    })
 })

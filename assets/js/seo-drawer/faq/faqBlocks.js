@@ -165,40 +165,102 @@ export function canInsertFaq(postId) {
 }
 
 /**
- * Append the FAQ to the post in the editor open on it.
+ * Whether a block is a FAQ section.
  *
- * The block editor gets a FAQ block; the classic editor gets the FAQ markup
- * in the Visual tab (as one undo step) or in the Text tab, whichever shows.
- * The post is not saved; the author saves it like any other edit.
+ * @since 1.0.0
+ *
+ * @param {Object} block Block from the block editor store.
+ * @returns {boolean} True for a group block carrying the FAQ section class.
+ */
+function isFaqBlock(block) {
+    const className = block && block.attributes && block.attributes.className
+    return block.name === 'core/group' && typeof className === 'string' && className.split(/\s+/).includes(FAQ_SECTION_CLASS)
+}
+
+/**
+ * Find the first FAQ section among blocks and their inner blocks.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object[]} blocks Blocks from the block editor store.
+ * @returns {Object|null} The FAQ section block, or null when the post has none.
+ */
+function findFaqBlock(blocks) {
+    for (const block of Array.isArray(blocks) ? blocks : []) {
+        if (isFaqBlock(block)) return block
+        const inner = findFaqBlock(block.innerBlocks)
+        if (inner) return inner
+    }
+    return null
+}
+
+/**
+ * Pattern of the FAQ section in the classic Text tab: the marked div up to its
+ * closing tag. The section holds no nested div.
+ *
+ * @since 1.0.0
+ *
+ * @type {RegExp}
+ */
+const FAQ_HTML_PATTERN = new RegExp(`<div class="${FAQ_SECTION_CLASS}">[\\s\\S]*?</div>`)
+
+/**
+ * Add the FAQ to the post in the editor open on it, or replace the one it has.
+ *
+ * A post keeps one FAQ section: when it already has one (inserted before),
+ * the new FAQ takes its place; otherwise the FAQ is appended at the end. The
+ * block editor gets a FAQ block; the classic editor gets the FAQ markup in
+ * the Visual tab (as one undo step) or in the Text tab, whichever shows. The
+ * post is not saved; the author saves it like any other edit.
  *
  * @since 1.0.0
  *
  * @param {number} postId Post the FAQ is for.
  * @param {Array<{question: string, answer: string}>} pairs Pairs to insert.
  * @param {string} heading Section heading.
- * @returns {boolean} True when the FAQ was inserted.
+ * @returns {string} `replaced` when an existing FAQ section was replaced, `inserted` when the FAQ was appended, or an empty string when nothing was inserted.
  */
 export function insertFaq(postId, pairs, heading) {
     const wp = window.wp
     if (blockEditorShows(postId)) {
         const block = buildFaqBlock(wp.blocks.createBlock, pairs, heading)
-        if (!block) return false
-        wp.data.dispatch('core/block-editor').insertBlocks(block)
-        return true
+        if (!block) return ''
+        const editor = wp.data.dispatch('core/block-editor')
+        const existing = findFaqBlock(wp.data.select('core/block-editor').getBlocks())
+        if (existing) {
+            editor.replaceBlocks(existing.clientId, block)
+            return 'replaced'
+        }
+        editor.insertBlocks(block)
+        return 'inserted'
     }
 
     const content = classicContent(postId)
     const html = buildFaqHtml(pairs, heading)
-    if (!content || !html) return false
+    if (!content || !html) return ''
 
     const visual = window.tinymce && typeof window.tinymce.get === 'function' ? window.tinymce.get('content') : null
     if (visual && !visual.isHidden()) {
-        visual.undoManager.transact(() => visual.getBody().insertAdjacentHTML('beforeend', html))
+        let result = 'inserted'
+        visual.undoManager.transact(() => {
+            const existing = visual.getBody().querySelector(`div.${FAQ_SECTION_CLASS}`)
+            if (existing) {
+                existing.outerHTML = html
+                result = 'replaced'
+            } else {
+                visual.getBody().insertAdjacentHTML('beforeend', html)
+            }
+        })
         visual.setDirty(true)
         visual.nodeChanged()
-    } else {
-        const current = content.value.replace(/\s+$/, '')
-        content.value = current ? `${current}\n\n${html}` : html
+        return result
     }
-    return true
+
+    if (FAQ_HTML_PATTERN.test(content.value)) {
+        content.value = content.value.replace(FAQ_HTML_PATTERN, () => html)
+        return 'replaced'
+    }
+    const current = content.value.replace(/\s+$/, '')
+    content.value = current ? `${current}\n\n${html}` : html
+    return 'inserted'
 }

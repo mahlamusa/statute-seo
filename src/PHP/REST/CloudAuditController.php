@@ -8,6 +8,7 @@
 
 namespace StatuteSeo\REST;
 
+use StatuteSeo\Cloud\CloudAuditTool;
 use StatuteSeo\Cloud\CloudErrorMapper;
 use StatuteSeo\Cloud\SiteCloudAudit;
 use WP_REST_Response;
@@ -21,7 +22,7 @@ defined( 'ABSPATH' ) || exit;
  * GET returns the latest run's state and the stored result; POST submits a
  * new cloud audit. Cloud errors use the cloud error mapper body so the Site
  * Auditor opens the Connect or credits dialog. Open to the users who can see
- * the Site Auditor.
+ * the Site Auditor page and the cloud audit tool card.
  *
  * @since 1.0.0
  */
@@ -54,14 +55,17 @@ class CloudAuditController {
     }
 
     /**
-     * Whether the current user may use the Site Auditor.
+     * Whether the current user may read and start the cloud audit.
+     *
+     * Uses the capability of the cloud audit tool card, which is also the
+     * one the Site Auditor submenu needs.
      *
      * @since 1.0.0
      *
-     * @return bool True for Site Auditor users and administrators.
+     * @return bool True when the user has the cloud audit capability.
      */
     public function check_permission(): bool {
-        return current_user_can( 'statute_seo_site_auditor' ) || current_user_can( 'manage_options' );
+        return current_user_can( CloudAuditTool::CAPABILITY );
     }
 
     /**

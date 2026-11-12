@@ -35,6 +35,13 @@ class CloudContextTest extends TestCase {
     private array $transients = array();
 
     /**
+     * Expiration in seconds of each transient set.
+     *
+     * @var array<string, int>
+     */
+    private array $expirations = array();
+
+    /**
      * Option values set for a test.
      *
      * @var array<string, mixed>
@@ -54,8 +61,9 @@ class CloudContextTest extends TestCase {
             define( 'STATUTE_SEO_HUB_BASE_URL', 'https://hub.statuteseo.com' );
         }
 
-        $this->transients = array();
-        $this->options    = array();
+        $this->transients  = array();
+        $this->expirations = array();
+        $this->options     = array();
         Functions\when( 'get_option' )->alias(
             function ( $key, $default_value = false ) {
                 return $this->options[ $key ] ?? $default_value;
@@ -83,8 +91,9 @@ class CloudContextTest extends TestCase {
             }
         );
         Functions\when( 'set_transient' )->alias(
-            function ( $key, $value ) {
-                $this->transients[ $key ] = $value;
+            function ( $key, $value, $expiration = 0 ) {
+                $this->transients[ $key ]  = $value;
+                $this->expirations[ $key ] = $expiration;
                 return true;
             }
         );
@@ -568,6 +577,42 @@ class CloudContextTest extends TestCase {
         $this->assertSame( 594, $back['credit_balance'] );
         $this->assertSame( 594, $again['credit_balance'] );
         $this->assertArrayHasKey( CloudContext::BILLING_REFRESH_TRANSIENT_PREFIX . '7', $this->transients );
+    }
+
+    /**
+     * The billing return allowance comes back after a few seconds, so a
+     * second top-up soon after the first still refreshes the balance; the
+     * ordinary allowance waits half a minute.
+     *
+     * @return void
+     */
+    public function test_billing_return_allowance_comes_back_sooner(): void {
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
+        $api->shouldReceive( 'get_account' )->andReturn( $this->account_response() );
+
+        $cloud = new CloudContext( $this->store( $this->account() ), $api, new PublicPricing() );
+        $cloud->fetch( true, false );
+        $cloud->fetch( true, true );
+
+        $this->assertSame( 30, $this->expirations[ CloudContext::REFRESH_TRANSIENT_PREFIX . '7' ] );
+        $this->assertSame( 5, $this->expirations[ CloudContext::BILLING_REFRESH_TRANSIENT_PREFIX . '7' ] );
+    }
+
+    /**
+     * A fetch that does not ask for a refresh uses up no allowance.
+     *
+     * @return void
+     */
+    public function test_plain_fetch_uses_no_allowance(): void {
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
+        $api->shouldReceive( 'get_account' )->andReturn( $this->account_response() );
+
+        $cloud = new CloudContext( $this->store( $this->account() ), $api, new PublicPricing() );
+        $cloud->fetch( false, true );
+
+        $this->assertArrayNotHasKey( CloudContext::BILLING_REFRESH_TRANSIENT_PREFIX . '7', $this->transients );
     }
 
     /**

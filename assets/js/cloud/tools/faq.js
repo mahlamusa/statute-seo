@@ -3,19 +3,25 @@
  *
  * The FAQ generator works on one post from the AI tab of the SEO drawer, so
  * on the AI page its card links to the Posts list, where the user opens a
- * post. Registers itself on import.
+ * post. PHP lists the tool (label, description, cost key and capability)
+ * through the `statute_seo_ai_tools` filter; this adds the link. Skipped when
+ * PHP left the tool out for this user. Registers itself on import.
  *
  * @since 1.0.0
  */
-import { __ } from '@wordpress/i18n'
-import { registerAiTool } from '../aiTools'
+import { getAiTools, registerAiTool } from '../aiTools'
 import { postsListUrl } from '../cloudContext'
 
-registerAiTool({
-    id: 'faq',
-    label: __( 'FAQ generator', 'statute-seo' ),
-    description: __( 'Generate questions and answers from a post, review them and insert them as a FAQ block with FAQPage schema. Open a post and use the AI tab of the SEO panel.', 'statute-seo' ),
-    action: 'faq',
-    icon: 'bolt',
-    url: postsListUrl(),
-})
+/**
+ * Tool ID, shared with the PHP registration.
+ *
+ * @since 1.0.0
+ *
+ * @type {string}
+ */
+export const FAQ_TOOL_ID = 'faq'
+
+const tool = getAiTools().find((existing) => existing.id === FAQ_TOOL_ID)
+if (tool) {
+    registerAiTool({ ...tool, url: postsListUrl() })
+}
