@@ -12,7 +12,9 @@ use Brain\Monkey;
 use Brain\Monkey\Functions;
 use PHPUnit\Framework\TestCase;
 use StatuteSeo\Cloud\Jobs\InternalLinksHandler;
+use StatuteSeo\InternalLinks\InsertedLinkStore;
 use StatuteSeo\InternalLinks\InternalLinkInserter;
+use StatuteSeo\Optimize\OptimizationSnapshot;
 use StatuteSeo\Tests\Optimize\BlockFixtures;
 use WP_Error;
 
@@ -43,6 +45,13 @@ class InternalLinkInserterTest extends TestCase {
      * @var int
      */
     private int $writes = 0;
+
+    /**
+     * Transients written during the test, keyed by name.
+     *
+     * @var array<string, mixed>
+     */
+    private array $transients = array();
 
     /**
      * Status of the target post.
@@ -134,8 +143,19 @@ class InternalLinkInserterTest extends TestCase {
         Functions\when( 'has_filter' )->justReturn( false );
         Functions\when( 'wp_save_post_revision' )->justReturn( 1 );
         Functions\when( 'get_post_thumbnail_id' )->justReturn( 0 );
-        Functions\when( 'get_transient' )->justReturn( array( 'content' => 'old' ) );
-        Functions\when( 'set_transient' )->justReturn( true );
+        $this->transients = array();
+        Functions\when( 'get_transient' )->alias(
+            function ( $key ) {
+                return $this->transients[ $key ] ?? false;
+            }
+        );
+        Functions\when( 'set_transient' )->alias(
+            function ( $key, $value ) {
+                $this->transients[ $key ] = $value;
+                return true;
+            }
+        );
+        Functions\when( 'get_the_title' )->justReturn( 'Mediation &amp; you' );
         Functions\when( 'get_post' )->justReturn( null );
         Functions\when( 'get_option' )->justReturn( array() );
         Functions\when( 'update_option' )->justReturn( true );
@@ -280,5 +300,48 @@ class InternalLinkInserterTest extends TestCase {
         $this->assertInstanceOf( WP_Error::class, $result );
         $this->assertSame( 'suggestion_not_found', $result->get_error_code() );
         $this->assertSame( 1, $this->writes );
+    }
+
+    /**
+     * The insert is remembered for Undo and leaves an optimize snapshot that can no longer be reverted alone.
+     *
+     * @return void
+     */
+    public function test_remembers_link_and_keeps_stale_snapshot(): void {
+        $stale = array(
+            'content'     => '<p>Before optimize</p>',
+            'result_hash' => md5( 'something else' ),
+        );
+        $this->transients['statute_seo_pre_optimize_5'] = $stale;
+
+        ( new InternalLinkInserter() )->insert( 5, 7 );
+
+        $this->assertSame( $stale, $this->transients['statute_seo_pre_optimize_5'] );
+        $this->assertSame(
+            array(
+                'target_post_id' => 7,
+                'url'            => 'https://example.test/?p=7',
+                'anchor_text'    => 'divorce mediation',
+                'target_title'   => 'Mediation & you',
+            ),
+            ( new InsertedLinkStore() )->get( 5, 7 )
+        );
+    }
+
+    /**
+     * Optimize, then insert a link: the optimize snapshot is kept and Revert stays available.
+     *
+     * @return void
+     */
+    public function test_insert_after_optimize_keeps_revert(): void {
+        $this->transients['statute_seo_pre_optimize_5'] = array(
+            'content'     => '<p>Before optimize</p>',
+            'result_hash' => md5( $this->content ),
+        );
+
+        ( new InternalLinkInserter() )->insert( 5, 7 );
+
+        $this->assertSame( '<p>Before optimize</p>', $this->transients['statute_seo_pre_optimize_5']['content'] );
+        $this->assertTrue( ( new OptimizationSnapshot() )->can_revert( 5 ) );
     }
 }

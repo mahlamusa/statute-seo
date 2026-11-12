@@ -32,7 +32,7 @@ export function requestSuggestions(postId, force = false) {
  *
  * @param {number} postId Post ID.
  * @param {string} hash   Hash of the queued job; empty for the latest suggestions.
- * @returns {Promise<{status: string, hash: string, suggestions: Object[], message?: string}>} Status.
+ * @returns {Promise<{status: string, hash: string, suggestions: Object[], inserted: Object[], message?: string}>} Status, with the inserted links that can still be undone.
  */
 export function fetchSuggestions(postId, hash = '') {
     const query = new URLSearchParams({ post_id: String(postId) })
@@ -51,6 +51,19 @@ export function fetchSuggestions(postId, hash = '') {
  */
 export function insertSuggestion(postId, targetPostId) {
     return cloudRequest(`${BASE}/insert`, { method: 'POST', body: JSON.stringify({ post_id: postId, target_post_id: targetPostId }) })
+}
+
+/**
+ * Remove one inserted link from the post again, keeping its anchor text.
+ *
+ * @since 1.0.0
+ *
+ * @param {number} postId       Post ID.
+ * @param {number} targetPostId Target of the inserted link.
+ * @returns {Promise<{undone: boolean}>} Result.
+ */
+export function undoInsertedLink(postId, targetPostId) {
+    return cloudRequest(`${BASE}/undo`, { method: 'POST', body: JSON.stringify({ post_id: postId, target_post_id: targetPostId }) })
 }
 
 /**

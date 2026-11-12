@@ -70,6 +70,33 @@
         <p v-else-if="loaded && !job.polling.value && !error && !notice" class="dim ilinks__note">
             {{ __( 'Nothing is added to your post until you insert a suggestion.', 'statute-seo' ) }}
         </p>
+
+        <template v-if="inserted.length">
+            <h4 class="ilinks__heading">{{ __( 'Inserted links', 'statute-seo' ) }}</h4>
+            <ul class="ilinks__list">
+                <li v-for="item in inserted" :key="item.target_post_id" class="ilinks__row">
+                    <div class="ilinks__main">
+                        <div class="ilinks__anchor">“{{ item.anchor_text }}”</div>
+                        <div class="ilinks__target">
+                            <Icon name="arrow-right" :size="11" />
+                            <a :href="item.url" target="_blank" rel="noopener noreferrer">{{ item.target_title || item.url }}</a>
+                        </div>
+                        <p v-if="rowErrors[item.target_post_id]" class="ilinks__error" role="alert">{{ rowErrors[item.target_post_id] }}</p>
+                    </div>
+                    <div class="ilinks__buttons">
+                        <button
+                            type="button"
+                            class="btn btn--sm btn--ghost"
+                            :disabled="busyId !== 0 || saveFirst.state.saving"
+                            @click="undo(item)"
+                        >
+                            <Icon :name="busyId === item.target_post_id ? 'refresh' : 'x'" :size="12" />
+                            {{ __( 'Undo', 'statute-seo' ) }}
+                        </button>
+                    </div>
+                </li>
+            </ul>
+        </template>
     </div>
 </template>
 
@@ -80,8 +107,10 @@
  * Asks Statute Cloud for links from a post to the site's own published posts
  * and lists them with the anchor phrase, target post and confidence. Nothing
  * changes in the post until the user clicks Insert on a suggestion; Dismiss
- * drops it. Suggestions are read from the saved post and Insert writes
- * the link into it, so unsaved post editor edits are saved first. Shown in
+ * drops it. Each inserted link is listed with Undo, which removes exactly
+ * that link while it is still in the post as inserted. Suggestions are
+ * read from the saved post and Insert and Undo write into it, so unsaved
+ * post editor edits are saved first. Shown in
  * the editor drawer Links tab and in the internal link suggestions tool on
  * the AI page. Needs ConnectDialog and CreditsDialog mounted in the app.
  *
@@ -105,6 +134,7 @@ import {
     insertSuggestion,
     isNotAvailable,
     requestSuggestions,
+    undoInsertedLink,
     withoutTarget,
 } from './api'
 
@@ -113,11 +143,14 @@ const props = defineProps({
     postId: { type: Number, required: true },
 })
 
-const emit = defineEmits(['inserted'])
+// Emitted after Insert or Undo changed the saved post.
+const emit = defineEmits(['changed'])
 
 const IMPACT_TONES = { high: 'green', medium: 'blue', low: 'neutral' }
 
 const suggestions = ref([])
+// Inserted links that can still be undone.
+const inserted = ref([])
 const error = ref('')
 const notice = ref('')
 const loaded = ref(false)
@@ -165,6 +198,7 @@ function confidenceLabel(item) {
  */
 function show(status) {
     suggestions.value = (status && Array.isArray(status.suggestions)) ? status.suggestions : []
+    if (status && Array.isArray(status.inserted)) inserted.value = status.inserted
     if (status && status.status === 'completed' && !suggestions.value.length) {
         notice.value = __( 'No new link suggestions for this post.', 'statute-seo' )
     }
@@ -243,13 +277,46 @@ async function insert(item) {
     try {
         const result = await insertSuggestion(props.postId, item.target_post_id)
         suggestions.value = withoutTarget(suggestions.value, item.target_post_id)
+        inserted.value = [
+            ...withoutTarget(inserted.value, item.target_post_id),
+            { target_post_id: item.target_post_id, url: result.url, anchor_text: result.anchor_text, target_title: item.target_title },
+        ]
         /* translators: 1: anchor text, 2: title of the linked post */
         notice.value = sprintf( __( 'Linked “%1$s” to %2$s.', 'statute-seo' ), item.anchor_text, item.target_title || result.url )
-        emit('inserted', result)
+        emit('changed')
     } catch (err) {
         if (!handleCloudError(err)) {
             rowErrors[item.target_post_id] = (err && err.message) || __( 'The link could not be added.', 'statute-seo' )
         }
+    } finally {
+        busyId.value = 0
+    }
+}
+
+/**
+ * Remove one inserted link from the post again, once the post editor's edits are saved.
+ *
+ * The server removes only that link, and only while the post still holds it
+ * exactly as inserted; otherwise it explains why nothing changed.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object} item Inserted link.
+ * @returns {Promise<void>}
+ */
+async function undo(item) {
+    if (busyId.value) return
+    if (!saveFirst.guard(props.postId, () => undo(item))) return
+    busyId.value = item.target_post_id
+    delete rowErrors[item.target_post_id]
+    try {
+        await undoInsertedLink(props.postId, item.target_post_id)
+        inserted.value = withoutTarget(inserted.value, item.target_post_id)
+        /* translators: %s: anchor text */
+        notice.value = sprintf( __( 'Removed the link from “%s”.', 'statute-seo' ), item.anchor_text )
+        emit('changed')
+    } catch (err) {
+        rowErrors[item.target_post_id] = (err && err.message) || __( 'The link could not be removed.', 'statute-seo' )
     } finally {
         busyId.value = 0
     }
@@ -284,6 +351,7 @@ async function load() {
     job.stop()
     saveFirst.reset()
     suggestions.value = []
+    inserted.value = []
     error.value = ''
     notice.value = ''
     loaded.value = false
@@ -293,6 +361,7 @@ async function load() {
         const status = await fetchSuggestions(postId)
         if (postId !== props.postId) return
         suggestions.value = Array.isArray(status.suggestions) ? status.suggestions : []
+        inserted.value = Array.isArray(status.inserted) ? status.inserted : []
         if (status.status === 'pending') {
             job.start(status.hash)
         }
@@ -335,6 +404,11 @@ onMounted(load)
 }
 .ilinks__error {
     color: var(--red, #b42318);
+}
+.ilinks__heading {
+    margin: 16px 0 0;
+    font-size: 12px;
+    font-weight: 600;
 }
 .ilinks__list {
     list-style: none;

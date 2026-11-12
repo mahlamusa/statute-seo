@@ -99,6 +99,32 @@ final class OptimizationSnapshot {
     }
 
     /**
+     * Keep the last optimize revertable across a plugin edit made after it.
+     *
+     * Inserting or undoing an internal link changes the post without being
+     * an optimize. When the optimize could be reverted just before that edit,
+     * its recorded result moves to the edited content, so Revert stays
+     * available and still restores the post as it was before the optimize.
+     * Otherwise nothing changes.
+     *
+     * @since 1.0.0
+     *
+     * @param int    $post_id Post ID.
+     * @param string $before  Post content before the edit.
+     * @param string $after   Post content after the edit.
+     *
+     * @return void
+     */
+    public function carry( int $post_id, string $before, string $after ): void {
+        $snapshot = get_transient( self::TRANSIENT_PREFIX . $post_id );
+        if ( ! is_array( $snapshot ) || ( $snapshot['result_hash'] ?? '' ) !== md5( $before ) ) {
+            return;
+        }
+        $snapshot['result_hash'] = md5( $after );
+        set_transient( self::TRANSIENT_PREFIX . $post_id, $snapshot, WEEK_IN_SECONDS );
+    }
+
+    /**
      * Whether the last optimize of a post can still be reverted.
      *
      * True when a snapshot exists and the post content is still what the
