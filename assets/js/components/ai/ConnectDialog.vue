@@ -11,7 +11,7 @@
         </p>
         <template v-else>
             <p v-if="lockedMessage">{{ lockedMessage }}</p>
-            <p v-else>{{ __( 'AI features run on Statute Cloud. Connect this site to use them; new accounts start with free credits.', 'statute-seo' ) }}</p>
+            <p v-else>{{ intro }}</p>
             <p v-if="!cloud.can_connect">{{ __( 'Ask a site administrator to connect Statute Cloud.', 'statute-seo' ) }}</p>
         </template>
         <p v-if="error" class="cdlg-error" role="alert">{{ error }}</p>
@@ -41,17 +41,18 @@
  * Opened by an AI button (or handleCloudError) when the site is not connected
  * to Statute Cloud, was removed from or paused in it, or its address changed
  * since it connected (then the dialog shows the explanation and the button
- * reconnects the site). Administrators
+ * reconnects the site). Says how many free credits a new account gets when
+ * the public price list reports it. Administrators
  * start the connection from here; other users are told to ask one. Mount once per app. Used by the Content AI page,
  * the editor drawer AI tab, the Posts list bulk actions and every AI tool.
  *
  * @since 1.0.0
  */
 import { computed, ref } from 'vue'
-import { __ } from '@wordpress/i18n'
+import { __, _n, sprintf } from '@wordpress/i18n'
 import Icon from '@/js/components/ui/Icon.vue'
 import CloudDialog from './CloudDialog.vue'
-import { startCloudConnect, useCloudContext } from '@/js/cloud/cloudContext'
+import { freeBonusCredits, startCloudConnect, useCloudContext } from '@/js/cloud/cloudContext'
 import { closeCloudDialog, useCloudDialogs } from '@/js/cloud/cloudDialogs'
 
 const cloud = useCloudContext()
@@ -61,6 +62,13 @@ const connecting = ref(false)
 const error = ref('')
 
 const lockedMessage = computed(() => (dialogs.error && ['site_locked', 'site_moved'].includes(dialogs.error.code) ? dialogs.error.message : ''))
+
+const intro = computed(() => {
+    const credits = freeBonusCredits(cloud)
+    if (credits === null) return __( 'AI features run on Statute Cloud. Connect this site to use them.', 'statute-seo' )
+    /* translators: %d: free credits a new Statute Cloud account gets */
+    return sprintf( _n( 'AI features run on Statute Cloud. Connect this site to use them; new accounts get %d free credit.', 'AI features run on Statute Cloud. Connect this site to use them; new accounts get %d free credits.', credits, 'statute-seo' ), credits )
+})
 
 const title = computed(() => (cloud.unreachable
     ? __( 'Statute Cloud is unavailable', 'statute-seo' )
