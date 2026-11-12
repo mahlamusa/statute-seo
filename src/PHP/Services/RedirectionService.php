@@ -20,6 +20,7 @@ use WP_Error;
  * method works directly via the global $wpdb.
  *
  * @since 1.0.0
+ * @since 1.0.0 Extension filters and the is_regex, conditions and group_id columns for Statute SEO Pro.
  */
 class RedirectionService {
 
@@ -50,6 +51,26 @@ class RedirectionService {
      * @since 1.0.0
      */
     const REDIRECT_CODES = array( 301, 302, 307 );
+
+    /**
+     * Whether this build applies the redirect extension filters consumed by
+     * Statute SEO Pro: statute_seo_redirect_match (matching) and
+     * statute_seo_redirect_pre_process (conditions).
+     *
+     * Statute SEO Pro feature-detects this constant before wiring its
+     * advanced redirection features so it degrades gracefully on older free
+     * plugin versions.
+     *
+     * @since 1.0.0
+     */
+    const HAS_REDIRECT_EXTENSION_FILTERS = true;
+
+    /**
+     * Maximum length of an encoded conditions payload.
+     *
+     * @since 1.0.0
+     */
+    const CONDITIONS_MAX_LENGTH = 10000;
 
     /**
      * Wire request and post lifecycle hooks.
@@ -136,7 +157,16 @@ class RedirectionService {
      * re-adding a trailing slash so that /foo and /foo/ resolve to the same
      * rule.
      *
+     * Exact matches are returned as soon as they pass the
+     * statute_seo_redirect_pre_process filter. When no exact rule matched,
+     * the statute_seo_redirect_match filter lets extensions (e.g. Statute
+     * SEO Pro regex rules) declare a match from the full active redirect
+     * list — extensions are responsible for running their candidates
+     * through statute_seo_redirect_pre_process so conditional rules are
+     * honoured there too.
+     *
      * @since 1.0.0
+     * @since 1.0.0 Applies the statute_seo_redirect_pre_process and statute_seo_redirect_match filters.
      *
      * @param string $uri Request URI path.
      *
@@ -151,23 +181,81 @@ class RedirectionService {
         $without_slash = strtolower( rtrim( $uri, '/' ) );
         $with_slash    = $without_slash . '/';
 
+        $match = null;
+
         foreach ( $redirects as $row ) {
             $stored = strtolower( rtrim( (string) $row['source_url'], '/' ) );
-            if ( $without_slash === $stored || rtrim( $with_slash, '/' ) === $stored ) {
-                return $row;
+            if ( $without_slash !== $stored && rtrim( $with_slash, '/' ) !== $stored ) {
+                continue;
+            }
+
+            $candidate = $this->apply_pre_process_filter( (array) $row, $uri );
+
+            if ( null !== $candidate ) {
+                $match = $candidate;
+                break;
             }
         }
 
-        return null;
+        /**
+         * Filters the redirect row matched for a request URI.
+         *
+         * Fired after exact matching with the exact-match result (or null).
+         * Extensions such as Statute SEO Pro receive the request URI path and
+         * the full active redirect list and may return a redirect row array
+         * to declare a match (e.g. by testing is_regex source patterns).
+         * Return null (or any non-array) to keep the "no match" verdict.
+         *
+         * @since 1.0.0
+         *
+         * @param array|null $match     Matched redirect row, or null when nothing matched exactly.
+         * @param string     $uri       Request URI path.
+         * @param array      $redirects Active redirect rows.
+         */
+        $match = apply_filters( 'statute_seo_redirect_match', $match, $uri, $redirects );
+
+        return is_array( $match ) && array() !== $match ? $match : null;
+    }
+
+    /**
+     * Run a candidate redirect row through the pre-process filter.
+     *
+     * @since 1.0.0
+     *
+     * @param array  $row Candidate redirect row.
+     * @param string $uri Request URI path.
+     *
+     * @return array|null The filtered row, or null when the candidate was vetoed.
+     */
+    private function apply_pre_process_filter( array $row, string $uri ): ?array {
+        /**
+         * Filters a candidate redirect row before it is processed.
+         *
+         * Return the row (possibly modified) to allow it, or a falsy value to
+         * veto the candidate so matching continues with the next rule.
+         * Statute SEO Pro uses this to enforce conditional redirects (device
+         * type, referrer domain, logged-in status).
+         *
+         * @since 1.0.0
+         *
+         * @param array  $row Candidate redirect row.
+         * @param string $uri Request URI path.
+         */
+        $row = apply_filters( 'statute_seo_redirect_pre_process', $row, $uri );
+
+        return is_array( $row ) && array() !== $row ? $row : null;
     }
 
     /**
      * Return the active redirect list, reading from a transient when caching is on.
      *
      * Runs on every front-end request, so the transient is read before the
-     * table existence check: a warm cache costs no database query.
+     * table existence check: a warm cache costs no database query. When the
+     * extension columns are missing (the schema upgrade has not succeeded
+     * yet), the base columns are read instead and the result is not cached.
      *
      * @since 1.0.0
+     * @since 1.0.0 Selects the redirect extension columns, with a base-column fallback that is not cached.
      *
      * @return array List of active redirect rows as associative arrays.
      */
@@ -189,7 +277,13 @@ class RedirectionService {
         global $wpdb;
 
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table from internal helper.
-        $rows = (array) $wpdb->get_results( $wpdb->prepare( "SELECT id, source_url, target_url, header_code, status, position FROM {$table} WHERE status = %s ORDER BY position ASC, id ASC", 'active' ), ARRAY_A );
+        $rows = (array) $wpdb->get_results( $wpdb->prepare( "SELECT id, source_url, target_url, header_code, status, position, is_regex, conditions, group_id FROM {$table} WHERE status = %s ORDER BY position ASC, id ASC", 'active' ), ARRAY_A );
+
+        if ( '' !== $wpdb->last_error ) {
+            // The extension columns are missing until the schema upgrade succeeds; keep plain redirects working.
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table from internal helper.
+            return (array) $wpdb->get_results( $wpdb->prepare( "SELECT id, source_url, target_url, header_code, status, position FROM {$table} WHERE status = %s ORDER BY position ASC, id ASC", 'active' ), ARRAY_A );
+        }
 
         if ( $use_cache ) {
             set_transient( self::CACHE_KEY, $rows, self::CACHE_TTL );
@@ -216,7 +310,12 @@ class RedirectionService {
      * header_code is 410 or 451. source_url must start with '/'. source_hash
      * is computed from source_url and must be unique.
      *
+     * Optional extension fields consumed by Statute SEO Pro: is_regex (bool),
+     * conditions (JSON object string or array, stored verbatim after
+     * validation; empty means none), group_id (int, 0/null for none).
+     *
      * @since 1.0.0
+     * @since 1.0.0 Stores the is_regex, conditions and group_id extension fields.
      *
      * @param array $data Redirect data (source_url, target_url, header_code, status, position).
      *
@@ -234,6 +333,9 @@ class RedirectionService {
         $header_code = (int) $data['header_code'];
         $status      = isset( $data['status'] ) ? sanitize_text_field( (string) $data['status'] ) : 'active';
         $position    = isset( $data['position'] ) ? (int) $data['position'] : 0;
+        $is_regex    = isset( $data['is_regex'] ) && wp_validate_boolean( $data['is_regex'] ) ? 1 : 0;
+        $conditions  = isset( $data['conditions'] ) ? $this->sanitize_conditions( $data['conditions'] ) : null;
+        $group_id    = isset( $data['group_id'] ) && (int) $data['group_id'] > 0 ? (int) $data['group_id'] : null;
 
         global $wpdb;
 
@@ -249,8 +351,11 @@ class RedirectionService {
                 'header_code' => $header_code,
                 'status'      => $status,
                 'position'    => $position,
+                'is_regex'    => $is_regex,
+                'conditions'  => $conditions,
+                'group_id'    => $group_id,
             ),
-            array( '%s', '%s', '%s', '%d', '%s', '%d' )
+            array( '%s', '%s', '%s', '%d', '%s', '%d', '%d', '%s', '%d' )
         );
 
         if ( false === $inserted ) {
@@ -270,8 +375,10 @@ class RedirectionService {
      *
      * Only validates fields actually present in $data. If source_url changes,
      * source_hash is recomputed. updated_at is set to current MySQL time.
+     * A conditions or group_id key sent as null clears the stored value.
      *
      * @since 1.0.0
+     * @since 1.0.0 Null conditions and group_id clear the stored value instead of being skipped.
      *
      * @param int   $id   Row ID.
      * @param array $data Fields to update.
@@ -315,6 +422,22 @@ class RedirectionService {
 
         if ( isset( $data['position'] ) ) {
             $update['position'] = (int) $data['position'];
+            $format[]           = '%d';
+        }
+
+        if ( isset( $data['is_regex'] ) ) {
+            $update['is_regex'] = wp_validate_boolean( $data['is_regex'] ) ? 1 : 0;
+            $format[]           = '%d';
+        }
+
+        if ( array_key_exists( 'conditions', $data ) ) {
+            $update['conditions'] = $this->sanitize_conditions( $data['conditions'] );
+            $format[]             = '%s';
+        }
+
+        if ( array_key_exists( 'group_id', $data ) ) {
+            $group_id           = (int) $data['group_id'];
+            $update['group_id'] = $group_id > 0 ? $group_id : null;
             $format[]           = '%d';
         }
 
@@ -781,9 +904,12 @@ class RedirectionService {
      *
      * Each row must have at minimum source_url and header_code (plus
      * target_url unless header_code is 410 or 451). Duplicates are silently
-     * skipped and counted.
+     * skipped and counted. The is_regex, conditions and group_id extension
+     * fields are dropped: this route skips the checks Statute SEO Pro runs
+     * when those fields are saved, so imported rows stay plain redirects.
      *
      * @since 1.0.0
+     * @since 1.0.0 Drops the redirect extension fields from imported rows.
      *
      * @param array $rows List of redirect data arrays to import.
      *
@@ -797,7 +923,10 @@ class RedirectionService {
         );
 
         foreach ( $rows as $index => $row ) {
-            $created = $this->create( (array) $row );
+            $row = (array) $row;
+            unset( $row['is_regex'], $row['conditions'], $row['group_id'] );
+
+            $created = $this->create( $row );
 
             if ( is_wp_error( $created ) ) {
                 if ( 'duplicate_source' === $created->get_error_code() ) {
@@ -853,9 +982,50 @@ class RedirectionService {
     }
 
     /**
+     * Sanitize a redirect conditions payload for storage.
+     *
+     * Accepts a JSON string or an array (encoded with wp_json_encode).
+     * Statute SEO Pro only evaluates a non-empty key/value object and blocks
+     * the redirect for anything else, so an empty payload means no
+     * conditions and a list or a payload longer than CONDITIONS_MAX_LENGTH
+     * is invalid. validate_data() rejects invalid payloads before storage.
+     *
+     * @since 1.0.0
+     *
+     * @param mixed $conditions Conditions payload (JSON string or array).
+     *
+     * @return string|false|null JSON-encoded conditions, null for no conditions, false when invalid.
+     */
+    private function sanitize_conditions( $conditions ): string|false|null {
+        if ( null === $conditions || '' === $conditions ) {
+            return null;
+        }
+
+        if ( is_array( $conditions ) ) {
+            $conditions = wp_json_encode( $conditions );
+        }
+
+        if ( ! is_string( $conditions ) || strlen( $conditions ) > self::CONDITIONS_MAX_LENGTH ) {
+            return false;
+        }
+
+        $decoded = json_decode( $conditions, true );
+        if ( ! is_array( $decoded ) ) {
+            return false;
+        }
+
+        if ( array() === $decoded ) {
+            return null;
+        }
+
+        return array_values( $decoded ) === $decoded ? false : $conditions;
+    }
+
+    /**
      * Validate redirect data for create or update operations.
      *
      * @since 1.0.0
+     * @since 1.0.0 Rejects conditions that are not a JSON object or are too long.
      *
      * @param array $data      Data to validate.
      * @param bool  $is_update When true, only validates fields present in $data.
@@ -879,6 +1049,18 @@ class RedirectionService {
             if ( ! in_array( (int) $data['header_code'], self::VALID_CODES, true ) ) {
                 return new WP_Error( 'invalid_code', __( 'header_code must be one of 301, 302, 307, 410, 451.', 'statute-seo' ) );
             }
+        }
+
+        if ( isset( $data['conditions'] ) && false === $this->sanitize_conditions( $data['conditions'] ) ) {
+            return new WP_Error(
+                'invalid_conditions',
+                sprintf(
+                    /* translators: %d: maximum length of the encoded conditions. */
+                    __( 'conditions must be a JSON object of at most %d characters.', 'statute-seo' ),
+                    self::CONDITIONS_MAX_LENGTH
+                ),
+                array( 'status' => 400 )
+            );
         }
 
         $code            = isset( $data['header_code'] ) ? (int) $data['header_code'] : 0;
