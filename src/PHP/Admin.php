@@ -19,9 +19,11 @@ class Admin {
     /**
      * Map admin page slug to mount ID and script handle/file.
      *
+     * `deps` lists script handles the page needs on top of `wp-i18n`.
+     *
      * @since 1.0.0
      *
-     * @var array<string, array{mount_id: string, handle: string, file: string}>
+     * @var array<string, array{mount_id: string, handle: string, file: string, deps?: string[]}>
      */
     private $page_apps = array(
         'statute-seo'                => array(
@@ -68,6 +70,8 @@ class Admin {
             'mount_id' => 'statute-seo-redirections',
             'handle'   => 'statute-seo-redirections',
             'file'     => 'redirections.min.js',
+            // The screen reads extensions from the global wp.hooks instance.
+            'deps'     => array( 'wp-hooks' ),
         ),
     );
 
@@ -246,6 +250,9 @@ class Admin {
     /**
      * Enqueue the Vue app script for the current plugin admin page only.
      *
+     * Fires statute_seo_admin_app_enqueued once the app script and its
+     * statuteSeoConfig data are enqueued.
+     *
      * @since 1.0.0
      *
      * @param string $hook Current admin screen hook.
@@ -271,7 +278,7 @@ class Admin {
         wp_enqueue_script(
             $handle,
             STATUTE_SEO_URL . 'assets/dist/js/' . $info['file'],
-            array( 'wp-i18n' ),
+            array_merge( array( 'wp-i18n' ), isset( $info['deps'] ) ? $info['deps'] : array() ),
             AssetVersion::of( 'assets/dist/js/' . $info['file'] ),
             true
         );
@@ -338,6 +345,21 @@ class Admin {
         }
 
         wp_localize_script( $handle, 'statuteSeoConfig', $config_data );
+
+        /**
+         * Fires after a Statute SEO admin app script is enqueued.
+         *
+         * Lets another plugin load its own script on one Statute SEO screen
+         * only, e.g. extensions for the Redirections screen when $page is
+         * statute-seo-redirections. Make that script depend on $handle so it
+         * prints after the app's statuteSeoConfig data.
+         *
+         * @since 1.0.0
+         *
+         * @param string $page   Admin page slug, e.g. statute-seo-redirections.
+         * @param string $handle Script handle of the page app, e.g. statute-seo-redirections.
+         */
+        do_action( 'statute_seo_admin_app_enqueued', $page, $handle );
     }
 
     /**
