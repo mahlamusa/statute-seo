@@ -11,6 +11,9 @@ import {
     historyPoints,
     isKeywordLimitError,
     keywordLimit,
+    keywordLimitReachedCopy,
+    keywordLimitState,
+    keywordUsageLabel,
     parseKeywords,
     rankCheckPrice,
     rankPlanGateCopy,
@@ -49,12 +52,45 @@ describe('historyPoints', () => {
 })
 
 describe('keywordLimit', () => {
-    it('returns the limit only for the plan it was reported for', () => {
-        const overview = { limit: { limit: 50, plan: 'starter' } }
-        expect(keywordLimit(overview, 'starter')).toBe(50)
-        expect(keywordLimit(overview, 'business')).toBe(null)
-        expect(keywordLimit({ limit: null }, 'starter')).toBe(null)
-        expect(keywordLimit(overview, null)).toBe(null)
+    it('reads the keyword limit of the plan from the cloud context, keeping 0', () => {
+        expect(keywordLimit({ rankings: { keyword_limit: 50, keyword_limits: null } })).toBe(50)
+        expect(keywordLimit({ rankings: { keyword_limit: 0 } })).toBe(0)
+    })
+
+    it('is null when the context does not report it', () => {
+        expect(keywordLimit({ rankings: { keyword_limit: null, keyword_limits: { starter: 50 } } })).toBeNull()
+        expect(keywordLimit({ rankings: { keyword_limit: '50' } })).toBeNull()
+        expect(keywordLimit({})).toBeNull()
+        expect(keywordLimit(null)).toBeNull()
+    })
+})
+
+describe('keywordLimitState', () => {
+    it('tells below, reached and a plan without rank tracking apart', () => {
+        expect(keywordLimitState(3, 50)).toBe('below')
+        expect(keywordLimitState(50, 50)).toBe('reached')
+        expect(keywordLimitState(60, 50)).toBe('reached')
+        expect(keywordLimitState(0, 0)).toBe('none')
+        expect(keywordLimitState(undefined, 5)).toBe('below')
+    })
+
+    it('is empty while the limit is unknown', () => {
+        expect(keywordLimitState(3, null)).toBe('')
+    })
+})
+
+describe('keywordUsageLabel', () => {
+    it('shows the keywords tracked out of the limit', () => {
+        expect(keywordUsageLabel(3, 50)).toBe('3 of 50 keywords tracked on your plan.')
+    })
+})
+
+describe('keywordLimitReachedCopy', () => {
+    it('names the limit and offers the plan action the dialog offers', () => {
+        const paid = keywordLimitReachedCopy({ plan: 'starter' }, 50)
+        expect(paid.text).toContain('(50 keywords)')
+        expect(paid.button).toBe('Upgrade plan')
+        expect(keywordLimitReachedCopy({ plan: 'free' }, 5).button).toBe('Subscribe')
     })
 })
 

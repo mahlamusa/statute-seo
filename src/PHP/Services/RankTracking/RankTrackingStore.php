@@ -19,9 +19,7 @@ defined( 'ABSPATH' ) || exit;
  * the keys of its positions response. Each keyword remembers the post it
  * was added for (0 when added by hand) and when.
  *
- * Shape: `{ keyword: { post_id, added_at } }`. A second option keeps the
- * plan's keyword limit, which Statute Cloud only reports when keywords
- * would go over it.
+ * Shape: `{ keyword: { post_id, added_at } }`.
  *
  * @since 1.0.0
  */
@@ -35,15 +33,6 @@ final class RankTrackingStore {
      * @var string
      */
     public const OPTION = 'statute_seo_rank_tracking';
-
-    /**
-     * Option holding the plan's keyword limit as Statute Cloud last reported it.
-     *
-     * @since 1.0.0
-     *
-     * @var string
-     */
-    public const LIMIT_OPTION = 'statute_seo_rank_tracking_limit';
 
     /**
      * Longest keyword Statute Cloud tracks, in characters.
@@ -123,48 +112,6 @@ final class RankTrackingStore {
     }
 
     /**
-     * The plan's keyword limit, as Statute Cloud last reported it.
-     *
-     * Statute Cloud only reports the limit when keywords would go over it.
-     *
-     * @since 1.0.0
-     *
-     * @return array{limit: int, plan: string}|null Limit and the plan it belongs to, or null when never reported.
-     */
-    public static function limit(): ?array {
-        $stored = get_option( self::LIMIT_OPTION, null );
-        if ( ! is_array( $stored ) || ! isset( $stored['limit'] ) ) {
-            return null;
-        }
-
-        return array(
-            'limit' => (int) $stored['limit'],
-            'plan'  => isset( $stored['plan'] ) ? (string) $stored['plan'] : '',
-        );
-    }
-
-    /**
-     * Remember the plan's keyword limit.
-     *
-     * @since 1.0.0
-     *
-     * @param int    $limit Keywords the plan may track.
-     * @param string $plan  Plan the limit belongs to.
-     *
-     * @return void
-     */
-    public static function save_limit( int $limit, string $plan ): void {
-        update_option(
-            self::LIMIT_OPTION,
-            array(
-                'limit' => max( 0, $limit ),
-                'plan'  => $plan,
-            ),
-            false
-        );
-    }
-
-    /**
      * Remove a keyword.
      *
      * @since 1.0.0
@@ -180,7 +127,7 @@ final class RankTrackingStore {
     }
 
     /**
-     * Forget every tracked keyword and the plan's keyword limit.
+     * Forget every tracked keyword.
      *
      * @since 1.0.0
      *
@@ -188,6 +135,5 @@ final class RankTrackingStore {
      */
     public static function clear(): void {
         delete_option( self::OPTION );
-        delete_option( self::LIMIT_OPTION );
     }
 }
