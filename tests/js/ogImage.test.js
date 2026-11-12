@@ -50,26 +50,6 @@ describe('social image api', () => {
         expect(options.headers['X-WP-Nonce']).toBe('n1')
     })
 
-    it('asks again after the wait while the cloud is still rendering', async () => {
-        const fetch = respond([202, { status: 'rendering', retry_after: 10 }], [200, READY])
-        const api = await loadApi(fetch)
-        const wait = vi.fn(async () => {})
-
-        await expect(api.generateOgImage(5, wait)).resolves.toEqual(READY)
-        expect(fetch).toHaveBeenCalledTimes(2)
-        expect(wait).toHaveBeenCalledWith(10000)
-    })
-
-    it('gives up after the last attempt', async () => {
-        const fetch = respond([202, { status: 'rendering', retry_after: 10 }])
-        const api = await loadApi(fetch)
-        const wait = vi.fn(async () => {})
-
-        await expect(api.generateOgImage(5, wait)).rejects.toThrow('still being generated')
-        expect(fetch).toHaveBeenCalledTimes(api.MAX_ATTEMPTS)
-        expect(wait).toHaveBeenCalledTimes(api.MAX_ATTEMPTS - 1)
-    })
-
     it('throws the mapped cloud error so the upgrade dialog can open', async () => {
         const body = { code: 'plan_required', message: 'Upgrade', cta: 'upgrade', required_plan: 'starter' }
         const api = await loadApi(respond([426, body]))

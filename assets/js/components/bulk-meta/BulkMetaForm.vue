@@ -35,6 +35,16 @@
             </template>
         </div>
 
+        <div v-if="paged" class="bmf__paging">
+            <span class="bmf__muted">{{ batchLabel }}</span>
+            <button type="button" class="btn btn--ghost btn--sm" :disabled="loading || offsets.length < 2" @click="previousBatch">
+                {{ __( 'Previous batch', 'statute-seo' ) }}
+            </button>
+            <button type="button" class="btn btn--ghost btn--sm" :disabled="loading || nextOffset === null" @click="nextBatch">
+                {{ __( 'Next batch', 'statute-seo' ) }}
+            </button>
+        </div>
+
         <div v-if="submitError" class="bmf__error" role="alert">{{ submitError }}</div>
 
         <div class="bmf__foot">
@@ -58,7 +68,8 @@
  * Statute SEO - Options and cost estimate for a bulk titles and descriptions run.
  *
  * Takes the selected posts (Posts list) or a post type (AI page), lets the
- * user pick the fields and whether failing fields are rewritten too, shows
+ * user pick the fields and whether failing fields are rewritten too, pages
+ * through a post type's posts one batch at a time (newest first), shows
  * how many posts would be sent, how many have no SEO audit yet, and the
  * credit estimate from the cloud pricing, and queues the run with the shared AI button (which opens the
  * Connect or credits dialog when needed). Emits `queued` with the response.
@@ -74,7 +85,7 @@ import { BULK_META_FIELDS, BULK_META_MODES, bulkMetaCost, bulkMetaFieldOptions, 
 const props = defineProps({
     // Selected post IDs; used when no post type is given.
     postIds: { type: Array, default: () => [] },
-    // Post type whose recent posts are scanned.
+    // Post type whose posts are scanned one batch at a time.
     postType: { type: String, default: '' },
 })
 
@@ -90,8 +101,17 @@ const preview = ref(null)
 const loading = ref(false)
 const loadError = ref('')
 const submitError = ref('')
+// Start offsets of the batches seen so far; the last one is shown. Previous goes back one.
+const offsets = ref([0])
 
 let requestId = 0
+
+const paged = computed(() => Boolean(props.postType))
+
+const nextOffset = computed(() => (preview.value && typeof preview.value.next_offset === 'number' ? preview.value.next_offset : null))
+
+/* translators: %d: batch number, counted from the newest posts */
+const batchLabel = computed(() => sprintf( __( 'Batch %d, newest posts first.', 'statute-seo' ), offsets.value.length ))
 
 const postCount = computed(() => (preview.value ? preview.value.post_ids.length : 0))
 
@@ -111,8 +131,11 @@ const postsLabel = computed(() => {
     return sprintf( _n( '%1$d post will be sent: %2$d titles and %3$d descriptions to write.', '%1$d posts will be sent: %2$d titles and %3$d descriptions to write.', postCount.value, 'statute-seo' ), postCount.value, counts.title || 0, counts.description || 0 )
 })
 
-/* translators: %d: maximum number of posts in one run */
-const limitLabel = computed(() => sprintf( __( 'Only the first %d posts that need it are sent; run it again for the rest.', 'statute-seo' ), preview.value.max_posts ))
+const limitLabel = computed(() => (paged.value
+    /* translators: %d: maximum number of posts in one run */
+    ? sprintf( __( 'At most %d posts are sent in one run; use Next batch for the rest.', 'statute-seo' ), preview.value.max_posts )
+    /* translators: %d: maximum number of posts in one run */
+    : sprintf( __( 'Only the first %d posts that need it are sent; run it again for the rest.', 'statute-seo' ), preview.value.max_posts )))
 
 /* translators: %d: number of posts with no SEO audit yet */
 const notAuditedLabel = computed(() => sprintf( _n( '%d post has no SEO audit yet, so its filled-in fields were not checked. An audit is now running in the background; check again in a few minutes.', '%d posts have no SEO audit yet, so their filled-in fields were not checked. An audit is now running for them in the background; check again in a few minutes.', preview.value.not_audited, 'statute-seo' ), preview.value.not_audited ))
@@ -138,13 +161,46 @@ async function load() {
     loading.value = true
     loadError.value = ''
     try {
-        const data = await previewBulkMeta({ postIds: props.postIds, postType: props.postType, fields: fields.value, mode: mode.value })
+        const offset = offsets.value[offsets.value.length - 1]
+        const data = await previewBulkMeta({ postIds: props.postIds, postType: props.postType, offset, fields: fields.value, mode: mode.value })
         if (id === requestId) preview.value = data
     } catch (err) {
         if (id === requestId) loadError.value = err.message || __( 'Could not check the posts.', 'statute-seo' )
     } finally {
         if (id === requestId) loading.value = false
     }
+}
+
+/**
+ * Load the batch after the current one.
+ *
+ * @returns {void}
+ */
+function nextBatch() {
+    if (nextOffset.value === null) return
+    offsets.value = [...offsets.value, nextOffset.value]
+    load()
+}
+
+/**
+ * Load the batch before the current one.
+ *
+ * @returns {void}
+ */
+function previousBatch() {
+    if (offsets.value.length < 2) return
+    offsets.value = offsets.value.slice(0, -1)
+    load()
+}
+
+/**
+ * Start again from the newest posts and load the first batch.
+ *
+ * @returns {void}
+ */
+function restart() {
+    offsets.value = [0]
+    load()
 }
 
 /**
@@ -177,7 +233,7 @@ function onError(err) {
     submitError.value = (err && err.message) || __( 'The run could not be queued.', 'statute-seo' )
 }
 
-watch([fields, mode, () => props.postType, () => props.postIds], load, { deep: true })
+watch([fields, mode, () => props.postType, () => props.postIds], restart, { deep: true })
 
 onMounted(() => {
     ensureCloudContext()
@@ -238,6 +294,15 @@ onMounted(() => {
 .bmf__error {
     font-size: 13px;
     color: var(--red);
+}
+.bmf__paging {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    font-size: 13px;
+}
+.bmf__paging > span {
+    margin-right: auto;
 }
 .bmf__foot {
     display: flex;

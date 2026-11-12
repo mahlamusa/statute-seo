@@ -28,7 +28,8 @@ defined( 'ABSPATH' ) || exit;
  * a second run neither pays for the same posts again nor stops at posts
  * awaiting review. Only posts of a type with SEO enabled that the current user
  * may edit are selected, and at most {@see self::MAX_POSTS}, the Statute Cloud
- * batch limit.
+ * batch limit. The AI page reaches every post of a type one batch at a time
+ * ({@see self::select_page()}).
  *
  * The audit is never run inline, since one audit fetches the post and its
  * images and scans every post's content: a post with no stored audit is
@@ -49,7 +50,7 @@ class BulkMetaSelector {
     public const MAX_POSTS = 50;
 
     /**
-     * Posts of a type scanned when the AI page picks posts by type.
+     * Most posts of a type one AI page batch scans.
      *
      * @since 1.0.0
      *
@@ -76,6 +77,15 @@ class BulkMetaSelector {
     private array $not_audited = array();
 
     /**
+     * Candidates the last selection examined before it reached the batch limit or ran out.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    private int $examined = 0;
+
+    /**
      * Fields each post needs, for the first editable posts that need any.
      *
      * Queues a background audit for each post reported by {@see self::not_audited()}.
@@ -91,11 +101,13 @@ class BulkMetaSelector {
     public function select( array $post_ids, array $fields, string $mode ): array {
         $selected          = array();
         $this->not_audited = array();
+        $this->examined    = 0;
         $post_types        = BulkActions::get_post_types();
         foreach ( array_unique( array_map( 'intval', $post_ids ) ) as $post_id ) {
             if ( count( $selected ) >= self::MAX_POSTS ) {
                 break;
             }
+            ++$this->examined;
             $post = $post_id > 0 ? get_post( $post_id ) : null;
             if ( ! $post instanceof WP_Post || ! in_array( $post->post_type, $post_types, true ) || ! current_user_can( 'edit_post', $post_id ) ) {
                 continue;
@@ -127,28 +139,50 @@ class BulkMetaSelector {
     }
 
     /**
-     * Recent posts of a type to consider, for the AI page.
+     * One batch of a post type's posts that need the chosen fields, for the AI page.
+     *
+     * Scans up to {@see self::SCAN_LIMIT} posts, newest first, from `$offset`
+     * and selects up to {@see self::MAX_POSTS} of them. The next batch starts
+     * right after the last post this one examined, so every post of the type
+     * can be reached one batch at a time.
      *
      * @since 1.0.0
      *
-     * @param string $post_type Post type.
+     * @param string   $post_type Post type.
+     * @param int      $offset    Posts of the type, newest first, to skip.
+     * @param string[] $fields    Field keys to consider.
+     * @param string   $mode      {@see BulkMetaFields::MODE_EMPTY} or {@see BulkMetaFields::MODE_FAILING}.
      *
-     * @return int[] Post IDs, newest first, at most SCAN_LIMIT.
+     * @return array{selected: array<int, string[]>, next_offset: int|null} Needed field keys keyed by post ID, and where
+     *                                                                       the next batch starts (null when no posts are left).
      */
-    public function recent_posts( string $post_type ): array {
-        return array_map(
+    public function select_page( string $post_type, int $offset, array $fields, string $mode ): array {
+        $offset   = max( 0, $offset );
+        $post_ids = array_map(
             'intval',
             get_posts(
                 array(
                     'post_type'      => $post_type,
                     'post_status'    => array( 'publish', 'future', 'draft', 'pending', 'private' ),
-                    'posts_per_page' => self::SCAN_LIMIT,
-                    'orderby'        => 'date',
-                    'order'          => 'DESC',
+                    // One more than a batch scans, to tell whether older posts are left.
+                    'posts_per_page' => self::SCAN_LIMIT + 1,
+                    'offset'         => $offset,
+                    'orderby'        => array(
+                        'date' => 'DESC',
+                        'ID'   => 'DESC',
+                    ),
                     'fields'         => 'ids',
                     'no_found_rows'  => true,
                 )
             )
+        );
+        $more     = count( $post_ids ) > self::SCAN_LIMIT;
+        $post_ids = array_slice( $post_ids, 0, self::SCAN_LIMIT );
+        $selected = $this->select( $post_ids, $fields, $mode );
+
+        return array(
+            'selected'    => $selected,
+            'next_offset' => $more || $this->examined < count( $post_ids ) ? $offset + $this->examined : null,
         );
     }
 

@@ -16,10 +16,8 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Generates a branded social image for a post and saves it into the Media Library.
  *
- * Statute Cloud renders the image synchronously. When the render runs long
- * it answers `status: rendering` and keeps working in the background; the
- * caller sends the same request again after `retry_after` seconds and gets
- * the finished image. The image is not set on the post here: the user picks
+ * Statute Cloud renders the image synchronously and answers with its URL.
+ * The image is not set on the post here: the user picks
  * whether it becomes the Facebook or the Twitter image.
  *
  * @since 1.0.0
@@ -34,24 +32,6 @@ class OgImageService {
      * @var string
      */
     public const READY = 'ready';
-
-    /**
-     * Status: Statute Cloud is still rendering; ask again later.
-     *
-     * @since 1.0.0
-     *
-     * @var string
-     */
-    public const RENDERING = 'rendering';
-
-    /**
-     * Seconds to wait before asking again for a render still running.
-     *
-     * @since 1.0.0
-     *
-     * @var int
-     */
-    public const RETRY_AFTER = 10;
 
     /**
      * Statute Cloud API client.
@@ -113,8 +93,8 @@ class OgImageService {
      *
      * @param int $post_id Post ID.
      *
-     * @return array{status: string, retry_after?: int, attachment_id?: int, url?: string, width?: int, height?: int}|WP_Error
-     *         `ready` with the attachment, `rendering` with `retry_after`, or an error (cloud errors keep their status for CloudErrorMapper).
+     * @return array{status: string, attachment_id: int, url: string, width: int, height: int}|WP_Error
+     *         `ready` with the attachment, or an error (cloud errors keep their status for CloudErrorMapper).
      */
     public function generate( int $post_id ): array|WP_Error {
         $post = get_post( $post_id );
@@ -130,13 +110,6 @@ class OgImageService {
         $result = $this->api->og_image_generate( $body );
         if ( is_wp_error( $result ) ) {
             return $this->explain( $result );
-        }
-
-        if ( self::RENDERING === ( $result['status'] ?? '' ) ) {
-            return array(
-                'status'      => self::RENDERING,
-                'retry_after' => self::RETRY_AFTER,
-            );
         }
 
         $imported = $this->importer->import( isset( $result['url'] ) ? (string) $result['url'] : '', $post );

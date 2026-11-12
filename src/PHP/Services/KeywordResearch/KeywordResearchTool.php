@@ -38,7 +38,7 @@ final class KeywordResearchTool {
      */
     public function register_hooks(): void {
         add_filter( AiToolRegistry::FILTER, array( $this, 'add_tool' ) );
-        add_action( 'statute_seo_cloud_job_failed', array( KeywordResearchHandler::class, 'failed' ), 10, 2 );
+        add_action( 'statute_seo_cloud_job_failed', array( KeywordResearchHandler::class, 'failed' ), 10, 3 );
     }
 
     /**

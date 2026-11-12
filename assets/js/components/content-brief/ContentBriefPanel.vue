@@ -195,7 +195,7 @@ watch(job.status, (status) => {
     if (status === 'completed' || status === 'failed') {
         if (job.result.value) show(job.result.value)
         if (status === 'completed') announcement.value = __( 'The content brief is ready.', 'statute-seo' )
-        // A failed brief may have been refunded; show the balance as it is now.
+        // Statute Cloud charges nothing for a brief it failed, but a brief this site could not save was charged; show the balance as it is now.
         if (status === 'failed') {
             refreshCloudContext(true)
             errorText.value = job.error.value || __( 'The content brief failed. Try again.', 'statute-seo' )

@@ -11,9 +11,9 @@ namespace StatuteSeo\Tests\REST;
 use Brain\Monkey;
 use Brain\Monkey\Functions;
 use PHPUnit\Framework\TestCase;
-use StatuteSeo\BulkMeta\BulkMetaSelector;
 use StatuteSeo\BulkMeta\BulkMetaSuggestions;
 use StatuteSeo\REST\BulkMetaController;
+use WP_Post;
 use WP_REST_Request;
 
 /**
@@ -230,18 +230,41 @@ class BulkMetaControllerTest extends TestCase {
     }
 
     /**
-     * The AI page tool learns how many recent posts it checks.
+     * A preview by post type answers one batch with its offset and where the next batch starts.
      *
      * @since 1.0.0
      *
      * @return void
      */
-    public function test_post_types_report_the_scan_limit(): void {
-        Functions\when( 'get_post_type_object' )->justReturn( null );
+    public function test_preview_by_post_type_pages_through_the_posts(): void {
+        $this->pending = range( 1, 120 );
+        Functions\when( 'get_post' )->alias(
+            static function ( $id ) {
+                return new WP_Post(
+                    (object) array(
+                        'ID'        => $id,
+                        'post_type' => 'post',
+                    )
+                );
+            }
+        );
 
-        $data = ( new BulkMetaController() )->post_types()->get_data();
+        $data = ( new BulkMetaController() )->preview(
+            $this->request(
+                array(
+                    'post_type' => 'post',
+                    'offset'    => 50,
+                    'fields'    => array( 'title' ),
+                    'mode'      => 'empty',
+                )
+            )
+        )->get_data();
 
-        $this->assertSame( BulkMetaSelector::SCAN_LIMIT, $data['scan_limit'] );
+        $this->assertSame( 50, $this->query['offset'] );
+        $this->assertSame( range( 51, 100 ), $data['post_ids'] );
+        $this->assertTrue( $data['limited'] );
+        $this->assertSame( 50, $data['offset'] );
+        $this->assertSame( 100, $data['next_offset'] );
     }
 
     /**
