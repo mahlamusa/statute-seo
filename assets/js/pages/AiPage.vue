@@ -66,7 +66,7 @@
  * @since 1.0.0
  */
 import { onMounted, ref } from 'vue'
-import { __, sprintf } from '@wordpress/i18n'
+import { __ } from '@wordpress/i18n'
 import { message } from 'ant-design-vue'
 import AppTopbar from '@/js/components/AppTopbar.vue'
 import Icon from '@/js/components/ui/Icon.vue'
@@ -74,6 +74,7 @@ import ConnectDialog from '@/js/components/ai/ConnectDialog.vue'
 import CreditsDialog from '@/js/components/ai/CreditsDialog.vue'
 import { ensureCloudContext, refreshCloudContext, siteMovedError, useCloudContext } from '@/js/cloud/cloudContext'
 import { openConnectDialog } from '@/js/cloud/cloudDialogs'
+import { takeConnectCallback } from '@/js/cloud/connectCallback'
 import AiConnectView from './ai/AiConnectView.vue'
 import AiCreditMeter from './ai/AiCreditMeter.vue'
 import AiAccountCard from './ai/AiAccountCard.vue'
@@ -86,30 +87,24 @@ const cloud = useCloudContext()
 const callbackError = ref('')
 
 /**
- * Read the OAuth callback flags, then drop them so a reload does not repeat them.
+ * Show the result of the connect flow the OAuth callback returned with.
  *
- * The error text comes from the URL, so it is shown as plain text behind a
- * fixed lead-in and never as HTML.
+ * The error text comes from the URL, so it is shown as plain text and
+ * never as HTML.
  *
  * @since 1.0.0
  *
  * @returns {void}
  */
 function handleCallbackParams() {
-    const params = new URLSearchParams(window.location.search)
-    if (!params.has('cloud_connected') && !params.has('cloud_error')) return
+    const result = takeConnectCallback()
+    if (!result) return
 
-    if (params.get('cloud_error')) {
-        /* translators: %s: reason Statute Cloud gave for not connecting */
-        callbackError.value = sprintf( __( 'Statute Cloud did not connect: %s', 'statute-seo' ), params.get('cloud_error') )
+    if (result.error) {
+        callbackError.value = result.error
     } else {
         message.success(__( 'Connected to Statute Cloud.', 'statute-seo' ))
     }
-
-    params.delete('cloud_connected')
-    params.delete('cloud_error')
-    const query = params.toString()
-    window.history.replaceState(null, '', window.location.pathname + (query ? '?' + query : '') + window.location.hash)
 }
 
 onMounted(() => {

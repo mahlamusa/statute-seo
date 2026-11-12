@@ -1,11 +1,14 @@
 /**
  * Statute SEO - REST client for the universal drawer.
  *
+ * Also used by the optimize scope modal on the Site Auditor page, which has
+ * no drawer, so the REST URL and nonce fall back to that page app's config.
+ *
  * @since 1.0.0
  */
 import { withQuery } from '@/js/cloud/urls'
 
-const config = () => window.statuteSeoDrawer || {}
+const config = () => window.statuteSeoDrawer || window.statuteSeoConfig || {}
 
 const restUrl = () => {
     const base = config().restUrl || '/wp-json/statute-seo/v1/'
@@ -372,6 +375,21 @@ export function fetchOptimizePreview(postIds, bulk) {
  */
 export function optimizePost(postId, groups, featuredImage = false) {
     return postJson(`posts/${postId}/optimize`, { groups, featured_image: featuredImage })
+}
+
+/**
+ * Queue an AI optimize of several posts for the chosen scope groups.
+ *
+ * @since 1.0.0
+ *
+ * @param {number[]} postIds       Posts the scope modal previewed.
+ * @param {string[]} groups        Scope group keys.
+ * @param {boolean}  featuredImage Set missing featured images once the results are applied.
+ * @returns {Promise<{success: boolean, queued: number, skipped: number, too_long: number, in_progress: number, not_audited: number, batch_id: string}>}
+ * @throws {Error} With the HTTP `status` and the body as `payload` on a non-2xx response.
+ */
+export function bulkOptimizePosts(postIds, groups, featuredImage = false) {
+    return postJson('posts/bulk-optimize', { post_ids: postIds, groups, featured_image: featuredImage })
 }
 
 /**

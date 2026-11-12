@@ -11,6 +11,7 @@ import DotPill from '@/js/components/ui/DotPill.vue'
 import Spark from '@/js/components/ui/Spark.vue'
 import Tag from '@/js/components/ui/Tag.vue'
 import Icon from '@/js/components/ui/Icon.vue'
+import DashboardAiCard from './dashboard/DashboardAiCard.vue'
 import api from '@/js/api'
 
 // ---------------------------------------------------------------------------
@@ -512,6 +513,9 @@ onMounted(fetchAll)
             </div>
           </div>
         </div>
+
+        <!-- AI: Connect offer, or credits and priced AI actions -->
+        <DashboardAiCard :missing-meta="contentHealth.missingMeta" :low-score="contentHealth.lowScore" />
 
         <!-- ---------------------------------------------------------------- -->
         <!-- Action items + Trends                                            -->
