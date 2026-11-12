@@ -15,7 +15,6 @@ use StatuteSeo\Admin\PostListTableColumns;
 use StatuteSeo\Admin\TermListTableColumns;
 use StatuteSeo\Admin\UserListTableColumns;
 use StatuteSeo\Meta\MetaFields;
-use StatuteSeo\Meta\RobotsFlagsMigration;
 use StatuteSeo\REST\ContentController;
 use StatuteSeo\REST\OptimizeController;
 use StatuteSeo\REST\CloudAuditController;
@@ -131,7 +130,6 @@ use WP_Post;
  *
  * @since 1.0.0
  * @since 1.0.0 Database schema upgrade gate and Statute SEO Pro redirections controller delegation.
- * @since 1.0.0 Registers the robots flags migration.
  */
 class Plugin {
 
@@ -261,7 +259,7 @@ class Plugin {
     /**
      * Register action and filter hooks.
      *
-     * @since 1.0.0 Registers the robots flags migration.
+     * @since 1.0.0
      *
      * @return void
      */
@@ -488,9 +486,6 @@ class Plugin {
 
         // Finalize the GSC OAuth flow when Connect bounces the browser back.
         add_action( 'admin_init', array( $this, 'maybe_handle_gsc_oauth_return' ) );
-
-        // Fold robots flags saved by earlier builds into the directives list.
-        ( new RobotsFlagsMigration() )->register();
 
         // Public unsubscribe endpoint for email-report recipients.
         ( new UnsubscribeHandler() )->register_hooks();
