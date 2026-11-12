@@ -151,6 +151,25 @@ class FaqSchemaTest extends TestCase {
     }
 
     /**
+     * The classic editor FAQ, as saved from the Visual tab with its paragraph tags stripped, outputs a FAQPage.
+     *
+     * @return void
+     */
+    public function test_builds_faq_page_from_classic_editor_markup(): void {
+        $content = "Intro.\n\n<div class=\"statute-seo-faq\">\n<h2>Frequently asked questions</h2>\n"
+            . "<details><summary>Is it &lt;safe&gt;?</summary>Yes.\n\nReally &amp; truly.</details>\n"
+            . "<details><summary>Second?</summary>Ja.</details>\n</div>";
+
+        $entity = ( new FaqSchema( new FaqContentReader() ) )->build( $this->post( $content ), array() );
+
+        $this->assertSame( 'FAQPage', $entity['@type'] );
+        $this->assertCount( 2, $entity['mainEntity'] );
+        $this->assertSame( 'Is it <safe>?', $entity['mainEntity'][0]['name'] );
+        $this->assertSame( 'Yes. Really & truly.', $entity['mainEntity'][0]['acceptedAnswer']['text'] );
+        $this->assertSame( 'Ja.', $entity['mainEntity'][1]['acceptedAnswer']['text'] );
+    }
+
+    /**
      * Malformed markup is read without warnings and keeps the pairs it can.
      *
      * @return void

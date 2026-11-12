@@ -29,7 +29,7 @@ function blockEditor() {
  *
  * @returns {boolean} True on the classic post edit screens.
  */
-function isClassicEditScreen() {
+export function isClassicEditScreen() {
     const classes = document.body.classList
     return classes.contains('post-php') || classes.contains('post-new-php')
 }
