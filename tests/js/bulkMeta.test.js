@@ -49,12 +49,17 @@ describe('scopeBody', () => {
         })
     })
 
-    it('sends the post type instead of posts when one is given', () => {
-        expect(scopeBody({ postIds: [1], postType: 'page', fields: ['title'], mode: 'failing' })).toEqual({
+    it('sends the post type and its batch offset instead of posts when one is given', () => {
+        expect(scopeBody({ postIds: [1], postType: 'page', offset: 50, fields: ['title'], mode: 'failing' })).toEqual({
             fields: ['title'],
             mode: 'failing',
             post_type: 'page',
+            offset: 50,
         })
+    })
+
+    it('starts at the newest posts of the type without an offset', () => {
+        expect(scopeBody({ postType: 'page', fields: ['title'], mode: 'empty' }).offset).toBe(0)
     })
 })
 
