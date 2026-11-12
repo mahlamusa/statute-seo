@@ -3,8 +3,8 @@
  *
  * The OAuth callback returns to the Statute SEO page the user connected
  * from with `cloud_connected`, or `cloud_error` with an error code, in the
- * query string. Used by the AI page and the Dashboard AI card to show the
- * result once.
+ * query string. Used by the AI page, the Dashboard AI card, the Search
+ * Console page and the Site Auditor to show the result once.
  *
  * @since 1.0.0
  */

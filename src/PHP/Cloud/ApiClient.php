@@ -331,17 +331,17 @@ class ApiClient {
      *
      * Statute Cloud reads the live search results for the keyword and writes
      * an outline, questions, a target length and related terms from them,
-     * following the AI preferences sent with the request. The language picked
-     * for this brief replaces the saved language preference, so the saved one
-     * never overrides the user's choice. The
-     * cloud gates it by plan and answers 503 `serp_not_configured` before
-     * reserving credits when live search data is not set up.
+     * following the saved AI preferences sent with the request, so a saved
+     * language writes the brief in that language. The top-level language only
+     * picks the language of the search results. The cloud gates it by plan
+     * and answers 503 `serp_not_configured` before reserving credits when
+     * live search data is not set up.
      *
      * @since 1.0.0
      *
      * @param string $keyword  Target keyword.
      * @param string $country  ISO 3166-1 alpha-2 country code of the search results.
-     * @param string $language Two-letter language code of the brief.
+     * @param string $language Two-letter language code of the search results.
      * @param int    $user_id  User who asked for the brief.
      *
      * @return JobReceipt|WP_Error The job receipt or a WP_Error on failure.
@@ -354,7 +354,7 @@ class ApiClient {
                 'keyword'     => $keyword,
                 'country'     => $country,
                 'language'    => $language,
-                'preferences' => array( 'language' => $language ) + AiPreferences::read(),
+                'preferences' => AiPreferences::read(),
             ),
             $user_id
         );

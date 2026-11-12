@@ -8,7 +8,7 @@ import { afterEach, describe, expect, it, vi } from 'vitest'
 vi.mock('@/js/api', () => ({ default: { get: vi.fn() } }))
 
 const { default: api } = await import('@/js/api')
-const { LOW_SCORE_MAX, fetchLowScorePostIds, optimizePriceLabel, perPostLabel } = await import('@/js/pages/dashboard/dashboardAi')
+const { LOW_SCORE_MAX, LOW_SCORE_RUN_SIZE, fetchLowScorePostIds, lowScoreLabel, optimizePriceLabel, perPostLabel } = await import('@/js/pages/dashboard/dashboardAi')
 
 afterEach(() => vi.clearAllMocks())
 
@@ -51,5 +51,22 @@ describe('optimizePriceLabel', () => {
     it('is empty when the cloud does not report optimize pricing', () => {
         expect(optimizePriceLabel(null)).toBe('')
         expect(optimizePriceLabel({})).toBe('')
+    })
+})
+
+describe('lowScoreLabel', () => {
+    it('counts the posts when one run takes them all', () => {
+        expect(lowScoreLabel(1, null)).toBe('1 post scores under 40.')
+        expect(lowScoreLabel(50, null)).toBe('50 posts score under 40.')
+    })
+
+    it('says only the newest posts are optimized per run when there are more than one run takes', () => {
+        expect(LOW_SCORE_RUN_SIZE).toBe(50)
+        expect(lowScoreLabel(51, null)).toBe('51 posts score under 40. The 50 newest are optimized per run.')
+    })
+
+    it('adds the price when the cloud reports it', () => {
+        expect(lowScoreLabel(70, { base: 1, per_metric: 1, max: 6 })).toBe('70 posts score under 40. The 50 newest are optimized per run. 2 to 6 credits a post.')
+        expect(lowScoreLabel(3, { base: 1, per_metric: 1, max: 6 })).toBe('3 posts score under 40. 2 to 6 credits a post.')
     })
 })
