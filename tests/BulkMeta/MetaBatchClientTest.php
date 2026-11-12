@@ -12,6 +12,7 @@ use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Mockery;
 use PHPUnit\Framework\TestCase;
+use StatuteSeo\BulkMeta\BulkMetaRequestBuilder;
 use StatuteSeo\BulkMeta\BulkMetaSelector;
 use StatuteSeo\BulkMeta\BulkMetaService;
 use StatuteSeo\Cloud\ApiClient;
@@ -19,6 +20,7 @@ use StatuteSeo\Cloud\BatchReceipt;
 use StatuteSeo\Cloud\LatestPostJob;
 use StatuteSeo\Cloud\MetaBatchClient;
 use StatuteSeo\Cloud\PendingJobs;
+use StatuteSeo\Tests\Cloud\FakeClaimDb;
 use StatuteSeo\Tests\Cloud\StubsPendingJobs;
 use stdClass;
 use WP_Error;
@@ -30,6 +32,7 @@ use WP_Post;
  * @covers \StatuteSeo\Cloud\MetaBatchClient
  * @covers \StatuteSeo\BulkMeta\BulkMetaSelector
  * @covers \StatuteSeo\BulkMeta\BulkMetaService
+ * @covers \StatuteSeo\BulkMeta\BulkMetaRequestBuilder
  */
 class MetaBatchClientTest extends TestCase {
 
@@ -43,6 +46,13 @@ class MetaBatchClientTest extends TestCase {
     private array $meta = array();
 
     /**
+     * Options table stand-in holding the queue locks.
+     *
+     * @var FakeClaimDb
+     */
+    private FakeClaimDb $db;
+
+    /**
      * Set up Brain Monkey and stubs.
      *
      * @return void
@@ -52,7 +62,9 @@ class MetaBatchClientTest extends TestCase {
         Monkey\setUp();
         Functions\stubTranslationFunctions();
         $this->stub_pending_jobs();
-        $this->meta = array();
+        $this->meta      = array();
+        $this->db        = new FakeClaimDb();
+        $GLOBALS['wpdb'] = $this->db; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Database stand-in for the queue lock.
 
         Functions\when( 'get_post' )->alias(
             static function ( $id ) {
@@ -467,6 +479,114 @@ class MetaBatchClientTest extends TestCase {
         $this->assertSame( 1, $second['queued'] );
         $this->assertSame( 1, $second['in_progress'] );
         $this->assertSame( 1, $second['skipped'], 'Only the post the user may not edit is skipped.' );
+    }
+
+    /**
+     * A double click: a second queue of the same selection arriving while the
+     * first still waits on Statute Cloud is refused, so one batch is charged.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_concurrent_queue_of_the_same_selection_is_refused(): void {
+        $this->stub_queueable_posts();
+        $api     = Mockery::mock( ApiClient::class );
+        $service = new BulkMetaService( $api );
+        $second  = null;
+        $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
+        $calls = 0;
+        $api->shouldReceive( 'post_batch_job' )
+            ->andReturnUsing(
+                function () use ( $service, &$second, &$calls ) {
+                    ++$calls;
+                    if ( 1 === $calls ) {
+                        // The second click lands while the first request waits on Statute Cloud.
+                        $second = $service->queue( array( 2, 1, 1 ), 7, array( 'description', 'title' ), 'empty' );
+                    }
+                    return $this->batch_response( 'b-' . $calls, array( 1, 2 ) );
+                }
+            );
+
+        $first = $service->queue( array( 1, 2 ), 7, array( 'title', 'description' ), 'empty' );
+
+        $this->assertSame( 2, $first['queued'] );
+        $this->assertSame( 1, $calls, 'Only one batch is submitted and charged.' );
+        $this->assertInstanceOf( WP_Error::class, $second );
+        $this->assertSame( 'bulk_meta_busy', $second->get_error_code() );
+        $this->assertSame( 409, $second->get_error_data()['status'] );
+        $this->assertSame( array(), $this->db->rows, 'The lock is released once the batch is recorded.' );
+    }
+
+    /**
+     * Another user, or another selection, is not held up by a queue in progress.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_lock_is_per_user_and_selection(): void {
+        $this->stub_queueable_posts();
+        $api     = Mockery::mock( ApiClient::class );
+        $service = new BulkMetaService( $api );
+        $others  = array();
+        $calls   = 0;
+        $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
+        $api->shouldReceive( 'post_batch_job' )
+            ->times( 3 )
+            ->andReturnUsing(
+                function () use ( $service, &$others, &$calls ) {
+                    ++$calls;
+                    if ( 1 === $calls ) {
+                        $others[] = $service->queue( array( 3 ), 7, array( 'title' ), 'empty' );
+                        $others[] = $service->queue( array( 4 ), 8, array( 'title' ), 'empty' );
+                        return $this->batch_response( 'b-1', array( 1 ) );
+                    }
+                    return $this->batch_response( 'b-' . $calls, array( 2 === $calls ? 3 : 4 ) );
+                }
+            );
+
+        $service->queue( array( 1 ), 7, array( 'title' ), 'empty' );
+
+        $this->assertSame( 1, $others[0]['queued'] );
+        $this->assertSame( 1, $others[1]['queued'] );
+    }
+
+    /**
+     * A failed submission releases the lock, so the user can try again at once.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_failed_queue_releases_the_lock(): void {
+        $this->stub_queueable_posts();
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
+        $api->shouldReceive( 'post_batch_job' )->once()->andReturn( new WP_Error( 'http_500', 'Down', array( 'status' => 500 ) ) );
+
+        $result = ( new BulkMetaService( $api ) )->queue( array( 1 ), 7, array( 'title' ), 'empty' );
+
+        $this->assertInstanceOf( WP_Error::class, $result );
+        $this->assertSame( array(), $this->db->rows );
+    }
+
+    /**
+     * Focus keywords are sent the way Statute Cloud accepts them: each cut to
+     * 120 characters, without empty or duplicate entries.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_request_caps_focus_keywords(): void {
+        $this->stub_queueable_posts();
+        Functions\when( 'get_option' )->justReturn( array() );
+        $this->meta[1]['_statute_seo_focus_keywords'] = array( str_repeat( 'k', 200 ), '', 'short', 'short' );
+
+        $entry = ( new BulkMetaRequestBuilder() )->build( get_post( 1 ) );
+
+        $this->assertSame( array( str_repeat( 'k', 120 ), 'short' ), $entry['context']['focus_keywords'] );
     }
 
     /**

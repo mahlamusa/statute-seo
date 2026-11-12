@@ -14,6 +14,7 @@ use StatuteSeo\BulkMeta\BulkMetaFields;
 use StatuteSeo\BulkMeta\BulkMetaSelector;
 use StatuteSeo\BulkMeta\BulkMetaService;
 use StatuteSeo\BulkMeta\BulkMetaSuggestions;
+use StatuteSeo\BulkMeta\SuggestionRecheck;
 use StatuteSeo\Cloud\CloudErrorMapper;
 use StatuteSeo\Optimize\BulkProgress;
 use WP_REST_Request;
@@ -78,7 +79,18 @@ class BulkMetaController {
         );
         $this->route( '/bulk-meta', WP_REST_Server::CREATABLE, 'queue', array_merge( $scope, array( 'post_ids' => array_merge( $ids, array( 'required' => true ) ) ) ) );
         $this->route( '/bulk-meta/post-types', WP_REST_Server::READABLE, 'post_types' );
-        $this->route( '/bulk-meta/suggestions', WP_REST_Server::READABLE, 'suggestions' );
+        $this->route(
+            '/bulk-meta/suggestions',
+            WP_REST_Server::READABLE,
+            'suggestions',
+            array(
+                'page' => array(
+                    'type'    => 'integer',
+                    'minimum' => 1,
+                    'default' => 1,
+                ),
+            )
+        );
 
         $index = array(
             'type'    => 'integer',
@@ -148,7 +160,8 @@ class BulkMetaController {
      *
      * @since 1.0.0
      *
-     * @return WP_REST_Response Items with the post type name and plural label.
+     * @return WP_REST_Response Items with the post type name and plural label, and how many recent posts of a type
+     *                          the tool checks.
      */
     public function post_types(): WP_REST_Response {
         $items = array();
@@ -162,7 +175,13 @@ class BulkMetaController {
             }
         }
 
-        return new WP_REST_Response( array( 'items' => $items ), 200 );
+        return new WP_REST_Response(
+            array(
+                'items'      => $items,
+                'scan_limit' => BulkMetaSelector::SCAN_LIMIT,
+            ),
+            200
+        );
     }
 
     /**
@@ -201,16 +220,21 @@ class BulkMetaController {
     }
 
     /**
-     * Posts with suggestions waiting for review.
+     * One page of the posts with suggestions waiting for review.
      *
      * @since 1.0.0
      *
-     * @return WP_REST_Response Items: post ID, title, edit link, focus keyword and each field's current value and options.
+     * @param WP_REST_Request $request Request with the page number.
+     *
+     * @return WP_REST_Response Items (post ID, title, edit link and each field's current value and options), the page
+     *                          number and whether a later page has posts.
      */
-    public function suggestions(): WP_REST_Response {
+    public function suggestions( WP_REST_Request $request ): WP_REST_Response {
         $store = new BulkMetaSuggestions();
+        $page  = max( 1, (int) $request->get_param( 'page' ) );
+        $found = $store->pending_page( $page );
         $items = array();
-        foreach ( $store->pending_post_ids() as $post_id ) {
+        foreach ( $found['ids'] as $post_id ) {
             $suggestion = $store->get( $post_id );
             if ( null === $suggestion ) {
                 continue;
@@ -223,14 +247,25 @@ class BulkMetaController {
             );
         }
 
-        return new WP_REST_Response( array( 'items' => $items ), 200 );
+        return new WP_REST_Response(
+            array(
+                'items'    => $items,
+                'page'     => $page,
+                'has_more' => $found['has_more'],
+            ),
+            200
+        );
     }
 
     /**
      * Accept a post's suggestions: write the chosen option of each field and clear the rest.
      *
      * An index of -1 leaves that field unchanged. Only stored options can be
-     * written, so every accepted value passed the field's audit checks.
+     * written, so every accepted value passed the field's audit checks. The
+     * chosen values are checked again first: when a field was edited or the
+     * focus keyword changed since the suggestions arrived, nothing is written,
+     * that field's suggestions are dropped (so a new run can write fresh ones)
+     * and a 409 `suggestion_stale` error is returned.
      *
      * @since 1.0.0
      *
@@ -256,6 +291,18 @@ class BulkMetaController {
                 return new WP_REST_Response( array( 'message' => __( 'That suggestion is no longer available.', 'statute-seo' ) ), 400 );
             }
             $values[ $field ] = $entry['options'][ $index ];
+        }
+
+        $stale = ( new SuggestionRecheck() )->stale_fields( $post_id, $suggestion['fields'], $values );
+        if ( ! empty( $stale ) ) {
+            $store->forget_fields( $post_id, $stale );
+            return new WP_REST_Response(
+                array(
+                    'code'    => 'suggestion_stale',
+                    'message' => __( 'This post changed after the suggestions were written (the field was edited or the focus keyword changed), so nothing was saved and the outdated suggestions were removed. Run titles and descriptions again for this post to get new ones.', 'statute-seo' ),
+                ),
+                409
+            );
         }
 
         ( new BulkMetaApplier() )->apply( $post_id, $values );

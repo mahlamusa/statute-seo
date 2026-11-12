@@ -4,7 +4,8 @@
  * @since 1.0.0
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { BULK_META_FIELDS, acceptSuggestion, bulkMetaCost, bulkMetaFieldOptions, scopeBody } from '@/js/bulk-meta/bulkMeta'
+import { BULK_META_FIELDS, acceptSuggestion, bulkMetaCost, bulkMetaFieldOptions, fetchSuggestions, scopeBody } from '@/js/bulk-meta/bulkMeta'
+import { postsListUrl } from '@/js/cloud/cloudContext'
 import { closeBulkMetaDialog, openBulkMetaReview, useBulkMetaDialog } from '@/js/bulk-meta/useBulkMetaDialog'
 import { openBulkMeta } from '@/js/seo-drawer/triggers/bulkMeta'
 import { closeCloudDialog, useCloudDialogs } from '@/js/cloud/cloudDialogs'
@@ -66,6 +67,40 @@ describe('acceptSuggestion', () => {
 
         expect(fetch.mock.calls[0][0]).toMatch(/bulk-meta\/suggestions\/9$/)
         expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ title: 2, description: -1 })
+    })
+})
+
+describe('fetchSuggestions', () => {
+    it('asks for the given page of the review list', async () => {
+        const fetch = vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve({ items: [], page: 3, has_more: false }) })
+        vi.stubGlobal('fetch', fetch)
+
+        await fetchSuggestions(3)
+
+        expect(fetch.mock.calls[0][0]).toMatch(/bulk-meta\/suggestions\?page=3$/)
+    })
+
+    it('asks for the first page by default', async () => {
+        const fetch = vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve({ items: [] }) })
+        vi.stubGlobal('fetch', fetch)
+
+        await fetchSuggestions()
+
+        expect(fetch.mock.calls[0][0]).toMatch(/page=1$/)
+    })
+})
+
+describe('postsListUrl', () => {
+    it('points at edit.php under the localized admin URL', () => {
+        vi.stubGlobal('window', { statuteSeoConfig: { cloud: {}, adminUrl: 'https://example.org/wp-admin' } })
+
+        expect(postsListUrl()).toBe('https://example.org/wp-admin/edit.php')
+    })
+
+    it('is empty when the admin URL is not localized', () => {
+        vi.stubGlobal('window', { statuteSeoConfig: { cloud: {} } })
+
+        expect(postsListUrl()).toBe('')
     })
 })
 

@@ -138,21 +138,31 @@ export function queueBulkMeta(postIds, fields, mode) {
  *
  * @since 1.0.0
  *
- * @returns {Promise<{items: Array<{name: string, label: string}>}>}
+ * @returns {Promise<{items: Array<{name: string, label: string}>, scan_limit: number}>}
  */
 export function fetchBulkMetaPostTypes() {
     return cloudRequest('bulk-meta/post-types')
 }
 
 /**
- * Posts with suggestions waiting for review.
+ * Error code of an Accept refused because the post changed after its suggestions arrived.
  *
  * @since 1.0.0
  *
- * @returns {Promise<{items: Object[]}>}
+ * @type {string}
  */
-export function fetchSuggestions() {
-    return cloudRequest('bulk-meta/suggestions')
+export const SUGGESTION_STALE = 'suggestion_stale'
+
+/**
+ * One page of the posts with suggestions waiting for review.
+ *
+ * @since 1.0.0
+ *
+ * @param {number} [page=1] Page number, from 1.
+ * @returns {Promise<{items: Object[], page: number, has_more: boolean}>}
+ */
+export function fetchSuggestions(page = 1) {
+    return cloudRequest('bulk-meta/suggestions', { query: { page } })
 }
 
 /**

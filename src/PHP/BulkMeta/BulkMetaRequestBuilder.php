@@ -53,7 +53,7 @@ class BulkMetaRequestBuilder {
         $context = array(
             'content'        => $content,
             'title'          => Sanitizer::truncate( wp_strip_all_tags( (string) $post->post_title ), 255 ),
-            'focus_keywords' => array_slice( Sanitizer::focus_keywords( get_post_meta( (int) $post->ID, '_statute_seo_focus_keywords', true ) ), 0, 50 ),
+            'focus_keywords' => Sanitizer::cloud_focus_keywords( get_post_meta( (int) $post->ID, '_statute_seo_focus_keywords', true ) ),
             'tone'           => Sanitizer::truncate( (string) Settings::get( 'content_ai', 'tone', 'professional' ), 32 ),
             'language'       => Sanitizer::truncate( (string) Settings::get( 'content_ai', 'language', 'auto' ), 16 ),
         );

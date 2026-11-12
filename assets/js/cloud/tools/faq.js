@@ -9,19 +9,7 @@
  */
 import { __ } from '@wordpress/i18n'
 import { registerAiTool } from '../aiTools'
-import { cloudConfig } from '../cloudContext'
-
-/**
- * Posts list URL of this site.
- *
- * @since 1.0.0
- *
- * @returns {string} Absolute URL, or empty when the admin URL is not localized.
- */
-export function postsListUrl() {
-    const admin = cloudConfig().adminUrl
-    return typeof admin === 'string' && admin ? admin.replace(/\/?$/, '/') + 'edit.php' : ''
-}
+import { postsListUrl } from '../cloudContext'
 
 registerAiTool({
     id: 'faq',
