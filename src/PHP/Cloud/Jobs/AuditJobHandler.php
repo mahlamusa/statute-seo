@@ -20,7 +20,7 @@ defined( 'ABSPATH' ) || exit;
  * The mapping table is a direct port of the deleted AiAuditMapper class; the
  * logic lives here inline (no aliases or wrapper classes).
  *
- * @since 1.0.0
+ * @since 1.0.0 Reads and writes the audit as slashed JSON, like the other audit writers.
  */
 final class AuditJobHandler {
 
@@ -49,7 +49,7 @@ final class AuditJobHandler {
      * Maps the cloud checklist to criteria, merges with existing on-site audit
      * data, and writes back to post meta.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Reads and writes the audit as slashed JSON, like the other audit writers.
      *
      * @param int                  $post_id The post being audited.
      * @param array<string, mixed> $payload Decoded webhook JSON body.
@@ -67,7 +67,8 @@ final class AuditJobHandler {
         }
 
         $raw        = get_post_meta( $post_id, '_statute_seo_audit_data', true );
-        $audit_data = is_array( $raw ) ? $raw : array();
+        $audit_data = is_string( $raw ) && '' !== $raw ? json_decode( $raw, true ) : $raw;
+        $audit_data = is_array( $audit_data ) ? $audit_data : array();
 
         $existing        = is_array( $audit_data['criteria'] ?? null ) ? $audit_data['criteria'] : array();
         $merged_criteria = self::merge_criteria( $existing, $ai_criteria );
@@ -78,7 +79,9 @@ final class AuditJobHandler {
         $audit_data['criteria']   = $merged_criteria;
         $audit_data['audited_at'] = isset( $audit_data['audited_at'] ) ? $audit_data['audited_at'] : time();
 
-        update_post_meta( $post_id, '_statute_seo_audit_data', $audit_data );
+        // Stored as slashed JSON like the other audit writers, since the meta is a
+        // string and update_post_meta() unslashes what it is given.
+        update_post_meta( $post_id, '_statute_seo_audit_data', wp_slash( wp_json_encode( $audit_data ) ) );
         update_post_meta( $post_id, '_statute_seo_score', $score );
     }
 

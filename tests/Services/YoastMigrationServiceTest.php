@@ -230,7 +230,7 @@ class YoastMigrationServiceTest extends TestCase {
     /**
      * A title with quotes, backslashes and non-ASCII characters is copied exactly.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Added to cover backslash-safe saves.
      *
      * @return void
      */

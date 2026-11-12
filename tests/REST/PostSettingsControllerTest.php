@@ -94,7 +94,7 @@ class PostSettingsControllerTest extends TestCase {
     /**
      * Text with quotes, backslashes and non-ASCII characters is stored exactly as sent.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Added to cover backslash-safe saves.
      *
      * @return void
      */

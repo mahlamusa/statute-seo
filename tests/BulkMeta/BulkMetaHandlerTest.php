@@ -193,7 +193,7 @@ class BulkMetaHandlerTest extends TestCase {
     /**
      * An applied title keeps its quotes, backslashes and non-ASCII characters.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Added to cover backslash-safe saves.
      *
      * @return void
      */
