@@ -4,8 +4,8 @@
       {{ sprintf(
         /* translators: 1: current step number, 2: total steps */
         __( 'Step %1$d of %2$d', 'statute-seo' ),
-        4,
-        5,
+        stepNumber,
+        stepCount,
       ) }}
     </div>
     <h2 class="h2" style="margin-bottom: 8px;">{{ __( 'Import from another SEO plugin?', 'statute-seo' ) }}</h2>
@@ -104,6 +104,12 @@ import Icon from '@/js/components/ui/Icon.vue'
 import { usePluginLogos } from '@/js/composables/usePluginLogos'
 
 const { pluginLogo } = usePluginLogos()
+defineProps({
+  // Position of this step and number of steps, from the wizard.
+  stepNumber: { type: Number, required: true },
+  stepCount: { type: Number, required: true },
+})
+
 const emit = defineEmits(['next', 'back', 'skip'])
 
 const loading = ref(true)

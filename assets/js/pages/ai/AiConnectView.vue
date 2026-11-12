@@ -54,9 +54,9 @@ import { computed, ref } from 'vue'
 import { __, _n, sprintf } from '@wordpress/i18n'
 import Icon from '@/js/components/ui/Icon.vue'
 import Pill from '@/js/components/ui/Pill.vue'
-import { actionCost, freeBonusCredits, startCloudConnect, useCloudContext } from '@/js/cloud/cloudContext'
+import { freeBonusCredits, startCloudConnect, useCloudContext } from '@/js/cloud/cloudContext'
 import { getAiTools } from '@/js/cloud/aiTools'
-import { builtInFeatures, OPTIMIZE_ACTION } from './aiCatalog'
+import { builtInFeatures, newAccountCreditsLabel, OPTIMIZE_ACTION, toolPriceLabel } from './aiCatalog'
 
 const cloud = useCloudContext()
 const tools = getAiTools()
@@ -67,12 +67,13 @@ const error = ref('')
 /**
  * Cost label for an action, or empty when the cloud does not report it.
  *
- * Optimize is priced per check fixed, so it shows its cap per post.
+ * Optimize is priced per check fixed, so it shows its cap per post; other
+ * actions show the price the AI tools grid shows.
  *
  * @since 1.0.0
  *
  * @param {string} action Pricing action key.
- * @returns {string} For example "1 credit" or "up to 10 credits per post".
+ * @returns {string} For example "1 credit", "up to 10 credits per post" or "1 credit per 10 keywords a day".
  */
 function costLabel(action) {
     const optimize = cloud.pricing && cloud.pricing.optimize
@@ -81,9 +82,7 @@ function costLabel(action) {
         /* translators: %d: most credits optimizing one post costs */
         return sprintf( _n( 'up to %d credit per post', 'up to %d credits per post', optimize.max, 'statute-seo' ), optimize.max )
     }
-    const cost = actionCost(cloud, action)
-    /* translators: %d: credits the action costs */
-    return cost === null ? '' : sprintf( _n( '%d credit', '%d credits', cost, 'statute-seo' ), cost )
+    return toolPriceLabel(cloud, action)
 }
 
 const offer = computed(() => {
@@ -96,10 +95,8 @@ const offer = computed(() => {
         }
     }
     return {
-        /* translators: %d: free credits a new Statute Cloud account gets */
-        pill: sprintf( _n( '%d free credit', '%d free credits', credits, 'statute-seo' ), credits ),
-        /* translators: %d: free credits a new Statute Cloud account gets */
-        title: sprintf( _n( 'Connect free and get %d credit', 'Connect free and get %d credits', credits, 'statute-seo' ), credits ),
+        pill: newAccountCreditsLabel(cloud),
+        title: __( 'Connect Statute Cloud for free', 'statute-seo' ),
         /* translators: %d: free credits a new Statute Cloud account gets */
         lead: sprintf( _n( 'AI runs on Statute Cloud. Connect this site to fix failed SEO checks, write titles and descriptions, and use every AI tool. New accounts get %d credit once; after that, top up or subscribe.', 'AI runs on Statute Cloud. Connect this site to fix failed SEO checks, write titles and descriptions, and use every AI tool. New accounts get %d credits once; after that, top up or subscribe.', credits, 'statute-seo' ), credits ),
     }
@@ -107,7 +104,8 @@ const offer = computed(() => {
 
 const features = computed(() => [
     ...builtInFeatures().map((feature) => ({ key: feature.action, ...feature, icon: 'wand', cost: costLabel(feature.action) })),
-    ...tools.map((tool) => ({ key: 'tool-' + tool.id, label: tool.label, description: tool.description, icon: tool.icon, cost: costLabel(tool.action) })),
+    // The optimize tool card is the bulk entry point of the optimize feature listed above.
+    ...tools.filter((tool) => tool.action !== OPTIMIZE_ACTION).map((tool) => ({ key: 'tool-' + tool.id, label: tool.label, description: tool.description, icon: tool.icon, cost: costLabel(tool.action) })),
 ])
 
 /**

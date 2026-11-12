@@ -26,7 +26,10 @@
  * the Connect dialog; a plan below the one the action
  * needs, then a balance below the cost, is checked with the server once and,
  * if still too low, opens the credits dialog as a plan gate or a top-up; a
- * cloud error thrown by `run` opens the matching dialog.
+ * cloud error thrown by `run` opens the matching dialog. With
+ * `serverChecksCredits` the balance is not checked first: the action can be
+ * answered from a cached result that costs nothing, so the server decides and
+ * a refusal opens the credits dialog through the thrown error.
  * Any other error is emitted as `error` for the caller to show. Needs
  * ConnectDialog and CreditsDialog mounted in the app. Used by the Content AI
  * page, the editor drawer AI tab and every AI tool.
@@ -57,6 +60,8 @@ const props = defineProps({
     loading: { type: Boolean, default: false },
     disabled: { type: Boolean, default: false },
     small: { type: Boolean, default: false },
+    // The server may answer from a cached result that costs nothing, so it decides whether the balance covers the run.
+    serverChecksCredits: { type: Boolean, default: false },
 })
 
 const emit = defineEmits(['done', 'error'])
@@ -98,7 +103,7 @@ async function onClick() {
             openCreditsDialog({ code: 'plan_required', current_plan: cloud.plan, required_plan: required })
             return
         }
-        if (!(await confirmCredits(() => credits.value))) {
+        if (!props.serverChecksCredits && !(await confirmCredits(() => credits.value))) {
             openCreditsDialog({ code: 'insufficient_credits', credit_balance: cloud.credit_balance })
             return
         }

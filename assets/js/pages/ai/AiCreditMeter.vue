@@ -36,11 +36,18 @@
             ) }}
         </p>
 
+        <p v-if="meter.endsAt" class="ai-meter__renews">
+            {{ sprintf(
+                /* translators: %s: date the cancelled subscription ends */
+                __( 'Ends %s. The subscription was cancelled and does not renew.', 'statute-seo' ),
+                dateLabel(meter.endsAt),
+            ) }}
+        </p>
         <p v-if="meter.renewsAt" class="dim ai-meter__renews">
             {{ sprintf(
                 /* translators: %s: date the monthly credits renew */
                 __( 'Monthly credits renew on %s.', 'statute-seo' ),
-                renewsLabel,
+                dateLabel(meter.renewsAt),
             ) }}
         </p>
 
@@ -76,7 +83,8 @@
  * Statute SEO - Credit meter on the AI page.
  *
  * Balance against the monthly allowance, top-up credits kept after the
- * renewal (when the cloud splits the balance), the renewal date and the Top up and
+ * renewal (when the cloud splits the balance), the renewal date or, for a
+ * cancelled subscription, the date it ends, and the Top up and
  * Subscribe (or Upgrade) links, all from the cloud context. The links open
  * billing in a new tab and the balance is refreshed when the user comes back.
  *
@@ -101,9 +109,17 @@ const topUpUrl = computed(() => httpUrl(cloud.urls.top_up))
 
 const planUrl = computed(() => httpUrl(subscribed.value ? cloud.urls.upgrade : cloud.urls.subscribe))
 
-const renewsLabel = computed(() => (meter.value.renewsAt
-    ? meter.value.renewsAt.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
-    : ''))
+/**
+ * A date as the meter shows it, for example "3 Dec 2026".
+ *
+ * @since 1.0.0
+ *
+ * @param {Date} date Renewal or end date.
+ * @returns {string} Date in the browser's locale.
+ */
+function dateLabel(date) {
+    return date.toLocaleDateString(undefined, { day: 'numeric', month: 'short', year: 'numeric' })
+}
 </script>
 
 <style scoped>

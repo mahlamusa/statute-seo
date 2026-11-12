@@ -19,11 +19,11 @@
                     <p v-if="tool.description" class="dim ai-tools__desc">{{ tool.description }}</p>
                     <p v-if="planNote(cloud, tool.action)" class="ai-tools__plan">{{ planNote(cloud, tool.action) }}</p>
                     <div class="ai-tools__foot">
-                        <span v-if="costLabel(tool)" class="dim mono ai-tools__cost">{{ costLabel(tool) }}</span>
-                        <button v-if="tool.component" type="button" class="btn btn--sm" @click="openTool(tool)">
+                        <span v-if="toolPriceLabel(cloud, tool.action)" class="dim mono ai-tools__cost">{{ toolPriceLabel(cloud, tool.action) }}</span>
+                        <button v-if="tool.component" type="button" class="btn btn--sm" :aria-label="openLabel(tool)" @click="openTool(tool)">
                             {{ __( 'Open', 'statute-seo' ) }}
                         </button>
-                        <a v-else-if="httpUrl(tool.url)" class="btn btn--sm" :href="httpUrl(tool.url)">
+                        <a v-else-if="httpUrl(tool.url)" class="btn btn--sm" :href="httpUrl(tool.url)" :aria-label="openLabel(tool)">
                             {{ __( 'Open', 'statute-seo' ) }}
                         </a>
                         <span v-else class="dim ai-tools__unavailable">{{ __( 'Not available yet', 'statute-seo' ) }}</span>
@@ -41,8 +41,8 @@
 /**
  * Statute SEO - Grid of AI tools on the AI page.
  *
- * One card per tool in the AI tools registry, with its cost from the cloud
- * context and, when the current plan ranks too low, the plan it needs. A tool opens in place when its definition has a `component` (the
+ * One card per tool in the AI tools registry, with its price from the cloud
+ * context (per run, per post for optimize, per day for rank tracking) and, when the current plan ranks too low, the plan it needs. A tool opens in place when its definition has a `component` (the
  * Vue component that renders it, given the definition as the `tool` prop),
  * or links away when it has a `url`; without either it shows as not
  * available yet. A `tool` query argument opens that tool on load, for the
@@ -51,12 +51,12 @@
  * @since 1.0.0
  */
 import { nextTick, onMounted, ref, shallowRef } from 'vue'
-import { __, _n, sprintf } from '@wordpress/i18n'
+import { __, sprintf } from '@wordpress/i18n'
 import Icon from '@/js/components/ui/Icon.vue'
-import { actionCost, useCloudContext } from '@/js/cloud/cloudContext'
+import { useCloudContext } from '@/js/cloud/cloudContext'
 import { getAiTools, requestedAiTool } from '@/js/cloud/aiTools'
 import { httpUrl } from '@/js/cloud/urls'
-import { planNote } from './aiCatalog'
+import { planNote, toolPriceLabel } from './aiCatalog'
 
 const cloud = useCloudContext()
 const tools = getAiTools()
@@ -79,17 +79,16 @@ async function openTool(tool) {
 }
 
 /**
- * Cost label for a tool, or empty when the cloud does not report it.
+ * Accessible name of a tool's Open button, so each one says which tool it opens.
  *
  * @since 1.0.0
  *
  * @param {Object} tool Tool definition.
- * @returns {string} For example "2 credits".
+ * @returns {string} For example "Open Rank tracking".
  */
-function costLabel(tool) {
-    const cost = actionCost(cloud, tool.action)
-    /* translators: %d: credits one run of the tool costs */
-    return cost === null ? '' : sprintf( _n( '%d credit', '%d credits', cost, 'statute-seo' ), cost )
+function openLabel(tool) {
+    /* translators: %s: name of the AI tool */
+    return sprintf( __( 'Open %s', 'statute-seo' ), tool.label )
 }
 
 onMounted(() => {

@@ -2,7 +2,8 @@
  * Statute SEO - Route a Statute Cloud error to the right dialog.
  *
  * Reads the body PHP builds with CloudErrorMapper::to_rest_response():
- * `{ code, message, cta, credit_balance, current_plan, required_plan }`.
+ * `{ code, message, cta, credit_balance, current_plan, required_plan }`,
+ * plus `support_email` for a locked organization.
  * Used by the Content AI page, the editor drawer AI tab, the Posts list bulk
  * actions and every AI tool.
  *
@@ -42,6 +43,7 @@ export function normalizeCloudError(error) {
         credit_balance: typeof body.credit_balance === 'number' ? body.credit_balance : null,
         current_plan: body.current_plan || null,
         required_plan: body.required_plan || null,
+        support_email: typeof body.support_email === 'string' ? body.support_email : '',
     }
 }
 

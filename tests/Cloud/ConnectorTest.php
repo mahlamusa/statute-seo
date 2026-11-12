@@ -537,7 +537,7 @@ class ConnectorTest extends TestCase {
     }
 
     /**
-     * A failed token exchange lands on the AI page with the error, which shows it.
+     * A failed token exchange lands on the AI page with the error code, which the page explains.
      *
      * @since 1.0.0
      *
@@ -549,7 +549,7 @@ class ConnectorTest extends TestCase {
 
         $redirect = $this->run_callback( array( 'response' => array( 'code' => 500 ) ) );
 
-        $this->assertStringStartsWith( 'https://example.test/wp-admin/admin.php?page=statute-seo-ai&cloud_error=', $redirect );
+        $this->assertSame( 'https://example.test/wp-admin/admin.php?page=statute-seo-ai&cloud_error=token_exchange_failed', $redirect );
     }
 
     /**

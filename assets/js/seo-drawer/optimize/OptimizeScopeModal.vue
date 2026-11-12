@@ -66,6 +66,7 @@
                     <div v-if="notAudited > 0">{{ notAuditedLabel }}</div>
                     <div v-if="pricing" class="osm__cost">{{ costLabel }}</div>
                     <div v-else class="osm__muted">{{ __( 'Credit estimate unavailable.', 'statute-seo' ) }}</div>
+                    <div v-if="balanceLabel" class="osm__muted">{{ balanceLabel }}</div>
                 </div>
             </template>
 
@@ -75,10 +76,13 @@
                 <button type="button" class="btn" :disabled="submitting" @click="cancel">
                     {{ __( 'Cancel', 'statute-seo' ) }}
                 </button>
+                <!-- Stays enabled while the request runs, so focus stays on it when the request fails. -->
                 <button
+                    ref="confirmButton"
                     type="button"
                     class="btn btn--accent"
-                    :disabled="!canConfirm"
+                    :disabled="!canConfirm && !submitting"
+                    :aria-busy="submitting ? 'true' : 'false'"
                     @click="confirm"
                 >
                     <Icon :name="submitting ? 'refresh' : 'bolt'" :size="12" />
@@ -104,6 +108,7 @@ const scope = useOptimizeScope()
 const cloud = useCloudContext()
 
 const dialog          = ref(null)
+const confirmButton   = ref(null)
 const loading         = ref(false)
 const loadError       = ref('')
 const submitting      = ref(false)
@@ -117,6 +122,8 @@ const maxPosts        = ref(50)
 const notAudited      = ref(0)
 
 let returnFocus = null
+// Bumped on every load, so a preview answered after the dialog closed or reopened is dropped.
+let loadSeq = 0
 
 // Optimize pricing Statute Cloud publishes on the account; null when it does not.
 const pricing = computed(() => (cloud.pricing && cloud.pricing.optimize) || null)
@@ -179,6 +186,11 @@ const notAuditedLabel = computed(() => sprintf( _n( '%d post has no SEO audit ye
 /* translators: %d: estimated number of credits */
 const costLabel = computed(() => sprintf( _n( 'Estimated cost: up to %d credit', 'Estimated cost: up to %d credits', credits.value, 'statute-seo' ), credits.value ))
 
+const balanceLabel = computed(() => (typeof cloud.credit_balance === 'number'
+    /* translators: %d: credits left on the account */
+    ? sprintf( _n( 'You have %d credit left.', 'You have %d credits left.', cloud.credit_balance, 'statute-seo' ), cloud.credit_balance )
+    : ''))
+
 const featuredHint = computed(() => (postCount.value === 1
     ? __( 'Uses the first media library image in the post, after the AI changes are applied. Revert removes it again.', 'statute-seo' )
     /* translators: %d: number of selected posts without a featured image */
@@ -211,9 +223,16 @@ function applyPreset() {
 /**
  * Load the per-group counts for the posts and the cloud pricing when only cached data is known.
  *
+ * Every area with a failing check starts ticked, so Optimize is ready to
+ * run. An answer that arrives after the dialog closed or opened again is
+ * dropped, so it never replaces the counts of a newer selection.
+ *
+ * @since 1.0.0
+ *
  * @returns {Promise<void>}
  */
 async function load() {
+    const seq = ++loadSeq
     loading.value = true
     loadError.value = ''
     submitError.value = ''
@@ -225,17 +244,22 @@ async function load() {
     notAudited.value = 0
     try {
         const [data] = await Promise.all([fetchOptimizePreview(scope.postIds, scope.bulk), ensureCloudContext()])
+        if (seq !== loadSeq || !scope.open) return
         posts.value = data.posts || {}
         missingFeatured.value = Array.isArray(data.missing_featured_image) ? data.missing_featured_image : []
         limited.value = Boolean(data.limited)
         notAudited.value = Number(data.not_audited || 0)
         maxPosts.value = Number(data.max_posts || 50)
+        selected.value = OPTIMIZE_GROUPS.filter((group) => failing.value[group.key] > 0).map((group) => group.key)
     } catch (err) {
+        if (seq !== loadSeq || !scope.open) return
         loadError.value = err.message || __( 'Could not check the selected posts.', 'statute-seo' )
     } finally {
-        loading.value = false
-        await nextTick()
-        focusFirst()
+        if (seq === loadSeq) {
+            loading.value = false
+            await nextTick()
+            focusFirst()
+        }
     }
 }
 
@@ -309,7 +333,7 @@ function close() {
  * @returns {Promise<void>}
  */
 async function confirm() {
-    if (!canConfirm.value || typeof scope.onConfirm !== 'function') return
+    if (submitting.value || !canConfirm.value || typeof scope.onConfirm !== 'function') return
     submitting.value = true
     submitError.value = ''
     try {
@@ -321,6 +345,7 @@ async function confirm() {
         close()
     } catch (err) {
         submitError.value = err.message || __( 'Optimization failed.', 'statute-seo' )
+        if (confirmButton.value) confirmButton.value.focus()
     } finally {
         submitting.value = false
     }

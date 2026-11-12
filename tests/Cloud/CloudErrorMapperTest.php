@@ -222,6 +222,58 @@ class CloudErrorMapperTest extends TestCase {
         $this->assertSame( $expected, $mapped['message'] );
         $this->assertSame( 'support', $mapped['cta'] );
         $this->assertSame( 423, $mapped['status'] );
+        $this->assertSame( '', $mapped['support_email'] );
+    }
+
+    /**
+     * A locked organization answer keeps the support email Statute Cloud sends, when it is a valid address.
+     *
+     * @since 1.0.0
+     *
+     * @dataProvider support_email_cases
+     *
+     * @param mixed  $sent     Support email in the error data.
+     * @param string $expected Support email in the mapped error.
+     *
+     * @return void
+     */
+    public function test_organization_locked_keeps_a_valid_support_email( $sent, string $expected ): void {
+        Functions\when( 'sanitize_email' )->alias( 'trim' );
+        Functions\when( 'is_email' )->alias(
+            static function ( string $email ) {
+                return false !== filter_var( $email, FILTER_VALIDATE_EMAIL ) ? $email : false;
+            }
+        );
+
+        $mapped = CloudErrorMapper::map(
+            new WP_Error(
+                'api_error',
+                'Organization Locked',
+                array(
+                    'status'        => 423,
+                    'code'          => 'organization_locked',
+                    'support_email' => $sent,
+                )
+            )
+        );
+
+        $this->assertSame( $expected, $mapped['support_email'] );
+    }
+
+    /**
+     * Support emails Statute Cloud may send and what the mapper keeps.
+     *
+     * @since 1.0.0
+     *
+     * @return array<string, array{0: mixed, 1: string}> Cases.
+     */
+    public static function support_email_cases(): array {
+        return array(
+            'valid'     => array( 'support@statute.test', 'support@statute.test' ),
+            'empty'     => array( '', '' ),
+            'not email' => array( 'javascript:alert(1)', '' ),
+            'not text'  => array( 42, '' ),
+        );
     }
 
     /**

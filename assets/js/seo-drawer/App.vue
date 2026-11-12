@@ -144,6 +144,7 @@ import OptimizeScopeModal from './optimize/OptimizeScopeModal.vue'
 import BulkMetaDialog from '@/js/components/bulk-meta/BulkMetaDialog.vue'
 import ConnectDialog from '@/js/components/ai/ConnectDialog.vue'
 import CreditsDialog from '@/js/components/ai/CreditsDialog.vue'
+import { refreshCloudContext, useCloudContext } from '@/js/cloud/cloudContext'
 
 configureMessage()
 
@@ -203,6 +204,16 @@ watch(
             message.success(__( 'SEO data saved', 'statute-seo' ))
         }
         wasSaving.value = saving
+    },
+)
+
+// Fetch the live balance each time the drawer opens, since credits can change
+// elsewhere (another tab, a bulk run, billing) while this page stays open.
+const cloud = useCloudContext()
+watch(
+    () => store.isOpen,
+    (open) => {
+        if (open && cloud.connected) refreshCloudContext(true)
     },
 )
 

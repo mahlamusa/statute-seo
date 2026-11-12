@@ -4,7 +4,7 @@
  * @since 1.0.0
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { builtInFeatures, costRows, creditMeter, humanizeAction, isSubscribed, planLabel, planNote } from '@/js/pages/ai/aiCatalog'
+import { builtInFeatures, costRows, creditMeter, humanizeAction, isSubscribed, newAccountCreditsLabel, planLabel, planNote, toolPriceLabel } from '@/js/pages/ai/aiCatalog'
 
 describe('costRows', () => {
     it('lists optimize, then known actions in catalog order, then new actions', () => {
@@ -42,6 +42,26 @@ describe('costRows', () => {
 
         expect(rows).toEqual([])
     })
+    it('lists the daily rank check price after optimize', () => {
+        const rows = costRows({ pricing: { optimize: { base: 1, per_metric: 1, max: 10 }, rank_check: { credits: 1, per_keywords: 10 }, actions: { generate_meta: 2 } } })
+
+        expect(rows.map((row) => row.action)).toEqual(['optimize', 'rank_check', 'generate_meta'])
+        expect(rows[1]).toMatchObject({ kind: 'rank_check', cost: 1, perKeywords: 10, label: 'Rank tracking' })
+    })
+
+    it('skips a free or malformed rank check price', () => {
+        expect(costRows({ pricing: { rank_check: { credits: 0, per_keywords: 10 } } })).toEqual([])
+        expect(costRows({ pricing: { rank_check: { credits: 1, per_keywords: 0 } } })).toEqual([])
+        expect(costRows({ pricing: { rank_check: { credits: '1', per_keywords: 10 } } })).toEqual([])
+    })
+
+    it('names the PageSpeed check', () => {
+        const rows = costRows({ pricing: { actions: { pagespeed_analyze: 2 } } })
+
+        expect(rows).toEqual([expect.objectContaining({ action: 'pagespeed_analyze', label: 'PageSpeed check', kind: 'flat', cost: 2 })])
+        expect(rows[0].description).not.toBe('')
+    })
+
     it('names the content brief action', () => {
         const rows = costRows({ pricing: { actions: { content_brief: 5 } } })
 
@@ -78,6 +98,15 @@ describe('creditMeter', () => {
         expect(creditMeter({ credit_balance: 100, credits_per_period: 500, period_renews_at: '2026-10-03T00:00:00+00:00' }).renewsAt).toBeNull()
     })
 
+    it('reports when a cancelled subscription ends, until that date has passed', () => {
+        const meter = creditMeter({ credit_balance: 40, credits_per_period: 500, period_renews_at: null, period_ends_at: '2026-12-03T00:00:00+00:00' })
+
+        expect(meter.renewsAt).toBeNull()
+        expect(meter.endsAt.toISOString()).toBe('2026-12-03T00:00:00.000Z')
+        expect(creditMeter({ credit_balance: 40, credits_per_period: 500, period_ends_at: '2026-10-03T00:00:00+00:00' }).endsAt).toBeNull()
+        expect(creditMeter({ credit_balance: 40, credits_per_period: 500, period_ends_at: 'soon' }).endsAt).toBeNull()
+    })
+
     it('caps the share at 100 when top-ups exceed the allowance', () => {
         expect(creditMeter({ credit_balance: 900, credits_per_period: 500 }).percent).toBe(100)
     })
@@ -89,8 +118,9 @@ describe('creditMeter', () => {
             percent: null,
             topUp: null,
             renewsAt: null,
+            endsAt: null,
         })
-        expect(creditMeter(null)).toEqual({ balance: null, allowance: null, percent: null, topUp: null, renewsAt: null })
+        expect(creditMeter(null)).toEqual({ balance: null, allowance: null, percent: null, topUp: null, renewsAt: null, endsAt: null })
     })
 
     it('splits the monthly allowance from top-up credits when the cloud sends both', () => {
@@ -152,6 +182,7 @@ describe('planLabel', () => {
         expect(planLabel('starter')).toBe('Solo')
         expect(planLabel('business')).toBe('Business')
         expect(planLabel('agency')).toBe('Agency')
+        expect(planLabel('payg')).toBe('Pay as you go')
         expect(planLabel('free')).toBe('Free')
         expect(planLabel(undefined)).toBe('Free')
     })
@@ -184,5 +215,47 @@ describe('planNote', () => {
         expect(planNote({ plan: 'free', pricing: { required_plans: pricing.required_plans } }, 'content_brief')).toBe('')
         expect(planNote({ plan: 'free' }, 'content_brief')).toBe('')
         expect(planNote(null, 'content_brief')).toBe('')
+    })
+})
+
+describe('toolPriceLabel', () => {
+    const context = {
+        pricing: {
+            actions: { generate_meta: 2, faq: 1 },
+            optimize: { base: 1, per_metric: 1, max: 6 },
+            rank_check: { credits: 1, per_keywords: 10 },
+        },
+    }
+
+    it('shows a flat price per run', () => {
+        expect(toolPriceLabel(context, 'generate_meta')).toBe('2 credits')
+        expect(toolPriceLabel(context, 'faq')).toBe('1 credit')
+    })
+
+    it('shows the optimize range per post', () => {
+        expect(toolPriceLabel(context, 'optimize')).toBe('2 to 6 credits a post')
+    })
+
+    it('shows the daily rank check price', () => {
+        expect(toolPriceLabel(context, 'rank_check')).toBe('1 credit per 10 keywords a day')
+    })
+
+    it('is empty when the cloud does not report the price', () => {
+        expect(toolPriceLabel({ pricing: {} }, 'generate_meta')).toBe('')
+        expect(toolPriceLabel({ pricing: {} }, 'optimize')).toBe('')
+        expect(toolPriceLabel({ pricing: {} }, 'rank_check')).toBe('')
+        expect(toolPriceLabel(context, '')).toBe('')
+    })
+})
+
+describe('newAccountCreditsLabel', () => {
+    it('offers the free credits to new accounts only', () => {
+        expect(newAccountCreditsLabel({ free_bonus_credits: 100 })).toBe('100 free credits for new accounts')
+    })
+
+    it('is empty when the number is unknown or new accounts get none', () => {
+        expect(newAccountCreditsLabel({ free_bonus_credits: null })).toBe('')
+        expect(newAccountCreditsLabel({ free_bonus_credits: 0 })).toBe('')
+        expect(newAccountCreditsLabel(null)).toBe('')
     })
 })

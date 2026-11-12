@@ -658,6 +658,7 @@ class CloudContextTest extends TestCase {
         $this->assertSame( 94, $context['credit_balance'] );
         $this->assertSame( 500, $context['credits_per_period'] );
         $this->assertSame( '2026-12-03T00:00:00+00:00', $context['period_renews_at'] );
+        $this->assertNull( $context['period_ends_at'] );
         $this->assertSame( 44, $context['allowance_balance'] );
         $this->assertSame( 50, $context['top_up_balance'] );
         $this->assertSame(
@@ -670,6 +671,24 @@ class CloudContextTest extends TestCase {
             ),
             $context['urls']
         );
+    }
+
+    /**
+     * A cancelled subscription reports when it ends instead of a renewal date.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_cancelled_subscription_end_date_is_read(): void {
+        $response                         = $this->account_response();
+        $response['billing']['renews_at'] = null;
+        $response['billing']['ends_at']   = '2026-12-03T00:00:00+00:00';
+
+        $snapshot = CloudContext::snapshot_from_account( $response );
+
+        $this->assertNull( $snapshot['period_renews_at'] );
+        $this->assertSame( '2026-12-03T00:00:00+00:00', $snapshot['period_ends_at'] );
     }
 
     /**
@@ -687,6 +706,7 @@ class CloudContextTest extends TestCase {
         $this->assertNull( $snapshot['credit_balance'] );
         $this->assertNull( $snapshot['credits_per_period'] );
         $this->assertNull( $snapshot['period_renews_at'] );
+        $this->assertNull( $snapshot['period_ends_at'] );
         $this->assertNull( $snapshot['allowance_balance'] );
         $this->assertNull( $snapshot['top_up_balance'] );
         $this->assertSame(

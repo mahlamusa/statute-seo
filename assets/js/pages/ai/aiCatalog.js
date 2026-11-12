@@ -8,8 +8,9 @@
  *
  * @since 1.0.0
  */
-import { __, sprintf } from '@wordpress/i18n'
-import { requiredPlan } from '@/js/cloud/cloudContext'
+import { __, _n, sprintf } from '@wordpress/i18n'
+import { actionCost, freeBonusCredits, requiredPlan } from '@/js/cloud/cloudContext'
+import { optimizePriceLabel } from '@/js/pages/dashboard/dashboardAi'
 
 /**
  * Pricing key of the optimize action, priced as base + per check, capped.
@@ -19,6 +20,18 @@ import { requiredPlan } from '@/js/cloud/cloudContext'
  * @type {string}
  */
 export const OPTIMIZE_ACTION = 'optimize'
+
+/**
+ * Pricing key of the daily rank check, priced per batch of tracked keywords.
+ *
+ * The cloud context carries its price as `pricing.rank_check` (credits per
+ * batch of keywords), apart from the flat prices in `pricing.actions`.
+ *
+ * @since 1.0.0
+ *
+ * @type {string}
+ */
+export const RANK_CHECK_ACTION = 'rank_check'
 
 /**
  * Pricing key of the keyword volume lookup, priced per 10 keywords.
@@ -106,6 +119,14 @@ export function actionCatalog() {
             label: __( 'Keyword ideas', 'statute-seo' ),
             description: __( 'Related keyword ideas with search volumes.', 'statute-seo' ),
         },
+        pagespeed_analyze: {
+            label: __( 'PageSpeed check', 'statute-seo' ),
+            description: __( 'Measures how fast a page loads on mobile and desktop.', 'statute-seo' ),
+        },
+        [RANK_CHECK_ACTION]: {
+            label: __( 'Rank tracking', 'statute-seo' ),
+            description: __( 'Checks where your tracked keywords rank on Google, once a day.', 'statute-seo' ),
+        },
     }
 }
 
@@ -141,18 +162,20 @@ export function humanizeAction(action) {
  * Rows of the cost table, in catalog order then any new actions.
  *
  * Each row carries the raw numbers; the page formats them. `kind` is
- * `flat` (one price per run), `per_ten` (price per 10 keywords) or
- * `optimize` (base + per check fixed, capped at max).
+ * `flat` (one price per run), `per_ten` (price per 10 keywords),
+ * `optimize` (base + per check fixed, capped at max) or `rank_check`
+ * (credits per batch of `perKeywords` tracked keywords, every day).
  *
  * @since 1.0.0
  *
  * @param {Object} context Cloud context.
- * @returns {Array<{action: string, label: string, description: string, kind: string, cost: number|null, base?: number, perMetric?: number, max?: number}>} Rows; empty when the cloud reports no prices.
+ * @returns {Array<{action: string, label: string, description: string, kind: string, cost: number|null, base?: number, perMetric?: number, max?: number, perKeywords?: number}>} Rows; empty when the cloud reports no prices.
  */
 export function costRows(context) {
     const pricing = (context && context.pricing) || {}
     const actions = pricing.actions && typeof pricing.actions === 'object' ? pricing.actions : null
     const optimize = pricing.optimize && typeof pricing.optimize === 'object' ? pricing.optimize : null
+    const rankCheck = rankCheckPrice(context)
     const catalog = actionCatalog()
     const rows = []
 
@@ -168,9 +191,20 @@ export function costRows(context) {
         })
     }
 
+    if (rankCheck) {
+        rows.push({
+            action: RANK_CHECK_ACTION,
+            ...catalog[RANK_CHECK_ACTION],
+            kind: 'rank_check',
+            cost: rankCheck.credits,
+            perKeywords: rankCheck.per_keywords,
+        })
+    }
+
     if (!actions) return rows
 
-    const known = Object.keys(catalog).filter((action) => action !== OPTIMIZE_ACTION && typeof actions[action] === 'number')
+    const priced = [OPTIMIZE_ACTION, RANK_CHECK_ACTION]
+    const known = Object.keys(catalog).filter((action) => !priced.includes(action) && typeof actions[action] === 'number')
     const extra = Object.keys(actions).filter((action) => !catalog[action] && typeof actions[action] === 'number')
 
     known.forEach((action) => {
@@ -189,6 +223,67 @@ export function costRows(context) {
 }
 
 /**
+ * The daily rank check price from `pricing.rank_check`.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object} context Cloud context.
+ * @returns {{credits: number, per_keywords: number}|null} Price, or null when unknown, malformed or free.
+ */
+function rankCheckPrice(context) {
+    const price = context && context.pricing && context.pricing.rank_check
+    if (!price || typeof price.credits !== 'number' || typeof price.per_keywords !== 'number' || price.per_keywords < 1 || price.credits < 1) {
+        return null
+    }
+    return price
+}
+
+/**
+ * Short price of an AI tool or feature, for its card.
+ *
+ * Flat actions read `pricing.actions`; optimize shows its per-post range
+ * and rank tracking its daily price per batch of keywords. Used by the AI
+ * tools grid and the AI page Connect view.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object} context Cloud context.
+ * @param {string} action  Pricing action key of the tool.
+ * @returns {string} For example "2 credits", "1 to 6 credits a post" or "1 credit per 10 keywords a day"; empty when unknown.
+ */
+export function toolPriceLabel(context, action) {
+    if (action === OPTIMIZE_ACTION) {
+        return optimizePriceLabel((context && context.pricing && context.pricing.optimize) || null)
+    }
+    if (action === RANK_CHECK_ACTION) {
+        const price = rankCheckPrice(context)
+        /* translators: 1: credits per batch of keywords, 2: keywords in a batch */
+        return price ? sprintf( _n( '%1$d credit per %2$d keywords a day', '%1$d credits per %2$d keywords a day', price.credits, 'statute-seo' ), price.credits, price.per_keywords ) : ''
+    }
+    const cost = actionCost(context, action)
+    /* translators: %d: credits one run costs */
+    return cost === null ? '' : sprintf( _n( '%d credit', '%d credits', cost, 'statute-seo' ), cost )
+}
+
+/**
+ * Short offer of the free credits a new Statute Cloud account gets.
+ *
+ * Statute Cloud gives the free credits once, to a new account, so the
+ * offer never promises them to every site that connects. Used by the AI
+ * page Connect view and the Dashboard AI card.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object} context Cloud context.
+ * @returns {string} For example "100 free credits for new accounts", or empty when the number is unknown.
+ */
+export function newAccountCreditsLabel(context) {
+    const credits = freeBonusCredits(context)
+    /* translators: %d: free credits a new Statute Cloud account gets */
+    return credits === null ? '' : sprintf( _n( '%d free credit for new accounts', '%d free credits for new accounts', credits, 'statute-seo' ), credits )
+}
+
+/**
  * The credit meter: balance, monthly allowance, share left, top-up credits and renewal date.
  *
  * When the cloud splits the balance and the plan has a monthly allowance,
@@ -196,27 +291,43 @@ export function costRows(context) {
  * top-up credits, which stay after the renewal, are reported apart.
  * Otherwise the balance is the total and `topUp` is null. The renewal date
  * is null without a monthly allowance or once it has passed, as the cloud
- * can still report the old date of a subscription that ended.
+ * can still report the old date of a subscription that ended. The end date
+ * is set while a cancelled subscription runs out its paid period, and null
+ * once it has passed.
  *
  * @since 1.0.0
  *
  * @param {Object} context Cloud context.
- * @returns {{balance: number|null, allowance: number|null, percent: number|null, topUp: number|null, renewsAt: Date|null}} Unknown parts are null.
+ * @returns {{balance: number|null, allowance: number|null, percent: number|null, topUp: number|null, renewsAt: Date|null, endsAt: Date|null}} Unknown parts are null.
  */
 export function creditMeter(context) {
     const total = context && typeof context.credit_balance === 'number' ? context.credit_balance : null
     const allowance = context && typeof context.credits_per_period === 'number' && context.credits_per_period > 0 ? context.credits_per_period : null
     const split = allowance !== null && typeof context.allowance_balance === 'number' && typeof context.top_up_balance === 'number'
     const balance = split ? context.allowance_balance : total
-    const renews = context && typeof context.period_renews_at === 'string' ? new Date(context.period_renews_at) : null
+    const renews = futureDate(context && context.period_renews_at)
 
     return {
         balance,
         allowance,
         percent: balance !== null && allowance !== null ? Math.max(0, Math.min(100, Math.round((balance / allowance) * 100))) : null,
         topUp: split ? context.top_up_balance : null,
-        renewsAt: allowance !== null && renews && renews.getTime() > Date.now() ? renews : null,
+        renewsAt: allowance !== null ? renews : null,
+        endsAt: futureDate(context && context.period_ends_at),
     }
+}
+
+/**
+ * A date from the cloud context, when it is valid and still ahead.
+ *
+ * @since 1.0.0
+ *
+ * @param {*} value ISO 8601 date string.
+ * @returns {Date|null} The date, or null when missing, invalid or past.
+ */
+function futureDate(value) {
+    const date = typeof value === 'string' ? new Date(value) : null
+    return date && date.getTime() > Date.now() ? date : null
 }
 
 /**
@@ -236,7 +347,7 @@ export function isSubscribed(context) {
 }
 
 /**
- * Human label for a Statute Cloud plan slug (free, starter, business, agency).
+ * Human label for a Statute Cloud plan slug (free, payg, starter, business, agency).
  *
  * @since 1.0.0
  *
@@ -247,6 +358,7 @@ export function planLabel(plan) {
     if (plan === 'starter')  return __( 'Solo', 'statute-seo' )
     if (plan === 'business') return __( 'Business', 'statute-seo' )
     if (plan === 'agency')   return __( 'Agency', 'statute-seo' )
+    if (plan === 'payg')     return __( 'Pay as you go', 'statute-seo' )
     return __( 'Free', 'statute-seo' )
 }
 

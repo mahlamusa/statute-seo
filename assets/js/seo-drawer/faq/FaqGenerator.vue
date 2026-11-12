@@ -229,7 +229,7 @@ watch(job.status, (status) => {
         showPairs(job.result.value && job.result.value.faqs)
     } else if (status === 'failed') {
         error.value = job.error.value || __( 'The FAQ could not be generated.', 'statute-seo' )
-        // A failed run is refunded; show the balance as it is now.
+        // A failed run may have been refunded; show the balance as it is now.
         refreshCloudContext(true)
     } else if (status === 'timeout') {
         message.value = __( 'The FAQ is still being generated. Check back in a few minutes.', 'statute-seo' )

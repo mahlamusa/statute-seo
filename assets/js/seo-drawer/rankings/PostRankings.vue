@@ -1,5 +1,5 @@
 <template>
-    <section v-if="cloud.connected && postId" class="dcard">
+    <section v-if="postId && !cloud.unreachable" class="dcard">
         <div class="dcard__head">
             <div>
                 <div class="eyebrow">{{ __( 'Rank tracking', 'statute-seo' ) }}</div>
@@ -11,7 +11,14 @@
             </div>
         </div>
 
-        <p v-if="loading" class="dim post-rank__note">{{ __( 'Loading positions…', 'statute-seo' ) }}</p>
+        <div v-if="!cloud.connected" class="post-rank__notice" role="status">
+            <p>{{ __( 'Connect this site to Statute Cloud to track where this post ranks on Google.', 'statute-seo' ) }}</p>
+            <button v-if="cloud.can_connect" type="button" class="btn btn--sm btn--accent" @click="openConnectDialog()">
+                {{ __( 'Connect Statute Cloud', 'statute-seo' ) }}
+            </button>
+            <p v-else class="dim">{{ __( 'Ask a site administrator to connect Statute Cloud.', 'statute-seo' ) }}</p>
+        </div>
+        <p v-else-if="loading" class="dim post-rank__note">{{ __( 'Loading positions…', 'statute-seo' ) }}</p>
         <p v-else-if="errorText" class="post-rank__note post-rank__error" role="alert">{{ errorText }}</p>
         <template v-else>
             <div v-if="planNotice" class="post-rank__notice" role="status">
@@ -56,7 +63,8 @@
  * Shows how many keywords the site tracks against the plan's keyword limit
  * and, once the limit is reached or when the plan cannot track keywords, a
  * notice that opens the plan dialog to subscribe or upgrade.
- * Read only, and hidden while the site is not connected to Statute Cloud.
+ * Read only. While the site is not connected to Statute Cloud it offers to
+ * connect instead, and it is hidden while Statute Cloud is unreachable.
  *
  * @since 1.0.0
  */
@@ -65,7 +73,7 @@ import { __, sprintf } from '@wordpress/i18n'
 import Spark from '@/js/components/ui/Spark.vue'
 import RankDelta from '@/js/components/rank-tracking/RankDelta.vue'
 import { useCloudContext } from '@/js/cloud/cloudContext'
-import { openCreditsDialog } from '@/js/cloud/cloudDialogs'
+import { openConnectDialog, openCreditsDialog } from '@/js/cloud/cloudDialogs'
 import { handleCloudError } from '@/js/cloud/handleCloudError'
 import {
     RANK_RANGES,

@@ -66,7 +66,7 @@ final class CloudContext {
      *
      * @var string
      */
-    public const CACHE_TRANSIENT = 'statute_seo_cloud_context_v7';
+    public const CACHE_TRANSIENT = 'statute_seo_cloud_context_v8';
 
     /**
      * How long a successful account snapshot is cached, in seconds.
@@ -231,8 +231,8 @@ final class CloudContext {
     /**
      * The cloud part of the context from a GET /v1/account response.
      *
-     * Plan, balance, allowance, renewal date and links are read from the
-     * `billing` block, plus the split of the balance into what is left of the
+     * Plan, balance, allowance, renewal date, the end date of a cancelled
+     * subscription and links are read from the `billing` block, plus the split of the balance into what is left of the
      * monthly allowance and top-up credits that survive the renewal; the
      * split is null when the cloud does not send it yet. The billing page
      * hosts both subscribing and upgrading, so the upgrade link is the
@@ -244,7 +244,7 @@ final class CloudContext {
      *
      * @param array<string, mixed> $account Account response.
      *
-     * @return array{plan: string|null, credit_balance: int|null, credits_per_period: int|null, period_renews_at: string|null, allowance_balance: int|null, top_up_balance: int|null, free_bonus_credits: int|null, rankings: array{keyword_limit: int|null, keyword_limits: array<string, int>|null}, pricing: array{actions: array<string, int>|null, optimize: array{base: int, per_metric: int, max: int}|null, rank_check: array{credits: int, per_keywords: int}|null, required_plans: array<string, string>|null, plan_order: array<int, string>|null}, urls: array{billing: string, top_up: string, subscribe: string, upgrade: string}} Snapshot.
+     * @return array{plan: string|null, credit_balance: int|null, credits_per_period: int|null, period_renews_at: string|null, period_ends_at: string|null, allowance_balance: int|null, top_up_balance: int|null, free_bonus_credits: int|null, rankings: array{keyword_limit: int|null, keyword_limits: array<string, int>|null}, pricing: array{actions: array<string, int>|null, optimize: array{base: int, per_metric: int, max: int}|null, rank_check: array{credits: int, per_keywords: int}|null, required_plans: array<string, string>|null, plan_order: array<int, string>|null}, urls: array{billing: string, top_up: string, subscribe: string, upgrade: string}} Snapshot.
      */
     public static function snapshot_from_account( array $account ): array {
         $billing = isset( $account['billing'] ) && is_array( $account['billing'] ) ? $account['billing'] : array();
@@ -254,6 +254,7 @@ final class CloudContext {
             'credit_balance'     => isset( $billing['credit_balance'] ) && is_numeric( $billing['credit_balance'] ) ? (int) $billing['credit_balance'] : null,
             'credits_per_period' => isset( $billing['monthly_allowance'] ) && is_numeric( $billing['monthly_allowance'] ) ? (int) $billing['monthly_allowance'] : null,
             'period_renews_at'   => isset( $billing['renews_at'] ) && is_string( $billing['renews_at'] ) ? $billing['renews_at'] : null,
+            'period_ends_at'     => isset( $billing['ends_at'] ) && is_string( $billing['ends_at'] ) ? $billing['ends_at'] : null,
             'allowance_balance'  => isset( $billing['allowance_balance'] ) && is_numeric( $billing['allowance_balance'] ) ? (int) $billing['allowance_balance'] : null,
             'top_up_balance'     => isset( $billing['top_up_balance'] ) && is_numeric( $billing['top_up_balance'] ) ? (int) $billing['top_up_balance'] : null,
             'free_bonus_credits' => null,
@@ -587,7 +588,8 @@ final class CloudContext {
      *
      * Shape: `connected`, `unreachable`, `stale` (no cloud data yet; fetch
      * from the REST route), `plan`, `credit_balance`, `credits_per_period`,
-     * `period_renews_at`, `allowance_balance` and `top_up_balance` (the
+     * `period_renews_at`, `period_ends_at` (when a cancelled subscription
+     * ends, null otherwise), `allowance_balance` and `top_up_balance` (the
      * balance split, null when the cloud does not send it), `free_bonus_credits`
      * (credits a new account gets, known only before connecting), `rankings`
      * (`keyword_limit`, the rank tracking keyword limit of the account's plan,
@@ -627,6 +629,7 @@ final class CloudContext {
             'credit_balance'     => null !== $snapshot ? $snapshot['credit_balance'] : null,
             'credits_per_period' => null !== $snapshot ? $snapshot['credits_per_period'] : null,
             'period_renews_at'   => null !== $snapshot ? $snapshot['period_renews_at'] : null,
+            'period_ends_at'     => null !== $snapshot ? $snapshot['period_ends_at'] : null,
             'allowance_balance'  => null !== $snapshot ? $snapshot['allowance_balance'] : null,
             'top_up_balance'     => null !== $snapshot ? $snapshot['top_up_balance'] : null,
             'free_bonus_credits' => null !== $snapshot ? $snapshot['free_bonus_credits'] : null,
