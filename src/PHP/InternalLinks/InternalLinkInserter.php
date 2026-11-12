@@ -29,8 +29,11 @@ defined( 'ABSPATH' ) || exit;
  * `other`, so the link never lands inside one. The URL is the target's local
  * permalink and the target must still be a published post or page of this
  * site. The post's
- * previous content is kept as a revision and as the AI snapshot, so the AI
- * tab's Revert can undo the link.
+ * previous content is kept as a revision. The link is remembered so Undo can
+ * remove exactly that link later ({@see InternalLinkRemover}). An insert
+ * never replaces the AI optimize snapshot: an optimize that could be reverted
+ * before the insert can still be reverted after it, which restores the post
+ * as it was before the optimize and so also drops links inserted since.
  *
  * @since 1.0.0
  */
@@ -74,12 +77,12 @@ final class InternalLinkInserter {
             return new WP_Error( 'anchor_not_found', __( 'The suggested anchor text is no longer in the post as plain text, so the link was not added.', 'statute-seo' ), array( 'status' => 409 ) );
         }
 
-        $snapshot = new OptimizationSnapshot();
-        $snapshot->capture( $post_id );
+        wp_save_post_revision( $post_id );
         if ( ! ( new PostContentWriter() )->write( $post_id, $edited ) ) {
             return new WP_Error( 'save_failed', __( 'The post could not be saved, so the link was not added.', 'statute-seo' ), array( 'status' => 500 ) );
         }
-        $snapshot->record_result( $post_id, (string) get_post_field( 'post_content', $post_id, 'raw' ) );
+        ( new OptimizationSnapshot() )->carry( $post_id, $content, (string) get_post_field( 'post_content', $post_id, 'raw' ) );
+        ( new InsertedLinkStore() )->add( $post_id, $target_post_id, $url, $anchor, html_entity_decode( get_the_title( $target_post_id ), ENT_QUOTES, 'UTF-8' ) );
 
         InternalLinksHandler::forget( $post_id, $target_post_id );
         ( new RunAuditJob() )->handle( $post_id );

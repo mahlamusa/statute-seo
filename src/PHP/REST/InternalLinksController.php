@@ -11,6 +11,7 @@ namespace StatuteSeo\REST;
 use StatuteSeo\Cloud\CloudErrorMapper;
 use StatuteSeo\Cloud\Jobs\InternalLinksHandler;
 use StatuteSeo\InternalLinks\InternalLinkInserter;
+use StatuteSeo\InternalLinks\InternalLinkRemover;
 use StatuteSeo\InternalLinks\InternalLinksService;
 use StatuteSeo\Optimize\SitePostsProvider;
 use StatuteSeo\Plugin;
@@ -25,10 +26,12 @@ defined( 'ABSPATH' ) || exit;
  *
  * - `POST ai/internal-links` asks Statute Cloud for suggestions (or returns cached ones).
  * - `GET ai/internal-links` polls a queued job by hash; without one it reports the job requested last while it runs, otherwise the latest suggestions.
+ *   Every status also lists the inserted links that can still be undone.
  * - `POST ai/internal-links/insert` adds one approved suggestion to the post.
+ * - `POST ai/internal-links/undo` removes one inserted link again.
  * - `POST ai/internal-links/dismiss` drops one suggestion without touching the post.
  *
- * Only inserting changes post content. Every route needs the user to be able
+ * Only inserting and undoing change post content. Every route needs the user to be able
  * to edit the post, and inserting also needs read access to the target.
  * Errors use the shared cloud error body so the browser can open the
  * Connect or credits dialog.
@@ -119,6 +122,17 @@ final class InternalLinksController {
 
         register_rest_route(
             self::NAMESPACE_V1,
+            self::BASE . '/undo',
+            array(
+                'methods'             => WP_REST_Server::CREATABLE,
+                'callback'            => array( $this, 'undo' ),
+                'permission_callback' => array( $this, 'check_permission' ),
+                'args'                => $target,
+            )
+        );
+
+        register_rest_route(
+            self::NAMESPACE_V1,
             self::BASE . '/dismiss',
             array(
                 'methods'             => WP_REST_Server::CREATABLE,
@@ -178,6 +192,7 @@ final class InternalLinksController {
      * GET ai/internal-links: job status by hash; without one, the running job or the latest suggestions.
      *
      * Always 200, including while the job is pending, so pollers keep polling.
+     * `inserted` lists the inserted links that can still be undone.
      *
      * @since 1.0.0
      *
@@ -186,10 +201,11 @@ final class InternalLinksController {
      * @return WP_REST_Response Response.
      */
     public function status( WP_REST_Request $request ): WP_REST_Response {
-        return new WP_REST_Response(
-            $this->service()->status( (int) $request->get_param( 'post_id' ), (string) $request->get_param( 'hash' ) ),
-            200
-        );
+        $post_id = (int) $request->get_param( 'post_id' );
+        $status  = $this->service()->status( $post_id, (string) $request->get_param( 'hash' ) );
+
+        $status['inserted'] = ( new InternalLinkRemover() )->undoable( $post_id );
+        return new WP_REST_Response( $status, 200 );
     }
 
     /**
@@ -207,6 +223,23 @@ final class InternalLinksController {
             return CloudErrorMapper::to_rest_response( $result );
         }
         return new WP_REST_Response( array( 'inserted' => true ) + $result, 200 );
+    }
+
+    /**
+     * POST ai/internal-links/undo: remove one inserted link, keeping its anchor text.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_REST_Request $request Request.
+     *
+     * @return WP_REST_Response Response.
+     */
+    public function undo( WP_REST_Request $request ): WP_REST_Response {
+        $result = ( new InternalLinkRemover() )->remove( (int) $request->get_param( 'post_id' ), (int) $request->get_param( 'target_post_id' ) );
+        if ( is_wp_error( $result ) ) {
+            return CloudErrorMapper::to_rest_response( $result );
+        }
+        return new WP_REST_Response( array( 'undone' => true ), 200 );
     }
 
     /**

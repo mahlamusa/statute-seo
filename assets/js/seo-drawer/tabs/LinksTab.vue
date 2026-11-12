@@ -121,7 +121,7 @@
                 {{ __( 'Links from this post to your other published posts and pages. Nothing is added to the post until you insert a suggestion.', 'statute-seo' ) }}
             </div>
             <div style="margin-top: 12px;">
-                <InternalLinksPanel :post-id="postId" @inserted="onLinkInserted" />
+                <InternalLinksPanel :post-id="postId" @changed="onLinksChanged" />
             </div>
             <div v-if="reloadHint" class="hint" style="margin-top: 12px;">
                 {{ reloadHint }}
@@ -157,18 +157,18 @@ watch(postId, () => {
 })
 
 /**
- * Bring the page up to date after a suggested link was inserted on the server.
+ * Bring the page up to date after a suggested link was inserted or undone on the server.
  *
  * The drawer refreshes in place, keeping unsaved SEO field edits. A block
  * editor open on the post reloads when neither it nor the drawer holds
  * unsaved edits; any other editor open on the post asks the user to reload,
- * so saving the post does not overwrite the new link.
+ * so saving the post does not overwrite the change.
  *
  * @since 1.0.0
  *
  * @returns {void}
  */
-function onLinkInserted() {
+function onLinksChanged() {
     store.refresh()
 
     const action = editorReloadAction(postId.value, store.dirty)
@@ -178,7 +178,7 @@ function onLinkInserted() {
         window.location.reload()
         return
     }
-    reloadHint.value = __( 'Reload this page before you keep editing, otherwise saving the post would overwrite the new link.', 'statute-seo' )
+    reloadHint.value = __( 'Reload this page before you keep editing, otherwise saving the post would overwrite this link change.', 'statute-seo' )
     needsReload.value = true
 }
 

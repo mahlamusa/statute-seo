@@ -572,7 +572,7 @@ function openScope(id) {
  * @returns {Promise<void>}
  */
 async function onRevert() {
-    if (!window.confirm(__( 'Revert the last AI change? This undoes the last AI optimization or inserted internal link: the post content, SEO fields and featured image go back to how they were before it.', 'statute-seo' ))) {
+    if (!window.confirm(__( 'Revert the last AI change? This undoes the last AI optimization: the post content, SEO fields and featured image go back to how they were before it, so internal links inserted since are removed too. To remove only one inserted link, use Undo in the Links tab.', 'statute-seo' ))) {
         return
     }
     const id = postId.value

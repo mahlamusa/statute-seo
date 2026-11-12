@@ -58,17 +58,21 @@ describe('internal link suggestions api', () => {
         expect(fetch.mock.calls[1][0]).toBe('/wp-json/statute-seo/v1/ai/internal-links?post_id=5')
     })
 
-    it('sends only ids when inserting or dismissing', async () => {
+    it('sends only ids when inserting, undoing or dismissing', async () => {
         const fetch = respond(200, { inserted: true })
         const api = await loadApi(fetch)
 
         await api.insertSuggestion(5, 7)
         await api.dismissSuggestion(5, 8)
+        await api.undoInsertedLink(5, 7)
 
         expect(fetch.mock.calls[0][0]).toBe('/wp-json/statute-seo/v1/ai/internal-links/insert')
         expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ post_id: 5, target_post_id: 7 })
         expect(fetch.mock.calls[1][0]).toBe('/wp-json/statute-seo/v1/ai/internal-links/dismiss')
         expect(JSON.parse(fetch.mock.calls[1][1].body)).toEqual({ post_id: 5, target_post_id: 8 })
+        expect(fetch.mock.calls[2][0]).toBe('/wp-json/statute-seo/v1/ai/internal-links/undo')
+        expect(fetch.mock.calls[2][1].method).toBe('POST')
+        expect(JSON.parse(fetch.mock.calls[2][1].body)).toEqual({ post_id: 5, target_post_id: 7 })
     })
 
     it('recognises a cloud without the endpoint', async () => {
