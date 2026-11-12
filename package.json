@@ -9,6 +9,7 @@
     "test": "vitest run",
     "i18n:pot": "node bin/i18n.mjs pot",
     "i18n:json": "node bin/i18n.mjs json",
+    "i18n:mo": "node bin/i18n.mjs mo",
     "i18n:po": "wp i18n update-po languages/statute-seo.pot languages/",
     "fonts:copy": "bash bin/copy-fonts.sh",
     "release": "bash bin/release.sh",

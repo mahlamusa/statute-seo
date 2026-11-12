@@ -253,6 +253,8 @@ class Plugin {
      * @return void
      */
     public function register_hooks(): void {
+        ( new TextDomain( dirname( STATUTE_SEO_BASENAME ) . '/languages' ) )->register_hooks();
+
         if ( is_admin() ) {
             $admin = new Admin();
             $admin->register_hooks();

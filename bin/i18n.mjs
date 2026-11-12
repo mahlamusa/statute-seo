@@ -3,6 +3,14 @@
  *
  *   node bin/i18n.mjs pot   Write languages/statute-seo.pot, including .vue strings.
  *   node bin/i18n.mjs json  Write one JSON file per languages/*.po for the admin scripts.
+ *   node bin/i18n.mjs mo    Write one .mo file per languages/*.po for the PHP strings.
+ *
+ * Translations ship inside the plugin: translate.wordpress.org language packs
+ * cannot hold the strings of the built scripts (see below), so a translation
+ * is committed as languages/statute-seo-<locale>.po (`npm run i18n:po` keeps
+ * it in step with the .pot) and bin/release.sh and bin/wp-org-publish.sh build
+ * its .mo and JSON into the release. TextDomain loads the .mo on init and every
+ * script handle registers languages/ with wp_set_script_translations().
  *
  * `wp i18n make-pot` cannot parse .vue files, so `pot` first compiles each
  * single-file component into plain JS (its script blocks plus its compiled
@@ -15,9 +23,9 @@
  * every plugin handle through the relative path filter in
  * src/PHP/Admin/ScriptTranslationPath.php, which must name the same bundle.
  *
- * Both commands need WP-CLI. They run `wp` from the PATH unless
+ * The commands need WP-CLI. They run `wp` from the PATH unless
  * STATUTE_WP_CLI names another binary (bin/release.sh passes the one it
- * selects). Both read and write languages/ unless STATUTE_I18N_LANGUAGES names
+ * selects). They read and write languages/ unless STATUTE_I18N_LANGUAGES names
  * another directory, which lets a release build its translation files in the
  * staged copy without touching the working tree.
  *
@@ -137,13 +145,26 @@ function makeJson() {
     wpI18n(['make-json', languages, '--no-purge', `--use-map=${JSON.stringify(map)}`])
 }
 
+/**
+ * Write the PHP translation .mo for every .po file in the languages directory.
+ *
+ * @since 1.0.0
+ *
+ * @returns {void}
+ */
+function makeMo() {
+    wpI18n(['make-mo', languages])
+}
+
 const command = process.argv[2]
 
 if ('pot' === command) {
     makePot()
 } else if ('json' === command) {
     makeJson()
+} else if ('mo' === command) {
+    makeMo()
 } else {
-    console.error('Usage: node bin/i18n.mjs pot|json')
+    console.error('Usage: node bin/i18n.mjs pot|json|mo')
     process.exit(1)
 }
