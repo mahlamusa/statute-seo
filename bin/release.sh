@@ -9,8 +9,9 @@
 #   1. Vite production build -> assets/dist/.
 #   2. Stage git-tracked, non-export-ignored files (git archive HEAD).
 #   3. Overlay the freshly built assets/dist/.
-#   4. Build the .pot (Vue strings included) and the script translation JSON
-#      into the stage, leaving the working tree's languages/ untouched.
+#   4. Build the .pot (Vue strings included), and the script translation JSON
+#      and .mo of every committed languages/*.po, into the stage, leaving the
+#      working tree's languages/ untouched.
 #   5. composer install --no-dev INTO the stage (from composer.json + lock),
 #      producing a pristine production vendor/ with an optimized autoloader.
 #   6. Replace the staged composer.json with a minimal runtime manifest and
@@ -69,6 +70,7 @@ echo "==> Building translation files into the stage..."
 mkdir -p "$STAGE_DIR/languages"
 STATUTE_WP_CLI="$POT_CMD" STATUTE_I18N_LANGUAGES="$STAGE_DIR/languages" npm run i18n:pot
 STATUTE_WP_CLI="$POT_CMD" STATUTE_I18N_LANGUAGES="$STAGE_DIR/languages" npm run i18n:json
+STATUTE_WP_CLI="$POT_CMD" STATUTE_I18N_LANGUAGES="$STAGE_DIR/languages" npm run i18n:mo
 
 echo "==> Installing production composer dependencies into the stage..."
 # vendor/ is not tracked; build it fresh INSIDE the stage from composer.json +

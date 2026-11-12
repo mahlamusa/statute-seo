@@ -14,10 +14,13 @@
 #
 # Pipeline:
 #   1. Resolve + validate version, assets, working tree.
-#   2. Refresh build artifacts (npm run build, wp i18n make-pot).
+#   2. Refresh build artifacts (npm run build).
 #   3. Check out / refresh the wp.org SVN working copy at /tmp/<slug>.
 #   4. git archive HEAD -> /tmp/<slug>-clean, then overlay the freshly built
-#      assets/dist/ and .pot, and composer install --no-dev INTO the stage to
+#      assets/dist/, build the .pot and the .mo and script translation JSON
+#      of every committed languages/*.po INTO the stage (translate.wordpress.org
+#      language packs cannot hold the built scripts' strings, so translations
+#      ship with the plugin), and composer install --no-dev INTO the stage to
 #      produce a pristine production vendor/. rsync the stage into trunk/.
 #      Sync .wordpress.org/ into assets/ (if present).
 #   5. svn cp trunk -> tags/<version>, then svn rm the build-time-only files
@@ -39,7 +42,6 @@ ASSETS_DIR=".wordpress.org"
 SVN_URL="https://plugins.svn.wordpress.org/${SLUG}/"
 SVN_DIR="/tmp/${SLUG}"
 TMP_DIR="/tmp/${SLUG}-clean"
-POT_FILE="languages/${SLUG}.pot"
 
 # Default wp.org committer username. Override with `WP_ORG_USERNAME=other npm run wporg:publish`.
 WP_ORG_USERNAME="${WP_ORG_USERNAME:-statute-seo}"
@@ -54,9 +56,9 @@ TAG_STRIP_PATHS=(
 TAG_STRIP_SOURCEMAP_PATTERNS=( "*.js.map" "*.css.map" )
 
 # Allowed-dirty paths in `git status --porcelain` output. The build steps below
-# regenerate assets/dist/ and the .pot, and vendor/ is untracked, so those are
+# regenerate assets/dist/, and vendor/ is untracked, so those are
 # tolerated. Anything else is an unrelated change the user must commit or stash.
-DIRTY_ALLOW_REGEX="^.. (vendor/|assets/dist/|${POT_FILE//\//\/}$)"
+DIRTY_ALLOW_REGEX="^.. (vendor/|assets/dist/)"
 
 # ---------------------------------------------------------------------------
 # 1. Resolve version.
@@ -104,7 +106,7 @@ fi
 # the tree isn't in a clean release state.
 UNRELATED_DIRTY="$( git -C "$GITPATH" status --porcelain | { grep -vE "$DIRTY_ALLOW_REGEX" || true; } )"
 if [[ -n "$UNRELATED_DIRTY" ]]; then
-    echo "ERROR: working tree has changes outside vendor/, assets/dist/, and ${POT_FILE}:" >&2
+    echo "ERROR: working tree has changes outside vendor/ and assets/dist/:" >&2
     echo "$UNRELATED_DIRTY" >&2
     echo "" >&2
     echo "Commit, stash, or revert them, then re-run." >&2
@@ -112,7 +114,7 @@ if [[ -n "$UNRELATED_DIRTY" ]]; then
 fi
 
 # ---------------------------------------------------------------------------
-# 3. Pick a WP-CLI binary for the .pot regeneration step.
+# 3. Pick a WP-CLI binary for the translation file steps.
 # ---------------------------------------------------------------------------
 if command -v wpp > /dev/null 2>&1; then
     POT_CMD="wpp"
@@ -127,18 +129,11 @@ fi
 echo "==> WP-CLI:   $POT_CMD"
 
 # ---------------------------------------------------------------------------
-# 4. Refresh build artifacts in the working tree (assets/dist/, .pot). These
+# 4. Refresh build artifacts in the working tree (assets/dist/). These
 #    are overlaid into the stage below; they are NOT committed.
 # ---------------------------------------------------------------------------
 echo "==> Building frontend (vite)..."
 ( cd "$GITPATH" && npm run build )
-
-echo "==> Regenerating translations template (.pot)..."
-( cd "$GITPATH" && "$POT_CMD" i18n make-pot \
-    "$GITPATH" "$GITPATH/$POT_FILE" \
-    --domain="${SLUG}" \
-    --slug="${SLUG}" \
-    --exclude="node_modules,vendor,assets/dist,tests,specs,.wordpress.org,.playwright-cli,.release,bin,releases" )
 
 # ---------------------------------------------------------------------------
 # 5. Set up the SVN working copy. --depth immediates keeps the checkout cheap;
@@ -168,7 +163,7 @@ fi
 
 # ---------------------------------------------------------------------------
 # 6. Assemble the trunk payload in a clean staging dir:
-#    git archive (source) + freshly built assets/dist/ and .pot + a production
+#    git archive (source) + freshly built assets/dist/ and translation files + a production
 #    vendor/ installed from composer.json + composer.lock. `.gitattributes`
 #    export-ignore drops dev-only paths from the archive; we add back exactly
 #    what ships.
@@ -178,12 +173,18 @@ rm -rf "$TMP_DIR"
 mkdir -p "$TMP_DIR"
 git -C "$GITPATH" archive HEAD | tar x --directory="$TMP_DIR"
 
-echo "==> Overlaying freshly built assets/dist/ and .pot..."
+echo "==> Overlaying freshly built assets/dist/..."
 rm -rf "$TMP_DIR/assets/dist"
 mkdir -p "$TMP_DIR/assets"
 cp -R "$GITPATH/assets/dist" "$TMP_DIR/assets/dist"
+
+echo "==> Building translation files into the stage..."
+# bin/i18n.mjs is the only extractor that reads .vue strings, and the script
+# translation JSON maps its sources from that .pot.
 mkdir -p "$TMP_DIR/languages"
-cp "$GITPATH/$POT_FILE" "$TMP_DIR/$POT_FILE"
+( cd "$GITPATH" && STATUTE_WP_CLI="$POT_CMD" STATUTE_I18N_LANGUAGES="$TMP_DIR/languages" npm run i18n:pot )
+( cd "$GITPATH" && STATUTE_WP_CLI="$POT_CMD" STATUTE_I18N_LANGUAGES="$TMP_DIR/languages" npm run i18n:json )
+( cd "$GITPATH" && STATUTE_WP_CLI="$POT_CMD" STATUTE_I18N_LANGUAGES="$TMP_DIR/languages" npm run i18n:mo )
 
 echo "==> Installing production composer dependencies into the stage..."
 # vendor/ is not tracked and wp.org does not run composer, so the production
