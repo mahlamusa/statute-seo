@@ -128,6 +128,51 @@ class OptimizeRequestBuilderTest extends TestCase {
     }
 
     /**
+     * A post in a language the plugin has word lists for sends the word-list
+     * metrics and its language.
+     *
+     * @return void
+     */
+    public function test_listed_language_sends_word_list_metrics(): void {
+        Functions\when( 'get_locale' )->justReturn( 'es_ES' );
+
+        $payload = ( new OptimizeRequestBuilder() )->build( $this->post(), $this->audit( array_keys( OptimizeMetrics::WORD_LIST_METRICS ) ), OptimizeMetrics::group_keys() );
+
+        $this->assertSame( 'es', $payload['language'] );
+        $this->assertSame( array( 'title_power_word', 'title_sentiment', 'transition_words' ), $payload['metrics'] );
+    }
+
+    /**
+     * A post in a language without word lists leaves the word-list metrics out
+     * but still sends its language.
+     *
+     * @return void
+     */
+    public function test_unlisted_language_leaves_out_word_list_metrics(): void {
+        Functions\when( 'get_locale' )->justReturn( 'nl_NL' );
+
+        $payload = ( new OptimizeRequestBuilder() )->build( $this->post(), $this->audit( array( 'title_power_word', 'title_sentiment', 'transition_words', 'seo_title_length' ) ), OptimizeMetrics::group_keys() );
+
+        $this->assertSame( 'nl', $payload['language'] );
+        $this->assertSame( array( 'seo_title_length' ), $payload['metrics'] );
+    }
+
+    /**
+     * Every language the plugin has word lists for gets all three metrics.
+     *
+     * @return void
+     */
+    public function test_every_listed_language_supports_word_list_metrics(): void {
+        foreach ( array( 'en', 'es', 'fr', 'de', 'pt', 'it' ) as $language ) {
+            foreach ( array_keys( OptimizeMetrics::WORD_LIST_METRICS ) as $id ) {
+                $this->assertTrue( OptimizeMetrics::supports_language( $id, $language ), $id . ' ' . $language );
+            }
+        }
+        $this->assertFalse( OptimizeMetrics::supports_language( 'title_power_word', '..' ) );
+        $this->assertTrue( OptimizeMetrics::supports_language( 'seo_title_length', 'nl' ) );
+    }
+
+    /**
      * Site posts are sent only when internal links fail.
      *
      * @return void

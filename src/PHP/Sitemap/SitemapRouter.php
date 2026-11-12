@@ -7,8 +7,20 @@ use StatuteSeo\Settings;
  * Routes sitemap requests via WordPress rewrite rules.
  *
  * @since 1.0.0
+ * @since 1.0.0 Routes add-on provider sitemaps at their own URLs.
  */
 class SitemapRouter {
+
+    /**
+     * Version of the rewrite rule set shipped with the plugin.
+     *
+     * Bumped when rules change so sites upgrading from an older version flush
+     * stale rules out of the `rewrite_rules` option on the next request.
+     *
+     * @since 1.0.0
+     * @var string
+     */
+    const RULES_VERSION = '2';
 
     /**
      * Sitemap cache instance.
@@ -33,11 +45,13 @@ class SitemapRouter {
      * sitemap URLs.
      *
      * @since 1.0.0
+     * @since 1.0.0 Flushes stale rewrite rules once for provider sitemaps.
      *
      * @return void
      */
     public function register_hooks(): void {
         add_action( 'init', array( $this, 'add_rewrite_rules' ) );
+        add_action( 'init', array( $this, 'maybe_flush_provider_rules' ), 99 );
         add_filter( 'query_vars', array( $this, 'register_query_vars' ) );
         add_action( 'template_redirect', array( $this, 'redirect_core_sitemap' ), 1 );
         add_action( 'template_redirect', array( $this, 'handle_request' ) );
@@ -50,6 +64,11 @@ class SitemapRouter {
 
     /**
      * Add rewrite rules for sitemap URLs.
+     *
+     * @since 1.0.0
+     * @since 1.0.0 Adds the generic rule for add-on provider sitemaps.
+     *
+     * @return void
      */
     public function add_rewrite_rules(): void {
         add_rewrite_rule(
@@ -62,10 +81,40 @@ class SitemapRouter {
             'index.php?statute_seo_sitemap=$matches[1]&statute_seo_sitemap_page=$matches[2]',
             'top'
         );
+        // Generic rule for add-on provider sitemaps (e.g. `/news-sitemap.xml`).
+        add_rewrite_rule(
+            '^([a-z0-9_-]+)-sitemap\.xml$',
+            'index.php?statute_seo_sitemap_provider=$matches[1]',
+            'top'
+        );
+    }
+
+    /**
+     * Flush rewrite rules once when the ruleset gains provider support.
+     *
+     * Sites that ran a build without the provider rule keep the old rules in the
+     * `rewrite_rules` option until something flushes them, which would leave
+     * `/{slug}-sitemap.xml` URLs unrouted. Compares {@see SitemapRouter::RULES_VERSION}
+     * against the stored version and flushes a single time.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function maybe_flush_provider_rules(): void {
+        if ( (string) get_option( 'statute_seo_sitemap_rules_version', '' ) === self::RULES_VERSION ) {
+            return;
+        }
+
+        update_option( 'statute_seo_sitemap_rules_version', self::RULES_VERSION );
+        flush_rewrite_rules( false );
     }
 
     /**
      * Register custom query variables.
+     *
+     * @since 1.0.0
+     * @since 1.0.0 Registers the provider sitemap query var.
      *
      * @param array<string> $vars Existing query vars.
      * @return array<string> Modified query vars.
@@ -73,6 +122,7 @@ class SitemapRouter {
     public function register_query_vars( array $vars ): array {
         $vars[] = 'statute_seo_sitemap';
         $vars[] = 'statute_seo_sitemap_page';
+        $vars[] = 'statute_seo_sitemap_provider';
         return $vars;
     }
 
@@ -81,15 +131,21 @@ class SitemapRouter {
      *
      * Sitemap requests parse as a home query, so core would append a
      * trailing slash and answer every advertised sitemap URL with a 301.
+     * Covers the built-in sitemaps and the add-on provider sitemaps.
      *
      * @since 1.0.0
+     * @since 1.0.0 Also skips the redirect for add-on provider sitemaps.
      *
      * @param string|false $redirect_url The URL core wants to redirect to.
      *
      * @return string|false False for sitemap requests, the URL otherwise.
      */
     public function disable_canonical_redirect( $redirect_url ) {
-        return get_query_var( 'statute_seo_sitemap' ) ? false : $redirect_url;
+        if ( get_query_var( 'statute_seo_sitemap' ) || get_query_var( 'statute_seo_sitemap_provider' ) ) {
+            return false;
+        }
+
+        return $redirect_url;
     }
 
     /**
@@ -113,8 +169,19 @@ class SitemapRouter {
 
     /**
      * Handle sitemap requests on template_redirect.
+     *
+     * @since 1.0.0
+     * @since 1.0.0 Dispatches add-on provider sitemap requests.
+     *
+     * @return void
      */
     public function handle_request(): void {
+        $provider_slug = get_query_var( 'statute_seo_sitemap_provider' );
+        if ( $provider_slug ) {
+            $this->handle_provider_request( sanitize_key( (string) $provider_slug ) );
+            return;
+        }
+
         $sitemap_type = get_query_var( 'statute_seo_sitemap' );
         if ( ! $sitemap_type ) {
             return;
@@ -140,6 +207,46 @@ class SitemapRouter {
             }
 
             $this->cache->set( $cache_key, $xml );
+        }
+
+        $this->send_xml( $xml );
+    }
+
+    /**
+     * Serve a provider-contributed sitemap (e.g. `/news-sitemap.xml`).
+     *
+     * Unknown or disabled providers fall through to a 404 so the request does
+     * not leak a WordPress template. Provider output is cached like any other
+     * sitemap and invalidated by the same save_post hooks. The registry is
+     * checked before the cache, so cached output stops being served as soon
+     * as its provider is disabled or the add-on is deactivated.
+     *
+     * @since 1.0.0
+     *
+     * @param string $slug Provider slug.
+     * @return void
+     */
+    private function handle_provider_request( string $slug ): void {
+        $xml = false;
+
+        if ( SitemapProviders::is_available( $slug ) ) {
+            $cache_key = 'provider-' . $slug;
+            $xml       = $this->cache->get( $cache_key );
+
+            if ( false === $xml ) {
+                $xml = SitemapProviders::generate( $slug );
+
+                if ( false !== $xml ) {
+                    $this->cache->set( $cache_key, $xml );
+                }
+            }
+        }
+
+        if ( false === $xml ) {
+            global $wp_query;
+            $wp_query->set_404();
+            status_header( 404 );
+            return;
         }
 
         $this->send_xml( $xml );

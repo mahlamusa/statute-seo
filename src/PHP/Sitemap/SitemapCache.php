@@ -13,6 +13,7 @@ use StatuteSeo\Settings;
  * persistent object cache where transients never reach wp_options.
  *
  * @since 1.0.0
+ * @since 1.0.0 Invalidates when plugins are activated or deactivated.
  */
 class SitemapCache {
 
@@ -55,9 +56,12 @@ class SitemapCache {
      * Register cache invalidation hooks.
      *
      * Covers post, term and user changes, plus robots and exclude meta written
-     * from anywhere (drawer, REST, bulk edits and importers).
+     * from anywhere (drawer, REST, bulk edits and importers). Plugin
+     * activation and deactivation also invalidate, because an add-on can add
+     * or remove provider sitemaps listed in the cached index.
      *
      * @since 1.0.0
+     * @since 1.0.0 Invalidates on plugin activation and deactivation.
      *
      * @return void
      */
@@ -71,6 +75,8 @@ class SitemapCache {
             'delete_term',
             'profile_update',
             'deleted_user',
+            'activated_plugin',
+            'deactivated_plugin',
         );
         foreach ( $actions as $action ) {
             add_action( $action, array( $this, 'invalidate_all' ) );
