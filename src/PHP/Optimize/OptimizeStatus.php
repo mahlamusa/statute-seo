@@ -90,6 +90,73 @@ final class OptimizeStatus {
     }
 
     /**
+     * Record a completed optimize whose content edits were dropped because the post changed.
+     *
+     * Keeps the Statute Cloud job ID, so a refund reported later for that job
+     * is shown only on this run's status ({@see self::refunded()}).
+     *
+     * @since 1.0.0
+     *
+     * @param int    $post_id Post ID.
+     * @param string $job_id  Statute Cloud job ID of the result.
+     *
+     * @return void
+     */
+    public static function content_kept( int $post_id, string $job_id ): void {
+        self::set( $post_id, self::COMPLETED, self::content_kept_message( 0 ) );
+        $value = get_post_meta( $post_id, self::META_KEY, true );
+        if ( is_array( $value ) ) {
+            $value['job_id'] = $job_id;
+            update_post_meta( $post_id, self::META_KEY, $value );
+        }
+    }
+
+    /**
+     * Add the credits Statute Cloud refunded for a job's dropped edits to the post's content-kept message.
+     *
+     * Only changes the status while it is still the completed run of that
+     * job, so a newer run keeps its own status. The completion time is kept.
+     *
+     * @since 1.0.0
+     *
+     * @param int    $post_id  Post ID.
+     * @param string $job_id   Statute Cloud job ID of the result.
+     * @param int    $refunded Credits refunded.
+     *
+     * @return void
+     */
+    public static function refunded( int $post_id, string $job_id, int $refunded ): void {
+        $value = get_post_meta( $post_id, self::META_KEY, true );
+        if ( $refunded < 1 || '' === $job_id || ! is_array( $value ) || self::COMPLETED !== ( $value['status'] ?? '' ) || ( $value['job_id'] ?? '' ) !== $job_id ) {
+            return;
+        }
+        $value['message'] = self::content_kept_message( $refunded );
+        update_post_meta( $post_id, self::META_KEY, $value );
+    }
+
+    /**
+     * Message for a completed optimize whose content edits were dropped because the post changed.
+     *
+     * Statute Cloud refunds the dropped content edits once the plugin reports
+     * them, so the message says how many credits came back when that is known.
+     *
+     * @since 1.0.0
+     *
+     * @param int $refunded Credits Statute Cloud refunded for the dropped edits, 0 while unknown or when none were.
+     *
+     * @return string Translated message.
+     */
+    public static function content_kept_message( int $refunded ): string {
+        $message = __( 'The post changed while the AI worked, so its content changes were not applied. Only the SEO title, description and keywords were updated. Run it again to improve the content.', 'statute-seo' );
+        if ( $refunded < 1 ) {
+            return $message;
+        }
+
+        /* translators: %s: number of credits refunded. */
+        return $message . ' ' . sprintf( _n( '%s credit was refunded.', '%s credits were refunded.', $refunded, 'statute-seo' ), number_format_i18n( $refunded ) );
+    }
+
+    /**
      * Mark a post's queued optimize as cancelled.
      *
      * Used when a bulk batch is cancelled and the post's job will never send

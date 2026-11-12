@@ -590,6 +590,26 @@ class ApiClient {
     }
 
     /**
+     * Report that an optimize job's content edits were not applied, so Statute Cloud refunds them.
+     *
+     * Statute Cloud refunds the content-edit part of the job once: a repeat
+     * call, a job without content edits and a job served from the cache
+     * answer `refunded: 0`. It answers 404 `job_not_found` for an unknown
+     * job and 409 `job_not_completed` or `refund_window_closed` when the job
+     * cannot be refunded. A Statute Cloud version without the endpoint also
+     * answers 404.
+     *
+     * @since 1.0.0
+     *
+     * @param string $job_id Statute Cloud job ID of the optimize result.
+     *
+     * @return array<string, mixed>|WP_Error Decoded response ({job_id, refunded}) or error.
+     */
+    public function report_unapplied_edits( string $job_id ): array|WP_Error {
+        return $this->request( 'POST', $this->get_base_url() . '/v1/jobs/' . rawurlencode( $job_id ) . '/unapplied' );
+    }
+
+    /**
      * Call a Statute Cloud rank tracking endpoint.
      *
      * Rank tracking answers at once instead of through a job, so the rank
@@ -941,8 +961,8 @@ class ApiClient {
      * Whether a request submits work whose result Statute Cloud sends back by webhook.
      *
      * Covers every POST under /v1/jobs and the cloud audit, but not the batch
-     * routes under /v1/jobs/batches: cancelling a batch refunds its jobs and
-     * must keep working.
+     * routes under /v1/jobs/batches or a job's unapplied report: cancelling a
+     * batch and reporting dropped edits refund credits and must keep working.
      *
      * @since 1.0.0
      *
@@ -958,7 +978,7 @@ class ApiClient {
         $base = $this->get_base_url();
 
         return $base . '/v1/audit' === $url
-            || ( str_starts_with( $url, $base . '/v1/jobs/' ) && ! str_starts_with( $url, $base . '/v1/jobs/batches/' ) );
+            || ( str_starts_with( $url, $base . '/v1/jobs/' ) && ! str_starts_with( $url, $base . '/v1/jobs/batches/' ) && ! str_ends_with( $url, '/unapplied' ) );
     }
 
     /**
