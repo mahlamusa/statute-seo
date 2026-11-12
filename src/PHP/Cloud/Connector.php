@@ -304,7 +304,8 @@ final class Connector {
      * Runs on admin_init. If ?statute_cloud_oauth=1&code=...&state=... is
      * present, completes the token exchange and redirects without the OAuth
      * params: on success to the screen the user connected from when it is
-     * still valid, otherwise to the Statute SEO page the callback landed on.
+     * still valid, otherwise to the Statute SEO page the callback landed on
+     * with the error code as `cloud_error`.
      *
      * @since 1.0.0
      *
@@ -343,7 +344,8 @@ final class Connector {
         $redirect = admin_url( 'admin.php?page=' . $return_page );
 
         if ( is_wp_error( $result ) ) {
-            $redirect = add_query_arg( 'cloud_error', rawurlencode( $result->get_error_message() ), $redirect );
+            // Only the error code travels in the URL; the page turns it into a sentence, so a link cannot make the page show any text it likes.
+            $redirect = add_query_arg( 'cloud_error', rawurlencode( (string) $result->get_error_code() ), $redirect );
         } else {
             // Re-check now: the post may have changed since the flow started.
             $return_url = ( new ConnectReturnUrl() )->validate( $return_url );

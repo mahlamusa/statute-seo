@@ -36,14 +36,16 @@ defined( 'ABSPATH' ) || exit;
  *   when Statute Cloud suspended or deleted the organization that owns the
  *   site. Reconnecting does not help, so the message says why (from the
  *   `organization_status` Statute Cloud sends) and to contact Statute Cloud
- *   support. Call to action `support`.
+ *   support. Call to action `support`. Adds `support_email`, the support
+ *   address Statute Cloud sends with the answer, or an empty string.
  * - `site_moved`: ApiClient did not submit a job because the site address no
  *   longer matches the one Statute Cloud has. Call to action `connect`.
  * - anything else passes through with its own code and message and no call to action.
  *
  * The REST body built by {@see self::to_rest_response()} is the contract the
  * JavaScript `handleCloudError()` helper reads:
- * `{ code, message, cta, credit_balance, current_plan, required_plan }`.
+ * `{ code, message, cta, credit_balance, current_plan, required_plan }`,
+ * plus `support_email` for a locked organization.
  *
  * @since 1.0.0
  */
@@ -119,7 +121,7 @@ final class CloudErrorMapper {
      *
      * @param WP_Error $error Error returned by ApiClient or a service that called it.
      *
-     * @return array{code: string, message: string, cta: string, status: int, credit_balance: int|null, current_plan: string|null, required_plan: string|null} Mapped error.
+     * @return array{code: string, message: string, cta: string, status: int, credit_balance: int|null, current_plan: string|null, required_plan: string|null, support_email?: string} Mapped error; `support_email` only for a locked organization.
      */
     public static function map( WP_Error $error ): array {
         $data     = $error->get_error_data();
@@ -189,10 +191,11 @@ final class CloudErrorMapper {
             return array_merge(
                 $mapped,
                 array(
-                    'code'    => self::ORGANIZATION_LOCKED,
-                    'message' => self::organization_locked_message( isset( $data['organization_status'] ) ? (string) $data['organization_status'] : '' ),
-                    'cta'     => 'support',
-                    'status'  => 423,
+                    'code'          => self::ORGANIZATION_LOCKED,
+                    'message'       => self::organization_locked_message( isset( $data['organization_status'] ) ? (string) $data['organization_status'] : '' ),
+                    'cta'           => 'support',
+                    'status'        => 423,
+                    'support_email' => self::support_email( $data ),
                 )
             );
         }
@@ -248,6 +251,21 @@ final class CloudErrorMapper {
         }
 
         return __( 'Your Statute Cloud organization is locked, so AI features are paused. Contact Statute Cloud support to restore it.', 'statute-seo' );
+    }
+
+    /**
+     * The support address Statute Cloud sent with a locked organization answer.
+     *
+     * @since 1.0.0
+     *
+     * @param array<string, mixed> $data Error data.
+     *
+     * @return string Valid email address, or an empty string when none was sent.
+     */
+    private static function support_email( array $data ): string {
+        $email = isset( $data['support_email'] ) && is_string( $data['support_email'] ) ? sanitize_email( $data['support_email'] ) : '';
+
+        return '' !== $email && is_email( $email ) ? $email : '';
     }
 
     /**

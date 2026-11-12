@@ -7,6 +7,10 @@
         @close="closeCloudDialog"
     >
         <p>{{ copy.lead }}</p>
+        <p v-if="organizationLocked && supportEmail">
+            {{ __( 'Statute Cloud support:', 'statute-seo' ) }}
+            <a :href="'mailto:' + supportEmail">{{ supportEmail }}</a>
+        </p>
         <p v-if="balance !== null">{{ balanceLabel }}</p>
 
         <template v-if="resolved" #actions>
@@ -53,7 +57,8 @@
  * plan-gated action. Users who cannot manage the Statute Cloud connection
  * are asked to contact a site administrator and offered no billing link.
  * Also explains a locked Statute Cloud organization with the reason the
- * server gave, offering no billing button because paying does not unlock it.
+ * server gave and a link to the support email when Statute Cloud sends one,
+ * offering no billing button because paying does not unlock it.
  * Links come from the cloud context and open in a new tab; the balance is
  * refreshed when the user comes back. Once the balance rises or the plan
  * changes, the dialog confirms it and only offers Close. Mount once per app.
@@ -94,4 +99,7 @@ const balanceLabel = computed(() => (resolved.value
     : sprintf( _n( 'You have %d credit left.', 'You have %d credits left.', balance.value, 'statute-seo' ), balance.value )))
 
 const planUrl = computed(() => cloud.urls[copy.value.planLink] || '')
+
+// Validated by the plugin before it reaches the browser; empty when Statute Cloud sent none.
+const supportEmail = computed(() => (dialogs.error && dialogs.error.support_email) || '')
 </script>

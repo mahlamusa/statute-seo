@@ -61,7 +61,7 @@
  * preferences, after a reconnect prompt when the site address changed since
  * it connected. Everything about the connection, plan, balance and prices
  * comes from the cloud context. The OAuth callback returns here with
- * `cloud_connected` or `cloud_error` in the query string.
+ * `cloud_connected`, or `cloud_error` with an error code, in the query string.
  *
  * @since 1.0.0
  */
@@ -89,8 +89,7 @@ const callbackError = ref('')
 /**
  * Show the result of the connect flow the OAuth callback returned with.
  *
- * The error text comes from the URL, so it is shown as plain text and
- * never as HTML.
+ * A failed connect shows the sentence for the error code in the URL.
  *
  * @since 1.0.0
  *

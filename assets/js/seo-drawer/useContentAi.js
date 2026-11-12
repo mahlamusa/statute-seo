@@ -42,7 +42,7 @@ export function useContentAi(path, request) {
             state.data = (job.result.value && job.result.value.data) || null
         } else if (status === 'failed') {
             state.error = job.error.value || __( 'The AI could not finish this request. Try again.', 'statute-seo' )
-            // A failed run is refunded; show the balance as it is now.
+            // A failed run may have been refunded; show the balance as it is now.
             refreshCloudContext(true)
         } else if (status === 'timeout') {
             state.error = __( 'Statute Cloud is taking longer than usual. Try again in a few minutes.', 'statute-seo' )

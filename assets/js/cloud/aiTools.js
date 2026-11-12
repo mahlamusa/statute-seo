@@ -6,7 +6,8 @@
  * example with the component that renders the tool. Empty until a tool
  * registers. The Content AI page lists these; the keyword research, internal
  * link suggestions, OG image, bulk titles and descriptions, bulk alt text,
- * FAQ generator, content brief and rank tracking tools register here.
+ * FAQ generator, content brief and rank tracking tools and the Posts list
+ * optimize entry point register here.
  *
  * Each AI tool adds one file to `cloud/tools` that registers itself; the
  * loader there (`cloud/tools/index.js`) imports them all for the AI page and

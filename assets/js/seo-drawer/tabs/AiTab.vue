@@ -115,6 +115,7 @@
                     :label="meta.state.data ? __( 'Regenerate', 'statute-seo' ) : __( 'Generate meta', 'statute-seo' )"
                     :busy-label="__( 'Generating…', 'statute-seo' )"
                     action="generate_meta"
+                    server-checks-credits
                     :run="() => runTool(meta)"
                     :loading="meta.state.polling"
                     :disabled="!postId"
@@ -135,12 +136,16 @@
                                 class="ai-list__row"
                             >
                                 <span class="ai-list__text">{{ title }}</span>
-                                <button type="button" class="btn btn--sm" @click="applyTitle(title)">
+                                <button type="button" class="btn btn--sm" @click="applyMeta(TITLE_FIELD, title)">
                                     <Icon name="check" :size="11" />
                                     {{ __( 'Apply', 'statute-seo' ) }}
                                 </button>
                             </li>
                         </ul>
+                        <button v-if="metaUndo[TITLE_FIELD] !== null" type="button" class="btn btn--sm ai-undo" @click="undoMeta(TITLE_FIELD)">
+                            <Icon name="refresh" :size="11" />
+                            {{ __( 'Undo title', 'statute-seo' ) }}
+                        </button>
                     </Field>
 
                     <Field :label="__( 'Suggested descriptions', 'statute-seo' )">
@@ -151,12 +156,16 @@
                                 class="ai-list__row"
                             >
                                 <span class="ai-list__text">{{ desc }}</span>
-                                <button type="button" class="btn btn--sm" @click="applyDescription(desc)">
+                                <button type="button" class="btn btn--sm" @click="applyMeta(DESCRIPTION_FIELD, desc)">
                                     <Icon name="check" :size="11" />
                                     {{ __( 'Apply', 'statute-seo' ) }}
                                 </button>
                             </li>
                         </ul>
+                        <button v-if="metaUndo[DESCRIPTION_FIELD] !== null" type="button" class="btn btn--sm ai-undo" @click="undoMeta(DESCRIPTION_FIELD)">
+                            <Icon name="refresh" :size="11" />
+                            {{ __( 'Undo description', 'statute-seo' ) }}
+                        </button>
                     </Field>
                 </div>
             </div>
@@ -178,6 +187,7 @@
                     :label="keywords.state.data ? __( 'Regenerate', 'statute-seo' ) : __( 'Suggest keywords', 'statute-seo' )"
                     :busy-label="__( 'Suggesting…', 'statute-seo' )"
                     action="suggest_keywords"
+                    server-checks-credits
                     :run="() => runTool(keywords)"
                     :loading="keywords.state.polling"
                     :disabled="!postId"
@@ -186,6 +196,9 @@
             </div>
             <div v-if="keywords.state.error" class="dim" role="alert" style="font-size: 12px; margin-top: 8px; color: var(--red);">
                 {{ keywords.state.error }}
+            </div>
+            <div v-if="keywords.state.data && focusKeywordsFull" class="dim" role="status" style="font-size: 12px; margin-top: 8px;">
+                {{ focusKeywordsFullHint }}
             </div>
 
             <div aria-live="polite">
@@ -261,6 +274,7 @@
                     :label="readability.state.data ? __( 'Analyze again', 'statute-seo' ) : __( 'Analyze readability', 'statute-seo' )"
                     :busy-label="__( 'Analyzing…', 'statute-seo' )"
                     action="analyze_readability"
+                    server-checks-credits
                     :run="() => runTool(readability)"
                     :loading="readability.state.polling"
                     :disabled="!postId"
@@ -319,13 +333,15 @@
  * Optimize with AI (scope picker, live status, revert) and the Content AI
  * tools (meta, keywords, readability). Every action is an AiActionButton, so
  * it shows its cost and opens the Connect or credits dialog when needed, and
- * every result shows up on its own. It ends with the FAQ generator and the
- * Google positions of the post's tracked keywords.
+ * every result shows up on its own. The Content AI tools can answer from a
+ * cached result for free, so Statute Cloud decides whether the balance
+ * covers them. An applied title or description can be undone. It ends with
+ * the FAQ generator and the Google positions of the post's tracked keywords.
  *
  * @since 1.0.0
  */
 import { computed, defineAsyncComponent, onUnmounted, reactive, watch } from 'vue'
-import { __ } from '@wordpress/i18n'
+import { __, sprintf } from '@wordpress/i18n'
 import { useDrawerStore } from '../store'
 import { generateMeta, suggestKeywords, analyzeReadability, optimizePost, revertOptimization, fetchOptimizeStatus } from '../api'
 import { openOptimizeScope } from '../optimize/useOptimizeScope'
@@ -340,7 +356,7 @@ import Icon      from '@/js/components/ui/Icon.vue'
 import Tag       from '@/js/components/ui/Tag.vue'
 import ScoreChip from '@/js/components/ui/ScoreChip.vue'
 import KeywordResearchPanel from '@/js/components/keyword-research/KeywordResearchPanel.vue'
-import { keywordResearchAvailable } from '@/js/cloud/keywordResearch'
+import { keywordResearchAvailable, MAX_FOCUS_KEYWORDS } from '@/js/cloud/keywordResearch'
 import FaqGenerator from '../faq/FaqGenerator.vue'
 import { contentBriefAvailable } from '@/js/cloud/contentBrief'
 import PostRankings from '../rankings/PostRankings.vue'
@@ -355,6 +371,14 @@ const ContentBriefPanel = defineAsyncComponent(() => import('@/js/components/con
 const postId = computed(() => store.activeObject?.id || 0)
 const focusKeywordList = computed(() => (Array.isArray(store.fields._statute_seo_focus_keywords) ? store.fields._statute_seo_focus_keywords : []))
 const firstFocusKeyword = computed(() => String(focusKeywordList.value[0] || ''))
+const focusKeywordsFull = computed(() => focusKeywordList.value.length >= MAX_FOCUS_KEYWORDS)
+/* translators: %d: most focus keywords a post can have */
+const focusKeywordsFullHint = sprintf( __( 'A post can have up to %d focus keywords.', 'statute-seo' ), MAX_FOCUS_KEYWORDS )
+
+const TITLE_FIELD = '_statute_seo_title'
+const DESCRIPTION_FIELD = '_statute_seo_meta_description'
+// Per field, the value before the first Apply, for Undo (null: nothing to undo).
+const metaUndo = reactive({ [TITLE_FIELD]: null, [DESCRIPTION_FIELD]: null })
 
 const meta        = useContentAi('generate-meta', generateMeta)
 const keywords    = useContentAi('keywords', suggestKeywords)
@@ -450,6 +474,8 @@ function onPostChange(id) {
     optimize.message = ''
     optimize.reload = false
     optimize.saveFirst = ''
+    metaUndo[TITLE_FIELD] = null
+    metaUndo[DESCRIPTION_FIELD] = null
     meta.reset()
     keywords.reset()
     readability.reset()
@@ -642,21 +668,54 @@ function severityLabel(severity) {
     }
 }
 
-function applyTitle(title) {
-    if (title) store.update('_statute_seo_title', title)
+/**
+ * Apply a suggested title or description, remembering the value it replaces for Undo.
+ *
+ * @since 1.0.0
+ *
+ * @param {string} field Field key.
+ * @param {string} value Suggestion.
+ * @returns {void}
+ */
+function applyMeta(field, value) {
+    if (!value) return
+    if (metaUndo[field] === null) {
+        metaUndo[field] = store.fields[field] || ''
+    }
+    store.update(field, value)
 }
 
-function applyDescription(desc) {
-    if (desc) store.update('_statute_seo_meta_description', desc)
+/**
+ * Put back the value from before the first Apply.
+ *
+ * @since 1.0.0
+ *
+ * @param {string} field Field key.
+ * @returns {void}
+ */
+function undoMeta(field) {
+    if (metaUndo[field] === null) return
+    store.update(field, metaUndo[field])
+    metaUndo[field] = null
 }
 
+/**
+ * Add a keyword to the post's focus keywords, up to the most a post can have.
+ *
+ * At the limit nothing is added and the Keywords section says why.
+ *
+ * @since 1.0.0
+ *
+ * @param {string} keyword Keyword to add.
+ * @returns {void}
+ */
 function addFocusKeyword(keyword) {
     if (!keyword) return
     const current = Array.isArray(store.fields._statute_seo_focus_keywords)
         ? store.fields._statute_seo_focus_keywords.slice()
         : []
     if (current.includes(keyword)) return
-    if (current.length >= 5) return
+    if (current.length >= MAX_FOCUS_KEYWORDS) return
     current.push(keyword)
     store.update('_statute_seo_focus_keywords', current)
 }
@@ -685,6 +744,9 @@ function addFocusKeyword(keyword) {
 .ai-list__text {
     flex: 1;
     line-height: 1.4;
+}
+.ai-undo {
+    margin-top: 6px;
 }
 .tag-action {
     appearance: none;

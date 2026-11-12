@@ -8,7 +8,7 @@
       <!-- eslint-disable-next-line vue/no-v-html -->
       <h1 class="h1" style="margin-bottom: 12px;" v-html="headline" />
       <p class="dim" style="font-size: 14.5px; line-height: 1.6; max-width: 480px; margin: 0 auto;">
-        {{ __( 'Your site is now connected to Statute SEO. Run your first audit to see how your content scores, then dive into the modules and settings to tune things.', 'statute-seo' ) }}
+        {{ __( 'Statute SEO is set up on this site. Run your first audit to see how your content scores, then dive into the modules and settings to tune things.', 'statute-seo' ) }}
       </p>
     </div>
 
@@ -142,7 +142,7 @@ const connectSub = computed( () => {
     return __( 'Optional — unlock AI optimization, keyword research, and bulk content generation.', 'statute-seo' )
   }
   /* translators: %d: free credits a new Statute Cloud account gets */
-  return sprintf( _n( 'Optional — unlock AI optimization, keyword research, and bulk content generation. %d free credit included.', 'Optional — unlock AI optimization, keyword research, and bulk content generation. %d free credits included.', credits, 'statute-seo' ), credits )
+  return sprintf( _n( 'Optional — unlock AI optimization, keyword research, and bulk content generation. New Statute Cloud accounts get %d free credit.', 'Optional — unlock AI optimization, keyword research, and bulk content generation. New Statute Cloud accounts get %d free credits.', credits, 'statute-seo' ), credits )
 } )
 
 const {

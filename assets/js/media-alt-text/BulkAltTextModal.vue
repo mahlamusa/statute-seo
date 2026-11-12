@@ -18,7 +18,8 @@
             <button type="button" class="btn" :disabled="submitting" @click="cancel">
                 {{ __( 'Cancel', 'statute-seo' ) }}
             </button>
-            <button type="button" class="btn btn--accent" :disabled="submitting" @click="confirm">
+            <!-- Stays enabled while sending, so focus never falls to the page; a second click is ignored. -->
+            <button type="button" class="btn btn--accent" :aria-busy="submitting ? 'true' : 'false'" @click="confirm">
                 {{ submitting ? __( 'Sending…', 'statute-seo' ) : __( 'Generate alt text', 'statute-seo' ) }}
             </button>
         </template>
@@ -82,11 +83,14 @@ function cancel() {
 }
 
 /**
- * Run the bulk action; the page leaves for the submit.
+ * Run the bulk action once; the page leaves for the submit.
+ *
+ * @since 1.0.0
  *
  * @returns {void}
  */
 function confirm() {
+    if (submitting.value) return
     submitting.value = true
     if (state.onConfirm) state.onConfirm({ updateContent: updateContent.value })
 }

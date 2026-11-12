@@ -302,7 +302,7 @@ class ApiClientTest extends TestCase {
     }
 
     /**
-     * A locked organization keeps its code and status, so the error mapper can say why it is locked.
+     * A locked organization keeps its code, status and support email, so the error mapper can say why it is locked and whom to contact.
      *
      * @since 1.0.0
      *
@@ -319,7 +319,7 @@ class ApiClientTest extends TestCase {
         Functions\expect( 'wp_remote_retrieve_response_code' )->once()->andReturn( 423 );
         Functions\expect( 'wp_remote_retrieve_body' )
             ->once()
-            ->andReturn( '{"error":"organization_locked","organization_status":"suspended"}' );
+            ->andReturn( '{"error":"organization_locked","organization_status":"suspended","support_email":"support@statute.test"}' );
 
         $result = ( new ApiClient( $store, Mockery::mock( OAuthClient::class ) ) )->generate_meta( 12, 'hash' );
 
@@ -329,6 +329,7 @@ class ApiClientTest extends TestCase {
                 'status'              => 423,
                 'code'                => 'organization_locked',
                 'organization_status' => 'suspended',
+                'support_email'       => 'support@statute.test',
             ),
             $result->get_error_data()
         );

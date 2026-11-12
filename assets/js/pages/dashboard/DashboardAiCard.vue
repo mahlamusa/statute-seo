@@ -8,8 +8,8 @@
 
         <div v-else-if="!cloud.connected" class="card dash-ai__connect">
             <div>
-                <Pill tone="gold">{{ __( '100 free credits', 'statute-seo' ) }}</Pill>
-                <h2 class="h2 dash-ai__title">{{ __( 'Connect free and get 100 credits', 'statute-seo' ) }}</h2>
+                <Pill v-if="newAccountCredits" tone="gold">{{ newAccountCredits }}</Pill>
+                <h2 class="h2 dash-ai__title">{{ __( 'Connect Statute Cloud for free', 'statute-seo' ) }}</h2>
                 <p class="dim dash-ai__lead">
                     {{ __( 'AI runs on Statute Cloud. Connect this site to write missing meta descriptions, fix failed SEO checks and use every AI tool.', 'statute-seo' ) }}
                 </p>
@@ -90,7 +90,8 @@
 /**
  * Statute SEO - AI card on the Dashboard.
  *
- * Not connected, it offers the 100 free credits and the Connect button,
+ * Not connected, it offers Statute Cloud with the free credits a new account
+ * gets (when the public price list reports them) and the Connect button,
  * which returns to the Dashboard. Connected, it shows the credit meter of
  * the AI page, the plan and two priced actions that open the existing
  * flows: Write missing descriptions opens the bulk titles and descriptions
@@ -108,7 +109,7 @@ import Icon from '@/js/components/ui/Icon.vue'
 import Pill from '@/js/components/ui/Pill.vue'
 import AiActionButton from '@/js/components/ai/AiActionButton.vue'
 import AiCreditMeter from '@/js/pages/ai/AiCreditMeter.vue'
-import { planLabel } from '@/js/pages/ai/aiCatalog'
+import { newAccountCreditsLabel, planLabel } from '@/js/pages/ai/aiCatalog'
 import { actionCost, ensureCloudContext, startCloudConnect, useCloudContext } from '@/js/cloud/cloudContext'
 import { aiToolUrl, canRunOptimizerTools } from '@/js/cloud/aiTools'
 import { takeConnectCallback } from '@/js/cloud/connectCallback'
@@ -123,6 +124,7 @@ const props = defineProps({
 })
 
 const cloud = useCloudContext()
+const newAccountCredits = computed(() => newAccountCreditsLabel(cloud))
 const adminUrl = (window.statuteSeoConfig && window.statuteSeoConfig.adminUrl) || '/wp-admin/'
 const aiPageUrl = `${adminUrl}admin.php?page=statute-seo-ai`
 

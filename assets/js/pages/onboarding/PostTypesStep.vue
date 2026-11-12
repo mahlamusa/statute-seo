@@ -4,8 +4,8 @@
       {{ sprintf(
         /* translators: 1: current step number, 2: total steps */
         __( 'Step %1$d of %2$d', 'statute-seo' ),
-        3,
-        5,
+        stepNumber,
+        stepCount,
       ) }}
     </div>
     <h2 class="h2" style="margin-bottom: 8px;">{{ __( 'Which post types should we optimize?', 'statute-seo' ) }}</h2>
@@ -66,6 +66,9 @@ import cx from '@/js/components/ui/cx.js'
 const props = defineProps({
   postTypes: { type: Array, default: () => ['post', 'page'] },
   options: { type: Array, default: () => [] },
+  // Position of this step and number of steps, from the wizard.
+  stepNumber: { type: Number, required: true },
+  stepCount: { type: Number, required: true },
 })
 
 const emit = defineEmits(['update:postTypes', 'next', 'back', 'skip'])

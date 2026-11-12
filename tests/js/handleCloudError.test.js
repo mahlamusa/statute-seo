@@ -20,7 +20,13 @@ describe('normalizeCloudError', () => {
             credit_balance: 2,
             current_plan: null,
             required_plan: null,
+            support_email: '',
         })
+    })
+
+    it('keeps the support email of a locked organization', () => {
+        expect(normalizeCloudError(body('organization_locked', { support_email: 'support@statute.test' })).support_email).toBe('support@statute.test')
+        expect(normalizeCloudError(body('organization_locked', { support_email: 42 })).support_email).toBe('')
     })
 
     it('reads an axios error', () => {

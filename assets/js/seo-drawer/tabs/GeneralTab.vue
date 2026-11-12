@@ -41,6 +41,7 @@
                         :label="decks._statute_seo_title.open ? __( 'Regenerate', 'statute-seo' ) : __( 'Generate with AI', 'statute-seo' )"
                         :busy-label="__( 'Generating…', 'statute-seo' )"
                         action="generate_meta"
+                        server-checks-credits
                         :run="() => generate('_statute_seo_title')"
                         :loading="generating('_statute_seo_title')"
                         :disabled="ai.state.polling"
@@ -102,6 +103,7 @@
                         :label="decks._statute_seo_meta_description.open ? __( 'Regenerate', 'statute-seo' ) : __( 'Generate with AI', 'statute-seo' )"
                         :busy-label="__( 'Generating…', 'statute-seo' )"
                         action="generate_meta"
+                        server-checks-credits
                         :run="() => generate('_statute_seo_meta_description')"
                         :loading="generating('_statute_seo_meta_description')"
                         :disabled="ai.state.polling"

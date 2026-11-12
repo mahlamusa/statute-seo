@@ -4,7 +4,7 @@
  * @since 1.0.0
  */
 import { describe, expect, it, vi } from 'vitest'
-import { takeConnectCallback } from '@/js/cloud/connectCallback'
+import { connectErrorMessage, takeConnectCallback } from '@/js/cloud/connectCallback'
 
 /**
  * A window stub at the given query string.
@@ -34,10 +34,19 @@ describe('takeConnectCallback', () => {
         expect(win.history.replaceState).toHaveBeenCalledWith(null, '', '/wp-admin/admin.php?page=statute-seo#top')
     })
 
-    it('reports the reason a connect failed behind a fixed lead-in', () => {
-        const win = fakeWindow('?page=statute-seo&cloud_error=access_denied')
+    it('explains a known error code and drops it from the URL', () => {
+        const win = fakeWindow('?page=statute-seo&cloud_error=invalid_state')
 
-        expect(takeConnectCallback(win)).toEqual({ connected: false, error: 'Statute Cloud did not connect: access_denied' })
+        expect(takeConnectCallback(win)).toEqual({ connected: false, error: connectErrorMessage('invalid_state') })
+        expect(connectErrorMessage('invalid_state')).toContain('expired')
         expect(win.history.replaceState).toHaveBeenCalledWith(null, '', '/wp-admin/admin.php?page=statute-seo#top')
+    })
+
+    it('never shows the text of an unknown error', () => {
+        const win = fakeWindow('?page=statute-seo&cloud_error=Call%20555%201234')
+
+        const result = takeConnectCallback(win)
+        expect(result.error).toBe('Statute Cloud did not connect. Connect again.')
+        expect(result.error).not.toContain('555')
     })
 })
