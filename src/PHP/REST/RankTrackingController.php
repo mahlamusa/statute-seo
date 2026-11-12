@@ -14,6 +14,7 @@ use StatuteSeo\Plugin;
 use StatuteSeo\Services\RankTracking\FocusKeywordCandidates;
 use StatuteSeo\Services\RankTracking\RankTrackingService;
 use StatuteSeo\Services\RankTracking\RankTrackingStore;
+use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
@@ -167,6 +168,37 @@ class RankTrackingController {
     }
 
     /**
+     * The REST answer for keywords that could not be added.
+     *
+     * The mapped cloud error, plus for the keyword limit error the plan's
+     * limit and the keywords the account tracks across all its sites, when
+     * Statute Cloud reports them, so the rank tracking panel can tell whether
+     * the account is at its limit.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_Error $error Error from adding keywords.
+     *
+     * @return WP_REST_Response The error answer.
+     */
+    public static function add_error_response( WP_Error $error ): WP_REST_Response {
+        $response = CloudErrorMapper::to_rest_response( $error );
+        $data     = $error->get_error_data();
+        if ( 'keyword_limit_reached' !== $error->get_error_code() || ! is_array( $data ) ) {
+            return $response;
+        }
+
+        $body = $response->get_data();
+        foreach ( array( 'limit', 'current_active' ) as $key ) {
+            if ( isset( $data[ $key ] ) ) {
+                $body[ $key ] = (int) $data[ $key ];
+            }
+        }
+
+        return new WP_REST_Response( $body, $response->get_status() );
+    }
+
+    /**
      * Start tracking keywords.
      *
      * A keyword can only be added for a post the user may edit, as the
@@ -193,7 +225,7 @@ class RankTrackingController {
         $service = $this->service();
         $added   = $service->add( (array) $request->get_param( 'keywords' ), $post_id );
         if ( is_wp_error( $added ) ) {
-            return CloudErrorMapper::to_rest_response( $added );
+            return self::add_error_response( $added );
         }
 
         return new WP_REST_Response( $service->overview( (int) $request->get_param( 'days' ) ), 200 );

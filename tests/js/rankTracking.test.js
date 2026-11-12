@@ -5,6 +5,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import {
+    accountAtKeywordLimit,
     deltaDirection,
     fetchPostRankings,
     fetchRankTracking,
@@ -80,8 +81,10 @@ describe('keywordLimitState', () => {
 })
 
 describe('keywordUsageLabel', () => {
-    it('shows the keywords tracked out of the limit', () => {
-        expect(keywordUsageLabel(3, 50)).toBe('3 of 50 keywords tracked on your plan.')
+    it('states the plan limit across all sites and this site count apart', () => {
+        expect(keywordUsageLabel(3, 50)).toBe('Your plan tracks up to 50 keywords across all your sites. This site tracks 3.')
+        expect(keywordUsageLabel(1, 1)).toBe('Your plan tracks up to 1 keyword across all your sites. This site tracks 1.')
+        expect(keywordUsageLabel(3, 50)).not.toContain('of 50')
     })
 })
 
@@ -99,6 +102,18 @@ describe('isKeywordLimitError', () => {
         expect(isKeywordLimitError({ payload: { code: 'keyword_limit_reached' } })).toBe(true)
         expect(isKeywordLimitError({ payload: { code: 'plan_required' } })).toBe(false)
         expect(isKeywordLimitError(null)).toBe(false)
+    })
+})
+
+describe('accountAtKeywordLimit', () => {
+    const error = (data) => ({ payload: { code: 'keyword_limit_reached', ...data } })
+
+    it('is true only when the keywords tracked across all sites reach the limit', () => {
+        expect(accountAtKeywordLimit(error({ limit: 50, current_active: 50 }))).toBe(true)
+        expect(accountAtKeywordLimit(error({ limit: 50, current_active: 48 }))).toBe(false)
+        expect(accountAtKeywordLimit(error({ limit: 0, current_active: 0 }))).toBe(false)
+        expect(accountAtKeywordLimit(error({}))).toBe(false)
+        expect(accountAtKeywordLimit({ payload: { code: 'plan_required', limit: 1, current_active: 1 } })).toBe(false)
     })
 })
 

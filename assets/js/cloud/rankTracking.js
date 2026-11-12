@@ -198,17 +198,23 @@ export function keywordLimitState(count, limit) {
 }
 
 /**
- * How many keywords are tracked out of the plan's limit.
+ * The plan's keyword limit and the keywords this site tracks.
+ *
+ * The limit covers every site of the account while the count is this
+ * site's only, so the two are stated apart rather than as "X of Y".
  *
  * @since 1.0.0
  *
  * @param {number} count Keywords tracked on this site.
  * @param {number} limit Plan's keyword limit.
- * @returns {string} For example "3 of 50 keywords tracked on your plan."
+ * @returns {string} For example "Your plan tracks up to 50 keywords across all your sites. This site tracks 3."
  */
 export function keywordUsageLabel(count, limit) {
-    /* translators: 1: keywords tracked, 2: keywords the plan may track */
-    return sprintf( _n( '%1$d of %2$d keyword tracked on your plan.', '%1$d of %2$d keywords tracked on your plan.', limit, 'statute-seo' ), count, limit )
+    /* translators: %d: keywords the plan may track across all sites */
+    const plan = sprintf( _n( 'Your plan tracks up to %d keyword across all your sites.', 'Your plan tracks up to %d keywords across all your sites.', limit, 'statute-seo' ), limit )
+    /* translators: %d: keywords tracked on this site */
+    const site = sprintf( _n( 'This site tracks %d.', 'This site tracks %d.', count, 'statute-seo' ), count )
+    return `${plan} ${site}`
 }
 
 /**
@@ -296,6 +302,24 @@ export function trackingNotice(tracking) {
 export function isKeywordLimitError(error) {
     const body = error && typeof error === 'object' ? (error.payload || error) : null
     return Boolean(body) && body.code === 'keyword_limit_reached'
+}
+
+/**
+ * Whether a keyword limit error says the account is already at its limit.
+ *
+ * Statute Cloud refuses keywords that would go over the limit, which does
+ * not mean the account is full; it is when the keywords it already tracks
+ * across all sites reach the limit.
+ *
+ * @since 1.0.0
+ *
+ * @param {*} error Error thrown by a request.
+ * @returns {boolean} True when the error reports the account's keywords at or over a limit above 0.
+ */
+export function accountAtKeywordLimit(error) {
+    if (!isKeywordLimitError(error)) return false
+    const body = error.payload || error
+    return typeof body.limit === 'number' && body.limit > 0 && typeof body.current_active === 'number' && body.current_active >= body.limit
 }
 
 /**

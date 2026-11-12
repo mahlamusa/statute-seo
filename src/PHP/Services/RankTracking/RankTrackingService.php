@@ -356,7 +356,9 @@ final class RankTrackingService {
      *
      * A plan without rank tracking gets a neutral message: the rank tracking
      * panel opens the plan dialog with it, and that dialog offers Subscribe or
-     * Upgrade for the account.
+     * Upgrade for the account. The limit and the keywords the account already
+     * tracks across all its sites are passed on when the cloud reports them,
+     * so the panel can tell whether the account is at its limit.
      *
      * @since 1.0.0
      *
@@ -386,6 +388,13 @@ final class RankTrackingService {
                 (int) $data['limit']
             );
         }
-        return new WP_Error( 'keyword_limit_reached', $message, array( 'status' => 429 ) );
+        $error_data = array( 'status' => 429 );
+        foreach ( array( 'limit', 'current_active' ) as $key ) {
+            if ( isset( $data[ $key ] ) ) {
+                $error_data[ $key ] = (int) $data[ $key ];
+            }
+        }
+
+        return new WP_Error( 'keyword_limit_reached', $message, $error_data );
     }
 }

@@ -71,7 +71,7 @@
             </button>
         </div>
 
-        <div v-if="!cloudError && limitState === 'reached'" class="rank__notice" role="status">
+        <div v-if="!cloudError && showLimitReached" class="rank__notice" role="status">
             <p>{{ limitReached.text }}</p>
             <button type="button" class="btn btn--sm btn--accent" @click="openPlanDialog(limitReached.text)">
                 {{ limitReached.button }}
@@ -149,14 +149,17 @@
  * Adds keywords to track on Statute Cloud, typed or picked from the focus
  * keywords of published content, and lists every tracked keyword with its
  * current position, change since the previous check and a history chart.
- * Shows how many keywords are tracked against the plan's keyword limit from
- * the cloud context, a notice with the plan dialog once the limit is reached
- * and the plan gate when the plan cannot track keywords (limit 0), before
- * any keyword is sent. Going over the limit anyway (the limit covers every
- * site of the account) still opens the upgrade dialog, and a plan below the
- * one rank tracking needs opens the plan dialog before any keyword is sent.
- * The plan gate offers Subscribe or Upgrade the way that dialog does, and
- * reloads the overview once the plan changes. Statute Cloud checks positions once a day, so until the first check the panel
+ * Shows the plan's keyword limit from the cloud context, which covers every
+ * site of the account, and the keywords this site tracks, stated apart. A
+ * notice with the plan dialog shows once the limit is reached: when this
+ * site alone tracks as many keywords as the limit, or when Statute Cloud
+ * refused keywords and reported the account at its limit. The plan gate
+ * shows when the plan cannot track keywords (limit 0), before any keyword
+ * is sent. Going over the limit anyway still opens the upgrade dialog, and
+ * a plan below the one rank tracking needs opens the plan dialog before any
+ * keyword is sent. The plan gate offers Subscribe or Upgrade the way that
+ * dialog does, and reloads the overview once the plan changes. Statute
+ * Cloud checks positions once a day, so until the first check the panel
  * says rank data is not available yet. Each daily check costs credits per
  * batch of keywords; the panel shows that price and the daily cost when
  * Statute Cloud reports them, and a notice with a top-up action when the
@@ -179,6 +182,7 @@ import { httpUrl } from '@/js/cloud/urls'
 import { useRankNoticeReload } from '@/js/cloud/rankNoticeReload'
 import {
     RANK_RANGES,
+    accountAtKeywordLimit,
     fetchRankCandidates,
     fetchRankTracking,
     historyPoints,
@@ -216,6 +220,9 @@ const cloudError = computed(() => overview.value.cloud_error || null)
 const limit = computed(() => keywordLimit(cloud))
 const limitState = computed(() => keywordLimitState(overview.value.count, limit.value))
 const limitReached = computed(() => keywordLimitReachedCopy(cloud, limit.value))
+// Statute Cloud refused keywords and said the account is at its limit across all sites.
+const limitRefused = ref(false)
+const showLimitReached = computed(() => limitState.value === 'reached' || (limitState.value === 'below' && limitRefused.value))
 const planGated = computed(() => (Boolean(cloudError.value) && cloudError.value.code === 'plan_required') || limitState.value === 'none')
 const planGate = computed(() => rankPlanGateCopy(cloud))
 
@@ -338,6 +345,7 @@ async function load() {
 async function track(keywords, postId) {
     errorText.value = ''
     overview.value = await trackKeywords(keywords, postId, days.value)
+    limitRefused.value = false
     candidates.value = candidates.value.filter((candidate) => !keywords.includes(candidate.keyword))
 }
 
@@ -379,6 +387,7 @@ async function remove(keyword) {
     errorText.value = ''
     try {
         overview.value = await untrackKeyword(keyword, days.value)
+        limitRefused.value = false
     } catch (err) {
         if (!handleCloudError(err)) onError(err)
     } finally {
@@ -423,7 +432,9 @@ function openPlanDialog(message) {
  */
 function onError(err) {
     errorText.value = (err && err.message) || __( 'Statute Cloud could not update the tracked keywords. Try again.', 'statute-seo' )
-    if (isKeywordLimitError(err)) openPlanDialog(errorText.value)
+    if (!isKeywordLimitError(err)) return
+    limitRefused.value = accountAtKeywordLimit(err)
+    openPlanDialog(errorText.value)
 }
 
 useRankNoticeReload(cloud, notice, planGated, load)

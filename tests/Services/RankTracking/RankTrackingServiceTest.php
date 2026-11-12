@@ -168,7 +168,7 @@ class RankTrackingServiceTest extends TestCase {
     }
 
     /**
-     * Going over the plan limit becomes keyword_limit_reached and nothing is stored.
+     * Going over the plan limit becomes keyword_limit_reached with the limit and active count.
      *
      * @return void
      */
@@ -179,10 +179,11 @@ class RankTrackingServiceTest extends TestCase {
                 'api_error',
                 'Over the limit.',
                 array(
-                    'status' => 429,
-                    'code'   => 'keyword_limit_reached',
-                    'plan'   => 'starter',
-                    'limit'  => 50,
+                    'status'         => 429,
+                    'code'           => 'keyword_limit_reached',
+                    'plan'           => 'starter',
+                    'limit'          => 50,
+                    'current_active' => 48,
                 )
             )
         );
@@ -192,6 +193,8 @@ class RankTrackingServiceTest extends TestCase {
         $this->assertSame( 'keyword_limit_reached', $error->get_error_code() );
         $this->assertSame( 429, $error->get_error_data()['status'] );
         $this->assertStringContainsString( 'up to 50 keywords', $error->get_error_message() );
+        $this->assertSame( 50, $error->get_error_data()['limit'] );
+        $this->assertSame( 48, $error->get_error_data()['current_active'] );
         $this->assertSame( array(), RankTrackingStore::all() );
     }
 
