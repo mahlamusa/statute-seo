@@ -207,6 +207,37 @@ class InternalLinksServiceTest extends TestCase {
     }
 
     /**
+     * Changing a saved AI preference asks Statute Cloud again instead of showing the earlier suggestions.
+     *
+     * @return void
+     */
+    public function test_changed_preferences_ask_again(): void {
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'suggest_internal_links' )
+            ->twice()
+            ->andReturn( new JobReceipt( 'job-1', 'queued', null ), new JobReceipt( 'job-2', 'queued', null ) );
+        $hash = $this->service( $api )->request( 5, false )['hash'];
+
+        $this->meta[ InternalLinksHandler::META_KEY ] = array(
+            'hash' => $hash,
+            'data' => array(
+                'suggestions' => array(
+                    array(
+                        'target_post_id' => 7,
+                        'anchor_text'    => 'divorce mediation',
+                    ),
+                ),
+            ),
+        );
+        $this->settings_option                        = array( 'content_ai' => array( 'brand_voice' => 'Warm and plain.' ) );
+
+        $result = $this->service( $api )->request( 5, false );
+
+        $this->assertSame( InternalLinksService::PENDING, $result['status'] );
+        $this->assertNotSame( $hash, $result['hash'] );
+    }
+
+    /**
      * Asking again on purpose, or after every cached suggestion was used, polls a new hash instead of the old result.
      *
      * @return void

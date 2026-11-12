@@ -26,6 +26,7 @@ use WP_Error;
 class ApiClientKeywordResearchTest extends TestCase {
 
     use StubsPendingJobs;
+    use AiPreferencesFixture;
 
     /**
      * Request body captured from wp_remote_request().
@@ -96,19 +97,21 @@ class ApiClientKeywordResearchTest extends TestCase {
     }
 
     /**
-     * AI keyword research sends the seed and user, and the pending job keeps the user.
+     * AI keyword research sends the seed, user and saved AI preferences, and the pending job keeps the user.
      *
      * @return void
      */
     public function test_keyword_research_records_the_user(): void {
-        $receipt = $this->client()->keyword_research( 'shoes', 6 );
+        $this->settings_option = array( 'content_ai' => self::saved_ai_preferences() );
+        $receipt               = $this->client()->keyword_research( 'shoes', 6 );
 
         $this->assertSame( 'job-1', $receipt->job_id );
         $this->assertStringEndsWith( '/v1/jobs/keyword-research', $this->url );
         $this->assertSame(
             array(
-                'seed'    => 'shoes',
-                'user_id' => 6,
+                'seed'        => 'shoes',
+                'user_id'     => 6,
+                'preferences' => self::sent_ai_preferences(),
             ),
             $this->sent
         );

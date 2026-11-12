@@ -26,6 +26,7 @@ use WP_Error;
 class ApiClientContentBriefTest extends TestCase {
 
     use StubsPendingJobs;
+    use AiPreferencesFixture;
 
     /**
      * Request body captured from wp_remote_request().
@@ -83,12 +84,13 @@ class ApiClientContentBriefTest extends TestCase {
     }
 
     /**
-     * The brief sends keyword, country and language, and the pending job keeps the user.
+     * The brief sends keyword, country, language and the saved AI preferences, and the pending job keeps the user.
      *
      * @return void
      */
     public function test_content_brief_records_the_user(): void {
-        $store = Mockery::mock( CredentialStore::class );
+        $this->settings_option = array( 'content_ai' => self::saved_ai_preferences() );
+        $store                 = Mockery::mock( CredentialStore::class );
         $store->shouldReceive( 'get_account' )->andReturn(
             new Account( 'acc', 'a@b.test', 'pro', 'token', 'refresh', 'secret', time() + 3600 )
         );
@@ -99,9 +101,10 @@ class ApiClientContentBriefTest extends TestCase {
         $this->assertStringEndsWith( '/v1/jobs/content-brief', $this->url );
         $this->assertSame(
             array(
-                'keyword'  => 'trail shoes',
-                'country'  => 'GB',
-                'language' => 'en',
+                'keyword'     => 'trail shoes',
+                'country'     => 'GB',
+                'language'    => 'en',
+                'preferences' => self::sent_ai_preferences(),
             ),
             $this->sent
         );

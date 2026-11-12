@@ -20,6 +20,7 @@ use StatuteSeo\Cloud\BatchReceipt;
 use StatuteSeo\Cloud\LatestPostJob;
 use StatuteSeo\Cloud\MetaBatchClient;
 use StatuteSeo\Cloud\PendingJobs;
+use StatuteSeo\Tests\Cloud\AiPreferencesFixture;
 use StatuteSeo\Tests\Cloud\FakeClaimDb;
 use StatuteSeo\Tests\Cloud\StubsPendingJobs;
 use stdClass;
@@ -37,6 +38,7 @@ use WP_Post;
 class MetaBatchClientTest extends TestCase {
 
     use StubsPendingJobs;
+    use AiPreferencesFixture;
 
     /**
      * Post meta keyed by post ID, then meta key.
@@ -178,6 +180,41 @@ class MetaBatchClientTest extends TestCase {
             LatestPostJob::in_flight( 3, 'bulk_meta' )
         );
         $this->assertNull( LatestPostJob::get( 4, 'bulk_meta' ), 'A post the cloud failed to queue is not remembered.' );
+    }
+
+    /**
+     * The saved AI preferences go once at the top level of the batch, not inside each post.
+     *
+     * @return void
+     */
+    public function test_sends_the_preferences_once_for_the_batch(): void {
+        Functions\when( 'get_option' )->alias(
+            static function ( $name, $fallback = false ) {
+                return 'statute_seo_settings' === $name ? array( 'content_ai' => self::saved_ai_preferences() ) : $fallback;
+            }
+        );
+        $posts = array(
+            array(
+                'post_id'      => 3,
+                'content_hash' => 'h-3',
+                'context'      => array( 'content' => 'Text' ),
+            ),
+        );
+        $api   = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'post_batch_job' )
+            ->once()
+            ->with(
+                'generate-meta/batch',
+                array(
+                    'posts'       => $posts,
+                    'preferences' => self::sent_ai_preferences(),
+                )
+            )
+            ->andReturn( $this->batch_response( 'b-1', array( 3 ) ) );
+
+        $receipt = ( new MetaBatchClient( $api ) )->submit( $posts, array( 3 => array( 'title' ) ), 7 );
+
+        $this->assertSame( array( 3 => 'j-3' ), $receipt->jobs );
     }
 
     /**
