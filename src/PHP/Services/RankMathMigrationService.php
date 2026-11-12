@@ -222,15 +222,18 @@ class RankMathMigrationService {
     /**
      * Migrate one post's Rank Math meta to Statute SEO meta.
      *
+     * @since 1.0.0 Slashes copied values so backslashes survive the save.
+     *
      * @param int $post_id Post ID.
-     * @return bool
+     *
+     * @return bool Whether any meta was written.
      */
     private static function migrate_single_post( int $post_id ): bool {
         update_post_meta( $post_id, '_statute_seo_migrated_from', 'rankmath' );
         $title = get_post_meta( $post_id, 'rank_math_title', true );
         $desc  = get_post_meta( $post_id, 'rank_math_description', true );
-        update_post_meta( $post_id, '_statute_seo_original_title', is_string( $title ) ? $title : '' );
-        update_post_meta( $post_id, '_statute_seo_original_description', is_string( $desc ) ? $desc : '' );
+        update_post_meta( $post_id, '_statute_seo_original_title', wp_slash( is_string( $title ) ? $title : '' ) );
+        update_post_meta( $post_id, '_statute_seo_original_description', wp_slash( is_string( $desc ) ? $desc : '' ) );
 
         foreach ( self::$post_meta_map as $rm_key => $our_key ) {
             $value = get_post_meta( $post_id, $rm_key, true );
@@ -239,13 +242,13 @@ class RankMathMigrationService {
             }
             if ( 'rank_math_focus_keyword' === $rm_key ) {
                 $arr = is_array( $value ) ? $value : array_map( 'trim', explode( ',', (string) $value ) );
-                update_post_meta( $post_id, $our_key, array_slice( array_filter( $arr ), 0, 5 ) );
+                update_post_meta( $post_id, $our_key, wp_slash( array_slice( array_filter( $arr ), 0, 5 ) ) );
                 continue;
             }
             if ( in_array( $rm_key, array( 'rank_math_robots', 'rank_math_advanced_robots' ), true ) && ! is_array( $value ) ) {
                 $value = is_string( $value ) ? array_filter( array_map( 'trim', explode( ',', $value ) ) ) : array();
             }
-            update_post_meta( $post_id, $our_key, $value );
+            update_post_meta( $post_id, $our_key, wp_slash( $value ) );
         }
 
         self::migrate_per_type_schemas( $post_id );
@@ -259,7 +262,7 @@ class RankMathMigrationService {
      * JSON array. Sets `_statute_seo_schema_type` to the first type encountered if not
      * already populated by `rank_math_rich_snippet` from the main mapping loop.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Slashes copied values so backslashes survive the save.
      *
      * @param int $post_id Post ID.
      *
@@ -288,7 +291,7 @@ class RankMathMigrationService {
         if ( empty( $collected ) ) {
             return;
         }
-        update_post_meta( $post_id, '_statute_seo_schema_data', wp_json_encode( $collected ) );
+        update_post_meta( $post_id, '_statute_seo_schema_data', wp_slash( wp_json_encode( $collected ) ) );
         if ( '' === (string) get_post_meta( $post_id, '_statute_seo_schema_type', true ) ) {
             $first = $collected[0];
             if ( isset( $first['@type'] ) ) {
@@ -300,7 +303,7 @@ class RankMathMigrationService {
     /**
      * Copy every `rank_math_primary_{taxonomy}` value to `_statute_seo_primary_term_{taxonomy}`.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Slashes copied values so backslashes survive the save.
      *
      * @param int $post_id Post ID.
      *
@@ -401,9 +404,9 @@ class RankMathMigrationService {
                 $our_key = $our_keys[ $i ];
                 if ( 'rank_math_focus_keyword' === $rm_key ) {
                     $arr = is_array( $value ) ? $value : array_map( 'trim', explode( ',', (string) $value ) );
-                    update_term_meta( $term_id, $our_key, array_slice( array_filter( $arr ), 0, 5 ) );
+                    update_term_meta( $term_id, $our_key, wp_slash( array_slice( array_filter( $arr ), 0, 5 ) ) );
                 } else {
-                    update_term_meta( $term_id, $our_key, $value );
+                    update_term_meta( $term_id, $our_key, wp_slash( $value ) );
                 }
                 $did = true;
             }
@@ -426,7 +429,7 @@ class RankMathMigrationService {
      *
      * Existing URIs in the Statute SEO table are not overwritten.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Slashes copied values so backslashes survive the save.
      *
      * @return array{ migrated: int, total: int }
      */
@@ -549,7 +552,7 @@ class RankMathMigrationService {
                 if ( '' === $value || null === $value ) {
                     continue;
                 }
-                update_user_meta( $user_id, $our_keys[ $i ], $value );
+                update_user_meta( $user_id, $our_keys[ $i ], wp_slash( $value ) );
                 $did = true;
             }
             if ( $did ) {

@@ -12,6 +12,7 @@ use Brain\Monkey;
 use Brain\Monkey\Functions;
 use PHPUnit\Framework\TestCase;
 use StatuteSeo\REST\UserSettingsController;
+use StatuteSeo\Tests\Support\MetaSlashing;
 use WP_REST_Request;
 
 /**
@@ -20,6 +21,8 @@ use WP_REST_Request;
  * @covers \StatuteSeo\REST\UserSettingsController
  */
 class UserSettingsControllerTest extends TestCase {
+
+    use MetaSlashing;
 
     /**
      * Stored meta keyed by meta key.
@@ -41,6 +44,7 @@ class UserSettingsControllerTest extends TestCase {
         parent::setUp();
         Monkey\setUp();
         $this->meta = array();
+        $this->stub_wp_slash();
 
         Functions\when( 'get_user_meta' )->alias(
             function ( $id, $key ) {
@@ -49,7 +53,7 @@ class UserSettingsControllerTest extends TestCase {
         );
         Functions\when( 'update_user_meta' )->alias(
             function ( $id, $key, $value ) {
-                $this->meta[ $key ] = $value;
+                $this->meta[ $key ] = self::meta_unslash( $value );
                 return true;
             }
         );
@@ -146,5 +150,20 @@ class UserSettingsControllerTest extends TestCase {
 
         $this->meta['_statute_seo_robots'] = array( 'nofollow' );
         $this->assertSame( array( 'nofollow' ), $controller->get_settings( $request )->get_data()['fields']['_statute_seo_robots'] );
+    }
+
+    /**
+     * Text with quotes, backslashes and non-ASCII characters is stored exactly as sent.
+     *
+     * @since 1.0.0 Added to cover backslash-safe saves.
+     *
+     * @return void
+     */
+    public function test_save_keeps_backslashes_quotes_and_unicode(): void {
+        $title = 'Say \\"hi\\" in C:\\Temp \\u00e9 é';
+
+        ( new UserSettingsController() )->save_settings( $this->save_request( array( '_statute_seo_title' => $title ) ) );
+
+        $this->assertSame( $title, $this->meta['_statute_seo_title'] );
     }
 }

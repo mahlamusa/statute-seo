@@ -20,7 +20,7 @@ use StatuteSeo\Settings;
  *     `surerank_settings_schemas`, `surerank_settings_post_no_index`,
  *     `surerank_settings_post_no_follow`, `surerank_settings_post_no_archive`.
  *
- * @since 1.0.0
+ * @since 1.0.0 Slashes copied values so backslashes survive the save.
  */
 class SureRankMigrationService {
 
@@ -144,7 +144,7 @@ class SureRankMigrationService {
     /**
      * Migrate one post's SureRank meta to Statute SEO meta.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Slashes copied values so backslashes survive the save.
      *
      * @param int $post_id Post ID.
      *
@@ -159,8 +159,8 @@ class SureRankMigrationService {
         $desc  = is_array( $general ) && isset( $general['page_description'] ) ? (string) $general['page_description'] : '';
 
         update_post_meta( $post_id, '_statute_seo_migrated_from', 'surerank' );
-        update_post_meta( $post_id, '_statute_seo_original_title', $title );
-        update_post_meta( $post_id, '_statute_seo_original_description', $desc );
+        update_post_meta( $post_id, '_statute_seo_original_title', wp_slash( $title ) );
+        update_post_meta( $post_id, '_statute_seo_original_description', wp_slash( $desc ) );
 
         if ( is_array( $general ) ) {
             self::map_general_object_to_meta( $post_id, $general, 'post' );
@@ -243,7 +243,7 @@ class SureRankMigrationService {
     /**
      * Phase 2 (users): Migrate user meta from SureRank (author schemas only).
      *
-     * @since 1.0.0
+     * @since 1.0.0 Slashes copied values so backslashes survive the save.
      *
      * @return array{ migrated: int, total: int }
      */
@@ -265,7 +265,7 @@ class SureRankMigrationService {
             $user_id = (int) $row['user_id'];
             $value   = maybe_unserialize( $row['meta_value'] );
             if ( $user_id && is_array( $value ) && ! empty( $value ) ) {
-                update_user_meta( $user_id, '_statute_seo_schema_data', wp_json_encode( array_values( $value ) ) );
+                update_user_meta( $user_id, '_statute_seo_schema_data', wp_slash( wp_json_encode( array_values( $value ) ) ) );
                 ++$migrated;
             }
         }
@@ -481,7 +481,7 @@ class SureRankMigrationService {
     /**
      * Write a meta value, dispatching on post / term.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Slashes copied values so backslashes survive the save.
      *
      * @param string $kind      'post' or 'term'.
      * @param int    $object_id Post or term ID.
@@ -492,9 +492,9 @@ class SureRankMigrationService {
      */
     private static function set_meta( string $kind, int $object_id, string $key, $value ): void {
         if ( 'post' === $kind ) {
-            update_post_meta( $object_id, $key, $value );
+            update_post_meta( $object_id, $key, wp_slash( $value ) );
         } else {
-            update_term_meta( $object_id, $key, $value );
+            update_term_meta( $object_id, $key, wp_slash( $value ) );
         }
     }
 

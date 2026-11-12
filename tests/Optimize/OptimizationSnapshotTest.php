@@ -12,6 +12,7 @@ use Brain\Monkey;
 use Brain\Monkey\Functions;
 use PHPUnit\Framework\TestCase;
 use StatuteSeo\Optimize\OptimizationSnapshot;
+use StatuteSeo\Tests\Support\MetaSlashing;
 use WP_Error;
 
 /**
@@ -21,6 +22,8 @@ use WP_Error;
  * @covers \StatuteSeo\Optimize\PostContentWriter
  */
 class OptimizationSnapshotTest extends TestCase {
+
+    use MetaSlashing;
 
     /**
      * Transients written during the test.
@@ -47,6 +50,7 @@ class OptimizationSnapshotTest extends TestCase {
 
         $this->transients = array();
         $this->meta       = array();
+        $this->stub_wp_slash();
 
         Functions\when( 'set_transient' )->alias(
             function ( $key, $value ) {
@@ -68,7 +72,7 @@ class OptimizationSnapshotTest extends TestCase {
         Functions\when( 'get_post_meta' )->alias(
             static function ( $id, $key ) {
                 $values = array(
-                    '_statute_seo_title'            => 'Before title',
+                    '_statute_seo_title'            => 'Before "C:\\Temp" title',
                     '_statute_seo_meta_description' => '',
                     '_statute_seo_focus_keywords'   => array( 'family lawyer' ),
                 );
@@ -77,7 +81,7 @@ class OptimizationSnapshotTest extends TestCase {
         );
         Functions\when( 'update_post_meta' )->alias(
             function ( $id, $key, $value ) {
-                $this->meta[ $key ] = $value;
+                $this->meta[ $key ] = self::meta_unslash( $value );
                 return true;
             }
         );
@@ -146,7 +150,6 @@ class OptimizationSnapshotTest extends TestCase {
                 return $this->content;
             }
         );
-        Functions\when( 'wp_slash' )->alias( 'addslashes' );
         Functions\when( 'wp_update_post' )->alias(
             function ( $data ) {
                 $this->content = stripslashes( $data['post_content'] );
@@ -169,14 +172,14 @@ class OptimizationSnapshotTest extends TestCase {
         $snapshot->capture( 5 );
 
         $this->assertSame( '<p>Before</p>', $this->transients['statute_seo_pre_optimize_5']['content'] );
-        $this->assertSame( 'Before title', $this->transients['statute_seo_pre_optimize_5']['title'] );
+        $this->assertSame( 'Before "C:\\Temp" title', $this->transients['statute_seo_pre_optimize_5']['title'] );
 
         $this->content = '<p>After \\ AI</p>';
         $snapshot->record_result( 5, $this->content );
 
         $this->assertTrue( $snapshot->restore( 5 ) );
         $this->assertSame( '<p>Before</p>', $this->content );
-        $this->assertSame( 'Before title', $this->meta['_statute_seo_title'] );
+        $this->assertSame( 'Before "C:\\Temp" title', $this->meta['_statute_seo_title'] );
         $this->assertNull( $this->meta['_statute_seo_meta_description'] );
         $this->assertSame( array( 'family lawyer' ), $this->meta['_statute_seo_focus_keywords'] );
         $this->assertArrayNotHasKey( 'statute_seo_pre_optimize_5', $this->transients );

@@ -21,7 +21,7 @@ defined( 'ABSPATH' ) || exit;
  * or someone else's later revision. Revert is refused when the post changed
  * after the optimize, so it never silently overwrites newer edits.
  *
- * @since 1.0.0
+ * @since 1.0.0 Slashes saved values so backslashes survive.
  */
 final class OptimizationSnapshot {
 
@@ -205,7 +205,7 @@ final class OptimizationSnapshot {
     /**
      * Write a restored meta value, deleting it when empty.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Slashes saved values so backslashes survive.
      *
      * @param int    $post_id Post ID.
      * @param string $key     Meta key.
@@ -218,6 +218,6 @@ final class OptimizationSnapshot {
             delete_post_meta( $post_id, $key );
             return;
         }
-        update_post_meta( $post_id, $key, $value );
+        update_post_meta( $post_id, $key, wp_slash( $value ) );
     }
 }

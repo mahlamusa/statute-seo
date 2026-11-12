@@ -12,6 +12,7 @@ use PHPUnit\Framework\TestCase;
 use Brain\Monkey;
 use Brain\Monkey\Functions;
 use StatuteSeo\Services\SEOPressMigrationService;
+use StatuteSeo\Tests\Support\MetaSlashing;
 
 /**
  * SEOPressMigrationService test suite.
@@ -19,6 +20,8 @@ use StatuteSeo\Services\SEOPressMigrationService;
  * @covers \StatuteSeo\Services\SEOPressMigrationService
  */
 class SEOPressMigrationServiceTest extends TestCase {
+
+    use MetaSlashing;
 
     /**
      * In-memory postmeta store keyed by `post_id.meta_key`.
@@ -50,6 +53,7 @@ class SEOPressMigrationServiceTest extends TestCase {
         Monkey\setUp();
         $this->post_meta    = array();
         $this->written_meta = array();
+        $this->stub_wp_slash();
 
         Functions\when( 'get_post_meta' )->alias(
             function ( $post_id, $key, $single = false ) {
@@ -59,6 +63,7 @@ class SEOPressMigrationServiceTest extends TestCase {
         );
         Functions\when( 'update_post_meta' )->alias(
             function ( $post_id, $key, $value ) {
+                $value                                       = self::meta_unslash( $value );
                 $this->written_meta[ $post_id . '.' . $key ] = $value;
                 $this->post_meta[ $post_id . '.' . $key ]    = $value;
                 return true;
@@ -201,5 +206,21 @@ class SEOPressMigrationServiceTest extends TestCase {
         SEOPressMigrationService::migrate_content_meta();
 
         $this->assertSame( 'Existing', $this->post_meta['7._statute_seo_title'] );
+    }
+
+    /**
+     * A title with quotes, backslashes and non-ASCII characters is copied exactly.
+     *
+     * @since 1.0.0 Added to cover backslash-safe saves.
+     *
+     * @return void
+     */
+    public function test_title_keeps_backslashes_quotes_and_unicode(): void {
+        $title                                       = 'Say \\"hi\\" in C:\\Temp \\u00e9 é';
+        $this->post_meta['7._seopress_titles_title'] = $title;
+
+        SEOPressMigrationService::migrate_content_meta();
+
+        $this->assertSame( $title, $this->written_meta['7._statute_seo_title'] ?? null );
     }
 }

@@ -8,6 +8,7 @@
 
 namespace StatuteSeo\Jobs;
 
+use StatuteSeo\Audit\AuditMetaStore;
 use StatuteSeo\Plugin;
 use StatuteSeo\Utils\Logger;
 
@@ -18,7 +19,7 @@ use StatuteSeo\Utils\Logger;
  * The legacy AI webhook dispatch was removed in Phase B; AI audit results now
  * arrive via the Statute Cloud webhook callback handled by Cloud\WebhookReceiver.
  *
- * @since 1.0.0
+ * @since 1.0.0 Stores the audit through AuditMetaStore so the JSON keeps its backslashes.
  */
 class RunAuditJob extends AbstractJob {
 
@@ -133,7 +134,7 @@ class RunAuditJob extends AbstractJob {
      * Extracted from handle() so the lock helper can wrap exactly the work
      * that must be serialized per post.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Stores the audit through AuditMetaStore so the JSON keeps its backslashes.
      *
      * @param int $post_id Post ID.
      *
@@ -155,14 +156,9 @@ class RunAuditJob extends AbstractJob {
             return;
         }
 
-        // _statute_seo_audit_data meta is registered as type=string with wp_kses_post sanitize,
-        // so the array shape from AuditEngine has to be JSON-encoded for storage. Readers in
-        // ContentController::get_audit_details/audit_post decode on access.
-        update_post_meta( $post_id, '_statute_seo_audit_data', wp_json_encode( $audit ) );
-        update_post_meta( $post_id, '_statute_seo_last_audit', current_time( 'mysql' ) );
-        if ( isset( $audit['score'] ) ) {
-            update_post_meta( $post_id, '_statute_seo_score', (int) $audit['score'] );
-        }
+        // AuditMetaStore stores the audit as JSON, since _statute_seo_audit_data is registered
+        // as a string. Readers in ContentController::get_audit_details/audit_post decode on access.
+        AuditMetaStore::save( $post_id, $audit );
         Logger::log(
             'audit',
             'success',

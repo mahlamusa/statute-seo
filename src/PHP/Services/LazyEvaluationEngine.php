@@ -1,6 +1,7 @@
 <?php
 namespace StatuteSeo\Services;
 
+use StatuteSeo\Audit\AuditMetaStore;
 use StatuteSeo\Plugin;
 use StatuteSeo\Utils\Logger;
 use StatuteSeo\Utils\ScoreBands;
@@ -30,7 +31,7 @@ use StatuteSeo\Utils\TitleTemplate;
  * Reuses {@see ScoreBands} so the band/label returned here matches the
  * server-rendered chip pixel-for-pixel.
  *
- * @since 1.0.0
+ * @since 1.0.0 Stores the audit through AuditMetaStore so the JSON keeps its backslashes.
  */
 class LazyEvaluationEngine {
 
@@ -204,7 +205,7 @@ class LazyEvaluationEngine {
      * Acquires a per-post transient lock with the same key/TTL as the job
      * to prevent racing with a save_post-triggered audit.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Stores the audit through AuditMetaStore so the JSON keeps its backslashes.
      *
      * @param int $post_id Post ID.
      *
@@ -221,8 +222,8 @@ class LazyEvaluationEngine {
         }
 
         $meta_overrides = array();
-        $seo_title = get_post_meta( $post_id, '_statute_seo_title', true );
-        $meta_desc = get_post_meta( $post_id, '_statute_seo_meta_description', true );
+        $seo_title      = get_post_meta( $post_id, '_statute_seo_title', true );
+        $meta_desc      = get_post_meta( $post_id, '_statute_seo_meta_description', true );
 
         if ( empty( $seo_title ) || empty( $meta_desc ) ) {
             $simulated = $this->resolve_global_templates( $post_id );
@@ -255,11 +256,7 @@ class LazyEvaluationEngine {
             return null;
         }
 
-        update_post_meta( $post_id, '_statute_seo_audit_data', wp_json_encode( $audit ) );
-        update_post_meta( $post_id, '_statute_seo_last_audit', current_time( 'mysql' ) );
-        if ( isset( $audit['score'] ) ) {
-            update_post_meta( $post_id, '_statute_seo_score', (int) $audit['score'] );
-        }
+        AuditMetaStore::save( $post_id, $audit );
 
         return $audit;
     }

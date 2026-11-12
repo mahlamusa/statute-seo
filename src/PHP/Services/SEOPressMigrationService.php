@@ -29,7 +29,7 @@ use StatuteSeo\Meta\RobotsDirectives;
  *   - `_seopress_robots_primary_cat` holds a term ID. We mirror Rank Math's pattern
  *     and write it to `_statute_seo_primary_term_category`.
  *
- * @since 1.0.0
+ * @since 1.0.0 Slashes copied values so backslashes survive the save.
  */
 class SEOPressMigrationService {
 
@@ -168,7 +168,7 @@ class SEOPressMigrationService {
     /**
      * Migrate one post's SEOPress meta to Statute SEO meta.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Slashes copied values so backslashes survive the save.
      *
      * @param int $post_id Post ID.
      *
@@ -178,8 +178,8 @@ class SEOPressMigrationService {
         $title = (string) get_post_meta( $post_id, '_seopress_titles_title', true );
         $desc  = (string) get_post_meta( $post_id, '_seopress_titles_desc', true );
         update_post_meta( $post_id, '_statute_seo_migrated_from', 'seopress' );
-        update_post_meta( $post_id, '_statute_seo_original_title', $title );
-        update_post_meta( $post_id, '_statute_seo_original_description', $desc );
+        update_post_meta( $post_id, '_statute_seo_original_title', wp_slash( $title ) );
+        update_post_meta( $post_id, '_statute_seo_original_description', wp_slash( $desc ) );
 
         $wrote = false;
 
@@ -191,7 +191,7 @@ class SEOPressMigrationService {
             if ( '' !== (string) get_post_meta( $post_id, $dest_key, true ) ) {
                 continue;
             }
-            update_post_meta( $post_id, $dest_key, $value );
+            update_post_meta( $post_id, $dest_key, wp_slash( $value ) );
             $wrote = true;
         }
 
@@ -199,7 +199,7 @@ class SEOPressMigrationService {
         if ( is_string( $keywords ) && '' !== $keywords && '' === (string) get_post_meta( $post_id, '_statute_seo_focus_keywords', true ) ) {
             $arr = array_values( array_filter( array_map( 'trim', explode( ',', $keywords ) ) ) );
             if ( ! empty( $arr ) ) {
-                update_post_meta( $post_id, '_statute_seo_focus_keywords', array_slice( $arr, 0, 5 ) );
+                update_post_meta( $post_id, '_statute_seo_focus_keywords', wp_slash( array_slice( $arr, 0, 5 ) ) );
                 $wrote = true;
             }
         }
@@ -232,7 +232,7 @@ class SEOPressMigrationService {
     /**
      * Phase 3: Migrate SEOPress term meta.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Slashes copied values so backslashes survive the save.
      *
      * @return array{migrated: int, total: int}
      */
@@ -272,7 +272,7 @@ class SEOPressMigrationService {
                 if ( '' !== (string) get_term_meta( $term_id, $dest_key, true ) ) {
                     continue;
                 }
-                update_term_meta( $term_id, $dest_key, $value );
+                update_term_meta( $term_id, $dest_key, wp_slash( $value ) );
                 $wrote = true;
             }
             if ( isset( $meta['_seopress_robots_index'] ) && 'yes' === (string) $meta['_seopress_robots_index'] ) {

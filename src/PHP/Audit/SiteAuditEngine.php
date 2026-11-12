@@ -18,7 +18,7 @@ use StatuteSeo\Utils\Logger;
  * Not to be confused with {@see AuditService}, which scores one post at a
  * time and stores per-post meta.
  *
- * @since 1.0.0
+ * @since 1.0.0 Stores each audit through AuditMetaStore so the JSON keeps its backslashes.
  */
 class SiteAuditEngine {
 
@@ -136,11 +136,7 @@ class SiteAuditEngine {
             }
 
             // Store per-post audit data (JSON-encoded since meta type is string).
-            update_post_meta( $post_id, '_statute_seo_audit_data', wp_json_encode( $result ) );
-            update_post_meta( $post_id, '_statute_seo_last_audit', current_time( 'mysql' ) );
-            if ( isset( $result['score'] ) ) {
-                update_post_meta( $post_id, '_statute_seo_score', (int) $result['score'] );
-            }
+            AuditMetaStore::save( $post_id, $result );
 
             $per_post[ $post_id ] = array(
                 'score' => $result['score'] ?? 0,

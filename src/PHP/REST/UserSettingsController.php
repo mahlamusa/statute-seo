@@ -11,7 +11,7 @@ use WP_REST_Server;
  * REST endpoints used by the universal SEO drawer to read/write user SEO meta
  * (used on author archive pages).
  *
- * @since 1.0.0
+ * @since 1.0.0 Slashes saved values so backslashes survive.
  */
 class UserSettingsController {
 
@@ -106,7 +106,7 @@ class UserSettingsController {
     /**
      * Persist SEO fields for a single user.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Slashes saved values so backslashes survive.
      *
      * @param WP_REST_Request $request Request body should be `{ fields: { key: value, ... } }`.
      *
@@ -128,7 +128,7 @@ class UserSettingsController {
                 continue;
             }
             $value = RobotsDirectives::META_KEY === $key ? RobotsDirectives::normalize( $fields[ $key ] ) : $fields[ $key ];
-            update_user_meta( $user_id, $key, $value );
+            update_user_meta( $user_id, $key, wp_slash( $value ) );
         }
 
         // Recompute and return the meta-completeness score so the drawer's
