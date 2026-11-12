@@ -8,6 +8,7 @@
 
 namespace StatuteSeo\InternalLinks;
 
+use StatuteSeo\Cloud\AiPreferences;
 use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\Jobs\InternalLinksHandler;
 use StatuteSeo\Cloud\LatestPostJob;
@@ -339,6 +340,9 @@ final class InternalLinksService {
     /**
      * Cache key of a request.
      *
+     * Covers the AI preferences sent with the request, so a changed preference
+     * asks Statute Cloud again instead of showing the earlier suggestions.
+     *
      * @since 1.0.0
      *
      * @param array<string, mixed> $context    Context sent to Statute Cloud.
@@ -347,7 +351,7 @@ final class InternalLinksService {
      * @return string SHA-256 hash.
      */
     private function hash( array $context, int $generation ): string {
-        return hash( 'sha256', $generation . '|' . wp_json_encode( $context ) );
+        return hash( 'sha256', $generation . '|' . wp_json_encode( array( $context, AiPreferences::read() ) ) );
     }
 
     /**

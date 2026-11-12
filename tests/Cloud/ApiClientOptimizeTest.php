@@ -56,6 +56,7 @@ class ApiClientOptimizeTest extends TestCase {
     private array $meta = array();
 
     use StubsPendingJobs;
+    use AiPreferencesFixture;
 
     /**
      * Set up Brain\Monkey and HTTP/option stubs.
@@ -128,12 +129,13 @@ class ApiClientOptimizeTest extends TestCase {
     }
 
     /**
-     * Single optimize sends the request payload as the body and records the post and content hash.
+     * Single optimize sends the request payload and the saved AI preferences as the body and records the post and content hash.
      *
      * @return void
      */
     public function test_optimize_post_sends_payload_as_body(): void {
         Functions\when( 'wp_remote_retrieve_body' )->justReturn( '{"job_id":"job-1","status":"queued"}' );
+        $this->settings_option = array( 'content_ai' => self::saved_ai_preferences() );
 
         $payload = array(
             'post_id' => 42,
@@ -151,7 +153,7 @@ class ApiClientOptimizeTest extends TestCase {
 
         $this->assertSame( 'job-1', $receipt->job_id );
         $this->assertStringEndsWith( '/v1/jobs/optimize', $this->url );
-        $this->assertSame( $payload, $this->sent );
+        $this->assertSame( $payload + array( 'preferences' => self::sent_ai_preferences() ), $this->sent );
         $this->assertSame( 42, $this->pending_jobs['job-1']['post_id'] );
         $this->assertSame( 'optimize', $this->pending_jobs['job-1']['type'] );
         $this->assertSame( 'hash-1', $this->pending_jobs['job-1']['content_hash'] );
@@ -172,7 +174,7 @@ class ApiClientOptimizeTest extends TestCase {
     }
 
     /**
-     * Bulk optimize sends a posts array and stores one pending optimize job per post.
+     * Bulk optimize sends a posts array with the saved AI preferences once at the top level, and stores one pending optimize job per post.
      *
      * @return void
      */
@@ -180,6 +182,7 @@ class ApiClientOptimizeTest extends TestCase {
         Functions\when( 'wp_remote_retrieve_body' )->justReturn(
             '{"batch_id":"b-1","status":"queued","jobs":[{"post_id":1,"job_id":"j-1"},{"post_id":2,"job_id":"j-2"},{"post_id":0,"job_id":"bad"}]}'
         );
+        $this->settings_option = array( 'content_ai' => self::saved_ai_preferences() );
 
         $posts   = array(
             array(
@@ -204,7 +207,13 @@ class ApiClientOptimizeTest extends TestCase {
         );
 
         $this->assertStringEndsWith( '/v1/jobs/bulk-optimize', $this->url );
-        $this->assertSame( array( 'posts' => $posts ), $this->sent );
+        $this->assertSame(
+            array(
+                'posts'       => $posts,
+                'preferences' => self::sent_ai_preferences(),
+            ),
+            $this->sent
+        );
         $this->assertSame( 30, $this->timeout );
         $this->assertSame( 'b-1', $receipt->batch_id );
         $this->assertSame(

@@ -17,6 +17,7 @@ defined( 'ABSPATH' ) || exit;
  * Submits a generate-meta batch (`POST /v1/jobs/generate-meta/batch`) and
  * records one pending job per post for the webhook.
  *
+ * The AI preferences go once at the top level of the batch, not per post.
  * Each pending job carries the batch ID, the user who started it and the
  * fields to fill, so its webhook ({@see BulkMetaHandler}) knows what to apply
  * or offer for review and updates that user's batch progress. Posts the
@@ -69,7 +70,13 @@ class MetaBatchClient {
      * @return BatchReceipt|WP_Error Receipt of the queued jobs, or error.
      */
     public function submit( array $posts, array $fields, int $user_id ): BatchReceipt|WP_Error {
-        $response = $this->api->post_batch_job( self::ENDPOINT, array( 'posts' => array_values( $posts ) ) );
+        $response = $this->api->post_batch_job(
+            self::ENDPOINT,
+            array(
+                'posts'       => array_values( $posts ),
+                'preferences' => AiPreferences::read(),
+            )
+        );
         if ( is_wp_error( $response ) ) {
             return $this->not_deployed( $response ) ? $this->unavailable() : $response;
         }

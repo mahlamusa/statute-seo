@@ -23,6 +23,7 @@ use StatuteSeo\Cloud\Jobs\FaqJobHandler;
 use StatuteSeo\Cloud\LatestPostJob;
 use StatuteSeo\Cloud\OAuthClient;
 use StatuteSeo\Cloud\PendingJobs;
+use StatuteSeo\Tests\Cloud\AiPreferencesFixture;
 use StatuteSeo\Tests\Cloud\StubsPendingJobs;
 use WP_Error;
 use WP_Post;
@@ -41,6 +42,7 @@ use WP_Post;
 class FaqServiceTest extends TestCase {
 
     use StubsPendingJobs;
+    use AiPreferencesFixture;
 
     /**
      * Post meta written during the test, keyed by post ID then meta key.
@@ -313,7 +315,7 @@ class FaqServiceTest extends TestCase {
     }
 
     /**
-     * ApiClient posts the body to the FAQ endpoint and records a pending faq job.
+     * ApiClient posts the body with the saved AI preferences to the FAQ endpoint and records a pending faq job.
      *
      * @return void
      */
@@ -330,6 +332,7 @@ class FaqServiceTest extends TestCase {
         Functions\when( 'wp_remote_retrieve_response_code' )->justReturn( 202 );
         Functions\when( 'wp_remote_retrieve_body' )->justReturn( '{"job_id":"job-9","status":"queued","cached":false}' );
         $this->stub_pending_jobs();
+        $this->settings_option = array( 'content_ai' => self::saved_ai_preferences() );
 
         $store = Mockery::mock( CredentialStore::class );
         $store->shouldReceive( 'get_account' )->andReturn(
@@ -345,7 +348,7 @@ class FaqServiceTest extends TestCase {
 
         $this->assertSame( 'job-9', $receipt->job_id );
         $this->assertStringEndsWith( '/v1/jobs/faq', $url );
-        $this->assertSame( $body, $sent );
+        $this->assertSame( $body + array( 'preferences' => self::sent_ai_preferences() ), $sent );
         $this->assertSame( 8, $this->pending_jobs['job-9']['post_id'] );
         $this->assertSame( FaqJobHandler::TYPE, $this->pending_jobs['job-9']['type'] );
         $this->assertSame(
