@@ -136,6 +136,11 @@ final class RankTrackingService {
     /**
      * Start tracking keywords.
      *
+     * New keywords are checked for the country and language of
+     * {@see RankTrackingLocale}. Keywords already tracked are not sent again,
+     * so a keyword tracked before the setting changed keeps its country and
+     * language instead of being tracked twice.
+     *
      * @since 1.0.0
      *
      * @param string[] $keywords Keywords as typed; commas and new lines separate keywords.
@@ -159,18 +164,29 @@ final class RankTrackingService {
             }
         }
 
-        $response = $this->client->track( $keywords, $this->site_url );
+        $new = array_values( array_diff( $keywords, array_map( 'strval', array_keys( RankTrackingStore::all() ) ) ) );
+        if ( empty( $new ) ) {
+            return $keywords;
+        }
+
+        $locale        = RankTrackingLocale::get();
+        $location_code = RankTrackingLocale::location_code( $locale['country'] );
+        $response      = $this->client->track( $new, $this->site_url, $location_code, $locale['language'] );
         if ( is_wp_error( $response ) ) {
             return $this->limit_or( $response );
         }
 
-        RankTrackingStore::add( $keywords, $post_id );
+        RankTrackingStore::add( $new, $post_id, $location_code, $locale['language'] );
 
         return $keywords;
     }
 
     /**
      * Stop tracking a keyword.
+     *
+     * Sends the country and language the keyword was tracked for, so Statute
+     * Cloud stops that entry; a keyword missing from the local list uses the
+     * current setting.
      *
      * @since 1.0.0
      *
@@ -184,7 +200,16 @@ final class RankTrackingService {
             return new WP_Error( 'invalid_keywords', __( 'Choose a keyword to stop tracking.', 'statute-seo' ), array( 'status' => 400 ) );
         }
 
-        $response = $this->client->untrack( array( $keyword ), $this->site_url );
+        $entry = RankTrackingStore::all()[ $keyword ] ?? null;
+        if ( null === $entry ) {
+            $locale = RankTrackingLocale::get();
+            $entry  = array(
+                'location_code' => RankTrackingLocale::location_code( $locale['country'] ),
+                'language_code' => $locale['language'],
+            );
+        }
+
+        $response = $this->client->untrack( array( $keyword ), $this->site_url, $entry['location_code'], $entry['language_code'] );
         if ( is_wp_error( $response ) ) {
             return $response;
         }
@@ -200,31 +225,37 @@ final class RankTrackingService {
      * Runs before the site disconnects or the plugin is uninstalled, so
      * Statute Cloud stops charging for daily checks of keywords nobody reads
      * any more. Best effort: a failed request is logged and the local list is
-     * kept; the caller goes on either way. Keywords go in lists of at most
-     * the number Statute Cloud accepts in one request.
+     * kept; the caller goes on either way. Keywords go in lists per country
+     * and language, of at most the number Statute Cloud accepts in one request.
      *
      * @since 1.0.0
      *
      * @return void
      */
     public function untrack_all(): void {
-        $keywords = array_map( 'strval', array_keys( RankTrackingStore::all() ) );
-        if ( empty( $keywords ) ) {
+        $groups = array();
+        foreach ( RankTrackingStore::all() as $keyword => $entry ) {
+            $groups[ $entry['location_code'] . '|' . $entry['language_code'] ][] = (string) $keyword;
+        }
+        if ( empty( $groups ) ) {
             return;
         }
 
-        foreach ( array_chunk( $keywords, self::MAX_KEYWORDS_PER_ADD ) as $chunk ) {
-            $response = $this->client->untrack( $chunk, $this->site_url );
-            if ( is_wp_error( $response ) ) {
-                Logger::log(
-                    'rank_tracking_untrack_all',
-                    'error',
-                    array(
-                        'code'    => $response->get_error_code(),
-                        'message' => $response->get_error_message(),
-                    )
-                );
-                return;
+        foreach ( $groups as $group => $keywords ) {
+            list( $location_code, $language_code ) = explode( '|', (string) $group, 2 );
+            foreach ( array_chunk( $keywords, self::MAX_KEYWORDS_PER_ADD ) as $chunk ) {
+                $response = $this->client->untrack( $chunk, $this->site_url, (int) $location_code, $language_code );
+                if ( is_wp_error( $response ) ) {
+                    Logger::log(
+                        'rank_tracking_untrack_all',
+                        'error',
+                        array(
+                            'code'    => $response->get_error_code(),
+                            'message' => $response->get_error_message(),
+                        )
+                    );
+                    return;
+                }
             }
         }
 
@@ -236,8 +267,8 @@ final class RankTrackingService {
      *
      * @since 1.0.0
      *
-     * @param array<int|string, array{post_id: int, added_at: int}> $entries Tracked keywords.
-     * @param int                                                   $days    Days of history.
+     * @param array<int|string, array{post_id: int, added_at: int, location_code: int, language_code: string}> $entries Tracked keywords.
+     * @param int                                                                                              $days    Days of history.
      *
      * @return array{keywords: array<int, array<string, mixed>>, count: int, data_available: bool, cloud_error: array<string, mixed>|null, tracking: array<string, mixed>|null} Overview.
      */
@@ -279,11 +310,11 @@ final class RankTrackingService {
      *
      * @since 1.0.0
      *
-     * @param string                             $keyword  Keyword.
-     * @param array{post_id: int, added_at: int} $entry    Stored entry.
-     * @param mixed                              $position Position data from the cloud.
+     * @param string                                                                        $keyword  Keyword.
+     * @param array{post_id: int, added_at: int, location_code: int, language_code: string} $entry    Stored entry.
+     * @param mixed                                                                         $position Position data from the cloud.
      *
-     * @return array<string, mixed> Row: keyword, post, current and previous position, change, ranking URL and history.
+     * @return array<string, mixed> Row: keyword, post, country and language checked, current and previous position, change, ranking URL and history.
      */
     private function row( string $keyword, array $entry, $position ): array {
         $position = is_array( $position ) ? $position : array();
@@ -301,6 +332,8 @@ final class RankTrackingService {
             'keyword'           => $keyword,
             'post_id'           => $entry['post_id'],
             'post_title'        => $entry['post_id'] > 0 ? get_the_title( $entry['post_id'] ) : '',
+            'country'           => RankTrackingLocale::country( $entry['location_code'] ),
+            'language'          => $entry['language_code'],
             'current_position'  => isset( $position['current_position'] ) ? (int) $position['current_position'] : null,
             'previous_position' => isset( $position['previous_position'] ) ? (int) $position['previous_position'] : null,
             'delta'             => isset( $position['delta'] ) ? (int) $position['delta'] : null,

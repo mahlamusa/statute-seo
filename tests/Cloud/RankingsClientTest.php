@@ -63,8 +63,10 @@ class RankingsClientTest extends TestCase {
             'POST',
             'track',
             array(
-                'site_url' => 'https://example.test/',
-                'keywords' => array( 'shoes', 'boots' ),
+                'site_url'      => 'https://example.test/',
+                'keywords'      => array( 'shoes', 'boots' ),
+                'location_code' => 2826,
+                'language_code' => 'en',
             )
         )->andReturn(
             array(
@@ -73,7 +75,7 @@ class RankingsClientTest extends TestCase {
             )
         );
 
-        $result = ( new RankingsClient( $api ) )->track( array( 'shoes', 'boots' ), 'https://example.test/' );
+        $result = ( new RankingsClient( $api ) )->track( array( 'shoes', 'boots' ), 'https://example.test/', 2826, 'en' );
 
         $this->assertSame( 2, $result['tracked'] );
     }
@@ -89,12 +91,55 @@ class RankingsClientTest extends TestCase {
             'DELETE',
             'track',
             array(
-                'site_url' => 'https://example.test/',
-                'keywords' => array( 'shoes' ),
+                'site_url'      => 'https://example.test/',
+                'keywords'      => array( 'shoes' ),
+                'location_code' => 2276,
+                'language_code' => 'de',
             )
         )->andReturn( array( 'untracked' => 1 ) );
 
-        $this->assertSame( array( 'untracked' => 1 ), ( new RankingsClient( $api ) )->untrack( array( 'shoes' ), 'https://example.test/' ) );
+        $this->assertSame( array( 'untracked' => 1 ), ( new RankingsClient( $api ) )->untrack( array( 'shoes' ), 'https://example.test/', 2276, 'de' ) );
+    }
+
+    /**
+     * The tracked list keeps the entries that carry a keyword.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_tracked_lists_the_entries(): void {
+        $entry = array(
+            'keyword'       => 'shoes',
+            'location_code' => 2840,
+            'language_code' => 'en',
+            'tracked_since' => '2026-11-01T00:00:00Z',
+            'position'      => 4,
+            'checked_at'    => null,
+        );
+        $api   = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'rankings' )->once()->with( 'GET', 'tracked', array() )->andReturn(
+            array(
+                'data'  => array( $entry, 'junk', array( 'keyword' => null ) ),
+                'limit' => 50,
+            )
+        );
+
+        $this->assertSame( array( $entry ), ( new RankingsClient( $api ) )->tracked() );
+    }
+
+    /**
+     * A tracked list without `data` is an error, so the local list is kept.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_tracked_without_data_is_an_error(): void {
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'rankings' )->once()->andReturn( array( 'limit' => 50 ) );
+
+        $this->assertSame( 'invalid_response', ( new RankingsClient( $api ) )->tracked()->get_error_code() );
     }
 
     /**
@@ -274,6 +319,6 @@ class RankingsClientTest extends TestCase {
         $api   = Mockery::mock( ApiClient::class );
         $api->shouldReceive( 'rankings' )->andReturn( $error );
 
-        $this->assertSame( $error, ( new RankingsClient( $api ) )->track( array( 'shoes' ), 'https://example.test/' ) );
+        $this->assertSame( $error, ( new RankingsClient( $api ) )->track( array( 'shoes' ), 'https://example.test/', 2840, 'en' ) );
     }
 }

@@ -2,7 +2,8 @@
  * Statute SEO - Rank tracking requests and helpers.
  *
  * Talks to `statute-seo/v1/rank-tracking` (tracked keywords with their
- * positions, add, remove, focus keyword candidates, one post's keywords) and
+ * positions, add, remove, the country and language setting, focus keyword
+ * candidates, one post's keywords) and
  * holds the small rules the rank tracking panel and the editor drawer show:
  * how typed keywords are split, the change arrow, the history chart points,
  * the plan's keyword limit and where the tracked keywords stand against it,
@@ -82,6 +83,89 @@ export function untrackKeyword(keyword, days) {
         method: 'DELETE',
         body: JSON.stringify({ keyword, days }),
     })
+}
+
+/**
+ * Languages rank tracking can check results in (ISO 639-1); the same list PHP accepts.
+ *
+ * @since 1.0.0
+ */
+export const RANK_LANGUAGES = [
+    'ar', 'cs', 'da', 'de', 'el', 'en', 'es', 'fi', 'fr', 'hu', 'id', 'it',
+    'ja', 'ko', 'ms', 'nl', 'pl', 'pt', 'ro', 'sv', 'th', 'tr', 'uk', 'vi',
+]
+
+/**
+ * Save the country and language new keywords are checked for.
+ *
+ * @since 1.0.0
+ *
+ * @param {string} country  Country code, for example `GB`.
+ * @param {string} language Language code, for example `en`.
+ * @returns {Promise<{country: string, language: string}>} The saved setting.
+ * @throws {Error} With the server message when the setting is refused.
+ */
+export function saveRankLocale(country, language) {
+    return cloudRequest('rank-tracking/locale', {
+        method: 'POST',
+        body: JSON.stringify({ country, language }),
+    })
+}
+
+/**
+ * Language choices with names in the given language, sorted by name.
+ *
+ * @since 1.0.0
+ *
+ * @param {string} languageTag Language tag for the names, for example `en-GB`.
+ * @returns {Array<{value: string, label: string}>} Choices; the code is the label where names are unavailable.
+ */
+export function languageOptions(languageTag) {
+    const names = displayNames(languageTag, 'language')
+    return RANK_LANGUAGES
+        .map((code) => ({ value: code, label: (names && names.of(code)) || code }))
+        .sort((a, b) => a.label.localeCompare(b.label))
+}
+
+/**
+ * Country and language a keyword is checked for, when they differ from the setting.
+ *
+ * Keywords keep the country and language they were added with, so after the
+ * setting changes the older ones say where they are checked.
+ *
+ * @since 1.0.0
+ *
+ * @param {{country: string, language: string}} row         Keyword row.
+ * @param {{country: string, language: string}|null} locale Current setting.
+ * @param {string} languageTag Language tag for the names, for example `en-GB`.
+ * @returns {string} For example "Germany, German", or '' when the row matches the setting or names no country.
+ */
+export function rowLocaleLabel(row, locale, languageTag) {
+    if (!row || !row.country || !locale) return ''
+    if (row.country === locale.country && row.language === locale.language) return ''
+    const regions = displayNames(languageTag, 'region')
+    const languages = displayNames(languageTag, 'language')
+    const country = (regions && regions.of(row.country)) || row.country
+    const language = (row.language && languages && languages.of(row.language)) || row.language
+    /* translators: 1: country name, 2: language name */
+    return language ? sprintf( __( '%1$s, %2$s', 'statute-seo' ), country, language ) : country
+}
+
+/**
+ * Localized names of codes, when the browser has them.
+ *
+ * @since 1.0.0
+ *
+ * @param {string} languageTag Language tag for the names.
+ * @param {string} type        `region` or `language`.
+ * @returns {Intl.DisplayNames|null} Names, or null when unavailable.
+ */
+function displayNames(languageTag, type) {
+    try {
+        return new Intl.DisplayNames([languageTag || 'en'], { type })
+    } catch (err) {
+        return null
+    }
 }
 
 /**

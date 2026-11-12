@@ -15,10 +15,13 @@ import {
     keywordLimitReachedCopy,
     keywordLimitState,
     keywordUsageLabel,
+    languageOptions,
     parseKeywords,
     rankCheckPrice,
     rankPlanGateCopy,
     rankTrackingAvailable,
+    rowLocaleLabel,
+    saveRankLocale,
     trackKeywords,
     trackingNotice,
     untrackKeyword,
@@ -166,6 +169,39 @@ describe('requests', () => {
         expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ keywords: ['shoes'], post_id: 4, days: 30 })
         expect(fetchMock.mock.calls[1][1].method).toBe('DELETE')
         expect(JSON.parse(fetchMock.mock.calls[1][1].body)).toEqual({ keyword: 'shoes', days: 30 })
+    })
+
+    it('posts the country and language setting', async () => {
+        const fetchMock = stubFetch()
+        await saveRankLocale('GB', 'en')
+
+        expect(fetchMock.mock.calls[0][0]).toBe('/wp-json/statute-seo/v1/rank-tracking/locale')
+        expect(fetchMock.mock.calls[0][1].method).toBe('POST')
+        expect(JSON.parse(fetchMock.mock.calls[0][1].body)).toEqual({ country: 'GB', language: 'en' })
+    })
+})
+
+describe('languageOptions', () => {
+    it('names every language and sorts by name', () => {
+        const options = languageOptions('en')
+        expect(options.find((option) => option.value === 'de').label).toBe('German')
+        const labels = options.map((option) => option.label)
+        expect(labels).toEqual([...labels].sort((a, b) => a.localeCompare(b)))
+    })
+})
+
+describe('rowLocaleLabel', () => {
+    const locale = { country: 'US', language: 'en' }
+
+    it('names the country and language of a keyword checked elsewhere', () => {
+        expect(rowLocaleLabel({ country: 'DE', language: 'de' }, locale, 'en')).toBe('Germany, German')
+        expect(rowLocaleLabel({ country: 'GB', language: 'en' }, locale, 'en')).toBe('United Kingdom, English')
+    })
+
+    it('says nothing when the keyword matches the setting or names no country', () => {
+        expect(rowLocaleLabel({ country: 'US', language: 'en' }, locale, 'en')).toBe('')
+        expect(rowLocaleLabel({ country: '', language: 'en' }, locale, 'en')).toBe('')
+        expect(rowLocaleLabel({ country: 'DE', language: 'de' }, null, 'en')).toBe('')
     })
 })
 

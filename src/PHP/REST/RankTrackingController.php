@@ -12,8 +12,10 @@ use StatuteSeo\Cloud\CloudErrorMapper;
 use StatuteSeo\Cloud\RankingsClient;
 use StatuteSeo\Plugin;
 use StatuteSeo\Services\RankTracking\FocusKeywordCandidates;
+use StatuteSeo\Services\RankTracking\RankTrackingLocale;
 use StatuteSeo\Services\RankTracking\RankTrackingService;
 use StatuteSeo\Services\RankTracking\RankTrackingStore;
+use StatuteSeo\Services\RankTracking\TrackedKeywordsSync;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -24,11 +26,15 @@ defined( 'ABSPATH' ) || exit;
 /**
  * `statute-seo/v1/rank-tracking`: the tracked keywords and their positions.
  *
- * - `GET` `?days=` returns every tracked keyword with its position, change
- *   and history. A cloud failure still returns the keywords, without
- *   positions, plus the mapped error as `cloud_error`.
+ * - `GET` `?days=` first replaces the local keyword list with the one
+ *   Statute Cloud tracks (kept when that list cannot be read), then returns
+ *   every tracked keyword with its position, change and history, and the
+ *   country and language setting as `locale`. A cloud failure still returns
+ *   the keywords, without positions, plus the mapped error as `cloud_error`.
  * - `POST` `{ keywords, post_id }` starts tracking keywords and returns the overview.
  * - `DELETE` `{ keyword }` stops tracking a keyword and returns the overview.
+ * - `POST /locale` `{ country, language }` saves the country and language
+ *   new keywords are checked for and returns the setting.
  * - `GET /candidates` lists focus keywords of published content not tracked yet.
  * - `GET /posts/{id}` `?days=` returns a post's tracked keywords with their
  *   positions, for the editor drawer.
@@ -110,6 +116,28 @@ class RankTrackingController {
 
         register_rest_route(
             'statute-seo/v1',
+            '/rank-tracking/locale',
+            array(
+                'methods'             => WP_REST_Server::CREATABLE,
+                'callback'            => array( $this, 'save_locale' ),
+                'permission_callback' => array( $this, 'check_permission' ),
+                'args'                => array(
+                    'country'  => array(
+                        'type'     => 'string',
+                        'required' => true,
+                        'enum'     => array_keys( RankTrackingLocale::COUNTRIES ),
+                    ),
+                    'language' => array(
+                        'type'     => 'string',
+                        'required' => true,
+                        'enum'     => RankTrackingLocale::LANGUAGES,
+                    ),
+                ),
+            )
+        );
+
+        register_rest_route(
+            'statute-seo/v1',
             '/rank-tracking/candidates',
             array(
                 'methods'             => WP_REST_Server::READABLE,
@@ -155,16 +183,39 @@ class RankTrackingController {
     }
 
     /**
-     * Return every tracked keyword with its position.
+     * Sync the tracked keywords with Statute Cloud and return them with their positions.
      *
      * @since 1.0.0
      *
      * @param WP_REST_Request $request Request with `days`.
      *
-     * @return WP_REST_Response The overview.
+     * @return WP_REST_Response The overview plus the country and language setting as `locale`.
      */
     public function get_overview( WP_REST_Request $request ): WP_REST_Response {
-        return new WP_REST_Response( $this->service()->overview( (int) $request->get_param( 'days' ) ), 200 );
+        $client = $this->client();
+        ( new TrackedKeywordsSync( $client ) )->run();
+
+        $overview           = ( new RankTrackingService( $client, home_url( '/' ) ) )->overview( (int) $request->get_param( 'days' ) );
+        $overview['locale'] = RankTrackingLocale::get();
+
+        return new WP_REST_Response( $overview, 200 );
+    }
+
+    /**
+     * Save the country and language new keywords are checked for.
+     *
+     * The route only accepts offered countries and languages.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_REST_Request $request Request with `country` and `language`.
+     *
+     * @return WP_REST_Response The saved setting.
+     */
+    public function save_locale( WP_REST_Request $request ): WP_REST_Response {
+        RankTrackingLocale::save( (string) $request->get_param( 'country' ), (string) $request->get_param( 'language' ) );
+
+        return new WP_REST_Response( RankTrackingLocale::get(), 200 );
     }
 
     /**
@@ -290,6 +341,17 @@ class RankTrackingController {
      * @return RankTrackingService Service.
      */
     private function service(): RankTrackingService {
-        return new RankTrackingService( new RankingsClient( Plugin::get_instance()->get_cloud_api() ), home_url( '/' ) );
+        return new RankTrackingService( $this->client(), home_url( '/' ) );
+    }
+
+    /**
+     * The Statute Cloud rank tracking client.
+     *
+     * @since 1.0.0
+     *
+     * @return RankingsClient Client.
+     */
+    private function client(): RankingsClient {
+        return new RankingsClient( Plugin::get_instance()->get_cloud_api() );
     }
 }
