@@ -107,6 +107,43 @@ class BulkActionsTest extends TestCase {
     }
 
     /**
+     * Users who may optimize get the AI bulk actions and the audit.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_optimizers_get_the_ai_bulk_actions(): void {
+        Functions\when( 'current_user_can' )->alias(
+            static function ( $cap ) {
+                return 'statute_seo_optimizer' === $cap;
+            }
+        );
+
+        $actions = ( new BulkActions() )->add_bulk_actions( array( 'trash' => 'Move to Trash' ) );
+
+        $this->assertSame(
+            array( 'trash', BulkActions::ACTION_OPTIMIZE, BulkActions::ACTION_META, BulkActions::ACTION_AUDIT ),
+            array_keys( $actions )
+        );
+    }
+
+    /**
+     * Users who may not run the AI actions, such as contributors, only get the audit.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_ai_bulk_actions_are_hidden_from_users_who_cannot_run_them(): void {
+        Functions\when( 'current_user_can' )->justReturn( false );
+
+        $actions = ( new BulkActions() )->add_bulk_actions( array( 'trash' => 'Move to Trash' ) );
+
+        $this->assertSame( array( 'trash', BulkActions::ACTION_AUDIT ), array_keys( $actions ) );
+    }
+
+    /**
      * Credit, plan and connection errors are kept as the mapped cloud error, without the status.
      *
      * @since 1.0.0
@@ -171,6 +208,20 @@ class BulkActionsTest extends TestCase {
         );
         $this->assertSame( 'cloud', $locked['type'] );
         $this->assertSame( 'site_locked', $locked['error']['code'] );
+
+        $org_locked = $this->build_notice(
+            new WP_Error(
+                'api_error',
+                'Organization Locked',
+                array(
+                    'status'              => 423,
+                    'code'                => 'organization_locked',
+                    'organization_status' => 'suspended',
+                )
+            )
+        );
+        $this->assertSame( 'cloud', $org_locked['type'] );
+        $this->assertSame( 'organization_locked', $org_locked['error']['code'] );
     }
 
     /**

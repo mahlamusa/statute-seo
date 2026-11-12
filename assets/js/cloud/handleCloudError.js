@@ -17,6 +17,7 @@ const DIALOG_BY_CODE = {
     site_moved: 'connect',
     insufficient_credits: 'credits',
     plan_required: 'credits',
+    organization_locked: 'credits',
 }
 
 /**
@@ -47,9 +48,10 @@ export function normalizeCloudError(error) {
 /**
  * Open the Connect or credits dialog for a cloud error.
  *
- * A credits or plan error first updates the shared cloud context with the
- * plan and balance it reports, so the dialog opens on what the server says
- * rather than on a cached context.
+ * A locked organization opens the credits dialog too, which then explains
+ * the lock instead of offering credits. A credits or plan error first
+ * updates the shared cloud context with the plan and balance it reports, so
+ * the dialog opens on what the server says rather than on a cached context.
  *
  * @since 1.0.0
  *

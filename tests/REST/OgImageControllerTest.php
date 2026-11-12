@@ -204,7 +204,7 @@ class OgImageControllerTest extends TestCase {
     }
 
     /**
-     * Generating needs both editing the post and uploading files.
+     * Generating needs both editing the post and uploading files; anyone else is told who can.
      *
      * @since 1.0.0
      *
@@ -217,16 +217,21 @@ class OgImageControllerTest extends TestCase {
                 return ! empty( $caps[ $cap ] );
             }
         );
+        Functions\when( 'rest_authorization_required_code' )->justReturn( 403 );
         $controller = new OgImageController();
 
-        $this->assertFalse( $controller->can_generate( $this->request() ) );
+        $denied = $controller->can_generate( $this->request() );
+        $this->assertInstanceOf( WP_Error::class, $denied );
+        $this->assertSame( 'rest_forbidden', $denied->get_error_code() );
+        $this->assertSame( 'Only users who can edit this post and upload files can generate its social image. Ask an editor or a site administrator to generate it.', $denied->get_error_message() );
+        $this->assertSame( array( 'status' => 403 ), $denied->get_error_data() );
 
         $caps['upload_files'] = true;
         $this->assertTrue( $controller->can_generate( $this->request() ) );
 
         $no_post = new WP_REST_Request();
         $no_post->set_param( 'post_id', 0 );
-        $this->assertFalse( $controller->can_generate( $no_post ) );
+        $this->assertInstanceOf( WP_Error::class, $controller->can_generate( $no_post ) );
     }
 
     /**

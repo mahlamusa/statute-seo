@@ -343,14 +343,25 @@ class OptimizeController {
     /**
      * Permission callback: the Statute SEO optimizer capability or manage_options.
      *
+     * A user without it is told which permission they need and who can give
+     * it, instead of the generic REST not-allowed message.
+     *
      * @since 1.0.0
      *
      * @param WP_REST_Request $request Request object.
      *
-     * @return bool True when allowed.
+     * @return true|WP_Error True when allowed, else a 403 error saying who can.
      */
-    public function check_permission( WP_REST_Request $request ): bool { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
-        return current_user_can( 'statute_seo_optimizer' ) || current_user_can( 'manage_options' );
+    public function check_permission( WP_REST_Request $request ): bool|WP_Error { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
+        if ( current_user_can( 'statute_seo_optimizer' ) || current_user_can( 'manage_options' ) ) {
+            return true;
+        }
+
+        return new WP_Error(
+            'rest_forbidden',
+            __( 'Optimizing with AI needs the Content Optimizer permission of Statute SEO. Ask a site administrator to give it to your role in the Role Manager.', 'statute-seo' ),
+            array( 'status' => rest_authorization_required_code() )
+        );
     }
 
     /**

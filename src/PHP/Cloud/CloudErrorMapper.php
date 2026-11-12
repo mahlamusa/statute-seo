@@ -32,6 +32,11 @@ defined( 'ABSPATH' ) || exit;
  *   426 means the plugin is outdated and passes through. Call to action `upgrade`.
  * - `site_locked`: HTTP 423 with the `site_locked` code, sent when the site was
  *   removed from or paused in Statute Cloud. Call to action `connect`.
+ * - `organization_locked`: HTTP 423 with the `organization_locked` code, sent
+ *   when Statute Cloud suspended or deleted the organization that owns the
+ *   site. Reconnecting does not help, so the message says why (from the
+ *   `organization_status` Statute Cloud sends) and to contact Statute Cloud
+ *   support. Call to action `support`.
  * - `site_moved`: ApiClient did not submit a job because the site address no
  *   longer matches the one Statute Cloud has. Call to action `connect`.
  * - anything else passes through with its own code and message and no call to action.
@@ -88,6 +93,15 @@ final class CloudErrorMapper {
      * @var string
      */
     public const SITE_MOVED = 'site_moved';
+
+    /**
+     * Mapped code: Statute Cloud suspended or deleted the organization that owns the site.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const ORGANIZATION_LOCKED = 'organization_locked';
 
     /**
      * WP_Error codes that mean the site must connect (again).
@@ -171,6 +185,18 @@ final class CloudErrorMapper {
             );
         }
 
+        if ( 423 === $status && self::ORGANIZATION_LOCKED === $api_code ) {
+            return array_merge(
+                $mapped,
+                array(
+                    'code'    => self::ORGANIZATION_LOCKED,
+                    'message' => self::organization_locked_message( isset( $data['organization_status'] ) ? (string) $data['organization_status'] : '' ),
+                    'cta'     => 'support',
+                    'status'  => 423,
+                )
+            );
+        }
+
         if ( self::SITE_MOVED === $mapped['code'] ) {
             return array_merge(
                 $mapped,
@@ -199,6 +225,29 @@ final class CloudErrorMapper {
         unset( $mapped['status'] );
 
         return new WP_REST_Response( $mapped, $status );
+    }
+
+    /**
+     * Why the organization is locked and what to do, for the status Statute Cloud reports.
+     *
+     * Only the known statuses pick a wording; any other value gets the
+     * general one and is never shown.
+     *
+     * @since 1.0.0
+     *
+     * @param string $status Organization status from the error body: `suspended`, `deleted` or anything else.
+     *
+     * @return string Translated message.
+     */
+    private static function organization_locked_message( string $status ): string {
+        if ( 'suspended' === $status ) {
+            return __( 'Your Statute Cloud organization is suspended, so AI features are paused on every site it owns. Contact Statute Cloud support to find out why and to restore it.', 'statute-seo' );
+        }
+        if ( 'deleted' === $status ) {
+            return __( 'Your Statute Cloud organization was deleted, so this site can no longer use AI features. Contact Statute Cloud support if this is a mistake.', 'statute-seo' );
+        }
+
+        return __( 'Your Statute Cloud organization is locked, so AI features are paused. Contact Statute Cloud support to restore it.', 'statute-seo' );
     }
 
     /**

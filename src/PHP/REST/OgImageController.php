@@ -14,6 +14,7 @@ use StatuteSeo\Cloud\OgImage\OgImageMediaImporter;
 use StatuteSeo\Cloud\OgImage\OgImageRequestBuilder;
 use StatuteSeo\Cloud\OgImage\OgImageService;
 use StatuteSeo\Plugin;
+use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
@@ -94,15 +95,26 @@ class OgImageController {
     /**
      * Whether the user may generate an image for the post.
      *
+     * A user who may not is told who can, instead of the generic REST
+     * not-allowed message.
+     *
      * @since 1.0.0
      *
      * @param WP_REST_Request $request Incoming request.
      *
-     * @return bool True when the user can edit the post and upload files.
+     * @return true|WP_Error True when the user can edit the post and upload files, else a 403 error saying who can.
      */
-    public function can_generate( WP_REST_Request $request ): bool {
+    public function can_generate( WP_REST_Request $request ): bool|WP_Error {
         $post_id = (int) $request->get_param( 'post_id' );
-        return $post_id > 0 && current_user_can( 'edit_post', $post_id ) && current_user_can( 'upload_files' );
+        if ( $post_id > 0 && current_user_can( 'edit_post', $post_id ) && current_user_can( 'upload_files' ) ) {
+            return true;
+        }
+
+        return new WP_Error(
+            'rest_forbidden',
+            __( 'Only users who can edit this post and upload files can generate its social image. Ask an editor or a site administrator to generate it.', 'statute-seo' ),
+            array( 'status' => rest_authorization_required_code() )
+        );
     }
 
     /**

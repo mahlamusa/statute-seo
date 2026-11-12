@@ -968,7 +968,8 @@ class ApiClient {
      * `{error: {code, message, ...}}` (credits exhausted, enriched audit plan
      * gate) and a bare `{error: "code", ...}` (plan gate middleware). The
      * credit balance and the current / required plan are kept so the cloud
-     * error mapper can tell the user what to buy or upgrade to, and the plan,
+     * error mapper can tell the user what to buy or upgrade to, the status of
+     * a locked organization so it can say why the organization is locked, and the plan,
      * keyword limit and active keyword count of the rank tracking limit answer
      * so the rank tracking tool can show the limit.
      *
@@ -1012,7 +1013,7 @@ class ApiClient {
         if ( isset( $fields['credit_balance'] ) && is_numeric( $fields['credit_balance'] ) ) {
             $parsed['details']['credit_balance'] = (int) $fields['credit_balance'];
         }
-        foreach ( array( 'current_plan', 'required_plan', 'plan' ) as $key ) {
+        foreach ( array( 'current_plan', 'required_plan', 'plan', 'organization_status' ) as $key ) {
             if ( isset( $fields[ $key ] ) && is_string( $fields[ $key ] ) ) {
                 $parsed['details'][ $key ] = $fields[ $key ];
             }

@@ -11,7 +11,10 @@
  * Upgrade, for a plan gate as for a low balance. Top up is offered for a low
  * balance only, because a top-up never unlocks a plan-gated action. Users who
  * cannot manage the connection are asked to contact a site administrator
- * instead. Used by the credits dialog only.
+ * instead. A locked organization (Statute Cloud suspended or deleted it) is
+ * shown in the same dialog with the reason the server gave; credits or a
+ * plan change never unlock it, so it offers no top-up or plan button and
+ * never reads as resolved. Used by the credits dialog only.
  *
  * @since 1.0.0
  */
@@ -28,7 +31,7 @@ import { planIncludes } from './cloudContext'
  *
  * @param {Object} cloud   Reactive cloud context (`useCloudContext()`).
  * @param {Object} dialogs Reactive dialog state (`useCloudDialogs()`).
- * @returns {{planRequired: Object, resolved: Object, balance: Object}} Computed refs: the dialog is a plan gate, billing resolved it, and the balance to show (or null).
+ * @returns {{planRequired: Object, organizationLocked: Object, resolved: Object, balance: Object}} Computed refs: the dialog is a plan gate, it explains a locked organization, billing resolved it, and the balance to show (or null).
  */
 export function useCreditsDialogState(cloud, dialogs) {
     const opened = reactive({ balance: null, plan: null, requiredPlan: null })
@@ -47,9 +50,12 @@ export function useCreditsDialogState(cloud, dialogs) {
 
     const planRequired = computed(() => Boolean(dialogs.error && dialogs.error.code === 'plan_required'))
 
+    const organizationLocked = computed(() => Boolean(dialogs.error && dialogs.error.code === 'organization_locked'))
+
     const live = computed(() => (typeof cloud.credit_balance === 'number' ? cloud.credit_balance : null))
 
     const resolved = computed(() => {
+        if (organizationLocked.value) return false
         if (planRequired.value) {
             const included = planIncludes(cloud, opened.requiredPlan)
             return included !== null ? included : Boolean(cloud.plan) && cloud.plan !== opened.plan
@@ -58,11 +64,12 @@ export function useCreditsDialogState(cloud, dialogs) {
     })
 
     const balance = computed(() => {
+        if (organizationLocked.value) return null
         if (resolved.value && live.value !== null) return live.value
         return opened.balance !== null ? opened.balance : live.value
     })
 
-    return { planRequired, resolved, balance }
+    return { planRequired, organizationLocked, resolved, balance }
 }
 
 /**
@@ -73,22 +80,42 @@ export function useCreditsDialogState(cloud, dialogs) {
  * go, which still fails the gate. A user who cannot manage the Statute Cloud
  * connection is told to ask a site administrator and offered no billing
  * button, because the billing pages need a Statute Cloud login they do not
- * have.
+ * have. A locked organization shows the server's explanation and no
+ * billing button: credits or a plan change do not unlock it, and Statute
+ * Cloud sends no billing links while it is locked. Users who cannot manage
+ * the connection are also asked to tell a site administrator.
  *
  * @since 1.0.0
  *
- * @param {Object}  state              Dialog state.
- * @param {boolean} state.planRequired The dialog is a plan gate.
- * @param {boolean} state.resolved     Billing resolved it.
- * @param {boolean} state.subscribed   The account has a paid plan.
- * @param {boolean} state.canManage    The user can manage the Statute Cloud connection and billing.
- * @returns {{title: string, lead: string, planLabel: string, planLink: string, topUp: boolean, plan: boolean}} Wording, `planLink` naming the cloud link of the plan button (`upgrade` or `subscribe`), whether to offer Top up, and whether to offer the plan button.
+ * @param {Object}  state                    Dialog state.
+ * @param {boolean} state.planRequired       The dialog is a plan gate.
+ * @param {boolean} state.organizationLocked The dialog explains a locked organization.
+ * @param {string}  state.message            Message of the error that opened the dialog, shown for a locked organization.
+ * @param {boolean} state.resolved           Billing resolved it.
+ * @param {boolean} state.subscribed         The account has a paid plan.
+ * @param {boolean} state.canManage          The user can manage the Statute Cloud connection and billing.
+ * @returns {{eyebrow: string, title: string, lead: string, planLabel: string, planLink: string, topUp: boolean, plan: boolean}} Wording, `planLink` naming the cloud link of the plan button (`upgrade` or `subscribe`), whether to offer Top up, and whether to offer the plan button.
  */
-export function creditsDialogCopy({ planRequired, resolved, subscribed, canManage }) {
+export function creditsDialogCopy({ planRequired, organizationLocked, message, resolved, subscribed, canManage }) {
+    if (organizationLocked) {
+        return {
+            eyebrow: __( 'Statute Cloud', 'statute-seo' ),
+            title: __( 'Statute Cloud organization locked', 'statute-seo' ),
+            lead: canManage
+                ? message
+                : [message, __( 'Ask a site administrator to contact Statute Cloud support.', 'statute-seo' )].filter(Boolean).join(' '),
+            planLabel: '',
+            planLink: '',
+            topUp: false,
+            plan: false,
+        }
+    }
+
     const plan = {
         ...(subscribed
             ? { planLabel: __( 'Upgrade plan', 'statute-seo' ), planLink: 'upgrade' }
             : { planLabel: __( 'Subscribe', 'statute-seo' ), planLink: 'subscribe' }),
+        eyebrow: __( 'Statute Cloud credits', 'statute-seo' ),
         topUp: canManage && !planRequired,
         plan: canManage,
     }

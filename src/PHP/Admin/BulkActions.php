@@ -108,6 +108,7 @@ class BulkActions {
         CloudErrorMapper::PLAN_REQUIRED,
         CloudErrorMapper::SITE_LOCKED,
         CloudErrorMapper::SITE_MOVED,
+        CloudErrorMapper::ORGANIZATION_LOCKED,
     );
 
     /**
@@ -146,17 +147,36 @@ class BulkActions {
     /**
      * Add the "Optimize SEO", "Generate SEO titles and descriptions" and "Run SEO Audit" options to the bulk action dropdown.
      *
+     * The two AI actions are only offered to users who may run them, so a
+     * contributor never picks one and gets a not-allowed error back.
+     *
      * @since 1.0.0
      *
      * @param array<string, string> $actions Existing bulk actions.
      *
-     * @return array<string, string>
+     * @return array<string, string> Bulk actions with the Statute SEO ones added.
      */
     public function add_bulk_actions( array $actions ): array {
-        $actions[ self::ACTION_OPTIMIZE ] = __( 'Optimize SEO', 'statute-seo' );
-        $actions[ self::ACTION_META ]     = __( 'Generate SEO titles and descriptions', 'statute-seo' );
-        $actions[ self::ACTION_AUDIT ]    = __( 'Run SEO Audit', 'statute-seo' );
+        if ( self::can_run_ai_actions() ) {
+            $actions[ self::ACTION_OPTIMIZE ] = __( 'Optimize SEO', 'statute-seo' );
+            $actions[ self::ACTION_META ]     = __( 'Generate SEO titles and descriptions', 'statute-seo' );
+        }
+        $actions[ self::ACTION_AUDIT ] = __( 'Run SEO Audit', 'statute-seo' );
         return $actions;
+    }
+
+    /**
+     * Whether the current user may run the AI bulk actions.
+     *
+     * The same check as the optimize and bulk titles REST routes: the
+     * Content Optimizer capability or manage_options.
+     *
+     * @since 1.0.0
+     *
+     * @return bool True when the user may optimize posts and generate titles and descriptions with AI.
+     */
+    private static function can_run_ai_actions(): bool {
+        return current_user_can( 'statute_seo_optimizer' ) || current_user_can( 'manage_options' );
     }
 
     /**
@@ -228,7 +248,7 @@ class BulkActions {
         $ids     = array_values( array_filter( array_map( 'absint', $post_ids ) ) );
         $user_id = get_current_user_id();
 
-        if ( ! current_user_can( 'statute_seo_optimizer' ) && ! current_user_can( 'manage_options' ) ) {
+        if ( ! self::can_run_ai_actions() ) {
             set_transient(
                 self::OPTIMIZE_NOTICE_PREFIX . $user_id,
                 array(

@@ -1,7 +1,7 @@
 <template>
     <CloudDialog
         :open="dialogs.dialog === 'credits'"
-        :eyebrow="__( 'Statute Cloud credits', 'statute-seo' )"
+        :eyebrow="copy.eyebrow"
         :title="copy.title"
         title-id="statute-seo-credits-dialog-title"
         @close="closeCloudDialog"
@@ -16,7 +16,7 @@
         </template>
         <template v-else #actions>
             <button type="button" class="btn" @click="closeCloudDialog">
-                {{ __( 'Not now', 'statute-seo' ) }}
+                {{ organizationLocked ? __( 'Close', 'statute-seo' ) : __( 'Not now', 'statute-seo' ) }}
             </button>
             <a
                 v-if="copy.topUp && cloud.urls.top_up"
@@ -52,6 +52,8 @@
  * gate offers only Subscribe or Upgrade, because a top-up never unlocks a
  * plan-gated action. Users who cannot manage the Statute Cloud connection
  * are asked to contact a site administrator and offered no billing link.
+ * Also explains a locked Statute Cloud organization with the reason the
+ * server gave, offering no billing button because paying does not unlock it.
  * Links come from the cloud context and open in a new tab; the balance is
  * refreshed when the user comes back. Once the balance rises or the plan
  * changes, the dialog confirms it and only offers Close. Mount once per app.
@@ -72,12 +74,14 @@ import { isSubscribed } from '@/js/pages/ai/aiCatalog'
 const cloud = useCloudContext()
 const dialogs = useCloudDialogs()
 
-const { planRequired, resolved, balance } = useCreditsDialogState(cloud, dialogs)
+const { planRequired, organizationLocked, resolved, balance } = useCreditsDialogState(cloud, dialogs)
 
 const subscribed = computed(() => isSubscribed(cloud))
 
 const copy = computed(() => creditsDialogCopy({
     planRequired: planRequired.value,
+    organizationLocked: organizationLocked.value,
+    message: (dialogs.error && dialogs.error.message) || '',
     resolved: resolved.value,
     subscribed: subscribed.value,
     canManage: Boolean(cloud.can_connect),
