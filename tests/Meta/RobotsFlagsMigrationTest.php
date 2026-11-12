@@ -72,6 +72,9 @@ class RobotsFlagsMigrationTest extends TestCase {
         $this->flagged = array();
         $this->queries = array();
 
+        Functions\when( 'wp_doing_ajax' )->justReturn( false );
+        Functions\when( 'current_user_can' )->justReturn( true );
+        Functions\when( 'is_main_site' )->justReturn( true );
         Functions\when( 'get_metadata' )->alias(
             function ( $type, $id, $key ) {
                 return $this->meta[ "$type.$id.$key" ] ?? '';
@@ -261,5 +264,42 @@ class RobotsFlagsMigrationTest extends TestCase {
         ( new RobotsFlagsMigration() )->run_batch();
 
         $this->assertSame( array(), $this->queries );
+    }
+
+    /**
+     * Requests from users who cannot manage options, and ajax requests, do nothing.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_non_admin_and_ajax_requests_do_nothing(): void {
+        Functions\when( 'current_user_can' )->justReturn( false );
+        ( new RobotsFlagsMigration() )->run_batch();
+
+        Functions\when( 'current_user_can' )->justReturn( true );
+        Functions\when( 'wp_doing_ajax' )->justReturn( true );
+        ( new RobotsFlagsMigration() )->run_batch();
+
+        $this->assertSame( array(), $this->queries );
+        $this->assertArrayNotHasKey( RobotsFlagsMigration::OPTION, $this->options );
+    }
+
+    /**
+     * On a site other than the main one, users are left to the main site.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_users_are_skipped_on_sites_other_than_main(): void {
+        Functions\when( 'is_main_site' )->justReturn( false );
+        $this->flagged                                      = array( 'wp_usermeta' => array( 30 ) );
+        $this->meta['user.30._statute_seo_robots_nofollow'] = '1';
+
+        $this->run_to_end();
+
+        $this->assertArrayNotHasKey( 'user.30._statute_seo_robots', $this->meta );
+        $this->assertSame( RobotsFlagsMigration::DONE, $this->options[ RobotsFlagsMigration::OPTION ] );
     }
 }

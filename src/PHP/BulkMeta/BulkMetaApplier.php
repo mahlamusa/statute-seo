@@ -24,14 +24,14 @@ defined( 'ABSPATH' ) || exit;
  * Used for values the user accepted on the review screen and for values the
  * auto-apply setting fills into empty fields.
  *
- * @since 1.0.0
+ * @since 1.0.0 Slashes saved values so backslashes survive.
  */
 class BulkMetaApplier {
 
     /**
      * Save values to a post, clear its stored audit and queue a fresh one.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Slashes saved values so backslashes survive.
      *
      * @param int                   $post_id Post ID.
      * @param array<string, string> $values  Values keyed by field key.
@@ -42,7 +42,7 @@ class BulkMetaApplier {
         $saved = false;
         foreach ( $values as $field => $value ) {
             if ( isset( BulkMetaFields::META_KEYS[ $field ] ) ) {
-                update_post_meta( $post_id, BulkMetaFields::META_KEYS[ $field ], BulkMetaFields::clean( $field, $value ) );
+                update_post_meta( $post_id, BulkMetaFields::META_KEYS[ $field ], wp_slash( BulkMetaFields::clean( $field, $value ) ) );
                 $saved = true;
             }
         }

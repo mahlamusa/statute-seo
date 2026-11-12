@@ -24,7 +24,7 @@ defined( 'ABSPATH' ) || exit;
  * makes two overlapping requests (a double click, two tabs) create one
  * draft: the second is refused while the first runs.
  *
- * @since 1.0.0
+ * @since 1.0.0 Slashes saved values so backslashes survive.
  */
 final class ContentBriefDraftCreator {
 
@@ -76,7 +76,7 @@ final class ContentBriefDraftCreator {
     /**
      * Create (or find) the draft, while the caller holds the user's draft lock.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Slashes saved values so backslashes survive.
      *
      * @param int $user_id User who owns the brief and becomes the draft author.
      *
@@ -115,7 +115,7 @@ final class ContentBriefDraftCreator {
             return $post_id;
         }
 
-        update_post_meta( $post_id, '_statute_seo_focus_keywords', array( $record['keyword'] ) );
+        update_post_meta( $post_id, '_statute_seo_focus_keywords', wp_slash( array( $record['keyword'] ) ) );
         ContentBriefStore::save( $user_id, array_merge( $record, array( 'draft_post_id' => $post_id ) ) );
 
         return $this->result( $post_id );

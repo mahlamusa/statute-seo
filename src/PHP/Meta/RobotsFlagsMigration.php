@@ -10,9 +10,11 @@ namespace StatuteSeo\Meta;
  * single source, so this adds each set flag to the list of its post, term or
  * user once.
  *
- * It runs on admin_init in batches with a cursor kept in a per-site option,
- * so a large site is spread over several admin requests and an interrupted
- * run picks up where it stopped. It only adds directives, never removes
+ * It runs on admin_init for administrators (not on ajax requests) in batches
+ * with a cursor kept in a per-site option, so a large site is spread over
+ * several admin requests and an interrupted run picks up where it stopped.
+ * User meta is shared by the network, so on multisite only the main site
+ * processes users. It only adds directives, never removes
  * them, and leaves the old flags in place so an older build still reads them.
  *
  * @since 1.0.0
@@ -98,6 +100,10 @@ final class RobotsFlagsMigration {
      * @return void
      */
     public function run_batch(): void {
+        if ( wp_doing_ajax() || ! current_user_can( 'manage_options' ) ) {
+            return;
+        }
+
         $state = get_option( self::OPTION, array() );
         if ( self::DONE === $state ) {
             return;
@@ -138,10 +144,14 @@ final class RobotsFlagsMigration {
      * @param string $type  Object type: post, term or user.
      * @param int    $after Only return IDs above this one.
      *
-     * @return array<int, int> Object IDs in ascending order, at most BATCH_SIZE.
+     * @return array<int, int> Object IDs in ascending order, at most BATCH_SIZE. Empty for users on a site other than the main one.
      */
     private function find_flagged_ids( string $type, int $after ): array {
         global $wpdb;
+
+        if ( 'user' === $type && ! is_main_site() ) {
+            return array();
+        }
 
         $tables = array(
             'post' => $wpdb->postmeta,

@@ -28,7 +28,7 @@ defined( 'ABSPATH' ) || exit;
  * change once it runs and Revert can undo all of them. If the new content
  * cannot be saved, nothing else is changed.
  *
- * @since 1.0.0
+ * @since 1.0.0 Slashes saved values so backslashes survive.
  */
 class OptimizeResultApplier {
 
@@ -152,7 +152,7 @@ class OptimizeResultApplier {
     /**
      * Write the returned SEO fields through the plugin sanitizers.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Slashes saved values so backslashes survive.
      *
      * @param int                  $post_id Post ID.
      * @param array<string, mixed> $result  Webhook result.
@@ -162,17 +162,17 @@ class OptimizeResultApplier {
     private function write_seo_fields( int $post_id, array $result ): string {
         $title = isset( $result['seo_title'] ) && is_string( $result['seo_title'] ) ? Sanitizer::title( $result['seo_title'] ) : '';
         if ( '' !== $title ) {
-            update_post_meta( $post_id, '_statute_seo_title', $title );
+            update_post_meta( $post_id, '_statute_seo_title', wp_slash( $title ) );
         }
 
         $description = isset( $result['meta_description'] ) && is_string( $result['meta_description'] ) ? Sanitizer::meta_description( $result['meta_description'] ) : '';
         if ( '' !== $description ) {
-            update_post_meta( $post_id, '_statute_seo_meta_description', $description );
+            update_post_meta( $post_id, '_statute_seo_meta_description', wp_slash( $description ) );
         }
 
         $keywords = isset( $result['focus_keywords'] ) && is_array( $result['focus_keywords'] ) ? array_values( array_filter( Sanitizer::focus_keywords( $result['focus_keywords'] ) ) ) : array();
         if ( ! empty( $keywords ) ) {
-            update_post_meta( $post_id, '_statute_seo_focus_keywords', $keywords );
+            update_post_meta( $post_id, '_statute_seo_focus_keywords', wp_slash( $keywords ) );
         }
 
         return $title;

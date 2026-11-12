@@ -11,8 +11,10 @@ namespace StatuteSeo\Tests\BulkMeta;
 use Brain\Monkey;
 use Brain\Monkey\Functions;
 use PHPUnit\Framework\TestCase;
+use StatuteSeo\BulkMeta\BulkMetaApplier;
 use StatuteSeo\BulkMeta\BulkMetaSuggestions;
 use StatuteSeo\Cloud\Jobs\BulkMetaHandler;
+use StatuteSeo\Tests\Support\MetaSlashing;
 use WP_Post;
 
 /**
@@ -23,6 +25,8 @@ use WP_Post;
  * @covers \StatuteSeo\BulkMeta\BulkMetaApplier
  */
 class BulkMetaHandlerTest extends TestCase {
+
+    use MetaSlashing;
 
     /**
      * Post meta of post 5, keyed by meta key.
@@ -59,6 +63,7 @@ class BulkMetaHandlerTest extends TestCase {
         $this->meta       = array();
         $this->content_ai = array();
         $this->queued     = array();
+        $this->stub_wp_slash();
 
         Functions\when( 'sanitize_text_field' )->alias( 'trim' );
         Functions\when( 'sanitize_textarea_field' )->alias( 'trim' );
@@ -70,7 +75,7 @@ class BulkMetaHandlerTest extends TestCase {
         );
         Functions\when( 'update_post_meta' )->alias(
             function ( $id, $key, $value ) {
-                $this->meta[ $key ] = $value;
+                $this->meta[ $key ] = self::meta_unslash( $value );
                 return true;
             }
         );
@@ -183,5 +188,20 @@ class BulkMetaHandlerTest extends TestCase {
             )
         );
         $this->assertSame( array(), $this->meta );
+    }
+
+    /**
+     * An applied title keeps its quotes, backslashes and non-ASCII characters.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_apply_keeps_backslashes_quotes_and_unicode(): void {
+        $title = 'Say "hi" in C:\\Temp é';
+
+        ( new BulkMetaApplier() )->apply( 5, array( 'title' => $title ) );
+
+        $this->assertSame( $title, $this->meta['_statute_seo_title'] );
     }
 }
