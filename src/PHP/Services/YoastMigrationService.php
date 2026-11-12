@@ -28,7 +28,7 @@ use StatuteSeo\Meta\RobotsDirectives;
  * shared `SettingsMigrator` for options and by per-meta-key `''`/`null` checks here
  * for post and term meta.
  *
- * @since 1.0.0
+ * @since 1.0.0 Slashes copied values so backslashes survive the save.
  */
 class YoastMigrationService {
 
@@ -180,7 +180,7 @@ class YoastMigrationService {
     /**
      * Migrate one post's Yoast meta to Statute SEO meta.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Slashes copied values so backslashes survive the save.
      *
      * @param int $post_id Post ID.
      *
@@ -190,8 +190,8 @@ class YoastMigrationService {
         $title = (string) get_post_meta( $post_id, '_yoast_wpseo_title', true );
         $desc  = (string) get_post_meta( $post_id, '_yoast_wpseo_metadesc', true );
         update_post_meta( $post_id, '_statute_seo_migrated_from', 'yoast' );
-        update_post_meta( $post_id, '_statute_seo_original_title', $title );
-        update_post_meta( $post_id, '_statute_seo_original_description', $desc );
+        update_post_meta( $post_id, '_statute_seo_original_title', wp_slash( $title ) );
+        update_post_meta( $post_id, '_statute_seo_original_description', wp_slash( $desc ) );
 
         $wrote = false;
 
@@ -205,9 +205,9 @@ class YoastMigrationService {
             }
             if ( '_yoast_wpseo_focuskw' === $src_key ) {
                 $arr = is_array( $value ) ? $value : array_map( 'trim', explode( ',', (string) $value ) );
-                update_post_meta( $post_id, $dest_key, array_slice( array_filter( $arr ), 0, 5 ) );
+                update_post_meta( $post_id, $dest_key, wp_slash( array_slice( array_filter( $arr ), 0, 5 ) ) );
             } else {
-                update_post_meta( $post_id, $dest_key, $value );
+                update_post_meta( $post_id, $dest_key, wp_slash( $value ) );
             }
             $wrote = true;
         }
@@ -312,7 +312,7 @@ class YoastMigrationService {
     /**
      * Apply one term's Yoast meta to Statute SEO term meta.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Slashes copied values so backslashes survive the save.
      *
      * @param int                   $term_id Term ID.
      * @param array<string, string> $meta    Map of Yoast meta key to raw value.
@@ -334,9 +334,9 @@ class YoastMigrationService {
             }
             if ( 'wpseo_focuskw' === $src_key ) {
                 $arr = is_array( $value ) ? $value : array_map( 'trim', explode( ',', (string) $value ) );
-                update_term_meta( $term_id, $dest_key, array_slice( array_filter( $arr ), 0, 5 ) );
+                update_term_meta( $term_id, $dest_key, wp_slash( array_slice( array_filter( $arr ), 0, 5 ) ) );
             } else {
-                update_term_meta( $term_id, $dest_key, $value );
+                update_term_meta( $term_id, $dest_key, wp_slash( $value ) );
             }
             $wrote = true;
         }

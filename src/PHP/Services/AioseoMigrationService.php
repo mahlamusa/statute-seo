@@ -26,7 +26,7 @@ use StatuteSeo\Meta\RobotsDirectives;
  * deeply-nested paths like `searchAppearance.global.separator`. {@see SettingsMigrator::dig()}
  * resolves them.
  *
- * @since 1.0.0
+ * @since 1.0.0 Slashes copied values so backslashes survive the save.
  */
 class AioseoMigrationService {
 
@@ -149,7 +149,7 @@ class AioseoMigrationService {
      *
      * Lite does not write term meta, so this phase is often empty.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Slashes copied values so backslashes survive the save.
      *
      * @return array{migrated: int, total: int}
      */
@@ -198,7 +198,7 @@ class AioseoMigrationService {
                 if ( '' !== (string) get_term_meta( $term_id, $dest, true ) ) {
                     continue;
                 }
-                update_term_meta( $term_id, $dest, $value );
+                update_term_meta( $term_id, $dest, wp_slash( $value ) );
                 $wrote = true;
             }
             if ( $wrote ) {
@@ -214,7 +214,7 @@ class AioseoMigrationService {
     /**
      * Apply data for one post, merging postmeta and `aioseo_posts` table values.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Slashes copied values so backslashes survive the save.
      *
      * @param int        $post_id  Post ID.
      * @param array|null $table_row Row from `aioseo_posts`, keyed by column name. Null when absent.
@@ -231,8 +231,8 @@ class AioseoMigrationService {
             $desc = (string) $table_row['description'];
         }
         update_post_meta( $post_id, '_statute_seo_migrated_from', 'aio' );
-        update_post_meta( $post_id, '_statute_seo_original_title', $title );
-        update_post_meta( $post_id, '_statute_seo_original_description', $desc );
+        update_post_meta( $post_id, '_statute_seo_original_title', wp_slash( $title ) );
+        update_post_meta( $post_id, '_statute_seo_original_description', wp_slash( $desc ) );
 
         $wrote = false;
 
@@ -248,12 +248,12 @@ class AioseoMigrationService {
             if ( '_aioseo_keywords' === $src_key ) {
                 $arr = self::parse_keywords( $value );
                 if ( ! empty( $arr ) ) {
-                    update_post_meta( $post_id, $dest_key, array_slice( $arr, 0, 5 ) );
+                    update_post_meta( $post_id, $dest_key, wp_slash( array_slice( $arr, 0, 5 ) ) );
                     $wrote = true;
                 }
                 continue;
             }
-            update_post_meta( $post_id, $dest_key, $value );
+            update_post_meta( $post_id, $dest_key, wp_slash( $value ) );
             $wrote = true;
         }
 
@@ -267,7 +267,7 @@ class AioseoMigrationService {
                 if ( '' !== (string) get_post_meta( $post_id, $dest_key, true ) ) {
                     continue;
                 }
-                update_post_meta( $post_id, $dest_key, $value );
+                update_post_meta( $post_id, $dest_key, wp_slash( $value ) );
                 $wrote = true;
             }
 
@@ -276,7 +276,7 @@ class AioseoMigrationService {
                 $focus = self::parse_keywords( $table_row['keywords'] ?? null );
             }
             if ( ! empty( $focus ) && '' === (string) get_post_meta( $post_id, '_statute_seo_focus_keywords', true ) ) {
-                update_post_meta( $post_id, '_statute_seo_focus_keywords', array_slice( $focus, 0, 5 ) );
+                update_post_meta( $post_id, '_statute_seo_focus_keywords', wp_slash( array_slice( $focus, 0, 5 ) ) );
                 $wrote = true;
             }
 

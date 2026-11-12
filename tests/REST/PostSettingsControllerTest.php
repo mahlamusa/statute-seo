@@ -13,13 +13,17 @@ use Brain\Monkey\Functions;
 use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
 use StatuteSeo\REST\PostSettingsController;
+use StatuteSeo\Tests\Support\MetaSlashing;
+use WP_REST_Request;
 
 /**
- * Covers how the drawer's robots directives are cleaned before they are saved for a post.
+ * Covers how the drawer's fields are cleaned and saved for a post.
  *
  * @covers \StatuteSeo\REST\PostSettingsController
  */
 class PostSettingsControllerTest extends TestCase {
+
+    use MetaSlashing;
 
     /**
      * Set up Brain\Monkey and stub sanitizing.
@@ -85,5 +89,33 @@ class PostSettingsControllerTest extends TestCase {
      */
     public function test_robots_non_list_is_saved_as_empty_list(): void {
         $this->assertSame( array(), $this->sanitize( '_statute_seo_robots', 'noindex' ) );
+    }
+
+    /**
+     * Text with quotes, backslashes and non-ASCII characters is stored exactly as sent.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_save_keeps_backslashes_quotes_and_unicode(): void {
+        $meta = array();
+        $this->stub_wp_slash();
+        Functions\when( 'get_post' )->justReturn( (object) array( 'ID' => 7 ) );
+        Functions\when( 'update_post_meta' )->alias(
+            static function ( $id, $key, $value ) use ( &$meta ) {
+                $meta[ $key ] = self::meta_unslash( $value );
+                return true;
+            }
+        );
+
+        $title   = 'Say \\"hi\\" in C:\\Temp \\u00e9 é';
+        $request = new WP_REST_Request();
+        $request->set_param( 'id', 7 );
+        $request->set_param( 'fields', array( '_statute_seo_title' => $title ) );
+
+        ( new PostSettingsController() )->save_settings( $request );
+
+        $this->assertSame( $title, $meta['_statute_seo_title'] );
     }
 }

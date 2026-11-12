@@ -12,6 +12,7 @@ use PHPUnit\Framework\TestCase;
 use Brain\Monkey;
 use Brain\Monkey\Functions;
 use StatuteSeo\Services\YoastMigrationService;
+use StatuteSeo\Tests\Support\MetaSlashing;
 
 /**
  * YoastMigrationService test suite.
@@ -19,6 +20,8 @@ use StatuteSeo\Services\YoastMigrationService;
  * @covers \StatuteSeo\Services\YoastMigrationService
  */
 class YoastMigrationServiceTest extends TestCase {
+
+    use MetaSlashing;
 
     /**
      * Map of `post_id.meta_key` => stored value, used by the get_post_meta stub.
@@ -51,6 +54,7 @@ class YoastMigrationServiceTest extends TestCase {
         Monkey\setUp();
         $this->post_meta    = array();
         $this->written_meta = array();
+        $this->stub_wp_slash();
 
         Functions\when( 'get_post_meta' )->alias(
             function ( $post_id, $key, $single = false ) {
@@ -60,6 +64,7 @@ class YoastMigrationServiceTest extends TestCase {
         );
         Functions\when( 'update_post_meta' )->alias(
             function ( $post_id, $key, $value ) {
+                $value                                       = self::meta_unslash( $value );
                 $this->written_meta[ $post_id . '.' . $key ] = $value;
                 $this->post_meta[ $post_id . '.' . $key ]    = $value;
                 return true;
@@ -220,5 +225,21 @@ class YoastMigrationServiceTest extends TestCase {
         $this->assertIsArray( $written );
         $this->assertCount( 5, $written );
         $this->assertSame( array( 'one', 'two', 'three', 'four', 'five' ), $written );
+    }
+
+    /**
+     * A title with quotes, backslashes and non-ASCII characters is copied exactly.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_title_keeps_backslashes_quotes_and_unicode(): void {
+        $title                                    = 'Say \\"hi\\" in C:\\Temp \\u00e9 é';
+        $this->post_meta['42._yoast_wpseo_title'] = $title;
+
+        YoastMigrationService::migrate_content_meta();
+
+        $this->assertSame( $title, $this->written_meta['42._statute_seo_title'] ?? null );
     }
 }

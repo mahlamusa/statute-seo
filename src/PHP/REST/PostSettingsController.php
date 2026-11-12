@@ -2,6 +2,7 @@
 namespace StatuteSeo\REST;
 
 use StatuteSeo\Audit\AuditEngine;
+use StatuteSeo\Audit\AuditMetaStore;
 use StatuteSeo\Meta\RobotsDirectives;
 use StatuteSeo\Utils\TitleTemplate;
 use WP_REST_Request;
@@ -14,7 +15,7 @@ use WP_REST_Server;
  * Mirrors the term and user controllers' shape so the drawer can talk to all
  * three object types through one client.
  *
- * @since 1.0.0
+ * @since 1.0.0 Slashes saved values so backslashes survive, and stores the audit through AuditMetaStore.
  */
 class PostSettingsController {
 
@@ -135,7 +136,7 @@ class PostSettingsController {
     /**
      * Persist SEO fields for a single post.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Slashes saved values so backslashes survive, and stores the audit through AuditMetaStore.
      *
      * @param WP_REST_Request $request Request body should be `{ fields: { key: value, ... } }`.
      *
@@ -156,7 +157,7 @@ class PostSettingsController {
             if ( ! array_key_exists( $key, $fields ) ) {
                 continue;
             }
-            update_post_meta( $post_id, $key, $this->sanitize_field( $key, $fields[ $key ] ) );
+            update_post_meta( $post_id, $key, wp_slash( $this->sanitize_field( $key, $fields[ $key ] ) ) );
         }
 
         // Refresh the persisted audit so the post list, dashboard, and any
@@ -166,11 +167,7 @@ class PostSettingsController {
         // RunAuditJob fired (or never, if no save_post hook trips).
         $audit = ( new AuditEngine() )->run_quick_audit( $post_id );
         if ( empty( $audit['error'] ) ) {
-            update_post_meta( $post_id, '_statute_seo_audit_data', wp_json_encode( $audit ) );
-            update_post_meta( $post_id, '_statute_seo_last_audit', current_time( 'mysql' ) );
-            if ( isset( $audit['score'] ) ) {
-                update_post_meta( $post_id, '_statute_seo_score', (int) $audit['score'] );
-            }
+            AuditMetaStore::save( $post_id, $audit );
         }
 
         return new WP_REST_Response(
