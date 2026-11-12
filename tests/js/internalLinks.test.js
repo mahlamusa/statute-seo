@@ -119,4 +119,13 @@ describe('internal link suggestions tool registration', () => {
         expect(tools[0].component).toBeTruthy()
         expect(typeof tools[0].component.__asyncLoader).toBe('function')
     })
+
+    it('adds no tool when PHP left it out for the user', async () => {
+        vi.resetModules()
+        vi.stubGlobal('window', { statuteSeoConfig: { cloud: { context: {}, tools: [] } } })
+        await import('@/js/cloud/tools/internal-links')
+        const { getAiTools } = await import('@/js/cloud/aiTools')
+
+        expect(getAiTools()).toHaveLength(0)
+    })
 })

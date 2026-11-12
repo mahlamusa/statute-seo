@@ -31,14 +31,18 @@ function stubClassicScreen(postId, content = '') {
  *
  * @since 1.0.0
  *
- * @param {boolean} hidden Whether the Text tab shows instead.
+ * @param {boolean}     hidden   Whether the Text tab shows instead.
+ * @param {Object|null} existing FAQ section element already in the body, if any.
  * @returns {Object} The editor, with the HTML appended to its body in `appended`.
  */
-function stubVisualEditor(hidden) {
+function stubVisualEditor(hidden, existing = null) {
     const editor = {
         appended: '',
         isHidden: () => hidden,
-        getBody: () => ({ insertAdjacentHTML: (where, html) => { editor.appended += `${where}:${html}` } }),
+        getBody: () => ({
+            insertAdjacentHTML: (where, html) => { editor.appended += `${where}:${html}` },
+            querySelector: (selector) => (selector === `div.${FAQ_SECTION_CLASS}` ? existing : null),
+        }),
         undoManager: { transact: vi.fn((callback) => callback()) },
         setDirty: vi.fn(),
         nodeChanged: vi.fn(),
@@ -132,7 +136,7 @@ describe('FAQ blocks', () => {
         vi.stubGlobal('window', { tinymce: { get: (id) => (id === 'content' ? editor : null) } })
         const textarea = stubClassicScreen(7, '<p>Body</p>')
 
-        expect(insertFaq(7, [{ question: 'Q', answer: 'A' }], 'FAQ')).toBe(true)
+        expect(insertFaq(7, [{ question: 'Q', answer: 'A' }], 'FAQ')).toBe('inserted')
         expect(editor.appended).toBe(`beforeend:${buildFaqHtml([{ question: 'Q', answer: 'A' }], 'FAQ')}`)
         expect(editor.undoManager.transact).toHaveBeenCalledOnce()
         expect(editor.setDirty).toHaveBeenCalledWith(true)
@@ -145,22 +149,43 @@ describe('FAQ blocks', () => {
         vi.stubGlobal('window', { tinymce: { get: () => editor } })
         let textarea = stubClassicScreen(7, 'Body text\n\n')
 
-        expect(insertFaq(7, [{ question: 'Q', answer: 'A' }], 'FAQ')).toBe(true)
+        expect(insertFaq(7, [{ question: 'Q', answer: 'A' }], 'FAQ')).toBe('inserted')
         expect(textarea.value).toBe(`Body text\n\n${html}`)
         expect(editor.appended).toBe('')
 
         vi.stubGlobal('window', {})
         textarea = stubClassicScreen(7)
-        expect(insertFaq(7, [{ question: 'Q', answer: 'A' }], 'FAQ')).toBe(true)
+        expect(insertFaq(7, [{ question: 'Q', answer: 'A' }], 'FAQ')).toBe('inserted')
         expect(textarea.value).toBe(html)
+    })
+
+    it('replaces the FAQ section already in the classic Visual tab', () => {
+        const existing = { outerHTML: '<div class="statute-seo-faq">old</div>' }
+        const editor = stubVisualEditor(false, existing)
+        vi.stubGlobal('window', { tinymce: { get: () => editor } })
+        stubClassicScreen(7, '<p>Body</p>')
+
+        expect(insertFaq(7, [{ question: 'Q', answer: 'A' }], 'FAQ')).toBe('replaced')
+        expect(existing.outerHTML).toBe(buildFaqHtml([{ question: 'Q', answer: 'A' }], 'FAQ'))
+        expect(editor.appended).toBe('')
+        expect(editor.undoManager.transact).toHaveBeenCalledOnce()
+    })
+
+    it('replaces the FAQ section already in the classic Text tab', () => {
+        const html = buildFaqHtml([{ question: 'New $& Q', answer: 'A' }], 'FAQ')
+        vi.stubGlobal('window', {})
+        const textarea = stubClassicScreen(7, 'Intro\n\n<div class="statute-seo-faq">\n<h2>FAQ</h2>\n<details><summary>Old</summary>\n<p>A</p>\n</details>\n</div>\n\nOutro')
+
+        expect(insertFaq(7, [{ question: 'New $& Q', answer: 'A' }], 'FAQ')).toBe('replaced')
+        expect(textarea.value).toBe(`Intro\n\n${html}\n\nOutro`)
     })
 
     it('inserts nothing without a complete pair or an editor on the post', () => {
         vi.stubGlobal('window', {})
         const textarea = stubClassicScreen(7, 'Body')
 
-        expect(insertFaq(7, [{ question: 'Q', answer: '' }], 'FAQ')).toBe(false)
-        expect(insertFaq(8, [{ question: 'Q', answer: 'A' }], 'FAQ')).toBe(false)
+        expect(insertFaq(7, [{ question: 'Q', answer: '' }], 'FAQ')).toBe('')
+        expect(insertFaq(8, [{ question: 'Q', answer: 'A' }], 'FAQ')).toBe('')
         expect(textarea.value).toBe('Body')
     })
 
@@ -168,26 +193,56 @@ describe('FAQ blocks', () => {
         const insertBlocks = vi.fn()
         vi.stubGlobal('window', {
             wp: {
-                data: { select: () => ({ getCurrentPostId: () => 7 }), dispatch: () => ({ insertBlocks }) },
+                data: { select: () => ({ getCurrentPostId: () => 7, getBlocks: () => [] }), dispatch: () => ({ insertBlocks }) },
                 blocks: { getBlockType: () => ({}), createBlock },
             },
         })
 
-        expect(insertFaq(7, [{ question: 'Q', answer: 'A' }], 'FAQ')).toBe(true)
+        expect(insertFaq(7, [{ question: 'Q', answer: 'A' }], 'FAQ')).toBe('inserted')
         expect(insertBlocks).toHaveBeenCalledWith(buildFaqBlock(createBlock, [{ question: 'Q', answer: 'A' }], 'FAQ'))
+    })
+
+    it('replaces the FAQ block the post already has, also inside another block', () => {
+        const insertBlocks = vi.fn()
+        const replaceBlocks = vi.fn()
+        const blocks = [
+            { clientId: 'p1', name: 'core/paragraph', attributes: {}, innerBlocks: [] },
+            { clientId: 'c1', name: 'core/columns', attributes: {}, innerBlocks: [
+                { clientId: 'g1', name: 'core/group', attributes: { className: `is-style-x ${FAQ_SECTION_CLASS}` }, innerBlocks: [] },
+            ] },
+        ]
+        vi.stubGlobal('window', {
+            wp: {
+                data: { select: () => ({ getCurrentPostId: () => 7, getBlocks: () => blocks }), dispatch: () => ({ insertBlocks, replaceBlocks }) },
+                blocks: { getBlockType: () => ({}), createBlock },
+            },
+        })
+
+        expect(insertFaq(7, [{ question: 'Q', answer: 'A' }], 'FAQ')).toBe('replaced')
+        expect(replaceBlocks).toHaveBeenCalledWith('g1', buildFaqBlock(createBlock, [{ question: 'Q', answer: 'A' }], 'FAQ'))
+        expect(insertBlocks).not.toHaveBeenCalled()
     })
 })
 
 describe('FAQ tool registration', () => {
     afterEach(() => vi.unstubAllGlobals())
 
-    it('registers the faq tool linking to the Posts list', async () => {
+    it('links the faq tool PHP listed to the Posts list', async () => {
+        vi.resetModules()
+        vi.stubGlobal('window', { statuteSeoConfig: { adminUrl: 'https://example.test/wp-admin/', cloud: { context: {}, tools: [{ id: 'faq', label: 'FAQ generator', description: 'From PHP', action: 'faq' }] } } })
+        await import('@/js/cloud/tools/faq')
+        const { getAiTools } = await import('@/js/cloud/aiTools')
+
+        expect(getAiTools()).toHaveLength(1)
+        expect(getAiTools()[0]).toMatchObject({ id: 'faq', action: 'faq', description: 'From PHP', url: 'https://example.test/wp-admin/edit.php' })
+    })
+
+    it('adds no faq tool when PHP left it out for the user', async () => {
         vi.resetModules()
         vi.stubGlobal('window', { statuteSeoConfig: { adminUrl: 'https://example.test/wp-admin/', cloud: { context: {}, tools: [] } } })
         await import('@/js/cloud/tools/faq')
         const { getAiTools } = await import('@/js/cloud/aiTools')
 
-        expect(getAiTools()).toHaveLength(1)
-        expect(getAiTools()[0]).toMatchObject({ id: 'faq', action: 'faq', url: 'https://example.test/wp-admin/edit.php' })
+        expect(getAiTools()).toHaveLength(0)
     })
 })

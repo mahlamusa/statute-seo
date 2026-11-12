@@ -118,6 +118,20 @@ final class CloudContext {
     private const REFRESH_THROTTLE = 30;
 
     /**
+     * Seconds a user waits between forced refreshes after billing visits.
+     *
+     * Much shorter than {@see self::REFRESH_THROTTLE}: a user who tops up
+     * twice in a row comes back twice within half a minute and must see the
+     * second payment too. It still stops a loop of requests from hammering
+     * Statute Cloud.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    private const BILLING_REFRESH_THROTTLE = 5;
+
+    /**
      * Credential store.
      *
      * @since 1.0.0
@@ -191,10 +205,11 @@ final class CloudContext {
      * A user may force a refresh once every {@see self::REFRESH_THROTTLE}
      * seconds; a refresh asked for sooner is served from the cache, so
      * repeated requests cannot hammer Statute Cloud. A refresh after a
-     * billing visit has its own allowance of one per window, so coming back
-     * from topping up always reaches the cloud even when a refresh ran just
-     * before the user left, while the cloud still sees at most two forced
-     * calls per user per window.
+     * billing visit has its own allowance, of one per
+     * {@see self::BILLING_REFRESH_THROTTLE} seconds, so coming back from
+     * topping up always reaches the cloud, even when a refresh ran just
+     * before the user left or they come back from a second top-up soon after
+     * the first.
      *
      * @since 1.0.0
      *
@@ -204,9 +219,10 @@ final class CloudContext {
      * @return array<string, mixed> Context, see {@see self::build()}.
      */
     public function fetch( bool $refresh, bool $after_billing ): array {
-        $prefix = $after_billing ? self::BILLING_REFRESH_TRANSIENT_PREFIX : self::REFRESH_TRANSIENT_PREFIX;
+        $prefix   = $after_billing ? self::BILLING_REFRESH_TRANSIENT_PREFIX : self::REFRESH_TRANSIENT_PREFIX;
+        $throttle = $after_billing ? self::BILLING_REFRESH_THROTTLE : self::REFRESH_THROTTLE;
 
-        return $this->resolve( true, $refresh && $this->claim_refresh( $prefix ) );
+        return $this->resolve( true, $refresh && $this->claim_refresh( $prefix, $throttle ) );
     }
 
     /**
@@ -214,16 +230,17 @@ final class CloudContext {
      *
      * @since 1.0.0
      *
-     * @param string $prefix Transient prefix of the allowance to use.
+     * @param string $prefix   Transient prefix of the allowance to use.
+     * @param int    $throttle Seconds the user then waits before this allowance refreshes again.
      *
-     * @return bool True when the user has not used this allowance in the last few seconds.
+     * @return bool True when the user has not used this allowance within the throttle.
      */
-    private function claim_refresh( string $prefix ): bool {
+    private function claim_refresh( string $prefix, int $throttle ): bool {
         $key = $prefix . get_current_user_id();
         if ( false !== get_transient( $key ) ) {
             return false;
         }
-        set_transient( $key, 1, self::REFRESH_THROTTLE );
+        set_transient( $key, 1, $throttle );
 
         return true;
     }

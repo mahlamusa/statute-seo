@@ -1,22 +1,24 @@
 <?php
 namespace StatuteSeo\Meta;
 
-use StatuteSeo\Settings;
-
 /**
  * Registration and sanitization for SEO post, term, and user meta keys.
+ *
+ * @since 1.0.0
  */
 class MetaFields {
 
     /**
      * Register all SEO meta keys with WordPress (post, term, user).
+     *
+     * Runs on plugins_loaded, before translations may load, so it must not
+     * read the merged settings: they build the translated settings schema.
+     *
+     * @since 1.0.0
+     *
+     * @return void
      */
     public static function register(): void {
-        $post_types = Settings::get( 'optimization', 'post_types', array( 'post', 'page' ) );
-        if ( ! is_array( $post_types ) || empty( $post_types ) ) {
-            $post_types = array( 'post', 'page' );
-        }
-
         $string_sanitize   = function ( $value ) {
             return is_string( $value ) ? sanitize_text_field( $value ) : '';
         };

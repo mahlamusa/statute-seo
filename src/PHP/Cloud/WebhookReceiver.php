@@ -428,7 +428,7 @@ final class WebhookReceiver {
                 // pass $payload (the raw body) not $result (the unwrapped inner value).
                 // This is an intentional divergence from the AI handler arms above,
                 // which all read from $result.
-                CloudAuditHandler::handle( $post_id, $payload );
+                CloudAuditHandler::handle( $payload );
                 break;
 
             default:

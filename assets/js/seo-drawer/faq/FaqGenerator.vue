@@ -69,7 +69,8 @@
  *
  * Starts a FAQ job, polls the post's FAQ status, lets the user edit or remove
  * the question and answer pairs, and inserts the rest at the end of the
- * post in the block or classic editor. Without an editor that can take the
+ * post in the block or classic editor, or in place of the FAQ the post
+ * already has. Without an editor that can take the
  * FAQ, no FAQ is generated, so none is paid for that cannot be inserted. The
  * FAQ is written from the saved post, so unsaved post editor edits are saved
  * first.
@@ -210,7 +211,7 @@ function removePair(index) {
 }
 
 /**
- * Insert the reviewed pairs into the post in the editor.
+ * Insert the reviewed pairs into the post in the editor, replacing the FAQ it already has.
  *
  * @since 1.0.0
  *
@@ -218,10 +219,12 @@ function removePair(index) {
  */
 function onInsert() {
     error.value = ''
-    if (insertFaq(props.postId, pairs.value, __( 'Frequently asked questions', 'statute-seo' ))) {
-        pairs.value = []
-        message.value = __( 'FAQ added at the end of the post. Save the post to keep it.', 'statute-seo' )
-    }
+    const result = insertFaq(props.postId, pairs.value, __( 'Frequently asked questions', 'statute-seo' ))
+    if (!result) return
+    pairs.value = []
+    message.value = 'replaced' === result
+        ? __( 'FAQ replaced the one already in the post. Save the post to keep it.', 'statute-seo' )
+        : __( 'FAQ added at the end of the post. Save the post to keep it.', 'statute-seo' )
 }
 
 watch(job.status, (status) => {

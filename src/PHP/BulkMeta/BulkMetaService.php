@@ -31,6 +31,11 @@ defined( 'ABSPATH' ) || exit;
  * button queues and charges one batch: the second request either finds the
  * lock held or, once the first is recorded, finds its posts still running.
  *
+ * There is no undo, by design: an empty field is filled as soon as its result
+ * arrives, so nothing is lost, and a field that already has a value changes
+ * only when the user accepts the suggestion on the review screen, after
+ * seeing both values. The replaced value is not kept.
+ *
  * @since 1.0.0
  */
 class BulkMetaService {

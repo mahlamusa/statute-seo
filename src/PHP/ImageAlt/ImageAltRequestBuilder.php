@@ -23,6 +23,11 @@ defined( 'ABSPATH' ) || exit;
  * The image data itself is only read when a request body is built, so a run
  * never holds every file in memory.
  *
+ * The focus keyword is a hint, not a requirement: Statute Cloud uses it only
+ * when it truly describes the image, since alt text is for screen reader
+ * users first. The returned alt text is therefore not checked for the
+ * keyword, and an alt text without it is still saved.
+ *
  * @since 1.0.0
  */
 class ImageAltRequestBuilder {

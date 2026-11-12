@@ -60,10 +60,10 @@ class CrawlOptimization {
     /**
      * Register hook removals for every enabled toggle.
      *
-     * Frontend-only. Reads the whole `crawl_optimization` group once and
-     * short-circuits when every toggle is off — Settings::get_group performs
-     * a full schema build + deep_merge_nested, so calling it eleven times
-     * (one per field) was measurably wasteful on every page load.
+     * Frontend-only. Runs on plugins_loaded, before translations may load, so
+     * the toggles are read from the stored option: the merged settings build
+     * the translated settings schema. Every toggle defaults to off, so a
+     * toggle missing from the stored option is off.
      *
      * @since 1.0.0
      *
@@ -74,13 +74,8 @@ class CrawlOptimization {
             return;
         }
 
-        $opts = Settings::get_group( 'crawl_optimization' );
-        if ( empty( array_filter( $opts ) ) ) {
-            return;
-        }
-
         foreach ( self::HOOK_REMOVALS as $key => $removals ) {
-            if ( empty( $opts[ $key ] ) ) {
+            if ( ! self::enabled( $key ) ) {
                 continue;
             }
             foreach ( $removals as $tuple ) {
@@ -88,13 +83,26 @@ class CrawlOptimization {
             }
         }
 
-        if ( ! empty( $opts['remove_emoji'] ) ) {
+        if ( self::enabled( 'remove_emoji' ) ) {
             $this->remove_emoji();
         }
 
-        if ( ! empty( $opts['remove_dns_prefetch'] ) ) {
+        if ( self::enabled( 'remove_dns_prefetch' ) ) {
             $this->filter_dns_prefetch();
         }
+    }
+
+    /**
+     * Whether a crawl optimization toggle is on in the stored settings.
+     *
+     * @since 1.0.0
+     *
+     * @param string $key Toggle key in the `crawl_optimization` group.
+     *
+     * @return bool True when the stored toggle is on.
+     */
+    private static function enabled( string $key ): bool {
+        return ! empty( Settings::get_raw( 'crawl_optimization', $key, false ) );
     }
 
     /**

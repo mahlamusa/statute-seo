@@ -51,6 +51,7 @@ use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\CloudAuditRun;
 use StatuteSeo\Cloud\CloudAuditTool;
 use StatuteSeo\Cloud\Connector;
+use StatuteSeo\Cloud\Faq\FaqTool;
 use StatuteSeo\Cloud\Jobs\FaqJobHandler;
 use StatuteSeo\Cloud\CredentialStore;
 use StatuteSeo\Cloud\Hub\HubClient;
@@ -436,7 +437,8 @@ class Plugin {
         add_filter( AiToolRegistry::FILTER, array( InternalLinksTool::class, 'register' ) );
         add_action( 'statute_seo_cloud_job_failed', array( InternalLinksHandler::class, 'failed' ), 10, 3 );
 
-        // FAQ generator: mark the post's FAQ status failed when its job fails.
+        // FAQ generator: AI tools list entry, and the post's FAQ status marked failed when its job fails.
+        add_filter( AiToolRegistry::FILTER, array( FaqTool::class, 'register' ) );
         FaqJobHandler::register_hooks();
 
         // Cloud audit: AI tools list entry and failed-run marker for the Site Auditor.

@@ -29,6 +29,24 @@ defined( 'ABSPATH' ) || exit;
 class SiteCloudAudit {
 
     /**
+     * Option name of the lock held while a cloud audit is submitted.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const START_LOCK = 'statute_seo_cloud_audit_start_lock';
+
+    /**
+     * Seconds after which the start lock counts as left behind by a request that died.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    private const START_LOCK_STALE_AFTER = MINUTE_IN_SECONDS;
+
+    /**
      * Maximum rows of top pages and top keywords returned to the browser.
      *
      * @since 1.0.0
@@ -97,20 +115,38 @@ class SiteCloudAudit {
     /**
      * Submit a site-level cloud audit.
      *
-     * Refuses while the previous run is still waiting for its result, so a
-     * second click does not spend credits twice.
+     * Refuses while the previous run is still waiting for its result, or
+     * while another request is submitting one (an {@see OptionLock} held
+     * from the check until the run is recorded), so a second click or a
+     * second tab does not spend credits twice.
      *
      * @since 1.0.0
      *
      * @return array{status: string, message: string, started_at: string, audit: array<string, mixed>|null}|WP_Error State after submitting, or the error.
      */
     public function start(): array|WP_Error {
+        $lock = OptionLock::acquire( self::START_LOCK, self::START_LOCK_STALE_AFTER );
+        if ( null === $lock ) {
+            return $this->running_error();
+        }
+
+        try {
+            return $this->start_locked();
+        } finally {
+            OptionLock::release( self::START_LOCK, $lock );
+        }
+    }
+
+    /**
+     * Submit a site-level cloud audit, while the caller holds the start lock.
+     *
+     * @since 1.0.0
+     *
+     * @return array{status: string, message: string, started_at: string, audit: array<string, mixed>|null}|WP_Error State after submitting, or the error.
+     */
+    private function start_locked(): array|WP_Error {
         if ( 'pending' === $this->state()['status'] ) {
-            return new WP_Error(
-                'cloud_audit_running',
-                __( 'A cloud audit is already running. Its result appears here when it is ready.', 'statute-seo' ),
-                array( 'status' => 409 )
-            );
+            return $this->running_error();
         }
 
         $receipt = $this->api->cloud_audit(
@@ -139,6 +175,21 @@ class SiteCloudAudit {
         $this->run->begin( $receipt->job_id );
 
         return $this->state();
+    }
+
+    /**
+     * The error for a start while a cloud audit is already running.
+     *
+     * @since 1.0.0
+     *
+     * @return WP_Error 409 error.
+     */
+    private function running_error(): WP_Error {
+        return new WP_Error(
+            'cloud_audit_running',
+            __( 'A cloud audit is already running. Its result appears here when it is ready.', 'statute-seo' ),
+            array( 'status' => 409 )
+        );
     }
 
     /**

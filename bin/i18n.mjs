@@ -4,6 +4,7 @@
  *   node bin/i18n.mjs pot   Write languages/statute-seo.pot, including .vue strings.
  *   node bin/i18n.mjs json  Write one JSON file per languages/*.po for the admin scripts.
  *   node bin/i18n.mjs mo    Write one .mo file per languages/*.po for the PHP strings.
+ *   node bin/i18n.mjs po    Update every languages/*.po with the strings of the .pot.
  *
  * Translations ship inside the plugin: translate.wordpress.org language packs
  * cannot hold the strings of the built scripts (see below), so a translation
@@ -146,6 +147,17 @@ function makeJson() {
 }
 
 /**
+ * Update every .po file in the languages directory with the strings of the .pot.
+ *
+ * @since 1.0.0
+ *
+ * @returns {void}
+ */
+function updatePo() {
+    wpI18n(['update-po', pot, languages])
+}
+
+/**
  * Write the PHP translation .mo for every .po file in the languages directory.
  *
  * @since 1.0.0
@@ -164,7 +176,9 @@ if ('pot' === command) {
     makeJson()
 } else if ('mo' === command) {
     makeMo()
+} else if ('po' === command) {
+    updatePo()
 } else {
-    console.error('Usage: node bin/i18n.mjs pot|json|mo')
+    console.error('Usage: node bin/i18n.mjs pot|json|mo|po')
     process.exit(1)
 }
