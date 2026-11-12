@@ -1,9 +1,10 @@
 /**
  * Statute SEO - Shared state for the optimize scope modal.
  *
- * One modal instance lives in the drawer app. The AI tab (single post) and the
- * Posts-list bulk action both open it with the posts to optimize and a confirm
- * callback that receives the chosen scope groups.
+ * One modal instance lives in the drawer app, and one on the Site Auditor
+ * page. The AI tab (single post), the Posts-list bulk action, the Dashboard AI
+ * card and the Site Auditor post rows open it with the posts to optimize and a
+ * confirm callback that receives the chosen scope groups.
  *
  * @since 1.0.0
  */

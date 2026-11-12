@@ -56,3 +56,43 @@ describe('AI tools registry', () => {
         expect(getAiTools()).toHaveLength(0)
     })
 })
+
+describe('AI page tool links', () => {
+    beforeEach(() => vi.unstubAllGlobals())
+    afterEach(() => vi.unstubAllGlobals())
+
+    it('links to the AI page with a tool open', async () => {
+        const { aiToolUrl } = await loadRegistry([])
+        expect(aiToolUrl('https://example.test/wp-admin/', 'bulk-meta')).toBe('https://example.test/wp-admin/admin.php?page=statute-seo-ai&tool=bulk-meta')
+    })
+
+    it('opens the tool the query asks for when it renders in place', async () => {
+        const component = { name: 'Panel' }
+        const { registerAiTool, requestedAiTool } = await loadRegistry([{ id: 'bulk-meta', label: 'Bulk' }])
+        registerAiTool({ id: 'bulk-meta', label: 'Bulk', component })
+        expect(requestedAiTool('?page=statute-seo-ai&tool=bulk-meta')).toMatchObject({ id: 'bulk-meta', component })
+    })
+
+    it('opens nothing for a missing, unknown or link-only tool', async () => {
+        const { requestedAiTool } = await loadRegistry([{ id: 'faq', label: 'FAQ', url: 'https://example.test' }])
+        expect(requestedAiTool('?page=statute-seo-ai')).toBeNull()
+        expect(requestedAiTool('?tool=nope')).toBeNull()
+        expect(requestedAiTool('?tool=faq')).toBeNull()
+    })
+})
+
+describe('canRunOptimizerTools', () => {
+    beforeEach(() => vi.unstubAllGlobals())
+    afterEach(() => vi.unstubAllGlobals())
+
+    it('is true when PHP listed the bulk titles and descriptions tool', async () => {
+        const { canRunOptimizerTools } = await loadRegistry([{ id: 'bulk-meta', label: 'Bulk' }])
+        expect(canRunOptimizerTools()).toBe(true)
+    })
+
+    it('is false when PHP left it out for this user', async () => {
+        const { canRunOptimizerTools } = await loadRegistry([{ id: 'og-image', label: 'OG image' }])
+        expect(canRunOptimizerTools()).toBe(false)
+    })
+})
+

@@ -45,15 +45,16 @@
  * context and, when the current plan ranks too low, the plan it needs. A tool opens in place when its definition has a `component` (the
  * Vue component that renders it, given the definition as the `tool` prop),
  * or links away when it has a `url`; without either it shows as not
- * available yet.
+ * available yet. A `tool` query argument opens that tool on load, for the
+ * entry points on other screens such as the Dashboard AI card.
  *
  * @since 1.0.0
  */
-import { nextTick, ref, shallowRef } from 'vue'
+import { nextTick, onMounted, ref, shallowRef } from 'vue'
 import { __, _n, sprintf } from '@wordpress/i18n'
 import Icon from '@/js/components/ui/Icon.vue'
 import { actionCost, useCloudContext } from '@/js/cloud/cloudContext'
-import { getAiTools } from '@/js/cloud/aiTools'
+import { getAiTools, requestedAiTool } from '@/js/cloud/aiTools'
 import { httpUrl } from '@/js/cloud/urls'
 import { planNote } from './aiCatalog'
 
@@ -90,6 +91,11 @@ function costLabel(tool) {
     /* translators: %d: credits one run of the tool costs */
     return cost === null ? '' : sprintf( _n( '%d credit', '%d credits', cost, 'statute-seo' ), cost )
 }
+
+onMounted(() => {
+    const tool = requestedAiTool(window.location.search)
+    if (tool) openTool(tool)
+})
 </script>
 
 <style scoped>

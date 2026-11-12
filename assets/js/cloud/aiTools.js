@@ -80,3 +80,45 @@ export function getAiTools() {
     seed()
     return tools
 }
+
+/**
+ * Link to the AI page with a tool open, for entry points on other screens.
+ *
+ * @since 1.0.0
+ *
+ * @param {string} adminUrl wp-admin URL, ending in a slash.
+ * @param {string} id       Tool id.
+ * @returns {string} AI page URL.
+ */
+export function aiToolUrl(adminUrl, id) {
+    return `${adminUrl}admin.php?page=statute-seo-ai&tool=${encodeURIComponent(id)}`
+}
+
+/**
+ * The tool the `tool` query argument asks the AI page to open.
+ *
+ * @since 1.0.0
+ *
+ * @param {string} search Query string of the page URL.
+ * @returns {Object|null} Registered tool that opens in place, or null when none is asked for or it is not registered.
+ */
+export function requestedAiTool(search) {
+    const id = new URLSearchParams(search).get('tool')
+    if (!id) return null
+    return getAiTools().find((tool) => tool.id === id && tool.component) || null
+}
+
+/**
+ * Whether the current user may run the optimizer AI actions: optimize and bulk titles and descriptions.
+ *
+ * PHP lists the bulk titles and descriptions tool only for users with the
+ * optimizer capability, the users the optimize and bulk meta REST routes
+ * allow. Used by the Dashboard AI card and the Site Auditor post rows.
+ *
+ * @since 1.0.0
+ *
+ * @returns {boolean} True when the bulk titles and descriptions tool is listed.
+ */
+export function canRunOptimizerTools() {
+    return getAiTools().some((tool) => tool.id === 'bulk-meta')
+}
