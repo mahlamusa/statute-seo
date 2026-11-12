@@ -9,12 +9,18 @@ use StatuteSeo\Sitemap\SitemapProviders;
 /**
  * Tests for the sitemap provider registry.
  *
+ * @since 1.0.0
+ *
  * @covers \StatuteSeo\Sitemap\SitemapProviders
  */
 class SitemapProvidersTest extends TestCase {
 
     /**
      * Set up Brain Monkey before each test.
+     *
+     * @since 1.0.0
+     *
+     * @return void
      */
     protected function setUp(): void {
         parent::setUp();
@@ -34,6 +40,10 @@ class SitemapProvidersTest extends TestCase {
 
     /**
      * Tear down Brain Monkey after each test.
+     *
+     * @since 1.0.0
+     *
+     * @return void
      */
     protected function tearDown(): void {
         Monkey\tearDown();
@@ -42,6 +52,10 @@ class SitemapProvidersTest extends TestCase {
 
     /**
      * Default filter application returns no providers.
+     *
+     * @since 1.0.0
+     *
+     * @return void
      */
     public function test_get_all_empty_by_default(): void {
         $this->assertSame( array(), SitemapProviders::get_all() );
@@ -49,6 +63,10 @@ class SitemapProvidersTest extends TestCase {
 
     /**
      * Providers registered via the filter are returned keyed by slug.
+     *
+     * @since 1.0.0
+     *
+     * @return void
      */
     public function test_get_all_returns_registered_providers(): void {
         $provider = array(
@@ -75,6 +93,10 @@ class SitemapProvidersTest extends TestCase {
 
     /**
      * Invalid entries are dropped: bad slugs, non-arrays, missing/uncallable generate.
+     *
+     * @since 1.0.0
+     *
+     * @return void
      */
     public function test_get_all_drops_invalid_entries(): void {
         $good = array(
@@ -90,8 +112,8 @@ class SitemapProvidersTest extends TestCase {
                     'News!'  => $good,
                     'bad'    => array(
                         'lastmod' => static function (): string {
-                                                return 'x';
-                                            },
+                            return 'x';
+                        },
                     ),
                     'broken' => 'not-an-array',
                     'nocall' => array( 'generate' => 'this_function_does_not_exist_zz' ),
@@ -106,6 +128,10 @@ class SitemapProvidersTest extends TestCase {
 
     /**
      * Index entries expose the provider URL and lastmod.
+     *
+     * @since 1.0.0
+     *
+     * @return void
      */
     public function test_get_index_entries_builds_loc_and_lastmod(): void {
         Monkey\Filters\expectApplied( 'statute_seo_sitemap_providers' )
@@ -131,7 +157,41 @@ class SitemapProvidersTest extends TestCase {
     }
 
     /**
+     * An empty lastmod from a provider falls back to the current time.
+     *
+     * An empty lastmod element would fail sitemap schema validation.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_get_index_entries_falls_back_when_lastmod_is_empty(): void {
+        Monkey\Filters\expectApplied( 'statute_seo_sitemap_providers' )
+            ->once()
+            ->andReturn(
+                array(
+                    'news' => array(
+                        'generate' => static function (): string {
+                            return '<xml />';
+                        },
+                        'lastmod'  => static function (): string {
+                            return '';
+                        },
+                    ),
+                )
+            );
+
+        $entries = SitemapProviders::get_index_entries();
+
+        $this->assertNotSame( '', $entries[0]['lastmod'] );
+    }
+
+    /**
      * Disabled providers are omitted from the index; enabled ones appear.
+     *
+     * @since 1.0.0
+     *
+     * @return void
      */
     public function test_get_index_entries_skips_disabled_providers(): void {
         Monkey\Filters\expectApplied( 'statute_seo_sitemap_providers' )
@@ -165,6 +225,10 @@ class SitemapProvidersTest extends TestCase {
 
     /**
      * The generate() callback returns the provider XML.
+     *
+     * @since 1.0.0
+     *
+     * @return void
      */
     public function test_generate_returns_provider_xml(): void {
         Monkey\Filters\expectApplied( 'statute_seo_sitemap_providers' )
@@ -184,6 +248,10 @@ class SitemapProvidersTest extends TestCase {
 
     /**
      * The generate() call returns false for unknown slugs.
+     *
+     * @since 1.0.0
+     *
+     * @return void
      */
     public function test_generate_returns_false_for_unknown_slug(): void {
         Monkey\Filters\expectApplied( 'statute_seo_sitemap_providers' )
@@ -195,6 +263,10 @@ class SitemapProvidersTest extends TestCase {
 
     /**
      * The generate() call returns false for a disabled provider.
+     *
+     * @since 1.0.0
+     *
+     * @return void
      */
     public function test_generate_returns_false_for_disabled_provider(): void {
         Monkey\Filters\expectApplied( 'statute_seo_sitemap_providers' )
@@ -217,6 +289,10 @@ class SitemapProvidersTest extends TestCase {
 
     /**
      * A provider whose generate callback returns a non-string is rejected.
+     *
+     * @since 1.0.0
+     *
+     * @return void
      */
     public function test_generate_rejects_non_string_output(): void {
         Monkey\Filters\expectApplied( 'statute_seo_sitemap_providers' )

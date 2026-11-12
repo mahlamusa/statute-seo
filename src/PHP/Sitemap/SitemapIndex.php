@@ -9,6 +9,7 @@ use WP_Query;
  * Generates the sitemap index XML listing all child sitemaps.
  *
  * @since 1.0.0
+ * @since 1.0.0 Lists add-on provider sitemaps.
  */
 class SitemapIndex {
 
@@ -21,6 +22,9 @@ class SitemapIndex {
 
     /**
      * Generate the sitemap index XML.
+     *
+     * @since 1.0.0
+     * @since 1.0.0 Appends add-on provider sitemaps after the built-in ones.
      *
      * @return string XML string.
      */

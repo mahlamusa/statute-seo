@@ -7,6 +7,7 @@ use StatuteSeo\Settings;
  * Routes sitemap requests via WordPress rewrite rules.
  *
  * @since 1.0.0
+ * @since 1.0.0 Routes add-on provider sitemaps at their own URLs.
  */
 class SitemapRouter {
 
@@ -16,7 +17,7 @@ class SitemapRouter {
      * Bumped when rules change so sites upgrading from an older version flush
      * stale rules out of the `rewrite_rules` option on the next request.
      *
-     * @since 1.1.0
+     * @since 1.0.0
      * @var string
      */
     const RULES_VERSION = '2';
@@ -44,6 +45,7 @@ class SitemapRouter {
      * sitemap URLs.
      *
      * @since 1.0.0
+     * @since 1.0.0 Flushes stale rewrite rules once for provider sitemaps.
      *
      * @return void
      */
@@ -62,6 +64,11 @@ class SitemapRouter {
 
     /**
      * Add rewrite rules for sitemap URLs.
+     *
+     * @since 1.0.0
+     * @since 1.0.0 Adds the generic rule for add-on provider sitemaps.
+     *
+     * @return void
      */
     public function add_rewrite_rules(): void {
         add_rewrite_rule(
@@ -85,12 +92,12 @@ class SitemapRouter {
     /**
      * Flush rewrite rules once when the ruleset gains provider support.
      *
-     * Sites upgrading from 1.0.x keep the pre-provider rules in the
+     * Sites that ran a build without the provider rule keep the old rules in the
      * `rewrite_rules` option until something flushes them, which would leave
      * `/{slug}-sitemap.xml` URLs unrouted. Compares {@see SitemapRouter::RULES_VERSION}
      * against the stored version and flushes a single time.
      *
-     * @since 1.1.0
+     * @since 1.0.0
      *
      * @return void
      */
@@ -105,6 +112,9 @@ class SitemapRouter {
 
     /**
      * Register custom query variables.
+     *
+     * @since 1.0.0
+     * @since 1.0.0 Registers the provider sitemap query var.
      *
      * @param array<string> $vars Existing query vars.
      * @return array<string> Modified query vars.
@@ -121,15 +131,21 @@ class SitemapRouter {
      *
      * Sitemap requests parse as a home query, so core would append a
      * trailing slash and answer every advertised sitemap URL with a 301.
+     * Covers the built-in sitemaps and the add-on provider sitemaps.
      *
      * @since 1.0.0
+     * @since 1.0.0 Also skips the redirect for add-on provider sitemaps.
      *
      * @param string|false $redirect_url The URL core wants to redirect to.
      *
      * @return string|false False for sitemap requests, the URL otherwise.
      */
     public function disable_canonical_redirect( $redirect_url ) {
-        return get_query_var( 'statute_seo_sitemap' ) ? false : $redirect_url;
+        if ( get_query_var( 'statute_seo_sitemap' ) || get_query_var( 'statute_seo_sitemap_provider' ) ) {
+            return false;
+        }
+
+        return $redirect_url;
     }
 
     /**
@@ -153,6 +169,11 @@ class SitemapRouter {
 
     /**
      * Handle sitemap requests on template_redirect.
+     *
+     * @since 1.0.0
+     * @since 1.0.0 Dispatches add-on provider sitemap requests.
+     *
+     * @return void
      */
     public function handle_request(): void {
         $provider_slug = get_query_var( 'statute_seo_sitemap_provider' );
@@ -196,28 +217,36 @@ class SitemapRouter {
      *
      * Unknown or disabled providers fall through to a 404 so the request does
      * not leak a WordPress template. Provider output is cached like any other
-     * sitemap and invalidated by the same save_post hooks.
+     * sitemap and invalidated by the same save_post hooks. The registry is
+     * checked before the cache, so cached output stops being served as soon
+     * as its provider is disabled or the add-on is deactivated.
      *
-     * @since 1.1.0
+     * @since 1.0.0
      *
      * @param string $slug Provider slug.
      * @return void
      */
     private function handle_provider_request( string $slug ): void {
-        $cache_key = 'provider-' . $slug;
-        $xml       = $this->cache->get( $cache_key );
+        $xml = false;
 
-        if ( false === $xml ) {
-            $xml = SitemapProviders::generate( $slug );
+        if ( SitemapProviders::is_available( $slug ) ) {
+            $cache_key = 'provider-' . $slug;
+            $xml       = $this->cache->get( $cache_key );
 
             if ( false === $xml ) {
-                global $wp_query;
-                $wp_query->set_404();
-                status_header( 404 );
-                return;
-            }
+                $xml = SitemapProviders::generate( $slug );
 
-            $this->cache->set( $cache_key, $xml );
+                if ( false !== $xml ) {
+                    $this->cache->set( $cache_key, $xml );
+                }
+            }
+        }
+
+        if ( false === $xml ) {
+            global $wp_query;
+            $wp_query->set_404();
+            status_header( 404 );
+            return;
         }
 
         $this->send_xml( $xml );

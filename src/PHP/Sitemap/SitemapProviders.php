@@ -17,14 +17,14 @@ namespace StatuteSeo\Sitemap;
  * sitemap index. Slugs must match `sanitize_key()` output (lowercase letters,
  * digits, dashes, underscores) so the rewrite rule can route them safely.
  *
- * @since 1.1.0
+ * @since 1.0.0
  */
 class SitemapProviders {
 
     /**
      * Get all registered providers, keyed by slug.
      *
-     * @since 1.1.0
+     * @since 1.0.0
      *
      * @return array<string, array<string, mixed>> Valid provider descriptors.
      */
@@ -32,7 +32,7 @@ class SitemapProviders {
         /**
          * Filter the registered sitemap providers.
          *
-         * @since 1.1.0
+         * @since 1.0.0
          *
          * @param array<string, array<string, mixed>> $providers Provider descriptors keyed by slug.
          */
@@ -59,7 +59,7 @@ class SitemapProviders {
     /**
      * Get a single provider descriptor by slug.
      *
-     * @since 1.1.0
+     * @since 1.0.0
      *
      * @param string $slug Provider slug.
      * @return array<string, mixed>|null Provider descriptor or null when unknown.
@@ -70,12 +70,26 @@ class SitemapProviders {
     }
 
     /**
+     * Whether a provider is registered and enabled.
+     *
+     * @since 1.0.0
+     *
+     * @param string $slug Provider slug.
+     * @return bool True when the provider can be served.
+     */
+    public static function is_available( string $slug ): bool {
+        $provider = self::get( $slug );
+
+        return null !== $provider && self::is_enabled( $provider );
+    }
+
+    /**
      * Index entries contributed by registered providers.
      *
-     * Disabled providers are omitted; providers without a `lastmod` callback
-     * fall back to the current time.
+     * Disabled providers are omitted; providers without a `lastmod` callback,
+     * or whose callback returns an empty value, fall back to the current time.
      *
-     * @since 1.1.0
+     * @since 1.0.0
      *
      * @return array<int, array{loc: string, lastmod: string}>
      */
@@ -87,9 +101,12 @@ class SitemapProviders {
                 continue;
             }
 
-            $lastmod = gmdate( 'c' );
+            $lastmod = '';
             if ( isset( $provider['lastmod'] ) && is_callable( $provider['lastmod'] ) ) {
                 $lastmod = (string) call_user_func( $provider['lastmod'] );
+            }
+            if ( '' === $lastmod ) {
+                $lastmod = gmdate( 'c' );
             }
 
             $entries[] = array(
@@ -104,7 +121,7 @@ class SitemapProviders {
     /**
      * Generate the XML for a provider sitemap request.
      *
-     * @since 1.1.0
+     * @since 1.0.0
      *
      * @param string $slug Provider slug.
      * @return string|false Complete XML document, or false when the provider is
@@ -127,7 +144,7 @@ class SitemapProviders {
      *
      * Providers without an `is_enabled` callback are treated as enabled.
      *
-     * @since 1.1.0
+     * @since 1.0.0
      *
      * @param array<string, mixed> $provider Provider descriptor.
      * @return bool
