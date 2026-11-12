@@ -11,13 +11,18 @@ namespace StatuteSeo\Tests\Cloud;
 use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Brain\Monkey\Actions;
+use Mockery;
 use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
 use RuntimeException;
 use StatuteSeo\Cloud\Account;
 use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\CredentialStore;
+use StatuteSeo\Cloud\JobClaim;
+use StatuteSeo\Cloud\PendingJobs;
 use StatuteSeo\Cloud\WebhookReceiver;
+use StatuteSeo\Tests\Optimize\BlockFixtures;
+use WP_Post;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_Error;
@@ -32,21 +37,38 @@ class WebhookReceiverTest extends TestCase {
     use StubsPendingJobs;
 
     /**
-     * Set up Brain\Monkey.
+     * Post content the optimize tests start from.
+     *
+     * @var string
+     */
+    private const OPTIMIZE_CONTENT = '<!-- wp:paragraph --><p>Old</p><!-- /wp:paragraph -->';
+
+    /**
+     * Options table holding the job claims.
+     *
+     * @var FakeClaimDb
+     */
+    private FakeClaimDb $db;
+
+    /**
+     * Set up Brain\Monkey and the claim table.
      *
      * @return void
      */
     protected function setUp(): void {
         parent::setUp();
         Monkey\setUp();
+        $this->db        = new FakeClaimDb();
+        $GLOBALS['wpdb'] = $this->db; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Database stand-in for the test.
     }
 
     /**
-     * Tear down Brain\Monkey.
+     * Tear down Brain\Monkey and the claim table.
      *
      * @return void
      */
     protected function tearDown(): void {
+        unset( $GLOBALS['wpdb'] ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Database stand-in for the test.
         Monkey\tearDown();
         parent::tearDown();
     }
@@ -410,9 +432,12 @@ class WebhookReceiverTest extends TestCase {
 
         $this->stub_pending_jobs();
         Functions\when( 'get_post_field' )->justReturn( 0 );
-        $this->pending_jobs['j1'] = array(
-            'type'    => 'optimize',
-            'post_id' => 1,
+        PendingJobs::add(
+            'j1',
+            array(
+                'type'    => 'optimize',
+                'post_id' => 1,
+            )
         );
         Functions\when( 'update_post_meta' )->justReturn( true );
 
@@ -420,10 +445,7 @@ class WebhookReceiverTest extends TestCase {
             ->once()
             ->with(
                 'j1',
-                array(
-                    'type'    => 'optimize',
-                    'post_id' => 1,
-                ),
+                PendingJobs::get( 'j1' ),
                 array(
                     'job_id' => 'j1',
                     'error'  => array(
@@ -464,21 +486,27 @@ class WebhookReceiverTest extends TestCase {
         Functions\when( 'sanitize_key' )->returnArg( 1 );
         $this->stub_pending_jobs();
         Functions\when( 'get_post_field' )->justReturn( 0 );
-        $this->pending_jobs['j1'] = array(
-            'type'     => 'optimize',
-            'post_id'  => 4,
-            'batch_id' => 'b1',
-            'user_id'  => 2,
+        PendingJobs::add(
+            'j1',
+            array(
+                'type'     => 'optimize',
+                'post_id'  => 4,
+                'batch_id' => 'b1',
+                'user_id'  => 2,
+            )
         );
         Functions\when( 'rest_url' )->justReturn( '' );
-        Functions\expect( 'update_post_meta' )
+        Functions\when( 'update_post_meta' )->justReturn( true );
+        Functions\when( 'get_post_meta' )->justReturn( array() );
+        Functions\expect( 'add_post_meta' )
             ->once()
             ->with(
                 4,
                 '_statute_seo_optimize_batch',
-                array(
-                    'batch_id' => 'b1',
-                    'status'   => 'failed',
+                Mockery::on(
+                    static function ( $row ) {
+                        return 'b1' === $row['batch_id'] && 'failed' === $row['status'] && is_int( $row['at'] );
+                    }
                 )
             );
 
@@ -504,10 +532,13 @@ class WebhookReceiverTest extends TestCase {
         );
 
         $this->stub_pending_jobs();
-        $this->pending_jobs['j9'] = array(
-            'type'     => 'optimize',
-            'post_id'  => 4,
-            'batch_id' => 'b1',
+        PendingJobs::add(
+            'j9',
+            array(
+                'type'     => 'optimize',
+                'post_id'  => 4,
+                'batch_id' => 'b1',
+            )
         );
         Functions\when( 'sanitize_text_field' )->returnArg( 1 );
         Functions\when( '__' )->returnArg( 1 );
@@ -529,19 +560,616 @@ class WebhookReceiverTest extends TestCase {
                 return true;
             }
         );
+        Functions\when( 'get_post_meta' )->justReturn( array() );
+        Functions\when( 'add_post_meta' )->alias(
+            static function ( $post_id, $key, $value ) use ( &$meta ) {
+                $meta[ $key ] = $value;
+                return true;
+            }
+        );
         Actions\expectDone( 'statute_seo_cloud_job_failed' )->once();
 
         $response = $receiver->handle( $request );
 
         $this->assertSame( 200, $response->get_status() );
         $this->assertArrayNotHasKey( 'j9', $this->pending_jobs );
+        $this->assertSame( 'b1', $meta['_statute_seo_optimize_batch']['batch_id'] );
+        $this->assertSame( 'failed', $meta['_statute_seo_optimize_batch']['status'] );
+        $this->assertSame( 'failed', $meta['_statute_seo_optimize_status']['status'] );
+    }
+
+    /**
+     * A keyword research result is stored for the user on the pending job.
+     *
+     * @return void
+     */
+    public function test_handle_stores_keyword_research_for_the_job_user(): void {
+        $receiver = new WebhookReceiver( $this->createMock( CredentialStore::class ) );
+
+        $request = $this->createMock( WP_REST_Request::class );
+        $request->method( 'get_param' )->with( 'job_id' )->willReturn( 'k1' );
+        $request->method( 'get_json_params' )->willReturn(
+            array(
+                'job_id' => 'k1',
+                'result' => array(
+                    'user_id'  => 1,
+                    'keywords' => array( array( 'term' => 'shoes' ) ),
+                ),
+            )
+        );
+
+        $this->stub_pending_jobs();
+        PendingJobs::add(
+            'k1',
+            array(
+                'type'    => 'keyword_research',
+                'post_id' => 0,
+                'job_id'  => 'k1',
+                'user_id' => 8,
+            )
+        );
+        Functions\when( 'sanitize_text_field' )->returnArg( 1 );
+        Functions\when( 'get_user_meta' )->justReturn( '' );
+        $saved = array();
+        Functions\when( 'update_user_meta' )->alias(
+            static function ( $user_id, $key, $value ) use ( &$saved ) {
+                $saved[ $user_id ] = $value;
+                return true;
+            }
+        );
+
+        $response = $receiver->handle( $request );
+
+        $this->assertSame( 200, $response->get_status() );
+        $this->assertSame( array( 8 ), array_keys( $saved ) );
+        $this->assertSame( 'completed', $saved[8]['status'] );
+        $this->assertSame( 'shoes', $saved[8]['keywords'][0]['term'] );
+        $this->assertArrayNotHasKey( 'k1', $this->pending_jobs );
+    }
+
+    /**
+     * A DataForSEO keyword ideas result is routed to the same store, for the job user.
+     *
+     * @return void
+     */
+    public function test_handle_stores_dataforseo_keyword_ideas_for_the_job_user(): void {
+        $receiver = new WebhookReceiver( $this->createMock( CredentialStore::class ) );
+
+        $request = $this->createMock( WP_REST_Request::class );
+        $request->method( 'get_param' )->with( 'job_id' )->willReturn( 'd1' );
+        $request->method( 'get_json_params' )->willReturn(
+            array(
+                'job_id' => 'd1',
+                'result' => array(
+                    'keywords' => array( array( 'keyword' => 'shoes' ) ),
+                ),
+            )
+        );
+
+        $this->stub_pending_jobs();
+        PendingJobs::add(
+            'd1',
+            array(
+                'type'    => 'dataforseo_keyword_ideas',
+                'post_id' => 0,
+                'job_id'  => 'd1',
+                'user_id' => 8,
+            )
+        );
+        Functions\when( 'sanitize_text_field' )->returnArg( 1 );
+        Functions\when( 'get_user_meta' )->justReturn( '' );
+        $saved = array();
+        Functions\when( 'update_user_meta' )->alias(
+            static function ( $user_id, $key, $value ) use ( &$saved ) {
+                $saved[ $user_id ] = $value;
+                return true;
+            }
+        );
+
+        $response = $receiver->handle( $request );
+
+        $this->assertSame( 200, $response->get_status() );
+        $this->assertSame( array( 8 ), array_keys( $saved ) );
+        $this->assertSame( 'completed', $saved[8]['status'] );
+        $this->assertSame( 'shoes', $saved[8]['keywords'][0]['term'] );
+        $this->assertArrayNotHasKey( 'd1', $this->pending_jobs );
+    }
+
+    /**
+     * A FAQ webhook stores the pairs on the post's FAQ status.
+     *
+     * @return void
+     */
+    public function test_handle_stores_faq_result(): void {
+        $receiver = new WebhookReceiver( $this->createMock( CredentialStore::class ) );
+
+        $request = $this->createMock( WP_REST_Request::class );
+        $request->method( 'get_param' )->with( 'job_id' )->willReturn( 'j1' );
+        $request->method( 'get_json_params' )->willReturn(
+            array(
+                'job_id'  => 'j1',
+                'type'    => 'faq',
+                'post_id' => 4,
+                'result'  => array(
+                    'post_id' => 4,
+                    'faqs'    => array(
+                        array(
+                            'question' => 'Q?',
+                            'answer'   => 'A.',
+                        ),
+                    ),
+                ),
+            )
+        );
+
+        Functions\when( 'sanitize_text_field' )->returnArg( 1 );
+        Functions\when( 'sanitize_textarea_field' )->returnArg( 1 );
+        Functions\when( 'wp_specialchars_decode' )->returnArg( 1 );
+        Functions\when( 'get_post_field' )->justReturn( 0 );
+        $this->stub_pending_jobs();
+        PendingJobs::add(
+            'j1',
+            array(
+                'type'    => 'faq',
+                'post_id' => 4,
+            )
+        );
+        $stored = array();
+        Functions\when( 'update_post_meta' )->alias(
+            function ( $post_id, $key, $value ) use ( &$stored ) {
+                $stored[ $post_id ][ $key ] = $value;
+                return true;
+            }
+        );
+
+        $response = $receiver->handle( $request );
+
+        $this->assertSame( 200, $response->get_status() );
+        $this->assertSame( 'completed', $stored[4]['_statute_seo_faq_status']['status'] );
         $this->assertSame(
             array(
-                'batch_id' => 'b1',
-                'status'   => 'failed',
+                array(
+                    'question' => 'Q?',
+                    'answer'   => 'A.',
+                ),
             ),
-            $meta['_statute_seo_optimize_batch']
+            $stored[4]['_statute_seo_faq_status']['faqs']
         );
-        $this->assertSame( 'failed', $meta['_statute_seo_optimize_status']['status'] );
+        $this->assertSame( array(), $this->pending_jobs );
+    }
+
+    /**
+     * A result that arrives three hours after its job was submitted is applied, not refused as unknown.
+     *
+     * @return void
+     */
+    public function test_handle_applies_result_for_job_submitted_three_hours_ago(): void {
+        $receiver = new WebhookReceiver( $this->createMock( CredentialStore::class ) );
+
+        $request = $this->createMock( WP_REST_Request::class );
+        $request->method( 'get_param' )->with( 'job_id' )->willReturn( 'j1' );
+        $request->method( 'get_json_params' )->willReturn(
+            array(
+                'job_id'  => 'j1',
+                'type'    => 'faq',
+                'post_id' => 4,
+                'result'  => array(
+                    'post_id' => 4,
+                    'faqs'    => array(
+                        array(
+                            'question' => 'Q?',
+                            'answer'   => 'A.',
+                        ),
+                    ),
+                ),
+            )
+        );
+
+        Functions\when( 'sanitize_text_field' )->returnArg( 1 );
+        Functions\when( 'sanitize_textarea_field' )->returnArg( 1 );
+        Functions\when( 'wp_specialchars_decode' )->returnArg( 1 );
+        Functions\when( 'get_post_field' )->justReturn( 0 );
+        $this->stub_pending_jobs();
+        PendingJobs::add(
+            'j1',
+            array(
+                'type'    => 'faq',
+                'post_id' => 4,
+            )
+        );
+        $stored = array();
+        Functions\when( 'update_post_meta' )->alias(
+            function ( $post_id, $key, $value ) use ( &$stored ) {
+                $stored[ $post_id ][ $key ] = $value;
+                return true;
+            }
+        );
+
+        $this->clock = 3 * HOUR_IN_SECONDS;
+        $response    = $receiver->handle( $request );
+
+        $this->assertSame( 200, $response->get_status() );
+        $this->assertSame( 'completed', $stored[4]['_statute_seo_faq_status']['status'] );
+        $this->assertSame( array(), $this->pending_jobs );
+    }
+
+    /**
+     * A content brief result is stored for the user on the pending job.
+     *
+     * @return void
+     */
+    public function test_handle_stores_content_brief_for_the_job_user(): void {
+        $receiver = new WebhookReceiver( $this->createMock( CredentialStore::class ) );
+
+        $request = $this->createMock( WP_REST_Request::class );
+        $request->method( 'get_param' )->with( 'job_id' )->willReturn( 'c1' );
+        $request->method( 'get_json_params' )->willReturn(
+            array(
+                'job_id'  => 'c1',
+                'type'    => 'content_brief',
+                'post_id' => 0,
+                'result'  => array(
+                    'keyword'           => 'shoes',
+                    'outline'           => array(
+                        array(
+                            'level' => 2,
+                            'text'  => 'Intro',
+                        ),
+                    ),
+                    'target_word_count' => 1200,
+                ),
+            )
+        );
+
+        $this->stub_pending_jobs();
+        PendingJobs::add(
+            'c1',
+            array(
+                'type'    => 'content_brief',
+                'post_id' => 0,
+                'job_id'  => 'c1',
+                'user_id' => 8,
+            )
+        );
+        Functions\when( 'sanitize_text_field' )->returnArg( 1 );
+        Functions\when( 'sanitize_key' )->returnArg( 1 );
+        Functions\when( 'get_user_meta' )->justReturn( '' );
+        $saved = array();
+        Functions\when( 'update_user_meta' )->alias(
+            static function ( $user_id, $key, $value ) use ( &$saved ) {
+                $saved[ $user_id ] = $value;
+                return true;
+            }
+        );
+
+        $response = $receiver->handle( $request );
+
+        $this->assertSame( 200, $response->get_status() );
+        $this->assertSame( array( 8 ), array_keys( $saved ) );
+        $this->assertSame( 'completed', $saved[8]['status'] );
+        $this->assertSame( 'Intro', $saved[8]['brief']['outline'][0]['text'] );
+        $this->assertSame( 1200, $saved[8]['brief']['target_word_count'] );
+        $this->assertArrayNotHasKey( 'c1', $this->pending_jobs );
+    }
+
+    /**
+     * An optimize result for a post that changed since the request keeps its content and says why.
+     *
+     * @return void
+     */
+    public function test_optimize_result_for_a_changed_post_keeps_the_content_and_says_so(): void {
+        $outcome = $this->run_optimize_webhook( false );
+
+        $this->assertSame( self::OPTIMIZE_CONTENT, $outcome['content'] );
+        $this->assertSame( 'completed', $outcome['meta']['_statute_seo_optimize_status']['status'] );
+        $this->assertStringStartsWith( 'The post changed while the AI worked', $outcome['meta']['_statute_seo_optimize_status']['message'] );
+        $this->assertSame( 'New title', $outcome['meta']['_statute_seo_title'] );
+        $this->assertSame( 'content_kept', $outcome['batch_row']['status'] );
+    }
+
+    /**
+     * An optimize result for a changed post queues the report of its dropped edits instead of calling Statute Cloud while it waits.
+     *
+     * @return void
+     */
+    public function test_optimize_result_for_a_changed_post_queues_the_refund_report(): void {
+        $outcome = $this->run_optimize_webhook( false );
+
+        $this->assertContains( array( 'statute_seo_optimize_unapplied', array( 'j1', 4 ) ), $outcome['queued'] );
+        $this->assertSame( 'j1', $outcome['meta']['_statute_seo_optimize_status']['job_id'] );
+    }
+
+    /**
+     * An optimize result for an unchanged post applies its edits with an empty message.
+     *
+     * @return void
+     */
+    public function test_optimize_result_for_an_unchanged_post_applies_the_edits(): void {
+        $outcome = $this->run_optimize_webhook( true );
+
+        $this->assertSame( '<!-- wp:paragraph --><p>New</p><!-- /wp:paragraph -->', $outcome['content'] );
+        $this->assertSame( 'completed', $outcome['meta']['_statute_seo_optimize_status']['status'] );
+        $this->assertSame( '', $outcome['meta']['_statute_seo_optimize_status']['message'] );
+        $this->assertSame( 'completed', $outcome['batch_row']['status'] );
+    }
+
+    /**
+     * An optimize result for a changed post leaves the featured image alone but still writes the SEO fields.
+     *
+     * The editor page still holds the old featured image, so setting one here
+     * would be undone by the next save.
+     *
+     * @return void
+     */
+    public function test_optimize_result_for_a_changed_post_does_not_set_the_featured_image(): void {
+        $outcome = $this->run_optimize_webhook( false, true );
+
+        $this->assertArrayNotHasKey( '_thumbnail_id', $outcome['meta'] );
+        $this->assertSame( 'New title', $outcome['meta']['_statute_seo_title'] );
+    }
+
+    /**
+     * An optimize result for an unchanged post sets the featured image when the user asked for it.
+     *
+     * @return void
+     */
+    public function test_optimize_result_for_an_unchanged_post_sets_the_featured_image(): void {
+        $outcome = $this->run_optimize_webhook( true, true );
+
+        $this->assertSame( 20, $outcome['meta']['_thumbnail_id'] );
+    }
+
+    /**
+     * The optimize webhook queues the re-audit instead of running it while Connect waits.
+     *
+     * @return void
+     */
+    public function test_optimize_result_queues_the_re_audit(): void {
+        $outcome = $this->run_optimize_webhook( true );
+
+        $this->assertSame( array( array( 'statute_seo_run_audit_post', array( 4 ) ) ), $outcome['queued'] );
+        $this->assertArrayNotHasKey( 'statute_seo_audit_lock_4', $this->transients );
+    }
+
+    /**
+     * A second delivery of a job while the first is still being applied is asked to retry later and changes nothing.
+     *
+     * @return void
+     */
+    public function test_second_delivery_while_the_first_runs_is_refused(): void {
+        $outcome = $this->run_optimize_webhook( true, false, true );
+
+        $this->assertSame( 429, $outcome['redelivery']->get_status() );
+        $this->assertSame( (string) JobClaim::STALE_AFTER, $outcome['redelivery']->get_headers()['Retry-After'] );
+        $this->assertSame( 1, $outcome['writes'] );
+        $this->assertSame( '<!-- wp:paragraph --><p>New</p><!-- /wp:paragraph -->', $outcome['content'] );
+        $this->assertSame( 'completed', $outcome['batch_row']['status'] );
+        $this->assertSame( array(), $this->pending_jobs );
+        $this->assertSame( array(), $this->db->rows );
+    }
+
+    /**
+     * The pending record stays while the result is applied, so status reads keep reporting the job as queued.
+     *
+     * @return void
+     */
+    public function test_pending_record_stays_until_the_result_is_applied(): void {
+        $outcome = $this->run_optimize_webhook( true );
+
+        $this->assertTrue( $outcome['pending_during_write'] );
+        $this->assertSame( array(), $this->pending_jobs );
+        $this->assertSame( array(), $this->db->rows );
+    }
+
+    /**
+     * A claim left by a delivery that died long ago is taken over, so a retry still applies the result.
+     *
+     * @return void
+     */
+    public function test_stale_claim_is_taken_over(): void {
+        $this->db->before_insert = function (): void {
+            $this->db->before_insert                          = null;
+            $this->db->rows[ JobClaim::PREFIX . md5( 'j1' ) ] = (string) ( time() - JobClaim::STALE_AFTER - 1 );
+        };
+
+        $outcome = $this->run_optimize_webhook( true );
+
+        $this->assertSame( 1, $outcome['writes'] );
+        $this->assertSame( '<!-- wp:paragraph --><p>New</p><!-- /wp:paragraph -->', $outcome['content'] );
+        $this->assertSame( array(), $this->db->rows );
+    }
+
+    /**
+     * A fresh claim held by another delivery is not taken over.
+     *
+     * @return void
+     */
+    public function test_fresh_claim_is_not_taken_over(): void {
+        $receiver = new WebhookReceiver( $this->createMock( CredentialStore::class ) );
+        $request  = $this->createMock( WP_REST_Request::class );
+        $request->method( 'get_param' )->with( 'job_id' )->willReturn( 'j1' );
+        $request->method( 'get_json_params' )->willReturn( array( 'job_id' => 'j1' ) );
+        Functions\when( 'sanitize_text_field' )->returnArg( 1 );
+        $this->stub_pending_jobs();
+        $this->pending_jobs['j1'] = array(
+            'type'    => 'faq',
+            'post_id' => 4,
+        );
+        $held                     = (string) ( time() - JobClaim::STALE_AFTER + 30 );
+        $this->db->rows[ JobClaim::PREFIX . md5( 'j1' ) ] = $held;
+
+        $response = $receiver->handle( $request );
+
+        $this->assertSame( 429, $response->get_status() );
+        $this->assertArrayHasKey( 'j1', $this->pending_jobs );
+        $this->assertSame( array( JobClaim::PREFIX . md5( 'j1' ) => $held ), $this->db->rows );
+    }
+
+    /**
+     * A delivery for a job that is already forgotten is refused as unknown and leaves no claim behind.
+     *
+     * @return void
+     */
+    public function test_unknown_job_is_refused_without_leaving_a_claim(): void {
+        $receiver = new WebhookReceiver( $this->createMock( CredentialStore::class ) );
+        $request  = $this->createMock( WP_REST_Request::class );
+        $request->method( 'get_param' )->with( 'job_id' )->willReturn( 'j1' );
+        $request->method( 'get_json_params' )->willReturn( array( 'job_id' => 'j1' ) );
+        Functions\when( 'sanitize_text_field' )->returnArg( 1 );
+        $this->stub_pending_jobs();
+
+        $response = $receiver->handle( $request );
+
+        $this->assertSame( 404, $response->get_status() );
+        $this->assertSame( array(), $this->db->rows );
+    }
+
+    /**
+     * Deliver a bulk optimize webhook for post 4.
+     *
+     * @param bool $content_matches    Whether the pending job's content hash matches the post content.
+     * @param bool $set_featured_image Whether the user asked for a featured image; the post then
+     *                                 also holds a media-library image (attachment 20) and has none set.
+     * @param bool $redeliver          Whether the same webhook is delivered again while the first delivery saves the post.
+     *
+     * @return array{content: string, meta: array<string, mixed>, batch_row: array<string, mixed>, queued: array<int, array{0: string, 1: array<int, int>}>, writes: int, redelivery: WP_REST_Response|null, pending_during_write: bool} Post content
+     *         afterwards, post meta written (set_post_thumbnail writes `_thumbnail_id`), the post's batch outcome row,
+     *         background actions queued (hook and args), how often the content was saved, the response to the second
+     *         delivery (null when none), and whether the pending record still existed while the content was saved.
+     */
+    private function run_optimize_webhook( bool $content_matches, bool $set_featured_image = false, bool $redeliver = false ): array {
+        $receiver = new WebhookReceiver( $this->createMock( CredentialStore::class ) );
+
+        $request = $this->createMock( WP_REST_Request::class );
+        $request->method( 'get_param' )->with( 'job_id' )->willReturn( 'j1' );
+        $request->method( 'get_json_params' )->willReturn(
+            array(
+                'job_id' => 'j1',
+                'type'   => 'optimize',
+                'result' => array(
+                    'seo_title' => 'New title',
+                    'edits'     => array(
+                        array(
+                            'op'    => 'replace_text',
+                            'index' => 0,
+                            'text'  => 'New',
+                        ),
+                    ),
+                ),
+            )
+        );
+
+        $blocks = array( BlockFixtures::block( 'core/paragraph', '<p>Old</p>' ) );
+        if ( $set_featured_image ) {
+            $blocks[] = BlockFixtures::block( 'core/image', '<figure><img src="a.jpg" class="wp-image-20"/></figure>', array( 'id' => 20 ) );
+        }
+        $content    = BlockFixtures::serialize( $blocks );
+        $meta       = array();
+        $row        = array();
+        $queued     = array();
+        $writes     = 0;
+        $redelivery = null;
+        $pending    = false;
+
+        $this->stub_pending_jobs();
+        PendingJobs::add(
+            'j1',
+            array(
+                'type'               => 'optimize',
+                'post_id'            => 4,
+                'batch_id'           => 'b1',
+                'content_hash'       => $content_matches ? md5( $content ) : md5( 'content the request was built from' ),
+                'set_featured_image' => $set_featured_image,
+            )
+        );
+
+        Functions\when( 'as_has_scheduled_action' )->justReturn( false );
+        Functions\when( 'as_enqueue_async_action' )->alias(
+            static function ( $hook, $args ) use ( &$queued ) {
+                $queued[] = array( $hook, $args );
+                return 1;
+            }
+        );
+        Functions\when( '__' )->returnArg( 1 );
+        Functions\when( 'sanitize_text_field' )->returnArg( 1 );
+        Functions\when( 'get_post' )->alias(
+            static function () use ( &$content ) {
+                $post               = new WP_Post();
+                $post->ID           = 4;
+                $post->post_type    = 'post';
+                $post->post_content = $content;
+                return $post;
+            }
+        );
+        Functions\when( 'has_post_thumbnail' )->justReturn( false );
+        Functions\when( 'post_type_supports' )->justReturn( true );
+        Functions\when( 'wp_attachment_is_image' )->justReturn( true );
+        Functions\when( 'set_post_thumbnail' )->alias(
+            static function ( $post, $attachment_id ) use ( &$meta ) {
+                $meta['_thumbnail_id'] = $attachment_id;
+                return true;
+            }
+        );
+        Functions\when( 'get_post_field' )->alias(
+            static function ( $field ) use ( &$content ) {
+                return 'post_content' === $field ? $content : 0;
+            }
+        );
+        Functions\when( 'wp_save_post_revision' )->justReturn( 0 );
+        Functions\when( 'get_post_thumbnail_id' )->justReturn( 0 );
+        Functions\when( 'get_option' )->justReturn( array() );
+        Functions\when( 'update_option' )->justReturn( true );
+        Functions\when( 'current_time' )->justReturn( '2026-11-10 10:00:00' );
+        Functions\when( 'rest_url' )->justReturn( '' );
+        Functions\when( 'has_blocks' )->justReturn( true );
+        Functions\when( 'wp_strip_all_tags' )->alias( 'strip_tags' );
+        Functions\when( 'parse_blocks' )->justReturn( $blocks );
+        Functions\when( 'serialize_blocks' )->alias( array( BlockFixtures::class, 'serialize' ) );
+        Functions\when( 'has_filter' )->justReturn( false );
+        Functions\when( 'wp_slash' )->returnArg( 1 );
+        Functions\when( 'wp_update_post' )->alias(
+            static function ( $data ) use ( &$content, &$writes, &$redelivery, &$pending, $redeliver, $receiver, $request ) {
+                $content = $data['post_content'];
+                ++$writes;
+                $pending = null !== PendingJobs::get( 'j1' );
+                if ( $redeliver && null === $redelivery ) {
+                    $redelivery = $receiver->handle( $request );
+                }
+                return $data['ID'];
+            }
+        );
+        Functions\when( 'update_post_meta' )->alias(
+            static function ( $post_id, $key, $value ) use ( &$meta ) {
+                $meta[ $key ] = $value;
+                return true;
+            }
+        );
+        Functions\when( 'get_post_meta' )->alias(
+            static function ( $post_id, $key, $single = false ) use ( &$meta ) {
+                if ( $single ) {
+                    return $meta[ $key ] ?? '';
+                }
+                return array();
+            }
+        );
+        Functions\when( 'add_post_meta' )->alias(
+            static function ( $post_id, $key, $value ) use ( &$row ) {
+                $row = $value;
+                return true;
+            }
+        );
+
+        $response = $receiver->handle( $request );
+        $this->assertSame( 200, $response->get_status() );
+
+        return array(
+            'content'              => $content,
+            'meta'                 => $meta,
+            'batch_row'            => $row,
+            'queued'               => $queued,
+            'writes'               => $writes,
+            'redelivery'           => $redelivery,
+            'pending_during_write' => $pending,
+        );
     }
 }

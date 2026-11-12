@@ -10,6 +10,7 @@ namespace StatuteSeo\Optimize;
 
 use StatuteSeo\Audit\AuditEngine;
 use StatuteSeo\Cloud\JobReceipt;
+use StatuteSeo\Cloud\LatestPostJob;
 use StatuteSeo\Optimize\Blocks\ContentBlocks;
 use StatuteSeo\Plugin;
 use WP_Error;
@@ -20,9 +21,10 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Runs the per-post optimize pipeline shared by single and bulk optimize.
  *
- * Audits the post, picks its failing AI-fixable metrics and builds the request;
- * single optimize then submits it directly, bulk collects many and submits them
- * as one batch.
+ * Single optimize audits the post afresh; bulk optimize reads each post's
+ * stored audit instead, so a batch never runs the full audit inline. Both pick
+ * the failing AI-fixable metrics and build the request; single optimize then
+ * submits it directly, bulk collects many and submits them as one batch.
  *
  * @since 1.0.0
  */
@@ -92,7 +94,26 @@ class OptimizeService {
     }
 
     /**
+     * Build a post's optimize request from its stored audit, without auditing it.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_Post  $post   Post to optimize.
+     * @param string[] $groups Scope groups the user chose.
+     *
+     * @return array<string, mixed>|WP_Error|null Request payload, why the post is not sent, or null when the post
+     *                                            has no stored audit yet.
+     */
+    public function prepare_stored( WP_Post $post, array $groups ): array|WP_Error|null {
+        $audit = OptimizePreview::saved_audit( (int) $post->ID );
+        return null === $audit ? null : $this->builder->build( $post, $audit, $groups );
+    }
+
+    /**
      * Queue a single-post optimize job.
+     *
+     * While an optimize job (single or bulk) is still running for the post,
+     * that job is returned instead of paying for a second one.
      *
      * @since 1.0.0
      *
@@ -100,11 +121,17 @@ class OptimizeService {
      * @param string[] $groups         Scope groups the user chose.
      * @param bool     $featured_image Whether to set a missing featured image once the result is applied.
      *
-     * @return JobReceipt|WP_Error Job receipt, or an error (NO_SCOPE without groups, NOTHING_TO_OPTIMIZE, CONTENT_TOO_LONG or a cloud error).
+     * @return JobReceipt|WP_Error Job receipt (the running job's when one exists), or an error (NO_SCOPE without groups,
+     *         NOTHING_TO_OPTIMIZE, CONTENT_TOO_LONG or a cloud error).
      */
     public function queue_post( WP_Post $post, array $groups, bool $featured_image = false ): JobReceipt|WP_Error {
         if ( empty( $groups ) ) {
             return self::no_scope_error();
+        }
+
+        $running = LatestPostJob::in_flight( (int) $post->ID, 'optimize' );
+        if ( null !== $running ) {
+            return new JobReceipt( $running['job_id'], 'queued', null );
         }
 
         $payload = $this->prepare( $post, $groups );

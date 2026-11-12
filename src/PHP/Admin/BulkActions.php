@@ -1,7 +1,7 @@
 <?php
 /**
- * BulkActions — adds the "Optimize SEO" and "Run SEO Audit" bulk actions to
- * post list tables.
+ * BulkActions — adds the "Optimize SEO", "Generate SEO titles and
+ * descriptions" and "Run SEO Audit" bulk actions to post list tables.
  *
  * @package StatuteSeo\Admin
  * @since   1.0.0
@@ -9,7 +9,7 @@
 
 namespace StatuteSeo\Admin;
 
-use StatuteSeo\Cloud\Hub\HubClient;
+use StatuteSeo\Cloud\CloudErrorMapper;
 use StatuteSeo\Jobs\JobDispatcher;
 use StatuteSeo\Jobs\RunAuditJob;
 use StatuteSeo\Optimize\OptimizeMetrics;
@@ -19,11 +19,16 @@ use StatuteSeo\Settings;
 use WP_Error;
 
 /**
- * Registers the "Optimize SEO" and "Run SEO Audit" bulk actions on post list
- * tables for every post type configured in Settings optimization.post_types.
+ * Registers the "Optimize SEO", "Generate SEO titles and descriptions" and
+ * "Run SEO Audit" bulk actions on post list tables for every post type
+ * configured in Settings optimization.post_types.
  *
  * "Optimize SEO" queues a Statute Cloud bulk-optimize job via
  * {@see BulkOptimizeService}; "Run SEO Audit" queues local audit jobs.
+ * "Generate SEO titles and descriptions" is handled in the browser: the
+ * drawer app opens its dialog and queues the run through the bulk meta REST
+ * route, so the form only submits that action when JavaScript is off, and
+ * then gets a notice saying the action needs JavaScript.
  *
  * @since 1.0.0
  */
@@ -32,6 +37,15 @@ class BulkActions {
     const ACTION_AUDIT = 'statute_seo_bulk_audit';
 
     const ACTION_OPTIMIZE = 'statute_seo_bulk_optimize';
+
+    /**
+     * Bulk action that generates SEO titles and meta descriptions with AI.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const ACTION_META = 'statute_seo_bulk_meta';
 
     /**
      * Request field carrying the scope groups chosen in the optimize modal.
@@ -52,6 +66,18 @@ class BulkActions {
     public const FEATURED_IMAGE_FIELD = 'statute_seo_optimize_featured_image';
 
     /**
+     * Request field carrying how many selected posts the optimize modal left out for lack of an SEO audit.
+     *
+     * The modal submits only the posts it priced, so these posts never reach
+     * the service; the count keeps them in the notice.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const NOT_AUDITED_FIELD = 'statute_seo_optimize_not_audited';
+
+    /**
      * Transient key prefix for the post-redirect optimize notice, keyed per user.
      *
      * @since 1.0.0
@@ -61,13 +87,40 @@ class BulkActions {
     private const OPTIMIZE_NOTICE_PREFIX = 'statute_seo_optimize_notice_';
 
     /**
+     * Script handle of the SEO drawer app, which hosts the Connect and credits dialogs.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    private const DRAWER_HANDLE = 'statute-seo-drawer';
+
+    /**
+     * Mapped cloud error codes the drawer answers with the Connect or credits dialog.
+     *
+     * @since 1.0.0
+     *
+     * @var string[]
+     */
+    private const DIALOG_ERROR_CODES = array(
+        CloudErrorMapper::NOT_CONNECTED,
+        CloudErrorMapper::INSUFFICIENT_CREDITS,
+        CloudErrorMapper::PLAN_REQUIRED,
+        CloudErrorMapper::SITE_LOCKED,
+        CloudErrorMapper::SITE_MOVED,
+        CloudErrorMapper::ORGANIZATION_LOCKED,
+    );
+
+    /**
      * Get post types that have SEO optimization enabled.
+     *
+     * Also the post types the bulk titles and descriptions tool works on.
      *
      * @since 1.0.0
      *
      * @return array<int, string>
      */
-    private function get_post_types(): array {
+    public static function get_post_types(): array {
         $post_types = Settings::get_raw( 'optimization', 'post_types', array( 'post', 'page' ) );
         if ( ! is_array( $post_types ) ) {
             $post_types = array( 'post', 'page' );
@@ -83,7 +136,7 @@ class BulkActions {
      * @return void
      */
     public function register_hooks(): void {
-        $post_types = $this->get_post_types();
+        $post_types = self::get_post_types();
         foreach ( $post_types as $post_type ) {
             add_filter( "bulk_actions-edit-{$post_type}", array( $this, 'add_bulk_actions' ) );
             add_filter( "handle_bulk_actions-edit-{$post_type}", array( $this, 'handle_bulk_action' ), 10, 3 );
@@ -92,18 +145,38 @@ class BulkActions {
     }
 
     /**
-     * Add the "Run SEO Audit" option to the bulk action dropdown.
+     * Add the "Optimize SEO", "Generate SEO titles and descriptions" and "Run SEO Audit" options to the bulk action dropdown.
+     *
+     * The two AI actions are only offered to users who may run them, so a
+     * contributor never picks one and gets a not-allowed error back.
      *
      * @since 1.0.0
      *
      * @param array<string, string> $actions Existing bulk actions.
      *
-     * @return array<string, string>
+     * @return array<string, string> Bulk actions with the Statute SEO ones added.
      */
     public function add_bulk_actions( array $actions ): array {
-        $actions[ self::ACTION_OPTIMIZE ] = __( 'Optimize SEO', 'statute-seo' );
-        $actions[ self::ACTION_AUDIT ]    = __( 'Run SEO Audit', 'statute-seo' );
+        if ( self::can_run_ai_actions() ) {
+            $actions[ self::ACTION_OPTIMIZE ] = __( 'Optimize SEO', 'statute-seo' );
+            $actions[ self::ACTION_META ]     = __( 'Generate SEO titles and descriptions', 'statute-seo' );
+        }
+        $actions[ self::ACTION_AUDIT ] = __( 'Run SEO Audit', 'statute-seo' );
         return $actions;
+    }
+
+    /**
+     * Whether the current user may run the AI bulk actions.
+     *
+     * The same check as the optimize and bulk titles REST routes: the
+     * Content Optimizer capability or manage_options.
+     *
+     * @since 1.0.0
+     *
+     * @return bool True when the user may optimize posts and generate titles and descriptions with AI.
+     */
+    private static function can_run_ai_actions(): bool {
+        return current_user_can( 'statute_seo_optimizer' ) || current_user_can( 'manage_options' );
     }
 
     /**
@@ -124,6 +197,34 @@ class BulkActions {
         if ( self::ACTION_AUDIT === $action ) {
             return $this->handle_audit( $redirect_to, $post_ids );
         }
+        if ( self::ACTION_META === $action ) {
+            return $this->handle_meta_without_script( $redirect_to );
+        }
+        return $redirect_to;
+    }
+
+    /**
+     * Explain that the titles and descriptions bulk action needs JavaScript.
+     *
+     * The drawer app intercepts this action in the browser, so the form only
+     * submits it when scripts are off. Nothing is queued; the notice tells
+     * the user why.
+     *
+     * @since 1.0.0
+     *
+     * @param string $redirect_to Redirect URL.
+     *
+     * @return string Unmodified redirect URL.
+     */
+    private function handle_meta_without_script( string $redirect_to ): string {
+        set_transient(
+            self::OPTIMIZE_NOTICE_PREFIX . get_current_user_id(),
+            array(
+                'type'    => 'error',
+                'message' => __( 'Generating SEO titles and descriptions needs JavaScript. Turn it on in your browser and try again.', 'statute-seo' ),
+            ),
+            5 * MINUTE_IN_SECONDS
+        );
         return $redirect_to;
     }
 
@@ -147,14 +248,12 @@ class BulkActions {
         $ids     = array_values( array_filter( array_map( 'absint', $post_ids ) ) );
         $user_id = get_current_user_id();
 
-        if ( ! current_user_can( 'statute_seo_optimizer' ) && ! current_user_can( 'manage_options' ) ) {
+        if ( ! self::can_run_ai_actions() ) {
             set_transient(
                 self::OPTIMIZE_NOTICE_PREFIX . $user_id,
                 array(
                     'type'    => 'error',
                     'message' => __( 'You are not allowed to optimize posts with AI.', 'statute-seo' ),
-                    'status'  => 403,
-                    'code'    => 'forbidden',
                 ),
                 5 * MINUTE_IN_SECONDS
             );
@@ -166,10 +265,12 @@ class BulkActions {
         $notice = is_wp_error( $result )
             ? $this->build_optimize_error_notice( $result )
             : array(
-                'type'     => 'success',
-                'count'    => (int) $result['queued'],
-                'skipped'  => (int) $result['skipped'],
-                'too_long' => (int) $result['too_long'],
+                'type'        => 'success',
+                'count'       => (int) $result['queued'],
+                'skipped'     => (int) $result['skipped'],
+                'too_long'    => (int) $result['too_long'],
+                'in_progress' => (int) $result['in_progress'],
+                'not_audited' => (int) $result['not_audited'] + $this->requested_not_audited(),
             );
 
         set_transient( self::OPTIMIZE_NOTICE_PREFIX . $user_id, $notice, 5 * MINUTE_IN_SECONDS );
@@ -206,27 +307,48 @@ class BulkActions {
     }
 
     /**
+     * How many selected posts the optimize scope modal left out for lack of an SEO audit.
+     *
+     * The modal unchecks them before it submits, so the service never sees
+     * them; the count only feeds the notice and is capped at one batch.
+     *
+     * @since 1.0.0
+     *
+     * @return int Number of posts, 0 to {@see BulkOptimizeService::MAX_POSTS}.
+     */
+    private function requested_not_audited(): int {
+        // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Bulk action request; core checks the bulk-posts nonce before handle_bulk_actions runs. Display-only count, capped below.
+        $raw = isset( $_REQUEST[ self::NOT_AUDITED_FIELD ] ) ? absint( wp_unslash( $_REQUEST[ self::NOT_AUDITED_FIELD ] ) ) : 0;
+        return min( $raw, BulkOptimizeService::MAX_POSTS );
+    }
+
+    /**
      * Build the optimize notice payload for a failed bulk-optimize request.
      *
-     * Keeps the HTTP status and API error code that ApiClient stores in the
-     * error data so the notice can tell a credit shortfall (402) from a plan
-     * gate (426 plan_upgrade_required). Errors raised before reaching the
-     * cloud carry no data and get a zero status and empty code.
+     * A missing connection, a credit shortfall or a plan gate is kept as the
+     * mapped cloud error, which the drawer turns into the Connect or credits
+     * dialog after the redirect. Anything else is a plain error message.
      *
      * @since 1.0.0
      *
      * @param WP_Error $error Error returned by BulkOptimizeService::queue().
      *
-     * @return array{type: string, message: string, status: int, code: string} Notice payload.
+     * @return array{type: string, message?: string, error?: array<string, mixed>} Notice payload: type `cloud` with the mapped error, or `error` with a message.
      */
     private function build_optimize_error_notice( WP_Error $error ): array {
-        $data = $error->get_error_data();
+        $mapped = CloudErrorMapper::map( $error );
+        if ( in_array( $mapped['code'], self::DIALOG_ERROR_CODES, true ) ) {
+            unset( $mapped['status'] );
+
+            return array(
+                'type'  => 'cloud',
+                'error' => $mapped,
+            );
+        }
 
         return array(
             'type'    => 'error',
             'message' => OptimizeService::error_message( $error ),
-            'status'  => is_array( $data ) && isset( $data['status'] ) ? (int) $data['status'] : 0,
-            'code'    => is_array( $data ) && isset( $data['code'] ) ? (string) $data['code'] : '',
         );
     }
 
@@ -307,7 +429,7 @@ class BulkActions {
      *
      * Reads and clears the per-user transient set by {@see self::handle_optimize()}.
      * Shows the queued and skipped counts or the error returned by the cloud / service.
-     * Credit and plan errors explain the cause and link to the hub Billing page.
+     * Connection, credit and plan errors open the matching dialog instead.
      *
      * @since 1.0.0
      *
@@ -321,12 +443,11 @@ class BulkActions {
         }
         delete_transient( self::OPTIMIZE_NOTICE_PREFIX . $user_id );
 
+        if ( 'cloud' === ( $notice['type'] ?? '' ) && is_array( $notice['error'] ?? null ) ) {
+            $this->show_cloud_error( $notice['error'] );
+            return;
+        }
         if ( 'error' === ( $notice['type'] ?? '' ) ) {
-            $billing_message = $this->get_billing_error_message( (int) $notice['status'], (string) $notice['code'] );
-            if ( null !== $billing_message ) {
-                $this->render_billing_notice( $billing_message );
-                return;
-            }
             $this->render_notice( 'error', (string) ( $notice['message'] ?? '' ) );
             return;
         }
@@ -356,49 +477,49 @@ class BulkActions {
                 $too_long
             );
         }
+        $in_progress = (int) ( $notice['in_progress'] ?? 0 );
+        if ( $in_progress > 0 ) {
+            $message .= ' ' . sprintf(
+                /* translators: %d: number of posts skipped because an AI optimization is still running for them */
+                _n( '%d post skipped: an AI optimization is already running for it.', '%d posts skipped: an AI optimization is already running for them.', $in_progress, 'statute-seo' ),
+                $in_progress
+            );
+        }
+        $not_audited = (int) ( $notice['not_audited'] ?? 0 );
+        if ( $not_audited > 0 ) {
+            $message .= ' ' . sprintf(
+                /* translators: %d: number of posts skipped because they have no SEO audit yet */
+                _n( '%d post skipped: it has no SEO audit yet. An audit is now running in the background; optimize it again in a few minutes.', '%d posts skipped: they have no SEO audit yet. An audit is now running for them in the background; optimize them again in a few minutes.', $not_audited, 'statute-seo' ),
+                $not_audited
+            );
+        }
         $this->render_notice( 'success', $message );
     }
 
     /**
-     * Explain a bulk-optimize error that the user can resolve on the Billing page.
+     * Hand a connection, credit or plan error to the drawer, which opens the matching dialog.
      *
-     * Statute Cloud answers 402 when the account has no credits left, 429
-     * `credits_exhausted` when it cannot afford the whole batch, and 426
-     * with `plan_upgrade_required` when the plan does not include the feature.
-     * Any other 426 means the plugin itself is outdated, which Billing cannot fix.
-     *
-     * @since 1.0.0
-     *
-     * @param int    $status HTTP status returned by Statute Cloud.
-     * @param string $code   API error code returned by Statute Cloud.
-     *
-     * @return string|null Translated message, or null when Billing does not apply.
-     */
-    private function get_billing_error_message( int $status, string $code ): ?string {
-        if ( 402 === $status || ( 429 === $status && 'credits_exhausted' === $code ) ) {
-            return __( 'You do not have enough Statute Cloud credits to optimize these posts. Buy more credits or upgrade your plan to continue.', 'statute-seo' );
-        }
-        if ( 426 === $status && 'plan_upgrade_required' === $code ) {
-            return __( 'Bulk SEO optimization is not included in your current Statute Cloud plan. Upgrade your plan to use it.', 'statute-seo' );
-        }
-        return null;
-    }
-
-    /**
-     * Render a dismissible error notice with a link to the hub Billing page.
+     * The drawer script prints in the footer, after the admin notices, so the
+     * error is added in front of it. Its plan names come from the cloud, so
+     * angle brackets and ampersands are hex-escaped to keep the JSON inert
+     * inside the script tag. Without the drawer the error's message is shown
+     * as a plain notice.
      *
      * @since 1.0.0
      *
-     * @param string $message Already-translated message; escaped here.
+     * @param array<string, mixed> $error Mapped cloud error from CloudErrorMapper::map(), without the status.
      *
      * @return void
      */
-    private function render_billing_notice( string $message ): void {
-        printf(
-            '<div class="notice notice-error is-dismissible"><p>%s <a href="%s" target="_blank" rel="noopener noreferrer">%s</a></p></div>',
-            esc_html( $message ),
-            esc_url( HubClient::get_hub_web_url() . '/billing' ),
-            esc_html__( 'Go to Billing', 'statute-seo' )
-        );
+    private function show_cloud_error( array $error ): void {
+        if ( wp_script_is( self::DRAWER_HANDLE, 'enqueued' ) && ! wp_script_is( self::DRAWER_HANDLE, 'done' ) ) {
+            wp_add_inline_script(
+                self::DRAWER_HANDLE,
+                'window.statuteSeoDrawer.bulkOptimizeError = ' . wp_json_encode( $error, JSON_HEX_TAG | JSON_HEX_AMP ) . ';',
+                'before'
+            );
+            return;
+        }
+        $this->render_notice( 'error', (string) ( $error['message'] ?? '' ) );
     }
 }

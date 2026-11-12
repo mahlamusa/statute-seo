@@ -1,10 +1,14 @@
 /**
  * Statute SEO - REST client for the universal drawer.
  *
+ * Also used by the optimize scope modal on the Site Auditor page, which has
+ * no drawer, so the REST URL and nonce fall back to that page app's config.
+ *
  * @since 1.0.0
  */
+import { withQuery } from '@/js/cloud/urls'
 
-const config = () => window.statuteSeoDrawer || {}
+const config = () => window.statuteSeoDrawer || window.statuteSeoConfig || {}
 
 const restUrl = () => {
     const base = config().restUrl || '/wp-json/statute-seo/v1/'
@@ -12,6 +16,24 @@ const restUrl = () => {
 }
 
 const nonce = () => config().nonce || ''
+
+/**
+ * Error for a failed request, carrying what handleCloudError() and
+ * useJobResult() read.
+ *
+ * @since 1.0.0
+ *
+ * @param {string} message Error message.
+ * @param {number} status  HTTP status.
+ * @param {Object} payload Decoded response body.
+ * @returns {Error} Error with `status` and `payload`.
+ */
+function requestError(message, status, payload) {
+    const error = new Error(message)
+    error.status = status
+    error.payload = payload
+    return error
+}
 
 /**
  * Map a drawer object type to the REST collection segment.
@@ -212,6 +234,7 @@ export async function recheckBrokenLink(linkId) {
  * @param {number} postId Post ID.
  * @param {Object} [overrides] Optional draft overrides (e.g. post_title, post_content, force).
  * @returns {Promise<{success: boolean, cached: boolean, hash: string, data?: Object, job_id?: string, message?: string}>}
+ * @throws {Error} With the HTTP `status` and the body as `payload` on a non-2xx response.
  */
 async function postContentAi(path, postId, overrides = {}) {
     const res = await fetch(`${restUrl()}ai/${path}`, {
@@ -229,7 +252,7 @@ async function postContentAi(path, postId, overrides = {}) {
     const payload = await res.json().catch(function() { return {} })
     if (!res.ok) {
         const msg = payload && payload.message ? payload.message : `Request failed: ${res.status}`
-        throw new Error(msg)
+        throw requestError(msg, res.status, payload)
     }
     return payload
 }
@@ -274,6 +297,31 @@ export async function analyzeReadability(postId, overrides = {}) {
 }
 
 /**
+ * Status of a queued Content AI job, or of the tool's latest job when no job ID is given.
+ *
+ * @since 1.0.0
+ *
+ * @param {string} path   Endpoint segment of the tool (generate-meta, keywords or readability).
+ * @param {number} postId Post ID.
+ * @param {string} jobId  Job ID from the queued response; empty for the latest job.
+ * @param {string} hash   Content hash from the queued response; empty for the latest job.
+ * @returns {Promise<{status: string, job_id?: string, hash?: string, data?: Object, message?: string}>} status is queued, completed or failed; idle when no job ID was given and nothing runs or is stored. The latest job reports its job_id and hash while queued.
+ * @throws {Error} With the HTTP `status` and the body as `payload` on a non-2xx response.
+ */
+export async function fetchContentAiStatus(path, postId, jobId, hash) {
+    const query = new URLSearchParams({ post_id: String(postId), job_id: jobId, hash })
+    const res = await fetch(withQuery(`${restUrl()}ai/${path}/status`, query), {
+        credentials: 'same-origin',
+        headers: { 'X-WP-Nonce': nonce() },
+    })
+    const payload = await res.json().catch(() => ({}))
+    if (!res.ok) {
+        throw requestError(payload.message || `Request failed: ${res.status}`, res.status, payload)
+    }
+    return payload
+}
+
+/**
  * POST a JSON body to a drawer REST route and return the decoded response.
  *
  * Throws with the server's error message for non-2xx responses.
@@ -283,6 +331,7 @@ export async function analyzeReadability(postId, overrides = {}) {
  * @param {string} path Route path relative to the namespace.
  * @param {Object} body JSON body.
  * @returns {Promise<Object>}
+ * @throws {Error} With the HTTP `status` and the body as `payload` on a non-2xx response.
  */
 async function postJson(path, body = {}) {
     const res = await fetch(`${restUrl()}${path}`, {
@@ -296,21 +345,22 @@ async function postJson(path, body = {}) {
     })
     const payload = await res.json().catch(() => ({}))
     if (!res.ok) {
-        throw new Error(payload.error || payload.message || `Request failed: ${res.status}`)
+        throw requestError(payload.error || payload.message || `Request failed: ${res.status}`, res.status, payload)
     }
     return payload
 }
 
 /**
- * Failing-check counts per scope group for posts, plus optimize pricing.
+ * Failing-check counts per scope group for posts.
  *
  * @since 1.0.0
  *
  * @param {number[]} postIds Post IDs.
- * @returns {Promise<{groups: string[], posts: Object<string, Object<string, number>>, pricing: ?{base: number, per_metric: number, max: number}}>}
+ * @param {boolean}  bulk    Bulk run: read stored audits only; posts without one are counted in not_audited.
+ * @returns {Promise<{groups: string[], posts: Object<string, Object<string, number>>, not_audited: number, missing_featured_image: number[], limited: boolean, max_posts: number}>}
  */
-export function fetchOptimizePreview(postIds) {
-    return postJson('posts/optimize-preview', { post_ids: postIds })
+export function fetchOptimizePreview(postIds, bulk) {
+    return postJson('posts/optimize-preview', { post_ids: postIds, bulk })
 }
 
 /**
@@ -328,12 +378,28 @@ export function optimizePost(postId, groups, featuredImage = false) {
 }
 
 /**
+ * Queue an AI optimize of several posts for the chosen scope groups.
+ *
+ * @since 1.0.0
+ *
+ * @param {number[]} postIds       Posts the scope modal previewed.
+ * @param {string[]} groups        Scope group keys.
+ * @param {boolean}  featuredImage Set missing featured images once the results are applied.
+ * @returns {Promise<{success: boolean, queued: number, skipped: number, too_long: number, in_progress: number, not_audited: number, batch_id: string}>}
+ * @throws {Error} With the HTTP `status` and the body as `payload` on a non-2xx response.
+ */
+export function bulkOptimizePosts(postIds, groups, featuredImage = false) {
+    return postJson('posts/bulk-optimize', { post_ids: postIds, groups, featured_image: featuredImage })
+}
+
+/**
  * Latest AI optimize status of a post.
  *
  * @since 1.0.0
  *
  * @param {number} postId Post ID.
- * @returns {Promise<{status: string, message?: string, at?: number}>} status is none, queued, completed or failed.
+ * @returns {Promise<{status: string, message?: string, at?: number, can_revert: boolean}>} status is none, queued, completed or failed.
+ * @throws {Error} With the HTTP `status` and the body as `payload` on a non-2xx response.
  */
 export async function fetchOptimizeStatus(postId) {
     const res = await fetch(`${restUrl()}posts/${postId}/optimize-status`, {
@@ -342,7 +408,7 @@ export async function fetchOptimizeStatus(postId) {
     })
     const payload = await res.json().catch(() => ({}))
     if (!res.ok) {
-        throw new Error(payload.error || `Request failed: ${res.status}`)
+        throw requestError(payload.error || `Request failed: ${res.status}`, res.status, payload)
     }
     return payload
 }

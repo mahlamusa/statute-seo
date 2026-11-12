@@ -9,11 +9,17 @@ use WP_REST_Server;
 
 /**
  * REST endpoint for plugin settings (nested schema + values).
+ *
+ * @since 1.0.0
  */
 class SettingsController {
 
     /**
-     * Register GET and POST /settings routes.
+     * Register the /settings routes.
+     *
+     * @since 1.0.0
+     *
+     * @return void
      */
     public function register_routes(): void {
         register_rest_route(
@@ -35,7 +41,7 @@ class SettingsController {
                 'args'                => array(
                     'settings' => array(
                         'type'        => 'object',
-                        'description' => 'Nested settings by group: { "api": {...}, "audit": {...}, "optimization": {...}',
+                        'description' => 'Nested settings by group: { "titles": {...}, "optimization": {...} }',
                     ),
                 ),
             )
@@ -47,21 +53,6 @@ class SettingsController {
                 'methods'             => WP_REST_Server::CREATABLE,
                 'callback'            => array( $this, 'mark_onboarding_complete' ),
                 'permission_callback' => array( $this, 'check_permission' ),
-            )
-        );
-        register_rest_route(
-            'statute-seo/v1',
-            '/settings/test-api-key',
-            array(
-                'methods'             => WP_REST_Server::CREATABLE,
-                'callback'            => array( $this, 'test_api_key' ),
-                'permission_callback' => array( $this, 'check_permission' ),
-                'args'                => array(
-                    'api_key' => array(
-                        'type'     => 'string',
-                        'required' => true,
-                    ),
-                ),
             )
         );
         register_rest_route(
@@ -125,58 +116,6 @@ class SettingsController {
     public function mark_onboarding_complete( WP_REST_Request $_request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
         update_option( 'statute_seo_onboarding_complete', true );
         return new WP_REST_Response( array( 'success' => true ), 200 );
-    }
-
-    /**
-     * Test an OpenAI API key by calling the models endpoint.
-     *
-     * @param WP_REST_Request $request Request with api_key in body.
-     * @return WP_REST_Response
-     */
-    public function test_api_key( WP_REST_Request $request ) {
-        $api_key = sanitize_text_field( $request->get_param( 'api_key' ) );
-        if ( empty( $api_key ) ) {
-            return new WP_REST_Response(
-                array(
-                    'success' => false,
-                    'message' => __( 'API key is required.', 'statute-seo' ),
-                ),
-                400
-            );
-        }
-
-        $response = wp_remote_get(
-            'https://api.openai.com/v1/models',
-            array(
-                'headers' => array(
-                    'Authorization' => 'Bearer ' . $api_key,
-                ),
-                'timeout' => 15,
-            )
-        );
-
-        if ( is_wp_error( $response ) ) {
-            return new WP_REST_Response(
-                array(
-                    'success' => false,
-                    'message' => __( 'Connection failed. Please check your network.', 'statute-seo' ),
-                ),
-                200
-            );
-        }
-
-        $code = wp_remote_retrieve_response_code( $response );
-        if ( 200 === $code ) {
-            return new WP_REST_Response( array( 'success' => true ), 200 );
-        }
-
-        return new WP_REST_Response(
-            array(
-                'success' => false,
-                'message' => __( 'Invalid API key. Please check and try again.', 'statute-seo' ),
-            ),
-            200
-        );
     }
 
     /**

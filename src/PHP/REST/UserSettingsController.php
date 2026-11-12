@@ -2,6 +2,7 @@
 namespace StatuteSeo\REST;
 
 use StatuteSeo\Admin\ScoreChipRenderer;
+use StatuteSeo\Meta\RobotsDirectives;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
@@ -26,8 +27,7 @@ class UserSettingsController {
     private const EDITABLE_KEYS = array(
         '_statute_seo_title',
         '_statute_seo_meta_description',
-        '_statute_seo_robots_noindex',
-        '_statute_seo_robots_nofollow',
+        '_statute_seo_robots',
     );
 
     /**
@@ -90,6 +90,7 @@ class UserSettingsController {
         foreach ( self::EDITABLE_KEYS as $key ) {
             $fields[ $key ] = get_user_meta( $user_id, $key, true );
         }
+        $fields[ RobotsDirectives::META_KEY ] = RobotsDirectives::normalize( $fields[ RobotsDirectives::META_KEY ] );
 
         return new WP_REST_Response(
             array(
@@ -126,7 +127,8 @@ class UserSettingsController {
             if ( ! array_key_exists( $key, $fields ) ) {
                 continue;
             }
-            update_user_meta( $user_id, $key, $fields[ $key ] );
+            $value = RobotsDirectives::META_KEY === $key ? RobotsDirectives::normalize( $fields[ $key ] ) : $fields[ $key ];
+            update_user_meta( $user_id, $key, $value );
         }
 
         // Recompute and return the meta-completeness score so the drawer's

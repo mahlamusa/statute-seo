@@ -32,6 +32,13 @@ class JobDispatcher {
     public const GROUP_EMAIL_REPORTS = 'statute-seo-email-reports';
 
     /**
+     * Action Scheduler group for jobs that fill SEO fields with Statute Cloud AI.
+     *
+     * @since 1.0.0
+     */
+    public const GROUP_AI = 'statute-seo-ai';
+
+    /**
      * Action Scheduler groups owned by this plugin.
      *
      * Single source of truth for the per-subsystem buckets. Consumed by the
@@ -51,6 +58,7 @@ class JobDispatcher {
         'statute-seo-gsc',
         'statute-seo-hub',
         self::GROUP_EMAIL_REPORTS,
+        self::GROUP_AI,
     );
 
     /**

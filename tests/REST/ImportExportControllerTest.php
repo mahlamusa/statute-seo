@@ -7,10 +7,21 @@ use Brain\Monkey\Functions;
 use StatuteSeo\REST\ImportExportController;
 
 /**
+ * Tests for ImportExportController.
+ *
+ * @since 1.0.0
+ *
  * @covers \StatuteSeo\REST\ImportExportController
  */
 class ImportExportControllerTest extends TestCase {
 
+    /**
+     * Set up Brain Monkey and the WordPress function stubs.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
     protected function setUp(): void {
         parent::setUp();
         Monkey\setUp();
@@ -23,17 +34,38 @@ class ImportExportControllerTest extends TestCase {
         }
     }
 
+    /**
+     * Build a request mock that carries a valid REST nonce header.
+     *
+     * @since 1.0.0
+     *
+     * @return \Mockery\MockInterface
+     */
     private function make_request_with_nonce(): \Mockery\MockInterface {
         $request = \Mockery::mock( 'WP_REST_Request' );
         $request->shouldReceive( 'get_header' )->with( 'x_wp_nonce' )->andReturn( 'valid-nonce' );
         return $request;
     }
 
+    /**
+     * Tear down Brain Monkey.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
     protected function tearDown(): void {
         Monkey\tearDown();
         parent::tearDown();
     }
 
+    /**
+     * Register routes registers export and import.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
     public function test_register_routes_registers_export_and_import(): void {
         $controller = new ImportExportController();
 
@@ -55,6 +87,13 @@ class ImportExportControllerTest extends TestCase {
         $this->assertContains( '/settings/import', $routes );
     }
 
+    /**
+     * Check permission allows statute seo settings cap.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
     public function test_check_permission_allows_statute_seo_settings_cap(): void {
         Functions\expect( 'current_user_can' )
             ->once()
@@ -67,6 +106,13 @@ class ImportExportControllerTest extends TestCase {
         $this->assertTrue( $controller->check_permission( $request ) );
     }
 
+    /**
+     * Check permission denies when no caps.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
     public function test_check_permission_denies_when_no_caps(): void {
         Functions\when( 'current_user_can' )->justReturn( false );
 
@@ -76,6 +122,13 @@ class ImportExportControllerTest extends TestCase {
         $this->assertFalse( $controller->check_permission( $request ) );
     }
 
+    /**
+     * Check permission denies when nonce missing.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
     public function test_check_permission_denies_when_nonce_missing(): void {
         $request = \Mockery::mock( 'WP_REST_Request' );
         $request->shouldReceive( 'get_header' )->with( 'x_wp_nonce' )->andReturn( null );
@@ -85,6 +138,13 @@ class ImportExportControllerTest extends TestCase {
         $this->assertFalse( $controller->check_permission( $request ) );
     }
 
+    /**
+     * Check permission denies when nonce invalid.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
     public function test_check_permission_denies_when_nonce_invalid(): void {
         Functions\when( 'wp_verify_nonce' )->justReturn( false );
 
@@ -96,6 +156,13 @@ class ImportExportControllerTest extends TestCase {
         $this->assertFalse( $controller->check_permission( $request ) );
     }
 
+    /**
+     * Export returns envelope with marker and metadata.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
     public function test_export_returns_envelope_with_marker_and_metadata(): void {
         if ( ! class_exists( 'WP_REST_Response' ) ) {
             $this->markTestSkipped( 'WP_REST_Response not available without WP loaded.' );
@@ -118,6 +185,13 @@ class ImportExportControllerTest extends TestCase {
         $this->assertArrayHasKey( 'optimization', $data['settings'] );
     }
 
+    /**
+     * Export filters by groups param.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
     public function test_export_filters_by_groups_param(): void {
         if ( ! class_exists( 'WP_REST_Response' ) ) {
             $this->markTestSkipped( 'WP_REST_Response not available without WP loaded.' );
@@ -138,6 +212,13 @@ class ImportExportControllerTest extends TestCase {
         );
     }
 
+    /**
+     * Export omits password fields.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
     public function test_export_omits_password_fields(): void {
         if ( ! class_exists( 'WP_REST_Response' ) ) {
             $this->markTestSkipped( 'WP_REST_Response not available without WP loaded.' );
@@ -164,6 +245,13 @@ class ImportExportControllerTest extends TestCase {
         $this->assertArrayHasKey( 'enabled', $settings['instant_indexing'] );
     }
 
+    /**
+     * Import rejects missing marker.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
     public function test_import_rejects_missing_marker(): void {
         if ( ! class_exists( 'WP_REST_Response' ) ) {
             $this->markTestSkipped( 'WP_REST_Response not available without WP loaded.' );
@@ -181,6 +269,13 @@ class ImportExportControllerTest extends TestCase {
         $this->assertFalse( $response->get_data()['success'] );
     }
 
+    /**
+     * Import rejects non array body.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
     public function test_import_rejects_non_array_body(): void {
         if ( ! class_exists( 'WP_REST_Response' ) ) {
             $this->markTestSkipped( 'WP_REST_Response not available without WP loaded.' );
@@ -197,6 +292,13 @@ class ImportExportControllerTest extends TestCase {
         $this->assertSame( 400, $response->get_status() );
     }
 
+    /**
+     * Import rejects missing settings object.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
     public function test_import_rejects_missing_settings_object(): void {
         if ( ! class_exists( 'WP_REST_Response' ) ) {
             $this->markTestSkipped( 'WP_REST_Response not available without WP loaded.' );
@@ -214,6 +316,13 @@ class ImportExportControllerTest extends TestCase {
         $this->assertSame( 400, $response->get_status() );
     }
 
+    /**
+     * Import skips unknown groups with warning.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
     public function test_import_skips_unknown_groups_with_warning(): void {
         if ( ! class_exists( 'WP_REST_Response' ) ) {
             $this->markTestSkipped( 'WP_REST_Response not available without WP loaded.' );
@@ -228,7 +337,7 @@ class ImportExportControllerTest extends TestCase {
             array(
                 'statute_seo_export' => true,
                 'settings'           => array(
-                    'optimization'    => array( 'auto_apply' => true ),
+                    'optimization'    => array( 'post_types' => array( 'post' ) ),
                     'totally_made_up' => array( 'foo' => 'bar' ),
                 ),
             )
@@ -243,6 +352,13 @@ class ImportExportControllerTest extends TestCase {
         $this->assertNotEmpty( $data['warnings'] );
     }
 
+    /**
+     * Import rejects scientific notation for integer field.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
     public function test_import_rejects_scientific_notation_for_integer_field(): void {
         if ( ! class_exists( 'WP_REST_Response' ) ) {
             $this->markTestSkipped( 'WP_REST_Response not available without WP loaded.' );
@@ -272,6 +388,13 @@ class ImportExportControllerTest extends TestCase {
         $this->assertNotEmpty( $data['warnings'] );
     }
 
+    /**
+     * Import skips fields with wrong type.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
     public function test_import_skips_fields_with_wrong_type(): void {
         if ( ! class_exists( 'WP_REST_Response' ) ) {
             $this->markTestSkipped( 'WP_REST_Response not available without WP loaded.' );
@@ -286,9 +409,9 @@ class ImportExportControllerTest extends TestCase {
             array(
                 'statute_seo_export' => true,
                 'settings'           => array(
-                    'optimization' => array(
-                        'auto_apply' => true,
-                        'post_types' => 'not-an-array',
+                    'broken_links' => array(
+                        'check_external'  => true,
+                        'posts_per_batch' => 'not-an-integer',
                     ),
                 ),
             )
@@ -299,10 +422,17 @@ class ImportExportControllerTest extends TestCase {
 
         $data = $response->get_data();
         $this->assertTrue( $data['success'] );
-        $this->assertContains( 'optimization', $data['imported_groups'] );
+        $this->assertContains( 'broken_links', $data['imported_groups'] );
         $this->assertNotEmpty( $data['warnings'] );
     }
 
+    /**
+     * Import passes through dynamic non schema fields.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
     public function test_import_passes_through_dynamic_non_schema_fields(): void {
         if ( ! class_exists( 'WP_REST_Response' ) ) {
             $this->markTestSkipped( 'WP_REST_Response not available without WP loaded.' );
@@ -341,6 +471,13 @@ class ImportExportControllerTest extends TestCase {
         $this->assertSame( '%title% | %sitename%', $captured['titles']['pt_post_title'] );
     }
 
+    /**
+     * Import rejects body exceeding max size.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
     public function test_import_rejects_body_exceeding_max_size(): void {
         if ( ! class_exists( 'WP_REST_Response' ) ) {
             $this->markTestSkipped( 'WP_REST_Response not available without WP loaded.' );
@@ -358,6 +495,13 @@ class ImportExportControllerTest extends TestCase {
         $this->assertFalse( $response->get_data()['success'] );
     }
 
+    /**
+     * Import returns 400 when no compatible groups.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
     public function test_import_returns_400_when_no_compatible_groups(): void {
         if ( ! class_exists( 'WP_REST_Response' ) ) {
             $this->markTestSkipped( 'WP_REST_Response not available without WP loaded.' );

@@ -1,12 +1,15 @@
 <?php
 namespace StatuteSeo\Frontend;
 
+use StatuteSeo\Meta\RobotsDirectives;
 use StatuteSeo\Settings;
 use WP_Post;
 use WP_Query;
 
 /**
  * Generates and serves /llms.txt and /llms-full.txt per the llms.txt specification.
+ *
+ * @since 1.0.0
  */
 class LlmsTxtOutput {
 
@@ -71,11 +74,16 @@ class LlmsTxtOutput {
 
     /**
      * Register all hooks.
+     *
+     * @since 1.0.0
+     *
+     * @return void
      */
     public function register_hooks(): void {
         add_action( 'init', array( $this, 'add_rewrite_rules' ) );
         add_filter( 'query_vars', array( $this, 'register_query_vars' ) );
         add_action( 'template_redirect', array( $this, 'handle_request' ) );
+        add_filter( 'redirect_canonical', array( $this, 'disable_canonical_redirect' ) );
         add_filter( 'robots_txt', array( $this, 'add_llms_txt_to_robots' ), 11, 2 );
 
         // Cache invalidation: edits to a published post in an included post type
@@ -84,6 +92,33 @@ class LlmsTxtOutput {
         // handles drift.
         add_action( 'save_post', array( $this, 'maybe_invalidate_on_save' ), 10, 2 );
         add_action( 'delete_post', array( $this, 'invalidate_cache' ) );
+
+        // Robots meta written outside save_post (drawer, REST, bulk edits and
+        // importers) can add or drop a noindex post.
+        foreach ( array( 'added', 'updated', 'deleted' ) as $verb ) {
+            add_action( "{$verb}_post_meta", array( $this, 'on_meta_change' ), 10, 3 );
+        }
+    }
+
+    /**
+     * Invalidate when a post robots meta is added, updated or deleted.
+     *
+     * The deleted action passes a list of meta IDs as the first argument,
+     * which is not used.
+     *
+     * @since 1.0.0
+     *
+     * @param int|array<int, int> $meta_id   Meta ID, or list of meta IDs on delete.
+     * @param int                 $object_id Post ID.
+     * @param string              $meta_key  Meta key that changed.
+     *
+     * @return void
+     */
+    public function on_meta_change( $meta_id, $object_id, $meta_key ): void {
+        unset( $meta_id, $object_id );
+        if ( RobotsDirectives::META_KEY === $meta_key ) {
+            $this->invalidate_cache();
+        }
     }
 
     /**
@@ -131,6 +166,22 @@ class LlmsTxtOutput {
     public function register_query_vars( array $vars ): array {
         $vars[] = 'statute_seo_llms';
         return $vars;
+    }
+
+    /**
+     * Stop the canonical redirect for llms.txt and llms-full.txt requests.
+     *
+     * These requests parse as a home query, so core would append a trailing
+     * slash and answer the llms.txt URL with a 301.
+     *
+     * @since 1.0.0
+     *
+     * @param string|false $redirect_url The URL core wants to redirect to.
+     *
+     * @return string|false False for llms.txt requests, the URL otherwise.
+     */
+    public function disable_canonical_redirect( $redirect_url ) {
+        return get_query_var( 'statute_seo_llms' ) ? false : $redirect_url;
     }
 
     /**

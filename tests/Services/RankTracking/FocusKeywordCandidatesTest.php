@@ -1,0 +1,82 @@
+<?php
+/**
+ * Tests for FocusKeywordCandidates.
+ *
+ * @package StatuteSeo\Tests\Services\RankTracking
+ * @since   1.0.0
+ */
+
+namespace StatuteSeo\Tests\Services\RankTracking;
+
+use Brain\Monkey;
+use Brain\Monkey\Functions;
+use PHPUnit\Framework\TestCase;
+use StatuteSeo\Services\RankTracking\FocusKeywordCandidates;
+
+/**
+ * Covers listing focus keywords that are not tracked yet.
+ *
+ * @covers \StatuteSeo\Services\RankTracking\FocusKeywordCandidates
+ */
+class FocusKeywordCandidatesTest extends TestCase {
+
+    /**
+     * Set up Brain\Monkey and post stubs.
+     *
+     * @return void
+     */
+    protected function setUp(): void {
+        parent::setUp();
+        Monkey\setUp();
+
+        Functions\when( 'get_posts' )->justReturn( array( 11, 12 ) );
+        // Close enough to WordPress: strip tags, collapse whitespace and trim.
+        Functions\when( 'sanitize_text_field' )->alias(
+            static function ( $text ) {
+                return trim( preg_replace( '/\s+/', ' ', strip_tags( (string) $text ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags -- Stub of sanitize_text_field(), no WordPress loaded.
+            }
+        );
+        Functions\when( 'get_post_meta' )->alias(
+            static function ( $post_id ) {
+                return 11 === $post_id ? array( 'Running Shoes', 'boots' ) : array( 'running shoes', 'hats', 'socks' );
+            }
+        );
+        Functions\when( 'get_the_title' )->alias(
+            static function ( $post_id ) {
+                return 'Post ' . $post_id;
+            }
+        );
+    }
+
+    /**
+     * Tear down Brain\Monkey.
+     *
+     * @return void
+     */
+    protected function tearDown(): void {
+        Monkey\tearDown();
+        parent::tearDown();
+    }
+
+    /**
+     * Tracked and repeated keywords are left out; each keyword names its first post.
+     *
+     * @return void
+     */
+    public function test_lists_untracked_keywords_once(): void {
+        $candidates = ( new FocusKeywordCandidates() )->find( array( 'boots' ), 10 );
+
+        $this->assertSame( array( 'running shoes', 'hats', 'socks' ), array_column( $candidates, 'keyword' ) );
+        $this->assertSame( 11, $candidates[0]['post_id'] );
+        $this->assertSame( 'Post 12', $candidates[1]['post_title'] );
+    }
+
+    /**
+     * The list stops at the limit.
+     *
+     * @return void
+     */
+    public function test_stops_at_the_limit(): void {
+        $this->assertCount( 2, ( new FocusKeywordCandidates() )->find( array(), 2 ) );
+    }
+}

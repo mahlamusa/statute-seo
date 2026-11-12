@@ -1,9 +1,10 @@
 /**
  * Statute SEO - Shared state for the optimize scope modal.
  *
- * One modal instance lives in the drawer app. The AI tab (single post) and the
- * Posts-list bulk action both open it with the posts to optimize and a confirm
- * callback that receives the chosen scope groups.
+ * One modal instance lives in the drawer app, and one on the Site Auditor
+ * page. The AI tab (single post), the Posts-list bulk action, the Dashboard AI
+ * card and the Site Auditor post rows open it with the posts to optimize and a
+ * confirm callback that receives the chosen scope groups.
  *
  * @since 1.0.0
  */
@@ -12,6 +13,7 @@ import { reactive } from 'vue'
 const state = reactive({
     open: false,
     postIds: [],
+    bulk: false,
     onConfirm: null,
 })
 
@@ -22,11 +24,14 @@ const state = reactive({
  *
  * @param {Object}   options
  * @param {number[]} options.postIds   Posts to optimize.
- * @param {Function} options.onConfirm Called with the chosen group keys and `{ featuredImage }`; may return a Promise.
+ * @param {Function} options.onConfirm Called with the chosen group keys and `{ featuredImage, postIds, notAudited }`
+ *                                     (the previewed posts and the count left out for lack of an audit); may return a Promise.
+ * @param {boolean}  [options.bulk]    Bulk run: the preview reads stored audits only and never audits inline.
  * @returns {void}
  */
-export function openOptimizeScope({ postIds, onConfirm }) {
+export function openOptimizeScope({ postIds, onConfirm, bulk = false }) {
     state.postIds = postIds.map((id) => parseInt(id, 10)).filter(Boolean)
+    state.bulk = bulk
     state.onConfirm = onConfirm
     state.open = true
 }
@@ -48,7 +53,7 @@ export function closeOptimizeScope() {
  *
  * @since 1.0.0
  *
- * @returns {{open: boolean, postIds: number[], onConfirm: Function|null}}
+ * @returns {{open: boolean, postIds: number[], bulk: boolean, onConfirm: Function|null}}
  */
 export function useOptimizeScope() {
     return state

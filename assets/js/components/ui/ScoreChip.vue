@@ -1,21 +1,11 @@
 <script setup>
 import { computed } from 'vue'
-import { __ } from '@wordpress/i18n'
+import { scoreBand } from '@/js/lib/scoreBands'
 
 const props = defineProps({
   value: { type: [Number, null], default: null },
   size: { type: String, default: 'sm' },
 })
-
-const SCORE_BANDS = [
-  { min: 90, label: __( 'Excellent', 'statute-seo' ),  tone: 'var(--green)', soft: 'color-mix(in oklab, var(--green) 10%, transparent)' },
-  { min: 70, label: __( 'Good', 'statute-seo' ),       tone: 'var(--green)', soft: 'color-mix(in oklab, var(--green) 8%, transparent)' },
-  { min: 50, label: __( 'Needs work', 'statute-seo' ), tone: 'var(--gold)',  soft: 'color-mix(in oklab, var(--gold) 12%, transparent)' },
-  { min: 30, label: __( 'Poor', 'statute-seo' ),       tone: '#b56a14',      soft: 'color-mix(in oklab, #b56a14 12%, transparent)' },
-  { min: 0,  label: __( 'Critical', 'statute-seo' ),   tone: 'var(--red)',   soft: 'color-mix(in oklab, var(--red) 12%, transparent)' },
-]
-
-const NO_DATA = { label: __( 'No data', 'statute-seo' ), tone: 'var(--ink-3)', soft: 'var(--surface-2)' }
 
 const dim = computed(() => (props.size === 'lg' ? 22 : props.size === 'md' ? 18 : 16))
 const stroke = computed(() => (props.size === 'lg' ? 3 : 2.5))
@@ -28,10 +18,7 @@ const clamped = computed(() => {
 })
 const offset = computed(() => circumference.value * (1 - clamped.value / 100))
 
-const band = computed(() => {
-  if (props.value == null) return NO_DATA
-  return SCORE_BANDS.find((b) => props.value >= b.min) || NO_DATA
-})
+const band = computed(() => scoreBand(props.value))
 
 const display = computed(() => (props.value == null ? '—' : props.value))
 

@@ -1,9 +1,13 @@
 <?php
 namespace StatuteSeo;
 
+use StatuteSeo\Admin\CloudScriptData;
+use StatuteSeo\Admin\AdminStyles;
+use StatuteSeo\Admin\ViteManifest;
 use StatuteSeo\Cloud\CredentialStore;
 use StatuteSeo\Services\ModuleRegistry;
 use StatuteSeo\Optimize\BulkProgress;
+use StatuteSeo\Utils\AssetVersion;
 
 /**
  * Admin menu and asset registration for Statute SEO.
@@ -15,19 +19,22 @@ class Admin {
     /**
      * Map admin page slug to mount ID and script handle/file.
      *
+     * `deps` lists script handles the page needs on top of `wp-i18n`.
+     *
      * @since 1.0.0
      *
-     * @var array<string, array{mount_id: string, handle: string, file: string}>
+     * @var array<string, array{mount_id: string, handle: string, file: string, deps?: string[]}>
      */
     private $page_apps = array(
         'statute-seo'                => array(
-            'mount_id'  => 'statute-seo-dashboard',
-            'handle'    => 'statute-seo-dashboard',
-            'file'      => 'dashboard.min.js',
-            // `Tag.min.css` is the Vite-extracted CSS chunk for the shared
-            // ScoreChip / Tag components imported by the dashboard. Without it
-            // the score-chip in the "Pages, by score" table renders unstyled.
-            'css_files' => array( 'dashboard.min.css', 'Tag.min.css' ),
+            'mount_id' => 'statute-seo-dashboard',
+            'handle'   => 'statute-seo-dashboard',
+            'file'     => 'dashboard.min.js',
+        ),
+        'statute-seo-ai'             => array(
+            'mount_id' => 'statute-seo-ai',
+            'handle'   => 'statute-seo-ai',
+            'file'     => 'ai.min.js',
         ),
         'statute-seo-onboarding'     => array(
             'mount_id' => 'statute-seo-onboarding',
@@ -35,10 +42,9 @@ class Admin {
             'file'     => 'onboarding.min.js',
         ),
         'statute-seo-site-auditor'   => array(
-            'mount_id'  => 'statute-seo-site-auditor',
-            'handle'    => 'statute-seo-site-auditor',
-            'file'      => 'site-auditor.min.js',
-            'css_files' => array( 'SiteAuditor.min.css' ),
+            'mount_id' => 'statute-seo-site-auditor',
+            'handle'   => 'statute-seo-site-auditor',
+            'file'     => 'site-auditor.min.js',
         ),
         'statute-seo-modules'        => array(
             'mount_id' => 'statute-seo-modules',
@@ -46,10 +52,9 @@ class Admin {
             'file'     => 'modules.min.js',
         ),
         'statute-seo-status-tools'   => array(
-            'mount_id'  => 'statute-seo-status-tools',
-            'handle'    => 'statute-seo-status-tools',
-            'file'      => 'status-tools.min.js',
-            'css_files' => array( 'status-tools.min.css', 'SiteAuditor.min.css' ),
+            'mount_id' => 'statute-seo-status-tools',
+            'handle'   => 'statute-seo-status-tools',
+            'file'     => 'status-tools.min.js',
         ),
         'statute-seo-settings'       => array(
             'mount_id' => 'statute-seo-settings',
@@ -65,8 +70,19 @@ class Admin {
             'mount_id' => 'statute-seo-redirections',
             'handle'   => 'statute-seo-redirections',
             'file'     => 'redirections.min.js',
+            // The screen reads extensions from the global wp.hooks instance.
+            'deps'     => array( 'wp-hooks' ),
         ),
     );
+
+    /**
+     * Stylesheet enqueuer for built entries, created on first use.
+     *
+     * @since 1.0.0
+     *
+     * @var AdminStyles|null
+     */
+    private $styles = null;
 
     /**
      * Register admin_menu and admin_enqueue_scripts hooks.
@@ -109,6 +125,17 @@ class Admin {
             __( 'Dashboard', 'statute-seo' ),
             'manage_options',
             'statute-seo',
+            array( $this, 'render_app' )
+        );
+
+        // Always listed: the AI page is where the site connects to Statute
+        // Cloud, so it must not depend on a module or on the connection.
+        add_submenu_page(
+            'statute-seo',
+            __( 'AI', 'statute-seo' ),
+            __( 'AI', 'statute-seo' ),
+            'statute_seo_settings',
+            'statute-seo-ai',
             array( $this, 'render_app' )
         );
 
@@ -223,6 +250,9 @@ class Admin {
     /**
      * Enqueue the Vue app script for the current plugin admin page only.
      *
+     * Fires statute_seo_admin_app_enqueued once the app script and its
+     * statuteSeoConfig data are enqueued.
+     *
      * @since 1.0.0
      *
      * @param string $hook Current admin screen hook.
@@ -248,8 +278,8 @@ class Admin {
         wp_enqueue_script(
             $handle,
             STATUTE_SEO_URL . 'assets/dist/js/' . $info['file'],
-            array( 'wp-i18n' ),
-            STATUTE_SEO_VERSION,
+            array_merge( array( 'wp-i18n' ), isset( $info['deps'] ) ? $info['deps'] : array() ),
+            AssetVersion::of( 'assets/dist/js/' . $info['file'] ),
             true
         );
 
@@ -268,49 +298,15 @@ class Admin {
                 'statute-seo-design-system',
                 STATUTE_SEO_URL . 'assets/dist/css/design-system.min.css',
                 array(),
-                STATUTE_SEO_VERSION
+                AssetVersion::of( 'assets/dist/css/design-system.min.css' )
             );
             wp_add_inline_style( 'statute-seo-design-system', $this->font_face_css() );
         }
 
-        // Vite may produce a shared CSS chunk when multiple entries import
-        // common files (ant-design-vue reset, etc.). When emitted, enqueue it
-        // before per-page CSS. Since the PR 1 redesign, design-system.min.css
-        // typically absorbs the ant-design reset, so this chunk is optional.
-        $shared_handle = 'statute-seo-design-system';
-        $shared_css    = STATUTE_SEO_DIR . '/assets/dist/css/_plugin-vue_export-helper.min.css';
-        if ( file_exists( $shared_css ) ) {
-            wp_enqueue_style(
-                'statute-seo-shared',
-                STATUTE_SEO_URL . 'assets/dist/css/_plugin-vue_export-helper.min.css',
-                array( 'statute-seo-design-system' ),
-                STATUTE_SEO_VERSION
-            );
-            $shared_handle = 'statute-seo-shared';
-        }
-
-        // Load page-specific CSS. Pages may opt in to multiple chunks via
-        // `css_files`; otherwise default to one file named after the JS bundle.
-        if ( isset( $info['css_files'] ) && is_array( $info['css_files'] ) ) {
-            $css_files = $info['css_files'];
-        } elseif ( isset( $info['css_file'] ) ) {
-            $css_files = array( $info['css_file'] );
-        } else {
-            $css_files = array( str_replace( '.min.js', '.min.css', $info['file'] ) );
-        }
-
-        foreach ( $css_files as $idx => $css_file ) {
-            $css_path = STATUTE_SEO_DIR . '/assets/dist/css/' . $css_file;
-            if ( ! file_exists( $css_path ) ) {
-                continue;
-            }
-            wp_enqueue_style(
-                $handle . '-styles-' . $idx,
-                STATUTE_SEO_URL . 'assets/dist/css/' . $css_file,
-                array( $shared_handle ),
-                STATUTE_SEO_VERSION
-            );
-        }
+        // The page CSS plus the CSS of every shared chunk the page imports
+        // (the ant-design-vue reset chunk, the credits dialog, tool panels),
+        // read from the Vite manifest.
+        $this->styles()->enqueue_entry( 'js/' . $info['file'], array( 'statute-seo-design-system' ), array() );
 
         $current_user = wp_get_current_user();
         $config_data  = array(
@@ -328,6 +324,7 @@ class Admin {
             ),
             'trackedPostTypes' => $this->get_tracked_post_types(),
             'cloudConnected'   => ( new CredentialStore() )->is_connected(),
+            'cloud'            => CloudScriptData::get(),
             'modules'          => array(
                 'instantIndexing' => ModuleRegistry::is_enabled( 'instant-indexing' ),
                 'monitor404'      => ModuleRegistry::is_enabled( '404-monitor' ),
@@ -348,6 +345,40 @@ class Admin {
         }
 
         wp_localize_script( $handle, 'statuteSeoConfig', $config_data );
+
+        /**
+         * Fires after a Statute SEO admin app script is enqueued.
+         *
+         * Lets another plugin load its own script on one Statute SEO screen
+         * only, e.g. extensions for the Redirections screen when $page is
+         * statute-seo-redirections. Make that script depend on $handle so it
+         * prints after the app's statuteSeoConfig data.
+         *
+         * @since 1.0.0
+         *
+         * @param string $page   Admin page slug, e.g. statute-seo-redirections.
+         * @param string $handle Script handle of the page app, e.g. statute-seo-redirections.
+         */
+        do_action( 'statute_seo_admin_app_enqueued', $page, $handle );
+    }
+
+    /**
+     * The stylesheet enqueuer for this request.
+     *
+     * @since 1.0.0
+     *
+     * @return AdminStyles Enqueuer sharing one manifest read across every entry enqueued in this request.
+     */
+    private function styles(): AdminStyles {
+        if ( null === $this->styles ) {
+            $this->styles = new AdminStyles(
+                new ViteManifest( STATUTE_SEO_DIR . '/assets/dist/manifest.json' ),
+                STATUTE_SEO_DIR,
+                STATUTE_SEO_URL
+            );
+        }
+
+        return $this->styles;
     }
 
     /**
@@ -393,19 +424,26 @@ class Admin {
             return;
         }
 
-        // Vite extracts the drawer's <style> blocks into `main.min.css`. We do
-        // NOT enqueue the shared `_plugin-vue_export-helper.min.css` here —
-        // it carries ant-design-vue's global reset (`html { font-family:
-        // sans-serif }`, `* { box-sizing: border-box }`, etc.) that breaks WP
-        // admin styles wherever it's loaded.
-        $drawer_css = STATUTE_SEO_DIR . '/assets/dist/css/main.min.css';
-        if ( file_exists( $drawer_css ) ) {
-            wp_enqueue_style(
-                'statute-seo-drawer',
-                STATUTE_SEO_URL . 'assets/dist/css/main.min.css',
-                array(),
-                STATUTE_SEO_VERSION
-            );
+        // The block editor fires both enqueue_block_editor_assets and
+        // admin_enqueue_scripts on one screen; enqueue the drawer once so its
+        // inline styles and localized data are not printed twice.
+        if ( wp_script_is( 'statute-seo-drawer', 'enqueued' ) ) {
+            return;
+        }
+
+        // Vite extracts the drawer's <style> blocks into `main.min.css` and the
+        // styles of shared components (the credits dialog, tool panels) into
+        // chunk CSS files listed in the manifest. We do NOT enqueue the shared
+        // `_plugin-vue_export-helper.min.css` here — it carries ant-design-vue's
+        // global reset (`html { font-family: sans-serif }`, `* { box-sizing:
+        // border-box }`, etc.) that breaks WP admin styles wherever it's loaded.
+        $css_deps = $this->styles()->enqueue_entry( 'js/statute-seo-drawer.min.js', array(), array( AdminStyles::SHARED_RESET_CSS ) );
+
+        if ( $css_deps ) {
+            // Style-only handle that prints the drawer's inline styles after
+            // its CSS files.
+            wp_register_style( 'statute-seo-drawer', false, $css_deps, STATUTE_SEO_VERSION );
+            wp_enqueue_style( 'statute-seo-drawer' );
             wp_add_inline_style( 'statute-seo-drawer', $this->font_face_css() );
             // Chip CSS renders on every screen where ScoreChipRenderer emits
             // markup: post list, term list, user list, user-edit / profile,
@@ -423,7 +461,7 @@ class Admin {
             'statute-seo-drawer',
             STATUTE_SEO_URL . 'assets/dist/js/statute-seo-drawer.min.js',
             array( 'wp-i18n' ),
-            STATUTE_SEO_VERSION,
+            AssetVersion::of( 'assets/dist/js/statute-seo-drawer.min.js' ),
             true
         );
 
@@ -508,12 +546,10 @@ class Admin {
                 'descriptionMax'    => 160,
                 'schemaTypeOptions' => $schema_options,
                 'homeUrl'           => home_url( '/' ),
-                'modules'           => array(
-                    'contentAi' => ModuleRegistry::is_enabled( 'content-ai' ),
-                ),
                 'siteName'          => get_bloginfo( 'name', 'display' ),
                 'tagline'           => get_bloginfo( 'description', 'display' ),
                 'separator'         => (string) Settings::get( 'titles', 'title_separator', '-' ),
+                'cloud'             => CloudScriptData::get(),
                 'i18n'              => array(
                     'SEO settings'                       => __( 'SEO settings', 'statute-seo' ),
                     'General'                            => __( 'General', 'statute-seo' ),
@@ -597,7 +633,7 @@ class Admin {
             'statute-seo-list-table-scores',
             STATUTE_SEO_URL . 'assets/dist/js/list-table-scores.min.js',
             array( 'wp-i18n' ),
-            STATUTE_SEO_VERSION,
+            AssetVersion::of( 'assets/dist/js/list-table-scores.min.js' ),
             true
         );
 

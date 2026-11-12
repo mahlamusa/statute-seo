@@ -1,22 +1,24 @@
 <?php
 namespace StatuteSeo\Meta;
 
-use StatuteSeo\Settings;
-
 /**
  * Registration and sanitization for SEO post, term, and user meta keys.
+ *
+ * @since 1.0.0
  */
 class MetaFields {
 
     /**
      * Register all SEO meta keys with WordPress (post, term, user).
+     *
+     * Runs on plugins_loaded, before translations may load, so it must not
+     * read the merged settings: they build the translated settings schema.
+     *
+     * @since 1.0.0
+     *
+     * @return void
      */
     public static function register(): void {
-        $post_types = Settings::get( 'optimization', 'post_types', array( 'post', 'page' ) );
-        if ( ! is_array( $post_types ) || empty( $post_types ) ) {
-            $post_types = array( 'post', 'page' );
-        }
-
         $string_sanitize   = function ( $value ) {
             return is_string( $value ) ? sanitize_text_field( $value ) : '';
         };
@@ -197,16 +199,6 @@ class MetaFields {
                 'sanitize' => $bool_sanitize,
                 'auth'     => 'edit_post',
             ),
-            '_statute_seo_robots_noindex'       => array(
-                'type'     => 'boolean',
-                'sanitize' => $bool_sanitize,
-                'auth'     => 'edit_post',
-            ),
-            '_statute_seo_robots_nofollow'      => array(
-                'type'     => 'boolean',
-                'sanitize' => $bool_sanitize,
-                'auth'     => 'edit_post',
-            ),
             '_statute_seo_schema_type'          => array(
                 'type'     => 'string',
                 'sanitize' => $string_sanitize,
@@ -248,8 +240,6 @@ class MetaFields {
             '_statute_seo_geo_target',
             '_statute_seo_pillar_content',
             '_statute_seo_canonical_url',
-            '_statute_seo_robots_noindex',
-            '_statute_seo_robots_nofollow',
             '_statute_seo_schema_type',
             '_statute_seo_facebook_title',
             '_statute_seo_facebook_description',

@@ -8,7 +8,7 @@
       <!-- eslint-disable-next-line vue/no-v-html -->
       <h1 class="h1" style="margin-bottom: 12px;" v-html="headline" />
       <p class="dim" style="font-size: 14.5px; line-height: 1.6; max-width: 480px; margin: 0 auto;">
-        {{ __( 'Your site is now connected to Statute SEO. Run your first audit to see how your content scores, then dive into the modules and settings to tune things.', 'statute-seo' ) }}
+        {{ __( 'Statute SEO is set up on this site. Run your first audit to see how your content scores, then dive into the modules and settings to tune things.', 'statute-seo' ) }}
       </p>
     </div>
 
@@ -18,7 +18,7 @@
 
       <div v-if="loadingState" class="connect-state connect-state--loading">
         <Icon name="refresh" :size="14" />
-        {{ __( 'Checking cloud connection…', 'statute-seo' ) }}
+        {{ __( 'Checking Statute Cloud connection…', 'statute-seo' ) }}
       </div>
 
       <div v-else-if="connected" class="connect-state connect-state--ok">
@@ -50,7 +50,7 @@
               @click="startConnect"
             >
               <Icon name="refresh" :size="12" />
-              {{ connecting ? __( 'Opening cloud…', 'statute-seo' ) : __( 'Reconnect', 'statute-seo' ) }}
+              {{ connecting ? __( 'Opening Statute Cloud…', 'statute-seo' ) : __( 'Reconnect', 'statute-seo' ) }}
             </button>
             <button
               type="button"
@@ -68,7 +68,7 @@
         <div class="connect-card__head">
           <div class="connect-card__title">{{ __( 'Connect Statute Cloud', 'statute-seo' ) }}</div>
           <div class="connect-card__sub dim">
-            {{ __( 'Optional — unlock AI optimization, keyword research, and bulk content generation. 100 free credits included.', 'statute-seo' ) }}
+            {{ connectSub }}
           </div>
         </div>
 
@@ -82,10 +82,10 @@
           >
             <Icon v-if="connecting" name="refresh" :size="13" />
             <Icon v-else name="link" :size="13" />
-            {{ connecting ? __( 'Opening cloud…', 'statute-seo' ) : __( 'Connect Statute Cloud', 'statute-seo' ) }}
+            {{ connecting ? __( 'Opening Statute Cloud…', 'statute-seo' ) : __( 'Connect Statute Cloud', 'statute-seo' ) }}
           </button>
           <span class="dim done-step__skip-hint">
-            {{ __( "You can also connect later from Settings.", 'statute-seo' ) }}
+            {{ __( 'You can also connect later from the AI page.', 'statute-seo' ) }}
           </span>
         </div>
       </div>
@@ -108,19 +108,22 @@
  * surfaced here because it is genuinely optional.
  *
  * Behavior:
- *  - On mount we read /v1/cloud/account to detect an already-connected site
- *    (e.g. after the OAuth callback redirected back with ?cloud_connected=1).
- *  - If not connected, the Connect button POSTs /v1/cloud/connect with
- *    return_page=statute-seo-onboarding so the cloud's OAuth redirect lands
- *    back on the wizard (where the parent OnboardingWizard auto-jumps to
- *    this step via the ?cloud_connected=1 URL flag).
+ *  - On mount we read /v1/cloud/account to detect an already-connected site,
+ *    and the cloud context for the free credits a new account gets.
+ *  - Connect (or Reconnect) marks onboarding complete, then starts the OAuth
+ *    flow with return_page=statute-seo-ai, so the user lands on the AI page
+ *    with their credits once Statute Cloud authorizes the site. Onboarding is
+ *    completed first because an unfinished wizard redirects every Statute
+ *    SEO page back to itself.
  *
  * @since 1.0.0
  */
 import { computed, onMounted } from 'vue'
 import { __, sprintf, _n } from '@wordpress/i18n'
 import Icon from '@/js/components/ui/Icon.vue'
+import api from '@/js/api'
 import { useCloudAccount } from '@/js/composables/useCloudAccount'
+import { ensureCloudContext, freeBonusCredits, useCloudContext } from '@/js/cloud/cloudContext'
 
 defineProps({
   settings: { type: Object, default: () => ({}) },
@@ -129,6 +132,18 @@ defineProps({
 const emit = defineEmits(['finish'])
 
 const headline = computed( () => __( "You're <em>all set.</em>", 'statute-seo' ) )
+
+const cloud = useCloudContext()
+
+// The free credits come from the public price list; without it the offer names no number.
+const connectSub = computed( () => {
+  const credits = freeBonusCredits( cloud )
+  if ( credits === null ) {
+    return __( 'Optional — unlock AI optimization, keyword research, and bulk content generation.', 'statute-seo' )
+  }
+  /* translators: %d: free credits a new Statute Cloud account gets */
+  return sprintf( _n( 'Optional — unlock AI optimization, keyword research, and bulk content generation. New Statute Cloud accounts get %d free credit.', 'Optional — unlock AI optimization, keyword research, and bulk content generation. New Statute Cloud accounts get %d free credits.', credits, 'statute-seo' ), credits )
+} )
 
 const {
   loadingState,
@@ -139,21 +154,33 @@ const {
   disconnecting,
   planLabel,
   fetchAccount,
-  connect: startConnect,
+  connect,
   disconnect,
-} = useCloudAccount('statute-seo-onboarding')
+} = useCloudAccount('statute-seo-ai')
+
+/**
+ * Finish onboarding, then connect; the browser leaves for Statute Cloud.
+ *
+ * @since 1.0.0
+ *
+ * @returns {Promise<void>}
+ */
+async function startConnect() {
+  try {
+    await api.post('/settings/onboarding-complete')
+  } catch {
+    // Connecting still works; the wizard simply shows again next time.
+  }
+  await connect()
+}
 
 function finish(destination) {
   emit('finish', destination)
 }
 
 onMounted(() => {
-  // Surface an inbound OAuth error from Connector::maybe_handle_oauth_callback.
-  const params = new URLSearchParams(window.location.search)
-  if (params.get('cloud_error')) {
-    error.value = params.get('cloud_error')
-  }
   fetchAccount()
+  ensureCloudContext()
 })
 </script>
 

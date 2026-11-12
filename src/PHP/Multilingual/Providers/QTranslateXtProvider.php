@@ -89,7 +89,7 @@ class QTranslateXtProvider extends AbstractProvider {
      *
      * @param int $post_id Post ID.
      *
-     * @return array<string, string>
+     * @return array<string, array{id: int, url: string}>
      */
     public function get_translations( int $post_id ): array {
         if ( $post_id <= 0 || ! $this->is_active() || ! function_exists( 'qtranxf_convertURL' ) ) {
@@ -101,7 +101,7 @@ class QTranslateXtProvider extends AbstractProvider {
             return array();
         }
 
-        return $this->build_url_map( $permalink );
+        return $this->build_url_map( $permalink, $post_id );
     }
 
     /**
@@ -112,7 +112,7 @@ class QTranslateXtProvider extends AbstractProvider {
      * @param int    $term_id  Term ID.
      * @param string $taxonomy Taxonomy slug.
      *
-     * @return array<string, string>
+     * @return array<string, array{id: int, url: string}>
      */
     public function get_term_translations( int $term_id, string $taxonomy ): array {
         if ( $term_id <= 0 || '' === $taxonomy || ! $this->is_active() || ! function_exists( 'qtranxf_convertURL' ) ) {
@@ -124,19 +124,23 @@ class QTranslateXtProvider extends AbstractProvider {
             return array();
         }
 
-        return $this->build_url_map( $link );
+        return $this->build_url_map( $link, $term_id );
     }
 
     /**
      * Convert a single URL to every enabled qTX language.
      *
+     * The qTX plugin keeps every language in the same object, so each entry
+     * carries the same object ID.
+     *
      * @since 1.0.0
      *
-     * @param string $url Source URL (in current language).
+     * @param string $url       Source URL (in current language).
+     * @param int    $object_id Post or term ID the URL belongs to.
      *
-     * @return array<string, string>
+     * @return array<string, array{id: int, url: string}>
      */
-    private function build_url_map( string $url ): array {
+    private function build_url_map( string $url, int $object_id ): array {
         $codes = $this->get_enabled_languages();
         if ( empty( $codes ) ) {
             return array();
@@ -152,7 +156,10 @@ class QTranslateXtProvider extends AbstractProvider {
             if ( '' === $locale ) {
                 continue;
             }
-            $result[ $locale ] = $converted;
+            $result[ $locale ] = array(
+                'id'  => $object_id,
+                'url' => $converted,
+            );
         }
 
         return $result;

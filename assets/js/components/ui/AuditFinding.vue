@@ -6,7 +6,8 @@
  * affected posts — an "Affects N items" line plus an expand chevron that
  * reveals the post list. Findings with no posts (e.g. "Site is not using
  * HTTPS") render as a static row with no chevron, so the disclosure affordance
- * never lies about hidden content. Owns its own expanded state.
+ * never lies about hidden content. Owns its own expanded state. When
+ * `optimizable`, the post rows offer Optimize with AI and re-emit `optimize`.
  *
  * @since 1.0.0
  */
@@ -36,7 +37,16 @@ const props = defineProps({
    * @since 1.0.0
    */
   icon: { type: String, default: 'warn' },
+
+  /**
+   * Offer Optimize with AI on the affected post rows.
+   *
+   * @since 1.0.0
+   */
+  optimizable: { type: Boolean, default: false },
 })
+
+const emit = defineEmits(['optimize'])
 
 const expanded = ref(false)
 
@@ -85,7 +95,7 @@ function toggle() {
       class="card"
       style="margin-top: 4px; margin-left: 52px; border-radius: var(--radius-lg); padding: 8px 10px; background: var(--surface-2);"
     >
-      <AuditPostList :posts="issue.posts" />
+      <AuditPostList :posts="issue.posts" :optimizable="optimizable" @optimize="(post) => emit('optimize', post)" />
     </div>
   </div>
 </template>

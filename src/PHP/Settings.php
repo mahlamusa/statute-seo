@@ -1,8 +1,9 @@
 <?php
 namespace StatuteSeo;
 
-use StatuteSeo\Cloud\CredentialStore;
+use StatuteSeo\Frontend\LlmsTxtOutput;
 use StatuteSeo\Services\ModuleRegistry;
+use StatuteSeo\Sitemap\SitemapCache;
 
 /**
  * Nested settings schema and get/set.
@@ -92,15 +93,15 @@ class Settings {
      *   - `nav_group`         — which sub-nav group renders the section (key from {@see get_nav_groups()}).
      *   - `icon`              — icon slug rendered next to the sub-nav label.
      *   - `gated_by_module`   — optional; section is hidden when this module slug is not enabled.
-     *   - `gated_by_cloud`    — optional; section is gated behind a Statute Cloud connection.
      *
      * Groups without an entry here are still saveable via REST but do not appear
      * in the sub-nav (matches the historical behavior for internal-only groups
-     * like `modules`).
+     * like `modules`, and `content_ai`, whose AI preferences are edited on the
+     * AI page instead).
      *
      * @since 1.0.0
      *
-     * @return array<string, array{nav_group: string, icon: string, gated_by_module?: string, gated_by_cloud?: bool}>
+     * @return array<string, array{nav_group: string, icon: string, gated_by_module?: string}>
      */
     public static function get_nav_metadata() {
         if ( null !== self::$nav_metadata_cache ) {
@@ -140,26 +141,18 @@ class Settings {
                 'nav_group' => 'output',
                 'icon'      => 'code',
             ),
-            'content_ai'         => array(
-                'nav_group'       => 'tools',
-                'icon'            => 'wand',
-                'gated_by_module' => 'content-ai',
-                'gated_by_cloud'  => true,
-            ),
             '404_monitor'        => array(
                 'nav_group'       => 'tools',
                 'icon'            => 'warn',
                 'gated_by_module' => '404-monitor',
             ),
             'broken_links'       => array(
-                'nav_group'       => 'tools',
-                'icon'            => 'link',
-                'gated_by_module' => 'broken-links',
+                'nav_group' => 'tools',
+                'icon'      => 'link',
             ),
             'search_console'     => array(
-                'nav_group'       => 'tools',
-                'icon'            => 'compass',
-                'gated_by_module' => 'search-console',
+                'nav_group' => 'tools',
+                'icon'      => 'compass',
             ),
             'instant_indexing'   => array(
                 'nav_group'       => 'tools',
@@ -171,9 +164,8 @@ class Settings {
                 'icon'      => 'filter',
             ),
             'email_reports'      => array(
-                'nav_group'       => 'tools',
-                'icon'            => 'mail',
-                'gated_by_module' => 'email-reports',
+                'nav_group' => 'tools',
+                'icon'      => 'mail',
             ),
             'redirections'       => array(
                 'nav_group'       => 'tools',
@@ -225,7 +217,7 @@ class Settings {
      *
      * @since 1.0.0
      *
-     * @return array<string, array{label: string, description?: string, fields: array, nav_group?: string, icon?: string, gated_by_module?: string, gated_by_cloud?: bool}>
+     * @return array<string, array{label: string, description?: string, fields: array, nav_group?: string, icon?: string, gated_by_module?: string}>
      */
     public static function get_schema() {
         if ( null !== self::$schema_cache ) {
@@ -240,24 +232,12 @@ class Settings {
                 'label'       => __( 'Optimization', 'statute-seo' ),
                 'description' => __( 'Control how and where optimizations are applied.', 'statute-seo' ),
                 'fields'      => array(
-                    'auto_apply'    => array(
-                        'label'   => __( 'Auto-apply optimizations', 'statute-seo' ),
-                        'help'    => __( 'When on, AI-suggested meta titles and descriptions are saved automatically without manual confirmation.', 'statute-seo' ),
-                        'type'    => 'boolean',
-                        'default' => false,
-                    ),
-                    'post_types'    => array(
+                    'post_types' => array(
                         'label'   => __( 'Post types', 'statute-seo' ),
                         'help'    => __( 'Which post types appear in the SEO optimization queue. Only selected types will be analyzed and scored.', 'statute-seo' ),
                         'type'    => 'multiselect',
                         'default' => array( 'post', 'page' ),
                         'options' => array(),
-                    ),
-                    'geo_targeting' => array(
-                        'label'   => __( 'Geo-targeting', 'statute-seo' ),
-                        'help'    => __( 'When on, AI suggestions account for the local business location set in Local SEO, tailoring content to that region.', 'statute-seo' ),
-                        'type'    => 'boolean',
-                        'default' => true,
                     ),
                 ),
             ),
@@ -1588,7 +1568,7 @@ class Settings {
             'label'       => __( 'Content AI', 'statute-seo' ),
             'description' => __( 'AI writing preferences. Suggestions are generated by Statute Cloud and may consume account credits.', 'statute-seo' ),
             'fields'      => array(
-                'tone'              => array(
+                'tone'                     => array(
                     'label'   => __( 'Tone', 'statute-seo' ),
                     'help'    => __( 'Default tone applied when generating AI meta and content suggestions.', 'statute-seo' ),
                     'type'    => 'select',
@@ -1612,7 +1592,7 @@ class Settings {
                         ),
                     ),
                 ),
-                'language'          => array(
+                'language'                 => array(
                     'label'   => __( 'Language', 'statute-seo' ),
                     'help'    => __( 'Language used when generating suggestions. Auto detects from the post content.', 'statute-seo' ),
                     'type'    => 'select',
@@ -1644,9 +1624,9 @@ class Settings {
                         ),
                     ),
                 ),
-                'creativity'        => array(
+                'creativity'               => array(
                     'label'   => __( 'Creativity', 'statute-seo' ),
-                    'help'    => __( 'Controls how varied AI output is. Conservative stays close to the source; experimental takes more chances. Cloud maps this to the underlying model temperature.', 'statute-seo' ),
+                    'help'    => __( 'Controls how varied AI output is. Conservative stays close to the source; experimental takes more chances. Statute Cloud maps this to the underlying model temperature.', 'statute-seo' ),
                     'type'    => 'select',
                     'default' => 'balanced',
                     'options' => array(
@@ -1668,13 +1648,13 @@ class Settings {
                         ),
                     ),
                 ),
-                'audience'          => array(
+                'audience'                 => array(
                     'label'   => __( 'Target audience', 'statute-seo' ),
                     'help'    => __( 'Who the content is for. Example: "small-business owners researching invoicing tools". Sent to the model as part of the system prompt.', 'statute-seo' ),
                     'type'    => 'string',
                     'default' => '',
                 ),
-                'reading_level'     => array(
+                'reading_level'            => array(
                     'label'   => __( 'Reading level', 'statute-seo' ),
                     'help'    => __( 'How accessible the AI should make the writing. Lower levels use shorter sentences and simpler words.', 'statute-seo' ),
                     'type'    => 'select',
@@ -1698,31 +1678,31 @@ class Settings {
                         ),
                     ),
                 ),
-                'brand_voice'       => array(
+                'brand_voice'              => array(
                     'label'   => __( 'Brand voice', 'statute-seo' ),
                     'help'    => __( 'Free-text style guidance (max 500 characters). Example: "Direct, technical, no marketing fluff. Lead with the benefit, never with adjectives."', 'statute-seo' ),
                     'type'    => 'textarea',
                     'default' => '',
                 ),
-                'required_terms'    => array(
+                'required_terms'           => array(
                     'label'   => __( 'Required terms', 'statute-seo' ),
                     'help'    => __( 'Comma-separated terms the AI should try to incorporate when relevant (max 10). Useful for brand names, product names, and target keywords.', 'statute-seo' ),
                     'type'    => 'textarea',
                     'default' => '',
                 ),
-                'avoid_terms'       => array(
+                'avoid_terms'              => array(
                     'label'   => __( 'Avoid terms', 'statute-seo' ),
                     'help'    => __( 'Comma-separated terms the AI must never use (max 20). Useful for blocking competitor names, off-brand phrasing, or banned wording.', 'statute-seo' ),
                     'type'    => 'textarea',
                     'default' => '',
                 ),
-                'suggestion_count'  => array(
+                'suggestion_count'         => array(
                     'label'   => __( 'Suggestions per request', 'statute-seo' ),
                     'help'    => __( 'How many title and description variants to return per Generate Meta click (3–10). More options means more credits per request.', 'statute-seo' ),
                     'type'    => 'integer',
                     'default' => 3,
                 ),
-                'length_preference' => array(
+                'length_preference'        => array(
                     'label'   => __( 'Output length', 'statute-seo' ),
                     'help'    => __( 'Hint to the model about how verbose suggestions should be. Concise favors short, punchy variants; detailed favors longer, fuller copy.', 'statute-seo' ),
                     'type'    => 'select',
@@ -1742,9 +1722,21 @@ class Settings {
                         ),
                     ),
                 ),
-                'include_emoji'     => array(
+                'include_emoji'            => array(
                     'label'   => __( 'Allow emoji', 'statute-seo' ),
                     'help'    => __( 'When on, the model may include emoji in titles and descriptions. Off by default — most SEO best practice avoids emoji in meta tags.', 'statute-seo' ),
+                    'type'    => 'boolean',
+                    'default' => false,
+                ),
+                'bulk_meta_auto_apply'     => array(
+                    'label'   => __( 'Apply bulk titles and descriptions without review', 'statute-seo' ),
+                    'help'    => __( 'When on, AI titles and descriptions from a bulk run or from publishing fill empty fields straight away. A field that already has a value is never overwritten; its suggestions wait for your review.', 'statute-seo' ),
+                    'type'    => 'boolean',
+                    'default' => false,
+                ),
+                'generate_meta_on_publish' => array(
+                    'label'   => __( 'Generate a missing title and description on publish', 'statute-seo' ),
+                    'help'    => __( 'When on, publishing a post without an SEO title or meta description asks Statute Cloud for them, using the credits it charges per post for titles and descriptions.', 'statute-seo' ),
                     'type'    => 'boolean',
                     'default' => false,
                 ),
@@ -2136,7 +2128,9 @@ class Settings {
     /**
      * Get schema + values for the Vue app. Optionally inject dynamic options (e.g. post types).
      *
-     * @return array{schema: array, values: array, post_type_options?: array}
+     * @since 1.0.0
+     *
+     * @return array{schema: array, values: array, post_type_options: array, module_registry: array, nav_groups: array}
      */
     public static function get_for_app() {
         $schema            = self::get_schema();
@@ -2186,9 +2180,8 @@ class Settings {
         }
 
         // Server-side `is_hidden` so the Vue admin shows only sections the user
-        // can actually configure. Cloud-gated sections stay visible so the user
-        // can land on them and see the connect card; only module-gated sections
-        // disappear when the module is off.
+        // can actually configure: module-gated sections disappear when the
+        // module is off.
         foreach ( $schema as $group_id => &$group_def ) {
             $group_def['is_hidden'] = ! empty( $group_def['gated_by_module'] )
                 && empty( $enabled_modules[ $group_def['gated_by_module'] ] );
@@ -2201,7 +2194,6 @@ class Settings {
             'post_type_options' => $post_type_options,
             'module_registry'   => $module_registry,
             'nav_groups'        => self::get_nav_groups(),
-            'cloud_connected'   => ( new CredentialStore() )->is_connected(),
         );
     }
 
@@ -2296,6 +2288,17 @@ class Settings {
         // init by Plugin::maybe_flush_rewrite_rules().
         if ( isset( $nested['sitemap'] ) || isset( $nested['modules'] ) ) {
             update_option( 'statute_seo_flush_rewrite_rules', 1, false );
+        }
+
+        // The sitemap reads its exclude lists, post types, author toggle and
+        // empty-taxonomy noindex from these groups, and its invalidation hooks
+        // only run while the module is on, so re-enabling it must start fresh.
+        // llms.txt reads its own group.
+        if ( isset( $nested['sitemap'] ) || isset( $nested['optimization'] ) || isset( $nested['titles'] ) || isset( $nested['modules'] ) ) {
+            ( new SitemapCache() )->invalidate_all();
+        }
+        if ( isset( $nested['llms_txt'] ) ) {
+            ( new LlmsTxtOutput() )->invalidate_cache();
         }
     }
 

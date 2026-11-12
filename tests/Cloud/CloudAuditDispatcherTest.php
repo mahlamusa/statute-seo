@@ -16,6 +16,7 @@ use PHPUnit\Framework\TestCase;
 use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\CredentialStore;
 use StatuteSeo\Cloud\Jobs\CloudAuditHandler;
+use StatuteSeo\Cloud\PendingJobs;
 use StatuteSeo\Cloud\WebhookReceiver;
 use WP_REST_Request;
 
@@ -30,48 +31,46 @@ class CloudAuditDispatcherTest extends TestCase {
     use StubsPendingJobs;
 
     /**
-     * Captured post-meta writes during the test.
+     * Captured writes of the cloud audit site option during the test.
      *
-     * @var array<int, array{post_id:int, key:string, value:mixed}>
+     * @var array<int, mixed>
      */
-    private array $captured_meta = array();
+    private array $captured_audits = array();
 
     /**
-     * Set up Brain\Monkey and option/meta stubs.
+     * Set up Brain\Monkey, option/meta stubs and the job claim table.
      *
      * @return void
      */
     protected function setUp(): void {
         parent::setUp();
         Monkey\setUp();
-        $this->captured_meta = array();
-
-        $self = $this;
+        $this->captured_audits = array();
 
         Functions\when( 'sanitize_text_field' )->returnArg();
         Functions\when( 'sanitize_key' )->returnArg();
         Functions\when( 'current_time' )->justReturn( '2026-05-29 12:00:00' );
 
         $this->stub_pending_jobs();
+        $GLOBALS['wpdb'] = new FakeClaimDb(); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Holds the job claims.
 
-        Functions\when( 'update_post_meta' )->alias(
-            function ( $post_id, $key, $value ) use ( $self ) {
-                $self->captured_meta[] = array(
-                    'post_id' => $post_id,
-                    'key'     => $key,
-                    'value'   => $value,
-                );
+        Functions\when( 'update_option' )->alias(
+            function ( $name, $value ) {
+                if ( CloudAuditHandler::SITE_OPTION_KEY === $name ) {
+                    $this->captured_audits[] = $value;
+                }
                 return true;
             }
         );
     }
 
     /**
-     * Tear down Brain\Monkey and Mockery.
+     * Tear down Brain\Monkey, Mockery and the job claim table.
      *
      * @return void
      */
     protected function tearDown(): void {
+        unset( $GLOBALS['wpdb'] ); // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Holds the job claims.
         Monkey\tearDown();
         Mockery::close();
         parent::tearDown();
@@ -95,24 +94,18 @@ class CloudAuditDispatcherTest extends TestCase {
 
     /**
      * A pending `cloud_audit` row + matching webhook routes the payload to
-     * CloudAuditHandler (asserted via the side-effect: post meta written
-     * under the documented key) and removes the pending row.
+     * CloudAuditHandler (asserted via the side-effect: the site option
+     * written) and removes the pending row.
      *
      * @return void
      */
     public function test_dispatches_cloud_audit_and_removes_pending_row(): void {
-        Functions\when( 'get_post' )->alias(
-            function ( $post_id ) {
-                return (object) array( 'ID' => $post_id );
-            }
-        );
-
-        $this->pending_jobs = array(
-            'job_xyz' => array(
-                'post_id'      => 42,
-                'type'         => 'cloud_audit',
-                'submitted_at' => time(),
-            ),
+        PendingJobs::add(
+            'job_xyz',
+            array(
+                'post_id' => 0,
+                'type'    => 'cloud_audit',
+            )
         );
 
         $payload = array(
@@ -130,10 +123,9 @@ class CloudAuditDispatcherTest extends TestCase {
         $this->assertSame( 200, $response->get_status() );
         $this->assertSame( array( 'ok' => true ), $response->get_data() );
 
-        // Handler wrote the post meta under the documented key.
-        $this->assertCount( 1, $this->captured_meta );
-        $this->assertSame( CloudAuditHandler::POST_META_KEY, $this->captured_meta[0]['key'] );
-        $this->assertSame( 42, $this->captured_meta[0]['post_id'] );
+        // Handler stored the payload in the site option.
+        $this->assertCount( 1, $this->captured_audits );
+        $this->assertSame( $payload['summary'], $this->captured_audits[0]['summary'] );
 
         // Pending row was removed.
         $this->assertArrayNotHasKey( 'job_xyz', $this->pending_jobs );
@@ -143,56 +135,18 @@ class CloudAuditDispatcherTest extends TestCase {
     }
 
     /**
-     * When the target post no longer exists the handler drops the payload
-     * but the dispatcher MUST still remove the pending row.
-     *
-     * @return void
-     */
-    public function test_pending_row_removed_when_post_missing(): void {
-        Functions\when( 'get_post' )->justReturn( null );
-
-        $this->pending_jobs = array(
-            'job_missing' => array(
-                'post_id'      => 9999,
-                'type'         => 'cloud_audit',
-                'submitted_at' => time(),
-            ),
-        );
-
-        $store    = Mockery::mock( CredentialStore::class );
-        $receiver = new WebhookReceiver( $store );
-        $request  = $this->build_request(
-            'job_missing',
-            array( 'audited_at' => '2026-05-29T11:55:00Z' )
-        );
-
-        $response = $receiver->handle( $request );
-
-        $this->assertSame( 200, $response->get_status() );
-        $this->assertCount( 0, $this->captured_meta );
-        $this->assertArrayNotHasKey( 'job_missing', $this->pending_jobs );
-        $this->assertSame( 0, Actions\did( 'statute_seo_cloud_audit_received' ) );
-    }
-
-    /**
      * Forbidden-key payloads are dropped by the handler but the dispatcher
      * still removes the pending row (terminal outcome).
      *
      * @return void
      */
     public function test_pending_row_removed_when_payload_has_forbidden_key(): void {
-        Functions\when( 'get_post' )->alias(
-            function ( $post_id ) {
-                return (object) array( 'ID' => $post_id );
-            }
-        );
-
-        $this->pending_jobs = array(
-            'job_bad' => array(
-                'post_id'      => 42,
-                'type'         => 'cloud_audit',
-                'submitted_at' => time(),
-            ),
+        PendingJobs::add(
+            'job_bad',
+            array(
+                'post_id' => 0,
+                'type'    => 'cloud_audit',
+            )
         );
 
         $store    = Mockery::mock( CredentialStore::class );
@@ -208,7 +162,7 @@ class CloudAuditDispatcherTest extends TestCase {
         $response = $receiver->handle( $request );
 
         $this->assertSame( 200, $response->get_status() );
-        $this->assertCount( 0, $this->captured_meta );
+        $this->assertCount( 0, $this->captured_audits );
         $this->assertArrayNotHasKey( 'job_bad', $this->pending_jobs );
         $this->assertSame( 0, Actions\did( 'statute_seo_cloud_audit_received' ) );
     }
@@ -231,12 +185,12 @@ class CloudAuditDispatcherTest extends TestCase {
         Functions\when( 'get_post' )->justReturn( null );
         Functions\when( 'get_current_user_id' )->justReturn( 1 );
 
-        $this->pending_jobs = array(
-            'job_legacy' => array(
-                'post_id'      => 42,
-                'type'         => 'audit',
-                'submitted_at' => time(),
-            ),
+        PendingJobs::add(
+            'job_legacy',
+            array(
+                'post_id' => 42,
+                'type'    => 'audit',
+            )
         );
 
         $store    = Mockery::mock( CredentialStore::class );
@@ -262,12 +216,12 @@ class CloudAuditDispatcherTest extends TestCase {
      * @return void
      */
     public function test_handles_error_payload_by_firing_action_and_removing_pending_row(): void {
-        $this->pending_jobs = array(
-            'job_failed_id' => array(
-                'post_id'      => 42,
-                'type'         => 'audit',
-                'submitted_at' => time(),
-            ),
+        PendingJobs::add(
+            'job_failed_id',
+            array(
+                'post_id' => 42,
+                'type'    => 'audit',
+            )
         );
 
         $payload = array(

@@ -75,14 +75,32 @@ if ( ! class_exists( 'WP_REST_Response' ) ) {
         public $status;
 
         /**
+         * HTTP headers.
+         *
+         * @var array<string, string>
+         */
+        public $headers = array();
+
+        /**
          * Constructor.
          *
-         * @param mixed $data   Response data.
-         * @param int   $status HTTP status.
+         * @param mixed                 $data    Response data.
+         * @param int                   $status  HTTP status.
+         * @param array<string, string> $headers HTTP headers.
          */
-        public function __construct( $data = null, $status = 200 ) {
-            $this->data   = $data;
-            $this->status = $status;
+        public function __construct( $data = null, $status = 200, $headers = array() ) {
+            $this->data    = $data;
+            $this->status  = $status;
+            $this->headers = $headers;
+        }
+
+        /**
+         * HTTP headers.
+         *
+         * @return array<string, string>
+         */
+        public function get_headers() {
+            return $this->headers;
         }
 
         /**
@@ -354,6 +372,20 @@ if ( ! class_exists( 'WP_Post' ) ) {
         public $post_excerpt;
 
         /**
+         * Post slug.
+         *
+         * @var string
+         */
+        public $post_name = '';
+
+        /**
+         * Post author user ID, a numeric string as in WordPress.
+         *
+         * @var string|int
+         */
+        public $post_author = 0;
+
+        /**
          * Copy the given object's fields onto the stub.
          *
          * @param object|null $post Source post fields.
@@ -364,6 +396,49 @@ if ( ! class_exists( 'WP_Post' ) ) {
                     $this->$key = $value;
                 }
             }
+        }
+    }
+}
+
+// Stub the Action Scheduler facade so the retry handler can look up a failed action.
+if ( ! class_exists( 'ActionScheduler' ) ) {
+    /**
+     * Minimal ActionScheduler stand-in whose store returns the actions a test sets.
+     *
+     * @since 1.0.0
+     */
+    class ActionScheduler {
+        /**
+         * Actions the store returns, keyed by action ID.
+         *
+         * @since 1.0.0
+         *
+         * @var object[]
+         */
+        public static $actions = array();
+
+        /**
+         * The action store.
+         *
+         * @since 1.0.0
+         *
+         * @return ActionScheduler The stand-in, which also acts as the store.
+         */
+        public static function store() {
+            return new self();
+        }
+
+        /**
+         * Look up an action by ID.
+         *
+         * @since 1.0.0
+         *
+         * @param int $action_id Action ID.
+         *
+         * @return object|null The action a test set, or null.
+         */
+        public function fetch_action( $action_id ) {
+            return self::$actions[ $action_id ] ?? null;
         }
     }
 }

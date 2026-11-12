@@ -31,11 +31,6 @@ class ContentAiControllerTest extends TestCase {
         Monkey\setUp();
         Functions\when( '__' )->returnArg();
         Functions\when( 'sanitize_text_field' )->returnArg();
-        Functions\when( 'get_option' )->justReturn( array(
-            'modules' => array(
-                'enabled' => array( 'content-ai' ),
-            ),
-        ) );
     }
 
     /**
@@ -50,19 +45,18 @@ class ContentAiControllerTest extends TestCase {
     }
 
     /**
-     * Three POST routes should be exposed under statute-seo/v1.
+     * Three POST routes and a GET status route should be exposed under statute-seo/v1.
      *
      * @return void
      */
-    public function test_register_routes_registers_three_ai_endpoints(): void {
+    public function test_register_routes_registers_ai_endpoints(): void {
         $controller = new ContentAiController();
 
         $registered = array();
         Functions\expect( 'register_rest_route' )->andReturnUsing(
             function ( $rest_namespace, $route, $args ) use ( &$registered ) {
-                $registered[] = array(
+                $registered[ $route ] = array(
                     'namespace' => $rest_namespace,
-                    'route'     => $route,
                     'methods'   => $args['methods'] ?? '',
                 );
             }
@@ -70,14 +64,13 @@ class ContentAiControllerTest extends TestCase {
 
         $controller->register_routes();
 
-        $routes = array_column( $registered, 'route' );
-        $this->assertContains( '/ai/generate-meta', $routes );
-        $this->assertContains( '/ai/keywords', $routes );
-        $this->assertContains( '/ai/readability', $routes );
+        $this->assertSame( 'POST', $registered['/ai/generate-meta']['methods'] );
+        $this->assertSame( 'POST', $registered['/ai/keywords']['methods'] );
+        $this->assertSame( 'POST', $registered['/ai/readability']['methods'] );
+        $this->assertSame( 'GET', $registered['/ai/(?P<tool>generate-meta|keywords|readability)/status']['methods'] );
 
         foreach ( $registered as $entry ) {
             $this->assertSame( 'statute-seo/v1', $entry['namespace'] );
-            $this->assertSame( 'POST', $entry['methods'] );
         }
     }
 
@@ -160,7 +153,7 @@ class ContentAiControllerTest extends TestCase {
         // Even if called with multiple arguments (simulating WP_REST_Server),
         // it should only forward the first string argument to sanitize_title.
         $dummy_request = Mockery::mock( 'WP_REST_Request' );
-        $result = $sanitize( 'Hello World', $dummy_request, 'post_slug' );
+        $result        = $sanitize( 'Hello World', $dummy_request, 'post_slug' );
         $this->assertSame( 'hello-world', $result );
     }
 }

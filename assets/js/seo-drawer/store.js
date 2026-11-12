@@ -22,8 +22,7 @@ const EMPTY_FIELDS = () => ({
     _statute_seo_geo_target: '',
     _statute_seo_pillar_content: false,
     _statute_seo_canonical_url: '',
-    _statute_seo_robots_noindex: false,
-    _statute_seo_robots_nofollow: false,
+    _statute_seo_robots: [],
     _statute_seo_schema_type: '',
     _statute_seo_facebook_title: '',
     _statute_seo_facebook_description: '',
@@ -165,6 +164,43 @@ export const useDrawerStore = defineStore('statuteSeoDrawer', {
                 this.error = err.message || 'Failed to load data.'
             } finally {
                 this.loading = false
+            }
+        },
+        /**
+         * Reload the open post's saved fields and score in place.
+         *
+         * Used after the server changed the post (an AI optimize, a revert or an
+         * inserted link) so the drawer neither shows nor saves back stale values.
+         * Fields the user edited but has not saved keep their values and stay
+         * dirty, so the edit is neither lost nor silently marked saved. Unlike
+         * openFor() it keeps the active tab mounted.
+         *
+         * @since 1.0.0
+         *
+         * @returns {Promise<void>}
+         */
+        async refresh() {
+            if (!this.activeObject || this.activeObject.type !== 'post') return
+            const id = this.activeObject.id
+            try {
+                const [ data, scoreData ] = await Promise.all([
+                    fetchObject('post', id),
+                    fetchPostScore(id).catch(() => null),
+                ])
+                if (!this.activeObject || this.activeObject.id !== id) return
+                if (data && data.fields) {
+                    const unsaved = {}
+                    for (const key of this.dirtyKeys) {
+                        unsaved[key] = this.fields[key]
+                    }
+                    this.fields = { ...EMPTY_FIELDS(), ...data.fields, ...unsaved }
+                }
+                if (scoreData && typeof scoreData.score === 'number') {
+                    this.score = scoreData.score
+                }
+                this._scheduleAuditPreview(0)
+            } catch (err) {
+                // Keep the current values; the reload hint still applies.
             }
         },
         close() {

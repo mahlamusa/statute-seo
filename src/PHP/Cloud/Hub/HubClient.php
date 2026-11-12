@@ -42,6 +42,24 @@ class HubClient {
     private const TIMEOUT = 10;
 
     /**
+     * Plugin edition reported when nothing overrides it.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    private const DEFAULT_EDITION = 'free';
+
+    /**
+     * Plugin editions the hub recognises.
+     *
+     * @since 1.0.0
+     *
+     * @var string[]
+     */
+    private const EDITIONS = array( 'free', 'pro' );
+
+    /**
      * Cloud credential store (source of Account / bearer token).
      *
      * @since 1.0.0
@@ -102,9 +120,12 @@ class HubClient {
      * nullable: a missing snapshot yields null for the four snapshot-derived
      * fields; a missing broken-links table yields null for broken_links_count.
      *
+     * Extra fields can be added through the `statute_seo_hub_telemetry`
+     * filter. The five base fields always keep their computed values.
+     *
      * @since 1.0.0
      *
-     * @return array{seo_score: int|null, missing_meta_count: int|null, low_score_count: int|null, posts_with_audits: int|null, broken_links_count: int|null} Telemetry data.
+     * @return array{seo_score: int|null, missing_meta_count: int|null, low_score_count: int|null, posts_with_audits: int|null, broken_links_count: int|null} Telemetry data, plus any extra fields added by the filter.
      */
     public function build_telemetry(): array {
         $series = ScoreHistoryService::get_series( 1 );
@@ -127,7 +148,26 @@ class HubClient {
 
         $telemetry['broken_links_count'] = $this->count_broken_links();
 
-        return $telemetry;
+        /**
+         * Filter the telemetry data sent with each hub heartbeat.
+         *
+         * Lets an add-on such as Statute SEO Pro report extra fields. The
+         * result is merged under the base fields: base keys always keep their
+         * computed values and cannot be removed or overwritten, and only new
+         * keys are added. A non-array return is ignored. Extra fields travel in
+         * the heartbeat data object, which the hub stores as free-form JSON, so
+         * keep them small and JSON-serialisable. Some data keys are validated
+         * by the hub (for example modules_total or errors_24h must be
+         * non-negative integers); an invalid value makes the hub reject the
+         * whole heartbeat.
+         *
+         * @since 1.0.0
+         *
+         * @param array $telemetry Base telemetry fields.
+         */
+        $filtered = apply_filters( 'statute_seo_hub_telemetry', $telemetry );
+
+        return $telemetry + ( is_array( $filtered ) ? $filtered : array() );
     }
 
     /**
@@ -159,6 +199,7 @@ class HubClient {
                 'site_name'      => get_bloginfo( 'name' ),
                 'wp_version'     => get_bloginfo( 'version' ),
                 'plugin_version' => defined( 'STATUTE_SEO_VERSION' ) ? STATUTE_SEO_VERSION : '',
+                'plugin_edition' => $this->get_plugin_edition(),
             )
         );
 
@@ -179,7 +220,7 @@ class HubClient {
         if ( is_wp_error( $response ) ) {
             return new WP_Error(
                 'hub_unreachable',
-                __( 'Hub enrollment failed: could not reach the hub.', 'statute-seo' )
+                __( 'Statute Cloud enrollment failed: could not reach Statute Cloud.', 'statute-seo' )
             );
         }
 
@@ -193,7 +234,7 @@ class HubClient {
                 'hub_enrollment_failed',
                 sprintf(
                     /* translators: %d: HTTP status code */
-                    __( 'Hub enrollment failed with status %d.', 'statute-seo' ),
+                    __( 'Statute Cloud enrollment failed with status %d.', 'statute-seo' ),
                     $status
                 )
             );
@@ -203,7 +244,7 @@ class HubClient {
         if ( ! is_array( $decoded ) || empty( $decoded['site_id'] ) || empty( $decoded['shared_secret'] ) ) {
             return new WP_Error(
                 'hub_invalid_response',
-                __( 'Hub enrollment returned an unexpected response.', 'statute-seo' )
+                __( 'Statute Cloud enrollment returned an unexpected response.', 'statute-seo' )
             );
         }
 
@@ -264,13 +305,14 @@ class HubClient {
         if ( null === $site_id || null === $secret ) {
             return new WP_Error(
                 'hub_not_enrolled',
-                __( 'Hub enrollment data is missing.', 'statute-seo' )
+                __( 'Statute Cloud enrollment data is missing.', 'statute-seo' )
             );
         }
 
         $payload = array(
             'wp_version'     => get_bloginfo( 'version' ),
             'plugin_version' => defined( 'STATUTE_SEO_VERSION' ) ? STATUTE_SEO_VERSION : '',
+            'plugin_edition' => $this->get_plugin_edition(),
             'data'           => $this->build_telemetry(),
         );
 
@@ -297,7 +339,7 @@ class HubClient {
         if ( is_wp_error( $response ) ) {
             return new WP_Error(
                 'hub_unreachable',
-                __( 'Hub heartbeat failed: could not reach the hub.', 'statute-seo' )
+                __( 'Statute Cloud sync failed: could not reach Statute Cloud.', 'statute-seo' )
             );
         }
 
@@ -324,7 +366,7 @@ class HubClient {
                 'hub_heartbeat_failed',
                 sprintf(
                     /* translators: %d: HTTP status code */
-                    __( 'Hub heartbeat failed with status %d.', 'statute-seo' ),
+                    __( 'Statute Cloud sync failed with status %d.', 'statute-seo' ),
                     $status
                 )
             );
@@ -334,10 +376,36 @@ class HubClient {
     }
 
     /**
+     * Return the plugin edition reported to the hub.
+     *
+     * Defaults to free. Any value outside the editions the hub recognises
+     * falls back to free, so a bad filter value never reaches the hub.
+     *
+     * @since 1.0.0
+     *
+     * @return string One of the recognised editions.
+     */
+    private function get_plugin_edition(): string {
+        /**
+         * Filter the plugin edition sent at hub enrolment and with each heartbeat.
+         *
+         * Statute SEO Pro returns pro. Only free and pro are accepted; any
+         * other value is reported as free.
+         *
+         * @since 1.0.0
+         *
+         * @param string $edition Plugin edition. Default free.
+         */
+        $edition = apply_filters( 'statute_seo_plugin_edition', self::DEFAULT_EDITION );
+
+        return in_array( $edition, self::EDITIONS, true ) ? $edition : self::DEFAULT_EDITION;
+    }
+
+    /**
      * Return the connected account with a usable access token.
      *
-     * Refreshes the token when it has expired, or when $force_refresh is set
-     * after the hub rejected it.
+     * Refreshes the token when $force_refresh is set after the hub rejected
+     * it, or when it has expired and Statute Cloud is not marked unreachable.
      *
      * @since 1.0.0
      *
@@ -354,8 +422,12 @@ class HubClient {
             );
         }
 
-        if ( $force_refresh || $account->is_token_expired() ) {
+        if ( $force_refresh ) {
             return $this->oauth->refresh_token( $account );
+        }
+
+        if ( $account->is_token_expired() ) {
+            return $this->oauth->refresh_expired_token( $account );
         }
 
         return $account;

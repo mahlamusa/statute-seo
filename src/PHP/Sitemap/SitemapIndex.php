@@ -7,6 +7,8 @@ use WP_Query;
 
 /**
  * Generates the sitemap index XML listing all child sitemaps.
+ *
+ * @since 1.0.0
  */
 class SitemapIndex {
 
@@ -96,7 +98,11 @@ class SitemapIndex {
     }
 
     /**
-     * Get published post count for a post type (excluding noindex).
+     * Get published post count for a post type.
+     *
+     * Leaves out noindex posts and posts flagged as excluded from the sitemap.
+     *
+     * @since 1.0.0
      *
      * @param string $post_type Post type slug.
      * @return int Count.
@@ -109,16 +115,20 @@ class SitemapIndex {
             'fields'         => 'ids',
             'no_found_rows'  => false,
             'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
-                'relation' => 'OR',
+                'relation' => 'AND',
                 array(
-                    'key'     => '_statute_seo_robots',
-                    'compare' => 'NOT EXISTS',
+                    'relation' => 'OR',
+                    array(
+                        'key'     => '_statute_seo_robots',
+                        'compare' => 'NOT EXISTS',
+                    ),
+                    array(
+                        'key'     => '_statute_seo_robots',
+                        'value'   => 'noindex',
+                        'compare' => 'NOT LIKE',
+                    ),
                 ),
-                array(
-                    'key'     => '_statute_seo_robots',
-                    'value'   => 'noindex',
-                    'compare' => 'NOT LIKE',
-                ),
+                SitemapCache::get_exclude_flag_meta_query(),
             ),
         );
 
@@ -159,6 +169,10 @@ class SitemapIndex {
     /**
      * Get public term count for a taxonomy.
      *
+     * Leaves out noindex terms and terms flagged as excluded from the sitemap.
+     *
+     * @since 1.0.0
+     *
      * @param string $taxonomy Taxonomy slug.
      * @return int Count.
      */
@@ -182,12 +196,15 @@ class SitemapIndex {
             return 0;
         }
 
-        // Filter out noindex terms.
+        // Filter out noindex terms and terms flagged as excluded from the sitemap.
         $terms = array_filter(
             $terms,
             function ( $term_id ) {
                 $robots = get_term_meta( $term_id, '_statute_seo_robots', true );
-                return ! ( is_array( $robots ) && in_array( 'noindex', $robots, true ) );
+                if ( is_array( $robots ) && in_array( 'noindex', $robots, true ) ) {
+                    return false;
+                }
+                return ! SitemapCache::is_term_flagged_excluded( (int) $term_id );
             }
         );
 

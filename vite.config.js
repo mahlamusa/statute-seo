@@ -10,6 +10,8 @@ export default defineConfig({
   resolve: {
     alias: {
       '@': path.resolve(__dirname, './assets'),
+      // Use the global wp.i18n so WordPress script translations reach the apps.
+      '@wordpress/i18n': path.resolve(__dirname, './assets/js/lib/wpI18n.js'),
     },
   },
   server: {
@@ -28,6 +30,7 @@ export default defineConfig({
   build: {
     outDir: 'assets/dist',
     emptyOutDir: true,
+    manifest: 'manifest.json',
     rollupOptions: {
       input: {
         'design-system': path.resolve(__dirname, 'assets/css/design-system.css'),
@@ -35,16 +38,20 @@ export default defineConfig({
         'site-auditor': path.resolve(__dirname, 'assets/js/entries/site-auditor.js'),
         'status-tools': path.resolve(__dirname, 'assets/js/entries/status-tools.js'),
         modules: path.resolve(__dirname, 'assets/js/entries/modules.js'),
+        ai: path.resolve(__dirname, 'assets/js/entries/ai.js'),
         settings: path.resolve(__dirname, 'assets/js/entries/settings.js'),
         onboarding: path.resolve(__dirname, 'assets/js/entries/onboarding.js'),
         'search-console': path.resolve(__dirname, 'assets/js/entries/search-console.js'),
         redirections: path.resolve(__dirname, 'assets/js/entries/redirections.js'),
         'list-table-scores': path.resolve(__dirname, 'assets/js/entries/list-table-scores.js'),
+        'media-alt-text': path.resolve(__dirname, 'assets/js/entries/media-alt-text.js'),
         'statute-seo-drawer': path.resolve(__dirname, 'assets/js/seo-drawer/main.js'),
       },
       output: {
         entryFileNames: 'js/[name].min.js',
-        chunkFileNames: 'js/[name].min.js',
+        // Shared chunks load through ES imports that WordPress cannot version,
+        // so their names carry a content hash to bust the browser cache.
+        chunkFileNames: 'js/[name]-[hash].min.js',
         assetFileNames: (info) => {
           if (info.name && info.name.endsWith('.css')) {
             return 'css/[name].min.css'

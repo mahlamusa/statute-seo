@@ -4,6 +4,8 @@
 
   <div :class="standalone ? 'page fade-in' : 'fade-in'">
 
+      <p v-if="callbackError" class="card" role="alert" style="margin-bottom: 24px; color: var(--red);">{{ callbackError }}</p>
+
       <!-- Error state -->
       <div v-if="auditError" class="card" style="margin-bottom: 24px;">
         <div class="issue">
@@ -167,6 +169,8 @@
                   v-for="(issue, idx) in findings.critical"
                   :key="'c-' + idx"
                   :issue="issue"
+                  :optimizable="canOptimize && isPostFinding(issue)"
+                  @optimize="optimizeWithAi"
                   sev="critical"
                   icon="warn"
                 />
@@ -189,6 +193,8 @@
                   v-for="(issue, idx) in findings.warning"
                   :key="'w-' + idx"
                   :issue="issue"
+                  :optimizable="canOptimize && isPostFinding(issue)"
+                  @optimize="optimizeWithAi"
                   sev="warn"
                   icon="warn"
                 />
@@ -211,6 +217,8 @@
                   v-for="(issue, idx) in findings.info"
                   :key="'i-' + idx"
                   :issue="issue"
+                  :optimizable="canOptimize && isPostFinding(issue)"
+                  @optimize="optimizeWithAi"
                   sev="info"
                   icon="log"
                 />
@@ -233,6 +241,14 @@
 
         </template>
 
+      </template>
+
+      <!-- Cloud audit with authority data and the Optimize with AI rows; their dialogs are mounted with them, on the Site Auditor page only. -->
+      <template v-if="standalone">
+        <CloudAuditPanel />
+        <OptimizeScopeModal />
+        <ConnectDialog />
+        <CreditsDialog />
       </template>
 
       <!-- Pages with broken links — independent of audit findings. -->
@@ -285,7 +301,7 @@
 <script setup>
 import { ref, computed, reactive, onMounted, onBeforeUnmount } from 'vue'
 import { __, sprintf, _n } from '@wordpress/i18n'
-import { Modal } from 'ant-design-vue'
+import { Modal, message } from 'ant-design-vue'
 import AppTopbar from '@/js/components/AppTopbar.vue'
 import Ring from '@/js/components/ui/Ring.vue'
 import Spark from '@/js/components/ui/Spark.vue'
@@ -293,6 +309,14 @@ import Bar from '@/js/components/ui/Bar.vue'
 import Pill from '@/js/components/ui/Pill.vue'
 import Icon from '@/js/components/ui/Icon.vue'
 import AuditFinding from '@/js/components/ui/AuditFinding.vue'
+import ConnectDialog from '@/js/components/ai/ConnectDialog.vue'
+import CreditsDialog from '@/js/components/ai/CreditsDialog.vue'
+import CloudAuditPanel from './site-auditor/CloudAuditPanel.vue'
+import OptimizeScopeModal from '@/js/seo-drawer/optimize/OptimizeScopeModal.vue'
+import { isPostFinding } from './site-auditor/auditOptimize'
+import { openPostOptimize } from '@/js/seo-drawer/optimize/openOptimize'
+import { canRunOptimizerTools } from '@/js/cloud/aiTools'
+import { takeConnectCallback } from '@/js/cloud/connectCallback'
 import api from '@/js/api'
 
 // ---------------------------------------------------------------------------
@@ -322,12 +346,17 @@ const emit = defineEmits(['audit-started', 'audit-progress', 'audit-finished'])
 
 const status = ref({ state: 'idle', total: 0, completed: 0, current: '', started_at: '' })
 const findings = reactive({ critical: [], warning: [], info: [] })
+
+// Post rows offer Optimize with AI on the Site Auditor page, where the scope
+// modal and its dialogs are mounted, to users who may optimize.
+const canOptimize = props.standalone && canRunOptimizerTools()
 const findingsLoaded = ref(false)
 const scoreHistory = ref([]) // [{ date, avgScore, postsAudited, ... }]
 
 const starting = ref(false)
 const cancelling = ref(false)
 const auditError = ref(false)
+const callbackError = ref('')
 
 let pollTimer = null
 
@@ -618,6 +647,31 @@ async function retryLoad() {
 }
 
 /**
+ * Open the optimize scope modal for a post row of a finding.
+ *
+ * Says when the optimize is queued, or what the server answered when it
+ * was not, since the Site Auditor has no editor to show the result in.
+ *
+ * @since 1.0.0
+ *
+ * @param {{id: number, title: string}} post Post row of the finding.
+ * @returns {void}
+ */
+function optimizeWithAi(post) {
+  openPostOptimize(post.id, (result) => {
+    if (!result.queued) {
+      message.info(result.message || __( 'Nothing to optimize in this post.', 'statute-seo' ))
+      return
+    }
+    message.success(sprintf(
+      /* translators: %s: post title */
+      __( 'Optimizing “%s”. The changes are saved to the post when Statute Cloud finishes.', 'statute-seo' ),
+      post.title || __( '(no title)', 'statute-seo' ),
+    ))
+  })
+}
+
+/**
  * Load the top-N pages with broken links for the SiteAuditor widget.
  *
  * @since 1.0.0
@@ -654,6 +708,12 @@ async function fetchScoreHistory() {
 }
 
 onMounted(async () => {
+  const connectResult = takeConnectCallback()
+  if (connectResult && connectResult.error) {
+    callbackError.value = connectResult.error
+  } else if (connectResult) {
+    message.success(__( 'Connected to Statute Cloud.', 'statute-seo' ))
+  }
   loadBrokenLinkPages()
   try {
     await Promise.all([fetchStatus(), fetchResults(), fetchScoreHistory()])

@@ -1,0 +1,227 @@
+<?php
+/**
+ * Bulk titles and descriptions orchestration.
+ *
+ * @package StatuteSeo\BulkMeta
+ * @since   1.0.0
+ */
+
+namespace StatuteSeo\BulkMeta;
+
+use StatuteSeo\Cloud\ApiClient;
+use StatuteSeo\Cloud\BatchReceipt;
+use StatuteSeo\Cloud\MetaBatchClient;
+use StatuteSeo\Cloud\OptionLock;
+use StatuteSeo\Plugin;
+use WP_Error;
+use WP_Post;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Queues a Statute Cloud batch that writes SEO titles and meta descriptions.
+ *
+ * Shared by the Posts list bulk action, the AI page tool and the generate on
+ * publish setting: selects the fields each post needs, builds the batch and
+ * submits it. Recording the batch progress is left to the caller, since a
+ * run started by publishing a post is not shown as a progress banner.
+ *
+ * A run holds an {@see OptionLock} for its user and selection from the post
+ * selection until the batch is recorded, so a double click on the confirm
+ * button queues and charges one batch: the second request either finds the
+ * lock held or, once the first is recorded, finds its posts still running.
+ *
+ * There is no undo, by design: an empty field is filled as soon as its result
+ * arrives, so nothing is lost, and a field that already has a value changes
+ * only when the user accepts the suggestion on the review screen, after
+ * seeing both values. The replaced value is not kept.
+ *
+ * @since 1.0.0
+ */
+class BulkMetaService {
+
+    /**
+     * Option name prefix of the queue lock, followed by the md5 of the user and selection.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const LOCK_PREFIX = 'statute_seo_bulk_meta_lock_';
+
+    /**
+     * Seconds after which a queue lock counts as left behind by a request that died.
+     *
+     * Well above the batch submission timeout plus the post selection.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    public const LOCK_STALE_AFTER = 2 * MINUTE_IN_SECONDS;
+
+    /**
+     * Statute Cloud client, or null to use the plugin's.
+     *
+     * @since 1.0.0
+     *
+     * @var ApiClient|null
+     */
+    private ?ApiClient $api_client;
+
+    /**
+     * Post and field selector.
+     *
+     * @since 1.0.0
+     *
+     * @var BulkMetaSelector
+     */
+    private BulkMetaSelector $selector;
+
+    /**
+     * Constructor.
+     *
+     * @since 1.0.0
+     *
+     * @param ApiClient|null        $api_client Statute Cloud client; defaults to the plugin's.
+     * @param BulkMetaSelector|null $selector   Post and field selector; defaults to a new one.
+     */
+    public function __construct( ?ApiClient $api_client = null, ?BulkMetaSelector $selector = null ) {
+        $this->api_client = $api_client;
+        $this->selector   = $selector ?? new BulkMetaSelector();
+    }
+
+    /**
+     * Queue a batch for the posts that need any of the chosen fields.
+     *
+     * @since 1.0.0
+     *
+     * @param int[]    $post_ids Candidate post IDs.
+     * @param int      $user_id  User the batch runs for.
+     * @param string[] $fields   Field keys to fill.
+     * @param string   $mode     {@see BulkMetaFields::MODE_EMPTY} or {@see BulkMetaFields::MODE_FAILING}.
+     *
+     * @return array{receipt: BatchReceipt, queued: int, skipped: int, in_progress: int, not_audited: int}|WP_Error Receipt
+     *         and counts (skipped: not editable, nothing to fill or no text; in_progress: a titles and descriptions job is
+     *         still running; not_audited: no stored audit yet, so filled-in fields were not checked and a background
+     *         audit was queued), or error.
+     */
+    public function queue( array $post_ids, int $user_id, array $fields, string $mode ): array|WP_Error {
+        $fields = BulkMetaFields::sanitize( $fields );
+        if ( empty( $fields ) ) {
+            return new WP_Error( 'no_fields', __( 'Choose the SEO title, the meta description or both.', 'statute-seo' ), array( 'status' => 400 ) );
+        }
+
+        $api_client = $this->api_client ?? Plugin::get_instance()->get_cloud_api();
+        if ( $api_client->is_cloud_unreachable() ) {
+            return new WP_Error( 'cloud_unreachable', __( 'Statute Cloud unreachable — retry in 5 min.', 'statute-seo' ) );
+        }
+
+        $lock_name = self::LOCK_PREFIX . md5( (string) wp_json_encode( array( $user_id, self::selection( $post_ids ), $fields, $mode ) ) );
+        $lock      = OptionLock::acquire( $lock_name, self::LOCK_STALE_AFTER );
+        if ( null === $lock ) {
+            return new WP_Error(
+                'bulk_meta_busy',
+                __( 'These posts are already being queued. Wait a moment, then check the progress or the review list.', 'statute-seo' ),
+                array( 'status' => 409 )
+            );
+        }
+
+        try {
+            return $this->queue_selection( $api_client, $post_ids, $user_id, $fields, $mode );
+        } finally {
+            OptionLock::release( $lock_name, $lock );
+        }
+    }
+
+    /**
+     * Select the posts and submit their batch, while the caller holds the queue lock.
+     *
+     * @since 1.0.0
+     *
+     * @param ApiClient $api_client Statute Cloud client.
+     * @param int[]     $post_ids   Candidate post IDs.
+     * @param int       $user_id    User the batch runs for.
+     * @param string[]  $fields     Sanitized field keys to fill.
+     * @param string    $mode       Selection mode.
+     *
+     * @return array{receipt: BatchReceipt, queued: int, skipped: int, in_progress: int, not_audited: int}|WP_Error Receipt
+     *         and counts as described on {@see self::queue()}, or error.
+     */
+    private function queue_selection( ApiClient $api_client, array $post_ids, int $user_id, array $fields, string $mode ): array|WP_Error {
+        $builder = new BulkMetaRequestBuilder();
+        $posts   = array();
+        $needed  = array();
+        foreach ( $this->selector->select( $post_ids, $fields, $mode ) as $post_id => $post_fields ) {
+            $post  = get_post( $post_id );
+            $entry = $post instanceof WP_Post ? $builder->build( $post ) : null;
+            if ( null !== $entry ) {
+                $posts[]            = $entry;
+                $needed[ $post_id ] = $post_fields;
+            }
+        }
+
+        $candidates  = array_unique( array_map( 'intval', $post_ids ) );
+        $in_progress = 0;
+        foreach ( $candidates as $post_id ) {
+            if ( ! isset( $needed[ $post_id ] ) && $this->selector->in_flight( $post_id ) ) {
+                ++$in_progress;
+            }
+        }
+
+        $not_audited = count( $this->selector->not_audited() );
+
+        if ( empty( $posts ) ) {
+            if ( $not_audited > 0 ) {
+                return new WP_Error(
+                    'no_valid_posts',
+                    __( 'Nothing to generate yet: the selected posts have no SEO audit yet. An audit is now running for them in the background; try again in a few minutes.', 'statute-seo' ),
+                    array( 'status' => 400 )
+                );
+            }
+            if ( $in_progress > 0 ) {
+                return new WP_Error(
+                    'no_valid_posts',
+                    __( 'Nothing to generate: the selected posts already have titles and descriptions being written, or already have the chosen fields.', 'statute-seo' ),
+                    array( 'status' => 400 )
+                );
+            }
+            return new WP_Error(
+                'no_valid_posts',
+                __( 'Nothing to generate: the selected posts already have the chosen fields, or have no text to work from.', 'statute-seo' ),
+                array( 'status' => 400 )
+            );
+        }
+
+        $receipt = ( new MetaBatchClient( $api_client ) )->submit( $posts, $needed, $user_id );
+        if ( is_wp_error( $receipt ) ) {
+            return $receipt;
+        }
+
+        $queued = count( $receipt->jobs );
+        // A post queued for its empty fields is counted as queued, not as waiting for its audit.
+        $waiting = count( array_diff( $this->selector->not_audited(), array_keys( $receipt->jobs ) ) );
+        return array(
+            'receipt'     => $receipt,
+            'queued'      => $queued,
+            'skipped'     => max( 0, count( $candidates ) - $queued - $in_progress - $waiting ),
+            'in_progress' => $in_progress,
+            'not_audited' => $not_audited,
+        );
+    }
+
+    /**
+     * Candidate post IDs as a sorted list without duplicates, so the same selection always names the same lock.
+     *
+     * @since 1.0.0
+     *
+     * @param int[] $post_ids Candidate post IDs.
+     *
+     * @return int[] Sorted unique post IDs.
+     */
+    private static function selection( array $post_ids ): array {
+        $ids = array_values( array_unique( array_map( 'intval', $post_ids ) ) );
+        sort( $ids );
+        return $ids;
+    }
+}

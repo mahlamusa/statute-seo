@@ -15,9 +15,9 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Handles the OAuth 2.0 Authorization Code + PKCE flow for connecting to Statute Cloud.
  *
- * State and code_verifier are stored in 10-minute transients to bridge the
- * browser redirect round-trip. Token responses are handed directly to
- * CredentialStore after decoding.
+ * State and code_verifier are stored in transients that live for
+ * {@see self::PENDING_FLOW_TTL} to bridge the browser redirect round-trip.
+ * Token responses are handed directly to CredentialStore after decoding.
  *
  * @since 1.0.0
  */
@@ -31,6 +31,20 @@ class OAuthClient {
      * @var string
      */
     private const VERIFIER_TRANSIENT = 'statute_seo_oauth_verifier_';
+
+    /**
+     * Seconds a pending authorization flow stays usable.
+     *
+     * Long enough for a new user to register and verify their email address
+     * on Statute Cloud mid-connect, since the site ownership challenge at
+     * approve needs the pending flow. The flow stays single-use and bound to
+     * its PKCE verifier.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    private const PENDING_FLOW_TTL = 60 * MINUTE_IN_SECONDS;
 
     /**
      * OAuth client_id sent to Statute Cloud. Matches the logical alias
@@ -96,7 +110,7 @@ class OAuthClient {
      * Begin the authorization flow.
      *
      * Generates a PKCE code_verifier + code_challenge pair, stores the
-     * verifier AND the chosen redirect_uri in a 10-minute transient
+     * verifier AND the chosen redirect_uri in a transient
      * keyed by the state nonce, and returns the full authorization URL
      * to redirect the browser to. The redirect_uri must be persisted
      * because OAuth 2.0 (RFC 6749 §4.1.3) requires the token-exchange
@@ -106,17 +120,29 @@ class OAuthClient {
      * resulting access token can be bound to a specific Site at the
      * consent step (one OAuth grant = one site enrollment).
      *
+     * The `webhook_url` query param tells the cloud where to send job
+     * results. It comes from rest_url(), so it carries the `?rest_route=`
+     * form on sites with plain permalinks and follows a renamed REST prefix.
+     * It is kept in the transient too, so handle_callback() can remember the
+     * address the cloud was given.
+     *
+     * The validated return URL is kept in the same transient, never in the
+     * authorization URL, so the callback can send the user back to the
+     * screen they connected from.
+     *
      * @since 1.0.0
      *
      * @param string $redirect_uri The admin URL the cloud will redirect back to.
      * @param string $site_url     The WordPress site URL (e.g. home_url('/')) being connected.
+     * @param string $return_url   Validated admin screen to return to after connecting, or an empty string.
      *
      * @return string The authorization URL to redirect the browser to.
      */
-    public function start_authorization_flow( string $redirect_uri, string $site_url = '' ): string {
+    public function start_authorization_flow( string $redirect_uri, string $site_url, string $return_url ): string {
         $code_verifier  = $this->generate_code_verifier();
         $code_challenge = $this->derive_code_challenge( $code_verifier );
         $state          = bin2hex( random_bytes( 16 ) );
+        $webhook_url    = rest_url( CloudSiteUrl::CALLBACK_ROUTE );
 
         // Store the verifier AND redirect_uri so handle_callback() can
         // resupply the redirect_uri verbatim in the token request.
@@ -125,8 +151,10 @@ class OAuthClient {
             array(
                 'verifier'     => $code_verifier,
                 'redirect_uri' => $redirect_uri,
+                'return_url'   => $return_url,
+                'webhook_url'  => $webhook_url,
             ),
-            600
+            self::PENDING_FLOW_TTL
         );
 
         $base_url = $this->get_base_url();
@@ -138,6 +166,7 @@ class OAuthClient {
             'code_challenge'        => $code_challenge,
             'code_challenge_method' => 'S256',
             'state'                 => $state,
+            'webhook_url'           => rawurlencode( $webhook_url ),
         );
 
         if ( '' !== $site_url ) {
@@ -148,10 +177,54 @@ class OAuthClient {
     }
 
     /**
+     * Return the screen URL stored for an authorization flow.
+     *
+     * Reads without deleting, so it must run before handle_callback(),
+     * which removes the transient.
+     *
+     * @since 1.0.0
+     *
+     * @param string $state The state nonce returned by the cloud.
+     *
+     * @return string The stored return URL, or an empty string when there is none.
+     */
+    public function get_return_url( string $state ): string {
+        $stored = get_transient( self::VERIFIER_TRANSIENT . $state );
+
+        return is_array( $stored ) && isset( $stored['return_url'] ) ? (string) $stored['return_url'] : '';
+    }
+
+    /**
+     * Return the PKCE code challenge of a pending authorization flow.
+     *
+     * Statute Cloud signs its ownership challenge with this value, so the
+     * site can tell the challenge belongs to a flow it started. Reads without
+     * deleting: the OAuth callback still needs the verifier afterwards.
+     *
+     * @since 1.0.0
+     *
+     * @param string $state The state nonce sent with the authorization request.
+     *
+     * @return string|null The code challenge, or null when no flow is pending for the state.
+     */
+    public function pending_code_challenge( string $state ): ?string {
+        $stored = get_transient( self::VERIFIER_TRANSIENT . $state );
+        if ( ! is_array( $stored ) || ! isset( $stored['verifier'] ) || ! is_string( $stored['verifier'] ) || '' === $stored['verifier'] ) {
+            return null;
+        }
+
+        return $this->derive_code_challenge( $stored['verifier'] );
+    }
+
+    /**
      * Handle the OAuth callback, exchange the code for tokens, and store the account.
      *
      * Verifies the state parameter against the stored transient, then POSTs to
      * the token endpoint with the code_verifier to complete PKCE verification.
+     * Forgets the site address remembered for the previous connection, so a
+     * site that reconnects after moving is not held back by its old address,
+     * and remembers the callback address sent with this connection. Clears
+     * the unreachable flag, since Statute Cloud just answered.
      *
      * @since 1.0.0
      *
@@ -162,7 +235,7 @@ class OAuthClient {
      */
     public function handle_callback( string $code, string $state ): Account|WP_Error {
         $stored = get_transient( self::VERIFIER_TRANSIENT . $state );
-        if ( ! is_array( $stored ) || ! isset( $stored['verifier'], $stored['redirect_uri'] ) ) {
+        if ( ! is_array( $stored ) || ! isset( $stored['verifier'], $stored['redirect_uri'], $stored['webhook_url'] ) ) {
             return new WP_Error( 'invalid_state', __( 'OAuth state mismatch or expired. Please try connecting again.', 'statute-seo' ) );
         }
         delete_transient( self::VERIFIER_TRANSIENT . $state );
@@ -229,6 +302,9 @@ class OAuthClient {
         );
 
         $this->store->save_account( $account );
+        delete_transient( ApiClient::UNREACHABLE_TRANSIENT );
+        CloudSiteUrl::forget();
+        CloudSiteUrl::remember_callback_url( (string) $stored['webhook_url'] );
 
         return $account;
     }
@@ -241,6 +317,11 @@ class OAuthClient {
      * refreshing at once would disconnect the site. A request that finds the
      * token already rotated by another request reuses that result.
      *
+     * A request waiting for another request's refresh stops as soon as that
+     * refresh disconnected the site (`refresh_failed`) or marked Statute
+     * Cloud unreachable (`cloud_unreachable`), instead of waiting the full
+     * wait time.
+     *
      * @since 1.0.0
      *
      * @param Account $account Current account with the refresh token.
@@ -248,14 +329,21 @@ class OAuthClient {
      * @return Account|WP_Error Updated account or WP_Error on failure.
      */
     public function refresh_token( Account $account ): Account|WP_Error {
-        if ( ! $this->acquire_refresh_lock() ) {
+        $lock = $this->acquire_refresh_lock();
+        if ( null === $lock ) {
             // Another request is refreshing; wait for its result.
             $deadline = microtime( true ) + self::REFRESH_WAIT_SECONDS;
             do {
                 usleep( 250000 );
-                $rotated = $this->get_rotated_account( $account );
-                if ( $rotated ) {
-                    return $rotated;
+                $stored = $this->store->get_fresh_account();
+                if ( null === $stored ) {
+                    return $this->refresh_failed();
+                }
+                if ( $stored->get_refresh_token() !== $account->get_refresh_token() ) {
+                    return $stored;
+                }
+                if ( $this->is_unreachable_now() ) {
+                    return $this->unreachable_error();
                 }
             } while ( microtime( true ) < $deadline );
 
@@ -267,33 +355,45 @@ class OAuthClient {
 
             return $rotated ? $rotated : $this->request_refresh( $account );
         } finally {
-            delete_option( self::REFRESH_LOCK_OPTION );
+            OptionLock::release( self::REFRESH_LOCK_OPTION, $lock );
         }
+    }
+
+    /**
+     * Refresh an expired access token unless Statute Cloud is marked unreachable.
+     *
+     * Used before a request when the stored token has expired, so requests
+     * back off while the unreachable flag is set instead of each sending a
+     * new refresh. A refresh after Statute Cloud rejected the token (a 401)
+     * calls {@see self::refresh_token()} directly, since the cloud just answered.
+     *
+     * @since 1.0.0
+     *
+     * @param Account $account Current account with the refresh token.
+     *
+     * @return Account|WP_Error Updated account, `cloud_unreachable` while the flag is set, or the refresh error.
+     */
+    public function refresh_expired_token( Account $account ): Account|WP_Error {
+        if ( $this->is_unreachable() ) {
+            return $this->unreachable_error();
+        }
+
+        return $this->refresh_token( $account );
     }
 
     /**
      * Take the refresh lock, replacing it when a previous holder died.
      *
-     * The add_option() call only inserts when the option is missing, so it works as an
-     * atomic lock across PHP processes.
+     * Uses {@see OptionLock} so that of two overlapping requests only one sends the
+     * refresh token: Connect revokes the whole token family when a refresh token is
+     * presented twice.
      *
      * @since 1.0.0
      *
-     * @return bool True when this request now holds the lock.
+     * @return string|null Token of the lock this request now holds, or null when another request holds it.
      */
-    private function acquire_refresh_lock(): bool {
-        if ( add_option( self::REFRESH_LOCK_OPTION, time(), '', false ) ) {
-            return true;
-        }
-
-        $locked_at = (int) get_option( self::REFRESH_LOCK_OPTION, 0 );
-        if ( $locked_at > time() - self::REFRESH_LOCK_TTL ) {
-            return false;
-        }
-
-        delete_option( self::REFRESH_LOCK_OPTION );
-
-        return add_option( self::REFRESH_LOCK_OPTION, time(), '', false );
+    private function acquire_refresh_lock(): ?string {
+        return OptionLock::acquire( self::REFRESH_LOCK_OPTION, self::REFRESH_LOCK_TTL );
     }
 
     /**
@@ -322,11 +422,17 @@ class OAuthClient {
      * it on every token refresh). Sends the public client_id, which the cloud
      * requires on every refresh_token grant.
      *
+     * Only a 400 or 401 answer, which Connect gives when it rejects the
+     * refresh token or the client, disconnects the site. A rate limit, a
+     * server error, a non-JSON answer or a transport error keeps the account
+     * so the next request can retry the refresh. A successful refresh clears
+     * the unreachable flag.
+     *
      * @since 1.0.0
      *
      * @param Account $account Current account with the refresh token.
      *
-     * @return Account|WP_Error Updated account or WP_Error on failure.
+     * @return Account|WP_Error Updated account, `refresh_failed` after a rejection, or `cloud_unreachable` when the refresh can be retried.
      */
     private function request_refresh( Account $account ): Account|WP_Error {
         $base_url  = $this->get_base_url();
@@ -352,23 +458,21 @@ class OAuthClient {
         );
 
         if ( is_wp_error( $response ) ) {
-            return new WP_Error(
-                'refresh_failed',
-                sprintf(
-                    /* translators: %s: error message */
-                    __( 'Failed to refresh Statute Cloud token: %s', 'statute-seo' ),
-                    $response->get_error_message()
-                )
-            );
+            return $this->refresh_unavailable();
         }
 
         $status = (int) wp_remote_retrieve_response_code( $response );
-        $body   = json_decode( wp_remote_retrieve_body( $response ), true );
+
+        // Connect answers 400 or 401 only when it rejects the refresh token or the client.
+        if ( 400 === $status || 401 === $status ) {
+            $this->store->disconnect();
+            return $this->refresh_failed();
+        }
+
+        $body = json_decode( wp_remote_retrieve_body( $response ), true );
 
         if ( 200 !== $status || ! is_array( $body ) ) {
-            // Refresh failed — disconnect.
-            $this->store->disconnect();
-            return new WP_Error( 'refresh_failed', __( 'Statute Cloud token refresh failed. Please reconnect.', 'statute-seo' ) );
+            return $this->refresh_unavailable();
         }
 
         $updated = new Account(
@@ -383,8 +487,111 @@ class OAuthClient {
         );
 
         $this->store->save_account( $updated );
+        delete_transient( ApiClient::UNREACHABLE_TRANSIENT );
 
         return $updated;
+    }
+
+    /**
+     * Mark Statute Cloud unreachable after a refresh that can be retried.
+     *
+     * Sets the same 5-minute flag ApiClient sets for other temporary cloud
+     * failures, so callers back off instead of retrying the refresh on every
+     * request, and the error is not mistaken for a lost connection.
+     *
+     * @since 1.0.0
+     *
+     * @return WP_Error The `cloud_unreachable` error.
+     */
+    private function refresh_unavailable(): WP_Error {
+        set_transient( ApiClient::UNREACHABLE_TRANSIENT, 1, 5 * MINUTE_IN_SECONDS );
+
+        return $this->unreachable_error();
+    }
+
+    /**
+     * Whether Statute Cloud is marked unreachable.
+     *
+     * @since 1.0.0
+     *
+     * @return bool True while the unreachable flag is set.
+     */
+    private function is_unreachable(): bool {
+        return (bool) get_transient( ApiClient::UNREACHABLE_TRANSIENT );
+    }
+
+    /**
+     * Whether Statute Cloud is marked unreachable, reading past this request's option cache.
+     *
+     * Without an external object cache a transient is stored as options, and
+     * WordPress remembers a missing option for the rest of the request, so a
+     * flag set by another request would never be seen while waiting. With an
+     * external object cache the transient is read from that shared cache.
+     *
+     * @since 1.0.0
+     *
+     * @return bool True while the unreachable flag is set.
+     */
+    private function is_unreachable_now(): bool {
+        if ( ! wp_using_ext_object_cache() ) {
+            wp_cache_delete( 'notoptions', 'options' );
+            wp_cache_delete( '_transient_' . ApiClient::UNREACHABLE_TRANSIENT, 'options' );
+            wp_cache_delete( '_transient_timeout_' . ApiClient::UNREACHABLE_TRANSIENT, 'options' );
+        }
+
+        return $this->is_unreachable();
+    }
+
+    /**
+     * Build the error returned while Statute Cloud is unreachable.
+     *
+     * @since 1.0.0
+     *
+     * @return WP_Error The `cloud_unreachable` error.
+     */
+    private function unreachable_error(): WP_Error {
+        return new WP_Error(
+            'cloud_unreachable',
+            __( 'Statute Cloud unreachable — retry in 5 min. Check status at status.statuteseo.com.', 'statute-seo' )
+        );
+    }
+
+    /**
+     * Build the error returned after the refresh token was rejected and the site disconnected.
+     *
+     * @since 1.0.0
+     *
+     * @return WP_Error The `refresh_failed` error.
+     */
+    private function refresh_failed(): WP_Error {
+        return new WP_Error( 'refresh_failed', __( 'Statute Cloud token refresh failed. Please reconnect.', 'statute-seo' ) );
+    }
+
+    /**
+     * Ask Statute Cloud to revoke an access token.
+     *
+     * Best effort with a short timeout: the response, including a transport
+     * error, is ignored so a slow or unreachable cloud never blocks the
+     * caller (disconnecting, or uninstalling the plugin).
+     *
+     * @since 1.0.0
+     *
+     * @param string $access_token The access token to revoke.
+     *
+     * @return void
+     */
+    public function revoke_token( string $access_token ): void {
+        wp_remote_post(
+            $this->get_base_url() . '/oauth/revoke',
+            array(
+                'timeout' => 5,
+                'headers' => array(
+                    'Content-Type'        => 'application/json',
+                    'Statute-API-Version' => '1',
+                ),
+                'body'    => wp_json_encode( array( 'token' => $access_token ) ),
+            )
+        );
     }
 
     /**

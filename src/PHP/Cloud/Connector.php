@@ -11,6 +11,7 @@ namespace StatuteSeo\Cloud;
 use StatuteSeo\Cloud\Hub\HubClient;
 use StatuteSeo\Cloud\Hub\HubCredentials;
 use StatuteSeo\Cloud\Hub\HubSigner;
+use StatuteSeo\Services\RankTracking\RankTrackingService;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
@@ -25,6 +26,8 @@ defined( 'ABSPATH' ) || exit;
  * Registers:
  *   - The statute_seo_cloud_base_url filter default value.
  *   - The WebhookReceiver REST callback route.
+ *   - The OwnershipChallenge route on the bare callback address.
+ *   - The exemption that lets those routes past a site REST lockdown.
  *   - Admin REST endpoints for connect / disconnect / account status.
  *
  * @since 1.0.0
@@ -88,6 +91,7 @@ final class Connector {
      */
     public function register_hooks(): void {
         add_action( 'rest_api_init', array( $this, 'register_rest_routes' ) );
+        ( new CallbackLockdownExemption() )->register_hooks();
 
         // Handle the OAuth callback that arrives in the admin URL query string.
         add_action( 'admin_init', array( $this, 'maybe_handle_oauth_callback' ) );
@@ -103,6 +107,7 @@ final class Connector {
     public function register_rest_routes(): void {
         // Server-to-server webhook route (no capability check — HMAC auth).
         $this->webhook->register_routes();
+        ( new OwnershipChallenge( $this->oauth ) )->register_routes();
 
         // Admin-facing cloud management routes.
         register_rest_route(
@@ -149,9 +154,13 @@ final class Connector {
     /**
      * Start the OAuth authorization flow and return the redirect URL.
      *
+     * The callback lands on the `return_page` Statute SEO page. A valid
+     * `return_url` (the admin screen the user connected from) is kept with
+     * the OAuth state so the callback can send the user back there.
+     *
      * @since 1.0.0
      *
-     * @param WP_REST_Request $request Unused; no parameters needed.
+     * @param WP_REST_Request $request Request with optional `return_page` and `return_url` parameters.
      *
      * @return WP_REST_Response Response containing the authorization URL.
      */
@@ -165,7 +174,8 @@ final class Connector {
 
         $redirect_uri  = admin_url( 'admin.php?page=' . $return_page . '&statute_cloud_oauth=1' );
         $site_url      = (string) home_url( '/' );
-        $authorize_url = $this->oauth->start_authorization_flow( $redirect_uri, $site_url );
+        $return_url    = ( new ConnectReturnUrl() )->validate( (string) $request->get_param( 'return_url' ) );
+        $authorize_url = $this->oauth->start_authorization_flow( $redirect_uri, $site_url, $return_url );
 
         return new WP_REST_Response(
             array( 'authorize_url' => $authorize_url ),
@@ -176,6 +186,11 @@ final class Connector {
     /**
      * Revoke the cloud connection and clear stored credentials.
      *
+     * Stops tracking the site's keywords first, while the token still works,
+     * so Statute Cloud stops charging for their daily rank checks. That step
+     * is best effort and never blocks the disconnect. The site address
+     * remembered for the connection is forgotten with the credentials.
+     *
      * @since 1.0.0
      *
      * @param WP_REST_Request $request Unused; no parameters needed.
@@ -183,24 +198,16 @@ final class Connector {
      * @return WP_REST_Response Success response.
      */
     public function rest_disconnect( WP_REST_Request $request ): WP_REST_Response { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found
+        ( new RankTrackingService( new RankingsClient( $this->api_client ), home_url( '/' ) ) )->untrack_all();
+
+        // Read the account after untracking: that request may have refreshed the token.
         $account = $this->store->get_account();
         if ( $account ) {
-            // Best-effort token revocation; errors are intentionally ignored.
-            $base_url = $this->oauth->get_base_url();
-            wp_remote_post(
-                $base_url . '/oauth/revoke',
-                array(
-                    'timeout' => 5,
-                    'headers' => array(
-                        'Content-Type'        => 'application/json',
-                        'Statute-API-Version' => '1',
-                    ),
-                    'body'    => wp_json_encode( array( 'token' => $account->get_access_token() ) ),
-                )
-            );
+            $this->oauth->revoke_token( $account->get_access_token() );
         }
 
         $this->store->disconnect();
+        CloudSiteUrl::forget();
 
         return new WP_REST_Response( array( 'disconnected' => true ), 200 );
     }
@@ -246,7 +253,7 @@ final class Connector {
     }
 
     /**
-     * Push the latest site telemetry up to the SEO Hub on demand.
+     * Push the latest site telemetry up to Statute Cloud on demand.
      *
      * Wires the topbar "Sync" button to the same heartbeat the daily scheduler
      * sends, letting an admin force an immediate sync instead of waiting for the
@@ -263,7 +270,7 @@ final class Connector {
             return new WP_REST_Response(
                 array(
                     'synced'  => false,
-                    'message' => __( 'Connect to the SEO Hub before syncing.', 'statute-seo' ),
+                    'message' => __( 'Connect to Statute Cloud before syncing.', 'statute-seo' ),
                 ),
                 409
             );
@@ -295,8 +302,10 @@ final class Connector {
      * Detect and process the OAuth callback query parameters in the admin URL.
      *
      * Runs on admin_init. If ?statute_cloud_oauth=1&code=...&state=... is
-     * present, completes the token exchange and redirects back to the settings
-     * page without the OAuth params.
+     * present, completes the token exchange and redirects without the OAuth
+     * params: on success to the screen the user connected from when it is
+     * still valid, otherwise to the Statute SEO page the callback landed on
+     * with the error code as `cloud_error`.
      *
      * @since 1.0.0
      *
@@ -320,10 +329,13 @@ final class Connector {
             return;
         }
 
-        $result = $this->oauth->handle_callback( $code, $state );
+        // Read the return URL first: handle_callback() deletes the state transient.
+        $return_url = $this->oauth->get_return_url( $state );
+        $result     = $this->oauth->handle_callback( $code, $state );
 
-        // Redirect back to whichever Statute SEO page kicked off the OAuth
-        // flow — falls back to the Dashboard for unknown / missing pages.
+        // Errors, and a missing or no longer valid return URL, land on the
+        // Statute SEO page the callback arrived on (the Dashboard for unknown
+        // pages), which shows the result.
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Display-only read of the admin page slug.
         $return_page = isset( $_GET['page'] ) ? sanitize_key( wp_unslash( (string) $_GET['page'] ) ) : 'statute-seo';
         if ( 0 !== strpos( $return_page, 'statute-seo' ) ) {
@@ -332,9 +344,12 @@ final class Connector {
         $redirect = admin_url( 'admin.php?page=' . $return_page );
 
         if ( is_wp_error( $result ) ) {
-            $redirect = add_query_arg( 'cloud_error', rawurlencode( $result->get_error_message() ), $redirect );
+            // Only the error code travels in the URL; the page turns it into a sentence, so a link cannot make the page show any text it likes.
+            $redirect = add_query_arg( 'cloud_error', rawurlencode( (string) $result->get_error_code() ), $redirect );
         } else {
-            $redirect = add_query_arg( 'cloud_connected', '1', $redirect );
+            // Re-check now: the post may have changed since the flow started.
+            $return_url = ( new ConnectReturnUrl() )->validate( $return_url );
+            $redirect   = add_query_arg( 'cloud_connected', '1', '' !== $return_url ? $return_url : $redirect );
         }
 
         wp_safe_redirect( $redirect );

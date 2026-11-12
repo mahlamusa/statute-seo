@@ -43,6 +43,13 @@ export const TEMPLATE_VARIABLES = Object.freeze([
 export const BULK_OPTIMIZE_ACTION = 'statute_seo_bulk_optimize'
 
 /**
+ * Value of the Posts-list "Generate SEO titles and descriptions" bulk action (BulkActions::ACTION_META).
+ *
+ * @since 1.0.0
+ */
+export const BULK_META_ACTION = 'statute_seo_bulk_meta'
+
+/**
  * Request field the scope modal adds to the bulk action form (BulkActions::GROUPS_FIELD).
  *
  * @since 1.0.0
@@ -55,6 +62,13 @@ export const OPTIMIZE_GROUPS_FIELD = 'statute_seo_optimize_groups'
  * @since 1.0.0
  */
 export const OPTIMIZE_FEATURED_IMAGE_FIELD = 'statute_seo_optimize_featured_image'
+
+/**
+ * Request field with how many selected posts the modal left out for lack of an audit (BulkActions::NOT_AUDITED_FIELD).
+ *
+ * @since 1.0.0
+ */
+export const OPTIMIZE_NOT_AUDITED_FIELD = 'statute_seo_optimize_not_audited'
 
 /**
  * Optimize scope groups, in display order (keys match OptimizeMetrics::GROUPS).

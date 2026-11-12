@@ -5,6 +5,8 @@ use StatuteSeo\Settings;
 
 /**
  * Routes sitemap requests via WordPress rewrite rules.
+ *
+ * @since 1.0.0
  */
 class SitemapRouter {
 
@@ -35,12 +37,24 @@ class SitemapRouter {
 
     /**
      * Register all sitemap hooks.
+     *
+     * Also turns off the core WordPress sitemap while this module is on, so
+     * robots.txt lists one sitemap and excluded URLs are not submitted
+     * through core's sitemap, and keeps canonical redirects away from the
+     * sitemap URLs.
+     *
+     * @since 1.0.0
+     *
+     * @return void
      */
     public function register_hooks(): void {
         add_action( 'init', array( $this, 'add_rewrite_rules' ) );
         add_action( 'init', array( $this, 'maybe_flush_provider_rules' ), 99 );
         add_filter( 'query_vars', array( $this, 'register_query_vars' ) );
+        add_action( 'template_redirect', array( $this, 'redirect_core_sitemap' ), 1 );
         add_action( 'template_redirect', array( $this, 'handle_request' ) );
+        add_filter( 'redirect_canonical', array( $this, 'disable_canonical_redirect' ) );
+        add_filter( 'wp_sitemaps_enabled', '__return_false' );
         add_filter( 'robots_txt', array( $this, 'add_sitemap_to_robots' ), 10, 2 );
 
         $this->cache->register_hooks();
@@ -100,6 +114,41 @@ class SitemapRouter {
         $vars[] = 'statute_seo_sitemap_page';
         $vars[] = 'statute_seo_sitemap_provider';
         return $vars;
+    }
+
+    /**
+     * Stop the canonical redirect for sitemap requests.
+     *
+     * Sitemap requests parse as a home query, so core would append a
+     * trailing slash and answer every advertised sitemap URL with a 301.
+     *
+     * @since 1.0.0
+     *
+     * @param string|false $redirect_url The URL core wants to redirect to.
+     *
+     * @return string|false False for sitemap requests, the URL otherwise.
+     */
+    public function disable_canonical_redirect( $redirect_url ) {
+        return get_query_var( 'statute_seo_sitemap' ) ? false : $redirect_url;
+    }
+
+    /**
+     * Send core sitemap requests to the sitemap index with a 301.
+     *
+     * Core sitemaps are turned off while this module is on, so old links to
+     * /wp-sitemap.xml and its sub-sitemaps land on our index instead of a 404.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function redirect_core_sitemap(): void {
+        if ( ! get_query_var( 'sitemap' ) ) {
+            return;
+        }
+
+        wp_safe_redirect( home_url( '/sitemap_index.xml' ), 301 );
+        exit;
     }
 
     /**

@@ -7,9 +7,11 @@
 # (your dev dependencies stay intact) and dev packages can never leak into the
 # release. Steps:
 #   1. Vite production build -> assets/dist/.
-#   2. Regenerate the .pot.
-#   3. Stage git-tracked, non-export-ignored files (git archive HEAD).
-#   4. Overlay the freshly built assets/dist/ and the refreshed .pot.
+#   2. Stage git-tracked, non-export-ignored files (git archive HEAD).
+#   3. Overlay the freshly built assets/dist/.
+#   4. Build the .pot (Vue strings included), and the script translation JSON
+#      and .mo of every committed languages/*.po, into the stage, leaving the
+#      working tree's languages/ untouched.
 #   5. composer install --no-dev INTO the stage (from composer.json + lock),
 #      producing a pristine production vendor/ with an optimized autoloader.
 #   6. Replace the staged composer.json with a minimal runtime manifest and
@@ -21,7 +23,6 @@ set -euo pipefail
 SCRIPT_DIR="$( cd "$( dirname "${BASH_SOURCE[0]}" )" &> /dev/null && pwd )"
 ROOT="$( cd "$SCRIPT_DIR/.." &> /dev/null && pwd )"
 SLUG="statute-seo"
-TEXT_DOMAIN="statute-seo"
 STAGING="$ROOT/.release"
 STAGE_DIR="$STAGING/$SLUG"
 
@@ -38,7 +39,6 @@ trap cleanup EXIT
 echo "==> Building frontend (vite)..."
 npm run build
 
-echo "==> Regenerating translations template (.pot)..."
 # Try the LocalWP wrapper first (so this works inside ~/Local Sites/), then the
 # global wp-cli, then a vendor/bin/wp if the project pulls one in.
 if command -v wpp > /dev/null 2>&1; then
@@ -51,24 +51,26 @@ else
     echo "ERROR: Neither 'wpp', 'wp', nor 'vendor/bin/wp' is available — install WP-CLI before running release." >&2
     exit 1
 fi
-$POT_CMD i18n make-pot "$ROOT" "$ROOT/languages/${TEXT_DOMAIN}.pot" \
-    --domain="${TEXT_DOMAIN}" \
-    --slug="${SLUG}" \
-    --exclude=node_modules,vendor,assets/dist,tests,specs,.playwright-cli,.release,bin,releases
 
 echo "==> Staging release files..."
 rm -rf "$STAGING"
 mkdir -p "$STAGE_DIR"
 git archive --format=tar HEAD | tar -x -C "$STAGE_DIR"
 
-echo "==> Overlaying freshly built assets/dist/ and .pot..."
+echo "==> Overlaying freshly built assets/dist/..."
 # assets/dist/ is gitignored, so git archive won't include it; copy the freshly
 # built one into the stage.
 rm -rf "$STAGE_DIR/assets/dist"
 mkdir -p "$STAGE_DIR/assets"
 cp -R "$ROOT/assets/dist" "$STAGE_DIR/assets/dist"
+
+echo "==> Building translation files into the stage..."
+# bin/i18n.mjs is the only extractor that reads .vue strings. Point it at the
+# staged languages/ so a release never rewrites the committed .pot.
 mkdir -p "$STAGE_DIR/languages"
-cp "$ROOT/languages/${TEXT_DOMAIN}.pot" "$STAGE_DIR/languages/${TEXT_DOMAIN}.pot"
+STATUTE_WP_CLI="$POT_CMD" STATUTE_I18N_LANGUAGES="$STAGE_DIR/languages" npm run i18n:pot
+STATUTE_WP_CLI="$POT_CMD" STATUTE_I18N_LANGUAGES="$STAGE_DIR/languages" npm run i18n:json
+STATUTE_WP_CLI="$POT_CMD" STATUTE_I18N_LANGUAGES="$STAGE_DIR/languages" npm run i18n:mo
 
 echo "==> Installing production composer dependencies into the stage..."
 # vendor/ is not tracked; build it fresh INSIDE the stage from composer.json +
@@ -89,7 +91,7 @@ cat > "$STAGE_DIR/composer.json" <<EOF
     "type": "wordpress-plugin",
     "license": "GPL-2.0-or-later",
     "require": {
-        "php": ">=8.0",
+        "php": ">=8.1",
         "woocommerce/action-scheduler": "^3.8"
     },
     "autoload": {

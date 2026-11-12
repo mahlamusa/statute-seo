@@ -1,6 +1,6 @@
 <script setup>
 import { ref, reactive, computed, onMounted, onUnmounted, watch } from 'vue'
-import { __, sprintf, _n } from '@wordpress/i18n'
+import { __, _n } from '@wordpress/i18n'
 import { message } from 'ant-design-vue'
 import AppTopbar from '@/js/components/AppTopbar.vue'
 import SerpPreview from '@/js/components/SerpPreview.vue'
@@ -8,19 +8,13 @@ import Field from '@/js/components/ui/Field.vue'
 import TemplateEditor from '@/js/components/ui/TemplateEditor.vue'
 import Toggle from '@/js/components/ui/Toggle.vue'
 import Icon from '@/js/components/ui/Icon.vue'
-import Pill from '@/js/components/ui/Pill.vue'
 import cx from '@/js/components/ui/cx.js'
 import api from '@/js/api'
-import { startCloudOAuth } from '@/js/lib/cloudConnect'
 import RoleManager from '@/js/pages/RoleManager.vue'
-import CloudConnectionPanel from '@/js/components/CloudConnectionPanel.vue'
 
 // Synthetic sub-section id for the embedded Role Manager. Not part of the
 // settings schema; rendered as a special case in the content pane.
 const PERMISSIONS_KEY = 'permissions'
-
-// Synthetic sub-section id for the Statute Cloud connection panel.
-const CLOUD_KEY = 'statute_cloud'
 
 // ---------------------------------------------------------------------------
 // Subnav structure — "modules" intentionally excluded (has its own page).
@@ -35,13 +29,6 @@ const SYNTHETIC_SECTIONS = {
     icon: 'shield',
     nav_group: 'core',
     enabled: () => Boolean(window.statuteSeoConfig?.modules?.roleManager),
-  },
-  [CLOUD_KEY]: {
-    label: __( 'Statute Cloud', 'statute-seo' ),
-    description: __( 'See your Statute Cloud connection, plan and credit balance, and connect, reconnect or disconnect this site.', 'statute-seo' ),
-    icon: 'link',
-    nav_group: 'integrations',
-    enabled: () => true,
   },
 }
 
@@ -128,16 +115,6 @@ const FIELD_PLACEHOLDERS = {
   member_description:         'View this member\'s profile on %sitename%.',
   group_title:                '%group_name% - %sitename%',
   group_description:          '%group_description%',
-  // api
-  openai_api_key:             'sk-…',
-  openai_key:                 'sk-…',
-  rate_limit:                 '10',
-  // content_ai
-  audience:                   'e.g. small-business owners researching invoicing tools',
-  brand_voice:                'e.g. Direct and technical. Lead with the benefit, never with adjectives.',
-  required_terms:             'e.g. wholesale, B2B, distributor',
-  avoid_terms:                'e.g. cheap, free trial, vendor-name-to-avoid',
-  suggestion_count:           '3',
   // generic
   custom_canonical:           'https://example.com/canonical-url',
 }
@@ -158,10 +135,6 @@ const activeGroup = ref('titles')
 
 // Password visibility toggled per field path ("groupId.fieldKey")
 const showPassword = reactive({})
-
-// Test-key state for openai_key
-const testingKey = ref(false)
-const testKeyResult = ref(null) // { success: bool, message: string } | null
 
 // Test-email state for the email_reports group (spec 044).
 const testingEmail = ref(false)
@@ -456,64 +429,6 @@ const onboardingUrl = computed(() => {
   return adminUrl.replace(/\/?$/, '/') + 'admin.php?page=statute-seo-onboarding'
 })
 
-// ── Statute Cloud connection (gates the Content AI settings section) ──────────
-
-const cloudConnected = ref(Boolean(window.statuteSeoConfig?.cloudConnected))
-const cloudConnecting = ref(false)
-const cloudConnectError = ref('')
-// Error carried back by the OAuth callback (?cloud_error=...), shown in the panel.
-const cloudCallbackError = ref('')
-
-/**
- * Handle the OAuth callback query flags on page load.
- *
- * Connector::maybe_handle_oauth_callback() redirects back here with
- * `cloud_connected=1` or `cloud_error=...` and no hash. Swap the flags for the
- * Statute Cloud section hash so loadSettings() opens that section, and so a
- * page refresh does not repeat the notice.
- *
- * @since 1.0.0
- *
- * @returns {void}
- */
-function handleCloudCallbackParams() {
-  const params = new URLSearchParams(window.location.search)
-  if (!params.has('cloud_connected') && !params.has('cloud_error')) return
-
-  if (params.get('cloud_error')) {
-    cloudCallbackError.value = params.get('cloud_error')
-  } else if (params.get('cloud_connected')) {
-    message.success(__( 'Connected to Statute Cloud.', 'statute-seo' ))
-  }
-
-  params.delete('cloud_connected')
-  params.delete('cloud_error')
-  if (window.history?.replaceState) {
-    const query = params.toString()
-    window.history.replaceState(null, '', window.location.pathname + (query ? '?' + query : '') + '#' + CLOUD_KEY)
-  }
-}
-
-/**
- * Start the Statute Cloud OAuth flow and redirect back to the active settings
- * section once the user has authorized. Used by the cloud-gated section card.
- *
- * @since 1.0.0
- *
- * @returns {Promise<void>}
- */
-async function onConnectCloud() {
-  cloudConnecting.value = true
-  cloudConnectError.value = ''
-  try {
-    await startCloudOAuth('statute-seo-settings')
-    // On success the helper redirects; we never reach here.
-  } catch (e) {
-    cloudConnectError.value = e.message
-    cloudConnecting.value = false
-  }
-}
-
 // ---------------------------------------------------------------------------
 // Data loading
 // ---------------------------------------------------------------------------
@@ -531,12 +446,6 @@ async function loadSettings() {
     schema.value = data.schema || {}
     postTypeOptions.value = data.post_type_options || []
     navGroups.value = Array.isArray(data.nav_groups) ? data.nav_groups : []
-
-    // Cloud connection state is authoritative on the server; reuse here so the
-    // gating card renders correctly on first paint and after a connect callback.
-    if (typeof data.cloud_connected === 'boolean') {
-      cloudConnected.value = data.cloud_connected
-    }
 
     const raw = data.values || {}
     Object.keys(schema.value).forEach((groupId) => {
@@ -644,7 +553,6 @@ function discard() {
  */
 function selectGroup(groupId) {
   activeGroup.value = groupId
-  testKeyResult.value = null
   if (window.history?.replaceState) {
     const newHash = '#' + groupId
     if (window.location.hash !== newHash) {
@@ -703,26 +611,6 @@ function passwordStrength(val) {
 }
 
 /**
- * Call the test-api-key endpoint for the OpenAI key field.
- *
- * @param {string} groupId  The group key (expects "api").
- * @param {string} fieldKey The field key (expects "openai_key").
- * @returns {Promise<void>}
- */
-async function testApiKey(groupId, fieldKey) {
-  testingKey.value = true
-  testKeyResult.value = null
-  try {
-    const { data } = await api.post('/settings/test-api-key', { api_key: values[groupId][fieldKey] })
-    testKeyResult.value = { success: data.success, message: data.message || (data.success ? __( 'Key is valid.', 'statute-seo' ) : __( 'Key invalid.', 'statute-seo' )) }
-  } catch (e) {
-    testKeyResult.value = { success: false, message: e.response?.data?.message || __( 'Request failed.', 'statute-seo' ) }
-  } finally {
-    testingKey.value = false
-  }
-}
-
-/**
  * Email Reports — trigger an immediate one-off send of the report to the
  * current admin for previewing layout and content.
  *
@@ -770,7 +658,6 @@ function enableRecommendedCrawlOptimization() {
 // Lifecycle
 // ---------------------------------------------------------------------------
 onMounted(() => {
-  handleCloudCallbackParams()
   loadSettings()
   window.addEventListener('hashchange', onHashChange)
 })
@@ -840,7 +727,7 @@ onUnmounted(() => {
             <a
               :href="onboardingUrl"
               class="btn btn--ghost"
-              :title="__( 'Re-run the first-run setup wizard (post types, migration, cloud connect).', 'statute-seo' )"
+              :title="__( 'Re-run the first-run setup wizard (post types, migration, Statute Cloud connection).', 'statute-seo' )"
             >
               <Icon name="play" :size="13" />
               {{ __( 'Run setup wizard', 'statute-seo' ) }}
@@ -888,13 +775,6 @@ onUnmounted(() => {
           <div v-if="activeGroup && isValidSection(activeGroup)" class="settings-content">
             <!-- Permissions sub-section: embed the Role Manager component -->
             <RoleManager v-if="activeGroup === PERMISSIONS_KEY" />
-
-            <!-- Statute Cloud sub-section: connection status + connect / disconnect -->
-            <CloudConnectionPanel
-              v-else-if="activeGroup === CLOUD_KEY"
-              :initial-error="cloudCallbackError"
-              @change="cloudConnected = $event"
-            />
 
             <!-- Local SEO: custom layout with business-type dropdown driving conditional fields -->
             <template v-else-if="activeGroup === 'local_seo'">
@@ -1132,38 +1012,6 @@ onUnmounted(() => {
               </div>
             </template>
 
-            <!-- Cloud-gated section: any settings group whose PHP schema sets
-                 gated_by_cloud=true renders a connect-required card instead of
-                 the form until the site is connected to Statute Cloud. Generic
-                 so Pro plugins can reuse the gating without writing Vue. -->
-            <template v-else-if="schema[activeGroup]?.gated_by_cloud && !cloudConnected">
-              <div class="card card--lg" style="text-align: center; padding: 56px 36px;">
-                <Pill tone="gold" style="display: inline-flex; margin-bottom: 16px;">
-                  {{ __( 'Cloud connection required', 'statute-seo' ) }}
-                </Pill>
-                <div class="h2" style="margin: 12px 0 8px;">
-                  {{ sprintf( __( 'Connect Statute Cloud to use %s', 'statute-seo' ), sectionLabel(activeGroup) ) }}
-                </div>
-                <p class="dim" style="max-width: 560px; margin: 0 auto 24px; font-size: 14px;">
-                  {{ __( 'This section sends data to Statute Cloud. Connecting authenticates your site, manages AI provider credentials for you, and meters credit usage. No keys to copy or rotate.', 'statute-seo' ) }}
-                </p>
-                <button
-                  class="btn btn--accent"
-                  type="button"
-                  :disabled="cloudConnecting"
-                  @click="onConnectCloud"
-                >
-                  <Icon v-if="cloudConnecting" name="refresh" :size="13" />
-                  {{ cloudConnecting
-                    ? __( 'Opening Statute Cloud…', 'statute-seo' )
-                    : __( 'Connect Statute Cloud', 'statute-seo' ) }}
-                </button>
-                <p v-if="cloudConnectError" class="dim" style="margin-top: 14px; color: var(--red); font-size: 12.5px;">
-                  {{ cloudConnectError }}
-                </p>
-              </div>
-            </template>
-
             <!-- All other sections: schema-driven settings form -->
             <template v-else>
             <!-- SERP preview (titles group only) -->
@@ -1336,23 +1184,6 @@ onUnmounted(() => {
                       </div>
                     </div>
 
-                    <!-- Test key button (OpenAI key only) -->
-                    <div v-if="activeGroup === 'api' && fieldKey === 'openai_key'" style="margin-top: 10px; display: flex; align-items: center; gap: 10px;">
-                      <button
-                        type="button"
-                        class="btn btn--sm"
-                        :disabled="testingKey"
-                        @click="testApiKey(activeGroup, fieldKey)"
-                      >
-                        {{ testingKey ? __( 'Testing…', 'statute-seo' ) : __( 'Test key', 'statute-seo' ) }}
-                      </button>
-                      <span
-                        v-if="testKeyResult"
-                        :style="{ fontSize: '12.5px', color: testKeyResult.success ? 'var(--green)' : 'var(--red)' }"
-                      >
-                        {{ testKeyResult.message }}
-                      </span>
-                    </div>
                   </div>
                 </Field>
 
