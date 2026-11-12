@@ -80,6 +80,11 @@ class RobotsFlagsMigrationTest extends TestCase {
                 return $this->meta[ "$type.$id.$key" ] ?? '';
             }
         );
+        Functions\when( 'metadata_exists' )->alias(
+            function ( $type, $id, $key ) {
+                return array_key_exists( "$type.$id.$key", $this->meta );
+            }
+        );
         Functions\when( 'update_metadata' )->alias(
             function ( $type, $id, $key, $value ) {
                 $this->meta[ "$type.$id.$key" ] = $value;
@@ -186,39 +191,31 @@ class RobotsFlagsMigrationTest extends TestCase {
     }
 
     /**
-     * Directives already in the list are kept and the old flags are left in place.
+     * A saved directives list, even an empty one, wins and the old flags are ignored and kept.
      *
      * @since 1.0.0 Added to cover the robots flags migration.
      *
      * @return void
      */
-    public function test_existing_list_is_kept_and_flags_are_not_deleted(): void {
-        $this->flagged                                     = array( 'wp_postmeta' => array( 10 ) );
-        $this->meta['post.10._statute_seo_robots']         = array( 'noarchive' );
-        $this->meta['post.10._statute_seo_robots_noindex'] = '1';
-
-        $this->run_to_end();
-
-        $this->assertSame( array( 'noarchive', 'noindex' ), $this->meta['post.10._statute_seo_robots'] );
-        $this->assertSame( '1', $this->meta['post.10._statute_seo_robots_noindex'] );
-    }
-
-    /**
-     * An explicit index or follow in the list wins over the old flag.
-     *
-     * @since 1.0.0 Added to cover the robots flags migration.
-     *
-     * @return void
-     */
-    public function test_explicit_index_or_follow_in_list_wins(): void {
-        $this->flagged                                      = array( 'wp_postmeta' => array( 10 ) );
-        $this->meta['post.10._statute_seo_robots']          = array( 'index', 'follow' );
+    public function test_saved_list_wins_over_old_flags(): void {
+        $this->flagged                                      = array(
+            'wp_postmeta' => array( 10 ),
+            'wp_termmeta' => array( 20 ),
+            'wp_usermeta' => array( 30 ),
+        );
+        $this->meta['post.10._statute_seo_robots']          = array( 'noarchive' );
         $this->meta['post.10._statute_seo_robots_noindex']  = '1';
-        $this->meta['post.10._statute_seo_robots_nofollow'] = '1';
+        $this->meta['term.20._statute_seo_robots']          = array();
+        $this->meta['term.20._statute_seo_robots_noindex']  = '1';
+        $this->meta['user.30._statute_seo_robots']          = '';
+        $this->meta['user.30._statute_seo_robots_nofollow'] = '1';
 
         $this->run_to_end();
 
-        $this->assertSame( array( 'index', 'follow' ), $this->meta['post.10._statute_seo_robots'] );
+        $this->assertSame( array( 'noarchive' ), $this->meta['post.10._statute_seo_robots'] );
+        $this->assertSame( array(), $this->meta['term.20._statute_seo_robots'] );
+        $this->assertSame( '', $this->meta['user.30._statute_seo_robots'] );
+        $this->assertSame( '1', $this->meta['post.10._statute_seo_robots_noindex'] );
     }
 
     /**

@@ -7,15 +7,16 @@ namespace StatuteSeo\Meta;
  * Earlier builds saved the drawer, settings endpoint and importer robots
  * choices as `_statute_seo_robots_noindex` and `_statute_seo_robots_nofollow`
  * flags, which nothing outputs. The `_statute_seo_robots` list is now the
- * single source, so this adds each set flag to the list of its post, term or
- * user once.
+ * single source, so this copies the set flags into a list for each post,
+ * term or user that has no list saved yet. A saved list, even an empty one,
+ * was made through the current drawer or importers and always wins.
  *
  * It runs on admin_init for administrators (not on ajax requests) in batches
  * with a cursor kept in a per-site option, so a large site is spread over
  * several admin requests and an interrupted run picks up where it stopped.
  * User meta is shared by the network, so on multisite only the main site
- * processes users. It only adds directives, never removes
- * them, and leaves the old flags in place so an older build still reads them.
+ * processes users. It leaves the old flags in place so an older build still
+ * reads them.
  *
  * @since 1.0.0 Added to fold old robots flags into the directives list.
  */
@@ -58,18 +59,6 @@ final class RobotsFlagsMigration {
     private const FLAG_KEYS = array(
         'noindex'  => '_statute_seo_robots_noindex',
         'nofollow' => '_statute_seo_robots_nofollow',
-    );
-
-    /**
-     * Directive in the list that overrides each flag when both are present.
-     *
-     * @since 1.0.0 Added to fold old robots flags into the directives list.
-     *
-     * @var array<string, string>
-     */
-    private const OPPOSITES = array(
-        'noindex'  => 'index',
-        'nofollow' => 'follow',
     );
 
     /**
@@ -177,10 +166,11 @@ final class RobotsFlagsMigration {
     }
 
     /**
-     * Add an object's set flags to its directives list.
+     * Save an object's set flags as its directives list.
      *
-     * A flag is skipped when the list already holds its opposite (index or
-     * follow), since that is an explicit choice made in the list.
+     * Does nothing when the object already has a list saved, even an empty
+     * one: that list was saved through the current path, so the old flags
+     * must not add back a directive someone has since removed.
      *
      * @since 1.0.0 Added to fold old robots flags into the directives list.
      *
@@ -190,18 +180,19 @@ final class RobotsFlagsMigration {
      * @return void
      */
     private function fold( string $type, int $id ): void {
-        $stored = RobotsDirectives::normalize( get_metadata( $type, $id, RobotsDirectives::META_KEY, true ) );
+        if ( metadata_exists( $type, $id, RobotsDirectives::META_KEY ) ) {
+            return;
+        }
 
         $flags = array();
         foreach ( self::FLAG_KEYS as $directive => $key ) {
-            if ( ! empty( get_metadata( $type, $id, $key, true ) ) && ! in_array( self::OPPOSITES[ $directive ], $stored, true ) ) {
+            if ( ! empty( get_metadata( $type, $id, $key, true ) ) ) {
                 $flags[] = $directive;
             }
         }
 
-        $merged = RobotsDirectives::merge( $stored, $flags );
-        if ( $merged !== $stored ) {
-            update_metadata( $type, $id, RobotsDirectives::META_KEY, $merged );
+        if ( ! empty( $flags ) ) {
+            update_metadata( $type, $id, RobotsDirectives::META_KEY, $flags );
         }
     }
 }
