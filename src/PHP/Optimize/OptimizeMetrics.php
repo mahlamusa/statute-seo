@@ -72,19 +72,20 @@ final class OptimizeMetrics {
     );
 
     /**
-     * Criterion IDs the audit checks against language-specific word lists.
+     * Criterion IDs the audit checks against language-specific word lists,
+     * mapped to the locale word list directory each one uses.
      *
-     * Statute Cloud only gives the AI the English lists so far, so these are
-     * only sent for English sites.
+     * Statute Cloud gives the AI the same word lists the plugin ships, so these
+     * are only sent for a language the plugin has a list for.
      *
      * @since 1.0.0
      *
-     * @var string[]
+     * @var array<string, string>
      */
-    public const ENGLISH_ONLY = array(
-        'title_power_word',
-        'title_sentiment',
-        'transition_words',
+    public const WORD_LIST_METRICS = array(
+        'title_power_word' => 'PowerWords',
+        'title_sentiment'  => 'SentimentWords',
+        'transition_words' => 'TransitionWords',
     );
 
     /**
@@ -101,6 +102,10 @@ final class OptimizeMetrics {
     /**
      * Whether a criterion can be sent for a site language.
      *
+     * Word-list criteria need the plugin to have that list in the language,
+     * since Statute Cloud has lists for the same languages. Every other
+     * criterion works in any language.
+     *
      * @since 1.0.0
      *
      * @param string $id       Criterion ID.
@@ -109,7 +114,12 @@ final class OptimizeMetrics {
      * @return bool True when the AI can fix it in that language.
      */
     public static function supports_language( string $id, string $language ): bool {
-        return 'en' === $language || ! in_array( $id, self::ENGLISH_ONLY, true );
+        if ( ! isset( self::WORD_LIST_METRICS[ $id ] ) ) {
+            return true;
+        }
+
+        return 1 === preg_match( '/^[a-z]{2}$/', $language )
+            && file_exists( dirname( __DIR__ ) . '/Audit/Locale/' . self::WORD_LIST_METRICS[ $id ] . '/' . $language . '.php' );
     }
 
     /**
