@@ -80,7 +80,7 @@
 
         <div v-if="cloudError || limitState === 'none'" class="rank__notice" role="status">
             <p>{{ cloudErrorText }}</p>
-            <button v-if="planGated" type="button" class="btn btn--sm btn--accent" @click="cloudError ? handleCloudError(cloudError) : openPlanDialog(planGate.text)">
+            <button v-if="planGated" type="button" class="btn btn--sm btn--accent" @click="cloudError && cloudError.code === 'plan_required' ? handleCloudError(cloudError) : openPlanDialog(planGate.text)">
                 {{ planGate.button }}
             </button>
             <button v-else-if="cloudError.code === 'not_connected' || cloudError.code === 'site_locked'" type="button" class="btn btn--sm btn--accent" @click="handleCloudError(cloudError)">

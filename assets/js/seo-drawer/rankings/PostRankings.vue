@@ -18,8 +18,8 @@
                 <p>{{ planNotice.text }}</p>
                 <button type="button" class="btn btn--sm btn--accent" @click="openPlanDialog">{{ planNotice.button }}</button>
             </div>
-            <p v-else-if="cloudErrorText" class="post-rank__note" role="status">{{ cloudErrorText }}</p>
-            <p v-else-if="rows.length && !overview.data_available" class="dim post-rank__note" role="status">
+            <p v-if="cloudErrorText && !planGated" class="post-rank__note" role="status">{{ cloudErrorText }}</p>
+            <p v-else-if="!overview.cloud_error && rows.length && !overview.data_available" class="dim post-rank__note" role="status">
                 {{ __( 'Rank data is not available yet. The first positions appear after the next daily check.', 'statute-seo' ) }}
             </p>
 
@@ -98,9 +98,14 @@ const limit = computed(() => keywordLimit(cloud))
 const limitState = computed(() => keywordLimitState(overview.value.count, limit.value))
 const usageLabel = computed(() => (limitState.value === 'below' || limitState.value === 'reached' ? keywordUsageLabel(overview.value.count, limit.value) : ''))
 
+const planGated = computed(() => {
+    const error = overview.value.cloud_error
+    return (Boolean(error) && error.code === 'plan_required') || limitState.value === 'none'
+})
+
 const planNotice = computed(() => {
     const error = overview.value.cloud_error
-    if ((error && error.code === 'plan_required') || limitState.value === 'none') return rankPlanGateCopy(cloud)
+    if (planGated.value) return rankPlanGateCopy(cloud)
     if (!error && limitState.value === 'reached') return keywordLimitReachedCopy(cloud, limit.value)
     return null
 })
