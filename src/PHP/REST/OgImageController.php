@@ -26,9 +26,7 @@ defined( 'ABSPATH' ) || exit;
  *
  * - `POST statute-seo/v1/ai/og-image` generates the image of `post_id` and
  *   saves it into the Media Library: 200 `{ status: ready, attachment_id,
- *   url, width, height }`, or 202 `{ status: rendering, retry_after }` when
- *   the same request should be sent again later. For users who can edit the
- *   post and upload files.
+ *   url, width, height }`. For users who can edit the post and upload files.
  * - `GET statute-seo/v1/ai/og-image/defaults` returns the site-wide template,
  *   colours and logo, and whether the user may change them.
  * - `POST statute-seo/v1/ai/og-image/defaults` saves them (administrators).
@@ -146,7 +144,7 @@ class OgImageController {
      *
      * @param WP_REST_Request $request Incoming request.
      *
-     * @return WP_REST_Response 200 with the attachment, 202 while rendering, or the mapped error.
+     * @return WP_REST_Response 200 with the attachment, or the mapped error.
      */
     public function generate( WP_REST_Request $request ): WP_REST_Response {
         $result = $this->service()->generate( (int) $request->get_param( 'post_id' ) );
@@ -155,7 +153,7 @@ class OgImageController {
             return CloudErrorMapper::to_rest_response( $result );
         }
 
-        return new WP_REST_Response( $result, OgImageService::RENDERING === $result['status'] ? 202 : 200 );
+        return new WP_REST_Response( $result, 200 );
     }
 
     /**
