@@ -21,7 +21,7 @@ use WP_Error;
  *
  * @since 1.0.0
  * @since 1.0.0 Extension filters and the is_regex, conditions and group_id columns for Statute SEO Pro.
- * @since 1.0.0 Integer header_code in read results, an empty-target guard and HTTP 400 on validation errors.
+ * @since 1.0.0 Integer header_code in read results, an empty-target guard, HTTP 400 on validation errors and updated_at on the database clock.
  */
 class RedirectionService {
 
@@ -375,12 +375,13 @@ class RedirectionService {
      * Update an existing redirect rule.
      *
      * Only validates fields actually present in $data. If source_url changes,
-     * source_hash is recomputed. updated_at is set to current MySQL time.
+     * source_hash is recomputed. updated_at is set from the database clock.
      * A conditions or group_id key sent as null clears the stored value.
      *
      * @since 1.0.0
      * @since 1.0.0 Null conditions and group_id clear the stored value instead of being skipped.
      * @since 1.0.0 Rejects an update that would leave a redirect code without a target URL.
+     * @since 1.0.0 Stamps updated_at with the database clock, the same clock as created_at.
      *
      * @param int   $id   Row ID.
      * @param array $data Fields to update.
@@ -452,10 +453,12 @@ class RedirectionService {
             return true;
         }
 
-        $update['updated_at'] = current_time( 'mysql' );
-        $format[]             = '%s';
-
         global $wpdb;
+
+        // created_at, last_accessed and the hit log are stamped by the database, so updated_at uses its clock too.
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Reads the database clock, no table involved.
+        $update['updated_at'] = (string) $wpdb->get_var( 'SELECT NOW()' );
+        $format[]             = '%s';
 
         $table = Database::get_redirections_table();
 
