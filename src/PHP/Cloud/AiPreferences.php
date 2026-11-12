@@ -115,13 +115,14 @@ class AiPreferences {
      * @return array{tone?: string, language?: string, audience?: string, brand_voice?: string, terms_use?: string[], terms_avoid?: string[]} Preferences; a key is left out when its value is empty or not accepted.
      */
     public static function read(): array {
+        $saved       = Settings::get_group( 'content_ai' );
         $preferences = array(
-            'tone'        => self::matching( self::text( Settings::get( 'content_ai', 'tone', '' ), self::TONE_MAX ), self::TONE_PATTERN ),
-            'language'    => self::matching( self::text( Settings::get( 'content_ai', 'language', '' ), self::LANGUAGE_MAX ), self::LANGUAGE_PATTERN ),
-            'audience'    => self::text( Settings::get( 'content_ai', 'audience', '' ), self::AUDIENCE_MAX ),
-            'brand_voice' => self::text( Settings::get( 'content_ai', 'brand_voice', '' ), self::BRAND_VOICE_MAX ),
-            'terms_use'   => self::terms( Settings::get( 'content_ai', 'required_terms', '' ), self::TERMS_USE_MAX ),
-            'terms_avoid' => self::terms( Settings::get( 'content_ai', 'avoid_terms', '' ), self::TERMS_AVOID_MAX ),
+            'tone'        => self::matching( self::text( $saved['tone'] ?? '', self::TONE_MAX ), self::TONE_PATTERN ),
+            'language'    => self::matching( self::text( $saved['language'] ?? '', self::LANGUAGE_MAX ), self::LANGUAGE_PATTERN ),
+            'audience'    => self::text( $saved['audience'] ?? '', self::AUDIENCE_MAX ),
+            'brand_voice' => self::text( $saved['brand_voice'] ?? '', self::BRAND_VOICE_MAX ),
+            'terms_use'   => self::terms( $saved['required_terms'] ?? '', self::TERMS_USE_MAX ),
+            'terms_avoid' => self::terms( $saved['avoid_terms'] ?? '', self::TERMS_AVOID_MAX ),
         );
 
         return array_filter(
