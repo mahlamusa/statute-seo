@@ -12,56 +12,23 @@ import { __ } from '@wordpress/i18n'
 import { cloudRequest } from '@/js/cloud/cloudContext'
 
 /**
- * How many times to ask while Statute Cloud is still rendering.
- *
- * @since 1.0.0
- *
- * @type {number}
- */
-export const MAX_ATTEMPTS = 6
-
-/**
- * Wait a number of milliseconds.
- *
- * @since 1.0.0
- *
- * @param {number} ms Milliseconds.
- * @returns {Promise<void>}
- */
-function sleep(ms) {
-    return new Promise((resolve) => setTimeout(resolve, ms))
-}
-
-/**
  * Generate the social image of a post and save it into the Media Library.
  *
- * When Statute Cloud answers that the render is still running, waits the
- * time it asks for and sends the same request again, up to MAX_ATTEMPTS.
- *
  * @since 1.0.0
  *
- * @param {number}   postId Post ID.
- * @param {Function} wait   Waits the given milliseconds; replaceable in tests.
+ * @param {number} postId Post ID.
  * @returns {Promise<{attachment_id: number, url: string, width: number, height: number}>} The image in the Media Library.
- * @throws {Error} The cloud or server error, or a "still rendering" error after the last attempt.
+ * @throws {Error} The cloud or server error, or an error when no image came back.
  */
-export async function generateOgImage(postId, wait = sleep) {
-    for (let attempt = 1; attempt <= MAX_ATTEMPTS; attempt++) {
-        const result = await cloudRequest('ai/og-image', {
-            method: 'POST',
-            body: JSON.stringify({ post_id: postId }),
-        })
-        if (!result || result.status !== 'rendering') {
-            if (!result || typeof result.url !== 'string' || !result.url) {
-                throw new Error(__( 'Statute Cloud did not return an image.', 'statute-seo' ))
-            }
-            return result
-        }
-        if (attempt < MAX_ATTEMPTS) {
-            await wait(Math.max(1, Number(result.retry_after) || 10) * 1000)
-        }
+export async function generateOgImage(postId) {
+    const result = await cloudRequest('ai/og-image', {
+        method: 'POST',
+        body: JSON.stringify({ post_id: postId }),
+    })
+    if (!result || typeof result.url !== 'string' || !result.url) {
+        throw new Error(__( 'Statute Cloud did not return an image.', 'statute-seo' ))
     }
-    throw new Error(__( 'The image is still being generated. Try again in a minute.', 'statute-seo' ))
+    return result
 }
 
 /**

@@ -62,6 +62,7 @@ class RankTrackingServiceTest extends TestCase {
             }
         );
         Functions\when( 'esc_url_raw' )->returnArg();
+        Functions\when( 'get_locale' )->justReturn( 'en_US' );
         Functions\when( 'get_the_title' )->alias(
             static function ( $post_id ) {
                 return 'Post ' . $post_id;
@@ -130,7 +131,7 @@ class RankTrackingServiceTest extends TestCase {
      */
     public function test_add_normalises_and_stores(): void {
         $client = Mockery::mock( RankingsClient::class );
-        $client->shouldReceive( 'track' )->once()->with( array( 'red shoes', 'boots' ), 'https://example.test/' )->andReturn( array( 'tracked' => 2 ) );
+        $client->shouldReceive( 'track' )->once()->with( array( 'red shoes', 'boots' ), 'https://example.test/', 2840, 'en' )->andReturn( array( 'tracked' => 2 ) );
 
         $added = $this->service( $client )->add( array( ' Red Shoes , boots', 'BOOTS' ), 7 );
 
@@ -147,7 +148,7 @@ class RankTrackingServiceTest extends TestCase {
      */
     public function test_add_strips_markup(): void {
         $client = Mockery::mock( RankingsClient::class );
-        $client->shouldReceive( 'track' )->once()->with( array( 'red shoes' ), 'https://example.test/' )->andReturn( array( 'tracked' => 1 ) );
+        $client->shouldReceive( 'track' )->once()->with( array( 'red shoes' ), 'https://example.test/', 2840, 'en' )->andReturn( array( 'tracked' => 1 ) );
 
         $this->service( $client )->add( array( '<b>Red</b>   <em>Shoes</em>' ), 0 );
 
@@ -269,7 +270,7 @@ class RankTrackingServiceTest extends TestCase {
      * @return void
      */
     public function test_overview_attaches_positions(): void {
-        RankTrackingStore::add( array( 'shoes', 'boots' ), 3 );
+        RankTrackingStore::add( array( 'shoes', 'boots' ), 3, 2840, 'en' );
         $client = Mockery::mock( RankingsClient::class );
         $client->shouldReceive( 'positions' )->once()->with( array( 'shoes', 'boots' ), Mockery::type( 'string' ) )->andReturn(
             $this->answer(
@@ -314,7 +315,7 @@ class RankTrackingServiceTest extends TestCase {
      * @return void
      */
     public function test_numeric_keyword_matches_positions(): void {
-        RankTrackingStore::add( array( '404' ), 0 );
+        RankTrackingStore::add( array( '404' ), 0, 2840, 'en' );
         $client = Mockery::mock( RankingsClient::class );
         $client->shouldReceive( 'positions' )->once()->with( array( '404' ), Mockery::type( 'string' ) )->andReturn(
             $this->answer( json_decode( '{"404":{"current_position":8,"history":[]}}', true ) )
@@ -332,7 +333,7 @@ class RankTrackingServiceTest extends TestCase {
      * @return void
      */
     public function test_overview_without_positions_reports_no_data(): void {
-        RankTrackingStore::add( array( 'shoes' ), 0 );
+        RankTrackingStore::add( array( 'shoes' ), 0, 2840, 'en' );
         $client = Mockery::mock( RankingsClient::class );
         $client->shouldReceive( 'positions' )->andReturn(
             $this->answer(
@@ -358,7 +359,7 @@ class RankTrackingServiceTest extends TestCase {
      * @return void
      */
     public function test_overview_passes_the_tracking_status_through(): void {
-        RankTrackingStore::add( array( 'shoes' ), 0 );
+        RankTrackingStore::add( array( 'shoes' ), 0, 2840, 'en' );
         $tracking = array(
             'status'         => 'paused',
             'reason'         => 'credits_exhausted',
@@ -381,7 +382,7 @@ class RankTrackingServiceTest extends TestCase {
      * @return void
      */
     public function test_overview_keeps_keywords_when_the_cloud_fails(): void {
-        RankTrackingStore::add( array( 'shoes' ), 0 );
+        RankTrackingStore::add( array( 'shoes' ), 0, 2840, 'en' );
         $client = Mockery::mock( RankingsClient::class );
         $client->shouldReceive( 'positions' )->andReturn(
             new WP_Error(
@@ -409,9 +410,9 @@ class RankTrackingServiceTest extends TestCase {
      * @return void
      */
     public function test_for_post_scopes_keywords(): void {
-        RankTrackingStore::add( array( 'shoes' ), 5 );
-        RankTrackingStore::add( array( 'boots' ), 0 );
-        RankTrackingStore::add( array( 'hats' ), 9 );
+        RankTrackingStore::add( array( 'shoes' ), 5, 2840, 'en' );
+        RankTrackingStore::add( array( 'boots' ), 0, 2840, 'en' );
+        RankTrackingStore::add( array( 'hats' ), 9, 2840, 'en' );
         $client = Mockery::mock( RankingsClient::class );
         $client->shouldReceive( 'positions' )->once()->with( array( 'shoes', 'boots' ), Mockery::type( 'string' ) )->andReturn( $this->answer( array() ) );
 
@@ -428,9 +429,9 @@ class RankTrackingServiceTest extends TestCase {
      * @return void
      */
     public function test_remove_untracks_and_forgets(): void {
-        RankTrackingStore::add( array( 'shoes', 'boots' ), 0 );
+        RankTrackingStore::add( array( 'shoes', 'boots' ), 0, 2840, 'en' );
         $client = Mockery::mock( RankingsClient::class );
-        $client->shouldReceive( 'untrack' )->once()->with( array( 'shoes' ), 'https://example.test/' )->andReturn( array( 'untracked' => 1 ) );
+        $client->shouldReceive( 'untrack' )->once()->with( array( 'shoes' ), 'https://example.test/', 2840, 'en' )->andReturn( array( 'untracked' => 1 ) );
 
         $this->assertTrue( $this->service( $client )->remove( ' Shoes ' ) );
         $this->assertSame( array( 'boots' ), array_keys( RankTrackingStore::all() ) );
@@ -442,7 +443,7 @@ class RankTrackingServiceTest extends TestCase {
      * @return void
      */
     public function test_failed_remove_keeps_the_keyword(): void {
-        RankTrackingStore::add( array( 'shoes' ), 0 );
+        RankTrackingStore::add( array( 'shoes' ), 0, 2840, 'en' );
         $client = Mockery::mock( RankingsClient::class );
         $client->shouldReceive( 'untrack' )->andReturn( new WP_Error( 'cloud_unreachable', 'Down' ) );
 
@@ -459,9 +460,9 @@ class RankTrackingServiceTest extends TestCase {
      * @return void
      */
     public function test_untrack_all_untracks_every_keyword_and_clears_the_store(): void {
-        RankTrackingStore::add( array( 'red shoes', '404' ), 0 );
+        RankTrackingStore::add( array( 'red shoes', '404' ), 0, 2840, 'en' );
         $client = Mockery::mock( RankingsClient::class );
-        $client->shouldReceive( 'untrack' )->once()->with( array( 'red shoes', '404' ), 'https://example.test/' )->andReturn( array( 'untracked' => 2 ) );
+        $client->shouldReceive( 'untrack' )->once()->with( array( 'red shoes', '404' ), 'https://example.test/', 2840, 'en' )->andReturn( array( 'untracked' => 2 ) );
 
         $this->service( $client )->untrack_all();
 
@@ -480,10 +481,10 @@ class RankTrackingServiceTest extends TestCase {
         for ( $i = 0; $i < RankTrackingService::MAX_KEYWORDS_PER_ADD + 1; $i++ ) {
             $keywords[] = 'keyword ' . $i;
         }
-        RankTrackingStore::add( $keywords, 0 );
+        RankTrackingStore::add( $keywords, 0, 2840, 'en' );
         $client = Mockery::mock( RankingsClient::class );
-        $client->shouldReceive( 'untrack' )->once()->with( array_slice( $keywords, 0, RankTrackingService::MAX_KEYWORDS_PER_ADD ), 'https://example.test/' )->andReturn( array() );
-        $client->shouldReceive( 'untrack' )->once()->with( array( 'keyword 1000' ), 'https://example.test/' )->andReturn( array() );
+        $client->shouldReceive( 'untrack' )->once()->with( array_slice( $keywords, 0, RankTrackingService::MAX_KEYWORDS_PER_ADD ), 'https://example.test/', 2840, 'en' )->andReturn( array() );
+        $client->shouldReceive( 'untrack' )->once()->with( array( 'keyword 1000' ), 'https://example.test/', 2840, 'en' )->andReturn( array() );
 
         $this->service( $client )->untrack_all();
 
@@ -499,7 +500,7 @@ class RankTrackingServiceTest extends TestCase {
      */
     public function test_untrack_all_failure_keeps_the_store(): void {
         Functions\when( 'current_time' )->justReturn( '2026-01-01 00:00:00' );
-        RankTrackingStore::add( array( 'red shoes' ), 0 );
+        RankTrackingStore::add( array( 'red shoes' ), 0, 2840, 'en' );
         $client = Mockery::mock( RankingsClient::class );
         $client->shouldReceive( 'untrack' )->once()->andReturn( new WP_Error( 'cloud_unreachable', 'Down' ) );
 
@@ -524,5 +525,88 @@ class RankTrackingServiceTest extends TestCase {
         $this->service( $client )->untrack_all();
 
         $this->assertSame( array(), RankTrackingStore::all() );
+    }
+
+    /**
+     * New keywords are tracked for the saved country and language, which their rows report.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_add_sends_and_stores_the_saved_locale(): void {
+        $this->options['statute_seo_rank_tracking_locale'] = array(
+            'country'  => 'GB',
+            'language' => 'de',
+        );
+        $client = Mockery::mock( RankingsClient::class );
+        $client->shouldReceive( 'track' )->once()->with( array( 'shoes' ), 'https://example.test/', 2826, 'de' )->andReturn( array( 'tracked' => 1 ) );
+        $client->shouldReceive( 'positions' )->andReturn( $this->answer( array() ) );
+
+        $service = $this->service( $client );
+        $service->add( array( 'shoes' ), 0 );
+
+        $this->assertSame( 2826, RankTrackingStore::all()['shoes']['location_code'] );
+        $row = $service->overview( 30 )['keywords'][0];
+        $this->assertSame( 'GB', $row['country'] );
+        $this->assertSame( 'de', $row['language'] );
+    }
+
+    /**
+     * Keywords already tracked are not sent again, so they keep their country and language.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_add_sends_only_keywords_not_tracked_yet(): void {
+        RankTrackingStore::add( array( 'shoes' ), 0, 2840, 'en' );
+        $this->options['statute_seo_rank_tracking_locale'] = array(
+            'country'  => 'GB',
+            'language' => 'en',
+        );
+        $client = Mockery::mock( RankingsClient::class );
+        $client->shouldReceive( 'track' )->once()->with( array( 'boots' ), 'https://example.test/', 2826, 'en' )->andReturn( array( 'tracked' => 1 ) );
+
+        $this->assertSame( array( 'shoes', 'boots' ), $this->service( $client )->add( array( 'shoes, boots' ), 0 ) );
+        $this->assertSame( 2840, RankTrackingStore::all()['shoes']['location_code'] );
+        $this->assertSame( 2826, RankTrackingStore::all()['boots']['location_code'] );
+
+        $client->shouldNotReceive( 'track' );
+        $this->assertSame( array( 'shoes' ), $this->service( $client )->add( array( 'shoes' ), 0 ) );
+    }
+
+    /**
+     * Removing sends the country and language the keyword was tracked for, not the current setting.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_remove_sends_the_keyword_locale(): void {
+        RankTrackingStore::add( array( 'shoes' ), 0, 2276, 'de' );
+        $client = Mockery::mock( RankingsClient::class );
+        $client->shouldReceive( 'untrack' )->once()->with( array( 'shoes' ), 'https://example.test/', 2276, 'de' )->andReturn( array( 'untracked' => 1 ) );
+
+        $this->assertTrue( $this->service( $client )->remove( 'shoes' ) );
+    }
+
+    /**
+     * Untracking everything sends one list per country and language.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_untrack_all_groups_by_locale(): void {
+        RankTrackingStore::add( array( 'shoes', 'boots' ), 0, 2840, 'en' );
+        RankTrackingStore::add( array( 'schuhe' ), 0, 2276, 'de' );
+        $client = Mockery::mock( RankingsClient::class );
+        $client->shouldReceive( 'untrack' )->once()->with( array( 'shoes', 'boots' ), 'https://example.test/', 2840, 'en' )->andReturn( array() );
+        $client->shouldReceive( 'untrack' )->once()->with( array( 'schuhe' ), 'https://example.test/', 2276, 'de' )->andReturn( array() );
+
+        $this->service( $client )->untrack_all();
+
+        $this->assertArrayNotHasKey( RankTrackingStore::OPTION, $this->options );
     }
 }

@@ -13,13 +13,15 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Keeps the site's tracked keywords in an option.
  *
- * Statute Cloud has no endpoint that lists tracked keywords, so this list is
- * the one the rank tracking tool reads its positions for. Keywords are stored
- * the way Statute Cloud stores them (trimmed and lower case), so they match
- * the keys of its positions response. Each keyword remembers the post it
- * was added for (0 when added by hand) and when.
+ * This list is the one the rank tracking tool reads its positions for; the
+ * rank tracking panel replaces it with the list Statute Cloud tracks each time
+ * it loads ({@see TrackedKeywordsSync}). Keywords are stored the way Statute
+ * Cloud stores them (trimmed and lower case), so they match the keys of its
+ * positions response. Each keyword remembers the post it was added for (0
+ * when added by hand), when, and the DataForSEO location and language it is
+ * checked for.
  *
- * Shape: `{ keyword: { post_id, added_at } }`.
+ * Shape: `{ keyword: { post_id, added_at, location_code, language_code } }`.
  *
  * @since 1.0.0
  */
@@ -64,7 +66,7 @@ final class RankTrackingStore {
      *
      * @since 1.0.0
      *
-     * @return array<int|string, array{post_id: int, added_at: int}> Entries keyed by keyword, oldest first; numeric keywords are integer keys.
+     * @return array<int|string, array{post_id: int, added_at: int, location_code: int, language_code: string}> Entries keyed by keyword, oldest first; numeric keywords are integer keys.
      */
     public static function all(): array {
         $stored = get_option( self::OPTION, array() );
@@ -79,8 +81,10 @@ final class RankTrackingStore {
                 continue;
             }
             $entries[ $keyword ] = array(
-                'post_id'  => isset( $entry['post_id'] ) ? (int) $entry['post_id'] : 0,
-                'added_at' => isset( $entry['added_at'] ) ? (int) $entry['added_at'] : 0,
+                'post_id'       => isset( $entry['post_id'] ) ? (int) $entry['post_id'] : 0,
+                'added_at'      => isset( $entry['added_at'] ) ? (int) $entry['added_at'] : 0,
+                'location_code' => isset( $entry['location_code'] ) ? (int) $entry['location_code'] : RankTrackingLocale::location_code( RankTrackingLocale::DEFAULT_COUNTRY ),
+                'language_code' => isset( $entry['language_code'] ) ? (string) $entry['language_code'] : RankTrackingLocale::DEFAULT_LANGUAGE,
             );
         }
 
@@ -92,22 +96,39 @@ final class RankTrackingStore {
      *
      * @since 1.0.0
      *
-     * @param string[] $keywords Normalised keywords.
-     * @param int      $post_id  Post they were added for, 0 for none.
+     * @param string[] $keywords      Normalised keywords.
+     * @param int      $post_id       Post they were added for, 0 for none.
+     * @param int      $location_code DataForSEO location code they are checked for.
+     * @param string   $language_code Language code they are checked for.
      *
      * @return void
      */
-    public static function add( array $keywords, int $post_id ): void {
+    public static function add( array $keywords, int $post_id, int $location_code, string $language_code ): void {
         $entries = self::all();
         foreach ( $keywords as $keyword ) {
             if ( ! isset( $entries[ $keyword ] ) ) {
                 $entries[ $keyword ] = array(
-                    'post_id'  => max( 0, $post_id ),
-                    'added_at' => time(),
+                    'post_id'       => max( 0, $post_id ),
+                    'added_at'      => time(),
+                    'location_code' => $location_code,
+                    'language_code' => $language_code,
                 );
             }
         }
 
+        update_option( self::OPTION, $entries, false );
+    }
+
+    /**
+     * Replace every tracked keyword.
+     *
+     * @since 1.0.0
+     *
+     * @param array<int|string, array{post_id: int, added_at: int, location_code: int, language_code: string}> $entries Entries keyed by normalised keyword.
+     *
+     * @return void
+     */
+    public static function replace( array $entries ): void {
         update_option( self::OPTION, $entries, false );
     }
 

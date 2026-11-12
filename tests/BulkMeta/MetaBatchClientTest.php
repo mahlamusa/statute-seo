@@ -8,6 +8,7 @@
 
 namespace StatuteSeo\Tests\BulkMeta;
 
+use ArrayObject;
 use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Mockery;
@@ -469,6 +470,52 @@ class MetaBatchClientTest extends TestCase {
     }
 
     /**
+     * The AI page batches page through a post type: each batch starts after the last post the one before examined.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_select_page_continues_after_the_last_examined_post(): void {
+        $queries  = $this->stub_post_type_posts( range( 1000, 1259 ) );
+        $selector = new BulkMetaSelector();
+
+        $first = $selector->select_page( 'post', 0, array( 'title' ), 'empty' );
+        $this->assertSame( range( 1000, 1049 ), array_keys( $first['selected'] ) );
+        $this->assertSame( 50, $first['next_offset'] );
+        $this->assertSame( 0, $queries[0]['offset'] );
+        $this->assertSame( BulkMetaSelector::SCAN_LIMIT + 1, $queries[0]['posts_per_page'] );
+
+        $second = $selector->select_page( 'post', $first['next_offset'], array( 'title' ), 'empty' );
+        $this->assertSame( range( 1050, 1099 ), array_keys( $second['selected'] ) );
+        $this->assertSame( 100, $second['next_offset'] );
+    }
+
+    /**
+     * A batch with nothing to send still leads on to older posts, and the last batch has no next one.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_select_page_reaches_older_posts_and_ends(): void {
+        $post_ids = range( 1000, 1259 );
+        foreach ( array_slice( $post_ids, 0, 210 ) as $post_id ) {
+            $this->meta[ $post_id ]['_statute_seo_meta_suggestion'] = $this->suggestion( array( 'title' ) );
+        }
+        $this->stub_post_type_posts( $post_ids );
+        $selector = new BulkMetaSelector();
+
+        $first = $selector->select_page( 'post', 0, array( 'title' ), 'empty' );
+        $this->assertSame( array(), $first['selected'] );
+        $this->assertSame( BulkMetaSelector::SCAN_LIMIT, $first['next_offset'] );
+
+        $last = $selector->select_page( 'post', $first['next_offset'], array( 'title' ), 'empty' );
+        $this->assertSame( range( 1210, 1259 ), array_keys( $last['selected'] ) );
+        $this->assertNull( $last['next_offset'] );
+    }
+
+    /**
      * Queueing the same posts again before any webhook sends nothing, charges nothing and says why.
      *
      * @since 1.0.0
@@ -700,6 +747,26 @@ class MetaBatchClientTest extends TestCase {
                 $post_ids
             ),
         );
+    }
+
+    /**
+     * Serve a post type's posts, newest first, through get_posts().
+     *
+     * @since 1.0.0
+     *
+     * @param int[] $post_ids Post IDs, newest first.
+     *
+     * @return ArrayObject<int, array<string, mixed>> The get_posts() arguments of each call.
+     */
+    private function stub_post_type_posts( array $post_ids ): ArrayObject {
+        $queries = new ArrayObject();
+        Functions\when( 'get_posts' )->alias(
+            static function ( $args ) use ( $post_ids, $queries ) {
+                $queries[] = $args;
+                return array_slice( $post_ids, $args['offset'], $args['posts_per_page'] );
+            }
+        );
+        return $queries;
     }
 
     /**

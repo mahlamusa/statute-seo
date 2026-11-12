@@ -118,17 +118,19 @@ use StatuteSeo\Multilingual\MultilingualService;
 use StatuteSeo\REST\InstantIndexingController;
 use StatuteSeo\REST\Monitor404Controller;
 use StatuteSeo\REST\ModulesController;
-use StatuteSeo\REST\RealtimeController;
 use StatuteSeo\Services\IndexNowService;
 use StatuteSeo\Sitemap\SitemapRouter;
 use StatuteSeo\Services\ModuleRegistry;
 use StatuteSeo\Utils\Logger;
+use StatuteSeoPro\REST\ProRedirectionsController;
 use Throwable;
 use WP_Post;
 
 /**
  * Main plugin orchestrator.
  *
+ * @since 1.0.0
+ * @since 1.0.0 Database schema upgrade gate and Statute SEO Pro redirections controller delegation.
  * @since 1.0.0 Registers the robots flags migration.
  */
 class Plugin {
@@ -195,8 +197,17 @@ class Plugin {
 
     /**
      * Bootstrap services and meta registration.
+     *
+     * Upgrades the custom tables first when the stored schema version is
+     * behind, so an update without reactivation still gets new columns.
+     *
+     * @since 1.0.0
+     * @since 1.0.0 Runs the database schema upgrade gate.
+     *
+     * @return void
      */
     public function boot(): void {
+        Database::maybe_upgrade();
         $this->initialize_services();
         MetaFields::register();
         $this->run_module_migrations();
@@ -534,10 +545,13 @@ class Plugin {
      * Register REST API controllers.
      *
      * @since 1.0.0
+     * @since 1.0.0 Registers the Statute SEO Pro redirections controller in place of the free one when present.
      *
      * @return void
      */
     public function register_rest_routes(): void {
+        $redirections_controller = self::redirections_controller_class();
+
         $controllers = array(
             new SettingsController(),
             new ContentController(),
@@ -554,12 +568,11 @@ class Plugin {
             new InstantIndexingController(),
             new Monitor404Controller(),
             new ModulesController(),
-            new RealtimeController(),
             new RobotsTxtController(),
             new ImportExportController(),
             new BrokenLinksController(),
             new GscController(),
-            new RedirectionsController(),
+            new $redirections_controller(),
             new ContentAiController(),
             new InternalLinksController(),
             new FaqController(),
@@ -577,6 +590,28 @@ class Plugin {
                 $controller->register_routes();
             }
         }
+    }
+
+    /**
+     * Resolve the redirections controller class.
+     *
+     * When Statute SEO Pro is active its ProRedirectionsController extends
+     * the free RedirectionsController, registers every free route plus the
+     * Pro endpoints, and overrides create/update with regex validation.
+     * Registering the free controller as well would shadow those overrides
+     * (whichever registers first serves the route), so the free controller
+     * steps aside entirely.
+     *
+     * @since 1.0.0
+     *
+     * @return string Fully-qualified controller class name.
+     */
+    private static function redirections_controller_class(): string {
+        if ( class_exists( ProRedirectionsController::class ) ) {
+            return ProRedirectionsController::class;
+        }
+
+        return RedirectionsController::class;
     }
 
     /**

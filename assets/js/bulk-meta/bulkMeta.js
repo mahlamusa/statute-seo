@@ -92,15 +92,17 @@ export function bulkMetaCost(context, postCount) {
  *
  * @param {Object}   scope
  * @param {number[]} [scope.postIds]  Selected posts (Posts list).
- * @param {string}   [scope.postType] Post type whose recent posts are scanned (AI page).
+ * @param {string}   [scope.postType] Post type whose posts are scanned one batch at a time (AI page).
+ * @param {number}   [scope.offset]   Posts of the type, newest first, the batch skips.
  * @param {string[]} scope.fields     Field keys.
  * @param {string}   scope.mode       Selection mode.
  * @returns {Object} Request body.
  */
-export function scopeBody({ postIds, postType, fields, mode }) {
+export function scopeBody({ postIds, postType, offset, fields, mode }) {
     const body = { fields: BULK_META_FIELDS.filter((field) => fields.includes(field)), mode }
     if (postType) {
         body.post_type = postType
+        body.offset = Math.max(0, parseInt(offset, 10) || 0)
     } else {
         body.post_ids = (postIds || []).map((id) => parseInt(id, 10)).filter(Boolean)
     }
@@ -113,7 +115,8 @@ export function scopeBody({ postIds, postType, fields, mode }) {
  * @since 1.0.0
  *
  * @param {Object} scope See scopeBody().
- * @returns {Promise<{post_ids: number[], counts: Object<string, number>, limited: boolean, max_posts: number, not_audited: number}>}
+ * @returns {Promise<{post_ids: number[], counts: Object<string, number>, limited: boolean, max_posts: number, not_audited: number, offset?: number, next_offset?: number|null}>}
+ *          The batch offset and where the next batch starts (null at the end) come back for a post type only.
  */
 export function previewBulkMeta(scope) {
     return cloudRequest('bulk-meta/preview', { method: 'POST', body: JSON.stringify(scopeBody(scope)) })
@@ -138,7 +141,7 @@ export function queueBulkMeta(postIds, fields, mode) {
  *
  * @since 1.0.0
  *
- * @returns {Promise<{items: Array<{name: string, label: string}>, scan_limit: number}>}
+ * @returns {Promise<{items: Array<{name: string, label: string}>}>}
  */
 export function fetchBulkMetaPostTypes() {
     return cloudRequest('bulk-meta/post-types')

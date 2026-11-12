@@ -203,7 +203,7 @@ class ContentBriefHandlerTest extends TestCase {
     }
 
     /**
-     * Each cloud failure code gets its own message, all saying the credits were refunded.
+     * Each cloud failure code gets its own message, all saying no credits were charged.
      *
      * @dataProvider failure_codes
      *
@@ -227,7 +227,30 @@ class ContentBriefHandlerTest extends TestCase {
         $record = ContentBriefStore::get( 5 );
         $this->assertSame( 'failed', $record['status'] );
         $this->assertStringContainsString( $contains, $record['message'] );
-        $this->assertStringContainsString( 'refunded', $record['message'] );
+        $this->assertStringContainsString( 'No credits were charged', $record['message'] );
+    }
+
+    /**
+     * A brief this site could not store was charged, so its message makes no credit claim.
+     *
+     * @return void
+     */
+    public function test_brief_not_stored_makes_no_credit_claim(): void {
+        $this->pending( 5, 'j1' );
+
+        ContentBriefHandler::failed(
+            'j1',
+            array(
+                'type'    => 'content_brief',
+                'user_id' => 5,
+            ),
+            array( 'error' => array( 'code' => 'handler_exception' ) )
+        );
+
+        $record = ContentBriefStore::get( 5 );
+        $this->assertSame( 'failed', $record['status'] );
+        $this->assertStringContainsString( 'could not save', $record['message'] );
+        $this->assertStringNotContainsString( 'credits', $record['message'] );
     }
 
     /**

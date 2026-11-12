@@ -7,6 +7,8 @@ use WP_Post;
 
 /**
  * Rich Snippet schema integration: per-post schema type selection and custom schema builders.
+ *
+ * @since 1.0.0 Decodes HTML entities in post title name fallbacks.
  */
 class RichSnippet {
 
@@ -493,6 +495,8 @@ class RichSnippet {
     /**
      * Build Recipe schema.
      *
+     * @since 1.0.0 Decodes HTML entities in the post title name fallback.
+     *
      * @param array   $data Schema data fields.
      * @param WP_Post $post Post object.
      *
@@ -501,7 +505,7 @@ class RichSnippet {
     private function build_recipe_schema( array $data, WP_Post $post ): array {
         $schema = array(
             '@type'          => 'Recipe',
-            'name'           => $this->get_field( $data, 'name', $post->post_title ),
+            'name'           => $this->get_field( $data, 'name', SchemaOutput::plain_text( $post->post_title ) ),
             'description'    => $this->get_field( $data, 'description', '' ),
             'prepTime'       => $this->get_duration( $data, 'prepTime' ),
             'cookTime'       => $this->get_duration( $data, 'cookTime' ),
@@ -537,6 +541,8 @@ class RichSnippet {
     /**
      * Build HowTo schema.
      *
+     * @since 1.0.0 Decodes HTML entities in the post title name fallback.
+     *
      * @param array   $data Schema data fields.
      * @param WP_Post $post Post object.
      *
@@ -545,7 +551,7 @@ class RichSnippet {
     private function build_howto_schema( array $data, WP_Post $post ): array {
         $schema = array(
             '@type'         => 'HowTo',
-            'name'          => $this->get_field( $data, 'name', $post->post_title ),
+            'name'          => $this->get_field( $data, 'name', SchemaOutput::plain_text( $post->post_title ) ),
             'description'   => $this->get_field( $data, 'description', '' ),
             'estimatedCost' => $this->get_field( $data, 'estimatedCost', '' ),
             'totalTime'     => $this->get_duration( $data, 'totalTime' ),
@@ -598,6 +604,8 @@ class RichSnippet {
     /**
      * Build Course schema.
      *
+     * @since 1.0.0 Decodes HTML entities in the post title name fallback.
+     *
      * @param array   $data Schema data fields.
      * @param WP_Post $post Post object.
      *
@@ -606,7 +614,7 @@ class RichSnippet {
     private function build_course_schema( array $data, WP_Post $post ): array {
         $schema = array(
             '@type'            => 'Course',
-            'name'             => $this->get_field( $data, 'name', $post->post_title ),
+            'name'             => $this->get_field( $data, 'name', SchemaOutput::plain_text( $post->post_title ) ),
             'description'      => $this->get_field( $data, 'description', '' ),
             'provider'         => $this->get_field( $data, 'provider', '' ),
             'educationalLevel' => $this->get_field( $data, 'educationalLevel', '' ),
@@ -624,6 +632,8 @@ class RichSnippet {
     /**
      * Build Event schema.
      *
+     * @since 1.0.0 Decodes HTML entities in the post title name fallback.
+     *
      * @param array   $data Schema data fields.
      * @param WP_Post $post Post object.
      *
@@ -632,7 +642,7 @@ class RichSnippet {
     private function build_event_schema( array $data, WP_Post $post ): array {
         $schema = array(
             '@type'       => 'Event',
-            'name'        => $this->get_field( $data, 'name', $post->post_title ),
+            'name'        => $this->get_field( $data, 'name', SchemaOutput::plain_text( $post->post_title ) ),
             'description' => $this->get_field( $data, 'description', '' ),
             'startDate'   => $this->get_datetime( $data, 'startDate' ),
             'endDate'     => $this->get_datetime( $data, 'endDate' ),
@@ -678,6 +688,8 @@ class RichSnippet {
     /**
      * Build Person schema.
      *
+     * @since 1.0.0 Decodes HTML entities in the post title name fallback.
+     *
      * @param array   $data Schema data fields.
      * @param WP_Post $post Post object.
      *
@@ -686,7 +698,7 @@ class RichSnippet {
     private function build_person_schema( array $data, WP_Post $post ): array {
         $schema = array(
             '@type'    => 'Person',
-            'name'     => $this->get_field( $data, 'name', $post->post_title ),
+            'name'     => $this->get_field( $data, 'name', SchemaOutput::plain_text( $post->post_title ) ),
             'jobTitle' => $this->get_field( $data, 'jobTitle', '' ),
         );
 
@@ -706,6 +718,8 @@ class RichSnippet {
     /**
      * Build LocalBusiness schema.
      *
+     * @since 1.0.0 Decodes HTML entities in the post title name fallback.
+     *
      * @param array   $data Schema data fields.
      * @param WP_Post $post Post object.
      *
@@ -714,7 +728,7 @@ class RichSnippet {
     private function build_local_business_schema( array $data, WP_Post $post ): array {
         $schema = array(
             '@type'     => 'LocalBusiness',
-            'name'      => $this->get_field( $data, 'name', $post->post_title ),
+            'name'      => $this->get_field( $data, 'name', SchemaOutput::plain_text( $post->post_title ) ),
             'address'   => $this->get_field( $data, 'address', '' ),
             'telephone' => $this->get_field( $data, 'telephone', '' ),
         );
@@ -735,6 +749,8 @@ class RichSnippet {
     /**
      * Build SoftwareApplication schema.
      *
+     * @since 1.0.0 Decodes HTML entities in the post title name fallback.
+     *
      * @param array   $data Schema data fields.
      * @param WP_Post $post Post object.
      *
@@ -743,7 +759,7 @@ class RichSnippet {
     private function build_software_application_schema( array $data, WP_Post $post ): array {
         $schema = array(
             '@type'               => 'SoftwareApplication',
-            'name'                => $this->get_field( $data, 'name', $post->post_title ),
+            'name'                => $this->get_field( $data, 'name', SchemaOutput::plain_text( $post->post_title ) ),
             'applicationCategory' => $this->get_field( $data, 'applicationCategory', '' ),
             'operatingSystem'     => $this->get_field( $data, 'operatingSystem', '' ),
         );

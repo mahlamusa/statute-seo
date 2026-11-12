@@ -74,6 +74,11 @@ class BulkMetaController {
                 array(
                     'post_ids'  => $ids,
                     'post_type' => array( 'type' => 'string' ),
+                    'offset'    => array(
+                        'type'    => 'integer',
+                        'minimum' => 0,
+                        'default' => 0,
+                    ),
                 )
             )
         );
@@ -112,31 +117,41 @@ class BulkMetaController {
     /**
      * The posts a run would cover and how many need each field.
      *
-     * Takes the selected posts (Posts list) or a post type whose recent posts
-     * are scanned (AI page). The cost estimate is the post count times the
-     * per-post price from the cloud context, so it never waits on the cloud.
+     * Takes the selected posts (Posts list) or a post type whose posts are
+     * scanned one batch at a time from `offset` (AI page). The cost estimate
+     * is the post count times the per-post price from the cloud context, so
+     * it never waits on the cloud.
      *
      * @since 1.0.0
      *
-     * @param WP_REST_Request $request Request with fields, mode and post_ids or post_type.
+     * @param WP_REST_Request $request Request with fields, mode and post_ids, or post_type and offset.
      *
-     * @return WP_REST_Response Eligible post IDs, field counts, whether the batch limit cut the list, and how many
-     *                          posts have no stored audit yet (their filled-in fields were not checked; an audit is queued).
+     * @return WP_REST_Response Eligible post IDs, field counts, whether the batch limit cut the list, how many posts
+     *                          have no stored audit yet (their filled-in fields were not checked; an audit is queued),
+     *                          and for a post type the batch offset and where the next batch starts (null at the end).
      */
     public function preview( WP_REST_Request $request ): WP_REST_Response {
         $selector  = new BulkMetaSelector();
+        $fields    = BulkMetaFields::sanitize( $request->get_param( 'fields' ) );
+        $mode      = (string) $request->get_param( 'mode' );
         $post_type = sanitize_key( (string) $request->get_param( 'post_type' ) );
+        $paging    = array();
         if ( '' !== $post_type ) {
             if ( ! in_array( $post_type, BulkActions::get_post_types(), true ) ) {
                 return new WP_REST_Response( array( 'message' => __( 'SEO is not enabled for this post type.', 'statute-seo' ) ), 400 );
             }
-            $post_ids = $selector->recent_posts( $post_type );
+            $offset   = max( 0, (int) $request->get_param( 'offset' ) );
+            $page     = $selector->select_page( $post_type, $offset, $fields, $mode );
+            $selected = $page['selected'];
+            $paging   = array(
+                'offset'      => $offset,
+                'next_offset' => $page['next_offset'],
+            );
         } else {
-            $post_ids = array_map( 'intval', (array) $request->get_param( 'post_ids' ) );
+            $selected = $selector->select( array_map( 'intval', (array) $request->get_param( 'post_ids' ) ), $fields, $mode );
         }
 
-        $selected = $selector->select( $post_ids, BulkMetaFields::sanitize( $request->get_param( 'fields' ) ), (string) $request->get_param( 'mode' ) );
-        $counts   = array_fill_keys( BulkMetaFields::keys(), 0 );
+        $counts = array_fill_keys( BulkMetaFields::keys(), 0 );
         foreach ( $selected as $fields ) {
             foreach ( $fields as $field ) {
                 ++$counts[ $field ];
@@ -144,12 +159,15 @@ class BulkMetaController {
         }
 
         return new WP_REST_Response(
-            array(
-                'post_ids'    => array_keys( $selected ),
-                'counts'      => $counts,
-                'limited'     => count( $selected ) >= BulkMetaSelector::MAX_POSTS,
-                'max_posts'   => BulkMetaSelector::MAX_POSTS,
-                'not_audited' => count( $selector->not_audited() ),
+            array_merge(
+                array(
+                    'post_ids'    => array_keys( $selected ),
+                    'counts'      => $counts,
+                    'limited'     => count( $selected ) >= BulkMetaSelector::MAX_POSTS,
+                    'max_posts'   => BulkMetaSelector::MAX_POSTS,
+                    'not_audited' => count( $selector->not_audited() ),
+                ),
+                $paging
             ),
             200
         );
@@ -160,8 +178,7 @@ class BulkMetaController {
      *
      * @since 1.0.0
      *
-     * @return WP_REST_Response Items with the post type name and plural label, and how many recent posts of a type
-     *                          the tool checks.
+     * @return WP_REST_Response Items with the post type name and plural label.
      */
     public function post_types(): WP_REST_Response {
         $items = array();
@@ -175,13 +192,7 @@ class BulkMetaController {
             }
         }
 
-        return new WP_REST_Response(
-            array(
-                'items'      => $items,
-                'scan_limit' => BulkMetaSelector::SCAN_LIMIT,
-            ),
-            200
-        );
+        return new WP_REST_Response( array( 'items' => $items ), 200 );
     }
 
     /**

@@ -41,7 +41,7 @@ class OptimizeResultApplier {
      * @param array<string, mixed> $result Webhook `result` object.
      * @param array<string, mixed> $job    Pending job (content_hash, site_post_ids).
      *
-     * @return array{success: bool, edits_applied: int, edits_skipped: int, content_changed: bool, seo_title: string} Summary;
+     * @return array{success: bool, edits_applied: int, edits_skipped: int, content_changed: bool} Summary;
      *         success is false when the new content could not be saved (nothing else is changed then);
      *         content_changed is true when every edit was skipped because the post changed since the request.
      */
@@ -58,11 +58,10 @@ class OptimizeResultApplier {
                 'edits_applied'   => 0,
                 'edits_skipped'   => isset( $result['edits'] ) && is_array( $result['edits'] ) ? count( $result['edits'] ) : 0,
                 'content_changed' => false,
-                'seo_title'       => '',
             );
         }
 
-        $title = $this->write_seo_fields( $post_id, $result );
+        $this->write_seo_fields( $post_id, $result );
         // Kept content means the editor page is stale; it would undo a featured image set now on its next save.
         if ( ! empty( $job['set_featured_image'] ) && ! $edits['content_changed'] ) {
             $fresh = get_post( $post_id );
@@ -81,7 +80,6 @@ class OptimizeResultApplier {
             'edits_applied'   => $edits['applied'],
             'edits_skipped'   => $edits['skipped'],
             'content_changed' => $edits['content_changed'],
-            'seo_title'       => $title,
         );
     }
 
@@ -157,9 +155,9 @@ class OptimizeResultApplier {
      * @param int                  $post_id Post ID.
      * @param array<string, mixed> $result  Webhook result.
      *
-     * @return string The SEO title written, or an empty string.
+     * @return void
      */
-    private function write_seo_fields( int $post_id, array $result ): string {
+    private function write_seo_fields( int $post_id, array $result ): void {
         $title = isset( $result['seo_title'] ) && is_string( $result['seo_title'] ) ? Sanitizer::title( $result['seo_title'] ) : '';
         if ( '' !== $title ) {
             update_post_meta( $post_id, '_statute_seo_title', wp_slash( $title ) );
@@ -174,7 +172,5 @@ class OptimizeResultApplier {
         if ( ! empty( $keywords ) ) {
             update_post_meta( $post_id, '_statute_seo_focus_keywords', wp_slash( $keywords ) );
         }
-
-        return $title;
     }
 }

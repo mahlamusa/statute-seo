@@ -8,8 +8,6 @@
 
 namespace StatuteSeo\Cloud\Jobs;
 
-use StatuteSeo\Services\RealtimeService;
-
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -17,8 +15,7 @@ defined( 'ABSPATH' ) || exit;
  *
  * Receives the webhook payload, maps the cloud checklist keys to the canonical
  * Statute SEO criterion IDs, merges with any existing on-site audit data stored
- * in _statute_seo_audit_data, saves the result, and broadcasts a live update
- * via RealtimeService so the open editor sidebar updates without a page reload.
+ * in _statute_seo_audit_data, and saves the result.
  *
  * The mapping table is a direct port of the deleted AiAuditMapper class; the
  * logic lives here inline (no aliases or wrapper classes).
@@ -50,7 +47,7 @@ final class AuditJobHandler {
      * Handle a completed AI audit webhook payload.
      *
      * Maps the cloud checklist to criteria, merges with existing on-site audit
-     * data, writes back to post meta, and fires a RealtimeService broadcast.
+     * data, and writes back to post meta.
      *
      * @since 1.0.0
      *
@@ -83,12 +80,6 @@ final class AuditJobHandler {
 
         update_post_meta( $post_id, '_statute_seo_audit_data', $audit_data );
         update_post_meta( $post_id, '_statute_seo_score', $score );
-
-        // Broadcast live update to any open editor sidebar.
-        $author_id = (int) get_post_field( 'post_author', $post_id );
-        if ( $author_id > 0 ) {
-            RealtimeService::broadcast_audit_complete( $author_id, $post_id, $audit_data );
-        }
     }
 
     /**

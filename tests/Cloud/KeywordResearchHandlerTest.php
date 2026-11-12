@@ -242,7 +242,7 @@ class KeywordResearchHandlerTest extends TestCase {
     }
 
     /**
-     * A failed DataForSEO run is recorded with the refund message.
+     * A DataForSEO run that failed on Statute Cloud says no credits were charged.
      *
      * @return void
      */
@@ -254,13 +254,37 @@ class KeywordResearchHandlerTest extends TestCase {
             array(
                 'type'    => 'dataforseo_keyword_ideas',
                 'user_id' => 5,
-            )
+            ),
+            array( 'error' => array( 'code' => 'job_failed' ) )
         );
 
         $record = KeywordResearchStore::get( 5 );
         $this->assertSame( 'failed', $record['status'] );
-        $this->assertStringContainsString( 'refunded', $record['message'] );
+        $this->assertStringContainsString( 'No credits were charged', $record['message'] );
         $this->assertSame( 'dataforseo', $record['source'] );
+    }
+
+    /**
+     * A result this site could not store was charged, so its message makes no credit claim.
+     *
+     * @return void
+     */
+    public function test_result_not_stored_makes_no_credit_claim(): void {
+        $this->pending( 5, 'j6', 'ai' );
+
+        KeywordResearchHandler::failed(
+            'j6',
+            array(
+                'type'    => 'keyword_research',
+                'user_id' => 5,
+            ),
+            array( 'error' => array( 'code' => 'handler_exception' ) )
+        );
+
+        $record = KeywordResearchStore::get( 5 );
+        $this->assertSame( 'failed', $record['status'] );
+        $this->assertStringContainsString( 'could not save', $record['message'] );
+        $this->assertStringNotContainsString( 'credits', $record['message'] );
     }
 
     /**
@@ -274,7 +298,8 @@ class KeywordResearchHandlerTest extends TestCase {
             array(
                 'type'    => 'optimize',
                 'user_id' => 5,
-            )
+            ),
+            array( 'error' => array( 'code' => 'job_failed' ) )
         );
 
         $this->assertSame( array(), $this->user_meta );

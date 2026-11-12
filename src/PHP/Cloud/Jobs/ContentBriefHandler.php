@@ -92,7 +92,7 @@ final class ContentBriefHandler {
      * Record a failed brief, hooked to `statute_seo_cloud_job_failed`.
      *
      * The cloud's own error text is not shown: the user gets what happened,
-     * that the credits were refunded, and what to do next.
+     * what it means for their credits, and what to do next.
      *
      * @since 1.0.0
      *
@@ -126,6 +126,11 @@ final class ContentBriefHandler {
     /**
      * What to tell the user about a failed brief.
      *
+     * Statute Cloud releases the credits of every brief it fails, so its
+     * failures say no credits were charged. A brief that came back but could
+     * not be stored here (`handler_exception`) was charged, so its message
+     * makes no such claim.
+     *
      * @since 1.0.0
      *
      * @param string $code Cloud failure code.
@@ -134,14 +139,16 @@ final class ContentBriefHandler {
      */
     private static function failure_message( string $code ): string {
         switch ( $code ) {
+            case 'handler_exception':
+                return __( 'Statute Cloud returned the content brief, but this site could not save it. Try again.', 'statute-seo' );
             case 'serp_not_configured':
-                return __( 'Live search data is not configured on Statute Cloud yet, so content briefs cannot run. The credits for this brief were refunded.', 'statute-seo' );
+                return __( 'Live search data is not configured on Statute Cloud yet, so content briefs cannot run. No credits were charged for this brief.', 'statute-seo' );
             case 'serp_unavailable':
-                return __( 'Live search results are not available right now. The credits for this brief were refunded. Try again in a few minutes.', 'statute-seo' );
+                return __( 'Live search results are not available right now. No credits were charged for this brief. Try again in a few minutes.', 'statute-seo' );
             case 'serp_no_results':
-                return __( 'No search results came back for this keyword in this country. The credits for this brief were refunded. Try a broader keyword or another country.', 'statute-seo' );
+                return __( 'No search results came back for this keyword in this country. No credits were charged for this brief. Try a broader keyword or another country.', 'statute-seo' );
             default:
-                return __( 'The content brief failed on Statute Cloud. The credits for this brief were refunded. Try again in a few minutes.', 'statute-seo' );
+                return __( 'The content brief failed on Statute Cloud. No credits were charged for this brief. Try again in a few minutes.', 'statute-seo' );
         }
     }
 

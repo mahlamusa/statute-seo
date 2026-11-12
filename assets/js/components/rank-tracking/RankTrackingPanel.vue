@@ -5,6 +5,15 @@
                 <p class="dim rank__note" aria-live="polite">{{ usageLabel }}</p>
                 <p v-if="priceLabel" class="dim rank__note">{{ priceLabel }}</p>
             </div>
+            <div v-if="locale" class="rank__range">
+                <span :id="`${uid}-locale`">{{ __( 'Google results in', 'statute-seo' ) }}</span>
+                <select v-model="locale.country" class="input" :aria-label="__( 'Country', 'statute-seo' )" :aria-describedby="`${uid}-locale`" :disabled="savingLocale" @change="saveLocale">
+                    <option v-for="option in countries" :key="option.value" :value="option.value">{{ option.label }}</option>
+                </select>
+                <select v-model="locale.language" class="input" :aria-label="__( 'Language', 'statute-seo' )" :aria-describedby="`${uid}-locale`" :disabled="savingLocale" @change="saveLocale">
+                    <option v-for="option in languages" :key="option.value" :value="option.value">{{ option.label }}</option>
+                </select>
+            </div>
             <label class="rank__range">
                 <span>{{ __( 'History', 'statute-seo' ) }}</span>
                 <select v-model.number="days" class="input" @change="load">
@@ -115,6 +124,7 @@
                         <td>
                             <div>{{ row.keyword }}</div>
                             <div v-if="row.post_title" class="dim rank__post">{{ row.post_title }}</div>
+                            <div v-if="rowLocaleLabel(row, savedLocale, languageTag)" class="dim rank__post">{{ rowLocaleLabel(row, savedLocale, languageTag) }}</div>
                             <a v-if="httpUrl(row.url)" class="rank__url" :href="httpUrl(row.url)" target="_blank" rel="noopener noreferrer">{{ row.url }}</a>
                         </td>
                         <td class="rank__num mono">{{ positionLabel(row.current_position) }}</td>
@@ -165,7 +175,10 @@
  * Statute Cloud reports them, and a notice with a top-up action when the
  * check is limited or paused for lack of credits. Topping up from that
  * notice reloads the overview once the credit balance rises, so the notice
- * clears without a page reload.
+ * clears without a page reload. Keywords are checked in the Google results
+ * of the country and language chosen at the top, saved for the site; keywords
+ * added before it changed keep theirs and say so. Each load first syncs the
+ * list with the keywords Statute Cloud tracks, on the server.
  *
  * @since 1.0.0
  */
@@ -180,6 +193,7 @@ import { openCreditsDialog } from '@/js/cloud/cloudDialogs'
 import { handleCloudError } from '@/js/cloud/handleCloudError'
 import { httpUrl } from '@/js/cloud/urls'
 import { useRankNoticeReload } from '@/js/cloud/rankNoticeReload'
+import { countryOptions } from '@/js/cloud/contentBrief'
 import {
     RANK_RANGES,
     accountAtKeywordLimit,
@@ -191,9 +205,12 @@ import {
     keywordLimitReachedCopy,
     keywordLimitState,
     keywordUsageLabel,
+    languageOptions,
     parseKeywords,
     rankCheckPrice,
     rankPlanGateCopy,
+    rowLocaleLabel,
+    saveRankLocale,
     trackKeywords,
     trackingNotice,
     untrackKeyword,
@@ -205,6 +222,16 @@ defineProps({
 })
 
 const cloud = useCloudContext()
+
+// Unique ids, since the panel can show on a page that already has one.
+const uid = `statute-seo-rank-${Math.random().toString(36).slice(2, 8)}`
+const languageTag = (typeof document !== 'undefined' && document.documentElement.lang) || 'en'
+const countries = countryOptions(languageTag)
+const languages = languageOptions(languageTag)
+// Country and language chosen in the selects, and the saved setting; null until loaded.
+const locale = ref(null)
+const savedLocale = ref(null)
+const savingLocale = ref(false)
 
 const days = ref(RANK_RANGES[0])
 const overview = ref({ keywords: [], count: 0, data_available: false, cloud_error: null, tracking: null })
@@ -326,11 +353,34 @@ async function load() {
     loading.value = true
     errorText.value = ''
     try {
-        overview.value = await fetchRankTracking(days.value)
+        const loaded = await fetchRankTracking(days.value)
+        if (loaded.locale) {
+            savedLocale.value = loaded.locale
+            locale.value = { ...loaded.locale }
+        }
+        overview.value = loaded
     } catch (err) {
         errorText.value = (err && err.message) || __( 'Could not load the tracked keywords.', 'statute-seo' )
     } finally {
         loading.value = false
+    }
+}
+
+/**
+ * Save the country and language new keywords are checked for; a refused choice goes back to the saved one.
+ *
+ * @returns {Promise<void>}
+ */
+async function saveLocale() {
+    savingLocale.value = true
+    errorText.value = ''
+    try {
+        savedLocale.value = await saveRankLocale(locale.value.country, locale.value.language)
+    } catch (err) {
+        locale.value = { ...savedLocale.value }
+        errorText.value = (err && err.message) || __( 'Could not save the country and language.', 'statute-seo' )
+    } finally {
+        savingLocale.value = false
     }
 }
 
