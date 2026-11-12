@@ -20,6 +20,8 @@
  *
  * Shows the action, its cost and the balance left ("Generate · 1 credit ·
  * 94 left") when the cloud reports them, and hides them when it does not.
+ * Before connecting it shows the cost from the public price list, without a
+ * balance.
  * Not connected, or connected from an address that has since changed, opens
  * the Connect dialog; a plan below the one the action
  * needs, then a balance below the cost, is checked with the server once and,
@@ -67,7 +69,7 @@ const busy = computed(() => running.value || props.loading)
 const credits = computed(() => (props.cost !== null ? props.cost : actionCost(cloud, props.action)))
 
 const costLabel = computed(() => {
-    if (!cloud.connected || credits.value === null) return ''
+    if (credits.value === null) return ''
     /* translators: %d: credits the action costs */
     return sprintf( _n( '%d credit', '%d credits', credits.value, 'statute-seo' ), credits.value )
 })

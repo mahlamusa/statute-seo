@@ -68,7 +68,7 @@
         <div class="connect-card__head">
           <div class="connect-card__title">{{ __( 'Connect Statute Cloud', 'statute-seo' ) }}</div>
           <div class="connect-card__sub dim">
-            {{ __( 'Optional — unlock AI optimization, keyword research, and bulk content generation. 100 free credits included.', 'statute-seo' ) }}
+            {{ connectSub }}
           </div>
         </div>
 
@@ -108,7 +108,8 @@
  * surfaced here because it is genuinely optional.
  *
  * Behavior:
- *  - On mount we read /v1/cloud/account to detect an already-connected site.
+ *  - On mount we read /v1/cloud/account to detect an already-connected site,
+ *    and the cloud context for the free credits a new account gets.
  *  - Connect (or Reconnect) marks onboarding complete, then starts the OAuth
  *    flow with return_page=statute-seo-ai, so the user lands on the AI page
  *    with their credits once Statute Cloud authorizes the site. Onboarding is
@@ -122,6 +123,7 @@ import { __, sprintf, _n } from '@wordpress/i18n'
 import Icon from '@/js/components/ui/Icon.vue'
 import api from '@/js/api'
 import { useCloudAccount } from '@/js/composables/useCloudAccount'
+import { ensureCloudContext, freeBonusCredits, useCloudContext } from '@/js/cloud/cloudContext'
 
 defineProps({
   settings: { type: Object, default: () => ({}) },
@@ -130,6 +132,18 @@ defineProps({
 const emit = defineEmits(['finish'])
 
 const headline = computed( () => __( "You're <em>all set.</em>", 'statute-seo' ) )
+
+const cloud = useCloudContext()
+
+// The free credits come from the public price list; without it the offer names no number.
+const connectSub = computed( () => {
+  const credits = freeBonusCredits( cloud )
+  if ( credits === null ) {
+    return __( 'Optional — unlock AI optimization, keyword research, and bulk content generation.', 'statute-seo' )
+  }
+  /* translators: %d: free credits a new Statute Cloud account gets */
+  return sprintf( _n( 'Optional — unlock AI optimization, keyword research, and bulk content generation. %d free credit included.', 'Optional — unlock AI optimization, keyword research, and bulk content generation. %d free credits included.', credits, 'statute-seo' ), credits )
+} )
 
 const {
   loadingState,
@@ -164,7 +178,10 @@ function finish(destination) {
   emit('finish', destination)
 }
 
-onMounted(fetchAccount)
+onMounted(() => {
+  fetchAccount()
+  ensureCloudContext()
+})
 </script>
 
 <style scoped>

@@ -4,7 +4,7 @@
  * @since 1.0.0
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { actionCost, canAfford, cloudRequest, confirmCredits, confirmPlan, planIncludes, requiredPlan, startCloudConnect, useCloudContext } from '@/js/cloud/cloudContext'
+import { actionCost, canAfford, cloudRequest, confirmCredits, confirmPlan, freeBonusCredits, planIncludes, requiredPlan, startCloudConnect, useCloudContext } from '@/js/cloud/cloudContext'
 
 describe('actionCost', () => {
     const context = { pricing: { actions: { generate_meta: 1, free_thing: 0, broken: '3' } } }
@@ -21,6 +21,20 @@ describe('actionCost', () => {
         expect(actionCost({ pricing: { actions: null } }, 'generate_meta')).toBeNull()
         expect(actionCost({}, 'generate_meta')).toBeNull()
         expect(actionCost(null, 'generate_meta')).toBeNull()
+    })
+})
+
+describe('freeBonusCredits', () => {
+    it('returns the free credits a new account gets', () => {
+        expect(freeBonusCredits({ free_bonus_credits: 100 })).toBe(100)
+    })
+
+    it('returns null when the bonus is off, unknown or malformed', () => {
+        expect(freeBonusCredits({ free_bonus_credits: 0 })).toBeNull()
+        expect(freeBonusCredits({ free_bonus_credits: null })).toBeNull()
+        expect(freeBonusCredits({ free_bonus_credits: '100' })).toBeNull()
+        expect(freeBonusCredits({})).toBeNull()
+        expect(freeBonusCredits(null)).toBeNull()
     })
 })
 
