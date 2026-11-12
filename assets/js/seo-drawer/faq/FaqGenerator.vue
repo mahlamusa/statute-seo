@@ -5,7 +5,7 @@
                 <div class="eyebrow">{{ __( 'FAQ', 'statute-seo' ) }}</div>
                 <h2 class="dh2">{{ __( 'Generate a FAQ section', 'statute-seo' ) }}</h2>
                 <p class="dim" style="margin-top: 6px; font-size: 13px; line-height: 1.5;">
-                    {{ __( 'Write questions and answers from the saved post. Review and edit them, then insert them as a FAQ block; the page then outputs FAQPage schema.', 'statute-seo' ) }}
+                    {{ __( 'Write questions and answers from the saved post. Review and edit them, then insert them into the post; the page then outputs FAQPage schema.', 'statute-seo' ) }}
                 </p>
             </div>
         </div>
@@ -16,10 +16,13 @@
                 action="faq"
                 :run="onGenerate"
                 :loading="job.polling.value || requesting"
-                :disabled="!postId || saveFirst.state.saving"
+                :disabled="!postId || !canInsert || saveFirst.state.saving"
                 @error="onError"
             />
         </div>
+        <p v-if="postId && !canInsert" class="dim" style="font-size: 12px; margin-top: 8px;">
+            {{ __( 'Open this post in the post editor to generate and insert a FAQ.', 'statute-seo' ) }}
+        </p>
         <SaveFirstPrompt
             :action="saveFirst.state.action"
             :saving="saveFirst.state.saving"
@@ -53,12 +56,9 @@
             <div class="row" style="gap: 8px; flex-wrap: wrap; margin-top: 10px;">
                 <button type="button" class="btn btn--accent" :disabled="!canInsert || !insertable" @click="onInsert">
                     <Icon name="check" :size="12" />
-                    {{ __( 'Insert FAQ block', 'statute-seo' ) }}
+                    {{ __( 'Insert FAQ', 'statute-seo' ) }}
                 </button>
             </div>
-            <p v-if="!canInsert" class="dim" style="font-size: 12px; margin-top: 8px;">
-                {{ __( 'Open this post in the block editor to insert the FAQ.', 'statute-seo' ) }}
-            </p>
         </div>
     </section>
 </template>
@@ -68,9 +68,11 @@
  * Statute SEO - FAQ generator card of the SEO drawer AI tab.
  *
  * Starts a FAQ job, polls the post's FAQ status, lets the user edit or remove
- * the question and answer pairs, and inserts the rest as a FAQ block at the
- * end of the post in the block editor. The FAQ is written from the saved
- * post, so unsaved post editor edits are saved first.
+ * the question and answer pairs, and inserts the rest at the end of the
+ * post in the block or classic editor. Without an editor that can take the
+ * FAQ, no FAQ is generated, so none is paid for that cannot be inserted. The
+ * FAQ is written from the saved post, so unsaved post editor edits are saved
+ * first.
  *
  * @since 1.0.0
  */
@@ -208,7 +210,7 @@ function removePair(index) {
 }
 
 /**
- * Insert the reviewed pairs as a FAQ block.
+ * Insert the reviewed pairs into the post in the editor.
  *
  * @since 1.0.0
  *
@@ -216,9 +218,9 @@ function removePair(index) {
  */
 function onInsert() {
     error.value = ''
-    if (insertFaq(pairs.value, __( 'Frequently asked questions', 'statute-seo' ))) {
+    if (insertFaq(props.postId, pairs.value, __( 'Frequently asked questions', 'statute-seo' ))) {
         pairs.value = []
-        message.value = __( 'FAQ block added at the end of the post. Save the post to keep it.', 'statute-seo' )
+        message.value = __( 'FAQ added at the end of the post. Save the post to keep it.', 'statute-seo' )
     }
 }
 
