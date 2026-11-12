@@ -331,7 +331,9 @@ class ApiClient {
      *
      * Statute Cloud reads the live search results for the keyword and writes
      * an outline, questions, a target length and related terms from them,
-     * following the AI preferences sent with the request. The
+     * following the AI preferences sent with the request. The language picked
+     * for this brief replaces the saved language preference, so the saved one
+     * never overrides the user's choice. The
      * cloud gates it by plan and answers 503 `serp_not_configured` before
      * reserving credits when live search data is not set up.
      *
@@ -352,7 +354,7 @@ class ApiClient {
                 'keyword'     => $keyword,
                 'country'     => $country,
                 'language'    => $language,
-                'preferences' => AiPreferences::read(),
+                'preferences' => array( 'language' => $language ) + AiPreferences::read(),
             ),
             $user_id
         );

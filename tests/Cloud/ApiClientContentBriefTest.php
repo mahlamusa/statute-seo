@@ -84,7 +84,7 @@ class ApiClientContentBriefTest extends TestCase {
     }
 
     /**
-     * The brief sends keyword, country, language and the saved AI preferences, and the pending job keeps the user.
+     * The brief sends keyword, country, language and the saved AI preferences, with the picked language replacing the saved one, and the pending job keeps the user.
      *
      * @return void
      */
@@ -104,7 +104,7 @@ class ApiClientContentBriefTest extends TestCase {
                 'keyword'     => 'trail shoes',
                 'country'     => 'GB',
                 'language'    => 'en',
-                'preferences' => self::sent_ai_preferences(),
+                'preferences' => array( 'language' => 'en' ) + self::sent_ai_preferences(),
             ),
             $this->sent
         );
@@ -112,5 +112,25 @@ class ApiClientContentBriefTest extends TestCase {
         $this->assertSame( 0, $this->pending_jobs['job-1']['post_id'] );
         $this->assertSame( 6, $this->pending_jobs['job-1']['user_id'] );
         $this->assertSame( 'job-1', $this->pending_jobs['job-1']['job_id'] );
+    }
+
+    /**
+     * The language picked for the brief wins over the saved language preference; the other preferences stay.
+     *
+     * @return void
+     */
+    public function test_picked_language_wins_over_the_saved_language(): void {
+        $this->settings_option = array( 'content_ai' => array( 'language' => 'de' ) + self::saved_ai_preferences() );
+        $store                 = Mockery::mock( CredentialStore::class );
+        $store->shouldReceive( 'get_account' )->andReturn(
+            new Account( 'acc', 'a@b.test', 'pro', 'token', 'refresh', 'secret', time() + 3600 )
+        );
+
+        ( new ApiClient( $store, Mockery::mock( OAuthClient::class ) ) )->content_brief( 'trail shoes', 'FR', 'fr', 6 );
+
+        $this->assertSame( 'fr', $this->sent['language'] );
+        $this->assertSame( 'fr', $this->sent['preferences']['language'] );
+        $this->assertSame( 'casual', $this->sent['preferences']['tone'] );
+        $this->assertSame( array( 'cheap' ), $this->sent['preferences']['terms_avoid'] );
     }
 }
