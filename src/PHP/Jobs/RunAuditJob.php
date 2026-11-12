@@ -156,9 +156,8 @@ class RunAuditJob extends AbstractJob {
             return;
         }
 
-        // _statute_seo_audit_data meta is registered as type=string with wp_kses_post sanitize,
-        // so the array shape from AuditEngine has to be JSON-encoded for storage. Readers in
-        // ContentController::get_audit_details/audit_post decode on access.
+        // AuditMetaStore stores the audit as JSON, since _statute_seo_audit_data is registered
+        // as a string. Readers in ContentController::get_audit_details/audit_post decode on access.
         AuditMetaStore::save( $post_id, $audit );
         Logger::log(
             'audit',

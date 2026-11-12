@@ -17,14 +17,14 @@ namespace StatuteSeo\Meta;
  * processes users. It only adds directives, never removes
  * them, and leaves the old flags in place so an older build still reads them.
  *
- * @since 1.0.0
+ * @since 1.0.0 Added to fold old robots flags into the directives list.
  */
 final class RobotsFlagsMigration {
 
     /**
      * Option holding the progress: a cursor array, or DONE.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Added to fold old robots flags into the directives list.
      *
      * @var string
      */
@@ -33,7 +33,7 @@ final class RobotsFlagsMigration {
     /**
      * Option value once every object type has been processed.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Added to fold old robots flags into the directives list.
      *
      * @var string
      */
@@ -42,7 +42,7 @@ final class RobotsFlagsMigration {
     /**
      * Objects processed per run.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Added to fold old robots flags into the directives list.
      *
      * @var int
      */
@@ -51,7 +51,7 @@ final class RobotsFlagsMigration {
     /**
      * Old flag meta keys, keyed by the directive each one stands for.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Added to fold old robots flags into the directives list.
      *
      * @var array<string, string>
      */
@@ -63,7 +63,7 @@ final class RobotsFlagsMigration {
     /**
      * Directive in the list that overrides each flag when both are present.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Added to fold old robots flags into the directives list.
      *
      * @var array<string, string>
      */
@@ -75,7 +75,7 @@ final class RobotsFlagsMigration {
     /**
      * Object types to process, in order.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Added to fold old robots flags into the directives list.
      *
      * @var array<int, string>
      */
@@ -84,7 +84,7 @@ final class RobotsFlagsMigration {
     /**
      * Hook the batch runner into admin requests.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Added to fold old robots flags into the directives list.
      *
      * @return void
      */
@@ -95,7 +95,7 @@ final class RobotsFlagsMigration {
     /**
      * Process the next batch of objects that have an old flag set.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Added to fold old robots flags into the directives list.
      *
      * @return void
      */
@@ -139,7 +139,7 @@ final class RobotsFlagsMigration {
     /**
      * Find the next objects of a type with a set flag, after a cursor.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Added to fold old robots flags into the directives list.
      *
      * @param string $type  Object type: post, term or user.
      * @param int    $after Only return IDs above this one.
@@ -182,7 +182,7 @@ final class RobotsFlagsMigration {
      * A flag is skipped when the list already holds its opposite (index or
      * follow), since that is an explicit choice made in the list.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Added to fold old robots flags into the directives list.
      *
      * @param string $type Object type: post, term or user.
      * @param int    $id   Object ID.

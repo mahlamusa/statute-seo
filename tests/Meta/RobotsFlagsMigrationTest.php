@@ -3,7 +3,7 @@
  * Tests for RobotsFlagsMigration.
  *
  * @package StatuteSeo\Tests\Meta
- * @since   1.0.0
+ * @since   1.0.0 Added to cover the robots flags migration.
  */
 
 namespace StatuteSeo\Tests\Meta;
@@ -24,7 +24,7 @@ class RobotsFlagsMigrationTest extends TestCase {
     /**
      * Stored meta keyed by "type.id.key".
      *
-     * @since 1.0.0
+     * @since 1.0.0 Added to cover the robots flags migration.
      *
      * @var array<string, mixed>
      */
@@ -33,7 +33,7 @@ class RobotsFlagsMigrationTest extends TestCase {
     /**
      * Stored options keyed by name.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Added to cover the robots flags migration.
      *
      * @var array<string, mixed>
      */
@@ -42,7 +42,7 @@ class RobotsFlagsMigrationTest extends TestCase {
     /**
      * IDs the flag query returns, keyed by meta table.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Added to cover the robots flags migration.
      *
      * @var array<string, array<int, int>>
      */
@@ -51,7 +51,7 @@ class RobotsFlagsMigrationTest extends TestCase {
     /**
      * Arguments of every flag query, in order.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Added to cover the robots flags migration.
      *
      * @var array<int, array<int, mixed>>
      */
@@ -60,7 +60,7 @@ class RobotsFlagsMigrationTest extends TestCase {
     /**
      * Set up Brain\Monkey, meta and option stubs and a wpdb double.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Added to cover the robots flags migration.
      *
      * @return void
      */
@@ -132,7 +132,7 @@ class RobotsFlagsMigrationTest extends TestCase {
     /**
      * Tear down Brain\Monkey and the wpdb double.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Added to cover the robots flags migration.
      *
      * @return void
      */
@@ -146,7 +146,7 @@ class RobotsFlagsMigrationTest extends TestCase {
     /**
      * Run batches until the migration says it is done, with a safety limit.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Added to cover the robots flags migration.
      *
      * @return int Number of batches run.
      */
@@ -163,7 +163,7 @@ class RobotsFlagsMigrationTest extends TestCase {
     /**
      * Old flags on posts, terms and users are added to their directives list.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Added to cover the robots flags migration.
      *
      * @return void
      */
@@ -188,7 +188,7 @@ class RobotsFlagsMigrationTest extends TestCase {
     /**
      * Directives already in the list are kept and the old flags are left in place.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Added to cover the robots flags migration.
      *
      * @return void
      */
@@ -206,7 +206,7 @@ class RobotsFlagsMigrationTest extends TestCase {
     /**
      * An explicit index or follow in the list wins over the old flag.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Added to cover the robots flags migration.
      *
      * @return void
      */
@@ -224,7 +224,7 @@ class RobotsFlagsMigrationTest extends TestCase {
     /**
      * Large sets are processed in bounded batches and the run finishes.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Added to cover the robots flags migration.
      *
      * @return void
      */
@@ -254,7 +254,7 @@ class RobotsFlagsMigrationTest extends TestCase {
     /**
      * Once done, a run does no database work.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Added to cover the robots flags migration.
      *
      * @return void
      */
@@ -269,7 +269,7 @@ class RobotsFlagsMigrationTest extends TestCase {
     /**
      * Requests from users who cannot manage options, and ajax requests, do nothing.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Added to cover the robots flags migration.
      *
      * @return void
      */
@@ -288,7 +288,7 @@ class RobotsFlagsMigrationTest extends TestCase {
     /**
      * On a site other than the main one, users are left to the main site.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Added to cover the robots flags migration.
      *
      * @return void
      */

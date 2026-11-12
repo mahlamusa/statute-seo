@@ -9,7 +9,7 @@ namespace StatuteSeo\Audit;
  * save, the queued audit job, the site audit and lazy evaluation all store the
  * result through here so they write the same shape.
  *
- * @since 1.0.0
+ * @since 1.0.0 Added so audit JSON keeps its backslashes when saved.
  */
 final class AuditMetaStore {
 

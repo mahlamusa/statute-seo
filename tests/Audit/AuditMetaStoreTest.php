@@ -3,7 +3,7 @@
  * Tests for AuditMetaStore.
  *
  * @package StatuteSeo\Tests\Audit
- * @since   1.0.0
+ * @since   1.0.0 Added to cover audit JSON storage.
  */
 
 namespace StatuteSeo\Tests\Audit;
@@ -26,7 +26,7 @@ class AuditMetaStoreTest extends TestCase {
     /**
      * Stored meta keyed by meta key, as WordPress would keep it.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Added to cover audit JSON storage.
      *
      * @var array<string, mixed>
      */
@@ -35,7 +35,7 @@ class AuditMetaStoreTest extends TestCase {
     /**
      * Set up Brain\Monkey and meta stubs.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Added to cover audit JSON storage.
      *
      * @return void
      */
@@ -58,7 +58,7 @@ class AuditMetaStoreTest extends TestCase {
     /**
      * Tear down Brain\Monkey.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Added to cover audit JSON storage.
      *
      * @return void
      */
@@ -70,7 +70,7 @@ class AuditMetaStoreTest extends TestCase {
     /**
      * The stored audit JSON decodes back to the same audit, quotes, backslashes and accents included.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Added to cover audit JSON storage.
      *
      * @return void
      */
@@ -97,7 +97,7 @@ class AuditMetaStoreTest extends TestCase {
     /**
      * An audit without a score leaves the stored score alone.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Added to cover audit JSON storage.
      *
      * @return void
      */

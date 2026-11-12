@@ -3,7 +3,7 @@
  * Test helper that copies how WordPress slashes and unslashes meta values.
  *
  * @package StatuteSeo\Tests\Support
- * @since   1.0.0
+ * @since   1.0.0 Added so meta stubs unslash like WordPress.
  */
 
 namespace StatuteSeo\Tests\Support;
@@ -17,14 +17,14 @@ use Brain\Monkey\Functions;
  * caller has to wp_slash() values that may hold backslashes. Stubs that skip
  * the unslash would let a missing wp_slash() pass unnoticed.
  *
- * @since 1.0.0
+ * @since 1.0.0 Added so meta stubs unslash like WordPress.
  */
 trait MetaSlashing {
 
     /**
      * Stub wp_slash() with the WordPress behaviour.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Added so meta stubs unslash like WordPress.
      *
      * @return void
      */
@@ -39,7 +39,7 @@ trait MetaSlashing {
     /**
      * Unslash a value the way update_*_meta() does before storing it.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Added so meta stubs unslash like WordPress.
      *
      * @param mixed $value Value handed to update_*_meta().
      *
@@ -52,7 +52,7 @@ trait MetaSlashing {
     /**
      * Apply a string function to a value and to every string inside an array.
      *
-     * @since 1.0.0
+     * @since 1.0.0 Added so meta stubs unslash like WordPress.
      *
      * @param mixed    $value    Value to walk.
      * @param callable $callback String function to apply.
