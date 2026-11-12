@@ -1,34 +1,53 @@
 <?php
 namespace StatuteSeo;
 
+use StatuteSeo\Services\RedirectionService;
+
 /**
  * Handles custom database table creation and management.
  *
  * @since 1.0.0
+ * @since 1.0.0 Version-gated schema upgrade for installs updated without reactivation.
  */
 class Database {
 
     /**
      * Current database schema version.
      *
-     * Kept at 1.0 during plugin development — dev data is disposable and
-     * dbDelta() runs idempotently on every activation, so no upgrade gating
-     * is needed yet.
+     * Bump it whenever a create_*_table() helper changes so existing installs
+     * run install() again through maybe_upgrade(). 1.2 adds the redirect
+     * extension columns (is_regex, conditions, group_id).
+     *
+     * @since 1.0.0
+     * @since 1.0.0 Bumped to 1.2 for the redirect extension columns.
+     */
+    const SCHEMA_VERSION = '1.2';
+
+    /**
+     * Option holding the schema version the site's tables were built with.
      *
      * @since 1.0.0
      */
-    const SCHEMA_VERSION = '1.0';
+    const SCHEMA_VERSION_OPTION = 'statute_seo_db_version';
 
     /**
-     * Create custom tables on activation.
-     *
-     * Runs every create_*_table() helper unconditionally on every activation
-     * during the v1.0.0 development phase. dbDelta() handles add-column /
-     * add-index changes idempotently, so this is safe to repeat. A
-     * version-gated upgrade path can be added here once the plugin ships a
-     * stable schema.
+     * Transient set while a failed schema upgrade waits before its retry.
      *
      * @since 1.0.0
+     */
+    const UPGRADE_RETRY_TRANSIENT = 'statute_seo_db_upgrade_retry';
+
+    /**
+     * Create or upgrade the custom tables.
+     *
+     * Runs every create_*_table() helper. dbDelta() handles add-column /
+     * add-index changes idempotently, so this is safe to repeat. Records the
+     * schema version once the newest column exists; otherwise a failed ALTER
+     * is retried after UPGRADE_RETRY_TRANSIENT expires. Clears the cached
+     * redirect list, which may hold rows read before the upgrade.
+     *
+     * @since 1.0.0
+     * @since 1.0.0 Records the schema version and clears the redirect cache.
      *
      * @return void
      */
@@ -38,6 +57,52 @@ class Database {
         self::create_gsc_cache_table();
         self::create_redirections_table();
         self::create_redirect_hits_table();
+
+        if ( self::column_exists( self::get_redirections_table(), 'group_id' ) ) {
+            update_option( self::SCHEMA_VERSION_OPTION, self::SCHEMA_VERSION, true );
+        } else {
+            set_transient( self::UPGRADE_RETRY_TRANSIENT, 1, 15 * MINUTE_IN_SECONDS );
+        }
+
+        RedirectionService::clear_cache();
+    }
+
+    /**
+     * Run install() when the stored schema version is not the current one.
+     *
+     * A plugin update does not fire the activation hook, so without this an
+     * updated install keeps its old tables and queries for new columns fail.
+     * Runs on plugins_loaded, before any front-end redirect lookup. Waits
+     * while a failed upgrade backs off, so a database user without ALTER
+     * rights does not rerun dbDelta() on every request.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public static function maybe_upgrade(): void {
+        if ( self::SCHEMA_VERSION === get_option( self::SCHEMA_VERSION_OPTION ) || get_transient( self::UPGRADE_RETRY_TRANSIENT ) ) {
+            return;
+        }
+
+        self::install();
+    }
+
+    /**
+     * Whether a table has a column.
+     *
+     * @since 1.0.0
+     *
+     * @param string $table  Table name.
+     * @param string $column Column name.
+     *
+     * @return bool True when the column exists.
+     */
+    private static function column_exists( string $table, string $column ): bool {
+        global $wpdb;
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Schema check; table name from an internal helper.
+        return null !== $wpdb->get_var( $wpdb->prepare( "SHOW COLUMNS FROM {$table} LIKE %s", $column ) );
     }
 
     /**
@@ -199,6 +264,7 @@ class Database {
      * the free plugin leaves them untouched otherwise.
      *
      * @since 1.0.0
+     * @since 1.0.0 Adds the is_regex, conditions and group_id columns and the group_id index.
      *
      * @return void
      */

@@ -122,6 +122,7 @@ use StatuteSeo\Services\IndexNowService;
 use StatuteSeo\Sitemap\SitemapRouter;
 use StatuteSeo\Services\ModuleRegistry;
 use StatuteSeo\Utils\Logger;
+use StatuteSeoPro\REST\ProRedirectionsController;
 use Throwable;
 use WP_Post;
 
@@ -129,6 +130,7 @@ use WP_Post;
  * Main plugin orchestrator.
  *
  * @since 1.0.0
+ * @since 1.0.0 Database schema upgrade gate and Statute SEO Pro redirections controller delegation.
  */
 class Plugin {
 
@@ -194,8 +196,17 @@ class Plugin {
 
     /**
      * Bootstrap services and meta registration.
+     *
+     * Upgrades the custom tables first when the stored schema version is
+     * behind, so an update without reactivation still gets new columns.
+     *
+     * @since 1.0.0
+     * @since 1.0.0 Runs the database schema upgrade gate.
+     *
+     * @return void
      */
     public function boot(): void {
+        Database::maybe_upgrade();
         $this->initialize_services();
         MetaFields::register();
         $this->run_module_migrations();
@@ -530,6 +541,7 @@ class Plugin {
      * Register REST API controllers.
      *
      * @since 1.0.0
+     * @since 1.0.0 Registers the Statute SEO Pro redirections controller in place of the free one when present.
      *
      * @return void
      */
@@ -592,10 +604,8 @@ class Plugin {
      * @return string Fully-qualified controller class name.
      */
     private static function redirections_controller_class(): string {
-        $pro_controller = 'StatuteSeoPro\REST\ProRedirectionsController';
-
-        if ( class_exists( $pro_controller ) ) {
-            return $pro_controller;
+        if ( class_exists( ProRedirectionsController::class ) ) {
+            return ProRedirectionsController::class;
         }
 
         return RedirectionsController::class;

@@ -28,6 +28,8 @@ namespace StatuteSeo\Tests\REST {
     use PHPUnit\Framework\TestCase;
     use StatuteSeo\Plugin;
     use StatuteSeo\REST\RedirectionsController;
+    use ReflectionMethod;
+    use StatuteSeoPro\REST\ProRedirectionsController;
 
     /**
      * Unit tests for Plugin::redirections_controller_class().
@@ -66,23 +68,6 @@ namespace StatuteSeo\Tests\REST {
         }
 
         /**
-         * The resolver returns a concrete controller class string.
-         *
-         * @since 1.0.0
-         *
-         * @return void
-         */
-        public function test_resolves_a_controller_class(): void {
-            $method = new \ReflectionMethod( Plugin::class, 'redirections_controller_class' );
-            $method->setAccessible( true );
-
-            $resolved = $method->invoke( null );
-
-            $this->assertIsString( $resolved );
-            $this->assertTrue( class_exists( $resolved ) );
-        }
-
-        /**
          * When a StatuteSeoPro redirections controller exists it is delegated
          * to, and it must extend the free controller so every free route still
          * registers.
@@ -92,12 +77,12 @@ namespace StatuteSeo\Tests\REST {
          * @return void
          */
         public function test_delegates_to_pro_controller_when_present(): void {
-            $method = new \ReflectionMethod( Plugin::class, 'redirections_controller_class' );
+            $method = new ReflectionMethod( Plugin::class, 'redirections_controller_class' );
             $method->setAccessible( true );
 
             $resolved = $method->invoke( null );
 
-            $this->assertSame( 'StatuteSeoPro\REST\ProRedirectionsController', $resolved );
+            $this->assertSame( ProRedirectionsController::class, $resolved );
             $this->assertTrue( is_subclass_of( $resolved, RedirectionsController::class ) );
         }
     }

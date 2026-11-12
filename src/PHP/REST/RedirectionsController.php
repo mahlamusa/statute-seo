@@ -18,6 +18,7 @@ use WP_REST_Server;
  * REST surface for managing redirects (CRUD, bulk, hits, import/export).
  *
  * @since 1.0.0
+ * @since 1.0.0 The update endpoint reads form-encoded params.
  */
 class RedirectionsController {
 
@@ -235,7 +236,11 @@ class RedirectionsController {
     /**
      * PUT /redirections/{id}
      *
+     * Falls back to the request params when the body is not JSON, like
+     * create_item(), so a form-encoded update is applied.
+     *
      * @since 1.0.0
+     * @since 1.0.0 Reads form-encoded params when there is no JSON body.
      *
      * @param WP_REST_Request $request REST request.
      *
@@ -243,7 +248,7 @@ class RedirectionsController {
      */
     public function update_item( WP_REST_Request $request ) {
         $id      = (int) $request->get_param( 'id' );
-        $data    = $request->get_json_params() ?? array();
+        $data    = $request->get_json_params() ?? $request->get_params();
         $service = new RedirectionService();
         $result  = $service->update( $id, $data );
 
