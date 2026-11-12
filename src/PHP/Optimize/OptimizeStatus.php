@@ -90,6 +90,28 @@ final class OptimizeStatus {
     }
 
     /**
+     * Message for a completed optimize whose content edits were dropped because the post changed.
+     *
+     * Statute Cloud refunds the dropped content edits once the plugin reports
+     * them, so the message says how many credits came back when that is known.
+     *
+     * @since 1.0.0
+     *
+     * @param int $refunded Credits Statute Cloud refunded for the dropped edits, 0 while unknown or when none were.
+     *
+     * @return string Translated message.
+     */
+    public static function content_kept_message( int $refunded ): string {
+        $message = __( 'The post changed while the AI worked, so its content changes were not applied. Only the SEO title, description and keywords were updated. Run it again to improve the content.', 'statute-seo' );
+        if ( $refunded < 1 ) {
+            return $message;
+        }
+
+        /* translators: %s: number of credits refunded. */
+        return $message . ' ' . sprintf( _n( '%s credit was refunded.', '%s credits were refunded.', $refunded, 'statute-seo' ), number_format_i18n( $refunded ) );
+    }
+
+    /**
      * Mark a post's queued optimize as cancelled.
      *
      * Used when a bulk batch is cancelled and the post's job will never send

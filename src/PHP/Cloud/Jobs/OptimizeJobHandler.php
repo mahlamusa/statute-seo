@@ -8,6 +8,8 @@
 
 namespace StatuteSeo\Cloud\Jobs;
 
+use StatuteSeo\Jobs\JobDispatcher;
+use StatuteSeo\Jobs\OptimizeUnappliedJob;
 use StatuteSeo\Optimize\OptimizeResultApplier;
 use StatuteSeo\Optimize\OptimizeStatus;
 use StatuteSeo\Services\RealtimeService;
@@ -21,8 +23,9 @@ defined( 'ABSPATH' ) || exit;
  * Delegates the work to {@see OptimizeResultApplier} (revision, block edits,
  * SEO fields, re-audit) and broadcasts the outcome to the user who started
  * the job and to the post author. When the post changed while the AI worked,
- * its content edits are not applied, and the completed status carries a
- * message that says so.
+ * its content edits are not applied, the completed status carries a
+ * message that says so, and a background job reports the dropped edits to
+ * Statute Cloud for a refund.
  *
  * @since 1.0.0
  */
@@ -33,17 +36,19 @@ final class OptimizeJobHandler {
      *
      * The completed status carries a message when the result's content edits
      * were dropped because the post changed since the request, and an empty
-     * message otherwise.
+     * message otherwise. Dropped edits are reported to Statute Cloud from a
+     * queued job, so the webhook answers without waiting for that call.
      *
      * @since 1.0.0
      *
+     * @param string               $job_id  Statute Cloud job ID of the result.
      * @param int                  $post_id The post that was optimized.
      * @param array<string, mixed> $result  Webhook `result` object.
      * @param array<string, mixed> $job     Pending job (content_hash, site_post_ids, user_id).
      *
      * @return bool False when the result could not be applied.
      */
-    public static function handle( int $post_id, array $result, array $job ): bool {
+    public static function handle( string $job_id, int $post_id, array $result, array $job ): bool {
         $post = get_post( $post_id );
         if ( ! $post instanceof WP_Post ) {
             return false;
@@ -55,10 +60,10 @@ final class OptimizeJobHandler {
             return false;
         }
 
-        $message = $summary['content_changed']
-            ? __( 'The post changed while the AI worked, so its content changes were not applied. Only the SEO title, description and keywords were updated. Run it again to improve the content.', 'statute-seo' )
-            : '';
-        OptimizeStatus::set( $post_id, OptimizeStatus::COMPLETED, $message );
+        OptimizeStatus::set( $post_id, OptimizeStatus::COMPLETED, $summary['content_changed'] ? OptimizeStatus::content_kept_message( 0 ) : '' );
+        if ( $summary['content_changed'] ) {
+            JobDispatcher::async( new OptimizeUnappliedJob( $job_id, $post_id ) );
+        }
         self::broadcast(
             $job,
             'optimization_complete',

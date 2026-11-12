@@ -512,13 +512,46 @@ class ApiClientTest extends TestCase {
     public function test_cancel_and_account_still_sent_after_a_move(): void {
         $this->site_moved_from( 'https://old.example.test/' );
         Functions\when( 'update_option' )->justReturn( true );
-        Functions\expect( 'wp_remote_request' )->twice()->andReturn( array() );
+        Functions\expect( 'wp_remote_request' )->times( 3 )->andReturn( array() );
         Functions\when( 'wp_remote_retrieve_response_code' )->justReturn( 200 );
-        Functions\when( 'wp_remote_retrieve_body' )->justReturn( '{"cancelled":1,"site_url":"https://old.example.test/"}' );
+        Functions\when( 'wp_remote_retrieve_body' )->justReturn( '{"cancelled":1,"refunded":0,"site_url":"https://old.example.test/"}' );
         $client = $this->new_client();
 
         $this->assertIsArray( $client->cancel_batch( 'batch_1' ) );
+        $this->assertIsArray( $client->report_unapplied_edits( 'job_1' ) );
         $this->assertIsArray( $client->get_account() );
+    }
+
+    /**
+     * Dropped optimize edits are reported with a bodyless POST to the job's unapplied endpoint.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_report_unapplied_edits_posts_to_the_job_without_a_body(): void {
+        $sent = array();
+        Functions\expect( 'wp_remote_request' )->once()->andReturnUsing(
+            static function ( $url, $args ) use ( &$sent ) {
+                $sent = array( $url, $args );
+                return array();
+            }
+        );
+        Functions\when( 'wp_remote_retrieve_response_code' )->justReturn( 200 );
+        Functions\when( 'wp_remote_retrieve_body' )->justReturn( '{"job_id":"job 1","refunded":3}' );
+
+        $result = $this->new_client()->report_unapplied_edits( 'job 1' );
+
+        $this->assertSame(
+            array(
+                'job_id'   => 'job 1',
+                'refunded' => 3,
+            ),
+            $result
+        );
+        $this->assertStringEndsWith( '/v1/jobs/job%201/unapplied', $sent[0] );
+        $this->assertSame( 'POST', $sent[1]['method'] );
+        $this->assertArrayNotHasKey( 'body', $sent[1] );
     }
 
     /**

@@ -108,6 +108,29 @@ class OptimizeStatusTest extends TestCase {
     }
 
     /**
+     * The content-kept message names the refunded credits only once a refund is known.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_content_kept_message_names_the_refund_when_known(): void {
+        Functions\when( '_n' )->alias(
+            static function ( $single, $plural, $number ) {
+                return 1 === $number ? $single : $plural;
+            }
+        );
+        Functions\when( 'number_format_i18n' )->returnArg();
+
+        $base = OptimizeStatus::content_kept_message( 0 );
+
+        $this->assertStringStartsWith( 'The post changed while the AI worked', $base );
+        $this->assertStringNotContainsString( 'refunded', $base );
+        $this->assertSame( $base . ' 1 credit was refunded.', OptimizeStatus::content_kept_message( 1 ) );
+        $this->assertSame( $base . ' 4 credits were refunded.', OptimizeStatus::content_kept_message( 4 ) );
+    }
+
+    /**
      * A queued run within the pending-job lifetime is still queued.
      *
      * @since 1.0.0

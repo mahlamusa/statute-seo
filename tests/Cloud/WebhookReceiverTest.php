@@ -868,6 +868,17 @@ class WebhookReceiverTest extends TestCase {
     }
 
     /**
+     * An optimize result for a changed post queues the report of its dropped edits instead of calling Statute Cloud while it waits.
+     *
+     * @return void
+     */
+    public function test_optimize_result_for_a_changed_post_queues_the_refund_report(): void {
+        $outcome = $this->run_optimize_webhook( false );
+
+        $this->assertContains( array( 'statute_seo_optimize_unapplied', array( 'j1', 4 ) ), $outcome['queued'] );
+    }
+
+    /**
      * An optimize result for an unchanged post applies its edits with an empty message.
      *
      * @return void

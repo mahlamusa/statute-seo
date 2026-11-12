@@ -313,7 +313,7 @@ final class WebhookReceiver {
      */
     private function dispatch_safely( string $job_id, array $job, array $payload ): bool {
         try {
-            return $this->dispatch( $job, $payload );
+            return $this->dispatch( $job_id, $job, $payload );
         } catch ( Throwable $e ) {
             Logger::log(
                 'cloud_job',
@@ -364,12 +364,13 @@ final class WebhookReceiver {
      *
      * @since 1.0.0
      *
+     * @param string               $job_id  Job ID.
      * @param array<string, mixed> $job     Pending job record from the option.
      * @param array<string, mixed> $payload Webhook payload from Statute Cloud.
      *
      * @return bool False when the handler reports a failure.
      */
-    private function dispatch( array $job, array $payload ): bool {
+    private function dispatch( string $job_id, array $job, array $payload ): bool {
         $type         = $job['type'] ?? '';
         $post_id      = (int) ( $job['post_id'] ?? 0 );
         $content_hash = isset( $job['content_hash'] ) ? (string) $job['content_hash'] : '';
@@ -385,7 +386,7 @@ final class WebhookReceiver {
                 break;
 
             case 'optimize':
-                return OptimizeJobHandler::handle( $post_id, $result, $job );
+                return OptimizeJobHandler::handle( $job_id, $post_id, $result, $job );
 
             case 'keyword_research':
             case 'dataforseo_keyword_ideas':
