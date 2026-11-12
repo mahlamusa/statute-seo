@@ -52,6 +52,9 @@
  * - `form` is the live form model ({ source_url, header_code, target_url,
  *   status, position }); `row` is the redirect as the list REST route
  *   returned it. Both are Vue proxies.
+ * - Labels are shown as text. What `render` puts in its element is up to the
+ *   extension: write row and form values with `textContent`, never
+ *   `innerHTML`, since source and target URLs come from user input.
  * - `icon` is an icon name the screen already uses (e.g. `log`, `wand`,
  *   `filter`); without one the button shows its label.
  * - `saved.id` is null when the response carried no id.

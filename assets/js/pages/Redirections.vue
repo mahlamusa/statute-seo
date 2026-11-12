@@ -937,7 +937,7 @@ function toggleAll(e) {
 /**
  * Apply the selected bulk action to the selected redirects.
  *
- * @since 1.0.0 Apply a core bulk action. Hands extension bulk actions to applyExtensionBulk().
+ * @since 1.0.0
  *
  * @returns {Promise<void>}
  */
@@ -1078,7 +1078,7 @@ const hasPreviewContent = computed(() => Boolean(sourcePath.value || form.target
 /**
  * Open the form for a new redirect.
  *
- * @since 1.0.0 Open the add form. Starts a new form session for extension fields.
+ * @since 1.0.0
  *
  * @returns {void}
  */
@@ -1098,7 +1098,7 @@ function openCreateModal() {
 /**
  * Open the form for an existing redirect.
  *
- * @since 1.0.0 Open the edit form. Starts a new form session for extension fields.
+ * @since 1.0.0
  *
  * @param {object} row Redirect row.
  * @returns {void}
@@ -1134,7 +1134,7 @@ function validateForm() {
 /**
  * Validate and save the form, then reload the list.
  *
- * @since 1.0.0 Save the redirect. Runs the savePayload filter and fires the saved action.
+ * @since 1.0.0
  *
  * @returns {Promise<void>}
  */

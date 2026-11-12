@@ -12,7 +12,7 @@ use StatuteSeo\Utils\AssetVersion;
 /**
  * Admin menu and asset registration for Statute SEO.
  *
- * @since 1.0.0 Admin menu and assets. Added the statute_seo_admin_app_enqueued action.
+ * @since 1.0.0
  */
 class Admin {
 
@@ -21,7 +21,7 @@ class Admin {
      *
      * `deps` lists script handles the page needs on top of `wp-i18n`.
      *
-     * @since 1.0.0 Map each admin page to its Vue app. Added the optional deps key.
+     * @since 1.0.0
      *
      * @var array<string, array{mount_id: string, handle: string, file: string, deps?: string[]}>
      */
@@ -253,7 +253,7 @@ class Admin {
      * Fires statute_seo_admin_app_enqueued once the app script and its
      * statuteSeoConfig data are enqueued.
      *
-     * @since 1.0.0 Enqueue the page app. Added per-page script deps and the statute_seo_admin_app_enqueued action.
+     * @since 1.0.0
      *
      * @param string $hook Current admin screen hook.
      *
