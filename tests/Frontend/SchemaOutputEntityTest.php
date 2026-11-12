@@ -361,6 +361,9 @@ class SchemaOutputEntityTest extends TestCase {
 
         Functions\when( 'get_post_meta' )->alias(
             static function ( $post_id, $key ) {
+                if ( '_statute_seo_brand' === $key ) {
+                    return 'Spice &amp; Co';
+                }
                 return '_statute_seo_meta_description' === $key ? 'Salt &amp; pepper, ground' : '';
             }
         );
@@ -369,6 +372,7 @@ class SchemaOutputEntityTest extends TestCase {
         $product_schema = $this->call_private( WooCommerce::class, 'build_product_schema', array( $product ) );
         $this->assertSame( 'Salt & Pepper', $product_schema['name'] );
         $this->assertSame( 'Salt & pepper, ground', $product_schema['description'] );
+        $this->assertSame( 'Spice & Co', $product_schema['brand']['name'] );
 
         $wc_product->shouldReceive( 'get_short_description' )->andReturn( 'Fresh &amp; coarse' );
         Functions\when( 'get_post_meta' )->justReturn( '' );

@@ -9,7 +9,7 @@ use WP_Post;
 /**
  * WooCommerce SEO integration.
  *
- * @since 1.0.0 Decodes HTML entities in product and review author names in the schema.
+ * @since 1.0.0 Decodes HTML entities in product and review strings in the schema.
  */
 class WooCommerce {
 
