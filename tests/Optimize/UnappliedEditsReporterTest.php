@@ -143,7 +143,7 @@ class UnappliedEditsReporterTest extends TestCase {
      * @return void
      */
     public function test_refund_is_added_to_the_content_kept_message(): void {
-        OptimizeStatus::set( 4, OptimizeStatus::COMPLETED, OptimizeStatus::content_kept_message( 0 ) );
+        OptimizeStatus::content_kept( 4, 'j1' );
 
         $this->reporter(
             array(
@@ -164,7 +164,7 @@ class UnappliedEditsReporterTest extends TestCase {
      * @return void
      */
     public function test_zero_refund_leaves_the_message(): void {
-        OptimizeStatus::set( 4, OptimizeStatus::COMPLETED, OptimizeStatus::content_kept_message( 0 ) );
+        OptimizeStatus::content_kept( 4, 'j1' );
 
         $this->reporter(
             array(
@@ -198,6 +198,70 @@ class UnappliedEditsReporterTest extends TestCase {
     }
 
     /**
+     * A refund for an earlier job is not shown on a newer run that also kept the content.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_refund_for_an_earlier_job_skips_a_newer_content_kept_run(): void {
+        OptimizeStatus::content_kept( 4, 'j2' );
+
+        $this->reporter(
+            array(
+                'job_id'   => 'j1',
+                'refunded' => 3,
+            )
+        )->report( 'j1', 4 );
+
+        $this->assertSame( OptimizeStatus::content_kept_message( 0 ), $this->message() );
+    }
+
+    /**
+     * Adding the refund keeps the time the optimize completed.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_refund_keeps_the_completion_time(): void {
+        OptimizeStatus::content_kept( 4, 'j1' );
+        $this->meta['_statute_seo_optimize_status']['at'] = 1000;
+
+        $this->reporter(
+            array(
+                'job_id'   => 'j1',
+                'refunded' => 2,
+            )
+        )->report( 'j1', 4 );
+
+        $this->assertSame( 1000, OptimizeStatus::get( 4 )['at'] );
+        $this->assertSame( OptimizeStatus::content_kept_message( 2 ), $this->message() );
+    }
+
+    /**
+     * A rate limit fails the job so it is retried.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_rate_limit_is_retried(): void {
+        $this->expectException( JobException::class );
+
+        $this->reporter(
+            new WP_Error(
+                'api_error',
+                'Too many requests',
+                array(
+                    'status' => 429,
+                    'code'   => 'rate_limited',
+                )
+            )
+        )->report( 'j1', 4 );
+    }
+
+    /**
      * A final refusal (not found, not completed, window closed) is logged and not retried.
      *
      * @since 1.0.0
@@ -205,7 +269,7 @@ class UnappliedEditsReporterTest extends TestCase {
      * @return void
      */
     public function test_final_refusal_is_logged_without_retry(): void {
-        OptimizeStatus::set( 4, OptimizeStatus::COMPLETED, OptimizeStatus::content_kept_message( 0 ) );
+        OptimizeStatus::content_kept( 4, 'j1' );
         $error = new WP_Error(
             'api_error',
             'Refund window closed',
@@ -220,6 +284,7 @@ class UnappliedEditsReporterTest extends TestCase {
         $this->assertSame( OptimizeStatus::content_kept_message( 0 ), $this->message() );
         $this->assertSame( 'optimize_unapplied', $this->logged[0]['action'] );
         $this->assertSame( 'refund_window_closed', $this->logged[0]['data']['code'] );
+        $this->assertSame( 409, $this->logged[0]['data']['status'] );
     }
 
     /**

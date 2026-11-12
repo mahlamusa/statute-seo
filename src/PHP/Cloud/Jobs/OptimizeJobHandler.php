@@ -60,9 +60,11 @@ final class OptimizeJobHandler {
             return false;
         }
 
-        OptimizeStatus::set( $post_id, OptimizeStatus::COMPLETED, $summary['content_changed'] ? OptimizeStatus::content_kept_message( 0 ) : '' );
         if ( $summary['content_changed'] ) {
+            OptimizeStatus::content_kept( $post_id, $job_id );
             JobDispatcher::async( new OptimizeUnappliedJob( $job_id, $post_id ) );
+        } else {
+            OptimizeStatus::set( $post_id, OptimizeStatus::COMPLETED );
         }
         self::broadcast(
             $job,

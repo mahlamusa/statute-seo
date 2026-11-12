@@ -876,6 +876,7 @@ class WebhookReceiverTest extends TestCase {
         $outcome = $this->run_optimize_webhook( false );
 
         $this->assertContains( array( 'statute_seo_optimize_unapplied', array( 'j1', 4 ) ), $outcome['queued'] );
+        $this->assertSame( 'j1', $outcome['meta']['_statute_seo_optimize_status']['job_id'] );
     }
 
     /**

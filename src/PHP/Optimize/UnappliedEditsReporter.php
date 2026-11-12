@@ -22,8 +22,9 @@ defined( 'ABSPATH' ) || exit;
  * When the post changed while the AI worked, the plugin keeps the post
  * content and Statute Cloud refunds the content-edit part of the job once
  * it is told. A refund is added to the post's content-kept message while
- * that message is still the post's latest optimize status. A network error
- * or a server error is thrown so the job is retried later; Statute Cloud
+ * that run of the job is still the post's latest optimize status. A network
+ * error, a rate limit or a server error is thrown so the job is retried
+ * later; Statute Cloud
  * never refunds a job twice, so a retry is safe. Any other answer (job not
  * found, not completed, refund window closed, or a Statute Cloud version
  * without the endpoint) is final and only logged.
@@ -80,40 +81,38 @@ final class UnappliedEditsReporter {
             if ( self::is_transient( $response ) ) {
                 throw new JobException( esc_html( $response->get_error_message() ) );
             }
+            $data = $response->get_error_data();
             Logger::log(
                 'optimize_unapplied',
                 'error',
                 array(
                     'job_id'  => $job_id,
                     'post_id' => $post_id,
-                    'code'    => (string) ( $response->get_error_data()['code'] ?? $response->get_error_code() ),
+                    'code'    => is_array( $data ) && ! empty( $data['code'] ) ? (string) $data['code'] : $response->get_error_code(),
+                    'status'  => is_array( $data ) ? (int) ( $data['status'] ?? 0 ) : 0,
                 )
             );
             return;
         }
 
-        $refunded = (int) ( $response['refunded'] ?? 0 );
-        $status   = OptimizeStatus::get( $post_id );
-        if ( $refunded < 1 || null === $status || OptimizeStatus::COMPLETED !== $status['status'] || OptimizeStatus::content_kept_message( 0 ) !== $status['message'] ) {
-            return;
-        }
-
-        OptimizeStatus::set( $post_id, OptimizeStatus::COMPLETED, OptimizeStatus::content_kept_message( $refunded ) );
+        OptimizeStatus::refunded( $post_id, $job_id, (int) ( $response['refunded'] ?? 0 ) );
     }
 
     /**
-     * Whether an error is worth retrying: Statute Cloud was unreachable or failed.
+     * Whether an error is worth retrying: Statute Cloud was unreachable, busy or failed.
      *
      * @since 1.0.0
      *
      * @param WP_Error $error Error from the API client.
      *
-     * @return bool True for a network error or a server error.
+     * @return bool True for a network error, a token refresh already running, a rate limit or a server error.
      */
     private static function is_transient( WP_Error $error ): bool {
-        $data = $error->get_error_data();
+        $data   = $error->get_error_data();
+        $status = is_array( $data ) ? (int) ( $data['status'] ?? 0 ) : 0;
 
-        return 'cloud_unreachable' === $error->get_error_code()
-            || ( is_array( $data ) && (int) ( $data['status'] ?? 0 ) >= 500 );
+        return in_array( $error->get_error_code(), array( 'cloud_unreachable', 'refresh_in_progress' ), true )
+            || 429 === $status
+            || $status >= 500;
     }
 }
