@@ -250,12 +250,12 @@ class RedirectionService {
      * Return the active redirect list, reading from a transient when caching is on.
      *
      * Runs on every front-end request, so the transient is read before the
-     * table existence check: a warm cache costs no database query. A failed
-     * query is not cached, so a schema problem does not disable every
-     * redirect until the cache expires.
+     * table existence check: a warm cache costs no database query. When the
+     * extension columns are missing (the schema upgrade has not succeeded
+     * yet), the base columns are read instead and the result is not cached.
      *
      * @since 1.0.0
-     * @since 1.0.0 Selects the redirect extension columns and skips caching a failed query.
+     * @since 1.0.0 Selects the redirect extension columns, with a base-column fallback that is not cached.
      *
      * @return array List of active redirect rows as associative arrays.
      */
@@ -279,7 +279,13 @@ class RedirectionService {
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table from internal helper.
         $rows = (array) $wpdb->get_results( $wpdb->prepare( "SELECT id, source_url, target_url, header_code, status, position, is_regex, conditions, group_id FROM {$table} WHERE status = %s ORDER BY position ASC, id ASC", 'active' ), ARRAY_A );
 
-        if ( $use_cache && '' === $wpdb->last_error ) {
+        if ( '' !== $wpdb->last_error ) {
+            // The extension columns are missing until the schema upgrade succeeds; keep plain redirects working.
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table from internal helper.
+            return (array) $wpdb->get_results( $wpdb->prepare( "SELECT id, source_url, target_url, header_code, status, position FROM {$table} WHERE status = %s ORDER BY position ASC, id ASC", 'active' ), ARRAY_A );
+        }
+
+        if ( $use_cache ) {
             set_transient( self::CACHE_KEY, $rows, self::CACHE_TTL );
         }
 

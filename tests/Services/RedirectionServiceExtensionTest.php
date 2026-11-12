@@ -627,6 +627,53 @@ class RedirectionServiceExtensionTest extends TestCase {
     }
 
     /**
+     * Plain redirects keep working while the extension columns are missing.
+     *
+     * When the schema upgrade cannot add the columns, the lookup falls back
+     * to the base columns instead of returning no redirects.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_lookup_falls_back_to_base_columns_when_extension_columns_are_missing(): void {
+        $plain = array(
+            'id'          => 1,
+            'source_url'  => '/legacy',
+            'target_url'  => '/new',
+            'header_code' => 301,
+            'status'      => 'active',
+            'position'    => 0,
+        );
+
+        $wpdb = $GLOBALS['wpdb'];
+        $wpdb->shouldReceive( 'get_results' )
+            ->twice()
+            ->andReturnUsing(
+                static function ( $query ) use ( $wpdb, $plain ) {
+                    if ( false !== strpos( $query, 'is_regex' ) ) {
+                        $wpdb->last_error = "Unknown column 'is_regex' in 'field list'";
+                        return null;
+                    }
+
+                    $wpdb->last_error = '';
+                    return array( $plain );
+                }
+            );
+
+        $cached = false;
+        Functions\when( 'set_transient' )->alias(
+            static function () use ( &$cached ): bool {
+                $cached = true;
+                return true;
+            }
+        );
+
+        $this->assertSame( array( $plain ), ( new RedirectionService() )->get_cached_redirects() );
+        $this->assertFalse( $cached );
+    }
+
+    /**
      * The extension-support marker constant is exposed for Statute SEO Pro.
      *
      * @since 1.0.0
