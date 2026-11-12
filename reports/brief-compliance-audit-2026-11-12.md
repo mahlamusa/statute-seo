@@ -310,3 +310,176 @@ Audited origin/main 1b9f5ef (before #185, which since fixed the optimize "rewrit
 | Webhook ports | completeness | Delivery allows only 443 (`SafeHttpClient.php:161`); enrolment has no port rule | low | Owner question 10. |
 
 Known low items carried from the run notes (not re-verified): rate limits count per request not per item; base64 image kept in `jobs_log.context` until the job runs; FAQ grounding enforced by prompt only; a reservation left open when settling throws after completion is never swept; an OG render has no sweep if PHP dies mid-render; single-job services keep credits until the 180-minute sweep when queue dispatch throws.
+
+## 6. Remediation status (2026-11-12)
+
+Re-checked read-only against statute-seo origin/main `acede70` and statute-connect origin/main `da407ea`. Every sub-issue of #228 is closed (seo #229-#241, #255; connect #186-#197, #210, #211); #228 itself is still open. Issue → PR: seo #229→#244, #230→#242, #231→#243, #232→#247, #233→#250, #234→#245, #235→#251, #236→#246, #237→#252, #238→#248, #239→#249, #240→#253, #241→#254, #255→#256; connect #186→#199, #187→#198, #188→#208, #189→#204, #190→#203, #191→#200, #192→#201, #193→#202, #194→#206, #195→#209, #196→#207, #197→#205, #210→#212, #211→#213. Verdicts below come from the code, not only from the run notes.
+
+### Summary
+
+| Scope | Rows | Resolved | Partial | Open | Decided, no change |
+|---|---|---|---|---|---|
+| Plugin new deviations (N1-N19) | 19 | 14 | 2 | 1 | 2 |
+| Plugin known deviations (an:NN) | 23 | 19 | 2 | 1 | 1 |
+| Connect deviations | 15 | 11 | 1 | 3 | 0 |
+| Owner questions (section 4) | 26 | 14 | 0 | 0 | 12 |
+
+All four high findings are resolved (N1 #244, N4 #242, an:47 #243, Connect pack grants #199). All medium plugin findings are resolved. The remaining open and partial items are all low. They are listed under "Still open" below.
+
+### Plugin (Part A)
+
+| Row | Sev | Verdict | Evidence on main / what remains |
+|---|---|---|---|
+| N1 Dashboard AI entry | high | RESOLVED #244 (+#256) | `assets/js/pages/Dashboard.vue:518` → `dashboard/DashboardAiCard.vue:12-26,57-77` (Connect card or balance + priced Write descriptions / Optimize low-score). #256 says when more than 50 posts score low (one run sends the 50 newest). |
+| N4 FAQ charged, classic editor | high | RESOLVED #242 | Classic editor now inserts (Visual/Text). Generate disabled when no editor can take it: `seo-drawer/faq/FaqGenerator.vue:19-24,99,248`. |
+| N3 Link insert overwrites optimize Revert | med | RESOLVED #245 | `InternalLinks/InternalLinkInserter.php:34-36` (never replaces the optimize snapshot); `REST/InternalLinksController.php:29-31` `POST ai/internal-links/undo`. |
+| N2 Site Auditor optimize | low | RESOLVED #244 | `components/ui/AuditPostList.vue:78-81`, `pages/SiteAuditor.vue:173,197,221`. |
+| N5 Optimize card | low | RESOLVED #253 | `cloud/tools/optimize.js:6` (links to Posts list with per-post price). |
+| N6 AiActionButton test | low | OPEN (not in any sub-issue) | `tests/js/` has no AiActionButton test (only `dashboardAi.test.js` etc.). |
+| N7 Raw `cloud_error` | low | RESOLVED #253, #256 | `pages/AiPage.vue:77` `takeConnectCallback` maps codes to sentences. Search Console and Site Auditor use the same helper. |
+| N8 "100 free credits" | low | RESOLVED #247, #253 | `components/ai/ConnectDialog.vue:67-69` takes the number from `/v1/pricing` and words it as credits for a new account. Without pricing it shows no number. |
+| N9 Optimize cost/balance | low | RESOLVED #253 | `seo-drawer/optimize/OptimizeScopeModal.vue:69,189-191` balance next to estimate. |
+| N10 AI tab Apply no Undo | low | RESOLVED #253 | `seo-drawer/tabs/AiTab.vue:145-147,165-167`. |
+| N11 6th keyword silently dropped | low | RESOLVED #253 | `AiTab.vue:376` "up to %d focus keywords". `GeneralTab` still hardcodes 5 (follow-up). |
+| N12 Bulk meta scans 200 / sends 50 | low | PARTIAL #243 | Hint only: `components/bulk-meta/BulkMetaTool.vue:70-71` points to the Posts list. Limits unchanged: `BulkMeta/BulkMetaSelector.php:49,58`. |
+| N13 Alt keyword not checked | low | DECIDED-NO-CHANGE #254 | Documented as a hint: `ImageAlt/ImageAltRequestBuilder.php:26`. |
+| N14 Per-post cloud audit meta | low | RESOLVED #254 (code) | `_statute_seo_cloud_audit` 0 hits; dead per-post branch removed. Not checked whether issue #39's criterion was reworded. |
+| N15 Cloud audit capability | low | RESOLVED #254 | `Cloud/CloudAuditTool.php:48` `manage_options`; `REST/CloudAuditController.php:67-68` uses it. |
+| N16 Drawer rankings hidden | low | RESOLVED #253 | `seo-drawer/rankings/PostRankings.vue:14-17` Connect card. |
+| N17 JS tools ungated | low | RESOLVED #254 | FAQ listed from PHP with `edit_posts`. The JS tools extend only tools that PHP listed: `cloud/tools/internal-links.js:26`. |
+| N18 useRealtime dead code | low | PARTIAL #254 | `useRealtime` and `gated_by_cloud` are gone (`composables/` has 6 files, 0 hits). Server-side `REST/RealtimeController.php` and RealtimeService still have no client. |
+| N19 No undo on bulk fill-empty | low | DECIDED-NO-CHANGE #254 | No undo by design; the reason is now written in the code. |
+| an:47 Bulk meta double charge | high | RESOLVED #243 | `BulkMeta/BulkMetaService.php:14,120-133` OptionLock per user+selection. |
+| an:14 Costs before connecting | med | RESOLVED #247 + connect #198 | `Cloud/PublicPricing.php:88-96` reads `GET /v1/pricing`; fed through `CloudContext.php:39`. |
+| an:13/15 Preferences on every request | med | RESOLVED #250 + connect #203 | `Cloud/AiPreferences.php`; `ApiClient.php:212,250,300,357,454,559,678`; Connect `Prompts/PreferencesPromptFragment.php`. Residual: creativity, reading_level, length, emoji and suggestion_count are still ignored by Connect. |
+| an:67 wp.org packs lack JS strings | med | RESOLVED #252 (Q23) | Shipped with the plugin: `bin/release.sh:68-72` builds the POT and the JSON files. |
+| an:194 Focus keywords cap | med | RESOLVED #243 | `BulkMeta/BulkMetaRequestBuilder.php:56` `Sanitizer::cloud_focus_keywords`. |
+| an:28 Review list cap / re-check | med | RESOLVED #243 | `BulkMeta/BulkMetaSuggestions.php:43,163-187` (20 per page); `SuggestionRecheck.php:38`. |
+| an:128/134 Charged for dropped edits | med | RESOLVED #248 + connect #201 | `Optimize/UnappliedEditsReporter.php:79` → `ApiClient.php:630-631`; Connect `routes/api.php:153`. |
+| an:20 Rank limit only after 429 | med | RESOLVED #251 + connect #198 | `cloud/rankTracking.js:177`; `CloudContext.php:257-279`; Connect `AccountController.php:67`. |
+| an:101 423 unmapped | med | RESOLVED #246, #253 | `Cloud/CloudErrorMapper.php:106,195,245`; `cloud/handleCloudError.js:21`. The dialog links to the support email Connect sends. |
+| an:94 Contributors generic error | low | RESOLVED #246 | `Admin/BulkActions.php:179` hides the bulk actions from users who cannot run them, and a who-can message is shown. The drawer Optimize button still shows for contributors but now explains who can run it. |
+| an:18 Low balance blocks cached result | low | PARTIAL #253 (plugin) | Plugin defers to the server (`components/ai/AiActionButton.vue:63`, `server-checks-credits` in AiTab/GeneralTab). Connect still refuses at balance 0 before the cache lookup (see Connect zero-balance row). |
+| an:10/40 Balance lag after billing return | low | RESOLVED #254 | `Cloud/CloudContext.php:132` `BILLING_REFRESH_THROTTLE = 5`. |
+| an:77 payg labelled Free | low | RESOLVED #253 | `pages/ai/aiCatalog.js:361`. |
+| an:72 Cost table labels / rank price | low | RESOLVED #253 | `aiCatalog.js:122-123,198,226-234`. |
+| an:124 No load_plugin_textdomain | low | RESOLVED #252 | `src/PHP/TextDomain.php:68`. |
+| an:122 Tool buttons / focus | low | RESOLVED #253 | `pages/ai/AiToolGrid.vue:23,26` aria-label; `OptimizeScopeModal.vue:79`. |
+| an:118 Scope modal stale response | low | RESOLVED #253 | `OptimizeScopeModal.vue:235-258` sequence guard. |
+| an:116 Stale audit after bulk apply | low | RESOLVED #243 | `BulkMeta/BulkMetaApplier.php:50`. |
+| an:21/22/71 Rank location, list drift, stale "Credits added" | low | PARTIAL | an:71 is resolved by seo #139, which landed before the audit baseline 327afce (`rank-tracking/RankTrackingPanel.vue:278-285` uses the context balance as the snapshot), so the audit row was out of date for an:71. an:21 is deferred (not small, per the #235 follow-ups). an:22 is deferred (needs a Connect list endpoint). |
+| an:27 FAQ re-insert duplicates | low | RESOLVED #254 | `seo-drawer/faq/faqBlocks.js:208-229` replaces the existing section. |
+| an:24/25 Brief draft / cloud audit lock | low | RESOLVED #254 | `Services/ContentBrief/ContentBriefDraftCreator.php:60`; `Cloud/SiteCloudAudit.php:128-136`. |
+| an:81 KR/brief refund copy | low | OPEN (not in any sub-issue) | Unchanged: `KeywordResearchHandler.php` `failed()` still says "The credits for this search were refunded". |
+| an:19 No bulk alt in grid view | low | DECIDED-NO-CHANGE #254 | Documented as list-view only: `Admin/MediaBulkActions.php:24`. |
+
+Also from Part A:
+- "Differs by owner decision" (426 dialog, plan change in Connect, OG and rank tracking in the free plugin): unchanged and still decided.
+- "Resolved, not counted" (an:55): the OG `RENDERING`/`retry_after` dead branch is still present (`Cloud/OgImage/OgImageService.php:45,116`).
+
+### Connect (Part B)
+
+| Row | Sev | Verdict | Evidence on main / what remains |
+|---|---|---|---|
+| Pack credits on order.created | high | RESOLVED #199 | `Billing/Handlers/OrderCreatedHandler.php:14-24` grants nothing; `OrderPaidHandler.php:160` `credit_pack:<order>` grant key. Deploy: the Polar webhook must include `order.paid`. |
+| Pricing before connecting | med | RESOLVED #198 | `routes/api.php:78-80` `GET /v1/pricing` (PricingController). |
+| Price 0 crashes | med | RESOLVED #208 | `Billing/CreditMeter.php:79` throws only on `cost < 0`; a free action reserves a zero row (`:45,64`). |
+| Revoked subscription keeps allowance | med | RESOLVED #204 | `Billing/Handlers/SubscriptionRevokedHandler.php:16,53` `expireAllowance`. |
+| AI preferences | med | RESOLVED #203 | `Services/Ai/Prompts/PreferencesPromptFragment.php`, used by the Optimize, Faq, GenerateMeta and Readability prompts, keyword research, audit and brief. |
+| Optimize language (#41) | low | OPEN, not in remediation | connect #41 is still OPEN (milestone 1.0.0). |
+| Charged when plugin drops content | low | RESOLVED #201 (Q25) | `routes/api.php:153-155` `POST /v1/jobs/{id}/unapplied`. Trust gap: see the owner review list. |
+| Rank keyword limit in account | low | RESOLVED #198 | `Api/AccountController.php:67`. Follow-up: `TrackedKeyword::scopeDueForDailyCheck` still reads `rankings.plan_limits` directly. |
+| Plan tiers / openapi | low | RESOLVED #209 | `docs/api/openapi.yaml:65,197,2111` list payg; `enterprise` 0 hits. The `subscription_status` enum and billing fields are still out of date (follow-up). |
+| Refund reversals | low | OPEN, not in remediation | `PolarEvent.php` has no refund-reverted type (refunds are handled by `OrderRefundedHandler`). |
+| Billing links anchors | low | RESOLVED #209, #213 | `Billing/AccountBilling.php:19-20` `open=plans` / `open=top-up` survive sign-in. |
+| Idempotency, shared customer | low | OPEN, not in remediation | `Billing/Handlers/CustomerUpdatedHandler.php:50` still matches with `first()`. |
+| Untrack on payg | low | RESOLVED #209 | `routes/api.php:212-215` untrack sits outside the gate. |
+| Zero-balance gate | low | PARTIAL #208 | Free actions pass (`Http/Middleware/RequireCredits.php` checks `isFree`). Cached results are still refused at balance <= 0 before the cache lookup. |
+| Webhook ports | low | RESOLVED #207 (Q10) | `Support/WebhookUrlValidator.php:18-43` applies the SafeHttpClient rule (`SafeHttpClient.php:159-162`) at approve: `ConnectApproveAuthorizationController.php:120`. |
+| (#184 optimize rewritable, fixed before the audit) | high | RESOLVED #185 | Not counted above. |
+
+Known low items carried from the run notes (rate limits per request, base64 in context, FAQ grounding by prompt, unswept settle/OG failures, 180-min sweep on dispatch throw) were not part of #228 and were not re-checked. The jobs_log context growth among them is now bounded by the 30-day payload clear (#205).
+
+### Owner questions (section 4)
+
+| Q | Verdict | Evidence / decision |
+|---|---|---|
+| 1 Credit farming | RESOLVED connect #206, #213 | `FreeBonusCredits.php:22-33`: one bonus per verified user, unique grant key; webhook and console orgs get none. #213 keeps the bonus out of failed connects. Residual: deleting the account and registering again gets a new bonus. |
+| 2 Refund unusable results | DECIDED-NO-CHANGE | Already done. |
+| 3 Trial credits expire at first renewal | DECIDED-NO-CHANGE | Kept. |
+| 4 No upgrade difference during trial | DECIDED-NO-CHANGE | Kept. |
+| 5 "Ends <date>" | RESOLVED connect #209, seo #253 | `AccountBilling.php:77` `ends_at`; the plugin meter shows the end date. |
+| 6 Billing owner only changes plan | DECIDED-NO-CHANGE | Kept. |
+| 7 past_due daily rank checks | DECIDED-NO-CHANGE | Kept. |
+| 8 Rank check price, timeout, chunk | DECIDED-NO-CHANGE | Kept (env `RANKINGS_BATCH_CHUNK_SIZE=10` per section 3). |
+| 9 402 trips breaker | RESOLVED connect #209 | `External/Providers/AbstractExternalProvider.php:101` `[401, 402, 403, 429]`. |
+| 10 Webhook ports | RESOLVED connect #207 | Same rule at enrolment and delivery (see the Connect table). |
+| 11 Redirecting Hub site_url | DECIDED-NO-CHANGE | Kept. |
+| 12 Hub removal releases site | RESOLVED connect #207 | `Services/Hub/HubSiteRemover.php:25,81` revokes the tokens. Residual: Hub SiteSecret is not revoked on removal or move. |
+| 13 Ownership challenge | RESOLVED connect #202 + seo #249 (+ connect #212 reclaim) | `Services/Oauth/SiteOwnershipChallenge.php`, `ConnectApproveAuthorizationController.php:18,46`; plugin `Cloud/OwnershipChallenge.php`. The pending connect now lasts 60 min (#256). |
+| 14 Token endpoint 300/min | DECIDED-NO-CHANGE | Kept. |
+| 15 No Hub GSC disconnect | DECIDED-NO-CHANGE | Kept. |
+| 16 Webhook secret Rotate/Revoke | DECIDED-NO-CHANGE | Kept. |
+| 17 Reservations at renewal | RESOLVED connect #204 | `CreditMeter.php:109,120` `allowance_resets`: refunds from before a reset return only their top-up part. |
+| 18 Revoked keeps allowance | RESOLVED connect #204 | See the Connect table. |
+| 19 Retention | RESOLVED connect #205 | `Services/Retention/DataRetentionService.php:86` `clearJobPayloads` (keeps the reservation ids), `:131` `purgeRemovedSites` (waits while a job is open; jobs_log rows are kept with `site_id` null), `:167` `pruneUntrackedPositions`. `config/statute.php:77` sets 30 days. It runs from `statute:prune-logs` (`routes/console.php:52-55`). The service has no ledger or polar_events pruning. |
+| 20 Rank tracking and OG in free plugin | DECIDED-NO-CHANGE | Placement kept. |
+| 21 billing-portal route | RESOLVED connect #209 | `billing-portal` has 0 hits in `routes/api.php`. |
+| 22 Owner of N1/N2 | RESOLVED seo #244 | Owned by this run. |
+| 23 JS translations | RESOLVED seo #252 | Shipped with the plugin (see an:67). |
+| 24 Multisite uninstall | RESOLVED seo #254 | `uninstall.php:154-160` loops over `get_sites()` with `switch_to_blog`. |
+| 25 Refund dropped optimize edits | RESOLVED seo #248 + connect #201 | See an:128. |
+| 26 429 vs 402 | DECIDED-NO-CHANGE (documented) | Kept 429; `docs/api/openapi.yaml:59-60`. |
+
+Not tracked by #228: the plugin-only notes questions listed only in Part A were not re-checked one by one (an:39 bulk cancel while unreachable, an:42 drawer reload hint, an:49 earlier-load job, an:62 top-up line wording, an:139 pre-#184 connections).
+
+### Still open (by severity)
+
+All remaining items are low; none is high or medium.
+1. Connect: a cached result is still refused at balance 0 (`RequireCredits` runs before the cache lookup). This also leaves plugin an:18 partial.
+2. Connect #41: optimize has no per-language word lists (still open, milestone 1.0.0).
+3. Plugin an:21: rank tracking has no location/language setting. an:22: the local tracked-keyword list can drift (needs a Connect list endpoint).
+4. Plugin an:81: the keyword research and brief failure text still promises a refund that may not happen.
+5. Plugin N12: bulk meta still scans 200 and sends 50 (hint added, no paging).
+6. Connect: refund reversals are not handled; `CustomerUpdatedHandler` still matches with `first()`.
+7. Plugin N18 and an:55: dead `RealtimeController`/`RealtimeService` and the OG `RENDERING` branch remain.
+8. Plugin N6: no AiActionButton unit test.
+
+### Regressions and new risks in the changed areas
+
+These come from the merge follow-ups and were re-checked where a file:line is given. None blocks the deploy, but item 1 changes who can connect.
+- **Ownership challenge (#202/#249) changes who can connect.** Sites Connect cannot reach (local installs, private networks, basic-auth staging) can no longer connect. Connect #202 and plugin #249 must ship together; plugins older than #249 cannot connect.
+- **Unapplied-edit refund trusts the site (#201).** A dishonest site can claim the content-edit refund once per job within 24 h for its own org.
+- **Bulk meta lock (#243).** A request that dies while holding the lock blocks that selection for up to 2 minutes. Paging by offset skips rows that were decided until the user pages back or refreshes.
+- **Script translations (#252).** Each handle inlines the whole bundle JSON, so edit.php carries two copies. The repo has no `readme.txt`, but `bin/wp-org-publish.sh:68-69` reads the Stable tag from it.
+- **Capability narrowing (#254).**
+  - The cloud audit REST route moved from `statute_seo_site_auditor` to `manage_options`, so editors who have the Site Auditor capability lose cloud audit.
+  - The Site Auditor menu needs the seo-analysis module, so a fresh install shows the Dashboard AI card but no Site Auditor.
+- **Optimize delivery (#248).** A queue failure inside `dispatch_safely` (`Cloud/WebhookReceiver.php:314-343`) can mark an already applied result as failed. A later refund does not refresh the open editor's balance.
+- **Lock state (#246).** `CloudContext` reports the site as connected while `/v1/account` answers 423, so the lock only shows when an action runs.
+- **Hub SiteSecret not revoked (#207/#212).** It survives both Hub removal and a reclaim move.
+- **Reclaim event visibility (#212).** The `site_org_moved` event is filed under the new org, so the old org cannot see it.
+- **Over-promised bonus copy (#198/#253).** `/v1/pricing` publishes `free_bonus_credits` to everyone. The plugin copy now says "a new account", which still over-promises to returning users.
+
+### Coordinator decisions under "use my recommendations" for owner review
+
+Owner questions:
+- **Q1:** one free bonus per verified user; webhook and console orgs get none; no ledger backfill of old bonus keys.
+- **Q5:** show "Ends <date>" for cancelled-not-revoked subscriptions.
+- **Q9:** a 402 quota error trips the provider circuit breaker.
+- **Q10:** a single port rule (HTTPS 443) at both enrolment and delivery.
+- **Q12:** Hub removal revokes the site's tokens and releases its address.
+- **Q13:** ownership challenge at approve. Also: a passed challenge reclaims a site from another org (move, revoke the old tokens, move notice); suspended sites stay suspended.
+- **Q17/Q18:** pre-reset reservations refund only their top-up part; revoke expires the allowance.
+- **Q19:** clear payloads after 30 days, purge removed Hub sites, prune untracked positions; never prune the ledger or polar_events.
+- **Q21:** remove the billing-portal route.
+- **Q22:** this run owns the Dashboard and Site Auditor AI entry points.
+- **Q23:** ship the PHP and JS translations with the plugin.
+- **Q24:** a network uninstall loops over every site.
+- **Q25:** dropped optimize edits are reported and refunded once within 24 h. This opens the trust question above.
+- **Q26:** keep 429 `credits_exhausted` and document it.
+- **Kept with no change:** Q2, Q3, Q4, Q6, Q7, Q8, Q11, Q14, Q15, Q16, Q20.
+
+Other decisions:
+- **2FA journey blocker:** billing, top-up, subscribe and account pages open without two-factor; Hub site management still requires it.
+- **AI language precedence:** a per-request choice wins, then the saved preference, then the site locale. Briefs send the saved preferences, and the locale only picks the search results language (#256).
