@@ -98,14 +98,23 @@ class FailingMetricsSelectorTest extends TestCase {
     }
 
     /**
-     * Word-list metrics are only sent for English sites.
+     * Word-list metrics are sent for a language the plugin has word lists for.
      *
      * @return void
      */
-    public function test_word_list_metrics_need_english(): void {
+    public function test_word_list_metrics_sent_for_listed_language(): void {
+        $this->assertContains( 'transition_words', ( new FailingMetricsSelector() )->select( $this->audit(), 'de', true ) );
+    }
+
+    /**
+     * Word-list metrics are left out for a language without word lists.
+     *
+     * @return void
+     */
+    public function test_word_list_metrics_need_a_listed_language(): void {
         $this->assertSame(
             array( 'focus_keyword_in_title', 'meta_description_length', 'internal_links', 'short_paragraphs', 'image_alt_focus_keyword' ),
-            ( new FailingMetricsSelector() )->select( $this->audit(), 'de', true )
+            ( new FailingMetricsSelector() )->select( $this->audit(), 'nl', true )
         );
     }
 
@@ -172,6 +181,6 @@ class FailingMetricsSelectorTest extends TestCase {
             ),
             ( new FailingMetricsSelector() )->count_by_group( $this->audit(), 'en', true )
         );
-        $this->assertSame( 1, ( new FailingMetricsSelector() )->count_by_group( $this->audit(), 'fr', true )['body'] );
+        $this->assertSame( 1, ( new FailingMetricsSelector() )->count_by_group( $this->audit(), 'nl', true )['body'] );
     }
 }
