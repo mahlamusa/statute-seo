@@ -117,7 +117,6 @@ use StatuteSeo\Multilingual\MultilingualService;
 use StatuteSeo\REST\InstantIndexingController;
 use StatuteSeo\REST\Monitor404Controller;
 use StatuteSeo\REST\ModulesController;
-use StatuteSeo\REST\RealtimeController;
 use StatuteSeo\Services\IndexNowService;
 use StatuteSeo\Sitemap\SitemapRouter;
 use StatuteSeo\Services\ModuleRegistry;
@@ -550,7 +549,6 @@ class Plugin {
             new InstantIndexingController(),
             new Monitor404Controller(),
             new ModulesController(),
-            new RealtimeController(),
             new RobotsTxtController(),
             new ImportExportController(),
             new BrokenLinksController(),

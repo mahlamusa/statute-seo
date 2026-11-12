@@ -134,24 +134,6 @@ class OgImageControllerTest extends TestCase {
     }
 
     /**
-     * A render still running answers 202.
-     *
-     * @since 1.0.0
-     *
-     * @return void
-     */
-    public function test_rendering_is_202(): void {
-        $response = $this->controller_returning(
-            array(
-                'status'      => 'rendering',
-                'retry_after' => 10,
-            )
-        )->generate( $this->request() );
-
-        $this->assertSame( 202, $response->get_status() );
-    }
-
-    /**
      * A plan gate becomes `plan_required` with the upgrade call to action.
      *
      * @since 1.0.0

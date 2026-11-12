@@ -14,6 +14,7 @@
             <directory>tests/Meta</directory>
             <directory>tests/REST</directory>
             <directory>tests/Frontend</directory>
+            <directory>tests/Sitemap</directory>
             <file>tests/SettingsTest.php</file>
         </testsuite>
         <testsuite name="integration">

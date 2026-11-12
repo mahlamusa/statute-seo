@@ -149,15 +149,14 @@ class ApiClient {
     /**
      * Render a branded social (Open Graph) image.
      *
-     * Synchronous: Statute Cloud answers with the image URL, or with
-     * `status: rendering` and an empty URL when the render runs on in the
-     * background and the same request should be sent again a little later.
+     * Synchronous: Statute Cloud renders the image inline and answers with
+     * its URL, however long the render takes.
      *
      * @since 1.0.0
      *
      * @param array<string, mixed> $body Request built by OgImageRequestBuilder (title, excerpt, template, brand, featured_image_url).
      *
-     * @return array<string, mixed>|WP_Error Decoded response ({url, width, height, cached, status?}) or error.
+     * @return array<string, mixed>|WP_Error Decoded response ({url, width, height, cached}) or error.
      */
     public function og_image_generate( array $body ): array|WP_Error {
         return $this->request( 'POST', $this->get_base_url() . '/v1/og-image/generate', $body, false, self::RENDER_TIMEOUT );

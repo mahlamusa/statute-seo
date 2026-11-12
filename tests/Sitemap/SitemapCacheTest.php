@@ -206,9 +206,10 @@ class SitemapCacheTest extends TestCase {
     }
 
     /**
-     * Post, term, user and meta hooks are all registered.
+     * Post, term, user, meta and plugin activation hooks are all registered.
      *
      * @since 1.0.0
+     * @since 1.0.0 Covers plugin activation and deactivation.
      *
      * @return void
      */
@@ -225,6 +226,8 @@ class SitemapCacheTest extends TestCase {
             'delete_term',
             'profile_update',
             'deleted_user',
+            'activated_plugin',
+            'deactivated_plugin',
         );
         foreach ( $actions as $action ) {
             $this->assertNotFalse( has_action( $action, array( $cache, 'invalidate_all' ) ), $action );

@@ -186,7 +186,7 @@ watch(job.status, (status) => {
     if (status === 'completed' || status === 'failed') {
         if (job.result.value) record.value = job.result.value
         if (status === 'completed') announceFound()
-        // A failed run may have been refunded; show the balance as it is now.
+        // Statute Cloud charges nothing for a run it failed, but a run this site could not save was charged; show the balance as it is now.
         if (status === 'failed') refreshCloudContext(true)
         errorText.value = status === 'failed' ? (job.error.value || __( 'Keyword research failed. Try again.', 'statute-seo' )) : ''
     } else if (status === 'timeout') {

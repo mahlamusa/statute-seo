@@ -21,7 +21,7 @@ use WP_Error;
 use WP_Post;
 
 /**
- * Generating a social image: cloud call, still-rendering answer and Media Library import.
+ * Generating a social image: cloud call and Media Library import.
  *
  * @covers \StatuteSeo\Cloud\OgImage\OgImageService
  * @since 1.0.0
@@ -190,32 +190,6 @@ class OgImageServiceTest extends TestCase {
                 'url'           => 'https://site.example/uploads/social-image-5.png',
                 'width'         => 1200,
                 'height'        => 630,
-            ),
-            $this->service()->generate( 5 )
-        );
-    }
-
-    /**
-     * A render still running asks the caller to retry and imports nothing.
-     *
-     * @since 1.0.0
-     *
-     * @return void
-     */
-    public function test_rendering_answer_asks_to_retry(): void {
-        $this->given_post( 'Hello' );
-        $this->api->shouldReceive( 'og_image_generate' )->once()->andReturn(
-            array(
-                'url'    => '',
-                'status' => 'rendering',
-            )
-        );
-        $this->importer->shouldNotReceive( 'import' );
-
-        $this->assertSame(
-            array(
-                'status'      => 'rendering',
-                'retry_after' => OgImageService::RETRY_AFTER,
             ),
             $this->service()->generate( 5 )
         );

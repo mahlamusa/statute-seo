@@ -94,25 +94,34 @@ final class KeywordResearchHandler {
      * Record a failed run, hooked to `statute_seo_cloud_job_failed`.
      *
      * The cloud's own error text is not shown: the user gets what happened
-     * to their credits and what to do next instead.
+     * to their credits and what to do next instead. Statute Cloud releases
+     * the credits of every run it fails, so its failures say no credits were
+     * charged. A result that came back but could not be stored here
+     * (`handler_exception`) was charged, so its message makes no such claim.
      *
      * @since 1.0.0
      *
-     * @param string               $job_id Job that failed.
-     * @param array<string, mixed> $job    Pending job record.
+     * @param string               $job_id  Job that failed.
+     * @param array<string, mixed> $job     Pending job record.
+     * @param array<string, mixed> $payload Failure payload with `error.code`.
      *
      * @return void
      */
-    public static function failed( string $job_id, array $job ): void {
+    public static function failed( string $job_id, array $job, array $payload ): void {
         $type    = (string) ( $job['type'] ?? '' );
         $user_id = (int) ( $job['user_id'] ?? 0 );
         if ( ! in_array( $type, self::TYPES, true ) || $user_id < 1 || ! UserJobGuard::is_current( KeywordResearchStore::get( $user_id ), $job_id, $job ) ) {
             return;
         }
 
-        $message = 'dataforseo_keyword_ideas' === $type
-            ? __( 'Live keyword data is not available right now. The credits for this search were refunded. Try the AI estimates instead.', 'statute-seo' )
-            : __( 'Keyword research failed on Statute Cloud. The credits for this search were refunded. Try again in a few minutes.', 'statute-seo' );
+        $code = isset( $payload['error']['code'] ) ? (string) $payload['error']['code'] : '';
+        if ( 'handler_exception' === $code ) {
+            $message = __( 'Statute Cloud returned the keyword ideas, but this site could not save them. Try again.', 'statute-seo' );
+        } elseif ( 'dataforseo_keyword_ideas' === $type ) {
+            $message = __( 'Live keyword data is not available right now. No credits were charged for this search. Try the AI estimates instead.', 'statute-seo' );
+        } else {
+            $message = __( 'Keyword research failed on Statute Cloud. No credits were charged for this search. Try again in a few minutes.', 'statute-seo' );
+        }
 
         $current = KeywordResearchStore::get( $user_id );
         KeywordResearchStore::save(
