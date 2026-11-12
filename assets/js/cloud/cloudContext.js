@@ -45,6 +45,18 @@ export function cloudConfig() {
     return window.statuteSeoDrawer || {}
 }
 
+/**
+ * Posts list URL of this site.
+ *
+ * @since 1.0.0
+ *
+ * @returns {string} Absolute URL, or empty when the admin URL is not localized.
+ */
+export function postsListUrl() {
+    const admin = cloudConfig().adminUrl
+    return typeof admin === 'string' && admin ? admin.replace(/\/?$/, '/') + 'edit.php' : ''
+}
+
 const state = reactive({
     ...EMPTY,
     ...((cloudConfig().cloud && cloudConfig().cloud.context) || {}),

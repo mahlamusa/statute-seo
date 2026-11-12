@@ -34,13 +34,13 @@ class BulkMetaSuggestions {
     public const META_KEY = '_statute_seo_meta_suggestion';
 
     /**
-     * Most posts listed on the review screen at once.
+     * Posts listed per page of the review screen.
      *
      * @since 1.0.0
      *
      * @var int
      */
-    public const LIST_LIMIT = 100;
+    public const PAGE_SIZE = 20;
 
     /**
      * Store suggestions for a post, replacing those for the same fields.
@@ -110,36 +110,81 @@ class BulkMetaSuggestions {
     }
 
     /**
-     * IDs of posts with suggestions the current user may edit, most recently modified first.
-     *
-     * Covers the post types with SEO enabled, the only ones the bulk tool selects.
+     * Forget some fields of a post's suggestions, keeping the others.
      *
      * @since 1.0.0
      *
-     * @return int[] Post IDs, at most LIST_LIMIT.
+     * @param int      $post_id Post ID.
+     * @param string[] $fields  Field keys to forget.
+     *
+     * @return void
      */
-    public function pending_post_ids(): array {
-        $ids = get_posts(
+    public function forget_fields( int $post_id, array $fields ): void {
+        $existing = $this->get( $post_id );
+        if ( null === $existing ) {
+            return;
+        }
+        $left = array_diff_key( $existing['fields'], array_flip( $fields ) );
+        if ( empty( $left ) ) {
+            $this->delete( $post_id );
+            return;
+        }
+        update_post_meta(
+            $post_id,
+            self::META_KEY,
             array(
-                'post_type'      => BulkActions::get_post_types(),
-                'post_status'    => 'any',
-                'posts_per_page' => self::LIST_LIMIT,
-                'fields'         => 'ids',
-                'no_found_rows'  => true,
-                'orderby'        => 'modified',
-                'order'          => 'DESC',
-                // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Only posts with pending suggestions carry the key; the list is capped.
-                'meta_key'       => self::META_KEY,
+                'created_at' => $existing['created_at'],
+                'fields'     => $left,
+            )
+        );
+    }
+
+    /**
+     * One page of the posts with suggestions the current user may edit, most recently modified first.
+     *
+     * Covers the post types with SEO enabled, the only ones the bulk tool
+     * selects. A post the user may not edit is left out of its page, so a
+     * page can list fewer than PAGE_SIZE posts.
+     *
+     * @since 1.0.0
+     *
+     * @param int $page Page number, from 1.
+     *
+     * @return array{ids: int[], has_more: bool} Post IDs of the page, and whether a later page has posts.
+     */
+    public function pending_page( int $page ): array {
+        $ids = array_map(
+            'intval',
+            get_posts(
+                array(
+                    'post_type'      => BulkActions::get_post_types(),
+                    'post_status'    => 'any',
+                    // One more than a page tells whether a later page has posts.
+                    'posts_per_page' => self::PAGE_SIZE + 1,
+                    'offset'         => ( max( 1, $page ) - 1 ) * self::PAGE_SIZE,
+                    'fields'         => 'ids',
+                    'no_found_rows'  => true,
+                    // The ID breaks ties, so pages never overlap.
+                    'orderby'        => array(
+                        'modified' => 'DESC',
+                        'ID'       => 'DESC',
+                    ),
+                    // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Only posts with pending suggestions carry the key; one page is read at a time.
+                    'meta_key'       => self::META_KEY,
+                )
             )
         );
 
-        return array_values(
-            array_filter(
-                array_map( 'intval', $ids ),
-                static function ( int $post_id ): bool {
-                    return current_user_can( 'edit_post', $post_id );
-                }
-            )
+        return array(
+            'ids'      => array_values(
+                array_filter(
+                    array_slice( $ids, 0, self::PAGE_SIZE ),
+                    static function ( int $post_id ): bool {
+                        return current_user_can( 'edit_post', $post_id );
+                    }
+                )
+            ),
+            'has_more' => count( $ids ) > self::PAGE_SIZE,
         );
     }
 }

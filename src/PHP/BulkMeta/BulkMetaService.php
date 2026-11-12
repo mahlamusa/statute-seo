@@ -11,6 +11,7 @@ namespace StatuteSeo\BulkMeta;
 use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\BatchReceipt;
 use StatuteSeo\Cloud\MetaBatchClient;
+use StatuteSeo\Cloud\OptionLock;
 use StatuteSeo\Plugin;
 use WP_Error;
 use WP_Post;
@@ -25,9 +26,34 @@ defined( 'ABSPATH' ) || exit;
  * submits it. Recording the batch progress is left to the caller, since a
  * run started by publishing a post is not shown as a progress banner.
  *
+ * A run holds an {@see OptionLock} for its user and selection from the post
+ * selection until the batch is recorded, so a double click on the confirm
+ * button queues and charges one batch: the second request either finds the
+ * lock held or, once the first is recorded, finds its posts still running.
+ *
  * @since 1.0.0
  */
 class BulkMetaService {
+
+    /**
+     * Option name prefix of the queue lock, followed by the md5 of the user and selection.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const LOCK_PREFIX = 'statute_seo_bulk_meta_lock_';
+
+    /**
+     * Seconds after which a queue lock counts as left behind by a request that died.
+     *
+     * Well above the batch submission timeout plus the post selection.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    public const LOCK_STALE_AFTER = 2 * MINUTE_IN_SECONDS;
 
     /**
      * Statute Cloud client, or null to use the plugin's.
@@ -86,6 +112,38 @@ class BulkMetaService {
             return new WP_Error( 'cloud_unreachable', __( 'Statute Cloud unreachable — retry in 5 min.', 'statute-seo' ) );
         }
 
+        $lock_name = self::LOCK_PREFIX . md5( (string) wp_json_encode( array( $user_id, self::selection( $post_ids ), $fields, $mode ) ) );
+        $lock      = OptionLock::acquire( $lock_name, self::LOCK_STALE_AFTER );
+        if ( null === $lock ) {
+            return new WP_Error(
+                'bulk_meta_busy',
+                __( 'These posts are already being queued. Wait a moment, then check the progress or the review list.', 'statute-seo' ),
+                array( 'status' => 409 )
+            );
+        }
+
+        try {
+            return $this->queue_selection( $api_client, $post_ids, $user_id, $fields, $mode );
+        } finally {
+            OptionLock::release( $lock_name, $lock );
+        }
+    }
+
+    /**
+     * Select the posts and submit their batch, while the caller holds the queue lock.
+     *
+     * @since 1.0.0
+     *
+     * @param ApiClient $api_client Statute Cloud client.
+     * @param int[]     $post_ids   Candidate post IDs.
+     * @param int       $user_id    User the batch runs for.
+     * @param string[]  $fields     Sanitized field keys to fill.
+     * @param string    $mode       Selection mode.
+     *
+     * @return array{receipt: BatchReceipt, queued: int, skipped: int, in_progress: int, not_audited: int}|WP_Error Receipt
+     *         and counts as described on {@see self::queue()}, or error.
+     */
+    private function queue_selection( ApiClient $api_client, array $post_ids, int $user_id, array $fields, string $mode ): array|WP_Error {
         $builder = new BulkMetaRequestBuilder();
         $posts   = array();
         $needed  = array();
@@ -145,5 +203,20 @@ class BulkMetaService {
             'in_progress' => $in_progress,
             'not_audited' => $not_audited,
         );
+    }
+
+    /**
+     * Candidate post IDs as a sorted list without duplicates, so the same selection always names the same lock.
+     *
+     * @since 1.0.0
+     *
+     * @param int[] $post_ids Candidate post IDs.
+     *
+     * @return int[] Sorted unique post IDs.
+     */
+    private static function selection( array $post_ids ): array {
+        $ids = array_values( array_unique( array_map( 'intval', $post_ids ) ) );
+        sort( $ids );
+        return $ids;
     }
 }

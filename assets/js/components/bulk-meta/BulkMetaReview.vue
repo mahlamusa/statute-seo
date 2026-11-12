@@ -3,13 +3,14 @@
         <div v-if="loading" class="bmr__muted" role="status">{{ __( 'Loading suggestions…', 'statute-seo' ) }}</div>
         <div v-else-if="loadError" class="bmr__error" role="alert">
             {{ loadError }}
-            <button type="button" class="btn btn--ghost btn--sm" @click="load">{{ __( 'Retry', 'statute-seo' ) }}</button>
+            <button type="button" class="btn btn--ghost btn--sm" @click="load()">{{ __( 'Retry', 'statute-seo' ) }}</button>
         </div>
-        <p v-else-if="!items.length" class="bmr__muted">
+        <p v-if="notice" class="bmr__notice" role="status">{{ notice }}</p>
+        <p v-if="!loading && !loadError && !items.length" class="bmr__muted">
             {{ __( 'No suggestions are waiting for review. Suggestions appear here as Statute Cloud finishes each post.', 'statute-seo' ) }}
         </p>
 
-        <ul v-else class="bmr__list">
+        <ul v-if="!loading && !loadError && items.length" class="bmr__list">
             <li v-for="item in items" :key="item.post_id" class="bmr__item">
                 <div class="bmr__head">
                     <a v-if="item.edit_link" :href="item.edit_link" class="bmr__title">{{ item.title || fallbackTitle( item ) }}</a>
@@ -44,6 +45,16 @@
                 </div>
             </li>
         </ul>
+
+        <div v-if="!loading && !loadError && (page > 1 || hasMore)" class="bmr__pager">
+            <button type="button" class="btn btn--ghost btn--sm" :disabled="page <= 1" @click="load( page - 1 )">
+                {{ __( 'Previous', 'statute-seo' ) }}
+            </button>
+            <span class="bmr__muted">{{ pageLabel }}</span>
+            <button type="button" class="btn btn--ghost btn--sm" :disabled="!hasMore" @click="load( page + 1 )">
+                {{ __( 'Next', 'statute-seo' ) }}
+            </button>
+        </div>
     </div>
 </template>
 
@@ -55,14 +66,16 @@
  * to the AI suggestions that pass the field's audit checks, and Accept or
  * Reject for the post. Accept writes the chosen suggestion of each field
  * (or keeps a field as it is); Reject drops the post's suggestions. Emits
- * `changed` after a post was decided.
+ * `changed` after a post was decided. The list is paged; when an Accept is
+ * refused because the post changed since its suggestions arrived, the server
+ * drops the outdated suggestions and the page is reloaded with a notice.
  *
  * @since 1.0.0
  */
-import { onMounted, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { __, sprintf } from '@wordpress/i18n'
 import Icon from '@/js/components/ui/Icon.vue'
-import { acceptSuggestion, bulkMetaFieldOptions, fetchSuggestions, rejectSuggestion } from '@/js/bulk-meta/bulkMeta'
+import { SUGGESTION_STALE, acceptSuggestion, bulkMetaFieldOptions, fetchSuggestions, rejectSuggestion } from '@/js/bulk-meta/bulkMeta'
 
 const emit = defineEmits(['changed'])
 
@@ -74,6 +87,12 @@ const loadError = ref('')
 const choices = reactive({})
 const busy = reactive({})
 const errors = reactive({})
+const page = ref(1)
+const hasMore = ref(false)
+const notice = ref('')
+
+/* translators: %d: page number of the review list */
+const pageLabel = computed(() => sprintf( __( 'Page %d', 'statute-seo' ), page.value ))
 
 /**
  * The fields a post has suggestions for, in display order.
@@ -109,15 +128,24 @@ function choiceLabel(item, field) {
 }
 
 /**
- * Load the suggestions, choosing the first suggestion of every field.
+ * Load a page of the suggestions, choosing the first suggestion of every field.
  *
+ * A page left empty, as after deciding its last posts, falls back to the page before it.
+ *
+ * @param {number} [target] Page to load; the current page when omitted.
  * @returns {Promise<void>}
  */
-async function load() {
+async function load(target = page.value) {
     loading.value = true
     loadError.value = ''
     try {
-        const data = await fetchSuggestions()
+        let data = await fetchSuggestions(target)
+        while (target > 1 && !(Array.isArray(data.items) && data.items.length)) {
+            target -= 1
+            data = await fetchSuggestions(target)
+        }
+        page.value = target
+        hasMore.value = Boolean(data.has_more)
         items.value = Array.isArray(data.items) ? data.items : []
         items.value.forEach((item) => {
             choices[item.post_id] = {}
@@ -140,12 +168,19 @@ async function load() {
 async function decide(item, action) {
     busy[item.post_id] = true
     errors[item.post_id] = ''
+    notice.value = ''
     try {
         await action()
         items.value = items.value.filter((other) => other.post_id !== item.post_id)
         emit('changed', item.post_id)
+        if (!items.value.length && (page.value > 1 || hasMore.value)) await load()
     } catch (err) {
-        errors[item.post_id] = err.message || __( 'That did not work. Try again.', 'statute-seo' )
+        if (err && err.payload && err.payload.code === SUGGESTION_STALE) {
+            notice.value = err.message
+            await load()
+        } else {
+            errors[item.post_id] = err.message || __( 'That did not work. Try again.', 'statute-seo' )
+        }
     } finally {
         busy[item.post_id] = false
     }
@@ -173,7 +208,7 @@ function reject(item) {
 
 defineExpose({ load })
 
-onMounted(load)
+onMounted(() => load())
 </script>
 
 <style scoped>
@@ -240,5 +275,16 @@ onMounted(load)
 .bmr__error {
     font-size: 13px;
     color: var(--red);
+}
+.bmr__notice {
+    margin: 0;
+    font-size: 13px;
+    color: var(--ink-2);
+}
+.bmr__pager {
+    display: flex;
+    align-items: center;
+    justify-content: flex-end;
+    gap: 8px;
 }
 </style>

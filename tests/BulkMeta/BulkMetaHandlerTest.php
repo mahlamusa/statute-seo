@@ -74,6 +74,12 @@ class BulkMetaHandlerTest extends TestCase {
                 return true;
             }
         );
+        Functions\when( 'delete_post_meta' )->alias(
+            function ( $id, $key ) {
+                unset( $this->meta[ $key ] );
+                return true;
+            }
+        );
         Functions\when( 'get_option' )->alias(
             function ( $name, $fallback = false ) {
                 return 'statute_seo_settings' === $name ? array( 'content_ai' => $this->content_ai ) : $fallback;
@@ -128,18 +134,21 @@ class BulkMetaHandlerTest extends TestCase {
     }
 
     /**
-     * With auto-apply an empty field is filled and the post is re-audited.
+     * With auto-apply an empty field is filled, the old stored audit is
+     * cleared and the post is re-audited.
      *
      * @return void
      */
     public function test_auto_apply_fills_empty_fields(): void {
-        $this->content_ai = array( BulkMetaHandler::AUTO_APPLY_SETTING => true );
+        $this->content_ai                      = array( BulkMetaHandler::AUTO_APPLY_SETTING => true );
+        $this->meta['_statute_seo_audit_data'] = '{"criteria":[]}';
 
         $this->assertTrue( BulkMetaHandler::handle( 5, $this->webhook_result(), array( 'fields' => array( 'title' ) ) ) );
 
         $this->assertSame( str_pad( 'Good title', 55, '.' ), $this->meta['_statute_seo_title'] );
         $this->assertSame( array( 'statute_seo_run_audit_post' ), $this->queued );
         $this->assertArrayNotHasKey( BulkMetaSuggestions::META_KEY, $this->meta );
+        $this->assertArrayNotHasKey( '_statute_seo_audit_data', $this->meta, 'The audit from before the new values is not kept.' );
     }
 
     /**
