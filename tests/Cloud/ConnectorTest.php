@@ -235,8 +235,10 @@ class ConnectorTest extends TestCase {
         $this->assertStringEndsWith( '/v1/rankings/track', $this->requests[0]['request'] );
         $this->assertSame(
             array(
-                'site_url' => 'https://example.test/',
-                'keywords' => array( 'blue widgets', '404' ),
+                'site_url'      => 'https://example.test/',
+                'keywords'      => array( 'blue widgets', '404' ),
+                'location_code' => 2840,
+                'language_code' => 'en',
             ),
             $this->requests[0]['body']
         );

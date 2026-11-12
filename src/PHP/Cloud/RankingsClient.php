@@ -14,8 +14,9 @@ use WP_Error;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Tracks and untracks keywords and reads their positions on Statute Cloud
- * (`POST` and `DELETE /v1/rankings/track`, `GET /v1/rankings/positions`).
+ * Tracks and untracks keywords, lists the tracked keywords and reads their
+ * positions on Statute Cloud (`POST` and `DELETE /v1/rankings/track`,
+ * `GET /v1/rankings/tracked`, `GET /v1/rankings/positions`).
  *
  * Statute Cloud checks the positions of tracked keywords once a day. A
  * keyword list for positions goes in the query string, which the cloud caps
@@ -69,20 +70,15 @@ class RankingsClient {
      *
      * @since 1.0.0
      *
-     * @param string[] $keywords Normalised keywords.
-     * @param string   $site_url Site the positions are checked for.
+     * @param string[] $keywords      Normalised keywords.
+     * @param string   $site_url      Site the positions are checked for.
+     * @param int      $location_code DataForSEO location code the positions are checked for.
+     * @param string   $language_code Language code the positions are checked for.
      *
      * @return array<string, mixed>|WP_Error `{ tracked, skipped }`, or error.
      */
-    public function track( array $keywords, string $site_url ): array|WP_Error {
-        return $this->call(
-            'POST',
-            'track',
-            array(
-                'site_url' => $site_url,
-                'keywords' => array_values( $keywords ),
-            )
-        );
+    public function track( array $keywords, string $site_url, int $location_code, string $language_code ): array|WP_Error {
+        return $this->call( 'POST', 'track', $this->track_body( $keywords, $site_url, $location_code, $language_code ) );
     }
 
     /**
@@ -90,19 +86,64 @@ class RankingsClient {
      *
      * @since 1.0.0
      *
-     * @param string[] $keywords Normalised keywords.
-     * @param string   $site_url Site the keywords were tracked for.
+     * @param string[] $keywords      Normalised keywords.
+     * @param string   $site_url      Site the keywords were tracked for.
+     * @param int      $location_code DataForSEO location code they were tracked for.
+     * @param string   $language_code Language code they were tracked for.
      *
      * @return array<string, mixed>|WP_Error `{ untracked }`, or error.
      */
-    public function untrack( array $keywords, string $site_url ): array|WP_Error {
-        return $this->call(
-            'DELETE',
-            'track',
-            array(
-                'site_url' => $site_url,
-                'keywords' => array_values( $keywords ),
+    public function untrack( array $keywords, string $site_url, int $location_code, string $language_code ): array|WP_Error {
+        return $this->call( 'DELETE', 'track', $this->track_body( $keywords, $site_url, $location_code, $language_code ) );
+    }
+
+    /**
+     * Every keyword Statute Cloud tracks for this site.
+     *
+     * Free; the site is the one the request is signed for. Entries that are
+     * not objects with a keyword are left out.
+     *
+     * @since 1.0.0
+     *
+     * @return array<int, array<string, mixed>>|WP_Error Entries `{ keyword, location_code, language_code, tracked_since, position, checked_at }`, or error.
+     */
+    public function tracked(): array|WP_Error {
+        $response = $this->call( 'GET', 'tracked', array() );
+        if ( is_wp_error( $response ) ) {
+            return $response;
+        }
+        if ( ! isset( $response['data'] ) || ! is_array( $response['data'] ) ) {
+            return new WP_Error( 'invalid_response', __( 'Statute Cloud sent an unexpected list of tracked keywords.', 'statute-seo' ), array( 'status' => 502 ) );
+        }
+
+        return array_values(
+            array_filter(
+                $response['data'],
+                static function ( $entry ): bool {
+                    return is_array( $entry ) && isset( $entry['keyword'] ) && is_string( $entry['keyword'] );
+                }
             )
+        );
+    }
+
+    /**
+     * Body of a track or untrack request.
+     *
+     * @since 1.0.0
+     *
+     * @param string[] $keywords      Normalised keywords.
+     * @param string   $site_url      Site the keywords are tracked for.
+     * @param int      $location_code DataForSEO location code.
+     * @param string   $language_code Language code.
+     *
+     * @return array<string, mixed> Body.
+     */
+    private function track_body( array $keywords, string $site_url, int $location_code, string $language_code ): array {
+        return array(
+            'site_url'      => $site_url,
+            'keywords'      => array_values( $keywords ),
+            'location_code' => $location_code,
+            'language_code' => $language_code,
         );
     }
 

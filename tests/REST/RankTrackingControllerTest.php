@@ -162,4 +162,40 @@ class RankTrackingControllerTest extends TestCase {
         $this->assertSame( '', $tools[0]['action'] );
         $this->assertSame( 'statute_seo_optimizer', $tools[0]['capability'] );
     }
+
+    /**
+     * Saving the country and language returns the saved setting.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_save_locale_returns_the_setting(): void {
+        $saved = array();
+        Functions\when( 'update_option' )->alias(
+            static function ( $name, $value ) use ( &$saved ) {
+                $saved[ $name ] = $value;
+                return true;
+            }
+        );
+        Functions\when( 'get_option' )->alias(
+            static function ( $name, $fallback = false ) use ( &$saved ) {
+                return $saved[ $name ] ?? $fallback;
+            }
+        );
+        $request = new WP_REST_Request();
+        $request->set_param( 'country', 'GB' );
+        $request->set_param( 'language', 'en' );
+
+        $response = ( new RankTrackingController() )->save_locale( $request );
+
+        $this->assertSame( 200, $response->get_status() );
+        $this->assertSame(
+            array(
+                'country'  => 'GB',
+                'language' => 'en',
+            ),
+            $response->get_data()
+        );
+    }
 }
