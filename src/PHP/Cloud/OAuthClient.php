@@ -15,9 +15,9 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Handles the OAuth 2.0 Authorization Code + PKCE flow for connecting to Statute Cloud.
  *
- * State and code_verifier are stored in 10-minute transients to bridge the
- * browser redirect round-trip. Token responses are handed directly to
- * CredentialStore after decoding.
+ * State and code_verifier are stored in transients that live for
+ * {@see self::PENDING_FLOW_TTL} to bridge the browser redirect round-trip.
+ * Token responses are handed directly to CredentialStore after decoding.
  *
  * @since 1.0.0
  */
@@ -31,6 +31,20 @@ class OAuthClient {
      * @var string
      */
     private const VERIFIER_TRANSIENT = 'statute_seo_oauth_verifier_';
+
+    /**
+     * Seconds a pending authorization flow stays usable.
+     *
+     * Long enough for a new user to register and verify their email address
+     * on Statute Cloud mid-connect, since the site ownership challenge at
+     * approve needs the pending flow. The flow stays single-use and bound to
+     * its PKCE verifier.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    private const PENDING_FLOW_TTL = 60 * MINUTE_IN_SECONDS;
 
     /**
      * OAuth client_id sent to Statute Cloud. Matches the logical alias
@@ -96,7 +110,7 @@ class OAuthClient {
      * Begin the authorization flow.
      *
      * Generates a PKCE code_verifier + code_challenge pair, stores the
-     * verifier AND the chosen redirect_uri in a 10-minute transient
+     * verifier AND the chosen redirect_uri in a transient
      * keyed by the state nonce, and returns the full authorization URL
      * to redirect the browser to. The redirect_uri must be persisted
      * because OAuth 2.0 (RFC 6749 §4.1.3) requires the token-exchange
@@ -140,7 +154,7 @@ class OAuthClient {
                 'return_url'   => $return_url,
                 'webhook_url'  => $webhook_url,
             ),
-            600
+            self::PENDING_FLOW_TTL
         );
 
         $base_url = $this->get_base_url();

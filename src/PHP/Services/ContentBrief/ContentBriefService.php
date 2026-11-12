@@ -80,7 +80,7 @@ final class ContentBriefService {
      * @param int    $user_id  User who asked.
      * @param string $keyword  Target keyword.
      * @param string $country  ISO 3166-1 alpha-2 country code.
-     * @param string $language Two-letter language code of the brief.
+     * @param string $language Two-letter language code of the search results.
      *
      * @return array<string, mixed>|WP_Error The user's record, or the cloud error.
      */

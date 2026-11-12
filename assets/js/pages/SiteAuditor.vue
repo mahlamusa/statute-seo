@@ -4,6 +4,8 @@
 
   <div :class="standalone ? 'page fade-in' : 'fade-in'">
 
+      <p v-if="callbackError" class="card" role="alert" style="margin-bottom: 24px; color: var(--red);">{{ callbackError }}</p>
+
       <!-- Error state -->
       <div v-if="auditError" class="card" style="margin-bottom: 24px;">
         <div class="issue">
@@ -314,6 +316,7 @@ import OptimizeScopeModal from '@/js/seo-drawer/optimize/OptimizeScopeModal.vue'
 import { isPostFinding } from './site-auditor/auditOptimize'
 import { openPostOptimize } from '@/js/seo-drawer/optimize/openOptimize'
 import { canRunOptimizerTools } from '@/js/cloud/aiTools'
+import { takeConnectCallback } from '@/js/cloud/connectCallback'
 import api from '@/js/api'
 
 // ---------------------------------------------------------------------------
@@ -353,6 +356,7 @@ const scoreHistory = ref([]) // [{ date, avgScore, postsAudited, ... }]
 const starting = ref(false)
 const cancelling = ref(false)
 const auditError = ref(false)
+const callbackError = ref('')
 
 let pollTimer = null
 
@@ -704,6 +708,12 @@ async function fetchScoreHistory() {
 }
 
 onMounted(async () => {
+  const connectResult = takeConnectCallback()
+  if (connectResult && connectResult.error) {
+    callbackError.value = connectResult.error
+  } else if (connectResult) {
+    message.success(__( 'Connected to Statute Cloud.', 'statute-seo' ))
+  }
   loadBrokenLinkPages()
   try {
     await Promise.all([fetchStatus(), fetchResults(), fetchScoreHistory()])

@@ -84,7 +84,7 @@ class ApiClientContentBriefTest extends TestCase {
     }
 
     /**
-     * The brief sends keyword, country, language and the saved AI preferences, with the picked language replacing the saved one, and the pending job keeps the user.
+     * The brief sends keyword, country, language and the saved AI preferences unchanged, and the pending job keeps the user.
      *
      * @return void
      */
@@ -104,7 +104,7 @@ class ApiClientContentBriefTest extends TestCase {
                 'keyword'     => 'trail shoes',
                 'country'     => 'GB',
                 'language'    => 'en',
-                'preferences' => array( 'language' => 'en' ) + self::sent_ai_preferences(),
+                'preferences' => self::sent_ai_preferences(),
             ),
             $this->sent
         );
@@ -115,22 +115,46 @@ class ApiClientContentBriefTest extends TestCase {
     }
 
     /**
-     * The language picked for the brief wins over the saved language preference; the other preferences stay.
+     * The saved language writes the brief; the site language stays the top-level search results language.
      *
      * @return void
      */
-    public function test_picked_language_wins_over_the_saved_language(): void {
+    public function test_saved_language_wins_over_the_site_language(): void {
         $this->settings_option = array( 'content_ai' => array( 'language' => 'de' ) + self::saved_ai_preferences() );
-        $store                 = Mockery::mock( CredentialStore::class );
+
+        $this->client()->content_brief( 'trail shoes', 'US', 'en', 6 );
+
+        $this->assertSame( 'en', $this->sent['language'] );
+        $this->assertSame( 'de', $this->sent['preferences']['language'] );
+        $this->assertSame( 'casual', $this->sent['preferences']['tone'] );
+        $this->assertSame( array( 'cheap' ), $this->sent['preferences']['terms_avoid'] );
+    }
+
+    /**
+     * A saved language of auto is sent as saved, and Statute Cloud reads it as no language preference.
+     *
+     * @return void
+     */
+    public function test_auto_language_is_sent_as_saved(): void {
+        $this->settings_option = array( 'content_ai' => array( 'language' => 'auto' ) + self::saved_ai_preferences() );
+
+        $this->client()->content_brief( 'trail shoes', 'US', 'en', 6 );
+
+        $this->assertSame( 'en', $this->sent['language'] );
+        $this->assertSame( 'auto', $this->sent['preferences']['language'] );
+    }
+
+    /**
+     * An API client with a connected account.
+     *
+     * @return ApiClient Client.
+     */
+    private function client(): ApiClient {
+        $store = Mockery::mock( CredentialStore::class );
         $store->shouldReceive( 'get_account' )->andReturn(
             new Account( 'acc', 'a@b.test', 'pro', 'token', 'refresh', 'secret', time() + 3600 )
         );
 
-        ( new ApiClient( $store, Mockery::mock( OAuthClient::class ) ) )->content_brief( 'trail shoes', 'FR', 'fr', 6 );
-
-        $this->assertSame( 'fr', $this->sent['language'] );
-        $this->assertSame( 'fr', $this->sent['preferences']['language'] );
-        $this->assertSame( 'casual', $this->sent['preferences']['tone'] );
-        $this->assertSame( array( 'cheap' ), $this->sent['preferences']['terms_avoid'] );
+        return new ApiClient( $store, Mockery::mock( OAuthClient::class ) );
     }
 }

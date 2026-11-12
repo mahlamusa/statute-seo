@@ -67,7 +67,7 @@
                 <div v-if="canRun" class="dash-ai__action">
                     <div>
                         <div class="dash-ai__action-title">{{ __( 'Optimize low-score posts', 'statute-seo' ) }}</div>
-                        <div class="dim dash-ai__action-desc">{{ lowScoreLabel }}</div>
+                        <div class="dim dash-ai__action-desc">{{ lowScoreDescription }}</div>
                     </div>
                     <AiActionButton
                         :label="__( 'Optimize', 'statute-seo' )"
@@ -114,7 +114,7 @@ import { actionCost, ensureCloudContext, startCloudConnect, useCloudContext } fr
 import { aiToolUrl, canRunOptimizerTools } from '@/js/cloud/aiTools'
 import { takeConnectCallback } from '@/js/cloud/connectCallback'
 import { openPostsOptimize } from '@/js/seo-drawer/optimize/openOptimize'
-import { fetchLowScorePostIds, optimizePriceLabel, perPostLabel } from './dashboardAi'
+import { fetchLowScorePostIds, lowScoreLabel, perPostLabel } from './dashboardAi'
 
 const props = defineProps({
     // Published posts without a meta description.
@@ -142,12 +142,7 @@ const missingMetaLabel = computed(() => {
     return price ? `${count} ${price}.` : count
 })
 
-const lowScoreLabel = computed(() => {
-    /* translators: %d: number of posts with an SEO score under 40 */
-    const count = sprintf( _n( '%d post scores under 40.', '%d posts score under 40.', props.lowScore, 'statute-seo' ), props.lowScore )
-    const price = optimizePriceLabel(cloud.pricing && cloud.pricing.optimize)
-    return price ? `${count} ${price}.` : count
-})
+const lowScoreDescription = computed(() => lowScoreLabel(props.lowScore, cloud.pricing && cloud.pricing.optimize))
 
 /**
  * Start connecting; the browser leaves the page on success.

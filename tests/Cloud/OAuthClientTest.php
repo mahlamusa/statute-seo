@@ -606,6 +606,75 @@ class OAuthClientTest extends TestCase {
     }
 
     /**
+     * A pending connect still answers the ownership challenge 30 minutes later, the callback uses it up, and a replayed callback is refused.
+     *
+     * Transients expire on a fake clock, so the test shows the flow outlives
+     * a slow sign-up on Statute Cloud without waiting.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_pending_flow_lasts_through_a_slow_signup_and_stays_single_use(): void {
+        $now        = 1000000;
+        $transients = array();
+        Functions\when( 'set_transient' )->alias(
+            function ( $name, $value, $ttl ) use ( &$transients, &$now ) {
+                $transients[ $name ] = array( $value, $now + $ttl );
+                return true;
+            }
+        );
+        Functions\when( 'get_transient' )->alias(
+            function ( $name ) use ( &$transients, &$now ) {
+                return isset( $transients[ $name ] ) && $now < $transients[ $name ][1] ? $transients[ $name ][0] : false;
+            }
+        );
+        Functions\when( 'delete_transient' )->alias(
+            function ( $name ) use ( &$transients ) {
+                unset( $transients[ $name ] );
+                return true;
+            }
+        );
+        Functions\when( 'rest_url' )->justReturn( 'https://example.test/wp-json/statute-seo/v1/cloud-callback' );
+        $query = array();
+        Functions\when( 'add_query_arg' )->alias(
+            function ( $args, $url ) use ( &$query ) {
+                $query = $args;
+                return $url;
+            }
+        );
+        Functions\when( 'delete_option' )->justReturn( true );
+        Functions\when( 'update_option' )->justReturn( true );
+        Functions\expect( 'wp_remote_post' )->once()->andReturn(
+            array(
+                'response' => array( 'code' => 200 ),
+                'body'     => wp_json_encode(
+                    array(
+                        'account_id'    => 'site_1',
+                        'access_token'  => 'new-access',
+                        'refresh_token' => 'new-refresh',
+                        'expires_in'    => 3600,
+                    )
+                ),
+            )
+        );
+        $store = Mockery::mock( CredentialStore::class );
+        $store->shouldReceive( 'save_account' )->once();
+        $client = new OAuthClient( $store );
+
+        $client->start_authorization_flow( 'https://example.test/wp-admin/admin.php', 'https://example.test/', '' );
+        $now += 30 * MINUTE_IN_SECONDS;
+
+        $this->assertSame( $query['code_challenge'], $client->pending_code_challenge( $query['state'] ) );
+        $this->assertInstanceOf( Account::class, $client->handle_callback( 'code', $query['state'] ) );
+        $this->assertNull( $client->pending_code_challenge( $query['state'] ) );
+
+        $replayed = $client->handle_callback( 'code', $query['state'] );
+        $this->assertInstanceOf( WP_Error::class, $replayed );
+        $this->assertSame( 'invalid_state', $replayed->get_error_code() );
+    }
+
+    /**
      * Revoking posts the access token to the cloud revoke endpoint with a
      * short timeout.
      *

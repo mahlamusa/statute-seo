@@ -234,6 +234,7 @@ import AppTopbar from '@/js/components/AppTopbar.vue'
 import Icon from '@/js/components/ui/Icon.vue'
 import Pill from '@/js/components/ui/Pill.vue'
 import { startCloudConnect } from '@/js/cloud/cloudContext'
+import { takeConnectCallback } from '@/js/cloud/connectCallback'
 import { defaultProperty, isNotCovering, needsStatusReload, selectPropertyErrorMessage } from '@/js/cloud/searchConsole'
 
 defineProps({
@@ -465,31 +466,6 @@ async function onConnectCloud() {
     }
 }
 
-/**
- * Read the Statute Cloud OAuth callback flags, then drop them so a reload does not repeat them.
- *
- * The error text comes from the URL, so it is shown as plain text behind a
- * fixed lead-in and never as HTML.
- *
- * @since 1.0.0
- *
- * @returns {void}
- */
-function handleCloudCallbackParams() {
-    const params = new URLSearchParams(window.location.search)
-    if (!params.has('cloud_connected') && !params.has('cloud_error')) return
-
-    if (params.get('cloud_error')) {
-        /* translators: %s: reason Statute Cloud gave for not connecting */
-        error.value = sprintf( __( 'Statute Cloud did not connect: %s', 'statute-seo' ), params.get('cloud_error') )
-    }
-
-    params.delete('cloud_connected')
-    params.delete('cloud_error')
-    const query = params.toString()
-    window.history.replaceState(null, '', window.location.pathname + (query ? '?' + query : '') + window.location.hash)
-}
-
 async function onSelectProperty() {
     saving.value = true
     try {
@@ -531,8 +507,8 @@ async function onDisconnect() {
 }
 
 onMounted(async () => {
-    handleCloudCallbackParams()
-    const callbackError = error.value
+    const callbackError = takeConnectCallback()?.error || ''
+    error.value = callbackError
     await loadStatus()
     if (callbackError && !error.value) error.value = callbackError
 })

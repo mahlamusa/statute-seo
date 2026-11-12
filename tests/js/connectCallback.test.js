@@ -48,5 +48,10 @@ describe('takeConnectCallback', () => {
         const result = takeConnectCallback(win)
         expect(result.error).toBe('Statute Cloud did not connect. Connect again.')
         expect(result.error).not.toContain('555')
+        expect(win.history.replaceState).toHaveBeenCalledWith(null, '', '/wp-admin/admin.php?page=statute-seo#top')
+    })
+
+    it.each(['invalid_state', 'token_request_failed', 'token_exchange_failed'])('gives %s its own sentence', (code) => {
+        expect(connectErrorMessage(code)).not.toBe(connectErrorMessage('other'))
     })
 })
