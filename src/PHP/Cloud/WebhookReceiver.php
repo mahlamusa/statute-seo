@@ -10,12 +10,18 @@ namespace StatuteSeo\Cloud;
 
 use StatuteSeo\Cloud\Jobs\AnalyzeReadabilityHandler;
 use StatuteSeo\Cloud\Jobs\AuditJobHandler;
+use StatuteSeo\Cloud\Jobs\BulkMetaHandler;
 use StatuteSeo\Cloud\Jobs\CloudAuditHandler;
+use StatuteSeo\Cloud\Jobs\ContentBriefHandler;
+use StatuteSeo\Cloud\Jobs\FaqJobHandler;
 use StatuteSeo\Cloud\Jobs\GenerateMetaHandler;
+use StatuteSeo\Cloud\Jobs\ImageAltHandler;
+use StatuteSeo\Cloud\Jobs\InternalLinksHandler;
 use StatuteSeo\Cloud\Jobs\KeywordResearchHandler;
 use StatuteSeo\Cloud\Jobs\OptimizeJobHandler;
 use StatuteSeo\Cloud\Jobs\SuggestKeywordsHandler;
 use StatuteSeo\Optimize\BulkProgress;
+use StatuteSeo\Optimize\OptimizeStatus;
 use StatuteSeo\Utils\Logger;
 use Throwable;
 use WP_REST_Request;
@@ -38,6 +44,24 @@ defined( 'ABSPATH' ) || exit;
  * @since 1.0.0
  */
 final class WebhookReceiver {
+
+    /**
+     * REST namespace of the callback route.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const ROUTE_NAMESPACE = 'statute-seo/v1';
+
+    /**
+     * Callback route pattern within the namespace.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const ROUTE = '/cloud-callback/(?P<job_id>[a-zA-Z0-9_-]+)';
 
     /**
      * Timestamp tolerance window in seconds (±5 minutes).
@@ -86,8 +110,8 @@ final class WebhookReceiver {
      */
     public function register_routes(): void {
         register_rest_route(
-            'statute-seo/v1',
-            '/cloud-callback/(?P<job_id>[a-zA-Z0-9_-]+)',
+            self::ROUTE_NAMESPACE,
+            self::ROUTE,
             array(
                 'methods'             => WP_REST_Server::CREATABLE,
                 'callback'            => array( $this, 'handle' ),
@@ -172,10 +196,12 @@ final class WebhookReceiver {
     /**
      * Handle a validated webhook callback from Statute Cloud.
      *
-     * Looks up the pending job, dispatches to the appropriate handler, records
-     * bulk optimize progress, and forgets the job. A handler that fails or
-     * throws is recorded as a failed job, and the cloud still gets 200 so it
-     * does not retry into the replay guard.
+     * Claims the job (see {@see JobClaim}), looks up the pending job,
+     * dispatches to the appropriate handler, records bulk optimize and bulk
+     * titles and descriptions progress, then forgets the job and releases the
+     * claim. A delivery that finds the job claimed gets 429 so Connect retries
+     * it later. A handler that fails or throws is recorded as a failed job,
+     * and the cloud still gets 200 so it does not retry into the replay guard.
      *
      * @since 1.0.0
      *
@@ -195,8 +221,16 @@ final class WebhookReceiver {
             return new WP_REST_Response( array( 'error' => 'Payload job_id mismatch' ), 400 );
         }
 
+        // A retry that lands while another delivery applies this job is told to come back, so it changes nothing now
+        // and can still apply the result if that delivery died. Connect retries a 429 and treats most other 4xx as final.
+        $claim = JobClaim::claim( $job_id );
+        if ( null === $claim ) {
+            return new WP_REST_Response( array( 'error' => 'Job is being applied' ), 429, array( 'Retry-After' => (string) JobClaim::STALE_AFTER ) );
+        }
+
         $job = PendingJobs::get( $job_id );
         if ( null === $job ) {
+            JobClaim::release( $job_id, $claim );
             return new WP_REST_Response( array( 'error' => 'Unknown job' ), 404 );
         }
 
@@ -229,13 +263,41 @@ final class WebhookReceiver {
             $failed = ! $this->dispatch_safely( $job_id, $job, $payload );
         }
 
-        // A bulk optimize post counts towards its batch whether it succeeded or failed.
-        ( new BulkProgress() )->record( $job, $failed );
+        // A bulk optimize or bulk titles and descriptions post counts towards its batch whether it succeeded or failed.
+        ( new BulkProgress() )->record( $job, $this->bulk_outcome( $job, $failed ) );
 
+        // Forgotten only now, so status reads see the job queued until its result is stored.
         PendingJobs::delete( $job_id );
+        JobClaim::release( $job_id, $claim );
 
         // Always 200 once the job is known: a retry would only hit the replay guard.
         return new WP_REST_Response( array( 'ok' => true ), 200 );
+    }
+
+    /**
+     * A bulk post's outcome for its batch progress.
+     *
+     * An optimize that completed with a message kept the post content, because
+     * the post changed while the AI worked, so it does not count as fully optimized.
+     *
+     * @since 1.0.0
+     *
+     * @param array<string, mixed> $job    Pending job record.
+     * @param bool                 $failed Whether the job failed.
+     *
+     * @return string A {@see BulkProgress} post outcome.
+     */
+    private function bulk_outcome( array $job, bool $failed ): string {
+        if ( $failed ) {
+            return BulkProgress::FAILED;
+        }
+        if ( 'optimize' === ( $job['type'] ?? '' ) ) {
+            $status = OptimizeStatus::get( (int) ( $job['post_id'] ?? 0 ) );
+            if ( null !== $status && OptimizeStatus::COMPLETED === $status['status'] && '' !== $status['message'] ) {
+                return BulkProgress::CONTENT_KEPT;
+            }
+        }
+        return BulkProgress::COMPLETED;
     }
 
     /**
@@ -251,7 +313,7 @@ final class WebhookReceiver {
      */
     private function dispatch_safely( string $job_id, array $job, array $payload ): bool {
         try {
-            return $this->dispatch( $job, $payload );
+            return $this->dispatch( $job_id, $job, $payload );
         } catch ( Throwable $e ) {
             Logger::log(
                 'cloud_job',
@@ -302,12 +364,13 @@ final class WebhookReceiver {
      *
      * @since 1.0.0
      *
+     * @param string               $job_id  Job ID.
      * @param array<string, mixed> $job     Pending job record from the option.
      * @param array<string, mixed> $payload Webhook payload from Statute Cloud.
      *
      * @return bool False when the handler reports a failure.
      */
-    private function dispatch( array $job, array $payload ): bool {
+    private function dispatch( string $job_id, array $job, array $payload ): bool {
         $type         = $job['type'] ?? '';
         $post_id      = (int) ( $job['post_id'] ?? 0 );
         $content_hash = isset( $job['content_hash'] ) ? (string) $job['content_hash'] : '';
@@ -323,22 +386,27 @@ final class WebhookReceiver {
                 break;
 
             case 'optimize':
-                return OptimizeJobHandler::handle( $post_id, $result, $job );
+                return OptimizeJobHandler::handle( $job_id, $post_id, $result, $job );
 
             case 'keyword_research':
-                // Connect embeds user_id in the result payload (ProcessKeywordResearchJob::callProvider).
-                // get_current_user_id() is always 0 in an async server-to-server webhook context, so
-                // reading from the payload is the only reliable source. Fall back to 1 (admin) only
-                // when the field is genuinely absent, preserving backward compatibility with legacy payloads.
-                $user_id = isset( $result['user_id'] ) && (int) $result['user_id'] > 0
-                    ? (int) $result['user_id']
-                    : 1;
-                KeywordResearchHandler::handle( $user_id, $result );
-                break;
+            case 'dataforseo_keyword_ideas':
+                // The pending job carries the user who started the run; a cached
+                // cloud result may echo another user's ID in the payload.
+                return KeywordResearchHandler::handle( $job, $result );
+
+            case BulkMetaHandler::TYPE:
+                return BulkMetaHandler::handle( $post_id, $result, $job );
+
+            case ContentBriefHandler::TYPE:
+                // Like keyword research: stored for the user on the pending job.
+                return ContentBriefHandler::handle( $job, $result );
 
             case GenerateMetaHandler::TYPE:
                 GenerateMetaHandler::handle( $post_id, $result, $content_hash );
                 break;
+
+            case ImageAltHandler::TYPE:
+                return ImageAltHandler::handle( $post_id, $result, $job );
 
             case SuggestKeywordsHandler::TYPE:
                 SuggestKeywordsHandler::handle( $post_id, $result, $content_hash );
@@ -348,12 +416,19 @@ final class WebhookReceiver {
                 AnalyzeReadabilityHandler::handle( $post_id, $result, $content_hash );
                 break;
 
+            case InternalLinksHandler::TYPE:
+                InternalLinksHandler::handle( $post_id, $result, $content_hash );
+                break;
+
+            case FaqJobHandler::TYPE:
+                return FaqJobHandler::handle( $post_id, $result );
+
             case 'cloud_audit':
                 // CloudAuditHandler stores the full Connect envelope verbatim, so
                 // pass $payload (the raw body) not $result (the unwrapped inner value).
                 // This is an intentional divergence from the AI handler arms above,
                 // which all read from $result.
-                CloudAuditHandler::handle( $post_id, $payload );
+                CloudAuditHandler::handle( $payload );
                 break;
 
             default:

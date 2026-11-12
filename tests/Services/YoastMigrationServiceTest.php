@@ -14,6 +14,8 @@ use Brain\Monkey\Functions;
 use StatuteSeo\Services\YoastMigrationService;
 
 /**
+ * YoastMigrationService test suite.
+ *
  * @covers \StatuteSeo\Services\YoastMigrationService
  */
 class YoastMigrationServiceTest extends TestCase {
@@ -38,6 +40,10 @@ class YoastMigrationServiceTest extends TestCase {
     private array $written_meta = array();
 
     /**
+     * Set up Brain\Monkey, meta stubs and a wpdb double.
+     *
+     * @since 1.0.0
+     *
      * @return void
      */
     protected function setUp(): void {
@@ -72,10 +78,14 @@ class YoastMigrationServiceTest extends TestCase {
         );
         $wpdb->shouldReceive( 'get_col' )->andReturn( array( 42 ) );
         $wpdb->shouldReceive( 'get_results' )->andReturn( array() );
-        $GLOBALS['wpdb'] = $wpdb;
+        $GLOBALS['wpdb'] = $wpdb; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
     }
 
     /**
+     * Tear down Brain\Monkey and the wpdb double.
+     *
+     * @since 1.0.0
+     *
      * @return void
      */
     protected function tearDown(): void {
@@ -86,17 +96,25 @@ class YoastMigrationServiceTest extends TestCase {
     }
 
     /**
+     * Noindex value of one adds noindex to robots.
+     *
+     * @since 1.0.0
+     *
      * @return void
      */
-    public function test_noindex_value_of_one_writes_robots_noindex_true(): void {
+    public function test_noindex_value_of_one_adds_noindex_to_robots(): void {
         $this->post_meta['42._yoast_wpseo_meta-robots-noindex'] = '1';
 
         YoastMigrationService::migrate_content_meta();
 
-        $this->assertTrue( $this->written_meta['42._statute_seo_robots_noindex'] ?? null );
+        $this->assertSame( array( 'noindex' ), $this->written_meta['42._statute_seo_robots'] ?? null );
     }
 
     /**
+     * Noindex value of two is skipped because it means explicit index.
+     *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_noindex_value_of_two_is_skipped_because_it_means_explicit_index(): void {
@@ -104,10 +122,14 @@ class YoastMigrationServiceTest extends TestCase {
 
         YoastMigrationService::migrate_content_meta();
 
-        $this->assertArrayNotHasKey( '42._statute_seo_robots_noindex', $this->written_meta );
+        $this->assertArrayNotHasKey( '42._statute_seo_robots', $this->written_meta );
     }
 
     /**
+     * Meta robots adv is split on comma into array.
+     *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_meta_robots_adv_is_split_on_comma_into_array(): void {
@@ -122,6 +144,10 @@ class YoastMigrationServiceTest extends TestCase {
     }
 
     /**
+     * Meta robots adv none value writes nothing.
+     *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_meta_robots_adv_none_value_writes_nothing(): void {
@@ -133,6 +159,10 @@ class YoastMigrationServiceTest extends TestCase {
     }
 
     /**
+     * Cornerstone value of one writes pillar content true.
+     *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_cornerstone_value_of_one_writes_pillar_content_true(): void {
@@ -144,6 +174,10 @@ class YoastMigrationServiceTest extends TestCase {
     }
 
     /**
+     * Primary category writes primary term category with int value.
+     *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_primary_category_writes_primary_term_category_with_int_value(): void {
@@ -155,6 +189,10 @@ class YoastMigrationServiceTest extends TestCase {
     }
 
     /**
+     * Existing statute title is not overwritten.
+     *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_existing_statute_title_is_not_overwritten(): void {
@@ -167,6 +205,10 @@ class YoastMigrationServiceTest extends TestCase {
     }
 
     /**
+     * Focus keyword string is split and sliced to five.
+     *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_focus_keyword_string_is_split_and_sliced_to_five(): void {

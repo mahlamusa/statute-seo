@@ -112,6 +112,15 @@
         </aside>
     </div>
     <OptimizeScopeModal />
+    <BulkMetaDialog />
+    <!--
+        The one ConnectDialog and CreditsDialog of the drawer app, on every
+        screen the drawer loads. The Posts list bulk optimize and the drawer
+        AI tab open them through cloudDialogs / handleCloudError; do not
+        mount them again in a tab or child component.
+    -->
+    <ConnectDialog />
+    <CreditsDialog />
 </template>
 
 <script setup>
@@ -121,6 +130,7 @@ import { message } from 'ant-design-vue'
 import { configureMessage } from '@/js/lib/configureMessage'
 import { useDrawerStore } from './store'
 import { OBJECT_TYPES } from './constants'
+import { scoreBand } from '@/js/lib/scoreBands'
 import Ring    from '@/js/components/ui/Ring.vue'
 import DotPill from '@/js/components/ui/DotPill.vue'
 import Icon    from '@/js/components/ui/Icon.vue'
@@ -131,6 +141,10 @@ import SchemaTab   from './tabs/SchemaTab.vue'
 import AiTab       from './tabs/AiTab.vue'
 import LinksTab    from './tabs/LinksTab.vue'
 import OptimizeScopeModal from './optimize/OptimizeScopeModal.vue'
+import BulkMetaDialog from '@/js/components/bulk-meta/BulkMetaDialog.vue'
+import ConnectDialog from '@/js/components/ai/ConnectDialog.vue'
+import CreditsDialog from '@/js/components/ai/CreditsDialog.vue'
+import { refreshCloudContext, useCloudContext } from '@/js/cloud/cloudContext'
 
 configureMessage()
 
@@ -143,18 +157,12 @@ const TABS = [
     { id: 'advanced', label: __( 'Advanced', 'statute-seo' ), icon: 'code' },
     { id: 'schema',   label: __( 'Schema',   'statute-seo' ), icon: 'code',  postOnly: true },
     { id: 'links',    label: __( 'Links',    'statute-seo' ), icon: 'arrow-right', postOnly: true },
-    { id: 'ai',       label: __( 'AI',       'statute-seo' ), icon: 'wand',  postOnly: true, requiresModule: 'contentAi' },
+    { id: 'ai',       label: __( 'AI',       'statute-seo' ), icon: 'wand',  postOnly: true },
 ]
 
 const isPost = computed(() => store.activeObject?.type === OBJECT_TYPES.POST)
 
-const enabledModules = (window.statuteSeoDrawer && window.statuteSeoDrawer.modules) || {}
-
-const visibleTabs = computed(() => TABS.filter((tab) => {
-    if (tab.postOnly && !isPost.value) return false
-    if (tab.requiresModule && !enabledModules[tab.requiresModule]) return false
-    return true
-}))
+const visibleTabs = computed(() => TABS.filter((tab) => !tab.postOnly || isPost.value))
 
 // Build the kicker line ("Post · post #123" etc.).
 const objectKicker = computed(() => {
@@ -176,17 +184,16 @@ const headScore = computed(() => {
     return typeof store.score === 'number' ? store.score : 0
 })
 
-const scoreTone = computed(() => {
-    if (headScore.value >= 70) return 'green'
-    if (headScore.value >= 40) return 'gold'
-    return 'red'
-})
+// The pill uses the shared score bands so it matches the editor and list
+// chips; DotPill only has green, gold and red tones, so the bands fold onto
+// those, and a missing score shows the neutral "No data" pill.
+const PILL_TONES = { excellent: 'green', good: 'green', 'needs-work': 'gold', poor: 'red', critical: 'red' }
 
-const scoreLabel = computed(() => {
-    if (headScore.value >= 70) return __( 'Good', 'statute-seo' )
-    if (headScore.value >= 40) return __( 'Needs work', 'statute-seo' )
-    return __( 'Poor', 'statute-seo' )
-})
+const headBand = computed(() => scoreBand(typeof store.score === 'number' ? store.score : null))
+
+const scoreTone = computed(() => PILL_TONES[headBand.value.band] || '')
+
+const scoreLabel = computed(() => headBand.value.label)
 
 // Toast on successful save.
 const wasSaving = ref(false)
@@ -197,6 +204,16 @@ watch(
             message.success(__( 'SEO data saved', 'statute-seo' ))
         }
         wasSaving.value = saving
+    },
+)
+
+// Fetch the live balance each time the drawer opens, since credits can change
+// elsewhere (another tab, a bulk run, billing) while this page stays open.
+const cloud = useCloudContext()
+watch(
+    () => store.isOpen,
+    (open) => {
+        if (open && cloud.connected) refreshCloudContext(true)
     },
 )
 

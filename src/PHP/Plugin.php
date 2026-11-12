@@ -1,7 +1,14 @@
 <?php
 namespace StatuteSeo;
 
+use StatuteSeo\Admin\AdminStyles;
 use StatuteSeo\Admin\BulkActions;
+use StatuteSeo\Admin\MediaAltFilter;
+use StatuteSeo\Admin\MediaAltTextScript;
+use StatuteSeo\Admin\MediaBulkActions;
+use StatuteSeo\Admin\ScriptTranslationPath;
+use StatuteSeo\Admin\ViteManifest;
+use StatuteSeo\ImageAlt\ImageAltTool;
 use StatuteSeo\Admin\ClassicEditorTrigger;
 use StatuteSeo\Admin\PostListFilters;
 use StatuteSeo\Admin\PostListTableColumns;
@@ -10,6 +17,9 @@ use StatuteSeo\Admin\UserListTableColumns;
 use StatuteSeo\Meta\MetaFields;
 use StatuteSeo\REST\ContentController;
 use StatuteSeo\REST\OptimizeController;
+use StatuteSeo\REST\CloudAuditController;
+use StatuteSeo\REST\CloudContextController;
+use StatuteSeo\REST\OgImageController;
 use StatuteSeo\REST\PostSettingsController;
 use StatuteSeo\REST\TermSettingsController;
 use StatuteSeo\REST\UserSettingsController;
@@ -19,7 +29,13 @@ use StatuteSeo\REST\LazyChecksController;
 use StatuteSeo\REST\LogsController;
 use StatuteSeo\REST\MigrationController;
 use StatuteSeo\REST\BrokenLinksController;
+use StatuteSeo\REST\BulkMetaController;
 use StatuteSeo\REST\ContentAiController;
+use StatuteSeo\REST\KeywordResearchController;
+use StatuteSeo\REST\ContentBriefController;
+use StatuteSeo\REST\RankTrackingController;
+use StatuteSeo\REST\InternalLinksController;
+use StatuteSeo\REST\FaqController;
 use StatuteSeo\REST\GscController;
 use StatuteSeo\REST\RedirectionsController;
 use StatuteSeo\REST\RobotsTxtController;
@@ -28,16 +44,29 @@ use StatuteSeo\REST\SettingsController;
 use StatuteSeo\REST\ScheduledActionsController;
 use StatuteSeo\REST\SiteAuditController;
 use StatuteSeo\Audit\AuditEngine;
+use StatuteSeo\Cloud\AiToolRegistry;
+use StatuteSeo\BulkMeta\BulkMetaTool;
+use StatuteSeo\BulkMeta\GenerateMetaOnPublish;
 use StatuteSeo\Cloud\ApiClient;
+use StatuteSeo\Cloud\CloudAuditRun;
+use StatuteSeo\Cloud\CloudAuditTool;
 use StatuteSeo\Cloud\Connector;
+use StatuteSeo\Cloud\Faq\FaqTool;
+use StatuteSeo\Cloud\Jobs\FaqJobHandler;
 use StatuteSeo\Cloud\CredentialStore;
 use StatuteSeo\Cloud\Hub\HubClient;
+use StatuteSeo\Cloud\Jobs\InternalLinksHandler;
 use StatuteSeo\Cloud\Hub\HubCredentials;
 use StatuteSeo\Cloud\Hub\HubSigner;
 use StatuteSeo\Cloud\OAuthClient;
+use StatuteSeo\Cloud\OgImage\OgImageTool;
 use StatuteSeo\Email\UnsubscribeHandler;
+use StatuteSeo\InternalLinks\InternalLinksTool;
 use StatuteSeo\Services\BrokenLinkService;
 use StatuteSeo\Services\GscService;
+use StatuteSeo\Services\KeywordResearch\KeywordResearchTool;
+use StatuteSeo\Services\ContentBrief\ContentBriefTool;
+use StatuteSeo\Services\RankTracking\RankTrackingTool;
 use StatuteSeo\Services\MigrationService;
 use StatuteSeo\Jobs\BrokenLinkCheckPostJob;
 use StatuteSeo\Jobs\BrokenLinkScanJob;
@@ -46,10 +75,13 @@ use StatuteSeo\Jobs\HubHeartbeatJob;
 use StatuteSeo\Jobs\RedirectHitsPruneJob;
 use StatuteSeo\Jobs\EmailReportJob;
 use StatuteSeo\Jobs\EmailReportRetryJob;
+use StatuteSeo\Jobs\GenerateMetaOnPublishJob;
 use StatuteSeo\Jobs\HourlyMaintenanceJob;
+use StatuteSeo\Jobs\ImageAltContentJob;
 use StatuteSeo\Jobs\IndexNowBatchSubmitJob;
 use StatuteSeo\Jobs\JobDispatcher;
 use StatuteSeo\Jobs\MigratePluginDataJob;
+use StatuteSeo\Jobs\OptimizeUnappliedJob;
 use StatuteSeo\Jobs\RecordScoreSnapshotJob;
 use StatuteSeo\Jobs\RetryHandler;
 use StatuteSeo\Jobs\RunAuditJob;
@@ -58,6 +90,8 @@ use StatuteSeo\Frontend\MetaOutput;
 use StatuteSeo\Frontend\OpenGraphOutput;
 use StatuteSeo\Frontend\TwitterCardOutput;
 use StatuteSeo\Frontend\SchemaOutput;
+use StatuteSeo\Frontend\FaqContentReader;
+use StatuteSeo\Frontend\FaqSchema;
 use StatuteSeo\Frontend\RobotsOutput;
 use StatuteSeo\Frontend\RobotsTxtEditor;
 use StatuteSeo\Frontend\RssOutput;
@@ -93,6 +127,8 @@ use WP_Post;
 
 /**
  * Main plugin orchestrator.
+ *
+ * @since 1.0.0
  */
 class Plugin {
 
@@ -212,8 +248,14 @@ class Plugin {
 
     /**
      * Register action and filter hooks.
+     *
+     * @since 1.0.0
+     *
+     * @return void
      */
     public function register_hooks(): void {
+        ( new TextDomain( dirname( STATUTE_SEO_BASENAME ) . '/languages' ) )->register_hooks();
+
         if ( is_admin() ) {
             $admin = new Admin();
             $admin->register_hooks();
@@ -230,6 +272,12 @@ class Plugin {
             $classic_trigger->register_hooks();
             $bulk_actions = new BulkActions();
             $bulk_actions->register_hooks();
+            ( new MediaBulkActions() )->register_hooks();
+            ( new MediaAltFilter() )->register_hooks();
+            $media_styles = new AdminStyles( new ViteManifest( STATUTE_SEO_DIR . '/assets/dist/manifest.json' ), STATUTE_SEO_DIR, STATUTE_SEO_URL );
+            ( new MediaAltTextScript( $media_styles ) )->register_hooks();
+            ( new ScriptTranslationPath( STATUTE_SEO_URL ) )->register_hooks();
+            ( new ImageAltTool() )->register_hooks();
         }
 
         // Frontend meta output (runs on frontend, not just admin).
@@ -244,6 +292,9 @@ class Plugin {
 
         $schema_output = new SchemaOutput();
         $schema_output->register_hooks();
+
+        // FAQPage for FAQ sections in post content; follows the content, so no module gate.
+        ( new FaqSchema( new FaqContentReader() ) )->register_hooks();
 
         $robots_output = new RobotsOutput();
         $robots_output->register_hooks();
@@ -354,6 +405,9 @@ class Plugin {
         $robots_txt_editor = new RobotsTxtEditor();
         $robots_txt_editor->register_hooks();
 
+        // Social image generator: AI tools list entry (site-wide defaults card).
+        add_filter( AiToolRegistry::FILTER, array( OgImageTool::class, 'register' ) );
+
         // Flush rewrite rules once after a settings/module save that affects
         // sitemap routing. Runs late on init so the SitemapRouter above has
         // already registered (or skipped) its rule against the freshly-saved
@@ -363,11 +417,39 @@ class Plugin {
         add_action( 'rest_api_init', array( $this, 'register_rest_routes' ) );
         add_action( 'save_post', array( $this, 'on_post_save' ), 20, 2 );
 
+        // Bulk SEO titles and descriptions: the AI page tool and the generate on publish setting.
+        ( new BulkMetaTool() )->register_hooks();
+        ( new GenerateMetaOnPublish() )->register_hooks();
+
         // Cloud connector (OAuth, webhook receiver, admin REST routes).
         $this->cloud_connector->register_hooks();
 
+        // Keyword research AI tool (registry entry and failed-run handling).
+        ( new KeywordResearchTool() )->register_hooks();
+
+        // Content brief AI tool (registry entry and failed-brief handling).
+        ( new ContentBriefTool() )->register_hooks();
+
+        // Rank tracking AI tool (registry entry).
+        ( new RankTrackingTool() )->register_hooks();
+
+        // Internal link suggestions: AI tools list entry and failed-job marker.
+        add_filter( AiToolRegistry::FILTER, array( InternalLinksTool::class, 'register' ) );
+        add_action( 'statute_seo_cloud_job_failed', array( InternalLinksHandler::class, 'failed' ), 10, 3 );
+
+        // FAQ generator: AI tools list entry, and the post's FAQ status marked failed when its job fails.
+        add_filter( AiToolRegistry::FILTER, array( FaqTool::class, 'register' ) );
+        FaqJobHandler::register_hooks();
+
+        // Cloud audit: AI tools list entry and failed-run marker for the Site Auditor.
+        add_filter( AiToolRegistry::FILTER, array( CloudAuditTool::class, 'register' ) );
+        add_action( 'statute_seo_cloud_job_failed', array( CloudAuditRun::class, 'on_job_failed' ), 10, 3 );
+
         // Background job handlers — every job's hook is bound by JobDispatcher::register().
         JobDispatcher::register( new RunAuditJob() );
+        JobDispatcher::register( new GenerateMetaOnPublishJob() );
+        JobDispatcher::register( new ImageAltContentJob() );
+        JobDispatcher::register( new OptimizeUnappliedJob() );
         JobDispatcher::register( new SiteAuditBatchJob() );
         JobDispatcher::register( new MigratePluginDataJob() );
         JobDispatcher::register( new IndexNowBatchSubmitJob() );
@@ -377,7 +459,7 @@ class Plugin {
         JobDispatcher::register( new EmailReportRetryJob() );
         JobDispatcher::register( new BrokenLinkCheckPostJob() );
         JobDispatcher::register( new BrokenLinkScanJob() );
-        JobDispatcher::register( new GscSyncJob() );
+        JobDispatcher::register( new GscSyncJob( new GscService( $this->get_cloud_api() ) ) );
         JobDispatcher::register( new RedirectHitsPruneJob() );
         JobDispatcher::register( new HubHeartbeatJob( $this->hub_client ) );
         ( new RetryHandler() )->register();
@@ -432,8 +514,9 @@ class Plugin {
 
         // Schedule the daily Search Console cache pre-warm whenever the user
         // is connected. Same idempotency reasoning as above.
-        if ( ( new GscService() )->is_connected() ) {
-            JobDispatcher::recurring( new GscSyncJob() );
+        $gsc = new GscService( $this->get_cloud_api() );
+        if ( $gsc->is_connected() ) {
+            JobDispatcher::recurring( new GscSyncJob( $gsc ) );
         }
 
         // Schedule the daily hub heartbeat only when the cloud account is connected.
@@ -447,6 +530,8 @@ class Plugin {
      * Register REST API controllers.
      *
      * @since 1.0.0
+     *
+     * @return void
      */
     public function register_rest_routes(): void {
         $redirections_controller = self::redirections_controller_class();
@@ -474,7 +559,16 @@ class Plugin {
             new GscController(),
             new $redirections_controller(),
             new ContentAiController(),
+            new InternalLinksController(),
+            new FaqController(),
             new LazyChecksController(),
+            new CloudContextController(),
+            new KeywordResearchController(),
+            new RankTrackingController(),
+            new BulkMetaController(),
+            new OgImageController(),
+            new CloudAuditController(),
+            new ContentBriefController(),
         );
         foreach ( $controllers as $controller ) {
             if ( method_exists( $controller, 'register_routes' ) ) {
@@ -733,7 +827,7 @@ class Plugin {
             return;
         }
 
-        $service = new GscService();
+        $service = new GscService( $this->get_cloud_api() );
         $result  = $service->handle_oauth_return( $session );
 
         $target = admin_url( 'admin.php?page=statute-seo-search-console' );

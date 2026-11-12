@@ -13,6 +13,24 @@ use StatuteSeo\Audit\CriterionResult;
 final class MetaDescriptionLength extends AbstractCriterion {
 
     /**
+     * Shortest meta description, in characters, that passes.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    public const MIN_LENGTH = 120;
+
+    /**
+     * Longest meta description, in characters, that passes.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    public const MAX_LENGTH = 160;
+
+    /**
      * Criterion identifier.
      *
      * @since 1.0.0
@@ -62,7 +80,7 @@ final class MetaDescriptionLength extends AbstractCriterion {
             return $this->fail( __( 'No meta description set. Write one between 120 and 160 characters.', 'statute-seo' ) );
         }
 
-        if ( $length >= 120 && $length <= 160 ) {
+        if ( $length >= self::MIN_LENGTH && $length <= self::MAX_LENGTH ) {
             return $this->pass(
                 sprintf(
                     /* translators: %d is the meta description length in characters */
@@ -72,7 +90,7 @@ final class MetaDescriptionLength extends AbstractCriterion {
             );
         }
 
-        if ( ( $length >= 50 && $length < 120 ) || ( $length > 160 && $length <= 200 ) ) {
+        if ( ( $length >= 50 && $length < self::MIN_LENGTH ) || ( $length > self::MAX_LENGTH && $length <= 200 ) ) {
             return $this->warning(
                 sprintf(
                     /* translators: %d is the meta description length in characters */

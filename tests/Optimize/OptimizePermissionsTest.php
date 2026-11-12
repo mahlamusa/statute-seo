@@ -105,8 +105,9 @@ class OptimizePermissionsTest extends TestCase {
     public function test_preview_skips_posts_the_user_cannot_edit(): void {
         Functions\when( 'get_locale' )->justReturn( 'en_US' );
         Functions\when( 'get_post_meta' )->justReturn( '{"criteria":{"basic":[{"id":"seo_title_length","status":"fail"}]}}' );
+        Functions\when( 'get_post_field' )->justReturn( '<p>Text only.</p>' );
 
-        $counts = ( new OptimizePreview() )->counts( array( 5, 9 ) );
+        $counts = ( new OptimizePreview() )->counts( array( 5, 9 ), true )['posts'];
 
         $this->assertSame( array( 5 ), array_keys( $counts ) );
         $this->assertSame( 1, $counts[5]['seo_title'] );
@@ -147,6 +148,6 @@ class OptimizePermissionsTest extends TestCase {
         ( new BulkActions() )->handle_bulk_action( 'edit.php', BulkActions::ACTION_OPTIMIZE, array( 5 ) );
 
         $this->assertSame( 'error', $stored['type'] );
-        $this->assertSame( 403, $stored['status'] );
+        $this->assertSame( 'You are not allowed to optimize posts with AI.', $stored['message'] );
     }
 }

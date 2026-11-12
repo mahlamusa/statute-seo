@@ -12,6 +12,7 @@ use Brain\Monkey;
 use Brain\Monkey\Functions;
 use PHPUnit\Framework\TestCase;
 use StatuteSeo\Cloud\Account;
+use StatuteSeo\Cloud\ConnectionStamp;
 use StatuteSeo\Cloud\CredentialStore;
 use StatuteSeo\Utils\Encryption;
 
@@ -75,7 +76,8 @@ class CredentialStoreTest extends TestCase {
 
     /**
      * A non-empty token that fails to decrypt (rotated salts) must clear the
-     * stored account and report disconnected.
+     * stored account, report disconnected and write a new connection stamp,
+     * so AI jobs queued before it stop counting as running.
      *
      * @return void
      */
@@ -88,7 +90,9 @@ class CredentialStoreTest extends TestCase {
         );
 
         Functions\when( 'get_option' )->justReturn( $option );
+        Functions\when( 'wp_generate_uuid4' )->justReturn( 'new-stamp' );
         Functions\expect( 'delete_option' )->once();
+        Functions\expect( 'update_option' )->once()->with( ConnectionStamp::OPTION, 'new-stamp', true );
 
         $this->assertNull( ( new CredentialStore() )->get_account() );
     }

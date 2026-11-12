@@ -9,8 +9,12 @@
 namespace StatuteSeo\Services;
 
 use StatuteSeo\Cloud\ApiClient;
+use StatuteSeo\Cloud\LatestPostJob;
+use StatuteSeo\Jobs\JobDispatcher;
+use StatuteSeo\Jobs\RunAuditJob;
 use StatuteSeo\Optimize\BulkProgress;
 use StatuteSeo\Optimize\OptimizeService;
+use StatuteSeo\Optimize\OptimizeStatus;
 use StatuteSeo\Plugin;
 use WP_Error;
 use WP_Post;
@@ -50,25 +54,43 @@ class BulkOptimizeService {
     private ?ApiClient $api_client;
 
     /**
+     * Per-post optimize pipeline.
+     *
+     * @since 1.0.0
+     *
+     * @var OptimizeService
+     */
+    private OptimizeService $optimizer;
+
+    /**
      * Constructor.
      *
      * @since 1.0.0
      *
-     * @param ApiClient|null $api_client Statute Cloud client; defaults to the plugin's.
+     * @param ApiClient|null       $api_client Statute Cloud client; defaults to the plugin's.
+     * @param OptimizeService|null $optimizer  Per-post optimize pipeline; defaults to a new one.
      */
-    public function __construct( ?ApiClient $api_client = null ) {
+    public function __construct( ?ApiClient $api_client = null, ?OptimizeService $optimizer = null ) {
         $this->api_client = $api_client;
+        $this->optimizer  = $optimizer ?? new OptimizeService();
     }
 
     /**
      * Queue a Statute Cloud bulk-optimize job and record progress state.
      *
-     * Runs the same per-post pipeline as single optimize
-     * ({@see OptimizeService::prepare()}) for each post, skips posts the user
-     * may not edit, posts with no failing AI-fixable metric and posts over the
-     * size limits, and caps the batch at {@see self::MAX_POSTS}.
-     * On success records the batch with {@see BulkProgress}, which
-     * the bulk status and cancel endpoints read.
+     * Builds each post's request from its stored audit
+     * ({@see OptimizeService::prepare_stored()}), so no audit runs inline,
+     * skips posts the user may not edit, posts with no failing AI-fixable
+     * metric, posts over the size limits and posts whose optimize job (single
+     * or bulk) is still running, so they are not paid for twice, and only
+     * considers the first {@see self::MAX_POSTS} unique IDs, the window the
+     * optimize scope modal previews and prices, so a skipped post never pulls
+     * in one the modal did not price. A post with no stored audit yet is not
+     * sent: a background audit is queued for it so a later run can include it.
+     * On success marks each queued post's {@see OptimizeStatus} as queued, as
+     * single optimize does, so an editor open on the post watches the run,
+     * and records the batch with {@see BulkProgress}, which the bulk status
+     * and cancel endpoints read.
      *
      * @since 1.0.0
      *
@@ -77,8 +99,9 @@ class BulkOptimizeService {
      * @param string[] $groups         Scope groups the user chose.
      * @param bool     $featured_image Whether to set missing featured images once results are applied.
      *
-     * @return array{batch_id: string, queued: int, skipped: int, too_long: int}|WP_Error Batch summary
-     *         (skipped: not editable or nothing to optimize; too_long: over the size limits), or error.
+     * @return array{batch_id: string, queued: int, skipped: int, too_long: int, in_progress: int, not_audited: int}|WP_Error
+     *         Batch summary (skipped: not editable or nothing to optimize; too_long: over the size limits; in_progress:
+     *         an optimize job is still running; not_audited: no stored audit yet, a background audit was queued), or error.
      */
     public function queue( array $post_ids, int $user_id, array $groups, bool $featured_image = false ): array|WP_Error {
         if ( empty( $groups ) ) {
@@ -94,20 +117,28 @@ class BulkOptimizeService {
             );
         }
 
-        $optimizer = new OptimizeService();
-        $posts     = array();
-        $jobs      = array();
-        $skipped   = 0;
-        $too_long  = 0;
-        // Statute Cloud rejects a whole batch with a repeated post ID.
-        foreach ( array_unique( array_map( 'intval', $post_ids ) ) as $id ) {
-            if ( count( $posts ) >= self::MAX_POSTS ) {
-                break;
-            }
+        $posts       = array();
+        $jobs        = array();
+        $skipped     = 0;
+        $too_long    = 0;
+        $in_progress = 0;
+        $not_audited = 0;
+        // Statute Cloud rejects a whole batch with a repeated post ID. Only the
+        // first MAX_POSTS are considered, the posts the scope modal priced.
+        foreach ( array_slice( array_unique( array_map( 'intval', $post_ids ) ), 0, self::MAX_POSTS ) as $id ) {
             $id       = (int) $id;
             $post     = $id > 0 ? get_post( $id ) : null;
             $editable = $post instanceof WP_Post && current_user_can( 'edit_post', $id );
-            $payload  = $editable ? $optimizer->prepare( $post, $groups ) : null;
+            if ( $editable && null !== LatestPostJob::in_flight( $id, 'optimize' ) ) {
+                ++$in_progress;
+                continue;
+            }
+            $payload = $editable ? $this->optimizer->prepare_stored( $post, $groups ) : false;
+            if ( null === $payload ) {
+                ++$not_audited;
+                JobDispatcher::async( new RunAuditJob( $id ) );
+                continue;
+            }
             if ( ! is_array( $payload ) ) {
                 if ( is_wp_error( $payload ) && OptimizeService::CONTENT_TOO_LONG === $payload->get_error_code() ) {
                     ++$too_long;
@@ -121,6 +152,12 @@ class BulkOptimizeService {
         }
 
         if ( empty( $posts ) ) {
+            if ( $not_audited > 0 ) {
+                return new WP_Error( 'no_valid_posts', __( 'Nothing to optimize yet: the selected posts have no SEO audit yet. An audit is now running for them in the background; try again in a few minutes.', 'statute-seo' ) );
+            }
+            if ( $in_progress > 0 ) {
+                return new WP_Error( 'no_valid_posts', __( 'Nothing to optimize: the selected posts are already being optimized or have nothing the AI can fix.', 'statute-seo' ) );
+            }
             return new WP_Error(
                 'no_valid_posts',
                 $too_long > 0
@@ -134,13 +171,18 @@ class BulkOptimizeService {
             return $receipt;
         }
 
-        ( new BulkProgress() )->start( $user_id, $receipt );
+        foreach ( array_keys( $receipt->jobs ) as $queued_id ) {
+            OptimizeStatus::set( (int) $queued_id, OptimizeStatus::QUEUED );
+        }
+        ( new BulkProgress() )->start( $user_id, $receipt, BulkProgress::KIND_OPTIMIZE );
 
         return array(
-            'batch_id' => $receipt->batch_id,
-            'queued'   => count( $receipt->jobs ),
-            'skipped'  => $skipped,
-            'too_long' => $too_long,
+            'batch_id'    => $receipt->batch_id,
+            'queued'      => count( $receipt->jobs ),
+            'skipped'     => $skipped,
+            'too_long'    => $too_long,
+            'in_progress' => $in_progress,
+            'not_audited' => $not_audited,
         );
     }
 }

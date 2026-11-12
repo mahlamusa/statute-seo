@@ -95,7 +95,15 @@ class EditApplierTest extends TestCase {
      * @return void
      */
     public function test_gutenberg_replace_text_paragraph_and_heading(): void {
-        list( $blocks, $counts ) = $this->apply_gutenberg(
+        $document = new GutenbergDocument(
+            array(
+                BlockFixtures::block( 'core/paragraph', "\n<p>First para about divorce mediation.</p>\n" ),
+                BlockFixtures::gap(),
+                BlockFixtures::block( 'core/heading', "\n<h2 class=\"wp-block-heading\">Default level</h2>\n" ),
+            )
+        );
+        $counts   = ( new EditApplier() )->apply(
+            $document,
             array(
                 array(
                     'op'    => 'replace_text',
@@ -107,8 +115,10 @@ class EditApplierTest extends TestCase {
                     'index' => 1,
                     'text'  => 'New heading',
                 ),
-            )
+            ),
+            $this->resolver()
         );
+        $blocks   = $document->to_blocks();
 
         $this->assertSame( "\n<p>Fees are a &lt; b &amp; c</p>\n", $blocks[0]['innerHTML'] );
         $this->assertSame( array( $blocks[0]['innerHTML'] ), $blocks[0]['innerContent'] );
@@ -128,19 +138,22 @@ class EditApplierTest extends TestCase {
      * @return void
      */
     public function test_gutenberg_replace_text_list(): void {
-        list( $blocks ) = $this->apply_gutenberg(
+        $document = new GutenbergDocument( array( BlockFixtures::list_block( array( 'One', 'Two items' ) ) ) );
+        ( new EditApplier() )->apply(
+            $document,
             array(
                 array(
                     'op'    => 'replace_text',
-                    'index' => 3,
+                    'index' => 0,
                     'text'  => "Alpha\n\nBeta & co\n",
                 ),
-            )
+            ),
+            $this->resolver()
         );
 
         $this->assertSame(
             '<!-- wp:list --><ul class="wp-block-list"><!-- wp:list-item --><li>Alpha</li><!-- /wp:list-item --><!-- wp:list-item --><li>Beta &amp; co</li><!-- /wp:list-item --></ul><!-- /wp:list -->',
-            BlockFixtures::serialize( array( $blocks[6] ) )
+            BlockFixtures::serialize( $document->to_blocks() )
         );
     }
 
@@ -673,6 +686,126 @@ class EditApplierTest extends TestCase {
                 'skipped' => 1,
             ),
             $counts
+        );
+    }
+
+    /**
+     * Blocks holding inline formatting or line breaks keep their markup.
+     *
+     * @return array<string, array{0: string}> Paragraph HTML per case.
+     */
+    public static function inline_markup_paragraphs(): array {
+        return array(
+            'strong' => array( '<p><strong>Warning:</strong> never mix bleach and ammonia.</p>' ),
+            'b'      => array( '<p><b>Note</b> this.</p>' ),
+            'em'     => array( '<p>Read <em>carefully</em>.</p>' ),
+            'i'      => array( '<p>The <i>de facto</i> rule.</p>' ),
+            'code'   => array( '<p>Run <code>wp cache flush</code>.</p>' ),
+            'br'     => array( '<p>Line one.<br>Line two.</p>' ),
+            'sup'    => array( '<p>E = mc<sup>2</sup>.</p>' ),
+            'sub'    => array( '<p>H<sub>2</sub>O.</p>' ),
+            'mark'   => array( '<p>A <mark>key</mark> point.</p>' ),
+            'span'   => array( '<p>A <span class="has-red-color">red</span> word.</p>' ),
+            'u'      => array( '<p>An <u>underlined</u> word.</p>' ),
+            's'      => array( '<p>Was <s>10</s> now 8.</p>' ),
+            'del'    => array( '<p>Was <del>10</del> now 8.</p>' ),
+            'ins'    => array( '<p>Now <ins>8</ins>.</p>' ),
+            'kbd'    => array( '<p>Press <kbd>Ctrl</kbd>.</p>' ),
+            'abbr'   => array( '<p>The <abbr title="Search engine optimization">SEO</abbr> plan.</p>' ),
+            'small'  => array( '<p>Terms <small>apply</small>.</p>' ),
+            'q'      => array( '<p>She said <q>yes</q>.</p>' ),
+        );
+    }
+
+    /**
+     * The replace_text op leaves a block-editor paragraph with inline markup untouched.
+     *
+     * @dataProvider inline_markup_paragraphs
+     *
+     * @param string $html Paragraph HTML.
+     *
+     * @return void
+     */
+    public function test_gutenberg_replace_text_refuses_inline_markup( string $html ): void {
+        $document = new GutenbergDocument( array( BlockFixtures::block( 'core/paragraph', "\n" . $html . "\n" ) ) );
+        $counts   = ( new EditApplier() )->apply( $document, array( $this->rewrite( 0 ) ), $this->resolver() );
+
+        $this->assertSame( "\n" . $html . "\n", $document->to_blocks()[0]['innerHTML'] );
+        $this->assertSame( 1, $counts['skipped'] );
+    }
+
+    /**
+     * The replace_text op leaves a classic paragraph with inline markup untouched.
+     *
+     * @dataProvider inline_markup_paragraphs
+     *
+     * @param string $html Paragraph HTML.
+     *
+     * @return void
+     */
+    public function test_classic_replace_text_refuses_inline_markup( string $html ): void {
+        $document = new ClassicDocument( $html );
+        $counts   = ( new EditApplier() )->apply( $document, array( $this->rewrite( 0 ) ), $this->resolver() );
+
+        $this->assertSame( $html, $document->to_content() );
+        $this->assertSame( 1, $counts['skipped'] );
+    }
+
+    /**
+     * Plain paragraphs and flat lists are still rewritten; formatted list items and nested lists are not.
+     *
+     * @return void
+     */
+    public function test_replace_text_on_plain_formatted_and_nested_blocks(): void {
+        $gutenberg = new GutenbergDocument(
+            array(
+                BlockFixtures::block( 'core/paragraph', '<p>Plain text.</p>' ),
+                BlockFixtures::list_block( array( 'One', 'Two' ) ),
+                BlockFixtures::list_block( array( 'One', 'Two <em>items</em>' ) ),
+                BlockFixtures::nested_list_block(),
+            )
+        );
+        $original  = $gutenberg->to_blocks();
+        $edits     = array( $this->rewrite( 0 ), $this->rewrite( 1 ), $this->rewrite( 2 ), $this->rewrite( 3 ) );
+        $counts    = ( new EditApplier() )->apply( $gutenberg, $edits, $this->resolver() );
+        $blocks    = $gutenberg->to_blocks();
+
+        $this->assertSame( '<p>Rewritten text</p>', $blocks[0]['innerHTML'] );
+        $this->assertSame( '<!-- wp:list --><ul class="wp-block-list"><!-- wp:list-item --><li>Rewritten text</li><!-- /wp:list-item --></ul><!-- /wp:list -->', BlockFixtures::serialize( array( $blocks[1] ) ) );
+        $this->assertSame( array_slice( $original, 2 ), array_slice( $blocks, 2 ) );
+        $this->assertSame(
+            array(
+                'applied' => 2,
+                'skipped' => 2,
+            ),
+            $counts
+        );
+
+        $classic = new ClassicDocument( "<p>Plain text.</p>\n<ul><li>One</li><li>Two</li></ul>\n<ul><li>Fruit<ul><li>Apple</li></ul></li><li>Veg</li></ul>" );
+        $counts  = ( new EditApplier() )->apply( $classic, array( $this->rewrite( 0 ), $this->rewrite( 1 ), $this->rewrite( 2 ) ), $this->resolver() );
+
+        $this->assertSame( "<p>Rewritten text</p>\n<ul><li>Rewritten text</li></ul>\n<ul><li>Fruit<ul><li>Apple</li></ul></li><li>Veg</li></ul>", $classic->to_content() );
+        $this->assertSame(
+            array(
+                'applied' => 2,
+                'skipped' => 1,
+            ),
+            $counts
+        );
+    }
+
+    /**
+     * A replace_text edit with plain text.
+     *
+     * @param int $index Block index.
+     *
+     * @return array<string, mixed> Edit.
+     */
+    private function rewrite( int $index ): array {
+        return array(
+            'op'    => 'replace_text',
+            'index' => $index,
+            'text'  => 'Rewritten text',
         );
     }
 }

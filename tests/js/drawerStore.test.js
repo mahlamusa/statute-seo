@@ -1,0 +1,60 @@
+/**
+ * Tests for the drawer store refresh after a server change.
+ *
+ * @since 1.0.0
+ */
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { createPinia, setActivePinia } from 'pinia'
+import { useDrawerStore } from '@/js/seo-drawer/store'
+import { fetchObject, fetchPostScore, previewAudit } from '@/js/seo-drawer/api'
+
+vi.mock('@/js/seo-drawer/api', () => ({
+    enqueueBrokenLinksCheck: vi.fn(),
+    fetchBrokenLinks: vi.fn(),
+    fetchObject: vi.fn(),
+    fetchPostScore: vi.fn(),
+    previewAudit: vi.fn(),
+    recheckBrokenLink: vi.fn(),
+    saveObject: vi.fn(),
+}))
+
+describe('drawer store refresh', () => {
+    beforeEach(() => {
+        vi.useFakeTimers()
+        setActivePinia(createPinia())
+        fetchObject.mockReset()
+        fetchPostScore.mockReset().mockResolvedValue({ score: 70 })
+        previewAudit.mockReset().mockResolvedValue({ score: 70, criteria: {} })
+    })
+
+    afterEach(() => {
+        vi.useRealTimers()
+    })
+
+    it('keeps unsaved edits and their dirty flags while clean fields take the server values', async () => {
+        fetchObject.mockResolvedValueOnce({ fields: { _statute_seo_title: 'Saved title', _statute_seo_h1_tag: 'Old heading' } })
+        const store = useDrawerStore()
+        await store.openFor(5, 'post')
+
+        store.update('_statute_seo_title', 'Typed title')
+        fetchObject.mockResolvedValueOnce({ fields: { _statute_seo_title: 'Server title', _statute_seo_h1_tag: 'New heading' } })
+        await store.refresh()
+
+        expect(store.fields._statute_seo_title).toBe('Typed title')
+        expect(store.fields._statute_seo_h1_tag).toBe('New heading')
+        expect(store.dirtyKeys).toEqual(['_statute_seo_title'])
+        expect(store.dirty).toBe(true)
+    })
+
+    it('takes every server value when nothing is dirty', async () => {
+        fetchObject.mockResolvedValueOnce({ fields: { _statute_seo_title: 'Saved title' } })
+        const store = useDrawerStore()
+        await store.openFor(5, 'post')
+
+        fetchObject.mockResolvedValueOnce({ fields: { _statute_seo_title: 'Server title' } })
+        await store.refresh()
+
+        expect(store.fields._statute_seo_title).toBe('Server title')
+        expect(store.dirty).toBe(false)
+    })
+})

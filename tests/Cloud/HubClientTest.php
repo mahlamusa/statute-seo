@@ -19,6 +19,7 @@ use StatuteSeo\Cloud\Hub\HubCredentials;
 use StatuteSeo\Cloud\Hub\HubSigner;
 use StatuteSeo\Cloud\OAuthClient;
 use StatuteSeo\Services\ScoreHistoryService;
+use WP_Error;
 
 /**
  * HubClient test suite.
@@ -403,7 +404,8 @@ class HubClientTest extends TestCase {
         list( $store, $credentials ) = $this->enrolled_site( $expired );
 
         $oauth = Mockery::mock( OAuthClient::class );
-        $oauth->shouldReceive( 'refresh_token' )->once()->with( $expired )->andReturn( $refreshed );
+        $oauth->shouldReceive( 'refresh_expired_token' )->once()->with( $expired )->andReturn( $refreshed );
+        $oauth->shouldNotReceive( 'refresh_token' );
 
         $sent_auth = null;
         Functions\expect( 'wp_remote_post' )->once()->andReturnUsing(
@@ -423,6 +425,29 @@ class HubClientTest extends TestCase {
     }
 
     /**
+     * An expired token that cannot be refreshed while Statute Cloud is unreachable skips the heartbeat.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_send_heartbeat_skipped_when_expired_token_cannot_refresh(): void {
+        $expired = new Account( 'site_1', 'a@example.test', 'free', 'old-token', 'refresh', 'secret', time() - 60 );
+
+        list( $store, $credentials ) = $this->enrolled_site( $expired );
+
+        $oauth = Mockery::mock( OAuthClient::class );
+        $oauth->shouldReceive( 'refresh_expired_token' )->once()->with( $expired )->andReturn( new WP_Error( 'cloud_unreachable', 'Unreachable' ) );
+        Functions\expect( 'wp_remote_post' )->never();
+
+        $client = new HubClient( $store, $credentials, new HubSigner(), $oauth );
+        $result = $client->send_heartbeat();
+
+        $this->assertInstanceOf( WP_Error::class, $result );
+        $this->assertSame( 'cloud_unreachable', $result->get_error_code() );
+    }
+
+    /**
      * A 401 from the hub refreshes the token once and retries the heartbeat.
      *
      * @since 1.0.0
@@ -437,6 +462,7 @@ class HubClientTest extends TestCase {
 
         $oauth = Mockery::mock( OAuthClient::class );
         $oauth->shouldReceive( 'refresh_token' )->once()->andReturn( $refreshed );
+        $oauth->shouldNotReceive( 'refresh_expired_token' );
 
         $auth_headers = array();
         Functions\expect( 'wp_remote_post' )->twice()->andReturnUsing(
@@ -511,5 +537,232 @@ class HubClientTest extends TestCase {
         );
 
         $this->assertSame( 'https://hub.example.test', HubClient::get_hub_web_url() );
+    }
+
+    // =========================================================================
+    // Extension point tests
+    // =========================================================================
+
+    /**
+     * Route apply_filters() so one hook returns a fixed value and every other
+     * hook returns its default.
+     *
+     * @since 1.0.0
+     *
+     * @param string $hook  Hook to override.
+     * @param mixed  $value Value the hook returns.
+     *
+     * @return void
+     */
+    private function filter_returns( string $hook, $value ): void {
+        Functions\when( 'apply_filters' )->alias(
+            function ( $name, $fallback ) use ( $hook, $value ) {
+                return $hook === $name ? $value : $fallback;
+            }
+        );
+    }
+
+    /**
+     * Build a HubClient whose telemetry sources report a known snapshot.
+     *
+     * @since 1.0.0
+     *
+     * @return HubClient
+     */
+    private function telemetry_client(): HubClient {
+        Functions\when( 'get_option' )->justReturn(
+            array(
+                array(
+                    'date'          => '2024-01-15',
+                    'avg_score'     => 72,
+                    'posts_audited' => 50,
+                    'missing_meta'  => 8,
+                    'low_score'     => 3,
+                ),
+            )
+        );
+        $this->set_wpdb_mock( 'wp_statute_seo_broken_links', true, 12 );
+
+        return new HubClient(
+            Mockery::mock( CredentialStore::class ),
+            Mockery::mock( HubCredentials::class ),
+            new HubSigner(),
+            Mockery::mock( OAuthClient::class )
+        );
+    }
+
+    /**
+     * The telemetry filter can add new fields alongside the base fields.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_telemetry_filter_adds_fields(): void {
+        Functions\when( 'apply_filters' )->alias(
+            function ( $hook, $value ) {
+                if ( 'statute_seo_hub_telemetry' === $hook ) {
+                    $value['pro_keywords_tracked'] = 40;
+                }
+                return $value;
+            }
+        );
+
+        $telemetry = $this->telemetry_client()->build_telemetry();
+
+        $this->assertSame( 40, $telemetry['pro_keywords_tracked'] );
+        $this->assertSame( 72, $telemetry['seo_score'] );
+        $this->assertSame( 12, $telemetry['broken_links_count'] );
+    }
+
+    /**
+     * The telemetry filter cannot overwrite or remove the base fields.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_telemetry_filter_cannot_clobber_base_fields(): void {
+        $this->filter_returns(
+            'statute_seo_hub_telemetry',
+            array(
+                'seo_score'       => 999,
+                'low_score_count' => 'tampered',
+                'extra'           => 'kept',
+            )
+        );
+
+        $telemetry = $this->telemetry_client()->build_telemetry();
+
+        $this->assertSame(
+            array(
+                'seo_score'          => 72,
+                'missing_meta_count' => 8,
+                'low_score_count'    => 3,
+                'posts_with_audits'  => 50,
+                'broken_links_count' => 12,
+                'extra'              => 'kept',
+            ),
+            $telemetry
+        );
+    }
+
+    /**
+     * A non-array telemetry filter result is ignored.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_telemetry_filter_non_array_is_ignored(): void {
+        $this->filter_returns( 'statute_seo_hub_telemetry', 'not-an-array' );
+
+        $telemetry = $this->telemetry_client()->build_telemetry();
+
+        $this->assertSame(
+            array( 'seo_score', 'missing_meta_count', 'low_score_count', 'posts_with_audits', 'broken_links_count' ),
+            array_keys( $telemetry )
+        );
+    }
+
+    /**
+     * Send a heartbeat for an enrolled site and return the decoded request body.
+     *
+     * @since 1.0.0
+     *
+     * @return array Decoded heartbeat body.
+     */
+    private function capture_heartbeat_body(): array {
+        list( $store, $credentials ) = $this->enrolled_site( $this->make_account() );
+
+        $body = null;
+        Functions\expect( 'wp_remote_post' )->once()->andReturnUsing(
+            function ( $url, $args ) use ( &$body ) {
+                $body = $args['body'];
+                return array(
+                    'response' => array( 'code' => 200 ),
+                    'body'     => '{}',
+                );
+            }
+        );
+
+        $client = new HubClient( $store, $credentials, new HubSigner(), Mockery::mock( OAuthClient::class ) );
+        $this->assertTrue( $client->send_heartbeat() );
+
+        return json_decode( $body, true );
+    }
+
+    /**
+     * The heartbeat reports the free edition by default.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_heartbeat_edition_defaults_to_free(): void {
+        $this->assertSame( 'free', $this->capture_heartbeat_body()['plugin_edition'] );
+    }
+
+    /**
+     * The edition filter can report the pro edition with the heartbeat.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_heartbeat_edition_is_filterable(): void {
+        $this->filter_returns( 'statute_seo_plugin_edition', 'pro' );
+
+        $this->assertSame( 'pro', $this->capture_heartbeat_body()['plugin_edition'] );
+    }
+
+    /**
+     * An edition outside the recognised editions is reported as free.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_heartbeat_edition_rejects_unknown_values(): void {
+        foreach ( array( 'enterprise', 'PRO', '', null, array( 'pro' ) ) as $value ) {
+            $this->filter_returns( 'statute_seo_plugin_edition', $value );
+            $this->assertSame( 'free', $this->capture_heartbeat_body()['plugin_edition'] );
+        }
+    }
+
+    /**
+     * Enrolment sends the filtered edition alongside the site details.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_enroll_sends_plugin_edition(): void {
+        $this->filter_returns( 'statute_seo_plugin_edition', 'pro' );
+
+        $store = Mockery::mock( CredentialStore::class );
+        $store->shouldReceive( 'get_account' )->andReturn( $this->make_account() );
+
+        $credentials = Mockery::mock( HubCredentials::class );
+        $credentials->shouldReceive( 'is_enrolled' )->andReturn( false );
+        $credentials->shouldReceive( 'save' )->once()->with( 'site-abc', 'super-secret' );
+
+        Functions\when( 'wp_remote_retrieve_response_code' )->justReturn( 201 );
+        Functions\when( 'wp_remote_retrieve_body' )->justReturn( '{"site_id":"site-abc","shared_secret":"super-secret"}' );
+
+        $body = null;
+        Functions\expect( 'wp_remote_post' )->once()->andReturnUsing(
+            function ( $url, $args ) use ( &$body ) {
+                $body = json_decode( $args['body'], true );
+                return array();
+            }
+        );
+
+        $client = new HubClient( $store, $credentials, new HubSigner(), Mockery::mock( OAuthClient::class ) );
+
+        $this->assertTrue( $client->enroll() );
+        $this->assertSame( 'pro', $body['plugin_edition'] );
+        $this->assertSame( '1.0.0', $body['plugin_version'] );
+        $this->assertSame( '6.5', $body['wp_version'] );
     }
 }

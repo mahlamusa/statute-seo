@@ -70,6 +70,22 @@ final class BlockFixtures {
     }
 
     /**
+     * A core/list whose first item holds a nested core/list, shaped as parse_blocks() returns it.
+     *
+     * Mirrors the markup the block editor saves for "Fruit (Apple, Banana)" then "Veg".
+     *
+     * @since 1.0.0
+     *
+     * @return array<string, mixed> Parsed block.
+     */
+    public static function nested_list_block(): array {
+        $sub_list = self::list_block( array( 'Apple', 'Banana' ) );
+        $fruit    = self::block( 'core/list-item', '<li>Fruit</li>', array(), array( $sub_list ), array( '<li>Fruit', null, '</li>' ) );
+        $veg      = self::block( 'core/list-item', '<li>Veg</li>' );
+        return self::block( 'core/list', '<ul class="wp-block-list"></ul>', array(), array( $fruit, $veg ), array( '<ul class="wp-block-list">', null, null, '</ul>' ) );
+    }
+
+    /**
      * Sample Gutenberg post: gaps, paragraph, headings, image, list, group.
      *
      * @since 1.0.0

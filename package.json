@@ -6,8 +6,11 @@
     "dev": "vite",
     "build": "vite build",
     "preview": "vite preview",
-    "i18n:pot": "wp i18n make-pot . languages/statute-seo.pot --domain=statute-seo --exclude=node_modules,vendor,assets/dist",
-    "i18n:po": "wp i18n update-po languages/statute-seo.pot languages/",
+    "test": "vitest run",
+    "i18n:pot": "node bin/i18n.mjs pot",
+    "i18n:json": "node bin/i18n.mjs json",
+    "i18n:mo": "node bin/i18n.mjs mo",
+    "i18n:po": "node bin/i18n.mjs po",
     "fonts:copy": "bash bin/copy-fonts.sh",
     "release": "bash bin/release.sh",
     "wporg:publish": "bash bin/wp-org-publish.sh"
@@ -39,6 +42,7 @@
     "@vitejs/plugin-react": "^4.2.0",
     "@vitejs/plugin-vue": "^4.2.0",
     "less": "^4.1.0",
-    "vite": "^4.3.0"
+    "vite": "^4.3.0",
+    "vitest": "~4.0.18"
   }
 }

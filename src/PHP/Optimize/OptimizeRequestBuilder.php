@@ -117,7 +117,7 @@ final class OptimizeRequestBuilder {
      * @since 1.0.0
      *
      * @param WP_Post              $post   Post to optimize.
-     * @param array<string, mixed> $audit  Fresh audit result for the post.
+     * @param array<string, mixed> $audit  Audit result for the post: a fresh one, or the stored one for bulk optimize.
      * @param string[]             $groups Scope groups the user chose.
      *
      * @return array<string, mixed>|WP_Error Request payload, or an error coded
@@ -125,7 +125,12 @@ final class OptimizeRequestBuilder {
      */
     public function build( WP_Post $post, array $audit, array $groups ): array|WP_Error {
         $language = self::site_language();
-        $metrics  = $this->selector->select( $audit, $language, $groups );
+        $metrics  = $this->selector->select(
+            $audit,
+            $language,
+            FailingMetricsSelector::content_has_images( (string) $post->post_content ),
+            $groups
+        );
         if ( empty( $metrics ) ) {
             return new WP_Error(
                 OptimizeService::NOTHING_TO_OPTIMIZE,

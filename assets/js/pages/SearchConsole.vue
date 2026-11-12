@@ -22,6 +22,26 @@
             <div style="margin-top: 8px;">{{ __( 'Loading…', 'statute-seo' ) }}</div>
         </div>
 
+        <!-- State 0: Statute Cloud not connected. Search Console data is fetched
+             through Statute Cloud, so the site has to be connected first. -->
+        <template v-else-if="!cloudConnected">
+            <div class="card card--lg" style="text-align: center; padding: 56px 36px;">
+                <div style="margin-bottom: 16px; display: inline-flex;">
+                    <Pill tone="gold">{{ __( 'Statute Cloud connection required', 'statute-seo' ) }}</Pill>
+                </div>
+                <div class="h2" style="margin: 12px 0 8px;">
+                    {{ __( 'Connect Statute Cloud first', 'statute-seo' ) }}
+                </div>
+                <p class="dim" style="max-width: 560px; margin: 0 auto 24px; font-size: 14px;">
+                    {{ __( 'Search Console data is fetched through Statute Cloud. Connect your site to Statute Cloud, then connect your Google Search Console property.', 'statute-seo' ) }}
+                </p>
+                <button class="btn btn--accent" type="button" :disabled="cloudConnecting" @click="onConnectCloud">
+                    <Icon v-if="cloudConnecting" name="refresh" :size="13" />
+                    {{ cloudConnecting ? __( 'Opening Statute Cloud…', 'statute-seo' ) : __( 'Connect Statute Cloud', 'statute-seo' ) }}
+                </button>
+            </div>
+        </template>
+
         <!-- State 1: Not connected -->
         <template v-else-if="!status.connected">
             <div class="card card--lg" style="text-align: center; padding: 56px 36px;">
@@ -65,9 +85,12 @@
             <!-- Property selector when no property is selected yet -->
             <div v-if="!status.property" class="card" style="margin-bottom: 16px;">
                 <div class="h3" style="margin-bottom: 12px;">{{ __( 'Choose a property to monitor', 'statute-seo' ) }}</div>
+                <p v-if="propertyCleared" class="dim" style="margin: 0 0 12px; font-size: 13px;">
+                    {{ __( 'Statute Cloud has no Search Console property for this site, so the dashboard is paused until you choose one.', 'statute-seo' ) }}
+                </p>
                 <select v-model="selectedProperty" class="input" style="margin-bottom: 12px;">
-                    <option v-for="p in status.properties" :key="p.siteUrl" :value="p.siteUrl">
-                        {{ p.siteUrl }} ({{ p.permissionLevel }})
+                    <option v-for="p in status.properties" :key="p.siteUrl" :value="p.siteUrl" :disabled="isNotCovering(p)">
+                        {{ p.siteUrl }} ({{ p.permissionLevel }}){{ isNotCovering(p) ? ' — ' + __( 'does not cover this site', 'statute-seo' ) : '' }}
                     </option>
                 </select>
                 <button class="btn btn--accent" type="button" :disabled="!selectedProperty || saving" @click="onSelectProperty">
@@ -210,6 +233,9 @@ import api from '@/js/api'
 import AppTopbar from '@/js/components/AppTopbar.vue'
 import Icon from '@/js/components/ui/Icon.vue'
 import Pill from '@/js/components/ui/Pill.vue'
+import { startCloudConnect } from '@/js/cloud/cloudContext'
+import { takeConnectCallback } from '@/js/cloud/connectCallback'
+import { defaultProperty, isNotCovering, needsStatusReload, selectPropertyErrorMessage } from '@/js/cloud/searchConsole'
 
 defineProps({
     standalone: { type: Boolean, default: false },
@@ -232,11 +258,15 @@ const status = reactive({
 
 const loading = ref(true)
 const error = ref('')
+const cloudConnected = Boolean((window.statuteSeoConfig || {}).cloudConnected)
+const cloudConnecting = ref(false)
 const connecting = ref(false)
 const disconnecting = ref(false)
 const refreshing = ref(false)
 const saving = ref(false)
 const selectedProperty = ref(null)
+const propertyCleared = ref(false)
+let statusChanged = false
 
 const activeDays = ref(28)
 const totals = ref(null)
@@ -291,7 +321,7 @@ async function loadStatus() {
     try {
         const { data } = await api.get('/gsc/status')
         Object.assign(status, data)
-        selectedProperty.value = status.property || (status.properties[0]?.siteUrl ?? null)
+        selectedProperty.value = status.property || defaultProperty(status.properties)
         if (status.connected && status.property) {
             await loadDashboard()
         }
@@ -304,6 +334,37 @@ async function loadStatus() {
 
 async function loadDashboard() {
     await Promise.all([loadTotals(), loadQueries(), loadPages(), loadCoverage()])
+    await reloadStatusIfChanged()
+}
+
+/**
+ * Remember a dashboard failure that changed the Search Console status on the server.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object} e Axios error.
+ * @returns {void}
+ */
+function noteDashboardError(e) {
+    if (needsStatusReload(e)) statusChanged = true
+}
+
+/**
+ * Reload the status once after the dashboard calls, when one of them changed it.
+ *
+ * The server has already cleared the property or the connection, so the
+ * reload shows the property picker or the connect button and does not load
+ * the dashboard again.
+ *
+ * @since 1.0.0
+ *
+ * @returns {Promise<void>}
+ */
+async function reloadStatusIfChanged() {
+    if (!statusChanged) return
+    statusChanged = false
+    propertyCleared.value = true
+    await loadStatus()
 }
 
 async function loadTotals() {
@@ -318,7 +379,8 @@ async function loadTotals() {
             ctr:         row.ctr         || 0,
             position:    row.position    || 0,
         } : null
-    } catch {
+    } catch (e) {
+        noteDashboardError(e)
         totals.value = null
     } finally {
         totalsLoading.value = false
@@ -331,7 +393,8 @@ async function loadQueries() {
         const range = dateRangeForDays(activeDays.value)
         const { data } = await api.get('/gsc/performance', { params: { ...range, dimension: 'query', row_limit: 10 } })
         queries.value = Array.isArray(data?.rows) ? data.rows : []
-    } catch {
+    } catch (e) {
+        noteDashboardError(e)
         queries.value = []
     } finally {
         queriesLoading.value = false
@@ -344,7 +407,8 @@ async function loadPages() {
         const range = dateRangeForDays(activeDays.value)
         const { data } = await api.get('/gsc/performance', { params: { ...range, dimension: 'page', row_limit: 10 } })
         pages.value = Array.isArray(data?.rows) ? data.rows : []
-    } catch {
+    } catch (e) {
+        noteDashboardError(e)
         pages.value = []
     } finally {
         pagesLoading.value = false
@@ -356,7 +420,8 @@ async function loadCoverage() {
     try {
         const { data } = await api.get('/gsc/coverage')
         coverage.value = data?.coverage || null
-    } catch {
+    } catch (e) {
+        noteDashboardError(e)
         coverage.value = null
     } finally {
         coverageLoading.value = false
@@ -366,6 +431,7 @@ async function loadCoverage() {
 async function setDateRange(days) {
     activeDays.value = days
     await Promise.all([loadTotals(), loadQueries(), loadPages()])
+    await reloadStatusIfChanged()
 }
 
 async function onConnect() {
@@ -381,13 +447,33 @@ async function onConnect() {
     }
 }
 
+/**
+ * Start the Statute Cloud OAuth flow and return to this page afterwards.
+ *
+ * @since 1.0.0
+ *
+ * @returns {Promise<void>}
+ */
+async function onConnectCloud() {
+    cloudConnecting.value = true
+    error.value = ''
+    try {
+        await startCloudConnect()
+        // On success the helper redirects; we never reach here.
+    } catch {
+        error.value = __( 'Could not start the Statute Cloud connection.', 'statute-seo' )
+        cloudConnecting.value = false
+    }
+}
+
 async function onSelectProperty() {
     saving.value = true
     try {
         await api.post('/gsc/property', { site_url: selectedProperty.value })
+        propertyCleared.value = false
         await loadStatus()
     } catch (e) {
-        error.value = (e?.response?.data?.message) || __( 'Could not select that property.', 'statute-seo' )
+        error.value = selectPropertyErrorMessage(e)
     } finally {
         saving.value = false
     }
@@ -420,7 +506,12 @@ async function onDisconnect() {
     }
 }
 
-onMounted(loadStatus)
+onMounted(async () => {
+    const callbackError = takeConnectCallback()?.error || ''
+    error.value = callbackError
+    await loadStatus()
+    if (callbackError && !error.value) error.value = callbackError
+})
 </script>
 
 <style scoped>

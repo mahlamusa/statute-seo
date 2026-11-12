@@ -206,6 +206,73 @@ class OptimizationSnapshotTest extends TestCase {
     }
 
     /**
+     * Revert is offered only while the post still holds the optimize result.
+     *
+     * @return void
+     */
+    public function test_can_revert(): void {
+        $this->stub_content();
+        Functions\when( 'wp_save_post_revision' )->justReturn( 0 );
+
+        $snapshot = new OptimizationSnapshot();
+        $this->assertFalse( $snapshot->can_revert( 5 ), 'Never optimized.' );
+
+        $snapshot->capture( 5 );
+        $this->assertFalse( $snapshot->can_revert( 5 ), 'Optimize result not applied yet.' );
+
+        $this->content = '<p>After AI</p>';
+        $snapshot->record_result( 5, $this->content );
+        $this->assertTrue( $snapshot->can_revert( 5 ) );
+
+        $this->content = '<p>Edited by a person later</p>';
+        $this->assertFalse( $snapshot->can_revert( 5 ), 'Edited since.' );
+
+        $this->content = '<p>After AI</p>';
+        $snapshot->restore( 5 );
+        $this->assertFalse( $snapshot->can_revert( 5 ), 'Already reverted.' );
+    }
+
+    /**
+     * A link insert after the optimize keeps Revert, which then restores the post as it was before the optimize.
+     *
+     * @return void
+     */
+    public function test_carry_keeps_revert_across_plugin_edit(): void {
+        $this->stub_content();
+        Functions\when( 'wp_save_post_revision' )->justReturn( 0 );
+
+        $snapshot = new OptimizationSnapshot();
+        $snapshot->capture( 5 );
+        $this->content = '<p>After AI</p>';
+        $snapshot->record_result( 5, $this->content );
+
+        $this->content = '<p>After <a href="https://example.test/?p=7">AI</a></p>';
+        $snapshot->carry( 5, '<p>After AI</p>', $this->content );
+
+        $this->assertTrue( $snapshot->restore( 5 ) );
+        $this->assertSame( '<p>Before</p>', $this->content );
+    }
+
+    /**
+     * A plugin edit never makes an optimize revertable when it was not revertable just before.
+     *
+     * @return void
+     */
+    public function test_carry_ignores_stale_snapshot(): void {
+        $this->stub_content();
+        Functions\when( 'wp_save_post_revision' )->justReturn( 0 );
+
+        $snapshot = new OptimizationSnapshot();
+        $snapshot->capture( 5 );
+        $snapshot->record_result( 5, '<p>After AI</p>' );
+
+        $this->content = '<p>Edited, then <a href="https://example.test/?p=7">linked</a></p>';
+        $snapshot->carry( 5, '<p>Edited, then linked</p>', $this->content );
+
+        $this->assertFalse( $snapshot->can_revert( 5 ) );
+    }
+
+    /**
      * Revert without a snapshot reports an error.
      *
      * @return void

@@ -240,16 +240,14 @@ class RedirectionService {
     /**
      * Return the active redirect list, reading from a transient when caching is on.
      *
+     * Runs on every front-end request, so the transient is read before the
+     * table existence check: a warm cache costs no database query.
+     *
      * @since 1.0.0
      *
      * @return array List of active redirect rows as associative arrays.
      */
     public function get_cached_redirects(): array {
-        $table = Database::get_redirections_table();
-        if ( ! Database::table_exists( $table ) ) {
-            return array();
-        }
-
         $use_cache = (bool) Settings::get( 'redirections', 'cache_redirects', true );
 
         if ( $use_cache ) {
@@ -257,6 +255,11 @@ class RedirectionService {
             if ( is_array( $cached ) ) {
                 return $cached;
             }
+        }
+
+        $table = Database::get_redirections_table();
+        if ( ! Database::table_exists( $table ) ) {
+            return array();
         }
 
         global $wpdb;

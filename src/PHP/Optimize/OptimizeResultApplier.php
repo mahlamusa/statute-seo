@@ -8,6 +8,7 @@
 
 namespace StatuteSeo\Optimize;
 
+use StatuteSeo\Jobs\JobDispatcher;
 use StatuteSeo\Jobs\RunAuditJob;
 use StatuteSeo\Optimize\Blocks\ContentBlocks;
 use StatuteSeo\Optimize\Blocks\ContentEditor;
@@ -21,10 +22,11 @@ defined( 'ABSPATH' ) || exit;
  * Applies one post's optimize result from Statute Cloud.
  *
  * Order: snapshot (revision, content, SEO fields, featured image) → block edits
- * → SEO fields → featured image (when the user asked for it) → record the
- * result for Revert → re-audit, so the stored score reflects every
- * change and Revert can undo all of them. If the new content cannot be saved,
- * nothing else is changed.
+ * → SEO fields → featured image (when the user asked for it and the content
+ * edits were not skipped because the post changed) → record the
+ * result for Revert → queue the re-audit, so the stored score reflects every
+ * change once it runs and Revert can undo all of them. If the new content
+ * cannot be saved, nothing else is changed.
  *
  * @since 1.0.0
  */
@@ -39,8 +41,9 @@ class OptimizeResultApplier {
      * @param array<string, mixed> $result Webhook `result` object.
      * @param array<string, mixed> $job    Pending job (content_hash, site_post_ids).
      *
-     * @return array{success: bool, edits_applied: int, edits_skipped: int, seo_title: string} Summary;
-     *         success is false when the new content could not be saved (nothing else is changed then).
+     * @return array{success: bool, edits_applied: int, edits_skipped: int, content_changed: bool, seo_title: string} Summary;
+     *         success is false when the new content could not be saved (nothing else is changed then);
+     *         content_changed is true when every edit was skipped because the post changed since the request.
      */
     public function apply( WP_Post $post, array $result, array $job ): array {
         $post_id  = (int) $post->ID;
@@ -51,15 +54,17 @@ class OptimizeResultApplier {
         $edits = $this->apply_edits( $post, $result, $job );
         if ( null === $edits ) {
             return array(
-                'success'       => false,
-                'edits_applied' => 0,
-                'edits_skipped' => isset( $result['edits'] ) && is_array( $result['edits'] ) ? count( $result['edits'] ) : 0,
-                'seo_title'     => '',
+                'success'         => false,
+                'edits_applied'   => 0,
+                'edits_skipped'   => isset( $result['edits'] ) && is_array( $result['edits'] ) ? count( $result['edits'] ) : 0,
+                'content_changed' => false,
+                'seo_title'       => '',
             );
         }
 
         $title = $this->write_seo_fields( $post_id, $result );
-        if ( ! empty( $job['set_featured_image'] ) ) {
+        // Kept content means the editor page is stale; it would undo a featured image set now on its next save.
+        if ( ! empty( $job['set_featured_image'] ) && ! $edits['content_changed'] ) {
             $fresh = get_post( $post_id );
             if ( $fresh instanceof WP_Post ) {
                 ( new FeaturedImageFallback() )->apply( $fresh );
@@ -68,13 +73,15 @@ class OptimizeResultApplier {
         $snapshot->record_result( $post_id, (string) get_post_field( 'post_content', $post_id, 'raw' ) );
 
         update_post_meta( $post_id, '_statute_seo_last_optimization', current_time( 'mysql' ) );
-        ( new RunAuditJob() )->handle( $post_id );
+        // Queued, not run here: the audit makes slow loopback and image requests while Connect waits on this webhook.
+        JobDispatcher::async( new RunAuditJob( $post_id ) );
 
         return array(
-            'success'       => true,
-            'edits_applied' => $edits['applied'],
-            'edits_skipped' => $edits['skipped'],
-            'seo_title'     => $title,
+            'success'         => true,
+            'edits_applied'   => $edits['applied'],
+            'edits_skipped'   => $edits['skipped'],
+            'content_changed' => $edits['content_changed'],
+            'seo_title'       => $title,
         );
     }
 
@@ -90,14 +97,16 @@ class OptimizeResultApplier {
      * @param array<string, mixed> $result Webhook result.
      * @param array<string, mixed> $job    Pending job (content_hash, site_post_ids).
      *
-     * @return array{applied: int, skipped: int}|null Counts, or null when saving the new content failed.
+     * @return array{applied: int, skipped: int, content_changed: bool}|null Counts and whether the post changed
+     *         since the request, or null when saving the new content failed.
      */
     private function apply_edits( WP_Post $post, array $result, array $job ): ?array {
         $edits = isset( $result['edits'] ) && is_array( $result['edits'] ) ? $result['edits'] : array();
         if ( empty( $edits ) ) {
             return array(
-                'applied' => 0,
-                'skipped' => 0,
+                'applied'         => 0,
+                'skipped'         => 0,
+                'content_changed' => false,
             );
         }
 
@@ -112,8 +121,9 @@ class OptimizeResultApplier {
                 )
             );
             return array(
-                'applied' => 0,
-                'skipped' => count( $edits ),
+                'applied'         => 0,
+                'skipped'         => count( $edits ),
+                'content_changed' => true,
             );
         }
 
@@ -133,8 +143,9 @@ class OptimizeResultApplier {
         }
 
         return array(
-            'applied' => $edited['applied'],
-            'skipped' => $edited['skipped'],
+            'applied'         => $edited['applied'],
+            'skipped'         => $edited['skipped'],
+            'content_changed' => false,
         );
     }
 

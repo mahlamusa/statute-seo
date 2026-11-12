@@ -5,16 +5,24 @@ use StatuteSeo\Settings;
 
 /**
  * Strip /category/ base from category URLs when setting is enabled.
+ *
+ * @since 1.0.0
  */
 class CategoryBase {
 
     /**
      * Register WordPress hooks.
      *
+     * Runs on plugins_loaded, before translations may load, so the setting is
+     * read from the stored option: the merged settings build the translated
+     * settings schema. The setting defaults to off.
+     *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function register_hooks() {
-        if ( ! Settings::get( 'general', 'strip_category_base', false ) ) {
+        if ( ! Settings::get_raw( 'general', 'strip_category_base', false ) ) {
             return;
         }
 

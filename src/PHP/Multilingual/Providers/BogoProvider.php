@@ -75,7 +75,7 @@ class BogoProvider extends AbstractProvider {
      *
      * @param int $post_id Post ID.
      *
-     * @return array<string, string>
+     * @return array<string, array{id: int, url: string}>
      */
     public function get_translations( int $post_id ): array {
         if ( $post_id <= 0 || ! function_exists( 'bogo_get_post_translations' ) ) {
@@ -97,7 +97,10 @@ class BogoProvider extends AbstractProvider {
             if ( ! is_string( $url ) || '' === $url ) {
                 continue;
             }
-            $result[ $this->normalize_locale( (string) $locale ) ] = $url;
+            $result[ $this->normalize_locale( (string) $locale ) ] = array(
+                'id'  => $translated_id,
+                'url' => $url,
+            );
         }
 
         $self_locale = function_exists( 'bogo_get_post_locale' )
@@ -106,7 +109,10 @@ class BogoProvider extends AbstractProvider {
         if ( '' !== $self_locale ) {
             $self_url = get_permalink( $post_id );
             if ( is_string( $self_url ) && '' !== $self_url ) {
-                $result[ $this->normalize_locale( $self_locale ) ] = $self_url;
+                $result[ $this->normalize_locale( $self_locale ) ] = array(
+                    'id'  => $post_id,
+                    'url' => $self_url,
+                );
             }
         }
 

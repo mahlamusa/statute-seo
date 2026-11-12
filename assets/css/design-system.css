@@ -1226,8 +1226,23 @@
   transition: background 0.12s;
 }
 
-.statute-seo-app-container .audit-posts__row + .audit-posts__row {
+.statute-seo-app-container .audit-posts__item {
+  display: flex;
+  align-items: center;
+  gap: 8px;
+}
+
+.statute-seo-app-container .audit-posts__item > .audit-posts__row {
+  flex: 1;
+  min-width: 0;
+}
+
+.statute-seo-app-container .audit-posts__item + .audit-posts__item {
   border-top: 1px solid var(--line);
+}
+
+.statute-seo-app-container .audit-posts__ai {
+  flex-shrink: 0;
 }
 
 .statute-seo-app-container .audit-posts__row--link:hover {

@@ -16,21 +16,14 @@ defined( 'ABSPATH' ) || exit;
  * Each segment from {@see ClassicSegmenter} is one block, read from the content
  * as stored: p (or a paragraph of loose text), h1-h6, ul/ol, and images (img,
  * figure, or a paragraph that only holds an image) are typed; anything else —
- * and any paragraph or list whose text holds a shortcode — is `other`, so the
- * AI never rewrites it.
+ * any paragraph, heading or list whose text holds a shortcode, and any list
+ * that holds a nested list — is `other`, so the AI never rewrites it. Every
+ * descriptor carries `rewritable`: whether a replace_text edit on it would be
+ * applied ({@see HtmlEditor::is_rewritable()}).
  *
  * @since 1.0.0
  */
 final class ClassicBlockReader {
-
-    /**
-     * Pattern matching a shortcode tag such as [gallery] or [/caption].
-     *
-     * @since 1.0.0
-     *
-     * @var string
-     */
-    private const SHORTCODE_PATTERN = '/\[\/?[a-zA-Z_][\w-]*(?:\s[^\]]*)?\]/';
 
     /**
      * Describe the top-level blocks of classic content.
@@ -44,8 +37,9 @@ final class ClassicBlockReader {
     public function read( string $content ): array {
         $blocks = array();
         foreach ( ( new ClassicSegmenter() )->segments( $content ) as $index => $segment ) {
-            $html     = substr( $content, $segment['start'], $segment['length'] );
-            $blocks[] = array( 'index' => $index ) + self::describe( $segment, $html );
+            $html       = substr( $content, $segment['start'], $segment['length'] );
+            $descriptor = self::describe( $segment, $html );
+            $blocks[]   = array( 'index' => $index ) + $descriptor + array( 'rewritable' => HtmlEditor::is_rewritable( $descriptor['type'], $html ) );
         }
         return $blocks;
     }
@@ -66,10 +60,10 @@ final class ClassicBlockReader {
             return 'other';
         }
         if ( preg_match( '/^h[1-6]$/', $tag ) ) {
-            return 'heading';
+            return HtmlFragment::has_shortcode( $html ) ? 'other' : 'heading';
         }
         if ( 'ul' === $tag || 'ol' === $tag ) {
-            return preg_match( self::SHORTCODE_PATTERN, HtmlFragment::text( $html ) ) ? 'other' : 'list';
+            return HtmlFragment::has_shortcode( $html ) || HtmlFragment::has_nested_list( $html ) ? 'other' : 'list';
         }
         if ( 'figure' === $tag ) {
             return false !== stripos( $html, '<img' ) ? 'image' : 'other';
@@ -78,10 +72,10 @@ final class ClassicBlockReader {
             return 'other';
         }
 
-        $text = HtmlFragment::text( $html );
-        if ( preg_match( self::SHORTCODE_PATTERN, $text ) ) {
+        if ( HtmlFragment::has_shortcode( $html ) ) {
             return 'other';
         }
+        $text      = HtmlFragment::text( $html );
         $has_image = false !== stripos( $html, '<img' );
         if ( '' === $text ) {
             return $has_image ? 'image' : 'other';

@@ -14,6 +14,8 @@ use Brain\Monkey\Functions;
 use StatuteSeo\Services\SEOPressMigrationService;
 
 /**
+ * SEOPressMigrationService test suite.
+ *
  * @covers \StatuteSeo\Services\SEOPressMigrationService
  */
 class SEOPressMigrationServiceTest extends TestCase {
@@ -37,6 +39,10 @@ class SEOPressMigrationServiceTest extends TestCase {
     private array $written_meta = array();
 
     /**
+     * Set up Brain\Monkey, meta stubs and a wpdb double.
+     *
+     * @since 1.0.0
+     *
      * @return void
      */
     protected function setUp(): void {
@@ -71,10 +77,14 @@ class SEOPressMigrationServiceTest extends TestCase {
         );
         $wpdb->shouldReceive( 'get_col' )->andReturn( array( 7 ) );
         $wpdb->shouldReceive( 'get_results' )->andReturn( array() );
-        $GLOBALS['wpdb'] = $wpdb;
+        $GLOBALS['wpdb'] = $wpdb; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
     }
 
     /**
+     * Tear down Brain\Monkey and the wpdb double.
+     *
+     * @since 1.0.0
+     *
      * @return void
      */
     protected function tearDown(): void {
@@ -85,17 +95,25 @@ class SEOPressMigrationServiceTest extends TestCase {
     }
 
     /**
+     * Robots index yes adds noindex to robots.
+     *
+     * @since 1.0.0
+     *
      * @return void
      */
-    public function test_robots_index_yes_writes_noindex_true(): void {
+    public function test_robots_index_yes_adds_noindex_to_robots(): void {
         $this->post_meta['7._seopress_robots_index'] = 'yes';
 
         SEOPressMigrationService::migrate_content_meta();
 
-        $this->assertTrue( $this->written_meta['7._statute_seo_robots_noindex'] ?? null );
+        $this->assertSame( array( 'noindex' ), $this->written_meta['7._statute_seo_robots'] ?? null );
     }
 
     /**
+     * Robots index not yes is ignored.
+     *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_robots_index_not_yes_is_ignored(): void {
@@ -103,21 +121,29 @@ class SEOPressMigrationServiceTest extends TestCase {
 
         SEOPressMigrationService::migrate_content_meta();
 
-        $this->assertArrayNotHasKey( '7._statute_seo_robots_noindex', $this->written_meta );
+        $this->assertArrayNotHasKey( '7._statute_seo_robots', $this->written_meta );
     }
 
     /**
+     * Robots follow yes adds nofollow to robots.
+     *
+     * @since 1.0.0
+     *
      * @return void
      */
-    public function test_robots_follow_yes_writes_nofollow_true(): void {
+    public function test_robots_follow_yes_adds_nofollow_to_robots(): void {
         $this->post_meta['7._seopress_robots_follow'] = 'yes';
 
         SEOPressMigrationService::migrate_content_meta();
 
-        $this->assertTrue( $this->written_meta['7._statute_seo_robots_nofollow'] ?? null );
+        $this->assertSame( array( 'nofollow' ), $this->written_meta['7._statute_seo_robots'] ?? null );
     }
 
     /**
+     * Analysis target kw splits comma separated into array.
+     *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_analysis_target_kw_splits_comma_separated_into_array(): void {
@@ -132,6 +158,10 @@ class SEOPressMigrationServiceTest extends TestCase {
     }
 
     /**
+     * Primary cat writes primary term category with int.
+     *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_primary_cat_writes_primary_term_category_with_int(): void {
@@ -143,6 +173,10 @@ class SEOPressMigrationServiceTest extends TestCase {
     }
 
     /**
+     * Title is migrated when target empty.
+     *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_title_is_migrated_when_target_empty(): void {
@@ -154,6 +188,10 @@ class SEOPressMigrationServiceTest extends TestCase {
     }
 
     /**
+     * Title is skipped when statute already has value.
+     *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_title_is_skipped_when_statute_already_has_value(): void {

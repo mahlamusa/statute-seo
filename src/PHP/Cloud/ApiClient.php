@@ -8,8 +8,12 @@
 
 namespace StatuteSeo\Cloud;
 
+use StatuteSeo\Cloud\Faq\FaqRequestBuilder;
 use StatuteSeo\Cloud\Jobs\AnalyzeReadabilityHandler;
+use StatuteSeo\Cloud\Jobs\ContentBriefHandler;
+use StatuteSeo\Cloud\Jobs\FaqJobHandler;
 use StatuteSeo\Cloud\Jobs\GenerateMetaHandler;
+use StatuteSeo\Cloud\Jobs\InternalLinksHandler;
 use StatuteSeo\Cloud\Jobs\SuggestKeywordsHandler;
 use WP_Error;
 
@@ -20,10 +24,15 @@ defined( 'ABSPATH' ) || exit;
  *
  * Every method submits a job and returns a JobReceipt immediately. The actual
  * result arrives later via webhook callback handled by WebhookReceiver.
+ * Every AI job request carries the saved AI writing preferences
+ * ({@see AiPreferences}) as its top-level `preferences` object, once per batch.
  *
  * On 401 the client auto-refreshes the access token once via OAuthClient. On
- * network errors or 5xx responses a 5-minute "cloud unreachable" transient is
- * set so the UI can show a meaningful error without hammering the cloud.
+ * network errors, timeouts or 5xx responses without a coded Statute error body
+ * a 5-minute "cloud unreachable" transient is set so the UI can show a
+ * meaningful error without hammering the cloud. A 5xx that carries a coded
+ * error (for example no provider available) means the cloud answered, so it
+ * is returned as that error and does not set the transient.
  *
  * @since 1.0.0
  */
@@ -39,6 +48,19 @@ class ApiClient {
     public const UNREACHABLE_TRANSIENT = 'statute_seo_cloud_unreachable';
 
     /**
+     * Request timeout in seconds for the social image render.
+     *
+     * Statute Cloud fetches the featured image and logo, then renders the
+     * image before it answers, which takes longer than the other calls. A
+     * timeout here would also mark the cloud unreachable for every AI button.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    private const RENDER_TIMEOUT = 30;
+
+    /**
      * Request timeout in seconds (fail-closed at 5s).
      *
      * @since 1.0.0
@@ -46,6 +68,29 @@ class ApiClient {
      * @var int
      */
     private const TIMEOUT = 5;
+
+    /**
+     * Request timeout in seconds for calls that upload image data.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    private const UPLOAD_TIMEOUT = 30;
+
+    /**
+     * Request timeout in seconds for batch job submissions.
+     *
+     * A batch carries up to 50 posts of content, and Statute Cloud validates
+     * and reserves credits for the whole batch before it answers. A timeout
+     * here would lose the job IDs of a batch the cloud already queued and
+     * charged for, and would also mark the cloud unreachable.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    private const BATCH_TIMEOUT = 30;
 
     /**
      * Credential store for reading/writing account tokens.
@@ -81,6 +126,9 @@ class ApiClient {
     /**
      * Retrieve current account information from the cloud.
      *
+     * Remembers the site address Statute Cloud reports, which the job
+     * submission guard in {@see self::request()} compares with this site's.
+     *
      * @since 1.0.0
      *
      * @return array<string, mixed>|WP_Error Account data or error.
@@ -93,7 +141,26 @@ class ApiClient {
             return $response;
         }
 
+        CloudSiteUrl::remember( $response );
+
         return $response;
+    }
+
+    /**
+     * Render a branded social (Open Graph) image.
+     *
+     * Synchronous: Statute Cloud answers with the image URL, or with
+     * `status: rendering` and an empty URL when the render runs on in the
+     * background and the same request should be sent again a little later.
+     *
+     * @since 1.0.0
+     *
+     * @param array<string, mixed> $body Request built by OgImageRequestBuilder (title, excerpt, template, brand, featured_image_url).
+     *
+     * @return array<string, mixed>|WP_Error Decoded response ({url, width, height, cached, status?}) or error.
+     */
+    public function og_image_generate( array $body ): array|WP_Error {
+        return $this->request( 'POST', $this->get_base_url() . '/v1/og-image/generate', $body, false, self::RENDER_TIMEOUT );
     }
 
     /**
@@ -130,6 +197,10 @@ class ApiClient {
     /**
      * Enqueue an AI content optimization job for a post.
      *
+     * Sends the AI preferences with the request. Records the job as pending
+     * and as the post's latest optimize job, so another optimize for the post
+     * is not sent while this one runs.
+     *
      * @since 1.0.0
      *
      * @param array<string, mixed> $payload Optimize request built by OptimizeRequestBuilder (carries post_id).
@@ -138,14 +209,16 @@ class ApiClient {
      * @return JobReceipt|WP_Error The job receipt or a WP_Error on failure.
      */
     public function optimize_post( array $payload, array $job ): JobReceipt|WP_Error {
-        $result = $this->request( 'POST', $this->get_base_url() . '/v1/jobs/optimize', $payload );
+        $result = $this->request( 'POST', $this->get_base_url() . '/v1/jobs/optimize', $payload + array( 'preferences' => AiPreferences::read() ) );
 
         if ( is_wp_error( $result ) ) {
             return $result;
         }
 
         $receipt = $this->parse_receipt( $result );
-        $this->store_pending_job( $receipt->job_id, (int) ( $payload['post_id'] ?? 0 ), 'optimize', $job );
+        $post_id = (int) ( $payload['post_id'] ?? 0 );
+        $this->store_pending_job( $receipt->job_id, $post_id, 'optimize', $job );
+        LatestPostJob::remember( $post_id, 'optimize', $receipt->job_id, (string) ( $job['content_hash'] ?? '' ) );
 
         return $receipt;
     }
@@ -153,9 +226,12 @@ class ApiClient {
     /**
      * Enqueue a bulk optimization batch: one optimize job per post.
      *
-     * Each returned job is stored as its own pending `optimize` job carrying
+     * The AI preferences are sent once, next to the posts. Each returned job
+     * is stored as its own pending `optimize` job carrying
      * the batch ID and the user who started it, so each per-post webhook
-     * applies its result and updates that user's batch progress.
+     * applies its result and updates that user's batch progress. Each job is
+     * also the post's latest optimize job, so another optimize for the post is
+     * not sent while it runs.
      *
      * @since 1.0.0
      *
@@ -166,7 +242,16 @@ class ApiClient {
      * @return BatchReceipt|WP_Error The batch receipt or a WP_Error on failure.
      */
     public function bulk_optimize( array $posts, array $jobs, int $user_id ): BatchReceipt|WP_Error {
-        $result = $this->request( 'POST', $this->get_base_url() . '/v1/jobs/bulk-optimize', array( 'posts' => $posts ) );
+        $result = $this->request(
+            'POST',
+            $this->get_base_url() . '/v1/jobs/bulk-optimize',
+            array(
+                'posts'       => $posts,
+                'preferences' => AiPreferences::read(),
+            ),
+            false,
+            self::BATCH_TIMEOUT
+        );
 
         if ( is_wp_error( $result ) ) {
             return $result;
@@ -184,6 +269,7 @@ class ApiClient {
                     'user_id'  => $user_id,
                 )
             );
+            LatestPostJob::remember( $post_id, 'optimize', $job_id, (string) ( $jobs[ $post_id ]['content_hash'] ?? '' ) );
         }
         $this->store_pending_jobs( $records );
 
@@ -191,32 +277,118 @@ class ApiClient {
     }
 
     /**
-     * Enqueue a keyword research job.
+     * Enqueue an AI keyword research job for a user.
+     *
+     * Sends the AI preferences with the seed. The pending job keeps the user,
+     * so the webhook stores the result for the user who asked whatever the
+     * cloud echoes back.
      *
      * @since 1.0.0
      *
-     * @param string               $seed    The seed keyword or phrase.
-     * @param array<string, mixed> $options Additional research options.
+     * @param string $seed    The seed keyword or phrase.
+     * @param int    $user_id User who started the research.
      *
      * @return JobReceipt|WP_Error The job receipt or a WP_Error on failure.
      */
-    public function keyword_research( string $seed, array $options = array() ): JobReceipt|WP_Error {
-        $base_url = $this->get_base_url();
-        $result   = $this->request(
-            'POST',
-            $base_url . '/v1/jobs/keyword-research',
+    public function keyword_research( string $seed, int $user_id ): JobReceipt|WP_Error {
+        return $this->submit_user_job(
+            'keyword-research',
+            'keyword_research',
             array(
-                'seed'    => $seed,
-                'options' => $options,
-            )
+                'seed'        => $seed,
+                'user_id'     => $user_id,
+                'preferences' => AiPreferences::read(),
+            ),
+            $user_id
         );
+    }
+
+    /**
+     * Enqueue a DataForSEO keyword ideas job for a user.
+     *
+     * Returns live search volume, difficulty and intent for keywords related
+     * to the seed. The cloud gates it by plan and refunds the credits when
+     * the lookup fails.
+     *
+     * @since 1.0.0
+     *
+     * @param string $seed    The seed keyword.
+     * @param int    $user_id User who started the research.
+     *
+     * @return JobReceipt|WP_Error The job receipt or a WP_Error on failure.
+     */
+    public function dataforseo_keyword_ideas( string $seed, int $user_id ): JobReceipt|WP_Error {
+        return $this->submit_user_job(
+            'dataforseo-keyword-ideas',
+            'dataforseo_keyword_ideas',
+            array( 'seed_keyword' => $seed ),
+            $user_id
+        );
+    }
+
+    /**
+     * Enqueue a content brief job for a user.
+     *
+     * Statute Cloud reads the live search results for the keyword and writes
+     * an outline, questions, a target length and related terms from them,
+     * following the saved AI preferences sent with the request, so a saved
+     * language writes the brief in that language. The top-level language only
+     * picks the language of the search results. The cloud gates it by plan
+     * and answers 503 `serp_not_configured` before reserving credits when
+     * live search data is not set up.
+     *
+     * @since 1.0.0
+     *
+     * @param string $keyword  Target keyword.
+     * @param string $country  ISO 3166-1 alpha-2 country code of the search results.
+     * @param string $language Two-letter language code of the search results.
+     * @param int    $user_id  User who asked for the brief.
+     *
+     * @return JobReceipt|WP_Error The job receipt or a WP_Error on failure.
+     */
+    public function content_brief( string $keyword, string $country, string $language, int $user_id ): JobReceipt|WP_Error {
+        return $this->submit_user_job(
+            'content-brief',
+            ContentBriefHandler::TYPE,
+            array(
+                'keyword'     => $keyword,
+                'country'     => $country,
+                'language'    => $language,
+                'preferences' => AiPreferences::read(),
+            ),
+            $user_id
+        );
+    }
+
+    /**
+     * Submit a user-scoped job and record it as pending for that user.
+     *
+     * @since 1.0.0
+     *
+     * @param string               $endpoint URL segment under /v1/jobs.
+     * @param string               $type     Job type slug the webhook receiver routes on.
+     * @param array<string, mixed> $body     Request body.
+     * @param int                  $user_id  User who started the job.
+     *
+     * @return JobReceipt|WP_Error The job receipt or a WP_Error on failure.
+     */
+    private function submit_user_job( string $endpoint, string $type, array $body, int $user_id ): JobReceipt|WP_Error {
+        $result = $this->request( 'POST', $this->get_base_url() . '/v1/jobs/' . $endpoint, $body );
 
         if ( is_wp_error( $result ) ) {
             return $result;
         }
 
         $receipt = $this->parse_receipt( $result );
-        $this->store_pending_job( $receipt->job_id, 0, 'keyword_research' );
+        $this->store_pending_job(
+            $receipt->job_id,
+            0,
+            $type,
+            array(
+                'job_id'  => $receipt->job_id,
+                'user_id' => $user_id,
+            )
+        );
 
         return $receipt;
     }
@@ -261,6 +433,34 @@ class ApiClient {
 
         $receipt = $this->parse_receipt( $result );
         $this->store_pending_job( $receipt->job_id, $post_id, 'cloud_audit' );
+
+        return $receipt;
+    }
+
+    /**
+     * Enqueue a FAQ generator job for a post.
+     *
+     * Sends the AI preferences with the request. Records the job as pending
+     * and as the post's latest FAQ job, so the same request is not sent
+     * again while this one runs.
+     *
+     * @since 1.0.0
+     *
+     * @param array<string, mixed> $body Request built by FaqRequestBuilder (post_id, content, title, focus_keyword).
+     *
+     * @return JobReceipt|WP_Error The job receipt or a WP_Error on failure.
+     */
+    public function faq( array $body ): JobReceipt|WP_Error {
+        $result = $this->request( 'POST', $this->get_base_url() . '/v1/jobs/faq', $body + array( 'preferences' => AiPreferences::read() ) );
+
+        if ( is_wp_error( $result ) ) {
+            return $result;
+        }
+
+        $receipt = $this->parse_receipt( $result );
+        $post_id = (int) ( $body['post_id'] ?? 0 );
+        $this->store_pending_job( $receipt->job_id, $post_id, FaqJobHandler::TYPE );
+        LatestPostJob::remember( $post_id, FaqJobHandler::TYPE, $receipt->job_id, FaqRequestBuilder::hash( $body ) );
 
         return $receipt;
     }
@@ -311,10 +511,29 @@ class ApiClient {
     }
 
     /**
+     * Enqueue an AI internal link suggestion job for a post.
+     *
+     * The context carries the candidate target posts (`site_posts`); Statute
+     * Cloud only suggests targets from that list.
+     *
+     * @since 1.0.0
+     *
+     * @param int                  $post_id      The post to suggest links for.
+     * @param string               $content_hash Hash of the inputs, used as the cache key.
+     * @param array<string, mixed> $context      Title, content, focus keywords, tone, language and site_posts.
+     *
+     * @return JobReceipt|WP_Error The job receipt or a WP_Error on failure.
+     */
+    public function suggest_internal_links( int $post_id, string $content_hash, array $context ): JobReceipt|WP_Error {
+        return $this->submit_ai_job( 'internal-links', InternalLinksHandler::TYPE, $post_id, $content_hash, $context );
+    }
+
+    /**
      * Submit any Content AI job to the cloud and record the receipt.
      *
      * Shared boilerplate for {@see generate_meta()}, {@see suggest_keywords()},
-     * and {@see analyze_readability()}. The supplied $content_hash is echoed
+     * {@see analyze_readability()} and {@see suggest_internal_links()}. Sends
+     * the AI preferences next to the context. The supplied $content_hash is echoed
      * back in the webhook payload so the local cache can be keyed correctly,
      * and is also stashed on the pending-job record as a fallback for the
      * webhook dispatcher.
@@ -337,6 +556,7 @@ class ApiClient {
                 'post_id'      => $post_id,
                 'content_hash' => $content_hash,
                 'context'      => $context,
+                'preferences'  => AiPreferences::read(),
             )
         );
 
@@ -353,6 +573,113 @@ class ApiClient {
         );
 
         return $receipt;
+    }
+
+    /**
+     * Submit a batch job request body to a Statute Cloud jobs endpoint.
+     *
+     * For the batch job clients that live in their own class (for example the
+     * bulk titles and descriptions client) and record their own pending jobs.
+     * Uses the longer batch timeout.
+     *
+     * @since 1.0.0
+     *
+     * @param string               $endpoint URL segment under /v1/jobs, for example `generate-meta/batch`.
+     * @param array<string, mixed> $body     Request body.
+     *
+     * @return array<string, mixed>|WP_Error Decoded response body or error.
+     */
+    public function post_batch_job( string $endpoint, array $body ): array|WP_Error {
+        return $this->request( 'POST', $this->get_base_url() . '/v1/jobs/' . $endpoint, $body, false, self::BATCH_TIMEOUT );
+    }
+
+    /**
+     * Cancel the jobs of a batch that Statute Cloud has not started yet.
+     *
+     * Statute Cloud refunds each cancelled job and sends no webhook for it.
+     * Jobs already running finish, are charged and still send their result.
+     * A Statute Cloud version without the endpoint answers 404, which the
+     * caller treats as cancel not being available.
+     *
+     * @since 1.0.0
+     *
+     * @param string $batch_id Batch ID from the batch submission.
+     *
+     * @return array<string, mixed>|WP_Error Decoded response ({batch_id, cancelled, running, completed}) or error.
+     */
+    public function cancel_batch( string $batch_id ): array|WP_Error {
+        return $this->request( 'POST', $this->get_base_url() . '/v1/jobs/batches/' . rawurlencode( $batch_id ) . '/cancel' );
+    }
+
+    /**
+     * Report that an optimize job's content edits were not applied, so Statute Cloud refunds them.
+     *
+     * Statute Cloud refunds the content-edit part of the job once: a repeat
+     * call, a job without content edits and a job served from the cache
+     * answer `refunded: 0`. It answers 404 `job_not_found` for an unknown
+     * job and 409 `job_not_completed` or `refund_window_closed` when the job
+     * cannot be refunded. A Statute Cloud version without the endpoint also
+     * answers 404.
+     *
+     * @since 1.0.0
+     *
+     * @param string $job_id Statute Cloud job ID of the optimize result.
+     *
+     * @return array<string, mixed>|WP_Error Decoded response ({job_id, refunded}) or error.
+     */
+    public function report_unapplied_edits( string $job_id ): array|WP_Error {
+        return $this->request( 'POST', $this->get_base_url() . '/v1/jobs/' . rawurlencode( $job_id ) . '/unapplied' );
+    }
+
+    /**
+     * Call a Statute Cloud rank tracking endpoint.
+     *
+     * Rank tracking answers at once instead of through a job, so the rank
+     * tracking client gets the decoded response. GET parameters go in the
+     * query string, other methods send them as the JSON body.
+     *
+     * @since 1.0.0
+     *
+     * @param string               $method HTTP method: GET, POST or DELETE.
+     * @param string               $path   URL segment under /v1/rankings, for example `track`.
+     * @param array<string, mixed> $params Query parameters or request body.
+     *
+     * @return array<string, mixed>|WP_Error Decoded response body or error.
+     */
+    public function rankings( string $method, string $path, array $params = array() ): array|WP_Error {
+        $url = $this->get_base_url() . '/v1/rankings/' . $path;
+        if ( 'GET' === $method ) {
+            return $this->request( 'GET', empty( $params ) ? $url : $url . '?' . http_build_query( $params, '', '&' ) );
+        }
+
+        return $this->request( $method, $url, $params );
+    }
+
+    /**
+     * Submit a batch of image alt text jobs.
+     *
+     * Only sends the request, with the AI preferences once for the whole
+     * batch; the bulk alt text tool builds the images and stores the pending
+     * jobs. Base64 image data makes the body up to a few
+     * megabytes, so the request gets a longer timeout than the other calls.
+     *
+     * @since 1.0.0
+     *
+     * @param array<int, array<string, mixed>> $images Image bodies: attachment_id plus image_url or image_data, focus_keyword and language.
+     *
+     * @return array<string, mixed>|WP_Error Decoded response ({batch_id, jobs: [{attachment_id, job_id}], status}) or error.
+     */
+    public function image_alt_batch( array $images ): array|WP_Error {
+        return $this->request(
+            'POST',
+            $this->get_base_url() . '/v1/jobs/image-alt/batch',
+            array(
+                'images'      => $images,
+                'preferences' => AiPreferences::read(),
+            ),
+            false,
+            self::UPLOAD_TIMEOUT
+        );
     }
 
     /**
@@ -486,27 +813,45 @@ class ApiClient {
      * Execute a signed HTTP request against the cloud API.
      *
      * Handles token refresh on 401 (once per call) and sets the unreachable
-     * transient on network failures or 5xx responses. WP_Errors raised from
+     * transient on network failures, timeouts and 5xx responses whose body
+     * carries no Statute error code. A 5xx with a coded error body returns a
+     * WP_Error whose code is that error code and does not set the transient,
+     * because Statute Cloud answered. WP_Errors raised from
      * an HTTP-status response (>= 400, including 426 / 5xx) carry a
      * structured data payload with `status` (int HTTP status code) and,
      * when the body decoded to JSON containing one, `code` (the API-side
      * error code string) — so callers like cloud_audit() can branch on the
-     * documented 422 / 426 / 429 / 503 envelopes. Transport-level errors
+     * documented 422 / 426 / 429 / 503 envelopes. 4xx errors also carry
+     * `credit_balance`, `current_plan` and `required_plan` when the body
+     * reports them, for CloudErrorMapper. Transport-level errors
      * (`not_connected`, `cloud_unreachable` from a wp_remote_request
      * failure, `invalid_response`) are left bare so existing controller
      * error-status fallback maps (ContentAiController::ERROR_STATUS_MAP,
      * GscController::wp_error_status) still resolve the correct HTTP status.
      *
+     * An expired token is not refreshed while Statute Cloud is marked
+     * unreachable ({@see OAuthClient::refresh_expired_token()}): the request
+     * returns `cloud_unreachable` without an HTTP call. The refresh after a
+     * 401 is not held back, because Statute Cloud just answered.
+     *
+     * A job submission is not sent while the site address or callback
+     * address differs from the one Statute Cloud has
+     * ({@see self::is_job_submission()}): its result would go to the old
+     * address after the credits were spent. It returns a
+     * bare `site_moved` error that CloudErrorMapper turns into a reconnect
+     * prompt.
+     *
      * @since 1.0.0
      *
-     * @param string               $method HTTP method (GET | POST).
-     * @param string               $url    Full request URL.
-     * @param array<string, mixed> $body   Request body (JSON-encoded for POST).
-     * @param bool                 $retry  Whether this is a retry after token refresh.
+     * @param string               $method  HTTP method (GET | POST | DELETE).
+     * @param string               $url     Full request URL.
+     * @param array<string, mixed> $body    Request body (JSON-encoded for every method but GET).
+     * @param bool                 $retry   Whether this is a retry after token refresh.
+     * @param int                  $timeout Request timeout in seconds.
      *
      * @return array<string, mixed>|WP_Error Decoded response body or error.
      */
-    private function request( string $method, string $url, array $body = array(), bool $retry = false ): array|WP_Error {
+    private function request( string $method, string $url, array $body = array(), bool $retry = false, int $timeout = self::TIMEOUT ): array|WP_Error {
         $account = $this->store->get_account();
         if ( ! $account ) {
             return new WP_Error(
@@ -515,11 +860,19 @@ class ApiClient {
             );
         }
 
+        if ( $this->is_job_submission( $method, $url ) && CloudSiteUrl::has_moved() ) {
+            return new WP_Error(
+                CloudErrorMapper::SITE_MOVED,
+                __( 'This site’s address or permalink settings changed since it was connected to Statute Cloud. Reconnect to keep using AI.', 'statute-seo' )
+            );
+        }
+
         // Proactively refresh an expired token before sending, avoiding a wasted
-        // round-trip. The 401 auto-refresh below is preserved as a fallback for
-        // clock-skew situations where the local expiry timestamp is stale.
+        // round-trip, unless Statute Cloud is marked unreachable. The 401
+        // auto-refresh below is preserved as a fallback for clock-skew
+        // situations where the local expiry timestamp is stale.
         if ( ! $retry && $account->is_token_expired() ) {
-            $refreshed = $this->oauth->refresh_token( $account );
+            $refreshed = $this->oauth->refresh_expired_token( $account );
             if ( is_wp_error( $refreshed ) ) {
                 return $refreshed;
             }
@@ -528,7 +881,7 @@ class ApiClient {
 
         $args = array(
             'method'    => $method,
-            'timeout'   => self::TIMEOUT,
+            'timeout'   => $timeout,
             'sslverify' => apply_filters( 'statute_seo_sslverify', true ),
             'headers'   => array(
                 'Authorization'       => 'Bearer ' . $account->get_access_token(),
@@ -537,7 +890,7 @@ class ApiClient {
             ),
         );
 
-        if ( 'POST' === $method && ! empty( $body ) ) {
+        if ( 'GET' !== $method && ! empty( $body ) ) {
             $args['body'] = wp_json_encode( $body );
         }
 
@@ -554,38 +907,48 @@ class ApiClient {
         $status = (int) wp_remote_retrieve_response_code( $response );
 
         if ( $status >= 500 ) {
-            set_transient( self::UNREACHABLE_TRANSIENT, 1, 5 * MINUTE_IN_SECONDS );
+            $parsed = $this->parse_error_body( wp_remote_retrieve_body( $response ) );
 
-            $body_content = wp_remote_retrieve_body( $response );
-            $decoded      = json_decode( $body_content, true );
-            $api_code     = ( is_array( $decoded ) && isset( $decoded['code'] ) && is_string( $decoded['code'] ) )
-                ? $decoded['code']
-                : '';
+            // A coded error means Statute Cloud answered: pass it on without marking the cloud unreachable.
+            if ( '' !== $parsed['code'] ) {
+                return new WP_Error(
+                    $parsed['code'],
+                    '' !== $parsed['message'] ? $parsed['message'] : __( 'Statute Cloud returned an error.', 'statute-seo' ),
+                    array_merge(
+                        array(
+                            'status' => $status,
+                            'code'   => $parsed['code'],
+                        ),
+                        $parsed['details']
+                    )
+                );
+            }
+
+            set_transient( self::UNREACHABLE_TRANSIENT, 1, 5 * MINUTE_IN_SECONDS );
 
             return new WP_Error(
                 'cloud_unreachable',
                 __( 'Statute Cloud unreachable — retry in 5 min. Check status at status.statuteseo.com.', 'statute-seo' ),
                 array(
                     'status' => $status,
-                    'code'   => $api_code,
+                    'code'   => '',
                 )
             );
         }
 
         // Handle 426 Upgrade Required — outdated connector or plan-tier gate.
         if ( 426 === $status ) {
-            $body_content = wp_remote_retrieve_body( $response );
-            $decoded      = json_decode( $body_content, true );
-            $api_code     = ( is_array( $decoded ) && isset( $decoded['code'] ) && is_string( $decoded['code'] ) )
-                ? $decoded['code']
-                : '';
+            $parsed = $this->parse_error_body( wp_remote_retrieve_body( $response ) );
 
             return new WP_Error(
                 'upgrade_required',
-                __( 'Please update Statute SEO to use the latest cloud features.', 'statute-seo' ),
-                array(
-                    'status' => 426,
-                    'code'   => $api_code,
+                __( 'Please update Statute SEO to use the latest Statute Cloud features.', 'statute-seo' ),
+                array_merge(
+                    array(
+                        'status' => 426,
+                        'code'   => $parsed['code'],
+                    ),
+                    $parsed['details']
                 )
             );
         }
@@ -596,39 +959,21 @@ class ApiClient {
             if ( is_wp_error( $refreshed ) ) {
                 return $refreshed;
             }
-            return $this->request( $method, $url, $body, true );
+            return $this->request( $method, $url, $body, true, $timeout );
         }
 
         if ( $status >= 400 ) {
-            $body_content = wp_remote_retrieve_body( $response );
-            $decoded      = json_decode( $body_content, true );
-            $api_code     = '';
-            $message      = __( 'Statute Cloud returned an error.', 'statute-seo' );
-
-            if ( is_array( $decoded ) ) {
-                if ( isset( $decoded['code'] ) && is_string( $decoded['code'] ) ) {
-                    $api_code = $decoded['code'];
-                } elseif ( ! empty( $decoded['error'] ) && is_array( $decoded['error'] ) && isset( $decoded['error']['code'] ) && is_string( $decoded['error']['code'] ) ) {
-                    $api_code = $decoded['error']['code'];
-                } elseif ( ! empty( $decoded['error'] ) && is_string( $decoded['error'] ) ) {
-                    $api_code = $decoded['error'];
-                }
-
-                if ( ! empty( $decoded['error'] ) && is_array( $decoded['error'] ) && ! empty( $decoded['error']['message'] ) ) {
-                    $message = (string) $decoded['error']['message'];
-                } elseif ( ! empty( $decoded['message'] ) && is_string( $decoded['message'] ) ) {
-                    $message = $decoded['message'];
-                } elseif ( ! empty( $decoded['error'] ) && is_string( $decoded['error'] ) ) {
-                    $message = ucwords( str_replace( '_', ' ', $decoded['error'] ) );
-                }
-            }
+            $parsed = $this->parse_error_body( wp_remote_retrieve_body( $response ) );
 
             return new WP_Error(
                 'api_error',
-                $message,
-                array(
-                    'status' => $status,
-                    'code'   => $api_code,
+                '' !== $parsed['message'] ? $parsed['message'] : __( 'Statute Cloud returned an error.', 'statute-seo' ),
+                array_merge(
+                    array(
+                        'status' => $status,
+                        'code'   => $parsed['code'],
+                    ),
+                    $parsed['details']
                 )
             );
         }
@@ -642,6 +987,98 @@ class ApiClient {
         }
 
         return $decoded;
+    }
+
+    /**
+     * Whether a request submits work whose result Statute Cloud sends back by webhook.
+     *
+     * Covers every POST under /v1/jobs and the cloud audit, but not the batch
+     * routes under /v1/jobs/batches or a job's unapplied report: cancelling a
+     * batch and reporting dropped edits refund credits and must keep working.
+     *
+     * @since 1.0.0
+     *
+     * @param string $method HTTP method.
+     * @param string $url    Full request URL.
+     *
+     * @return bool True for a job submission.
+     */
+    private function is_job_submission( string $method, string $url ): bool {
+        if ( 'POST' !== $method ) {
+            return false;
+        }
+        $base = $this->get_base_url();
+
+        return $base . '/v1/audit' === $url
+            || ( str_starts_with( $url, $base . '/v1/jobs/' ) && ! str_starts_with( $url, $base . '/v1/jobs/batches/' ) && ! str_ends_with( $url, '/unapplied' ) );
+    }
+
+    /**
+     * Read the error code, message and billing details from an error response body.
+     *
+     * Statute Cloud uses three envelopes: a flat `{code, message}`, a nested
+     * `{error: {code, message, ...}}` (credits exhausted, enriched audit plan
+     * gate) and a bare `{error: "code", ...}` (plan gate middleware). The
+     * credit balance and the current / required plan are kept so the cloud
+     * error mapper can tell the user what to buy or upgrade to, the status of
+     * a locked organization and the support email sent with it so it can say
+     * why the organization is locked and whom to contact, and the plan,
+     * keyword limit and active keyword count of the rank tracking limit answer
+     * so the rank tracking tool can show the limit.
+     *
+     * @since 1.0.0
+     *
+     * @param string $body Raw response body.
+     *
+     * @return array{code: string, message: string, details: array<string, int|string>} Parsed error; empty strings when absent.
+     */
+    private function parse_error_body( string $body ): array {
+        $decoded = json_decode( $body, true );
+        $parsed  = array(
+            'code'    => '',
+            'message' => '',
+            'details' => array(),
+        );
+
+        if ( ! is_array( $decoded ) ) {
+            return $parsed;
+        }
+
+        $nested = isset( $decoded['error'] ) && is_array( $decoded['error'] ) ? $decoded['error'] : array();
+
+        if ( isset( $decoded['code'] ) && is_string( $decoded['code'] ) ) {
+            $parsed['code'] = $decoded['code'];
+        } elseif ( isset( $nested['code'] ) && is_string( $nested['code'] ) ) {
+            $parsed['code'] = $nested['code'];
+        } elseif ( ! empty( $decoded['error'] ) && is_string( $decoded['error'] ) ) {
+            $parsed['code'] = $decoded['error'];
+        }
+
+        if ( ! empty( $nested['message'] ) ) {
+            $parsed['message'] = (string) $nested['message'];
+        } elseif ( ! empty( $decoded['message'] ) && is_string( $decoded['message'] ) ) {
+            $parsed['message'] = $decoded['message'];
+        } elseif ( ! empty( $decoded['error'] ) && is_string( $decoded['error'] ) ) {
+            $parsed['message'] = ucwords( str_replace( '_', ' ', $decoded['error'] ) );
+        }
+
+        $fields = array_merge( $decoded, $nested );
+        if ( isset( $fields['credit_balance'] ) && is_numeric( $fields['credit_balance'] ) ) {
+            $parsed['details']['credit_balance'] = (int) $fields['credit_balance'];
+        }
+        foreach ( array( 'current_plan', 'required_plan', 'plan', 'organization_status', 'support_email' ) as $key ) {
+            if ( isset( $fields[ $key ] ) && is_string( $fields[ $key ] ) ) {
+                $parsed['details'][ $key ] = $fields[ $key ];
+            }
+        }
+        // The rank tracking keyword limit answer reports the plan's limit and the keywords tracked.
+        foreach ( array( 'limit', 'current_active' ) as $key ) {
+            if ( isset( $fields[ $key ] ) && is_numeric( $fields[ $key ] ) ) {
+                $parsed['details'][ $key ] = (int) $fields[ $key ];
+            }
+        }
+
+        return $parsed;
     }
 
     /**

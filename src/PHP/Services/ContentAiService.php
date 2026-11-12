@@ -8,8 +8,11 @@
 
 namespace StatuteSeo\Services;
 
+use StatuteSeo\Audit\AuditContext;
 use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\JobReceipt;
+use StatuteSeo\Cloud\LatestPostJob;
+use StatuteSeo\Cloud\PendingJobs;
 use StatuteSeo\Cloud\Jobs\AiCacheHandler;
 use StatuteSeo\Cloud\Jobs\AnalyzeReadabilityHandler;
 use StatuteSeo\Cloud\Jobs\GenerateMetaHandler;
@@ -17,6 +20,7 @@ use StatuteSeo\Cloud\Jobs\SuggestKeywordsHandler;
 use StatuteSeo\Settings;
 use StatuteSeo\Utils\Sanitizer;
 use WP_Error;
+use WP_Post;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -33,6 +37,28 @@ defined( 'ABSPATH' ) || exit;
  * @since 1.0.0
  */
 class ContentAiService {
+
+    /**
+     * Cache handler of each job type.
+     *
+     * @since 1.0.0
+     *
+     * @var array<string, class-string<AiCacheHandler>>
+     */
+    private const HANDLERS = array(
+        'generate_meta'       => GenerateMetaHandler::class,
+        'suggest_keywords'    => SuggestKeywordsHandler::class,
+        'analyze_readability' => AnalyzeReadabilityHandler::class,
+    );
+
+    /**
+     * Longest title the cloud accepts.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    private const TITLE_MAX = 255;
 
     /**
      * Cloud API client used to submit jobs.
@@ -97,6 +123,100 @@ class ContentAiService {
     }
 
     /**
+     * Status of a queued suggestions job.
+     *
+     * The job is still running while its pending record exists. The webhook
+     * stores the result before it forgets the record, so once the record is
+     * gone the result is either in the cache under the submitted hash or the
+     * job failed. A pending record of another post or tool is reported as
+     * failed, so a job ID never reads another request.
+     *
+     * @since 1.0.0
+     *
+     * @param string $type    Job type (generate_meta | suggest_keywords | analyze_readability).
+     * @param int    $post_id Post the job was submitted for.
+     * @param string $job_id  Job ID from the submission receipt.
+     * @param string $hash    Content hash from the submission response.
+     *
+     * @return array{status: string, data?: array, message?: string} Status `queued`, `completed` with `data`, or `failed` with `message`.
+     */
+    public function job_status( string $type, int $post_id, string $job_id, string $hash ): array {
+        if ( ! isset( self::HANDLERS[ $type ] ) ) {
+            return array(
+                'status'  => 'failed',
+                'message' => __( 'Unknown AI tool.', 'statute-seo' ),
+            );
+        }
+
+        $pending = PendingJobs::get( $job_id );
+        if ( null !== $pending ) {
+            if ( (int) ( $pending['post_id'] ?? 0 ) !== $post_id || ( $pending['type'] ?? '' ) !== $type ) {
+                return array(
+                    'status'  => 'failed',
+                    'message' => __( 'This AI request belongs to another post or tool. Run it again.', 'statute-seo' ),
+                );
+            }
+            return array( 'status' => 'queued' );
+        }
+
+        $handler_class = self::HANDLERS[ $type ];
+        $cached        = $handler_class::get_cached( $post_id, $hash );
+        if ( null !== $cached ) {
+            return array(
+                'status' => 'completed',
+                'data'   => $cached,
+            );
+        }
+
+        return array(
+            'status'  => 'failed',
+            'message' => __( 'The AI could not finish this request. Try again.', 'statute-seo' ),
+        );
+    }
+
+    /**
+     * The latest job of a tool, so a panel that opens again can pick it up.
+     *
+     * Reports the job still running, or the stored result when it is the
+     * result of that job. Anything else (no job yet, a failed or forgotten
+     * job, a result of other content) reads as idle, so an old failure is
+     * not shown again.
+     *
+     * @since 1.0.0
+     *
+     * @param string $type    Job type (generate_meta | suggest_keywords | analyze_readability).
+     * @param int    $post_id Post ID.
+     *
+     * @return array{status: string, job_id?: string, hash?: string, data?: array} Status `queued` with `job_id` and `hash`, `completed` with `data`, or `idle`.
+     */
+    public function latest_job( string $type, int $post_id ): array {
+        if ( ! isset( self::HANDLERS[ $type ] ) ) {
+            return array( 'status' => 'idle' );
+        }
+
+        $running = LatestPostJob::in_flight( $post_id, $type );
+        if ( null !== $running ) {
+            return array(
+                'status' => 'queued',
+                'job_id' => $running['job_id'],
+                'hash'   => $running['hash'],
+            );
+        }
+
+        $handler_class = self::HANDLERS[ $type ];
+        $latest        = LatestPostJob::get( $post_id, $type );
+        $cached        = null === $latest ? null : $handler_class::get_cached( $post_id, $latest['hash'] );
+        if ( null !== $cached ) {
+            return array(
+                'status' => 'completed',
+                'data'   => $cached,
+            );
+        }
+
+        return array( 'status' => 'idle' );
+    }
+
+    /**
      * Compute a stable SHA-256 fingerprint of the cache inputs for a post.
      *
      * Exposed publicly to keep the hashing rule discoverable to tests and to
@@ -105,17 +225,25 @@ class ContentAiService {
      *
      * @since 1.0.0
      *
-     * @param int    $post_id Post ID (used to look up focus keywords).
-     * @param string $content Raw post content.
+     * @param WP_Post $post      Post the request is for.
+     * @param array   $overrides Editor draft overrides, as sent to the AI endpoints.
      *
      * @return string 64-character hex SHA-256 hash.
      */
-    public function content_hash( int $post_id, string $content ): string {
-        return $this->content_hash_from( $content, $this->build_context( $post_id ) );
+    public function content_hash( WP_Post $post, array $overrides ): string {
+        return $this->content_hash_from( $this->build_context( $post, $overrides ) );
     }
 
     /**
      * Shared cache-or-submit pipeline for the three AI endpoints.
+     *
+     * A request identical to a job that is still running gets that job
+     * back instead of paying for a second one. A forced request skips the
+     * cache and the running job, sends `force` to Statute Cloud so it skips
+     * its own cached response, and, once the job is queued, deletes the
+     * stored result, so the job status reports a failed regenerate as failed
+     * instead of returning the previous result. A submission the cloud
+     * rejects (for example out of credits) keeps the stored result.
      *
      * @since 1.0.0
      *
@@ -141,9 +269,11 @@ class ContentAiService {
             return new WP_Error( 'post_not_found', __( 'Post not found.', 'statute-seo' ), array( 'status' => 404 ) );
         }
 
-        $content = isset( $overrides['post_content'] ) ? (string) $overrides['post_content'] : $post->post_content;
-        $context = $this->build_context( $post_id, $overrides );
-        $hash    = $this->content_hash_from( $content, $context );
+        $context = $this->build_context( $post, $overrides );
+        if ( '' === $context['content'] ) {
+            return new WP_Error( 'empty_content', __( 'This post has no content for the AI to read yet. Add some content, then try again.', 'statute-seo' ), array( 'status' => 400 ) );
+        }
+        $hash = $this->content_hash_from( $context );
 
         $force = ! empty( $overrides['force'] );
         if ( ! $force ) {
@@ -155,11 +285,34 @@ class ContentAiService {
                     'data'   => $cached,
                 );
             }
+
+            $running = LatestPostJob::in_flight( $post_id, $handler_class::TYPE );
+            if ( null !== $running && $running['hash'] === $hash ) {
+                return array(
+                    'cached'  => false,
+                    'hash'    => $hash,
+                    'receipt' => new JobReceipt( $running['job_id'], 'queued', null ),
+                );
+            }
+        }
+
+        if ( $force ) {
+            // Added after hashing, so a forced result is stored under the same
+            // hash; tells Statute Cloud to skip its own cached response too.
+            $context['force'] = true;
         }
 
         $receipt = $this->api_client->{$api_method}( $post_id, $hash, $context );
         if ( is_wp_error( $receipt ) ) {
             return $receipt;
+        }
+        LatestPostJob::remember( $post_id, $handler_class::TYPE, $receipt->job_id, $hash );
+
+        if ( $force ) {
+            // Drop the previous result once the job is queued: the content hash
+            // is unchanged, so a forced job that fails would otherwise look
+            // completed with it. A rejected submission keeps it.
+            delete_post_meta( $post_id, $handler_class::META_KEY );
         }
 
         return array(
@@ -180,16 +333,19 @@ class ContentAiService {
      *
      * @since 1.0.0
      *
-     * @param int   $post_id   Post ID.
-     * @param array $overrides Optional draft overrides.
+     * @param WP_Post $post      Post the request is for.
+     * @param array   $overrides Editor draft overrides.
      *
      * @return array<string, mixed> Context payload.
      */
-    private function build_context( int $post_id, array $overrides = array() ): array {
-        $focus_keywords = isset( $overrides['focus_keywords'] ) ? (array) $overrides['focus_keywords'] : (array) get_post_meta( $post_id, '_statute_seo_focus_keywords', true );
+    private function build_context( WP_Post $post, array $overrides ): array {
+        $focus_keywords = $overrides['focus_keywords'] ?? get_post_meta( $post->ID, '_statute_seo_focus_keywords', true );
+        $title          = isset( $overrides['post_title'] ) && is_scalar( $overrides['post_title'] ) ? (string) $overrides['post_title'] : (string) $post->post_title;
 
         $context = array(
-            'focus_keywords'    => $focus_keywords,
+            'title'             => Sanitizer::truncate( trim( $title ), self::TITLE_MAX ),
+            'content'           => $this->content_text( $post, $overrides ),
+            'focus_keywords'    => Sanitizer::cloud_focus_keywords( $focus_keywords ),
             'tone'              => (string) Settings::get( 'content_ai', 'tone', 'professional' ),
             'language'          => (string) Settings::get( 'content_ai', 'language', 'auto' ),
             'creativity'        => (string) Settings::get( 'content_ai', 'creativity', 'balanced' ),
@@ -203,23 +359,38 @@ class ContentAiService {
             'include_emoji'     => (bool) Settings::get( 'content_ai', 'include_emoji', false ),
         );
 
-        if ( isset( $overrides['post_title'] ) && is_scalar( $overrides['post_title'] ) ) {
-            $context['title'] = (string) $overrides['post_title'];
-        }
         if ( isset( $overrides['post_slug'] ) && is_scalar( $overrides['post_slug'] ) ) {
             $context['slug'] = (string) $overrides['post_slug'];
         }
-        if ( isset( $overrides['post_content'] ) && is_scalar( $overrides['post_content'] ) ) {
-            $context['content'] = (string) $overrides['post_content'];
-        }
-        // Note: $overrides['force'] is intentionally NOT included in the context.
-        // It is a cache-bypass directive checked by dispatch_ai(); including it
-        // here would pollute the content hash and prevent forced results from
-        // warming the cache for subsequent non-forced requests.
+        // $overrides['force'] is left out: it must not change the content hash.
+        // dispatch_ai() adds it to the context after hashing.
 
         return $context;
     }
 
+
+    /**
+     * Plain text of the post content, as the audit reads it.
+     *
+     * Renders blocks and page builder content and strips the markup, so the
+     * cloud reads what visitors read. The editor draft content, when sent,
+     * is used instead of the saved content.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_Post $post      Post the request is for.
+     * @param array   $overrides Editor draft overrides.
+     *
+     * @return string Plain text, empty when the post has no content.
+     */
+    private function content_text( WP_Post $post, array $overrides ): string {
+        if ( isset( $overrides['post_content'] ) && is_scalar( $overrides['post_content'] ) ) {
+            $post               = clone $post;
+            $post->post_content = (string) $overrides['post_content'];
+        }
+
+        return ( new AuditContext( $post ) )->content_text;
+    }
 
     /**
      * Split a comma-separated settings string into a clean, capped array.
@@ -252,12 +423,11 @@ class ContentAiService {
      *
      * @since 1.0.0
      *
-     * @param string               $content Raw post content.
-     * @param array<string, mixed> $context Pre-built context.
+     * @param array<string, mixed> $context Pre-built context, including the content.
      *
      * @return string 64-character hex SHA-256 hash.
      */
-    private function content_hash_from( string $content, array $context ): string {
-        return hash( 'sha256', $content . '|' . wp_json_encode( $context ) );
+    private function content_hash_from( array $context ): string {
+        return hash( 'sha256', (string) wp_json_encode( $context ) );
     }
 }
