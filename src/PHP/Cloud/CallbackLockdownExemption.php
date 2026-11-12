@@ -13,13 +13,14 @@ use WP_Error;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Clears a REST authentication error for the Statute Cloud callback route only.
+ * Clears a REST authentication error for the Statute Cloud callback routes only.
  *
  * Plugins that block anonymous REST requests through rest_authentication_errors
- * would otherwise reject Statute Cloud's server-to-server callbacks before the
- * route's HMAC permission check runs, so paid results would never arrive. The
- * callback stays authenticated by that HMAC check; every other route keeps the
- * error the site configured.
+ * would otherwise reject Statute Cloud's server-to-server requests before the
+ * routes' own HMAC checks run: paid results would never arrive on the job
+ * route, and the ownership challenge on the bare callback route would fail,
+ * so the site could not connect. Both routes stay authenticated by their HMAC
+ * checks; every other route keeps the error the site configured.
  *
  * @since 1.0.0
  */
@@ -37,7 +38,7 @@ final class CallbackLockdownExemption {
     }
 
     /**
-     * Clear an authentication error when the request targets the callback route.
+     * Clear an authentication error when the request targets a callback route.
      *
      * @since 1.0.0
      *
@@ -54,15 +55,16 @@ final class CallbackLockdownExemption {
     }
 
     /**
-     * Whether the current REST request is dispatched to the callback route.
+     * Whether the current REST request is dispatched to a callback route.
      *
      * Reads the parsed rest_route query var, which WordPress fills for both
      * pretty /wp-json/ URLs and the ?rest_route= form, and matches it the way
-     * the REST server matches routes to handlers.
+     * the REST server matches routes to handlers: the job result route and the
+     * bare ownership challenge route.
      *
      * @since 1.0.0
      *
-     * @return bool True for a request to the callback route.
+     * @return bool True for a request to a callback route.
      */
     private function is_cloud_callback_request(): bool {
         $route = $GLOBALS['wp']->query_vars['rest_route'] ?? null;
@@ -70,7 +72,7 @@ final class CallbackLockdownExemption {
             return false;
         }
 
-        $pattern = '@^/' . WebhookReceiver::ROUTE_NAMESPACE . WebhookReceiver::ROUTE . '$@i';
+        $pattern = '@^/' . WebhookReceiver::ROUTE_NAMESPACE . '(?:' . WebhookReceiver::ROUTE . '|' . OwnershipChallenge::ROUTE . ')$@i';
 
         return 1 === preg_match( $pattern, untrailingslashit( $route ) );
     }

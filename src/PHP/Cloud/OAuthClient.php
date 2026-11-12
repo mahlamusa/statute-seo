@@ -181,6 +181,28 @@ class OAuthClient {
     }
 
     /**
+     * Return the PKCE code challenge of a pending authorization flow.
+     *
+     * Statute Cloud signs its ownership challenge with this value, so the
+     * site can tell the challenge belongs to a flow it started. Reads without
+     * deleting: the OAuth callback still needs the verifier afterwards.
+     *
+     * @since 1.0.0
+     *
+     * @param string $state The state nonce sent with the authorization request.
+     *
+     * @return string|null The code challenge, or null when no flow is pending for the state.
+     */
+    public function pending_code_challenge( string $state ): ?string {
+        $stored = get_transient( self::VERIFIER_TRANSIENT . $state );
+        if ( ! is_array( $stored ) || ! isset( $stored['verifier'] ) || ! is_string( $stored['verifier'] ) || '' === $stored['verifier'] ) {
+            return null;
+        }
+
+        return $this->derive_code_challenge( $stored['verifier'] );
+    }
+
+    /**
      * Handle the OAuth callback, exchange the code for tokens, and store the account.
      *
      * Verifies the state parameter against the stored transient, then POSTs to

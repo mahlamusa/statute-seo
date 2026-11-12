@@ -26,7 +26,8 @@ defined( 'ABSPATH' ) || exit;
  * Registers:
  *   - The statute_seo_cloud_base_url filter default value.
  *   - The WebhookReceiver REST callback route.
- *   - The exemption that lets that route past a site REST lockdown.
+ *   - The OwnershipChallenge route on the bare callback address.
+ *   - The exemption that lets those routes past a site REST lockdown.
  *   - Admin REST endpoints for connect / disconnect / account status.
  *
  * @since 1.0.0
@@ -106,6 +107,7 @@ final class Connector {
     public function register_rest_routes(): void {
         // Server-to-server webhook route (no capability check — HMAC auth).
         $this->webhook->register_routes();
+        ( new OwnershipChallenge( $this->oauth ) )->register_routes();
 
         // Admin-facing cloud management routes.
         register_rest_route(

@@ -643,4 +643,61 @@ class OAuthClientTest extends TestCase {
 
         $this->addToAssertionCount( 1 );
     }
+
+    /**
+     * A pending flow yields the S256 code challenge of its verifier, without deleting the flow.
+     *
+     * Uses the worked example of the site ownership challenge contract.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_pending_code_challenge_derives_from_stored_verifier(): void {
+        Functions\when( 'get_transient' )->alias(
+            static function ( $name ) {
+                return 'statute_seo_oauth_verifier_0123456789abcdef0123456789abcdef' === $name
+                    ? array( 'verifier' => 'dBjftJeZ4CVP-mB92K27uhbUJU1p1r_wW1gFWFOEjXk' )
+                    : false;
+            }
+        );
+        Functions\expect( 'delete_transient' )->never();
+
+        $challenge = ( new OAuthClient( Mockery::mock( CredentialStore::class ) ) )->pending_code_challenge( '0123456789abcdef0123456789abcdef' );
+
+        $this->assertSame( 'E9Melhoa2OwvFrEMTJguCHaoeK1t8URWbuGJSstw-cM', $challenge );
+    }
+
+    /**
+     * Without a stored verifier there is no pending flow.
+     *
+     * @since 1.0.0
+     *
+     * @dataProvider no_pending_flow_provider
+     *
+     * @param mixed $stored Transient value.
+     *
+     * @return void
+     */
+    public function test_pending_code_challenge_is_null_without_verifier( $stored ): void {
+        Functions\when( 'get_transient' )->justReturn( $stored );
+
+        $this->assertNull( ( new OAuthClient( Mockery::mock( CredentialStore::class ) ) )->pending_code_challenge( 'abc' ) );
+    }
+
+    /**
+     * Transient values that hold no pending flow.
+     *
+     * @since 1.0.0
+     *
+     * @return array<string, array{0: mixed}>
+     */
+    public static function no_pending_flow_provider(): array {
+        return array(
+            'missing'        => array( false ),
+            'no verifier'    => array( array( 'redirect_uri' => 'https://example.test/' ) ),
+            'empty verifier' => array( array( 'verifier' => '' ) ),
+            'not a string'   => array( array( 'verifier' => array( 'x' ) ) ),
+        );
+    }
 }
