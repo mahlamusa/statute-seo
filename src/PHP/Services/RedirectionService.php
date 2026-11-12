@@ -21,6 +21,7 @@ use WP_Error;
  *
  * @since 1.0.0
  * @since 1.0.0 Extension filters and the is_regex, conditions and group_id columns for Statute SEO Pro.
+ * @since 1.0.0 Integer header_code in read results, an empty-target guard and HTTP 400 on validation errors.
  */
 class RedirectionService {
 
@@ -379,6 +380,7 @@ class RedirectionService {
      *
      * @since 1.0.0
      * @since 1.0.0 Null conditions and group_id clear the stored value instead of being skipped.
+     * @since 1.0.0 Rejects an update that would leave a redirect code without a target URL.
      *
      * @param int   $id   Row ID.
      * @param array $data Fields to update.
@@ -387,10 +389,15 @@ class RedirectionService {
      */
     public function update( int $id, array $data ): bool|WP_Error {
         if ( $id <= 0 ) {
-            return new WP_Error( 'invalid_id', __( 'Invalid redirect ID.', 'statute-seo' ) );
+            return new WP_Error( 'invalid_id', __( 'Invalid redirect ID.', 'statute-seo' ), array( 'status' => 400 ) );
         }
 
         $validation = $this->validate_data( $data, true );
+        if ( is_wp_error( $validation ) ) {
+            return $validation;
+        }
+
+        $validation = $this->validate_update_target( $id, $data );
         if ( is_wp_error( $validation ) ) {
             return $validation;
         }
@@ -501,6 +508,7 @@ class RedirectionService {
      * Retrieve a single redirect row by ID.
      *
      * @since 1.0.0
+     * @since 1.0.0 Returns header_code as an integer.
      *
      * @param int $id Row ID.
      *
@@ -521,7 +529,27 @@ class RedirectionService {
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table from internal helper.
         $row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d", $id ), ARRAY_A );
 
-        return is_array( $row ) ? $row : null;
+        return is_array( $row ) ? self::normalize_row( $row ) : null;
+    }
+
+    /**
+     * Cast the numeric columns of a redirect row read from the database.
+     *
+     * MySQL returns every column as a string; the admin screen compares
+     * header_code with numbers, so it must be an integer.
+     *
+     * @since 1.0.0
+     *
+     * @param array $row Redirect row.
+     *
+     * @return array Row with header_code as an integer.
+     */
+    private static function normalize_row( array $row ): array {
+        if ( isset( $row['header_code'] ) ) {
+            $row['header_code'] = (int) $row['header_code'];
+        }
+
+        return $row;
     }
 
     /**
@@ -531,6 +559,7 @@ class RedirectionService {
      * against source_url and target_url).
      *
      * @since 1.0.0
+     * @since 1.0.0 Returns header_code as an integer.
      *
      * @param array $filters  Optional filters (status, header_code, search).
      * @param int   $page     1-based page number.
@@ -586,7 +615,7 @@ class RedirectionService {
         $rows = (array) $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} {$where_sql} ORDER BY position ASC, id DESC LIMIT %d OFFSET %d", $row_args ), ARRAY_A );
 
         return array(
-            'rows'     => $rows,
+            'rows'     => array_map( array( self::class, 'normalize_row' ), $rows ),
             'total'    => $total,
             'page'     => $page,
             'per_page' => $per_page,
@@ -1026,6 +1055,7 @@ class RedirectionService {
      *
      * @since 1.0.0
      * @since 1.0.0 Rejects conditions that are not a JSON object or are too long.
+     * @since 1.0.0 Validation errors carry HTTP status 400 and a target that sanitizes to empty is rejected.
      *
      * @param array $data      Data to validate.
      * @param bool  $is_update When true, only validates fields present in $data.
@@ -1035,19 +1065,19 @@ class RedirectionService {
     private function validate_data( array $data, bool $is_update ): bool|WP_Error {
         if ( ! $is_update || isset( $data['source_url'] ) ) {
             if ( empty( $data['source_url'] ) ) {
-                return new WP_Error( 'invalid_source', __( 'source_url is required.', 'statute-seo' ) );
+                return new WP_Error( 'invalid_source', __( 'source_url is required.', 'statute-seo' ), array( 'status' => 400 ) );
             }
             if ( '/' !== substr( (string) $data['source_url'], 0, 1 ) ) {
-                return new WP_Error( 'invalid_source', __( 'source_url must start with /.', 'statute-seo' ) );
+                return new WP_Error( 'invalid_source', __( 'source_url must start with /.', 'statute-seo' ), array( 'status' => 400 ) );
             }
         }
 
         if ( ! $is_update || isset( $data['header_code'] ) ) {
             if ( empty( $data['header_code'] ) ) {
-                return new WP_Error( 'invalid_code', __( 'header_code is required.', 'statute-seo' ) );
+                return new WP_Error( 'invalid_code', __( 'header_code is required.', 'statute-seo' ), array( 'status' => 400 ) );
             }
             if ( ! in_array( (int) $data['header_code'], self::VALID_CODES, true ) ) {
-                return new WP_Error( 'invalid_code', __( 'header_code must be one of 301, 302, 307, 410, 451.', 'statute-seo' ) );
+                return new WP_Error( 'invalid_code', __( 'header_code must be one of 301, 302, 307, 410, 451.', 'statute-seo' ), array( 'status' => 400 ) );
             }
         }
 
@@ -1063,15 +1093,100 @@ class RedirectionService {
             );
         }
 
-        $code            = isset( $data['header_code'] ) ? (int) $data['header_code'] : 0;
-        $requires_target = ! in_array( $code, array( 410, 451 ), true );
-
-        if ( $requires_target && ( ! $is_update || isset( $data['target_url'] ) ) ) {
-            if ( ! $is_update && empty( $data['target_url'] ) ) {
-                return new WP_Error( 'invalid_target', __( 'target_url is required for this header code.', 'statute-seo' ) );
-            }
+        if ( ! $is_update && self::code_needs_target( (int) $data['header_code'] ) && ! self::has_target( $data['target_url'] ?? '' ) ) {
+            return self::missing_target_error();
         }
 
         return true;
+    }
+
+    /**
+     * Reject an update that would leave a redirect code without a target URL.
+     *
+     * Updates are partial, so the code or target missing from $data is read
+     * from the stored row. The row is only read when the update empties the
+     * target or sets a redirect code without sending a target.
+     *
+     * @since 1.0.0
+     *
+     * @param int   $id   Row ID.
+     * @param array $data Fields to update.
+     *
+     * @return true|WP_Error True when the resulting rule is valid, WP_Error otherwise.
+     */
+    private function validate_update_target( int $id, array $data ): bool|WP_Error {
+        $has_code   = isset( $data['header_code'] );
+        $has_target = isset( $data['target_url'] );
+
+        if ( ! $has_code && ! $has_target ) {
+            return true;
+        }
+
+        if ( $has_code && ! self::code_needs_target( (int) $data['header_code'] ) ) {
+            return true;
+        }
+
+        if ( $has_target && self::has_target( $data['target_url'] ) ) {
+            return true;
+        }
+
+        if ( $has_code && $has_target ) {
+            return self::missing_target_error();
+        }
+
+        $stored = $this->get( $id );
+        if ( null === $stored ) {
+            // No such row: the update writes nothing, so there is no rule to protect.
+            return true;
+        }
+
+        $code   = $has_code ? (int) $data['header_code'] : (int) $stored['header_code'];
+        $target = $has_target ? $data['target_url'] : ( $stored['target_url'] ?? '' );
+
+        if ( self::code_needs_target( $code ) && ! self::has_target( $target ) ) {
+            return self::missing_target_error();
+        }
+
+        return true;
+    }
+
+    /**
+     * Whether a header code redirects somewhere and so needs a target URL.
+     *
+     * @since 1.0.0
+     *
+     * @param int $code Header code.
+     *
+     * @return bool False for 410 and 451, true otherwise.
+     */
+    private static function code_needs_target( int $code ): bool {
+        return ! in_array( $code, array( 410, 451 ), true );
+    }
+
+    /**
+     * Whether a target URL is still non-empty after sanitizing.
+     *
+     * A URL with a rejected protocol sanitizes to an empty string, which
+     * would store a redirect that goes nowhere.
+     *
+     * @since 1.0.0
+     *
+     * @param mixed $target_url Target URL as received.
+     *
+     * @return bool True when the sanitized target is not empty.
+     */
+    private static function has_target( $target_url ): bool {
+        return '' !== esc_url_raw( (string) $target_url );
+    }
+
+    /**
+     * Build the error for a redirect code saved without a target URL.
+     *
+     * @since 1.0.0
+     *
+     * @return WP_Error The invalid_target error with HTTP status 400.
+     */
+    private static function missing_target_error(): WP_Error {
+        return new WP_Error( 'invalid_target', __( 'target_url is required for this header code.', 'statute-seo' ), array( 'status' => 400 ) );
     }
 }

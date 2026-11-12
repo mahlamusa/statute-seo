@@ -674,6 +674,7 @@ import Icon from '@/js/components/ui/Icon.vue'
 import Toggle from '@/js/components/ui/Toggle.vue'
 import ExtensionMount from '@/js/components/ui/ExtensionMount.vue'
 import { createRedirectionExtensions, reportExtensionError, runSafely } from '../lib/redirectionExtensions'
+import { codeNeedsTarget } from '@/js/lib/redirectCodes'
 
 // ---------------------------------------------------------------------------
 // List state
@@ -1023,7 +1024,7 @@ const form = reactive({
   position: null,
 })
 
-const needsTarget = computed(() => [301, 302, 307].includes(form.header_code))
+const needsTarget = computed(() => codeNeedsTarget(form.header_code))
 
 const codeOptions = [
   { code: 301, tone: 'green', label: __( 'Permanent', 'statute-seo' ) },
@@ -1099,6 +1100,7 @@ function openCreateModal() {
  * Open the form for an existing redirect.
  *
  * @since 1.0.0
+ * @since 1.0.0 Reads the header code as a number, so a code sent as a string keeps the target field.
  *
  * @param {object} row Redirect row.
  * @returns {void}
@@ -1106,7 +1108,7 @@ function openCreateModal() {
 function openEditModal(row) {
   editingRow.value = row
   form.source_url = row.source_url
-  form.header_code = row.header_code
+  form.header_code = Number(row.header_code)
   form.target_url = row.target_url || ''
   form.status = row.status
   form.position = row.position ?? null
