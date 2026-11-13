@@ -9,7 +9,7 @@ namespace StatuteSeo\Audit;
  * save, the queued audit job, the site audit and lazy evaluation all store the
  * result through here so they write the same shape.
  *
- * @since 1.0.0 Added so audit JSON keeps its backslashes when saved.
+ * @since 1.0.0
  */
 final class AuditMetaStore {
 
@@ -20,7 +20,7 @@ final class AuditMetaStore {
      * given, which would otherwise strip the backslashes JSON uses to escape
      * quotes and non-ASCII characters and leave a value that no longer decodes.
      *
-     * @since 1.0.0 Added so every audit writer slashes the JSON before saving it.
+     * @since 1.0.0
      *
      * @param int                  $post_id Post ID.
      * @param array<string, mixed> $audit   Audit result from AuditEngine::run_quick_audit().

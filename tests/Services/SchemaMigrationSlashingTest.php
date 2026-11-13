@@ -3,7 +3,7 @@
  * Tests that importers store schema JSON intact.
  *
  * @package StatuteSeo\Tests\Services
- * @since   1.0.0 Added to cover schema JSON imports.
+ * @since   1.0.0
  */
 
 namespace StatuteSeo\Tests\Services;
@@ -30,7 +30,7 @@ class SchemaMigrationSlashingTest extends TestCase {
     /**
      * Stored meta keyed by meta key, as WordPress would keep it.
      *
-     * @since 1.0.0 Added to cover schema JSON imports.
+     * @since 1.0.0
      *
      * @var array<string, mixed>
      */
@@ -39,7 +39,7 @@ class SchemaMigrationSlashingTest extends TestCase {
     /**
      * Schema with quotes, backslashes and non-ASCII characters.
      *
-     * @since 1.0.0 Added to cover schema JSON imports.
+     * @since 1.0.0
      *
      * @var array<string, string>
      */
@@ -52,7 +52,7 @@ class SchemaMigrationSlashingTest extends TestCase {
     /**
      * Set up Brain\Monkey and meta stubs.
      *
-     * @since 1.0.0 Added to cover schema JSON imports.
+     * @since 1.0.0
      *
      * @return void
      */
@@ -82,7 +82,7 @@ class SchemaMigrationSlashingTest extends TestCase {
     /**
      * Tear down Brain\Monkey and the wpdb double.
      *
-     * @since 1.0.0 Added to cover schema JSON imports.
+     * @since 1.0.0
      *
      * @return void
      */
@@ -96,7 +96,7 @@ class SchemaMigrationSlashingTest extends TestCase {
     /**
      * Rank Math per-type schemas are stored as JSON that decodes to the same schemas.
      *
-     * @since 1.0.0 Added to cover schema JSON imports.
+     * @since 1.0.0
      *
      * @return void
      */
@@ -124,7 +124,7 @@ class SchemaMigrationSlashingTest extends TestCase {
     /**
      * SureRank schemas are stored as JSON that decodes to the same schemas.
      *
-     * @since 1.0.0 Added to cover schema JSON imports.
+     * @since 1.0.0
      *
      * @return void
      */

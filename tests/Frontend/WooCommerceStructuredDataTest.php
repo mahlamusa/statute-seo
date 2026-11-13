@@ -19,7 +19,7 @@ use stdClass;
  * registers its hooks on `plugins_loaded`. The footer output must therefore be
  * removed once WooCommerce has finished initialising, not at registration time.
  *
- * @since 1.0.0 Added to cover suppression of the WooCommerce footer JSON-LD.
+ * @since 1.0.0
  *
  * @covers \StatuteSeo\Frontend\WooCommerce
  */
@@ -28,7 +28,7 @@ class WooCommerceStructuredDataTest extends TestCase {
     /**
      * Set up Brain\Monkey.
      *
-     * @since 1.0.0 Added.
+     * @since 1.0.0
      *
      * @return void
      */
@@ -40,7 +40,7 @@ class WooCommerceStructuredDataTest extends TestCase {
     /**
      * Tear down Brain\Monkey.
      *
-     * @since 1.0.0 Added.
+     * @since 1.0.0
      *
      * @return void
      */
@@ -52,7 +52,7 @@ class WooCommerceStructuredDataTest extends TestCase {
     /**
      * The WooCommerce footer JSON-LD is removed once WooCommerce has initialised.
      *
-     * @since 1.0.0 Added.
+     * @since 1.0.0
      *
      * @return void
      */
@@ -81,14 +81,14 @@ class WooCommerceStructuredDataTest extends TestCase {
 /**
  * Stand-in for WooCommerce's structured data handler.
  *
- * @since 1.0.0 Added.
+ * @since 1.0.0
  */
 class WooCommerceStructuredDataStub {
 
     /**
      * Stand-in for the footer JSON-LD printer.
      *
-     * @since 1.0.0 Added.
+     * @since 1.0.0
      *
      * @return void
      */

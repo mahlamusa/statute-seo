@@ -9,7 +9,7 @@ use WP_Post;
 /**
  * WooCommerce SEO integration.
  *
- * @since 1.0.0 Decodes HTML entities in product and review strings in the schema, and suppresses the WooCommerce footer structured data.
+ * @since 1.0.0
  */
 class WooCommerce {
 
@@ -23,7 +23,7 @@ class WooCommerce {
     /**
      * Register hooks.
      *
-     * @since 1.0.0 Defers the removal of the WooCommerce footer structured data until WooCommerce has initialised.
+     * @since 1.0.0
      *
      * @return void
      */
@@ -43,7 +43,7 @@ class WooCommerce {
      * class registers its hooks, so the footer output can only be unhooked once
      * WooCommerce has initialised. Statute SEO prints the product graph instead.
      *
-     * @since 1.0.0 Added so the Product schema is output once.
+     * @since 1.0.0
      *
      * @return void
      */
@@ -179,7 +179,7 @@ class WooCommerce {
     /**
      * Build Product schema for a single product.
      *
-     * @since 1.0.0 Decodes HTML entities in the product name, description and brand.
+     * @since 1.0.0
      *
      * @param WP_Post $post Product post object.
      * @return array
@@ -314,7 +314,7 @@ class WooCommerce {
     /**
      * Get product reviews as schema Review objects.
      *
-     * @since 1.0.0 Decodes HTML entities in the review author name and body.
+     * @since 1.0.0
      *
      * @param int $post_id Product post ID.
      * @param int $limit   Max reviews to return.
@@ -358,7 +358,7 @@ class WooCommerce {
     /**
      * Build ItemList schema for shop/category pages.
      *
-     * @since 1.0.0 Decodes HTML entities in the product names.
+     * @since 1.0.0
      *
      * @return array
      */

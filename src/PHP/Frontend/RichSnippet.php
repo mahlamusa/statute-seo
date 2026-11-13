@@ -8,7 +8,7 @@ use WP_Post;
 /**
  * Rich Snippet schema integration: per-post schema type selection and custom schema builders.
  *
- * @since 1.0.0 Decodes HTML entities in post title name fallbacks.
+ * @since 1.0.0
  */
 class RichSnippet {
 
@@ -495,7 +495,7 @@ class RichSnippet {
     /**
      * Build Recipe schema.
      *
-     * @since 1.0.0 Decodes HTML entities in the post title name fallback.
+     * @since 1.0.0
      *
      * @param array   $data Schema data fields.
      * @param WP_Post $post Post object.
@@ -541,7 +541,7 @@ class RichSnippet {
     /**
      * Build HowTo schema.
      *
-     * @since 1.0.0 Decodes HTML entities in the post title name fallback.
+     * @since 1.0.0
      *
      * @param array   $data Schema data fields.
      * @param WP_Post $post Post object.
@@ -604,7 +604,7 @@ class RichSnippet {
     /**
      * Build Course schema.
      *
-     * @since 1.0.0 Decodes HTML entities in the post title name fallback.
+     * @since 1.0.0
      *
      * @param array   $data Schema data fields.
      * @param WP_Post $post Post object.
@@ -632,7 +632,7 @@ class RichSnippet {
     /**
      * Build Event schema.
      *
-     * @since 1.0.0 Decodes HTML entities in the post title name fallback.
+     * @since 1.0.0
      *
      * @param array   $data Schema data fields.
      * @param WP_Post $post Post object.
@@ -688,7 +688,7 @@ class RichSnippet {
     /**
      * Build Person schema.
      *
-     * @since 1.0.0 Decodes HTML entities in the post title name fallback.
+     * @since 1.0.0
      *
      * @param array   $data Schema data fields.
      * @param WP_Post $post Post object.
@@ -718,7 +718,7 @@ class RichSnippet {
     /**
      * Build LocalBusiness schema.
      *
-     * @since 1.0.0 Decodes HTML entities in the post title name fallback.
+     * @since 1.0.0
      *
      * @param array   $data Schema data fields.
      * @param WP_Post $post Post object.
@@ -749,7 +749,7 @@ class RichSnippet {
     /**
      * Build SoftwareApplication schema.
      *
-     * @since 1.0.0 Decodes HTML entities in the post title name fallback.
+     * @since 1.0.0
      *
      * @param array   $data Schema data fields.
      * @param WP_Post $post Post object.

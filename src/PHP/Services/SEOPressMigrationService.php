@@ -29,7 +29,7 @@ use StatuteSeo\Meta\RobotsDirectives;
  *   - `_seopress_robots_primary_cat` holds a term ID. We mirror Rank Math's pattern
  *     and write it to `_statute_seo_primary_term_category`.
  *
- * @since 1.0.0 Slashes copied values so backslashes survive the save.
+ * @since 1.0.0
  */
 class SEOPressMigrationService {
 
@@ -168,7 +168,7 @@ class SEOPressMigrationService {
     /**
      * Migrate one post's SEOPress meta to Statute SEO meta.
      *
-     * @since 1.0.0 Slashes copied values so backslashes survive the save.
+     * @since 1.0.0
      *
      * @param int $post_id Post ID.
      *
@@ -232,7 +232,7 @@ class SEOPressMigrationService {
     /**
      * Phase 3: Migrate SEOPress term meta.
      *
-     * @since 1.0.0 Slashes copied values so backslashes survive the save.
+     * @since 1.0.0
      *
      * @return array{migrated: int, total: int}
      */

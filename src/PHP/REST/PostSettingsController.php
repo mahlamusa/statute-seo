@@ -15,7 +15,7 @@ use WP_REST_Server;
  * Mirrors the term and user controllers' shape so the drawer can talk to all
  * three object types through one client.
  *
- * @since 1.0.0 Slashes saved values so backslashes survive, and stores the audit through AuditMetaStore.
+ * @since 1.0.0
  */
 class PostSettingsController {
 
@@ -136,7 +136,7 @@ class PostSettingsController {
     /**
      * Persist SEO fields for a single post.
      *
-     * @since 1.0.0 Slashes saved values so backslashes survive, and stores the audit through AuditMetaStore.
+     * @since 1.0.0
      *
      * @param WP_REST_Request $request Request body should be `{ fields: { key: value, ... } }`.
      *

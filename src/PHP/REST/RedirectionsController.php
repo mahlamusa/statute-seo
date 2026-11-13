@@ -18,7 +18,6 @@ use WP_REST_Server;
  * REST surface for managing redirects (CRUD, bulk, hits, import/export).
  *
  * @since 1.0.0
- * @since 1.0.0 The update endpoint reads form-encoded params.
  */
 class RedirectionsController {
 
@@ -240,7 +239,6 @@ class RedirectionsController {
      * create_item(), so a form-encoded update is applied.
      *
      * @since 1.0.0
-     * @since 1.0.0 Reads form-encoded params when there is no JSON body.
      *
      * @param WP_REST_Request $request REST request.
      *

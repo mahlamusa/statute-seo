@@ -20,7 +20,7 @@ defined( 'ABSPATH' ) || exit;
  * The mapping table is a direct port of the deleted AiAuditMapper class; the
  * logic lives here inline (no aliases or wrapper classes).
  *
- * @since 1.0.0 Reads and writes the audit as slashed JSON, like the other audit writers.
+ * @since 1.0.0
  */
 final class AuditJobHandler {
 
@@ -49,7 +49,7 @@ final class AuditJobHandler {
      * Maps the cloud checklist to criteria, merges with existing on-site audit
      * data, and writes back to post meta.
      *
-     * @since 1.0.0 Reads and writes the audit as slashed JSON, like the other audit writers.
+     * @since 1.0.0
      *
      * @param int                  $post_id The post being audited.
      * @param array<string, mixed> $payload Decoded webhook JSON body.

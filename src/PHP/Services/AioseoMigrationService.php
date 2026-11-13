@@ -26,7 +26,7 @@ use StatuteSeo\Meta\RobotsDirectives;
  * deeply-nested paths like `searchAppearance.global.separator`. {@see SettingsMigrator::dig()}
  * resolves them.
  *
- * @since 1.0.0 Slashes copied values so backslashes survive the save.
+ * @since 1.0.0
  */
 class AioseoMigrationService {
 
@@ -149,7 +149,7 @@ class AioseoMigrationService {
      *
      * Lite does not write term meta, so this phase is often empty.
      *
-     * @since 1.0.0 Slashes copied values so backslashes survive the save.
+     * @since 1.0.0
      *
      * @return array{migrated: int, total: int}
      */
@@ -214,7 +214,7 @@ class AioseoMigrationService {
     /**
      * Apply data for one post, merging postmeta and `aioseo_posts` table values.
      *
-     * @since 1.0.0 Slashes copied values so backslashes survive the save.
+     * @since 1.0.0
      *
      * @param int        $post_id  Post ID.
      * @param array|null $table_row Row from `aioseo_posts`, keyed by column name. Null when absent.

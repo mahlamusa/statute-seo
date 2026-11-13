@@ -13,7 +13,6 @@ use StatuteSeo\Settings;
  * persistent object cache where transients never reach wp_options.
  *
  * @since 1.0.0
- * @since 1.0.0 Invalidates when plugins are activated or deactivated.
  */
 class SitemapCache {
 
@@ -61,7 +60,6 @@ class SitemapCache {
      * or remove provider sitemaps listed in the cached index.
      *
      * @since 1.0.0
-     * @since 1.0.0 Invalidates on plugin activation and deactivation.
      *
      * @return void
      */

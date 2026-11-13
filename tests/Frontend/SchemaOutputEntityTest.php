@@ -25,7 +25,7 @@ use WP_Post;
  * and get_the_title() adds texturized entities. JSON-LD is not HTML, so the
  * graph must hold the decoded text.
  *
- * @since 1.0.0 Added to cover entity decoding of WordPress-derived strings in the graph.
+ * @since 1.0.0
  *
  * @covers \StatuteSeo\Frontend\SchemaOutput
  * @covers \StatuteSeo\Frontend\RichSnippet
@@ -36,7 +36,7 @@ class SchemaOutputEntityTest extends TestCase {
     /**
      * Set up Brain\Monkey and the WordPress functions the graph builder calls.
      *
-     * @since 1.0.0 Added.
+     * @since 1.0.0
      *
      * @return void
      */
@@ -60,7 +60,7 @@ class SchemaOutputEntityTest extends TestCase {
     /**
      * Tear down Brain\Monkey and Mockery.
      *
-     * @since 1.0.0 Added.
+     * @since 1.0.0
      *
      * @return void
      */
@@ -73,7 +73,7 @@ class SchemaOutputEntityTest extends TestCase {
     /**
      * Stub the plugin collaborators with an Organization publisher and the given breadcrumb trail.
      *
-     * @since 1.0.0 Added.
+     * @since 1.0.0
      *
      * @param string                                       $website_name Value of the website name setting.
      * @param array<int, array{name: string, url: string}> $crumbs       Breadcrumb trail.
@@ -109,7 +109,7 @@ class SchemaOutputEntityTest extends TestCase {
     /**
      * Render the schema block and return the decoded graph keyed by @type.
      *
-     * @since 1.0.0 Added.
+     * @since 1.0.0
      *
      * @return array<string, array<string, mixed>> Graph entities keyed by @type.
      */
@@ -132,7 +132,7 @@ class SchemaOutputEntityTest extends TestCase {
     /**
      * Site names as WordPress stores them in the blogname option.
      *
-     * @since 1.0.0 Added.
+     * @since 1.0.0
      *
      * @return array<string, array{0: string, 1: string}> Stored value and expected plain text.
      */
@@ -151,7 +151,7 @@ class SchemaOutputEntityTest extends TestCase {
      * @preserveGlobalState disabled
      * @dataProvider site_names
      *
-     * @since 1.0.0 Added.
+     * @since 1.0.0
      *
      * @param string $stored   Blogname as stored by WordPress.
      * @param string $expected Plain text expected in the graph.
@@ -175,7 +175,7 @@ class SchemaOutputEntityTest extends TestCase {
      * @runInSeparateProcess
      * @preserveGlobalState disabled
      *
-     * @since 1.0.0 Added.
+     * @since 1.0.0
      *
      * @return void
      */
@@ -196,7 +196,7 @@ class SchemaOutputEntityTest extends TestCase {
      * @runInSeparateProcess
      * @preserveGlobalState disabled
      *
-     * @since 1.0.0 Added.
+     * @since 1.0.0
      *
      * @return void
      */
@@ -256,7 +256,7 @@ class SchemaOutputEntityTest extends TestCase {
     /**
      * Call a private method on a fresh instance of the given class.
      *
-     * @since 1.0.0 Added.
+     * @since 1.0.0
      *
      * @param string       $class_name Class to instantiate.
      * @param string       $method     Private method name.
@@ -276,7 +276,7 @@ class SchemaOutputEntityTest extends TestCase {
      * Posts saved by users without the unfiltered_html capability store
      * ampersands in the raw post title as &amp;.
      *
-     * @since 1.0.0 Added.
+     * @since 1.0.0
      *
      * @return void
      */
@@ -309,7 +309,7 @@ class SchemaOutputEntityTest extends TestCase {
      * @runInSeparateProcess
      * @preserveGlobalState disabled
      *
-     * @since 1.0.0 Added.
+     * @since 1.0.0
      *
      * @return void
      */

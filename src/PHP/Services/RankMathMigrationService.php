@@ -222,7 +222,7 @@ class RankMathMigrationService {
     /**
      * Migrate one post's Rank Math meta to Statute SEO meta.
      *
-     * @since 1.0.0 Slashes copied values so backslashes survive the save.
+     * @since 1.0.0
      *
      * @param int $post_id Post ID.
      *
@@ -262,7 +262,7 @@ class RankMathMigrationService {
      * JSON array. Sets `_statute_seo_schema_type` to the first type encountered if not
      * already populated by `rank_math_rich_snippet` from the main mapping loop.
      *
-     * @since 1.0.0 Slashes copied values so backslashes survive the save.
+     * @since 1.0.0
      *
      * @param int $post_id Post ID.
      *
@@ -303,7 +303,7 @@ class RankMathMigrationService {
     /**
      * Copy every `rank_math_primary_{taxonomy}` value to `_statute_seo_primary_term_{taxonomy}`.
      *
-     * @since 1.0.0 Slashes copied values so backslashes survive the save.
+     * @since 1.0.0
      *
      * @param int $post_id Post ID.
      *
@@ -429,7 +429,7 @@ class RankMathMigrationService {
      *
      * Existing URIs in the Statute SEO table are not overwritten.
      *
-     * @since 1.0.0 Slashes copied values so backslashes survive the save.
+     * @since 1.0.0
      *
      * @return array{ migrated: int, total: int }
      */

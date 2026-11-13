@@ -1100,7 +1100,6 @@ function openCreateModal() {
  * Open the form for an existing redirect.
  *
  * @since 1.0.0
- * @since 1.0.0 Reads the header code as a number, so a code sent as a string keeps the target field.
  *
  * @param {object} row Redirect row.
  * @returns {void}

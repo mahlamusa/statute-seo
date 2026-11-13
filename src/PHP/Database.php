@@ -7,7 +7,6 @@ use StatuteSeo\Services\RedirectionService;
  * Handles custom database table creation and management.
  *
  * @since 1.0.0
- * @since 1.0.0 Version-gated schema upgrade for installs updated without reactivation.
  */
 class Database {
 
@@ -19,7 +18,6 @@ class Database {
      * extension columns (is_regex, conditions, group_id).
      *
      * @since 1.0.0
-     * @since 1.0.0 Bumped to 1.2 for the redirect extension columns.
      */
     const SCHEMA_VERSION = '1.2';
 
@@ -47,7 +45,6 @@ class Database {
      * redirect list, which may hold rows read before the upgrade.
      *
      * @since 1.0.0
-     * @since 1.0.0 Records the schema version and clears the redirect cache.
      *
      * @return void
      */
@@ -264,7 +261,6 @@ class Database {
      * the free plugin leaves them untouched otherwise.
      *
      * @since 1.0.0
-     * @since 1.0.0 Adds the is_regex, conditions and group_id columns and the group_id index.
      *
      * @return void
      */

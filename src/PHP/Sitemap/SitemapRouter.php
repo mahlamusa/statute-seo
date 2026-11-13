@@ -7,7 +7,6 @@ use StatuteSeo\Settings;
  * Routes sitemap requests via WordPress rewrite rules.
  *
  * @since 1.0.0
- * @since 1.0.0 Routes add-on provider sitemaps at their own URLs.
  */
 class SitemapRouter {
 
@@ -45,7 +44,6 @@ class SitemapRouter {
      * sitemap URLs.
      *
      * @since 1.0.0
-     * @since 1.0.0 Flushes stale rewrite rules once for provider sitemaps.
      *
      * @return void
      */
@@ -66,7 +64,6 @@ class SitemapRouter {
      * Add rewrite rules for sitemap URLs.
      *
      * @since 1.0.0
-     * @since 1.0.0 Adds the generic rule for add-on provider sitemaps.
      *
      * @return void
      */
@@ -114,7 +111,6 @@ class SitemapRouter {
      * Register custom query variables.
      *
      * @since 1.0.0
-     * @since 1.0.0 Registers the provider sitemap query var.
      *
      * @param array<string> $vars Existing query vars.
      * @return array<string> Modified query vars.
@@ -134,7 +130,6 @@ class SitemapRouter {
      * Covers the built-in sitemaps and the add-on provider sitemaps.
      *
      * @since 1.0.0
-     * @since 1.0.0 Also skips the redirect for add-on provider sitemaps.
      *
      * @param string|false $redirect_url The URL core wants to redirect to.
      *
@@ -171,7 +166,6 @@ class SitemapRouter {
      * Handle sitemap requests on template_redirect.
      *
      * @since 1.0.0
-     * @since 1.0.0 Dispatches add-on provider sitemap requests.
      *
      * @return void
      */
