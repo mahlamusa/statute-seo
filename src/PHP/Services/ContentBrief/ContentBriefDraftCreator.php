@@ -24,7 +24,7 @@ defined( 'ABSPATH' ) || exit;
  * makes two overlapping requests (a double click, two tabs) create one
  * draft: the second is refused while the first runs.
  *
- * @since 1.0.0 Slashes saved values so backslashes survive.
+ * @since 1.0.0
  */
 final class ContentBriefDraftCreator {
 
@@ -76,7 +76,7 @@ final class ContentBriefDraftCreator {
     /**
      * Create (or find) the draft, while the caller holds the user's draft lock.
      *
-     * @since 1.0.0 Slashes saved values so backslashes survive.
+     * @since 1.0.0
      *
      * @param int $user_id User who owns the brief and becomes the draft author.
      *

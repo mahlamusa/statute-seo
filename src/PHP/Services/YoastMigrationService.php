@@ -28,7 +28,7 @@ use StatuteSeo\Meta\RobotsDirectives;
  * shared `SettingsMigrator` for options and by per-meta-key `''`/`null` checks here
  * for post and term meta.
  *
- * @since 1.0.0 Slashes copied values so backslashes survive the save.
+ * @since 1.0.0
  */
 class YoastMigrationService {
 
@@ -180,7 +180,7 @@ class YoastMigrationService {
     /**
      * Migrate one post's Yoast meta to Statute SEO meta.
      *
-     * @since 1.0.0 Slashes copied values so backslashes survive the save.
+     * @since 1.0.0
      *
      * @param int $post_id Post ID.
      *
@@ -312,7 +312,7 @@ class YoastMigrationService {
     /**
      * Apply one term's Yoast meta to Statute SEO term meta.
      *
-     * @since 1.0.0 Slashes copied values so backslashes survive the save.
+     * @since 1.0.0
      *
      * @param int                   $term_id Term ID.
      * @param array<string, string> $meta    Map of Yoast meta key to raw value.

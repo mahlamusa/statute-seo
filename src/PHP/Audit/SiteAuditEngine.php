@@ -18,7 +18,7 @@ use StatuteSeo\Utils\Logger;
  * Not to be confused with {@see AuditService}, which scores one post at a
  * time and stores per-post meta.
  *
- * @since 1.0.0 Stores each audit through AuditMetaStore so the JSON keeps its backslashes.
+ * @since 1.0.0
  */
 class SiteAuditEngine {
 

@@ -3,7 +3,7 @@
  * Tests for AuditJobHandler.
  *
  * @package StatuteSeo\Tests\Cloud
- * @since   1.0.0 Added to cover how the cloud audit result is stored.
+ * @since   1.0.0
  */
 
 namespace StatuteSeo\Tests\Cloud;
@@ -17,7 +17,7 @@ use StatuteSeo\Tests\Support\MetaSlashing;
 /**
  * Covers merging the cloud audit into the stored audit JSON.
  *
- * @since 1.0.0 Added to cover how the cloud audit result is stored.
+ * @since 1.0.0
  *
  * @covers \StatuteSeo\Cloud\Jobs\AuditJobHandler
  */
@@ -28,7 +28,7 @@ class AuditJobHandlerTest extends TestCase {
     /**
      * Stored meta keyed by meta key, as WordPress would keep it.
      *
-     * @since 1.0.0 Added to cover how the cloud audit result is stored.
+     * @since 1.0.0
      *
      * @var array<string, mixed>
      */
@@ -37,7 +37,7 @@ class AuditJobHandlerTest extends TestCase {
     /**
      * Set up Brain\Monkey and meta stubs.
      *
-     * @since 1.0.0 Added to cover how the cloud audit result is stored.
+     * @since 1.0.0
      *
      * @return void
      */
@@ -65,7 +65,7 @@ class AuditJobHandlerTest extends TestCase {
     /**
      * Tear down Brain\Monkey.
      *
-     * @since 1.0.0 Added to cover how the cloud audit result is stored.
+     * @since 1.0.0
      *
      * @return void
      */
@@ -77,7 +77,7 @@ class AuditJobHandlerTest extends TestCase {
     /**
      * The cloud criteria are merged into the stored audit JSON, which keeps the on-site criteria and decodes intact.
      *
-     * @since 1.0.0 Added to cover how the cloud audit result is stored.
+     * @since 1.0.0
      *
      * @return void
      */

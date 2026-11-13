@@ -11,7 +11,7 @@ use WP_REST_Server;
  * REST endpoints used by the universal SEO drawer to read/write user SEO meta
  * (used on author archive pages).
  *
- * @since 1.0.0 Slashes saved values so backslashes survive.
+ * @since 1.0.0
  */
 class UserSettingsController {
 
@@ -106,7 +106,7 @@ class UserSettingsController {
     /**
      * Persist SEO fields for a single user.
      *
-     * @since 1.0.0 Slashes saved values so backslashes survive.
+     * @since 1.0.0
      *
      * @param WP_REST_Request $request Request body should be `{ fields: { key: value, ... } }`.
      *

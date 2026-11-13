@@ -28,7 +28,7 @@ defined( 'ABSPATH' ) || exit;
  * change once it runs and Revert can undo all of them. If the new content
  * cannot be saved, nothing else is changed.
  *
- * @since 1.0.0 Slashes saved values so backslashes survive.
+ * @since 1.0.0
  */
 class OptimizeResultApplier {
 
@@ -150,7 +150,7 @@ class OptimizeResultApplier {
     /**
      * Write the returned SEO fields through the plugin sanitizers.
      *
-     * @since 1.0.0 Slashes saved values so backslashes survive.
+     * @since 1.0.0
      *
      * @param int                  $post_id Post ID.
      * @param array<string, mixed> $result  Webhook result.

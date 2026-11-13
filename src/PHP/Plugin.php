@@ -129,7 +129,6 @@ use WP_Post;
  * Main plugin orchestrator.
  *
  * @since 1.0.0
- * @since 1.0.0 Database schema upgrade gate and Statute SEO Pro redirections controller delegation.
  */
 class Plugin {
 
@@ -200,7 +199,6 @@ class Plugin {
      * behind, so an update without reactivation still gets new columns.
      *
      * @since 1.0.0
-     * @since 1.0.0 Runs the database schema upgrade gate.
      *
      * @return void
      */
@@ -540,7 +538,6 @@ class Plugin {
      * Register REST API controllers.
      *
      * @since 1.0.0
-     * @since 1.0.0 Registers the Statute SEO Pro redirections controller in place of the free one when present.
      *
      * @return void
      */

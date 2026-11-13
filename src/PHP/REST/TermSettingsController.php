@@ -10,7 +10,7 @@ use WP_REST_Server;
 /**
  * REST endpoints used by the universal SEO drawer to read/write term SEO meta.
  *
- * @since 1.0.0 Slashes saved values so backslashes survive.
+ * @since 1.0.0
  */
 class TermSettingsController {
 
@@ -114,7 +114,7 @@ class TermSettingsController {
     /**
      * Persist SEO fields for a single term.
      *
-     * @since 1.0.0 Slashes saved values so backslashes survive.
+     * @since 1.0.0
      *
      * @param WP_REST_Request $request Request body should be `{ fields: { key: value, ... } }`.
      *

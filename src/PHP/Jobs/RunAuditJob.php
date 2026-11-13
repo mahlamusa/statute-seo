@@ -19,7 +19,7 @@ use StatuteSeo\Utils\Logger;
  * The legacy AI webhook dispatch was removed in Phase B; AI audit results now
  * arrive via the Statute Cloud webhook callback handled by Cloud\WebhookReceiver.
  *
- * @since 1.0.0 Stores the audit through AuditMetaStore so the JSON keeps its backslashes.
+ * @since 1.0.0
  */
 class RunAuditJob extends AbstractJob {
 
@@ -134,7 +134,7 @@ class RunAuditJob extends AbstractJob {
      * Extracted from handle() so the lock helper can wrap exactly the work
      * that must be serialized per post.
      *
-     * @since 1.0.0 Stores the audit through AuditMetaStore so the JSON keeps its backslashes.
+     * @since 1.0.0
      *
      * @param int $post_id Post ID.
      *

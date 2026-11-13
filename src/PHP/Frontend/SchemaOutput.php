@@ -9,7 +9,7 @@ use WP_Post;
 /**
  * JSON-LD structured data output in wp_head.
  *
- * @since 1.0.0 Decodes HTML entities in WordPress-derived strings before building the graph.
+ * @since 1.0.0
  */
 class SchemaOutput {
 
@@ -105,7 +105,7 @@ class SchemaOutput {
     /**
      * Get WebSite schema.
      *
-     * @since 1.0.0 Decodes HTML entities in the site name.
+     * @since 1.0.0
      *
      * @return array
      */
@@ -136,7 +136,7 @@ class SchemaOutput {
     /**
      * Get Organization or Person schema based on settings.
      *
-     * @since 1.0.0 Decodes HTML entities in the publisher name.
+     * @since 1.0.0
      *
      * @return array
      */
@@ -179,7 +179,7 @@ class SchemaOutput {
     /**
      * Get WebPage schema for singular pages.
      *
-     * @since 1.0.0 Decodes HTML entities in the page name and description.
+     * @since 1.0.0
      *
      * @return array
      */
@@ -244,7 +244,7 @@ class SchemaOutput {
     /**
      * Get Article/BlogPosting schema for single posts.
      *
-     * @since 1.0.0 Decodes HTML entities in the headline, description and author name.
+     * @since 1.0.0
      *
      * @param WP_Post $post Post object.
      * @param string  $type Optional override for the schema `@type` (e.g. `BlogPosting`, `NewsArticle`).
@@ -325,7 +325,7 @@ class SchemaOutput {
     /**
      * Get BreadcrumbList schema. Delegates trail building to Breadcrumbs class.
      *
-     * @since 1.0.0 Decodes HTML entities in the breadcrumb item names.
+     * @since 1.0.0
      *
      * @return array
      */
@@ -361,7 +361,7 @@ class SchemaOutput {
      * HTML, so the graph must carry the plain text; wp_json_encode() with
      * JSON_HEX_TAG and JSON_HEX_AMP keeps the decoded text safe inside the script tag.
      *
-     * @since 1.0.0 Added to stop entities leaking into JSON-LD names, headlines and descriptions.
+     * @since 1.0.0
      *
      * @param mixed $value String that may contain HTML entities.
      *

@@ -209,7 +209,6 @@ class SitemapCacheTest extends TestCase {
      * Post, term, user, meta and plugin activation hooks are all registered.
      *
      * @since 1.0.0
-     * @since 1.0.0 Covers plugin activation and deactivation.
      *
      * @return void
      */

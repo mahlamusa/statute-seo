@@ -20,8 +20,6 @@ use WP_Error;
  * method works directly via the global $wpdb.
  *
  * @since 1.0.0
- * @since 1.0.0 Extension filters and the is_regex, conditions and group_id columns for Statute SEO Pro.
- * @since 1.0.0 Integer header_code in read results, an empty-target guard, HTTP 400 on validation errors and updated_at on the database clock.
  */
 class RedirectionService {
 
@@ -167,7 +165,6 @@ class RedirectionService {
      * honoured there too.
      *
      * @since 1.0.0
-     * @since 1.0.0 Applies the statute_seo_redirect_pre_process and statute_seo_redirect_match filters.
      *
      * @param string $uri Request URI path.
      *
@@ -256,7 +253,6 @@ class RedirectionService {
      * yet), the base columns are read instead and the result is not cached.
      *
      * @since 1.0.0
-     * @since 1.0.0 Selects the redirect extension columns, with a base-column fallback that is not cached.
      *
      * @return array List of active redirect rows as associative arrays.
      */
@@ -316,7 +312,6 @@ class RedirectionService {
      * validation; empty means none), group_id (int, 0/null for none).
      *
      * @since 1.0.0
-     * @since 1.0.0 Stores the is_regex, conditions and group_id extension fields.
      *
      * @param array $data Redirect data (source_url, target_url, header_code, status, position).
      *
@@ -379,9 +374,6 @@ class RedirectionService {
      * A conditions or group_id key sent as null clears the stored value.
      *
      * @since 1.0.0
-     * @since 1.0.0 Null conditions and group_id clear the stored value instead of being skipped.
-     * @since 1.0.0 Rejects an update that would leave a redirect code without a target URL.
-     * @since 1.0.0 Stamps updated_at with the database clock, the same clock as created_at.
      *
      * @param int   $id   Row ID.
      * @param array $data Fields to update.
@@ -511,7 +503,6 @@ class RedirectionService {
      * Retrieve a single redirect row by ID.
      *
      * @since 1.0.0
-     * @since 1.0.0 Returns header_code as an integer.
      *
      * @param int $id Row ID.
      *
@@ -562,7 +553,6 @@ class RedirectionService {
      * against source_url and target_url).
      *
      * @since 1.0.0
-     * @since 1.0.0 Returns header_code as an integer.
      *
      * @param array $filters  Optional filters (status, header_code, search).
      * @param int   $page     1-based page number.
@@ -941,7 +931,6 @@ class RedirectionService {
      * when those fields are saved, so imported rows stay plain redirects.
      *
      * @since 1.0.0
-     * @since 1.0.0 Drops the redirect extension fields from imported rows.
      *
      * @param array $rows List of redirect data arrays to import.
      *
@@ -1057,8 +1046,6 @@ class RedirectionService {
      * Validate redirect data for create or update operations.
      *
      * @since 1.0.0
-     * @since 1.0.0 Rejects conditions that are not a JSON object or are too long.
-     * @since 1.0.0 Validation errors carry HTTP status 400 and a target that sanitizes to empty is rejected.
      *
      * @param array $data      Data to validate.
      * @param bool  $is_update When true, only validates fields present in $data.

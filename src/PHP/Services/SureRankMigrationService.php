@@ -20,7 +20,7 @@ use StatuteSeo\Settings;
  *     `surerank_settings_schemas`, `surerank_settings_post_no_index`,
  *     `surerank_settings_post_no_follow`, `surerank_settings_post_no_archive`.
  *
- * @since 1.0.0 Slashes copied values so backslashes survive the save.
+ * @since 1.0.0
  */
 class SureRankMigrationService {
 
@@ -144,7 +144,7 @@ class SureRankMigrationService {
     /**
      * Migrate one post's SureRank meta to Statute SEO meta.
      *
-     * @since 1.0.0 Slashes copied values so backslashes survive the save.
+     * @since 1.0.0
      *
      * @param int $post_id Post ID.
      *
@@ -243,7 +243,7 @@ class SureRankMigrationService {
     /**
      * Phase 2 (users): Migrate user meta from SureRank (author schemas only).
      *
-     * @since 1.0.0 Slashes copied values so backslashes survive the save.
+     * @since 1.0.0
      *
      * @return array{ migrated: int, total: int }
      */
@@ -481,7 +481,7 @@ class SureRankMigrationService {
     /**
      * Write a meta value, dispatching on post / term.
      *
-     * @since 1.0.0 Slashes copied values so backslashes survive the save.
+     * @since 1.0.0
      *
      * @param string $kind      'post' or 'term'.
      * @param int    $object_id Post or term ID.

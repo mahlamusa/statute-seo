@@ -31,7 +31,7 @@ use StatuteSeo\Utils\TitleTemplate;
  * Reuses {@see ScoreBands} so the band/label returned here matches the
  * server-rendered chip pixel-for-pixel.
  *
- * @since 1.0.0 Stores the audit through AuditMetaStore so the JSON keeps its backslashes.
+ * @since 1.0.0
  */
 class LazyEvaluationEngine {
 
@@ -205,7 +205,7 @@ class LazyEvaluationEngine {
      * Acquires a per-post transient lock with the same key/TTL as the job
      * to prevent racing with a save_post-triggered audit.
      *
-     * @since 1.0.0 Stores the audit through AuditMetaStore so the JSON keeps its backslashes.
+     * @since 1.0.0
      *
      * @param int $post_id Post ID.
      *
