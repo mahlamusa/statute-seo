@@ -149,4 +149,30 @@ class SettingsCacheInvalidationTest extends TestCase {
         $this->assertNotContains( SitemapCache::GENERATION_OPTION, $this->written );
         $this->assertSame( array(), $this->deleted );
     }
+
+    /**
+     * Turning strip category base on flags a rewrite rules flush.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_toggling_strip_category_base_flags_rewrite_flush(): void {
+        Settings::update_from_nested( array( 'general' => array( 'strip_category_base' => true ) ) );
+
+        $this->assertContains( 'statute_seo_flush_rewrite_rules', $this->written );
+    }
+
+    /**
+     * Saving General settings without changing strip category base does not flag a flush.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_unchanged_strip_category_base_does_not_flag_rewrite_flush(): void {
+        Settings::update_from_nested( array( 'general' => array( 'strip_category_base' => false ) ) );
+
+        $this->assertNotContains( 'statute_seo_flush_rewrite_rules', $this->written );
+    }
 }

@@ -126,6 +126,24 @@ final class TitleTemplate {
     }
 
     /**
+     * Get the site name that %sitename% resolves to.
+     *
+     * The website name from Titles & Meta, or the WordPress site title when
+     * that is empty.
+     *
+     * @since 1.0.0
+     *
+     * @return string Site name.
+     */
+    public static function site_name(): string {
+        $sitename = Settings::get( 'titles', 'website_name', '' );
+        if ( ! is_string( $sitename ) || '' === $sitename ) {
+            $sitename = (string) get_bloginfo( 'name', 'display' );
+        }
+        return $sitename;
+    }
+
+    /**
      * Get the raw title template for a post type.
      *
      * @since 1.0.0
@@ -205,13 +223,10 @@ final class TitleTemplate {
      * @return array<string, string>
      */
     private static function title_vars( WP_Post $post ): array {
-        $sitename = Settings::get( 'titles', 'website_name', '' );
-        if ( '' === $sitename ) {
-            $sitename = get_bloginfo( 'name', 'display' );
-        }
-        $sep     = Settings::get( 'titles', 'title_separator', '-' );
-        $tagline = get_bloginfo( 'description', 'display' );
-        $title   = '' !== $post->post_title ? $post->post_title : __( '(no title)', 'statute-seo' );
+        $sitename = self::site_name();
+        $sep      = Settings::get( 'titles', 'title_separator', '-' );
+        $tagline  = get_bloginfo( 'description', 'display' );
+        $title    = '' !== $post->post_title ? $post->post_title : __( '(no title)', 'statute-seo' );
         return array(
             'title'     => $title,
             'sep'       => $sep,
@@ -243,11 +258,8 @@ final class TitleTemplate {
         } else {
             $excerpt = wp_trim_words( wp_strip_all_tags( strip_shortcodes( $post->post_content ) ), 30 );
         }
-        $sitename = Settings::get( 'titles', 'website_name', '' );
-        if ( '' === $sitename ) {
-            $sitename = get_bloginfo( 'name', 'display' );
-        }
-        $tagline = get_bloginfo( 'description', 'display' );
+        $sitename = self::site_name();
+        $tagline  = get_bloginfo( 'description', 'display' );
         return array(
             'excerpt'   => $excerpt,
             'title'     => $post->post_title,

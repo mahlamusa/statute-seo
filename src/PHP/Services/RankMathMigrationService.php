@@ -59,9 +59,8 @@ class RankMathMigrationService {
     /**
      * Fields that share a key with Rank Math but not its meaning or format.
      *
-     * Rank Math stores `breadcrumbs_home` and `homepage_custom_robots` as on/off
-     * toggles, while Statute SEO stores a URL and a robots value under those
-     * keys, so they are not imported. `robots_global` is not imported either:
+     * Rank Math stores `breadcrumbs_home` as an on/off toggle, while Statute
+     * SEO stores a URL under that key, so it is not imported. `robots_global` is not imported either:
      * Rank Math usually holds `index` there, and Statute SEO adds the global
      * value to every page, next to a page's own `noindex`. The other keys hold
      * values in a different format and are mapped one by one in
@@ -71,7 +70,7 @@ class RankMathMigrationService {
      *
      * @var string[]
      */
-    private static array $different_meaning_keys = array( 'breadcrumbs_home', 'homepage_custom_robots', 'knowledgegraph_type', 'twitter_card_type', 'robots_global', 'advanced_robots_global', 'homepage_advanced_robots' );
+    private static array $different_meaning_keys = array( 'breadcrumbs_home', 'knowledgegraph_type', 'twitter_card_type', 'robots_global', 'advanced_robots_global', 'homepage_advanced_robots' );
 
     /**
      * Rank Math post meta saved as a toggle, imported as a boolean.
