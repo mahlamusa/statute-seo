@@ -510,7 +510,9 @@ async function save() {
   saving.value = true
   saveError.value = ''
   try {
-    const { data } = await api.post('/settings', { settings: values })
+    // Modules are toggled on the Modules page; never post this page's copy back.
+    const payload = Object.fromEntries(Object.entries(values).filter(([groupId]) => groupId !== 'modules'))
+    const { data } = await api.post('/settings', { settings: payload })
     message.success( __( 'Settings saved', 'statute-seo' ) )
     if (data.settings?.values) {
       Object.keys(data.settings.values).forEach((groupId) => {

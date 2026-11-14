@@ -159,4 +159,38 @@ class SettingsControllerTest extends TestCase {
         $response   = $controller->update_settings( $request );
         $this->assertInstanceOf( 'WP_REST_Response', $response );
     }
+
+    /**
+     * Update settings leaves the modules group out of the save.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_update_settings_ignores_modules_group(): void {
+        $settings = \Mockery::mock( 'alias:\StatuteSeo\Settings' );
+        $settings->shouldReceive( 'update_from_nested' )->once()->with(
+            array(
+                'optimization' => array( 'post_types' => array( 'post' ) ),
+            )
+        );
+        $settings->shouldReceive( 'get_for_app' )->andReturn( array() );
+
+        $request = \Mockery::mock( 'WP_REST_Request' );
+        $request->shouldReceive( 'get_json_params' )->andReturn(
+            array(
+                'settings' => array(
+                    'optimization' => array( 'post_types' => array( 'post' ) ),
+                    'modules'      => array( 'disabled' => array( 'sitemap' ) ),
+                ),
+            )
+        );
+
+        $response = ( new SettingsController() )->update_settings( $request );
+
+        $this->assertInstanceOf( 'WP_REST_Response', $response );
+    }
 }
