@@ -1,0 +1,64 @@
+---
+title: Connect Google Search Console
+slug: connect-search-console
+category: search-console
+category_title: Search Console
+tags: [search-console, setup]
+order: 1
+excerpt: Link your Google Search Console property to Statute SEO to see clicks, impressions, top queries and index coverage inside WordPress. Needs a Statute Cloud connection, but no credits.
+plan: statute-cloud
+screenshots: [search-console--connect-search-console--01-not-connected.png]
+updated: 2026-11-14
+---
+
+Google Search Console shows how your site performs in Google Search: which searches show your pages, how often people click, and which pages Google has indexed. Statute SEO can show this data on its **Search Console** page, so you do not have to switch between tools.
+
+## Before you start
+
+- **Your site must be connected to Statute Cloud.** Search Console data goes through Statute Cloud, which holds the Google connection on your behalf. Any Statute Cloud plan works, including the free one, and viewing Search Console data costs no credits. See [Connect your site to Statute Cloud](../statute-cloud-and-credits/02-connect-statute-cloud.md).
+- **You need a Search Console property for this site**, and the Google account you connect must have access to it. If you have not set one up, add your site at [search.google.com/search-console](https://search.google.com/search-console) first. A Domain property (`example.com`) or a URL-prefix property (`https://example.com/`) both work.
+- You need to be a WordPress administrator.
+
+## Connect
+
+1. Go to **Statute SEO > Search Console**.
+2. Click **Connect Google Search Console**.
+
+   ![The Search Console page before Google is connected](../_media/search-console--connect-search-console--01-not-connected.png)
+
+3. Google opens. Choose the Google account that has access to your Search Console property, and allow the access Statute SEO asks for.
+4. You return to the **Search Console** page, which now shows a green **Connected** label and the Google account's email address.
+5. If one of your properties covers this site, Statute SEO selects it for you and your data appears. If not, the page asks you to **Choose a property to monitor**:
+   1. Open the list and pick the property for this site. Properties marked **does not cover this site** are for other addresses and cannot be chosen.
+   2. Click **Confirm**.
+
+The first load can take a few seconds while Statute Cloud fetches your data from Google. After that, data is cached on your site and refreshed every day in the background.
+
+If your site is not connected to Statute Cloud yet, the page shows **Statute Cloud connection required** and **Connect Statute Cloud first** instead. Click **Connect Statute Cloud**, finish connecting, then come back to this page.
+
+## Change the property
+
+If you picked the wrong property, or Statute Cloud no longer has a property for this site, the page shows the property list again with the message "Statute Cloud has no Search Console property for this site, so the dashboard is paused until you choose one." Pick the right property and click **Confirm**.
+
+## Disconnect
+
+1. Go to **Statute SEO > Search Console**.
+2. Click **Disconnect** at the top of the page.
+3. Confirm "Disconnect Google Search Console? All cached data will be cleared."
+
+Statute Cloud removes its access to your Google account, and the Search Console data cached on your site is deleted. Your site stays connected to Statute Cloud. You can also remove the access from your Google account settings at any time.
+
+## Troubleshooting
+
+- **"This property does not cover this site's address."** The property you chose is for a different domain, or for `http://` when your site uses `https://` (or `www` when your site does not). Choose a property that matches your site address, or add a Domain property in Search Console, which covers every version of the address.
+- **"Statute Cloud cannot use that property for this site. Check that your Google account has access to it."** The Google account you connected is not an owner or user of that property. Add it in Search Console under **Settings > Users and permissions**, or disconnect and connect with the right account.
+- **The property list is empty.** The Google account you connected has no Search Console properties. Disconnect, then connect again with the account that owns your property.
+- **You are back on the page and it still says Connect Google Search Console.** The connection did not finish, for example because you closed the Google window or declined access. A "Something went wrong" box at the top of the page says why, such as "Google Search Console did not connect: access was not allowed on the Google screen. Connect again and allow access." Click **Connect Google Search Console** again.
+- **"Something went wrong" with a Statute Cloud message.** Statute Cloud may be unreachable for a moment. Click **Retry**. If your site address changed since you connected Statute Cloud, see [Your site moved or changed address](../statute-cloud-and-credits/07-site-moved.md).
+
+## Related
+
+- [Read your Search Console data](02-search-console-reports.md)
+- [Check which pages Google has indexed](03-index-coverage.md)
+- [What is Statute Cloud?](../statute-cloud-and-credits/01-what-is-statute-cloud.md)
+- [Submit your sitemap to search engines](../sitemaps-and-indexing/03-submit-sitemap.md)
