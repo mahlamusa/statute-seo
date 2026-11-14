@@ -18,7 +18,9 @@ use StatuteSeo\Settings;
  * each target Statute SEO setting it wants to populate. This class applies that
  * list with these cross-plugin rules:
  *
- *   - Never overwrite a Statute SEO setting that already has a non-empty value.
+ *   - Never overwrite a Statute SEO setting the user has chosen. Settings
+ *     store only values that differ from the schema default, so a setting
+ *     counts as chosen when it is stored, even when it is off, zero or empty.
  *   - Only write settings that exist in the Statute SEO settings schema, and
  *     never write the `modules` group, so an import never changes which
  *     modules are enabled.
@@ -78,11 +80,10 @@ class SettingsMigrator {
                 continue;
             }
 
-            // Compare against the raw stored value rather than the merged default —
-            // a schema default like `'-'` for `title_separator` is not "user-set", so
-            // we still want to write the competitor's value over it.
-            $current = Settings::get_raw( $group, $key, null );
-            if ( ! self::is_empty( $current ) ) {
+            // Read the raw stored value rather than the merged default: only
+            // values the user changed from the default are stored, so any
+            // stored value (including off, zero or empty) is a user choice.
+            if ( null !== Settings::get_raw( $group, $key, null ) ) {
                 continue;
             }
 
