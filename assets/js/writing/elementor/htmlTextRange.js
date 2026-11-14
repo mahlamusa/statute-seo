@@ -22,17 +22,25 @@ const ENTITY = /&(#x[0-9a-f]+|#[0-9]+|[a-z][a-z0-9]*);/gi
 
 const NAMED_ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: ' ' }
 
-const BLOCK_TAGS = new Set([
+const BLOCK_NAMES = [
     'address', 'blockquote', 'dd', 'div', 'dl', 'dt', 'figcaption', 'figure', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6',
     'li', 'ol', 'p', 'pre', 'section', 'table', 'tbody', 'td', 'tfoot', 'th', 'thead', 'tr', 'ul',
-])
+]
+
+const BLOCK_TAGS = new Set(BLOCK_NAMES)
+
+const BLOCK_ALTERNATION = BLOCK_NAMES.join('|')
 
 // Blocks that hold only inline content, so they can be split around new blocks.
 const SPLITTABLE = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6'])
 
 const WHITESPACE = /[\s ]/
 
-const HAS_BLOCK_TAG = /<\/?(address|blockquote|dd|div|dl|dt|figcaption|figure|h[1-6]|li|ol|p|pre|section|table|tbody|td|tfoot|th|thead|tr|ul)\b/i
+const HAS_BLOCK_TAG = new RegExp(`<\\/?(${BLOCK_ALTERNATION})\\b`, 'i')
+
+const BLOCK_CLOSE = new RegExp(`<\\/(${BLOCK_ALTERNATION})>\\s*`, 'gi')
+
+const BLOCK_OPEN = new RegExp(`<(${BLOCK_ALTERNATION})\\b[^>]*>\\s*`, 'gi')
 
 /**
  * Number of non-whitespace characters in a text.
@@ -196,7 +204,7 @@ export function replaceTextRange(html, { text, offset }, replacement) {
  */
 export function blocksToLines(html) {
     return String(html)
-        .replace(/<\/(address|blockquote|dd|div|dl|dt|figcaption|figure|h[1-6]|li|ol|p|pre|section|table|tbody|td|tfoot|th|thead|tr|ul)>\s*/gi, '<br>')
-        .replace(/<(address|blockquote|dd|div|dl|dt|figcaption|figure|h[1-6]|li|ol|p|pre|section|table|tbody|td|tfoot|th|thead|tr|ul)\b[^>]*>\s*/gi, '')
+        .replace(BLOCK_CLOSE, '<br>')
+        .replace(BLOCK_OPEN, '')
         .replace(/(<br>)+$/, '')
 }

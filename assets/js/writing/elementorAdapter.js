@@ -113,6 +113,17 @@ export function createElementorAdapter({ elementor, $e, elementorCommon = {}, ge
     }
 
     /**
+     * Text of each supported widget of the page, in order.
+     *
+     * @since 1.0.0
+     *
+     * @returns {string[]} Plain text.
+     */
+    function widgetTexts() {
+        return textWidgets().map((widget) => htmlToText(contentOf(widget)))
+    }
+
+    /**
      * The widget with a container's ID, as the page holds it now.
      *
      * @since 1.0.0
@@ -243,7 +254,7 @@ export function createElementorAdapter({ elementor, $e, elementorCommon = {}, ge
         if (!key) {
             return {
                 text: '',
-                textBefore: (maxWords) => lastWords(container ? textsBefore(container).join('\n\n') : textWidgets().map((widget) => htmlToText(contentOf(widget))).join('\n\n'), maxWords),
+                textBefore: (maxWords) => lastWords((container ? textsBefore(container) : widgetTexts()).join('\n\n'), maxWords),
                 replaceSelection() {
                     throw new Error('Nothing is selected.')
                 },
@@ -277,8 +288,7 @@ export function createElementorAdapter({ elementor, $e, elementorCommon = {}, ge
         kind: 'elementor',
 
         getSelection() {
-            const container = getContainer()
-            return settingKey(container) ? capture(container).text : ''
+            return capture(getContainer()).text
         },
 
         getTextBefore(maxWords) {
@@ -286,7 +296,7 @@ export function createElementorAdapter({ elementor, $e, elementorCommon = {}, ge
         },
 
         getContent() {
-            return textWidgets().map((widget) => htmlToText(contentOf(widget))).join('\n\n').trim()
+            return widgetTexts().join('\n\n').trim()
         },
 
         replaceSelection(html) {
