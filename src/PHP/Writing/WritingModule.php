@@ -118,7 +118,12 @@ class WritingModule {
         ( new WritingHistoryController( $history, new HistoryPresenter() ) )->register_routes();
         ( new ChatController( new ConversationRepository(), new ChatExchangeRequest() ) )->register_routes();
         ( new ArticleDraftController( new ArticleDrafts() ) )->register_routes();
-        ( new AiImagesController() )->register_routes();
+        ( new AiImagesController(
+            new ImageGenerateRequest(),
+            new ImageSideloadRequest(),
+            new ImageGenerator( $this->api, new RunSanitizer(), $history ),
+            new ImageSideloader( $this->api )
+        ) )->register_routes();
         ( new WritingToolsController( new ToolCatalog( $this->api ), $this->templates(), new ProductContext() ) )->register_routes();
         ( new WritingTemplatesController( $this->templates() ) )->register_routes();
     }

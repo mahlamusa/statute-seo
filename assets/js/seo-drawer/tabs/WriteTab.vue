@@ -94,6 +94,29 @@
             </p>
         </section>
 
+        <section class="dcard">
+            <div class="dcard__head">
+                <div>
+                    <div class="eyebrow">{{ __( 'Image', 'statute-seo' ) }}</div>
+                    <h2 class="dh2">{{ __( 'Generate an image with AI', 'statute-seo' ) }}</h2>
+                    <p class="dim" style="margin-top: 6px; font-size: 13px; line-height: 1.5;">
+                        {{ __( 'Pick one of the options to add it to the Media Library. The others are never downloaded.', 'statute-seo' ) }}
+                    </p>
+                </div>
+            </div>
+            <ImageGenerator :post-id="postId" :initial-prompt="imagePrompt" @added="addedImage = $event" />
+            <div v-if="addedImage" style="margin-top: 12px;">
+                <p class="dim" role="status" style="font-size: 12.5px; margin: 0 0 6px;">
+                    {{ __( 'The image is in the Media Library.', 'statute-seo' ) }}
+                </p>
+                <div v-if="canInsert" class="row" style="gap: 8px; flex-wrap: wrap;">
+                    <button type="button" class="btn btn--sm" @click="insertImage">{{ __( 'Insert into post', 'statute-seo' ) }}</button>
+                    <button type="button" class="btn btn--sm" @click="featureImage">{{ __( 'Set as featured image', 'statute-seo' ) }}</button>
+                </div>
+                <p v-if="imageMessage" class="dim" role="alert" style="font-size: 12.5px; margin: 6px 0 0;">{{ imageMessage }}</p>
+            </div>
+        </section>
+
         <section v-if="showPreview" class="dcard">
             <PreviewPopover
                 :text="state.text"
@@ -130,13 +153,15 @@
  * the text after it, and Copy puts it on the clipboard; nothing changes in
  * the post before that. The tool library, inline commands and the article
  * wizard add their own screens on top of the same run, preview and editor
- * adapter. Above it, the button that opens the article wizard; below it,
+ * adapter. The Image tool generates AI images, adds the chosen one to the
+ * Media Library and can insert it or make it the featured image. Above it,
+ * the button that opens the article wizard; below it,
  * the post's Content AI history. Shown only when the
  * Content AI writer module is on and the user may use it.
  *
  * @since 1.0.0
  */
-import { computed, onBeforeUnmount, ref, watch } from 'vue'
+import { computed, onBeforeUnmount, onMounted, ref, watch } from 'vue'
 import { __ } from '@wordpress/i18n'
 import AiActionButton from '@/js/components/ai/AiActionButton.vue'
 import CreditEstimate from '@/js/writing/components/CreditEstimate.vue'
@@ -144,6 +169,8 @@ import PreviewPopover from '@/js/writing/components/PreviewPopover.vue'
 import VoicePicker from '@/js/writing/components/VoicePicker.vue'
 import PostHistory from '@/js/writing/components/PostHistory.vue'
 import ToolsPanel from '@/js/writing/components/ToolsPanel.vue'
+import ImageGenerator from '@/js/writing/images/ImageGenerator.vue'
+import { currentPostTitle, imageFigureHtml, setFeaturedImage } from '@/js/writing/images/imageOptions'
 import { initialRunState } from '@/js/writing/createWritingRun'
 import { countWords, estimateFromContext } from '@/js/writing/estimate'
 import { pickEditorAdapter } from '@/js/writing/pickEditorAdapter'
@@ -165,6 +192,12 @@ const voiceId = ref('')
 const message = ref('')
 const copied = ref(false)
 const wizardMessage = ref('')
+const imagePrompt = ref('')
+const addedImage = ref(null)
+const imageMessage = ref('')
+
+// The post title is the first suggestion for the image prompt.
+onMounted(() => { imagePrompt.value = currentPostTitle() })
 
 const postId = computed(() => Number(store.activeObject && store.activeObject.id) || 0)
 // WordPress names the post type of the edit screen in `typenow`.
@@ -253,6 +286,36 @@ function apply(action) {
     } catch (error) {
         message.value = action === 'replace' ? __( 'Select the text to replace in the editor first, or use Insert below.', 'statute-seo' ) : __( 'The text could not be added to the editor. Copy it instead.', 'statute-seo' )
     }
+}
+
+/**
+ * Put the added image into the editor below the selection.
+ *
+ * @since 1.0.0
+ *
+ * @returns {void}
+ */
+function insertImage() {
+    imageMessage.value = ''
+    const adapter = pickEditorAdapter()
+    const html = imageFigureHtml(addedImage.value)
+    try {
+        if (!adapter || html === '') throw new Error('no editor')
+        adapter.insertBelow(html)
+    } catch (error) {
+        imageMessage.value = __( 'The image could not be added to the editor. Add it from the Media Library instead.', 'statute-seo' )
+    }
+}
+
+/**
+ * Make the added image the featured image of the post.
+ *
+ * @since 1.0.0
+ *
+ * @returns {void}
+ */
+function featureImage() {
+    imageMessage.value = setFeaturedImage(addedImage.value.id) ? '' : __( 'The featured image could not be set here. Set it from the Featured image box instead.', 'statute-seo' )
 }
 
 /**

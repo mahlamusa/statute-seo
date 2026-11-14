@@ -9,7 +9,6 @@
 namespace StatuteSeo\Tests\Writing;
 
 use Brain\Monkey\Functions;
-use StatuteSeo\REST\AiImagesController;
 use StatuteSeo\REST\VoiceProfilesController;
 use StatuteSeo\REST\WritingController;
 use StatuteSeo\Writing\HistoryRepository;
@@ -22,11 +21,10 @@ use WP_Error;
 use WP_REST_Request;
 
 /**
- * Covers permissions, validation, error mapping and saving for the writing, voices and images routes.
+ * Covers permissions, validation, error mapping and saving for the writing and voices routes.
  *
  * @covers \StatuteSeo\REST\WritingController
  * @covers \StatuteSeo\REST\VoiceProfilesController
- * @covers \StatuteSeo\REST\AiImagesController
  * @covers \StatuteSeo\Writing\WritingRunRequest
  */
 class WritingControllerTest extends WritingTestCase {
@@ -425,21 +423,5 @@ class WritingControllerTest extends WritingTestCase {
         $this->assertSame( 400, $controller->create( $this->request( array( 'name' => '' ) ) )->get_status() );
         $this->assertSame( 200, $controller->delete( $this->request( array( 'id' => $created['id'] ) ) )->get_status() );
         $this->assertSame( 404, $controller->delete( $this->request( array( 'id' => $created['id'] ) ) )->get_status() );
-    }
-
-    /**
-     * The image routes exist and answer not implemented until the images feature ships.
-     *
-     * @return void
-     */
-    public function test_image_routes_are_stubs(): void {
-        $controller = new AiImagesController();
-
-        $this->assertFalse( $controller->check_permission() );
-        $this->caps = array( 'statute_seo_optimizer', 'upload_files' );
-        $this->assertTrue( $controller->check_permission() );
-        $error = $controller->not_implemented();
-        $this->assertSame( 'not_implemented', $error->get_error_code() );
-        $this->assertSame( 501, $error->get_error_data()['status'] );
     }
 }

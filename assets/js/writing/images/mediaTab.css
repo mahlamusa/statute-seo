@@ -1,0 +1,69 @@
+/**
+ * Statute SEO - Styles of the Generate with AI tab in the media modal.
+ *
+ * The tab sits in a core screen, outside the SEO drawer, so it carries the
+ * few drawer utilities the image generator uses, scoped to the tab.
+ *
+ * @since 1.0.0
+ */
+.statute-seo-media-ai {
+    --ink:      #002147;
+    --ink-3:    #50575e;
+    --line:     #c3c4c7;
+    --accent:   #002147;
+    --gold:     #D4AF37;
+    box-sizing: border-box;
+    max-width: 760px;
+    padding: 16px 16px 32px;
+    color: var(--ink);
+}
+
+:where(.statute-seo-media-ai) .dim {
+    color: var(--ink-3);
+}
+
+:where(.statute-seo-media-ai) .input,
+:where(.statute-seo-media-ai) .select {
+    width: 100%;
+    max-width: 100%;
+}
+
+:where(.statute-seo-media-ai) .btn {
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    gap: 7px;
+    padding: 8px 14px;
+    border-radius: 4px;
+    font-size: 13px;
+    font-weight: 600;
+    border: 1px solid var(--line);
+    background: #fff;
+    color: var(--ink);
+    cursor: pointer;
+}
+
+:where(.statute-seo-media-ai) .btn:disabled {
+    opacity: 0.45;
+    cursor: not-allowed;
+}
+
+:where(.statute-seo-media-ai) .btn--accent {
+    background: var(--accent);
+    color: var(--gold);
+    border-color: var(--accent);
+}
+
+:where(.statute-seo-media-ai) .btn--accent:hover:not(:disabled) {
+    filter: brightness(1.12);
+}
+
+:where(.statute-seo-media-ai) :focus-visible {
+    outline: 2px solid #2271b1;
+    outline-offset: 1px;
+}
+
+/* The Connect and credits dialogs of the SEO drawer open above the media modal. */
+body.modal-open .cdlg-root {
+    z-index: 170000;
+}
