@@ -12,6 +12,7 @@ import Spark from '@/js/components/ui/Spark.vue'
 import Tag from '@/js/components/ui/Tag.vue'
 import Icon from '@/js/components/ui/Icon.vue'
 import DashboardAiCard from './dashboard/DashboardAiCard.vue'
+import { dashboardState, emptyContentHealth } from './dashboard/dashboardData'
 import api from '@/js/api'
 
 // ---------------------------------------------------------------------------
@@ -19,17 +20,11 @@ import api from '@/js/api'
 // ---------------------------------------------------------------------------
 
 const stats = ref({ optimized: 0, avgScore: 0, activeJobs: 0 })
-const contentHealth = ref({
-  total: 0,
-  optimized: 0,
-  missingMeta: 0,
-  lowScore: 0,
-  noFocusKeyword: 0,
-  percentages: { optimized: 0, missingMeta: 0, lowScore: 0, noFocusKeyword: 0 },
-  issuesByType: {},
-})
+const contentHealth = ref(emptyContentHealth())
 const scoreHistory = ref([]) // [{ date, avgScore, postsAudited, missingMeta, lowScore }]
 const posts = ref([])
+// False when the user cannot load the posts (no Optimizer capability), which hides the posts table.
+const postsAvailable = ref(true)
 
 const loading = ref(true)
 const fetchError = ref(false)
@@ -333,34 +328,33 @@ function openDrawerFor(postId) {
 // Data fetching
 // ---------------------------------------------------------------------------
 
+/**
+ * Load the Dashboard panels.
+ *
+ * A failed Dashboard request shows the error state; failing to load the
+ * posts (a role without the Optimizer capability) only hides the posts table.
+ *
+ * @since 1.0.0
+ *
+ * @returns {Promise<void>}
+ */
 async function fetchAll() {
   loading.value = true
   fetchError.value = false
-  try {
-    const [statsRes, healthRes, postsRes, historyRes] = await Promise.all([
-      api.get('/dashboard/stats'),
-      api.get('/dashboard/content-health'),
-      api.get('/posts', { params: { orderby: 'score', order: 'asc', per_page: 10 } }),
-      api.get('/dashboard/score-history', { params: { period: activeTab.value } }),
-    ])
-    stats.value = statsRes.data.stats || {}
-    const h = healthRes.data
-    contentHealth.value = {
-      total: h.total || 0,
-      optimized: h.optimized || 0,
-      missingMeta: h.missingMeta || 0,
-      lowScore: h.lowScore || 0,
-      noFocusKeyword: h.noFocusKeyword || 0,
-      percentages: h.percentages || { optimized: 0, missingMeta: 0, lowScore: 0, noFocusKeyword: 0 },
-      issuesByType: h.issuesByType || {},
-    }
-    posts.value = postsRes.data.posts || []
-    scoreHistory.value = Array.isArray(historyRes.data?.series) ? historyRes.data.series : []
-  } catch {
-    fetchError.value = true
-  } finally {
-    loading.value = false
-  }
+  // Settled one by one, so a request the user's role cannot make only hides its own panel.
+  const state = dashboardState(await Promise.allSettled([
+    api.get('/dashboard/stats'),
+    api.get('/dashboard/content-health'),
+    api.get('/posts', { params: { orderby: 'score', order: 'asc', per_page: 10 } }),
+    api.get('/dashboard/score-history', { params: { period: activeTab.value } }),
+  ]))
+  fetchError.value = state.error
+  stats.value = state.stats
+  contentHealth.value = state.contentHealth
+  postsAvailable.value = state.posts !== null
+  posts.value = state.posts || []
+  scoreHistory.value = state.history
+  loading.value = false
 }
 
 /** Re-fetch only the score-history series when the period tab changes. */
@@ -640,7 +634,7 @@ onMounted(fetchAll)
         <!-- ---------------------------------------------------------------- -->
         <!-- Pages by score table                                             -->
         <!-- ---------------------------------------------------------------- -->
-        <div class="card">
+        <div v-if="postsAvailable" class="card">
           <div class="card__head">
             <div>
               <div class="eyebrow">{{ __( 'All pages', 'statute-seo' ) }}</div>
