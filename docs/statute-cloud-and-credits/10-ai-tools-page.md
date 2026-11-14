@@ -5,7 +5,7 @@ category: statute-cloud-and-credits
 category_title: Statute Cloud and credits
 tags: [ai, credits, settings]
 order: 10
-excerpt: A tour of Statute SEO > AI: your credits, your Statute Cloud account, the AI tools, the price list, your voice profiles and your AI settings.
+excerpt: A tour of Statute SEO > AI: your credits, your Statute Cloud account, the AI tools, the price list, your voice profiles, your AI settings and your Content AI history.
 plan: statute-cloud
 screenshots: [statute-cloud-and-credits--ai-tools-page--01-overview.png, statute-cloud-and-credits--ai-tools-page--02-tools-grid.png]
 updated: 2026-11-14
@@ -19,7 +19,7 @@ What you see depends on the connection:
 
 - **Not connected**: a **Connect Statute Cloud for free** view with the free-credit offer, "What you can do with AI" and the cost of each action. See [Connect your site to Statute Cloud](02-connect-statute-cloud.md).
 - **Statute Cloud unreachable**: "Statute Cloud is unreachable right now. Try again in a few minutes." with **Try again**. The account card still shows, so you can disconnect if needed.
-- **Connected**: the sections below. Users who can manage AI templates also see tabs: **Overview** holds these sections and **Voices** holds the voice profiles.
+- **Connected**: the sections below. Users who can manage AI templates also see tabs: **Overview** holds these sections and **Voices** holds the voice profiles. When the **Content AI writer** module is on, users who can write with AI also get a **History** tab, the list of what Content AI wrote on this site. See [Find what the AI wrote in your history](../ai-tools/17-content-ai-history.md).
 
 ## Credits
 
@@ -58,7 +58,7 @@ The live price list for your account. See [What each AI action costs](04-what-ea
 
 ## Voices and AI settings
 
-Voice profiles (tone, audience, style notes, words to use or avoid) shape how the AI writes. They are on the **Voices** tab, where you can also draft one with **Learn from my posts**. The AI settings card on the **Overview** tab holds the other options. See [Set your AI voice and settings](../ai-tools/01-ai-preferences.md).
+Voice profiles (tone, audience, style notes, words to use or avoid) shape how the AI writes. They are on the **Voices** tab, where you can also draft one with **Learn from my posts**. The AI settings card on the **Overview** tab holds the other options, including how long Content AI history is kept. See [Set your AI voice and settings](../ai-tools/01-ai-preferences.md).
 
 ## Who can see the page
 
@@ -67,4 +67,5 @@ Users with the Statute SEO settings permission (administrators by default) can o
 ## Related
 
 - [What is Statute Cloud?](01-what-is-statute-cloud.md)
+- [Find what the AI wrote in your history](../ai-tools/17-content-ai-history.md)
 - [Control who can use Statute SEO](../settings-and-tools/05-role-manager.md)

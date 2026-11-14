@@ -12,6 +12,7 @@ use Brain\Monkey\Functions;
 use StatuteSeo\Cloud\PendingJobs;
 use StatuteSeo\Tests\Cloud\StubsPendingJobs;
 use StatuteSeo\Writing\HistoryRepository;
+use StatuteSeo\Writing\PendingWriteJobs;
 use StatuteSeo\Writing\PrivacyEraser;
 use StatuteSeo\Writing\PrivacyExporter;
 use StatuteSeo\Writing\RunSanitizer;
@@ -27,6 +28,7 @@ use StatuteSeo\Writing\WriteJobStatus;
  * @covers \StatuteSeo\Writing\WriteJobStatus
  * @covers \StatuteSeo\Writing\PrivacyExporter
  * @covers \StatuteSeo\Writing\PrivacyEraser
+ * @covers \StatuteSeo\Writing\PendingWriteJobs
  */
 class HistoryTest extends WritingTestCase {
 
@@ -364,5 +366,101 @@ class HistoryTest extends WritingTestCase {
         $this->assertCount( 1, $this->db->runs );
         $this->assertSame( 5, array_values( $this->db->runs )[0]['user_id'] );
         $this->assertArrayHasKey( 'statute-seo-ai-runs', $eraser->register( array() ) );
+    }
+    /**
+     * A run with a cloud run ID is saved in one upsert on the unique key, never adding a second row.
+     *
+     * @return void
+     */
+    public function test_a_run_with_an_id_is_saved_with_one_upsert(): void {
+        ( new HistoryRepository() )->save( $this->row( array( 'cloud_run_id' => 'run-1' ) ) );
+
+        $sql = end( $this->db->queries )[0];
+        $this->assertStringStartsWith( 'INSERT INTO wp_statute_seo_ai_runs', $sql );
+        $this->assertStringContainsString( 'ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id)', $sql );
+        $this->assertStringNotContainsString( 'created_at = VALUES', $sql );
+        $this->assertStringNotContainsString( 'user_id = VALUES', $sql );
+    }
+
+    /**
+     * A run without a cloud run ID stores NULL, so any number of them can be saved.
+     *
+     * @return void
+     */
+    public function test_runs_without_an_id_are_separate_rows(): void {
+        $repository = new HistoryRepository();
+
+        $first  = $repository->save( $this->row( array( 'output' => 'a' ) ) );
+        $second = $repository->save( $this->row( array( 'output' => 'b' ) ) );
+
+        $this->assertNotSame( $first, $second );
+        $this->assertNull( $this->db->runs[ $first ]['cloud_run_id'] );
+        $this->assertSame( '', $repository->find( $first )['cloud_run_id'] );
+    }
+
+    /**
+     * The eraser drops the user's pending writing jobs, so a late result has no job to save.
+     *
+     * @return void
+     */
+    public function test_eraser_drops_pending_write_jobs(): void {
+        PendingJobs::add(
+            'job-4',
+            array(
+                'type'    => 'write',
+                'user_id' => 4,
+                'input'   => array( 'prompt' => 'Private' ),
+            )
+        );
+        PendingWriteJobs::track( 4, 'job-4' );
+        PendingJobs::add(
+            'job-5',
+            array(
+                'type'    => 'write',
+                'user_id' => 5,
+            )
+        );
+        PendingWriteJobs::track( 5, 'job-5' );
+        Functions\when( 'get_user_by' )->justReturn( (object) array( 'ID' => 4 ) );
+
+        $result = ( new PrivacyEraser( new HistoryRepository() ) )->erase( 'me@example.com', 1 );
+
+        $this->assertTrue( $result['items_removed'] );
+        $this->assertTrue( $result['done'] );
+        $this->assertNull( PendingJobs::get( 'job-4' ) );
+        $this->assertNotNull( PendingJobs::get( 'job-5' ) );
+        $this->assertArrayNotHasKey( PendingWriteJobs::META_KEY, $this->user_meta[4] ?? array() );
+    }
+
+    /**
+     * The eraser answers done for an email with no user.
+     *
+     * @return void
+     */
+    public function test_eraser_for_an_unknown_email(): void {
+        Functions\when( 'get_user_by' )->justReturn( false );
+
+        $result = ( new PrivacyEraser( new HistoryRepository() ) )->erase( 'nobody@example.com', 1 );
+
+        $this->assertFalse( $result['items_removed'] );
+        $this->assertTrue( $result['done'] );
+    }
+
+    /**
+     * A user's job list forgets jobs older than the pending-job lifetime.
+     *
+     * @return void
+     */
+    public function test_tracked_jobs_expire_with_the_pending_jobs(): void {
+        Functions\when( 'apply_filters' )->alias(
+            static function ( $hook, $value ) {
+                return $value;
+            }
+        );
+        $this->user_meta[4][ PendingWriteJobs::META_KEY ] = array( 'job-old' => time() - PendingJobs::ttl() - 60 );
+
+        PendingWriteJobs::track( 4, 'job-new' );
+
+        $this->assertSame( array( 'job-new' ), array_keys( $this->user_meta[4][ PendingWriteJobs::META_KEY ] ) );
     }
 }

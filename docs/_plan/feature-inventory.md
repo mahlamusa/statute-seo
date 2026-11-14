@@ -114,7 +114,7 @@ Top-level menu **Statute SEO** (slug `statute-seo`, position 25).
 
 **F-1.2 AI page** (`pages/AiPage.vue`): title "AI — Write, fix and optimize with AI."
 - States: unreachable ("Statute Cloud is unreachable right now…", Try again); not connected (`AiConnectView.vue`: "Connect Statute Cloud for free", free-credits pill, "What you can do with AI" list with costs; non-admins see "Ask a site administrator to connect Statute Cloud."); connected.
-- Connected components: **AiCreditMeter** "Credits" ("of N monthly credits left", renewal/end date, Top up / Upgrade plan / Subscribe); **AiAccountCard** "Statute Cloud account" (Email, Plan, Reconnect, Disconnect); **AiToolGrid** "AI tools" (Open / "Not available yet"); **AiCostTable** "What each action costs" ("Needs the X plan"); **AiPreferences** "AI preferences" (F-8.5, "Save preferences"). OAuth errors show via `?cloud_error=`.
+- Connected components: **AiCreditMeter** "Credits" ("of N monthly credits left", renewal/end date, Top up / Upgrade plan / Subscribe); **AiAccountCard** "Statute Cloud account" (Email, Plan, Reconnect, Disconnect); **AiToolGrid** "AI tools" (Open / "Not available yet"); **AiCostTable** "What each action costs" ("Needs the X plan"); **AiSettings** "AI settings" (F-8.5, "Save settings"); **AiHistory** on the **History** tab (Content AI runs, when the Content AI writer module is on). OAuth errors show via `?cloud_error=`.
 - Tool panels opened from the grid: Bulk titles and descriptions, Keyword research, Content brief, Rank tracking, Bulk image alt text, Social image (site-wide defaults), Internal link suggestions, FAQ generator, Cloud audit, Optimize posts (`assets/js/cloud/tools/*.js`).
 
 **F-1.5 Search Console**: see F-9.2. **F-1.6 Redirections**: see F-7.
@@ -146,7 +146,7 @@ Top-level menu **Statute SEO** (slug `statute-seo`, position 25).
 
 ## 3. Settings (`admin.php?page=statute-seo-settings`)
 
-One option `statute_seo_settings` stored as `[group][key]` (`src/PHP/Settings.php`). Sidebar groups Core / Output / Tools / Integrations. URL hash jumps to a section (e.g. `#404_monitor`). Sections marked "module" disappear when that module is off. Content AI preferences live on the AI page (F-8.5).
+One option `statute_seo_settings` stored as `[group][key]` (`src/PHP/Settings.php`). Sidebar groups Core / Output / Tools / Integrations. URL hash jumps to a section (e.g. `#404_monitor`). Sections marked "module" disappear when that module is off. Content AI settings and voice profiles live on the AI page (F-8.5).
 
 **F-3.1 General** (`general`, `Settings.php:804-915`): strip_category_base "Strip category base" (off); nofollow_external_links (off); nofollow_image_links (off); new_window_external_links (off, adds target=_blank + rel=noopener); breadcrumbs (on); breadcrumbs_separator (`-`); breadcrumbs_home (blank = site URL); breadcrumbs_home_label (blank = "Home"); google_verify, bing_verify, yandex_verify, baidu_verify, pinterest_verify (only Google and Bing are output, §14); frontend_seo_score (unused); rss_before_content, rss_after_content (variables `%POSTLINK%`, `%BLOGLINK%`, `%BLOGDESCLINK%`); delete_data_on_uninstall (Danger zone, off).
 
@@ -300,7 +300,7 @@ All head output hangs off action `statute_seo_head` fired on `wp_head` priority 
 **F-8.2 Disconnect / Reconnect** (AI page account card): disconnect untracks rank keywords first, revokes token, clears credentials.
 **F-8.3 Site moved** (`CloudSiteUrl.php`): domain change, http→https, www switch, cloned database, Plain permalinks or renamed REST prefix blocks jobs: "This site's address or permalink settings changed since it was connected to Statute Cloud. Reconnect to keep using AI."
 **F-8.4 Credits and plans** (`CloudContext.php`, AiCreditMeter, CreditsDialog): balance, monthly allowance, renewal, Top up / Subscribe / Upgrade links to the Hub; account snapshot cached 5 min.
-**F-8.5 AI preferences** (`content_ai`, AI page; `src/PHP/Cloud/AiPreferences.php`): Tone (professional), Language (auto; en, es, fr, de, pt), Creativity (balanced), Target audience, Reading level (general), Brand voice (≤500 chars), Required terms (≤10), Avoid terms (≤20), Suggestions per request (3, 3–10), Output length (balanced), Allow emoji (off), Apply bulk titles and descriptions without review (off), Generate a missing title and description on publish (off).
+**F-8.5 AI voice and settings** (AI page). Voice profiles (option `statute_seo_voice_profiles`; `src/PHP/Writing/VoiceProfiles.php`): up to 20, each with name, tone, audience, style notes (≤500 chars), words to use (≤10), words to avoid (≤20), reading level (simple, general, expert), writing sample (≤1,500 words) and a default flag; every AI tool sends the default profile. AI settings (`content_ai`): Creativity (balanced), Suggestions per request (3, 3–10), Output length (balanced), Allow emoji (off), Apply bulk titles and descriptions without review (off), Generate a missing title and description on publish (off), Keep Content AI history (90 days; 30, 90, 180, 365 or forever).
 **F-8.6 AI tools registry** (`src/PHP/Cloud/AiToolRegistry.php`, filter `statute_seo_ai_tools`): `bulk-meta`, `keyword-research`, `content-brief`, `rank-tracking`, `bulk-alt-text`, `og-image`, `internal-links`, `faq`, `cloud-audit`, plus "Optimize posts" in JS.
 **F-8.7 Jobs and results**: async webhook `POST /wp-json/statute-seo/v1/cloud-callback/{job_id}` (HMAC); pending jobs expire after 12 h; reopening a panel reuses a running job (no double charge); "taking longer than usual" messages; refunds for optimize edits that could not be applied (`Jobs/OptimizeUnappliedJob.php`). No email notifications for results.
 **F-8.8 Error messages** (`src/PHP/Cloud/CloudErrorMapper.php`): not_connected, insufficient_credits ("You do not have enough Statute Cloud credits…"), plan_required ("Your Statute Cloud plan does not include this…"), site_locked, organization_locked, site_moved; "Statute Cloud unreachable — retry in 5 min. Check status at status.statuteseo.com."; "Please update Statute SEO…".
@@ -499,9 +499,9 @@ Source: `src/PHP/Settings.php` schema (line ranges in §3). Labels are the Engli
 | BuddyPress SEO | member_title / member_description | Member profile title / Member profile description | `%user_name% - %sitename%` / `View %user_name% profile on %sitename%.` |
 | BuddyPress SEO | group_title / group_description | Group title / Group description | `%group_name% - %sitename%` / `%group_description%` |
 | BuddyPress SEO | noindex_members / noindex_groups / noindex_activity | Noindex member profiles / Noindex groups / Noindex activity streams | off / off / on |
-| AI page > AI preferences (`content_ai`) | tone / language / creativity / audience / reading_level | Tone / Language / Creativity / Target audience / Reading level | professional / auto / balanced / '' / general |
-| AI page > AI preferences | brand_voice / required_terms / avoid_terms | Brand voice / Required terms / Avoid terms | '' |
-| AI page > AI preferences | suggestion_count / length_preference / include_emoji | Suggestions per request / Output length / Allow emoji | 3 / balanced / off |
-| AI page > AI preferences | bulk_meta_auto_apply | Apply bulk titles and descriptions without review | off |
-| AI page > AI preferences | generate_meta_on_publish | Generate a missing title and description on publish | off |
+| AI page > AI settings (`content_ai`) | creativity | Creativity | balanced |
+| AI page > AI settings | suggestion_count / length_preference / include_emoji | Suggestions per request / Output length / Allow emoji | 3 / balanced / off |
+| AI page > AI settings | bulk_meta_auto_apply | Apply bulk titles and descriptions without review | off |
+| AI page > AI settings | generate_meta_on_publish | Generate a missing title and description on publish | off |
+| AI page > AI settings | history_retention | Keep Content AI history | 90 |
 | Modules page | modules.enabled | Enabled modules | [] |

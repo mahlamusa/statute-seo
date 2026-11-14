@@ -16,11 +16,11 @@ class Database {
      * Bump it whenever a create_*_table() helper changes so existing installs
      * run install() again through maybe_upgrade(). 1.2 adds the redirect
      * extension columns (is_regex, conditions, group_id). 1.3 adds the AI
-     * runs table.
+     * runs table. 1.4 makes its cloud run ID unique per user.
      *
      * @since 1.0.0
      */
-    const SCHEMA_VERSION = '1.3';
+    const SCHEMA_VERSION = '1.4';
 
     /**
      * Option holding the schema version the site's tables were built with.
@@ -41,7 +41,7 @@ class Database {
      *
      * Runs every create_*_table() helper. dbDelta() handles add-column /
      * add-index changes idempotently, so this is safe to repeat. Records the
-     * schema version once the newest column exists; otherwise a failed ALTER
+     * schema version once the newest column and index exist; otherwise a failed ALTER
      * is retried after UPGRADE_RETRY_TRANSIENT expires. Clears the cached
      * redirect list, which may hold rows read before the upgrade.
      *
@@ -57,7 +57,7 @@ class Database {
         self::create_redirect_hits_table();
         self::create_ai_runs_table();
 
-        if ( self::column_exists( self::get_redirections_table(), 'group_id' ) && self::column_exists( self::get_ai_runs_table(), 'cloud_run_id' ) ) {
+        if ( self::column_exists( self::get_redirections_table(), 'group_id' ) && self::index_exists( self::get_ai_runs_table(), 'user_run' ) ) {
             update_option( self::SCHEMA_VERSION_OPTION, self::SCHEMA_VERSION, true );
         } else {
             set_transient( self::UPGRADE_RETRY_TRANSIENT, 1, 15 * MINUTE_IN_SECONDS );
@@ -102,6 +102,23 @@ class Database {
 
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Schema check; table name from an internal helper.
         return null !== $wpdb->get_var( $wpdb->prepare( "SHOW COLUMNS FROM {$table} LIKE %s", $column ) );
+    }
+
+    /**
+     * Whether a table has an index.
+     *
+     * @since 1.0.0
+     *
+     * @param string $table Table name.
+     * @param string $index Index name.
+     *
+     * @return bool True when the index exists.
+     */
+    private static function index_exists( string $table, string $index ): bool {
+        global $wpdb;
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Schema check; table name from an internal helper.
+        return null !== $wpdb->get_var( $wpdb->prepare( "SHOW INDEX FROM {$table} WHERE Key_name = %s", $index ) );
     }
 
     /**
@@ -361,7 +378,10 @@ class Database {
      * One row per finished or stopped Content AI run: inline command, writing
      * tool, article, chat reply, image or voice. Holds what the AI wrote on
      * this site, so it can be listed, exported and erased per user. The
-     * `input` and `sources` columns hold JSON.
+     * `input` and `sources` columns hold JSON. A run Statute Cloud
+     * identified is unique per user, so two saves of the same run can never
+     * add two rows; a run without a cloud run ID stores NULL there, which
+     * the unique key allows any number of times.
      *
      * @since 1.0.0
      *
@@ -388,9 +408,10 @@ class Database {
             words int(10) unsigned NOT NULL DEFAULT 0,
             credits int(10) unsigned NOT NULL DEFAULT 0,
             status varchar(16) NOT NULL DEFAULT 'done',
-            cloud_run_id varchar(64) NOT NULL DEFAULT '',
+            cloud_run_id varchar(64) DEFAULT NULL,
             created_at datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
             PRIMARY KEY  (id),
+            UNIQUE KEY user_run (user_id,cloud_run_id),
             KEY user_created (user_id,created_at),
             KEY post_id (post_id),
             KEY created_at (created_at)

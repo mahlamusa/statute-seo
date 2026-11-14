@@ -17,7 +17,8 @@ use WP_Error;
 /**
  * Sets up Brain\Monkey with the WordPress functions the writing classes use.
  *
- * Options live in `$options`, so a test reads back what a class saved.
+ * Options live in `$options` and user meta in `$user_meta`, so a test reads
+ * back what a class saved.
  *
  * @since 1.0.0
  */
@@ -38,6 +39,13 @@ abstract class WritingTestCase extends TestCase {
     protected array $autoload = array();
 
     /**
+     * Stored user meta, by user ID and key.
+     *
+     * @var array<int, array<string, mixed>>
+     */
+    protected array $user_meta = array();
+
+    /**
      * Capabilities the current user holds.
      *
      * @var string[]
@@ -52,9 +60,10 @@ abstract class WritingTestCase extends TestCase {
     protected function setUp(): void {
         parent::setUp();
         Monkey\setUp();
-        $this->options  = array();
-        $this->autoload = array();
-        $this->caps     = array();
+        $this->options   = array();
+        $this->autoload  = array();
+        $this->caps      = array();
+        $this->user_meta = array();
 
         Functions\stubs(
             array(
@@ -93,6 +102,23 @@ abstract class WritingTestCase extends TestCase {
             function ( $name, $value, $autoload = null ) {
                 $this->options[ $name ]  = $value;
                 $this->autoload[ $name ] = $autoload;
+                return true;
+            }
+        );
+        Functions\when( 'get_user_meta' )->alias(
+            function ( $user_id, $key = '' ) {
+                return $this->user_meta[ $user_id ][ $key ] ?? '';
+            }
+        );
+        Functions\when( 'update_user_meta' )->alias(
+            function ( $user_id, $key, $value ) {
+                $this->user_meta[ $user_id ][ $key ] = $value;
+                return true;
+            }
+        );
+        Functions\when( 'delete_user_meta' )->alias(
+            function ( $user_id, $key ) {
+                unset( $this->user_meta[ $user_id ][ $key ] );
                 return true;
             }
         );
