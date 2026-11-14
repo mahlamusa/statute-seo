@@ -126,7 +126,9 @@ class TicketClient {
      *
      * The pending job keeps the user and the run, so the webhook can save the
      * result to that user's history whatever the payload says. The job is
-     * also listed for the user, so erasing their personal data drops it.
+     * also listed for the user, so erasing their personal data drops it. It
+     * keeps the input the browser sent, not the one sent to Statute Cloud,
+     * so the history holds what a streamed run would.
      *
      * @since 1.0.0
      *
@@ -159,7 +161,7 @@ class TicketClient {
                 'voice_id' => (string) $run['voice_id'],
                 'language' => (string) $run['language'],
                 'tier'     => (string) $run['tier'],
-                'input'    => $run['input'],
+                'input'    => $run['history_input'],
             )
         );
         PendingWriteJobs::track( $user_id, $job_id );

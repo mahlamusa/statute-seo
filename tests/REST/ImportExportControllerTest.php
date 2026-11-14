@@ -270,6 +270,42 @@ class ImportExportControllerTest extends TestCase {
     }
 
     /**
+     * A file with no settings but data another feature imports through the import filter is accepted.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_import_accepts_data_imported_through_the_filter(): void {
+        $body    = array(
+            'statute_seo_export' => true,
+            'settings'           => array(),
+            'ai_templates'       => array( array( 'name' => 'x' ) ),
+        );
+        $request = \Mockery::mock( 'WP_REST_Request' );
+        $request->shouldReceive( 'get_body' )->andReturn( '' );
+        $request->shouldReceive( 'get_json_params' )->andReturn( $body );
+        $request->shouldReceive( 'get_body_params' )->andReturn( array() );
+        Functions\when( 'apply_filters' )->alias(
+            static function ( $hook, $value, $file = null ) use ( $body ) {
+                if ( 'statute_seo_settings_import' === $hook && $file === $body ) {
+                    return array(
+                        'imported_groups' => array( 'ai_templates' ),
+                        'warnings'        => array( 'one skipped' ),
+                    );
+                }
+                return $value;
+            }
+        );
+
+        $response = ( new ImportExportController() )->import( $request );
+
+        $this->assertSame( 200, $response->get_status() );
+        $this->assertSame( array( 'ai_templates' ), $response->get_data()['imported_groups'] );
+        $this->assertSame( array( 'one skipped' ), $response->get_data()['warnings'] );
+    }
+
+    /**
      * Import rejects non array body.
      *
      * @since 1.0.0
