@@ -2231,8 +2231,9 @@ class Settings {
      * @return void
      */
     public static function update_from_nested( array $nested ) {
-        $current = self::get_all();
-        $schema  = self::get_schema();
+        $current          = self::get_all();
+        $schema           = self::get_schema();
+        $strip_cat_before = ! empty( $current['general']['strip_category_base'] );
 
         foreach ( $nested as $group_id => $group_values ) {
             if ( ! is_array( $group_values ) ) {
@@ -2260,7 +2261,10 @@ class Settings {
         // turn the sitemap routes on or off. Flag a one-shot rewrite-rules
         // flush so the sitemap URL resolves immediately — consumed on the next
         // init by Plugin::maybe_flush_rewrite_rules().
-        if ( isset( $nested['sitemap'] ) || isset( $nested['modules'] ) ) {
+        // Turning strip category base on or off changes the category rewrite
+        // rules, which only take effect after a flush.
+        $strip_cat_changed = ! empty( $current['general']['strip_category_base'] ) !== $strip_cat_before;
+        if ( isset( $nested['sitemap'] ) || isset( $nested['modules'] ) || $strip_cat_changed ) {
             update_option( 'statute_seo_flush_rewrite_rules', 1, false );
         }
 

@@ -273,7 +273,7 @@ class MetaOutput {
      */
     private function replace_title_vars( $pattern, $post_id = 0 ) {
         $queried = $post_id ? null : get_queried_object();
-        if ( ! $post_id ) {
+        if ( ! $post_id && ! $queried instanceof WP_Term && ! $queried instanceof WP_User ) {
             $post_id = get_queried_object_id();
         }
 
