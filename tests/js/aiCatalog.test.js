@@ -11,7 +11,8 @@ describe('costRows', () => {
         const rows = costRows({
             pricing: {
                 optimize: { base: 1, per_metric: 1, max: 10 },
-                actions: { bulk_alt_text: 1, suggest_keywords: 1, generate_meta: 2, dataforseo_keywords: 1 },
+                actions: { bulk_alt_text: 1, suggest_keywords: 1, generate_meta: 2 },
+                keyword_volumes: 1,
             },
         })
 
@@ -29,6 +30,24 @@ describe('costRows', () => {
             expect.objectContaining({ action: 'generate_meta', cost: 0 }),
             expect.objectContaining({ action: 'cloud_audit', cost: 7 }),
         ])
+    })
+
+    it('lists the keyword volumes price per 10 keywords', () => {
+        const rows = costRows({ pricing: { actions: { generate_meta: 2 }, keyword_volumes: 3 } })
+
+        expect(rows.map((row) => row.action)).toEqual(['generate_meta', 'dataforseo_keywords'])
+        expect(rows[1]).toMatchObject({ kind: 'per_ten', cost: 3, label: 'Keyword volumes' })
+    })
+
+    it('skips a missing or malformed keyword volumes price', () => {
+        expect(costRows({ pricing: { actions: { generate_meta: 2 }, keyword_volumes: null } }).map((row) => row.action)).toEqual(['generate_meta'])
+        expect(costRows({ pricing: { actions: { generate_meta: 2 }, keyword_volumes: '3' } }).map((row) => row.action)).toEqual(['generate_meta'])
+    })
+
+    it('lists every priced action the cloud sends, with a fallback name for new ones', () => {
+        const rows = costRows({ pricing: { actions: { brand_new_tool: 4 } } })
+
+        expect(rows).toEqual([expect.objectContaining({ action: 'brand_new_tool', label: 'Brand new tool', kind: 'flat', cost: 4 })])
     })
 
     it('is empty when the cloud reports no prices', () => {
