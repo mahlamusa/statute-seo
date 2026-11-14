@@ -1197,7 +1197,7 @@ class Settings {
                 ),
                 'logo_id'          => array(
                     'label'   => __( 'Logo ID', 'statute-seo' ),
-                    'help'    => __( 'The Media Library attachment ID of your business logo, used as the logo in LocalBusiness schema. Open the image in Media, Library and copy the number after post= in the page address.', 'statute-seo' ),
+                    'help'    => __( 'The Media Library attachment ID of your business logo, used as the logo in LocalBusiness schema. Open the image in Media > Library and copy the number after post= in the page address.', 'statute-seo' ),
                     'type'    => 'string',
                     'default' => '',
                 ),
