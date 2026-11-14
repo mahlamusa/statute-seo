@@ -7,7 +7,7 @@ import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { cloudRequest } from '@/js/cloud/cloudContext'
 import { generateImages, sideloadImage } from '@/js/writing/imagesApi'
 import { currentPostTitle, imageAspectRatios, imageCost, imageFigureHtml, imageStyles, setFeaturedImage } from '@/js/writing/images/imageOptions'
-import { MEDIA_TAB, acceptsImages, registerMediaTab, selectAdded } from '@/js/writing/images/mediaTab'
+import { MEDIA_TAB, acceptsImages, exposeCloudDialogs, registerMediaTab, selectAdded } from '@/js/writing/images/mediaTab'
 
 vi.mock('@/js/cloud/cloudContext', () => ({
     cloudRequest: vi.fn(() => Promise.resolve({})),
@@ -142,5 +142,12 @@ describe('media modal tab', () => {
         expect(on.mock.calls[0][0]).toBe(`content:render:${MEDIA_TAB}`)
         on.mock.calls[0][1].call(frame)
         expect(frame.content.set).toHaveBeenCalled()
+    })
+
+    it('lets screen readers reach the drawer dialogs above the modal', () => {
+        const root = { removeAttribute: vi.fn() }
+        exposeCloudDialogs({ getElementById: (id) => (id === 'statute-seo-drawer-root' ? root : null) })
+        expect(root.removeAttribute).toHaveBeenCalledWith('aria-hidden')
+        expect(() => exposeCloudDialogs({ getElementById: () => null })).not.toThrow()
     })
 })

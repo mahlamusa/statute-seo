@@ -18,6 +18,25 @@ import { currentPostTitle } from './imageOptions'
 
 export const MEDIA_TAB = 'statute-seo-ai-images'
 
+const DRAWER_ROOT_ID = 'statute-seo-drawer-root'
+
+/**
+ * Let screen readers reach the Connect and credits dialogs while the media modal is open.
+ *
+ * The modal hides every other child of the body from assistive technology;
+ * the dialogs the generator opens live in the SEO drawer's root, which is
+ * closed behind the modal. The modal restores the attribute when it closes.
+ *
+ * @since 1.0.0
+ *
+ * @param {Document} doc Document.
+ * @returns {void}
+ */
+export function exposeCloudDialogs(doc) {
+    const root = doc && doc.getElementById(DRAWER_ROOT_ID)
+    if (root) root.removeAttribute('aria-hidden')
+}
+
 /**
  * Whether a media frame's library takes images.
  *
@@ -91,6 +110,7 @@ export function registerMediaTab(wp, getPostId) {
                 frame.statuteSeoAiHost = host
             }
             this.el.appendChild(frame.statuteSeoAiHost)
+            exposeCloudDialogs(document)
         },
     })
 
