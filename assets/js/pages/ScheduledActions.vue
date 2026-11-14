@@ -91,7 +91,7 @@
                   <Pill :tone="statusTone(job.status)">{{ job.status }}</Pill>
                 </td>
                 <td>
-                  <span class="dim" style="font-size: 12.5px;">{{ job.next_run || '—' }}</span>
+                  <span class="dim" style="font-size: 12.5px;">{{ localDateTime(job.next_run) || '—' }}</span>
                 </td>
                 <td>
                   <span class="dim" style="font-size: 12.5px;">{{ job.last_result || '—' }}</span>
@@ -156,6 +156,7 @@ import api from '@/js/api'
 import { message } from 'ant-design-vue'
 import Pill from '@/js/components/ui/Pill.vue'
 import Icon from '@/js/components/ui/Icon.vue'
+import { localDateTime } from '@/js/lib/localDateTime'
 
 const jobs = ref([])
 const loading = ref(false)

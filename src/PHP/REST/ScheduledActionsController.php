@@ -110,11 +110,19 @@ class ScheduledActionsController {
     /**
      * Return Statute SEO scheduled actions from Action Scheduler.
      *
+     * Pending actions carry their next run as an ISO 8601 UTC time with its
+     * offset, which the page shows in the browser's time zone. Actions that
+     * already ran or were cancelled have no next run.
+     *
+     * @since 1.0.0
+     *
      * @param WP_REST_Request $_request Request object.
+     *
      * @return WP_REST_Response
      */
     public function get_actions( WP_REST_Request $_request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found
-        $jobs = array();
+        $jobs  = array();
+        $store = ActionScheduler_Store::instance();
 
         foreach ( self::STATUTE_SEO_HOOKS as $hook ) {
             $actions = as_get_scheduled_actions(
@@ -127,24 +135,22 @@ class ScheduledActionsController {
             );
 
             foreach ( $actions as $action_id => $action ) {
-                $status = 'pending';
-                if ( method_exists( $action, 'get_status' ) ) {
-                    $status = $action->get_status();
-                }
+                // Action objects do not carry their status; the store does.
+                $status = $store->get_status( $action_id );
 
                 $schedule = $action->get_schedule();
                 $next_run = '';
-                if ( method_exists( $schedule, 'get_date' ) && $schedule->get_date() ) {
-                    $next_run = $schedule->get_date()->format( 'Y-m-d H:i:s' );
+                if ( 'pending' === $status && method_exists( $schedule, 'get_date' ) && $schedule->get_date() ) {
+                    $next_run = $schedule->get_date()->format( 'c' );
                 }
 
                 $jobs[] = array(
-                    'id'      => $action_id,
-                    'name'    => $hook,
-                    'status'  => $status,
-                    'nextRun' => $next_run,
-                    'lastRun' => '',
-                    'args'    => $action->get_args(),
+                    'id'       => $action_id,
+                    'name'     => $hook,
+                    'status'   => $status,
+                    'next_run' => $next_run,
+                    'lastRun'  => '',
+                    'args'     => $action->get_args(),
                 );
             }
         }
