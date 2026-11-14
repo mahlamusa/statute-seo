@@ -14,6 +14,8 @@ use Mockery;
 use PHPUnit\Framework\TestCase;
 use ReflectionMethod;
 use StatuteSeo\Frontend\MetaOutput;
+use WP_Post;
+use WP_User;
 
 /**
  * MetaOutput test suite.
@@ -34,6 +36,8 @@ class MetaOutputTest extends TestCase {
         Functions\when( 'is_front_page' )->justReturn( true );
         Functions\when( 'is_paged' )->justReturn( false );
         Functions\when( 'is_search' )->justReturn( false );
+        Functions\when( 'is_date' )->justReturn( false );
+        Functions\when( 'is_author' )->justReturn( false );
         Functions\when( 'get_option' )->justReturn( 0 );
         Functions\when( 'get_queried_object_id' )->justReturn( 0 );
         Functions\when( 'get_the_title' )->justReturn( '' );
@@ -252,5 +256,194 @@ class MetaOutputTest extends TestCase {
             '<meta name="description" content="Story excerpt" />' . "\n",
             $this->render_meta_description()
         );
+    }
+
+    /**
+     * Stub a non-front-page request for the document title.
+     *
+     * @param array<string, bool>   $conditionals WordPress conditional tags that are true for the request.
+     * @param array<string, string> $titles       Titles & Meta settings for the request.
+     *
+     * @return void
+     */
+    private function stub_title_request( array $conditionals, array $titles ): void {
+        Functions\when( 'is_front_page' )->justReturn( false );
+        foreach ( array( 'is_singular', 'is_category', 'is_tag', 'is_tax', 'is_author', 'is_date', 'is_search', 'is_404', 'is_year', 'is_month' ) as $tag ) {
+            Functions\when( $tag )->justReturn( ! empty( $conditionals[ $tag ] ) );
+        }
+        Functions\when( 'get_post_meta' )->justReturn( '' );
+        Functions\when( 'get_user_meta' )->justReturn( '' );
+        Functions\when( 'get_the_excerpt' )->justReturn( '' );
+
+        $titles['title_separator'] = '-';
+
+        $settings = Mockery::mock( 'alias:\StatuteSeo\Settings' );
+        $settings->shouldReceive( 'get' )->andReturnUsing(
+            function ( $group, $key, $default_value ) use ( $titles ) {
+                if ( 'titles' === $group && isset( $titles[ $key ] ) ) {
+                    return $titles[ $key ];
+                }
+                return $default_value;
+            }
+        );
+        $settings->shouldReceive( 'get_group' )->andReturn( $titles );
+
+        $web_stories = Mockery::mock( 'alias:\StatuteSeo\Frontend\WebStories' );
+        $web_stories->shouldReceive( 'is_web_story_post' )->andReturn( false );
+
+        $woocommerce = Mockery::mock( 'alias:\StatuteSeo\Frontend\WooCommerce' );
+        $woocommerce->shouldReceive( 'is_product_page' )->andReturn( false );
+        $woocommerce->shouldReceive( 'is_product_taxonomy' )->andReturn( false );
+        $woocommerce->shouldReceive( 'is_shop_page' )->andReturn( false );
+    }
+
+    /**
+     * Build a post for singular requests.
+     *
+     * @param string $post_type    Post type slug.
+     * @param string $post_title   Post title.
+     * @param string $post_excerpt Post excerpt.
+     *
+     * @return WP_Post
+     */
+    private function make_post( string $post_type, string $post_title, string $post_excerpt = '' ): WP_Post {
+        $post               = new WP_Post();
+        $post->ID           = 42;
+        $post->post_type    = $post_type;
+        $post->post_title   = $post_title;
+        $post->post_excerpt = $post_excerpt;
+        $post->post_content = '';
+
+        return $post;
+    }
+
+    /**
+     * A page without a custom SEO title uses the page title template.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_singular_without_custom_title_uses_post_type_template(): void {
+        $this->stub_title_request(
+            array( 'is_singular' => true ),
+            array(
+                'post_title_template' => '%title% %sep% %sitename%',
+                'page_title_template' => '%title% | %sitename%',
+            )
+        );
+        Functions\when( 'get_queried_object_id' )->justReturn( 42 );
+        Functions\when( 'get_post' )->justReturn( $this->make_post( 'page', 'About us' ) );
+
+        $title = ( new MetaOutput() )->filter_pre_get_document_title( 'WordPress default' );
+
+        $this->assertSame( 'About us | Nimbly Mail', $title );
+    }
+
+    /**
+     * A custom SEO title still wins over the post type template.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_singular_custom_title_wins_over_post_type_template(): void {
+        $this->stub_title_request( array( 'is_singular' => true ), array( 'post_title_template' => '%title% %sep% %sitename%' ) );
+        Functions\when( 'get_queried_object_id' )->justReturn( 42 );
+        Functions\when( 'get_post_meta' )->justReturn( 'Hand written title' );
+
+        $title = ( new MetaOutput() )->filter_pre_get_document_title( 'WordPress default' );
+
+        $this->assertSame( 'Hand written title', $title );
+    }
+
+    /**
+     * A post without a custom meta description uses the post type description template.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_singular_without_custom_description_uses_post_type_template(): void {
+        $this->stub_title_request( array( 'is_singular' => true ), array( 'post_description_template' => '%excerpt% %sitename%' ) );
+        $post = $this->make_post( 'post', 'Hello', 'A short summary.' );
+        Functions\when( 'get_queried_object_id' )->justReturn( 42 );
+        Functions\when( 'get_queried_object' )->justReturn( $post );
+        Functions\when( 'strip_shortcodes' )->returnArg();
+        Functions\when( 'wp_strip_all_tags' )->returnArg();
+        Functions\when( 'esc_attr' )->returnArg();
+
+        $this->assertSame(
+            '<meta name="description" content="A short summary. Nimbly Mail" />' . "\n",
+            $this->render_meta_description()
+        );
+    }
+
+    /**
+     * The search title resolves the %search_query% variable the settings UI offers.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_search_title_resolves_search_query(): void {
+        $this->stub_title_request( array( 'is_search' => true ), array( 'search_title' => '%search_query% %sep% %sitename%' ) );
+        Functions\when( 'get_search_query' )->justReturn( 'boots' );
+
+        $title = ( new MetaOutput() )->filter_pre_get_document_title( 'WordPress default' );
+
+        $this->assertSame( 'boots - Nimbly Mail', $title );
+    }
+
+    /**
+     * The date archive title resolves the %date% variable to the archive month.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_date_archive_title_resolves_date(): void {
+        $this->stub_title_request(
+            array(
+                'is_date'  => true,
+                'is_month' => true,
+            ),
+            array( 'date_archive_title' => '%date% %sep% %sitename%' )
+        );
+        Functions\when( '_x' )->returnArg();
+        Functions\when( 'get_the_date' )->alias(
+            function ( $format = '' ) {
+                return 'F Y' === $format ? 'November 2026' : 'November 14, 2026';
+            }
+        );
+
+        $title = ( new MetaOutput() )->filter_pre_get_document_title( 'WordPress default' );
+
+        $this->assertSame( 'November 2026 - Nimbly Mail', $title );
+    }
+
+    /**
+     * The author archive title resolves the %user_name% variable to the author name.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_author_archive_title_resolves_user_name(): void {
+        $this->stub_title_request( array( 'is_author' => true ), array( 'author_archive_title' => '%user_name% %sep% %sitename%' ) );
+        $author               = new WP_User();
+        $author->ID           = 3;
+        $author->display_name = 'Ada Lovelace';
+        Functions\when( 'get_queried_object' )->justReturn( $author );
+
+        $title = ( new MetaOutput() )->filter_pre_get_document_title( 'WordPress default' );
+
+        $this->assertSame( 'Ada Lovelace - Nimbly Mail', $title );
     }
 }

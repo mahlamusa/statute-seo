@@ -5,6 +5,7 @@ use StatuteSeo\Settings;
 use StatuteSeo\Frontend\WebStories;
 use StatuteSeo\Frontend\WooCommerce;
 use StatuteSeo\Utils\TitleTemplate;
+use WP_Post;
 use WP_Term;
 use WP_User;
 
@@ -101,6 +102,11 @@ class MetaOutput {
     /**
      * Get the SEO title for the current page context.
      *
+     * Singular posts without a custom title use their post type title
+     * template from Titles & Meta.
+     *
+     * @since 1.0.0
+     *
      * @return string SEO title or empty string.
      */
     private function get_seo_title() {
@@ -166,6 +172,12 @@ class MetaOutput {
                 if ( ! empty( $template ) ) {
                     return $this->replace_title_vars( $template, $post_id );
                 }
+            }
+
+            // Post type title template from Titles & Meta.
+            $post = get_post( $post_id );
+            if ( $post instanceof WP_Post ) {
+                return TitleTemplate::resolve_title( $post );
             }
             return '';
         }
@@ -262,16 +274,19 @@ class MetaOutput {
         }
 
         $replacements = array(
-            '%sitename%'    => get_bloginfo( 'name' ),
-            '%site_name%'   => get_bloginfo( 'name' ),
-            '%sitedesc%'    => get_bloginfo( 'description' ),
-            '%tagline%'     => get_bloginfo( 'description' ),
-            '%sep%'         => Settings::get( 'titles', 'title_separator', '-' ),
+            '%sitename%'     => get_bloginfo( 'name' ),
+            '%site_name%'    => get_bloginfo( 'name' ),
+            '%sitedesc%'     => get_bloginfo( 'description' ),
+            '%tagline%'      => get_bloginfo( 'description' ),
+            '%sep%'          => Settings::get( 'titles', 'title_separator', '-' ),
             /* translators: %d: pagination number (current page in a paginated archive). */
-            '%page%'        => is_paged() ? sprintf( __( 'Page %d', 'statute-seo' ), get_query_var( 'paged' ) ) : '',
-            '%searchquery%' => is_search() ? get_search_query() : '',
-            '%title%'       => get_the_title( $post_id ),
-            '%excerpt%'     => $post_id ? get_the_excerpt( $post_id ) : '',
+            '%page%'         => is_paged() ? sprintf( __( 'Page %d', 'statute-seo' ), get_query_var( 'paged' ) ) : '',
+            '%searchquery%'  => is_search() ? get_search_query() : '',
+            '%search_query%' => is_search() ? get_search_query() : '',
+            '%date%'         => is_date() ? $this->get_archive_date() : '',
+            '%user_name%'    => is_author() ? $this->get_author_name() : '',
+            '%title%'        => get_the_title( $post_id ),
+            '%excerpt%'      => $post_id ? get_the_excerpt( $post_id ) : '',
         );
 
         if ( WebStories::is_web_story_post( $post_id ) ) {
@@ -331,6 +346,38 @@ class MetaOutput {
         }
 
         return str_replace( array_keys( $replacements ), array_values( $replacements ), $pattern );
+    }
+
+    /**
+     * Get the date shown on a date archive, formatted like WordPress core archive titles.
+     *
+     * @since 1.0.0
+     *
+     * @return string Year, month and year, or full date.
+     */
+    private function get_archive_date() {
+        if ( is_year() ) {
+            return (string) get_the_date( _x( 'Y', 'yearly archives date format', 'statute-seo' ) );
+        }
+
+        if ( is_month() ) {
+            return (string) get_the_date( _x( 'F Y', 'monthly archives date format', 'statute-seo' ) );
+        }
+
+        return (string) get_the_date();
+    }
+
+    /**
+     * Get the display name of the author whose archive is being viewed.
+     *
+     * @since 1.0.0
+     *
+     * @return string Author display name, or empty when the queried object is not a user.
+     */
+    private function get_author_name() {
+        $author = get_queried_object();
+
+        return $author instanceof WP_User ? $author->display_name : '';
     }
 
     /**
@@ -423,6 +470,14 @@ class MetaOutput {
                             $description = mb_substr( $long_desc, 0, 156 );
                         }
                     }
+                }
+            }
+
+            // Post type description template from Titles & Meta, used only when nothing above produced one.
+            if ( empty( $description ) && is_singular() ) {
+                $post = get_queried_object();
+                if ( $post instanceof WP_Post ) {
+                    $description = TitleTemplate::resolve_description( $post );
                 }
             }
         }
