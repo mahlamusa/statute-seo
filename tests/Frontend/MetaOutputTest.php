@@ -482,7 +482,7 @@ class MetaOutputTest extends TestCase {
         $rewrite                  = Mockery::mock();
         $rewrite->pagination_base = 'page';
         $rewrite->shouldReceive( 'using_permalinks' )->andReturn( true );
-        $GLOBALS['wp_rewrite'] = $rewrite;
+        $GLOBALS['wp_rewrite'] = $rewrite; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Isolated test process stands in for the rewrite object.
 
         $method = new ReflectionMethod( MetaOutput::class, 'output_canonical_url' );
         $method->setAccessible( true );
