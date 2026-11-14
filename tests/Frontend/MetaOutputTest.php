@@ -867,4 +867,62 @@ class MetaOutputTest extends TestCase {
 
         $this->assertSame( 'Cannot log in in Support', $title );
     }
+
+    /**
+     * The author archive description template resolves %user_name%.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_author_archive_description_resolves_user_name(): void {
+        $this->stub_title_request( array( 'is_author' => true ), array( 'author_archive_description' => 'Posts by %user_name%.' ) );
+        Functions\when( 'esc_attr' )->returnArg();
+        $author               = new WP_User();
+        $author->ID           = 3;
+        $author->display_name = 'Ada Lovelace';
+        Functions\when( 'get_queried_object' )->justReturn( $author );
+
+        $this->assertSame( '<meta name="description" content="Posts by Ada Lovelace." />' . "\n", $this->render_meta_description() );
+    }
+
+    /**
+     * A term's custom meta description resolves its variables.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_term_description_resolves_variables(): void {
+        $this->stub_title_request( array( 'is_category' => true ), array() );
+        Functions\when( 'esc_attr' )->returnArg();
+        Functions\when( 'wp_strip_all_tags' )->returnArg();
+        $term              = Mockery::mock( 'WP_Term' );
+        $term->term_id     = 5;
+        $term->name        = 'News';
+        $term->description = '';
+        Functions\when( 'get_queried_object' )->justReturn( $term );
+        Functions\when( 'get_term_meta' )->justReturn( '%term_title% on %sitename%.' );
+
+        $this->assertSame( '<meta name="description" content="News on Nimbly Mail." />' . "\n", $this->render_meta_description() );
+    }
+
+    /**
+     * On a front page that shows the latest posts there is no queried
+     * object, and the homepage description still resolves its site variables.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_latest_posts_homepage_description_resolves_site_variables(): void {
+        $this->stub_title_request( array(), array( 'homepage_description' => 'Welcome to %sitename% %sep% %tagline%.' ) );
+        Functions\when( 'is_front_page' )->justReturn( true );
+        Functions\when( 'esc_attr' )->returnArg();
+
+        $this->assertSame( '<meta name="description" content="Welcome to Nimbly Mail - Just another site." />' . "\n", $this->render_meta_description() );
+    }
 }

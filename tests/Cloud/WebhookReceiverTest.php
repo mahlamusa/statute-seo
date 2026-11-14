@@ -17,6 +17,7 @@ use ReflectionMethod;
 use RuntimeException;
 use StatuteSeo\Cloud\Account;
 use StatuteSeo\Cloud\ApiClient;
+use StatuteSeo\Cloud\CloudContext;
 use StatuteSeo\Cloud\CredentialStore;
 use StatuteSeo\Cloud\JobClaim;
 use StatuteSeo\Cloud\PendingJobs;
@@ -1171,5 +1172,44 @@ class WebhookReceiverTest extends TestCase {
             'redelivery'           => $redelivery,
             'pending_during_write' => $pending,
         );
+    }
+
+    /**
+     * A finished job forgets the cached cloud context, so the next read shows the balance after the job.
+     *
+     * @return void
+     */
+    public function test_handle_forgets_cached_cloud_context(): void {
+        $receiver = new WebhookReceiver( $this->createMock( CredentialStore::class ) );
+
+        $request = $this->createMock( WP_REST_Request::class );
+        $request->method( 'get_param' )->with( 'job_id' )->willReturn( 'j1' );
+        $request->method( 'get_json_params' )->willReturn(
+            array(
+                'job_id' => 'j1',
+                'error'  => array(
+                    'code'    => 'ERR-123',
+                    'message' => 'Something went wrong',
+                ),
+            )
+        );
+        Functions\when( 'sanitize_text_field' )->returnArg( 1 );
+        Functions\when( 'sanitize_key' )->returnArg( 1 );
+        Functions\when( 'get_post_field' )->justReturn( 0 );
+        Functions\when( 'update_post_meta' )->justReturn( true );
+
+        $this->stub_pending_jobs();
+        PendingJobs::add(
+            'j1',
+            array(
+                'type'    => 'optimize',
+                'post_id' => 1,
+            )
+        );
+        set_transient( CloudContext::CACHE_TRANSIENT, array( 'snapshot' => array( 'credit_balance' => 100 ) ), 300 );
+
+        $receiver->handle( $request );
+
+        $this->assertFalse( get_transient( CloudContext::CACHE_TRANSIENT ) );
     }
 }

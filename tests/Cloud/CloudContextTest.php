@@ -97,6 +97,12 @@ class CloudContextTest extends TestCase {
                 return true;
             }
         );
+        Functions\when( 'delete_transient' )->alias(
+            function ( $key ) {
+                unset( $this->transients[ $key ] );
+                return true;
+            }
+        );
     }
 
     /**
@@ -538,6 +544,29 @@ class CloudContextTest extends TestCase {
         $this->assertSame( 94, $second['credit_balance'] );
         $this->assertSame( $first, $second );
         $this->assertArrayHasKey( CloudContext::REFRESH_TRANSIENT_PREFIX . '7', $this->transients );
+    }
+
+    /**
+     * After the cached context is forgotten, a refresh within the throttle window reaches the cloud.
+     *
+     * The SEO drawer forces a refresh when it opens; a job that finishes
+     * soon after must not be shown the balance from before it ran.
+     *
+     * @return void
+     */
+    public function test_forget_lets_a_throttled_refresh_reach_the_cloud(): void {
+        $after                              = $this->account_response();
+        $after['billing']['credit_balance'] = 80;
+
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
+        $api->shouldReceive( 'get_account' )->twice()->andReturn( $this->account_response(), $after );
+
+        $cloud = new CloudContext( $this->store( $this->account() ), $api, new PublicPricing() );
+        $cloud->fetch( true, false );
+        CloudContext::forget();
+
+        $this->assertSame( 80, $cloud->fetch( true, false )['credit_balance'] );
     }
 
     /**

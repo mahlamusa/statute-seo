@@ -3,6 +3,7 @@ namespace StatuteSeo\Frontend;
 
 use StatuteSeo\Settings;
 use StatuteSeo\Services\ModuleRegistry;
+use StatuteSeo\Utils\SchemaProperties;
 use WP_Post;
 
 /**
@@ -415,6 +416,9 @@ class RichSnippet {
     /**
      * Build a schema array for the given type.
      *
+     * Properties the builder left empty are omitted rather than output as
+     * empty strings.
+     *
      * @since 1.0.0
      *
      * @param string  $type Complex schema type, a key of the complex type builder map.
@@ -425,7 +429,7 @@ class RichSnippet {
     private function build_schema( $type, WP_Post $post ): array {
         $data   = self::get_schema_data( $post->ID );
         $method = self::COMPLEX_TYPE_BUILDERS[ $type ];
-        $schema = $this->$method( $data, $post );
+        $schema = SchemaProperties::without_empty( $this->$method( $data, $post ) );
         if ( empty( $schema ) ) {
             return array();
         }
@@ -865,13 +869,22 @@ class RichSnippet {
     /**
      * Get a rating value clamped to min/max.
      *
+     * A rating the author did not give is left empty, so the schema omits it
+     * instead of claiming the lowest rating.
+     *
+     * @since 1.0.0
+     *
      * @param array  $data Schema data array.
      * @param string $key  Field key (used to read min/max bounds from the Review schema definition).
      *
-     * @return float Rating clamped to [min, max].
+     * @return float|string Rating clamped to [min, max], or an empty string when none is set.
      */
     private function get_rating( array $data, $key ) {
-        $value  = floatval( $this->get_field( $data, $key, 0 ) );
+        $value = isset( $data[ $key ] ) ? $data[ $key ] : '';
+        if ( ! is_numeric( $value ) ) {
+            return '';
+        }
+        $value  = floatval( $value );
         $fields = self::get_schema_type_fields( 'Review' );
         $def    = isset( $fields[ $key ] ) ? $fields[ $key ] : array();
         $min    = isset( $def['min'] ) ? floatval( $def['min'] ) : 1;
@@ -994,19 +1007,28 @@ class RichSnippet {
     /**
      * Get offer object schema.
      *
+     * An offer without a price is omitted, since an Offer needs one; a price
+     * of 0 is kept.
+     *
+     * @since 1.0.0
+     *
      * @param array  $data Schema data array.
      * @param string $key  Field key.
      *
-     * @return array<string, mixed> Offer entity.
+     * @return array<string, mixed> Offer entity, or an empty array when no price is set.
      */
     private function get_offer( array $data, $key ): array {
         $value = isset( $data[ $key ] ) ? $data[ $key ] : array();
         if ( ! is_array( $value ) ) {
             return array();
         }
+        $price = sanitize_text_field( isset( $value['price'] ) ? (string) $value['price'] : '' );
+        if ( '' === $price ) {
+            return array();
+        }
         $offer = array(
             '@type'         => 'Offer',
-            'price'         => sanitize_text_field( isset( $value['price'] ) ? $value['price'] : '' ),
+            'price'         => $price,
             'priceCurrency' => sanitize_text_field( isset( $value['currency'] ) ? $value['currency'] : 'USD' ),
             'availability'  => sanitize_text_field( isset( $value['availability'] ) ? $value['availability'] : 'https://schema.org/InStock' ),
         );

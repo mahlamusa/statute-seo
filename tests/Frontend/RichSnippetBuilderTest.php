@@ -127,4 +127,89 @@ class RichSnippetBuilderTest extends TestCase {
             $this->assertFalse( RichSnippet::is_complex_type( $type ), $type );
         }
     }
+
+    /**
+     * A LocalBusiness without an address or telephone omits both rather than printing empty strings.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_local_business_omits_empty_properties(): void {
+        $post             = new WP_Post();
+        $post->ID         = 7;
+        $post->post_title = 'Acme';
+
+        $method = new ReflectionMethod( RichSnippet::class, 'build_schema' );
+        $method->setAccessible( true );
+        $schema = $method->invoke( new RichSnippet(), 'LocalBusiness', $post );
+
+        $this->assertSame( 'Acme', $schema['name'] );
+        $this->assertArrayNotHasKey( 'address', $schema );
+        $this->assertArrayNotHasKey( 'telephone', $schema );
+    }
+
+    /**
+     * Build a schema entity from the given stored schema data.
+     *
+     * @since 1.0.0
+     *
+     * @param string               $type Schema type selected on the post.
+     * @param array<string, mixed> $data Stored schema data.
+     *
+     * @return array<string, mixed> Built entity.
+     */
+    private function build_with( string $type, array $data ): array {
+        Functions\when( 'get_post_meta' )->justReturn( json_encode( $data ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Fixture stands in for the stored meta value.
+        $post             = new WP_Post();
+        $post->ID         = 7;
+        $post->post_title = 'Acme';
+
+        $method = new ReflectionMethod( RichSnippet::class, 'build_schema' );
+        $method->setAccessible( true );
+
+        return $method->invoke( new RichSnippet(), $type, $post );
+    }
+
+    /**
+     * A Review without a rating omits reviewRating rather than claiming the lowest rating.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_review_without_rating_omits_it(): void {
+        $schema = $this->build_with( 'Review', array( 'itemReviewed' => 'Widget' ) );
+
+        $this->assertArrayNotHasKey( 'reviewRating', $schema );
+    }
+
+    /**
+     * A Review rating is kept, whether stored as a string or a number, and clamped to the scale.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_review_rating_is_kept_and_clamped(): void {
+        $this->assertSame( 4.0, $this->build_with( 'Review', array( 'reviewRating' => '4' ) )['reviewRating'] );
+        $this->assertSame( 3.0, $this->build_with( 'Review', array( 'reviewRating' => 3 ) )['reviewRating'] );
+        $this->assertSame( 5.0, $this->build_with( 'Review', array( 'reviewRating' => '9' ) )['reviewRating'] );
+    }
+
+    /**
+     * An offer without a price is omitted; a price of 0 is kept.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_offer_needs_a_price(): void {
+        $this->assertArrayNotHasKey( 'offers', $this->build_with( 'Event', array( 'offers' => array( 'currency' => 'EUR' ) ) ) );
+        $this->assertArrayNotHasKey( 'offers', $this->build_with( 'SoftwareApplication', array( 'offers' => array( 'price' => '' ) ) ) );
+
+        $offer = $this->build_with( 'SoftwareApplication', array( 'offers' => array( 'price' => '0' ) ) )['offers'];
+        $this->assertSame( '0', $offer['price'] );
+        $this->assertSame( 'USD', $offer['priceCurrency'] );
+    }
 }

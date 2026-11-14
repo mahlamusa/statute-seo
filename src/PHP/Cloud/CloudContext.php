@@ -228,6 +228,22 @@ final class CloudContext {
     }
 
     /**
+     * Forget the cached context, so the next read fetches it from the cloud.
+     *
+     * Called when a cloud job finishes, since the job has spent or refunded
+     * credits. Without it a refresh asked for within the refresh throttle
+     * (for example straight after the SEO drawer opened) would be served the
+     * balance from before the job.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public static function forget(): void {
+        delete_transient( self::CACHE_TRANSIENT );
+    }
+
+    /**
      * Whether the current user may force a refresh now; if so, start their wait.
      *
      * @since 1.0.0

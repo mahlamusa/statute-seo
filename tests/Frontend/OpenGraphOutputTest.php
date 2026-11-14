@@ -168,4 +168,44 @@ class OpenGraphOutputTest extends TestCase {
         $this->assertSame( 'https://example.com/default.png', $tags['og:image'] );
         $this->assertSame( 'https://facebook.com/nimbly', $tags['article:publisher'] );
     }
+
+    /**
+     * A term's SEO title and description resolve their variables in the Open Graph tags.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_term_og_tags_resolve_variables(): void {
+        $this->stub_settings( array() );
+        Functions\when( 'is_front_page' )->justReturn( false );
+        foreach ( array( 'is_category', 'is_tag', 'is_tax', 'is_author' ) as $tag ) {
+            Functions\when( $tag )->justReturn( 'is_category' === $tag );
+        }
+        Functions\when( 'esc_attr' )->returnArg();
+        Functions\when( 'wp_strip_all_tags' )->returnArg();
+        Functions\when( 'get_term_link' )->justReturn( 'https://example.com/category/news/' );
+        $term              = Mockery::mock( 'WP_Term' );
+        $term->term_id     = 5;
+        $term->name        = 'News';
+        $term->description = '';
+        Functions\when( 'get_queried_object' )->justReturn( $term );
+        Functions\when( 'get_term_meta' )->alias(
+            function ( $term_id, $key ) {
+                $meta = array(
+                    '_statute_seo_title'            => '%term_title% %sep% %sitename%',
+                    '_statute_seo_meta_description' => 'Posts filed under %term_title%.',
+                );
+                return $meta[ $key ] ?? '';
+            }
+        );
+
+        ob_start();
+        ( new OpenGraphOutput() )->output_og_tags();
+        $html = (string) ob_get_clean();
+
+        $this->assertStringContainsString( '<meta property="og:title" content="News - Nimbly Mail" />', $html );
+        $this->assertStringContainsString( '<meta property="og:description" content="Posts filed under News." />', $html );
+    }
 }

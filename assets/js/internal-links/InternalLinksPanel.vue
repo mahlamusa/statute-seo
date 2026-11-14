@@ -380,11 +380,11 @@ watch(job.status, (status) => {
         show(job.result.value)
     } else if (status === 'failed') {
         error.value = job.error.value || __( 'Statute Cloud could not suggest internal links for this post.', 'statute-seo' )
-        // A failed run may have been refunded; show the balance as it is now.
-        refreshCloudContext(true)
     } else if (status === 'timeout') {
         error.value = __( 'Suggestions are taking longer than expected. Try again in a minute.', 'statute-seo' )
     }
+    // The run spent credits, or a failed one may have been refunded; show the balance as it is now.
+    if (status === 'completed' || status === 'failed') refreshCloudContext(true)
 })
 
 watch(() => props.postId, load)

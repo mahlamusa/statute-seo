@@ -127,4 +127,46 @@ class TwitterCardOutputTest extends TestCase {
     public function test_invalid_username_no_twitter_site(): void {
         $this->assertArrayNotHasKey( 'twitter:site', $this->build_tags( 'nimbly mail' ) );
     }
+
+    /**
+     * A term's SEO title and description resolve their variables in the share tags.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_term_share_tags_resolve_variables(): void {
+        Functions\when( 'is_category' )->justReturn( true );
+        Functions\when( 'get_bloginfo' )->justReturn( 'Nimbly Mail' );
+        Functions\when( 'esc_attr' )->returnArg();
+        Functions\when( 'wp_strip_all_tags' )->returnArg();
+        $term              = Mockery::mock( 'WP_Term' );
+        $term->term_id     = 5;
+        $term->name        = 'News';
+        $term->description = '';
+        Functions\when( 'get_queried_object' )->justReturn( $term );
+        Functions\when( 'get_term_meta' )->alias(
+            function ( $term_id, $key ) {
+                $meta = array(
+                    '_statute_seo_title'            => '%term_title% %sep% %sitename%',
+                    '_statute_seo_meta_description' => 'Posts filed under %term_title%.',
+                );
+                return $meta[ $key ] ?? '';
+            }
+        );
+        $settings = Mockery::mock( 'alias:\StatuteSeo\Settings' );
+        $settings->shouldReceive( 'get' )->andReturnUsing(
+            function ( $group, $key, $default_value ) {
+                return 'title_separator' === $key ? '-' : $default_value;
+            }
+        );
+
+        ob_start();
+        ( new TwitterCardOutput() )->output_twitter_tags();
+        $html = (string) ob_get_clean();
+
+        $this->assertStringContainsString( '<meta name="twitter:title" content="News - Nimbly Mail" />', $html );
+        $this->assertStringContainsString( '<meta name="twitter:description" content="Posts filed under News." />', $html );
+    }
 }
