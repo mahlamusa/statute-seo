@@ -45,22 +45,22 @@ class WritingModuleTest extends WritingTestCase {
     }
 
     /**
-     * The module is on by default and registers the routes and the privacy tools.
+     * The module is on by default and registers the routes and the history and chat privacy tools.
      *
      * @return void
      */
     public function test_module_on_registers_routes_and_privacy_tools(): void {
         Actions\expectAdded( 'rest_api_init' )->once();
         Actions\expectAdded( 'statute_seo_cloud_job_failed' )->once()->with( array( WriteJobHandler::class, 'failed' ), 10, 2 );
-        Filters\expectAdded( 'wp_privacy_personal_data_exporters' )->once();
-        Filters\expectAdded( 'wp_privacy_personal_data_erasers' )->once();
+        Filters\expectAdded( 'wp_privacy_personal_data_exporters' )->twice();
+        Filters\expectAdded( 'wp_privacy_personal_data_erasers' )->twice();
 
         $this->assertTrue( ModuleRegistry::is_enabled( 'content-writer' ) );
         ( new WritingModule( Mockery::mock( ApiClient::class ) ) )->register_hooks();
     }
 
     /**
-     * Switched off, the writing routes are gone but the history stays exportable and erasable.
+     * Switched off, the writing routes are gone but the history and chats stay exportable and erasable.
      *
      * @return void
      */
@@ -68,8 +68,8 @@ class WritingModuleTest extends WritingTestCase {
         $this->options['statute_seo_settings'] = array( 'modules' => array( 'enabled' => array( 'sitemap' ) ) );
         Actions\expectAdded( 'rest_api_init' )->never();
         Actions\expectAdded( 'statute_seo_cloud_job_failed' )->once();
-        Filters\expectAdded( 'wp_privacy_personal_data_exporters' )->once();
-        Filters\expectAdded( 'wp_privacy_personal_data_erasers' )->once();
+        Filters\expectAdded( 'wp_privacy_personal_data_exporters' )->twice();
+        Filters\expectAdded( 'wp_privacy_personal_data_erasers' )->twice();
 
         $this->assertFalse( ModuleRegistry::is_enabled( 'content-writer' ) );
         ( new WritingModule( Mockery::mock( ApiClient::class ) ) )->register_hooks();

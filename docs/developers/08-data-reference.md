@@ -144,10 +144,12 @@ Transients and short-lived options also use the `statute_seo_` prefix (caches, l
 | `{prefix}statute_seo_broken_links` | Broken link check results |
 | `{prefix}statute_seo_gsc_cache` | Cached Search Console data |
 | `{prefix}statute_seo_ai_runs` | The history of Content AI runs: what the AI wrote, for whom, with how many words and credits. A run's `cloud_run_id` is unique per user (NULL when Statute Cloud gave none). Pruned daily by the `statute_seo_ai_history_prune` action to the `content_ai` `history_retention` setting. |
+| `{prefix}statute_seo_ai_conversations` | Content AI chats in the SEO drawer, one per user and post |
+| `{prefix}statute_seo_ai_messages` | The messages of those chats: each question and AI reply |
 
 ## What uninstalling removes
 
-Deleting the plugin always removes its capabilities and its scheduled background jobs. When **Settings > General > Delete all data on uninstall** is on, it also stops rank tracking and revokes the Statute Cloud token, then deletes every `statute_seo_` option and transient and every `_statute_seo_` post, term and user meta key, and drops all six of its database tables.
+Deleting the plugin always removes its capabilities and its scheduled background jobs. When **Settings > General > Delete all data on uninstall** is on, it also stops rank tracking and revokes the Statute Cloud token, then deletes every `statute_seo_` option and transient and every `_statute_seo_` post, term and user meta key, and drops all eight of its database tables.
 
 ## REST API
 
@@ -166,7 +168,7 @@ Namespace: `statute-seo/v1`, under `/wp-json/statute-seo/v1/`. These routes serv
 | Role Manager | `/role-manager` |
 | Statute Cloud account and sync | `/cloud` |
 | AI tools | `/ai`, `/keyword-research`, `/content-brief`, `/rank-tracking`, and the internal link routes `/insert`, `/dismiss`, `/undo` |
-| Content AI writing | `/write/ticket`, `/write/complete`, `/write/job`, `/voices`, and the `/images` routes (not available yet) |
+| Content AI writing | `/write/ticket`, `/write/complete`, `/write/job`, `/chat`, `/voices`, and the `/images` routes (not available yet) |
 | Search Console | `/gsc` |
 | Broken links | `/broken-links` |
 

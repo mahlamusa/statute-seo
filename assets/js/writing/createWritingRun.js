@@ -45,6 +45,7 @@ export function initialRunState() {
         credits: 0,
         balance: null,
         stopped: null,
+        reply: null,
         reservedCredits: 0,
         error: null,
         canRunInBackground: false,
@@ -126,6 +127,7 @@ export function createWritingRun({ state = initialRunState(), api, readStream, h
                 state.credits = event.credits
                 state.balance = event.balance
                 state.stopped = event.stopped
+                state.reply = event.reply
                 state.status = 'done'
                 break
             default:
