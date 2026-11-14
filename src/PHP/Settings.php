@@ -1287,6 +1287,8 @@ class Settings {
     /**
      * Rich Snippet group schema.
      *
+     * @since 1.0.0
+     *
      * @return array{label: string, description: string, fields: array}
      */
     private static function get_rich_snippet_schema() {
@@ -1317,12 +1319,6 @@ class Settings {
                             'label' => 'TechArticle',
                         ),
                     ),
-                ),
-                'enable_product_schema' => array(
-                    'label'   => __( 'Enable Product schema for WooCommerce', 'statute-seo' ),
-                    'help'    => __( 'When on, WooCommerce product pages include Product schema markup, enabling price and availability rich results in search.', 'statute-seo' ),
-                    'type'    => 'boolean',
-                    'default' => true,
                 ),
             ),
         );

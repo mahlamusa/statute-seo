@@ -3,6 +3,7 @@ namespace StatuteSeo\Frontend;
 
 use StatuteSeo\Settings;
 use StatuteSeo\Services\ModuleRegistry;
+use WC_Product;
 use WP_Comment;
 use WP_Post;
 
@@ -21,6 +22,18 @@ class WooCommerce {
     private static $enabled = null;
 
     /**
+     * Most variation offers printed for one variable product.
+     *
+     * Keeps the JSON-LD and the number of variation lookups bounded on
+     * products with very many variations.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    private const MAX_VARIATION_OFFERS = 50;
+
+    /**
      * Register hooks.
      *
      * @since 1.0.0
@@ -30,7 +43,6 @@ class WooCommerce {
     public function register_hooks(): void {
         // Suppress WooCommerce's built-in structured data output to avoid duplicates.
         add_action( 'woocommerce_init', array( $this, 'remove_woocommerce_structured_data' ) );
-        remove_action( 'woocommerce_email_order_details', array( WC()->structured_data, 'output_structured_data' ), 30 );
 
         add_filter( 'statute_seo_schema_graph', array( $this, 'add_schema_graph' ) );
         add_filter( 'statute_seo_robots_directives', array( $this, 'filter_robots_directives' ) );
@@ -41,13 +53,18 @@ class WooCommerce {
      *
      * WooCommerce creates its structured data handler on `init`, after this
      * class registers its hooks, so the footer output can only be unhooked once
-     * WooCommerce has initialised. Statute SEO prints the product graph instead.
+     * WooCommerce has initialised. Statute SEO prints the product graph instead,
+     * so WooCommerce's output is kept when the Product schema setting is off.
      *
      * @since 1.0.0
      *
      * @return void
      */
     public function remove_woocommerce_structured_data(): void {
+        if ( ! Settings::get( 'woocommerce', 'enable_product_schema', true ) ) {
+            return;
+        }
+
         remove_action( 'wp_footer', array( WC()->structured_data, 'output_structured_data' ), 10 );
     }
 
@@ -272,43 +289,67 @@ class WooCommerce {
     /**
      * Build offers schema for a product.
      *
-     * @param \WC_Product $product   WooCommerce product.
-     * @param string      $permalink Product permalink URL.
-     * @return array
+     * A variable product gets one Offer per purchasable variation, because
+     * Google asks for per-variant offers rather than an AggregateOffer over a
+     * set of variants.
+     *
+     * @since 1.0.0
+     *
+     * @param WC_Product $product   WooCommerce product.
+     * @param string     $permalink Product permalink URL.
+     *
+     * @return array A single Offer, or a list of Offers for a variable product.
      */
     private function build_offers_schema( $product, $permalink ): array {
-        $price    = (float) $product->get_price();
-        $currency = function_exists( 'get_woocommerce_currency' ) ? get_woocommerce_currency() : 'USD';
+        if ( $product->is_type( 'variable' ) ) {
+            $offers = array();
+            foreach ( array_slice( $product->get_children(), 0, self::MAX_VARIATION_OFFERS ) as $variation_id ) {
+                $variation = self::get_product( $variation_id );
+                if ( ! $variation || ! $variation->is_purchasable() || '' === (string) $variation->get_price() ) {
+                    continue;
+                }
+                $offers[] = $this->build_offer( $variation, (string) $variation->get_permalink() );
+            }
+            if ( ! empty( $offers ) ) {
+                return $offers;
+            }
+        }
 
-        $stock_status     = $product->get_stock_status();
+        return $this->build_offer( $product, $permalink );
+    }
+
+    /**
+     * Build one Offer node for a product or variation.
+     *
+     * @since 1.0.0
+     *
+     * @param WC_Product $product WooCommerce product or variation.
+     * @param string     $url     URL the offer points at.
+     *
+     * @return array Offer schema.
+     */
+    private function build_offer( $product, string $url ): array {
         $availability_map = array(
             'instock'     => 'https://schema.org/InStock',
             'outofstock'  => 'https://schema.org/OutOfStock',
             'onbackorder' => 'https://schema.org/PreOrder',
         );
-        $availability     = isset( $availability_map[ $stock_status ] ) ? $availability_map[ $stock_status ] : 'https://schema.org/InStock';
+        $stock_status     = $product->get_stock_status();
 
-        if ( $product->is_type( 'variable' ) ) {
-            $prices = $product->get_variation_prices( false );
-            if ( ! empty( $prices['price'] ) ) {
-                return array(
-                    '@type'         => 'AggregateOffer',
-                    'lowPrice'      => (float) min( $prices['price'] ),
-                    'highPrice'     => (float) max( $prices['price'] ),
-                    'priceCurrency' => $currency,
-                    'availability'  => $availability,
-                    'url'           => $permalink,
-                );
-            }
+        $offer = array(
+            '@type'         => 'Offer',
+            'price'         => (float) $product->get_price(),
+            'priceCurrency' => function_exists( 'get_woocommerce_currency' ) ? get_woocommerce_currency() : 'USD',
+            'availability'  => isset( $availability_map[ $stock_status ] ) ? $availability_map[ $stock_status ] : 'https://schema.org/InStock',
+            'url'           => $url,
+        );
+
+        $sku = $product->get_sku();
+        if ( $product->is_type( 'variation' ) && ! empty( $sku ) ) {
+            $offer['sku'] = $sku;
         }
 
-        return array(
-            '@type'         => 'Offer',
-            'price'         => $price,
-            'priceCurrency' => $currency,
-            'availability'  => $availability,
-            'url'           => $permalink,
-        );
+        return $offer;
     }
 
     /**
