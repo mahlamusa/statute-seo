@@ -2,6 +2,7 @@
 namespace StatuteSeo;
 
 use StatuteSeo\Frontend\LlmsTxtOutput;
+use StatuteSeo\Services\AcfFieldOptions;
 use StatuteSeo\Services\ModuleRegistry;
 use StatuteSeo\Sitemap\SitemapCache;
 
@@ -283,7 +284,7 @@ class Settings {
                 'fields'      => array(
                     'analyze_fields' => array(
                         'label'   => __( 'Fields to analyze', 'statute-seo' ),
-                        'help'    => __( 'Which ACF custom fields are included when calculating SEO scores. Choose "all" or select specific fields.', 'statute-seo' ),
+                        'help'    => __( 'Which ACF custom fields are included when calculating SEO scores. Choose All fields or select specific fields.', 'statute-seo' ),
                         'type'    => 'multiselect',
                         'default' => array( 'all' ),
                         'options' => array(),
@@ -298,13 +299,13 @@ class Settings {
                         'label'   => __( 'Forum title format', 'statute-seo' ),
                         'help'    => __( 'Template for the browser title on individual forum pages. Supports the same variables as other title format fields.', 'statute-seo' ),
                         'type'    => 'string',
-                        'default' => '%forum_title% - %sitename%',
+                        'default' => '%forum_title% %sep% %sitename%',
                     ),
                     'topic_title'    => array(
                         'label'   => __( 'Topic title format', 'statute-seo' ),
                         'help'    => __( 'Template for the browser title on individual topic pages. Supports topic and forum name variables.', 'statute-seo' ),
                         'type'    => 'string',
-                        'default' => '%topic_title% | %forum_title%',
+                        'default' => '%topic_title% %sep% %forum_title% %sep% %sitename%',
                     ),
                     'noindex_forums' => array(
                         'label'   => __( 'Noindex forums', 'statute-seo' ),
@@ -1293,6 +1294,8 @@ class Settings {
     /**
      * Rich Snippet group schema.
      *
+     * @since 1.0.0
+     *
      * @return array{label: string, description: string, fields: array}
      */
     private static function get_rich_snippet_schema() {
@@ -1300,7 +1303,7 @@ class Settings {
             'label'       => __( 'Rich Snippet', 'statute-seo' ),
             'description' => __( 'Control schema markup and rich snippet settings.', 'statute-seo' ),
             'fields'      => array(
-                'default_article_type'  => array(
+                'default_article_type' => array(
                     'label'   => __( 'Default article type', 'statute-seo' ),
                     'help'    => __( 'The schema.org article subtype applied to posts by default. Choose BlogPosting for blogs, NewsArticle for news sites, or TechArticle for technical content.', 'statute-seo' ),
                     'type'    => 'select',
@@ -1323,12 +1326,6 @@ class Settings {
                             'label' => 'TechArticle',
                         ),
                     ),
-                ),
-                'enable_product_schema' => array(
-                    'label'   => __( 'Enable Product schema for WooCommerce', 'statute-seo' ),
-                    'help'    => __( 'When on, WooCommerce product pages include Product schema markup, enabling price and availability rich results in search.', 'statute-seo' ),
-                    'type'    => 'boolean',
-                    'default' => true,
                 ),
             ),
         );
@@ -1753,6 +1750,8 @@ class Settings {
     /**
      * Web Stories group schema.
      *
+     * @since 1.0.0
+     *
      * @return array{label: string, description: string, fields: array}
      */
     private static function get_web_stories_schema() {
@@ -1773,8 +1772,8 @@ class Settings {
                     'default' => '%excerpt%',
                 ),
                 'enable_schema'      => array(
-                    'label'   => __( 'Enable WebStory schema', 'statute-seo' ),
-                    'help'    => __( 'When on, Web Story pages include WebStory schema markup, which may improve how they appear in Google Discover.', 'statute-seo' ),
+                    'label'   => __( 'Enable Article schema for stories', 'statute-seo' ),
+                    'help'    => __( 'When on, Web Story pages include Article schema markup, the markup Google recommends for Web Stories.', 'statute-seo' ),
                     'type'    => 'boolean',
                     'default' => true,
                 ),
@@ -2202,6 +2201,9 @@ class Settings {
         }
         if ( isset( $schema['bbpress']['fields']['noindex_forums'] ) ) {
             $schema['bbpress']['fields']['noindex_forums']['options'] = $forum_options;
+        }
+        if ( isset( $schema['acf']['fields']['analyze_fields'] ) ) {
+            $schema['acf']['fields']['analyze_fields']['options'] = AcfFieldOptions::get();
         }
 
         $module_registry = array_values( ModuleRegistry::get_all() );
