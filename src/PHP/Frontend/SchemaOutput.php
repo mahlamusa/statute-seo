@@ -17,6 +17,8 @@ class SchemaOutput {
     /**
      * Register WordPress hooks.
      *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function register_hooks() {
@@ -26,9 +28,27 @@ class SchemaOutput {
     /**
      * Output JSON-LD structured data.
      *
+     * The graph is built and encoded before anything is printed, and an error
+     * while building it drops the JSON-LD block instead of the rest of the page.
+     *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function output_schema() {
+        echo HeadOutputGuard::capture( array( $this, 'render_schema' ), 'schema' ); // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- render_schema() prints JSON encoded with JSON_HEX_TAG | JSON_HEX_AMP; the guard only collects it.
+    }
+
+    /**
+     * Print the JSON-LD script block.
+     *
+     * Prints nothing when the graph is empty or cannot be encoded.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function render_schema() {
         $graph = $this->build_graph();
 
         if ( empty( $graph ) ) {

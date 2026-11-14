@@ -54,17 +54,25 @@ class Amp {
     /**
      * Trigger the consolidated Statute SEO head output.
      *
+     * The head tags are collected before they are printed, so an error in
+     * one of them leaves them out instead of ending the page there.
+     *
      * @since 1.0.0
      *
      * @return void
      */
     public function trigger_head_output() {
-        /**
-         * Action to output all Statute SEO meta tags in the document head.
-         *
-         * @since 1.0.0
-         */
-        do_action( 'statute_seo_head' );
+        echo HeadOutputGuard::capture( // phpcs:ignore WordPress.Security.EscapeOutput.OutputNotEscaped -- Each statute_seo_head callback escapes its own markup; the guard only collects it.
+            static function () {
+                /**
+                 * Action to output all Statute SEO meta tags in the document head.
+                 *
+                 * @since 1.0.0
+                 */
+                do_action( 'statute_seo_head' );
+            },
+            'head'
+        );
     }
 
     /**
