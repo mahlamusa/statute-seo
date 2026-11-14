@@ -19,6 +19,7 @@
 import { assertEditorAdapter, htmlToText, lastWords } from './editorAdapter'
 import { replaceTextRange } from './elementor/htmlTextRange'
 import { readWidgetSelection } from './elementor/widgetSelection'
+import { sanitizeHtml } from './sanitizeHtml'
 
 // The content setting of each widget the adapter writes into.
 export const WIDGET_SETTINGS = { 'text-editor': 'editor', heading: 'title' }
@@ -89,9 +90,10 @@ function escapeText(text) {
  * @param {Object}   [deps.elementorCommon] The `elementorCommon` global, for the containers feature flag.
  * @param {function} [deps.getContainer]  Returns the widget to act on; the one the panel is editing by default.
  * @param {function} [deps.getPanelEditor] Returns the panel's TinyMCE editor, or null.
+ * @param {function} [deps.sanitize]       HTML sanitizer for the text spliced into a widget, replaceable for tests.
  * @returns {Object} Adapter, see `editorAdapter.js`.
  */
-export function createElementorAdapter({ elementor, $e, elementorCommon = {}, getContainer = () => editedContainer(elementor), getPanelEditor = () => null }) {
+export function createElementorAdapter({ elementor, $e, elementorCommon = {}, getContainer = () => editedContainer(elementor), getPanelEditor = () => null, sanitize = sanitizeHtml }) {
     // The Text Editor the last append created, which later appends fill.
     let appended = null
 
@@ -274,7 +276,7 @@ export function createElementorAdapter({ elementor, $e, elementorCommon = {}, ge
                 if (!now) throw new Error('The widget was removed.')
                 if (contentOf(now) !== original) throw new Error('The widget changed since the command started.')
                 const value = key === 'title' ? escapeText(htmlToText(html).replace(/\s+/g, ' ')) : html
-                setContent(now, selection ? replaceTextRange(original, selection, value) : value)
+                setContent(now, selection ? replaceTextRange(original, selection, value, sanitize) : value)
             },
             insertBelow(html) {
                 const now = current(container)

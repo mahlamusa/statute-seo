@@ -16,7 +16,8 @@
  */
 import { unwrapSingleParagraph } from '../classicEditorAdapter'
 
-const TAG = /<!--[\s\S]*?-->|<\/?([a-zA-Z][a-zA-Z0-9]*)\b[^>]*>/g
+// A `>` inside a quoted attribute value does not end the tag.
+const TAG = /<!--[\s\S]*?-->|<\/?([a-zA-Z][a-zA-Z0-9]*)\b(?:[^>"']|"[^"]*"|'[^']*')*>/g
 
 const ENTITY = /&(#x[0-9a-f]+|#[0-9]+|[a-z][a-z0-9]*);/gi
 
@@ -122,6 +123,39 @@ export function mapHtmlText(html) {
     return { chars, blocks }
 }
 
+const VOID_TAGS = new Set(['area', 'br', 'col', 'embed', 'hr', 'img', 'input', 'source', 'track', 'wbr'])
+
+/**
+ * The inline tags a cut leaves unbalanced.
+ *
+ * A selection can start or end inside bold text or a link. The cut part
+ * then holds a closing tag whose opening tag stays before it, or an opening
+ * tag whose closing tag stays after it. Closing the first kind before the
+ * new text and opening the second kind again after it keeps the rest of the
+ * markup as it was.
+ *
+ * @since 1.0.0
+ *
+ * @param {string} fragment The HTML being cut out.
+ * @returns {{closers: string, openers: string}} Closing tags to put before the new text and opening tags to put after it.
+ */
+export function danglingTags(fragment) {
+    const closers = []
+    const open = []
+    for (const match of String(fragment).matchAll(TAG)) {
+        const name = (match[1] || '').toLowerCase()
+        if (!name || VOID_TAGS.has(name) || match[0].endsWith('/>')) continue
+        if (match[0][1] === '/') {
+            const at = open.map((tag) => tag.name).lastIndexOf(name)
+            if (at === -1) closers.push(match[0])
+            else open.splice(at)
+        } else {
+            open.push({ name, tag: match[0] })
+        }
+    }
+    return { closers: closers.join(''), openers: open.map((tag) => tag.tag).join('') }
+}
+
 /**
  * Index of the occurrence of a key closest to where it is expected.
  *
@@ -149,10 +183,12 @@ function closestIndex(haystack, key, expected) {
  * @param {string} selection.text   The selected text, as the browser gives it.
  * @param {number} selection.offset Non-whitespace characters before the selection.
  * @param {string} replacement HTML to put in its place.
+ * @param {function(string): string} clean Sanitizes the fragment that goes in, after it was reshaped
+ *     (unwrapped or turned into lines), since reshaping sanitized HTML with patterns can change its meaning.
  * @returns {string} The new HTML.
  * @throws {Error} When the selected text is not in the HTML.
  */
-export function replaceTextRange(html, { text, offset }, replacement) {
+export function replaceTextRange(html, { text, offset }, replacement, clean) {
     const source = String(html)
     const key = String(text).replace(/[\s ]+/g, '')
     const { chars, blocks } = mapHtmlText(source)
@@ -169,12 +205,13 @@ export function replaceTextRange(html, { text, offset }, replacement) {
     if (HAS_BLOCK_TAG.test(source.slice(start, end))) {
         if (first) start = first.start
         if (last) end = last.end
-        return source.slice(0, start) + replacement + source.slice(end)
+        return source.slice(0, start) + clean(replacement) + source.slice(end)
     }
 
+    const { closers, openers } = danglingTags(source.slice(start, end))
     const inline = unwrapSingleParagraph(replacement)
     if (!first || !HAS_BLOCK_TAG.test(inline)) {
-        return source.slice(0, start) + inline + source.slice(end)
+        return source.slice(0, start) + closers + clean(inline) + openers + source.slice(end)
     }
 
     // New blocks inside a paragraph or heading: close it before them and open it again after.
@@ -184,14 +221,14 @@ export function replaceTextRange(html, { text, offset }, replacement) {
         const before = source.slice(first.openEnd, start)
         const after = source.slice(end, first.end - closeTag.length)
         return source.slice(0, first.start)
-            + (countVisible(before.replace(/<[^>]*>/g, '')) > 0 ? openTag + before + closeTag : '')
-            + replacement
-            + (countVisible(after.replace(/<[^>]*>/g, '')) > 0 ? openTag + after + closeTag : '')
+            + (countVisible(before.replace(/<[^>]*>/g, '')) > 0 ? openTag + before + closers + closeTag : '')
+            + clean(replacement)
+            + (countVisible(after.replace(/<[^>]*>/g, '')) > 0 ? openTag + openers + after + closeTag : '')
             + source.slice(first.end)
     }
 
     // Inside a list item, a quote or a table cell the blocks become lines.
-    return source.slice(0, start) + blocksToLines(inline) + source.slice(end)
+    return source.slice(0, start) + closers + clean(blocksToLines(inline)) + openers + source.slice(end)
 }
 
 /**

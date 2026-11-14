@@ -6,7 +6,7 @@
 import { describe, expect, it, vi } from 'vitest'
 import { assertEditorAdapter } from '@/js/writing/editorAdapter'
 import { createElementorAdapter, editedContainer, findPanelEditor, settingKey } from '@/js/writing/elementorAdapter'
-import { blocksToLines, countVisible, mapHtmlText, replaceTextRange } from '@/js/writing/elementor/htmlTextRange'
+import { blocksToLines, countVisible, danglingTags, mapHtmlText, replaceTextRange } from '@/js/writing/elementor/htmlTextRange'
 import { describeRange, readWidgetSelection } from '@/js/writing/elementor/widgetSelection'
 import { EVENTS, READY_CLASS, editedPostId, hasElementorApi, installElementorContentAi } from '@/js/writing/elementor/installElementor'
 import { pickEditorAdapter } from '@/js/writing/pickEditorAdapter'
@@ -73,7 +73,21 @@ function fakeElementor({ containers = true } = {}) {
     return { elementor, $e, elementorCommon, heading, text, image, section, document, runs }
 }
 
+const same = (html) => html
+
 describe('htmlTextRange', () => {
+    it('sanitizes the fragment it inserts after reshaping it', () => {
+        const clean = vi.fn((html) => html.replace(/<img[^>]*>/g, ''))
+        expect(replaceTextRange('<p>Deep lugs.</p>', { text: 'lugs', offset: 4 }, '<p>a<img src=x></p>', clean)).toBe('<p>Deep a.</p>')
+        expect(clean).toHaveBeenCalledWith('a<img src=x>')
+    })
+
+    it('does not end a tag at a > inside a quoted attribute', () => {
+        const html = '<p><a title="a > b" href="#">link</a> text</p>'
+        expect(mapHtmlText(html).chars.map((c) => c.ch).join('')).toBe('linktext')
+        expect(replaceTextRange(html, { text: 'text', offset: 4 }, 'words', same)).toBe('<p><a title="a > b" href="#">link</a> words</p>')
+    })
+
     it('maps visible characters, skipping tags and whitespace and decoding entities', () => {
         const { chars, blocks } = mapHtmlText('<p>A &amp; b</p>\n<ul><li>c</li></ul>')
         expect(chars.map((c) => c.ch).join('')).toBe('A&bc')
@@ -87,36 +101,43 @@ describe('htmlTextRange', () => {
 
     it('replaces words inside a paragraph without nesting a paragraph', () => {
         const html = '<p>Deep lugs grip mud.</p><p>Pick a rock plate.</p>'
-        expect(replaceTextRange(html, { text: 'grip mud', offset: 8 }, '<p>bite into mud</p>')).toBe('<p>Deep lugs bite into mud.</p><p>Pick a rock plate.</p>')
+        expect(replaceTextRange(html, { text: 'grip mud', offset: 8 }, '<p>bite into mud</p>', same)).toBe('<p>Deep lugs bite into mud.</p><p>Pick a rock plate.</p>')
     })
 
     it('finds text across inline tags and entities, and the occurrence nearest the offset', () => {
         const html = '<p>mud &amp; <strong>rock</strong></p><p>mud &amp; rock</p>'
-        expect(replaceTextRange(html, { text: 'mud & rock', offset: 8 }, 'x')).toBe('<p>mud &amp; <strong>rock</strong></p><p>x</p>')
-        expect(replaceTextRange(html, { text: 'mud & rock', offset: 0 }, 'x')).toBe('<p>x</strong></p><p>mud &amp; rock</p>')
+        expect(replaceTextRange(html, { text: 'mud & rock', offset: 8 }, 'x', same)).toBe('<p>mud &amp; <strong>rock</strong></p><p>x</p>')
+        expect(replaceTextRange(html, { text: 'mud & rock', offset: 0 }, 'x', same)).toBe('<p>x<strong></strong></p><p>mud &amp; rock</p>')
+    })
+
+    it('keeps inline markup balanced when the selection starts or ends inside it', () => {
+        const html = '<p>Plain <strong>bold words</strong> tail.</p>'
+        expect(replaceTextRange(html, { text: 'words tail', offset: 9 }, 'X', same)).toBe('<p>Plain <strong>bold </strong>X.</p>')
+        expect(replaceTextRange(html, { text: 'Plain bold', offset: 0 }, 'X', same)).toBe('<p>X<strong> words</strong> tail.</p>')
+        expect(danglingTags('a</em>b<a href="#">c<br>')).toEqual({ closers: '</em>', openers: '<a href="#">' })
     })
 
     it('replaces whole blocks when the selection crosses blocks', () => {
         const html = '<p>One two.</p><p>Three four.</p><p>Five.</p>'
-        expect(replaceTextRange(html, { text: 'two.\n\nThree', offset: 3 }, '<p>New</p>')).toBe('<p>New</p><p>Five.</p>')
+        expect(replaceTextRange(html, { text: 'two.\n\nThree', offset: 3 }, '<p>New</p>', same)).toBe('<p>New</p><p>Five.</p>')
     })
 
     it('splits a paragraph around new blocks', () => {
         const html = '<p class="a">Before middle after.</p>'
-        expect(replaceTextRange(html, { text: 'middle', offset: 6 }, '<p>X</p><p>Y</p>'))
+        expect(replaceTextRange(html, { text: 'middle', offset: 6 }, '<p>X</p><p>Y</p>', same))
             .toBe('<p class="a">Before </p><p>X</p><p>Y</p><p class="a"> after.</p>')
-        expect(replaceTextRange(html, { text: 'Before middle after.', offset: 0 }, '<p>X</p><p>Y</p>')).toBe('<p>X</p><p>Y</p>')
+        expect(replaceTextRange(html, { text: 'Before middle after.', offset: 0 }, '<p>X</p><p>Y</p>', same)).toBe('<p>X</p><p>Y</p>')
     })
 
     it('puts new blocks into a list item as lines', () => {
         const html = '<ul><li>Alpha beta</li></ul>'
-        expect(replaceTextRange(html, { text: 'beta', offset: 5 }, '<p>X</p><p>Y</p>')).toBe('<ul><li>Alpha X<br>Y</li></ul>')
+        expect(replaceTextRange(html, { text: 'beta', offset: 5 }, '<p>X</p><p>Y</p>', same)).toBe('<ul><li>Alpha X<br>Y</li></ul>')
         expect(blocksToLines('<h2>T</h2>\n<p>B</p>')).toBe('T<br>B')
     })
 
     it('refuses text that is not there', () => {
-        expect(() => replaceTextRange('<p>abc</p>', { text: 'zzz', offset: 0 }, 'x')).toThrow('not in the widget')
-        expect(() => replaceTextRange('<p>abc</p>', { text: '  ', offset: 0 }, 'x')).toThrow()
+        expect(() => replaceTextRange('<p>abc</p>', { text: 'zzz', offset: 0 }, 'x', same)).toThrow('not in the widget')
+        expect(() => replaceTextRange('<p>abc</p>', { text: '  ', offset: 0 }, 'x', same)).toThrow()
     })
 })
 
@@ -211,7 +232,7 @@ describe('Elementor adapter', () => {
         const { range, root } = fakeRange('grip mud', 'Deep lugs ')
         root.ownerDocument.defaultView = { getSelection: () => ({ rangeCount: 1, isCollapsed: false, getRangeAt: () => range }) }
         env.text.view = { el: { querySelector: () => root } }
-        const adapter = createElementorAdapter({ ...env, getContainer: () => env.text })
+        const adapter = createElementorAdapter({ ...env, getContainer: () => env.text, sanitize: same })
 
         const captured = adapter.captureSelection()
         expect(captured.text).toBe('grip mud')
