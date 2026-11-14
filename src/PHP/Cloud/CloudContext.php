@@ -41,7 +41,9 @@ defined( 'ABSPATH' ) || exit;
  * the list is unavailable they stay null. A missing `pricing` or
  * `pricing.actions` key means the costs are unknown and is reported as null.
  * `pricing.actions` keeps flat prices only; the rank check price, an object
- * of credits per batch of keywords, is reported apart as `rank_check`.
+ * of credits per batch of keywords, is reported apart as `rank_check`, and
+ * the keyword volumes price, an object of credits per 10 keywords, apart as
+ * `keyword_volumes`.
  * `pricing.required_plans` (the lowest plan each plan-gated action needs) and
  * `pricing.plan_order` (plan slugs, lowest first) let the buttons show the
  * plan gate before the credits check; each is null when the cloud does not
@@ -261,7 +263,7 @@ final class CloudContext {
      *
      * @param array<string, mixed> $account Account response.
      *
-     * @return array{plan: string|null, credit_balance: int|null, credits_per_period: int|null, period_renews_at: string|null, period_ends_at: string|null, allowance_balance: int|null, top_up_balance: int|null, free_bonus_credits: int|null, rankings: array{keyword_limit: int|null, keyword_limits: array<string, int>|null}, pricing: array{actions: array<string, int>|null, optimize: array{base: int, per_metric: int, max: int}|null, rank_check: array{credits: int, per_keywords: int}|null, required_plans: array<string, string>|null, plan_order: array<int, string>|null}, urls: array{billing: string, top_up: string, subscribe: string, upgrade: string}} Snapshot.
+     * @return array{plan: string|null, credit_balance: int|null, credits_per_period: int|null, period_renews_at: string|null, period_ends_at: string|null, allowance_balance: int|null, top_up_balance: int|null, free_bonus_credits: int|null, rankings: array{keyword_limit: int|null, keyword_limits: array<string, int>|null}, pricing: array{actions: array<string, int>|null, optimize: array{base: int, per_metric: int, max: int}|null, rank_check: array{credits: int, per_keywords: int}|null, keyword_volumes: int|null, required_plans: array<string, string>|null, plan_order: array<int, string>|null}, urls: array{billing: string, top_up: string, subscribe: string, upgrade: string}} Snapshot.
      */
     public static function snapshot_from_account( array $account ): array {
         $billing = isset( $account['billing'] ) && is_array( $account['billing'] ) ? $account['billing'] : array();
@@ -280,11 +282,12 @@ final class CloudContext {
                 'keyword_limits' => null,
             ),
             'pricing'            => array(
-                'actions'        => self::action_costs( $account ),
-                'optimize'       => OptimizePricing::from_account( $account ),
-                'rank_check'     => RankCheckPricing::from_account( $account ),
-                'required_plans' => self::required_plans( $account ),
-                'plan_order'     => self::plan_order( $account ),
+                'actions'         => self::action_costs( $account ),
+                'optimize'        => OptimizePricing::from_account( $account ),
+                'rank_check'      => RankCheckPricing::from_account( $account ),
+                'keyword_volumes' => self::keyword_volumes_cost( $account ),
+                'required_plans'  => self::required_plans( $account ),
+                'plan_order'      => self::plan_order( $account ),
             ),
             'urls'               => array(
                 'billing'   => self::billing_url( $billing, 'billing_url' ),
@@ -403,6 +406,24 @@ final class CloudContext {
         }
 
         return $costs;
+    }
+
+    /**
+     * Keyword volumes price from `pricing.actions.dataforseo_keywords`.
+     *
+     * Statute Cloud prices the keyword volume lookup per 10 keywords and
+     * sends it as `{per_10_keywords: int}`, so it is not a flat price.
+     *
+     * @since 1.0.0
+     *
+     * @param array<string, mixed> $account Account response.
+     *
+     * @return int|null Credits per 10 keywords, or null when the cloud does not report it.
+     */
+    private static function keyword_volumes_cost( array $account ): ?int {
+        $price = $account['pricing']['actions']['dataforseo_keywords']['per_10_keywords'] ?? null;
+
+        return is_numeric( $price ) ? max( 0, (int) $price ) : null;
     }
 
     /**
@@ -614,6 +635,7 @@ final class CloudContext {
      * `keyword_limits`, the limit of every plan keyed by plan slug, known
      * only before connecting), `pricing` (`actions` cost map or null, `optimize`
      * base / per_metric / max or null, `rank_check` credits / per_keywords or null,
+     * `keyword_volumes` credits per 10 keywords or null,
      * `required_plans` action to plan slug map or null, `plan_order` plan slugs lowest first or null), `urls` (`connect`, and the
      * `billing`, `top_up`, `subscribe` and `upgrade` links from the cloud,
      * empty when unknown), `can_connect` (the user may connect the site) and
@@ -655,11 +677,12 @@ final class CloudContext {
                 'keyword_limits' => null,
             ),
             'pricing'            => null !== $snapshot ? $snapshot['pricing'] : array(
-                'actions'        => null,
-                'optimize'       => null,
-                'rank_check'     => null,
-                'required_plans' => null,
-                'plan_order'     => null,
+                'actions'         => null,
+                'optimize'        => null,
+                'rank_check'      => null,
+                'keyword_volumes' => null,
+                'required_plans'  => null,
+                'plan_order'      => null,
             ),
             'urls'               => array( 'connect' => admin_url( 'admin.php?page=statute-seo-ai' ) ) + $billing_urls,
             'can_connect'        => current_user_can( 'manage_options' ),

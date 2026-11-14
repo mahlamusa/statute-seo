@@ -19,6 +19,7 @@ use StatuteSeo\Cloud\Jobs\GenerateMetaHandler;
 use StatuteSeo\Cloud\Jobs\SuggestKeywordsHandler;
 use StatuteSeo\Settings;
 use StatuteSeo\Utils\Sanitizer;
+use StatuteSeo\Utils\StructuredText;
 use WP_Error;
 use WP_Post;
 
@@ -225,13 +226,14 @@ class ContentAiService {
      *
      * @since 1.0.0
      *
-     * @param WP_Post $post      Post the request is for.
-     * @param array   $overrides Editor draft overrides, as sent to the AI endpoints.
+     * @param WP_Post $post       Post the request is for.
+     * @param array   $overrides  Editor draft overrides, as sent to the AI endpoints.
+     * @param bool    $structured Whether the content keeps its paragraphs and headings, as the readability analysis reads it.
      *
      * @return string 64-character hex SHA-256 hash.
      */
-    public function content_hash( WP_Post $post, array $overrides ): string {
-        return $this->content_hash_from( $this->build_context( $post, $overrides ) );
+    public function content_hash( WP_Post $post, array $overrides, bool $structured ): string {
+        return $this->content_hash_from( $this->build_context( $post, $overrides, $structured ) );
     }
 
     /**
@@ -269,7 +271,9 @@ class ContentAiService {
             return new WP_Error( 'post_not_found', __( 'Post not found.', 'statute-seo' ), array( 'status' => 404 ) );
         }
 
-        $context = $this->build_context( $post, $overrides );
+        // The readability analysis reports findings per paragraph, so it gets
+        // the paragraphs and headings; the other tools read the flat text.
+        $context = $this->build_context( $post, $overrides, AnalyzeReadabilityHandler::class === $handler_class );
         if ( '' === $context['content'] ) {
             return new WP_Error( 'empty_content', __( 'This post has no content for the AI to read yet. Add some content, then try again.', 'statute-seo' ), array( 'status' => 400 ) );
         }
@@ -333,18 +337,19 @@ class ContentAiService {
      *
      * @since 1.0.0
      *
-     * @param WP_Post $post      Post the request is for.
-     * @param array   $overrides Editor draft overrides.
+     * @param WP_Post $post       Post the request is for.
+     * @param array   $overrides  Editor draft overrides.
+     * @param bool    $structured Whether the content keeps its paragraphs and headings.
      *
      * @return array<string, mixed> Context payload.
      */
-    private function build_context( WP_Post $post, array $overrides ): array {
+    private function build_context( WP_Post $post, array $overrides, bool $structured ): array {
         $focus_keywords = $overrides['focus_keywords'] ?? get_post_meta( $post->ID, '_statute_seo_focus_keywords', true );
         $title          = isset( $overrides['post_title'] ) && is_scalar( $overrides['post_title'] ) ? (string) $overrides['post_title'] : (string) $post->post_title;
 
         $context = array(
             'title'             => Sanitizer::truncate( trim( $title ), self::TITLE_MAX ),
-            'content'           => $this->content_text( $post, $overrides ),
+            'content'           => $this->content_text( $post, $overrides, $structured ),
             'focus_keywords'    => Sanitizer::cloud_focus_keywords( $focus_keywords ),
             'tone'              => (string) Settings::get( 'content_ai', 'tone', 'professional' ),
             'language'          => (string) Settings::get( 'content_ai', 'language', 'auto' ),
@@ -373,23 +378,28 @@ class ContentAiService {
      * Plain text of the post content, as the audit reads it.
      *
      * Renders blocks and page builder content and strips the markup, so the
-     * cloud reads what visitors read. The editor draft content, when sent,
-     * is used instead of the saved content.
+     * cloud reads what visitors read. Structured text keeps a blank line
+     * between paragraphs and marks headings ({@see StructuredText}); flat
+     * text is one line. The editor draft content, when sent, is used instead
+     * of the saved content.
      *
      * @since 1.0.0
      *
-     * @param WP_Post $post      Post the request is for.
-     * @param array   $overrides Editor draft overrides.
+     * @param WP_Post $post       Post the request is for.
+     * @param array   $overrides  Editor draft overrides.
+     * @param bool    $structured Whether to keep paragraphs and headings.
      *
      * @return string Plain text, empty when the post has no content.
      */
-    private function content_text( WP_Post $post, array $overrides ): string {
+    private function content_text( WP_Post $post, array $overrides, bool $structured ): string {
         if ( isset( $overrides['post_content'] ) && is_scalar( $overrides['post_content'] ) ) {
             $post               = clone $post;
             $post->post_content = (string) $overrides['post_content'];
         }
 
-        return ( new AuditContext( $post ) )->content_text;
+        $context = new AuditContext( $post );
+
+        return $structured ? StructuredText::from_html( $context->content_html ) : $context->content_text;
     }
 
     /**

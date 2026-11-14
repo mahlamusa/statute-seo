@@ -85,6 +85,11 @@ class SureRankMigrationServiceTest extends TestCase {
                 return $this->post_meta[ $post_id . '.' . $key ] ?? '';
             }
         );
+        Functions\when( 'metadata_exists' )->alias(
+            function ( $meta_type, $object_id, $key ) {
+                return 'post' === $meta_type && array_key_exists( $object_id . '.' . $key, $this->post_meta );
+            }
+        );
         Functions\when( 'update_post_meta' )->alias(
             function ( $post_id, $key, $value ) {
                 $value                                       = self::meta_unslash( $value );
@@ -144,8 +149,9 @@ class SureRankMigrationServiceTest extends TestCase {
         $this->assertSame( 'My home title', $stored['titles']['homepage_title'] );
         $this->assertSame( '|', $stored['titles']['title_separator'] );
         $this->assertTrue( $stored['titles']['disable_author_archives'] );
-        $this->assertFalse( $stored['titles']['disable_date_archives'] );
-        $this->assertTrue( $stored['image_seo']['add_alt'] );
+        $this->assertArrayNotHasKey( 'disable_date_archives', $stored['titles'], 'An imported value equal to the default is not stored.' );
+        $this->assertFalse( Settings::get( 'titles', 'disable_date_archives' ) );
+        $this->assertTrue( Settings::get( 'image_seo', 'add_alt' ) );
         $this->assertArrayNotHasKey( 'open_graph_enabled', $stored['general'] ?? array() );
         $this->assertSame( array( 'redirections' ), $stored['modules']['enabled'] );
         $this->assertSame( array( 'woocommerce' ), $stored['modules']['disabled'] );

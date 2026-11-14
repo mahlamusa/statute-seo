@@ -14,6 +14,8 @@ namespace StatuteSeo\Services;
  * Every importer writes through this class so they all share one rule: an
  * imported value is written only when the Statute SEO meta key has no value
  * yet. Values the site owner already set in Statute SEO are never changed.
+ * For on/off flags a stored off reads back as an empty string, so a flag
+ * counts as set whenever a meta row exists for it.
  *
  * @since 1.0.0
  */
@@ -23,8 +25,10 @@ class ImportedMetaWriter {
      * Write an imported meta value when the Statute SEO key is still empty.
      *
      * Blank imported values are skipped too, so an empty source field never
-     * creates an empty Statute SEO meta row. The value is slashed here, so
-     * callers pass it unslashed.
+     * creates an empty Statute SEO meta row. Importers pass on/off flags as
+     * booleans; a boolean is written only when no meta row exists for the
+     * key, so a flag the user switched off stays off. The value is slashed
+     * here, so callers pass it unslashed.
      *
      * @since 1.0.0
      *
@@ -37,6 +41,9 @@ class ImportedMetaWriter {
      */
     public static function fill( string $object_type, int $object_id, string $key, $value ): bool {
         if ( SettingsMigrator::is_blank( $value ) ) {
+            return false;
+        }
+        if ( is_bool( $value ) && metadata_exists( $object_type, $object_id, $key ) ) {
             return false;
         }
         if ( ! SettingsMigrator::is_blank( self::read( $object_type, $object_id, $key ) ) ) {

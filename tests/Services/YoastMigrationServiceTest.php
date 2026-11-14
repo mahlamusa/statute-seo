@@ -63,6 +63,11 @@ class YoastMigrationServiceTest extends TestCase {
                 return $single ? $stored : array( $stored );
             }
         );
+        Functions\when( 'metadata_exists' )->alias(
+            function ( $meta_type, $object_id, $key ) {
+                return 'post' === $meta_type && array_key_exists( $object_id . '.' . $key, $this->post_meta );
+            }
+        );
         Functions\when( 'update_post_meta' )->alias(
             function ( $post_id, $key, $value ) {
                 $value                                       = self::meta_unslash( $value );

@@ -71,7 +71,9 @@ class SettingsMigratorTest extends TestCase {
         Functions\when( 'update_option' )->alias(
             function ( $name, $payload ) {
                 if ( Settings::OPTION_KEY === $name && is_array( $payload ) ) {
-                    $this->captured[] = $payload;
+                    // The payload is the whole stored option, so it replaces what was stored.
+                    $this->captured[]       = $payload;
+                    $this->current_settings = array();
                     foreach ( $payload as $group => $values ) {
                         if ( ! is_array( $values ) ) {
                             continue;
@@ -190,13 +192,13 @@ class SettingsMigratorTest extends TestCase {
                 array(
                     'target_group' => 'titles',
                     'target_key'   => 'post_title_template',
-                    'value'        => '%%title%% %%sep%% %%sitename%%',
+                    'value'        => '%%sitename%% %%sep%% %%title%%',
                     'is_template'  => true,
                 ),
             )
         );
         $this->assertSame( 1, $written );
-        $this->assertSame( '%title% %sep% %sitename%', $this->current_settings['titles.post_title_template'] );
+        $this->assertSame( '%sitename% %sep% %title%', $this->current_settings['titles.post_title_template'] );
     }
 
     /**
@@ -263,5 +265,64 @@ class SettingsMigratorTest extends TestCase {
 
         $this->assertSame( 0, $written );
         $this->assertEmpty( $this->captured );
+    }
+    /**
+     * Saving the settings (as onboarding does) still leaves untouched settings
+     * open to an import, while the one setting the user changed is kept.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_import_after_onboarding_fills_settings_left_at_default(): void {
+        $titles                    = Settings::get_defaults()['titles'];
+        $titles['title_separator'] = '|';
+        Settings::update_from_nested( array( 'titles' => $titles ) );
+
+        $this->assertSame( array( 'titles.title_separator' => '|' ), $this->current_settings, 'Only the changed setting is stored.' );
+
+        $written = SettingsMigrator::apply(
+            'yoast',
+            array(
+                SettingsMigrator::entry( 'titles', 'title_separator', '~' ),
+                SettingsMigrator::entry( 'titles', 'homepage_title', 'Imported home' ),
+            )
+        );
+
+        $this->assertSame( 1, $written );
+        $this->assertSame( '|', $this->current_settings['titles.title_separator'] );
+        $this->assertSame( 'Imported home', $this->current_settings['titles.homepage_title'] );
+    }
+
+    /**
+     * A setting the user switched off is a choice, so an import never turns it back on.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_never_overwrites_a_setting_the_user_switched_off(): void {
+        Settings::update_from_nested( array( 'image_seo' => array( 'add_alt' => false ) ) );
+
+        $written = SettingsMigrator::apply( 'surerank', array( SettingsMigrator::entry( 'image_seo', 'add_alt', true ) ) );
+
+        $this->assertSame( 0, $written );
+        $this->assertFalse( $this->current_settings['image_seo.add_alt'] );
+    }
+
+    /**
+     * A setting the user emptied is a choice, so an import never fills it.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_never_overwrites_a_setting_the_user_emptied(): void {
+        Settings::update_from_nested( array( 'titles' => array( 'title_separator' => '' ) ) );
+
+        $written = SettingsMigrator::apply( 'yoast', array( SettingsMigrator::entry( 'titles', 'title_separator', '|' ) ) );
+
+        $this->assertSame( 0, $written );
+        $this->assertSame( '', $this->current_settings['titles.title_separator'] );
     }
 }
