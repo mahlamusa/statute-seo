@@ -4,7 +4,7 @@
  *
  * Two stacked rows inside one bordered surface:
  *   Row 1 — logo + Statute / THE STANDARD OF SEARCH on the left, action buttons
- *           (Search, Sync, Submit URLs) on the right.
+ *           (Sync, Submit URLs) on the right.
  *   Row 2 — breadcrumb. Always starts at "Dashboard" (linked to the plugin
  *           home). Pages can either pass the legacy single `breadcrumbCurrent`
  *           string for a 2-segment trail (Dashboard > X) or pass a
@@ -108,18 +108,6 @@ const trailSegments = computed(() => {
 
       <div class="topbar__actions">
         <slot name="actions">
-          <button
-            type="button"
-            class="topbar__search"
-            aria-disabled="true"
-            disabled
-            :title="__( 'Global search — coming soon', 'statute-seo' )"
-          >
-            <Icon name="search" :size="14" />
-            <span>{{ __( 'Search', 'statute-seo' ) }}</span>
-            <kbd>⌘K</kbd>
-          </button>
-
           <button
             v-if="cloudConnected"
             type="button"

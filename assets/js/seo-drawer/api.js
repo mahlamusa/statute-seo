@@ -424,3 +424,94 @@ export async function fetchOptimizeStatus(postId) {
 export function revertOptimization(postId) {
     return postJson(`posts/${postId}/revert-optimization`)
 }
+
+/**
+ * Read the message of a failed redirections request.
+ *
+ * @since 1.0.0
+ *
+ * @param {Response} res      Fetch response.
+ * @param {string}   fallback Message used when the body has none.
+ * @returns {Promise<Error>} Error carrying the server message.
+ */
+async function redirectError(res, fallback) {
+    const payload = await res.json().catch(() => ({}))
+    return requestError((payload && payload.message) || fallback, res.status, payload)
+}
+
+/**
+ * List all active redirects whose source or target contains a text.
+ *
+ * Reads every page of results, 100 rows at a time, so a site with many
+ * matching redirects (for example the home page, whose path matches every
+ * redirect) still gets the complete list.
+ *
+ * @since 1.0.0
+ *
+ * @param {string} search Text to match, such as the path of the open page.
+ * @returns {Promise<Array<Object>>} Redirect rows.
+ */
+export async function searchRedirects(search) {
+    const perPage = 100
+    const rows = []
+    for (let page = 1; ; page++) {
+        const url = withQuery(`${restUrl()}redirections`, { search, status: 'active', per_page: perPage, page })
+        const res = await fetch(url, {
+            credentials: 'same-origin',
+            headers: { 'X-WP-Nonce': nonce() },
+        })
+        if (!res.ok) {
+            throw await redirectError(res, `Redirects fetch failed: ${res.status}`)
+        }
+        const payload = await res.json()
+        const batch = Array.isArray(payload && payload.rows) ? payload.rows : []
+        rows.push(...batch)
+        if (batch.length < perPage || rows.length >= Number(payload.total || 0)) {
+            return rows
+        }
+    }
+}
+
+/**
+ * Create a redirect.
+ *
+ * @since 1.0.0
+ *
+ * @param {{source_url: string, target_url: string, header_code: number}} data Redirect fields.
+ * @returns {Promise<Object>} The created redirect row.
+ */
+export async function createRedirect(data) {
+    const res = await fetch(`${restUrl()}redirections`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: {
+            'Content-Type': 'application/json',
+            'X-WP-Nonce': nonce(),
+        },
+        body: JSON.stringify({ ...data, status: 'active' }),
+    })
+    if (!res.ok) {
+        throw await redirectError(res, `Redirect save failed: ${res.status}`)
+    }
+    return res.json()
+}
+
+/**
+ * Delete a redirect.
+ *
+ * @since 1.0.0
+ *
+ * @param {number} id Redirect ID.
+ * @returns {Promise<Object>} Deletion result.
+ */
+export async function deleteRedirect(id) {
+    const res = await fetch(`${restUrl()}redirections/${id}`, {
+        method: 'DELETE',
+        credentials: 'same-origin',
+        headers: { 'X-WP-Nonce': nonce() },
+    })
+    if (!res.ok) {
+        throw await redirectError(res, `Redirect delete failed: ${res.status}`)
+    }
+    return res.json()
+}
