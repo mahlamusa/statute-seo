@@ -16,6 +16,7 @@ use StatuteSeo\Audit\AuditContext;
 use StatuteSeo\Audit\Criteria\OgImagePresent;
 use StatuteSeo\Audit\Criteria\TwitterCardPresent;
 use StatuteSeo\Frontend\SocialImageSource;
+use StatuteSeo\Settings;
 use WP_Post;
 
 /**
@@ -161,5 +162,32 @@ class SocialImageSourceTest extends TestCase {
         );
 
         $this->assertSame( 'pass', ( new TwitterCardPresent() )->evaluate( $post, $ctx )->status );
+    }
+
+    /**
+     * The Open Graph criterion counts the default image from Settings > Social, which the output uses for a post without an image.
+     *
+     * @return void
+     */
+    public function test_og_criterion_counts_default_image(): void {
+        Functions\when( 'get_option' )->alias(
+            static function ( $key ) {
+                return Settings::OPTION_KEY === $key ? array( 'social' => array( 'default_og_image' => 'https://example.test/default.jpg' ) ) : array();
+            }
+        );
+        $post     = new WP_Post();
+        $post->ID = 5;
+        $ctx      = Mockery::mock( AuditContext::class );
+        $ctx->shouldReceive( 'head' )
+            ->with( 'https://example.test/default.jpg' )
+            ->andReturn(
+                array(
+                    'code' => 200,
+                    'size' => 1000,
+                )
+            );
+
+        $this->assertSame( '', SocialImageSource::og_image_url( 5 ) );
+        $this->assertSame( 'pass', ( new OgImagePresent() )->evaluate( $post, $ctx )->status );
     }
 }

@@ -123,9 +123,15 @@ class OpenGraphOutput {
                 $tags['og:description'] = $this->get_og_description( $front_page_id );
             }
 
-            // Fall back to global settings / site name / bloginfo.
+            // Fall back to the homepage social settings, then the site name and homepage description.
+            if ( empty( $tags['og:title'] ) ) {
+                $tags['og:title'] = Settings::get( 'social', 'homepage_og_title', '' );
+            }
             if ( empty( $tags['og:title'] ) ) {
                 $tags['og:title'] = $this->get_site_name();
+            }
+            if ( empty( $tags['og:description'] ) ) {
+                $tags['og:description'] = Settings::get( 'social', 'homepage_og_description', '' );
             }
             if ( empty( $tags['og:description'] ) ) {
                 $tags['og:description'] = Settings::get( 'titles', 'homepage_description', '' );
@@ -135,9 +141,12 @@ class OpenGraphOutput {
             }
 
             // A static front page shares its post image (Facebook image →
-            // featured image → site icon); a latest-posts front page uses the site icon.
+            // featured image → default image → site icon); a latest-posts
+            // front page uses the default image, then the site icon.
             if ( $front_page_id > 0 ) {
                 $tags = array_merge( $tags, $this->get_og_image_tags( $front_page_id ) );
+            } elseif ( '' !== $this->get_default_image_url() ) {
+                $tags['og:image'] = $this->get_default_image_url();
             } elseif ( get_site_icon_url() ) {
                 $tags['og:image'] = get_site_icon_url();
             }
@@ -178,6 +187,7 @@ class OpenGraphOutput {
                     $tags['article:published_time'] = get_the_date( 'c', $post_id );
                     $tags['article:modified_time']  = get_the_modified_date( 'c', $post_id );
                     $tags['article:author']         = get_the_author_meta( 'display_name', $post->post_author );
+                    $tags['article:publisher']      = SocialProfiles::facebook_url();
                 }
             }
 
@@ -311,7 +321,7 @@ class OpenGraphOutput {
 
     /**
      * Get OG image for a singular post with dimensions.
-     * Fallback: facebook_image -> featured image -> Web Story poster -> site icon.
+     * Fallback: facebook_image -> featured image -> Web Story poster -> default image -> site icon.
      * Keep the post-image part of this order in step with SocialImageSource::og_image_url().
      *
      * @since 1.0.0
@@ -367,7 +377,15 @@ class OpenGraphOutput {
             }
         }
 
-        // 3. Site icon.
+        // 3. Default image from Settings > Social.
+        $default = $this->get_default_image_url();
+        if ( '' !== $default ) {
+            $result['url']                    = $default;
+            self::$og_image_cache[ $post_id ] = $result;
+            return $result;
+        }
+
+        // 4. Site icon.
         $site_icon_id = get_option( 'site_icon' );
         if ( $site_icon_id ) {
             $icon_url = wp_get_attachment_url( $site_icon_id );
@@ -381,6 +399,17 @@ class OpenGraphOutput {
 
         self::$og_image_cache[ $post_id ] = $result;
         return $result;
+    }
+
+    /**
+     * Get the default Open Graph image set in Settings > Social.
+     *
+     * @since 1.0.0
+     *
+     * @return string Image URL, or an empty string.
+     */
+    private function get_default_image_url() {
+        return SocialImageSource::default_og_image_url();
     }
 
     /**

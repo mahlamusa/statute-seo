@@ -86,7 +86,13 @@ class SettingsController {
     /**
      * Update settings from nested payload.
      *
+     * The modules group is ignored: modules are only toggled through the
+     * modules endpoint.
+     *
+     * @since 1.0.0
+     *
      * @param WP_REST_Request $request Request with optional JSON body settings.
+     *
      * @return WP_REST_Response
      */
     public function update_settings( WP_REST_Request $request ) {
@@ -95,6 +101,10 @@ class SettingsController {
             $params = $request->get_body_params();
         }
         $nested = isset( $params['settings'] ) && is_array( $params['settings'] ) ? $params['settings'] : array();
+
+        // Modules are toggled on the Modules page; a stale copy posted with the
+        // other settings must not overwrite them.
+        unset( $nested['modules'] );
 
         Settings::update_from_nested( $nested );
 

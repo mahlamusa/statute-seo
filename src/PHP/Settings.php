@@ -573,13 +573,6 @@ class Settings {
                     'default' => $default_str,
                     'section' => 'homepage',
                 ),
-                'homepage_custom_robots'     => array(
-                    'label'   => 'Homepage custom robots',
-                    'help'    => 'Custom robots meta value applied only to the front page, overriding the site-wide default.',
-                    'type'    => 'string',
-                    'default' => $default_str,
-                    'section' => 'homepage',
-                ),
                 'homepage_robots'            => array(
                     'label'   => 'Homepage robots',
                     'help'    => 'Robots directives for the front page, one per line. These override the global robots setting only for the homepage.',
@@ -694,13 +687,6 @@ class Settings {
                     'default' => false,
                     'section' => 'archives',
                 ),
-                'url_author_base'            => array(
-                    'label'   => 'Author base',
-                    'help'    => 'The URL segment used for author archive pages, for example "author" produces /author/username/.',
-                    'type'    => 'string',
-                    'default' => 'author',
-                    'section' => 'archives',
-                ),
                 'author_archive_title'       => array(
                     'label'     => 'Author archive title',
                     'help'      => 'Template for the browser title on author archive pages.',
@@ -777,25 +763,25 @@ class Settings {
                 ),
                 'homepage_og_title'       => array(
                     'label'   => 'Homepage OG title',
-                    'help'    => 'Open Graph title for the front page when shared on social networks. Falls back to the homepage SEO title when empty.',
+                    'help'    => 'Open Graph title for the front page when shared on social networks. A static front page uses its own social or SEO title first; falls back to the website name when empty.',
                     'type'    => 'string',
                     'default' => $default_str,
                 ),
                 'homepage_og_description' => array(
                     'label'   => 'Homepage OG description',
-                    'help'    => 'Open Graph description for the front page when shared on social networks. Falls back to the homepage meta description when empty.',
+                    'help'    => 'Open Graph description for the front page when shared on social networks. A static front page uses its own social or meta description first; falls back to the homepage meta description when empty.',
                     'type'    => 'string',
                     'default' => $default_str,
                 ),
                 'facebook_url'            => array(
                     'label'   => 'Facebook page URL',
-                    'help'    => 'Full URL to this site\'s Facebook page or profile. Used in schema markup for the organization.',
+                    'help'    => 'Full URL to this site\'s Facebook page or profile. Listed in the organization schema sameAs and as the article publisher in Open Graph tags.',
                     'type'    => 'string',
                     'default' => $default_str,
                 ),
                 'twitter_username'        => array(
                     'label'   => 'Twitter (X) username',
-                    'help'    => 'The Twitter (X) handle for this site, without the leading @ symbol. Used in Twitter card meta.',
+                    'help'    => 'The Twitter (X) handle for this site, without the leading @ symbol. Output as twitter:site in Twitter card meta and listed in the organization schema sameAs.',
                     'type'    => 'string',
                     'default' => $default_str,
                 ),
@@ -892,22 +878,16 @@ class Settings {
                     'type'    => 'string',
                     'default' => $default_str,
                 ),
-                'frontend_seo_score'        => array(
-                    'label'   => 'Frontend SEO score',
-                    'help'    => 'When on, displays a small SEO score badge on the frontend for logged-in editors, useful for reviewing content quality without visiting the admin.',
-                    'type'    => 'boolean',
-                    'default' => false,
-                ),
                 'rss_before_content'        => array(
                     'label'   => 'RSS before content',
                     'help'    => 'HTML snippet injected before post content in your RSS feed, useful for adding a notice or link back to the original post.',
-                    'type'    => 'string',
+                    'type'    => 'html',
                     'default' => $default_str,
                 ),
                 'rss_after_content'         => array(
                     'label'   => 'RSS after content',
                     'help'    => 'HTML snippet injected after post content in your RSS feed, useful for adding a byline or copyright notice.',
-                    'type'    => 'string',
+                    'type'    => 'html',
                     'default' => $default_str,
                 ),
                 'delete_data_on_uninstall'  => array(
@@ -958,18 +938,6 @@ class Settings {
                 'exclude_terms'          => array(
                     'label'   => 'Exclude terms',
                     'help'    => 'Comma-separated term IDs to omit from the sitemap, for example category or tag IDs.',
-                    'type'    => 'string',
-                    'default' => '',
-                ),
-                'html_sitemap'           => array(
-                    'label'   => 'HTML sitemap',
-                    'help'    => 'When on, generates a human-readable HTML sitemap page you can embed in your site using the provided shortcode.',
-                    'type'    => 'boolean',
-                    'default' => false,
-                ),
-                'html_sitemap_display'   => array(
-                    'label'   => 'HTML sitemap display',
-                    'help'    => 'Controls how the HTML sitemap is organized, for example grouped by post type or as a flat list.',
                     'type'    => 'string',
                     'default' => '',
                 ),
@@ -1416,7 +1384,7 @@ class Settings {
                 'exclude_patterns'    => array(
                     'label'   => __( 'Exclude patterns', 'statute-seo' ),
                     'help'    => __( 'URL patterns to skip when logging 404 errors. One pattern per line; supports partial matches like /wp-admin/.', 'statute-seo' ),
-                    'type'    => 'string',
+                    'type'    => 'textarea',
                     'default' => "/wp-admin/\n/wp-includes/\n/favicon.ico",
                 ),
                 'log_limit'           => array(
@@ -2292,8 +2260,9 @@ class Settings {
      * @return void
      */
     public static function update_from_nested( array $nested ) {
-        $current = self::get_all();
-        $schema  = self::get_schema();
+        $current          = self::get_all();
+        $schema           = self::get_schema();
+        $strip_cat_before = ! empty( $current['general']['strip_category_base'] );
 
         foreach ( $nested as $group_id => $group_values ) {
             if ( ! is_array( $group_values ) ) {
@@ -2321,7 +2290,10 @@ class Settings {
         // turn the sitemap routes on or off. Flag a one-shot rewrite-rules
         // flush so the sitemap URL resolves immediately — consumed on the next
         // init by Plugin::maybe_flush_rewrite_rules().
-        if ( isset( $nested['sitemap'] ) || isset( $nested['modules'] ) ) {
+        // Turning strip category base on or off changes the category rewrite
+        // rules, which only take effect after a flush.
+        $strip_cat_changed = ! empty( $current['general']['strip_category_base'] ) !== $strip_cat_before;
+        if ( isset( $nested['sitemap'] ) || isset( $nested['modules'] ) || $strip_cat_changed ) {
             update_option( 'statute_seo_flush_rewrite_rules', 1, false );
         }
 
@@ -2339,6 +2311,9 @@ class Settings {
 
     /**
      * Sanitize a single field value by type.
+     *
+     * Textarea fields keep their line breaks and html fields keep the markup
+     * allowed in post content; other text fields are single-line plain text.
      *
      * @since 1.0.0
      *
@@ -2373,6 +2348,10 @@ class Settings {
                     return array_values( array_unique( $emails ) );
                 }
                 return array_map( 'sanitize_text_field', $items );
+            case 'textarea':
+                return sanitize_textarea_field( is_string( $value ) ? $value : '' );
+            case 'html':
+                return wp_kses_post( is_string( $value ) ? $value : '' );
             case 'select':
             case 'password':
             default:
