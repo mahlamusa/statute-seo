@@ -144,7 +144,7 @@ Transients and short-lived options also use the `statute_seo_` prefix (caches, l
 | `{prefix}statute_seo_broken_links` | Broken link check results |
 | `{prefix}statute_seo_gsc_cache` | Cached Search Console data |
 | `{prefix}statute_seo_ai_runs` | The history of Content AI runs: what the AI wrote, for whom, with how many words and credits. A run's `cloud_run_id` is unique per user (NULL when Statute Cloud gave none). Pruned daily by the `statute_seo_ai_history_prune` action to the `content_ai` `history_retention` setting. |
-| `{prefix}statute_seo_ai_conversations` | Content AI chats in the SEO drawer, one per user and post. Pruned daily with the runs: a chat whose `updated_at` is older than the `history_retention` setting is deleted. |
+| `{prefix}statute_seo_ai_conversations` | Content AI chats in the SEO drawer, each belonging to one user and one post. Pruned daily with the runs: a chat whose `updated_at` is older than the `history_retention` setting is deleted. |
 | `{prefix}statute_seo_ai_messages` | The messages of those chats: each question and AI reply. Messages older than the `history_retention` setting are deleted daily. |
 
 ## What uninstalling removes
