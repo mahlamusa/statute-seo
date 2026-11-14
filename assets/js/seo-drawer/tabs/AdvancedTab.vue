@@ -61,32 +61,8 @@
                 </div>
             </div>
             <Field
-                :label="__( 'H1 tag', 'statute-seo' )"
-                :hint="__( 'The on-page headline; usually matches the title', 'statute-seo' )"
-            >
-                <input
-                    class="input"
-                    type="text"
-                    :value="store.fields._statute_seo_h1_tag"
-                    :placeholder="__( 'Override the H1 (optional)', 'statute-seo' )"
-                    @input="store.update('_statute_seo_h1_tag', $event.target.value)"
-                />
-            </Field>
-            <Field
-                :label="__( 'Geo target', 'statute-seo' )"
-                :hint="__( 'Region this page is most relevant to', 'statute-seo' )"
-            >
-                <input
-                    class="input"
-                    type="text"
-                    :value="store.fields._statute_seo_geo_target"
-                    :placeholder="__( 'e.g. United States, California', 'statute-seo' )"
-                    @input="store.update('_statute_seo_geo_target', $event.target.value)"
-                />
-            </Field>
-            <Field
                 :label="__( 'Pillar content', 'statute-seo' )"
-                :hint="__( 'Mark hub pages so internal linking favours them', 'statute-seo' )"
+                :hint="__( 'Hub pages are always offered first as link targets in internal link suggestions and AI optimization', 'statute-seo' )"
             >
                 <Toggle
                     :model-value="store.fields._statute_seo_pillar_content"
