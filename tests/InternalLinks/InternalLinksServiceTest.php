@@ -208,7 +208,7 @@ class InternalLinksServiceTest extends TestCase {
     }
 
     /**
-     * Changing a saved AI preference asks Statute Cloud again instead of showing the earlier suggestions.
+     * Changing the default voice profile asks Statute Cloud again instead of showing the earlier suggestions.
      *
      * @return void
      */

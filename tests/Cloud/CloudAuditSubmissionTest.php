@@ -251,6 +251,7 @@ class CloudAuditSubmissionTest extends TestCase {
             );
         Functions\expect( 'wp_remote_retrieve_response_code' )->andReturn( $status );
         Functions\expect( 'wp_remote_retrieve_body' )->andReturn( $body );
+        Functions\when( 'wp_remote_retrieve_header' )->justReturn( '' );
 
         $client = new ApiClient( $store, $oauth );
         $result = $client->cloud_audit( array( 'site_url' => 'https://example.test' ) );

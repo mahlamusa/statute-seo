@@ -252,7 +252,7 @@ class AiImagesTest extends WritingTestCase {
         foreach ( array( 'a', 'b', 'c' ) as $id ) {
             $images[] = array(
                 'id'     => $id,
-                'url'    => self::API . '/v1/images/files/' . $id . '?signature=x',
+                'url'    => $this->image_url( $id ),
                 'mime'   => 'image/jpeg',
                 'width'  => 1376,
                 'height' => 768,
@@ -275,6 +275,17 @@ class AiImagesTest extends WritingTestCase {
     }
 
     /**
+     * The signed download URL Statute Cloud gives an option.
+     *
+     * @param string $id Option ID, one character.
+     *
+     * @return string URL.
+     */
+    private function image_url( string $id ): string {
+        return self::API . '/v1/images/2026111410/00000000-0000-4000-8000-00000000000' . $id . '.png?expires=1763115300&signature=abc123';
+    }
+
+    /**
      * A valid sideload request.
      *
      * @param array<string, mixed> $overrides Fields to change.
@@ -284,7 +295,7 @@ class AiImagesTest extends WritingTestCase {
     private function sideload_body( array $overrides = array() ): array {
         return array_merge(
             array(
-                'url'     => self::API . '/v1/images/files/b?signature=x',
+                'url'     => $this->image_url( 'b' ),
                 'alt'     => 'A red fox b',
                 'prompt'  => 'A red fox in the snow',
                 'post_id' => 0,
@@ -324,6 +335,34 @@ class AiImagesTest extends WritingTestCase {
         $this->assertFalse( ApiUrl::is_on_api_host( 'https://api.statute.test\\@evil.test/x', self::API ) );
         $this->assertFalse( ApiUrl::is_on_api_host( 'https://api.statute.test.evil.test/x', self::API ) );
         $this->assertFalse( ApiUrl::is_on_api_host( '//api.statute.test/x', self::API ) );
+    }
+
+    /**
+     * Only a signed image download path on the API host counts as an image download.
+     *
+     * @return void
+     */
+    public function test_image_download_match(): void {
+        $this->assertTrue( ApiUrl::is_image_download( $this->image_url( 'a' ), self::API ) );
+        $this->assertTrue( ApiUrl::is_image_download( 'https://api.statute.test/v1/images/2026111410/0a1b2c3d-0000-4000-8000-000000000001.webp?expires=1&signature=x', self::API ) );
+        $this->assertTrue( ApiUrl::is_image_download( 'https://statute.test/cloud/v1/images/2026111410/0a1b2c3d-0000-4000-8000-000000000001.jpg?expires=1&signature=x', 'https://statute.test/cloud/' ) );
+        foreach ( array(
+            'https://evil.test/v1/images/2026111410/0a1b2c3d-0000-4000-8000-000000000001.jpg?expires=1&signature=x',
+            'https://api.statute.test/v1/images/generate',
+            'https://api.statute.test/v1/write/tickets?expires=1&signature=x',
+            'https://api.statute.test/v1/images/files/b?signature=x',
+            'https://api.statute.test/v1/images/2026111410/0a1b2c3d-0000-4000-8000-000000000001.jpg',
+            'https://api.statute.test/v1/images/2026111410/0a1b2c3d-0000-4000-8000-000000000001.jpg?expires=1',
+            'https://api.statute.test/v1/images/2026111410/0a1b2c3d-0000-4000-8000-000000000001.jpg?signature=x',
+            'https://api.statute.test/v1/images/2026111410/0a1b2c3d-0000-4000-8000-000000000001.jpg?expires=soon&signature=x',
+            'https://api.statute.test/v1/images/2026111410/0a1b2c3d-0000-4000-8000-000000000001.jpg?expires=1&signature=',
+            'https://api.statute.test/v1/images/2026111410/0a1b2c3d-0000-4000-8000-000000000001.svg?expires=1&signature=x',
+            'https://api.statute.test/v1/images/2026111410/../../account/0a1b2c3d-0000-4000-8000-00000001.jpg?expires=1&signature=x',
+            'https://api.statute.test/x/v1/images/2026111410/0a1b2c3d-0000-4000-8000-000000000001.jpg?expires=1&signature=x',
+            'https://api.statute.test/v1/images/2026111410/0a1b2c3d-0000-4000-8000-000000000001.jpg?expires=1&signature=x#f',
+        ) as $url ) {
+            $this->assertFalse( ApiUrl::is_image_download( $url, self::API ), $url );
+        }
     }
 
     /**
@@ -499,6 +538,40 @@ class AiImagesTest extends WritingTestCase {
     }
 
     /**
+     * A rate limited request says when to try again when Statute Cloud sent Retry-After.
+     *
+     * @return void
+     */
+    public function test_generate_rate_limited_says_when_to_try_again(): void {
+        $this->api->shouldReceive( 'generate_images' )->andReturn(
+            new WP_Error(
+                'api_error',
+                'Slow down',
+                array(
+                    'status'      => 429,
+                    'code'        => 'rate_limited',
+                    'retry_after' => 30,
+                )
+            ),
+            new WP_Error(
+                'api_error',
+                'Slow down',
+                array(
+                    'status'      => 429,
+                    'code'        => 'rate_limited',
+                    'retry_after' => 90,
+                )
+            )
+        );
+        $controller = $this->controller();
+
+        $response = $controller->generate( $this->request( $this->generate_body() ) );
+        $this->assertSame( 429, $response->get_status() );
+        $this->assertSame( 'Too many images were requested in a short time. Try again in 30 seconds.', $response->get_data()['message'] );
+        $this->assertSame( 'Too many images were requested in a short time. Try again in 2 minutes.', $controller->generate( $this->request( $this->generate_body() ) )->get_data()['message'] );
+    }
+
+    /**
      * Only the chosen option is downloaded, from its own URL, and it lands in the Media Library with alt text and meta.
      *
      * @return void
@@ -541,7 +614,7 @@ class AiImagesTest extends WritingTestCase {
     }
 
     /**
-     * A URL on any other host, scheme or port is never downloaded.
+     * A URL on any other host, scheme or port, or any path but a signed image download, is never downloaded.
      *
      * @return void
      */
@@ -554,6 +627,9 @@ class AiImagesTest extends WritingTestCase {
             'https://user@api.statute.test/v1/images/files/b',
             'https://api.statute.test\\@evil.test/b',
             'file:///etc/passwd',
+            self::API . '/v1/account',
+            self::API . '/v1/images/files/b?signature=x',
+            self::API . '/v1/images/2026111410/00000000-0000-4000-8000-00000000000b.png',
         ) as $url ) {
             $response = $controller->sideload( $this->request( $this->sideload_body( array( 'url' => $url ) ) ) );
             $this->assertSame( 400, $response->get_status(), $url );

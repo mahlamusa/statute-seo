@@ -99,8 +99,7 @@
                         <input v-model="field.required" type="checkbox" /> {{ __( 'Required', 'statute-seo' ) }}
                     </label>
                     <button type="button" class="btn btn--ghost btn--sm" @click="form.fields.splice(index, 1)">
-                        <!-- translators: %s: field label -->
-                        <span class="screen-reader-text">{{ sprintf( __( 'Remove field %s', 'statute-seo' ), field.label ) }}</span>
+                        <span class="screen-reader-text">{{ sprintf( /* translators: %s: field label */ __( 'Remove field %s', 'statute-seo' ), field.label ) }}</span>
                         <span aria-hidden="true">{{ __( 'Remove', 'statute-seo' ) }}</span>
                     </button>
                 </div>

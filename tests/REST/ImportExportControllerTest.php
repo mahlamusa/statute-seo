@@ -5,6 +5,7 @@ use PHPUnit\Framework\TestCase;
 use Brain\Monkey;
 use Brain\Monkey\Functions;
 use StatuteSeo\REST\ImportExportController;
+use StatuteSeo\Settings;
 
 /**
  * Tests for ImportExportController.
@@ -478,7 +479,10 @@ class ImportExportControllerTest extends TestCase {
         Functions\when( 'get_option' )->justReturn( array() );
         Functions\expect( 'update_option' )->andReturnUsing(
             function ( $key, $value ) use ( &$captured ) {
-                $captured = $value;
+                // Other options, such as the rewrite flush flag, may be written after the settings.
+                if ( Settings::OPTION_KEY === $key ) {
+                    $captured = $value;
+                }
                 return true;
             }
         );

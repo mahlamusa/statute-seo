@@ -129,7 +129,7 @@ class ApiClientOptimizeTest extends TestCase {
     }
 
     /**
-     * Single optimize sends the request payload and the saved AI preferences as the body and records the post and content hash.
+     * Single optimize sends the request payload and the voice preferences as the body and records the post and content hash.
      *
      * @return void
      */
@@ -174,7 +174,7 @@ class ApiClientOptimizeTest extends TestCase {
     }
 
     /**
-     * Bulk optimize sends a posts array with the saved AI preferences once at the top level, and stores one pending optimize job per post.
+     * Bulk optimize sends a posts array with the voice preferences once at the top level, and stores one pending optimize job per post.
      *
      * @return void
      */

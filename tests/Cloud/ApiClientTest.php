@@ -444,6 +444,131 @@ class ApiClientTest extends TestCase {
     }
 
     /**
+     * A timeout on a call with a longer timeout, such as the image call, means Statute Cloud is slow: it does not mark the cloud unreachable.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_timeout_on_a_slow_call_does_not_mark_cloud_unreachable(): void {
+        Functions\when( 'wp_json_encode' )->alias( 'json_encode' );
+        Functions\expect( 'wp_remote_request' )
+            ->once()
+            ->andReturn( new WP_Error( 'http_request_failed', 'cURL error 28: Operation timed out after 60001 milliseconds with 0 bytes received' ) );
+        Functions\expect( 'set_transient' )->never();
+
+        $result = $this->new_client()->generate_images(
+            array(
+                'prompt'       => 'A red fox',
+                'style'        => 'photo',
+                'aspect_ratio' => '1:1',
+                'count'        => 1,
+            )
+        );
+
+        $this->assertInstanceOf( WP_Error::class, $result );
+        $this->assertSame( 'cloud_timeout', $result->get_error_code() );
+        $this->assertSame( 504, $result->get_error_data()['status'] );
+    }
+
+    /**
+     * A connection failure on a call with a longer timeout still marks the cloud unreachable.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_connection_failure_on_a_slow_call_marks_cloud_unreachable(): void {
+        Functions\when( 'wp_json_encode' )->alias( 'json_encode' );
+        Functions\expect( 'wp_remote_request' )
+            ->once()
+            ->andReturn( new WP_Error( 'http_request_failed', 'cURL error 7: Failed to connect to api.statuteseo.com port 443' ) );
+        Functions\expect( 'set_transient' )
+            ->once()
+            ->with( ApiClient::UNREACHABLE_TRANSIENT, 1, 5 * MINUTE_IN_SECONDS );
+
+        $result = $this->new_client()->generate_images(
+            array(
+                'prompt'       => 'A red fox',
+                'style'        => 'photo',
+                'aspect_ratio' => '1:1',
+                'count'        => 1,
+            )
+        );
+
+        $this->assertSame( 'cloud_unreachable', $result->get_error_code() );
+    }
+
+    /**
+     * A timeout on a batch submission still marks the cloud unreachable, which holds back a second, charged submission.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_timeout_on_a_batch_marks_cloud_unreachable(): void {
+        Functions\when( 'wp_json_encode' )->alias( 'json_encode' );
+        Functions\expect( 'wp_remote_request' )
+            ->once()
+            ->andReturn( new WP_Error( 'http_request_failed', 'cURL error 28: Operation timed out after 30001 milliseconds' ) );
+        Functions\expect( 'set_transient' )
+            ->once()
+            ->with( ApiClient::UNREACHABLE_TRANSIENT, 1, 5 * MINUTE_IN_SECONDS );
+
+        $this->assertSame( 'cloud_unreachable', $this->new_client()->post_batch_job( 'generate-meta/batch', array( 'posts' => array() ) )->get_error_code() );
+    }
+
+    /**
+     * A connect timeout on a slow call means the cloud cannot be reached, so it marks the cloud unreachable.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_connect_timeout_on_a_slow_call_marks_cloud_unreachable(): void {
+        Functions\when( 'wp_json_encode' )->alias( 'json_encode' );
+        Functions\expect( 'wp_remote_request' )
+            ->once()
+            ->andReturn( new WP_Error( 'http_request_failed', 'cURL error 28: Connection timed out after 60000 milliseconds' ) );
+        Functions\expect( 'set_transient' )->once();
+
+        $result = $this->new_client()->generate_images(
+            array(
+                'prompt'       => 'A red fox',
+                'style'        => 'photo',
+                'aspect_ratio' => '1:1',
+                'count'        => 1,
+            )
+        );
+
+        $this->assertSame( 'cloud_unreachable', $result->get_error_code() );
+    }
+
+    /**
+     * A 429 rate_limited answer keeps the seconds of its Retry-After header; a date or a missing header is left out.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_rate_limited_keeps_retry_after_seconds(): void {
+        $body = '{"code":"rate_limited","message":"Too many requests."}';
+        foreach ( array(
+            '45'                            => 45,
+            'Fri, 14 Nov 2026 10:00:00 GMT' => null,
+            ''                              => null,
+        ) as $header => $expected ) {
+            $this->mock_response( 429, $body );
+            Functions\expect( 'wp_remote_retrieve_header' )->once()->with( Mockery::any(), 'retry-after' )->andReturn( (string) $header );
+
+            $data = $this->new_client()->generate_meta( 12, 'hash' )->get_error_data();
+
+            $this->assertSame( 'rate_limited', $data['code'] );
+            $this->assertSame( $expected, $data['retry_after'] ?? null, (string) $header );
+        }
+    }
+
+    /**
      * An expired token is refreshed through the unreachable-aware helper, and its error is returned without a request.
      *
      * @since 1.0.0

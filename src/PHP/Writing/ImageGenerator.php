@@ -11,6 +11,7 @@ namespace StatuteSeo\Writing;
 use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\ApiUrl;
 use StatuteSeo\Cloud\CloudContext;
+use StatuteSeo\Cloud\RetryAfter;
 use StatuteSeo\Utils\Sanitizer;
 use WP_Error;
 
@@ -30,7 +31,8 @@ defined( 'ABSPATH' ) || exit;
  *
  * Errors the image tools act on get their own codes: `image_refused` (change
  * the prompt; the credits were released), `image_failed` (try again),
- * `provider_unavailable` and `rate_limited`. A Statute Cloud without the
+ * `provider_unavailable` and `rate_limited` (which says when to try again
+ * when Statute Cloud sends `Retry-After`). A Statute Cloud without the
  * images endpoint answers 404, which becomes 501 `images_unavailable`.
  * Credits, connection and plan errors pass through for {@see CloudErrorMapper}.
  *
@@ -157,7 +159,7 @@ class ImageGenerator {
     }
 
     /**
-     * The options with a usable ID and a URL on the API host.
+     * The options with a usable ID and a signed image download URL on the API host.
      *
      * @since 1.0.0
      *
@@ -169,7 +171,7 @@ class ImageGenerator {
         $base  = $this->api->get_base_url();
         $clean = array();
         foreach ( is_array( $images ) ? $images : array() as $image ) {
-            if ( ! is_array( $image ) || ! isset( $image['id'], $image['url'] ) || ! is_string( $image['id'] ) || ! is_string( $image['url'] ) || ! ApiUrl::is_on_api_host( $image['url'], $base ) ) {
+            if ( ! is_array( $image ) || ! isset( $image['id'], $image['url'] ) || ! is_string( $image['id'] ) || ! is_string( $image['url'] ) || ! ApiUrl::is_image_download( $image['url'], $base ) ) {
                 continue;
             }
             $clean[] = array(
@@ -204,12 +206,16 @@ class ImageGenerator {
             return new WP_Error( self::UNAVAILABLE, __( 'AI images are not available on Statute Cloud yet.', 'statute-seo' ), array( 'status' => 501 ) );
         }
 
-        $messages = array(
+        $messages    = array(
             'image_refused'        => __( 'This prompt cannot be made into an image, for example because it names a real person or a brand. Change the prompt and try again. No credits were charged.', 'statute-seo' ),
             'image_failed'         => __( 'The images could not be made this time. Try again.', 'statute-seo' ),
             'provider_unavailable' => __( 'The image service is busy. Try again in a few minutes.', 'statute-seo' ),
             'rate_limited'         => __( 'Too many images were requested in a short time. Wait a minute and try again.', 'statute-seo' ),
         );
+        $retry_after = RetryAfter::seconds( $error );
+        if ( 'rate_limited' === $code && $retry_after > 0 ) {
+            $messages[ $code ] = __( 'Too many images were requested in a short time.', 'statute-seo' ) . ' ' . RetryAfter::sentence( $retry_after );
+        }
         if ( isset( $messages[ $code ] ) ) {
             return new WP_Error( $code, $messages[ $code ], array( 'status' => $status > 0 ? $status : 502 ) );
         }

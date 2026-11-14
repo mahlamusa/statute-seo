@@ -41,6 +41,7 @@ defined( 'ABSPATH' ) || exit;
  * - `site_moved`: ApiClient did not submit a job because the site address no
  *   longer matches the one Statute Cloud has. Call to action `connect`.
  * - anything else passes through with its own code and message and no call to action.
+ *   A 429 `rate_limited` whose `Retry-After` Statute Cloud sent adds when to try again to the message.
  *
  * The REST body built by {@see self::to_rest_response()} is the contract the
  * JavaScript `handleCloudError()` helper reads:
@@ -198,6 +199,11 @@ final class CloudErrorMapper {
                     'support_email' => self::support_email( $data ),
                 )
             );
+        }
+
+        $retry_after = RetryAfter::seconds( $error );
+        if ( 429 === $status && 'rate_limited' === $api_code && $retry_after > 0 ) {
+            $mapped['message'] = rtrim( $mapped['message'] ) . ' ' . RetryAfter::sentence( $retry_after );
         }
 
         if ( self::SITE_MOVED === $mapped['code'] ) {

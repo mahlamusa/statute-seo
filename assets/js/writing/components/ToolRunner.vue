@@ -66,8 +66,7 @@
                     </select>
                 </label>
                 <label class="tool-field">
-                    <!-- translators: 1: fewest words, 2: most words -->
-                    <span class="tool-field__label">{{ sprintf( __( 'Most words (%1$d to %2$d)', 'statute-seo' ), entry.minWords, maxAllowed ) }}</span>
+                    <span class="tool-field__label">{{ sprintf( /* translators: 1: fewest words, 2: most words */ __( 'Most words (%1$d to %2$d)', 'statute-seo' ), entry.minWords, maxAllowed ) }}</span>
                     <input v-model.number="maxWords" type="number" class="input" :min="entry.minWords" :max="maxAllowed" step="10" />
                 </label>
                 <VoicePicker v-model="voiceId" />

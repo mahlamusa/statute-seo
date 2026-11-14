@@ -20,8 +20,7 @@ defined( 'ABSPATH' ) || exit;
  * any exist: the first profile saved becomes the default, and deleting the
  * default promotes the first profile left. Every writing feature offers the
  * profiles in a picker that starts on the default, and every existing AI
- * request reads the default through {@see VoicePreferences}. Replaces the
- * single AI preferences setting.
+ * request reads the default through {@see VoicePreferences}.
  *
  * @since 1.0.0
  */

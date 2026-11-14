@@ -17,9 +17,10 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Downloads the one generated image the user chose into the Media Library.
  *
- * Only a URL on the Statute Cloud API host (scheme, host and port) is
- * downloaded, without following redirects, so the site never fetches from
- * anywhere else. The file must be a JPEG, PNG or WebP image by its content,
+ * Only a signed image download URL on the Statute Cloud API host (same
+ * scheme, host and port, the `/v1/images/…` path and its `expires` and
+ * `signature` parameters) is downloaded, without following redirects, so the
+ * site never fetches anything else. The file must be a JPEG, PNG or WebP image by its content,
  * not by what the server or the browser says, and at most 10 MB. The
  * attachment gets the alt text, a title, the post as parent when given, and
  * the meta `_statute_seo_ai_generated` (1) and `_statute_seo_ai_prompt`.
@@ -111,7 +112,7 @@ class ImageSideloader {
      * @return int|WP_Error Attachment ID, or `image_host_rejected` (400), `image_expired` (410), `image_not_found` (404), `image_download_failed` (502), `image_too_large` (413), `image_type_rejected` (415) or the Media Library error.
      */
     public function sideload( array $image ): int|WP_Error {
-        if ( ! ApiUrl::is_on_api_host( $image['url'], $this->api->get_base_url() ) ) {
+        if ( ! ApiUrl::is_image_download( $image['url'], $this->api->get_base_url() ) ) {
             return new WP_Error( 'image_host_rejected', __( 'This image does not come from Statute Cloud, so it was not added.', 'statute-seo' ), array( 'status' => 400 ) );
         }
 

@@ -22,10 +22,8 @@
             <AiAccountCard v-if="cloud.can_connect" class="ai-page__notice" />
         </template>
 
-        <AiConnectView v-else-if="!cloud.connected" />
-
         <template v-else>
-            <div v-if="cloud.site_moved" class="card ai-page__notice" role="alert">
+            <div v-if="cloud.connected && cloud.site_moved" class="card ai-page__notice" role="alert">
                 <p>{{ siteMovedError().message }}</p>
                 <button type="button" class="btn btn--sm btn--accent" @click="openConnectDialog(siteMovedError())">
                     {{ __( 'Connect Statute Cloud', 'statute-seo' ) }}
@@ -43,32 +41,37 @@
                     :class="{ 'is-active': activeTab === tab.key }"
                     :aria-selected="activeTab === tab.key ? 'true' : 'false'"
                     :aria-controls="`ai-panel-${tab.key}`"
+                    :tabindex="activeTab === tab.key ? 0 : -1"
                     @click="activeTab = tab.key"
+                    @keydown="moveTab"
                 >
                     {{ tab.label }}
                 </button>
             </div>
 
             <div v-if="activeTab === 'overview'" id="ai-panel-overview" :role="tabs.length > 1 ? 'tabpanel' : undefined" :aria-labelledby="tabs.length > 1 ? 'ai-tab-overview' : undefined">
-                <div class="ai-page__top">
-                    <AiCreditMeter />
-                    <AiAccountCard />
-                </div>
-
-                <div v-if="canWrite" class="card ai-page__notice ai-page__wizard">
-                    <div>
-                        <strong>{{ __( 'Write an article with AI', 'statute-seo' ) }}</strong>
-                        <p class="dim">{{ __( 'From a keyword to a researched, SEO-ready draft in a few minutes. The article opens as a new draft; nothing is published.', 'statute-seo' ) }}</p>
+                <AiConnectView v-if="!cloud.connected" />
+                <template v-else>
+                    <div class="ai-page__top">
+                        <AiCreditMeter />
+                        <AiAccountCard />
                     </div>
-                    <a class="btn btn--accent btn--sm" :href="newDraftUrl('post')">{{ __( 'Write an article', 'statute-seo' ) }}</a>
-                </div>
 
-                <AiToolGrid />
+                    <div v-if="canWrite" class="card ai-page__notice ai-page__wizard">
+                        <div>
+                            <strong>{{ __( 'Write an article with AI', 'statute-seo' ) }}</strong>
+                            <p class="dim">{{ __( 'From a keyword to a researched, SEO-ready draft in a few minutes. The article opens as a new draft; nothing is published.', 'statute-seo' ) }}</p>
+                        </div>
+                        <a class="btn btn--accent btn--sm" :href="newDraftUrl('post')">{{ __( 'Write an article', 'statute-seo' ) }}</a>
+                    </div>
 
-                <div class="ai-page__bottom">
-                    <AiCostTable />
-                    <AiSettings />
-                </div>
+                    <AiToolGrid />
+
+                    <div class="ai-page__bottom">
+                        <AiCostTable />
+                        <AiSettings />
+                    </div>
+                </template>
             </div>
 
             <AiVoices v-else-if="activeTab === 'voices'" id="ai-panel-voices" role="tabpanel" aria-labelledby="ai-tab-voices" />
@@ -88,9 +91,9 @@
 /**
  * Statute SEO - The AI page (Statute SEO › AI).
  *
- * Always listed, whatever the module or connection state. Not connected, it
- * shows the free-credit offer, what each AI feature does and the Connect
- * button. Connected, it shows the credit meter with Top up and Subscribe or
+ * Always listed, whatever the module or connection state. Not connected, the
+ * Overview tab shows the free-credit offer, what each AI feature does and the
+ * Connect button. Connected, it shows the credit meter with Top up and Subscribe or
  * Upgrade, the account, the AI tools, the cost of each action and the AI
  * settings, after a reconnect prompt when the site address changed since
  * it connected. Users who manage AI templates also get the Voices tab, where
@@ -98,13 +101,17 @@
  * the Write tab (the writing tools library) and the History tab, listing what
  * Content AI wrote on this site; users who manage AI templates also get the
  * Templates tab (custom templates). Overview has the button that opens the
- * article wizard in a new draft. Everything about the connection, plan, balance and prices
+ * article wizard in a new draft. Voices and History show what is stored on
+ * this site, so they also show when the site is not connected; Write and
+ * Templates need Statute Cloud. The tab bar follows the WAI-ARIA tabs pattern:
+ * only the selected tab is in the tab order, and the arrow keys, Home and End
+ * move between tabs. Everything about the connection, plan, balance and prices
  * comes from the cloud context. The OAuth callback returns here with
  * `cloud_connected`, or `cloud_error` with an error code, in the query string.
  *
  * @since 1.0.0
  */
-import { onMounted, ref } from 'vue'
+import { computed, nextTick, onMounted, ref, watch } from 'vue'
 import { __ } from '@wordpress/i18n'
 import { message } from 'ant-design-vue'
 import AppTopbar from '@/js/components/AppTopbar.vue'
@@ -115,6 +122,8 @@ import { ensureCloudContext, refreshCloudContext, siteMovedError, useCloudContex
 import { openConnectDialog } from '@/js/cloud/cloudDialogs'
 import { newDraftUrl } from '@/js/writing/wizard/articleDraft'
 import { takeConnectCallback } from '@/js/cloud/connectCallback'
+import { nextTabKey } from '@/js/lib/tabKeys'
+import { aiPageTabs } from './ai/aiPageTabs'
 import AiConnectView from './ai/AiConnectView.vue'
 import AiCreditMeter from './ai/AiCreditMeter.vue'
 import AiAccountCard from './ai/AiAccountCard.vue'
@@ -133,14 +142,34 @@ const canManageVoices = Boolean(((window.statuteSeoConfig || {}).currentUser || 
 const canWrite = Boolean((window.statuteSeoConfig || {}).canWrite)
 // The Templates tab needs the writer module and the Manage AI templates permission.
 const writerOn = Boolean(((window.statuteSeoConfig || {}).modules || {}).contentWriter)
-const tabs = [
-    { key: 'overview', label: __( 'Overview', 'statute-seo' ) },
-    canWrite && { key: 'write', label: __( 'Write', 'statute-seo' ) },
-    canManageVoices && { key: 'voices', label: __( 'Voices', 'statute-seo' ) },
-    canWrite && { key: 'history', label: __( 'History', 'statute-seo' ) },
-    writerOn && canManageVoices && { key: 'templates', label: __( 'Templates', 'statute-seo' ) },
-].filter(Boolean)
+const tabs = computed(() => aiPageTabs({ canWrite, canManageVoices, writerOn, connected: Boolean(cloud.connected) }))
 const activeTab = ref('overview')
+
+// Write and Templates go away when the site disconnects: fall back to Overview.
+watch(tabs, (list) => {
+    if (!list.some((tab) => tab.key === activeTab.value)) activeTab.value = 'overview'
+})
+
+/**
+ * Move between tabs with the arrow keys, Home and End.
+ *
+ * Selects the tab the key moves to and focuses it.
+ *
+ * @since 1.0.0
+ *
+ * @param {KeyboardEvent} event Key press on a tab.
+ * @returns {void}
+ */
+function moveTab(event) {
+    const key = nextTabKey(tabs.value.map((tab) => tab.key), activeTab.value, event.key)
+    if (!key) return
+    event.preventDefault()
+    activeTab.value = key
+    nextTick(() => {
+        const tab = document.getElementById(`ai-tab-${key}`)
+        if (tab) tab.focus()
+    })
+}
 
 const callbackError = ref('')
 

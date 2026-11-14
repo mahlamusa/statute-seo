@@ -117,7 +117,7 @@ class WritingModule {
         ) )->register_routes();
         ( new VoiceLearnController( $tickets, new VoiceLearnRequest( $posts ), $posts ) )->register_routes();
         ( new WritingHistoryController( $history, new HistoryPresenter() ) )->register_routes();
-        ( new ChatController( new ConversationRepository(), new ChatExchangeRequest() ) )->register_routes();
+        ( new ChatController( new ConversationRepository(), new ChatExchangeRequest(), $history ) )->register_routes();
         ( new ArticleDraftController( new ArticleDrafts() ) )->register_routes();
         ( new AiImagesController(
             new ImageGenerateRequest(),
