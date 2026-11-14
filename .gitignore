@@ -15,3 +15,5 @@ composer.lock
 auth.json
 .phpunit.result.cache
 /releases/
+.env
+.env.local

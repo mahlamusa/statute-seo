@@ -52,6 +52,17 @@ class ChatTest extends WritingTestCase {
     private array $editable = array( 12, 13 );
 
     /**
+     * Owner of each history run, by run ID.
+     *
+     * @var array<int, int>
+     */
+    private array $run_owners = array(
+        7 => 3,
+        8 => 3,
+        9 => 4,
+    );
+
+    /**
      * Set up the fakes.
      *
      * @return void
@@ -95,7 +106,17 @@ class ChatTest extends WritingTestCase {
      * @return ChatController Controller.
      */
     private function controller(): ChatController {
-        return new ChatController( new ConversationRepository(), new ChatExchangeRequest() );
+        $history = $this->createStub( HistoryRepository::class );
+        $history->method( 'find' )->willReturnCallback(
+            function ( int $id ): ?array {
+                return isset( $this->run_owners[ $id ] ) ? array(
+                    'id'      => $id,
+                    'user_id' => $this->run_owners[ $id ],
+                ) : null;
+            }
+        );
+
+        return new ChatController( new ConversationRepository(), new ChatExchangeRequest(), $history );
     }
 
     /**
@@ -237,6 +258,20 @@ class ChatTest extends WritingTestCase {
     }
 
     /**
+     * A reply can only link to a history run of the current user: another user's run or a missing one is refused.
+     *
+     * @return void
+     */
+    public function test_save_refuses_a_run_of_another_user(): void {
+        $this->assertSame( 400, $this->save( array( 'run_id' => 9 ) )->get_status() );
+        $this->assertSame( 400, $this->save( array( 'run_id' => 404 ) )->get_status() );
+        $this->assertSame( array(), $this->db->conversations );
+
+        $this->assertSame( 201, $this->save( array( 'run_id' => 0 ) )->get_status() );
+        $this->assertSame( 201, $this->save( array( 'run_id' => 7 ) )->get_status() );
+    }
+
+    /**
      * A user cannot start a chat about a post they may not edit.
      *
      * @return void
@@ -316,7 +351,12 @@ class ChatTest extends WritingTestCase {
         $id = $this->save( array() )->get_data()['conversation']['id'];
         $this->save( array( 'message' => 'Another' ) );
         $this->user_id = 5;
-        $this->save( array( 'message' => 'Not mine' ) );
+        $this->save(
+            array(
+                'message' => 'Not mine',
+                'run_id'  => 0,
+            )
+        );
 
         Functions\when( 'get_user_by' )->alias(
             static function ( $field, $email ) {

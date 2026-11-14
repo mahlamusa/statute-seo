@@ -92,6 +92,15 @@ class UninstallTest extends TestCase {
             public $options = 'wp_options';
 
             /**
+             * Posts table name.
+             *
+             * @since 1.0.0
+             *
+             * @var string
+             */
+            public $posts = 'wp_posts';
+
+            /**
              * Post meta table name.
              *
              * @since 1.0.0

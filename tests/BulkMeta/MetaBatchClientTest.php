@@ -185,7 +185,7 @@ class MetaBatchClientTest extends TestCase {
     }
 
     /**
-     * The saved AI preferences go once at the top level of the batch, not inside each post.
+     * The voice preferences go once at the top level of the batch, not inside each post.
      *
      * @return void
      */

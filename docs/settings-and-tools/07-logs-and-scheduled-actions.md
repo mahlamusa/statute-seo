@@ -67,7 +67,7 @@ Cancelling a recurring job (such as the daily score snapshot) stops it until Sta
 | `statute_seo_migrate_plugin` | Imports data from another SEO plugin | When you start an import |
 | `statute_seo_hub_heartbeat` | Sends the daily summary to the Hub | Daily, if connected to Statute Cloud |
 | `statute_seo_gsc_sync` | Refreshes Google Search Console data | Daily, if Search Console is connected |
-| `statute_seo_generate_meta_on_publish` | Writes a missing title and description with AI | When you publish, if that AI preference is on |
+| `statute_seo_generate_meta_on_publish` | Writes a missing title and description with AI | When you publish, if that AI setting is on |
 | `statute_seo_image_alt_fill_content` | Copies new AI alt text into the posts that show the image | After a bulk AI alt text run, if you chose to |
 | `statute_seo_optimize_unapplied` | Refunds credits for AI Optimize edits that could not be applied | After an AI Optimize run |
 

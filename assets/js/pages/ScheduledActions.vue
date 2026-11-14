@@ -21,11 +21,9 @@
     <!-- Bulk toolbar -->
     <div v-if="selectedIds.length" class="card" style="margin-bottom: 16px; padding: 12px 22px;">
       <div class="row" style="gap: 10px;">
-        <!-- translators: %d is the number of selected items -->
-        <span class="dim">{{ sprintf( _n( '%d selected', '%d selected', selectedIds.length, 'statute-seo' ), selectedIds.length ) }}</span>
-        <!-- translators: %d is the number of pending actions to run -->
+        <span class="dim">{{ sprintf( /* translators: %d: number of selected items */ _n( '%d selected', '%d selected', selectedIds.length, 'statute-seo' ), selectedIds.length ) }}</span>
         <a-popconfirm
-          :title="sprintf( _n( 'Run %d pending action now?', 'Run %d pending actions now?', selectableRunCount, 'statute-seo' ), selectableRunCount )"
+          :title="sprintf( /* translators: %d: number of pending actions to run */ _n( 'Run %d pending action now?', 'Run %d pending actions now?', selectableRunCount, 'statute-seo' ), selectableRunCount )"
           :ok-text="__( 'Run now', 'statute-seo' )"
           :disabled="!selectableRunCount"
           @confirm="bulkRun"
@@ -34,9 +32,8 @@
             {{ __( 'Run', 'statute-seo' ) }}
           </button>
         </a-popconfirm>
-        <!-- translators: %d is the number of actions to cancel -->
         <a-popconfirm
-          :title="sprintf( _n( 'Cancel %d action?', 'Cancel %d actions?', selectableCancelCount, 'statute-seo' ), selectableCancelCount )"
+          :title="sprintf( /* translators: %d: number of actions to cancel */ _n( 'Cancel %d action?', 'Cancel %d actions?', selectableCancelCount, 'statute-seo' ), selectableCancelCount )"
           :ok-text="__( 'Cancel them', 'statute-seo' )"
           :disabled="!selectableCancelCount"
           @confirm="bulkCancel"
@@ -45,9 +42,8 @@
             {{ __( 'Cancel', 'statute-seo' ) }}
           </button>
         </a-popconfirm>
-        <!-- translators: %d is the number of actions to permanently delete -->
         <a-popconfirm
-          :title="sprintf( _n( 'Permanently delete %d action?', 'Permanently delete %d actions?', selectedIds.length, 'statute-seo' ), selectedIds.length )"
+          :title="sprintf( /* translators: %d: number of actions to permanently delete */ _n( 'Permanently delete %d action?', 'Permanently delete %d actions?', selectedIds.length, 'statute-seo' ), selectedIds.length )"
           :ok-text="__( 'Delete', 'statute-seo' )"
           @confirm="bulkDelete"
         >

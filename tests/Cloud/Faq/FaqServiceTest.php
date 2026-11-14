@@ -315,7 +315,7 @@ class FaqServiceTest extends TestCase {
     }
 
     /**
-     * ApiClient posts the body with the saved AI preferences to the FAQ endpoint and records a pending faq job.
+     * ApiClient posts the body with the voice preferences to the FAQ endpoint and records a pending faq job.
      *
      * @return void
      */

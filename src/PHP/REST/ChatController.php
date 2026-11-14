@@ -10,6 +10,7 @@ namespace StatuteSeo\REST;
 
 use StatuteSeo\Writing\ChatExchangeRequest;
 use StatuteSeo\Writing\ConversationRepository;
+use StatuteSeo\Writing\HistoryRepository;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -31,7 +32,8 @@ defined( 'ABSPATH' ) || exit;
  * writing routes; these routes only keep the conversation. Every route needs
  * the Content Optimizer capability or `manage_options`, like the writing
  * routes, and the right to edit the post. A user only reaches their own
- * conversations: another user's conversation answers 404.
+ * conversations: another user's conversation answers 404. A saved reply only
+ * links to a history run of the same user.
  *
  * @since 1.0.0
  */
@@ -56,16 +58,27 @@ class ChatController {
     private ChatExchangeRequest $requests;
 
     /**
+     * History repository, to check the run a reply links to.
+     *
+     * @since 1.0.0
+     *
+     * @var HistoryRepository
+     */
+    private HistoryRepository $history;
+
+    /**
      * Constructor.
      *
      * @since 1.0.0
      *
      * @param ConversationRepository $conversations Conversation repository.
      * @param ChatExchangeRequest    $requests      Exchange validator.
+     * @param HistoryRepository      $history       History repository.
      */
-    public function __construct( ConversationRepository $conversations, ChatExchangeRequest $requests ) {
+    public function __construct( ConversationRepository $conversations, ChatExchangeRequest $requests, HistoryRepository $history ) {
         $this->conversations = $conversations;
         $this->requests      = $requests;
+        $this->history       = $history;
     }
 
     /**
@@ -195,6 +208,10 @@ class ChatController {
             return $this->error( $this->forbidden() );
         }
 
+        if ( $exchange['run_id'] > 0 && ! $this->owns_run( $exchange['run_id'] ) ) {
+            return $this->error( new WP_Error( 'invalid_chat', __( 'That reply is not from one of your AI runs.', 'statute-seo' ), array( 'status' => 400 ) ) );
+        }
+
         $conversation = $this->conversations->save_exchange( get_current_user_id(), $exchange );
         if ( null === $conversation ) {
             return $this->error( new WP_Error( 'chat_not_saved', __( 'The chat could not be saved.', 'statute-seo' ), array( 'status' => 500 ) ) );
@@ -219,6 +236,21 @@ class ChatController {
         }
 
         return current_user_can( 'edit_post', $conversation['post_id'] ) ? $conversation : $this->forbidden();
+    }
+
+    /**
+     * Whether a history run belongs to the current user.
+     *
+     * @since 1.0.0
+     *
+     * @param int $run_id History run ID.
+     *
+     * @return bool True when the run exists and the current user wrote it.
+     */
+    private function owns_run( int $run_id ): bool {
+        $run = $this->history->find( $run_id );
+
+        return null !== $run && get_current_user_id() === $run['user_id'];
     }
 
     /**

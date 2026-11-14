@@ -122,6 +122,34 @@ class CloudErrorMapperTest extends TestCase {
     }
 
     /**
+     * A 429 rate_limited with a known wait says when to try again.
+     *
+     * @return void
+     */
+    public function test_rate_limited_says_when_to_try_again(): void {
+        Functions\when( '_n' )->alias(
+            static function ( $single, $plural, $number ) {
+                return 1 === (int) $number ? $single : $plural;
+            }
+        );
+
+        $mapped = CloudErrorMapper::map(
+            new WP_Error(
+                'api_error',
+                'Too many requests.',
+                array(
+                    'status'      => 429,
+                    'code'        => 'rate_limited',
+                    'retry_after' => 1,
+                )
+            )
+        );
+
+        $this->assertSame( 'Too many requests. Try again in 1 second.', $mapped['message'] );
+        $this->assertSame( 429, $mapped['status'] );
+    }
+
+    /**
      * A 426 plan gate asks the user to upgrade and keeps the plans.
      *
      * @return void

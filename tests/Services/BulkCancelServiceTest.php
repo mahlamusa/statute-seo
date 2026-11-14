@@ -92,6 +92,7 @@ class BulkCancelServiceTest extends TestCase {
         $this->requests = array();
 
         Functions\when( '__' )->returnArg();
+        Functions\when( 'wp_remote_retrieve_header' )->justReturn( '' );
         Functions\when( '_n' )->alias(
             static function ( $single, $plural, $number ) {
                 return 1 === $number ? $single : $plural;

@@ -10,8 +10,7 @@
         >
             <option value="">{{ defaultLabel }}</option>
             <option v-for="voice in voices" :key="voice.id" :value="voice.id">
-                <!-- translators: %s: voice profile name -->
-                {{ voice.is_default ? sprintf( __( '%s (default)', 'statute-seo' ), voice.name ) : voice.name }}
+                {{ voice.is_default ? sprintf( /* translators: %s: voice profile name */ __( '%s (default)', 'statute-seo' ), voice.name ) : voice.name }}
             </option>
         </select>
     </label>

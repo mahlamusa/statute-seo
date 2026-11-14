@@ -31,9 +31,14 @@ defined( 'ABSPATH' ) || exit;
  * On 401 the client auto-refreshes the access token once via OAuthClient. On
  * network errors, timeouts or 5xx responses without a coded Statute error body
  * a 5-minute "cloud unreachable" transient is set so the UI can show a
- * meaningful error without hammering the cloud. A 5xx that carries a coded
- * error (for example no provider available) means the cloud answered, so it
- * is returned as that error and does not set the transient.
+ * meaningful error without hammering the cloud. A timeout on a call that was
+ * given longer than the default timeout (AI images, the social image render,
+ * a writing ticket) means Statute Cloud is slow, not down, so it returns
+ * `cloud_timeout` and does not set the transient. Batch submissions under
+ * `/v1/jobs/` keep setting it: the cloud may already have charged for the
+ * batch, and the flag holds back an immediate second submission. A 5xx that carries a coded error (for example
+ * no provider available) means the cloud answered, so it is returned as that
+ * error and does not set the transient.
  *
  * @since 1.0.0
  */
@@ -52,8 +57,7 @@ class ApiClient {
      * Request timeout in seconds for the social image render.
      *
      * Statute Cloud fetches the featured image and logo, then renders the
-     * image before it answers, which takes longer than the other calls. A
-     * timeout here would also mark the cloud unreachable for every AI button.
+     * image before it answers, which takes longer than the other calls.
      *
      * @since 1.0.0
      *
@@ -109,7 +113,7 @@ class ApiClient {
      * A batch carries up to 50 posts of content, and Statute Cloud validates
      * and reserves credits for the whole batch before it answers. A timeout
      * here would lose the job IDs of a batch the cloud already queued and
-     * charged for, and would also mark the cloud unreachable.
+     * charged for.
      *
      * @since 1.0.0
      *
@@ -556,7 +560,7 @@ class ApiClient {
      *
      * Shared boilerplate for {@see generate_meta()}, {@see suggest_keywords()},
      * {@see analyze_readability()} and {@see suggest_internal_links()}. Sends
-     * the AI preferences next to the context. The supplied $content_hash is echoed
+     * the voice preferences next to the context. The supplied $content_hash is echoed
      * back in the webhook payload so the local cache can be keyed correctly,
      * and is also stashed on the pending-job record as a fallback for the
      * webhook dispatcher.
@@ -883,7 +887,12 @@ class ApiClient {
      *
      * Handles token refresh on 401 (once per call) and sets the unreachable
      * transient on network failures, timeouts and 5xx responses whose body
-     * carries no Statute error code. A 5xx with a coded error body returns a
+     * carries no Statute error code. A timeout on a call given more than the
+     * default timeout, other than a batch under `/v1/jobs/`, returns
+     * `cloud_timeout` (504) without the transient: a slow image must not
+     * block every other AI button for five minutes. A 429 `rate_limited`
+     * answer carries `retry_after` when Statute Cloud sends a `Retry-After`
+     * header in seconds. A 5xx with a coded error body returns a
      * WP_Error whose code is that error code and does not set the transient,
      * because Statute Cloud answered. WP_Errors raised from
      * an HTTP-status response (>= 400, including 426 / 5xx) carry a
@@ -966,6 +975,14 @@ class ApiClient {
         $response = wp_remote_request( $url, $args );
 
         if ( is_wp_error( $response ) ) {
+            if ( $timeout > self::TIMEOUT && $this->is_timeout( $response ) && ! str_starts_with( $url, $this->get_base_url() . '/v1/jobs/' ) ) {
+                return new WP_Error(
+                    'cloud_timeout',
+                    __( 'Statute Cloud took too long to answer. Try again in a moment.', 'statute-seo' ),
+                    array( 'status' => 504 )
+                );
+            }
+
             set_transient( self::UNREACHABLE_TRANSIENT, 1, 5 * MINUTE_IN_SECONDS );
             return new WP_Error(
                 'cloud_unreachable',
@@ -1033,6 +1050,13 @@ class ApiClient {
 
         if ( $status >= 400 ) {
             $parsed = $this->parse_error_body( wp_remote_retrieve_body( $response ) );
+            if ( 429 === $status && 'rate_limited' === $parsed['code'] ) {
+                $retry_after = wp_remote_retrieve_header( $response, 'retry-after' );
+                $retry_after = trim( (string) ( is_array( $retry_after ) ? end( $retry_after ) : $retry_after ) );
+                if ( ctype_digit( $retry_after ) ) {
+                    $parsed['details']['retry_after'] = (int) $retry_after;
+                }
+            }
 
             return new WP_Error(
                 'api_error',
@@ -1056,6 +1080,24 @@ class ApiClient {
         }
 
         return $decoded;
+    }
+
+    /**
+     * Whether a transport error is a timeout while waiting for the answer.
+     *
+     * WordPress reports it as `http_request_failed` with the message of the
+     * transport, such as `cURL error 28: Operation timed out after …`. A
+     * connect or name lookup timeout means the cloud cannot be reached, so it
+     * does not count.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_Error $error Transport error from wp_remote_request().
+     *
+     * @return bool True when the request timed out.
+     */
+    private function is_timeout( WP_Error $error ): bool {
+        return 1 === preg_match( '/Operation timed out/i', $error->get_error_message() );
     }
 
     /**

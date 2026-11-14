@@ -97,7 +97,7 @@ class ApiClientKeywordResearchTest extends TestCase {
     }
 
     /**
-     * AI keyword research sends the seed, user and saved AI preferences, and the pending job keeps the user.
+     * AI keyword research sends the seed, user and voice preferences, and the pending job keeps the user.
      *
      * @return void
      */

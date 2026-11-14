@@ -9,7 +9,7 @@
                     </p>
                 </div>
                 <div class="ai-voices__buttons">
-                    <button type="button" class="btn btn--sm" :disabled="atLimit || loading" @click="openLearn">{{ __( 'Learn from my posts', 'statute-seo' ) }}</button>
+                    <button type="button" class="btn btn--sm" :disabled="atLimit || loading" @click="askLearn">{{ __( 'Learn from my posts', 'statute-seo' ) }}</button>
                     <button type="button" class="btn btn--primary btn--sm" :disabled="atLimit || loading" @click="openForm(emptyVoice(), false)">{{ __( 'Add profile', 'statute-seo' ) }}</button>
                 </div>
             </div>
@@ -69,7 +69,10 @@
  * Lists the voice profiles (up to the site's maximum) with Edit, Make
  * default and Delete, and opens the profile form to add or edit one, or the
  * Learn from my posts panel to draft one from published posts. Only users
- * who manage AI templates see this tab.
+ * who manage AI templates see this tab. The profiles are stored on this site,
+ * so the tab also works when the site is not connected to Statute Cloud;
+ * Learn from my posts then opens the Connect dialog instead. Opening it while
+ * a profile is in the form asks before the form closes.
  *
  * @since 1.0.0
  */
@@ -77,10 +80,14 @@ import { computed, createVNode, onMounted, ref } from 'vue'
 import { __, sprintf } from '@wordpress/i18n'
 import { message, Modal } from 'ant-design-vue'
 import { ExclamationCircleOutlined } from '@ant-design/icons-vue'
+import { useCloudContext } from '@/js/cloud/cloudContext'
+import { openConnectWhenNeeded } from '@/js/cloud/cloudDialogs'
 import { createVoice, deleteVoice, listVoices, updateVoice } from '@/js/writing/voicesApi'
 import { emptyVoice } from '@/js/writing/voiceDraft'
 import VoiceLearnPanel from './VoiceLearnPanel.vue'
 import VoiceProfileForm from './VoiceProfileForm.vue'
+
+const cloud = useCloudContext()
 
 const READING_LEVEL_LABELS = {
     simple: __( 'Simple', 'statute-seo' ),
@@ -163,6 +170,32 @@ function openForm(voice, fromDraft) {
 function openLearn() {
     editing.value = null
     learning.value = true
+}
+
+/**
+ * Open Learn from my posts once the site can use Statute Cloud, asking first when a profile is in the form.
+ *
+ * Not connected, or moved since it connected, the Connect dialog opens
+ * instead. The panel replaces the form, so changes in the form would be lost.
+ *
+ * @since 1.0.0
+ *
+ * @returns {void}
+ */
+function askLearn() {
+    if (openConnectWhenNeeded(cloud)) return
+    if (!editing.value) {
+        openLearn()
+        return
+    }
+    Modal.confirm({
+        title: __( 'Close the profile form?', 'statute-seo' ),
+        icon: createVNode(ExclamationCircleOutlined),
+        content: __( 'Learn from my posts replaces the form. Changes you have not saved are lost.', 'statute-seo' ),
+        okText: __( 'Close the form', 'statute-seo' ),
+        cancelText: __( 'Keep editing', 'statute-seo' ),
+        onOk: openLearn,
+    })
 }
 
 /**

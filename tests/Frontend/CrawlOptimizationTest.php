@@ -191,7 +191,7 @@ class CrawlOptimizationTest extends TestCase {
      *
      * @return array<string, array{0:string,1:array<int, array{0:string,1:string,2:int}>}>
      */
-    public function toggle_provider(): array {
+    public static function toggle_provider(): array {
         $cases = array();
         foreach ( self::REMOVAL_MAP as $toggle => $tuples ) {
             $cases[ $toggle ] = array( $toggle, $tuples );

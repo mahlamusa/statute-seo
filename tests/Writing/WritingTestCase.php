@@ -68,6 +68,9 @@ abstract class WritingTestCase extends TestCase {
         Functions\stubs(
             array(
                 '__'                      => null,
+                '_n'                      => static function ( $single, $plural, $number ) {
+                    return 1 === (int) $number ? $single : $plural;
+                },
                 'sanitize_text_field'     => static function ( $value ) {
                     return trim( (string) preg_replace( '/\s+/', ' ', strip_tags( (string) $value ) ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags -- Test stub.
                 },

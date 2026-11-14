@@ -21,7 +21,6 @@
                             {{ objectKicker }}
                         </div>
                         <h1 class="drawer__title">
-                            <!-- translators: %s is the post/term/user title -->
                             {{ __( 'Editing', 'statute-seo' ) }} <em>{{ store.objectLabel }}</em>
                         </h1>
                         <a
