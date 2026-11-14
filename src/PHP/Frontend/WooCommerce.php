@@ -142,6 +142,29 @@ class WooCommerce {
     }
 
     /**
+     * Get a product's price as plain text, for titles and descriptions.
+     *
+     * The get_price_html() method returns markup, and for a product on sale both the
+     * regular and the sale price. This is the price the shop shows, with the
+     * shop's tax display and currency format, without any HTML or entities.
+     *
+     * @since 1.0.0
+     *
+     * @param WC_Product $product Product.
+     *
+     * @return string Formatted price, for example "$10.00", or an empty string when the product has no price.
+     */
+    public static function get_plain_price( WC_Product $product ): string {
+        if ( '' === (string) $product->get_price() ) {
+            return '';
+        }
+
+        $price = wp_strip_all_tags( wc_price( wc_get_price_to_display( $product ) ) );
+
+        return trim( html_entity_decode( $price, ENT_QUOTES, 'UTF-8' ) );
+    }
+
+    /**
      * Add Product or ItemList schema to the graph.
      *
      * @param array $graph Schema graph items.

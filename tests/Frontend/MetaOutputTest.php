@@ -161,7 +161,6 @@ class MetaOutputTest extends TestCase {
 
         $product = Mockery::mock();
         $product->shouldReceive( 'get_name' )->andReturn( 'Blue Mug' );
-        $product->shouldReceive( 'get_price_html' )->andReturn( '' );
         $product->shouldReceive( 'get_sku' )->andReturn( '' );
         $product->shouldReceive( 'get_short_description' )->andReturn( 'Product short description' );
 
@@ -169,6 +168,7 @@ class MetaOutputTest extends TestCase {
         $woocommerce->shouldReceive( 'is_product_page' )->andReturn( $is_product );
         $woocommerce->shouldReceive( 'is_product_taxonomy' )->andReturn( false );
         $woocommerce->shouldReceive( 'get_product' )->andReturn( $product );
+        $woocommerce->shouldReceive( 'get_plain_price' )->andReturn( '' );
     }
 
     /**

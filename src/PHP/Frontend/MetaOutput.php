@@ -320,7 +320,7 @@ class MetaOutput {
             $product = WooCommerce::get_product( $post_id );
             if ( $product ) {
                 $replacements['%product_name%']      = $product->get_name();
-                $replacements['%product_price%']     = $product->get_price_html();
+                $replacements['%product_price%']     = WooCommerce::get_plain_price( $product );
                 $replacements['%product_sku%']       = $product->get_sku();
                 $replacements['%product_shortdesc%'] = wp_strip_all_tags( $product->get_short_description() );
 
