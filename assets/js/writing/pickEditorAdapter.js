@@ -6,6 +6,7 @@
 import { createBlockEditorAdapter } from './blockEditorAdapter'
 import { createClassicEditorAdapter } from './classicEditorAdapter'
 import { createElementorAdapter, findPanelEditor } from './elementorAdapter'
+import { isElementorEditor } from './elementor/elementorDocument'
 
 /**
  * The adapter for the current editor.
@@ -21,7 +22,7 @@ import { createElementorAdapter, findPanelEditor } from './elementorAdapter'
  * @returns {Object|null} Adapter, or null when there is no editor.
  */
 export function pickEditorAdapter(env = typeof window === 'undefined' ? {} : window) {
-    if (env.elementor && typeof env.elementor.getPreviewContainer === 'function' && env.$e && typeof env.$e.run === 'function') {
+    if (isElementorEditor(env)) {
         return createElementorAdapter({ elementor: env.elementor, $e: env.$e, elementorCommon: env.elementorCommon || {}, getPanelEditor: () => findPanelEditor(env) })
     }
 

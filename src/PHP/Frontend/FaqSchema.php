@@ -18,7 +18,8 @@ defined( 'ABSPATH' ) || exit;
  * Runs after the rich snippet builders and adds nothing when the graph
  * already holds a FAQPage (for example the post's schema type is set to FAQ),
  * since a page should carry one FAQPage. All FAQ sections of the post are
- * merged into that one entity.
+ * merged into that one entity. On a page built with Elementor the sections
+ * are read from its Text Editor widgets too ({@see ElementorTextHtml}).
  *
  * @since 1.0.0
  */
@@ -97,7 +98,8 @@ final class FaqSchema {
             return null;
         }
 
-        $pairs = $this->reader->read( (string) $post->post_content );
+        // A page built with Elementor keeps its FAQ section in a Text Editor widget.
+        $pairs = $this->reader->read( (string) $post->post_content . ElementorTextHtml::for_post( (int) $post->ID ) );
         if ( empty( $pairs ) ) {
             return null;
         }

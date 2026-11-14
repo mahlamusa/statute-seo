@@ -5,15 +5,15 @@ category: integrations
 category_title: Integrations
 tags: [ai, content-ai, editor]
 order: 8
-excerpt: Use Content AI commands on Elementor's Text Editor and Heading widgets, and open the SEO drawer and its Write tab from the Elementor page settings.
+excerpt: Use Content AI commands on Elementor's Text Editor and Heading widgets, write a whole article with the wizard, and open the SEO drawer and its Write tab from the Elementor page settings.
 plan: statute-cloud
 screenshots: []
 updated: 2026-11-14
 ---
 
-If you build pages with Elementor, you can use Content AI without leaving the Elementor editor. The **Text Editor** and **Heading** widgets get a **Content AI** control, and the page settings get a **Statute SEO** section that opens the SEO drawer.
+If you build pages with Elementor, you can use Content AI without leaving the Elementor editor. The **Text Editor** and **Heading** widgets get a **Content AI** control, and the page settings get a **Statute SEO** section that opens the SEO drawer, with its Write and Chat tabs and the article wizard.
 
-Everything here works with Elementor 4.3 and 4.4. You need:
+Everything here was tested with Elementor 4.3 and 4.4, with containers and with sections. You need:
 
 - the **Content AI writer** module switched on in **Statute SEO > Modules** (it is on unless you switched it off);
 - the **Content Optimizer** permission (administrators have it). See [Control who can use Statute SEO](../settings-and-tools/05-role-manager.md);
@@ -25,7 +25,7 @@ If Elementor is not active, or a future Elementor version changes the parts of i
 
 1. Open the page with **Edit with Elementor**.
 2. Click a **Text Editor** or **Heading** widget.
-3. To work on part of the text, select it, either on the page or in the panel's text box. To work on the whole widget, select nothing.
+3. To work on part of the text, select it on the page, or, for a Text Editor, in the **Visual** tab of the panel's text box. To work on the whole widget, select nothing.
 4. In the panel's **Content** tab, scroll to **Content AI** and click **AI commands**.
 5. Pick a command: Improve, Rewrite in a tone, Shorten, Expand, Simplify, Continue writing, Fix grammar and spelling, Summarize, Turn into a list, Explain with an analogy or Translate.
 6. Pick the quality and voice if you want to change them, and check the credit estimate.
@@ -41,6 +41,8 @@ A few things to know:
 - Each change is one step in Elementor's history, so **Undo** (Ctrl+Z, or Cmd+Z on a Mac) takes it back.
 - A Heading takes plain text: the AI's text goes in on one line, without formatting.
 - If you edit the widget while the AI is writing, **Replace** is refused so your edit is not lost. Run the command again on the new text.
+- If you selected text both on the page and in the panel, the selection you made last is used.
+- A selection across table cells is refused; select text inside one cell.
 - Press **Esc** to close the panel.
 
 ## Open the SEO drawer and the Write tab
@@ -58,6 +60,20 @@ Where the text goes from the Write tab:
 The Write tab also lists what Content AI wrote for this page before. See [Find what the AI wrote in your history](../ai-tools/17-content-ai-history.md).
 
 Changes to the SEO fields are saved with **Save changes** in the drawer. Text put into the page is saved when you update the page in Elementor.
+
+## Write an article with the wizard
+
+1. Open **Page Settings** > **Statute SEO** and click **Write with AI**.
+2. On the **Write** tab, click **Write an article**.
+3. Follow the wizard: the brief, the research, the title, the outline, the writing, then the extras.
+
+In Elementor:
+
+- The article goes into a new section (or container) at the end of the page, in one Text Editor widget, section by section as each one is written.
+- The wizard sets the page title, and saves the page as a draft with Elementor's **Save as draft**. It never publishes. A page that is already published can only get the article in a new draft.
+- **SEO set-up** saves the SEO title, description, keywords and the slug.
+- **FAQ** adds the questions in their own Text Editor widget at the end of the page (or replaces the FAQ a widget already holds), and the page gets FAQ schema.
+- **Internal links** is not offered in Elementor: the links are added to the saved post content, which Elementor rebuilds from its widgets. Add links to your text in the widget instead.
 
 ## Good to know
 

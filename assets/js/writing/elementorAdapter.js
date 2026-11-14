@@ -72,6 +72,8 @@ export function settingKey(container) {
 /**
  * Escape text for HTML.
  *
+ * @since 1.0.0
+ *
  * @param {string} text Text.
  * @returns {string} Escaped text.
  */

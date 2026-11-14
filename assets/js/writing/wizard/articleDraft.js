@@ -7,12 +7,14 @@
  * its own store (an auto-draft becomes a draft); the classic editor has no
  * save that keeps the page open, so it saves through
  * `statute-seo/v1/write/article/draft/<id>`, which refuses any post that is
- * not a draft. The wizard never publishes.
+ * not a draft. In the Elementor editor the page is read, titled and saved
+ * through `elementorDocument.js`. The wizard never publishes.
  *
  * @since 1.0.0
  */
 import { __ } from '@wordpress/i18n'
 import { cloudRequest } from '@/js/cloud/cloudContext'
+import { elementorPost, isElementorEditor, saveElementorDraft, setElementorTitle } from '../elementor/elementorDocument'
 
 /**
  * Query flag that opens the wizard when the edit screen loads.
@@ -85,9 +87,12 @@ export function classicContent(env = window) {
  * @since 1.0.0
  *
  * @param {Object} [env] `window`, replaceable for tests.
- * @returns {{editor: string, postId: number, postType: string, isDraft: boolean, hasContent: boolean}|null} Post facts, or null without an editor on the page.
+ * @returns {{editor: string, postId: number, postType: string, isDraft: boolean, hasContent: boolean, canLink: boolean}|null}
+ *     Post facts, or null without an editor on the page. `canLink` is whether internal links can be inserted.
  */
 export function editedPost(env = window) {
+    if (isElementorEditor(env)) return elementorPost(env)
+
     const editor = blockEditor(env)
     if (editor) {
         return {
@@ -96,6 +101,7 @@ export function editedPost(env = window) {
             postType: String(editor.getCurrentPostType() || 'post'),
             isDraft: DRAFT_STATUSES.includes(editor.getEditedPostAttribute('status')),
             hasContent: String(editor.getEditedPostContent() || '').trim() !== '',
+            canLink: true,
         }
     }
 
@@ -107,6 +113,7 @@ export function editedPost(env = window) {
         postType: field(env, 'post_type') || 'post',
         isDraft: DRAFT_STATUSES.includes(field(env, 'original_post_status')),
         hasContent: classicContent(env).trim() !== '',
+        canLink: true,
     }
 }
 
@@ -136,6 +143,10 @@ function setField(env, id, value) {
  * @returns {void}
  */
 export function setPostTitle(title, env = window) {
+    if (isElementorEditor(env)) {
+        setElementorTitle(env, title)
+        return
+    }
     if (blockEditor(env)) {
         env.wp.data.dispatch('core/editor').editPost({ title })
         return
@@ -156,6 +167,8 @@ export function setPostTitle(title, env = window) {
  * @returns {void}
  */
 export function setPostSlug(slug, env = window) {
+    // Elementor does not edit the slug; saveDraft() saves it.
+    if (isElementorEditor(env)) return
     if (blockEditor(env)) {
         env.wp.data.dispatch('core/editor').editPost({ slug })
         return
@@ -170,12 +183,16 @@ export function setPostSlug(slug, env = window) {
  *
  * @param {Object} post
  * @param {number} post.postId Post ID.
- * @param {string} [post.slug] Slug to save with it (the classic editor only; the block editor saves the one set with {@see setPostSlug}).
+ * @param {string} [post.slug] Slug to save with it (the classic editor and Elementor; the block editor saves the one set with {@see setPostSlug}).
  * @param {Object} [env] `window`, replaceable for tests.
  * @returns {Promise<void>}
  * @throws {Error} When the save failed, with the server message; `not_a_draft` as `payload.code` for a post that is not a draft.
  */
 export async function saveDraft({ postId, slug = '' }, env = window) {
+    if (isElementorEditor(env)) {
+        await saveElementorDraft(env, postId, slug)
+        return
+    }
     const editor = blockEditor(env)
     if (editor) {
         if (!DRAFT_STATUSES.includes(editor.getEditedPostAttribute('status'))) {

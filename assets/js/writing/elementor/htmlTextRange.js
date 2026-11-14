@@ -7,10 +7,17 @@
  * before it; whitespace is ignored on both sides because the rendered page
  * and the stored HTML space things differently (line breaks, `wpautop`).
  * {@see replaceTextRange} finds that text in the HTML and swaps it, keeping
- * the markup valid: a paragraph of output replacing words inside a paragraph
- * goes in without its own `<p>`, several paragraphs split the paragraph
- * around them (other blocks, such as a list item, get them as lines), and a
- * selection across blocks replaces those whole blocks.
+ * the markup valid and the text around the selection:
+ *
+ * - inside one paragraph, a paragraph of output goes in without its `<p>`,
+ *   and several paragraphs split the paragraph around them;
+ * - inside a list item, a quote or a table cell, several paragraphs become lines;
+ * - across blocks, the selected part of those blocks is replaced and the
+ *   rest of the first and the last block is kept; across list items, the
+ *   output becomes one list item. A selection across table cells is refused.
+ *
+ * Inline tags (bold, links) that start or end inside the selection are
+ * closed before the new text and opened again after it.
  *
  * @since 1.0.0
  */
@@ -35,6 +42,14 @@ const BLOCK_ALTERNATION = BLOCK_NAMES.join('|')
 // Blocks that hold only inline content, so they can be split around new blocks.
 const SPLITTABLE = new Set(['p', 'h1', 'h2', 'h3', 'h4', 'h5', 'h6'])
 
+// Blocks whose children must be list items.
+const LISTS = new Set(['ul', 'ol'])
+
+// Blocks whose children must be table parts or definition terms: a selection across them is refused.
+const STRICT_PARENTS = new Set(['dl', 'table', 'tbody', 'tfoot', 'thead', 'tr'])
+
+const VOID_TAGS = new Set(['area', 'br', 'col', 'embed', 'hr', 'img', 'input', 'source', 'track', 'wbr'])
+
 const WHITESPACE = /[\s ]/
 
 const HAS_BLOCK_TAG = new RegExp(`<\\/?(${BLOCK_ALTERNATION})\\b`, 'i')
@@ -58,6 +73,11 @@ export function countVisible(text) {
 /**
  * Decode one HTML entity.
  *
+ * Named entities beyond the common few are decoded by the browser when
+ * there is one, so `&hellip;` matches the `…` the author selected.
+ *
+ * @since 1.0.0
+ *
  * @param {string} body The entity without `&` and `;`.
  * @returns {string} The character, or the entity unchanged when it is unknown.
  */
@@ -66,33 +86,39 @@ function decodeEntity(body) {
         const code = body[1] === 'x' || body[1] === 'X' ? parseInt(body.slice(2), 16) : parseInt(body.slice(1), 10)
         return Number.isFinite(code) && code > 0 && code <= 0x10ffff ? String.fromCodePoint(code) : `&${body};`
     }
-    return NAMED_ENTITIES[body.toLowerCase()] || `&${body};`
+    const known = NAMED_ENTITIES[body.toLowerCase()]
+    if (known) return known
+    if (typeof document !== 'undefined' && typeof document.createElement === 'function') {
+        const area = document.createElement('textarea')
+        area.innerHTML = `&${body};`
+        return area.value
+    }
+    return `&${body};`
 }
 
 /**
- * The visible characters of an HTML string and the top-level blocks.
+ * The visible characters of an HTML string and its blocks.
  *
  * @since 1.0.0
  *
  * @param {string} html HTML.
- * @returns {{chars: Array<{ch: string, start: number, end: number}>, blocks: Array<{name: string, start: number, openEnd: number, end: number}>}}
- *     Each non-whitespace character with the span of the HTML it came from, and each top-level block with the end of its opening tag.
+ * @returns {{chars: Array<{ch: string, start: number, end: number}>, blocks: Array<{name: string, start: number, openEnd: number, closeStart: number, end: number, parent: Object|null}>}}
+ *     Each non-whitespace character with the span of the HTML it came from,
+ *     and each block with the span of its opening tag, its content and its parent block.
  */
 export function mapHtmlText(html) {
     const chars = []
     const blocks = []
-    let depth = 0
-    let open = null
+    const stack = []
 
     const pushText = (from, to) => {
         let index = from
-        const text = html.slice(from, to)
         const add = (value, start, end) => {
             for (const unit of value.split('')) {
                 if (!WHITESPACE.test(unit)) chars.push({ ch: unit, start, end })
             }
         }
-        for (const match of text.matchAll(ENTITY)) {
+        for (const match of html.slice(from, to).matchAll(ENTITY)) {
             const at = from + match.index
             for (let i = index; i < at; i++) add(html[i], i, i + 1)
             add(decodeEntity(match[1]), at, at + match[0].length)
@@ -108,14 +134,17 @@ export function mapHtmlText(html) {
         const name = (match[1] || '').toLowerCase()
         if (!BLOCK_TAGS.has(name)) continue
         if (match[0][1] === '/') {
-            depth = Math.max(0, depth - 1)
-            if (depth === 0 && open) {
-                blocks.push({ ...open, end: last })
-                open = null
+            const at = stack.map((block) => block.name).lastIndexOf(name)
+            if (at === -1) continue
+            // Blocks left open inside it end where it ends.
+            for (const block of stack.splice(at)) {
+                block.closeStart = match.index
+                block.end = last
             }
         } else if (!match[0].endsWith('/>')) {
-            if (depth === 0) open = { name, start: match.index, openEnd: last }
-            depth++
+            const block = { name, start: match.index, openEnd: last, closeStart: html.length, end: html.length, parent: stack[stack.length - 1] || null }
+            blocks.push(block)
+            stack.push(block)
         }
     }
     pushText(last, html.length)
@@ -123,21 +152,18 @@ export function mapHtmlText(html) {
     return { chars, blocks }
 }
 
-const VOID_TAGS = new Set(['area', 'br', 'col', 'embed', 'hr', 'img', 'input', 'source', 'track', 'wbr'])
-
 /**
- * The inline tags a cut leaves unbalanced.
+ * The tags a cut leaves unbalanced.
  *
- * A selection can start or end inside bold text or a link. The cut part
- * then holds a closing tag whose opening tag stays before it, or an opening
- * tag whose closing tag stays after it. Closing the first kind before the
- * new text and opening the second kind again after it keeps the rest of the
- * markup as it was.
+ * A selection can start or end inside bold text, a link or a block. The cut
+ * part then holds a closing tag whose opening tag stays before it, or an
+ * opening tag whose closing tag stays after it.
  *
  * @since 1.0.0
  *
  * @param {string} fragment The HTML being cut out.
- * @returns {{closers: string, openers: string}} Closing tags to put before the new text and opening tags to put after it.
+ * @returns {{closers: string, openers: string, open: string[]}} The closing tags whose opening tag is before the
+ *     fragment, the opening tags whose closing tag is after it, and the names of those still open at its end.
  */
 export function danglingTags(fragment) {
     const closers = []
@@ -153,11 +179,25 @@ export function danglingTags(fragment) {
             open.push({ name, tag: match[0] })
         }
     }
-    return { closers: closers.join(''), openers: open.map((tag) => tag.tag).join('') }
+    return { closers: closers.join(''), openers: open.map((tag) => tag.tag).join(''), open: open.map((tag) => tag.name) }
+}
+
+/**
+ * Closing tags for open tags, innermost first.
+ *
+ * @since 1.0.0
+ *
+ * @param {string[]} names Names of the open tags, outermost first.
+ * @returns {string} Closing tags.
+ */
+function closeTags(names) {
+    return [...names].reverse().map((name) => `</${name}>`).join('')
 }
 
 /**
  * Index of the occurrence of a key closest to where it is expected.
+ *
+ * @since 1.0.0
  *
  * @param {string} haystack Text to search.
  * @param {string} key      Text to find.
@@ -174,6 +214,37 @@ function closestIndex(haystack, key, expected) {
 }
 
 /**
+ * The innermost block holding a position.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object[]} blocks Blocks from {@see mapHtmlText}.
+ * @param {number}   at     Position in the HTML.
+ * @returns {Object|null} Block, or null for text outside every block.
+ */
+function blockAt(blocks, at) {
+    let found = null
+    for (const block of blocks) {
+        if (at >= block.openEnd && at < block.closeStart) found = block
+    }
+    return found
+}
+
+/**
+ * The chain of blocks from the outermost down to a block.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object|null} block Block.
+ * @returns {Object[]} Ancestors and the block, outermost first.
+ */
+function lineage(block) {
+    const chain = []
+    for (let current = block; current; current = current.parent) chain.unshift(current)
+    return chain
+}
+
+/**
  * Replace a selected stretch of text in an HTML string.
  *
  * @since 1.0.0
@@ -186,7 +257,7 @@ function closestIndex(haystack, key, expected) {
  * @param {function(string): string} clean Sanitizes the fragment that goes in, after it was reshaped
  *     (unwrapped or turned into lines), since reshaping sanitized HTML with patterns can change its meaning.
  * @returns {string} The new HTML.
- * @throws {Error} When the selected text is not in the HTML.
+ * @throws {Error} When the selected text is not in the HTML, or crosses table cells.
  */
 export function replaceTextRange(html, { text, offset }, replacement, clean) {
     const source = String(html)
@@ -195,40 +266,61 @@ export function replaceTextRange(html, { text, offset }, replacement, clean) {
     const index = key === '' ? -1 : closestIndex(chars.map((c) => c.ch).join(''), key, Math.max(0, Number(offset) || 0))
     if (index === -1) throw new Error('The selected text is not in the widget any more.')
 
-    let start = chars[index].start
-    let end = chars[index + key.length - 1].end
-    const inside = (at) => blocks.find((block) => at >= block.openEnd && at < block.end) || null
-    const first = inside(start)
-    const last = inside(end - 1)
-
-    // Across blocks: the blocks the selection touches are replaced whole.
-    if (HAS_BLOCK_TAG.test(source.slice(start, end))) {
-        if (first) start = first.start
-        if (last) end = last.end
-        return source.slice(0, start) + clean(replacement) + source.slice(end)
-    }
-
-    const { closers, openers } = danglingTags(source.slice(start, end))
+    const start = chars[index].start
+    const end = chars[index + key.length - 1].end
+    const first = blockAt(blocks, start)
+    const last = blockAt(blocks, end - 1)
     const inline = unwrapSingleParagraph(replacement)
-    if (!first || !HAS_BLOCK_TAG.test(inline)) {
-        return source.slice(0, start) + closers + clean(inline) + openers + source.slice(end)
+    const crosses = first !== last || HAS_BLOCK_TAG.test(source.slice(start, end))
+
+    // Inside one block: splice, closing and reopening the inline tags the cut leaves open.
+    if (!crosses && (!first || !HAS_BLOCK_TAG.test(inline) || !SPLITTABLE.has(first.name))) {
+        const { closers, openers } = danglingTags(source.slice(start, end))
+        const piece = first && HAS_BLOCK_TAG.test(inline) ? blocksToLines(inline) : inline
+        return source.slice(0, start) + closers + clean(piece) + openers + source.slice(end)
     }
 
-    // New blocks inside a paragraph or heading: close it before them and open it again after.
-    if (SPLITTABLE.has(first.name)) {
-        const openTag = source.slice(first.start, first.openEnd)
-        const closeTag = `</${first.name}>`
-        const before = source.slice(first.openEnd, start)
-        const after = source.slice(end, first.end - closeTag.length)
-        return source.slice(0, first.start)
-            + (countVisible(before.replace(/<[^>]*>/g, '')) > 0 ? openTag + before + closers + closeTag : '')
-            + clean(replacement)
-            + (countVisible(after.replace(/<[^>]*>/g, '')) > 0 ? openTag + openers + after + closeTag : '')
-            + source.slice(first.end)
+    // New blocks inside a paragraph, or a selection across blocks: cut from the
+    // start of the outer block holding the start to the end of the one holding
+    // the end, both children of the closest block holding both, and put back
+    // the parts of them outside the selection.
+    let head = first
+    let tail = first
+    let parent = first ? first.parent : null
+    if (crosses) {
+        const startChain = lineage(first)
+        const endChain = lineage(last)
+        let depth = 0
+        while (depth < startChain.length && startChain[depth] === endChain[depth]) depth++
+        parent = depth > 0 ? startChain[depth - 1] : null
+        head = startChain[depth] || null
+        tail = endChain[depth] || null
     }
 
-    // Inside a list item, a quote or a table cell the blocks become lines.
-    return source.slice(0, start) + closers + clean(blocksToLines(inline)) + openers + source.slice(end)
+    if (parent && STRICT_PARENTS.has(parent.name)) throw new Error('Select text inside one table cell.')
+
+    const cutStart = head ? head.start : start
+    const cutEnd = tail ? tail.end : end
+
+    let before = ''
+    if (head && countVisible(source.slice(head.openEnd, start).replace(/<[^>]*>/g, '')) > 0) {
+        before = source.slice(head.start, start) + closeTags(danglingTags(source.slice(head.start, start)).open)
+    } else if (!head) {
+        before = danglingTags(source.slice(start, cutEnd)).closers
+    }
+
+    let after = ''
+    if (tail && countVisible(source.slice(end, tail.closeStart).replace(/<[^>]*>/g, '')) > 0) {
+        after = danglingTags(source.slice(tail.start, end)).openers + source.slice(end, tail.end)
+    } else if (!tail) {
+        after = danglingTags(source.slice(cutStart, end)).openers
+    }
+
+    const middle = parent && LISTS.has(parent.name)
+        ? `<li>${clean(blocksToLines(inline))}</li>`
+        : clean(replacement)
+
+    return source.slice(0, cutStart) + before + middle + after + source.slice(cutEnd)
 }
 
 /**

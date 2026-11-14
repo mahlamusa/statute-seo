@@ -36,7 +36,7 @@ class ElementorIntegration {
      *
      * @var string
      */
-    public const MIN_VERSION = '3.0.0';
+    public const MIN_VERSION = '3.6.0';
 
     /**
      * Name of the Content AI widget control.
@@ -73,6 +73,15 @@ class ElementorIntegration {
      * @var string
      */
     public const WRITE_CONTROL = 'statute_seo_write_with_ai';
+
+    /**
+     * Post type of Elementor's templates, headers, footers and site settings.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    private const TEMPLATE_POST_TYPE = 'elementor_library';
 
     /**
      * Content section of each widget that gets the Content AI control, by widget name.
@@ -185,7 +194,8 @@ class ElementorIntegration {
     /**
      * Add the Statute SEO section to the page settings.
      *
-     * Only for documents of a public post type, since the SEO drawer edits posts.
+     * Only for documents of a public post type, since the SEO drawer edits
+     * posts: not for Elementor's own templates and site settings.
      *
      * @since 1.0.0
      *
@@ -198,7 +208,7 @@ class ElementorIntegration {
             return;
         }
         $post_type = get_post_type( (int) $document->get_main_id() );
-        if ( ! $post_type || ! is_post_type_viewable( $post_type ) ) {
+        if ( ! $post_type || self::TEMPLATE_POST_TYPE === $post_type || ! is_post_type_viewable( $post_type ) ) {
             return;
         }
 

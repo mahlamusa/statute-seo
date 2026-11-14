@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { assertEditorAdapter } from '@/js/writing/editorAdapter'
 import { createElementorAdapter, editedContainer, findPanelEditor, settingKey } from '@/js/writing/elementorAdapter'
 import { blocksToLines, countVisible, danglingTags, mapHtmlText, replaceTextRange } from '@/js/writing/elementor/htmlTextRange'
-import { describeRange, readWidgetSelection } from '@/js/writing/elementor/widgetSelection'
+import { describeRange, readWidgetSelection, trackSelectionChanges } from '@/js/writing/elementor/widgetSelection'
 import { EVENTS, READY_CLASS, editedPostId, hasElementorApi, installElementorContentAi } from '@/js/writing/elementor/installElementor'
 import { pickEditorAdapter } from '@/js/writing/pickEditorAdapter'
 
@@ -92,7 +92,8 @@ describe('htmlTextRange', () => {
         const { chars, blocks } = mapHtmlText('<p>A &amp; b</p>\n<ul><li>c</li></ul>')
         expect(chars.map((c) => c.ch).join('')).toBe('A&bc')
         expect(chars[1]).toEqual({ ch: '&', start: 5, end: 10 })
-        expect(blocks.map((b) => b.name)).toEqual(['p', 'ul'])
+        expect(blocks.map((b) => b.name)).toEqual(['p', 'ul', 'li'])
+        expect(blocks[2].parent).toBe(blocks[1])
     })
 
     it('counts non-whitespace characters', () => {
@@ -114,12 +115,32 @@ describe('htmlTextRange', () => {
         const html = '<p>Plain <strong>bold words</strong> tail.</p>'
         expect(replaceTextRange(html, { text: 'words tail', offset: 9 }, 'X', same)).toBe('<p>Plain <strong>bold </strong>X.</p>')
         expect(replaceTextRange(html, { text: 'Plain bold', offset: 0 }, 'X', same)).toBe('<p>X<strong> words</strong> tail.</p>')
-        expect(danglingTags('a</em>b<a href="#">c<br>')).toEqual({ closers: '</em>', openers: '<a href="#">' })
+        expect(danglingTags('a</em>b<a href="#">c<br>')).toEqual({ closers: '</em>', openers: '<a href="#">', open: ['a'] })
     })
 
-    it('replaces whole blocks when the selection crosses blocks', () => {
+    it('replaces the selected part of blocks and keeps the rest of the first and last', () => {
         const html = '<p>One two.</p><p>Three four.</p><p>Five.</p>'
-        expect(replaceTextRange(html, { text: 'two.\n\nThree', offset: 3 }, '<p>New</p>', same)).toBe('<p>New</p><p>Five.</p>')
+        expect(replaceTextRange(html, { text: 'two.\n\nThree', offset: 3 }, '<p>New</p>', same)).toBe('<p>One </p><p>New</p><p> four.</p><p>Five.</p>')
+        expect(replaceTextRange(html, { text: 'One two. Three four.', offset: 0 }, '<p>New</p>', same)).toBe('<p>New</p><p>Five.</p>')
+        const wrapped = '<div><p>a</p><p>b</p><p>c</p></div>'
+        expect(replaceTextRange(wrapped, { text: 'a b', offset: 0 }, '<p>X</p>', same)).toBe('<div><p>X</p><p>c</p></div>')
+    })
+
+    it('turns a selection across list items into one list item and keeps the others', () => {
+        const html = '<ul><li>one</li><li>two</li><li>three</li><li>four</li></ul>'
+        expect(replaceTextRange(html, { text: 'wo th', offset: 4 }, '<p>X</p><p>Y</p>', same))
+            .toBe('<ul><li>one</li><li>t</li><li>X<br>Y</li><li>ree</li><li>four</li></ul>')
+    })
+
+    it('splits a paragraph inside an inline wrapper without stray tags', () => {
+        expect(replaceTextRange('<p><strong>abc def</strong></p>', { text: 'abc', offset: 0 }, '<p>X</p><p>Y</p>', same))
+            .toBe('<p>X</p><p>Y</p><p><strong> def</strong></p>')
+        expect(replaceTextRange('<p><strong>abc def</strong></p>', { text: 'def', offset: 3 }, '<p>X</p><p>Y</p>', same))
+            .toBe('<p><strong>abc </strong></p><p>X</p><p>Y</p>')
+    })
+
+    it('refuses a selection across table cells', () => {
+        expect(() => replaceTextRange('<table><tr><td>a</td><td>b</td></tr></table>', { text: 'a b', offset: 0 }, 'x', same)).toThrow('table cell')
     })
 
     it('splits a paragraph around new blocks', () => {
@@ -180,6 +201,28 @@ describe('widgetSelection', () => {
         const container = { view: { el: { querySelector: (selector) => (selector === '[data-elementor-setting-key="title"]' ? preview.root : null) } } }
         expect(readWidgetSelection({ container, key: 'title' }).text).toBe('preview text')
         expect(readWidgetSelection({ container, key: 'editor' })).toBeNull()
+    })
+
+    it('takes the selection that changed last when the panel and the preview both have one', () => {
+        const listeners = new Map()
+        const doc = (name) => ({ name, addEventListener: (type, handler) => listeners.set(name, handler) })
+        const panelDoc = doc('panel')
+        const panel = fakeRange('panel text', '')
+        const panelEditor = { isHidden: () => false, selection: { isCollapsed: () => false, getRng: () => panel.range }, getBody: () => panel.root, getDoc: () => panelDoc }
+        const preview = fakeRange('preview text', '')
+        const previewDoc = preview.root.ownerDocument
+        previewDoc.addEventListener = (type, handler) => listeners.set('preview', handler)
+        previewDoc.defaultView = { getSelection: () => ({ rangeCount: 1, isCollapsed: false, getRangeAt: () => preview.range }) }
+        const container = { view: { el: { querySelector: () => preview.root } } }
+        trackSelectionChanges(panelDoc)
+        trackSelectionChanges(previewDoc)
+
+        expect(readWidgetSelection({ container, key: 'editor', panelEditor }).text).toBe('panel text')
+        listeners.get('panel')()
+        listeners.get('preview')()
+        expect(readWidgetSelection({ container, key: 'editor', panelEditor }).text).toBe('preview text')
+        listeners.get('panel')()
+        expect(readWidgetSelection({ container, key: 'editor', panelEditor }).text).toBe('panel text')
     })
 
     it('ignores a selection outside the widget and survives a broken preview', () => {

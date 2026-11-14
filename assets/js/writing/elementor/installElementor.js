@@ -11,6 +11,7 @@
  */
 import { createElementorAdapter, findPanelEditor } from '../elementorAdapter'
 import { mountInlinePanel } from '../inline/mountInlinePanel'
+import { trackSelectionChanges } from './widgetSelection'
 
 export const READY_CLASS = 'statute-seo-elementor-ready'
 
@@ -126,6 +127,14 @@ export function installElementorContentAi(env, mountPanel = mountInlinePanel) {
         }
         channel.on(EVENTS.openDrawer, () => openDrawer('general'))
         channel.on(EVENTS.writeWithAi, () => openDrawer('write'))
+
+        // The newest selection wins, so watch the preview's and each panel editor's.
+        const trackPreview = () => trackSelectionChanges(elementor.$preview && elementor.$preview[0] ? elementor.$preview[0].contentDocument : null)
+        trackPreview()
+        if (typeof elementor.on === 'function') elementor.on('preview:loaded', trackPreview)
+        if (env.tinymce && typeof env.tinymce.on === 'function') {
+            env.tinymce.on('AddEditor', ({ editor }) => editor.on('init', () => trackSelectionChanges(editor.getDoc())))
+        }
 
         env.document.body.classList.add(READY_CLASS)
     }

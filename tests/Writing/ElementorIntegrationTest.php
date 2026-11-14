@@ -176,7 +176,7 @@ class ElementorIntegrationTest extends WritingTestCase {
     }
 
     /**
-     * A page of a public post type gets the Statute SEO section with its two buttons.
+     * A page of a public post type gets the Statute SEO section with its two buttons; Elementor templates do not.
      *
      * @runInSeparateProcess
      * @preserveGlobalState disabled
@@ -193,7 +193,7 @@ class ElementorIntegrationTest extends WritingTestCase {
         );
         Functions\when( 'is_post_type_viewable' )->alias(
             static function ( $type ): bool {
-                return 'page' === $type;
+                return in_array( $type, array( 'page', 'elementor_library' ), true );
             }
         );
         $integration = new ElementorIntegration();

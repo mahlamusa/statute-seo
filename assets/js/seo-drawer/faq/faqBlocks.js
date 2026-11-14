@@ -11,6 +11,7 @@
  * @since 1.0.0
  */
 import { isClassicEditScreen } from '../editorReload'
+import { insertElementorFaq, isElementorEditor } from '@/js/writing/elementor/elementorDocument'
 
 /**
  * Class name that marks a FAQ section; shared with the PHP FAQ schema reader.
@@ -161,7 +162,7 @@ function classicContent(postId) {
  * @returns {boolean} True when an editor on this page can insert the FAQ into the post.
  */
 export function canInsertFaq(postId) {
-    return blockEditorShows(postId) || Boolean(classicContent(postId))
+    return isElementorEditor(window) || blockEditorShows(postId) || Boolean(classicContent(postId))
 }
 
 /**
@@ -210,7 +211,8 @@ const FAQ_HTML_PATTERN = new RegExp(`<div class="${FAQ_SECTION_CLASS}">[\\s\\S]*
  * A post keeps one FAQ section: when it already has one (inserted before),
  * the new FAQ takes its place; otherwise the FAQ is appended at the end. The
  * block editor gets a FAQ block; the classic editor gets the FAQ markup in
- * the Visual tab (as one undo step) or in the Text tab, whichever shows. The
+ * the Visual tab (as one undo step) or in the Text tab, whichever shows;
+ * Elementor gets it in a Text Editor widget. The
  * post is not saved; the author saves it like any other edit.
  *
  * @since 1.0.0
@@ -221,6 +223,10 @@ const FAQ_HTML_PATTERN = new RegExp(`<div class="${FAQ_SECTION_CLASS}">[\\s\\S]*
  * @returns {string} `replaced` when an existing FAQ section was replaced, `inserted` when the FAQ was appended, or an empty string when nothing was inserted.
  */
 export function insertFaq(postId, pairs, heading) {
+    if (isElementorEditor(window)) {
+        const html = buildFaqHtml(pairs, heading)
+        return html ? insertElementorFaq(window, html, FAQ_HTML_PATTERN) : ''
+    }
     const wp = window.wp
     if (blockEditorShows(postId)) {
         const block = buildFaqBlock(wp.blocks.createBlock, pairs, heading)
