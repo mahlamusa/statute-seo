@@ -19,8 +19,8 @@ use WP_Term;
  *   - hooks `statute_seo_head` to emit `<link rel="alternate" hreflang="…">`;
  *   - hooks `statute_seo_sitemap_namespaces` to register `xmlns:xhtml`;
  *   - hooks `statute_seo_sitemap_url_entry` to attach per-URL alternates;
- *   - hooks `pll_rel_hreflang_attributes` to stop Polylang printing a second
- *     hreflang set where ours prints.
+ *   - hooks `pll_rel_hreflang_attributes` and `wpml_hreflangs` to stop
+ *     Polylang and WPML printing a second hreflang set where ours prints.
  *
  * No-ops gracefully when no translation plugin is active.
  *
@@ -52,6 +52,7 @@ class MultilingualService {
         add_filter( 'statute_seo_sitemap_namespaces', array( $this, 'add_xhtml_namespace' ) );
         add_filter( 'statute_seo_sitemap_url_entry', array( $this, 'annotate_sitemap_entry' ), 10, 2 );
         add_filter( 'pll_rel_hreflang_attributes', array( $this, 'filter_polylang_hreflang' ) );
+        add_filter( 'wpml_hreflangs', array( $this, 'filter_wpml_hreflang' ) );
     }
 
     /**
@@ -72,8 +73,41 @@ class MultilingualService {
      * @return array<string, string>
      */
     public function filter_polylang_hreflang( $hreflangs ) {
+        return $this->suppress_provider_hreflang( $hreflangs, 'polylang' );
+    }
+
+    /**
+     * Empty WPML's head hreflang list where our own set prints.
+     *
+     * WPML prints its own hreflang links in `wp_head` and passes the list
+     * through its `wpml_hreflangs` filter first, so without this a page
+     * carries two sets. The same rules as for Polylang apply: the list is
+     * emptied only while our WPML provider is the active one and the request
+     * is a singular post or a term archive.
+     *
+     * @since 1.0.0
+     *
+     * @param array<string, string> $hreflangs WPML map of hreflang code to URL.
+     *
+     * @return array<string, string>
+     */
+    public function filter_wpml_hreflang( $hreflangs ) {
+        return $this->suppress_provider_hreflang( $hreflangs, 'wpml' );
+    }
+
+    /**
+     * Empty a translation plugin's own hreflang list where ours prints.
+     *
+     * @since 1.0.0
+     *
+     * @param array<string, string> $hreflangs     The plugin's map of language code to URL.
+     * @param string                $provider_slug Slug of the provider that owns the list.
+     *
+     * @return array<string, string> An empty list where ours prints, otherwise the list unchanged.
+     */
+    private function suppress_provider_hreflang( $hreflangs, string $provider_slug ) {
         $provider = ProviderRegistry::get_active();
-        if ( null === $provider || 'polylang' !== $provider->get_slug() || null === $this->resolve_queried_object() ) {
+        if ( null === $provider || $provider_slug !== $provider->get_slug() || null === $this->resolve_queried_object() ) {
             return $hreflangs;
         }
 
