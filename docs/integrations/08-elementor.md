@@ -72,6 +72,7 @@ In Elementor:
 - The article goes into a new section (or container) at the end of the page, in one Text Editor widget, section by section as each one is written.
 - The wizard sets the page title, and saves the page as a draft with Elementor's **Save as draft**. It never publishes. A page that is already published can only get the article in a new draft.
 - **SEO set-up** saves the SEO title, description, keywords and the slug.
+- **AI images** puts each section image after its heading in the article's Text Editor widget and sets the featured image in the page settings; it is saved when the page is saved.
 - **FAQ** adds the questions in their own Text Editor widget at the end of the page (or replaces the FAQ a widget already holds), and the page gets FAQ schema.
 - **Internal links** is not offered in Elementor: the links are added to the saved post content, which Elementor rebuilds from its widgets. Add links to your text in the widget instead.
 

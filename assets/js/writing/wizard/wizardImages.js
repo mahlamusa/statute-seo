@@ -10,6 +10,7 @@
  */
 import { __, sprintf } from '@wordpress/i18n'
 import { htmlToText } from '../editorAdapter'
+import { insertElementorAfterHeading, isElementorEditor } from '../elementor/elementorDocument'
 
 // Options generated for each image; every option is charged, so the brief's estimate counts them.
 export const IMAGE_OPTIONS = 2
@@ -89,7 +90,8 @@ export function insertAfterHeadingHtml(content, heading, html) {
  * Put HTML right after a section heading in the editor on the screen.
  *
  * The block editor gets the blocks after the heading block; the classic
- * editor gets the HTML after the heading in its content.
+ * editor gets the HTML after the heading in its content; Elementor gets it
+ * after the heading in the Text Editor widget that holds it.
  *
  * @since 1.0.0
  *
@@ -99,6 +101,7 @@ export function insertAfterHeadingHtml(content, heading, html) {
  * @returns {boolean} True when the heading was found and the HTML added.
  */
 export function insertAfterHeading(heading, html, env = typeof window === 'undefined' ? {} : window) {
+    if (isElementorEditor(env)) return insertElementorAfterHeading(env, heading, html, insertAfterHeadingHtml)
     const wp = env.wp || {}
     let blockEditor = null
     try {

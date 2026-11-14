@@ -7,7 +7,8 @@
  * a draft is Elementor's own Save as draft (which saves the widgets), the
  * slug, which Elementor does not edit, is saved through the article draft
  * route, and the article and the FAQ go into Text Editor widgets through the
- * Elementor editor adapter.
+ * Elementor editor adapter. Images go after a heading in a Text Editor
+ * widget, and the featured image is a page setting.
  *
  * @since 1.0.0
  */
@@ -88,6 +89,80 @@ export function elementorPost(env) {
 }
 
 /**
+ * The page settings container, where the title and the featured image live.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object} env `window`.
+ * @returns {Object|null} Container, or null when Elementor has no page settings.
+ */
+function pageSettings(env) {
+    const page = env.elementor.settings && env.elementor.settings.page
+    const view = page && typeof page.getEditedView === 'function' ? page.getEditedView() : null
+    return view && typeof view.getContainer === 'function' ? view.getContainer() : null
+}
+
+/**
+ * The page's title.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object} env `window`.
+ * @returns {string} Title, or an empty string.
+ */
+export function elementorTitle(env) {
+    const model = env.elementor.settings && env.elementor.settings.page ? env.elementor.settings.page.model : null
+    return model && typeof model.get === 'function' ? String(model.get('post_title') || '').trim() : ''
+}
+
+/**
+ * Make an attachment the page's featured image.
+ *
+ * Elementor saves the `post_featured_image` page setting as the post
+ * thumbnail when the page is saved; the address only feeds its preview.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object} env `window`.
+ * @param {number} id  Attachment ID.
+ * @returns {boolean} True when the setting was changed.
+ */
+export function setElementorFeaturedImage(env, id) {
+    const container = pageSettings(env)
+    if (!container) return false
+    const media = env.wp && env.wp.media && typeof env.wp.media.attachment === 'function' ? env.wp.media.attachment(id) : null
+    const url = media && typeof media.get === 'function' ? String(media.get('url') || '') : ''
+    env.$e.run('document/elements/settings', { container, settings: { post_featured_image: { id, url } }, options: { external: true } })
+    return true
+}
+
+/**
+ * Put HTML right after a level 2 heading in a Text Editor widget.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object}   env     `window`.
+ * @param {string}   heading Heading text.
+ * @param {string}   html    HTML the caller already escaped.
+ * @param {function(string, string, string): (string|null)} place Puts the HTML after the heading in a widget's
+ *     content, or returns null when the heading is not there (`insertAfterHeadingHtml()`).
+ * @returns {boolean} True when the heading was found and the HTML added.
+ */
+export function insertElementorAfterHeading(env, heading, html, place) {
+    const find = (container) => {
+        if (settingKey(container) === 'editor') {
+            const next = place(String(container.settings.get('editor') || ''), heading, html)
+            if (next !== null) {
+                env.$e.run('document/elements/settings', { container, settings: { editor: next }, options: { external: true } })
+                return true
+            }
+        }
+        return (container.children || []).some(find)
+    }
+    return find(env.elementor.getPreviewContainer())
+}
+
+/**
  * Set the page's title.
  *
  * @since 1.0.0
@@ -97,10 +172,8 @@ export function elementorPost(env) {
  * @returns {void}
  */
 export function setElementorTitle(env, title) {
-    const page = env.elementor.settings && env.elementor.settings.page
-    const view = page && typeof page.getEditedView === 'function' ? page.getEditedView() : null
-    if (!view || typeof view.getContainer !== 'function') return
-    env.$e.run('document/elements/settings', { container: view.getContainer(), settings: { post_title: title }, options: { external: true } })
+    const container = pageSettings(env)
+    if (container) env.$e.run('document/elements/settings', { container, settings: { post_title: title }, options: { external: true } })
 }
 
 /**

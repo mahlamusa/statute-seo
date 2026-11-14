@@ -6,6 +6,8 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { cloudRequest } from '@/js/cloud/cloudContext'
 import { elementorPost, insertElementorFaq, isElementorEditor, saveElementorDraft, setElementorTitle } from '@/js/writing/elementor/elementorDocument'
+import { currentPostTitle, setFeaturedImage } from '@/js/writing/images/imageOptions'
+import { insertAfterHeading } from '@/js/writing/wizard/wizardImages'
 import { initialWizardState } from '@/js/writing/wizard/articleWizard'
 
 vi.mock('@/js/cloud/cloudContext', () => ({ cloudRequest: vi.fn(() => Promise.resolve({})) }))
@@ -42,7 +44,7 @@ function fakeEnv({ status = 'draft', editor = '<p>Hello</p>' } = {}) {
         elementor: {
             getPreviewContainer: () => document,
             documents: { getCurrent: () => ({ config: { id: 31, urls: { all_post_type: 'https://example.test/wp-admin/edit.php?post_type=page' } } }) },
-            settings: { page: { model: { get: (key) => (key === 'post_status' ? status : '') }, getEditedView: () => ({ getContainer: () => pageSettings }) } },
+            settings: { page: { model: { get: (key) => ({ post_status: status, post_title: 'Trail shoes' }[key] || '') }, getEditedView: () => ({ getContainer: () => pageSettings }) } },
         },
         $e: {
             run: vi.fn((command, args) => {
@@ -101,6 +103,18 @@ describe('Elementor page for the article wizard', () => {
         expect(insertElementorFaq(without.env, '<div class="faq">new</div>', pattern)).toBe('inserted')
         expect(without.runs[0][0]).toBe('document/elements/create')
         expect(without.runs[0][1].model.elements[0].settings.editor).toBe('<div class="faq">new</div>')
+    })
+
+    it('puts images after a heading in a Text Editor and sets the featured image as a page setting', () => {
+        const { env, text, pageSettings, runs } = fakeEnv({ editor: '<h2>Why lugs</h2><p>Grip.</p><h2>Plates</h2><p>Rocks.</p>' })
+        expect(insertAfterHeading('Plates', '<figure>img</figure>', env)).toBe(true)
+        expect(text.settings.get('editor')).toBe('<h2>Why lugs</h2><p>Grip.</p><h2>Plates</h2><figure>img</figure><p>Rocks.</p>')
+        expect(insertAfterHeading('Missing', '<figure>img</figure>', env)).toBe(false)
+
+        env.wp = { media: { attachment: () => ({ get: () => 'https://example.test/a.png' }) } }
+        expect(setFeaturedImage(7, env)).toBe(true)
+        expect(runs[runs.length - 1][1]).toEqual({ container: pageSettings, settings: { post_featured_image: { id: 7, url: 'https://example.test/a.png' } }, options: { external: true } })
+        expect(currentPostTitle(env)).toBe('Trail shoes')
     })
 
     it('leaves internal links out of the wizard when the editor cannot take them', () => {
