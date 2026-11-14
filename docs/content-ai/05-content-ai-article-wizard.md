@@ -99,7 +99,7 @@ The sections stream into the editor one after another: as real blocks in the blo
 - **Stop** keeps what was written. **Continue writing** carries on from the next section.
 - If the connection breaks part way, you keep the sections already written: "Writing stopped before the end. Continue writing to finish the article."
 
-The whole article is one run, so you pay the minimum charge once and then for the words written.
+The whole article is one run, so you pay the minimum charge once and then for the words written. **Continue writing** after a stop starts a new run, with its own minimum.
 
 Click **Continue to extras**, or **Finish** if you chose none.
 

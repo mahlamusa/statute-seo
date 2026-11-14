@@ -15,7 +15,9 @@ The writing tools library has a tool for each everyday writing job. Pick one, fi
 
 ## Where to find the tools
 
-- **Statute SEO > AI > Write**: the library on its own, for text you will paste elsewhere (an email, a social post). The tab shows when the site is connected and the **Content AI writer** module is on.
+- **Statute SEO > AI > Write**: the library on its own, for text you will paste elsewhere (an email, a social post). The tab shows when the site is connected and the **Content AI writer** module is on. The AI page needs the **Settings** permission (administrators by default); other writers use the tools in the editor.
+
+![The Write tab on the AI page, with the writing tools by category](../_media/content-ai--content-ai-writing-tools--01-write-tab.png)
 - **The SEO drawer's Write tab** in the post editor: the same library under **Writing tools**, with **Insert at cursor** to put the result into the post. When you edit a WooCommerce product, the Product tools come first and are filled in from the product.
 
 ![The Write tab in the SEO drawer, with the article wizard and the writing tools](../_media/content-ai--content-ai-writing-tools--02-drawer-write-tab.png)

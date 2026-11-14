@@ -71,6 +71,8 @@ Runs older than the retention setting are deleted once a day. The same setting a
 3. Choose **Keep Content AI history**: 30 days, 90 days (the default), 180 days, 1 year or Forever.
 4. Click **Save settings**.
 
+The **AI settings** card shows while the site is connected to Statute Cloud.
+
 A shorter setting deletes the older runs the next time the daily clean-up runs. Deleted runs cannot be brought back.
 
 ## Export or erase a user's history

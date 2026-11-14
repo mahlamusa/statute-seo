@@ -11,7 +11,7 @@ screenshots: []
 updated: 2026-11-15
 ---
 
-The **AI settings** card on **Statute SEO > AI** holds the options that apply to all AI tools. How the AI writes (its tone, audience and words to use or avoid) is set in a voice profile instead. See [Set up voice profiles](../content-ai/07-content-ai-voice-profiles.md).
+The **AI settings** card on **Statute SEO > AI** holds the options that apply to all AI tools. It shows while the site is connected to Statute Cloud. How the AI writes (its tone, audience and words to use or avoid) is set in a voice profile instead. See [Set up voice profiles](../content-ai/07-content-ai-voice-profiles.md).
 
 ## Change the settings
 

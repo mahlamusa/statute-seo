@@ -2,7 +2,7 @@
 
 The user docs for Statute SEO, written in Markdown and published on statuteseo.com/docs through the Licensio Knowledge Base plugin.
 
-There are 134 articles in 17 categories, with 196 screenshots.
+There are 134 articles in 17 categories, with 195 screenshots.
 
 ## How the docs are organised
 

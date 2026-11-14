@@ -57,8 +57,8 @@ Content AI is priced by the words the AI writes, in two quality levels, plus a f
 
 For example, a 1,000-word Standard article costs about 1 or 2 credits for the writing, and the same article on Premium about 4 or 5. The words sent are what the AI reads: your selection, the form you filled in, the voice profile and, for chat, the post.
 
-- **You pay for the words actually written.** The estimate is the most a run can cost; Statute Cloud counts the words it sent and charges only for those. If you stop a run, or the connection breaks, you pay for the words written so far.
-- **An article is one run.** The article wizard charges the minimum once for the whole article. The research, titles, outline, SEO set-up, FAQ, images and internal links are each charged as they run.
+- **You pay for the words actually written.** The estimate is the most a run can cost; Statute Cloud counts the words it wrote and charges only for those. If you stop a run, or the connection breaks, you pay for the words written so far.
+- **An article is one run.** The article wizard charges the minimum once for the whole article (once more if you stop and use **Continue writing**). The research, titles, outline, SEO set-up, FAQ, images and internal links are each charged as they run.
 - **Images** are charged per image made. A refused image ("This prompt cannot be made into an image…") is not charged.
 
 These prices are not in the **What each action costs** table on the AI page. See [Content AI overview](../content-ai/01-content-ai-overview.md).

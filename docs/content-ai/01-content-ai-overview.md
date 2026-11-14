@@ -46,7 +46,7 @@ Each run has a few choices:
 
 ## What it costs
 
-Writing is paid for in credits by the words the AI writes, so a short rewrite costs less than a long article. Before a run you see an estimate, such as "Estimated cost: 1 credit"; afterwards you see the credits it used, such as "1 credit used". Statute Cloud charges only for the words it actually sent.
+Writing is paid for in credits by the words the AI writes, so a short rewrite costs less than a long article. Before a run you see an estimate, such as "Estimated cost: 1 credit"; afterwards you see the credits it used, such as "1 credit used". Statute Cloud charges only for the words it actually wrote.
 
 | Item | Credits (when this page was written) | Needs plan |
 |---|---|---|

@@ -17,7 +17,7 @@ Until you create a profile, the AI writes in a professional tone.
 
 ## Who can manage voice profiles
 
-Voice profiles are on **Statute SEO > AI**, on the **Voices** tab. Administrators can manage them. To let another role do it, give that role the **Manage AI templates** permission in [Role Manager](../settings-and-tools/05-role-manager.md). Users without that permission don't see the tab.
+Voice profiles are on **Statute SEO > AI**, on the **Voices** tab. Administrators can manage them. The AI page itself needs the **Settings** permission; a user who has it also needs **Manage AI templates** to see the Voices tab. See [Control who can use Statute SEO](../settings-and-tools/05-role-manager.md).
 
 The Voices tab also shows when the site is not connected to Statute Cloud, because profiles are stored on your site. **Learn from my posts** needs a connection.
 
@@ -73,7 +73,7 @@ Good to know:
 
 ## Which tools use which voice
 
-- **Content AI** (inline commands, writing tools, the article wizard, chat and product copy) has a **Voice** picker on every run. It starts on the default profile. The profile you pick sends all its fields, including the reading level and the writing sample.
+- **Content AI** (inline commands, writing tools, custom templates, the article wizard and chat) has a **Voice** picker on every run. It starts on the default profile. The profile you pick sends all its fields, including the reading level and the writing sample, up to 4,000 characters in all, so a long writing sample is shortened. Product copy on the WooCommerce product screen always uses the default profile.
 - **The other AI tools** (titles and descriptions, keyword suggestions, readability, FAQ, content brief, image alt text and internal links) always use the default profile. They send its tone, audience, style notes and words to use and avoid, but not the reading level or the writing sample.
 
 Language is not part of a voice profile. See [Content AI overview](01-content-ai-overview.md) for how the language is chosen.
