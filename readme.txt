@@ -14,9 +14,9 @@ SEO for WordPress: titles, meta, schema, sitemaps, redirects and site audits, wi
 
 Statute SEO gives every post, page, term and author full control of how it appears in search and on social networks, scores your content against 42 SEO and readability checks, and audits the whole site so you know what to fix next.
 
-Everything below works on its own, with no account. The AI tools, rank tracking and Google Search Console reports are optional and need a free Statute Cloud connection (see External services).
+Everything below works on its own, with no account. The AI tools, Content AI writing, rank tracking and Google Search Console reports are optional and need a free Statute Cloud connection (see External services).
 
-Most features are modules that you can turn on and off in **Statute SEO > Modules**. A fresh install starts with Sitemap, Redirections, 404 Monitor, Instant Indexing, Rich Snippet, Site Auditor and Link Counter on. Integration modules such as WooCommerce turn on by themselves while their plugin is active.
+Most features are modules that you can turn on and off in **Statute SEO > Modules**. A fresh install starts with Sitemap, Redirections, 404 Monitor, Instant Indexing, Rich Snippet, Site Auditor, Link Counter and Content AI writer on. Integration modules such as WooCommerce turn on by themselves while their plugin is active.
 
 = The SEO editor =
 
@@ -80,6 +80,7 @@ Import post, term and settings data from Yoast SEO, Rank Math, All in One SEO, S
 * Local SEO: site-wide LocalBusiness schema with address, opening hours and profiles.
 * Multilingual hreflang for WPML, Polylang, MultilingualPress, qTranslate-XT, Bogo, TranslatePress, Weglot, GTranslate and Linguise.
 * bbPress, BuddyPress, Web Stories and AMP.
+* Elementor: Content AI on Text Editor and Heading widgets, and the SEO drawer in the page settings.
 
 = AI tools with Statute Cloud (optional) =
 
@@ -96,6 +97,19 @@ Connect the site to Statute Cloud to use the AI tools. Every AI action shows its
 * Cloud audit with authority and backlink data.
 * Rank tracking for your focus keywords.
 * Google Search Console clicks, impressions, queries, pages and index coverage.
+
+= Content AI with Statute Cloud (optional) =
+
+Write new content inside WordPress. Text streams into the editor as it is written, and nothing changes in your post until you choose to use it. Writing is paid for in credits by the words written, at two quality levels, Standard and Premium.
+
+* Inline commands in the block and classic editors: Improve, Rewrite in a tone, Shorten, Expand, Simplify, Continue writing, Fix grammar and spelling, Summarize, Turn into a list, Explain with an analogy and Translate.
+* A library of 45 writing tools for blog posts, products, marketing, social posts, emails, business pages and video scripts, plus custom templates of your own.
+* Article wizard: from a focus keyword to a researched, SEO-ready draft, with live search research, title, editable outline, SEO set-up, FAQ, AI images and internal links. It saves drafts and never publishes.
+* Chat about the post you are editing, with replies you can insert or use as the SEO title or description.
+* Voice profiles, including Learn from my posts, so the AI writes in your voice.
+* AI images added to the Media Library with alt text.
+* WooCommerce product descriptions on the product screen, and Elementor widgets.
+* A history of everything the AI wrote, stored on your site, with a retention setting and the WordPress personal data export and erase tools.
 
 = For developers =
 
@@ -123,6 +137,14 @@ Some modules start off, such as Local SEO, Image SEO and Role Manager. Turn them
 
 Yes. Go to **Statute SEO > Status & Tools > Migrations**, or use the migration step of the setup wizard. Statute SEO also imports from SEOPress and SureRank.
 
+= Does Content AI publish anything on its own? =
+
+No. Inline commands, writing tools and chat only change your post when you click Replace, Insert or a similar button. The article wizard saves drafts and never publishes.
+
+= Where is the Content AI history stored? =
+
+On your own site, in your WordPress database: what was asked, what the AI wrote, and the chats. You choose how long it is kept in the AI settings on **Statute SEO > AI**, and it is included in **Tools > Export Personal Data** and **Tools > Erase Personal Data**. Statute Cloud keeps no copy of your prompts or of what it wrote after the run.
+
 = Does it work with WooCommerce? =
 
 Yes. The WooCommerce module turns on by itself while WooCommerce is active and adds product titles, Open Graph product tags and Product schema. Statute SEO replaces WooCommerce's own structured data so products are not marked up twice.
@@ -145,11 +167,13 @@ Statute SEO connects to the services below. Each entry says when the request is 
 
 = Statute Cloud (statuteseo.com) =
 
-Statute Cloud runs the AI tools, rank tracking and the Google Search Console connection. It is operated by Statute SEO. Terms of service: https://statuteseo.com/terms/. Privacy policy: https://statuteseo.com/privacy-policy/.
+Statute Cloud runs the AI tools, Content AI writing, rank tracking and the Google Search Console connection. It is operated by Statute SEO. Terms of service: https://statuteseo.com/terms/. Privacy policy: https://statuteseo.com/privacy-policy/.
 
 * **Price list** (api.statuteseo.com): while the site is not connected, opening a plugin screen that shows AI costs (the Dashboard, the AI page, the setup wizard's last step, the Connect dialog and the AI buttons and bulk tools) fetches the public price list so the plugin can show what each action costs. No site or user data is sent. The answer is cached for an hour, or five minutes after a failure.
 * **Connecting** (connect.statuteseo.com): when an administrator clicks Connect, the browser goes to Statute Cloud to sign in or register. The request carries the site address, the address Statute Cloud returns to, the address it sends results to and a one-time security code. After approval the site exchanges the code for an access token, and refreshes that token when it expires. On disconnect, and when the plugin is deleted with **Delete all data on uninstall** on, the site stops tracking its rank keywords and asks Statute Cloud to revoke the token.
 * **AI tools** (api.statuteseo.com): when a user runs a tool, and, if you turn on **Generate a missing title and description on publish** (off by default), when a post without them is published. Depending on the tool, the request sends the post ID, type, address, title, content, excerpt, SEO title and description, focus keywords, the site's default voice profile, the titles and addresses of your other published posts (internal link suggestions), the image file or image address (image alt text), the title, excerpt, colours and logo address (social image), a seed keyword with country and language (keyword research and content briefs), or the site address (cloud audit). Results are sent back to the site's REST API, and generated social images are downloaded into the Media Library.
+* **Content AI writing** (api.statuteseo.com): when a user runs an inline command, a writing tool, a custom template, the article wizard, a chat message, Learn from my posts or product copy. The site asks Statute Cloud for a single-use ticket, sending the action, quality, language, word limit, the chosen voice profile, the origins (scheme, host and port) of the site's home and WordPress addresses, so the browser stream is allowed, the WordPress user ID (Statute Cloud stores only a hash of it) and the input: the selected text or the text before the cursor, the tool's form fields, a custom template's instructions, the keyword and brief and the outline (article wizard), the post title, content, focus keyword, failing SEO checks, site name and tagline and the last 20 chat messages (chat), the product name, attributes, categories, price and descriptions (product copy), or the title and text of 3 to 5 published posts you pick (Learn from my posts). The browser then posts the ticket to Statute Cloud and receives the text as it is written. If that stream fails and the user chooses Run in the background, the same request is sent from the site as a background job with the post ID, and the result comes back to the site's REST API. Statute Cloud keeps no prompts or output after the run, only billing and usage records (word counts, credits, timing).
+* **AI images** (api.statuteseo.com): when a user generates images, the site sends the description, style, shape and number of options. Statute Cloud returns links that expire after 15 minutes; only the option the user picks is downloaded from api.statuteseo.com into the Media Library.
 * **Account** (api.statuteseo.com): a connected site reads its plan and credit balance to show them in the admin.
 * **Rank tracking** (api.statuteseo.com): the keywords you choose to track, with the country and language.
 * **Hub sync** (hub.statuteseo.com): only while connected. Once a day, and when you click Sync in the top bar, the site sends the WordPress version, plugin version and edition with the site's average SEO score and its counts of posts missing meta, low-score posts, audited posts and broken links. The first sync also registers the site with its name. The plugin itself sends no content or personal data here; add-ons can add fields through the `statute_seo_hub_telemetry` filter.
@@ -157,6 +181,14 @@ Statute Cloud runs the AI tools, rank tracking and the Google Search Console con
 = Google Search Console, through Statute Cloud =
 
 When a connected site's administrator connects Google Search Console, the browser goes to Google to grant access, and Statute Cloud stores the Google token. The plugin never contacts Google directly: it asks Statute Cloud for clicks, impressions, queries, pages and index coverage of the chosen property when you open the Search Console page and in a daily background sync, and Statute Cloud requests them from Google. Google terms of service: https://policies.google.com/terms. Google privacy policy: https://policies.google.com/privacy.
+
+= Google Gemini, through Statute Cloud =
+
+Statute Cloud uses Google's Gemini API to make AI images. The plugin never contacts Google: Statute Cloud sends the image description, style and shape to Google and stores the images for about a day. Gemini API terms: https://ai.google.dev/gemini-api/terms. Google privacy policy: https://policies.google.com/privacy.
+
+= Search research, through Statute Cloud =
+
+When the article wizard researches a keyword, and for live keyword data in keyword research and content briefs, Statute Cloud asks DataForSEO for the search results and the questions people ask, sending the keyword, country and language. For the article wizard, Statute Cloud then reads up to 10 of the public pages that rank, with the user agent "StatuteBot/1.0", respecting robots.txt, and keeps their text for 24 hours. The plugin itself does not contact DataForSEO or those pages. DataForSEO terms: https://dataforseo.com/terms-of-service. DataForSEO privacy policy: https://dataforseo.com/privacy-policy.
 
 = IndexNow (api.indexnow.org) =
 
@@ -198,6 +230,7 @@ Initial release.
 * Importers for Yoast SEO, Rank Math, All in One SEO, SEOPress and SureRank.
 * Integrations: WooCommerce, Local SEO, multilingual hreflang, bbPress, BuddyPress, Web Stories and AMP.
 * Statute Cloud (optional): AI optimize, title and description suggestions, keyword research, content briefs, readability analysis, FAQ generator, social images, internal link suggestions, image alt text, cloud audit, rank tracking and Google Search Console reports.
+* Content AI (optional, with Statute Cloud): inline commands, 45 writing tools and custom templates, an article wizard with live search research, chat, voice profiles, AI images, WooCommerce product copy, Elementor support and a history stored on your site.
 * Developer hooks for head output, schema, breadcrumbs, sitemaps, audits and AI tools.
 
 == Upgrade Notice ==

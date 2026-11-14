@@ -8,7 +8,7 @@ order: 8
 excerpt: Every post, term and user meta key Statute SEO stores, which ones the REST API exposes, the option names and database tables it uses, and the route groups of its REST namespace.
 plan: free
 screenshots: []
-updated: 2026-11-14
+updated: 2026-11-15
 ---
 
 Use this page when you read Statute SEO data in your own code, migrate it, or clean it up. Every key starts with `_statute_seo_` (meta) or `statute_seo_` (options, transients, tables), so it is easy to find in the database.
@@ -55,6 +55,8 @@ All keys are registered for every post type with `register_post_meta()`, as sing
 | `_statute_seo_migrated_from` | string | no | Which SEO plugin the post's data was imported from. |
 | `_statute_seo_original_title` | string | no | The title the source plugin had, kept by the importer. |
 | `_statute_seo_original_description` | string | no | The description the source plugin had, kept by the importer. |
+| `_statute_seo_ai_generated` | integer | no | `1` on a Media Library image made with Content AI images. |
+| `_statute_seo_ai_prompt` | string | no | The description the Content AI image was made from. |
 
 The product GTIN in Product schema comes from WooCommerce's own **GTIN, UPC, EAN, or ISBN** field, not from Statute SEO meta.
 
@@ -147,9 +149,15 @@ Transients and short-lived options also use the `statute_seo_` prefix (caches, l
 | `{prefix}statute_seo_ai_conversations` | Content AI chats in the SEO drawer, each belonging to one user and one post. Pruned daily with the runs: a chat whose `updated_at` is older than the `history_retention` setting is deleted. |
 | `{prefix}statute_seo_ai_messages` | The messages of those chats: each question and AI reply. Messages older than the `history_retention` setting are deleted daily. |
 
+## Post types
+
+| Post type | What it holds |
+|---|---|
+| `statute_seo_ai_tpl` | Content AI custom templates: private, not public and with no REST base of its own. Managed on the AI page **Templates** tab and exported in the settings export's `ai_templates` group. |
+
 ## What uninstalling removes
 
-Deleting the plugin always removes its capabilities and its scheduled background jobs. When **Settings > General > Delete all data on uninstall** is on, it also stops rank tracking and revokes the Statute Cloud token, then deletes every `statute_seo_` option and transient and every `_statute_seo_` post, term and user meta key, and drops all eight of its database tables.
+Deleting the plugin always removes its capabilities and its scheduled background jobs. When **Settings > General > Delete all data on uninstall** is on, it also stops rank tracking and revokes the Statute Cloud token, then deletes every `statute_seo_` option and transient and every `_statute_seo_` post, term and user meta key, deletes the Content AI custom templates, and drops all eight of its database tables.
 
 ## REST API
 

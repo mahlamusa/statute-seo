@@ -1,14 +1,14 @@
 ---
 title: Write with Content AI in Elementor
 slug: elementor
-category: integrations
-category_title: Integrations
-tags: [ai, content-ai, editor]
-order: 8
+category: content-ai
+category_title: Content AI
+tags: [content-ai, editor, ai]
+order: 11
 excerpt: Use Content AI commands on Elementor's Text Editor and Heading widgets, write a whole article with the wizard, and open the SEO drawer and its Write tab from the Elementor page settings.
 plan: statute-cloud
 screenshots: []
-updated: 2026-11-14
+updated: 2026-11-15
 ---
 
 If you build pages with Elementor, you can use Content AI without leaving the Elementor editor. The **Text Editor** and **Heading** widgets get a **Content AI** control, and the page settings get a **Statute SEO** section that opens the SEO drawer, with its Write and Chat tabs and the article wizard.
@@ -50,14 +50,14 @@ A few things to know:
 1. In the Elementor editor, open **Page Settings** (the page icon in the top bar).
 2. Open the **Statute SEO** section.
 3. Click **Open** next to **SEO settings** to edit the SEO title, meta description, focus keywords and the rest, exactly as on the WordPress edit screen. See [Open the SEO drawer](../editor/01-open-the-seo-drawer.md).
-4. Or click **Write with AI** to open the drawer on its **Write** tab. Describe what you need, pick the quality, length and voice, and click **Write**.
+4. Or click **Write with AI** to open the drawer on its **Write** tab. Pick a writing tool, fill in its form and click **Write**. See [Use the writing tools](03-content-ai-writing-tools.md). The **Chat** tab is there too; see [Chat with AI about your post](06-content-ai-chat.md).
 
-Where the text goes from the Write tab:
+Where the text goes in Elementor:
 
-- **Replace** swaps the text of the widget you are editing in the Elementor panel (or the part of it you selected).
-- **Insert below** adds a new Text Editor widget after the widget you are editing. When the panel shows no widget (for example, while Page Settings is open), the text goes into a new section at the end of the page.
+- **Replace selection** (in a chat reply) swaps the text of the widget you are editing in the Elementor panel, or the part of it you selected.
+- **Insert at cursor** (on the Write tab or in a chat reply) adds a new Text Editor widget after the widget you are editing. When the panel shows no widget (for example, while Page Settings is open), the text goes into a new section at the end of the page.
 
-The Write tab also lists what Content AI wrote for this page before. See [Find what the AI wrote in your history](../ai-tools/17-content-ai-history.md).
+The Write tab also lists what Content AI wrote for this page before. See [Find what the AI wrote in your history](09-content-ai-history.md).
 
 Changes to the SEO fields are saved with **Save changes** in the drawer. Text put into the page is saved when you update the page in Elementor.
 
@@ -65,7 +65,9 @@ Changes to the SEO fields are saved with **Save changes** in the drawer. Text pu
 
 1. Open **Page Settings** > **Statute SEO** and click **Write with AI**.
 2. On the **Write** tab, click **Write an article**.
-3. Follow the wizard: the brief, the research, the title, the outline, the writing, then the extras.
+3. Follow the wizard: the brief, the research, the title, the outline, the writing, then the extras. See [Write an article with the article wizard](05-content-ai-article-wizard.md).
+
+The wizard and the FAQ work on Elementor posts and pages only, not on headers, footers or other Elementor templates: "The article wizard writes into posts and pages, not into headers, footers or other templates."
 
 In Elementor:
 

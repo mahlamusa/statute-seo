@@ -733,6 +733,8 @@ class Statute_Docs_Loader {
             'performance'      => 'Performance',
             'hooks'            => 'Hooks',
             'troubleshooting'  => 'Troubleshooting',
+            'content-ai'       => 'Content AI',
+            'privacy'          => 'Privacy',
         );
     }
 }

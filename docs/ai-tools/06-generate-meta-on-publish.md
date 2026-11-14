@@ -45,6 +45,6 @@ What happens to the suggestions depends on **Apply bulk titles and descriptions 
 
 ## Related
 
-- [Set your AI voice and settings](01-ai-preferences.md)
+- [Choose your AI settings](01-ai-settings.md)
 - [Write titles and descriptions in bulk](05-bulk-titles-and-descriptions.md)
 - [Choose which post types to optimise](../settings-and-tools/02-choose-post-types.md)

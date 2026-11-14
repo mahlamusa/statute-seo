@@ -36,4 +36,4 @@ The **What needs work** list on the **General** tab already checks paragraph len
 ## Related
 
 - [Readability checks and supported languages](../editor/06-readability-and-languages.md)
-- [Set your AI voice and settings](01-ai-preferences.md)
+- [Set up voice profiles](../content-ai/07-content-ai-voice-profiles.md)

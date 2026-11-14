@@ -2,7 +2,7 @@
 
 The user docs for Statute SEO, written in Markdown and published on statuteseo.com/docs through the Licensio Knowledge Base plugin.
 
-There are 123 articles in 16 categories, with 175 screenshots.
+There are 134 articles in 17 categories, with 195 screenshots.
 
 ## How the docs are organised
 
@@ -35,12 +35,13 @@ docs/
 | 8 | `settings-and-tools` | Settings and tools | General settings, broken links, email reports, permissions, logs and backups. |
 | 9 | `statute-cloud-and-credits` | Statute Cloud and credits | Connecting, plans, packs and what each action costs. |
 | 10 | `ai-tools` | AI tools | Optimize, bulk meta, alt text, FAQ, briefs and links. |
-| 11 | `rank-tracking` | Rank tracking | Track Google positions for your keywords. |
-| 12 | `search-console` | Search Console | Clicks, impressions, queries and index coverage from Google. |
-| 13 | `integrations` | Integrations | WooCommerce, local business, multilingual and other plugins. |
-| 14 | `switching-plugins` | Switching plugins | Import from Yoast, Rank Math, AIOSEO and others. |
-| 15 | `troubleshooting` | Troubleshooting | Fixes for common problems and error messages. |
-| 16 | `developers` | Developers | Hooks, filters, template tags and data reference. |
+| 11 | `content-ai` | Content AI | Write articles, product copy and posts with AI, in your own voice. |
+| 12 | `rank-tracking` | Rank tracking | Track Google positions for your keywords. |
+| 13 | `search-console` | Search Console | Clicks, impressions, queries and index coverage from Google. |
+| 14 | `integrations` | Integrations | WooCommerce, local business, multilingual and other plugins. |
+| 15 | `switching-plugins` | Switching plugins | Import from Yoast, Rank Math, AIOSEO and others. |
+| 16 | `troubleshooting` | Troubleshooting | Fixes for common problems and error messages. |
+| 17 | `developers` | Developers | Hooks, filters, template tags and data reference. |
 
 `_categories.json` is the source the loader reads. Keep it and this table in step. The `icon` value is an icon key from the Statute SEO theme (`sst_icon()`); the loader sets it only on categories that have no icon yet.
 
@@ -96,7 +97,7 @@ wp eval-file docs/bin/load-into-kb.php /path/to/docs dry-run
 
 What it does:
 
-- Creates or updates the 16 categories from `_categories.json` (title, description, order) and sets an icon on categories that have none.
+- Creates or updates the 17 categories from `_categories.json` (title, description, order) and sets an icon on categories that have none.
 - Creates the tags it needs from the controlled list.
 - Creates or updates one article per Markdown file, matched by `slug`: title, excerpt, content, category, tags and position in the category.
 - Converts the Markdown to block-editor markup. No Composer packages are needed.

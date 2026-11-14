@@ -5,10 +5,10 @@ category: troubleshooting
 category_title: Troubleshooting
 tags: [ai, credits, troubleshooting]
 order: 5
-excerpt: Every message Statute SEO shows when an AI tool or Statute Cloud cannot run, what it means and how to fix it.
+excerpt: Every message Statute SEO shows when an AI tool, Content AI or Statute Cloud cannot run, what it means and how to fix it.
 plan: statute-cloud
 screenshots: []
-updated: 2026-11-14
+updated: 2026-11-15
 ---
 
 Every AI feature in Statute SEO runs on Statute Cloud. When a request cannot run, Statute SEO shows one of the messages below. Find the message you see and follow the fix.
@@ -39,7 +39,10 @@ AI features are paused on every site in your Statute Cloud organisation. Contact
 Your balance does not cover the action. Each AI button shows its cost in credits before you run it. Top up with a credit pack or subscribe from the dialog, or from **Statute SEO > AI > Credits**. The action was not charged.
 
 **"Your Statute Cloud plan does not include this. Upgrade your plan to use it."**
-Some tools need the Solo plan or higher: content brief, internal link suggestions, cloud audit, social image, live keyword data and rank tracking. Upgrade from the dialog or the Hub.
+Some tools need the Solo plan or higher: content brief, internal link suggestions, cloud audit, social image, live keyword data, rank tracking, and Content AI's Premium quality and live search research. Upgrade from the dialog or the Hub.
+
+**"The Premium tier needs the Solo plan or higher."**
+Shown under a Content AI quality picker when you pick **Premium (best quality)** on a lower plan. Switch to **Standard (fast)**, or upgrade.
 
 ## Availability messages
 
@@ -51,6 +54,42 @@ The request timed out. Try again later. See [An AI result is taking a long time]
 
 **"Please update Statute SEO to use the latest Statute Cloud features."**
 Your copy of Statute SEO is too old for Statute Cloud. Update the plugin under **Dashboard > Updates**.
+
+## Content AI messages
+
+**"… is not available on Statute Cloud yet."**
+Your Statute Cloud does not offer that Content AI feature yet. You may see, for example:
+
+- "Inline commands are not available on Statute Cloud yet. Try again later."
+- "The built-in writing tools are not available yet. Your custom templates still work."
+- "Learn from my posts is not available on Statute Cloud yet. Fill in the profile yourself for now."
+- "AI images are not available on Statute Cloud yet."
+- "The cost of writing is not available yet." The run still works; only the estimate is missing.
+
+Nothing was charged. Try again later.
+
+**"Live search research … You can write the article from your brief without it."**
+The article wizard could not research the keyword, so it skips research and carries on from your brief. The first part of the message says why: research is not available on Statute Cloud yet, it needs the Solo plan or higher, the search found no pages for the keyword, or it could not be finished. When it failed, **Try the research again** runs it again.
+
+**"The live stream did not work. You can run this in the background instead; the result will be in your history."**
+Content AI streams text straight from Statute Cloud to your browser. Something between them (a firewall, a proxy, a browser extension or a network drop) stopped the stream, even after one automatic retry. Click **Run in the background**: Statute Cloud writes the text as a background job, the result shows in the panel when it arrives ("Writing in the background. This can take a minute.") and is saved to your history. If it keeps happening on one network, ask whoever runs it to allow connections to api.statuteseo.com. The chat has no background option; send the message again.
+
+**"Could not reach Statute Cloud.", "The connection to Statute Cloud broke." or "The stream ended early."**
+The stream stopped. If some text was written, you keep it and pay only for those words. Use **Try again**, or **Run in the background** when it is offered.
+
+**"Statute Cloud took too long to answer. Try again in a moment."**
+Starting the run timed out. Try again; **Run in the background** is offered too.
+
+**"… Try again in N seconds." or "… Try again in N minutes."**
+Too many runs were started on your site in a short time. Wait as long as it says.
+
+**"The text could not be put into the post. The part you selected may have been removed."**
+You edited or deleted the selected text while the AI was writing, so it was not replaced. Run the command again on the new text.
+
+**"This post is not a draft, so the wizard does not save it."** or **"Someone else is editing this post, so the draft was not saved."**
+The article wizard only writes into drafts, and not while another user holds the post. Choose **Open in a new draft**, or wait until the other user has finished.
+
+For image messages, see [Create images with AI](../content-ai/08-content-ai-images.md).
 
 ## Tool-specific messages
 
@@ -70,3 +109,4 @@ These say whether credits were used, so you can safely try again:
 - [My site moved](../statute-cloud-and-credits/07-site-moved.md)
 - [An AI result is taking a long time](06-ai-results-slow.md)
 - [Rank tracking credits and keyword limits](../rank-tracking/03-rank-tracking-credits.md)
+- [Content AI overview](../content-ai/01-content-ai-overview.md)

@@ -8,7 +8,7 @@ order: 16
 excerpt: Every Statute SEO AI tool in one table, with where to find it, what it costs and which plan it needs.
 plan: statute-cloud
 screenshots: []
-updated: 2026-11-14
+updated: 2026-11-15
 ---
 
 All AI tools run on Statute Cloud, so your site must be connected (see [Connect your site to Statute Cloud](../statute-cloud-and-credits/02-connect-statute-cloud.md)). Every button shows its cost and your balance before it runs. Costs below were current when this page was written; **Statute SEO > AI > What each action costs** always has your account's prices.
@@ -31,21 +31,38 @@ All AI tools run on Statute Cloud, so your site must be connected (see [Connect 
 | [Cloud audit](15-cloud-audit.md) | Authority, backlinks and traffic estimates | Site Auditor | 5 | Solo |
 | [Rank tracking](../rank-tracking/01-track-keyword-rankings.md) | Daily Google positions for your keywords | AI page; drawer **AI** tab | 1 per 10 keywords a day | Solo |
 
+## Content AI
+
+Content AI writes new text, priced by the words written. See [Content AI overview](../content-ai/01-content-ai-overview.md).
+
+| Tool | What it does | Where you find it | Credits | Min plan |
+|---|---|---|---|---|
+| [Inline commands](../content-ai/02-content-ai-inline-commands.md) | Improve, rewrite, shorten, translate and more, on selected text | Block and classic editor toolbar **Content AI** | By words written | Solo for Premium |
+| [Writing tools](../content-ai/03-content-ai-writing-tools.md) | 45 tools from introductions to social posts | AI page **Write** tab; drawer **Write** tab | By words written | Solo for Premium |
+| [Custom templates](../content-ai/04-content-ai-custom-templates.md) | Your own writing tools | AI page **Templates** tab | By words written | Solo for Premium |
+| [Article wizard](../content-ai/05-content-ai-article-wizard.md) | A researched, SEO-ready draft from a keyword | **Posts > Add new with AI**; drawer **Write** tab; AI page | By words written, plus 3 for research | Solo for research and Premium |
+| [Chat](../content-ai/06-content-ai-chat.md) | Questions and suggestions about the post you edit | Drawer **Chat** tab | By words written | Solo for Premium |
+| [Voice profiles](../content-ai/07-content-ai-voice-profiles.md) | How the AI writes for your site | AI page **Voices** tab | 3 for Learn from my posts | |
+| [AI images](../content-ai/08-content-ai-images.md) | Images added to the Media Library | Media window **Generate with AI**; drawer **Write** tab; article wizard | 2 per image | |
+| [Product copy](../content-ai/10-content-ai-woocommerce.md) | Product descriptions | WooCommerce product screen | By words written | Solo for Premium |
+| [Elementor](../content-ai/11-elementor.md) | Commands and the wizard in Elementor | Elementor editor | By words written | Solo for Premium |
+
 ## Who can use them
 
-- AI tools in the editor, bulk actions, keyword research, content briefs and rank tracking need the **Content Optimizer** permission. By default administrators, editors and authors have it. See [Control who can use Statute SEO](../settings-and-tools/05-role-manager.md).
+- AI tools in the editor, Content AI, bulk actions, keyword research, content briefs and rank tracking need the **Content Optimizer** permission. By default administrators, editors and authors have it. See [Control who can use Statute SEO](../settings-and-tools/05-role-manager.md).
+- Voice profiles and custom templates need the **Manage AI templates** permission (administrators by default).
 - Connecting, buying credits, social image design and the cloud audit are for administrators.
 
 ## Before you use AI on a post
 
 1. Save the post. AI tools work on the saved version and ask you to save first.
 2. Set a focus keyword. Most tools use it.
-3. Create a [voice profile](01-ai-preferences.md) once, so results match your voice.
+3. Create a [voice profile](../content-ai/07-content-ai-voice-profiles.md) once, so results match your voice.
 
 ## Related
 
 - [What each AI action costs](../statute-cloud-and-credits/04-what-each-action-costs.md)
 - [The AI page](../statute-cloud-and-credits/10-ai-tools-page.md)
-- [Find what the AI wrote in your history](17-content-ai-history.md)
-- [Write with Content AI in Elementor](../integrations/08-elementor.md)
+- [Content AI overview](../content-ai/01-content-ai-overview.md)
+- [Find what the AI wrote in your history](../content-ai/09-content-ai-history.md)
 - [How AI results arrive](../statute-cloud-and-credits/09-how-ai-jobs-work.md)

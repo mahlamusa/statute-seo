@@ -8,7 +8,7 @@ order: 2
 excerpt: A reference table of all 16 Statute SEO modules, what each one does, the plugin it needs, where its settings live and where to read more.
 plan: free
 screenshots: []
-updated: 2026-11-14
+updated: 2026-11-15
 ---
 
 All modules are free and are switched on and off in **Statute SEO > Modules**. See [Turn modules on and off](01-manage-modules.md) for how.
@@ -18,6 +18,7 @@ All modules are free and are switched on and off in **Statute SEO > Modules**. S
 | Module | What it does | Settings | Read more |
 |---|---|---|---|
 | **404 Monitor** | Logs requests for pages that don't exist, so you can redirect them. Adds the **404 Monitor** tab to Status & Tools. | **Settings > 404 Monitor** | [Track 404 errors](../redirects/06-404-monitor.md) |
+| **Content AI writer** | Content AI: inline commands, the writing tools, the article wizard, chat, AI images, product copy and Elementor controls, with the AI page **Write**, **History** and **Templates** tabs. On by default. Voice profiles, custom templates and the history are kept when it is off. | **Statute SEO > AI** | [Content AI overview](../content-ai/01-content-ai-overview.md) |
 | **Image SEO** | Adds alt and title text to images that have none, built from a format such as the post title. | **Settings > Image SEO** | [Add missing image alt and title text automatically](03-image-seo.md) |
 | **Instant Indexing** | Tells IndexNow search engines (such as Bing and Yandex) when you publish, update or unpublish content. Adds the **Instant Indexing** tab and the top bar **Submit URLs** button. | **Status & Tools > Instant Indexing** | [Notify search engines instantly with IndexNow](../sitemaps-and-indexing/06-instant-indexing.md) |
 | **Link Counter** | Counts the internal and external links in each post when you save it and shows them in the **Links** column of the posts list. | None | [Count internal and external links](04-link-counter.md) |
@@ -56,11 +57,11 @@ These work without switching anything on:
 - Broken link detection
 - Email summary reports
 - Crawl optimisation (removing clutter from the page head)
-- All Statute Cloud features (AI, rank tracking, Search Console)
+- All Statute Cloud features (AI, rank tracking, Search Console), except Content AI writing, which has its own module
 
 ## Default state
 
-On new installs, Sitemap, Rich Snippet, Redirections, 404 Monitor, Instant Indexing, Site Auditor and Link Counter are switched on. Local SEO, Image SEO and Role Manager stay off until you switch them on. Integration modules are on while their partner plugin is active, unless you switch them off; Statute SEO remembers that choice. Sites that already saved their module choices keep them.
+On new installs, Sitemap, Rich Snippet, Redirections, 404 Monitor, Instant Indexing, Site Auditor, Link Counter and Content AI writer are switched on. Local SEO, Image SEO and Role Manager stay off until you switch them on. Integration modules are on while their partner plugin is active, unless you switch them off; Statute SEO remembers that choice. Sites that already saved their module choices keep them.
 
 ## Related
 

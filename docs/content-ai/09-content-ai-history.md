@@ -1,14 +1,14 @@
 ---
 title: Find what the AI wrote in your history
 slug: content-ai-history
-category: ai-tools
-category_title: AI tools
-tags: [ai, history, privacy]
-order: 17
+category: content-ai
+category_title: Content AI
+tags: [content-ai, ai, privacy]
+order: 9
 excerpt: Every Content AI run is saved on your site. Find, read and copy earlier text on the History tab or in the editor, choose how long it is kept, and export or erase it for a user.
 plan: statute-cloud
-screenshots: []
-updated: 2026-11-14
+screenshots: [content-ai--content-ai-history--01-history-tab.png, content-ai--content-ai-history--02-run-detail.png]
+updated: 2026-11-15
 ---
 
 Every time Content AI writes for you, the run is saved to your history: what you asked, the text the AI wrote, the post it was for, the voice, language and quality, the words and credits, and whether it finished, was stopped or failed. Runs that you started in the background are saved when their result arrives.
@@ -24,7 +24,9 @@ The history is stored on your own site, in your WordPress database. Statute Clou
 ## The History tab
 
 1. Go to **Statute SEO > AI**.
-2. Click the **History** tab. The tabs show once the site is connected to Statute Cloud.
+2. Click the **History** tab. It shows also when the site is not connected, because the history is stored on your site.
+
+![The History tab with filters and the list of runs](../_media/content-ai--content-ai-history--01-history-tab.png)
 
 The tab lists runs newest first, 20 a page, with the date, the tool, the start of the text, the post, the user (administrators only) and the credits. Use **Previous** and **Next** to move between pages.
 
@@ -52,6 +54,8 @@ Click **View** on a run to open it. You see:
 - the full text the AI wrote,
 - for an article, the sources it was researched from.
 
+![A research run opened from the History tab, with what was asked, what the AI wrote and the sources](../_media/content-ai--content-ai-history--02-run-detail.png)
+
 Click **Copy text** to copy the text without formatting, or **Open the post** to edit the post it was written for. The post link only shows when you can edit that post.
 
 ## History in the editor
@@ -67,17 +71,25 @@ Runs older than the retention setting are deleted once a day. The same setting a
 3. Choose **Keep Content AI history**: 30 days, 90 days (the default), 180 days, 1 year or Forever.
 4. Click **Save settings**.
 
+The **AI settings** card shows while the site is connected to Statute Cloud.
+
 A shorter setting deletes the older runs the next time the daily clean-up runs. Deleted runs cannot be brought back.
 
 ## Export or erase a user's history
 
 The history is part of WordPress's personal data tools, so you can answer a privacy request for one user:
 
-- **Tools > Export Personal Data** includes the user's Content AI runs (date, type, tool, post, what was asked, the text, status, language, voice, sources, words and credits).
-- **Tools > Erase Personal Data** deletes all of the user's runs. It also cancels the user's background runs that are still waiting for their result, so nothing is saved for them afterwards.
+- **Tools > Export Personal Data** includes the user's runs under **Statute SEO Content AI history** (date, type, tool, post, what was asked, the text, status, language, voice, sources, words and credits) and their chats under **Statute SEO Content AI chats** (title, post, dates and every message).
+- **Tools > Erase Personal Data** deletes all of the user's runs and chats. It also cancels the user's background runs that are still waiting for their result, so nothing is saved for them afterwards.
+
+## What Statute Cloud keeps
+
+Statute Cloud needs your text to write, so each run sends it what the feature needs: the selected text or the form you filled in, the voice profile, the language and, for chat, the post and the recent messages. Statute Cloud keeps no copy of your prompts or of what it wrote after the run. It keeps a billing record with the words and credits, and a background run's input for at most 30 minutes until the result is delivered.
+
+For the article wizard's research, Statute Cloud reads the public pages that rank for your keyword. It identifies itself as StatuteBot, respects robots.txt, and keeps the page text for 24 hours so the same page is not fetched again.
 
 ## Related
 
-- [Set your AI voice and settings](01-ai-preferences.md)
+- [Choose your AI settings](../ai-tools/01-ai-settings.md)
 - [The AI page](../statute-cloud-and-credits/10-ai-tools-page.md)
-- [AI tools at a glance](16-ai-tools-overview.md)
+- [AI tools at a glance](../ai-tools/16-ai-tools-overview.md)
