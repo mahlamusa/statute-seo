@@ -254,6 +254,53 @@ class SchemaOutputEntityTest extends TestCase {
     }
 
     /**
+     * A custom SEO title with variables resolves in the page name and the article headline.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_custom_title_variables_resolve_in_name_and_headline(): void {
+        $this->stub_plugin( '', array() );
+
+        $post               = new WP_Post();
+        $post->ID           = 7;
+        $post->post_type    = 'post';
+        $post->post_title   = 'Hello world';
+        $post->post_author  = 3;
+        $post->post_excerpt = '';
+
+        Functions\when( '__' )->returnArg();
+        Functions\when( 'is_singular' )->justReturn( true );
+        Functions\when( 'get_queried_object' )->justReturn( $post );
+        Functions\when( 'get_queried_object_id' )->justReturn( 7 );
+        Functions\when( 'get_post' )->justReturn( $post );
+        Functions\when( 'get_bloginfo' )->justReturn( 'Nimbly Mail' );
+        Functions\when( 'get_post_meta' )->alias(
+            static function ( $post_id, $key ) {
+                return '_statute_seo_title' === $key ? '%title% %sep% %sitename%' : '';
+            }
+        );
+        Functions\when( 'get_the_title' )->justReturn( 'Hello world' );
+        Functions\when( 'wp_strip_all_tags' )->returnArg();
+        Functions\when( 'wp_get_canonical_url' )->justReturn( 'https://example.test/post/' );
+        Functions\when( 'get_the_date' )->justReturn( '2026-01-01T00:00:00+00:00' );
+        Functions\when( 'get_the_modified_date' )->justReturn( '2026-01-02T00:00:00+00:00' );
+        Functions\when( 'get_the_author_meta' )->justReturn( 'Ada' );
+        Functions\when( 'get_author_posts_url' )->justReturn( 'https://example.test/author/ada/' );
+        Functions\when( 'get_post_thumbnail_id' )->justReturn( 0 );
+        Functions\when( 'get_permalink' )->justReturn( 'https://example.test/post/' );
+
+        $graph = $this->render_graph();
+
+        $this->assertSame( 'Hello world - Nimbly Mail', $graph['WebPage']['name'] );
+        $this->assertSame( 'Hello world - Nimbly Mail', $graph['Article']['headline'] );
+    }
+
+    /**
      * Call a private method on a fresh instance of the given class.
      *
      * @since 1.0.0
