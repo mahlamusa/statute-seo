@@ -353,6 +353,8 @@ class Admin {
                 'name'                 => isset( $current_user->display_name ) ? (string) $current_user->display_name : '',
                 // Voice profiles and custom templates need the Manage AI templates permission.
                 'canManageAiTemplates' => current_user_can( 'statute_seo_ai_templates' ) || current_user_can( 'manage_options' ),
+                // The Content AI writing tools need the capability the writing routes check.
+                'canWrite'             => current_user_can( 'statute_seo_optimizer' ) || current_user_can( 'manage_options' ),
             ),
             'trackedPostTypes' => $this->get_tracked_post_types(),
             'cloudConnected'   => ( new CredentialStore() )->is_connected(),

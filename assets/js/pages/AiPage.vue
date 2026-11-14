@@ -64,6 +64,10 @@
             </div>
 
             <AiVoices v-else-if="activeTab === 'voices'" id="ai-panel-voices" role="tabpanel" aria-labelledby="ai-tab-voices" />
+            <div v-else-if="activeTab === 'write'" id="ai-panel-write" role="tabpanel" aria-labelledby="ai-tab-write" class="card ai-page__tab">
+                <ToolsPanel />
+            </div>
+            <TemplateManager v-else-if="activeTab === 'templates'" id="ai-panel-templates" role="tabpanel" aria-labelledby="ai-tab-templates" />
         </template>
     </div>
 
@@ -81,7 +85,9 @@
  * Upgrade, the account, the AI tools, the cost of each action and the AI
  * settings, after a reconnect prompt when the site address changed since
  * it connected. Users who manage AI templates also get the Voices tab, where
- * they edit the voice profiles. Everything about the connection, plan, balance and prices
+ * they edit the voice profiles. With the Content AI writer module on, writers
+ * get the Write tab (the writing tools library) and users who manage AI
+ * templates the Templates tab (custom templates). Everything about the connection, plan, balance and prices
  * comes from the cloud context. The OAuth callback returns here with
  * `cloud_connected`, or `cloud_error` with an error code, in the query string.
  *
@@ -104,13 +110,20 @@ import AiToolGrid from './ai/AiToolGrid.vue'
 import AiCostTable from './ai/AiCostTable.vue'
 import AiSettings from './ai/AiSettings.vue'
 import AiVoices from './ai/AiVoices.vue'
+import ToolsPanel from '@/js/writing/components/ToolsPanel.vue'
+import TemplateManager from '@/js/writing/components/TemplateManager.vue'
 
 const cloud = useCloudContext()
 
 const canManageVoices = Boolean(((window.statuteSeoConfig || {}).currentUser || {}).canManageAiTemplates)
+// The writing tools and templates need the Content AI writer module.
+const writerOn = Boolean(((window.statuteSeoConfig || {}).modules || {}).contentWriter)
+const canWrite = writerOn && Boolean(((window.statuteSeoConfig || {}).currentUser || {}).canWrite)
 const tabs = [
     { key: 'overview', label: __( 'Overview', 'statute-seo' ) },
+    canWrite && { key: 'write', label: __( 'Write', 'statute-seo' ) },
     canManageVoices && { key: 'voices', label: __( 'Voices', 'statute-seo' ) },
+    writerOn && canManageVoices && { key: 'templates', label: __( 'Templates', 'statute-seo' ) },
 ].filter(Boolean)
 const activeTab = ref('overview')
 
@@ -153,6 +166,9 @@ onMounted(() => {
     max-width: 720px;
     margin-bottom: 18px;
     font-size: 13.5px;
+}
+.ai-page__tab {
+    max-width: 960px;
 }
 .ai-page__error {
     color: var(--red);

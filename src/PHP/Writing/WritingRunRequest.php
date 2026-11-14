@@ -104,7 +104,7 @@ class WritingRunRequest {
      *
      * @param array<string, mixed> $params Request parameters: action, tool, tier, language, max_words, post_id, voice_id, input.
      *
-     * @return array{action: string, tool: string, tier: string, language: string, max_words: int, post_id: int, voice_id: string, input: array<string, mixed>, voice: string}|WP_Error The clean run, or `invalid_run` (400) or `voice_not_found` (404).
+     * @return array{action: string, tool: string, tier: string, language: string, max_words: int, post_id: int, voice_id: string, input: array<string, mixed>, voice: string}|WP_Error The clean run, or `invalid_run` (400), `voice_not_found` (404) or the error a `statute_seo_writing_run_input` callback returned.
      */
     public function clean( array $params ): array|WP_Error {
         $action = isset( $params['action'] ) && is_string( $params['action'] ) ? $params['action'] : '';
@@ -118,6 +118,26 @@ class WritingRunRequest {
         }
         if ( strlen( (string) wp_json_encode( $input ) ) > self::INPUT_MAX_BYTES ) {
             return $this->invalid( __( 'That request is too long. Shorten it and try again.', 'statute-seo' ) );
+        }
+
+        /**
+         * Filters the input of a writing run before it goes to Statute Cloud.
+         *
+         * A feature checks the input of its own action here, and may complete
+         * it from data only the site has (a custom template's instructions,
+         * for example). Return a WP_Error to refuse the run.
+         *
+         * @since 1.0.0
+         *
+         * @param array<string, mixed> $input  Run input from the browser.
+         * @param string               $action Statute Cloud writing action.
+         */
+        $input = apply_filters( 'statute_seo_writing_run_input', $input, $action );
+        if ( is_wp_error( $input ) ) {
+            return $input;
+        }
+        if ( ! is_array( $input ) || array() === $input ) {
+            return $this->invalid( __( 'Tell the AI what to write.', 'statute-seo' ) );
         }
 
         $voice_id = isset( $params['voice_id'] ) && is_string( $params['voice_id'] ) ? $params['voice_id'] : '';

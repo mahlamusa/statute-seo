@@ -46,6 +46,7 @@ export default defineConfig({
         'list-table-scores': path.resolve(__dirname, 'assets/js/entries/list-table-scores.js'),
         'media-alt-text': path.resolve(__dirname, 'assets/js/entries/media-alt-text.js'),
         'statute-seo-drawer': path.resolve(__dirname, 'assets/js/seo-drawer/main.js'),
+        'writing-product': path.resolve(__dirname, 'assets/js/entries/writing-product.js'),
       },
       output: {
         entryFileNames: 'js/[name].min.js',

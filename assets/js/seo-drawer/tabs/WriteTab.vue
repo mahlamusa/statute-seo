@@ -3,6 +3,16 @@
         <section class="dcard">
             <div class="dcard__head">
                 <div>
+                    <div class="eyebrow">{{ __( 'Writing tools', 'statute-seo' ) }}</div>
+                    <h2 class="dh2">{{ __( 'Pick a tool', 'statute-seo' ) }}</h2>
+                </div>
+            </div>
+            <ToolsPanel :post-id="postId" :is-product="isProduct" :can-insert="canInsert" :use-as-meta="useAsMeta" />
+        </section>
+
+        <section class="dcard">
+            <div class="dcard__head">
+                <div>
                     <div class="eyebrow">{{ __( 'Write with AI', 'statute-seo' ) }}</div>
                     <h2 class="dh2">{{ __( 'Ask the AI to write', 'statute-seo' ) }}</h2>
                     <p class="dim" style="margin-top: 6px; font-size: 13px; line-height: 1.5;">
@@ -117,6 +127,7 @@ import AiActionButton from '@/js/components/ai/AiActionButton.vue'
 import CreditEstimate from '@/js/writing/components/CreditEstimate.vue'
 import PreviewPopover from '@/js/writing/components/PreviewPopover.vue'
 import VoicePicker from '@/js/writing/components/VoicePicker.vue'
+import ToolsPanel from '@/js/writing/components/ToolsPanel.vue'
 import { initialRunState } from '@/js/writing/createWritingRun'
 import { countWords, estimateFromContext } from '@/js/writing/estimate'
 import { pickEditorAdapter } from '@/js/writing/pickEditorAdapter'
@@ -137,6 +148,13 @@ const voiceId = ref('')
 const message = ref('')
 const copied = ref(false)
 
+const postId = computed(() => Number(store.activeObject && store.activeObject.id) || 0)
+// WordPress names the post type of the edit screen in `typenow`.
+const isProduct = typeof window !== 'undefined' && window.typenow === 'product'
+// The drawer also opens from the posts list, where there is no editor to insert into.
+const canInsert = pickEditorAdapter() !== null
+// The Meta description tool's result can go straight into the drawer's meta description field.
+const useAsMeta = (text) => store.update('_statute_seo_meta_description', text)
 const inputWords = computed(() => countWords(instruction.value))
 const estimate = computed(() => estimateFromContext(cloud, { tier: tier.value, maxWords: maxWords.value, inputWords: inputWords.value }))
 const writing = computed(() => state.status === 'preparing' || state.status === 'streaming')
@@ -158,7 +176,7 @@ async function onWrite() {
         tier: tier.value,
         language: 'auto',
         max_words: maxWords.value,
-        post_id: Number(store.activeObject && store.activeObject.id) || 0,
+        post_id: postId.value,
         voice_id: voiceId.value,
         input: { prompt: instruction.value.trim() },
     })
