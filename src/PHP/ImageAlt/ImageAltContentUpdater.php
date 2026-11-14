@@ -8,6 +8,7 @@
 
 namespace StatuteSeo\ImageAlt;
 
+use StatuteSeo\Audit\ImageAltAttribute;
 use StatuteSeo\Optimize\Blocks\HtmlEditor;
 use StatuteSeo\Optimize\PostContentWriter;
 
@@ -20,10 +21,12 @@ defined( 'ABSPATH' ) || exit;
  * post content, which is what readers, search engines and the SEO checks see,
  * so the attachment alt text alone changes nothing on a published post. Only
  * img tags marked with the image's `wp-image-{id}` class and an empty or
- * missing alt are changed; alt text someone wrote in a post is kept. Only
- * posts the user who started the run may edit are changed, since the
- * background job that fills the alt text runs without a logged-in user. Saving
- * the post queues its SEO audit again.
+ * missing alt are changed; alt text someone wrote in a post, and images
+ * explicitly marked decorative (an empty alt with role="presentation",
+ * role="none" or aria-hidden="true"), are kept. Only posts the user who
+ * started the run may edit are changed, since the background job that fills
+ * the alt text runs without a logged-in user. Saving the post queues its SEO
+ * audit again.
  *
  * @since 1.0.0
  */
@@ -96,7 +99,8 @@ class ImageAltContentUpdater {
     /**
      * Set the alt text of the image's img tags whose alt is empty or missing.
      *
-     * Every other byte of the content is kept as it was.
+     * Tags explicitly marked decorative keep their empty alt. Every other byte
+     * of the content is kept as it was.
      *
      * @since 1.0.0
      *
@@ -116,7 +120,7 @@ class ImageAltContentUpdater {
             self::IMG_TAG,
             static function ( array $found ) use ( $class_token, $alt ): string {
                 $tag = $found[0];
-                if ( ! self::has_class( $tag, $class_token ) || '' !== self::alt_of( $tag ) ) {
+                if ( ! self::has_class( $tag, $class_token ) || '' !== self::alt_of( $tag ) || ImageAltAttribute::is_decorative( $tag ) ) {
                     return $tag;
                 }
                 return (string) HtmlEditor::set_img_alt( $tag, $alt );

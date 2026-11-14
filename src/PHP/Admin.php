@@ -8,6 +8,7 @@ use StatuteSeo\Cloud\CredentialStore;
 use StatuteSeo\Services\ModuleRegistry;
 use StatuteSeo\Optimize\BulkProgress;
 use StatuteSeo\Utils\AssetVersion;
+use StatuteSeo\Audit\Criteria\SeoTitleLength;
 
 /**
  * Admin menu and asset registration for Statute SEO.
@@ -542,7 +543,8 @@ class Admin {
                 'nonce'             => wp_create_nonce( 'wp_rest' ),
                 'allowedPostTypes'  => array_values( array_filter( array_map( 'sanitize_key', $post_types ) ) ),
                 'allowedTaxonomies' => array_values( $taxonomies ),
-                'titleMax'          => 60,
+                'titleMin'          => SeoTitleLength::MIN_LENGTH,
+                'titleMax'          => SeoTitleLength::MAX_LENGTH,
                 'descriptionMax'    => 160,
                 'schemaTypeOptions' => $schema_options,
                 'homeUrl'           => home_url( '/' ),

@@ -10,6 +10,9 @@ use StatuteSeo\Sitemap\SitemapCache;
  * Nested settings schema and get/set.
  *
  * Single storage model: option[group_id][field_key] = value.
+ * Only values that differ from the schema default are stored, so a key
+ * missing from the option means the setting is still at its default and
+ * the user never chose a value for it.
  * No flat keys; no backward compatibility.
  *
  * @since 1.0.0
@@ -573,13 +576,6 @@ class Settings {
                     'default' => $default_str,
                     'section' => 'homepage',
                 ),
-                'homepage_custom_robots'     => array(
-                    'label'   => 'Homepage custom robots',
-                    'help'    => 'Custom robots meta value applied only to the front page, overriding the site-wide default.',
-                    'type'    => 'string',
-                    'default' => $default_str,
-                    'section' => 'homepage',
-                ),
                 'homepage_robots'            => array(
                     'label'   => 'Homepage robots',
                     'help'    => 'Robots directives for the front page, one per line. These override the global robots setting only for the homepage.',
@@ -694,13 +690,6 @@ class Settings {
                     'default' => false,
                     'section' => 'archives',
                 ),
-                'url_author_base'            => array(
-                    'label'   => 'Author base',
-                    'help'    => 'The URL segment used for author archive pages, for example "author" produces /author/username/.',
-                    'type'    => 'string',
-                    'default' => 'author',
-                    'section' => 'archives',
-                ),
                 'author_archive_title'       => array(
                     'label'     => 'Author archive title',
                     'help'      => 'Template for the browser title on author archive pages.',
@@ -777,25 +766,25 @@ class Settings {
                 ),
                 'homepage_og_title'       => array(
                     'label'   => 'Homepage OG title',
-                    'help'    => 'Open Graph title for the front page when shared on social networks. Falls back to the homepage SEO title when empty.',
+                    'help'    => 'Open Graph title for the front page when shared on social networks. A static front page uses its own social or SEO title first; falls back to the website name when empty.',
                     'type'    => 'string',
                     'default' => $default_str,
                 ),
                 'homepage_og_description' => array(
                     'label'   => 'Homepage OG description',
-                    'help'    => 'Open Graph description for the front page when shared on social networks. Falls back to the homepage meta description when empty.',
+                    'help'    => 'Open Graph description for the front page when shared on social networks. A static front page uses its own social or meta description first; falls back to the homepage meta description when empty.',
                     'type'    => 'string',
                     'default' => $default_str,
                 ),
                 'facebook_url'            => array(
                     'label'   => 'Facebook page URL',
-                    'help'    => 'Full URL to this site\'s Facebook page or profile. Used in schema markup for the organization.',
+                    'help'    => 'Full URL to this site\'s Facebook page or profile. Listed in the organization schema sameAs and as the article publisher in Open Graph tags.',
                     'type'    => 'string',
                     'default' => $default_str,
                 ),
                 'twitter_username'        => array(
                     'label'   => 'Twitter (X) username',
-                    'help'    => 'The Twitter (X) handle for this site, without the leading @ symbol. Used in Twitter card meta.',
+                    'help'    => 'The Twitter (X) handle for this site, without the leading @ symbol. Output as twitter:site in Twitter card meta and listed in the organization schema sameAs.',
                     'type'    => 'string',
                     'default' => $default_str,
                 ),
@@ -892,22 +881,16 @@ class Settings {
                     'type'    => 'string',
                     'default' => $default_str,
                 ),
-                'frontend_seo_score'        => array(
-                    'label'   => 'Frontend SEO score',
-                    'help'    => 'When on, displays a small SEO score badge on the frontend for logged-in editors, useful for reviewing content quality without visiting the admin.',
-                    'type'    => 'boolean',
-                    'default' => false,
-                ),
                 'rss_before_content'        => array(
                     'label'   => 'RSS before content',
                     'help'    => 'HTML snippet injected before post content in your RSS feed, useful for adding a notice or link back to the original post.',
-                    'type'    => 'string',
+                    'type'    => 'html',
                     'default' => $default_str,
                 ),
                 'rss_after_content'         => array(
                     'label'   => 'RSS after content',
                     'help'    => 'HTML snippet injected after post content in your RSS feed, useful for adding a byline or copyright notice.',
-                    'type'    => 'string',
+                    'type'    => 'html',
                     'default' => $default_str,
                 ),
                 'delete_data_on_uninstall'  => array(
@@ -958,18 +941,6 @@ class Settings {
                 'exclude_terms'          => array(
                     'label'   => 'Exclude terms',
                     'help'    => 'Comma-separated term IDs to omit from the sitemap, for example category or tag IDs.',
-                    'type'    => 'string',
-                    'default' => '',
-                ),
-                'html_sitemap'           => array(
-                    'label'   => 'HTML sitemap',
-                    'help'    => 'When on, generates a human-readable HTML sitemap page you can embed in your site using the provided shortcode.',
-                    'type'    => 'boolean',
-                    'default' => false,
-                ),
-                'html_sitemap_display'   => array(
-                    'label'   => 'HTML sitemap display',
-                    'help'    => 'Controls how the HTML sitemap is organized, for example grouped by post type or as a flat list.',
                     'type'    => 'string',
                     'default' => '',
                 ),
@@ -1089,8 +1060,8 @@ class Settings {
                 'label' => 'Dentist',
             ),
             array(
-                'value' => 'Doctor',
-                'label' => 'Doctor',
+                'value' => 'Physician',
+                'label' => 'Physician',
             ),
             array(
                 'value' => 'Electrician',
@@ -1121,16 +1092,16 @@ class Settings {
                 'label' => 'CafeOrCoffeeShop',
             ),
             array(
-                'value' => 'GymOrFitnessCenter',
-                'label' => 'GymOrFitnessCenter',
+                'value' => 'ExerciseGym',
+                'label' => 'ExerciseGym',
             ),
             array(
-                'value' => 'Lawyer',
-                'label' => 'Lawyer',
+                'value' => 'LegalService',
+                'label' => 'LegalService',
             ),
             array(
-                'value' => 'Accounting Firm',
-                'label' => 'Accounting Firm',
+                'value' => 'AccountingService',
+                'label' => 'AccountingService',
             ),
             array(
                 'value' => 'AutomotiveBusiness',
@@ -1164,12 +1135,12 @@ class Settings {
                 'label' => '$$',
             ),
             array(
-                'value' => '$$$$',
-                'label' => '$$$$\n',
+                'value' => '$$$',
+                'label' => '$$$',
             ),
             array(
                 'value' => '$$$$',
-                'label' => '$$$$\n',
+                'label' => '$$$$',
             ),
         );
 
@@ -1204,7 +1175,7 @@ class Settings {
                 ),
                 'logo_id'          => array(
                     'label'   => __( 'Logo ID', 'statute-seo' ),
-                    'help'    => __( 'The WordPress media library attachment ID of your business logo, used in schema markup and the knowledge graph.', 'statute-seo' ),
+                    'help'    => __( 'The Media Library attachment ID of your business logo, used as the logo in LocalBusiness schema. Open the image in Media > Library and copy the number after post= in the page address.', 'statute-seo' ),
                     'type'    => 'string',
                     'default' => '',
                 ),
@@ -1416,7 +1387,7 @@ class Settings {
                 'exclude_patterns'    => array(
                     'label'   => __( 'Exclude patterns', 'statute-seo' ),
                     'help'    => __( 'URL patterns to skip when logging 404 errors. One pattern per line; supports partial matches like /wp-admin/.', 'statute-seo' ),
-                    'type'    => 'string',
+                    'type'    => 'textarea',
                     'default' => "/wp-admin/\n/wp-includes/\n/favicon.ico",
                 ),
                 'log_limit'           => array(
@@ -1963,8 +1934,14 @@ class Settings {
                     'type'    => 'select',
                     'default' => 'weekly',
                     'options' => array(
-                        'weekly'  => __( 'Weekly', 'statute-seo' ),
-                        'monthly' => __( 'Monthly', 'statute-seo' ),
+                        array(
+                            'value' => 'weekly',
+                            'label' => __( 'Weekly', 'statute-seo' ),
+                        ),
+                        array(
+                            'value' => 'monthly',
+                            'label' => __( 'Monthly', 'statute-seo' ),
+                        ),
                     ),
                 ),
                 'recipients'          => array(
@@ -1980,13 +1957,34 @@ class Settings {
                     'type'    => 'select',
                     'default' => '1',
                     'options' => array(
-                        '1' => __( 'Monday', 'statute-seo' ),
-                        '2' => __( 'Tuesday', 'statute-seo' ),
-                        '3' => __( 'Wednesday', 'statute-seo' ),
-                        '4' => __( 'Thursday', 'statute-seo' ),
-                        '5' => __( 'Friday', 'statute-seo' ),
-                        '6' => __( 'Saturday', 'statute-seo' ),
-                        '7' => __( 'Sunday', 'statute-seo' ),
+                        array(
+                            'value' => '1',
+                            'label' => __( 'Monday', 'statute-seo' ),
+                        ),
+                        array(
+                            'value' => '2',
+                            'label' => __( 'Tuesday', 'statute-seo' ),
+                        ),
+                        array(
+                            'value' => '3',
+                            'label' => __( 'Wednesday', 'statute-seo' ),
+                        ),
+                        array(
+                            'value' => '4',
+                            'label' => __( 'Thursday', 'statute-seo' ),
+                        ),
+                        array(
+                            'value' => '5',
+                            'label' => __( 'Friday', 'statute-seo' ),
+                        ),
+                        array(
+                            'value' => '6',
+                            'label' => __( 'Saturday', 'statute-seo' ),
+                        ),
+                        array(
+                            'value' => '7',
+                            'label' => __( 'Sunday', 'statute-seo' ),
+                        ),
                     ),
                 ),
                 'send_hour'           => array(
@@ -2056,15 +2054,29 @@ class Settings {
     /**
      * Get stored option merged with defaults. Returns fully nested structure.
      *
+     * @since 1.0.0
+     *
      * @return array<string, array<string, mixed>>
      */
     public static function get_all() {
-        $stored = get_option( self::OPTION_KEY, array() );
-        if ( ! is_array( $stored ) ) {
-            $stored = array();
-        }
-        $defaults = self::get_defaults();
-        return self::deep_merge_nested( $defaults, $stored );
+        return self::merge_defaults( get_option( self::OPTION_KEY, array() ) );
+    }
+
+    /**
+     * Fill a raw stored option value with the schema defaults.
+     *
+     * The option stores only values that differ from the defaults, so code
+     * that receives the raw option (for example an option update hook) must
+     * resolve it through this before reading a setting.
+     *
+     * @since 1.0.0
+     *
+     * @param mixed $stored Raw option value.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public static function merge_defaults( $stored ) {
+        return self::deep_merge_nested( self::get_defaults(), is_array( $stored ) ? $stored : array() );
     }
 
     /**
@@ -2114,11 +2126,17 @@ class Settings {
 
     /**
      * Get a single field value directly from the stored option without merging defaults.
+     *
      * Use this for internal checks before 'init' to avoid early translation calls.
+     * Only values that differ from the schema default are stored, so callers
+     * must pass the schema default as the fallback.
+     *
+     * @since 1.0.0
      *
      * @param string $group_id      Group id.
      * @param string $field_key     Field key.
      * @param mixed  $default_value Fallback if not in stored option.
+     *
      * @return mixed
      */
     public static function get_raw( $group_id, $field_key, $default_value = null ) {
@@ -2258,6 +2276,11 @@ class Settings {
     /**
      * Update settings from nested payload (group => [ key => value ]). Preserves masked secrets and extra keys per group.
      *
+     * A schema field saved at its default value is removed from the stored
+     * option instead of being stored, so a stored key always means the user
+     * chose a value other than the default. Importers rely on this to fill
+     * only the settings the user never changed.
+     *
      * @since 1.0.0
      *
      * @param array<string, array<string, mixed>> $nested Nested settings by group key.
@@ -2265,14 +2288,19 @@ class Settings {
      * @return void
      */
     public static function update_from_nested( array $nested ) {
-        $current = self::get_all();
-        $schema  = self::get_schema();
+        $current = get_option( self::OPTION_KEY, array() );
+        if ( ! is_array( $current ) ) {
+            $current = array();
+        }
+        $schema           = self::get_schema();
+        $defaults         = self::get_defaults();
+        $strip_cat_before = ! empty( self::merge_defaults( $current )['general']['strip_category_base'] );
 
         foreach ( $nested as $group_id => $group_values ) {
             if ( ! is_array( $group_values ) ) {
                 continue;
             }
-            if ( ! isset( $current[ $group_id ] ) ) {
+            if ( ! isset( $current[ $group_id ] ) || ! is_array( $current[ $group_id ] ) ) {
                 $current[ $group_id ] = array();
             }
             $group_schema = isset( $schema[ $group_id ]['fields'] ) ? $schema[ $group_id ]['fields'] : array();
@@ -2281,7 +2309,12 @@ class Settings {
                     continue;
                 }
                 if ( array_key_exists( $key, $group_schema ) ) {
-                    $current[ $group_id ][ $key ] = self::sanitize_field( $key, $value, $group_schema[ $key ] );
+                    $sanitized = self::sanitize_field( $key, $value, $group_schema[ $key ] );
+                    if ( self::sanitize_field( $key, $defaults[ $group_id ][ $key ], $group_schema[ $key ] ) === $sanitized ) {
+                        unset( $current[ $group_id ][ $key ] );
+                    } else {
+                        $current[ $group_id ][ $key ] = $sanitized;
+                    }
                 } else {
                     $current[ $group_id ][ $key ] = is_array( $value ) ? array_map( 'sanitize_text_field', $value ) : sanitize_text_field( (string) $value );
                 }
@@ -2294,7 +2327,10 @@ class Settings {
         // turn the sitemap routes on or off. Flag a one-shot rewrite-rules
         // flush so the sitemap URL resolves immediately — consumed on the next
         // init by Plugin::maybe_flush_rewrite_rules().
-        if ( isset( $nested['sitemap'] ) || isset( $nested['modules'] ) ) {
+        // Turning strip category base on or off changes the category rewrite
+        // rules, which only take effect after a flush.
+        $strip_cat_changed = ! empty( self::merge_defaults( $current )['general']['strip_category_base'] ) !== $strip_cat_before;
+        if ( isset( $nested['sitemap'] ) || isset( $nested['modules'] ) || $strip_cat_changed ) {
             update_option( 'statute_seo_flush_rewrite_rules', 1, false );
         }
 
@@ -2312,6 +2348,9 @@ class Settings {
 
     /**
      * Sanitize a single field value by type.
+     *
+     * Textarea fields keep their line breaks and html fields keep the markup
+     * allowed in post content; other text fields are single-line plain text.
      *
      * @since 1.0.0
      *
@@ -2346,6 +2385,10 @@ class Settings {
                     return array_values( array_unique( $emails ) );
                 }
                 return array_map( 'sanitize_text_field', $items );
+            case 'textarea':
+                return sanitize_textarea_field( is_string( $value ) ? $value : '' );
+            case 'html':
+                return wp_kses_post( is_string( $value ) ? $value : '' );
             case 'select':
             case 'password':
             default:

@@ -4,6 +4,7 @@ namespace StatuteSeo\Frontend;
 use StatuteSeo\Settings;
 use StatuteSeo\Frontend\WebStories;
 use StatuteSeo\Frontend\RichSnippet;
+use StatuteSeo\Utils\TitleTemplate;
 use WP_Post;
 
 /**
@@ -55,6 +56,10 @@ class SchemaOutput {
     /**
      * Build the @graph array of schema entities.
      *
+     * WebSite, the Organization or Person publisher, WebPage, BreadcrumbList and
+     * Article for posts are core output. The Rich Snippet module adds the per-post
+     * schema type choice and the complex types through the graph filter.
+     *
      * @since 1.0.0
      *
      * @return array
@@ -83,8 +88,10 @@ class SchemaOutput {
                 if ( Settings::get( 'web_stories', 'enable_schema', true ) ) {
                     $graph[] = $this->get_article_schema( $post );
                 }
-            } elseif ( $post instanceof WP_Post && $post_id && RichSnippet::is_module_enabled() ) {
-                $schema_type = RichSnippet::get_schema_type( $post_id );
+            } elseif ( $post instanceof WP_Post && $post_id ) {
+                // Article schema for posts is core output. The Rich Snippet module only
+                // adds the per-post type choice, so without it posts keep the default Article.
+                $schema_type = RichSnippet::is_module_enabled() ? RichSnippet::get_schema_type( $post_id ) : '';
 
                 // Complex types (Recipe, HowTo, FAQ, etc.) are handled by RichSnippet via filter.
                 // Article variants override the default Article @type.
@@ -121,26 +128,20 @@ class SchemaOutput {
             $name = get_bloginfo( 'name' );
         }
 
+        // No SearchAction: Google retired the sitelinks search box it powered.
         return array(
-            '@type'           => 'WebSite',
-            '@id'             => home_url( '/#website' ),
-            'name'            => self::plain_text( $name ),
-            'url'             => home_url( '/' ),
-            'potentialAction' => array(
-                array(
-                    '@type'       => 'SearchAction',
-                    'target'      => array(
-                        '@type'       => 'EntryPoint',
-                        'urlTemplate' => home_url( '/?s={search_term_string}' ),
-                    ),
-                    'query-input' => 'required name=search_term_string',
-                ),
-            ),
+            '@type' => 'WebSite',
+            '@id'   => home_url( '/#website' ),
+            'name'  => self::plain_text( $name ),
+            'url'   => home_url( '/' ),
         );
     }
 
     /**
      * Get Organization or Person schema based on settings.
+     *
+     * The Facebook page and the X profile from Settings > Social are listed
+     * in sameAs.
      *
      * @since 1.0.0
      *
@@ -179,6 +180,20 @@ class SchemaOutput {
             }
         }
 
+        // Social profiles from Settings > Social.
+        $same_as  = array();
+        $facebook = SocialProfiles::facebook_url();
+        if ( '' !== $facebook ) {
+            $same_as[] = $facebook;
+        }
+        $twitter = SocialProfiles::twitter_handle();
+        if ( '' !== $twitter ) {
+            $same_as[] = 'https://x.com/' . $twitter;
+        }
+        if ( ! empty( $same_as ) ) {
+            $schema['sameAs'] = $same_as;
+        }
+
         return $schema;
     }
 
@@ -193,7 +208,9 @@ class SchemaOutput {
         $post_id = get_queried_object_id();
 
         $name = get_post_meta( $post_id, '_statute_seo_title', true );
-        if ( ! is_string( $name ) || '' === $name ) {
+        if ( is_string( $name ) && '' !== $name ) {
+            $name = TitleTemplate::resolve_title_template( $name, get_post( $post_id ) );
+        } else {
             $name = get_the_title( $post_id );
         }
 
@@ -259,7 +276,9 @@ class SchemaOutput {
      */
     private function get_article_schema( $post, $type = '' ) {
         $headline = get_post_meta( $post->ID, '_statute_seo_title', true );
-        if ( ! is_string( $headline ) || '' === $headline ) {
+        if ( is_string( $headline ) && '' !== $headline ) {
+            $headline = TitleTemplate::resolve_title_template( $headline, $post );
+        } else {
             $headline = get_the_title( $post->ID );
         }
 

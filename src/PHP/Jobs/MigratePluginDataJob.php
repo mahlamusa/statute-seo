@@ -10,7 +10,9 @@ namespace StatuteSeo\Jobs;
 
 use Exception;
 use StatuteSeo\Services\AioseoMigrationService;
+use StatuteSeo\Services\ImportedRedirectWriter;
 use StatuteSeo\Services\RankMathMigrationService;
+use StatuteSeo\Services\RedirectionService;
 use StatuteSeo\Services\SEOPressMigrationService;
 use StatuteSeo\Services\SureRankMigrationService;
 use StatuteSeo\Services\YoastMigrationService;
@@ -22,11 +24,16 @@ use StatuteSeo\Utils\Logger;
  * Every competitor flows through this job. The job has three phases:
  *
  *   1. Plugin-level settings (title separator, social defaults, webmaster verification
- *      codes, sitemap config). Skipped when the caller passes `$migrate_settings = false`.
- *   2. Per-post / per-term / per-user meta and any extras (Rank Math redirections,
- *      SureRank robots.txt). Skipped when the caller passes `$migrate_data = false`.
+ *      codes, sitemap config, SureRank robots.txt). Skipped when the caller passes
+ *      `$migrate_settings = false`.
+ *   2. Per-post / per-term / per-user meta and any extras (Rank Math and SureRank
+ *      redirects, which go to the Redirections table, and Rank Math 404 logs).
+ *      Skipped when the caller passes `$migrate_data = false`.
  *   3. History recording — always runs, with per-phase counters in the entry so the
  *      UI can show "150 posts, 25 terms, 18 settings migrated".
+ *
+ * Every phase only fills Statute SEO values that are still empty and never
+ * changes which modules are enabled.
  *
  * Failures are caught and logged rather than thrown, because migrations are
  * non-idempotent — auto-retry by Action Scheduler could double-write meta or leave a
@@ -216,7 +223,7 @@ class MigratePluginDataJob extends AbstractJob {
     }
 
     /**
-     * Two-phase Rank Math migration: settings first, then post meta, term meta, user meta.
+     * Rank Math migration: settings first, then post, term and user meta, redirects and 404 logs.
      *
      * @since 1.0.0
      *
@@ -225,9 +232,8 @@ class MigratePluginDataJob extends AbstractJob {
     private function run_rank_math(): void {
         $settings_count = 0;
         if ( $this->migrate_settings ) {
-            RankMathMigrationService::migrate_settings();
+            $settings_count = RankMathMigrationService::migrate_settings();
             RankMathMigrationService::migrate_role_capabilities();
-            $settings_count = 1; // Phased services do bulk writes; treat as one settings event.
         }
         $phases = array();
         if ( $this->migrate_data ) {
@@ -235,7 +241,8 @@ class MigratePluginDataJob extends AbstractJob {
                 'posts'     => RankMathMigrationService::migrate_content_meta(),
                 'terms'     => RankMathMigrationService::migrate_term_meta(),
                 'users'     => RankMathMigrationService::migrate_user_meta(),
-                'redirects' => RankMathMigrationService::migrate_redirections_and_404s(),
+                'redirects' => RankMathMigrationService::migrate_redirections( self::redirect_writer() ),
+                'logs_404'  => RankMathMigrationService::migrate_404_logs(),
             );
         }
         $this->finalize_phased_migration( 'rankmath', $phases, $settings_count );
@@ -251,9 +258,10 @@ class MigratePluginDataJob extends AbstractJob {
     private function run_surerank(): void {
         $settings_count = 0;
         if ( $this->migrate_settings ) {
-            SureRankMigrationService::migrate_settings();
-            SureRankMigrationService::migrate_robots_txt();
-            $settings_count = 1;
+            $settings_count = SureRankMigrationService::migrate_settings();
+            if ( SureRankMigrationService::migrate_robots_txt() ) {
+                ++$settings_count;
+            }
         }
         $phases = array();
         if ( $this->migrate_data ) {
@@ -261,10 +269,21 @@ class MigratePluginDataJob extends AbstractJob {
                 'posts'     => SureRankMigrationService::migrate_content_meta(),
                 'terms'     => SureRankMigrationService::migrate_term_meta(),
                 'users'     => SureRankMigrationService::migrate_user_meta(),
-                'redirects' => SureRankMigrationService::migrate_redirections(),
+                'redirects' => SureRankMigrationService::migrate_redirections( self::redirect_writer() ),
             );
         }
         $this->finalize_phased_migration( 'surerank', $phases, $settings_count );
+    }
+
+    /**
+     * Build the writer that saves imported redirects to the Redirections table.
+     *
+     * @since 1.0.0
+     *
+     * @return ImportedRedirectWriter
+     */
+    private static function redirect_writer(): ImportedRedirectWriter {
+        return new ImportedRedirectWriter( new RedirectionService() );
     }
 
     /**
@@ -273,7 +292,7 @@ class MigratePluginDataJob extends AbstractJob {
      * @since 1.0.0
      *
      * @param string                                          $plugin_key     Source plugin key.
-     * @param array<string, array{migrated: int, total: int}> $phases         Per-phase counters keyed by phase name (posts/terms/users/redirects).
+     * @param array<string, array{migrated: int, total: int}> $phases         Per-phase counters keyed by phase name (posts/terms/users/redirects/logs_404).
      * @param int                                             $settings_count Number of plugin-level settings written.
      *
      * @return void

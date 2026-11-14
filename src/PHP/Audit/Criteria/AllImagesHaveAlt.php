@@ -3,10 +3,15 @@ namespace StatuteSeo\Audit\Criteria;
 
 use WP_Post;
 use StatuteSeo\Audit\AuditContext;
+use StatuteSeo\Audit\ImageAltAttribute;
 use StatuteSeo\Audit\CriterionResult;
 
 /**
- * Checks that all images in the post content have non-empty alt text.
+ * Checks that all images in the post content have alt text.
+ *
+ * An empty alt passes only on an image explicitly marked decorative with
+ * role="presentation", role="none" or aria-hidden="true", because the block
+ * editor saves an empty alt on every image block without alt text.
  *
  * @since 1.0.0
  */
@@ -46,7 +51,7 @@ final class AllImagesHaveAlt extends AbstractCriterion {
     }
 
     /**
-     * Evaluate whether all images have non-empty alt attributes.
+     * Evaluate whether all images have alt text or are explicitly marked decorative.
      *
      * @since 1.0.0
      *
@@ -63,8 +68,8 @@ final class AllImagesHaveAlt extends AbstractCriterion {
         $total   = count( $img_tags[0] );
         $missing = 0;
         foreach ( $img_tags[0] as $tag ) {
-            // Check for missing alt attribute or empty alt value.
-            if ( ! preg_match( '/\balt\s*=\s*["\'][^"\']+["\']/i', $tag ) ) {
+            // An empty alt counts as missing unless the image is explicitly marked decorative.
+            if ( ImageAltAttribute::is_missing( $tag ) ) {
                 ++$missing;
             }
         }
@@ -72,8 +77,8 @@ final class AllImagesHaveAlt extends AbstractCriterion {
         if ( 0 === $missing ) {
             return $this->pass(
                 sprintf(
-                    /* translators: %d is the number of images, all with alt text */
-                    _n( 'All %d image has alt text.', 'All %d images have alt text.', $total, 'statute-seo' ),
+                    /* translators: %d is the number of images, all with alt text or explicitly marked decorative */
+                    _n( 'All %d image has alt text or is marked decorative.', 'All %d images have alt text or are marked decorative.', $total, 'statute-seo' ),
                     $total
                 )
             );
@@ -83,7 +88,7 @@ final class AllImagesHaveAlt extends AbstractCriterion {
             return $this->warning(
                 sprintf(
                     /* translators: %d is the number of images missing alt text */
-                    __( '%d image is missing alt text.', 'statute-seo' ),
+                    __( '%d image is missing alt text. An empty alt counts as missing unless the image is marked decorative with role="presentation" or aria-hidden="true".', 'statute-seo' ),
                     $missing
                 )
             );
@@ -92,7 +97,7 @@ final class AllImagesHaveAlt extends AbstractCriterion {
         return $this->fail(
             sprintf(
                 /* translators: %d is the number of images missing alt text */
-                __( '%d images are missing alt text.', 'statute-seo' ),
+                __( '%d images are missing alt text. An empty alt counts as missing unless the image is marked decorative with role="presentation" or aria-hidden="true".', 'statute-seo' ),
                 $missing
             )
         );

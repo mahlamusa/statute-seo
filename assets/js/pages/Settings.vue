@@ -44,10 +44,8 @@ const FIELD_PLACEHOLDERS = {
   title_separator:            '-',
   homepage_title:             '%site_name% %sep% %tagline%',
   homepage_description:       'Your site\'s elevator pitch in one sentence.',
-  homepage_custom_robots:     'noindex, nofollow',
   homepage_robots:            'noindex',
   homepage_advanced_robots:   'max-snippet:-1',
-  url_author_base:            'author',
   author_archive_title:       '%user_name% - %sitename%',
   author_archive_description: 'Posts by %user_name%.',
   date_archive_title:         '%date% - %sitename%',
@@ -62,13 +60,12 @@ const FIELD_PLACEHOLDERS = {
   breadcrumbs_home_label:     'Home',
   google_verify:              'abc123XYZ',
   bing_verify:                'ABC123def456',
-  rss_before_content:         '<p>Originally published at <a href="%post_url%">example.com</a>.</p>',
+  rss_before_content:         '<p>Originally published as %POSTLINK% on %BLOGLINK%.</p>',
   rss_after_content:          '<p>Copyright 2025 Example Site.</p>',
   // sitemap
   items_per_page:             '200',
   exclude_posts:              '12, 45, 78',
   exclude_terms:              '3, 9',
-  html_sitemap_display:       'post_type',
   exclude_post_types:         'attachment, revision',
   // instant indexing
   api_key:                    'a1b2c3d4e5f6…',
@@ -284,29 +281,19 @@ function fieldPlaceholder(fieldKey, field) {
   return ''
 }
 
-// Business-type → optional fields visibility map for Local SEO. Only specific
-// schema.org subtypes get hospitality/retail fields like `price_range`.
-const LOCAL_SEO_PRICE_TYPES = new Set([
-  'Restaurant',
-  'Bakery',
-  'CafeOrCoffeeShop',
-  'Hotel',
-  'Store',
-  'ShoppingCenter',
-])
-
-/**
- * Whether a Local SEO optional field should be visible for the current
- * business type.
- *
- * @param {string} fieldKey The optional field key (e.g. 'price_range').
- * @returns {boolean}
- */
-function localSeoShows(fieldKey) {
-  const type = values?.local_seo?.business_type
-  if (fieldKey === 'price_range') return LOCAL_SEO_PRICE_TYPES.has(type)
-  return true
-}
+// Business type shown in the Local SEO select. A stored value the list does
+// not offer shows as empty, so the select asks for a choice instead of showing
+// a type the schema outputs as plain LocalBusiness.
+const localSeoBusinessType = computed({
+  get() {
+    const type = values?.local_seo?.business_type
+    const options = schema.value?.local_seo?.fields?.business_type?.options || []
+    return options.some((opt) => opt.value === type) ? type : undefined
+  },
+  set(type) {
+    values.local_seo.business_type = type
+  },
+})
 
 /**
  * Count of fields in a given schema group (synthetic sections return null).
@@ -513,7 +500,9 @@ async function save() {
   saving.value = true
   saveError.value = ''
   try {
-    const { data } = await api.post('/settings', { settings: values })
+    // Modules are toggled on the Modules page; never post this page's copy back.
+    const payload = Object.fromEntries(Object.entries(values).filter(([groupId]) => groupId !== 'modules'))
+    const { data } = await api.post('/settings', { settings: payload })
     message.success( __( 'Settings saved', 'statute-seo' ) )
     if (data.settings?.values) {
       Object.keys(data.settings.values).forEach((groupId) => {
@@ -787,7 +776,7 @@ onUnmounted(() => {
                 >
                   <a-select
                     v-if="values.local_seo"
-                    v-model:value="values.local_seo.business_type"
+                    v-model:value="localSeoBusinessType"
                     :options="schema.local_seo.fields.business_type.options || []"
                     :field-names="{ label: 'label', value: 'value' }"
                     show-search
@@ -902,9 +891,9 @@ onUnmounted(() => {
                   />
                 </Field>
 
-                <!-- Conditional: hospitality-style fields (price range, opening hours) -->
+                <!-- Price range: a LocalBusiness property, so every business type has it -->
                 <Field
-                  v-if="schema.local_seo.fields.price_range && localSeoShows('price_range')"
+                  v-if="schema.local_seo.fields.price_range"
                   :label="schema.local_seo.fields.price_range.label"
                   :hint="schema.local_seo.fields.price_range.help || __( 'How expensive is this business?', 'statute-seo' )"
                 >
@@ -948,6 +937,21 @@ onUnmounted(() => {
                         type="text"
                         class="input"
                         :placeholder="fieldPlaceholder('description', schema.local_seo.fields.description)"
+                      />
+                    </Field>
+                    <Field
+                      v-if="schema.local_seo.fields.logo_id"
+                      :label="schema.local_seo.fields.logo_id.label"
+                      :hint="schema.local_seo.fields.logo_id.help || ''"
+                    >
+                      <input
+                        v-model="values.local_seo.logo_id"
+                        type="text"
+                        inputmode="numeric"
+                        pattern="[0-9]*"
+                        class="input"
+                        style="max-width: 160px;"
+                        :placeholder="fieldPlaceholder('logo_id', schema.local_seo.fields.logo_id)"
                       />
                     </Field>
                     <Field
@@ -1199,8 +1203,8 @@ onUnmounted(() => {
                   />
                 </Field>
 
-                <!-- Textarea (free-text, persisted verbatim) -->
-                <Field v-else-if="field.type === 'textarea'" :label="field.label" :hint="field.help || field.hint || ''">
+                <!-- Textarea (multi-line text, or HTML for html fields) -->
+                <Field v-else-if="field.type === 'textarea' || field.type === 'html'" :label="field.label" :hint="field.help || field.hint || ''">
                   <textarea
                     v-if="values[activeGroup]"
                     v-model="values[activeGroup][fieldKey]"

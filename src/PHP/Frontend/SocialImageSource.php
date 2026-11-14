@@ -8,6 +8,8 @@
 
 namespace StatuteSeo\Frontend;
 
+use StatuteSeo\Settings;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -16,7 +18,9 @@ defined( 'ABSPATH' ) || exit;
  * Used by the Twitter Card output and by the `og_image_present` and
  * `twitter_card_present` audit criteria so the audit passes exactly when the
  * page outputs a post image. OpenGraphOutput follows the same order (and adds
- * dimensions and a final site-icon fallback, which is not a post image).
+ * dimensions, then the default image and a final site-icon fallback, which
+ * are not post images). The `og_image_present` criterion also counts the
+ * default image, because the Open Graph output uses it.
  *
  * Open Graph: Facebook image → featured image → Web Story poster.
  * Twitter: Facebook chain when "use Facebook data" is on; otherwise Twitter
@@ -50,6 +54,22 @@ final class SocialImageSource {
         }
 
         return WebStories::is_web_story_post( $post_id ) ? WebStories::get_poster_url( $post_id ) : '';
+    }
+
+    /**
+     * Default Open Graph image from Settings > Social.
+     *
+     * Not a post image: the Open Graph output uses it after the post images,
+     * and the `og_image_present` audit criterion counts it.
+     *
+     * @since 1.0.0
+     *
+     * @return string Image URL, or an empty string.
+     */
+    public static function default_og_image_url(): string {
+        $url = Settings::get( 'social', 'default_og_image', '' );
+
+        return is_string( $url ) ? $url : '';
     }
 
     /**

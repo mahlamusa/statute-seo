@@ -61,6 +61,11 @@ class AioseoMigrationServiceTest extends TestCase {
                 return $single ? $stored : array( $stored );
             }
         );
+        Functions\when( 'metadata_exists' )->alias(
+            function ( $meta_type, $object_id, $key ) {
+                return 'post' === $meta_type && array_key_exists( $object_id . '.' . $key, $this->post_meta );
+            }
+        );
         Functions\when( 'update_post_meta' )->alias(
             function ( $post_id, $key, $value ) {
                 $value                                       = self::meta_unslash( $value );
@@ -285,6 +290,28 @@ class AioseoMigrationServiceTest extends TestCase {
 
         $this->assertSame( $title, $this->written_meta['11._statute_seo_title'] ?? null );
     }
+    /**
+     * Statute SEO values that are already set are kept; empty ones are filled.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_existing_statute_values_are_not_overwritten(): void {
+        $this->mock_wpdb_no_table();
+        $this->post_meta['11._statute_seo_title']  = 'My own title';
+        $this->post_meta['11._statute_seo_robots'] = array( 'nofollow' );
+        $this->post_meta['11._aioseo_title']       = 'Imported title';
+        $this->post_meta['11._aioseo_description'] = 'Imported description';
+        $this->post_meta['11._aioseo_unused']      = '';
+
+        AioseoMigrationService::migrate_content_meta();
+
+        $this->assertArrayNotHasKey( '11._statute_seo_title', $this->written_meta );
+        $this->assertArrayNotHasKey( '11._statute_seo_robots', $this->written_meta );
+        $this->assertSame( 'My own title', $this->post_meta['11._statute_seo_title'] );
+        $this->assertSame( 'Imported description', $this->written_meta['11._statute_seo_meta_description'] ?? null );
+    }
 }
 
 if ( ! function_exists( __NAMESPACE__ . '\\wp_json_encode_or_serialize' ) ) {
@@ -300,4 +327,5 @@ if ( ! function_exists( __NAMESPACE__ . '\\wp_json_encode_or_serialize' ) ) {
     function wp_json_encode_or_serialize( $value ): string { // phpcs:ignore Universal.Files.SeparateFunctionsFromOO.Mixed
         return (string) json_encode( $value ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode
     }
+
 }

@@ -98,6 +98,26 @@ class ImageAltContentUpdaterTest extends TestCase {
     }
 
     /**
+     * Images explicitly marked decorative keep their empty alt; a plain empty alt is still filled.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_keeps_images_marked_decorative(): void {
+        $content = '<img src="a.jpg" alt="" role="presentation" class="wp-image-12"/>'
+            . '<img src="a.jpg" alt="" aria-hidden="true" class="wp-image-12"/>'
+            . '<img src="a.jpg" alt="" class="wp-image-12"/>';
+
+        $this->assertSame(
+            '<img src="a.jpg" alt="" role="presentation" class="wp-image-12"/>'
+            . '<img src="a.jpg" alt="" aria-hidden="true" class="wp-image-12"/>'
+            . '<img src="a.jpg" alt="Shoes" class="wp-image-12"/>',
+            ImageAltContentUpdater::fill_alt( $content, 12, 'Shoes' )
+        );
+    }
+
+    /**
      * Every use of the image in a post is filled.
      *
      * @since 1.0.0

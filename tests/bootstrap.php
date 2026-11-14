@@ -400,6 +400,30 @@ if ( ! class_exists( 'WP_Post' ) ) {
     }
 }
 
+// Stub WP_User for unit tests that build users directly.
+if ( ! class_exists( 'WP_User' ) ) {
+    /**
+     * Minimal WP_User stand-in for unit tests.
+     *
+     * @since 1.0.0
+     */
+    class WP_User {
+        /**
+         * User ID.
+         *
+         * @var int
+         */
+        public $ID = 0;
+
+        /**
+         * User display name.
+         *
+         * @var string
+         */
+        public $display_name = '';
+    }
+}
+
 // Stub the Action Scheduler facade so the retry handler can look up a failed action.
 if ( ! class_exists( 'ActionScheduler' ) ) {
     /**

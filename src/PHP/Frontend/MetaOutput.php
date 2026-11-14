@@ -6,6 +6,7 @@ use StatuteSeo\Frontend\BbPress;
 use StatuteSeo\Frontend\WebStories;
 use StatuteSeo\Frontend\WooCommerce;
 use StatuteSeo\Utils\TitleTemplate;
+use WP_Post;
 use WP_Term;
 use WP_User;
 
@@ -50,14 +51,18 @@ class MetaOutput {
     /**
      * Override the document title entirely when a custom SEO title is set.
      *
+     * @since 1.0.0
+     *
      * @param string $title Default title.
-     * @return string
+     *
+     * @return string Escaped SEO title, or the default title when there is none.
      */
     public function filter_pre_get_document_title( $title ) {
         $seo_title = $this->get_seo_title();
 
+        // WordPress outputs this title as is, without the escaping it applies to its own titles.
         if ( '' !== $seo_title ) {
-            return $seo_title;
+            return esc_html( $seo_title );
         }
 
         return $title;
@@ -82,12 +87,24 @@ class MetaOutput {
             unset( $title_parts['site'] );
         }
 
-        $capitalize = Settings::get( 'titles', 'capitalize_titles', false );
-        if ( $capitalize && isset( $title_parts['title'] ) ) {
-            $title_parts['title'] = ucwords( $title_parts['title'] );
+        if ( isset( $title_parts['title'] ) ) {
+            $title_parts['title'] = $this->maybe_capitalize( $title_parts['title'] );
         }
 
         return $title_parts;
+    }
+
+    /**
+     * Capitalize each word of an automatically generated title when Capitalize titles is on.
+     *
+     * @since 1.0.0
+     *
+     * @param string $title Title.
+     *
+     * @return string Title, in title case when the setting is on.
+     */
+    private function maybe_capitalize( $title ) {
+        return Settings::get( 'titles', 'capitalize_titles', false ) ? ucwords( $title ) : $title;
     }
 
     /**
@@ -103,6 +120,9 @@ class MetaOutput {
 
     /**
      * Get the SEO title for the current page context.
+     *
+     * Singular posts without a custom title use their post type title
+     * template from Titles & Meta.
      *
      * @since 1.0.0
      *
@@ -178,6 +198,13 @@ class MetaOutput {
                     return $this->replace_title_vars( $template, $post_id );
                 }
             }
+
+            // Post type title template from Titles & Meta. It replaces the core
+            // title parts, so Capitalize titles is applied here.
+            $post = get_post( $post_id );
+            if ( $post instanceof WP_Post ) {
+                return $this->maybe_capitalize( TitleTemplate::resolve_title( $post ) );
+            }
             return '';
         }
 
@@ -187,7 +214,7 @@ class MetaOutput {
             if ( $term instanceof WP_Term ) {
                 $seo_title = get_term_meta( $term->term_id, '_statute_seo_title', true );
                 if ( is_string( $seo_title ) && '' !== $seo_title ) {
-                    return $seo_title;
+                    return $this->replace_title_vars( $seo_title );
                 }
             }
 
@@ -217,7 +244,7 @@ class MetaOutput {
             if ( $author instanceof WP_User ) {
                 $seo_title = get_user_meta( $author->ID, '_statute_seo_title', true );
                 if ( is_string( $seo_title ) && '' !== $seo_title ) {
-                    return $seo_title;
+                    return $this->replace_title_vars( $seo_title );
                 }
             }
             $pattern = Settings::get( 'titles', 'author_archive_title', '' );
@@ -260,6 +287,9 @@ class MetaOutput {
     /**
      * Replace common title pattern variables.
      *
+     * On term and author archives without an explicit post, %title% is the
+     * term name or the author name rather than the title of a post.
+     *
      * @since 1.0.0
      *
      * @param string $pattern Title pattern with variables.
@@ -268,22 +298,35 @@ class MetaOutput {
      * @return string
      */
     private function replace_title_vars( $pattern, $post_id = 0 ) {
-        if ( ! $post_id ) {
+        $queried = $post_id ? null : get_queried_object();
+        if ( ! $post_id && ! $queried instanceof WP_Term && ! $queried instanceof WP_User ) {
             $post_id = get_queried_object_id();
         }
 
         $replacements = array(
-            '%sitename%'    => get_bloginfo( 'name' ),
-            '%site_name%'   => get_bloginfo( 'name' ),
-            '%sitedesc%'    => get_bloginfo( 'description' ),
-            '%tagline%'     => get_bloginfo( 'description' ),
-            '%sep%'         => Settings::get( 'titles', 'title_separator', '-' ),
+            '%sitename%'     => TitleTemplate::site_name(),
+            '%site_name%'    => TitleTemplate::site_name(),
+            '%sitedesc%'     => get_bloginfo( 'description' ),
+            '%tagline%'      => get_bloginfo( 'description' ),
+            '%sep%'          => Settings::get( 'titles', 'title_separator', '-' ),
             /* translators: %d: pagination number (current page in a paginated archive). */
-            '%page%'        => is_paged() ? sprintf( __( 'Page %d', 'statute-seo' ), get_query_var( 'paged' ) ) : '',
-            '%searchquery%' => is_search() ? get_search_query() : '',
-            '%title%'       => get_the_title( $post_id ),
-            '%excerpt%'     => $post_id ? get_the_excerpt( $post_id ) : '',
+            '%page%'         => is_paged() ? sprintf( __( 'Page %d', 'statute-seo' ), get_query_var( 'paged' ) ) : '',
+            '%searchquery%'  => is_search() ? get_search_query() : '',
+            '%search_query%' => is_search() ? get_search_query() : '',
+            '%date%'         => is_date() ? $this->get_archive_date() : '',
+            '%user_name%'    => is_author() ? $this->get_author_name() : '',
+            '%title%'        => get_the_title( $post_id ),
+            '%excerpt%'      => $post_id ? get_the_excerpt( $post_id ) : '',
         );
+
+        if ( $queried instanceof WP_Term ) {
+            $replacements['%title%']      = $queried->name;
+            $replacements['%term_title%'] = $queried->name;
+            $replacements['%excerpt%']    = '';
+        } elseif ( $queried instanceof WP_User ) {
+            $replacements['%title%']   = $queried->display_name;
+            $replacements['%excerpt%'] = '';
+        }
 
         if ( WebStories::is_web_story_post( $post_id ) ) {
             $replacements['%poster_url%'] = WebStories::get_poster_url( $post_id );
@@ -342,6 +385,38 @@ class MetaOutput {
         }
 
         return str_replace( array_keys( $replacements ), array_values( $replacements ), $pattern );
+    }
+
+    /**
+     * Get the date shown on a date archive, formatted like WordPress core archive titles.
+     *
+     * @since 1.0.0
+     *
+     * @return string Year, month and year, or full date.
+     */
+    private function get_archive_date() {
+        if ( is_year() ) {
+            return (string) get_the_date( _x( 'Y', 'yearly archives date format', 'statute-seo' ) );
+        }
+
+        if ( is_month() ) {
+            return (string) get_the_date( _x( 'F Y', 'monthly archives date format', 'statute-seo' ) );
+        }
+
+        return (string) get_the_date();
+    }
+
+    /**
+     * Get the display name of the author whose archive is being viewed.
+     *
+     * @since 1.0.0
+     *
+     * @return string Author display name, or empty when the queried object is not a user.
+     */
+    private function get_author_name() {
+        $author = get_queried_object();
+
+        return $author instanceof WP_User ? $author->display_name : '';
     }
 
     /**
@@ -436,6 +511,14 @@ class MetaOutput {
                     }
                 }
             }
+
+            // Post type description template from Titles & Meta, used only when nothing above produced one.
+            if ( empty( $description ) && is_singular() ) {
+                $post = get_queried_object();
+                if ( $post instanceof WP_Post ) {
+                    $description = TitleTemplate::resolve_description( $post );
+                }
+            }
         }
 
         if ( ! is_string( $description ) || '' === $description ) {
@@ -456,6 +539,11 @@ class MetaOutput {
 
     /**
      * Output canonical URL tag.
+     *
+     * Page 2 and later of a term or author archive point at themselves rather
+     * than page 1, unless the term has a custom canonical URL.
+     *
+     * @since 1.0.0
      *
      * @return void
      */
@@ -497,10 +585,16 @@ class MetaOutput {
                     $canonical = $custom;
                 } else {
                     $canonical = get_term_link( $term );
+                    if ( is_string( $canonical ) && is_paged() ) {
+                        $canonical = $this->get_paged_url( $canonical, (int) get_query_var( 'paged' ) );
+                    }
                 }
             }
         } elseif ( is_author() ) {
             $canonical = get_author_posts_url( get_queried_object_id() );
+            if ( is_paged() ) {
+                $canonical = $this->get_paged_url( $canonical, (int) get_query_var( 'paged' ) );
+            }
         }
 
         if ( ! is_string( $canonical ) || '' === $canonical ) {
@@ -514,7 +608,36 @@ class MetaOutput {
     }
 
     /**
+     * Build the URL of a page of a paginated archive.
+     *
+     * Built from the archive URL rather than the request URI so stray query
+     * arguments never end up in the canonical.
+     *
+     * @since 1.0.0
+     *
+     * @param string $url  Archive URL of page 1.
+     * @param int    $page Page number.
+     *
+     * @return string URL of the given page.
+     */
+    private function get_paged_url( $url, $page ) {
+        global $wp_rewrite;
+
+        if ( $page < 2 ) {
+            return $url;
+        }
+
+        if ( $wp_rewrite && $wp_rewrite->using_permalinks() ) {
+            return user_trailingslashit( trailingslashit( $url ) . $wp_rewrite->pagination_base . '/' . $page, 'paged' );
+        }
+
+        return add_query_arg( 'paged', $page, $url );
+    }
+
+    /**
      * Output webmaster verification meta tags on the front page.
+     *
+     * @since 1.0.0
      *
      * @return void
      */
@@ -523,20 +646,23 @@ class MetaOutput {
             return;
         }
 
-        $google = Settings::get( 'general', 'google_verify', '' );
-        if ( is_string( $google ) && '' !== $google ) {
-            printf(
-                '<meta name="google-site-verification" content="%s" />' . "\n",
-                esc_attr( $google )
-            );
-        }
+        $tags = array(
+            'google_verify'    => 'google-site-verification',
+            'bing_verify'      => 'msvalidate.01',
+            'yandex_verify'    => 'yandex-verification',
+            'baidu_verify'     => 'baidu-site-verification',
+            'pinterest_verify' => 'p:domain_verify',
+        );
 
-        $bing = Settings::get( 'general', 'bing_verify', '' );
-        if ( is_string( $bing ) && '' !== $bing ) {
-            printf(
-                '<meta name="msvalidate.01" content="%s" />' . "\n",
-                esc_attr( $bing )
-            );
+        foreach ( $tags as $setting => $name ) {
+            $code = Settings::get( 'general', $setting, '' );
+            if ( is_string( $code ) && '' !== $code ) {
+                printf(
+                    '<meta name="%s" content="%s" />' . "\n",
+                    esc_attr( $name ),
+                    esc_attr( $code )
+                );
+            }
         }
     }
 }

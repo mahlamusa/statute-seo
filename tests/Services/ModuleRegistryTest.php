@@ -250,12 +250,13 @@ class ModuleRegistryTest extends TestCase {
 
         $this->assertTrue( ModuleRegistry::toggle( 'bbpress', false ) );
         $this->assertSame( array( 'bbpress' ), $this->settings['modules']['disabled'] );
-        $this->assertSame( ModuleRegistry::DEFAULT_ENABLED, $this->settings['modules']['enabled'], 'Turning one module off keeps the core modules on.' );
+        $this->assertArrayNotHasKey( 'enabled', $this->settings['modules'], 'Turning one module off keeps the core module list at its default.' );
+        $this->assertTrue( ModuleRegistry::is_enabled( 'sitemap' ), 'Turning one module off keeps the core modules on.' );
         $this->assertFalse( ModuleRegistry::is_enabled( 'bbpress' ) );
         $this->assertFalse( ModuleRegistry::get_all()['bbpress']['user_enabled'] );
 
         $this->assertTrue( ModuleRegistry::toggle( 'bbpress', true ) );
-        $this->assertSame( array(), $this->settings['modules']['disabled'] );
+        $this->assertArrayNotHasKey( 'disabled', $this->settings['modules'], 'An empty switched-off list is the default, so it is not stored.' );
         $this->assertTrue( ModuleRegistry::is_enabled( 'bbpress' ) );
     }
 
@@ -275,7 +276,7 @@ class ModuleRegistryTest extends TestCase {
 
         $this->assertTrue( ModuleRegistry::toggle( 'sitemap', true ) );
         $this->assertTrue( ModuleRegistry::is_enabled( 'sitemap' ) );
-        $this->assertNotContains( 'sitemap', $this->settings['modules']['disabled'] );
+        $this->assertArrayNotHasKey( 'disabled', $this->settings['modules'], 'An empty switched-off list is the default, so it is not stored.' );
         $this->assertFalse( ModuleRegistry::toggle( 'unknown', true ) );
     }
 }
