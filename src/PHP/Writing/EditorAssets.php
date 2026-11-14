@@ -15,13 +15,14 @@ use StatuteSeo\Utils\AssetVersion;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Loads the inline Content AI commands in the block editor and the classic editor.
+ * Loads the inline Content AI commands in the block editor, the classic editor and Elementor.
  *
  * The block editor gets the Content AI dropdown in the block toolbars; the
  * classic editor gets a Content AI button in TinyMCE (a small plugin TinyMCE
- * loads itself) and the panel it opens. Both load only on the post edit
+ * loads itself) and the panel it opens; the Elementor editor gets the script
+ * behind the controls {@see ElementorIntegration} adds. They load only on the post edit
  * screens, for users who may use the writing features, and only when the
- * build exists. Both scripts depend on the SEO drawer, which carries the
+ * build exists. The scripts depend on the SEO drawer, which carries the
  * REST address, the nonce and the Statute Cloud context they read and hosts
  * the Connect and credits dialogs. Registered by {@see WritingModule} when
  * the Content AI writer module is on.
@@ -47,6 +48,15 @@ class EditorAssets {
      * @var string
      */
     public const CLASSIC_HANDLE = 'statute-seo-writing-classic';
+
+    /**
+     * Script handle of the Elementor editor commands.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const ELEMENTOR_HANDLE = 'statute-seo-writing-elementor';
 
     /**
      * Name of the TinyMCE plugin and of its button.
@@ -123,6 +133,8 @@ class EditorAssets {
         // `wp_script_is( 'statute-seo-drawer', 'enqueued' )` true, and the drawer would then skip loading.
         add_action( 'enqueue_block_editor_assets', array( $this, 'enqueue_block_editor' ), 20 );
         add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_classic' ), 20 );
+        // After the SEO drawer, which the Elementor editor loads at priority 10.
+        add_action( 'elementor/editor/after_enqueue_scripts', array( $this, 'enqueue_elementor' ), 20 );
         add_filter( 'mce_external_plugins', array( $this, 'tinymce_plugins' ) );
         add_filter( 'mce_buttons', array( $this, 'tinymce_buttons' ) );
         add_filter( 'tiny_mce_before_init', array( $this, 'tinymce_settings' ) );
@@ -170,6 +182,24 @@ class EditorAssets {
         }
 
         $this->classic = $this->enqueue( self::CLASSIC_HANDLE, 'js/writing-classic.min.js', array( self::DRAWER_HANDLE, 'wp-i18n' ) );
+    }
+
+    /**
+     * Enqueue the Elementor commands in the Elementor editor.
+     *
+     * The hook is Elementor's own, so it fires only in its editor, which
+     * WordPress serves from the post edit screen.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function enqueue_elementor(): void {
+        if ( ! $this->on_edit_screen() ) {
+            return;
+        }
+
+        $this->enqueue( self::ELEMENTOR_HANDLE, 'js/writing-elementor.min.js', array( self::DRAWER_HANDLE, 'wp-i18n' ) );
     }
 
     /**
@@ -239,7 +269,7 @@ class EditorAssets {
      */
     public function module_type( $tag, $handle ): string {
         $tag = (string) $tag;
-        if ( ! in_array( $handle, array( self::BLOCK_HANDLE, self::CLASSIC_HANDLE ), true ) || false !== strpos( $tag, 'type="module"' ) ) {
+        if ( ! in_array( $handle, array( self::BLOCK_HANDLE, self::CLASSIC_HANDLE, self::ELEMENTOR_HANDLE ), true ) || false !== strpos( $tag, 'type="module"' ) ) {
             return $tag;
         }
 

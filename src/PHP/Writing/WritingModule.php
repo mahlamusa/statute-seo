@@ -22,10 +22,10 @@ use StatuteSeo\Services\ModuleRegistry;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Wires the `content-writer` module: its REST routes, editor scripts, history and chat privacy tools, job failure handling, writing tools and the product screen.
+ * Wires the `content-writer` module: its REST routes, editor scripts, Elementor controls, history and chat privacy tools, job failure handling, writing tools and the product screen.
  *
  * The module is on by default. Switched off, the writing and chat routes and
- * the inline commands of the editors are not registered, so nothing can start
+ * the inline commands of the editors (Elementor included) are not registered, so nothing can start
  * a run. The history and chat privacy exporters and erasers and the failed-job
  * handler stay on either way: runs and conversations already saved must
  * remain exportable and erasable, and a background job started before
@@ -91,6 +91,7 @@ class WritingModule {
             ( new EditorAssets() )->register_hooks();
             add_filter( 'statute_seo_writing_run_input', array( new ToolRunInput( new ToolCatalog( $this->api ), $this->templates() ), 'filter' ), 10, 2 );
             add_action( 'admin_enqueue_scripts', array( new ProductEditorAssets(), 'enqueue' ) );
+            ( new ElementorIntegration() )->register_hooks();
         }
     }
 

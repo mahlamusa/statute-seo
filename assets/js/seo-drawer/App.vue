@@ -228,11 +228,17 @@ watch(
     },
 )
 
-// Reset tab when object type changes so schema/ai don't leak across types.
+// Open on the tab the opener asked for when it is shown; otherwise reset the
+// tab when the object type changes so schema/ai don't leak across types.
 watch(
-    () => store.activeObject?.type,
-    () => {
-        activeTab.value = 'general'
+    () => store.activeObject,
+    (object, previous) => {
+        const requested = visibleTabs.value.find((tab) => tab.id === store.requestedTab)
+        if (requested) {
+            activeTab.value = requested.id
+        } else if (object?.type !== previous?.type) {
+            activeTab.value = 'general'
+        }
     },
 )
 

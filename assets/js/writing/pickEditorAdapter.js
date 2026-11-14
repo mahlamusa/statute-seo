@@ -5,11 +5,13 @@
  */
 import { createBlockEditorAdapter } from './blockEditorAdapter'
 import { createClassicEditorAdapter } from './classicEditorAdapter'
+import { createElementorAdapter, findPanelEditor } from './elementorAdapter'
 
 /**
  * The adapter for the current editor.
  *
- * The block editor when its store is registered, the classic editor when
+ * Elementor when its editor API is on the page (it may load the block
+ * editor's scripts too), the block editor when its store is registered, the classic editor when
  * TinyMCE or the content textarea is on the page, otherwise null (for
  * example on the AI page, where there is no editor to insert into).
  *
@@ -19,6 +21,10 @@ import { createClassicEditorAdapter } from './classicEditorAdapter'
  * @returns {Object|null} Adapter, or null when there is no editor.
  */
 export function pickEditorAdapter(env = typeof window === 'undefined' ? {} : window) {
+    if (env.elementor && typeof env.elementor.getPreviewContainer === 'function' && env.$e && typeof env.$e.run === 'function') {
+        return createElementorAdapter({ elementor: env.elementor, $e: env.$e, elementorCommon: env.elementorCommon || {}, getPanelEditor: () => findPanelEditor(env) })
+    }
+
     const wp = env.wp || {}
     try {
         if (wp.data && wp.data.select('core/block-editor') && wp.blocks && wp.richText) {

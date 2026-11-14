@@ -48,6 +48,7 @@ export default defineConfig({
         'statute-seo-drawer': path.resolve(__dirname, 'assets/js/seo-drawer/main.js'),
         'writing-block-editor': path.resolve(__dirname, 'assets/js/entries/writing-block-editor.js'),
         'writing-classic': path.resolve(__dirname, 'assets/js/entries/writing-classic.js'),
+        'writing-elementor': path.resolve(__dirname, 'assets/js/entries/writing-elementor.js'),
         // Loaded by TinyMCE as a plain script: it must stay free of imports.
         'writing-tinymce': path.resolve(__dirname, 'assets/js/writing/classic/tinymcePlugin.js'),
         'writing-product': path.resolve(__dirname, 'assets/js/entries/writing-product.js'),
