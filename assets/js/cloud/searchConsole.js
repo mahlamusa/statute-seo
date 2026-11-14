@@ -110,6 +110,8 @@ export function gscConnectErrorMessage(code) {
     switch (code) {
         case 'access_denied':
             return __( 'Google Search Console did not connect: access was not allowed on the Google screen. Connect again and allow access.', 'statute-seo' )
+        case 'scope_not_granted':
+            return __( 'Google Search Console did not connect: permission to view your Search Console data was not given on the Google screen. Connect again and leave that permission ticked.', 'statute-seo' )
         case 'session_expired':
         case 'invalid_session':
             return __( 'Google Search Console did not connect: the connection took too long to finish or was already used. Connect again.', 'statute-seo' )

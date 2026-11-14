@@ -51,8 +51,11 @@
                 <div class="h2" style="margin: 12px 0 8px;">
                     {{ __( 'Connect Google Search Console', 'statute-seo' ) }}
                 </div>
-                <p class="dim" style="max-width: 560px; margin: 0 auto 24px; font-size: 14px;">
+                <p class="dim" style="max-width: 560px; margin: 0 auto 8px; font-size: 14px;">
                     {{ __( 'Surface clicks, impressions, top queries, top pages, and index coverage from your Search Console property — right inside WordPress. No client-side keys to manage.', 'statute-seo' ) }}
+                </p>
+                <p class="dim" style="max-width: 560px; margin: 0 auto 24px; font-size: 13px;">
+                    {{ __( 'Google asks you for read-only access. Statute SEO can view your Search Console data but cannot change your property.', 'statute-seo' ) }}
                 </p>
                 <button class="btn btn--accent" type="button" :disabled="connecting" @click="onConnect">
                     <Icon v-if="connecting" name="refresh" :size="13" />
