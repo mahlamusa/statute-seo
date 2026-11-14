@@ -1,0 +1,193 @@
+<?php
+/**
+ * Tests for the 404 Monitor logger.
+ *
+ * @package StatuteSeo\Tests\Frontend
+ * @since   1.0.0
+ */
+
+namespace StatuteSeo\Tests\Frontend;
+
+use Brain\Monkey;
+use Brain\Monkey\Functions;
+use PHPUnit\Framework\TestCase;
+use ReflectionProperty;
+use StatuteSeo\Frontend\Monitor404;
+
+/**
+ * Checks when 404s are logged and that a logged hit keeps the entry status.
+ *
+ * @since 1.0.0
+ *
+ * @covers \StatuteSeo\Frontend\Monitor404
+ */
+class Monitor404Test extends TestCase {
+
+    /**
+     * The wpdb global before the test.
+     *
+     * @var mixed
+     */
+    private $saved_wpdb;
+
+    /**
+     * Fake wpdb that records queries and keeps one 404 row in memory.
+     *
+     * @var object
+     */
+    private $db;
+
+    /**
+     * Stub WordPress and install the fake wpdb.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    protected function setUp(): void {
+        parent::setUp();
+        Monkey\setUp();
+        Functions\stubTranslationFunctions();
+        Functions\when( 'get_option' )->alias(
+            static function ( $name, $fallback = false ) {
+                return 'statute_seo_settings' === $name ? array() : $fallback;
+            }
+        );
+        Functions\when( 'wp_unslash' )->returnArg();
+        Functions\when( 'wp_parse_url' )->alias( 'parse_url' );
+        Functions\when( 'untrailingslashit' )->alias(
+            static function ( $value ) {
+                return rtrim( (string) $value, '/' );
+            }
+        );
+        Functions\when( 'current_time' )->justReturn( '2026-11-14 10:00:00' );
+
+        $settings = new ReflectionProperty( Monitor404::class, 'settings' );
+        $settings->setAccessible( true );
+        $settings->setValue( null, null );
+
+        global $wpdb;
+        $this->saved_wpdb = $wpdb ?? null;
+        $this->db         = new class() {
+
+            /**
+             * Table prefix.
+             *
+             * @var string
+             */
+            public $prefix = 'wp_';
+
+            /**
+             * The stored 404 row.
+             *
+             * @var array<string, mixed>
+             */
+            public $row = array(
+                'id'     => 5,
+                'uri'    => '/old-page',
+                'hits'   => 3,
+                'status' => 'ignored',
+            );
+
+            /**
+             * Queries run through query().
+             *
+             * @var array<int, string>
+             */
+            public $queries = array();
+
+            /**
+             * Substitute placeholders without escaping, enough for assertions.
+             *
+             * @param string $sql  SQL with placeholders.
+             * @param mixed  ...$args Values.
+             *
+             * @return string
+             */
+            public function prepare( $sql, ...$args ) {
+                return vsprintf( str_replace( array( '%s', '%d' ), array( "'%s'", '%d' ), $sql ), $args );
+            }
+
+            /**
+             * Return the stored row for any lookup.
+             *
+             * @return array<string, mixed>
+             */
+            public function get_row() {
+                return $this->row;
+            }
+
+            /**
+             * Record the query and apply a hits increment to the row.
+             *
+             * @param string $sql SQL.
+             *
+             * @return int
+             */
+            public function query( $sql ) {
+                $this->queries[] = $sql;
+                if ( false !== strpos( $sql, 'hits = hits + 1' ) ) {
+                    ++$this->row['hits'];
+                    if ( preg_match( "/status = IF\\(status = 'redirected', 'redirected', 'active'\\)/", $sql ) && 'redirected' !== $this->row['status'] ) {
+                        $this->row['status'] = 'active';
+                    }
+                }
+                return 1;
+            }
+        };
+        $wpdb             = $this->db; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+    }
+
+    /**
+     * Restore wpdb and the request URI, tear down Brain Monkey.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    protected function tearDown(): void {
+        global $wpdb;
+        $wpdb = $this->saved_wpdb; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
+        unset( $_SERVER['REQUEST_URI'] );
+        Monkey\tearDown();
+        parent::tearDown();
+    }
+
+    /**
+     * The 404 is logged on template_redirect after the redirect handlers.
+     *
+     * Redirections and this module redirect at priority 1 and the canonical
+     * redirect at 10; all of them exit, so logging later means a redirected
+     * URL is never recorded as a 404.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_404_is_logged_after_redirects(): void {
+        $monitor = new Monitor404();
+        $monitor->register_hooks();
+
+        $this->assertFalse( has_action( 'wp', array( $monitor, 'capture_404' ) ) );
+        $this->assertGreaterThan( 10, has_action( 'template_redirect', array( $monitor, 'capture_404' ) ) );
+        $this->assertSame( 1, has_action( 'template_redirect', array( $monitor, 'execute_redirects' ) ) );
+    }
+
+    /**
+     * A repeat hit on an ignored entry counts the hit and keeps it ignored.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_ignored_entry_stays_ignored(): void {
+        Functions\when( 'is_404' )->justReturn( true );
+        $_SERVER['REQUEST_URI'] = '/old-page';
+
+        ( new Monitor404() )->capture_404();
+
+        $this->assertSame( 4, $this->db->row['hits'] );
+        $this->assertSame( 'ignored', $this->db->row['status'] );
+        $this->assertStringNotContainsString( 'status', $this->db->queries[0] );
+    }
+}

@@ -6,6 +6,8 @@ use StatuteSeo\Settings;
 
 /**
  * 404 Monitor module: captures, logs, and redirects 404 errors.
+ *
+ * @since 1.0.0
  */
 class Monitor404 {
 
@@ -18,10 +20,20 @@ class Monitor404 {
 
     /**
      * Register hooks for 404 monitoring and redirect execution.
+     *
+     * The 404 is logged on template_redirect after redirects have run: the
+     * Redirections rules and this module redirects run at priority 1 and the
+     * WordPress canonical redirect at priority 10, and each of them exits.
+     * Only a request that none of them handled reaches the logger, so a
+     * redirected URL is never logged as a 404.
+     *
+     * @since 1.0.0
+     *
+     * @return void
      */
     public function register_hooks(): void {
-        add_action( 'wp', array( $this, 'capture_404' ) );
         add_action( 'template_redirect', array( $this, 'execute_redirects' ), 1 );
+        add_action( 'template_redirect', array( $this, 'capture_404' ), 20 );
     }
 
     /**
@@ -38,6 +50,10 @@ class Monitor404 {
 
     /**
      * Capture 404 errors and log them.
+     *
+     * @since 1.0.0
+     *
+     * @return void
      */
     public function capture_404(): void {
         if ( ! is_404() ) {
@@ -147,7 +163,14 @@ class Monitor404 {
     /**
      * Log a 404 hit. Upserts the URI row (increments hit count if exists).
      *
+     * A repeat hit only adds to the count: an entry keeps its status, so an
+     * ignored or redirected entry stays that way.
+     *
+     * @since 1.0.0
+     *
      * @param string $uri Request URI.
+     *
+     * @return void
      */
     private function log_hit( string $uri ): void {
         global $wpdb;
@@ -166,7 +189,7 @@ class Monitor404 {
         if ( $existing ) {
             $wpdb->query(
                 $wpdb->prepare(
-                    "UPDATE {$table} SET hits = hits + 1, status = IF(status = 'redirected', 'redirected', 'active') WHERE id = %d",
+                    "UPDATE {$table} SET hits = hits + 1 WHERE id = %d",
                     (int) $existing['id']
                 )
             );
