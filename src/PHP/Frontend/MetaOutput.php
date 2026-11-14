@@ -501,6 +501,11 @@ class MetaOutput {
     /**
      * Output canonical URL tag.
      *
+     * Page 2 and later of a term archive point at themselves rather than
+     * page 1, unless the term has a custom canonical URL.
+     *
+     * @since 1.0.0
+     *
      * @return void
      */
     private function output_canonical_url() {
@@ -541,6 +546,9 @@ class MetaOutput {
                     $canonical = $custom;
                 } else {
                     $canonical = get_term_link( $term );
+                    if ( is_string( $canonical ) && is_paged() ) {
+                        $canonical = $this->get_paged_url( $canonical, (int) get_query_var( 'paged' ) );
+                    }
                 }
             }
         } elseif ( is_author() ) {
@@ -555,6 +563,33 @@ class MetaOutput {
             '<link rel="canonical" href="%s" />' . "\n",
             esc_url( $canonical )
         );
+    }
+
+    /**
+     * Build the URL of a page of a paginated archive.
+     *
+     * Built from the archive URL rather than the request URI so stray query
+     * arguments never end up in the canonical.
+     *
+     * @since 1.0.0
+     *
+     * @param string $url  Archive URL of page 1.
+     * @param int    $page Page number.
+     *
+     * @return string URL of the given page.
+     */
+    private function get_paged_url( $url, $page ) {
+        global $wp_rewrite;
+
+        if ( $page < 2 ) {
+            return $url;
+        }
+
+        if ( $wp_rewrite && $wp_rewrite->using_permalinks() ) {
+            return user_trailingslashit( trailingslashit( $url ) . $wp_rewrite->pagination_base . '/' . $page, 'paged' );
+        }
+
+        return add_query_arg( 'paged', $page, $url );
     }
 
     /**

@@ -446,4 +446,95 @@ class MetaOutputTest extends TestCase {
 
         $this->assertSame( 'Ada Lovelace - Nimbly Mail', $title );
     }
+
+    /**
+     * Render the canonical link tag for a category archive page.
+     *
+     * @param int    $paged  Current page number, 0 on page 1.
+     * @param string $custom Custom canonical URL stored on the term, or empty.
+     *
+     * @return string Printed canonical markup.
+     */
+    private function render_term_canonical( int $paged, string $custom = '' ): string {
+        $term          = Mockery::mock( 'WP_Term' );
+        $term->term_id = 5;
+
+        Functions\when( 'is_front_page' )->justReturn( false );
+        Functions\when( 'is_singular' )->justReturn( false );
+        Functions\when( 'is_category' )->justReturn( true );
+        Functions\when( 'is_paged' )->justReturn( $paged > 1 );
+        Functions\when( 'get_query_var' )->justReturn( $paged );
+        Functions\when( 'get_queried_object' )->justReturn( $term );
+        Functions\when( 'get_term_meta' )->justReturn( $custom );
+        Functions\when( 'get_term_link' )->justReturn( 'https://example.com/category/news/' );
+        Functions\when( 'trailingslashit' )->alias(
+            function ( $value ) {
+                return rtrim( $value, '/' ) . '/';
+            }
+        );
+        Functions\when( 'user_trailingslashit' )->alias(
+            function ( $value ) {
+                return rtrim( $value, '/' ) . '/';
+            }
+        );
+        Functions\when( 'esc_url' )->returnArg();
+
+        $rewrite                  = Mockery::mock();
+        $rewrite->pagination_base = 'page';
+        $rewrite->shouldReceive( 'using_permalinks' )->andReturn( true );
+        $GLOBALS['wp_rewrite'] = $rewrite;
+
+        $method = new ReflectionMethod( MetaOutput::class, 'output_canonical_url' );
+        $method->setAccessible( true );
+
+        ob_start();
+        $method->invoke( new MetaOutput() );
+
+        return (string) ob_get_clean();
+    }
+
+    /**
+     * Page 2 of a category archive has a self-referencing canonical.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_paged_term_archive_canonical_points_at_itself(): void {
+        $this->assertSame(
+            '<link rel="canonical" href="https://example.com/category/news/page/2/" />' . "\n",
+            $this->render_term_canonical( 2 )
+        );
+    }
+
+    /**
+     * Page 1 of a category archive keeps the term link as its canonical.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_first_page_term_archive_canonical_is_term_link(): void {
+        $this->assertSame(
+            '<link rel="canonical" href="https://example.com/category/news/" />' . "\n",
+            $this->render_term_canonical( 0 )
+        );
+    }
+
+    /**
+     * A custom canonical on the term wins on every page of the archive.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_paged_term_archive_keeps_custom_canonical(): void {
+        $this->assertSame(
+            '<link rel="canonical" href="https://example.com/news-hub/" />' . "\n",
+            $this->render_term_canonical( 3, 'https://example.com/news-hub/' )
+        );
+    }
 }
