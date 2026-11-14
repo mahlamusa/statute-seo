@@ -64,13 +64,6 @@
       <div class="dim" style="margin-top: 6px; font-size: 12.5px;">{{ progress.label }}</div>
     </div>
 
-    <div style="display: flex; gap: 10px; margin-top: 28px;">
-      <button class="btn btn--primary" @click="emit('next')">
-        {{ __( 'Continue', 'statute-seo' ) }} <Icon name="arrow-right" :size="12" />
-      </button>
-      <button class="btn btn--ghost btn--sm" @click="emit('back')">{{ __( 'Back', 'statute-seo' ) }}</button>
-      <button class="btn btn--ghost btn--sm" style="margin-left: auto;" @click="emit('skip')">{{ __( 'Skip for now', 'statute-seo' ) }}</button>
-    </div>
   </div>
 </template>
 
@@ -100,7 +93,6 @@ import { message } from 'ant-design-vue'
 import api from '@/js/api'
 import Pill from '@/js/components/ui/Pill.vue'
 import Bar from '@/js/components/ui/Bar.vue'
-import Icon from '@/js/components/ui/Icon.vue'
 import { usePluginLogos } from '@/js/composables/usePluginLogos'
 
 const { pluginLogo } = usePluginLogos()
@@ -110,7 +102,6 @@ defineProps({
   stepCount: { type: Number, required: true },
 })
 
-const emit = defineEmits(['next', 'back', 'skip'])
 
 const loading = ref(true)
 const detectedPlugins = ref([])

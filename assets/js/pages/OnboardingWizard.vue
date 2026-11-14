@@ -43,9 +43,6 @@
             :options="postTypeOptions"
             :step-number="currentStep + 1"
             :step-count="steps.length"
-            @next="saveAndNext"
-            @back="prev"
-            @skip="next"
           />
           <MigrationStep
             v-else-if="currentStep === 2"
@@ -53,9 +50,6 @@
             ref="migrationStepRef"
             :step-number="currentStep + 1"
             :step-count="steps.length"
-            @next="next"
-            @back="prev"
-            @skip="next"
           />
           <DoneStep
             v-else-if="currentStep === 3"
@@ -96,7 +90,7 @@
           <button
             v-else-if="currentStep === 1"
             class="btn btn--primary"
-            :disabled="saving"
+            :disabled="saving || !settings.optimization.post_types.length"
             @click="saveAndNext"
           >
             {{ saving ? __( 'Saving…', 'statute-seo' ) : __( 'Continue →', 'statute-seo' ) }}
