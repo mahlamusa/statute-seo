@@ -71,7 +71,9 @@ class ArticleDrafts {
      * Save the wizard's article to the draft.
      *
      * An auto-draft becomes a draft; a post waiting for review stays so.
-     * The content is filtered to what post content may hold.
+     * The content is filtered to what post content may hold, unless the
+     * user may post any HTML. The article in it was already sanitized in the
+     * browser before it went into the editor.
      *
      * @since 1.0.0
      *
@@ -100,7 +102,8 @@ class ArticleDrafts {
             if ( strlen( $fields['content'] ) > self::CONTENT_MAX ) {
                 return new WP_Error( 'content_too_long', __( 'The article is too long to save.', 'statute-seo' ), array( 'status' => 400 ) );
             }
-            $update['post_content'] = wp_kses_post( $fields['content'] );
+            // The content holds what the author had before the article too, so an author allowed to post any HTML keeps it, as on a normal save.
+            $update['post_content'] = current_user_can( 'unfiltered_html' ) ? $fields['content'] : wp_kses_post( $fields['content'] );
         }
         if ( isset( $fields['slug'] ) && is_string( $fields['slug'] ) && '' !== trim( $fields['slug'] ) ) {
             $update['post_name'] = sanitize_title( $fields['slug'] );

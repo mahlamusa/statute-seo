@@ -2,7 +2,9 @@
     <div v-if="launcher.open && wizard" class="awz-root">
         <div class="awz-scrim" />
         <section
+            ref="dialog"
             class="awz"
+            tabindex="-1"
             role="dialog"
             aria-modal="true"
             aria-labelledby="statute-seo-awz-title"
@@ -70,7 +72,7 @@
  * @since 1.0.0
  */
 import './articleWizard.css'
-import { computed, reactive, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, reactive, ref, shallowRef, watch } from 'vue'
 import { __, sprintf } from '@wordpress/i18n'
 import { refreshCloudContext, requiredPlan, useCloudContext } from '@/js/cloud/cloudContext'
 import { handleCloudError } from '@/js/cloud/handleCloudError'
@@ -134,6 +136,9 @@ const runState = reactive(initialRunState())
 const controller = shallowRef(null)
 const busy = ref(false)
 const error = ref('')
+const dialog = ref(null)
+// Where focus was before the wizard opened, to return it on close.
+let opener = null
 // Bumped by the run's text, so the live section re-renders as text arrives.
 const live = computed(() => (controller.value && wizard.value && wizard.value.writeStatus === 'writing' ? controller.value.liveSection(runState.text) : null))
 
@@ -216,6 +221,8 @@ watch(
         error.value = ''
         busy.value = false
         refreshCloudContext(true)
+        opener = document.activeElement
+        nextTick(() => dialog.value && dialog.value.focus())
     },
     { immediate: true },
 )
@@ -357,5 +364,7 @@ function close() {
     closeArticleWizard()
     wizard.value = null
     controller.value = null
+    if (opener && typeof opener.focus === 'function') opener.focus()
+    opener = null
 }
 </script>

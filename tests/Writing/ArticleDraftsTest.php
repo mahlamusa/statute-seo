@@ -140,6 +140,20 @@ class ArticleDraftsTest extends WritingTestCase {
     }
 
     /**
+     * An author allowed to post any HTML keeps it, as on a normal save.
+     *
+     * @return void
+     */
+    public function test_save_keeps_html_for_unfiltered_html(): void {
+        $this->add_post( 11, 'draft' );
+        $this->caps = array( 'unfiltered_html' );
+
+        $saved = ( new ArticleDrafts() )->save( 11, array( 'content' => '<p>Embed</p><script>track()</script>' ) );
+
+        $this->assertSame( '<p>Embed</p><script>track()</script>', $saved['content'] );
+    }
+
+    /**
      * A post waiting for review stays so, and fields that are not sent are left alone.
      *
      * @return void
