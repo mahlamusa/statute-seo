@@ -31,8 +31,10 @@ class Activate {
             Database::install();
         }
 
+        // Seed an empty option: settings store only values that differ from
+        // the schema defaults, so importers can tell untouched settings apart.
         if ( false === get_option( 'statute_seo_settings', false ) && class_exists( Settings::class ) ) {
-            add_option( 'statute_seo_settings', Settings::get_defaults() );
+            add_option( 'statute_seo_settings', array() );
         }
 
         // Schedule recurring background jobs. JobDispatcher::recurring() is a

@@ -85,6 +85,11 @@ class RankMathMigrationServiceTest extends TestCase {
                 return $this->post_meta[ $post_id . '.' . $key ] ?? '';
             }
         );
+        Functions\when( 'metadata_exists' )->alias(
+            function ( $meta_type, $object_id, $key ) {
+                return 'post' === $meta_type && array_key_exists( $object_id . '.' . $key, $this->post_meta );
+            }
+        );
         Functions\when( 'update_post_meta' )->alias(
             function ( $post_id, $key, $value ) {
                 $value                                       = self::meta_unslash( $value );
@@ -143,7 +148,8 @@ class RankMathMigrationServiceTest extends TestCase {
         $this->assertGreaterThan( 0, $written );
         $this->assertSame( '|', $stored['titles']['title_separator'] );
         $this->assertSame( 'Home of Rank Math', $stored['titles']['homepage_title'] );
-        $this->assertFalse( $stored['titles']['disable_author_archives'] );
+        $this->assertArrayNotHasKey( 'disable_author_archives', $stored['titles'], 'An imported value equal to the default is not stored.' );
+        $this->assertFalse( Settings::get( 'titles', 'disable_author_archives' ) );
         $this->assertTrue( $stored['titles']['disable_date_archives'] );
         $this->assertTrue( $stored['general']['strip_category_base'] );
         $this->assertSame( array( 'redirections' ), $stored['modules']['enabled'] );
@@ -177,14 +183,14 @@ class RankMathMigrationServiceTest extends TestCase {
 
         RankMathMigrationService::migrate_settings();
 
-        $stored = $this->options[ Settings::OPTION_KEY ];
-        $this->assertSame( 'Organization', $stored['titles']['knowledgegraph_type'] );
-        $this->assertSame( 'summary', $stored['titles']['twitter_card_type'] );
-        $this->assertSame( array( 'max-snippet:-1', 'max-image-preview:large' ), $stored['titles']['advanced_robots_global'] );
-        $this->assertSame( '', $stored['titles']['homepage_custom_robots'] );
-        $this->assertSame( '', $stored['titles']['robots_global'] );
-        $this->assertSame( '', $stored['general']['breadcrumbs_home'] );
-        $this->assertFalse( $stored['general']['breadcrumbs'] );
+        $all = Settings::get_all();
+        $this->assertSame( 'Organization', $all['titles']['knowledgegraph_type'] );
+        $this->assertSame( 'summary', $all['titles']['twitter_card_type'] );
+        $this->assertSame( array( 'max-snippet:-1', 'max-image-preview:large' ), $all['titles']['advanced_robots_global'] );
+        $this->assertSame( '', $all['titles']['homepage_custom_robots'] );
+        $this->assertSame( '', $all['titles']['robots_global'] );
+        $this->assertSame( '', $all['general']['breadcrumbs_home'] );
+        $this->assertFalse( $all['general']['breadcrumbs'] );
     }
 
     /**

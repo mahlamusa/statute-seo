@@ -806,6 +806,8 @@ class Plugin {
      * Currently only the email_reports group needs side-effects on save —
      * specifically, enabling or rescheduling the Action Scheduler recurring
      * job that drives summary emails. Changes to other groups are ignored.
+     * Both values are filled with the schema defaults first, because the
+     * option stores only values that differ from the defaults.
      *
      * @since 1.0.0
      *
@@ -815,6 +817,9 @@ class Plugin {
      * @return void
      */
     public function on_settings_update( $old_value, $new_value ): void {
+        $old_value = Settings::merge_defaults( $old_value );
+        $new_value = Settings::merge_defaults( $new_value );
+
         $old_group = is_array( $old_value ) && isset( $old_value['email_reports'] ) && is_array( $old_value['email_reports'] )
             ? $old_value['email_reports']
             : array();
@@ -860,6 +865,7 @@ class Plugin {
      */
     public function on_settings_add( $option, $value ): void {
         unset( $option );
+        $value       = Settings::merge_defaults( $value );
         $email_group = is_array( $value ) && isset( $value['email_reports'] ) && is_array( $value['email_reports'] )
             ? $value['email_reports']
             : array();

@@ -10,6 +10,9 @@ use StatuteSeo\Sitemap\SitemapCache;
  * Nested settings schema and get/set.
  *
  * Single storage model: option[group_id][field_key] = value.
+ * Only values that differ from the schema default are stored, so a key
+ * missing from the option means the setting is still at its default and
+ * the user never chose a value for it.
  * No flat keys; no backward compatibility.
  *
  * @since 1.0.0
@@ -2083,15 +2086,29 @@ class Settings {
     /**
      * Get stored option merged with defaults. Returns fully nested structure.
      *
+     * @since 1.0.0
+     *
      * @return array<string, array<string, mixed>>
      */
     public static function get_all() {
-        $stored = get_option( self::OPTION_KEY, array() );
-        if ( ! is_array( $stored ) ) {
-            $stored = array();
-        }
-        $defaults = self::get_defaults();
-        return self::deep_merge_nested( $defaults, $stored );
+        return self::merge_defaults( get_option( self::OPTION_KEY, array() ) );
+    }
+
+    /**
+     * Fill a raw stored option value with the schema defaults.
+     *
+     * The option stores only values that differ from the defaults, so code
+     * that receives the raw option (for example an option update hook) must
+     * resolve it through this before reading a setting.
+     *
+     * @since 1.0.0
+     *
+     * @param mixed $stored Raw option value.
+     *
+     * @return array<string, array<string, mixed>>
+     */
+    public static function merge_defaults( $stored ) {
+        return self::deep_merge_nested( self::get_defaults(), is_array( $stored ) ? $stored : array() );
     }
 
     /**
@@ -2141,11 +2158,17 @@ class Settings {
 
     /**
      * Get a single field value directly from the stored option without merging defaults.
+     *
      * Use this for internal checks before 'init' to avoid early translation calls.
+     * Only values that differ from the schema default are stored, so callers
+     * must pass the schema default as the fallback.
+     *
+     * @since 1.0.0
      *
      * @param string $group_id      Group id.
      * @param string $field_key     Field key.
      * @param mixed  $default_value Fallback if not in stored option.
+     *
      * @return mixed
      */
     public static function get_raw( $group_id, $field_key, $default_value = null ) {
@@ -2285,6 +2308,11 @@ class Settings {
     /**
      * Update settings from nested payload (group => [ key => value ]). Preserves masked secrets and extra keys per group.
      *
+     * A schema field saved at its default value is removed from the stored
+     * option instead of being stored, so a stored key always means the user
+     * chose a value other than the default. Importers rely on this to fill
+     * only the settings the user never changed.
+     *
      * @since 1.0.0
      *
      * @param array<string, array<string, mixed>> $nested Nested settings by group key.
@@ -2292,14 +2320,18 @@ class Settings {
      * @return void
      */
     public static function update_from_nested( array $nested ) {
-        $current = self::get_all();
-        $schema  = self::get_schema();
+        $current = get_option( self::OPTION_KEY, array() );
+        if ( ! is_array( $current ) ) {
+            $current = array();
+        }
+        $schema   = self::get_schema();
+        $defaults = self::get_defaults();
 
         foreach ( $nested as $group_id => $group_values ) {
             if ( ! is_array( $group_values ) ) {
                 continue;
             }
-            if ( ! isset( $current[ $group_id ] ) ) {
+            if ( ! isset( $current[ $group_id ] ) || ! is_array( $current[ $group_id ] ) ) {
                 $current[ $group_id ] = array();
             }
             $group_schema = isset( $schema[ $group_id ]['fields'] ) ? $schema[ $group_id ]['fields'] : array();
@@ -2308,7 +2340,12 @@ class Settings {
                     continue;
                 }
                 if ( array_key_exists( $key, $group_schema ) ) {
-                    $current[ $group_id ][ $key ] = self::sanitize_field( $key, $value, $group_schema[ $key ] );
+                    $sanitized = self::sanitize_field( $key, $value, $group_schema[ $key ] );
+                    if ( self::sanitize_field( $key, $defaults[ $group_id ][ $key ], $group_schema[ $key ] ) === $sanitized ) {
+                        unset( $current[ $group_id ][ $key ] );
+                    } else {
+                        $current[ $group_id ][ $key ] = $sanitized;
+                    }
                 } else {
                     $current[ $group_id ][ $key ] = is_array( $value ) ? array_map( 'sanitize_text_field', $value ) : sanitize_text_field( (string) $value );
                 }
