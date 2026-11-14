@@ -65,6 +65,10 @@
 
             <AiVoices v-else-if="activeTab === 'voices'" id="ai-panel-voices" role="tabpanel" aria-labelledby="ai-tab-voices" />
             <AiHistory v-else-if="activeTab === 'history'" id="ai-panel-history" role="tabpanel" aria-labelledby="ai-tab-history" />
+            <div v-else-if="activeTab === 'write'" id="ai-panel-write" role="tabpanel" aria-labelledby="ai-tab-write" class="card ai-page__tab">
+                <ToolsPanel />
+            </div>
+            <TemplateManager v-else-if="activeTab === 'templates'" id="ai-panel-templates" role="tabpanel" aria-labelledby="ai-tab-templates" />
         </template>
     </div>
 
@@ -83,7 +87,9 @@
  * settings, after a reconnect prompt when the site address changed since
  * it connected. Users who manage AI templates also get the Voices tab, where
  * they edit the voice profiles. Users who may write with Content AI get
- * the History tab, listing what Content AI wrote on this site. Everything about the connection, plan, balance and prices
+ * the Write tab (the writing tools library) and the History tab, listing what
+ * Content AI wrote on this site; users who manage AI templates also get the
+ * Templates tab (custom templates). Everything about the connection, plan, balance and prices
  * comes from the cloud context. The OAuth callback returns here with
  * `cloud_connected`, or `cloud_error` with an error code, in the query string.
  *
@@ -107,16 +113,22 @@ import AiCostTable from './ai/AiCostTable.vue'
 import AiSettings from './ai/AiSettings.vue'
 import AiVoices from './ai/AiVoices.vue'
 import AiHistory from './ai/AiHistory.vue'
+import ToolsPanel from '@/js/writing/components/ToolsPanel.vue'
+import TemplateManager from '@/js/writing/components/TemplateManager.vue'
 
 const cloud = useCloudContext()
 
 const canManageVoices = Boolean(((window.statuteSeoConfig || {}).currentUser || {}).canManageAiTemplates)
-// The History tab needs the Content AI writer module and the right to write.
+// The Write and History tabs need the Content AI writer module and the right to write.
 const canWrite = Boolean((window.statuteSeoConfig || {}).canWrite)
+// The Templates tab needs the writer module and the Manage AI templates permission.
+const writerOn = Boolean(((window.statuteSeoConfig || {}).modules || {}).contentWriter)
 const tabs = [
     { key: 'overview', label: __( 'Overview', 'statute-seo' ) },
+    canWrite && { key: 'write', label: __( 'Write', 'statute-seo' ) },
     canManageVoices && { key: 'voices', label: __( 'Voices', 'statute-seo' ) },
     canWrite && { key: 'history', label: __( 'History', 'statute-seo' ) },
+    writerOn && canManageVoices && { key: 'templates', label: __( 'Templates', 'statute-seo' ) },
 ].filter(Boolean)
 const activeTab = ref('overview')
 
@@ -159,6 +171,9 @@ onMounted(() => {
     max-width: 720px;
     margin-bottom: 18px;
     font-size: 13.5px;
+}
+.ai-page__tab {
+    max-width: 960px;
 }
 .ai-page__error {
     color: var(--red);

@@ -212,14 +212,21 @@ const lastResult = ref(null)
 const allSelected = computed(
   () => groups.value.length > 0 && selectedGroups.value.length === groups.value.length,
 )
+// Export group and file key of the custom AI templates.
+const AI_TEMPLATES = 'ai_templates'
+
 const parsedGroups = computed(() => {
   if (!parsedPayload.value || !parsedPayload.value.settings) return []
-  return Object.keys(parsedPayload.value.settings)
+  const keys = Object.keys(parsedPayload.value.settings)
+  // Custom AI templates travel next to the settings, as their own group.
+  if (Array.isArray(parsedPayload.value[AI_TEMPLATES]) && parsedPayload.value[AI_TEMPLATES].length) keys.push(AI_TEMPLATES)
+  return keys
 })
 
 function groupLabel(id) {
   const g = groups.value.find((x) => x.id === id)
-  return g ? g.label : id
+  if (g) return g.label
+  return id === AI_TEMPLATES ? __('AI templates', 'statute-seo') : id
 }
 
 async function loadGroups() {
@@ -231,6 +238,10 @@ async function loadGroups() {
       id,
       label: schema[id]?.label || id,
     }))
+    // The custom AI templates are not settings, but export and import with them for users who may manage them.
+    if (((window.statuteSeoConfig || {}).currentUser || {}).canManageAiTemplates) {
+      groups.value.push({ id: AI_TEMPLATES, label: __('AI templates', 'statute-seo') })
+    }
     selectedGroups.value = groups.value.map((g) => g.id)
   } catch (e) {
     message.error(__('Failed to load settings groups.', 'statute-seo'))

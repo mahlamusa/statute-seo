@@ -448,6 +448,12 @@ describe('outputToHtml', () => {
         expect(outputToHtml('   ')).toBe('')
     })
 
+    it('makes lists from paragraphs whose every line is a bullet or a number', () => {
+        expect(outputToHtml('Pros:\n\n- Light\n* Cheap <b>\n• Quiet')).toBe('<p>Pros:</p>\n<ul><li>Light</li><li>Cheap &lt;b&gt;</li><li>Quiet</li></ul>')
+        expect(outputToHtml('1. One\n2) Two')).toBe('<ol><li>One</li><li>Two</li></ol>')
+        expect(outputToHtml('- One\nnot a bullet')).toBe('<p>- One<br>not a bullet</p>')
+    })
+
     it('passes block HTML through', () => {
         expect(outputToHtml('<h2>Title</h2><p>Body</p>')).toBe('<h2>Title</h2><p>Body</p>')
     })

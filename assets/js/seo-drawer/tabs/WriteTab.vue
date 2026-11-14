@@ -3,6 +3,16 @@
         <section class="dcard">
             <div class="dcard__head">
                 <div>
+                    <div class="eyebrow">{{ __( 'Writing tools', 'statute-seo' ) }}</div>
+                    <h2 class="dh2">{{ __( 'Pick a tool', 'statute-seo' ) }}</h2>
+                </div>
+            </div>
+            <ToolsPanel :post-id="postId" :is-product="isProduct" :can-insert="canInsert" :use-as-meta="useAsMeta" @saved="toolHistoryId = $event" />
+        </section>
+
+        <section class="dcard">
+            <div class="dcard__head">
+                <div>
                     <div class="eyebrow">{{ __( 'Write with AI', 'statute-seo' ) }}</div>
                     <h2 class="dh2">{{ __( 'Ask the AI to write', 'statute-seo' ) }}</h2>
                     <p class="dim" style="margin-top: 6px; font-size: 13px; line-height: 1.5;">
@@ -94,7 +104,7 @@
             </p>
         </section>
 
-        <PostHistory v-if="postId" :post-id="postId" :refresh-key="state.historyId" />
+        <PostHistory v-if="postId" :post-id="postId" :refresh-key="`${state.historyId}-${toolHistoryId}`" />
     </div>
 </template>
 
@@ -120,6 +130,7 @@ import CreditEstimate from '@/js/writing/components/CreditEstimate.vue'
 import PreviewPopover from '@/js/writing/components/PreviewPopover.vue'
 import VoicePicker from '@/js/writing/components/VoicePicker.vue'
 import PostHistory from '@/js/writing/components/PostHistory.vue'
+import ToolsPanel from '@/js/writing/components/ToolsPanel.vue'
 import { initialRunState } from '@/js/writing/createWritingRun'
 import { countWords, estimateFromContext } from '@/js/writing/estimate'
 import { pickEditorAdapter } from '@/js/writing/pickEditorAdapter'
@@ -140,11 +151,19 @@ const voiceId = ref('')
 const message = ref('')
 const copied = ref(false)
 
+const postId = computed(() => Number(store.activeObject && store.activeObject.id) || 0)
+// WordPress names the post type of the edit screen in `typenow`.
+const isProduct = typeof window !== 'undefined' && window.typenow === 'product'
+// The drawer also opens from the posts list, where there is no editor to insert into. The editor may load after the drawer, so this checks the screen, not the editor.
+const canInsert = typeof window !== 'undefined' && ['post-php', 'post-new-php'].includes(window.adminpage)
+// The Meta description tool's result can go straight into the drawer's meta description field.
+// The last history entry a writing tool saved, so the post history reloads after tool runs too.
+const toolHistoryId = ref(0)
+const useAsMeta = (text) => store.update('_statute_seo_meta_description', text)
 const inputWords = computed(() => countWords(instruction.value))
 const estimate = computed(() => estimateFromContext(cloud, { tier: tier.value, maxWords: maxWords.value, inputWords: inputWords.value }))
 const writing = computed(() => state.status === 'preparing' || state.status === 'streaming')
 const showPreview = computed(() => state.text !== '' || writing.value)
-const postId = computed(() => Number(store.activeObject && store.activeObject.id) || 0)
 
 /**
  * Start the run.

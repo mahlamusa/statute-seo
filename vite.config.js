@@ -50,6 +50,7 @@ export default defineConfig({
         'writing-classic': path.resolve(__dirname, 'assets/js/entries/writing-classic.js'),
         // Loaded by TinyMCE as a plain script: it must stay free of imports.
         'writing-tinymce': path.resolve(__dirname, 'assets/js/writing/classic/tinymcePlugin.js'),
+        'writing-product': path.resolve(__dirname, 'assets/js/entries/writing-product.js'),
       },
       output: {
         entryFileNames: 'js/[name].min.js',

@@ -712,6 +712,17 @@ class ApiClient {
     }
 
     /**
+     * Fetch the built-in writing tool catalogue (`GET /v1/write/tools`).
+     *
+     * @since 1.0.0
+     *
+     * @return array<string, mixed>|WP_Error Decoded response body or error.
+     */
+    public function write_tools(): array|WP_Error {
+        return $this->request( 'GET', $this->get_base_url() . '/v1/write/tools' );
+    }
+
+    /**
      * Check whether the cloud is marked as unreachable.
      *
      * @since 1.0.0

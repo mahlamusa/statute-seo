@@ -87,6 +87,10 @@ $statute_seo_uninstall_site = static function () {
     );
     wp_cache_delete( 'alloptions', 'options' );
 
+    // Delete the custom AI writing templates (their meta goes with the prefix delete below).
+    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+    $wpdb->query( $wpdb->prepare( "DELETE FROM {$wpdb->posts} WHERE post_type = %s", 'statute_seo_ai_tpl' ) );
+
     // Batch delete all post meta with _statute_seo_ prefix.
     // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
     $wpdb->query(

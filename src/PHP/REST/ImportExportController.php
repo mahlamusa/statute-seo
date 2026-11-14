@@ -87,6 +87,19 @@ class ImportExportController {
             'settings'           => Settings::get_for_export( $groups ),
         );
 
+        /**
+         * Filters the settings export, so data that is not a setting can travel with it.
+         *
+         * Add a top-level key next to `settings`; the matching
+         * `statute_seo_settings_import` filter reads it back.
+         *
+         * @since 1.0.0
+         *
+         * @param array<string, mixed> $payload Export envelope.
+         * @param string[]             $groups  Groups the user picked; empty for all.
+         */
+        $payload = apply_filters( 'statute_seo_settings_export', $payload, $groups );
+
         return new WP_REST_Response( $payload, 200 );
     }
 
@@ -186,19 +199,44 @@ class ImportExportController {
             }
         }
 
-        if ( empty( $validated ) ) {
+        /**
+         * Filters the result of a settings import, so data exported through
+         * `statute_seo_settings_export` can be imported too.
+         *
+         * Read your key from `$body`, save it, and add the group you
+         * imported to `imported_groups` and any problems to `warnings`.
+         *
+         * @since 1.0.0
+         *
+         * @param array{imported_groups: string[], warnings: string[]} $extra Groups imported and warnings so far, outside the settings.
+         * @param array<string, mixed>                                 $body  The whole import file.
+         */
+        $extra        = apply_filters(
+            'statute_seo_settings_import',
+            array(
+                'imported_groups' => array(),
+                'warnings'        => array(),
+            ),
+            $body
+        );
+        $extra_groups = isset( $extra['imported_groups'] ) && is_array( $extra['imported_groups'] ) ? array_values( $extra['imported_groups'] ) : array();
+        $warnings     = array_merge( $warnings, isset( $extra['warnings'] ) && is_array( $extra['warnings'] ) ? array_values( $extra['warnings'] ) : array() );
+
+        if ( empty( $validated ) && empty( $extra_groups ) ) {
             return $this->error_response(
                 __( 'No compatible settings found in this file.', 'statute-seo' ),
                 $warnings
             );
         }
 
-        Settings::update_from_nested( $validated );
+        if ( ! empty( $validated ) ) {
+            Settings::update_from_nested( $validated );
+        }
 
         return new WP_REST_Response(
             array(
                 'success'         => true,
-                'imported_groups' => array_keys( $validated ),
+                'imported_groups' => array_merge( array_keys( $validated ), $extra_groups ),
                 'warnings'        => $warnings,
             ),
             200

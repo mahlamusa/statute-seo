@@ -53,15 +53,16 @@ class TicketClientTest extends WritingTestCase {
      */
     private function a_run(): array {
         return array(
-            'action'    => 'freeform',
-            'tool'      => '',
-            'tier'      => 'premium',
-            'language'  => 'en',
-            'max_words' => 500,
-            'post_id'   => 12,
-            'voice_id'  => 'voice-1',
-            'input'     => array( 'prompt' => 'Write a haiku' ),
-            'voice'     => 'Tone: casual',
+            'action'        => 'freeform',
+            'tool'          => '',
+            'tier'          => 'premium',
+            'language'      => 'en',
+            'max_words'     => 500,
+            'post_id'       => 12,
+            'voice_id'      => 'voice-1',
+            'input'         => array( 'prompt' => 'Write a haiku' ),
+            'history_input' => array( 'prompt' => 'Write a haiku' ),
+            'voice'         => 'Tone: casual',
         );
     }
 
@@ -203,7 +204,9 @@ class TicketClientTest extends WritingTestCase {
                 )
             );
 
-        $receipt = ( new TicketClient( $this->api ) )->submit_job( $this->a_run(), 3 );
+        $run                  = $this->a_run();
+        $run['history_input'] = array( 'template_id' => 4 );
+        $receipt              = ( new TicketClient( $this->api ) )->submit_job( $run, 3 );
 
         $this->assertSame(
             array(
@@ -217,7 +220,8 @@ class TicketClientTest extends WritingTestCase {
         $this->assertSame( 3, $this->pending_jobs['job-1']['user_id'] );
         $this->assertSame( 12, $this->pending_jobs['job-1']['post_id'] );
         $this->assertSame( 'tool', $this->pending_jobs['job-1']['kind'] );
-        $this->assertSame( array( 'prompt' => 'Write a haiku' ), $this->pending_jobs['job-1']['input'] );
+        // The history keeps what the browser sent, never what the site added for Statute Cloud.
+        $this->assertSame( array( 'template_id' => 4 ), $this->pending_jobs['job-1']['input'] );
         $this->assertArrayHasKey( 'job-1', $this->user_meta[3][ PendingWriteJobs::META_KEY ] );
     }
 
