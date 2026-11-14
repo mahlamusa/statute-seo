@@ -990,4 +990,38 @@ class ContentAiServiceTest extends TestCase {
         $this->assertSame( array( 'status' => 'idle' ), $service->latest_job( 'generate_meta', 7 ) );
         $this->assertSame( array( 'status' => 'idle' ), $service->latest_job( 'suggest_keywords', 7 ) );
     }
+
+    /**
+     * The readability analysis gets the paragraphs and headings of the post, so
+     * its findings point at the right paragraph; the other tools keep the flat text.
+     *
+     * @return void
+     */
+    public function test_readability_sends_paragraphs_and_headings(): void {
+        $html = '<h2>Intro</h2><p>First paragraph.</p><p>Second paragraph.</p>';
+        Functions\when( 'get_post' )->justReturn( $this->fake_post( 7, $html ) );
+        Functions\when( 'get_post_meta' )->justReturn( '' );
+        Functions\when( 'get_option' )->justReturn( array() );
+
+        $sent    = array();
+        $receipt = new JobReceipt( 'job-abc', 'queued', 10 );
+        $api     = Mockery::mock( ApiClient::class );
+        foreach ( array( 'analyze_readability', 'generate_meta' ) as $method ) {
+            $api->shouldReceive( $method )
+                ->once()
+                ->andReturnUsing(
+                    static function ( $post_id, $hash, $context ) use ( &$sent, $method, $receipt ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundBeforeLastUsed -- callback signature mirrors the ApiClient method.
+                        $sent[ $method ] = $context['content'];
+                        return $receipt;
+                    }
+                );
+        }
+
+        $service = new ContentAiService( $api );
+        $service->analyze_readability( 7 );
+        $service->generate_meta( 7 );
+
+        $this->assertSame( "## Intro\n\nFirst paragraph.\n\nSecond paragraph.", $sent['analyze_readability'] );
+        $this->assertSame( 'Intro First paragraph. Second paragraph.', $sent['generate_meta'] );
+    }
 }

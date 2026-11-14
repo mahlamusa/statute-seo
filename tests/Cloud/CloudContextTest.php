@@ -177,6 +177,7 @@ class CloudContextTest extends TestCase {
                         'credits'      => 1,
                         'per_keywords' => 10,
                     ),
+                    'dataforseo_keywords' => array( 'per_10_keywords' => 2 ),
                 ),
             ),
             'rankings'           => array( 'keyword_limit' => '50' ),
@@ -386,6 +387,7 @@ class CloudContextTest extends TestCase {
             ),
             $context['pricing']['rank_check']
         );
+        $this->assertSame( 2, $context['pricing']['keyword_volumes'] );
         $this->assertSame(
             array(
                 'internal_links' => 'starter',
@@ -681,6 +683,7 @@ class CloudContextTest extends TestCase {
         $this->assertNull( $snapshot['pricing']['actions'] );
         $this->assertNull( $snapshot['pricing']['optimize'] );
         $this->assertNull( $snapshot['pricing']['rank_check'] );
+        $this->assertNull( $snapshot['pricing']['keyword_volumes'] );
         $this->assertNull( $snapshot['pricing']['required_plans'] );
         $this->assertNull( $snapshot['pricing']['plan_order'] );
         $this->assertNull( $snapshot['credit_balance'] );
