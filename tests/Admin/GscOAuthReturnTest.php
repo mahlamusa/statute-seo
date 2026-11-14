@@ -123,6 +123,20 @@ class GscOAuthReturnTest extends TestCase {
     }
 
     /**
+     * A success return without a session token reports the failed exchange.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_ok_status_without_session_reports_invalid_session(): void {
+        $service = Mockery::mock( GscService::class );
+        $service->shouldReceive( 'handle_oauth_return' )->once()->with( '' )->andReturn( new WP_Error( 'invalid_session', 'Missing session token from Statute Cloud.' ) );
+
+        $this->assertSame( self::PAGE . '&gsc_error=invalid_session', $this->handler( $service )->redirect_target( 'ok', '', '' ) );
+    }
+
+    /**
      * A refusal on Google's screen sends Google's error code without an exchange.
      *
      * @since 1.0.0
