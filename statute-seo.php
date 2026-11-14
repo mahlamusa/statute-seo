@@ -21,9 +21,9 @@ define( 'STATUTE_SEO_DIR', __DIR__ );
 define( 'STATUTE_SEO_URL', plugin_dir_url( __FILE__ ) );
 define( 'STATUTE_SEO_BASENAME', plugin_basename( __FILE__ ) );
 
-define( 'STATUTE_SEO_API_BASE_URL', 'https://api.statuteseo.com' );
-define( 'STATUTE_SEO_OAUTH_BASE_URL', 'https://connect.statuteseo.com' );
-define( 'STATUTE_SEO_HUB_BASE_URL', 'https://hub.statuteseo.com' );
+defined( 'STATUTE_SEO_API_BASE_URL' ) || define( 'STATUTE_SEO_API_BASE_URL', 'https://api.statuteseo.com' );
+defined( 'STATUTE_SEO_OAUTH_BASE_URL' ) || define( 'STATUTE_SEO_OAUTH_BASE_URL', 'https://connect.statuteseo.com' );
+defined( 'STATUTE_SEO_HUB_BASE_URL' ) || define( 'STATUTE_SEO_HUB_BASE_URL', 'https://hub.statuteseo.com' );
 
 $autoload = STATUTE_SEO_DIR . '/vendor/autoload.php';
 if ( ! file_exists( $autoload ) ) {
