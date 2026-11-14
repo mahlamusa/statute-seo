@@ -1,6 +1,7 @@
 <?php
 namespace StatuteSeo\Frontend;
 
+use StatuteSeo\Admin\ProductSchemaFields;
 use StatuteSeo\Settings;
 use StatuteSeo\Services\ModuleRegistry;
 use WC_Product;
@@ -142,6 +143,60 @@ class WooCommerce {
     }
 
     /**
+     * Get a product's price as plain text, for titles and descriptions.
+     *
+     * The get_price_html() method returns markup, and for a product on sale both the
+     * regular and the sale price. This is the price the shop shows, with the
+     * shop's tax display and currency format, without any HTML or entities.
+     *
+     * @since 1.0.0
+     *
+     * @param WC_Product $product Product.
+     *
+     * @return string Formatted price, for example "$10.00", or an empty string when the product has no price.
+     */
+    public static function get_plain_price( WC_Product $product ): string {
+        if ( '' === (string) $product->get_price() ) {
+            return '';
+        }
+
+        $price = wp_strip_all_tags( wc_price( wc_get_price_to_display( $product ) ) );
+
+        return trim( html_entity_decode( $price, ENT_QUOTES, 'UTF-8' ) );
+    }
+
+    /**
+     * Get a product's brand name.
+     *
+     * The Brand field Statute SEO adds to the product Inventory tab wins when
+     * it is set. Otherwise the product's first WooCommerce Brands term is
+     * used, on WooCommerce versions that have the Brands taxonomy.
+     *
+     * @since 1.0.0
+     *
+     * @param int $post_id Product post ID.
+     *
+     * @return string Brand name, or an empty string when the product has none.
+     */
+    public static function get_brand( int $post_id ): string {
+        $brand = get_post_meta( $post_id, ProductSchemaFields::BRAND_META_KEY, true );
+        if ( is_string( $brand ) && '' !== $brand ) {
+            return $brand;
+        }
+
+        if ( ! taxonomy_exists( 'product_brand' ) ) {
+            return '';
+        }
+
+        $terms = get_the_terms( $post_id, 'product_brand' );
+        if ( ! is_array( $terms ) || empty( $terms ) ) {
+            return '';
+        }
+
+        return reset( $terms )->name;
+    }
+
+    /**
      * Add Product or ItemList schema to the graph.
      *
      * @param array $graph Schema graph items.
@@ -196,10 +251,15 @@ class WooCommerce {
     /**
      * Build Product schema for a single product.
      *
+     * The brand and MPN come from the fields Statute SEO adds to the product
+     * Inventory tab, the brand falling back to the WooCommerce Brands term,
+     * and the GTIN from WooCommerce's own GTIN field.
+     *
      * @since 1.0.0
      *
      * @param WP_Post $post Product post object.
-     * @return array
+     *
+     * @return array Product entity, or an empty array when the post is not a product.
      */
     private function build_product_schema( WP_Post $post ): array {
         $product = self::get_product( $post->ID );
@@ -248,16 +308,17 @@ class WooCommerce {
             $schema['sku'] = $sku;
         }
 
-        $brand = get_post_meta( $post->ID, '_statute_seo_brand', true );
-        if ( is_string( $brand ) && '' !== $brand ) {
+        $brand = self::get_brand( $post->ID );
+        if ( '' !== $brand ) {
             $schema['brand'] = array(
                 '@type' => 'Brand',
                 'name'  => SchemaOutput::plain_text( $brand ),
             );
         }
 
-        $gtin = get_post_meta( $post->ID, '_statute_seo_gtin', true );
-        if ( is_string( $gtin ) && '' !== $gtin ) {
+        // WooCommerce's own GTIN, UPC, EAN or ISBN field.
+        $gtin = method_exists( $product, 'get_global_unique_id' ) ? (string) $product->get_global_unique_id() : '';
+        if ( '' !== $gtin ) {
             $schema['gtin'] = $gtin;
         }
 

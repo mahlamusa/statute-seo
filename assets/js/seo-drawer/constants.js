@@ -33,6 +33,7 @@ export const TEMPLATE_VARIABLES = Object.freeze([
     { token: '%sitedesc%', label: __( 'Tagline', 'statute-seo' ), description: __( 'Your site tagline from Settings → General.', 'statute-seo' ) },
     { token: '%sep%', label: __( 'Separator', 'statute-seo' ), description: __( 'The title separator character (e.g. “-”).', 'statute-seo' ) },
     { token: '%term_title%', label: __( 'Term Name', 'statute-seo' ), description: __( 'The name of the current category, tag, or taxonomy term.', 'statute-seo' ) },
+    { token: '%primary_category%', label: __( 'Primary Category', 'statute-seo' ), description: __( 'The primary category of the current post, or its first category when none is chosen.', 'statute-seo' ) },
 ])
 
 /**

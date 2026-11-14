@@ -31,6 +31,7 @@ const EMPTY_FIELDS = () => ({
     _statute_seo_twitter_image: '',
     _statute_seo_twitter_image_id: '',
     _statute_seo_twitter_card_type: '',
+    _statute_seo_primary_term_category: 0,
 })
 
 // Debounce delay before a draft-field edit triggers an audit-preview request.
@@ -57,6 +58,11 @@ export const useDrawerStore = defineStore('statuteSeoDrawer', {
          */
         defaults: {},
         templates: {},
+        /**
+         * Saved categories of the open post, `[{ id, name }]`, offered as its
+         * primary category. Empty for objects without categories.
+         */
+        categories: [],
         score: null,
         // Section-keyed map of criterion entries: { basic_seo: [{id,label,status,message,weight}], ... }
         criteria: {},
@@ -138,6 +144,7 @@ export const useDrawerStore = defineStore('statuteSeoDrawer', {
                 this.templates = data && data.templates && typeof data.templates === 'object'
                     ? data.templates
                     : {}
+                this.categories = data && Array.isArray(data.categories) ? data.categories : []
                 this.objectLabel = data && data.label ? data.label : ''
                 this.objectUrl = data && data.url ? data.url : ''
                 this.score = scoreData && typeof scoreData.score === 'number'
@@ -160,6 +167,7 @@ export const useDrawerStore = defineStore('statuteSeoDrawer', {
                 this.fields = EMPTY_FIELDS()
                 this.defaults = {}
                 this.templates = {}
+                this.categories = []
                 this.error = err.message || 'Failed to load data.'
             } finally {
                 this.loading = false

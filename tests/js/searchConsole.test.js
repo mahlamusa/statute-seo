@@ -3,8 +3,8 @@
  *
  * @since 1.0.0
  */
-import { describe, expect, it } from 'vitest'
-import { defaultProperty, isNotCovering, needsStatusReload, selectPropertyErrorMessage } from '@/js/cloud/searchConsole'
+import { describe, expect, it, vi } from 'vitest'
+import { coverageColumns, defaultProperty, gscConnectErrorMessage, isNotCovering, needsStatusReload, selectPropertyErrorMessage, takeGscCallback } from '@/js/cloud/searchConsole'
 
 /**
  * An Axios-shaped error carrying a REST error body.
@@ -63,5 +63,69 @@ describe('isNotCovering', () => {
         expect(isNotCovering({ coversSite: false })).toBe(true)
         expect(isNotCovering({ coversSite: true })).toBe(false)
         expect(isNotCovering({ siteUrl: 'https://example.com/' })).toBe(false)
+    })
+})
+
+/**
+ * A window stub at the given query string.
+ *
+ * @param {string} search Query string, with the leading question mark.
+ * @returns {Object} Window with location and a spied history.
+ */
+function fakeWindow(search) {
+    return {
+        location: { search, pathname: '/wp-admin/admin.php', hash: '' },
+        history: { replaceState: vi.fn() },
+    }
+}
+
+describe('takeGscCallback', () => {
+    it('leaves the URL alone when the page did not come back from Google', () => {
+        const win = fakeWindow('?page=statute-seo-search-console')
+
+        expect(takeGscCallback(win)).toBe('')
+        expect(win.history.replaceState).not.toHaveBeenCalled()
+    })
+
+    it('returns no error after a successful connection and drops the flag', () => {
+        const win = fakeWindow('?page=statute-seo-search-console&gsc_connected=1')
+
+        expect(takeGscCallback(win)).toBe('')
+        expect(win.history.replaceState).toHaveBeenCalledWith(null, '', '/wp-admin/admin.php?page=statute-seo-search-console')
+    })
+
+    it('turns the error code into a sentence and drops it from the URL', () => {
+        const win = fakeWindow('?page=statute-seo-search-console&gsc_error=access_denied')
+
+        expect(takeGscCallback(win)).toBe(gscConnectErrorMessage('access_denied'))
+        expect(takeGscCallback(win)).toContain('access was not allowed')
+        expect(win.history.replaceState).toHaveBeenCalledWith(null, '', '/wp-admin/admin.php?page=statute-seo-search-console')
+    })
+
+    it('never shows text from the URL', () => {
+        const win = fakeWindow('?page=statute-seo-search-console&gsc_error=Call%20this%20number')
+
+        expect(takeGscCallback(win)).toBe('Google Search Console did not connect. Connect again.')
+    })
+})
+
+describe('coverageColumns', () => {
+    it('shows only the columns the rows carry', () => {
+        const columns = coverageColumns([ { url: 'https://example.com/a', error_type: 'Not found (404)' } ])
+
+        expect(columns.map((c) => c.key)).toEqual(['error_type'])
+    })
+
+    it('adds reason and last crawl when the rows have them', () => {
+        const columns = coverageColumns([
+            { url: 'https://example.com/a', error_type: 'Soft 404' },
+            { url: 'https://example.com/b', reason: 'Blocked', last_crawl: '2026-11-01' },
+        ])
+
+        expect(columns.map((c) => c.key)).toEqual(['error_type', 'reason', 'last_crawl'])
+    })
+
+    it('shows no extra columns without rows', () => {
+        expect(coverageColumns(undefined)).toEqual([])
     })
 })

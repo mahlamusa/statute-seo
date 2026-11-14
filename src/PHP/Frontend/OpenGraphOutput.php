@@ -172,8 +172,8 @@ class OpenGraphOutput {
                 $stock_status                 = $product ? $product->get_stock_status() : '';
                 $tags['product:availability'] = 'instock' === $stock_status ? 'instock' : ( 'outofstock' === $stock_status ? 'oos' : 'pending' );
 
-                $brand = get_post_meta( $post_id, '_statute_seo_brand', true );
-                if ( is_string( $brand ) && '' !== $brand ) {
+                $brand = WooCommerce::get_brand( $post_id );
+                if ( '' !== $brand ) {
                     $tags['product:brand'] = $brand;
                 }
             } else {

@@ -1,6 +1,7 @@
 <?php
 namespace StatuteSeo\Frontend;
 
+use StatuteSeo\Meta\PrimaryTerm;
 use StatuteSeo\Settings;
 use WP_Post;
 use WP_Post_Type;
@@ -9,6 +10,8 @@ use WP_User;
 
 /**
  * Breadcrumb trail generator: shortcode, template function, and structured data coordination.
+ *
+ * @since 1.0.0
  */
 class Breadcrumbs {
 
@@ -88,7 +91,13 @@ class Breadcrumbs {
      * Memoised per request: callers (`OpenGraphOutput`, `SchemaOutput`, the
      * shortcode, the public render method) hit this multiple times per page.
      *
-     * @return array<int, array{name: string, url: string}>
+     * Posts use their primary category and other post types their primary
+     * term, when one is chosen. Pages and other hierarchical post types list
+     * their parent posts.
+     *
+     * @since 1.0.0
+     *
+     * @return array<int, array{name: string, url: string}> Trail items.
      */
     public static function build_items() {
         static $cache = null;
@@ -130,7 +139,7 @@ class Breadcrumbs {
                     // Home > Category > Post.
                     $categories = get_the_category( $post_id );
                     if ( ! empty( $categories ) ) {
-                        $primary = $categories[0];
+                        $primary = PrimaryTerm::pick( $categories, $post_id, 'category' );
                         // Walk parent categories.
                         $ancestors = get_ancestors( $primary->term_id, 'category', 'taxonomy' );
                         $ancestors = array_reverse( $ancestors );
@@ -150,15 +159,7 @@ class Breadcrumbs {
                     }
                 } elseif ( 'page' === $post_type ) {
                     // Home > Parent Page(s) > Page.
-                    if ( $post->post_parent ) {
-                        $ancestors = array_reverse( get_post_ancestors( $post_id ) );
-                        foreach ( $ancestors as $ancestor_id ) {
-                            $items[] = array(
-                                'name' => self::get_post_breadcrumb_name( $ancestor_id ),
-                                'url'  => get_permalink( $ancestor_id ),
-                            );
-                        }
-                    }
+                    $items = self::add_parent_posts( $items, $post );
                 } else {
                     // CPT: Home > CPT Archive > Post.
                     $post_type_obj = get_post_type_object( $post_type );
@@ -177,7 +178,7 @@ class Breadcrumbs {
                         }
                         $terms = get_the_terms( $post_id, $tax->name );
                         if ( ! empty( $terms ) && ! is_wp_error( $terms ) ) {
-                            $primary   = $terms[0];
+                            $primary   = PrimaryTerm::pick( $terms, $post_id, $tax->name );
                             $ancestors = get_ancestors( $primary->term_id, $tax->name, 'taxonomy' );
                             $ancestors = array_reverse( $ancestors );
                             foreach ( $ancestors as $ancestor_id ) {
@@ -195,6 +196,11 @@ class Breadcrumbs {
                             );
                             break; // Only use the first hierarchical taxonomy.
                         }
+                    }
+
+                    // Hierarchical post types: parent posts before the current one.
+                    if ( is_post_type_hierarchical( $post_type ) ) {
+                        $items = self::add_parent_posts( $items, $post );
                     }
                 }
 
@@ -273,6 +279,31 @@ class Breadcrumbs {
 
         $cache = $items;
         return $cache;
+    }
+
+    /**
+     * Add a post's parent posts to the trail, top-level parent first.
+     *
+     * @since 1.0.0
+     *
+     * @param array<int, array{name: string, url: string}> $items Trail so far.
+     * @param WP_Post                                      $post  Post whose parents to add.
+     *
+     * @return array<int, array{name: string, url: string}> Trail with the parent posts added.
+     */
+    private static function add_parent_posts( array $items, WP_Post $post ): array {
+        if ( ! $post->post_parent ) {
+            return $items;
+        }
+
+        foreach ( array_reverse( get_post_ancestors( $post->ID ) ) as $ancestor_id ) {
+            $items[] = array(
+                'name' => self::get_post_breadcrumb_name( $ancestor_id ),
+                'url'  => get_permalink( $ancestor_id ),
+            );
+        }
+
+        return $items;
     }
 
     /**

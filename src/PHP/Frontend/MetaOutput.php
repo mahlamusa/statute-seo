@@ -5,6 +5,7 @@ use StatuteSeo\Settings;
 use StatuteSeo\Frontend\BbPress;
 use StatuteSeo\Frontend\WebStories;
 use StatuteSeo\Frontend\WooCommerce;
+use StatuteSeo\Meta\PrimaryTerm;
 use StatuteSeo\Utils\TitleTemplate;
 use WP_Post;
 use WP_Term;
@@ -78,8 +79,7 @@ class MetaOutput {
      * @return array Filtered title parts.
      */
     public function filter_document_title_parts( $title_parts ) {
-        $title_parts = apply_filters( 'statute_seo_title_parts', $title_parts );
-        $seo_title   = $this->get_seo_title();
+        $seo_title = $this->get_seo_title();
 
         if ( '' !== $seo_title ) {
             $title_parts['title'] = $seo_title;
@@ -329,6 +329,15 @@ class MetaOutput {
             $replacements['%excerpt%'] = '';
         }
 
+        // Looked up only when the pattern uses it, so other titles cost no category lookup.
+        $replacements['%primary_category%'] = '';
+        if ( $post_id && false !== strpos( $pattern, '%primary_category%' ) ) {
+            $post = get_post( $post_id );
+            if ( $post instanceof WP_Post ) {
+                $replacements['%primary_category%'] = PrimaryTerm::category_name( $post );
+            }
+        }
+
         if ( WebStories::is_web_story_post( $post_id ) ) {
             $replacements['%poster_url%'] = WebStories::get_poster_url( $post_id );
         }
@@ -366,7 +375,7 @@ class MetaOutput {
             $product = WooCommerce::get_product( $post_id );
             if ( $product ) {
                 $replacements['%product_name%']      = $product->get_name();
-                $replacements['%product_price%']     = $product->get_price_html();
+                $replacements['%product_price%']     = WooCommerce::get_plain_price( $product );
                 $replacements['%product_sku%']       = $product->get_sku();
                 $replacements['%product_shortdesc%'] = wp_strip_all_tags( $product->get_short_description() );
 

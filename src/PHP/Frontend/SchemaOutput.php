@@ -360,11 +360,18 @@ class SchemaOutput {
     /**
      * Get BreadcrumbList schema. Delegates trail building to Breadcrumbs class.
      *
+     * Empty when the Breadcrumbs setting is off, so the schema never describes
+     * a trail the site does not show.
+     *
      * @since 1.0.0
      *
-     * @return array
+     * @return array BreadcrumbList entity, or an empty array.
      */
     private function get_breadcrumb_schema() {
+        if ( ! Settings::get( 'general', 'breadcrumbs', true ) ) {
+            return array();
+        }
+
         $items = Breadcrumbs::build_items();
 
         if ( count( $items ) < 2 ) {

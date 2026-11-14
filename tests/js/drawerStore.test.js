@@ -57,4 +57,25 @@ describe('drawer store refresh', () => {
         expect(store.fields._statute_seo_title).toBe('Server title')
         expect(store.dirty).toBe(false)
     })
+
+    it('keeps the saved categories offered as the primary category', async () => {
+        fetchObject.mockResolvedValueOnce({
+            fields: { _statute_seo_primary_term_category: 4 },
+            categories: [ { id: 3, name: 'News' }, { id: 4, name: 'Guides' } ],
+        })
+        const store = useDrawerStore()
+        await store.openFor(5, 'post')
+
+        expect(store.categories).toEqual([ { id: 3, name: 'News' }, { id: 4, name: 'Guides' } ])
+        expect(store.fields._statute_seo_primary_term_category).toBe(4)
+    })
+
+    it('offers no categories when the response has none', async () => {
+        fetchObject.mockResolvedValueOnce({ fields: {} })
+        const store = useDrawerStore()
+        await store.openFor(5, 'term')
+
+        expect(store.categories).toEqual([])
+        expect(store.fields._statute_seo_primary_term_category).toBe(0)
+    })
 })

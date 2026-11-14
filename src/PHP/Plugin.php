@@ -11,10 +11,13 @@ use StatuteSeo\Admin\ViteManifest;
 use StatuteSeo\ImageAlt\ImageAltTool;
 use StatuteSeo\Admin\ClassicEditorTrigger;
 use StatuteSeo\Admin\PostListFilters;
+use StatuteSeo\Admin\GscOAuthReturn;
 use StatuteSeo\Admin\PostListTableColumns;
+use StatuteSeo\Admin\ProductSchemaFields;
 use StatuteSeo\Admin\TermListTableColumns;
 use StatuteSeo\Admin\UserListTableColumns;
 use StatuteSeo\Meta\MetaFields;
+use StatuteSeo\Meta\PrimaryTerm;
 use StatuteSeo\REST\ContentController;
 use StatuteSeo\REST\OptimizeController;
 use StatuteSeo\REST\CloudAuditController;
@@ -268,6 +271,8 @@ class Plugin {
         $breadcrumbs = new Breadcrumbs();
         $breadcrumbs->register_hooks();
 
+        ( new PrimaryTerm() )->register_hooks();
+
         $link_modifier = new LinkModifier();
         $link_modifier->register_hooks();
 
@@ -318,6 +323,10 @@ class Plugin {
         if ( ModuleRegistry::is_enabled( 'woocommerce' ) ) {
             $woocommerce = new WooCommerce();
             $woocommerce->register_hooks();
+
+            if ( is_admin() ) {
+                ( new ProductSchemaFields() )->register_hooks();
+            }
         }
 
         if ( ModuleRegistry::is_enabled( 'rich-snippet' ) ) {
@@ -440,7 +449,11 @@ class Plugin {
         add_action( 'delete_post', array( $this, 'on_post_deleted' ) );
 
         // Finalize the GSC OAuth flow when Connect bounces the browser back.
-        add_action( 'admin_init', array( $this, 'maybe_handle_gsc_oauth_return' ) );
+        ( new GscOAuthReturn(
+            function () {
+                return new GscService( $this->get_cloud_api() );
+            }
+        ) )->register_hooks();
 
         // Public unsubscribe endpoint for email-report recipients.
         ( new UnsubscribeHandler() )->register_hooks();
@@ -762,45 +775,6 @@ class Plugin {
             return;
         }
         ( new BrokenLinkService() )->cleanup_for_post( $post_id );
-    }
-
-    /**
-     * Detect Connect's OAuth-return query var and finalize the GSC connection.
-     *
-     * Fires on `admin_init`. When the browser lands on any admin page with
-     * `?statute_gsc=1&session=...`, exchange the session token with Connect,
-     * persist the connection handle, and redirect to a clean URL on the
-     * Search Console page so a refresh doesn't replay the exchange.
-     *
-     * @since 1.0.0
-     *
-     * @return void
-     */
-    public function maybe_handle_gsc_oauth_return(): void {
-        if ( empty( $_GET[ GscService::RETURN_QUERY_VAR ] ) ) { // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- callback dance; verified via session token below.
-            return;
-        }
-        if ( ! current_user_can( 'manage_options' ) && ! current_user_can( 'statute_seo_settings' ) ) {
-            return;
-        }
-
-        $session = isset( $_GET['session'] ) ? sanitize_text_field( wp_unslash( $_GET['session'] ) ) : ''; // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- session itself is the verification primitive.
-        if ( '' === $session ) {
-            return;
-        }
-
-        $service = new GscService( $this->get_cloud_api() );
-        $result  = $service->handle_oauth_return( $session );
-
-        $target = admin_url( 'admin.php?page=statute-seo-search-console' );
-        if ( is_wp_error( $result ) ) {
-            $target = add_query_arg( 'gsc_error', rawurlencode( $result->get_error_message() ), $target );
-        } else {
-            $target = add_query_arg( 'gsc_connected', '1', $target );
-        }
-
-        wp_safe_redirect( $target );
-        exit;
     }
 
     /**
