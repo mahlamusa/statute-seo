@@ -12,6 +12,7 @@ use Brain\Monkey\Functions;
 use Mockery;
 use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Tests\Cloud\StubsPendingJobs;
+use StatuteSeo\Writing\PendingWriteJobs;
 use StatuteSeo\Writing\TicketClient;
 use WP_Error;
 
@@ -221,6 +222,7 @@ class TicketClientTest extends WritingTestCase {
         $this->assertSame( 'tool', $this->pending_jobs['job-1']['kind'] );
         // The history keeps what the browser sent, never what the site added for Statute Cloud.
         $this->assertSame( array( 'template_id' => 4 ), $this->pending_jobs['job-1']['input'] );
+        $this->assertArrayHasKey( 'job-1', $this->user_meta[3][ PendingWriteJobs::META_KEY ] );
     }
 
     /**

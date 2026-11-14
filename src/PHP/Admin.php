@@ -6,6 +6,7 @@ use StatuteSeo\Admin\AdminStyles;
 use StatuteSeo\Admin\ViteManifest;
 use StatuteSeo\Cloud\CredentialStore;
 use StatuteSeo\Services\ModuleRegistry;
+use StatuteSeo\Writing\WritingModule;
 use StatuteSeo\Optimize\BulkProgress;
 use StatuteSeo\Utils\AssetVersion;
 use StatuteSeo\Audit\Criteria\SeoTitleLength;
@@ -353,12 +354,12 @@ class Admin {
                 'name'                 => isset( $current_user->display_name ) ? (string) $current_user->display_name : '',
                 // Voice profiles and custom templates need the Manage AI templates permission.
                 'canManageAiTemplates' => current_user_can( 'statute_seo_ai_templates' ) || current_user_can( 'manage_options' ),
-                // The Content AI writing tools need the capability the writing routes check.
-                'canWrite'             => current_user_can( 'statute_seo_optimizer' ) || current_user_can( 'manage_options' ),
             ),
             'trackedPostTypes' => $this->get_tracked_post_types(),
             'cloudConnected'   => ( new CredentialStore() )->is_connected(),
             'cloud'            => CloudScriptData::get(),
+            // The AI page shows the Content AI History tab only when the writer module is on and the user may write.
+            'canWrite'         => ModuleRegistry::is_enabled( WritingModule::SLUG ) && ( current_user_can( 'statute_seo_optimizer' ) || current_user_can( 'manage_options' ) ),
             'modules'          => array(
                 'instantIndexing' => ModuleRegistry::is_enabled( 'instant-indexing' ),
                 'monitor404'      => ModuleRegistry::is_enabled( '404-monitor' ),

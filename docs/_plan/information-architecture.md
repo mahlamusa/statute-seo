@@ -214,7 +214,7 @@ One credit-spending run per tool, on post 244 unless stated.
 
 | # | Slug | Title | Plan | Scope | Covers | Screens | WP |
 |---|---|---|---|---|---|---|---|
-| 1 | ai-preferences | Set your AI preferences | statute-cloud | Tone, language, creativity, audience, reading level, brand voice, terms, suggestions, length, emoji, auto-apply, generate on publish. | F-8.5 | A AI page preferences card | WP3 |
+| 1 | ai-preferences | Set your AI voice and settings | statute-cloud | Voice profiles (tone, audience, style notes, words to use and avoid, reading level, writing sample, default); AI settings: creativity, suggestions, length, emoji, auto-apply, generate on publish, history retention. | F-8.5 | A AI page Voices tab and AI settings card | WP3 |
 | 2 | optimize-a-post | Fix failing checks with AI Optimize | statute-cloud | Save first, scope modal, cost estimate, review, revert. | F-4.7 | A drawer AI tab; A scope modal; A result | WP3 |
 | 3 | bulk-optimize | Optimize many posts at once | statute-cloud | Posts list bulk action, Dashboard "Optimize low-score posts", AI page Optimize posts; 50 max; cancel. | F-4.10, F-8.11 | A `BASE/wp-admin/edit.php` bulk modal + banner | WP3 |
 | 4 | ai-titles-and-descriptions | Generate a title and description with AI | statute-cloud | General tab "Generate with AI" and AI tab Content AI; apply/undo. | F-4.2, F-4.7 | A suggestion picker | WP3 |

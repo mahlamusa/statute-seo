@@ -12,6 +12,7 @@ use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\REST\AiImagesController;
 use StatuteSeo\REST\VoiceLearnController;
 use StatuteSeo\REST\WritingController;
+use StatuteSeo\REST\WritingHistoryController;
 use StatuteSeo\REST\WritingTemplatesController;
 use StatuteSeo\REST\WritingToolsController;
 use StatuteSeo\Services\ModuleRegistry;
@@ -19,10 +20,10 @@ use StatuteSeo\Services\ModuleRegistry;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Wires the `content-writer` module: its REST routes, history privacy tools, job failure handling, writing tools and the product screen.
+ * Wires the `content-writer` module: its REST routes, editor scripts, history privacy tools, job failure handling, writing tools and the product screen.
  *
- * The module is on by default. Switched off, the writing routes are not
- * registered, so nothing can start a run. The history privacy exporter and
+ * The module is on by default. Switched off, the writing routes and the
+ * inline commands of the editors are not registered, so nothing can start a run. The history privacy exporter and
  * eraser and the failed-job handler stay on either way: runs already saved
  * must remain exportable and erasable, and a background job started before
  * the module was switched off must still settle. Voice profiles are not part
@@ -81,13 +82,14 @@ class WritingModule {
 
         if ( ModuleRegistry::is_enabled( self::SLUG ) ) {
             add_action( 'rest_api_init', array( $this, 'register_routes' ) );
+            ( new EditorAssets() )->register_hooks();
             add_filter( 'statute_seo_writing_run_input', array( new ToolRunInput( new ToolCatalog( $this->api ), $this->templates() ), 'filter' ), 10, 2 );
             add_action( 'admin_enqueue_scripts', array( new ProductEditorAssets(), 'enqueue' ) );
         }
     }
 
     /**
-     * Register the writing, voice learning and AI images routes.
+     * Register the writing, voice learning, history and AI images routes.
      *
      * @since 1.0.0
      *
@@ -107,6 +109,7 @@ class WritingModule {
             new WriteJobStatus( $history )
         ) )->register_routes();
         ( new VoiceLearnController( $tickets, new VoiceLearnRequest( $posts ), $posts ) )->register_routes();
+        ( new WritingHistoryController( $history, new HistoryPresenter() ) )->register_routes();
         ( new AiImagesController() )->register_routes();
         ( new WritingToolsController( new ToolCatalog( $this->api ), $this->templates(), new ProductContext() ) )->register_routes();
         ( new WritingTemplatesController( $this->templates() ) )->register_routes();

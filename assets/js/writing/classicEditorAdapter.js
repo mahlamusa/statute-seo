@@ -6,9 +6,31 @@
  * `undoManager.transact()`, so it is one undo step. TinyMCE sanitizes what it
  * inserts as well; the HTML given here is already sanitized by the caller.
  *
+ * A captured selection keeps a TinyMCE bookmark and puts it back before a
+ * change, and refuses the change when the text there changed meanwhile or
+ * the Visual tab is no longer showing. With nothing highlighted, it is the block (paragraph, heading,
+ * list item) the cursor is in. A single paragraph replacing text inside one
+ * block goes in without its `<p>`, so a paragraph never ends up inside
+ * another.
+ *
  * @since 1.0.0
  */
 import { assertEditorAdapter, htmlToText, lastWords } from './editorAdapter'
+
+const SINGLE_PARAGRAPH = /^\s*<p>((?:(?!<\/?p[\s>])[\s\S])*)<\/p>\s*$/i
+
+/**
+ * The inside of HTML that is one paragraph.
+ *
+ * @since 1.0.0
+ *
+ * @param {string} html HTML.
+ * @returns {string} The paragraph's inner HTML, or the HTML unchanged when it is not exactly one paragraph.
+ */
+export function unwrapSingleParagraph(html) {
+    const match = String(html).match(SINGLE_PARAGRAPH)
+    return match ? match[1] : html
+}
 
 /**
  * Create the classic editor adapter.
@@ -25,11 +47,133 @@ export function createClassicEditorAdapter({ tinymce, textarea = null, editorId 
     /**
      * The Visual tab's editor, when it is the one showing.
      *
+     * @since 1.0.0
+     *
      * @returns {Object|null} TinyMCE editor.
      */
     function visual() {
         const editor = tinymce && tinymce.get ? tinymce.get(editorId) : null
         return editor && !editor.isHidden() ? editor : null
+    }
+
+    /**
+     * Text before the cursor in the Visual tab.
+     *
+     * @since 1.0.0
+     *
+     * @param {Object} editor   TinyMCE editor.
+     * @param {number} maxWords Most words.
+     * @returns {string} Text.
+     */
+    function visualTextBefore(editor, maxWords) {
+        const range = editor.selection.getRng()
+        const before = editor.getDoc().createRange()
+        before.setStart(editor.getBody(), 0)
+        before.setEnd(range.endContainer || range.startContainer, range.endContainer ? range.endOffset : range.startOffset)
+        return lastWords(before.toString(), maxWords)
+    }
+
+    /**
+     * Insert HTML after the block the selection ends in, in the Visual tab.
+     *
+     * @since 1.0.0
+     *
+     * @param {Object} editor TinyMCE editor.
+     * @param {string} html   HTML.
+     * @returns {void}
+     */
+    function visualInsertBelow(editor, html) {
+        const block = editor.dom.getParent(editor.selection.getEnd(), editor.dom.isBlock)
+        if (block) {
+            editor.dom.insertAfter(editor.dom.createFragment(html), block)
+        } else {
+            editor.insertContent(html)
+        }
+    }
+
+    /**
+     * Capture the selection of the Visual tab.
+     *
+     * @since 1.0.0
+     *
+     * @param {Object} editor TinyMCE editor.
+     * @returns {Object} Captured selection.
+     */
+    function captureVisual(editor) {
+        const selection = editor.selection
+        const collapsed = selection.isCollapsed()
+        const isBlock = (node) => editor.dom.isBlock(node)
+        const startBlock = editor.dom.getParent(selection.getStart(), isBlock)
+        const oneBlock = Boolean(startBlock) && startBlock === editor.dom.getParent(selection.getEnd(), isBlock)
+        const bookmark = selection.getBookmark(2, true)
+        const text = collapsed ? (startBlock ? String(startBlock.textContent) : '') : String(selection.getContent({ format: 'text' }))
+        const textBefore = visualTextBefore(editor, Number.MAX_SAFE_INTEGER)
+
+        /**
+         * Put the captured selection back.
+         *
+         * @since 1.0.0
+         *
+         * @returns {void}
+         * @throws {Error} When the Visual tab is no longer showing, or the text changed since the selection was captured.
+         */
+        function restore() {
+            // A change made in the hidden Visual tab would not be saved: the Text tab's textarea is.
+            if (editor.isHidden()) throw new Error('The Visual tab is not showing.')
+            editor.focus()
+            selection.moveToBookmark(bookmark)
+            if (collapsed && startBlock && editor.getBody().contains(startBlock)) selection.select(startBlock, true)
+            const now = collapsed ? (startBlock ? String(startBlock.textContent) : '') : String(selection.getContent({ format: 'text' }))
+            if (now !== text) throw new Error('The selected text changed since the command started.')
+        }
+
+        return {
+            text: text.trim(),
+            textBefore: (maxWords) => lastWords(textBefore, maxWords),
+            replaceSelection(html) {
+                restore()
+                editor.undoManager.transact(() => selection.setContent(oneBlock ? unwrapSingleParagraph(html) : html))
+            },
+            insertBelow(html) {
+                restore()
+                editor.undoManager.transact(() => visualInsertBelow(editor, html))
+            },
+        }
+    }
+
+    /**
+     * Capture the selection of the Text tab.
+     *
+     * @since 1.0.0
+     *
+     * @returns {Object} Captured selection.
+     */
+    function captureText() {
+        const start = textarea ? textarea.selectionStart : 0
+        const end = textarea ? textarea.selectionEnd : 0
+        const value = textarea ? textarea.value : ''
+        return {
+            text: value.slice(start, end).trim(),
+            textBefore: (maxWords) => lastWords(htmlToText(value.slice(0, end)), maxWords),
+            replaceSelection(html) {
+                if (textarea) textarea.setRangeText(html, start, end, 'end')
+            },
+            insertBelow(html) {
+                if (textarea) textarea.setRangeText('\n\n' + html, end, end, 'end')
+            },
+        }
+    }
+
+    /**
+     * Capture the current selection.
+     *
+     * @since 1.0.0
+     *
+     * @returns {Object} See `captureSelection()` in `editorAdapter.js`.
+     */
+    function captureSelection() {
+        const editor = visual()
+        return editor ? captureVisual(editor) : captureText()
     }
 
     return assertEditorAdapter({
@@ -43,13 +187,7 @@ export function createClassicEditorAdapter({ tinymce, textarea = null, editorId 
 
         getTextBefore(maxWords) {
             const editor = visual()
-            if (editor) {
-                const range = editor.selection.getRng()
-                const before = editor.getDoc().createRange()
-                before.setStart(editor.getBody(), 0)
-                before.setEnd(range.startContainer, range.startOffset)
-                return lastWords(before.toString(), maxWords)
-            }
+            if (editor) return visualTextBefore(editor, maxWords)
             return textarea ? lastWords(htmlToText(textarea.value.slice(0, textarea.selectionStart)), maxWords) : ''
         },
 
@@ -70,14 +208,7 @@ export function createClassicEditorAdapter({ tinymce, textarea = null, editorId 
         insertBelow(html) {
             const editor = visual()
             if (editor) {
-                editor.undoManager.transact(() => {
-                    const block = editor.dom.getParent(editor.selection.getEnd(), editor.dom.isBlock)
-                    if (block) {
-                        editor.dom.insertAfter(editor.dom.createFragment(html), block)
-                    } else {
-                        editor.insertContent(html)
-                    }
-                })
+                editor.undoManager.transact(() => visualInsertBelow(editor, html))
             } else if (textarea) {
                 textarea.setRangeText('\n\n' + html, textarea.selectionEnd, textarea.selectionEnd, 'end')
             }
@@ -91,5 +222,7 @@ export function createClassicEditorAdapter({ tinymce, textarea = null, editorId 
                 textarea.value = textarea.value + '\n\n' + html
             }
         },
+
+        captureSelection,
     })
 }

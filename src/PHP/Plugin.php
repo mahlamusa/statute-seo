@@ -78,6 +78,7 @@ use StatuteSeo\Jobs\BrokenLinkScanJob;
 use StatuteSeo\Jobs\GscSyncJob;
 use StatuteSeo\Jobs\HubHeartbeatJob;
 use StatuteSeo\Jobs\RedirectHitsPruneJob;
+use StatuteSeo\Jobs\AiHistoryPruneJob;
 use StatuteSeo\Jobs\EmailReportJob;
 use StatuteSeo\Jobs\EmailReportRetryJob;
 use StatuteSeo\Jobs\GenerateMetaOnPublishJob;
@@ -447,6 +448,7 @@ class Plugin {
         JobDispatcher::register( new BrokenLinkScanJob() );
         JobDispatcher::register( new GscSyncJob( new GscService( $this->get_cloud_api() ) ) );
         JobDispatcher::register( new RedirectHitsPruneJob() );
+        JobDispatcher::register( new AiHistoryPruneJob() );
         JobDispatcher::register( new HubHeartbeatJob( $this->hub_client ) );
         ( new RetryHandler() )->register();
 
@@ -501,6 +503,9 @@ class Plugin {
         if ( ModuleRegistry::is_enabled( 'redirections' ) && (bool) Settings::get( 'redirections', 'log_hits', true ) ) {
             JobDispatcher::recurring( new RedirectHitsPruneJob() );
         }
+
+        // Content AI history retention: prunes saved runs even when the writer module is off.
+        JobDispatcher::recurring( new AiHistoryPruneJob() );
 
         // Schedule the daily Search Console cache pre-warm whenever the user
         // is connected. Same idempotency reasoning as above.

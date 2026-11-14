@@ -20,12 +20,14 @@ import writingApi from './writingApi'
  *
  * @since 1.0.0
  *
+ * @param {Object} [options]
+ * @param {Object} [options.api] REST client, as `writingApi.js`; the inline commands wrap it to explain an action Statute Cloud does not offer yet.
  * @returns {{state: Object, start: function, stop: function, tryAgain: function, runInBackground: function}} Reactive `state` and the run controls.
  */
-export function useWritingRun() {
+export function useWritingRun({ api = writingApi } = {}) {
     return createWritingRun({
         state: reactive(initialRunState()),
-        api: writingApi,
+        api,
         readStream,
         handleError: handleCloudError,
         afterRun: () => refreshCloudContext(true),

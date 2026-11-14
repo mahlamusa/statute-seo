@@ -103,6 +103,8 @@
                 {{ __( 'The text was written, but it could not be saved to your history.', 'statute-seo' ) }}
             </p>
         </section>
+
+        <PostHistory v-if="postId" :post-id="postId" :refresh-key="state.historyId" />
     </div>
 </template>
 
@@ -116,8 +118,8 @@
  * the text after it, and Copy puts it on the clipboard; nothing changes in
  * the post before that. The tool library, inline commands and the article
  * wizard add their own screens on top of the same run, preview and editor
- * adapter. Shown only when the Content AI writer module is on and the user
- * may use it.
+ * adapter. Below it, the post's Content AI history. Shown only when the
+ * Content AI writer module is on and the user may use it.
  *
  * @since 1.0.0
  */
@@ -127,6 +129,7 @@ import AiActionButton from '@/js/components/ai/AiActionButton.vue'
 import CreditEstimate from '@/js/writing/components/CreditEstimate.vue'
 import PreviewPopover from '@/js/writing/components/PreviewPopover.vue'
 import VoicePicker from '@/js/writing/components/VoicePicker.vue'
+import PostHistory from '@/js/writing/components/PostHistory.vue'
 import ToolsPanel from '@/js/writing/components/ToolsPanel.vue'
 import { initialRunState } from '@/js/writing/createWritingRun'
 import { countWords, estimateFromContext } from '@/js/writing/estimate'

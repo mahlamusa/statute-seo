@@ -6,98 +6,242 @@
 import { describe, expect, it, vi } from 'vitest'
 import { assertEditorAdapter, htmlToText, lastWords } from '@/js/writing/editorAdapter'
 import { createBlockEditorAdapter } from '@/js/writing/blockEditorAdapter'
-import { createClassicEditorAdapter } from '@/js/writing/classicEditorAdapter'
+import { createClassicEditorAdapter, unwrapSingleParagraph } from '@/js/writing/classicEditorAdapter'
 import { pickEditorAdapter } from '@/js/writing/pickEditorAdapter'
 import { outputToHtml } from '@/js/writing/outputHtml'
 import { createHtmlSanitizer } from '@/js/writing/sanitizeHtml'
 import { applyPreviewAction, createSentenceAnnouncer } from '@/js/writing/previewState'
 
 /**
- * A fake block editor: three paragraph blocks, the second one selected.
+ * A fake of `wp.richText` on plain text: a value is `{ text }`, and HTML is taken as text.
+ *
+ * @returns {Object} Rich text API.
+ */
+function fakeRichText() {
+    return {
+        create: ({ html }) => ({ text: String(html) }),
+        slice: (value, start, end) => ({ text: value.text.slice(start, end) }),
+        insert: (value, insert, start, end) => ({ text: value.text.slice(0, start) + insert.text + value.text.slice(end) }),
+        getTextContent: (value) => value.text,
+        toHTMLString: ({ value }) => value.text,
+    }
+}
+
+/**
+ * A fake block editor: three paragraph blocks and a list with one item, the second paragraph selected.
  *
  * @param {string[]} selected Selected client IDs.
- * @returns {Object} `data`, `blocks` and the dispatch spies.
+ * @param {Object} [range] Store selection: `{ start, end }` as `getSelectionStart()` and `getSelectionEnd()` return them.
+ * @returns {Object} `data`, `blocks`, `richText`, the block list and the dispatch spies.
  */
-function fakeBlockEditor(selected = ['b']) {
+function fakeBlockEditor(selected = ['b'], range = {}) {
     const list = [
-        { clientId: 'a', html: '<p>First paragraph here.</p>' },
-        { clientId: 'b', html: '<p>Second one.</p>' },
-        { clientId: 'c', html: '<p>Third.</p>' },
+        { clientId: 'a', name: 'core/paragraph', html: '<p>First paragraph here.</p>', attributes: { content: 'First paragraph here.' } },
+        { clientId: 'b', name: 'core/paragraph', html: '<p>Second one.</p>', attributes: { content: 'Second one.' } },
+        { clientId: 'c', name: 'core/paragraph', html: '<p>Third.</p>', attributes: { content: 'Third.' } },
+        { clientId: 't', name: 'core/table', html: '<table></table>', attributes: { body: [{ cells: [{ content: 'Cell text' }] }] } },
     ]
-    const dispatch = { replaceBlocks: vi.fn(), insertBlocks: vi.fn() }
+    const items = [{ clientId: 'li', name: 'core/list-item', html: '<li>Item</li>', attributes: { content: 'Item' } }]
+    const all = [...list, ...items]
+    const parents = { li: 't' }
+    const dispatch = { replaceBlocks: vi.fn(), insertBlocks: vi.fn(), updateBlockAttributes: vi.fn(), __unstableMarkLastChangeAsPersistent: vi.fn() }
     const select = {
         getSelectedBlockClientIds: () => selected,
-        getBlocksByClientId: (ids) => list.filter((b) => ids.includes(b.clientId)),
+        getSelectionStart: () => range.start || {},
+        getSelectionEnd: () => range.end || range.start || {},
+        getBlock: (id) => all.find((b) => b.clientId === id) || null,
+        getBlocksByClientId: (ids) => all.filter((b) => ids.includes(b.clientId)),
         getBlocks: () => list,
-        getBlockHierarchyRootClientId: (id) => id,
+        getBlockHierarchyRootClientId: (id) => parents[id] || id,
         getBlockCount: () => list.length,
-        getBlockIndex: (id) => list.findIndex((b) => b.clientId === id),
-        getBlockRootClientId: () => '',
+        getBlockIndex: (id) => (parents[id] ? 0 : list.findIndex((b) => b.clientId === id)),
+        getBlockRootClientId: (id) => parents[id] || '',
+        // Only list items may go inside the parent block; anything goes at the top level.
+        canInsertBlockType: (name, root) => !root || name === 'core/list-item',
     }
     const blocks = {
-        rawHandler: vi.fn(({ HTML }) => (HTML === '' ? [] : [{ clientId: 'new', html: HTML }])),
+        rawHandler: vi.fn(({ HTML }) => (HTML === '' ? [] : [{ clientId: 'new', name: 'core/paragraph', html: HTML, attributes: { content: HTML.replace(/<\/?p>/g, '') } }])),
         createBlock: vi.fn((name, attributes) => ({ name, attributes })),
+        cloneBlock: vi.fn((block, attributes) => ({ clone: block.clientId, ...attributes })),
         getBlockContent: (block) => block.html,
     }
-    return { data: { select: () => select, dispatch: () => dispatch }, blocks, dispatch }
+    return { data: { select: () => select, dispatch: () => dispatch }, blocks, richText: fakeRichText(), dispatch, list }
+}
+
+/**
+ * A selection inside one field of a block.
+ *
+ * @param {string} clientId Block.
+ * @param {string} key      Attribute key.
+ * @param {number} start    Start offset.
+ * @param {number} end      End offset.
+ * @returns {Object} Range for {@see fakeBlockEditor}.
+ */
+function inField(clientId, key, start, end) {
+    return { start: { clientId, attributeKey: key, offset: start }, end: { clientId, attributeKey: key, offset: end } }
 }
 
 describe('block editor adapter', () => {
     it('implements the contract', () => {
-        const { data, blocks } = fakeBlockEditor()
-        expect(() => assertEditorAdapter(createBlockEditorAdapter({ data, blocks, getDomSelection: () => null }))).not.toThrow()
+        expect(() => assertEditorAdapter(createBlockEditorAdapter(fakeBlockEditor()))).not.toThrow()
     })
 
-    it('reads the selected blocks as the selection, and the browser selection when there is one', () => {
-        const { data, blocks } = fakeBlockEditor(['b', 'c'])
-        expect(createBlockEditorAdapter({ data, blocks, getDomSelection: () => null }).getSelection()).toBe('Second one.\n\nThird.')
-        const dom = { isCollapsed: false, toString: () => ' just this ' }
-        expect(createBlockEditorAdapter({ data, blocks, getDomSelection: () => dom }).getSelection()).toBe('just this')
+    it('reads the selected blocks as the selection when no text range is selected', () => {
+        expect(createBlockEditorAdapter(fakeBlockEditor(['b', 'c'])).getSelection()).toBe('Second one.\n\nThird.')
     })
 
     it('reads the text before the cursor up to the selected block, limited in words', () => {
-        const { data, blocks } = fakeBlockEditor(['b'])
-        const adapter = createBlockEditorAdapter({ data, blocks, getDomSelection: () => null })
+        const adapter = createBlockEditorAdapter(fakeBlockEditor(['b']))
         expect(adapter.getTextBefore(1000)).toBe('First paragraph here. Second one.')
         expect(adapter.getTextBefore(3)).toBe('here. Second one.')
         expect(adapter.getContent()).toBe('First paragraph here.\n\nSecond one.\n\nThird.')
     })
 
     it('replaces the selected blocks in one replaceBlocks call, which is one undo step', () => {
-        const { data, blocks, dispatch } = fakeBlockEditor(['b'])
+        const { dispatch, ...deps } = fakeBlockEditor(['b'])
 
-        createBlockEditorAdapter({ data, blocks, getDomSelection: () => null }).replaceSelection('<p>New</p>')
+        createBlockEditorAdapter(deps).replaceSelection('<p>New</p>')
 
         expect(dispatch.replaceBlocks).toHaveBeenCalledOnce()
-        expect(dispatch.replaceBlocks).toHaveBeenCalledWith(['b'], [{ clientId: 'new', html: '<p>New</p>' }])
+        expect(dispatch.replaceBlocks.mock.calls[0][0]).toEqual(['b'])
+        expect(dispatch.replaceBlocks.mock.calls[0][1][0].html).toBe('<p>New</p>')
     })
 
     it('refuses to replace when nothing is selected', () => {
-        const { data, blocks } = fakeBlockEditor([])
-        expect(() => createBlockEditorAdapter({ data, blocks, getDomSelection: () => null }).replaceSelection('<p>x</p>')).toThrow('Nothing is selected.')
+        expect(() => createBlockEditorAdapter(fakeBlockEditor([])).replaceSelection('<p>x</p>')).toThrow('Nothing is selected.')
     })
 
     it('inserts after the last selected block, or at the end without a selection, and appends at the end', () => {
         const withSelection = fakeBlockEditor(['b'])
-        createBlockEditorAdapter({ ...withSelection, getDomSelection: () => null }).insertBelow('<p>Below</p>')
-        expect(withSelection.dispatch.insertBlocks).toHaveBeenCalledWith([{ clientId: 'new', html: '<p>Below</p>' }], 2, undefined)
+        createBlockEditorAdapter(withSelection).insertBelow('<p>Below</p>')
+        expect(withSelection.dispatch.insertBlocks.mock.calls[0].slice(1)).toEqual([2, undefined])
 
         const none = fakeBlockEditor([])
-        const adapter = createBlockEditorAdapter({ ...none, getDomSelection: () => null })
+        const adapter = createBlockEditorAdapter(none)
         adapter.insertBelow('<p>End</p>')
         adapter.appendBlocks('<p>End</p>')
-        expect(none.dispatch.insertBlocks).toHaveBeenNthCalledWith(1, [{ clientId: 'new', html: '<p>End</p>' }], 3)
-        expect(none.dispatch.insertBlocks).toHaveBeenNthCalledWith(2, [{ clientId: 'new', html: '<p>End</p>' }], 3)
+        expect(none.dispatch.insertBlocks.mock.calls[0][1]).toBe(4)
+        expect(none.dispatch.insertBlocks.mock.calls[1][1]).toBe(4)
     })
 
     it('makes a paragraph when the HTML makes no blocks', () => {
-        const { data, blocks, dispatch } = fakeBlockEditor([])
+        const { blocks, dispatch, ...deps } = fakeBlockEditor([])
         blocks.rawHandler.mockReturnValue([])
 
-        createBlockEditorAdapter({ data, blocks, getDomSelection: () => null }).appendBlocks('plain')
+        createBlockEditorAdapter({ ...deps, blocks }).appendBlocks('plain')
 
         expect(blocks.createBlock).toHaveBeenCalledWith('core/paragraph', { content: 'plain' })
         expect(dispatch.insertBlocks).toHaveBeenCalled()
+    })
+})
+
+describe('block editor adapter: text ranges', () => {
+    it('reads a highlighted range, and the whole field when nothing is highlighted', () => {
+        expect(createBlockEditorAdapter(fakeBlockEditor(['a'], inField('a', 'content', 6, 15))).getSelection()).toBe('paragraph')
+        expect(createBlockEditorAdapter(fakeBlockEditor(['a'], inField('a', 'content', 3, 3))).getSelection()).toBe('First paragraph here.')
+    })
+
+    it('reads the text before the cursor, inside the block too', () => {
+        const target = createBlockEditorAdapter(fakeBlockEditor(['b'], inField('b', 'content', 6, 6))).captureSelection()
+        expect(target.textBefore(1000)).toBe('First paragraph here. Second')
+    })
+
+    it('splices a single paragraph into the range with one attribute update, as one undo step', () => {
+        const { dispatch, ...deps } = fakeBlockEditor(['a'], inField('a', 'content', 6, 15))
+
+        createBlockEditorAdapter(deps).replaceSelection('<p>sentence</p>')
+
+        expect(dispatch.__unstableMarkLastChangeAsPersistent).toHaveBeenCalledOnce()
+        expect(dispatch.updateBlockAttributes).toHaveBeenCalledOnce()
+        expect(dispatch.updateBlockAttributes).toHaveBeenCalledWith('a', { content: 'First sentence here.' })
+        expect(dispatch.replaceBlocks).not.toHaveBeenCalled()
+    })
+
+    it('replaces the whole field when nothing was highlighted, keeping the block', () => {
+        const { dispatch, ...deps } = fakeBlockEditor(['c'], inField('c', 'content', 2, 2))
+
+        createBlockEditorAdapter(deps).replaceSelection('<p>Better.</p>')
+
+        expect(dispatch.updateBlockAttributes).toHaveBeenCalledWith('c', { content: 'Better.' })
+    })
+
+    it('splits the block around the range when the output is several blocks', () => {
+        const { dispatch, blocks, ...deps } = fakeBlockEditor(['a'], inField('a', 'content', 6, 15))
+        blocks.rawHandler.mockReturnValue([{ name: 'core/list', html: '<ul><li>x</li></ul>' }])
+
+        createBlockEditorAdapter({ ...deps, blocks }).replaceSelection('<ul><li>x</li></ul>')
+
+        expect(dispatch.replaceBlocks).toHaveBeenCalledWith(['a'], [
+            { clone: 'a', content: 'First ' },
+            { name: 'core/list', html: '<ul><li>x</li></ul>' },
+            { clone: 'a', content: ' here.' },
+        ])
+        expect(dispatch.updateBlockAttributes).not.toHaveBeenCalled()
+    })
+
+    it('writes several blocks as lines where blocks are not allowed, such as a table cell', () => {
+        const { dispatch, blocks, ...deps } = fakeBlockEditor(['t'], inField('t', 'body.0.cells.0.content', 0, 4))
+        blocks.rawHandler.mockReturnValue([{ name: 'core/list', html: '<ul><li>a &amp; b</li><li>c</li></ul>' }])
+
+        createBlockEditorAdapter({ ...deps, blocks }).replaceSelection('<ul><li>a &amp; b</li><li>c</li></ul>')
+
+        expect(dispatch.updateBlockAttributes).toHaveBeenCalledWith('t', { body: [{ cells: [{ content: 'a &amp; b<br>c text' }] }] })
+    })
+
+    it('replaces text in a table cell without touching the other cells', () => {
+        const editor = fakeBlockEditor(['t'], inField('t', 'body.0.cells.0.content', 0, 4))
+        const before = editor.list[3].attributes
+
+        createBlockEditorAdapter(editor).replaceSelection('<p>Row</p>')
+
+        expect(editor.dispatch.updateBlockAttributes).toHaveBeenCalledWith('t', { body: [{ cells: [{ content: 'Row text' }] }] })
+        expect(before.body[0].cells[0].content).toBe('Cell text')
+    })
+
+    it('inserts below a list item after the parent block, where a paragraph is allowed', () => {
+        const { dispatch, ...deps } = fakeBlockEditor(['li'], inField('li', 'content', 0, 0))
+
+        createBlockEditorAdapter(deps).insertBelow('<p>After</p>')
+
+        expect(dispatch.insertBlocks.mock.calls[0].slice(1)).toEqual([4, undefined])
+    })
+
+    it('keeps acting on the captured range after the selection moved', () => {
+        const editor = fakeBlockEditor(['a'], inField('a', 'content', 0, 5))
+        const target = createBlockEditorAdapter(editor).captureSelection()
+        editor.data.select().getSelectionStart = () => ({ clientId: 'c', attributeKey: 'content', offset: 1 })
+
+        target.replaceSelection('<p>Opening</p>')
+
+        expect(editor.dispatch.updateBlockAttributes).toHaveBeenCalledWith('a', { content: 'Opening paragraph here.' })
+    })
+
+    it('refuses to change a field that was edited since the range was captured', () => {
+        const editor = fakeBlockEditor(['a'], inField('a', 'content', 0, 5))
+        const target = createBlockEditorAdapter(editor).captureSelection()
+        editor.list[0].attributes = { content: 'Typed more. First paragraph here.' }
+
+        expect(() => target.replaceSelection('<p>x</p>')).toThrow('changed')
+        expect(editor.dispatch.updateBlockAttributes).not.toHaveBeenCalled()
+    })
+
+    it('never splits a block on a secondary field such as a caption: the output goes in as lines', () => {
+        const { dispatch, blocks, list, ...deps } = fakeBlockEditor(['t'], inField('t', 'caption', 0, 0))
+        list[3].attributes.caption = 'Old caption'
+        blocks.rawHandler.mockReturnValue([{ name: 'core/paragraph', html: '<p>One</p>' }, { name: 'core/paragraph', html: '<p>Two</p>' }])
+
+        createBlockEditorAdapter({ ...deps, list, blocks }).replaceSelection('<p>One</p><p>Two</p>')
+
+        expect(dispatch.replaceBlocks).not.toHaveBeenCalled()
+        expect(dispatch.updateBlockAttributes).toHaveBeenCalledWith('t', { caption: 'One<br>Two' })
+    })
+
+    it('refuses to change a block that was removed since', () => {
+        const editor = fakeBlockEditor(['a'], inField('a', 'content', 0, 5))
+        const target = createBlockEditorAdapter(editor).captureSelection()
+        editor.data.select().getBlock = () => null
+
+        expect(() => target.replaceSelection('<p>x</p>')).toThrow('no longer in the post')
     })
 })
 
@@ -173,10 +317,109 @@ describe('classic editor adapter', () => {
     })
 })
 
+/**
+ * A fake TinyMCE editor for captured selections, logging what happens in order.
+ *
+ * @param {boolean} collapsed Whether nothing is highlighted.
+ * @param {boolean} sameBlock Whether the selection starts and ends in one block.
+ * @returns {Object} The tinymce global, the editor and the log.
+ */
+function fakeCaptureTinymce(collapsed, sameBlock = true) {
+    const log = []
+    const first = { textContent: 'Whole paragraph.' }
+    const second = { textContent: 'Other.' }
+    const editor = {
+        isHidden: () => false,
+        focus: () => log.push('focus'),
+        selection: {
+            isCollapsed: () => collapsed,
+            getStart: () => first,
+            getEnd: () => (sameBlock ? first : second),
+            getContent: () => ' part ',
+            getBookmark: () => 'bookmark',
+            moveToBookmark: (bookmark) => log.push(['moveToBookmark', bookmark]),
+            select: (node, content) => log.push(['select', node.textContent, content]),
+            setContent: (html) => log.push(['setContent', html]),
+            getRng: () => ({ startContainer: 'node', startOffset: 3, endContainer: 'node', endOffset: 5 }),
+        },
+        undoManager: { transact: vi.fn((fn) => { log.push('transact'); fn() }) },
+        dom: { getParent: (node) => node, isBlock: () => true, insertAfter: (fragment, node) => log.push(['insertAfter', fragment, node.textContent]), createFragment: (html) => `frag:${html}` },
+        getBody: () => ({ contains: () => true }),
+        getDoc: () => ({ createRange: () => ({ setStart() {}, setEnd() {}, toString: () => 'one two three four' }) }),
+    }
+    return { tinymce: { get: () => editor }, editor, log }
+}
+
+describe('classic editor adapter: captured selections', () => {
+    it('captures the highlighted text, and puts the bookmark back before replacing in one undo step', () => {
+        const { tinymce, log } = fakeCaptureTinymce(false)
+        const target = createClassicEditorAdapter({ tinymce }).captureSelection()
+
+        expect(target.text).toBe('part')
+        expect(target.textBefore(2)).toBe('three four')
+        target.replaceSelection('<p>new <em>text</em></p>')
+
+        expect(log).toEqual(['focus', ['moveToBookmark', 'bookmark'], 'transact', ['setContent', 'new <em>text</em>']])
+    })
+
+    it('works on the whole block the cursor is in when nothing is highlighted', () => {
+        const { tinymce, log } = fakeCaptureTinymce(true)
+        const target = createClassicEditorAdapter({ tinymce }).captureSelection()
+
+        expect(target.text).toBe('Whole paragraph.')
+        target.replaceSelection('<p>Better.</p>')
+
+        expect(log).toContainEqual(['select', 'Whole paragraph.', true])
+        expect(log[log.length - 1]).toEqual(['setContent', 'Better.'])
+    })
+
+    it('keeps block HTML when the selection spans blocks, and inserts below the captured block', () => {
+        const { tinymce, log } = fakeCaptureTinymce(false, false)
+        const target = createClassicEditorAdapter({ tinymce }).captureSelection()
+
+        target.replaceSelection('<p>One</p>')
+        target.insertBelow('<p>Two</p>')
+
+        expect(log).toContainEqual(['setContent', '<p>One</p>'])
+        expect(log[log.length - 1]).toEqual(['insertAfter', 'frag:<p>Two</p>', 'Other.'])
+    })
+
+    it('refuses a change when the text changed since, or the Visual tab is hidden now', () => {
+        const changed = fakeCaptureTinymce(false)
+        const target = createClassicEditorAdapter({ tinymce: changed.tinymce }).captureSelection()
+        changed.editor.selection.getContent = () => 'other words'
+        expect(() => target.replaceSelection('<p>x</p>')).toThrow('changed')
+
+        const hidden = fakeCaptureTinymce(false)
+        const second = createClassicEditorAdapter({ tinymce: hidden.tinymce }).captureSelection()
+        hidden.editor.isHidden = () => true
+        expect(() => second.insertBelow('<p>x</p>')).toThrow('Visual tab')
+        expect(hidden.log).not.toContain('transact')
+    })
+
+    it('captures the textarea selection of the Text tab', () => {
+        const textarea = { value: 'Hello big world', selectionStart: 6, selectionEnd: 9, setRangeText: vi.fn() }
+        const target = createClassicEditorAdapter({ tinymce: fakeTinymce(true).tinymce, textarea }).captureSelection()
+        textarea.selectionStart = 0
+        textarea.selectionEnd = 0
+
+        expect(target.text).toBe('big')
+        expect(target.textBefore(1)).toBe('big')
+        target.replaceSelection('small')
+        expect(textarea.setRangeText).toHaveBeenCalledWith('small', 6, 9, 'end')
+    })
+
+    it('unwraps exactly one paragraph only', () => {
+        expect(unwrapSingleParagraph('<p>A <b>b</b></p>')).toBe('A <b>b</b>')
+        expect(unwrapSingleParagraph('<p>A</p><p>B</p>')).toBe('<p>A</p><p>B</p>')
+        expect(unwrapSingleParagraph('<ul><li>A</li></ul>')).toBe('<ul><li>A</li></ul>')
+    })
+})
+
 describe('pickEditorAdapter', () => {
     it('picks the block editor when its store exists', () => {
-        const { data, blocks } = fakeBlockEditor()
-        expect(pickEditorAdapter({ wp: { data, blocks }, getSelection: () => null }).kind).toBe('block')
+        const { data, blocks, richText } = fakeBlockEditor()
+        expect(pickEditorAdapter({ wp: { data, blocks, richText } }).kind).toBe('block')
     })
 
     it('falls back to the classic editor, and to nothing without an editor', () => {
