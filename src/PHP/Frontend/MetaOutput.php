@@ -66,12 +66,14 @@ class MetaOutput {
     /**
      * Filter the document title parts array.
      *
+     * @since 1.0.0
+     *
      * @param array $title_parts Title parts.
-     * @return array
+     *
+     * @return array Filtered title parts.
      */
     public function filter_document_title_parts( $title_parts ) {
-        $title_parts = apply_filters( 'statute_seo_title_parts', $title_parts );
-        $seo_title   = $this->get_seo_title();
+        $seo_title = $this->get_seo_title();
 
         if ( '' !== $seo_title ) {
             $title_parts['title'] = $seo_title;
