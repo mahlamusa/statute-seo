@@ -19,7 +19,7 @@ What you see depends on the connection:
 
 - **Not connected**: a **Connect Statute Cloud for free** view with the free-credit offer, "What you can do with AI" and the cost of each action. See [Connect your site to Statute Cloud](02-connect-statute-cloud.md).
 - **Statute Cloud unreachable**: "Statute Cloud is unreachable right now. Try again in a few minutes." with **Try again**. The account card still shows, so you can disconnect if needed.
-- **Connected**: the sections below.
+- **Connected**: the sections below. Users who can manage AI templates also see tabs: **Overview** holds these sections and **Voices** holds the voice profiles.
 
 ## Credits
 
@@ -58,7 +58,7 @@ The live price list for your account. See [What each AI action costs](04-what-ea
 
 ## Voices and AI settings
 
-Voice profiles (tone, audience, style notes, words to use or avoid) shape how the AI writes, and the AI settings card holds the other options. See [Set your AI voice and settings](../ai-tools/01-ai-preferences.md).
+Voice profiles (tone, audience, style notes, words to use or avoid) shape how the AI writes. They are on the **Voices** tab, where you can also draft one with **Learn from my posts**. The AI settings card on the **Overview** tab holds the other options. See [Set your AI voice and settings](../ai-tools/01-ai-preferences.md).
 
 ## Who can see the page
 

@@ -379,6 +379,13 @@ if ( ! class_exists( 'WP_Post' ) ) {
         public $post_name = '';
 
         /**
+         * Post password; empty when the post is not password protected.
+         *
+         * @var string
+         */
+        public $post_password = '';
+
+        /**
          * Post author user ID, a numeric string as in WordPress.
          *
          * @var string|int

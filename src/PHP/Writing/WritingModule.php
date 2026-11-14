@@ -10,6 +10,7 @@ namespace StatuteSeo\Writing;
 
 use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\REST\AiImagesController;
+use StatuteSeo\REST\VoiceLearnController;
 use StatuteSeo\REST\WritingController;
 use StatuteSeo\Services\ModuleRegistry;
 
@@ -78,7 +79,7 @@ class WritingModule {
     }
 
     /**
-     * Register the writing and AI images routes.
+     * Register the writing, voice learning and AI images routes.
      *
      * @since 1.0.0
      *
@@ -87,14 +88,17 @@ class WritingModule {
     public function register_routes(): void {
         $voices  = new VoiceProfiles( new VoiceProfileSanitizer() );
         $history = new HistoryRepository();
+        $tickets = new TicketClient( $this->api );
+        $posts   = new VoiceLearnPosts();
 
         ( new WritingController(
-            new TicketClient( $this->api ),
+            $tickets,
             new WritingRunRequest( $voices ),
             new RunSanitizer(),
             $history,
             new WriteJobStatus( $history )
         ) )->register_routes();
+        ( new VoiceLearnController( $tickets, new VoiceLearnRequest( $posts ), $posts ) )->register_routes();
         ( new AiImagesController() )->register_routes();
     }
 }
