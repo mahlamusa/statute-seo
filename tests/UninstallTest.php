@@ -316,6 +316,24 @@ class UninstallTest extends TestCase {
     }
 
     /**
+     * With data deletion chosen, every table the plugin creates is dropped.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_data_deletion_drops_every_plugin_table(): void {
+        $this->stub_options( true );
+        Functions\when( 'wp_remote_post' )->justReturn( array( 'response' => array( 'code' => 200 ) ) );
+
+        $this->run_uninstall();
+
+        foreach ( array( '404_logs', 'broken_links', 'gsc_cache', 'redirections', 'redirect_hits' ) as $table ) {
+            $this->assertContains( 'DROP TABLE IF EXISTS wp_statute_seo_' . $table, $this->queries );
+        }
+    }
+
+    /**
      * A failed revoke request does not stop the option cleanup.
      *
      * @since 1.0.0

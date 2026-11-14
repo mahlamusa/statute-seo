@@ -354,6 +354,26 @@ class Database {
     }
 
     /**
+     * Get the name of every table the plugin creates.
+     *
+     * Uninstall drops these when the site chose to delete its data, so a
+     * table added to install() must be added here too.
+     *
+     * @since 1.0.0
+     *
+     * @return string[] Prefixed table names.
+     */
+    public static function tables(): array {
+        return array(
+            self::get_404_logs_table(),
+            self::get_broken_links_table(),
+            self::get_gsc_cache_table(),
+            self::get_redirections_table(),
+            self::get_redirect_hits_table(),
+        );
+    }
+
+    /**
      * Get the most recent last_checked timestamp recorded for a post.
      *
      * Returns null when the post has never been scanned. Used by the broken
