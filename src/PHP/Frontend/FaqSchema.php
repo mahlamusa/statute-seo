@@ -99,7 +99,7 @@ final class FaqSchema {
         }
 
         // A page built with Elementor keeps its FAQ section in a Text Editor widget.
-        $pairs = $this->reader->read( (string) $post->post_content . ElementorTextHtml::for_post( (int) $post->ID ) );
+        $pairs = $this->reader->read( (string) $post->post_content . ElementorTextHtml::for_post( (int) $post->ID, FaqContentReader::SECTION_CLASS ) );
         if ( empty( $pairs ) ) {
             return null;
         }

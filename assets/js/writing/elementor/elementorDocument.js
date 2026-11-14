@@ -46,6 +46,20 @@ function pageStatus(elementor) {
 }
 
 /**
+ * The post type of the page, from the link Elementor keeps to its list screen.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object} config Elementor document config.
+ * @returns {string} Post type; `post` when the link names none.
+ */
+function postTypeOf(config) {
+    const link = config.urls && typeof config.urls.all_post_type === 'string' ? config.urls.all_post_type : ''
+    const match = link.match(/[?&]post_type=([^&#]+)/)
+    return match ? decodeURIComponent(match[1]) : 'post'
+}
+
+/**
  * What the article wizard needs to know about the page.
  *
  * Internal links are inserted into the saved post content on the server,
@@ -66,7 +80,7 @@ export function elementorPost(env) {
     return {
         editor: 'elementor',
         postId,
-        postType: config.type === 'wp-page' ? 'page' : 'post',
+        postType: postTypeOf(config),
         isDraft: DRAFT_STATUSES.includes(pageStatus(elementor)),
         hasContent: createElementorAdapter({ elementor, $e: env.$e }).getContent() !== '',
         canLink: false,

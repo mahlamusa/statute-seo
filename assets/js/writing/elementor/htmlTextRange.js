@@ -48,6 +48,9 @@ const LISTS = new Set(['ul', 'ol'])
 // Blocks whose children must be table parts or definition terms: a selection across them is refused.
 const STRICT_PARENTS = new Set(['dl', 'table', 'tbody', 'tfoot', 'thead', 'tr'])
 
+// Content without text that a kept part of a block must not lose.
+const MEDIA = /<(audio|embed|hr|iframe|img|input|object|picture|svg|video)\b/i
+
 const VOID_TAGS = new Set(['area', 'br', 'col', 'embed', 'hr', 'img', 'input', 'source', 'track', 'wbr'])
 
 const WHITESPACE = /[\s ]/
@@ -183,6 +186,18 @@ export function danglingTags(fragment) {
 }
 
 /**
+ * Whether a part of a block holds anything worth keeping: text or media.
+ *
+ * @since 1.0.0
+ *
+ * @param {string} html Part of a block.
+ * @returns {boolean} True when it has text, an image or another embed.
+ */
+function hasContent(html) {
+    return countVisible(String(html).replace(/<[^>]*>/g, '')) > 0 || MEDIA.test(html)
+}
+
+/**
  * Closing tags for open tags, innermost first.
  *
  * @since 1.0.0
@@ -303,14 +318,14 @@ export function replaceTextRange(html, { text, offset }, replacement, clean) {
     const cutEnd = tail ? tail.end : end
 
     let before = ''
-    if (head && countVisible(source.slice(head.openEnd, start).replace(/<[^>]*>/g, '')) > 0) {
+    if (head && hasContent(source.slice(head.openEnd, start))) {
         before = source.slice(head.start, start) + closeTags(danglingTags(source.slice(head.start, start)).open)
     } else if (!head) {
         before = danglingTags(source.slice(start, cutEnd)).closers
     }
 
     let after = ''
-    if (tail && countVisible(source.slice(end, tail.closeStart).replace(/<[^>]*>/g, '')) > 0) {
+    if (tail && hasContent(source.slice(end, tail.closeStart))) {
         after = danglingTags(source.slice(tail.start, end)).openers + source.slice(end, tail.end)
     } else if (!tail) {
         after = danglingTags(source.slice(cutStart, end)).openers
@@ -318,7 +333,8 @@ export function replaceTextRange(html, { text, offset }, replacement, clean) {
 
     const middle = parent && LISTS.has(parent.name)
         ? `<li>${clean(blocksToLines(inline))}</li>`
-        : clean(replacement)
+        // Text without blocks between blocks gets a paragraph of its own.
+        : clean(HAS_BLOCK_TAG.test(replacement) ? replacement : `<p>${replacement}</p>`)
 
     return source.slice(0, cutStart) + before + middle + after + source.slice(cutEnd)
 }

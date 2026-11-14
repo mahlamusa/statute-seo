@@ -41,7 +41,7 @@ function fakeEnv({ status = 'draft', editor = '<p>Hello</p>' } = {}) {
     const env = {
         elementor: {
             getPreviewContainer: () => document,
-            documents: { getCurrent: () => ({ config: { id: 31, type: 'wp-page' } }) },
+            documents: { getCurrent: () => ({ config: { id: 31, urls: { all_post_type: 'https://example.test/wp-admin/edit.php?post_type=page' } } }) },
             settings: { page: { model: { get: (key) => (key === 'post_status' ? status : '') }, getEditedView: () => ({ getContainer: () => pageSettings }) } },
         },
         $e: {

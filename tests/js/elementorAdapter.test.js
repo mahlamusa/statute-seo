@@ -126,6 +126,15 @@ describe('htmlTextRange', () => {
         expect(replaceTextRange(wrapped, { text: 'a b', offset: 0 }, '<p>X</p>', same)).toBe('<div><p>X</p><p>c</p></div>')
     })
 
+    it('keeps images in the kept parts, and wraps inline output between blocks in a paragraph', () => {
+        expect(replaceTextRange('<p>One two</p><p>three <img src="a.png"></p>', { text: 'two three', offset: 3 }, '<p>A</p>', same))
+            .toBe('<p>One </p><p>A</p><p> <img src="a.png"></p>')
+        expect(replaceTextRange('<p><img src="a.png"> One two</p>', { text: 'One', offset: 0 }, '<p>A</p><p>B</p>', same))
+            .toBe('<p><img src="a.png"> </p><p>A</p><p>B</p><p> two</p>')
+        expect(replaceTextRange('<p>One two</p><p>three four</p>', { text: 'two three', offset: 3 }, 'plain', same))
+            .toBe('<p>One </p><p>plain</p><p> four</p>')
+    })
+
     it('turns a selection across list items into one list item and keeps the others', () => {
         const html = '<ul><li>one</li><li>two</li><li>three</li><li>four</li></ul>'
         expect(replaceTextRange(html, { text: 'wo th', offset: 4 }, '<p>X</p><p>Y</p>', same))

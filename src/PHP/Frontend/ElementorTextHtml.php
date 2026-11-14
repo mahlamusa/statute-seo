@@ -28,16 +28,21 @@ final class ElementorTextHtml {
      *
      * @since 1.0.0
      *
-     * @param int $post_id Post ID.
+     * @param int    $post_id Post ID.
+     * @param string $needle  Text the HTML must hold to be worth reading, such as a class name;
+     *                        a page without it is not decoded, since its data can be large.
      *
-     * @return string HTML, or an empty string when the post is not built with Elementor.
+     * @return string HTML, or an empty string when the post is not built with Elementor or lacks the needle.
      */
-    public static function for_post( int $post_id ): string {
+    public static function for_post( int $post_id, string $needle ): string {
         if ( 'builder' !== get_post_meta( $post_id, '_elementor_edit_mode', true ) ) {
             return '';
         }
 
         $data = get_post_meta( $post_id, '_elementor_data', true );
+        if ( is_string( $data ) && false === strpos( $data, $needle ) ) {
+            return '';
+        }
         // Elementor stores the data as JSON; older saves may hold the decoded array.
         $elements = is_string( $data ) ? json_decode( $data, true ) : $data;
 
