@@ -23,7 +23,7 @@
                 </select>
             </Field>
             <div class="hint">
-                {{ __( 'Article schema uses the publish date and author of this post.', 'statute-seo' ) }}
+                {{ __( 'Article and BlogPosting schema use the publish date and author of this post.', 'statute-seo' ) }}
             </div>
         </section>
 
