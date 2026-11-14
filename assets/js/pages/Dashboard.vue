@@ -646,14 +646,6 @@ onMounted(fetchAll)
               <div class="eyebrow">{{ __( 'All pages', 'statute-seo' ) }}</div>
               <h2 class="h2" style="margin-top: 4px;">{{ __( 'Pages, by score', 'statute-seo' ) }}</h2>
             </div>
-            <div class="row">
-              <button type="button" class="btn btn--sm" disabled>
-                <Icon name="filter" :size="11" /> {{ __( 'Filter', 'statute-seo' ) }}
-              </button>
-              <button type="button" class="btn btn--sm" disabled>
-                <Icon name="search" :size="11" /> {{ __( 'Search', 'statute-seo' ) }}
-              </button>
-            </div>
           </div>
 
           <a-skeleton v-if="loading" active :title="false" :paragraph="{ rows: 6 }" />
@@ -663,13 +655,12 @@ onMounted(fetchAll)
                 <th>{{ __( 'Title', 'statute-seo' ) }}</th>
                 <th>{{ __( 'Focus keyword', 'statute-seo' ) }}</th>
                 <th style="width: 180px;">{{ __( 'SEO status', 'statute-seo' ) }}</th>
-                <th style="width: 90px;">{{ __( 'Trend', 'statute-seo' ) }}</th>
                 <th style="width: 60px;" />
               </tr>
             </thead>
             <tbody>
               <tr v-if="!posts.length">
-                <td colspan="5" style="text-align: center; color: var(--ink-3); padding: 24px;">
+                <td colspan="4" style="text-align: center; color: var(--ink-3); padding: 24px;">
                   {{ __( 'No posts found.', 'statute-seo' ) }}
                 </td>
               </tr>
@@ -693,10 +684,6 @@ onMounted(fetchAll)
                   >
                     <ScoreChip :value="typeof post.seoScore === 'number' ? post.seoScore : null" />
                   </button>
-                </td>
-                <td>
-                  <!-- Per-post trend deferred: no per-post score history endpoint yet. -->
-                  <span class="dim mono" style="font-size: 12px;">—</span>
                 </td>
                 <td>
                   <a
