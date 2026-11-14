@@ -18,10 +18,10 @@ use StatuteSeo\Services\ModuleRegistry;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Wires the `content-writer` module: its REST routes, history privacy tools and job failure handling.
+ * Wires the `content-writer` module: its REST routes, editor scripts, history privacy tools and job failure handling.
  *
- * The module is on by default. Switched off, the writing routes are not
- * registered, so nothing can start a run. The history privacy exporter and
+ * The module is on by default. Switched off, the writing routes and the
+ * inline commands of the editors are not registered, so nothing can start a run. The history privacy exporter and
  * eraser and the failed-job handler stay on either way: runs already saved
  * must remain exportable and erasable, and a background job started before
  * the module was switched off must still settle. Voice profiles are not part
@@ -76,6 +76,7 @@ class WritingModule {
 
         if ( ModuleRegistry::is_enabled( self::SLUG ) ) {
             add_action( 'rest_api_init', array( $this, 'register_routes' ) );
+            ( new EditorAssets() )->register_hooks();
         }
     }
 

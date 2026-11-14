@@ -12,13 +12,20 @@
  * - `replaceSelection(html)`: replace the selection with HTML, as one undo step.
  * - `insertBelow(html)`: add HTML after the selection (or the cursor's block), as one undo step.
  * - `appendBlocks(html)`: add HTML at the end of the content, as one undo step.
+ * - `captureSelection()`: the current selection, kept for later. Returns
+ *   `{ text, textBefore(maxWords), replaceSelection(html), insertBelow(html) }`:
+ *   the selected text (the text of the block the cursor is in when nothing is
+ *   selected), the text before the cursor, and the two changes, which act on
+ *   the captured selection even when the user clicked elsewhere since. The
+ *   inline commands capture the selection when a command starts, so Replace
+ *   lands where the author chose.
  *
  * Every method that takes HTML receives HTML the caller already sanitized.
  *
  * @since 1.0.0
  */
 
-export const ADAPTER_METHODS = ['getSelection', 'getTextBefore', 'getContent', 'replaceSelection', 'insertBelow', 'appendBlocks']
+export const ADAPTER_METHODS = ['getSelection', 'getTextBefore', 'getContent', 'replaceSelection', 'insertBelow', 'appendBlocks', 'captureSelection']
 
 /**
  * Check that an object implements the adapter contract.
