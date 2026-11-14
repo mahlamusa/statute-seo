@@ -74,7 +74,7 @@
             />
             <Bar :value="titleBarValue" :tone="titleTone" />
             <div class="hint">
-                {{ __( 'Use the focus keyword early. Aim for 40–60 characters.', 'statute-seo' ) }}
+                {{ titleHint }}
             </div>
         </section>
 
@@ -197,7 +197,7 @@
 
 <script setup>
 import { computed, ref, reactive, watch } from 'vue'
-import { __ } from '@wordpress/i18n'
+import { __, sprintf } from '@wordpress/i18n'
 import { useDrawerStore } from '../store'
 import { generateMeta } from '../api'
 import { TEMPLATE_VARIABLES } from '../constants'
@@ -327,7 +327,11 @@ function undo(field) {
 const store  = useDrawerStore()
 const config = window.statuteSeoDrawer || {}
 
+// Same bounds as the SEO title length audit check, so the bar and the score agree.
+const titleMin = config.titleMin || 50
 const titleMax = config.titleMax || 60
+/* translators: 1: shortest recommended title length, 2: longest recommended title length. */
+const titleHint = sprintf( __( 'Use the focus keyword early. Aim for %1$d–%2$d characters.', 'statute-seo' ), titleMin, titleMax )
 const descMax  = config.descriptionMax || 160
 
 const isPost   = computed(() => store.activeObject && store.activeObject.type === 'post')
@@ -346,10 +350,10 @@ const { resolveTemplate } = useTemplateResolver()
 const titleLen = computed(() => resolveTemplate(store.fields._statute_seo_title || titleTemplate.value).length)
 const descLen  = computed(() => resolveTemplate(store.fields._statute_seo_meta_description || descTemplate.value).length)
 
-// good = 40-60, over = >60, low = <40
+// good = titleMin-titleMax, over = >titleMax, low = <titleMin
 const titleState = computed(() => {
     if (titleLen.value > titleMax) return 'over'
-    if (titleLen.value >= 40) return 'good'
+    if (titleLen.value >= titleMin) return 'good'
     return 'low'
 })
 
