@@ -1,0 +1,232 @@
+<?php
+/**
+ * AI image generation service.
+ *
+ * @package StatuteSeo\Writing
+ * @since   1.0.0
+ */
+
+namespace StatuteSeo\Writing;
+
+use StatuteSeo\Cloud\ApiClient;
+use StatuteSeo\Cloud\ApiUrl;
+use StatuteSeo\Cloud\CloudContext;
+use StatuteSeo\Utils\Sanitizer;
+use WP_Error;
+
+defined( 'ABSPATH' ) || exit;
+
+/**
+ * Asks Statute Cloud for image options and saves the run to the history.
+ *
+ * Request, `POST /v1/images/generate` (site token, `Statute-API-Version: 1`):
+ * `{ prompt, style, aspect_ratio, count }`. Statute Cloud answers once the
+ * images exist (up to about 40 seconds for four) with
+ * `{ run_id, images: [{ id, url, mime, width, height, bytes, alt }], expires_at,
+ * requested, generated, refused, failed, credits_charged, credit_balance }`.
+ * Each `url` is signed, on the API host and valid for 15 minutes; nothing is
+ * downloaded here. The browser shows the options and sends the one the user
+ * picks to {@see ImageSideloader}.
+ *
+ * Errors the image tools act on get their own codes: `image_refused` (change
+ * the prompt; the credits were released), `image_failed` (try again),
+ * `provider_unavailable` and `rate_limited`. A Statute Cloud without the
+ * images endpoint answers 404, which becomes 501 `images_unavailable`.
+ * Credits, connection and plan errors pass through for {@see CloudErrorMapper}.
+ *
+ * The history keeps the prompt, style, shape and count, the alt texts and the
+ * credits charged; never the image URLs or bytes.
+ *
+ * @since 1.0.0
+ */
+class ImageGenerator {
+
+    /**
+     * Error code for a Statute Cloud that does not offer AI images yet.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const UNAVAILABLE = 'images_unavailable';
+
+    /**
+     * Statute Cloud API client.
+     *
+     * @since 1.0.0
+     *
+     * @var ApiClient
+     */
+    private ApiClient $api;
+
+    /**
+     * Run sanitizer.
+     *
+     * @since 1.0.0
+     *
+     * @var RunSanitizer
+     */
+    private RunSanitizer $sanitizer;
+
+    /**
+     * History repository.
+     *
+     * @since 1.0.0
+     *
+     * @var HistoryRepository
+     */
+    private HistoryRepository $history;
+
+    /**
+     * Constructor.
+     *
+     * @since 1.0.0
+     *
+     * @param ApiClient         $api       Statute Cloud API client.
+     * @param RunSanitizer      $sanitizer Run sanitizer.
+     * @param HistoryRepository $history   History repository.
+     */
+    public function __construct( ApiClient $api, RunSanitizer $sanitizer, HistoryRepository $history ) {
+        $this->api       = $api;
+        $this->sanitizer = $sanitizer;
+        $this->history   = $history;
+    }
+
+    /**
+     * Generate image options.
+     *
+     * Credits are spent on Statute Cloud, so the cached balance is forgotten.
+     *
+     * @since 1.0.0
+     *
+     * @param array{prompt: string, style: string, aspect_ratio: string, count: int, post_id: int} $request Clean request from {@see ImageGenerateRequest::clean()}.
+     * @param int                                                                                  $user_id User who generates.
+     *
+     * @return array<string, mixed>|WP_Error `{ run_id, images, expires_at, requested, generated, refused, failed, credits_charged, credit_balance, history_id }`, or the error.
+     */
+    public function generate( array $request, int $user_id ): array|WP_Error {
+        $input    = array(
+            'prompt'       => $request['prompt'],
+            'style'        => $request['style'],
+            'aspect_ratio' => $request['aspect_ratio'],
+            'count'        => $request['count'],
+        );
+        $response = $this->api->generate_images( $input );
+        CloudContext::forget();
+        if ( is_wp_error( $response ) ) {
+            return $this->error( $response );
+        }
+
+        $images  = $this->images( $response['images'] ?? array() );
+        $run_id  = isset( $response['run_id'] ) && is_string( $response['run_id'] ) ? $response['run_id'] : '';
+        $credits = $this->number( $response['credits_charged'] ?? null );
+
+        $history_id = $this->history->save(
+            $this->sanitizer->clean(
+                array(
+                    'cloud_run_id' => $run_id,
+                    'kind'         => 'image',
+                    'tool'         => 'image',
+                    'post_id'      => $request['post_id'],
+                    'input'        => $input,
+                    'output'       => implode( "\n", array_column( $images, 'alt' ) ),
+                    'credits'      => $credits ?? 0,
+                    'status'       => 'done',
+                ),
+                $user_id
+            )
+        );
+
+        // Saved first: Statute Cloud charged for what it made, even when none of it can be shown here.
+        if ( array() === $images ) {
+            return new WP_Error( 'image_failed', __( 'Statute Cloud did not return any usable images. Try again.', 'statute-seo' ), array( 'status' => 502 ) );
+        }
+
+        return array(
+            'run_id'          => $run_id,
+            'images'          => $images,
+            'expires_at'      => isset( $response['expires_at'] ) && is_string( $response['expires_at'] ) ? $response['expires_at'] : '',
+            'requested'       => $this->number( $response['requested'] ?? null ) ?? $request['count'],
+            'generated'       => $this->number( $response['generated'] ?? null ) ?? count( $images ),
+            'refused'         => $this->number( $response['refused'] ?? null ) ?? 0,
+            'failed'          => $this->number( $response['failed'] ?? null ) ?? 0,
+            'credits_charged' => $credits,
+            'credit_balance'  => $this->number( $response['credit_balance'] ?? null ),
+            'history_id'      => $history_id,
+        );
+    }
+
+    /**
+     * The options with a usable ID and a URL on the API host.
+     *
+     * @since 1.0.0
+     *
+     * @param mixed $images Raw `images` list.
+     *
+     * @return array<int, array{id: string, url: string, mime: string, width: int, height: int, alt: string}> Options.
+     */
+    private function images( $images ): array {
+        $base  = $this->api->get_base_url();
+        $clean = array();
+        foreach ( is_array( $images ) ? $images : array() as $image ) {
+            if ( ! is_array( $image ) || ! isset( $image['id'], $image['url'] ) || ! is_string( $image['id'] ) || ! is_string( $image['url'] ) || ! ApiUrl::is_on_api_host( $image['url'], $base ) ) {
+                continue;
+            }
+            $clean[] = array(
+                'id'     => $image['id'],
+                'url'    => $image['url'],
+                'mime'   => isset( $image['mime'] ) && is_string( $image['mime'] ) ? $image['mime'] : '',
+                'width'  => $this->number( $image['width'] ?? null ) ?? 0,
+                'height' => $this->number( $image['height'] ?? null ) ?? 0,
+                'alt'    => isset( $image['alt'] ) && is_string( $image['alt'] ) ? Sanitizer::truncate( sanitize_text_field( $image['alt'] ), ImageSideloadRequest::ALT_MAX ) : '',
+            );
+        }
+
+        return array_slice( $clean, 0, ImageGenerateRequest::COUNT_MAX );
+    }
+
+    /**
+     * Give the image errors their own codes and messages.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_Error $error Error from the API client.
+     *
+     * @return WP_Error The error to answer with.
+     */
+    private function error( WP_Error $error ): WP_Error {
+        $data   = $error->get_error_data();
+        $data   = is_array( $data ) ? $data : array();
+        $status = (int) ( $data['status'] ?? 0 );
+        $code   = (string) ( $data['code'] ?? '' );
+
+        if ( 404 === $status && 'image_not_found' !== $code ) {
+            return new WP_Error( self::UNAVAILABLE, __( 'AI images are not available on Statute Cloud yet.', 'statute-seo' ), array( 'status' => 501 ) );
+        }
+
+        $messages = array(
+            'image_refused'        => __( 'This prompt cannot be made into an image, for example because it names a real person or a brand. Change the prompt and try again. No credits were charged.', 'statute-seo' ),
+            'image_failed'         => __( 'The images could not be made this time. Try again.', 'statute-seo' ),
+            'provider_unavailable' => __( 'The image service is busy. Try again in a few minutes.', 'statute-seo' ),
+            'rate_limited'         => __( 'Too many images were requested in a short time. Wait a minute and try again.', 'statute-seo' ),
+        );
+        if ( isset( $messages[ $code ] ) ) {
+            return new WP_Error( $code, $messages[ $code ], array( 'status' => $status > 0 ? $status : 502 ) );
+        }
+
+        return $error;
+    }
+
+    /**
+     * A non-negative whole number.
+     *
+     * @since 1.0.0
+     *
+     * @param mixed $value Raw value.
+     *
+     * @return int|null The number, or null when the value is not numeric.
+     */
+    private function number( $value ): ?int {
+        return is_numeric( $value ) ? max( 0, (int) $value ) : null;
+    }
+}

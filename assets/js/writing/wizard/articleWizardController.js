@@ -33,6 +33,8 @@ import {
 } from './articleWizard'
 import { outlineFrom } from './outline'
 import { createSectionWriter } from './sectionWriter'
+import { IMAGE_OPTIONS, imageSlots } from './wizardImages'
+import { imageFigureHtml } from '../images/imageOptions'
 
 /**
  * Research error codes that mean research is not available, so the wizard goes on without it.
@@ -106,12 +108,13 @@ export function writeStatusAfter(status, written, sectionsLeft) {
  * @param {function} deps.readStream `readStream()` of `streamClient.js`.
  * @param {function} [deps.handleError] Opens the Connect or credits dialog; returns true when it did.
  * @param {function} [deps.afterRun]   Called when a run ends.
- * @param {Object}   deps.editor     `appendHtml(html)`, `setTitle(title)`, `setSlug(slug)`, `saveDraft({ slug })`, `insertFaq(pairs)` and `saveSeo(fields)` (resolves with the SEO score or null).
+ * @param {Object}   deps.editor     `appendHtml(html)`, `setTitle(title)`, `setSlug(slug)`, `saveDraft({ slug })`, `insertFaq(pairs)`, `saveSeo(fields)` (resolves with the SEO score or null), `setFeaturedImage(id)` and `insertAfterHeading(heading, html)` (both return whether it worked).
  * @param {Object}   deps.post       `{ postId }`.
  * @param {function} deps.generateImages Image client's `generateImages()`.
+ * @param {function} deps.sideloadImage  Image client's `sideloadImage()`.
  * @returns {Object} Controller.
  */
-export function createArticleWizardController({ state, runState, api, readStream, handleError = () => false, afterRun = () => {}, editor, post, generateImages }) {
+export function createArticleWizardController({ state, runState, api, readStream, handleError = () => false, afterRun = () => {}, editor, post, generateImages, sideloadImage }) {
     let observer = null
     let writer = null
 
@@ -344,32 +347,90 @@ export function createArticleWizardController({ state, runState, api, readStream
         },
 
         /**
-         * Ask for the featured and section images chosen in the brief.
+         * Generate options for the featured and section images chosen in the brief.
          *
-         * AI images are a separate feature; until it ships the image routes
-         * answer 501, and the step is skipped with a notice.
+         * Each image gets a few options to pick from; the user then adds one
+         * with `useImage()` or skips it. Try again generates only the images
+         * that failed. A Statute Cloud without AI images answers 501, and
+         * the step is skipped with a notice.
          *
          * @returns {Promise<void>}
          */
         async images() {
             setExtra(state, 'images', 'running')
-            try {
-                await generateImages({
-                    post_id: post.postId,
-                    prompt: state.title.trim(),
-                    count: Math.min(MAX_IMAGES, Number(state.brief.imageCount) || 0),
-                    featured: Boolean(state.brief.featuredImage),
-                    sections: state.written.map((section) => section.heading),
-                })
-                setExtra(state, 'images', 'done')
-            } catch (error) {
-                const unavailable = error && (error.status === 501 || (error.payload && error.payload.code === 'not_implemented'))
-                if (!unavailable && handleError(error)) {
-                    setExtra(state, 'images', 'failed')
-                    return
+            if (state.images.length === 0) state.images = imageSlots(state, MAX_IMAGES)
+            for (const slot of state.images.filter((item) => ['pending', 'failed'].includes(item.status))) {
+                slot.status = 'generating'
+                slot.message = ''
+                try {
+                    const result = await generateImages({
+                        post_id: post.postId,
+                        prompt: slot.prompt,
+                        style: 'photo',
+                        aspect_ratio: '16:9',
+                        count: IMAGE_OPTIONS,
+                    })
+                    slot.options = result && Array.isArray(result.images) ? result.images : []
+                    slot.status = slot.options.length > 0 ? 'ready' : 'failed'
+                } catch (error) {
+                    slot.status = 'failed'
+                    if (error && error.status === 501) {
+                        state.images = []
+                        setExtra(state, 'images', 'unavailable')
+                        return
+                    }
+                    // Credits, plan or connection: the dialog says why, and the rest would fail the same way.
+                    if (handleError(error)) {
+                        setExtra(state, 'images', 'failed')
+                        return
+                    }
+                    slot.message = (error && error.message) || __( 'The images could not be made this time. Try again.', 'statute-seo' )
                 }
-                setExtra(state, 'images', unavailable ? 'unavailable' : 'failed')
             }
+            setExtra(state, 'images', state.images.some((slot) => slot.status === 'failed') ? 'failed' : 'done')
+        },
+
+        /**
+         * Add the picked option of an image to the Media Library and place it.
+         *
+         * The featured image becomes the post's featured image; a section
+         * image goes right after its heading. The draft is then saved.
+         *
+         * @param {string} key      Image slot key.
+         * @param {string} optionId ID of the picked option.
+         * @returns {Promise<void>}
+         */
+        async useImage(key, optionId) {
+            const slot = state.images.find((item) => item.key === key)
+            const option = slot ? slot.options.find((item) => item.id === optionId) : null
+            if (!option || slot.status !== 'ready') return
+            slot.status = 'adding'
+            slot.message = ''
+            try {
+                const attachment = await sideloadImage({ url: option.url, alt: option.alt || '', prompt: slot.prompt, post_id: post.postId })
+                slot.attachment = attachment
+                slot.options = []
+                slot.status = 'added'
+                const placed = slot.featured ? editor.setFeaturedImage(attachment.id) : editor.insertAfterHeading(slot.heading, imageFigureHtml(attachment))
+                if (!placed) slot.message = __( 'The image is in the Media Library, but it could not be placed in the post. Add it from the Media Library.', 'statute-seo' )
+                await save()
+            } catch (error) {
+                if (slot.status === 'adding') slot.status = 'ready'
+                if (!handleError(error)) slot.message = (error && error.message) || __( 'The image could not be added. Try again.', 'statute-seo' )
+            }
+        },
+
+        /**
+         * Leave an image out.
+         *
+         * @param {string} key Image slot key.
+         * @returns {void}
+         */
+        skipImage(key) {
+            const slot = state.images.find((item) => item.key === key)
+            if (!slot || slot.status === 'adding' || slot.status === 'added') return
+            slot.status = 'skipped'
+            slot.options = []
         },
 
         /**

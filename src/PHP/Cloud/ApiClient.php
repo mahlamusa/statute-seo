@@ -92,6 +92,18 @@ class ApiClient {
     private const WRITE_TIMEOUT = 10;
 
     /**
+     * Request timeout in seconds for AI image generation.
+     *
+     * Statute Cloud generates the images before it answers, which takes up to
+     * about 40 seconds for four images.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    private const IMAGE_TIMEOUT = 60;
+
+    /**
      * Request timeout in seconds for batch job submissions.
      *
      * A batch carries up to 50 posts of content, and Statute Cloud validates
@@ -709,6 +721,22 @@ class ApiClient {
      */
     public function write( string $path, array $body ): array|WP_Error {
         return $this->request( 'POST', $this->get_base_url() . '/v1/write/' . $path, $body, false, self::WRITE_TIMEOUT );
+    }
+
+    /**
+     * Generate AI images (`POST /v1/images/generate`).
+     *
+     * Synchronous: the answer carries the generated options with their
+     * short-lived signed URLs, so the request gets the image timeout.
+     *
+     * @since 1.0.0
+     *
+     * @param array{prompt: string, style: string, aspect_ratio: string, count: int} $body Request body.
+     *
+     * @return array<string, mixed>|WP_Error Decoded response body or error.
+     */
+    public function generate_images( array $body ): array|WP_Error {
+        return $this->request( 'POST', $this->get_base_url() . '/v1/images/generate', $body, false, self::IMAGE_TIMEOUT );
     }
 
     /**

@@ -11,6 +11,7 @@
 import { htmlToText } from '../editorAdapter'
 import { estimateCredits } from '../estimate'
 import { outlineForRequest } from './outline'
+import { IMAGE_OPTIONS } from './wizardImages'
 
 /**
  * Target lengths in words.
@@ -349,7 +350,7 @@ export function faqRun(brief, postId, title, html, questions) {
  * The credits the whole wizard may cost.
  *
  * Adds up research (a fixed price), titles, outline, the article, the SEO
- * set-up, the FAQ and the images chosen in the brief.
+ * set-up, the FAQ and the images chosen in the brief, each with its options.
  *
  * @since 1.0.0
  *
@@ -371,7 +372,7 @@ export function estimateArticle(writing, brief, research) {
         fixed += writing.research_credits
     }
     const images = brief.extras.images ? Math.min(MAX_IMAGES, Number(brief.imageCount) || 0) + (brief.featuredImage ? 1 : 0) : 0
-    if (images > 0 && typeof writing.image_credits === 'number') fixed += images * writing.image_credits
+    if (images > 0 && typeof writing.image_credits === 'number') fixed += images * IMAGE_OPTIONS * writing.image_credits
 
     return {
         min: parts.reduce((sum, part) => sum + part.min, fixed),

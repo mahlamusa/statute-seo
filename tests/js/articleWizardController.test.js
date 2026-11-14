@@ -35,7 +35,7 @@ function jsonEvents(value, credits, before = []) {
  * A controller whose runs stream the given events, one list per run.
  *
  * @param {Array[]} runs  Events of each run, in order.
- * @param {Object}  [overrides] `state`, `api`, `editor`, `generateImages`.
+ * @param {Object}  [overrides] `state`, `api`, `editor`, `generateImages`, `sideloadImage`.
  * @returns {Object} Controller, state and spies.
  */
 function setup(runs, overrides = {}) {
@@ -56,6 +56,8 @@ function setup(runs, overrides = {}) {
         saveDraft: vi.fn(async () => {}),
         insertFaq: vi.fn(() => true),
         saveSeo: vi.fn(async () => 82),
+        setFeaturedImage: vi.fn(() => true),
+        insertAfterHeading: vi.fn(() => true),
         ...(overrides.editor || {}),
     }
     const runState = initialRunState()
@@ -67,6 +69,7 @@ function setup(runs, overrides = {}) {
         editor,
         post: { postId: 7 },
         generateImages: overrides.generateImages || vi.fn(async () => ({})),
+        sideloadImage: overrides.sideloadImage || vi.fn(async () => ({})),
     })
     return { controller, state, runState, api, editor }
 }
@@ -253,15 +256,69 @@ describe('article wizard controller', () => {
     })
 
     it('skips images while the AI images routes are not available', async () => {
-        const notImplemented = Object.assign(new Error('Not yet'), { status: 501, payload: { code: 'not_implemented' } })
+        const notImplemented = Object.assign(new Error('Not yet'), { status: 501, payload: { code: 'images_unavailable' } })
         const generateImages = vi.fn(async () => { throw notImplemented })
         const { controller, state } = setup([[]], { generateImages })
         state.brief.imageCount = 2
 
         await controller.images()
 
-        expect(generateImages).toHaveBeenCalledWith(expect.objectContaining({ post_id: 7, count: 2, featured: true }))
+        expect(generateImages).toHaveBeenCalledTimes(1)
         expect(state.extras.images).toBe('unavailable')
+        expect(state.images).toEqual([])
+    })
+
+    it('generates options for the featured and section images, then places only the picked ones', async () => {
+        const option = (id) => ({ id, url: `https://api.test/i/${id}`, alt: `Alt ${id}` })
+        const generateImages = vi.fn(async ({ prompt }) => ({ images: [option(`${prompt}-1`), option(`${prompt}-2`)] }))
+        const sideloadImage = vi.fn(async ({ url }) => ({ id: url.endsWith('Trail shoes-2') ? 40 : 41, url: 'https://example.com/a.jpg', alt: 'Alt' }))
+        const { controller, state, editor } = setup([[]], { generateImages, sideloadImage })
+        state.title = 'Trail shoes'
+        state.brief.featuredImage = true
+        state.brief.imageCount = 1
+        state.written = [{ index: 0, heading: 'Fit', html: '' }, { index: 1, heading: 'Grip', html: '' }]
+
+        await controller.images()
+
+        expect(generateImages).toHaveBeenCalledTimes(2)
+        expect(generateImages).toHaveBeenCalledWith({ post_id: 7, prompt: 'Trail shoes', style: 'photo', aspect_ratio: '16:9', count: 2 })
+        expect(state.images.map((slot) => [slot.key, slot.status])).toEqual([['featured', 'ready'], ['section-0', 'ready']])
+        expect(state.extras.images).toBe('done')
+        expect(sideloadImage).not.toHaveBeenCalled()
+
+        await controller.useImage('featured', 'Trail shoes-2')
+        expect(sideloadImage).toHaveBeenCalledTimes(1)
+        expect(sideloadImage).toHaveBeenCalledWith({ url: 'https://api.test/i/Trail shoes-2', alt: 'Alt Trail shoes-2', prompt: 'Trail shoes', post_id: 7 })
+        expect(editor.setFeaturedImage).toHaveBeenCalledWith(40)
+        expect(state.images[0].status).toBe('added')
+
+        const sectionPrompt = state.images[1].prompt
+        await controller.useImage('section-0', `${sectionPrompt}-1`)
+        expect(editor.insertAfterHeading).toHaveBeenCalledWith('Fit', expect.stringContaining('wp-image-41'))
+        expect(editor.saveDraft).toHaveBeenCalledTimes(2)
+    })
+
+    it('skips an image and retries only the images that failed', async () => {
+        const failure = Object.assign(new Error('Busy'), { status: 503, payload: { code: 'provider_unavailable' } })
+        const generateImages = vi.fn()
+            .mockResolvedValueOnce({ images: [{ id: 'a', url: 'https://api.test/a' }] })
+            .mockRejectedValueOnce(failure)
+            .mockResolvedValueOnce({ images: [{ id: 'b', url: 'https://api.test/b' }] })
+        const { controller, state } = setup([[]], { generateImages })
+        state.title = 'Trail shoes'
+        state.brief.featuredImage = true
+        state.brief.imageCount = 1
+        state.written = [{ index: 0, heading: 'Fit', html: '' }]
+
+        await controller.images()
+        expect(state.extras.images).toBe('failed')
+        expect(state.images[1].message).toBe('Busy')
+
+        controller.skipImage('featured')
+        await controller.images()
+        expect(generateImages).toHaveBeenCalledTimes(3)
+        expect(state.images.map((slot) => slot.status)).toEqual(['skipped', 'ready'])
+        expect(state.extras.images).toBe('done')
     })
 
     it('adds a Sources section once, with the ticked sources', async () => {

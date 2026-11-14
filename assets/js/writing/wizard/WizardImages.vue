@@ -1,0 +1,138 @@
+<template>
+    <ul class="awz-images">
+        <li v-for="slot in slots" :key="slot.key" class="awz-images__slot">
+            <div class="awz-images__head">
+                <strong>{{ slot.featured ? __( 'Featured image', 'statute-seo' ) : slot.heading }}</strong>
+                <span class="dim" role="status">{{ statusLabel(slot) }}</span>
+            </div>
+            <template v-if="slot.status === 'ready' || slot.status === 'adding'">
+                <div class="awz-images__grid" role="group" :aria-label="__( 'Options', 'statute-seo' )">
+                    <button
+                        v-for="(option, index) in slot.options"
+                        :key="option.id"
+                        type="button"
+                        class="awz-images__option"
+                        :disabled="slot.status === 'adding'"
+                        @click="$emit('use', slot.key, option.id)"
+                    >
+                        <img :src="option.url" :alt="option.alt || optionLabel(index)" loading="lazy">
+                        <span class="awz-images__use">{{ __( 'Use this image', 'statute-seo' ) }}</span>
+                    </button>
+                </div>
+                <button type="button" class="btn btn--ghost btn--sm" :disabled="slot.status === 'adding'" @click="$emit('skip', slot.key)">
+                    {{ __( 'Skip this image', 'statute-seo' ) }}
+                </button>
+            </template>
+            <p v-if="slot.message" class="dim awz-note" role="alert">{{ slot.message }}</p>
+        </li>
+    </ul>
+</template>
+
+<script setup>
+/**
+ * Statute SEO - Article wizard, the images to pick from.
+ *
+ * One row per image the brief asked for: the featured image and the first
+ * sections. Clicking an option adds it to the Media Library and places it;
+ * Skip leaves the image out. Only the clicked option is downloaded.
+ *
+ * @since 1.0.0
+ */
+import { __, sprintf } from '@wordpress/i18n'
+
+defineProps({
+    // Image slots from `imageSlots()`.
+    slots: { type: Array, required: true },
+})
+
+defineEmits(['use', 'skip'])
+
+/**
+ * Where an image stands, in words.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object} slot Image slot.
+ * @returns {string} Status.
+ */
+function statusLabel(slot) {
+    switch (slot.status) {
+        case 'generating':
+            return __( 'Making the options…', 'statute-seo' )
+        case 'ready':
+            return __( 'Pick one', 'statute-seo' )
+        case 'adding':
+            return __( 'Adding to the Media Library…', 'statute-seo' )
+        case 'added':
+            return slot.featured ? __( 'Set as the featured image', 'statute-seo' ) : __( 'Added after the heading', 'statute-seo' )
+        case 'skipped':
+            return __( 'Skipped', 'statute-seo' )
+        case 'failed':
+            return __( 'Not made', 'statute-seo' )
+        default:
+            return __( 'Waiting', 'statute-seo' )
+    }
+}
+
+/**
+ * Fallback alt text of an option.
+ *
+ * @since 1.0.0
+ *
+ * @param {number} index Option index, from 0.
+ * @returns {string} Label.
+ */
+function optionLabel(index) {
+    /* translators: %d: option number */
+    return sprintf( __( 'Option %d', 'statute-seo' ), index + 1 )
+}
+</script>
+
+<style scoped>
+.awz-images {
+    list-style: none;
+    margin: 8px 0 0;
+    padding: 0;
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+}
+.awz-images__head {
+    display: flex;
+    gap: 8px;
+    align-items: baseline;
+    flex-wrap: wrap;
+    margin-bottom: 6px;
+}
+.awz-images__grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
+    gap: 8px;
+    margin-bottom: 6px;
+}
+.awz-images__option {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    padding: 4px;
+    border: 1px solid #c3c4c7;
+    border-radius: 4px;
+    background: #fff;
+    cursor: pointer;
+    font-size: 12px;
+}
+.awz-images__option:hover:not(:disabled),
+.awz-images__option:focus-visible {
+    border-color: #2271b1;
+    box-shadow: 0 0 0 1px #2271b1;
+}
+.awz-images__option:disabled {
+    opacity: 0.6;
+    cursor: wait;
+}
+.awz-images__option img {
+    width: 100%;
+    height: auto;
+    border-radius: 2px;
+}
+</style>

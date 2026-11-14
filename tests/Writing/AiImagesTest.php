@@ -1,0 +1,632 @@
+<?php
+/**
+ * Tests for AI images: generation, the history entry and the Media Library sideload.
+ *
+ * @package StatuteSeo\Tests\Writing
+ * @since   1.0.0
+ */
+
+namespace StatuteSeo\Tests\Writing;
+
+use Brain\Monkey\Functions;
+use Mockery;
+use StatuteSeo\Cloud\ApiClient;
+use StatuteSeo\Cloud\ApiUrl;
+use StatuteSeo\REST\AiImagesController;
+use StatuteSeo\Writing\HistoryRepository;
+use StatuteSeo\Writing\ImageGenerateRequest;
+use StatuteSeo\Writing\ImageGenerator;
+use StatuteSeo\Writing\ImageSideloader;
+use StatuteSeo\Writing\ImageSideloadRequest;
+use StatuteSeo\Writing\RunSanitizer;
+use WP_Error;
+use WP_REST_Request;
+
+/**
+ * Covers the image routes, the request checks, the generator and the sideloader.
+ *
+ * @covers \StatuteSeo\REST\AiImagesController
+ * @covers \StatuteSeo\Writing\ImageGenerateRequest
+ * @covers \StatuteSeo\Writing\ImageSideloadRequest
+ * @covers \StatuteSeo\Writing\ImageGenerator
+ * @covers \StatuteSeo\Writing\ImageSideloader
+ * @covers \StatuteSeo\Cloud\ApiUrl
+ */
+class AiImagesTest extends WritingTestCase {
+
+    /**
+     * Statute Cloud API base URL in these tests.
+     *
+     * @var string
+     */
+    private const API = 'https://api.statute.test';
+
+    /**
+     * Mocked API client.
+     *
+     * @var \Mockery\MockInterface
+     */
+    private $api;
+
+    /**
+     * In-memory runs table.
+     *
+     * @var FakeRunsDb
+     */
+    private FakeRunsDb $db;
+
+    /**
+     * URLs the site downloaded, in order.
+     *
+     * @var string[]
+     */
+    private array $downloads = array();
+
+    /**
+     * Arguments of each download.
+     *
+     * @var array<int, array<string, mixed>>
+     */
+    private array $download_args = array();
+
+    /**
+     * What the image host answers: status and body.
+     *
+     * @var array{0: int, 1: string}
+     */
+    private array $answer = array( 200, '' );
+
+    /**
+     * Post meta saved, by post ID and key.
+     *
+     * @var array<int, array<string, mixed>>
+     */
+    private array $post_meta = array();
+
+    /**
+     * Arguments media_handle_sideload() received.
+     *
+     * @var array<int, mixed>|null
+     */
+    private ?array $sideloaded = null;
+
+    /**
+     * Temporary files the tests made.
+     *
+     * @var string[]
+     */
+    private array $files = array();
+
+    /**
+     * Set up the fakes.
+     *
+     * @return void
+     */
+    protected function setUp(): void {
+        parent::setUp();
+        $this->db        = new FakeRunsDb();
+        $GLOBALS['wpdb'] = $this->db; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Database stand-in for the test.
+        $this->api       = Mockery::mock( ApiClient::class );
+        $this->api->shouldReceive( 'get_base_url' )->andReturn( self::API );
+        $this->answer        = array( 200, $this->png() );
+        $this->downloads     = array();
+        $this->download_args = array();
+        $this->post_meta     = array();
+        $this->sideloaded    = null;
+
+        Functions\when( 'get_current_user_id' )->justReturn( 3 );
+        Functions\when( 'delete_transient' )->justReturn( true );
+        Functions\when( 'sanitize_title' )->alias(
+            static function ( $value ) {
+                return trim( (string) preg_replace( '/[^a-z0-9]+/', '-', strtolower( (string) $value ) ), '-' );
+            }
+        );
+        Functions\when( 'wp_tempnam' )->alias(
+            function () {
+                $file          = (string) tempnam( sys_get_temp_dir(), 'sst' );
+                $this->files[] = $file;
+                return $file;
+            }
+        );
+        Functions\when( 'wp_delete_file' )->alias(
+            static function ( $file ) {
+                if ( is_file( $file ) ) {
+                    unlink( $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Test stub.
+                }
+            }
+        );
+        Functions\when( 'wp_remote_get' )->alias(
+            function ( $url, $args ) {
+                $this->downloads[]     = $url;
+                $this->download_args[] = $args;
+                $body                  = substr( $this->answer[1], 0, $args['limit_response_size'] );
+                file_put_contents( $args['filename'], $body ); // phpcs:ignore WordPress.WP.AlternativeFunctions.file_system_operations_file_put_contents -- Test stub.
+                return array( 'response' => array( 'code' => $this->answer[0] ) );
+            }
+        );
+        Functions\when( 'wp_remote_retrieve_response_code' )->alias(
+            static function ( $response ) {
+                return $response['response']['code'];
+            }
+        );
+        Functions\when( 'wp_get_image_mime' )->alias(
+            static function ( $file ) {
+                $info = @getimagesize( $file ); // phpcs:ignore WordPress.PHP.NoSilencedErrors.Discouraged -- Not an image.
+                return $info ? $info['mime'] : false;
+            }
+        );
+        Functions\when( 'media_handle_sideload' )->alias(
+            function ( ...$args ) {
+                $this->sideloaded = $args;
+                return 77;
+            }
+        );
+        Functions\when( 'update_post_meta' )->alias(
+            function ( $post_id, $key, $value ) {
+                $this->post_meta[ $post_id ][ $key ] = $value;
+                return true;
+            }
+        );
+        Functions\when( 'wp_get_attachment_url' )->justReturn( 'https://example.com/wp-content/uploads/a-red-fox.png' );
+    }
+
+    /**
+     * Remove the temporary files.
+     *
+     * @return void
+     */
+    protected function tearDown(): void {
+        foreach ( $this->files as $file ) {
+            if ( is_file( $file ) ) {
+                unlink( $file ); // phpcs:ignore WordPress.WP.AlternativeFunctions.unlink_unlink -- Test clean-up.
+            }
+        }
+        unset( $GLOBALS['wpdb'] );
+        parent::tearDown();
+    }
+
+    /**
+     * A one pixel PNG.
+     *
+     * @return string Bytes.
+     */
+    private function png(): string {
+        return (string) base64_decode( 'iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mNk+M9QDwADhgGAWjR9awAAAABJRU5ErkJggg==' ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- Test image.
+    }
+
+    /**
+     * The controller with real services around the mocked API client.
+     *
+     * @return AiImagesController Controller.
+     */
+    private function controller(): AiImagesController {
+        return new AiImagesController(
+            new ImageGenerateRequest(),
+            new ImageSideloadRequest(),
+            new ImageGenerator( $this->api, new RunSanitizer(), new HistoryRepository() ),
+            new ImageSideloader( $this->api )
+        );
+    }
+
+    /**
+     * A REST request with a JSON body.
+     *
+     * @param array<string, mixed> $body Body.
+     *
+     * @return WP_REST_Request Request.
+     */
+    private function request( array $body ): WP_REST_Request {
+        $request = new WP_REST_Request();
+        $request->set_json_params( $body );
+
+        return $request;
+    }
+
+    /**
+     * A valid generation request.
+     *
+     * @param array<string, mixed> $overrides Fields to change.
+     *
+     * @return array<string, mixed> Body.
+     */
+    private function generate_body( array $overrides = array() ): array {
+        return array_merge(
+            array(
+                'prompt'       => 'A red fox in the snow',
+                'style'        => 'photo',
+                'aspect_ratio' => '16:9',
+                'count'        => 3,
+                'post_id'      => 0,
+            ),
+            $overrides
+        );
+    }
+
+    /**
+     * A Statute Cloud answer with three options.
+     *
+     * @return array<string, mixed> Response.
+     */
+    private function cloud_answer(): array {
+        $images = array();
+        foreach ( array( 'a', 'b', 'c' ) as $id ) {
+            $images[] = array(
+                'id'     => $id,
+                'url'    => self::API . '/v1/images/files/' . $id . '?signature=x',
+                'mime'   => 'image/jpeg',
+                'width'  => 1376,
+                'height' => 768,
+                'bytes'  => 1000,
+                'alt'    => 'A red fox ' . $id,
+            );
+        }
+
+        return array(
+            'run_id'          => 'run-1',
+            'images'          => $images,
+            'expires_at'      => '2026-11-14T10:15:00Z',
+            'requested'       => 3,
+            'generated'       => 3,
+            'refused'         => 0,
+            'failed'          => 0,
+            'credits_charged' => 6,
+            'credit_balance'  => 94,
+        );
+    }
+
+    /**
+     * A valid sideload request.
+     *
+     * @param array<string, mixed> $overrides Fields to change.
+     *
+     * @return array<string, mixed> Body.
+     */
+    private function sideload_body( array $overrides = array() ): array {
+        return array_merge(
+            array(
+                'url'     => self::API . '/v1/images/files/b?signature=x',
+                'alt'     => 'A red fox b',
+                'prompt'  => 'A red fox in the snow',
+                'post_id' => 0,
+            ),
+            $overrides
+        );
+    }
+
+    /**
+     * Content Optimizers and administrators who can upload may use the routes.
+     *
+     * @return void
+     */
+    public function test_permissions(): void {
+        $controller = $this->controller();
+
+        $this->assertFalse( $controller->check_permission() );
+        $this->caps = array( 'statute_seo_optimizer' );
+        $this->assertFalse( $controller->check_permission() );
+        $this->caps = array( 'statute_seo_optimizer', 'upload_files' );
+        $this->assertTrue( $controller->check_permission() );
+        $this->caps = array( 'manage_options', 'upload_files' );
+        $this->assertTrue( $controller->check_permission() );
+    }
+
+    /**
+     * Only the Statute Cloud API scheme, host and port count as the API host.
+     *
+     * @return void
+     */
+    public function test_api_host_match(): void {
+        $this->assertTrue( ApiUrl::is_on_api_host( 'https://API.statute.test/v1/images/x', self::API ) );
+        $this->assertFalse( ApiUrl::is_on_api_host( 'https://evil.test/v1/images/x', self::API ) );
+        $this->assertFalse( ApiUrl::is_on_api_host( 'http://api.statute.test/v1/images/x', self::API ) );
+        $this->assertFalse( ApiUrl::is_on_api_host( 'https://api.statute.test:8443/v1/images/x', self::API ) );
+        $this->assertFalse( ApiUrl::is_on_api_host( 'https://user:pass@api.statute.test/x', self::API ) );
+        $this->assertFalse( ApiUrl::is_on_api_host( 'https://api.statute.test\\@evil.test/x', self::API ) );
+        $this->assertFalse( ApiUrl::is_on_api_host( 'https://api.statute.test.evil.test/x', self::API ) );
+        $this->assertFalse( ApiUrl::is_on_api_host( '//api.statute.test/x', self::API ) );
+    }
+
+    /**
+     * Invalid input is refused before any call to Statute Cloud.
+     *
+     * @return void
+     */
+    public function test_generate_validates_input(): void {
+        $this->api->shouldNotReceive( 'generate_images' );
+        $controller = $this->controller();
+
+        foreach ( array(
+            array( 'prompt' => 'ab' ),
+            array( 'prompt' => str_repeat( 'a', 2001 ) ),
+            array( 'style' => 'oil' ),
+            array( 'aspect_ratio' => '2:1' ),
+            array( 'count' => 0 ),
+            array( 'count' => 5 ),
+        ) as $override ) {
+            $response = $controller->generate( $this->request( $this->generate_body( $override ) ) );
+            $this->assertSame( 400, $response->get_status(), (string) wp_json_encode( $override ) );
+            $this->assertSame( 'invalid_image_request', $response->get_data()['code'] );
+        }
+
+        $this->assertSame( 403, $controller->generate( $this->request( $this->generate_body( array( 'post_id' => 9 ) ) ) )->get_status() );
+    }
+
+    /**
+     * The request is proxied as is, nothing is downloaded, and the run is saved without URLs.
+     *
+     * @return void
+     */
+    public function test_generate_proxies_and_saves_history_without_urls(): void {
+        $this->caps = array( 'edit_post' );
+        $this->api->shouldReceive( 'generate_images' )
+            ->once()
+            ->with(
+                array(
+                    'prompt'       => 'A red fox in the snow',
+                    'style'        => 'photo',
+                    'aspect_ratio' => '16:9',
+                    'count'        => 3,
+                )
+            )
+            ->andReturn( $this->cloud_answer() );
+
+        $response = $this->controller()->generate( $this->request( $this->generate_body( array( 'post_id' => 12 ) ) ) );
+        $data     = $response->get_data();
+
+        $this->assertSame( 200, $response->get_status() );
+        $this->assertSame( array( 'a', 'b', 'c' ), array_column( $data['images'], 'id' ) );
+        $this->assertSame( 6, $data['credits_charged'] );
+        $this->assertSame( 94, $data['credit_balance'] );
+        $this->assertSame( array(), $this->downloads, 'No option is downloaded when generating.' );
+
+        $this->assertCount( 1, $this->db->runs );
+        $row = array_values( $this->db->runs )[0];
+        $this->assertSame( 'image', $row['kind'] );
+        $this->assertSame( 'image', $row['tool'] );
+        $this->assertSame( 12, (int) $row['post_id'] );
+        $this->assertSame( 6, (int) $row['credits'] );
+        $this->assertSame( 'run-1', $row['cloud_run_id'] );
+        $this->assertSame( "A red fox a\nA red fox b\nA red fox c", $row['output'] );
+        $this->assertStringNotContainsString( 'signature', $row['output'] . $row['input'] );
+        $this->assertSame( 'photo', json_decode( $row['input'], true )['style'] );
+    }
+
+    /**
+     * Options outside the API host are dropped; none left is an error.
+     *
+     * @return void
+     */
+    public function test_generate_drops_foreign_urls(): void {
+        $answer                     = $this->cloud_answer();
+        $answer['images'][0]['url'] = 'https://evil.test/a.jpg';
+        $this->api->shouldReceive( 'generate_images' )->andReturn( $answer, array( 'images' => array( $answer['images'][0] ) ) );
+        $controller = $this->controller();
+
+        $this->assertSame( array( 'b', 'c' ), array_column( $controller->generate( $this->request( $this->generate_body() ) )->get_data()['images'], 'id' ) );
+        $response = $controller->generate( $this->request( $this->generate_body() ) );
+        $this->assertSame( 502, $response->get_status() );
+        $this->assertSame( 'image_failed', $response->get_data()['code'] );
+        $this->assertCount( 2, $this->db->runs, 'A charged run is saved even when no option can be shown.' );
+    }
+
+    /**
+     * Image errors keep their own codes; credits and missing endpoints map for the dialogs.
+     *
+     * @return void
+     */
+    public function test_generate_errors(): void {
+        $cases = array(
+            array(
+                new WP_Error(
+                    'api_error',
+                    'Refused',
+                    array(
+                        'status' => 422,
+                        'code'   => 'image_refused',
+                    )
+),
+                422,
+                'image_refused',
+            ),
+            array(
+                new WP_Error(
+                    'image_failed',
+                    'Failed',
+                    array(
+                        'status' => 502,
+                        'code'   => 'image_failed',
+                    )
+),
+                502,
+                'image_failed',
+            ),
+            array(
+                new WP_Error(
+                    'provider_unavailable',
+                    'Busy',
+                    array(
+                        'status' => 503,
+                        'code'   => 'provider_unavailable',
+                    )
+),
+                503,
+                'provider_unavailable',
+            ),
+            array(
+                new WP_Error(
+                    'api_error',
+                    'Slow down',
+                    array(
+                        'status' => 429,
+                        'code'   => 'rate_limited',
+                    )
+),
+                429,
+                'rate_limited',
+            ),
+            array(
+                new WP_Error(
+                    'api_error',
+                    'No credits',
+                    array(
+                        'status' => 429,
+                        'code'   => 'credits_exhausted',
+                    )
+),
+                402,
+                'insufficient_credits',
+            ),
+            array(
+                new WP_Error(
+                    'api_error',
+                    'Not found',
+                    array(
+                        'status' => 404,
+                        'code'   => '',
+                    )
+),
+                501,
+                'images_unavailable',
+            ),
+        );
+        foreach ( $cases as $case ) {
+            $this->api->shouldReceive( 'generate_images' )->once()->andReturn( $case[0] );
+            $response = $this->controller()->generate( $this->request( $this->generate_body() ) );
+            $this->assertSame( $case[1], $response->get_status(), $case[2] );
+            $this->assertSame( $case[2], $response->get_data()['code'] );
+        }
+        $this->assertSame( array(), $this->db->runs, 'A failed generation is not saved.' );
+    }
+
+    /**
+     * Only the chosen option is downloaded, from its own URL, and it lands in the Media Library with alt text and meta.
+     *
+     * @return void
+     */
+    public function test_sideload_downloads_only_the_chosen_option(): void {
+        $this->caps = array( 'edit_post' );
+        $this->api->shouldReceive( 'generate_images' )->andReturn( $this->cloud_answer() );
+        $controller = $this->controller();
+        $options    = $controller->generate( $this->request( $this->generate_body() ) )->get_data()['images'];
+
+        $response = $controller->sideload(
+            $this->request(
+                $this->sideload_body(
+                    array(
+                        'url'     => $options[1]['url'],
+                        'alt'     => $options[1]['alt'],
+                        'post_id' => 12,
+                    )
+                )
+            )
+        );
+
+        $this->assertSame( 201, $response->get_status() );
+        $this->assertSame( array( $options[1]['url'] ), $this->downloads );
+        $this->assertSame( 0, $this->download_args[0]['redirection'] );
+        $this->assertArrayNotHasKey( 'headers', $this->download_args[0] );
+        $this->assertSame( 77, $response->get_data()['id'] );
+        $this->assertSame( 'A red fox b', $response->get_data()['alt'] );
+        $this->assertSame( 'a-red-fox-in-the-snow.png', $this->sideloaded[0]['name'] );
+        $this->assertSame( 12, $this->sideloaded[1] );
+        $this->assertSame( array( 'post_title' => 'A red fox in the snow' ), $this->sideloaded[3] );
+        $this->assertSame(
+            array(
+                '_wp_attachment_image_alt'  => 'A red fox b',
+                '_statute_seo_ai_generated' => 1,
+                '_statute_seo_ai_prompt'    => 'A red fox in the snow',
+            ),
+            $this->post_meta[77]
+        );
+    }
+
+    /**
+     * A URL on any other host, scheme or port is never downloaded.
+     *
+     * @return void
+     */
+    public function test_sideload_rejects_other_hosts(): void {
+        $controller = $this->controller();
+        foreach ( array(
+            'https://evil.test/v1/images/files/b',
+            'http://api.statute.test/v1/images/files/b',
+            'https://api.statute.test:444/v1/images/files/b',
+            'https://user@api.statute.test/v1/images/files/b',
+            'https://api.statute.test\\@evil.test/b',
+            'file:///etc/passwd',
+        ) as $url ) {
+            $response = $controller->sideload( $this->request( $this->sideload_body( array( 'url' => $url ) ) ) );
+            $this->assertSame( 400, $response->get_status(), $url );
+            $this->assertSame( 'image_host_rejected', $response->get_data()['code'], $url );
+        }
+        $this->assertSame( array(), $this->downloads );
+        $this->assertNull( $this->sideloaded );
+    }
+
+    /**
+     * Files that are not JPEG, PNG or WebP by their content are refused, whatever they claim.
+     *
+     * @return void
+     */
+    public function test_sideload_rejects_other_types(): void {
+        $controller = $this->controller();
+        $gif        = (string) base64_decode( 'R0lGODlhAQABAIAAAAAAAP///yH5BAEAAAAALAAAAAABAAEAAAIBRAA7' ); // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.obfuscation_base64_decode -- Test image.
+        foreach ( array( $gif, '<html><script>alert(1)</script></html>', '<svg xmlns="http://www.w3.org/2000/svg"></svg>', '' ) as $body ) {
+            $this->answer = array( 200, $body );
+            $response     = $controller->sideload( $this->request( $this->sideload_body() ) );
+            $this->assertSame( 415, $response->get_status() );
+            $this->assertSame( 'image_type_rejected', $response->get_data()['code'] );
+        }
+        $this->assertNull( $this->sideloaded );
+        foreach ( $this->files as $file ) {
+            $this->assertFileDoesNotExist( $file, 'The rejected download is deleted.' );
+        }
+    }
+
+    /**
+     * An image over 10 MB is refused.
+     *
+     * @return void
+     */
+    public function test_sideload_rejects_large_files(): void {
+        $this->answer = array( 200, $this->png() . str_repeat( "\0", ImageSideloader::MAX_BYTES ) );
+        $response     = $this->controller()->sideload( $this->request( $this->sideload_body() ) );
+
+        $this->assertSame( 413, $response->get_status() );
+        $this->assertSame( ImageSideloader::MAX_BYTES + 1, $this->download_args[0]['limit_response_size'] );
+        $this->assertNull( $this->sideloaded );
+    }
+
+    /**
+     * Expired and missing images ask the user to generate again.
+     *
+     * @return void
+     */
+    public function test_sideload_expired_and_missing(): void {
+        $controller = $this->controller();
+
+        $this->answer = array( 403, 'expired' );
+        $this->assertSame( 'image_expired', $controller->sideload( $this->request( $this->sideload_body() ) )->get_data()['code'] );
+        $this->answer = array( 404, 'gone' );
+        $this->assertSame( 'image_not_found', $controller->sideload( $this->request( $this->sideload_body() ) )->get_data()['code'] );
+        $this->answer = array( 302, '' );
+        $this->assertSame( 'image_download_failed', $controller->sideload( $this->request( $this->sideload_body() ) )->get_data()['code'] );
+    }
+
+    /**
+     * A sideload needs a URL and a prompt, and a post the user can edit.
+     *
+     * @return void
+     */
+    public function test_sideload_validates_input(): void {
+        $controller = $this->controller();
+
+        $this->assertSame( 400, $controller->sideload( $this->request( $this->sideload_body( array( 'url' => '' ) ) ) )->get_status() );
+        $this->assertSame( 400, $controller->sideload( $this->request( $this->sideload_body( array( 'prompt' => '' ) ) ) )->get_status() );
+        $this->assertSame( 403, $controller->sideload( $this->request( $this->sideload_body( array( 'post_id' => 5 ) ) ) )->get_status() );
+        $this->assertSame( array(), $this->downloads );
+
+        $long = $controller->sideload( $this->request( $this->sideload_body( array( 'alt' => str_repeat( 'a', 200 ) ) ) ) );
+        $this->assertSame( 125, strlen( $long->get_data()['alt'] ) );
+    }
+}

@@ -72,6 +72,8 @@ export function initialWizardState({ hasContent = false, isDraft = true } = {}) 
         credits: 0,
         score: null,
         sourcesInserted: false,
+        // Featured and section images: slots from `imageSlots()`.
+        images: [],
     }
 }
 

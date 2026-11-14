@@ -9,6 +9,7 @@
 namespace StatuteSeo\Writing;
 
 use StatuteSeo\Cloud\ApiClient;
+use StatuteSeo\Cloud\ApiUrl;
 use StatuteSeo\Cloud\CloudContext;
 use StatuteSeo\Cloud\PendingJobs;
 use WP_Error;
@@ -226,19 +227,6 @@ class TicketClient {
      * @return bool True when scheme, host and port match the API base URL.
      */
     private function is_api_url( string $url ): bool {
-        // A backslash, whitespace or control character is read differently by PHP and by browsers, so it could send the ticket to another host.
-        if ( 1 === preg_match( '/[\\\\\s\x00-\x1f\x7f]/', $url ) ) {
-            return false;
-        }
-
-        $given = wp_parse_url( $url );
-        $api   = wp_parse_url( $this->api->get_base_url() );
-        if ( ! is_array( $given ) || ! is_array( $api ) || empty( $given['host'] ) || empty( $api['host'] ) || isset( $given['user'] ) || isset( $given['pass'] ) ) {
-            return false;
-        }
-
-        return ( $given['scheme'] ?? '' ) === ( $api['scheme'] ?? '' )
-            && strtolower( $given['host'] ) === strtolower( $api['host'] )
-            && ( $given['port'] ?? null ) === ( $api['port'] ?? null );
+        return ApiUrl::is_on_api_host( $url, $this->api->get_base_url() );
     }
 }

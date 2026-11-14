@@ -133,7 +133,8 @@ describe('article requests', () => {
         // Titles, outline, article, SEO and FAQ at their minimum, plus research.
         expect(estimateArticle(writing, brief(), true)).toEqual({ min: 8, max: 9 })
         const premium = estimateArticle(writing, brief({ tier: 'premium', extras: { seo: true, faq: true, links: true, images: true }, imageCount: 3, featuredImage: true }), true)
-        expect(premium).toEqual({ min: 16, max: 23 })
+        // Four images (three sections and the featured one), two options each, at 2 credits per option.
+        expect(premium).toEqual({ min: 24, max: 31 })
         expect(estimateArticle(null, brief(), true)).toBeNull()
         expect(estimateArticle({ ...writing, research_credits: null }, brief(), true)).toBeNull()
         expect(estimateArticle({ ...writing, research_credits: null }, brief(), false)).toEqual({ min: 5, max: 6 })
