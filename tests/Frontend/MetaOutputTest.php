@@ -537,4 +537,43 @@ class MetaOutputTest extends TestCase {
             $this->render_term_canonical( 3, 'https://example.com/news-hub/' )
         );
     }
+
+    /**
+     * Every verification code set in General settings is output on the front page.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_front_page_outputs_all_verification_tags(): void {
+        Functions\when( 'esc_attr' )->returnArg();
+        $codes = array(
+            'google_verify'    => 'g-code',
+            'bing_verify'      => 'b-code',
+            'yandex_verify'    => 'y-code',
+            'baidu_verify'     => 'bd-code',
+            'pinterest_verify' => 'p-code',
+        );
+
+        $settings = Mockery::mock( 'alias:\StatuteSeo\Settings' );
+        $settings->shouldReceive( 'get' )->andReturnUsing(
+            function ( $group, $key, $default_value ) use ( $codes ) {
+                return $codes[ $key ] ?? $default_value;
+            }
+        );
+
+        $method = new ReflectionMethod( MetaOutput::class, 'output_verification_tags' );
+        $method->setAccessible( true );
+
+        ob_start();
+        $method->invoke( new MetaOutput() );
+        $html = (string) ob_get_clean();
+
+        $this->assertStringContainsString( '<meta name="google-site-verification" content="g-code" />', $html );
+        $this->assertStringContainsString( '<meta name="msvalidate.01" content="b-code" />', $html );
+        $this->assertStringContainsString( '<meta name="yandex-verification" content="y-code" />', $html );
+        $this->assertStringContainsString( '<meta name="baidu-site-verification" content="bd-code" />', $html );
+        $this->assertStringContainsString( '<meta name="p:domain_verify" content="p-code" />', $html );
+    }
 }

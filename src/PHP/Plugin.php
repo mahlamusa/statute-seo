@@ -110,6 +110,7 @@ use StatuteSeo\Frontend\Monitor404;
 use StatuteSeo\Services\RedirectionService;
 use StatuteSeo\Frontend\ImageSeo;
 use StatuteSeo\Frontend\CategoryBase;
+use StatuteSeo\Frontend\ArchiveRedirects;
 use StatuteSeo\Frontend\CrawlOptimization;
 use StatuteSeo\Frontend\LlmsTxtOutput;
 use StatuteSeo\Frontend\IndexNowKeyFile;
@@ -318,6 +319,8 @@ class Plugin {
 
         $category_base = new CategoryBase();
         $category_base->register_hooks();
+
+        ( new ArchiveRedirects() )->register_hooks();
 
         $crawl_optimization = new CrawlOptimization();
         $crawl_optimization->register_hooks();

@@ -595,6 +595,8 @@ class MetaOutput {
     /**
      * Output webmaster verification meta tags on the front page.
      *
+     * @since 1.0.0
+     *
      * @return void
      */
     private function output_verification_tags() {
@@ -602,20 +604,23 @@ class MetaOutput {
             return;
         }
 
-        $google = Settings::get( 'general', 'google_verify', '' );
-        if ( is_string( $google ) && '' !== $google ) {
-            printf(
-                '<meta name="google-site-verification" content="%s" />' . "\n",
-                esc_attr( $google )
-            );
-        }
+        $tags = array(
+            'google_verify'    => 'google-site-verification',
+            'bing_verify'      => 'msvalidate.01',
+            'yandex_verify'    => 'yandex-verification',
+            'baidu_verify'     => 'baidu-site-verification',
+            'pinterest_verify' => 'p:domain_verify',
+        );
 
-        $bing = Settings::get( 'general', 'bing_verify', '' );
-        if ( is_string( $bing ) && '' !== $bing ) {
-            printf(
-                '<meta name="msvalidate.01" content="%s" />' . "\n",
-                esc_attr( $bing )
-            );
+        foreach ( $tags as $setting => $name ) {
+            $code = Settings::get( 'general', $setting, '' );
+            if ( is_string( $code ) && '' !== $code ) {
+                printf(
+                    '<meta name="%s" content="%s" />' . "\n",
+                    esc_attr( $name ),
+                    esc_attr( $code )
+                );
+            }
         }
     }
 }

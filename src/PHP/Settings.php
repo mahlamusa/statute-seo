@@ -566,13 +566,6 @@ class Settings {
                     'default' => $default_str,
                     'section' => 'homepage',
                 ),
-                'homepage_custom_robots'     => array(
-                    'label'   => 'Homepage custom robots',
-                    'help'    => 'Custom robots meta value applied only to the front page, overriding the site-wide default.',
-                    'type'    => 'string',
-                    'default' => $default_str,
-                    'section' => 'homepage',
-                ),
                 'homepage_robots'            => array(
                     'label'   => 'Homepage robots',
                     'help'    => 'Robots directives for the front page, one per line. These override the global robots setting only for the homepage.',
@@ -685,13 +678,6 @@ class Settings {
                     'help'    => 'When on, author archive pages redirect to the homepage so search engines do not index thin author listing pages.',
                     'type'    => 'boolean',
                     'default' => false,
-                    'section' => 'archives',
-                ),
-                'url_author_base'            => array(
-                    'label'   => 'Author base',
-                    'help'    => 'The URL segment used for author archive pages, for example "author" produces /author/username/.',
-                    'type'    => 'string',
-                    'default' => 'author',
                     'section' => 'archives',
                 ),
                 'author_archive_title'       => array(
@@ -885,12 +871,6 @@ class Settings {
                     'type'    => 'string',
                     'default' => $default_str,
                 ),
-                'frontend_seo_score'        => array(
-                    'label'   => 'Frontend SEO score',
-                    'help'    => 'When on, displays a small SEO score badge on the frontend for logged-in editors, useful for reviewing content quality without visiting the admin.',
-                    'type'    => 'boolean',
-                    'default' => false,
-                ),
                 'rss_before_content'        => array(
                     'label'   => 'RSS before content',
                     'help'    => 'HTML snippet injected before post content in your RSS feed, useful for adding a notice or link back to the original post.',
@@ -951,18 +931,6 @@ class Settings {
                 'exclude_terms'          => array(
                     'label'   => 'Exclude terms',
                     'help'    => 'Comma-separated term IDs to omit from the sitemap, for example category or tag IDs.',
-                    'type'    => 'string',
-                    'default' => '',
-                ),
-                'html_sitemap'           => array(
-                    'label'   => 'HTML sitemap',
-                    'help'    => 'When on, generates a human-readable HTML sitemap page you can embed in your site using the provided shortcode.',
-                    'type'    => 'boolean',
-                    'default' => false,
-                ),
-                'html_sitemap_display'   => array(
-                    'label'   => 'HTML sitemap display',
-                    'help'    => 'Controls how the HTML sitemap is organized, for example grouped by post type or as a flat list.',
                     'type'    => 'string',
                     'default' => '',
                 ),

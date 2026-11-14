@@ -44,10 +44,8 @@ const FIELD_PLACEHOLDERS = {
   title_separator:            '-',
   homepage_title:             '%site_name% %sep% %tagline%',
   homepage_description:       'Your site\'s elevator pitch in one sentence.',
-  homepage_custom_robots:     'noindex, nofollow',
   homepage_robots:            'noindex',
   homepage_advanced_robots:   'max-snippet:-1',
-  url_author_base:            'author',
   author_archive_title:       '%user_name% - %sitename%',
   author_archive_description: 'Posts by %user_name%.',
   date_archive_title:         '%date% - %sitename%',
@@ -68,7 +66,6 @@ const FIELD_PLACEHOLDERS = {
   items_per_page:             '200',
   exclude_posts:              '12, 45, 78',
   exclude_terms:              '3, 9',
-  html_sitemap_display:       'post_type',
   exclude_post_types:         'attachment, revision',
   // instant indexing
   api_key:                    'a1b2c3d4e5f6…',
