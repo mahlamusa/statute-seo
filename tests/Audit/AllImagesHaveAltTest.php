@@ -20,8 +20,9 @@ use stdClass;
 use WP_Post;
 
 /**
- * An empty alt marks a decorative image (W3C), so only a missing alt
- * attribute counts as missing alt text.
+ * The block editor saves an empty alt on image blocks without alt text, so an
+ * empty alt counts as missing unless the image is explicitly marked decorative
+ * with role="presentation", role="none" or aria-hidden="true".
  *
  * @since 1.0.0
  *
@@ -61,7 +62,7 @@ class AllImagesHaveAltTest extends TestCase {
     }
 
     /**
-     * Img tags and whether each lacks an alt attribute.
+     * Img tags and whether each is missing alt text.
      *
      * @since 1.0.0
      *
@@ -69,27 +70,42 @@ class AllImagesHaveAltTest extends TestCase {
      */
     public static function tags(): array {
         return array(
-            'alt text'           => array( '<img src="a.jpg" alt="A cat">', false ),
-            'empty alt'          => array( '<img src="a.jpg" alt="">', false ),
-            'single quoted'      => array( "<img src='a.jpg' alt=''>", false ),
-            'bare alt attribute' => array( '<img src="a.jpg" alt>', false ),
-            'self closing alt'   => array( '<img src="a.jpg" alt/>', false ),
-            'uppercase'          => array( '<IMG SRC="a.jpg" ALT="">', false ),
-            'no alt'             => array( '<img src="a.jpg">', true ),
-            'data-alt only'      => array( '<img src="a.jpg" data-alt="x">', true ),
-            'alt in a class'     => array( '<img src="a.jpg" class="alternate">', true ),
+            'alt text'                  => array( '<img src="a.jpg" alt="A cat">', false ),
+            'single quoted alt text'    => array( "<img src='a.jpg' alt='A cat'>", false ),
+            'unquoted alt text'         => array( '<img src="a.jpg" alt=cat>', false ),
+            'empty alt'                 => array( '<img src="a.jpg" alt="">', true ),
+            'block editor empty alt'    => array( '<img src="a.jpg" alt="" class="wp-image-5"/>', true ),
+            'whitespace alt'            => array( '<img src="a.jpg" alt="  ">', true ),
+            'single quoted empty alt'   => array( "<img src='a.jpg' alt=''>", true ),
+            'bare alt attribute'        => array( '<img src="a.jpg" alt>', true ),
+            'self closing alt'          => array( '<img src="a.jpg" alt/>', true ),
+            'uppercase empty alt'       => array( '<IMG SRC="a.jpg" ALT="">', true ),
+            'role presentation'         => array( '<img src="a.jpg" alt="" role="presentation">', false ),
+            'role none'                 => array( '<img src="a.jpg" alt="" role="none">', false ),
+            'role list starting none'   => array( '<img src="a.jpg" alt="" role="none img">', false ),
+            'role list ending none'     => array( '<img src="a.jpg" alt="" role="img none">', true ),
+            'uppercase role'            => array( '<IMG SRC="a.jpg" ALT="" ROLE="Presentation">', false ),
+            'aria-hidden true'          => array( '<img src="a.jpg" alt="" aria-hidden="true">', false ),
+            'bare alt with aria-hidden' => array( '<img src="a.jpg" alt aria-hidden="true">', false ),
+            'aria-hidden false'         => array( '<img src="a.jpg" alt="" aria-hidden="false">', true ),
+            'other role'                => array( '<img src="a.jpg" alt="" role="img">', true ),
+            'role without alt'          => array( '<img src="a.jpg" role="presentation">', true ),
+            'no alt'                    => array( '<img src="a.jpg">', true ),
+            'data-alt only'             => array( '<img src="a.jpg" data-alt="x">', true ),
+            'alt in a class'            => array( '<img src="a.jpg" class="alternate">', true ),
+            'alt inside another value'  => array( '<img src="a.jpg" title="x alt=y">', true ),
         );
     }
 
     /**
-     * Only a missing alt attribute counts as missing.
+     * An empty alt counts as missing unless the image is explicitly marked decorative.
      *
      * @dataProvider tags
      *
      * @since 1.0.0
      *
      * @param string $tag      Img tag.
-     * @param bool   $expected Whether the alt attribute is missing.
+     * @param bool   $expected Whether the alt text is missing.
      *
      * @return void
      */
@@ -120,24 +136,70 @@ class AllImagesHaveAltTest extends TestCase {
     }
 
     /**
-     * A decorative image with alt text alongside passes the check.
+     * Img tags and whether each is explicitly marked decorative.
      *
      * @since 1.0.0
      *
-     * @return void
+     * @return array<string, array{0: string, 1: bool}> Tag and expected result.
      */
-    public function test_decorative_image_passes(): void {
-        $this->assertSame( 'pass', $this->status_for( '<p><img src="a.jpg" alt="A cat"><img src="line.png" alt=""></p>' ) );
+    public static function decorative_tags(): array {
+        return array(
+            'role presentation' => array( '<img src="a.jpg" alt="" role="presentation">', true ),
+            'role none'         => array( '<img src="a.jpg" alt="" role="none">', true ),
+            'aria-hidden true'  => array( '<img src="a.jpg" alt="" aria-hidden="true">', true ),
+            'plain empty alt'   => array( '<img src="a.jpg" alt="">', false ),
+            'alt text and role' => array( '<img src="a.jpg" alt="A cat" role="presentation">', false ),
+            'role without alt'  => array( '<img src="a.jpg" role="presentation">', false ),
+            'aria-hidden false' => array( '<img src="a.jpg" alt="" aria-hidden="false">', false ),
+        );
     }
 
     /**
-     * An image without an alt attribute is flagged.
+     * Only an empty alt with role="presentation", role="none" or aria-hidden="true" is decorative.
+     *
+     * @dataProvider decorative_tags
+     *
+     * @since 1.0.0
+     *
+     * @param string $tag      Img tag.
+     * @param bool   $expected Whether the image is marked decorative.
+     *
+     * @return void
+     */
+    public function test_is_decorative( string $tag, bool $expected ): void {
+        $this->assertSame( $expected, ImageAltAttribute::is_decorative( $tag ) );
+    }
+
+    /**
+     * An image marked decorative next to an image with alt text passes the check.
      *
      * @since 1.0.0
      *
      * @return void
      */
-    public function test_image_without_alt_attribute_warns(): void {
-        $this->assertSame( 'warning', $this->status_for( '<p><img src="a.jpg" alt=""><img src="b.jpg"></p>' ) );
+    public function test_marked_decorative_image_passes(): void {
+        $this->assertSame( 'pass', $this->status_for( '<p><img src="a.jpg" alt="A cat"><img src="line.png" alt="" role="presentation"></p>' ) );
+    }
+
+    /**
+     * A plain empty alt, as the block editor saves it, is flagged.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_plain_empty_alt_warns(): void {
+        $this->assertSame( 'warning', $this->status_for( '<p><img src="a.jpg" alt="A cat"><img src="b.jpg" alt="" class="wp-image-5"/></p>' ) );
+    }
+
+    /**
+     * Two images without alt text fail the check.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_two_images_without_alt_text_fail(): void {
+        $this->assertSame( 'fail', $this->status_for( '<p><img src="a.jpg" alt=""><img src="b.jpg"></p>' ) );
     }
 }

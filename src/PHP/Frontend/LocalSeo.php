@@ -83,9 +83,9 @@ class LocalSeo {
             return array();
         }
 
-        // A schema.org type name is a single PascalCase word.
+        // Only a type the settings screen offers is a known schema.org type.
         $type = $this->text( 'business_type' );
-        if ( ! preg_match( '/^[A-Z][A-Za-z]+$/', $type ) ) {
+        if ( ! in_array( $type, $this->business_types(), true ) ) {
             $type = 'LocalBusiness';
         }
 
@@ -169,6 +169,20 @@ class LocalSeo {
         }
 
         return $schema;
+    }
+
+    /**
+     * Business types the Local SEO settings screen offers.
+     *
+     * @since 1.0.0
+     *
+     * @return array<int, string> schema.org type names.
+     */
+    private function business_types(): array {
+        $schema  = Settings::get_schema();
+        $options = $schema[ self::GROUP ]['fields']['business_type']['options'] ?? array();
+
+        return array_column( (array) $options, 'value' );
     }
 
     /**

@@ -93,6 +93,30 @@ class LocalSeoTest extends TestCase {
                 return array_key_exists( $key, $values ) ? $values[ $key ] : $default_value;
             }
         );
+        $settings->shouldReceive( 'get_schema' )->andReturn(
+            array(
+                'local_seo' => array(
+                    'fields' => array(
+                        'business_type' => array(
+                            'options' => array(
+                                array(
+                                    'value' => 'LocalBusiness',
+                                    'label' => 'LocalBusiness',
+                                ),
+                                array(
+                                    'value' => 'Bakery',
+                                    'label' => 'Bakery',
+                                ),
+                                array(
+                                    'value' => 'Physician',
+                                    'label' => 'Physician',
+                                ),
+                            ),
+                        ),
+                    ),
+                ),
+            )
+        );
         $registry = Mockery::mock( 'alias:\StatuteSeo\Services\ModuleRegistry' );
         $registry->shouldReceive( 'is_enabled' )->andReturn( true );
 
@@ -202,6 +226,53 @@ class LocalSeoTest extends TestCase {
     }
 
     /**
+     * Stored business types and the schema type each one outputs.
+     *
+     * Doctor, Lawyer and GymOrFitnessCenter look like schema.org type names but
+     * are not schema.org types, so a value saved before they were renamed must
+     * not reach the schema.
+     *
+     * @since 1.0.0
+     *
+     * @return array<string, array{0: string, 1: string}> Stored type and expected schema type.
+     */
+    public static function business_types(): array {
+        return array(
+            'offered type'      => array( 'Physician', 'Physician' ),
+            'old Doctor'        => array( 'Doctor', 'LocalBusiness' ),
+            'old Lawyer'        => array( 'Lawyer', 'LocalBusiness' ),
+            'old gym type'      => array( 'GymOrFitnessCenter', 'LocalBusiness' ),
+            'old accounting'    => array( 'Accounting Firm', 'LocalBusiness' ),
+            'wrong letter case' => array( 'bakery', 'LocalBusiness' ),
+        );
+    }
+
+    /**
+     * Only a business type the settings screen offers is output; anything else falls back to LocalBusiness.
+     *
+     * @dataProvider business_types
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @since 1.0.0
+     *
+     * @param string $stored   Stored business type.
+     * @param string $expected Expected schema type.
+     *
+     * @return void
+     */
+    public function test_business_type_must_be_offered( string $stored, string $expected ): void {
+        $graph = $this->graph_for(
+            array(
+                'business_type' => $stored,
+                'business_name' => 'Acme',
+            )
+        );
+
+        $this->assertSame( $expected, $graph[1]['@type'] );
+    }
+
+    /**
      * A valid logo ID, geo pair and price range are kept.
      *
      * @runInSeparateProcess
@@ -262,5 +333,32 @@ class LocalSeoTest extends TestCase {
         $this->assertSame( '09:30', $spec[0]['opens'] );
         $this->assertSame( array( 'Sunday' ), $spec[1]['dayOfWeek'] );
         $this->assertSame( array(), OpeningHours::to_specification( 'Mo-Fr 09:00-17:00' ) );
+    }
+
+    /**
+     * Lines that are not a day list followed by a time range are dropped; valid lines around them are kept.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_opening_hours_invalid_lines_are_dropped(): void {
+        $spec = OpeningHours::to_specification(
+            array(
+                'Su closed',
+                'Monday 09:00-17:00',
+                'Mo, 09:00-17:00',
+                'Mo-Fr 09:00',
+                'Mo-Fr 24:00-17:00',
+                'Fr-Mo 09:00-17:00',
+                '',
+                'Mo-Fr 07:00-17:00',
+            )
+        );
+
+        $this->assertCount( 1, $spec );
+        $this->assertSame( array( 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday' ), $spec[0]['dayOfWeek'] );
+        $this->assertSame( '07:00', $spec[0]['opens'] );
+        $this->assertSame( '17:00', $spec[0]['closes'] );
     }
 }
