@@ -89,4 +89,28 @@ class StructuredTextTest extends TestCase {
         $this->assertSame( 'Text.', StructuredText::from_html( '<p></p><script>var a = 1;</script><p>Text.</p><style>p{}</style><div> </div>' ) );
         $this->assertSame( '', StructuredText::from_html( '<p> </p>' ) );
     }
+
+    /**
+     * A heading the regular expression engine gives up on keeps the post text instead of emptying it.
+     *
+     * Hitting the backtrack limit on a very long post with an unclosed
+     * heading must not make the post read as having no content.
+     *
+     * @return void
+     */
+    public function test_keeps_the_text_when_the_heading_pattern_hits_the_backtrack_limit(): void {
+        $limit = ini_get( 'pcre.backtrack_limit' );
+        $jit   = ini_get( 'pcre.jit' );
+        ini_set( 'pcre.backtrack_limit', '100' ); // phpcs:ignore WordPress.PHP.IniSet.Risky -- forces the limit the test is about.
+        ini_set( 'pcre.jit', '0' ); // phpcs:ignore WordPress.PHP.IniSet.Risky -- the JIT ignores the backtrack limit.
+
+        try {
+            $text = StructuredText::from_html( '<h2>Unclosed heading<p>' . str_repeat( 'word ', 200 ) . '</p>' );
+        } finally {
+            ini_set( 'pcre.backtrack_limit', (string) $limit ); // phpcs:ignore WordPress.PHP.IniSet.Risky -- restores the setting.
+            ini_set( 'pcre.jit', (string) $jit ); // phpcs:ignore WordPress.PHP.IniSet.Risky -- restores the setting.
+        }
+
+        $this->assertStringStartsWith( "Unclosed heading\n\nword word", $text );
+    }
 }

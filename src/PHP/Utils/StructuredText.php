@@ -42,13 +42,15 @@ final class StructuredText {
      * @return string Structured plain text, empty when the HTML has no text.
      */
     public static function from_html( string $html ): string {
-        $html = (string) preg_replace_callback(
+        // A very long post with an unclosed heading can exhaust the backtrack
+        // limit; the headings then go unmarked rather than the text going.
+        $html = preg_replace_callback(
             '#<h([1-6])\b[^>]*>(.*?)</h\1\s*>#is',
             static function ( array $matches ): string {
                 return "\n\n" . str_repeat( '#', (int) $matches[1] ) . ' ' . $matches[2] . "\n\n";
             },
             $html
-        );
+        ) ?? $html;
         $html = (string) preg_replace( '#</?(?:' . self::BLOCK_TAGS . ')\b[^>]*>#i', "\n\n", $html );
         $html = (string) preg_replace( '#<br\b[^>]*>#i', ' ', $html );
         $text = html_entity_decode( wp_strip_all_tags( $html ), ENT_QUOTES, 'UTF-8' );
