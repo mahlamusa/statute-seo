@@ -35,6 +35,7 @@
  *
  * @since 1.0.0
  */
+import { __ } from '@wordpress/i18n'
 import { ref, watch } from 'vue'
 import { MAX_TITLE_LENGTH } from './articleWizard'
 
