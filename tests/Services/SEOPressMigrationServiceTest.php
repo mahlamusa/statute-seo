@@ -223,4 +223,26 @@ class SEOPressMigrationServiceTest extends TestCase {
 
         $this->assertSame( $title, $this->written_meta['7._statute_seo_title'] ?? null );
     }
+
+    /**
+     * Statute SEO values that are already set are kept; empty ones are filled.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_existing_statute_values_are_not_overwritten(): void {
+        $this->post_meta['7._statute_seo_title']     = 'My own title';
+        $this->post_meta['7._statute_seo_robots']    = array( 'nofollow' );
+        $this->post_meta['7._seopress_titles_title'] = 'Imported title';
+        $this->post_meta['7._seopress_titles_desc']  = 'Imported description';
+        $this->post_meta['7._seopress_robots_index'] = 'yes';
+
+        SEOPressMigrationService::migrate_content_meta();
+
+        $this->assertArrayNotHasKey( '7._statute_seo_title', $this->written_meta );
+        $this->assertArrayNotHasKey( '7._statute_seo_robots', $this->written_meta );
+        $this->assertSame( 'My own title', $this->post_meta['7._statute_seo_title'] );
+        $this->assertSame( 'Imported description', $this->written_meta['7._statute_seo_meta_description'] ?? null );
+    }
 }

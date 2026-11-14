@@ -1,13 +1,43 @@
 <?php
 namespace StatuteSeo\Frontend;
 
+use StatuteSeo\Services\ModuleRegistry;
 use StatuteSeo\Settings;
 use WP_Post;
 
 /**
  * BbPress SEO integration.
+ *
+ * @since 1.0.0
  */
 class BbPress {
+
+    /**
+     * Get the title template for the current forum or topic page.
+     *
+     * Reads the forum and topic title formats from the bbPress settings so
+     * the document title follows them. Returns an empty string on any other
+     * page, when the module is off or when bbPress is not active.
+     *
+     * @since 1.0.0
+     *
+     * @return string Title template with variables, or an empty string.
+     */
+    public static function get_title_template(): string {
+        if ( ! function_exists( 'bbp_is_single_forum' ) || ! ModuleRegistry::is_enabled( 'bbpress' ) ) {
+            return '';
+        }
+
+        if ( bbp_is_single_forum() ) {
+            $template = Settings::get( 'bbpress', 'forum_title', '' );
+        } elseif ( bbp_is_single_topic() ) {
+            $template = Settings::get( 'bbpress', 'topic_title', '' );
+        } else {
+            return '';
+        }
+
+        return is_string( $template ) ? $template : '';
+    }
 
     /**
      * Register hooks.

@@ -56,6 +56,12 @@ class SchemaOutput {
     /**
      * Build the @graph array of schema entities.
      *
+     * WebSite, the Organization or Person publisher, WebPage, BreadcrumbList and
+     * Article for posts are core output. The Rich Snippet module adds the per-post
+     * schema type choice and the complex types through the graph filter.
+     *
+     * @since 1.0.0
+     *
      * @return array
      */
     private function build_graph() {
@@ -76,8 +82,16 @@ class SchemaOutput {
             $post    = get_queried_object();
             $post_id = $post instanceof WP_Post ? $post->ID : 0;
 
-            if ( $post instanceof WP_Post && $post_id && RichSnippet::is_module_enabled() ) {
-                $schema_type = RichSnippet::get_schema_type( $post_id );
+            if ( $post instanceof WP_Post && $post_id && WebStories::is_web_story_post( $post_id ) ) {
+                // Stories follow the Web Stories switch alone, since the module
+                // turns off the Article markup Web Stories prints itself.
+                if ( Settings::get( 'web_stories', 'enable_schema', true ) ) {
+                    $graph[] = $this->get_article_schema( $post );
+                }
+            } elseif ( $post instanceof WP_Post && $post_id ) {
+                // Article schema for posts is core output. The Rich Snippet module only
+                // adds the per-post type choice, so without it posts keep the default Article.
+                $schema_type = RichSnippet::is_module_enabled() ? RichSnippet::get_schema_type( $post_id ) : '';
 
                 // Complex types (Recipe, HowTo, FAQ, etc.) are handled by RichSnippet via filter.
                 // Article variants override the default Article @type.
@@ -87,8 +101,6 @@ class SchemaOutput {
                 } elseif ( 'post' === $post->post_type && 'none' === $schema_type ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedElseif -- Intentional no-op: user explicitly chose "none" to suppress Article schema.
                     // Intentionally empty.
                 } elseif ( 'post' === $post->post_type ) {
-                    $graph[] = $this->get_article_schema( $post );
-                } elseif ( WebStories::is_web_story_post( $post_id ) && Settings::get( 'web_stories', 'enable_schema', true ) ) {
                     $graph[] = $this->get_article_schema( $post );
                 }
             }
@@ -116,21 +128,12 @@ class SchemaOutput {
             $name = get_bloginfo( 'name' );
         }
 
+        // No SearchAction: Google retired the sitelinks search box it powered.
         return array(
-            '@type'           => 'WebSite',
-            '@id'             => home_url( '/#website' ),
-            'name'            => self::plain_text( $name ),
-            'url'             => home_url( '/' ),
-            'potentialAction' => array(
-                array(
-                    '@type'       => 'SearchAction',
-                    'target'      => array(
-                        '@type'       => 'EntryPoint',
-                        'urlTemplate' => home_url( '/?s={search_term_string}' ),
-                    ),
-                    'query-input' => 'required name=search_term_string',
-                ),
-            ),
+            '@type' => 'WebSite',
+            '@id'   => home_url( '/#website' ),
+            'name'  => self::plain_text( $name ),
+            'url'   => home_url( '/' ),
         );
     }
 

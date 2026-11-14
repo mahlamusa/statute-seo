@@ -2,6 +2,7 @@
 namespace StatuteSeo;
 
 use StatuteSeo\Frontend\LlmsTxtOutput;
+use StatuteSeo\Services\AcfFieldOptions;
 use StatuteSeo\Services\ModuleRegistry;
 use StatuteSeo\Sitemap\SitemapCache;
 
@@ -283,7 +284,7 @@ class Settings {
                 'fields'      => array(
                     'analyze_fields' => array(
                         'label'   => __( 'Fields to analyze', 'statute-seo' ),
-                        'help'    => __( 'Which ACF custom fields are included when calculating SEO scores. Choose "all" or select specific fields.', 'statute-seo' ),
+                        'help'    => __( 'Which ACF custom fields are included when calculating SEO scores. Choose All fields or select specific fields.', 'statute-seo' ),
                         'type'    => 'multiselect',
                         'default' => array( 'all' ),
                         'options' => array(),
@@ -298,13 +299,13 @@ class Settings {
                         'label'   => __( 'Forum title format', 'statute-seo' ),
                         'help'    => __( 'Template for the browser title on individual forum pages. Supports the same variables as other title format fields.', 'statute-seo' ),
                         'type'    => 'string',
-                        'default' => '%forum_title% - %sitename%',
+                        'default' => '%forum_title% %sep% %sitename%',
                     ),
                     'topic_title'    => array(
                         'label'   => __( 'Topic title format', 'statute-seo' ),
                         'help'    => __( 'Template for the browser title on individual topic pages. Supports topic and forum name variables.', 'statute-seo' ),
                         'type'    => 'string',
-                        'default' => '%topic_title% | %forum_title%',
+                        'default' => '%topic_title% %sep% %forum_title% %sep% %sitename%',
                     ),
                     'noindex_forums' => array(
                         'label'   => __( 'Noindex forums', 'statute-seo' ),
@@ -1056,8 +1057,8 @@ class Settings {
                 'label' => 'Dentist',
             ),
             array(
-                'value' => 'Doctor',
-                'label' => 'Doctor',
+                'value' => 'Physician',
+                'label' => 'Physician',
             ),
             array(
                 'value' => 'Electrician',
@@ -1088,16 +1089,16 @@ class Settings {
                 'label' => 'CafeOrCoffeeShop',
             ),
             array(
-                'value' => 'GymOrFitnessCenter',
-                'label' => 'GymOrFitnessCenter',
+                'value' => 'ExerciseGym',
+                'label' => 'ExerciseGym',
             ),
             array(
-                'value' => 'Lawyer',
-                'label' => 'Lawyer',
+                'value' => 'LegalService',
+                'label' => 'LegalService',
             ),
             array(
-                'value' => 'Accounting Firm',
-                'label' => 'Accounting Firm',
+                'value' => 'AccountingService',
+                'label' => 'AccountingService',
             ),
             array(
                 'value' => 'AutomotiveBusiness',
@@ -1131,12 +1132,12 @@ class Settings {
                 'label' => '$$',
             ),
             array(
-                'value' => '$$$$',
-                'label' => '$$$$\n',
+                'value' => '$$$',
+                'label' => '$$$',
             ),
             array(
                 'value' => '$$$$',
-                'label' => '$$$$\n',
+                'label' => '$$$$',
             ),
         );
 
@@ -1171,7 +1172,7 @@ class Settings {
                 ),
                 'logo_id'          => array(
                     'label'   => __( 'Logo ID', 'statute-seo' ),
-                    'help'    => __( 'The WordPress media library attachment ID of your business logo, used in schema markup and the knowledge graph.', 'statute-seo' ),
+                    'help'    => __( 'The Media Library attachment ID of your business logo, used as the logo in LocalBusiness schema. Open the image in Media > Library and copy the number after post= in the page address.', 'statute-seo' ),
                     'type'    => 'string',
                     'default' => '',
                 ),
@@ -1261,6 +1262,8 @@ class Settings {
     /**
      * Rich Snippet group schema.
      *
+     * @since 1.0.0
+     *
      * @return array{label: string, description: string, fields: array}
      */
     private static function get_rich_snippet_schema() {
@@ -1268,7 +1271,7 @@ class Settings {
             'label'       => __( 'Rich Snippet', 'statute-seo' ),
             'description' => __( 'Control schema markup and rich snippet settings.', 'statute-seo' ),
             'fields'      => array(
-                'default_article_type'  => array(
+                'default_article_type' => array(
                     'label'   => __( 'Default article type', 'statute-seo' ),
                     'help'    => __( 'The schema.org article subtype applied to posts by default. Choose BlogPosting for blogs, NewsArticle for news sites, or TechArticle for technical content.', 'statute-seo' ),
                     'type'    => 'select',
@@ -1291,12 +1294,6 @@ class Settings {
                             'label' => 'TechArticle',
                         ),
                     ),
-                ),
-                'enable_product_schema' => array(
-                    'label'   => __( 'Enable Product schema for WooCommerce', 'statute-seo' ),
-                    'help'    => __( 'When on, WooCommerce product pages include Product schema markup, enabling price and availability rich results in search.', 'statute-seo' ),
-                    'type'    => 'boolean',
-                    'default' => true,
                 ),
             ),
         );
@@ -1721,6 +1718,8 @@ class Settings {
     /**
      * Web Stories group schema.
      *
+     * @since 1.0.0
+     *
      * @return array{label: string, description: string, fields: array}
      */
     private static function get_web_stories_schema() {
@@ -1741,8 +1740,8 @@ class Settings {
                     'default' => '%excerpt%',
                 ),
                 'enable_schema'      => array(
-                    'label'   => __( 'Enable WebStory schema', 'statute-seo' ),
-                    'help'    => __( 'When on, Web Story pages include WebStory schema markup, which may improve how they appear in Google Discover.', 'statute-seo' ),
+                    'label'   => __( 'Enable Article schema for stories', 'statute-seo' ),
+                    'help'    => __( 'When on, Web Story pages include Article schema markup, the markup Google recommends for Web Stories.', 'statute-seo' ),
                     'type'    => 'boolean',
                     'default' => true,
                 ),
@@ -1932,8 +1931,14 @@ class Settings {
                     'type'    => 'select',
                     'default' => 'weekly',
                     'options' => array(
-                        'weekly'  => __( 'Weekly', 'statute-seo' ),
-                        'monthly' => __( 'Monthly', 'statute-seo' ),
+                        array(
+                            'value' => 'weekly',
+                            'label' => __( 'Weekly', 'statute-seo' ),
+                        ),
+                        array(
+                            'value' => 'monthly',
+                            'label' => __( 'Monthly', 'statute-seo' ),
+                        ),
                     ),
                 ),
                 'recipients'          => array(
@@ -1949,13 +1954,34 @@ class Settings {
                     'type'    => 'select',
                     'default' => '1',
                     'options' => array(
-                        '1' => __( 'Monday', 'statute-seo' ),
-                        '2' => __( 'Tuesday', 'statute-seo' ),
-                        '3' => __( 'Wednesday', 'statute-seo' ),
-                        '4' => __( 'Thursday', 'statute-seo' ),
-                        '5' => __( 'Friday', 'statute-seo' ),
-                        '6' => __( 'Saturday', 'statute-seo' ),
-                        '7' => __( 'Sunday', 'statute-seo' ),
+                        array(
+                            'value' => '1',
+                            'label' => __( 'Monday', 'statute-seo' ),
+                        ),
+                        array(
+                            'value' => '2',
+                            'label' => __( 'Tuesday', 'statute-seo' ),
+                        ),
+                        array(
+                            'value' => '3',
+                            'label' => __( 'Wednesday', 'statute-seo' ),
+                        ),
+                        array(
+                            'value' => '4',
+                            'label' => __( 'Thursday', 'statute-seo' ),
+                        ),
+                        array(
+                            'value' => '5',
+                            'label' => __( 'Friday', 'statute-seo' ),
+                        ),
+                        array(
+                            'value' => '6',
+                            'label' => __( 'Saturday', 'statute-seo' ),
+                        ),
+                        array(
+                            'value' => '7',
+                            'label' => __( 'Sunday', 'statute-seo' ),
+                        ),
                     ),
                 ),
                 'send_hour'           => array(
@@ -2143,6 +2169,9 @@ class Settings {
         }
         if ( isset( $schema['bbpress']['fields']['noindex_forums'] ) ) {
             $schema['bbpress']['fields']['noindex_forums']['options'] = $forum_options;
+        }
+        if ( isset( $schema['acf']['fields']['analyze_fields'] ) ) {
+            $schema['acf']['fields']['analyze_fields']['options'] = AcfFieldOptions::get();
         }
 
         $module_registry = array_values( ModuleRegistry::get_all() );

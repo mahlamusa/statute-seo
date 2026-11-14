@@ -68,8 +68,9 @@ class InternalLinksServiceTest extends TestCase {
 
         Functions\when( 'get_post' )->justReturn( $post );
         Functions\when( 'get_posts' )->alias(
-            function () {
-                return $this->site_posts;
+            function ( $args ) {
+                // No pillar content: the pillar query finds nothing.
+                return isset( $args['meta_key'] ) ? array() : $this->site_posts;
             }
         );
         Functions\when( 'get_permalink' )->alias(

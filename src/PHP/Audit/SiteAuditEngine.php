@@ -263,7 +263,10 @@ class SiteAuditEngine {
     /**
      * Detect site-level SEO issues beyond per-post audits.
      *
+     * @since 1.0.0
+     *
      * @param array $post_types Post types to check.
+     *
      * @return array{critical: array, warning: array, info: array}
      */
     public function detect_site_issues( $post_types ) {
@@ -464,7 +467,7 @@ class SiteAuditEngine {
         foreach ( $img_posts as $row ) {
             if ( preg_match_all( '/<img\b[^>]*>/i', $row->post_content, $img_matches ) ) {
                 foreach ( $img_matches[0] as $img_tag ) {
-                    if ( ! preg_match( '/\balt\s*=\s*["\'][^"\']+["\']/i', $img_tag ) ) {
+                    if ( ImageAltAttribute::is_missing( $img_tag ) ) {
                         $missing_alt_list[] = array(
                             'id'    => (int) $row->ID,
                             'title' => $row->post_title,

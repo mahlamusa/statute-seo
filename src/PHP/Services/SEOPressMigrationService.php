@@ -69,6 +69,17 @@ class SEOPressMigrationService {
     );
 
     /**
+     * What this importer brings across, as keys understood by MigrationService.
+     *
+     * @since 1.0.0
+     *
+     * @return array<int, string>
+     */
+    public static function imports(): array {
+        return array( 'titles', 'descriptions', 'focus_keywords', 'canonical', 'social', 'robots', 'primary_terms', 'settings' );
+    }
+
+    /**
      * Phase 1: Migrate plugin-level settings from SEOPress options.
      *
      * @since 1.0.0
@@ -184,24 +195,13 @@ class SEOPressMigrationService {
         $wrote = false;
 
         foreach ( self::$post_meta_map as $src_key => $dest_key ) {
-            $value = get_post_meta( $post_id, $src_key, true );
-            if ( SettingsMigrator::is_blank( $value ) ) {
-                continue;
-            }
-            if ( '' !== (string) get_post_meta( $post_id, $dest_key, true ) ) {
-                continue;
-            }
-            update_post_meta( $post_id, $dest_key, wp_slash( $value ) );
-            $wrote = true;
+            $wrote = ImportedMetaWriter::fill( 'post', $post_id, $dest_key, get_post_meta( $post_id, $src_key, true ) ) || $wrote;
         }
 
         $keywords = get_post_meta( $post_id, '_seopress_analysis_target_kw', true );
-        if ( is_string( $keywords ) && '' !== $keywords && '' === (string) get_post_meta( $post_id, '_statute_seo_focus_keywords', true ) ) {
-            $arr = array_values( array_filter( array_map( 'trim', explode( ',', $keywords ) ) ) );
-            if ( ! empty( $arr ) ) {
-                update_post_meta( $post_id, '_statute_seo_focus_keywords', wp_slash( array_slice( $arr, 0, 5 ) ) );
-                $wrote = true;
-            }
+        if ( is_string( $keywords ) && '' !== $keywords ) {
+            $arr   = array_values( array_filter( array_map( 'trim', explode( ',', $keywords ) ) ) );
+            $wrote = ImportedMetaWriter::fill( 'post', $post_id, '_statute_seo_focus_keywords', array_slice( $arr, 0, 5 ) ) || $wrote;
         }
 
         $flags = array();
@@ -211,19 +211,11 @@ class SEOPressMigrationService {
         if ( 'yes' === (string) get_post_meta( $post_id, '_seopress_robots_follow', true ) ) {
             $flags[] = 'nofollow';
         }
-        $robots = RobotsDirectives::normalize( get_post_meta( $post_id, RobotsDirectives::META_KEY, true ) );
-        $merged = RobotsDirectives::merge( $robots, $flags );
-        if ( $merged !== $robots ) {
-            update_post_meta( $post_id, RobotsDirectives::META_KEY, $merged );
-            $wrote = true;
-        }
+        $wrote = ImportedMetaWriter::fill( 'post', $post_id, RobotsDirectives::META_KEY, RobotsDirectives::normalize( $flags ) ) || $wrote;
 
         $primary = get_post_meta( $post_id, '_seopress_robots_primary_cat', true );
         if ( is_numeric( $primary ) && (int) $primary > 0 ) {
-            if ( '' === (string) get_post_meta( $post_id, '_statute_seo_primary_term_category', true ) ) {
-                update_post_meta( $post_id, '_statute_seo_primary_term_category', (int) $primary );
-                $wrote = true;
-            }
+            $wrote = ImportedMetaWriter::fill( 'post', $post_id, '_statute_seo_primary_term_category', (int) $primary ) || $wrote;
         }
 
         return $wrote;
@@ -262,26 +254,10 @@ class SEOPressMigrationService {
         foreach ( $by_term as $term_id => $meta ) {
             $wrote = false;
             foreach ( self::$term_meta_map as $src_key => $dest_key ) {
-                if ( ! isset( $meta[ $src_key ] ) ) {
-                    continue;
-                }
-                $value = $meta[ $src_key ];
-                if ( '' === (string) $value ) {
-                    continue;
-                }
-                if ( '' !== (string) get_term_meta( $term_id, $dest_key, true ) ) {
-                    continue;
-                }
-                update_term_meta( $term_id, $dest_key, wp_slash( $value ) );
-                $wrote = true;
+                $wrote = ImportedMetaWriter::fill( 'term', $term_id, $dest_key, $meta[ $src_key ] ?? '' ) || $wrote;
             }
             if ( isset( $meta['_seopress_robots_index'] ) && 'yes' === (string) $meta['_seopress_robots_index'] ) {
-                $robots = RobotsDirectives::normalize( get_term_meta( $term_id, RobotsDirectives::META_KEY, true ) );
-                $merged = RobotsDirectives::merge( $robots, array( 'noindex' ) );
-                if ( $merged !== $robots ) {
-                    update_term_meta( $term_id, RobotsDirectives::META_KEY, $merged );
-                    $wrote = true;
-                }
+                $wrote = ImportedMetaWriter::fill( 'term', $term_id, RobotsDirectives::META_KEY, array( 'noindex' ) ) || $wrote;
             }
             if ( $wrote ) {
                 ++$migrated;

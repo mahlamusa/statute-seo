@@ -12,6 +12,7 @@ use PHPUnit\Framework\TestCase;
 use Brain\Monkey;
 use Brain\Monkey\Functions;
 use StatuteSeo\Services\YoastMigrationService;
+use StatuteSeo\Settings;
 use StatuteSeo\Tests\Support\MetaSlashing;
 
 /**
@@ -241,5 +242,64 @@ class YoastMigrationServiceTest extends TestCase {
         YoastMigrationService::migrate_content_meta();
 
         $this->assertSame( $title, $this->written_meta['42._statute_seo_title'] ?? null );
+    }
+
+    /**
+     * Statute SEO values that are already set are kept; empty ones are filled.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_existing_statute_values_are_not_overwritten(): void {
+        $this->post_meta['42._statute_seo_title']               = 'My own title';
+        $this->post_meta['42._statute_seo_robots']              = array( 'nofollow' );
+        $this->post_meta['42._yoast_wpseo_title']               = 'Imported title';
+        $this->post_meta['42._yoast_wpseo_metadesc']            = 'Imported description';
+        $this->post_meta['42._yoast_wpseo_meta-robots-noindex'] = '1';
+
+        YoastMigrationService::migrate_content_meta();
+
+        $this->assertArrayNotHasKey( '42._statute_seo_title', $this->written_meta );
+        $this->assertArrayNotHasKey( '42._statute_seo_robots', $this->written_meta );
+        $this->assertSame( 'My own title', $this->post_meta['42._statute_seo_title'] );
+        $this->assertSame( 'Imported description', $this->written_meta['42._statute_seo_meta_description'] ?? null );
+    }
+
+    /**
+     * Yoast's author noindex setting is not imported as disabling author archives,
+     * while its disable-author setting is.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_author_noindex_does_not_disable_author_archives(): void {
+        $options = array(
+            'wpseo_titles' => array( 'noindex-author-wpseo' => true ),
+        );
+        Functions\when( '__' )->returnArg();
+        Functions\when( 'get_post_types' )->justReturn( array( 'post', 'page' ) );
+        Functions\when( 'sanitize_text_field' )->returnArg();
+        Functions\when( 'get_option' )->alias(
+            function ( $name, $default_value = false ) use ( &$options ) {
+                return $options[ $name ] ?? $default_value;
+            }
+        );
+        Functions\when( 'update_option' )->alias(
+            function ( $name, $value ) use ( &$options ) {
+                $options[ $name ] = $value;
+                return true;
+            }
+        );
+
+        YoastMigrationService::migrate_settings();
+        $this->assertFalse( $options[ Settings::OPTION_KEY ]['titles']['disable_author_archives'] ?? false );
+
+        unset( $options[ Settings::OPTION_KEY ] );
+        $options['wpseo_titles'] = array( 'disable-author' => true );
+
+        YoastMigrationService::migrate_settings();
+        $this->assertTrue( $options[ Settings::OPTION_KEY ]['titles']['disable_author_archives'] ?? null );
     }
 }

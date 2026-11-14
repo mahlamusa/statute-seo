@@ -33,8 +33,6 @@ class PostSettingsController {
         '_statute_seo_title',
         '_statute_seo_meta_description',
         '_statute_seo_focus_keywords',
-        '_statute_seo_h1_tag',
-        '_statute_seo_geo_target',
         '_statute_seo_pillar_content',
         '_statute_seo_canonical_url',
         '_statute_seo_robots',

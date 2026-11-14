@@ -583,8 +583,6 @@ class Admin {
                     'noindex — hide from search engines' => __( 'noindex — hide from search engines', 'statute-seo' ),
                     'nofollow — don\'t follow links on this page' => __( 'nofollow — don\'t follow links on this page', 'statute-seo' ),
                     'This page will not appear in search results.' => __( 'This page will not appear in search results.', 'statute-seo' ),
-                    'H1 Tag'                             => __( 'H1 Tag', 'statute-seo' ),
-                    'Geo Target'                         => __( 'Geo Target', 'statute-seo' ),
                     'Mark as pillar content'             => __( 'Mark as pillar content', 'statute-seo' ),
                     'Schema Type'                        => __( 'Schema Type', 'statute-seo' ),
                     'JSON-LD Preview'                    => __( 'JSON-LD Preview', 'statute-seo' ),

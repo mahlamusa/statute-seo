@@ -70,10 +70,11 @@ const store = useDrawerStore()
 // Result of the page audit's JSON-LD check on the published page; hidden until there is one.
 const jsonLd = computed(() => jsonLdStatus(store.criteria))
 
+// Every type here has a schema builder: Article variants in SchemaOutput, the
+// others in RichSnippet. Product schema comes from the WooCommerce integration.
 const SCHEMA_TYPES = [
     'Article',
     'BlogPosting',
-    'Product',
     'FAQ',
     'HowTo',
     'Recipe',

@@ -331,6 +331,55 @@ class MultilingualServiceTest extends TestCase {
     }
 
     /**
+     * WPML head hreflang is emptied on a post while our WPML provider is active.
+     *
+     * Our own set still prints, so the page carries one hreflang set.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_wpml_head_hreflang_is_suppressed_on_post(): void {
+        $this->slug = 'wpml';
+        Functions\when( 'is_singular' )->justReturn( true );
+        Functions\when( 'get_queried_object_id' )->justReturn( self::PUBLISHED );
+
+        $service = new MultilingualService();
+        $this->assertSame( array(), $service->filter_wpml_hreflang( array( 'en' => 'https://example.com/en/' ) ) );
+        $this->assertStringContainsString( 'hreflang="en-US"', $this->capture_head() );
+    }
+
+    /**
+     * WPML hreflang is left alone when another provider is the active one.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_wpml_head_hreflang_is_kept_when_another_provider_is_active(): void {
+        $this->slug = 'polylang';
+        Functions\when( 'is_singular' )->justReturn( true );
+        Functions\when( 'get_queried_object_id' )->justReturn( self::PUBLISHED );
+
+        $hreflangs = array( 'en' => 'https://example.com/en/' );
+        $this->assertSame( $hreflangs, ( new MultilingualService() )->filter_wpml_hreflang( $hreflangs ) );
+    }
+
+    /**
+     * The WPML filter is registered with the other multilingual hooks.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_wpml_filter_is_registered(): void {
+        $service = new MultilingualService();
+        $service->register_hooks();
+
+        $this->assertNotFalse( has_filter( 'wpml_hreflangs', array( $service, 'filter_wpml_hreflang' ) ) );
+    }
+
+    /**
      * Run the head output and return what it printed.
      *
      * @since 1.0.0
