@@ -230,7 +230,13 @@ class InternalLinksServiceTest extends TestCase {
                 ),
             ),
         );
-        $this->settings_option                        = array( 'content_ai' => array( 'brand_voice' => 'Warm and plain.' ) );
+        $this->voice_profiles                         = array(
+            array(
+                'id'          => 'voice-1',
+                'is_default'  => true,
+                'style_notes' => 'Warm and plain.',
+            ),
+        );
 
         $result = $this->service( $api )->request( 5, false );
 

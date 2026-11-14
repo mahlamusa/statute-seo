@@ -15,11 +15,12 @@ class Database {
      *
      * Bump it whenever a create_*_table() helper changes so existing installs
      * run install() again through maybe_upgrade(). 1.2 adds the redirect
-     * extension columns (is_regex, conditions, group_id).
+     * extension columns (is_regex, conditions, group_id). 1.3 adds the AI
+     * runs table.
      *
      * @since 1.0.0
      */
-    const SCHEMA_VERSION = '1.2';
+    const SCHEMA_VERSION = '1.3';
 
     /**
      * Option holding the schema version the site's tables were built with.
@@ -54,8 +55,9 @@ class Database {
         self::create_gsc_cache_table();
         self::create_redirections_table();
         self::create_redirect_hits_table();
+        self::create_ai_runs_table();
 
-        if ( self::column_exists( self::get_redirections_table(), 'group_id' ) ) {
+        if ( self::column_exists( self::get_redirections_table(), 'group_id' ) && self::column_exists( self::get_ai_runs_table(), 'cloud_run_id' ) ) {
             update_option( self::SCHEMA_VERSION_OPTION, self::SCHEMA_VERSION, true );
         } else {
             set_transient( self::UPGRADE_RETRY_TRANSIENT, 1, 15 * MINUTE_IN_SECONDS );
@@ -354,6 +356,63 @@ class Database {
     }
 
     /**
+     * Create or upgrade the AI runs table.
+     *
+     * One row per finished or stopped Content AI run: inline command, writing
+     * tool, article, chat reply, image or voice. Holds what the AI wrote on
+     * this site, so it can be listed, exported and erased per user. The
+     * `input` and `sources` columns hold JSON.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    private static function create_ai_runs_table(): void {
+        global $wpdb;
+
+        $table_name      = self::get_ai_runs_table();
+        $charset_collate = $wpdb->get_charset_collate();
+
+        $sql = "CREATE TABLE $table_name (
+            id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+            user_id bigint(20) unsigned NOT NULL,
+            post_id bigint(20) unsigned NOT NULL DEFAULT 0,
+            kind varchar(16) NOT NULL,
+            tool varchar(64) NOT NULL DEFAULT '',
+            voice_id varchar(64) NOT NULL DEFAULT '',
+            language varchar(16) NOT NULL DEFAULT '',
+            tier varchar(16) NOT NULL DEFAULT '',
+            input longtext DEFAULT NULL,
+            output longtext DEFAULT NULL,
+            sources longtext DEFAULT NULL,
+            words int(10) unsigned NOT NULL DEFAULT 0,
+            credits int(10) unsigned NOT NULL DEFAULT 0,
+            status varchar(16) NOT NULL DEFAULT 'done',
+            cloud_run_id varchar(64) NOT NULL DEFAULT '',
+            created_at datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY  (id),
+            KEY user_created (user_id,created_at),
+            KEY post_id (post_id),
+            KEY created_at (created_at)
+        ) $charset_collate;";
+
+        require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+        dbDelta( $sql );
+    }
+
+    /**
+     * Get the AI runs table name.
+     *
+     * @since 1.0.0
+     *
+     * @return string
+     */
+    public static function get_ai_runs_table(): string {
+        global $wpdb;
+        return $wpdb->prefix . 'statute_seo_ai_runs';
+    }
+
+    /**
      * Get the name of every table the plugin creates.
      *
      * Uninstall drops these when the site chose to delete its data, so a
@@ -370,6 +429,7 @@ class Database {
             self::get_gsc_cache_table(),
             self::get_redirections_table(),
             self::get_redirect_hits_table(),
+            self::get_ai_runs_table(),
         );
     }
 

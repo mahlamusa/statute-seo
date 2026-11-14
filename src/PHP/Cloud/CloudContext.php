@@ -11,6 +11,7 @@ namespace StatuteSeo\Cloud;
 use StatuteSeo\Optimize\OptimizePricing;
 use StatuteSeo\Plugin;
 use StatuteSeo\Services\RankTracking\RankCheckPricing;
+use StatuteSeo\Writing\WritingPricing;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -279,7 +280,7 @@ final class CloudContext {
      *
      * @param array<string, mixed> $account Account response.
      *
-     * @return array{plan: string|null, credit_balance: int|null, credits_per_period: int|null, period_renews_at: string|null, period_ends_at: string|null, allowance_balance: int|null, top_up_balance: int|null, free_bonus_credits: int|null, rankings: array{keyword_limit: int|null, keyword_limits: array<string, int>|null}, pricing: array{actions: array<string, int>|null, optimize: array{base: int, per_metric: int, max: int}|null, rank_check: array{credits: int, per_keywords: int}|null, keyword_volumes: int|null, required_plans: array<string, string>|null, plan_order: array<int, string>|null}, urls: array{billing: string, top_up: string, subscribe: string, upgrade: string}} Snapshot.
+     * @return array{plan: string|null, credit_balance: int|null, credits_per_period: int|null, period_renews_at: string|null, period_ends_at: string|null, allowance_balance: int|null, top_up_balance: int|null, free_bonus_credits: int|null, rankings: array{keyword_limit: int|null, keyword_limits: array<string, int>|null}, pricing: array{actions: array<string, int>|null, optimize: array{base: int, per_metric: int, max: int}|null, rank_check: array{credits: int, per_keywords: int}|null, writing: array<string, mixed>|null, keyword_volumes: int|null, required_plans: array<string, string>|null, plan_order: array<int, string>|null}, urls: array{billing: string, top_up: string, subscribe: string, upgrade: string}} Snapshot.
      */
     public static function snapshot_from_account( array $account ): array {
         $billing = isset( $account['billing'] ) && is_array( $account['billing'] ) ? $account['billing'] : array();
@@ -301,6 +302,7 @@ final class CloudContext {
                 'actions'         => self::action_costs( $account ),
                 'optimize'        => OptimizePricing::from_account( $account ),
                 'rank_check'      => RankCheckPricing::from_account( $account ),
+                'writing'         => WritingPricing::from_response( $account ),
                 'keyword_volumes' => self::keyword_volumes_cost( $account ),
                 'required_plans'  => self::required_plans( $account ),
                 'plan_order'      => self::plan_order( $account ),
@@ -651,6 +653,7 @@ final class CloudContext {
      * `keyword_limits`, the limit of every plan keyed by plan slug, known
      * only before connecting), `pricing` (`actions` cost map or null, `optimize`
      * base / per_metric / max or null, `rank_check` credits / per_keywords or null,
+     * `writing` the per-word writing prices ({@see WritingPricing}) or null,
      * `keyword_volumes` credits per 10 keywords or null,
      * `required_plans` action to plan slug map or null, `plan_order` plan slugs lowest first or null), `urls` (`connect`, and the
      * `billing`, `top_up`, `subscribe` and `upgrade` links from the cloud,
@@ -696,6 +699,7 @@ final class CloudContext {
                 'actions'         => null,
                 'optimize'        => null,
                 'rank_check'      => null,
+                'writing'         => null,
                 'keyword_volumes' => null,
                 'required_plans'  => null,
                 'plan_order'      => null,

@@ -23,6 +23,7 @@ use StatuteSeo\Cloud\JobClaim;
 use StatuteSeo\Cloud\PendingJobs;
 use StatuteSeo\Cloud\WebhookReceiver;
 use StatuteSeo\Tests\Optimize\BlockFixtures;
+use StatuteSeo\Tests\Writing\FakeRunsDb;
 use WP_Post;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -851,6 +852,63 @@ class WebhookReceiverTest extends TestCase {
         $this->assertSame( 'Intro', $saved[8]['brief']['outline'][0]['text'] );
         $this->assertSame( 1200, $saved[8]['brief']['target_word_count'] );
         $this->assertArrayNotHasKey( 'c1', $this->pending_jobs );
+    }
+
+    /**
+     * A background writing result is saved to the history of the user on the pending job, whatever the payload says.
+     *
+     * @return void
+     */
+    public function test_handle_saves_a_write_job_to_the_history_of_the_job_user(): void {
+        $receiver = new WebhookReceiver( $this->createMock( CredentialStore::class ) );
+
+        $request = $this->createMock( WP_REST_Request::class );
+        $request->method( 'get_param' )->with( 'job_id' )->willReturn( 'w1' );
+        $request->method( 'get_json_params' )->willReturn(
+            array(
+                'job_id'  => 'w1',
+                'type'    => 'write',
+                'post_id' => 0,
+                'user_id' => 99,
+                'result'  => array(
+                    'text'    => 'Old pond',
+                    'words'   => 2,
+                    'credits' => 1,
+                ),
+            )
+        );
+
+        $this->stub_pending_jobs();
+        PendingJobs::add(
+            'w1',
+            array(
+                'type'    => 'write',
+                'post_id' => 0,
+                'job_id'  => 'w1',
+                'user_id' => 8,
+                'kind'    => 'tool',
+                'tool'    => 'freeform',
+                'tier'    => 'standard',
+                'input'   => array( 'instruction' => 'Haiku' ),
+            )
+        );
+        Functions\when( 'sanitize_text_field' )->returnArg( 1 );
+        Functions\when( 'sanitize_key' )->returnArg( 1 );
+        Functions\when( 'wp_kses_post' )->returnArg( 1 );
+        Functions\when( 'wp_json_encode' )->alias( 'json_encode' );
+        Functions\when( 'esc_url_raw' )->returnArg( 1 );
+        Functions\when( '__' )->returnArg( 1 );
+        $db              = new FakeRunsDb();
+        $GLOBALS['wpdb'] = $db; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Database stand-in for the test.
+
+        $response = $receiver->handle( $request );
+
+        $this->assertSame( 200, $response->get_status() );
+        $this->assertSame( 8, $db->runs[1]['user_id'] );
+        $this->assertSame( 'w1', $db->runs[1]['cloud_run_id'] );
+        $this->assertSame( 'Old pond', $db->runs[1]['output'] );
+        $this->assertSame( 'done', $db->runs[1]['status'] );
+        $this->assertArrayNotHasKey( 'w1', $this->pending_jobs );
     }
 
     /**

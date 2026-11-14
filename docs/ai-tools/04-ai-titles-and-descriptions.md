@@ -38,7 +38,7 @@ Suggestions are kept for the current content. If you already have some, the butt
 
 ## Make suggestions match your site
 
-On **Statute SEO > AI > AI preferences** you can set tone, language, audience, brand voice, terms to use or avoid, and **Suggestions per request** (3 to 10). See [Set your AI preferences](01-ai-preferences.md).
+Suggestions follow your default voice profile: its tone, audience, style notes, and the words to use or avoid. On **Statute SEO > AI > AI settings** you can also set **Suggestions per request** (3 to 10). See [Set your AI voice and settings](01-ai-preferences.md).
 
 The AI aims for titles and descriptions that pass the length and focus keyword checks. Check the **What needs work** list after you apply one.
 

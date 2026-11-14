@@ -5,7 +5,7 @@ category: statute-cloud-and-credits
 category_title: Statute Cloud and credits
 tags: [ai, credits, settings]
 order: 10
-excerpt: A tour of Statute SEO > AI: your credits, your Statute Cloud account, the AI tools, the price list and your AI preferences.
+excerpt: A tour of Statute SEO > AI: your credits, your Statute Cloud account, the AI tools, the price list, your voice profiles and your AI settings.
 plan: statute-cloud
 screenshots: [statute-cloud-and-credits--ai-tools-page--01-overview.png, statute-cloud-and-credits--ai-tools-page--02-tools-grid.png]
 updated: 2026-11-14
@@ -56,9 +56,9 @@ Optimize, title and description suggestions, keyword suggestions and readability
 
 The live price list for your account. See [What each AI action costs](04-what-each-action-costs.md).
 
-## AI preferences
+## Voices and AI settings
 
-Tone, language, audience and other settings that shape AI writing. See [Set your AI preferences](../ai-tools/01-ai-preferences.md).
+Voice profiles (tone, audience, style notes, words to use or avoid) shape how the AI writes, and the AI settings card holds the other options. See [Set your AI voice and settings](../ai-tools/01-ai-preferences.md).
 
 ## Who can see the page
 

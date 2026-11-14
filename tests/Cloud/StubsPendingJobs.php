@@ -11,6 +11,7 @@ namespace StatuteSeo\Tests\Cloud;
 use Brain\Monkey\Functions;
 use StatuteSeo\Cloud\ConnectionStamp;
 use StatuteSeo\Cloud\PendingJobs;
+use StatuteSeo\Writing\VoiceProfiles;
 
 /**
  * Stubs the transient functions so pending jobs live in `$pending_jobs`, keyed by job ID.
@@ -20,8 +21,9 @@ use StatuteSeo\Cloud\PendingJobs;
  * the clock forward to see what is still stored later. The connection stamp
  * option lives in `$connection_stamp`, so a test can disconnect with
  * {@see ConnectionStamp::rotate()}. The plugin settings option reads
- * `$settings_option`, so a test can save AI preferences; every other option
- * reads as its default.
+ * `$settings_option` and the voice profiles option reads `$voice_profiles`,
+ * so a test can save settings and a voice; every other option reads as its
+ * default.
  *
  * @since 1.0.0
  */
@@ -70,6 +72,13 @@ trait StubsPendingJobs {
     protected array $settings_option = array();
 
     /**
+     * Stored voice profiles.
+     *
+     * @var array<int, array<string, mixed>>
+     */
+    protected array $voice_profiles = array();
+
+    /**
      * Install the transient stubs.
      *
      * @since 1.0.0
@@ -87,6 +96,9 @@ trait StubsPendingJobs {
             function ( $name, $fallback = false ) {
                 if ( 'statute_seo_settings' === $name ) {
                     return $this->settings_option;
+                }
+                if ( VoiceProfiles::OPTION === $name ) {
+                    return $this->voice_profiles;
                 }
                 return ConnectionStamp::OPTION === $name ? $this->connection_stamp : $fallback;
             }

@@ -20,6 +20,7 @@ use StatuteSeo\Cloud\Jobs\SuggestKeywordsHandler;
 use StatuteSeo\Settings;
 use StatuteSeo\Utils\Sanitizer;
 use StatuteSeo\Utils\StructuredText;
+use StatuteSeo\Writing\VoicePreferences;
 use WP_Error;
 use WP_Post;
 
@@ -351,18 +352,11 @@ class ContentAiService {
             'title'             => Sanitizer::truncate( trim( $title ), self::TITLE_MAX ),
             'content'           => $this->content_text( $post, $overrides, $structured ),
             'focus_keywords'    => Sanitizer::cloud_focus_keywords( $focus_keywords ),
-            'tone'              => (string) Settings::get( 'content_ai', 'tone', 'professional' ),
-            'language'          => (string) Settings::get( 'content_ai', 'language', 'auto' ),
             'creativity'        => (string) Settings::get( 'content_ai', 'creativity', 'balanced' ),
-            'audience'          => Sanitizer::truncate( trim( (string) Settings::get( 'content_ai', 'audience', '' ) ), 300 ),
-            'reading_level'     => (string) Settings::get( 'content_ai', 'reading_level', 'general' ),
-            'brand_voice'       => Sanitizer::truncate( trim( (string) Settings::get( 'content_ai', 'brand_voice', '' ) ), 500 ),
-            'required_terms'    => self::split_terms( (string) Settings::get( 'content_ai', 'required_terms', '' ), 10 ),
-            'avoid_terms'       => self::split_terms( (string) Settings::get( 'content_ai', 'avoid_terms', '' ), 20 ),
             'suggestion_count'  => max( 3, min( 10, (int) Settings::get( 'content_ai', 'suggestion_count', 3 ) ) ),
             'length_preference' => (string) Settings::get( 'content_ai', 'length_preference', 'balanced' ),
             'include_emoji'     => (bool) Settings::get( 'content_ai', 'include_emoji', false ),
-        );
+        ) + VoicePreferences::context();
 
         if ( isset( $overrides['post_slug'] ) && is_scalar( $overrides['post_slug'] ) ) {
             $context['slug'] = (string) $overrides['post_slug'];
@@ -400,27 +394,6 @@ class ContentAiService {
         $context = new AuditContext( $post );
 
         return $structured ? StructuredText::from_html( $context->content_html ) : $context->content_text;
-    }
-
-    /**
-     * Split a comma-separated settings string into a clean, capped array.
-     *
-     * Trims each entry, drops empties, deduplicates, and caps at $limit. Built
-     * on {@see Sanitizer::string_list()} so all list-shaped settings flow
-     * through one sanitizer.
-     *
-     * @since 1.0.0
-     *
-     * @param string $value Raw comma-separated string from the settings textarea.
-     * @param int    $limit Maximum number of entries to retain.
-     *
-     * @return array<int, string>
-     */
-    private static function split_terms( string $value, int $limit ): array {
-        if ( '' === trim( $value ) ) {
-            return array();
-        }
-        return Sanitizer::string_list( array_map( 'trim', explode( ',', $value ) ), $limit );
     }
 
     /**

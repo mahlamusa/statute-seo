@@ -23,6 +23,8 @@ use StatuteSeo\Cloud\Jobs\SuggestKeywordsHandler;
 use StatuteSeo\Optimize\BulkProgress;
 use StatuteSeo\Optimize\OptimizeStatus;
 use StatuteSeo\Utils\Logger;
+use StatuteSeo\Writing\TicketClient;
+use StatuteSeo\Writing\WriteJobHandler;
 use Throwable;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -426,6 +428,10 @@ final class WebhookReceiver {
 
             case FaqJobHandler::TYPE:
                 return FaqJobHandler::handle( $post_id, $result );
+
+            case TicketClient::JOB_TYPE:
+                // Saved to the history of the user on the pending job, like a content brief.
+                return WriteJobHandler::handle( $job, $result );
 
             case 'cloud_audit':
                 // CloudAuditHandler stores the full Connect envelope verbatim, so

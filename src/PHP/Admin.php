@@ -583,6 +583,8 @@ class Admin {
                 'cloud'             => CloudScriptData::get(),
                 // The redirect routes need manage_options, so editors do not get the drawer's Redirects card.
                 'canRedirect'       => ModuleRegistry::is_enabled( 'redirections' ) && current_user_can( 'manage_options' ),
+                // The Write tab needs the module and the same capability the writing routes check.
+                'canWrite'          => ModuleRegistry::is_enabled( 'content-writer' ) && ( current_user_can( 'statute_seo_optimizer' ) || current_user_can( 'manage_options' ) ),
                 'i18n'              => array(
                     'SEO settings'                       => __( 'SEO settings', 'statute-seo' ),
                     'General'                            => __( 'General', 'statute-seo' ),

@@ -44,6 +44,7 @@ class CapabilityManager {
             'statute_seo_status_tools' => __( 'Status & Tools', 'statute-seo' ),
             'statute_seo_role_manager' => __( 'Role Manager', 'statute-seo' ),
             'statute_seo_settings'     => __( 'Settings', 'statute-seo' ),
+            'statute_seo_ai_templates' => __( 'Manage AI templates', 'statute-seo' ),
         );
     }
 

@@ -21,7 +21,8 @@ use StatuteSeo\Cloud\BatchReceipt;
 use StatuteSeo\Cloud\LatestPostJob;
 use StatuteSeo\Cloud\MetaBatchClient;
 use StatuteSeo\Cloud\PendingJobs;
-use StatuteSeo\Tests\Cloud\AiPreferencesFixture;
+use StatuteSeo\Tests\Cloud\VoicePreferencesFixture;
+use StatuteSeo\Writing\VoiceProfiles;
 use StatuteSeo\Tests\Cloud\FakeClaimDb;
 use StatuteSeo\Tests\Cloud\StubsPendingJobs;
 use stdClass;
@@ -39,7 +40,7 @@ use WP_Post;
 class MetaBatchClientTest extends TestCase {
 
     use StubsPendingJobs;
-    use AiPreferencesFixture;
+    use VoicePreferencesFixture;
 
     /**
      * Post meta keyed by post ID, then meta key.
@@ -191,7 +192,7 @@ class MetaBatchClientTest extends TestCase {
     public function test_sends_the_preferences_once_for_the_batch(): void {
         Functions\when( 'get_option' )->alias(
             static function ( $name, $fallback = false ) {
-                return 'statute_seo_settings' === $name ? array( 'content_ai' => self::saved_ai_preferences() ) : $fallback;
+                return VoiceProfiles::OPTION === $name ? self::saved_voice_profiles() : $fallback;
             }
         );
         $posts = array(
@@ -208,7 +209,7 @@ class MetaBatchClientTest extends TestCase {
                 'generate-meta/batch',
                 array(
                     'posts'       => $posts,
-                    'preferences' => self::sent_ai_preferences(),
+                    'preferences' => self::sent_voice_preferences(),
                 )
             )
             ->andReturn( $this->batch_response( 'b-1', array( 3 ) ) );

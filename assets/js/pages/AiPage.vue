@@ -41,7 +41,7 @@
 
             <div class="ai-page__bottom">
                 <AiCostTable />
-                <AiPreferences />
+                <AiSettings />
             </div>
         </template>
     </div>
@@ -58,7 +58,7 @@
  * shows the free-credit offer, what each AI feature does and the Connect
  * button. Connected, it shows the credit meter with Top up and Subscribe or
  * Upgrade, the account, the AI tools, the cost of each action and the AI
- * preferences, after a reconnect prompt when the site address changed since
+ * settings, after a reconnect prompt when the site address changed since
  * it connected. Everything about the connection, plan, balance and prices
  * comes from the cloud context. The OAuth callback returns here with
  * `cloud_connected`, or `cloud_error` with an error code, in the query string.
@@ -80,7 +80,7 @@ import AiCreditMeter from './ai/AiCreditMeter.vue'
 import AiAccountCard from './ai/AiAccountCard.vue'
 import AiToolGrid from './ai/AiToolGrid.vue'
 import AiCostTable from './ai/AiCostTable.vue'
-import AiPreferences from './ai/AiPreferences.vue'
+import AiSettings from './ai/AiSettings.vue'
 
 const cloud = useCloudContext()
 

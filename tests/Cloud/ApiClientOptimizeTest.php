@@ -56,7 +56,7 @@ class ApiClientOptimizeTest extends TestCase {
     private array $meta = array();
 
     use StubsPendingJobs;
-    use AiPreferencesFixture;
+    use VoicePreferencesFixture;
 
     /**
      * Set up Brain\Monkey and HTTP/option stubs.
@@ -135,7 +135,7 @@ class ApiClientOptimizeTest extends TestCase {
      */
     public function test_optimize_post_sends_payload_as_body(): void {
         Functions\when( 'wp_remote_retrieve_body' )->justReturn( '{"job_id":"job-1","status":"queued"}' );
-        $this->settings_option = array( 'content_ai' => self::saved_ai_preferences() );
+        $this->voice_profiles = self::saved_voice_profiles();
 
         $payload = array(
             'post_id' => 42,
@@ -153,7 +153,7 @@ class ApiClientOptimizeTest extends TestCase {
 
         $this->assertSame( 'job-1', $receipt->job_id );
         $this->assertStringEndsWith( '/v1/jobs/optimize', $this->url );
-        $this->assertSame( $payload + array( 'preferences' => self::sent_ai_preferences() ), $this->sent );
+        $this->assertSame( $payload + array( 'preferences' => self::sent_voice_preferences() ), $this->sent );
         $this->assertSame( 42, $this->pending_jobs['job-1']['post_id'] );
         $this->assertSame( 'optimize', $this->pending_jobs['job-1']['type'] );
         $this->assertSame( 'hash-1', $this->pending_jobs['job-1']['content_hash'] );
@@ -182,7 +182,7 @@ class ApiClientOptimizeTest extends TestCase {
         Functions\when( 'wp_remote_retrieve_body' )->justReturn(
             '{"batch_id":"b-1","status":"queued","jobs":[{"post_id":1,"job_id":"j-1"},{"post_id":2,"job_id":"j-2"},{"post_id":0,"job_id":"bad"}]}'
         );
-        $this->settings_option = array( 'content_ai' => self::saved_ai_preferences() );
+        $this->voice_profiles = self::saved_voice_profiles();
 
         $posts   = array(
             array(
@@ -210,7 +210,7 @@ class ApiClientOptimizeTest extends TestCase {
         $this->assertSame(
             array(
                 'posts'       => $posts,
-                'preferences' => self::sent_ai_preferences(),
+                'preferences' => self::sent_voice_preferences(),
             ),
             $this->sent
         );

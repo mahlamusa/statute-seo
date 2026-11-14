@@ -8,13 +8,12 @@
 
 namespace StatuteSeo\InternalLinks;
 
-use StatuteSeo\Cloud\AiPreferences;
 use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\Jobs\InternalLinksHandler;
 use StatuteSeo\Cloud\LatestPostJob;
 use StatuteSeo\Optimize\SitePostsProvider;
-use StatuteSeo\Settings;
 use StatuteSeo\Utils\Sanitizer;
+use StatuteSeo\Writing\VoicePreferences;
 use WP_Error;
 use WP_Post;
 
@@ -331,8 +330,8 @@ final class InternalLinksService {
             'title'          => Sanitizer::truncate( (string) $post->post_title, self::MAX_TITLE ),
             'content'        => (string) $post->post_content,
             'focus_keywords' => Sanitizer::cloud_focus_keywords( get_post_meta( (int) $post->ID, '_statute_seo_focus_keywords', true ) ),
-            'tone'           => (string) Settings::get( 'content_ai', 'tone', 'professional' ),
-            'language'       => (string) Settings::get( 'content_ai', 'language', 'auto' ),
+            'tone'           => VoicePreferences::tone(),
+            'language'       => VoicePreferences::LANGUAGE_AUTO,
             'site_posts'     => $site_posts,
         );
     }
@@ -340,7 +339,7 @@ final class InternalLinksService {
     /**
      * Cache key of a request.
      *
-     * Covers the AI preferences sent with the request, so a changed preference
+     * Covers the voice preferences sent with the request, so a changed voice
      * asks Statute Cloud again instead of showing the earlier suggestions.
      *
      * @since 1.0.0
@@ -351,7 +350,7 @@ final class InternalLinksService {
      * @return string SHA-256 hash.
      */
     private function hash( array $context, int $generation ): string {
-        return hash( 'sha256', $generation . '|' . wp_json_encode( array( $context, AiPreferences::read() ) ) );
+        return hash( 'sha256', $generation . '|' . wp_json_encode( array( $context, VoicePreferences::read() ) ) );
     }
 
     /**

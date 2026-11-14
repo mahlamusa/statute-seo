@@ -25,7 +25,7 @@ Your browser downloads a file named like `statute-seo-settings-2026-11-14.json`.
 
 The groups match the sections of **Statute SEO > Settings**, plus:
 
-- **Content AI**: your AI preferences from the AI page,
+- **Content AI**: your AI settings from the AI page (voice profiles are not part of the export),
 - **Modules**: which modules are switched on.
 
 ## What is not in the export

@@ -16,8 +16,8 @@ If you or your writers often publish without filling in the SEO title or meta de
 ## Turn it on
 
 1. Go to **Statute SEO > AI**.
-2. In **AI preferences**, switch on **Generate a missing title and description on publish**.
-3. Click **Save preferences**.
+2. In **AI settings**, switch on **Generate a missing title and description on publish**.
+3. Click **Save settings**.
 
 ![The Generate a missing title and description on publish setting](../_media/ai-tools--generate-meta-on-publish--01-preference.png)
 
@@ -38,13 +38,13 @@ Each post uses the same credits as title and description suggestions: **1 credit
 
 ## Review or auto-apply
 
-What happens to the suggestions depends on **Apply bulk titles and descriptions without review** (also in AI preferences):
+What happens to the suggestions depends on **Apply bulk titles and descriptions without review** (also in AI settings):
 
 - **Off** (default): suggestions wait for you in **Statute SEO > AI > Bulk titles and descriptions**, under **Waiting for review**.
 - **On**: the empty fields are filled straight away.
 
 ## Related
 
-- [Set your AI preferences](01-ai-preferences.md)
+- [Set your AI voice and settings](01-ai-preferences.md)
 - [Write titles and descriptions in bulk](05-bulk-titles-and-descriptions.md)
 - [Choose which post types to optimise](../settings-and-tools/02-choose-post-types.md)

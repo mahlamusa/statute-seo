@@ -9,6 +9,7 @@
 namespace StatuteSeo\Cloud;
 
 use StatuteSeo\Cloud\Jobs\BulkMetaHandler;
+use StatuteSeo\Writing\VoicePreferences;
 use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
@@ -17,7 +18,7 @@ defined( 'ABSPATH' ) || exit;
  * Submits a generate-meta batch (`POST /v1/jobs/generate-meta/batch`) and
  * records one pending job per post for the webhook.
  *
- * The AI preferences go once at the top level of the batch, not per post.
+ * The voice preferences go once at the top level of the batch, not per post.
  * Each pending job carries the batch ID, the user who started it and the
  * fields to fill, so its webhook ({@see BulkMetaHandler}) knows what to apply
  * or offer for review and updates that user's batch progress. Posts the
@@ -74,7 +75,7 @@ class MetaBatchClient {
             self::ENDPOINT,
             array(
                 'posts'       => array_values( $posts ),
-                'preferences' => AiPreferences::read(),
+                'preferences' => VoicePreferences::read(),
             )
         );
         if ( is_wp_error( $response ) ) {

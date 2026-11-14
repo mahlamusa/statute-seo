@@ -27,7 +27,7 @@ The paragraph number counts the blocks of your post from the top: each paragraph
 
 The AI does not change your post. Copy the suggestions you like into the editor, then save. **Analyze again** runs a fresh analysis (2 credits).
 
-Findings follow your AI preferences, especially **Reading level** and **Language**.
+Findings follow your default voice profile, especially its **Reading level**. The language is detected from the post.
 
 ## Built-in checks or AI analysis?
 
@@ -36,4 +36,4 @@ The **What needs work** list on the **General** tab already checks paragraph len
 ## Related
 
 - [Readability checks and supported languages](../editor/06-readability-and-languages.md)
-- [Set your AI preferences](01-ai-preferences.md)
+- [Set your AI voice and settings](01-ai-preferences.md)

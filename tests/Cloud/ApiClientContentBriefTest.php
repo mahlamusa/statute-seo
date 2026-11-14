@@ -26,7 +26,7 @@ use WP_Error;
 class ApiClientContentBriefTest extends TestCase {
 
     use StubsPendingJobs;
-    use AiPreferencesFixture;
+    use VoicePreferencesFixture;
 
     /**
      * Request body captured from wp_remote_request().
@@ -84,13 +84,13 @@ class ApiClientContentBriefTest extends TestCase {
     }
 
     /**
-     * The brief sends keyword, country, language and the saved AI preferences unchanged, and the pending job keeps the user.
+     * The brief sends keyword, country, language and the default voice preferences, and the pending job keeps the user.
      *
      * @return void
      */
     public function test_content_brief_records_the_user(): void {
-        $this->settings_option = array( 'content_ai' => self::saved_ai_preferences() );
-        $store                 = Mockery::mock( CredentialStore::class );
+        $this->voice_profiles = self::saved_voice_profiles();
+        $store                = Mockery::mock( CredentialStore::class );
         $store->shouldReceive( 'get_account' )->andReturn(
             new Account( 'acc', 'a@b.test', 'pro', 'token', 'refresh', 'secret', time() + 3600 )
         );
@@ -104,7 +104,7 @@ class ApiClientContentBriefTest extends TestCase {
                 'keyword'     => 'trail shoes',
                 'country'     => 'GB',
                 'language'    => 'en',
-                'preferences' => self::sent_ai_preferences(),
+                'preferences' => self::sent_voice_preferences(),
             ),
             $this->sent
         );
@@ -115,33 +115,19 @@ class ApiClientContentBriefTest extends TestCase {
     }
 
     /**
-     * The saved language writes the brief; the site language stays the top-level search results language.
+     * The site language stays the top-level search results language; the voice preferences leave the writing language to Statute Cloud.
      *
      * @return void
      */
-    public function test_saved_language_wins_over_the_site_language(): void {
-        $this->settings_option = array( 'content_ai' => array( 'language' => 'de' ) + self::saved_ai_preferences() );
-
-        $this->client()->content_brief( 'trail shoes', 'US', 'en', 6 );
-
-        $this->assertSame( 'en', $this->sent['language'] );
-        $this->assertSame( 'de', $this->sent['preferences']['language'] );
-        $this->assertSame( 'casual', $this->sent['preferences']['tone'] );
-        $this->assertSame( array( 'cheap' ), $this->sent['preferences']['terms_avoid'] );
-    }
-
-    /**
-     * A saved language of auto is sent as saved, and Statute Cloud reads it as no language preference.
-     *
-     * @return void
-     */
-    public function test_auto_language_is_sent_as_saved(): void {
-        $this->settings_option = array( 'content_ai' => array( 'language' => 'auto' ) + self::saved_ai_preferences() );
+    public function test_voice_language_is_auto_while_the_search_language_is_the_site_language(): void {
+        $this->voice_profiles = self::saved_voice_profiles();
 
         $this->client()->content_brief( 'trail shoes', 'US', 'en', 6 );
 
         $this->assertSame( 'en', $this->sent['language'] );
         $this->assertSame( 'auto', $this->sent['preferences']['language'] );
+        $this->assertSame( 'casual', $this->sent['preferences']['tone'] );
+        $this->assertSame( array( 'cheap' ), $this->sent['preferences']['terms_avoid'] );
     }
 
     /**

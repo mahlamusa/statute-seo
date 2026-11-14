@@ -38,6 +38,7 @@
           <element value="statute_seo_settings"/>
           <element value="statute_seo_site_auditor"/>
           <element value="statute_seo_status_tools"/>
+          <element value="statute_seo_ai_templates"/>
         </property>
       </properties>
     </rule>

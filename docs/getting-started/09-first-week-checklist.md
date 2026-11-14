@@ -50,7 +50,7 @@ You have installed Statute SEO and run the setup wizard. This checklist spreads 
 ## Day 6: Statute Cloud (optional)
 
 - [ ] **Connect Statute Cloud** to use the free starter credits. [Connect Statute Cloud and get free credits](07-connect-statute-cloud.md)
-- [ ] **Set your AI preferences**: tone, language and brand voice, so suggestions sound like you. [Set your AI preferences](../ai-tools/01-ai-preferences.md)
+- [ ] **Create your voice profile**: tone, audience and style notes, so suggestions sound like you. [Set your AI voice and settings](../ai-tools/01-ai-preferences.md)
 - [ ] **Connect Google Search Console** to see clicks, impressions and queries in WordPress. [Connect Google Search Console](../search-console/01-connect-search-console.md)
 - [ ] **Write the missing descriptions in bulk**, reviewing each suggestion before it is saved. [Write titles and descriptions in bulk](../ai-tools/05-bulk-titles-and-descriptions.md)
 

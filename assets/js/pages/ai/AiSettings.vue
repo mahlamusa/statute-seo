@@ -1,10 +1,10 @@
 <template>
-    <section class="card ai-prefs">
-        <div class="ai-prefs__head">
+    <section class="card ai-settings">
+        <div class="ai-settings__head">
             <div>
-                <div class="eyebrow">{{ __( 'AI preferences', 'statute-seo' ) }}</div>
-                <p class="dim ai-prefs__lead">
-                    {{ __( 'Used by title and description suggestions, keyword suggestions and readability analysis, so their results match your voice.', 'statute-seo' ) }}
+                <div class="eyebrow">{{ __( 'AI settings', 'statute-seo' ) }}</div>
+                <p class="dim ai-settings__lead">
+                    {{ __( 'How many suggestions title and description tools return and how they handle them. Tone, audience and words to use or avoid come from your default voice profile.', 'statute-seo' ) }}
                 </p>
             </div>
             <button
@@ -14,13 +14,13 @@
                 :disabled="saving || !dirty"
                 @click="save"
             >
-                {{ saving ? __( 'Saving…', 'statute-seo' ) : __( 'Save preferences', 'statute-seo' ) }}
+                {{ saving ? __( 'Saving…', 'statute-seo' ) : __( 'Save settings', 'statute-seo' ) }}
             </button>
         </div>
 
-        <p v-if="loading" class="dim">{{ __( 'Loading preferences…', 'statute-seo' ) }}</p>
-        <p v-else-if="loadError" class="ai-prefs__error" role="alert">
-            {{ __( 'Could not load the AI preferences.', 'statute-seo' ) }}
+        <p v-if="loading" class="dim">{{ __( 'Loading settings…', 'statute-seo' ) }}</p>
+        <p v-else-if="loadError" class="ai-settings__error" role="alert">
+            {{ __( 'Could not load the AI settings.', 'statute-seo' ) }}
             <button type="button" class="btn btn--ghost btn--sm" @click="load">{{ __( 'Retry', 'statute-seo' ) }}</button>
         </p>
 
@@ -35,30 +35,29 @@
                     </select>
                 </Field>
                 <Field v-else-if="field.type === 'textarea'" :label="field.label" :hint="field.help || ''">
-                    <textarea v-model="values[key]" class="input" rows="3" :aria-label="field.label" :placeholder="placeholders[key] || ''" />
+                    <textarea v-model="values[key]" class="input" rows="3" :aria-label="field.label" />
                 </Field>
                 <Field v-else-if="field.type === 'integer'" :label="field.label" :hint="field.help || ''">
-                    <input v-model.number="values[key]" type="number" class="input ai-prefs__number" :aria-label="field.label" />
+                    <input v-model.number="values[key]" type="number" class="input ai-settings__number" :aria-label="field.label" />
                 </Field>
                 <Field v-else :label="field.label" :hint="field.help || ''">
-                    <input v-model="values[key]" type="text" class="input" :aria-label="field.label" :placeholder="placeholders[key] || ''" />
+                    <input v-model="values[key]" type="text" class="input" :aria-label="field.label" />
                 </Field>
             </template>
-            <p v-if="saveError" class="ai-prefs__error" role="alert">{{ saveError }}</p>
+            <p v-if="saveError" class="ai-settings__error" role="alert">{{ saveError }}</p>
         </template>
     </section>
 </template>
 
 <script setup>
 /**
- * Statute SEO - AI preferences on the AI page.
+ * Statute SEO - AI settings on the AI page.
  *
- * Edits the `content_ai` settings group (tone, language, audience, brand
- * voice, terms to use or avoid, suggestion count, length and the rest of the
- * group) through the settings REST route, rendering whatever fields the PHP
- * schema declares. Title and description suggestions, keyword suggestions
- * and readability analysis send these settings with each request; Optimize
- * does not use them.
+ * Edits the `content_ai` settings group (creativity, suggestion count, output
+ * length, emoji, and the bulk and on-publish titles and descriptions
+ * switches) through the settings REST route, rendering whatever fields the
+ * PHP schema declares. The voice (tone, audience, style notes, words to use
+ * or avoid) is not in this group: it comes from the voice profiles.
  *
  * @since 1.0.0
  */
@@ -70,13 +69,6 @@ import Toggle from '@/js/components/ui/Toggle.vue'
 import api from '@/js/api'
 
 const GROUP = 'content_ai'
-
-const placeholders = {
-    audience: __( 'e.g. small-business owners researching invoicing tools', 'statute-seo' ),
-    brand_voice: __( 'e.g. Direct and technical. Lead with the benefit, never with adjectives.', 'statute-seo' ),
-    required_terms: __( 'e.g. wholesale, B2B, distributor', 'statute-seo' ),
-    avoid_terms: __( 'e.g. cheap, free trial, vendor-name-to-avoid', 'statute-seo' ),
-}
 
 const fields = ref(null)
 const values = reactive({})
@@ -139,9 +131,9 @@ async function save() {
         const { data } = await api.post('/settings', { settings: { [GROUP]: { ...values } } })
         const stored = data && data.settings && data.settings.values && data.settings.values[GROUP]
         applyValues(stored || values)
-        message.success(__( 'AI preferences saved.', 'statute-seo' ))
+        message.success(__( 'AI settings saved.', 'statute-seo' ))
     } catch (err) {
-        saveError.value = (err && err.response && err.response.data && err.response.data.message) || __( 'Could not save the AI preferences.', 'statute-seo' )
+        saveError.value = (err && err.response && err.response.data && err.response.data.message) || __( 'Could not save the AI settings.', 'statute-seo' )
     } finally {
         saving.value = false
     }
@@ -151,21 +143,21 @@ onMounted(load)
 </script>
 
 <style scoped>
-.ai-prefs__head {
+.ai-settings__head {
     display: flex;
     align-items: flex-start;
     justify-content: space-between;
     gap: 12px;
     margin-bottom: 8px;
 }
-.ai-prefs__lead {
+.ai-settings__lead {
     margin: 4px 0 0;
     font-size: 12.5px;
 }
-.ai-prefs__number {
+.ai-settings__number {
     max-width: 120px;
 }
-.ai-prefs__error {
+.ai-settings__error {
     color: var(--red);
     font-size: 12.5px;
 }

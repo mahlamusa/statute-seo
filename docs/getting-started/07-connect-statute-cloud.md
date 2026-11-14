@@ -48,7 +48,7 @@ You can start the same flow from other places too: the **Connect Statute Cloud**
 - **Credits**: your balance, your monthly allowance if you have a plan, when monthly credits renew, and **Top up** and **Upgrade plan** (or **Subscribe**) buttons that open the Hub.
 - **Statute Cloud account**: the account email and plan, with **Reconnect** and **Disconnect**.
 
-Below them are the AI tools, the cost of each action and your AI preferences.
+Below them are the AI tools, the cost of each action and your AI settings.
 
 ![The AI page on a connected site, with the Credits and Statute Cloud account cards](../_media/getting-started--connect-statute-cloud--01-connected-ai-page.png)
 

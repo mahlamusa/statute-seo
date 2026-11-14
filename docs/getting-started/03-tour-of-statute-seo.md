@@ -20,7 +20,7 @@ Everything Statute SEO does is reached from the **Statute SEO** item in the Word
 | Menu item | What you do there | Shown when |
 |---|---|---|
 | **Dashboard** | See your site's overall SEO health, the posts that need work first, score trends and your pages sorted by score. | Always |
-| **AI** | Connect Statute Cloud, see your credits, open the AI tools and set your AI preferences. | Always |
+| **AI** | Connect Statute Cloud, see your credits, open the AI tools and set your voice and AI settings. | Always |
 | **Site Auditor** | Audit every page at once and see the issues by severity. | The Site Auditor module is on |
 | **Modules** | Switch features on and off. | Always |
 | **Search Console** | Clicks, impressions, top queries and index coverage from Google. Needs Statute Cloud. | Always |
