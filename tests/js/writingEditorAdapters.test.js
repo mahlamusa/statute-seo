@@ -443,8 +443,9 @@ describe('contract helpers', () => {
 })
 
 describe('outputToHtml', () => {
-    it('makes paragraphs and line breaks from plain text, and escapes it', () => {
-        expect(outputToHtml('One\nline\n\nTwo <b>x</b>')).toBe('<p>One<br>line</p>\n<p>Two &lt;b&gt;x&lt;/b&gt;</p>')
+    it('makes paragraphs and line breaks from plain text, and keeps closed inline tags', () => {
+        expect(outputToHtml('One\nline\n\nTwo <b>x</b>')).toBe('<p>One<br>line</p>\n<p>Two <b>x</b></p>')
+        expect(outputToHtml('Two < three')).toBe('<p>Two &lt; three</p>')
         expect(outputToHtml('   ')).toBe('')
     })
 

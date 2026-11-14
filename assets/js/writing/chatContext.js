@@ -12,6 +12,8 @@
  * @since 1.0.0
  */
 import { htmlToText } from './editorAdapter'
+import { outputToHtml } from './outputHtml'
+import { sanitizeHtml } from './sanitizeHtml'
 
 /**
  * Statute Cloud's limits for the chat input, in characters unless named otherwise.
@@ -219,4 +221,22 @@ export function replyAsField(reply) {
         .trim()
         .replace(/^["“'‘]+|["”'’]+$/g, '')
         .trim()
+}
+
+/**
+ * The safe HTML to show for a chat reply.
+ *
+ * Replies come back as HTML or as plain text with line breaks and list
+ * markers; both are turned into HTML and then cleaned with the same allow
+ * list the editors use, so nothing the reply contains can run.
+ *
+ * @since 1.0.0
+ *
+ * @param {string}   reply    Reply text.
+ * @param {Function} sanitize Sanitizer, replaceable in tests.
+ * @returns {string} Sanitized HTML, or an empty string when there is no reply.
+ */
+export function replyHtml(reply, sanitize = sanitizeHtml) {
+    const html = outputToHtml(reply)
+    return html === '' ? '' : sanitize(html)
 }

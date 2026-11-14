@@ -3,7 +3,7 @@
  *
  * @since 1.0.0
  */
-import { describe, expect, it } from 'vitest'
+import { describe, expect, it, vi } from 'vitest'
 import { CHAT_LIMITS, buildChatInput, clip, failingChecks, historyForCloud, jsonBytes, replyAsField, replyTargets } from '@/js/writing/chatContext'
 
 const bytes = jsonBytes
@@ -133,5 +133,31 @@ describe('replyAsField and clip', () => {
     it('cuts on whole characters', () => {
         expect(clip('😀😀😀', 2)).toBe('😀😀')
         expect(clip(undefined, 2)).toBe('')
+    })
+})
+
+describe('replyHtml', () => {
+    it('passes an HTML reply through the sanitizer as HTML', async () => {
+        const { replyHtml } = await import('@/js/writing/chatContext')
+        const sanitize = vi.fn((html) => `[clean]${html}`)
+        const html = replyHtml('<p>Use <strong>XML sitemaps</strong>.</p>', sanitize)
+        expect(sanitize).toHaveBeenCalledWith('<p>Use <strong>XML sitemaps</strong>.</p>')
+        expect(html).toBe('[clean]<p>Use <strong>XML sitemaps</strong>.</p>')
+    })
+
+    it('turns plain text and list markers into paragraphs and lists before sanitizing', async () => {
+        const { replyHtml } = await import('@/js/writing/chatContext')
+        const sanitize = vi.fn((html) => html)
+        const html = replyHtml('First paragraph.\n\n- one\n- two', sanitize)
+        expect(html).toContain('<p>First paragraph.</p>')
+        expect(html).toMatch(/<ul>[\s\S]*<li>one<\/li>/)
+        expect(sanitize).toHaveBeenCalledTimes(1)
+    })
+
+    it('returns nothing for an empty reply', async () => {
+        const { replyHtml } = await import('@/js/writing/chatContext')
+        const sanitize = vi.fn()
+        expect(replyHtml('   ', sanitize)).toBe('')
+        expect(sanitize).not.toHaveBeenCalled()
     })
 })
