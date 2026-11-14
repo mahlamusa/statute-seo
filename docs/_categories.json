@@ -1,0 +1,114 @@
+[
+  {
+    "slug": "getting-started",
+    "title": "Getting started",
+    "description": "Install, first settings and the setup wizard.",
+    "order": 1,
+    "icon": "download"
+  },
+  {
+    "slug": "dashboard",
+    "title": "Dashboard and site audit",
+    "description": "Your site's SEO health, action items and full-site audits.",
+    "order": 2,
+    "icon": "dashboard"
+  },
+  {
+    "slug": "editor",
+    "title": "The SEO editor",
+    "description": "The SEO drawer, focus keywords, the SEO score and its checks.",
+    "order": 3,
+    "icon": "doc-lines"
+  },
+  {
+    "slug": "titles-meta-and-schema",
+    "title": "Titles, meta and schema",
+    "description": "Templates, overrides and structured data.",
+    "order": 4,
+    "icon": "code"
+  },
+  {
+    "slug": "sitemaps-and-indexing",
+    "title": "Sitemaps and indexing",
+    "description": "Sitemaps, robots rules, IndexNow and llms.txt.",
+    "order": 5,
+    "icon": "sitemap"
+  },
+  {
+    "slug": "redirects",
+    "title": "Redirects and 404s",
+    "description": "Redirect rules, automatic redirects and the 404 monitor.",
+    "order": 6,
+    "icon": "redirect"
+  },
+  {
+    "slug": "modules",
+    "title": "Modules",
+    "description": "Turn features on and off.",
+    "order": 7,
+    "icon": "table"
+  },
+  {
+    "slug": "settings-and-tools",
+    "title": "Settings and tools",
+    "description": "General settings, broken links, email reports, permissions, logs and backups.",
+    "order": 8,
+    "icon": "menu"
+  },
+  {
+    "slug": "statute-cloud-and-credits",
+    "title": "Statute Cloud and credits",
+    "description": "Connecting, plans, packs and what each action costs.",
+    "order": 9,
+    "icon": "credit-card"
+  },
+  {
+    "slug": "ai-tools",
+    "title": "AI tools",
+    "description": "Optimize, bulk meta, alt text, FAQ, briefs and links.",
+    "order": 10,
+    "icon": "sparkle"
+  },
+  {
+    "slug": "rank-tracking",
+    "title": "Rank tracking",
+    "description": "Track Google positions for your keywords.",
+    "order": 11,
+    "icon": "chart-line"
+  },
+  {
+    "slug": "search-console",
+    "title": "Search Console",
+    "description": "Clicks, impressions, queries and index coverage from Google.",
+    "order": 12,
+    "icon": "search"
+  },
+  {
+    "slug": "integrations",
+    "title": "Integrations",
+    "description": "WooCommerce, local business, multilingual and other plugins.",
+    "order": 13,
+    "icon": "blocks-link"
+  },
+  {
+    "slug": "switching-plugins",
+    "title": "Switching plugins",
+    "description": "Import from Yoast, Rank Math, AIOSEO and others.",
+    "order": 14,
+    "icon": "swap"
+  },
+  {
+    "slug": "troubleshooting",
+    "title": "Troubleshooting",
+    "description": "Fixes for common problems and error messages.",
+    "order": 15,
+    "icon": "warning"
+  },
+  {
+    "slug": "developers",
+    "title": "Developers",
+    "description": "Hooks, filters, template tags and data reference.",
+    "order": 16,
+    "icon": "code-slash"
+  }
+]

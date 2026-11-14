@@ -9,6 +9,7 @@ composer.lock
 .ai-context/
 .playground-test-runs/
 *.png
+!/docs/_media/*.png
 *.yaml
 auth.json
 .phpunit.result.cache
