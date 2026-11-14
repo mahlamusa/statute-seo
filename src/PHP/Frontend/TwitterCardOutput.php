@@ -64,13 +64,9 @@ class TwitterCardOutput {
     private function build_twitter_tags() {
         $tags = array();
 
-        $card_type = Settings::get( 'titles', 'twitter_card_type', 'summary_large_image' );
+        $card_type = is_singular() ? TwitterCardType::for_post( get_queried_object_id() ) : TwitterCardType::site_default();
 
         if ( is_singular() && WebStories::is_web_story_post( get_queried_object_id() ) ) {
-            $card_type = 'summary_large_image';
-        }
-
-        if ( ! is_string( $card_type ) || '' === $card_type ) {
             $card_type = 'summary_large_image';
         }
         $tags['twitter:card'] = $card_type;

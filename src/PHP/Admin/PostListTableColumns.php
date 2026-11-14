@@ -7,6 +7,8 @@ use WP_Query;
 
 /**
  * Adds SEO columns to post list tables for all supported post types.
+ *
+ * @since 1.0.0
  */
 class PostListTableColumns {
 
@@ -122,6 +124,8 @@ class PostListTableColumns {
      * @since 1.0.0
      *
      * @param int $post_id Post ID.
+     *
+     * @return void
      */
     private function render_details( int $post_id ): void {
         $score    = get_post_meta( $post_id, '_statute_seo_score', true );
@@ -133,7 +137,7 @@ class PostListTableColumns {
 
         $score_label   = ( '' !== $score && is_numeric( $score ) ) ? (int) $score : __( 'N/A', 'statute-seo' );
         $keyword_label = '' !== $first_keyword ? $first_keyword : __( 'Not Set', 'statute-seo' );
-        $schema_label  = __( 'Article', 'statute-seo' );
+        $schema_label  = SchemaTypeLabel::for_post( $post_id );
 
         echo '<div class="statute-seo-list-details">';
         echo esc_html( (string) $score_label );

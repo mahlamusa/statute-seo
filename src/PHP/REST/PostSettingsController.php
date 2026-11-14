@@ -3,6 +3,7 @@ namespace StatuteSeo\REST;
 
 use StatuteSeo\Audit\AuditEngine;
 use StatuteSeo\Audit\AuditMetaStore;
+use StatuteSeo\Frontend\TwitterCardType;
 use StatuteSeo\Meta\RobotsDirectives;
 use StatuteSeo\Utils\TitleTemplate;
 use WP_REST_Request;
@@ -46,6 +47,7 @@ class PostSettingsController {
         '_statute_seo_twitter_description',
         '_statute_seo_twitter_image',
         '_statute_seo_twitter_image_id',
+        '_statute_seo_twitter_card_type',
     );
 
     /**
@@ -92,6 +94,9 @@ class PostSettingsController {
      * Return SEO field values for a single post, plus display label, URL, and
      * the resolved global title/description templates for placeholder display.
      *
+     * The defaults also carry the site X (Twitter) card type, which the
+     * drawer shows as selected while the post has no card type of its own.
+     *
      * @since 1.0.0
      *
      * @param WP_REST_Request $request Request with `id` URL param.
@@ -123,6 +128,7 @@ class PostSettingsController {
                     '_statute_seo_title'            => TitleTemplate::resolve_title( $post ),
                     '_statute_seo_meta_description' => TitleTemplate::resolve_description( $post ),
                     'featured_image'                => $featured_image_url ? $featured_image_url : '',
+                    TwitterCardType::META_KEY       => TwitterCardType::site_default(),
                 ),
                 'templates' => array(
                     '_statute_seo_title'            => TitleTemplate::get_title_template( $post->post_type ),
@@ -198,6 +204,10 @@ class PostSettingsController {
             return is_array( $value )
                 ? array_values( array_map( 'sanitize_text_field', $value ) )
                 : sanitize_text_field( (string) $value );
+        }
+
+        if ( TwitterCardType::META_KEY === $key ) {
+            return TwitterCardType::sanitize( $value );
         }
 
         if ( str_ends_with( $key, '_image_id' ) ) {

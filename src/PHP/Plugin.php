@@ -207,52 +207,6 @@ class Plugin {
         Database::maybe_upgrade();
         $this->initialize_services();
         MetaFields::register();
-        $this->run_module_migrations();
-    }
-
-    /**
-     * Slugs of modules added after release that should be auto-enabled for
-     * existing installs (those with any module already enabled).
-     *
-     * Append new slugs here when you add a module that ships an admin submenu;
-     * the marker option `statute_seo_module_migrations` records which slugs
-     * have been processed so each migration runs at most once.
-     *
-     * @var array<int, string>
-     */
-    private const MODULE_MIGRATIONS = array( 'seo-analysis' );
-
-    /**
-     * One-shot migrations for modules that were added after release.
-     *
-     * Without this, an existing install that introduces a new module slug
-     * (e.g. `seo-analysis` for the Status & Tools page) would silently lose
-     * access to its admin submenu until the user finds it in the Modules UI.
-     *
-     * @return void
-     */
-    private function run_module_migrations(): void {
-        $migrated = get_option( 'statute_seo_module_migrations', array() );
-        if ( ! is_array( $migrated ) ) {
-            $migrated = array();
-        }
-
-        $pending = array_diff( self::MODULE_MIGRATIONS, $migrated );
-        if ( empty( $pending ) ) {
-            return;
-        }
-
-        $existing_install = ! empty( ModuleRegistry::get_enabled() );
-
-        foreach ( $pending as $slug ) {
-            if ( $existing_install && ! ModuleRegistry::is_enabled( $slug ) ) {
-                ModuleRegistry::toggle( $slug, true );
-            }
-            $migrated[] = $slug;
-        }
-
-        // Autoload so subsequent requests skip the DB hit when checking the marker.
-        update_option( 'statute_seo_module_migrations', $migrated, true );
     }
 
     /**

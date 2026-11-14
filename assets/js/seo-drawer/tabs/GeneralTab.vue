@@ -182,8 +182,8 @@
                         <Icon :name="inDesc(kw) ? 'check' : 'x'" :size="10" />
                         {{ __( 'Description', 'statute-seo' ) }}
                     </span>
-                    <span class="kw-stat__sig is-on">
-                        <Icon name="check" :size="10" />
+                    <span v-if="bodyText !== null" :class="['kw-stat__sig', inBody(kw) && 'is-on']">
+                        <Icon :name="inBody(kw) ? 'check' : 'x'" :size="10" />
                         {{ __( 'Body', 'statute-seo' ) }}
                     </span>
                 </div>
@@ -201,7 +201,8 @@ import { __, sprintf } from '@wordpress/i18n'
 import { useDrawerStore } from '../store'
 import { generateMeta } from '../api'
 import { TEMPLATE_VARIABLES } from '../constants'
-import { useTemplateResolver, contentAiOverrides } from '../useTemplateResolver'
+import { useTemplateResolver, contentAiOverrides, getEditorDraft } from '../useTemplateResolver'
+import { containsKeyword, htmlToText } from '../keywordSignals'
 import { useContentAi } from '../useContentAi'
 import AiSuggestionPicker from '../components/AiSuggestionPicker.vue'
 import AiActionButton from '@/js/components/ai/AiActionButton.vue'
@@ -425,6 +426,36 @@ function inTitle(kw) {
 
 function inDesc(kw) {
     return (store.fields._statute_seo_meta_description || '').toLowerCase().includes(kw.toLowerCase())
+}
+
+/**
+ * Plain text of the post content in the open editor. Null outside a post
+ * editor (posts list, terms, users), where the drawer has no content and the
+ * Body flag is hidden. Read again each time the drawer opens on a post,
+ * because the drawer covers the editor while it is open.
+ *
+ * @since 1.0.0
+ */
+const bodyText = ref(null)
+watch(
+    () => [store.isOpen, store.activeObject && store.activeObject.id, isPost.value],
+    () => {
+        const draft = isPost.value ? getEditorDraft() : null
+        bodyText.value = draft ? htmlToText(draft.post_content) : null
+    },
+    { immediate: true },
+)
+
+/**
+ * Whether a focus keyword appears in the post content.
+ *
+ * @since 1.0.0
+ *
+ * @param {string} kw Focus keyword.
+ * @returns {boolean} True when the content contains the keyword.
+ */
+function inBody(kw) {
+    return containsKeyword(bodyText.value, kw)
 }
 
 function removeKeyword(index) {

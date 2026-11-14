@@ -1,7 +1,7 @@
 <template>
     <div class="dtab">
 
-        <!-- Schema type + stub fields -->
+        <!-- Schema type -->
         <section class="dcard">
             <div class="dcard__head">
                 <div>
@@ -22,33 +22,9 @@
                     <option v-for="type in SCHEMA_TYPES" :key="type" :value="type">{{ type }}</option>
                 </select>
             </Field>
-            <Field
-                :label="__( 'Article section', 'statute-seo' )"
-                :hint="__( 'The category this article belongs to', 'statute-seo' )"
-            >
-                <input
-                    class="input"
-                    type="text"
-                    :placeholder="__( 'e.g. Careers', 'statute-seo' )"
-                    disabled
-                />
-            </Field>
-            <Field :label="__( 'Published date', 'statute-seo' )">
-                <input
-                    class="input mono"
-                    type="text"
-                    placeholder="YYYY-MM-DD"
-                    disabled
-                />
-            </Field>
-            <Field :label="__( 'Author', 'statute-seo' )">
-                <input
-                    class="input"
-                    type="text"
-                    :placeholder="__( 'Author name', 'statute-seo' )"
-                    disabled
-                />
-            </Field>
+            <div class="hint">
+                {{ __( 'Article and BlogPosting schema use the publish date and author of this post.', 'statute-seo' ) }}
+            </div>
         </section>
 
         <!-- JSON-LD preview -->
@@ -59,10 +35,12 @@
                     <h2 class="dh2">{{ __( 'JSON-LD preview', 'statute-seo' ) }}</h2>
                 </div>
                 <div class="row">
-                    <DotPill tone="green">
-                        <Icon name="check" :size="10" />
-                        {{ __( 'Valid', 'statute-seo' ) }}
-                    </DotPill>
+                    <span v-if="jsonLd" :title="jsonLd.message">
+                        <DotPill :tone="jsonLd.tone">
+                            <Icon :name="jsonLd.icon" :size="10" />
+                            {{ jsonLd.label }}
+                        </DotPill>
+                    </span>
                     <button
                         type="button"
                         class="btn btn--sm"
@@ -82,11 +60,15 @@
 import { computed } from 'vue'
 import { __ } from '@wordpress/i18n'
 import { useDrawerStore } from '../store'
+import { jsonLdStatus } from '../schemaStatus'
 import DotPill from '@/js/components/ui/DotPill.vue'
 import Field   from '@/js/components/ui/Field.vue'
 import Icon    from '@/js/components/ui/Icon.vue'
 
 const store = useDrawerStore()
+
+// Result of the page audit's JSON-LD check on the published page; hidden until there is one.
+const jsonLd = computed(() => jsonLdStatus(store.criteria))
 
 const SCHEMA_TYPES = [
     'Article',
