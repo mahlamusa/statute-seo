@@ -169,14 +169,16 @@ The Instant Indexing module and its automatic submission are on by default for p
 
 == Screenshots ==
 
-1. The dashboard: site health, Authority Score and what to fix first.
-2. The SEO drawer in the block editor, with the search preview and SEO title.
-3. The SEO score and the checks that still need work.
-4. The Site Auditor groups issues by severity.
-5. Title and description templates for posts and pages.
-6. XML sitemap settings.
-7. Redirections: rules, types and hits.
-8. Optimize a post with AI: choose what to fix and see the cost in credits.
+1. The SEO drawer in the block editor: SEO score, search preview and SEO title.
+2. The SEO score checks: what passes and what still needs work.
+3. The dashboard: Authority Score, credits and what to fix first.
+4. The Site Auditor: site health and issues grouped by severity.
+5. The AI page: credits, your Statute Cloud account and the AI tools.
+6. Keyword research in the SEO drawer: volume, difficulty and intent, added to focus keywords in one click.
+7. Title and description templates with a live search preview.
+8. XML sitemap settings.
+9. Add a redirect: 301, 302, 307, 410 or 451.
+10. Structured data in the Schema tab, with a live JSON-LD preview.
 
 == Changelog ==
 
