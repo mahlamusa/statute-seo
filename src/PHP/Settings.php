@@ -976,7 +976,7 @@ class Settings {
                 ),
                 'api_key'                => array(
                     'label'   => __( 'IndexNow API key', 'statute-seo' ),
-                    'help'    => __( 'Your IndexNow API key. Generate one at bing.com/indexnow and paste it here; the matching key file is created automatically.', 'statute-seo' ),
+                    'help'    => __( 'Your IndexNow API key. It is created automatically, along with the matching key file.', 'statute-seo' ),
                     'type'    => 'password',
                     'default' => '',
                 ),
@@ -1364,7 +1364,7 @@ class Settings {
             'fields'      => array(
                 'mode'                => array(
                     'label'   => __( 'Log mode', 'statute-seo' ),
-                    'help'    => __( 'Simple logs only the URL; Advanced also captures referrer, user agent, and IP address for deeper diagnosis.', 'statute-seo' ),
+                    'help'    => __( 'Simple logs only the URL; Advanced also captures the referrer and user agent for deeper diagnosis.', 'statute-seo' ),
                     'type'    => 'select',
                     'default' => 'simple',
                     'options' => array(

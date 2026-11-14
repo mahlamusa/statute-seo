@@ -61,6 +61,8 @@ import { computed } from 'vue'
 import { __ } from '@wordpress/i18n'
 import { useDrawerStore } from '../store'
 import { jsonLdStatus } from '../schemaStatus'
+import { buildJsonLdPreview } from '../schemaPreview'
+import { useTemplateResolver } from '../useTemplateResolver'
 import DotPill from '@/js/components/ui/DotPill.vue'
 import Field   from '@/js/components/ui/Field.vue'
 import Icon    from '@/js/components/ui/Icon.vue'
@@ -82,17 +84,9 @@ const SCHEMA_TYPES = [
     'LocalBusiness',
 ]
 
-const jsonLdObject = computed(() => {
-    const type = store.fields._statute_seo_schema_type || 'Article'
-    const obj = {
-        '@context': 'https://schema.org',
-        '@type': type,
-        name: store.fields._statute_seo_title || store.objectLabel || '',
-        description: store.fields._statute_seo_meta_description || '',
-    }
-    if (store.objectUrl) obj.url = store.objectUrl
-    return obj
-})
+const { resolveTemplate } = useTemplateResolver()
+
+const jsonLdObject = computed(() => buildJsonLdPreview(store, resolveTemplate))
 
 const rawJsonLd = computed(() => JSON.stringify(jsonLdObject.value, null, 2))
 

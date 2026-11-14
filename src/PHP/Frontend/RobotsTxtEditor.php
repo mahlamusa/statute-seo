@@ -4,7 +4,10 @@ namespace StatuteSeo\Frontend;
 /**
  * Robots.txt editor.
  *
- * Owns the user-editable replacement for the `/robots.txt` virtual response.
+ * Owns the user-editable body of the `/robots.txt` virtual response. The
+ * saved content takes the place of the base block WordPress core builds;
+ * lines other plugins add through the `robots_txt` filter (WooCommerce, the
+ * sitemap and llms.txt directives) are still added to it.
  * When a physical `robots.txt` file is present on disk, WordPress short-circuits
  * its own handler and the `robots_txt` filter never runs — in that case the
  * editor is read-only and the saved option has no effect.
@@ -15,46 +18,121 @@ class RobotsTxtEditor {
 
     /**
      * Option key that stores the user-edited robots.txt body.
+     *
+     * @since 1.0.0
      */
     const OPTION_KEY = 'statute_seo_robots_txt_content';
 
     /**
-     * Register the `robots_txt` filter override.
+     * Whether the saved content is skipped while the suggestion is built.
      *
-     * Runs after SitemapRouter's priority-10 hook so we see the
-     * sitemap-appended default output; when a user has saved custom
-     * content we replace that output wholesale.
+     * @since 1.0.0
+     *
+     * @var bool
+     */
+    private static $bypass = false;
+
+    /**
+     * Register the `robots_txt` filters.
+     *
+     * The saved content goes in first, in place of the core base block, so
+     * every other `robots_txt` filter adds its lines to it as it would to the
+     * core output. A last pass drops the lines that the saved content already
+     * has, such as the Sitemap line kept from the suggestion.
      *
      * @since 1.0.0
      *
      * @return void
      */
     public function register_hooks(): void {
-        add_filter( 'robots_txt', array( $this, 'filter_robots_txt' ), 20, 2 );
+        add_filter( 'robots_txt', array( $this, 'filter_robots_txt' ), 0, 2 );
+        add_filter( 'robots_txt', array( $this, 'remove_duplicate_lines' ), PHP_INT_MAX, 2 );
     }
 
     /**
-     * Replace the default robots.txt body with the user's saved content.
+     * Replace the core base robots.txt block with the user's saved content.
+     *
+     * User-agent lines are written the way core writes them (`User-agent: *`),
+     * whatever case the saved content uses, so filters that look for that
+     * exact line (WooCommerce) add their rules to the saved group instead of
+     * starting a second one.
      *
      * @since 1.0.0
      *
-     * @param string $output    Default output assembled by WordPress and earlier filters.
+     * @param string $output    Base output assembled by WordPress core.
      * @param int    $is_public Truthy when the site is publicly indexable.
      *
      * @return string
      */
     public function filter_robots_txt( $output, $is_public ) {
-        if ( empty( $is_public ) ) {
+        if ( ! self::applies( $is_public ) ) {
             return $output;
         }
-        if ( self::physical_file_exists() ) {
+        return preg_replace( '/^[ \t]*user-agent[ \t]*:[ \t]*(.*?)[ \t]*$/mi', 'User-agent: $1', self::get_content() ) . "\n";
+    }
+
+    /**
+     * Drop lines that repeat a line of the same group.
+     *
+     * Only runs when saved content is in use. Rule lines are compared within
+     * their user-agent group, so the same Disallow line under two different
+     * user agents is kept. Blank lines are kept, with runs of them collapsed
+     * to one.
+     *
+     * @since 1.0.0
+     *
+     * @param string $output    Final robots.txt output.
+     * @param int    $is_public Truthy when the site is publicly indexable.
+     *
+     * @return string
+     */
+    public function remove_duplicate_lines( $output, $is_public ) {
+        if ( ! self::applies( $is_public ) ) {
             return $output;
         }
-        $custom = self::get_content();
-        if ( '' === $custom ) {
-            return $output;
+
+        $group     = '';
+        $in_agents = false;
+        $seen      = array();
+        $lines     = array();
+        foreach ( preg_split( '/\r\n|\r|\n/', (string) $output ) as $line ) {
+            $trimmed = trim( $line );
+            if ( '' === $trimmed ) {
+                $lines[] = '';
+                continue;
+            }
+            if ( preg_match( '/^user-agent\s*:/i', $trimmed ) ) {
+                if ( ! $in_agents ) {
+                    $group     = '';
+                    $in_agents = true;
+                }
+                $group  .= strtolower( $trimmed ) . "\n";
+                $lines[] = $line;
+                continue;
+            }
+            $in_agents = false;
+            $key       = $group . $trimmed;
+            if ( isset( $seen[ $key ] ) ) {
+                continue;
+            }
+            $seen[ $key ] = true;
+            $lines[]      = $line;
         }
-        return $custom;
+
+        return trim( (string) preg_replace( '/\n{3,}/', "\n\n", implode( "\n", $lines ) ) ) . "\n";
+    }
+
+    /**
+     * Whether the saved content is served for this robots.txt request.
+     *
+     * @since 1.0.0
+     *
+     * @param int $is_public Truthy when the site is publicly indexable.
+     *
+     * @return bool
+     */
+    private static function applies( $is_public ): bool {
+        return ! self::$bypass && ! empty( $is_public ) && ! self::physical_file_exists() && '' !== self::get_content();
     }
 
     /**
@@ -93,45 +171,31 @@ class RobotsTxtEditor {
     /**
      * Build a suggested default robots.txt body.
      *
-     * Mirrors what WordPress would emit, plus a Sitemap directive when our
-     * sitemap module is active and a `Llms-Txt:` directive when the LLM
-     * feature is serving `/llms.txt`. Used as the editor placeholder and
-     * as the seed value when the user opens the editor for the first time.
+     * Runs the core base block through the `robots_txt` filters with the
+     * saved content skipped, so the suggestion holds the lines other plugins
+     * add (WooCommerce, the sitemap and llms.txt directives). Used as the
+     * editor placeholder and as the seed value when the user opens the
+     * editor for the first time.
      *
      * @since 1.0.0
      *
      * @return string
      */
     public static function get_default_content(): string {
-        $public = (int) get_option( 'blog_public' );
+        $public = (bool) get_option( 'blog_public' );
+        $base   = "User-agent: *\n";
+        $base  .= 'Disallow: ' . wp_parse_url( admin_url(), PHP_URL_PATH ) . "\n";
+        $base  .= 'Allow: ' . wp_parse_url( admin_url( 'admin-ajax.php' ), PHP_URL_PATH ) . "\n";
 
-        $lines   = array();
-        $lines[] = '# ' . __( 'Statute SEO will generate robots.txt automatically.', 'statute-seo' );
-        $lines[] = 'User-Agent: *';
-        if ( 0 === $public ) {
-            $lines[] = 'Disallow: /';
-        } else {
-            $lines[] = 'Disallow: /wp-admin/';
-            $lines[] = 'Allow: /wp-admin/admin-ajax.php';
-        }
+        self::$bypass = true;
+        /** This filter is documented in wp-includes/functions.php */
+        $output       = (string) apply_filters( 'robots_txt', $base, $public );
+        self::$bypass = false;
 
-        if ( ! $public ) {
-            return implode( "\n", $lines );
-        }
+        $output = str_replace( array( "\r\n", "\r" ), "\n", $output );
+        $output = trim( (string) preg_replace( '/\n{3,}/', "\n\n", $output ) );
 
-        $sitemap_url = self::get_sitemap_url();
-        if ( '' !== $sitemap_url ) {
-            $lines[] = '';
-            $lines[] = 'Sitemap: ' . $sitemap_url;
-        }
-
-        if ( LlmsTxtOutput::is_available() ) {
-            $lines[] = '';
-            $lines[] = '# LLM';
-            $lines[] = 'Llms-Txt: ' . LlmsTxtOutput::get_llms_url();
-        }
-
-        return implode( "\n", $lines );
+        return '# ' . __( 'Statute SEO will generate robots.txt automatically.', 'statute-seo' ) . "\n" . $output;
     }
 
     /**
@@ -190,19 +254,5 @@ class RobotsTxtEditor {
             'robots_url'           => self::get_robots_url(),
             'reading_settings_url' => self::get_reading_settings_url(),
         );
-    }
-
-    /**
-     * Resolve the active sitemap index URL.
-     *
-     * Defers to the SitemapRouter convention (`/sitemap_index.xml`) so the
-     * suggested default content matches what the front end actually serves.
-     *
-     * @since 1.0.0
-     *
-     * @return string Empty string when no sitemap is being served.
-     */
-    private static function get_sitemap_url(): string {
-        return home_url( '/sitemap_index.xml' );
     }
 }
