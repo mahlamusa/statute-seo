@@ -25,6 +25,10 @@ class RankMathMigrationService {
      * Phase 1: Migrate all Rank Math settings into Statute SEO (and backup).
      *
      * Reads options without loading Rank Math. Writes into nested statute_seo_settings groups.
+     * Only the enabled module list is replaced, so the modules a user switched
+     * off stay remembered.
+     *
+     * @since 1.0.0
      *
      * @return bool True if any settings were migrated.
      */
@@ -60,12 +64,12 @@ class RankMathMigrationService {
         );
         update_option( self::IMPORTED_OPTIONS_KEY, $backup );
 
-        $current                     = Settings::get_all();
-        $current['titles']           = $titles;
-        $current['general']          = $general;
-        $current['sitemap']          = $sitemap;
-        $current['instant_indexing'] = $instant_indexing;
-        $current['modules']          = array( 'enabled' => array_values( $modules ) );
+        $current                       = Settings::get_all();
+        $current['titles']             = $titles;
+        $current['general']            = $general;
+        $current['sitemap']            = $sitemap;
+        $current['instant_indexing']   = $instant_indexing;
+        $current['modules']['enabled'] = array_values( $modules );
 
         $post_types = self::extract_post_types_from_rank_math( $titles, $general );
         if ( ! empty( $post_types ) ) {
