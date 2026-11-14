@@ -817,7 +817,7 @@ class Settings {
                 ),
                 'nofollow_image_links'      => array(
                     'label'   => 'Nofollow image links',
-                    'help'    => 'When on, adds rel="nofollow" to links that wrap images, in addition to the general external link setting.',
+                    'help'    => 'When on, adds rel="nofollow" to links in post content that point to an image file (.jpg, .png, .gif, .webp, .svg, .bmp or .ico), whether the link is internal or external.',
                     'type'    => 'boolean',
                     'default' => false,
                 ),
@@ -1006,7 +1006,7 @@ class Settings {
             'fields'      => array(
                 'add_alt'      => array(
                     'label'   => __( 'Add missing alt text', 'statute-seo' ),
-                    'help'    => __( 'When on, images that have no alt attribute automatically receive one based on the format template below.', 'statute-seo' ),
+                    'help'    => __( 'When on, images with no alt text or an empty alt automatically receive one based on the format template below. Images marked decorative (an empty alt with role="presentation" or aria-hidden="true") are left as they are.', 'statute-seo' ),
                     'type'    => 'boolean',
                     'default' => true,
                 ),

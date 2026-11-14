@@ -1,6 +1,7 @@
 <?php
 namespace StatuteSeo\Frontend;
 
+use StatuteSeo\Audit\ImageAltAttribute;
 use StatuteSeo\Settings;
 
 /**
@@ -144,8 +145,13 @@ class ImageSeo {
     /**
      * Add missing alt and/or title attributes to a single <img> tag.
      *
-     * Only adds attributes if completely missing. Empty attributes like alt=""
-     * are preserved to respect intentional markup for decorative images.
+     * The block editor saves alt="" when no alt text was written, so an empty
+     * alt counts as missing and is filled in. An image explicitly marked
+     * decorative (an empty alt with role="presentation", role="none" or
+     * aria-hidden="true") keeps its empty alt. Title attributes are added
+     * only when absent.
+     *
+     * @since 1.0.0
      *
      * @param string $html    The <img> tag HTML.
      * @param int    $post_id Post ID providing context for variable replacement.
@@ -162,9 +168,9 @@ class ImageSeo {
         $post_data = $this->get_post_data( $post_id );
         $filename  = $this->extract_filename( $html );
 
-        if ( $settings['add_alt'] && ! $this->has_attribute( $html, 'alt' ) ) {
+        if ( $settings['add_alt'] && ImageAltAttribute::is_missing( $html ) ) {
             $value = $this->replace_variables( $settings['alt_format'], $post_data, $filename );
-            $html  = $this->inject_attribute( $html, 'alt', $value );
+            $html  = $this->inject_attribute( $this->remove_attribute( $html, 'alt' ), 'alt', $value );
         }
 
         if ( $settings['add_title'] && ! $this->has_attribute( $html, 'title' ) ) {
@@ -185,6 +191,20 @@ class ImageSeo {
      */
     private function has_attribute( string $html, string $attr ): bool {
         return (bool) preg_match( '/\s' . preg_quote( $attr, '/' ) . '\s*=\s*["\'][^"\']*["\']/', $html );
+    }
+
+    /**
+     * Remove an attribute from an <img> tag.
+     *
+     * @since 1.0.0
+     *
+     * @param string $html The <img> tag HTML.
+     * @param string $attr Attribute name to remove.
+     *
+     * @return string The tag without the attribute.
+     */
+    private function remove_attribute( string $html, string $attr ): string {
+        return preg_replace( '/\s' . preg_quote( $attr, '/' ) . '\s*=\s*(["\'])[^"\']*\1/i', '', $html, 1 ) ?? $html;
     }
 
     /**
