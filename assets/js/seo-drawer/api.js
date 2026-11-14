@@ -440,7 +440,11 @@ async function redirectError(res, fallback) {
 }
 
 /**
- * List active redirects whose source or target contains a text.
+ * List all active redirects whose source or target contains a text.
+ *
+ * Reads every page of results, 100 rows at a time, so a site with many
+ * matching redirects (for example the home page, whose path matches every
+ * redirect) still gets the complete list.
  *
  * @since 1.0.0
  *
@@ -448,16 +452,24 @@ async function redirectError(res, fallback) {
  * @returns {Promise<Array<Object>>} Redirect rows.
  */
 export async function searchRedirects(search) {
-    const url = withQuery(`${restUrl()}redirections`, { search, status: 'active', per_page: 100 })
-    const res = await fetch(url, {
-        credentials: 'same-origin',
-        headers: { 'X-WP-Nonce': nonce() },
-    })
-    if (!res.ok) {
-        throw await redirectError(res, `Redirects fetch failed: ${res.status}`)
+    const perPage = 100
+    const rows = []
+    for (let page = 1; ; page++) {
+        const url = withQuery(`${restUrl()}redirections`, { search, status: 'active', per_page: perPage, page })
+        const res = await fetch(url, {
+            credentials: 'same-origin',
+            headers: { 'X-WP-Nonce': nonce() },
+        })
+        if (!res.ok) {
+            throw await redirectError(res, `Redirects fetch failed: ${res.status}`)
+        }
+        const payload = await res.json()
+        const batch = Array.isArray(payload && payload.rows) ? payload.rows : []
+        rows.push(...batch)
+        if (batch.length < perPage || rows.length >= Number(payload.total || 0)) {
+            return rows
+        }
     }
-    const payload = await res.json()
-    return Array.isArray(payload && payload.rows) ? payload.rows : []
 }
 
 /**

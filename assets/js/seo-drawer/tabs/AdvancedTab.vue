@@ -159,7 +159,7 @@ import { __ } from '@wordpress/i18n'
 import { useDrawerStore } from '../store'
 import { hasDirective, withDirective } from '../robots'
 import { createRedirect, deleteRedirect, searchRedirects } from '../api'
-import { redirectsTo, toRedirectPath } from '../redirects'
+import { isSameRedirectPath, redirectSearchText, redirectsTo, toRedirectPath } from '../redirects'
 import Field  from '@/js/components/ui/Field.vue'
 import Toggle from '@/js/components/ui/Toggle.vue'
 
@@ -191,7 +191,7 @@ async function loadRedirects() {
     }
     loadingRedirects.value = true
     try {
-        const rows = await searchRedirects(toRedirectPath(url))
+        const rows = await searchRedirects(redirectSearchText(url))
         if (url === store.objectUrl) {
             redirects.value = redirectsTo(rows, url)
         }
@@ -214,7 +214,7 @@ async function onAddRedirect() {
     if (!source || adding.value) {
         return
     }
-    if (source === toRedirectPath(store.objectUrl)) {
+    if (isSameRedirectPath(source, toRedirectPath(store.objectUrl))) {
         redirectError.value = __( 'The old URL is the URL of this page.', 'statute-seo' )
         return
     }
