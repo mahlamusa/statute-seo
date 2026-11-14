@@ -44,6 +44,11 @@ class OpenGraphOutput {
     /**
      * Output Open Graph meta tags.
      *
+     * Variables in the title and description resolve against the queried
+     * post, term or author.
+     *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function output_og_tags() {
@@ -54,7 +59,7 @@ class OpenGraphOutput {
         }
 
         echo "\n<!-- Statute SEO: Open Graph -->\n";
-        $context_object = is_singular() || is_front_page() ? get_queried_object() : null;
+        $context_object = TitleTemplate::queried_context();
 
         foreach ( $tags as $property => $content ) {
             if ( '' === $content || null === $content ) {
@@ -446,7 +451,10 @@ class OpenGraphOutput {
     /**
      * Get OG title for a term. Fallback: facebook_title -> SEO title -> term name.
      *
+     * @since 1.0.0
+     *
      * @param WP_Term $term Term object.
+     *
      * @return string
      */
     private function get_term_og_title( $term ) {
@@ -466,7 +474,10 @@ class OpenGraphOutput {
     /**
      * Get OG description for a term. Fallback: facebook_description -> SEO desc -> term description.
      *
+     * @since 1.0.0
+     *
      * @param WP_Term $term Term object.
+     *
      * @return string
      */
     private function get_term_og_description( $term ) {

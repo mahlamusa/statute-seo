@@ -33,6 +33,7 @@ use PHPUnit\Framework\TestCase;
 use StatuteSeo\Utils\TitleTemplate;
 use stdClass;
 use WP_Post;
+use WP_User;
 
 /**
  * TitleTemplate test suite.
@@ -289,6 +290,58 @@ class TitleTemplateTest extends TestCase {
     public function test_resolve_description_template_with_null_post_returns_template_unresolved(): void {
         $this->assertSame( 'Some term description.', TitleTemplate::resolve_description_template( 'Some term description.', null ) );
         $this->assertSame( '%excerpt%', TitleTemplate::resolve_description_template( '%excerpt%', null ) );
+    }
+
+    /**
+     * Stub the settings a term or author template reads.
+     *
+     * @return void
+     */
+    private function stub_archive_settings(): void {
+        $settings = Mockery::mock( 'alias:\StatuteSeo\Settings' );
+        $settings->shouldReceive( 'get' )->andReturnUsing(
+            function ( $group, $key, $default_value ) {
+                if ( 'title_separator' === $key ) {
+                    return '-';
+                }
+                return $default_value;
+            }
+        );
+    }
+
+    /**
+     * A term title and description resolve %title%, %term_title%, %term_description% and %sitename%.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_templates_resolve_against_a_term(): void {
+        $this->stub_archive_settings();
+        $term              = Mockery::mock( 'WP_Term' );
+        $term->name        = 'News';
+        $term->description = 'Latest news.';
+
+        $this->assertSame( 'News - Test Site Name', TitleTemplate::resolve_title_template( '%term_title% %sep% %sitename%', $term ) );
+        $this->assertSame( 'News: Latest news.', TitleTemplate::resolve_description_template( '%title%: %term_description%', $term ) );
+    }
+
+    /**
+     * An author title and description resolve %user_name% and %title% to the author name.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_templates_resolve_against_an_author(): void {
+        $this->stub_archive_settings();
+        $author               = new WP_User();
+        $author->display_name = 'Ada Lovelace';
+
+        $this->assertSame( 'Posts by Ada Lovelace.', TitleTemplate::resolve_description_template( 'Posts by %user_name%.', $author ) );
+        $this->assertSame( 'Ada Lovelace - Test Site Name', TitleTemplate::resolve_title_template( '%title% %sep% %sitename%', $author ) );
     }
 }
 

@@ -4,6 +4,8 @@ namespace StatuteSeo\Utils;
 use StatuteSeo\Meta\PrimaryTerm;
 use StatuteSeo\Settings;
 use WP_Post;
+use WP_Term;
+use WP_User;
 
 /**
  * Shared resolver for the global SEO title/description templates.
@@ -58,46 +60,81 @@ final class TitleTemplate {
     }
 
     /**
-     * Resolve an arbitrary title template string against a post.
+     * Resolve an arbitrary title template string against a post, term or author.
      *
      * Substitutes the title placeholders (%title%/%sep%/%sitename%) using the
      * same vars the global title template uses, then trims dangling separators.
+     * On a term or author %title% is the term name or the author name.
      * Strings without a `%` placeholder pass through untouched, so a literal
      * per-post title is never altered by separator trimming.
      *
      * @since 1.0.0
      *
-     * @param string       $template Template or literal string.
-     * @param WP_Post|null $post     Post to resolve against, or null when there is
-     *                               no post context (e.g. a taxonomy archive).
+     * @param string                       $template Template or literal string.
+     * @param WP_Post|WP_Term|WP_User|null $context  Post, term or author to resolve against, or null when there is
+     *                                              no such context (e.g. a search or date archive).
      *
-     * @return string Resolved string. Returned unresolved when $post is null.
+     * @return string Resolved string. Returned unresolved when there is no context.
      */
-    public static function resolve_title_template( string $template, ?WP_Post $post = null ): string {
-        if ( null === $post || false === strpos( $template, '%' ) ) {
+    public static function resolve_title_template( string $template, $context = null ): string {
+        if ( false === strpos( $template, '%' ) ) {
             return $template;
         }
-        return self::trim_separators( self::replace_placeholders( $template, self::title_vars( $post, $template ) ) );
+        if ( $context instanceof WP_Post ) {
+            return self::trim_separators( self::replace_placeholders( $template, self::title_vars( $context, $template ) ) );
+        }
+        if ( $context instanceof WP_Term || $context instanceof WP_User ) {
+            return self::trim_separators( self::replace_placeholders( $template, self::archive_vars( $context ) ) );
+        }
+        return $template;
     }
 
     /**
-     * Resolve an arbitrary description template string against a post.
+     * Resolve an arbitrary description template string against a post, term or author.
      *
      * Strings without a `%` placeholder pass through untouched.
      *
      * @since 1.0.0
      *
-     * @param string       $template Template or literal string.
-     * @param WP_Post|null $post     Post to resolve against, or null when there is
-     *                               no post context (e.g. a taxonomy archive).
+     * @param string                       $template Template or literal string.
+     * @param WP_Post|WP_Term|WP_User|null $context  Post, term or author to resolve against, or null when there is
+     *                                              no such context (e.g. a search or date archive).
      *
-     * @return string Resolved string. Returned unresolved when $post is null.
+     * @return string Resolved string. Returned unresolved when there is no context.
      */
-    public static function resolve_description_template( string $template, ?WP_Post $post = null ): string {
-        if ( null === $post || false === strpos( $template, '%' ) ) {
+    public static function resolve_description_template( string $template, $context = null ): string {
+        if ( false === strpos( $template, '%' ) ) {
             return $template;
         }
-        return self::replace_placeholders( $template, self::description_vars( $post, $template ) );
+        if ( $context instanceof WP_Post ) {
+            return self::replace_placeholders( $template, self::description_vars( $context, $template ) );
+        }
+        if ( $context instanceof WP_Term || $context instanceof WP_User ) {
+            return self::replace_placeholders( $template, self::archive_vars( $context ) );
+        }
+        return $template;
+    }
+
+    /**
+     * Get the object the current request's title and description templates resolve against.
+     *
+     * The queried post on a singular page or a static front page, the
+     * queried term on a category, tag or taxonomy archive, and the queried
+     * author on an author archive.
+     *
+     * @since 1.0.0
+     *
+     * @return WP_Post|WP_Term|WP_User|null The context object, or null on any other request.
+     */
+    public static function queried_context() {
+        $queried = get_queried_object();
+        if ( $queried instanceof WP_Term || $queried instanceof WP_User ) {
+            return $queried;
+        }
+        if ( $queried instanceof WP_Post && ( is_singular() || is_front_page() ) ) {
+            return $queried;
+        }
+        return null;
     }
 
     /**
@@ -274,6 +311,41 @@ final class TitleTemplate {
             'sitedesc'         => $tagline,
             'primary_category' => self::primary_category( $post, $template ),
         );
+    }
+
+    /**
+     * Build the placeholder map for a term or author archive.
+     *
+     * %title% is the term name or the author name, %excerpt% is empty, a
+     * term adds %term_title% and %term_description% and an author adds
+     * %user_name%.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_Term|WP_User $archive Term or author to resolve against.
+     *
+     * @return array<string, string>
+     */
+    private static function archive_vars( $archive ): array {
+        $sitename = self::site_name();
+        $tagline  = get_bloginfo( 'description', 'display' );
+        $vars     = array(
+            'sep'       => Settings::get( 'titles', 'title_separator', '-' ),
+            'sitename'  => $sitename,
+            'site_name' => $sitename,
+            'tagline'   => $tagline,
+            'sitedesc'  => $tagline,
+            'excerpt'   => '',
+        );
+        if ( $archive instanceof WP_Term ) {
+            $vars['title']            = $archive->name;
+            $vars['term_title']       = $archive->name;
+            $vars['term_description'] = wp_strip_all_tags( (string) $archive->description );
+        } else {
+            $vars['title']     = $archive->display_name;
+            $vars['user_name'] = $archive->display_name;
+        }
+        return $vars;
     }
 
     /**

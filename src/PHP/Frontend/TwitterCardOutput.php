@@ -25,6 +25,11 @@ class TwitterCardOutput {
     /**
      * Output Twitter Card meta tags.
      *
+     * Variables in the title and description resolve against the queried
+     * post, term or author.
+     *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function output_twitter_tags() {
@@ -35,7 +40,7 @@ class TwitterCardOutput {
         }
 
         echo "\n<!-- Statute SEO: Twitter Card -->\n";
-        $context_object = is_singular() || is_front_page() ? get_queried_object() : null;
+        $context_object = TitleTemplate::queried_context();
 
         foreach ( $tags as $name => $content ) {
             if ( '' === $content || null === $content ) {
@@ -233,7 +238,10 @@ class TwitterCardOutput {
     /**
      * Get Twitter title for a term. Fallback: twitter_title -> facebook_title -> SEO title -> term name.
      *
+     * @since 1.0.0
+     *
      * @param WP_Term $term Term object.
+     *
      * @return string
      */
     private function get_term_twitter_title( $term ) {
@@ -258,7 +266,10 @@ class TwitterCardOutput {
     /**
      * Get Twitter description for a term. Fallback: twitter_description -> facebook_description -> SEO desc -> term desc.
      *
+     * @since 1.0.0
+     *
      * @param WP_Term $term Term object.
+     *
      * @return string
      */
     private function get_term_twitter_description( $term ) {

@@ -535,11 +535,8 @@ class MetaOutput {
             return;
         }
 
-        // Process any template variables (e.g. %tagline%, %sitename%).
-        $description = TitleTemplate::resolve_description_template(
-            $description,
-            is_singular() || is_front_page() ? get_queried_object() : null
-        );
+        // Process any template variables (e.g. %tagline%, %sitename%, %user_name%).
+        $description = TitleTemplate::resolve_description_template( $description, TitleTemplate::queried_context() );
 
         printf(
             '<meta name="description" content="%s" />' . "\n",
