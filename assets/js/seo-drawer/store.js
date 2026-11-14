@@ -32,6 +32,7 @@ const EMPTY_FIELDS = () => ({
     _statute_seo_twitter_description: '',
     _statute_seo_twitter_image: '',
     _statute_seo_twitter_image_id: '',
+    _statute_seo_twitter_card_type: '',
 })
 
 // Debounce delay before a draft-field edit triggers an audit-preview request.

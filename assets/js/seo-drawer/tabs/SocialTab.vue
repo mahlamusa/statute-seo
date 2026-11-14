@@ -95,17 +95,21 @@
                     <h2 class="dh2">{{ __( 'Card on X', 'statute-seo' ) }}</h2>
                 </div>
             </div>
-            <Field :label="__( 'Card type', 'statute-seo' )">
+            <Field
+                v-if="isPost"
+                :label="__( 'Card type', 'statute-seo' )"
+                :hint="__( 'Defaults to the card type in Titles & Meta settings', 'statute-seo' )"
+            >
                 <div class="seg">
                     <button
                         type="button"
                         :class="['seg__btn', twCard === 'summary' && 'is-active']"
-                        @click="twCard = 'summary'"
+                        @click="store.update('_statute_seo_twitter_card_type', 'summary')"
                     >{{ __( 'Summary', 'statute-seo' ) }}</button>
                     <button
                         type="button"
                         :class="['seg__btn', twCard === 'summary_large_image' && 'is-active']"
-                        @click="twCard = 'summary_large_image'"
+                        @click="store.update('_statute_seo_twitter_card_type', 'summary_large_image')"
                     >{{ __( 'Large image', 'statute-seo' ) }}</button>
                 </div>
             </Field>
@@ -174,8 +178,12 @@ const socialDescTemplate = computed(
     () => store.fields._statute_seo_meta_description || store.templates?._statute_seo_meta_description || '',
 )
 
-// Twitter card type — local only; no store field exists for it.
-const twCard = ref('summary_large_image')
+// X card type: the post's own choice, else the site default the server sends.
+// Term and user SEO data has no card type, so the control is for posts only.
+const isPost = computed(() => store.activeObject?.type === 'post')
+const twCard = computed(
+    () => store.fields._statute_seo_twitter_card_type || store.defaults?._statute_seo_twitter_card_type || '',
+)
 
 const siteDomain = computed(() => {
     const name = config.siteName || ''

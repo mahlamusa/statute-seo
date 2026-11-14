@@ -118,4 +118,44 @@ class PostSettingsControllerTest extends TestCase {
 
         $this->assertSame( $title, $meta['_statute_seo_title'] );
     }
+
+    /**
+     * The X card type is saved only as one of the card types the drawer offers.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_twitter_card_type_is_limited_to_known_types(): void {
+        $this->assertSame( 'summary', $this->sanitize( '_statute_seo_twitter_card_type', 'summary' ) );
+        $this->assertSame( 'summary_large_image', $this->sanitize( '_statute_seo_twitter_card_type', 'summary_large_image' ) );
+        $this->assertSame( '', $this->sanitize( '_statute_seo_twitter_card_type', '<b>app</b>' ) );
+    }
+
+    /**
+     * The X card type chosen in the drawer is saved to post meta.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_save_persists_twitter_card_type(): void {
+        $meta = array();
+        $this->stub_wp_slash();
+        Functions\when( 'get_post' )->justReturn( (object) array( 'ID' => 7 ) );
+        Functions\when( 'update_post_meta' )->alias(
+            static function ( $id, $key, $value ) use ( &$meta ) {
+                $meta[ $key ] = self::meta_unslash( $value );
+                return true;
+            }
+        );
+
+        $request = new WP_REST_Request();
+        $request->set_param( 'id', 7 );
+        $request->set_param( 'fields', array( '_statute_seo_twitter_card_type' => 'summary' ) );
+
+        ( new PostSettingsController() )->save_settings( $request );
+
+        $this->assertSame( 'summary', $meta['_statute_seo_twitter_card_type'] );
+    }
 }
