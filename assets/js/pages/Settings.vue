@@ -1196,8 +1196,8 @@ onUnmounted(() => {
                   />
                 </Field>
 
-                <!-- Textarea (free-text, persisted verbatim) -->
-                <Field v-else-if="field.type === 'textarea'" :label="field.label" :hint="field.help || field.hint || ''">
+                <!-- Textarea (multi-line text, or HTML for html fields) -->
+                <Field v-else-if="field.type === 'textarea' || field.type === 'html'" :label="field.label" :hint="field.help || field.hint || ''">
                   <textarea
                     v-if="values[activeGroup]"
                     v-model="values[activeGroup][fieldKey]"

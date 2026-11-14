@@ -109,6 +109,56 @@ class SettingsTest extends TestCase {
         $this->assertSame( 'hello', Settings::sanitize_field( 'test', 'hello', $field ) );
     }
 
+    /**
+     * Textarea fields keep their line breaks.
+     *
+     * @return void
+     */
+    public function test_sanitize_field_textarea_keeps_newlines(): void {
+        Functions\when( 'sanitize_text_field' )->alias(
+            function ( $value ) {
+                return str_replace( "\n", ' ', $value );
+            }
+        );
+        $field = array(
+            'type'    => 'textarea',
+            'default' => '',
+        );
+        $this->assertSame( "/wp-admin/\n/private/", Settings::sanitize_field( 'test', "/wp-admin/\n/private/", $field ) );
+    }
+
+    /**
+     * Html fields keep post content markup.
+     *
+     * @return void
+     */
+    public function test_sanitize_field_html_keeps_markup(): void {
+        Functions\when( 'sanitize_text_field' )->alias( 'strip_tags' );
+        Functions\expect( 'wp_kses_post' )->once()->andReturnUsing(
+            function ( $value ) {
+                return $value;
+            }
+        );
+        $field = array(
+            'type'    => 'html',
+            'default' => '',
+        );
+        $this->assertSame( '<p>Read <a href="%POSTLINK%">more</a></p>', Settings::sanitize_field( 'test', '<p>Read <a href="%POSTLINK%">more</a></p>', $field ) );
+    }
+
+    /**
+     * The RSS snippets are html fields and the 404 exclude patterns are a textarea field.
+     *
+     * @return void
+     */
+    public function test_rss_snippets_and_404_exclude_patterns_field_types(): void {
+        $schema = Settings::get_schema();
+
+        $this->assertSame( 'html', $schema['general']['fields']['rss_before_content']['type'] );
+        $this->assertSame( 'html', $schema['general']['fields']['rss_after_content']['type'] );
+        $this->assertSame( 'textarea', $schema['404_monitor']['fields']['exclude_patterns']['type'] );
+    }
+
     public function test_get_group_returns_empty_for_unknown_group(): void {
         Functions\when( 'get_option' )->justReturn( array() );
         $this->assertSame( array(), Settings::get_group( 'nonexistent' ) );

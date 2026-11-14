@@ -874,13 +874,13 @@ class Settings {
                 'rss_before_content'        => array(
                     'label'   => 'RSS before content',
                     'help'    => 'HTML snippet injected before post content in your RSS feed, useful for adding a notice or link back to the original post.',
-                    'type'    => 'string',
+                    'type'    => 'html',
                     'default' => $default_str,
                 ),
                 'rss_after_content'         => array(
                     'label'   => 'RSS after content',
                     'help'    => 'HTML snippet injected after post content in your RSS feed, useful for adding a byline or copyright notice.',
-                    'type'    => 'string',
+                    'type'    => 'html',
                     'default' => $default_str,
                 ),
                 'delete_data_on_uninstall'  => array(
@@ -1381,7 +1381,7 @@ class Settings {
                 'exclude_patterns'    => array(
                     'label'   => __( 'Exclude patterns', 'statute-seo' ),
                     'help'    => __( 'URL patterns to skip when logging 404 errors. One pattern per line; supports partial matches like /wp-admin/.', 'statute-seo' ),
-                    'type'    => 'string',
+                    'type'    => 'textarea',
                     'default' => "/wp-admin/\n/wp-includes/\n/favicon.ico",
                 ),
                 'log_limit'           => array(
@@ -2273,6 +2273,9 @@ class Settings {
     /**
      * Sanitize a single field value by type.
      *
+     * Textarea fields keep their line breaks and html fields keep the markup
+     * allowed in post content; other text fields are single-line plain text.
+     *
      * @since 1.0.0
      *
      * @param string $key   Field key.
@@ -2306,6 +2309,10 @@ class Settings {
                     return array_values( array_unique( $emails ) );
                 }
                 return array_map( 'sanitize_text_field', $items );
+            case 'textarea':
+                return sanitize_textarea_field( is_string( $value ) ? $value : '' );
+            case 'html':
+                return wp_kses_post( is_string( $value ) ? $value : '' );
             case 'select':
             case 'password':
             default:
