@@ -22,7 +22,7 @@
 #      language packs cannot hold the built scripts' strings, so translations
 #      ship with the plugin), and composer install --no-dev INTO the stage to
 #      produce a pristine production vendor/. rsync the stage into trunk/.
-#      Sync .wordpress.org/ into assets/ (if present).
+#      Sync .wordpress.org/ into assets/ (if present), except the src/ sources.
 #   5. svn cp trunk -> tags/<version>, then svn rm the build-time-only files
 #      from the tag (package*.json, vite.config.js, dist/*.map). Trunk keeps
 #      them so wp.org Trac stays browsable.
@@ -44,7 +44,7 @@ SVN_DIR="/tmp/${SLUG}"
 TMP_DIR="/tmp/${SLUG}-clean"
 
 # Default wp.org committer username. Override with `WP_ORG_USERNAME=other npm run wporg:publish`.
-WP_ORG_USERNAME="${WP_ORG_USERNAME:-statute-seo}"
+WP_ORG_USERNAME="${WP_ORG_USERNAME:-mahlamusa}"
 
 # Files / directories that ship in trunk/ but are stripped from tags/<version>/.
 TAG_STRIP_PATHS=(
@@ -227,7 +227,8 @@ rsync -rc "$TMP_DIR/" "$SVN_DIR/trunk/" --delete
 
 if [[ "$SKIP_ASSETS" -eq 0 ]]; then
     echo "==> Syncing assets/ from $ASSETS_DIR/ ..."
-    rsync -rc "$GITPATH/$ASSETS_DIR/" "$SVN_DIR/assets/" --delete
+    # src/ holds the banner and icon sources; only the rendered files go to SVN.
+    rsync -rc --exclude=src/ "$GITPATH/$ASSETS_DIR/" "$SVN_DIR/assets/" --delete
 fi
 
 # ---------------------------------------------------------------------------

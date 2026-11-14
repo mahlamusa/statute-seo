@@ -1,0 +1,69 @@
+<!doctype html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<title>Statute SEO banner</title>
+<!--
+Source for banner-772x250.png and banner-1544x500.png. Render at a 772x250
+viewport (add ?scale=2 and a 1544x500 viewport for the retina banner).
+Colours and fonts come from assets/css/design-system.css and assets/fonts.
+The bottom-left corner stays empty for the wordpress.org title overlay.
+Serve the plugin root over HTTP so the fonts and logo load from ../../assets.
+The icons: ../icon.svg is the source; icon-256x256.png and icon-128x128.png
+are it rendered at a 256x256 and a 128x128 viewport.
+-->
+<style>
+@font-face { font-family: "Playfair Display"; font-weight: 600; src: url("../../assets/fonts/playfair-display-600.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 500; src: url("../../assets/fonts/inter-500.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 600; src: url("../../assets/fonts/inter-600.woff2") format("woff2"); }
+:root { --ink: #002147; --gold: #D4AF37; --bg: #f5f3ee; --ink-3: #708090; }
+html, body { margin: 0; padding: 0; overflow: hidden; background: var(--ink); }
+.banner {
+    position: relative; width: 772px; height: 250px; overflow: hidden;
+    background:
+        radial-gradient(circle at 78% 30%, rgba(212, 175, 55, 0.10), transparent 55%),
+        linear-gradient(135deg, #00193a 0%, #002147 55%, #0a2d5a 100%);
+    font-family: "Inter", sans-serif;
+}
+.banner.x2 { zoom: 2; }
+.grid {
+    position: absolute; inset: 0; opacity: 0.07;
+    background-image: linear-gradient(var(--bg) 1px, transparent 1px), linear-gradient(90deg, var(--bg) 1px, transparent 1px);
+    background-size: 26px 26px;
+    -webkit-mask-image: linear-gradient(90deg, transparent 30%, #000 100%);
+            mask-image: linear-gradient(90deg, transparent 30%, #000 100%);
+}
+.rule { position: absolute; left: 0; right: 0; top: 0; height: 4px; background: var(--gold); }
+.lockup { position: absolute; top: 42px; right: 44px; display: flex; align-items: center; gap: 22px; }
+.mark {
+    width: 112px; height: 112px; border-radius: 50%; background: var(--bg); flex: none;
+    display: flex; align-items: center; justify-content: center;
+    box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.35), 0 12px 30px -10px rgba(0, 0, 0, 0.5);
+}
+.mark img { width: 96px; height: 96px; display: block; }
+.name { font-family: "Playfair Display", serif; font-weight: 600; font-size: 54px; line-height: 1; color: var(--bg); letter-spacing: -0.5px; white-space: nowrap; }
+.name span { color: var(--gold); }
+.tagline { margin-top: 12px; font-size: 13px; font-weight: 600; letter-spacing: 3.2px; text-transform: uppercase; color: var(--gold); }
+.sub { margin-top: 8px; font-size: 13.5px; font-weight: 500; color: rgba(245, 243, 238, 0.78); }
+</style>
+</head>
+<body>
+<div class="banner" id="banner">
+    <div class="grid"></div>
+    <div class="rule"></div>
+    <div class="lockup">
+        <div class="mark"><img src="../../assets/images/logo/statute-seo-icon.svg" alt=""></div>
+        <div>
+            <div class="name">Statute <span>SEO</span></div>
+            <div class="tagline">The Standard of Search</div>
+            <div class="sub">Titles, schema, sitemaps, redirects and audits</div>
+        </div>
+    </div>
+</div>
+<script>
+if ( new URLSearchParams( location.search ).get( 'scale' ) === '2' ) {
+    document.getElementById( 'banner' ).classList.add( 'x2' );
+}
+</script>
+</body>
+</html>
