@@ -20,7 +20,9 @@ defined( 'ABSPATH' ) || exit;
  * extra. The block editor saves through its own store; the classic editor
  * has no save that keeps the page open, so it saves through this class.
  * Only a draft (or a post waiting for review) is saved: the wizard never
- * publishes and never changes a published post.
+ * publishes and never changes a published post. Content is saved only to a
+ * post type that has the editor, and nothing is saved while another user
+ * has the post open.
  *
  * @since 1.0.0
  */
@@ -80,7 +82,8 @@ class ArticleDrafts {
      * @param int                  $post_id Post ID.
      * @param array<string, mixed> $fields  `title`, `content` and `slug`; a field that is missing is left as it is.
      *
-     * @return array{id: int, title: string, content: string, status: string}|WP_Error The saved post, `post_not_found` (404), `not_a_draft` (409), `content_too_long` (400) or the save error.
+     * @return array{id: int, title: string, content: string, status: string}|WP_Error The saved post, `post_not_found` (404),
+     *         `not_a_draft` (409), `no_editor` (409), `post_locked` (423), `content_too_long` (400) or the save error.
      */
     public function save( int $post_id, array $fields ): array|WP_Error {
         $post = get_post( $post_id );
@@ -89,6 +92,12 @@ class ArticleDrafts {
         }
         if ( ! in_array( $post->post_status, self::EDITABLE_STATUSES, true ) ) {
             return new WP_Error( 'not_a_draft', __( 'This post is not a draft, so the wizard does not save it. Write the article in a new draft instead.', 'statute-seo' ), array( 'status' => 409 ) );
+        }
+        if ( isset( $fields['content'] ) && ! post_type_supports( $post->post_type, 'editor' ) ) {
+            return new WP_Error( 'no_editor', __( 'This type of post has no content editor, so the article cannot be saved to it.', 'statute-seo' ), array( 'status' => 409 ) );
+        }
+        if ( $this->locked( $post_id ) ) {
+            return new WP_Error( 'post_locked', __( 'Someone else is editing this post, so the draft was not saved.', 'statute-seo' ), array( 'status' => 423 ) );
         }
 
         $update = array(
@@ -115,6 +124,23 @@ class ArticleDrafts {
         }
 
         return $this->get( $post_id );
+    }
+
+    /**
+     * Whether another user has the post open in the editor.
+     *
+     * @since 1.0.0
+     *
+     * @param int $post_id Post ID.
+     *
+     * @return bool True while another user holds the post lock.
+     */
+    private function locked( int $post_id ): bool {
+        if ( ! function_exists( 'wp_check_post_lock' ) ) {
+            require_once ABSPATH . 'wp-admin/includes/post.php';
+        }
+
+        return false !== wp_check_post_lock( $post_id );
     }
 
     /**

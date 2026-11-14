@@ -20,6 +20,9 @@
                 :aria-label="__( 'Your title', 'statute-seo' )"
             >
         </fieldset>
+        <p v-if="!busy && state.keepsTitle" class="dim awz-note">
+            {{ __( 'The article goes below the content already in this post, so the post keeps its current title. The title you choose here guides the article and its SEO set-up.', 'statute-seo' ) }}
+        </p>
         <button v-if="!busy" type="button" class="btn btn--sm btn--ghost" @click="$emit('regenerate')">
             {{ __( 'Suggest other titles', 'statute-seo' ) }}
         </button>
@@ -31,7 +34,8 @@
  * Statute SEO - Article wizard, Title step.
  *
  * Five title options plus the user's own; the chosen one is the wizard's
- * `title`.
+ * `title`. When the article is appended to a post with content, the post
+ * keeps its own title, and the step says so.
  *
  * @since 1.0.0
  */

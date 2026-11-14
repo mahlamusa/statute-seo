@@ -15,8 +15,7 @@
             <p class="dim awz-lead">
                 {{ __( 'These pages rank for your keyword. Untick any you do not want the article to learn from.', 'statute-seo' ) }}
                 <template v-if="state.research.typicalWords">
-                    <!-- translators: %d: number of words -->
-                    {{ sprintf( __( 'They have about %d words.', 'statute-seo' ), state.research.typicalWords ) }}
+                    {{ sprintf( /* translators: %d: number of words */ __( 'They have about %d words.', 'statute-seo' ), state.research.typicalWords ) }}
                 </template>
             </p>
             <ul class="awz-sources">

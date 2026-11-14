@@ -5,23 +5,28 @@
                 <strong>{{ slot.featured ? __( 'Featured image', 'statute-seo' ) : slot.heading }}</strong>
                 <span class="dim" role="status">{{ statusLabel(slot) }}</span>
             </div>
-            <template v-if="slot.status === 'ready' || slot.status === 'adding'">
+            <template v-if="slot.options.length > 0 && ['ready', 'adding', 'generating'].includes(slot.status)">
                 <div class="awz-images__grid" role="group" :aria-label="__( 'Options', 'statute-seo' )">
                     <button
                         v-for="(option, index) in slot.options"
                         :key="option.id"
                         type="button"
                         class="awz-images__option"
-                        :disabled="slot.status === 'adding'"
+                        :disabled="slot.status !== 'ready'"
                         @click="$emit('use', slot.key, option.id)"
                     >
                         <img :src="option.url" :alt="option.alt || optionLabel(index)" loading="lazy">
                         <span class="awz-images__use">{{ __( 'Use this image', 'statute-seo' ) }}</span>
                     </button>
                 </div>
-                <button type="button" class="btn btn--ghost btn--sm" :disabled="slot.status === 'adding'" @click="$emit('skip', slot.key)">
-                    {{ __( 'Skip this image', 'statute-seo' ) }}
-                </button>
+                <div class="awz-images__actions">
+                    <button type="button" class="btn btn--sm" :disabled="slot.status !== 'ready'" @click="$emit('another', slot.key)">
+                        {{ __( 'Try again', 'statute-seo' ) }}
+                    </button>
+                    <button type="button" class="btn btn--ghost btn--sm" :disabled="slot.status !== 'ready'" @click="$emit('skip', slot.key)">
+                        {{ __( 'Skip this image', 'statute-seo' ) }}
+                    </button>
+                </div>
             </template>
             <p v-if="slot.message" class="dim awz-note" role="alert">{{ slot.message }}</p>
         </li>
@@ -34,7 +39,8 @@
  *
  * One row per image the brief asked for: the featured image and the first
  * sections. Clicking an option adds it to the Media Library and places it;
- * Skip leaves the image out. Only the clicked option is downloaded.
+ * Try again makes one more option (charged like the first), and Skip leaves
+ * the image out. Only the clicked option is downloaded.
  *
  * @since 1.0.0
  */
@@ -45,7 +51,7 @@ defineProps({
     slots: { type: Array, required: true },
 })
 
-defineEmits(['use', 'skip'])
+defineEmits(['use', 'skip', 'another'])
 
 /**
  * Where an image stands, in words.
@@ -58,9 +64,9 @@ defineEmits(['use', 'skip'])
 function statusLabel(slot) {
     switch (slot.status) {
         case 'generating':
-            return __( 'Making the options…', 'statute-seo' )
+            return slot.options.length > 0 ? __( 'Making another option…', 'statute-seo' ) : __( 'Making the image…', 'statute-seo' )
         case 'ready':
-            return __( 'Pick one', 'statute-seo' )
+            return slot.options.length > 1 ? __( 'Pick one', 'statute-seo' ) : __( 'Use it, try again for another, or skip it', 'statute-seo' )
         case 'adding':
             return __( 'Adding to the Media Library…', 'statute-seo' )
         case 'added':
@@ -109,6 +115,11 @@ function optionLabel(index) {
     grid-template-columns: repeat(auto-fill, minmax(140px, 1fr));
     gap: 8px;
     margin-bottom: 6px;
+}
+.awz-images__actions {
+    display: flex;
+    gap: 8px;
+    flex-wrap: wrap;
 }
 .awz-images__option {
     display: flex;

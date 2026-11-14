@@ -145,8 +145,8 @@ const props = defineProps({
     saved: { type: Boolean, default: false },
 })
 
-// Emitted after Insert or Undo changed the saved post.
-const emit = defineEmits(['changed'])
+// `changed` after Insert or Undo changed the saved post; `requested` when a new, paid suggestions job was queued.
+const emit = defineEmits(['changed', 'requested'])
 
 const IMPACT_TONES = { high: 'green', medium: 'blue', low: 'neutral' }
 
@@ -250,6 +250,7 @@ async function requestAndShow() {
     try {
         const status = await requestSuggestions(props.postId, suggestions.value.length > 0)
         if (status.status === 'pending') {
+            emit('requested')
             job.start(status.hash)
             return
         }

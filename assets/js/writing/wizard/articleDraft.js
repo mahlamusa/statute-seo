@@ -211,8 +211,34 @@ export async function saveDraft({ postId, slug = '' }, env = window) {
     const body = { title: field(env, 'title'), content: classicContent(env) }
     if (slug) body.slug = slug
     await cloudRequest(`write/article/draft/${postId}`, { method: 'POST', body: JSON.stringify(body) })
-    const editorInstance = visualEditor(env)
-    if (editorInstance && typeof editorInstance.setDirty === 'function') editorInstance.setDirty(false)
+    markClassicSaved(postId, env)
+}
+
+/**
+ * Tell the classic editor the post is saved, so leaving the page does not warn about unsaved changes.
+ *
+ * WordPress warns when the Visual tab is dirty or the title or content
+ * differ from what autosave remembered when the page loaded. Autosave
+ * remembers them again when it hears that the Visual tab started, so this
+ * announces that after the save. Autosave's browser backup hears it too and
+ * then compares itself with the post; the `wp-saving-post` cookie a normal
+ * save sets tells it the post was saved, so it drops the backup instead of
+ * offering to restore it. In the Text tab, autosave would copy the hidden
+ * Visual tab over the content, so the warning stays there.
+ *
+ * @since 1.0.0
+ *
+ * @param {number} postId Post ID.
+ * @param {Object} [env]  `window`, replaceable for tests.
+ * @returns {void}
+ */
+export function markClassicSaved(postId, env = window) {
+    const editor = visualEditor(env)
+    if (!editor) return
+    if (typeof editor.setDirty === 'function') editor.setDirty(false)
+    if (!env.jQuery || !env.document) return
+    if (env.wpCookies && typeof env.wpCookies.set === 'function') env.wpCookies.set('wp-saving-post', `${postId}-saved`, 24 * 60 * 60)
+    env.jQuery(env.document).trigger('tinymce-editor-init.autosave', [editor])
 }
 
 /**
@@ -237,12 +263,10 @@ export async function reloadContent(postId, env = window) {
         return
     }
     const editor = visualEditor(env)
-    if (editor) {
-        editor.setContent(content)
-        editor.setDirty(false)
-    }
+    if (editor) editor.setContent(content)
     const textarea = env.document ? env.document.getElementById('content') : null
     if (textarea) textarea.value = content
+    markClassicSaved(postId, env)
 }
 
 /**

@@ -27,7 +27,7 @@
  *
  * @since 1.0.0
  */
-import { assertEditorAdapter, htmlToText, lastWords } from './editorAdapter'
+import { assertEditorAdapter, htmlToText, lastWords, trimRange } from './editorAdapter'
 import { escapeHtml } from './outputHtml'
 
 const STORE = 'core/block-editor'
@@ -167,7 +167,9 @@ export function createBlockEditorAdapter({ data, blocks, richText }) {
             from = 0
             to = record.text.length
         }
-        return { clientId: start.clientId, key: start.attributeKey, block, record, from, to, cursor }
+        // Spaces at the ends of the selection stay in the text around it.
+        const trimmed = trimRange(record.text, from, to)
+        return { clientId: start.clientId, key: start.attributeKey, block, record, from: trimmed.from, to: trimmed.to, cursor }
     }
 
     /**

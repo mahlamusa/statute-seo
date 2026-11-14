@@ -5,7 +5,7 @@
  */
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { cloudRequest } from '@/js/cloud/cloudContext'
-import { elementorPost, insertElementorFaq, isElementorEditor, saveElementorDraft, setElementorTitle } from '@/js/writing/elementor/elementorDocument'
+import { editsPostOrPage, elementorPost, insertElementorFaq, isElementorEditor, saveElementorDraft, setElementorTitle } from '@/js/writing/elementor/elementorDocument'
 import { currentPostTitle, setFeaturedImage } from '@/js/writing/images/imageOptions'
 import { insertAfterHeading } from '@/js/writing/wizard/wizardImages'
 import { initialWizardState } from '@/js/writing/wizard/articleWizard'
@@ -33,9 +33,11 @@ function node(id, { elType = 'widget', widgetType = '', settings = {} } = {}, ch
  * @param {Object} [options]
  * @param {string} [options.status] Page status.
  * @param {string} [options.editor] Content of the Text Editor widget.
+ * @param {string} [options.type]   Elementor document type.
+ * @param {boolean} [options.changed] Whether the document has unsaved changes.
  * @returns {Object} Window, the page settings container and the commands run.
  */
-function fakeEnv({ status = 'draft', editor = '<p>Hello</p>' } = {}) {
+function fakeEnv({ status = 'draft', editor = '<p>Hello</p>', type = 'wp-page', changed = true } = {}) {
     const text = node('t1', { widgetType: 'text-editor', settings: { editor } })
     const document = node('document', { elType: 'document' }, [node('c1', { elType: 'container' }, [text])])
     const pageSettings = { id: 'page' }
@@ -43,7 +45,7 @@ function fakeEnv({ status = 'draft', editor = '<p>Hello</p>' } = {}) {
     const env = {
         elementor: {
             getPreviewContainer: () => document,
-            documents: { getCurrent: () => ({ config: { id: 31, urls: { all_post_type: 'https://example.test/wp-admin/edit.php?post_type=page' } } }) },
+            documents: { getCurrent: () => ({ config: { id: 31, type, urls: { all_post_type: 'https://example.test/wp-admin/edit.php?post_type=page' } }, editor: { isChanged: changed } }) },
             settings: { page: { model: { get: (key) => ({ post_status: status, post_title: 'Trail shoes' }[key] || '') }, getEditedView: () => ({ getContainer: () => pageSettings }) } },
         },
         $e: {
@@ -72,6 +74,20 @@ describe('Elementor page for the article wizard', () => {
         expect(isElementorEditor({ elementor: {} })).toBe(false)
         expect(elementorPost(env)).toEqual({ editor: 'elementor', postId: 31, postType: 'page', isDraft: true, hasContent: true, canLink: false })
         expect(elementorPost(fakeEnv({ status: 'publish', editor: '' }).env)).toMatchObject({ isDraft: false, hasContent: false })
+    })
+
+    it('leaves headers, footers and other templates alone', () => {
+        expect(editsPostOrPage(fakeEnv({ type: 'wp-post' }).env)).toBe(true)
+        const header = fakeEnv({ type: 'header' }).env
+        expect(editsPostOrPage(header)).toBe(false)
+        expect(elementorPost(header)).toBeNull()
+    })
+
+    it('saves only the slug of a page Elementor would refuse to save because nothing changed', async () => {
+        const { env, runs } = fakeEnv({ status: 'pending', changed: false })
+        await saveElementorDraft(env, 31, 'trail-shoes')
+        expect(runs).toEqual([])
+        expect(cloudRequest).toHaveBeenCalledWith('write/article/draft/31', { method: 'POST', body: JSON.stringify({ slug: 'trail-shoes' }) })
     })
 
     it('sets the title as a page setting', () => {

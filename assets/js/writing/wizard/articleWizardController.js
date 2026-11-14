@@ -191,6 +191,36 @@ export function createArticleWizardController({ state, runState, api, readStream
         return editor.saveDraft(options)
     }
 
+    /**
+     * Generate an option for an image slot and add it to the slot's options.
+     *
+     * @param {Object} slot Image slot; changed in place.
+     * @returns {Promise<string>} `ok`, `failed`, `handled` (a dialog said why) or `unavailable` (Statute Cloud has no AI images).
+     */
+    async function generateFor(slot) {
+        slot.message = ''
+        try {
+            const result = await generateImages({
+                post_id: post.postId,
+                prompt: slot.prompt,
+                style: 'photo',
+                aspect_ratio: '16:9',
+                count: IMAGE_OPTIONS,
+            })
+            addUsage(state, { credits: result && result.credits_charged })
+            slot.options = [...slot.options, ...(result && Array.isArray(result.images) ? result.images : [])]
+            slot.status = slot.options.length > 0 ? 'ready' : 'failed'
+            return slot.status === 'ready' ? 'ok' : 'failed'
+        } catch (error) {
+            slot.status = 'failed'
+            if (error && error.status === 501) return 'unavailable'
+            // Credits, plan or connection: the dialog says why, and the rest would fail the same way.
+            if (handleError(error)) return 'handled'
+            slot.message = (error && error.message) || __( 'The images could not be made this time. Try again.', 'statute-seo' )
+            return 'failed'
+        }
+    }
+
     return {
         run,
 
@@ -347,12 +377,13 @@ export function createArticleWizardController({ state, runState, api, readStream
         },
 
         /**
-         * Generate options for the featured and section images chosen in the brief.
+         * Generate an option for each featured and section image chosen in the brief.
          *
-         * Each image gets a few options to pick from; the user then adds one
-         * with `useImage()` or skips it. Try again generates only the images
-         * that failed. A Statute Cloud without AI images answers 501, and
-         * the step is skipped with a notice.
+         * Each image gets one option; the user then adds it with
+         * `useImage()`, asks for another with `anotherImage()`, or skips it.
+         * Try again generates only the images that failed. A Statute Cloud
+         * without AI images answers 501, and the step is skipped with a
+         * notice. The credits charged count towards the wizard's total.
          *
          * @returns {Promise<void>}
          */
@@ -361,33 +392,33 @@ export function createArticleWizardController({ state, runState, api, readStream
             if (state.images.length === 0) state.images = imageSlots(state, MAX_IMAGES)
             for (const slot of state.images.filter((item) => ['pending', 'failed'].includes(item.status))) {
                 slot.status = 'generating'
-                slot.message = ''
-                try {
-                    const result = await generateImages({
-                        post_id: post.postId,
-                        prompt: slot.prompt,
-                        style: 'photo',
-                        aspect_ratio: '16:9',
-                        count: IMAGE_OPTIONS,
-                    })
-                    slot.options = result && Array.isArray(result.images) ? result.images : []
-                    slot.status = slot.options.length > 0 ? 'ready' : 'failed'
-                } catch (error) {
-                    slot.status = 'failed'
-                    if (error && error.status === 501) {
-                        state.images = []
-                        setExtra(state, 'images', 'unavailable')
-                        return
-                    }
-                    // Credits, plan or connection: the dialog says why, and the rest would fail the same way.
-                    if (handleError(error)) {
-                        setExtra(state, 'images', 'failed')
-                        return
-                    }
-                    slot.message = (error && error.message) || __( 'The images could not be made this time. Try again.', 'statute-seo' )
+                const outcome = await generateFor(slot)
+                if (outcome === 'unavailable') {
+                    state.images = []
+                    setExtra(state, 'images', 'unavailable')
+                    return
+                }
+                if (outcome === 'handled') {
+                    setExtra(state, 'images', 'failed')
+                    return
                 }
             }
             setExtra(state, 'images', state.images.some((slot) => slot.status === 'failed') ? 'failed' : 'done')
+        },
+
+        /**
+         * Generate one more option for an image the user did not pick yet.
+         *
+         * @param {string} key Image slot key.
+         * @returns {Promise<void>}
+         */
+        async anotherImage(key) {
+            const slot = state.images.find((item) => item.key === key)
+            if (!slot || slot.status !== 'ready') return
+            slot.status = 'generating'
+            await generateFor(slot)
+            // A failed extra option keeps the ones already made.
+            if (slot.status === 'failed' && slot.options.length > 0) slot.status = 'ready'
         },
 
         /**

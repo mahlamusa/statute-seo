@@ -281,7 +281,7 @@ describe('article wizard controller', () => {
         await controller.images()
 
         expect(generateImages).toHaveBeenCalledTimes(2)
-        expect(generateImages).toHaveBeenCalledWith({ post_id: 7, prompt: 'Trail shoes', style: 'photo', aspect_ratio: '16:9', count: 2 })
+        expect(generateImages).toHaveBeenCalledWith({ post_id: 7, prompt: 'Trail shoes', style: 'photo', aspect_ratio: '16:9', count: 1 })
         expect(state.images.map((slot) => [slot.key, slot.status])).toEqual([['featured', 'ready'], ['section-0', 'ready']])
         expect(state.extras.images).toBe('done')
         expect(sideloadImage).not.toHaveBeenCalled()
@@ -319,6 +319,30 @@ describe('article wizard controller', () => {
         expect(generateImages).toHaveBeenCalledTimes(3)
         expect(state.images.map((slot) => slot.status)).toEqual(['skipped', 'ready'])
         expect(state.extras.images).toBe('done')
+    })
+
+    it('makes another option on Try again and counts the credits of every image', async () => {
+        const failure = Object.assign(new Error('Busy'), { status: 503, payload: { code: 'provider_unavailable' } })
+        const generateImages = vi.fn()
+            .mockResolvedValueOnce({ images: [{ id: 'a', url: 'https://api.test/a' }], credits_charged: 2 })
+            .mockResolvedValueOnce({ images: [{ id: 'b', url: 'https://api.test/b' }], credits_charged: 2 })
+            .mockRejectedValueOnce(failure)
+        const { controller, state } = setup([[]], { generateImages })
+        state.title = 'Trail shoes'
+        state.brief.featuredImage = true
+
+        await controller.images()
+        await controller.anotherImage('featured')
+
+        expect(state.images[0].options.map((option) => option.id)).toEqual(['a', 'b'])
+        expect(state.images[0].status).toBe('ready')
+        expect(state.credits).toBe(4)
+
+        // A failed extra option keeps the options already made.
+        await controller.anotherImage('featured')
+        expect(state.images[0].status).toBe('ready')
+        expect(state.images[0].options).toHaveLength(2)
+        expect(state.images[0].message).toBe('Busy')
     })
 
     it('adds a Sources section once, with the ticked sources', async () => {

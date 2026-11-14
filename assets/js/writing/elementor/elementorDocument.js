@@ -19,6 +19,9 @@ import { createElementorAdapter, settingKey } from '../elementorAdapter'
 // Statuses of a page the wizard may save, as in `articleDraft.js`.
 const DRAFT_STATUSES = ['auto-draft', 'draft', 'pending']
 
+// Elementor document types of posts and pages; headers, footers and other templates are left alone.
+const CONTENT_DOCUMENT_TYPES = ['wp-post', 'wp-page']
+
 /**
  * Whether the page is the Elementor editor, with the API the adapter uses.
  *
@@ -32,6 +35,34 @@ export function isElementorEditor(env) {
 }
 
 /**
+ * The document the Elementor editor is editing now.
+ *
+ * Editing a header or footer in place makes it the current document.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object} elementor The `elementor` global.
+ * @returns {Object|null} Document, or null when Elementor does not say.
+ */
+function currentDocument(elementor) {
+    return elementor.documents && typeof elementor.documents.getCurrent === 'function' ? elementor.documents.getCurrent() : null
+}
+
+/**
+ * Whether the document being edited is a post or a page, not a template such as a header or footer.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object} env `window`.
+ * @returns {boolean} True for a post or page document.
+ */
+export function editsPostOrPage(env) {
+    const document = currentDocument(env.elementor)
+    const config = document && document.config ? document.config : env.elementor.config && env.elementor.config.document ? env.elementor.config.document : {}
+    return CONTENT_DOCUMENT_TYPES.includes(config.type)
+}
+
+/**
  * The status of the page being edited.
  *
  * @since 1.0.0
@@ -42,7 +73,7 @@ export function isElementorEditor(env) {
 function pageStatus(elementor) {
     const model = elementor.settings && elementor.settings.page ? elementor.settings.page.model : null
     if (model && typeof model.get === 'function' && model.get('post_status')) return String(model.get('post_status'))
-    const document = elementor.documents && typeof elementor.documents.getCurrent === 'function' ? elementor.documents.getCurrent() : null
+    const document = currentDocument(elementor)
     return document && document.config && document.config.status ? String(document.config.status.value || '') : ''
 }
 
@@ -65,16 +96,19 @@ function postTypeOf(config) {
  *
  * Internal links are inserted into the saved post content on the server,
  * which Elementor rebuilds from its widgets on the next save, so they are
- * not offered here.
+ * not offered here. A header, footer or other template, also one edited in
+ * place from a page, is not a page the wizard writes into.
  *
  * @since 1.0.0
  *
  * @param {Object} env `window`.
- * @returns {{editor: string, postId: number, postType: string, isDraft: boolean, hasContent: boolean, canLink: boolean}|null} Page facts, or null without a page.
+ * @returns {{editor: string, postId: number, postType: string, isDraft: boolean, hasContent: boolean, canLink: boolean}|null} Page facts,
+ *     or null without a post or page document.
  */
 export function elementorPost(env) {
+    if (!editsPostOrPage(env)) return null
     const elementor = env.elementor
-    const document = elementor.documents && typeof elementor.documents.getCurrent === 'function' ? elementor.documents.getCurrent() : null
+    const document = currentDocument(elementor)
     const config = document && document.config ? document.config : elementor.config && elementor.config.document ? elementor.config.document : {}
     const postId = Number(config.id) || 0
     if (!postId) return null
@@ -179,6 +213,10 @@ export function setElementorTitle(env, title) {
 /**
  * Save the page as a draft with Elementor, and the slug when there is one.
  *
+ * Elementor refuses to save a page that is not a draft yet (an auto-draft,
+ * or a page waiting for review) when nothing changed since its last save,
+ * so then only the slug is saved.
+ *
  * @since 1.0.0
  *
  * @param {Object} env    `window`.
@@ -193,8 +231,10 @@ export async function saveElementorDraft(env, postId, slug) {
         error.payload = { code: 'not_a_draft' }
         throw error
     }
+    const document = currentDocument(env.elementor)
+    const unchanged = Boolean(document && document.editor && document.editor.isChanged === false)
     try {
-        await env.$e.run('document/save/draft')
+        if (!unchanged) await env.$e.run('document/save/draft')
     } catch (error) {
         throw new Error(__( 'The draft could not be saved. Save it from the editor.', 'statute-seo' ))
     }

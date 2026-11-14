@@ -15,7 +15,7 @@
  *
  * @since 1.0.0
  */
-import { assertEditorAdapter, htmlToText, lastWords } from './editorAdapter'
+import { assertEditorAdapter, htmlToText, lastWords, trimRange } from './editorAdapter'
 
 const SINGLE_PARAGRAPH = /^\s*<p>((?:(?!<\/?p[\s>])[\s\S])*)<\/p>\s*$/i
 
@@ -92,6 +92,33 @@ export function createClassicEditorAdapter({ tinymce, textarea = null, editorId 
     }
 
     /**
+     * Leave the spaces at the ends of the Visual tab's selection out of it.
+     *
+     * Only the ends inside a text node move; the output of a command never
+     * starts or ends with a space, so this keeps the spaces around a Replace.
+     *
+     * @since 1.0.0
+     *
+     * @param {Object} editor TinyMCE editor.
+     * @returns {void}
+     */
+    function trimVisualSelection(editor) {
+        const range = editor.selection.getRng()
+        if (!range || range.collapsed) return
+        const { startContainer: start, endContainer: end } = range
+        const TEXT = 3
+        if (start === end && start.nodeType === TEXT) {
+            const trimmed = trimRange(start.data, range.startOffset, range.endOffset)
+            range.setStart(start, trimmed.from)
+            range.setEnd(end, trimmed.to)
+        } else {
+            if (start.nodeType === TEXT) range.setStart(start, trimRange(start.data, range.startOffset, start.data.length).from)
+            if (end.nodeType === TEXT) range.setEnd(end, trimRange(end.data, 0, range.endOffset).to)
+        }
+        editor.selection.setRng(range)
+    }
+
+    /**
      * Capture the selection of the Visual tab.
      *
      * @since 1.0.0
@@ -100,6 +127,7 @@ export function createClassicEditorAdapter({ tinymce, textarea = null, editorId 
      * @returns {Object} Captured selection.
      */
     function captureVisual(editor) {
+        trimVisualSelection(editor)
         const selection = editor.selection
         const collapsed = selection.isCollapsed()
         const isBlock = (node) => editor.dom.isBlock(node)
@@ -149,9 +177,9 @@ export function createClassicEditorAdapter({ tinymce, textarea = null, editorId 
      * @returns {Object} Captured selection.
      */
     function captureText() {
-        const start = textarea ? textarea.selectionStart : 0
-        const end = textarea ? textarea.selectionEnd : 0
         const value = textarea ? textarea.value : ''
+        // Spaces at the ends of the selection stay in the text around it.
+        const { from: start, to: end } = textarea ? trimRange(value, textarea.selectionStart, textarea.selectionEnd) : { from: 0, to: 0 }
         return {
             text: value.slice(start, end).trim(),
             textBefore: (maxWords) => lastWords(htmlToText(value.slice(0, end)), maxWords),
