@@ -24,7 +24,7 @@ The history is stored on your own site, in your WordPress database. Statute Clou
 ## The History tab
 
 1. Go to **Statute SEO > AI**.
-2. Click the **History** tab, next to **Overview**.
+2. Click the **History** tab. The tabs show once the site is connected to Statute Cloud.
 
 The tab lists runs newest first, 20 a page, with the date, the tool, the start of the text, the post, the user (administrators only) and the credits. Use **Previous** and **Next** to move between pages.
 
