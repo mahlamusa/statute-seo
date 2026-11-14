@@ -60,7 +60,7 @@ In the post editor, the SEO drawer's **Write** tab shows **Written for this post
 
 ## How long runs are kept
 
-Runs older than the retention setting are deleted once a day.
+Runs older than the retention setting are deleted once a day. The same setting applies to the chats in the SEO drawer's Chat tab: chat messages older than it are deleted, and a chat with no newer message is deleted with them.
 
 1. Go to **Statute SEO > AI**.
 2. On the **Overview** tab, scroll to **AI settings**.

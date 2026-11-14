@@ -79,6 +79,7 @@
                     <LinksTab    v-if="activeTab === 'links'"    class="fade-in" />
                     <AiTab       v-if="activeTab === 'ai'"       class="fade-in" />
                     <WriteTab    v-if="activeTab === 'write'"    class="fade-in" />
+                    <ChatTab     v-if="activeTab === 'chat'"     class="fade-in" />
                 </template>
             </div>
 
@@ -141,6 +142,7 @@ import AdvancedTab from './tabs/AdvancedTab.vue'
 import SchemaTab   from './tabs/SchemaTab.vue'
 import AiTab       from './tabs/AiTab.vue'
 import WriteTab    from './tabs/WriteTab.vue'
+import ChatTab     from './tabs/ChatTab.vue'
 import LinksTab    from './tabs/LinksTab.vue'
 import OptimizeScopeModal from './optimize/OptimizeScopeModal.vue'
 import BulkMetaDialog from '@/js/components/bulk-meta/BulkMetaDialog.vue'
@@ -161,9 +163,10 @@ const TABS = [
     { id: 'links',    label: __( 'Links',    'statute-seo' ), icon: 'arrow-right', postOnly: true },
     { id: 'ai',       label: __( 'AI',       'statute-seo' ), icon: 'wand',  postOnly: true },
     { id: 'write',    label: __( 'Write',    'statute-seo' ), icon: 'wand',  postOnly: true, writeOnly: true },
+    { id: 'chat',     label: __( 'Chat',     'statute-seo' ), icon: 'spark', postOnly: true, writeOnly: true },
 ]
 
-// The Write tab shows only when the Content AI writer module is on and the user may use it.
+// The Write and Chat tabs show only when the Content AI writer module is on and the user may use it.
 const canWrite = Boolean((window.statuteSeoDrawer || {}).canWrite)
 
 const isPost = computed(() => store.activeObject?.type === OBJECT_TYPES.POST)

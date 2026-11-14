@@ -328,7 +328,7 @@ class UninstallTest extends TestCase {
 
         $this->run_uninstall();
 
-        foreach ( array( '404_logs', 'broken_links', 'gsc_cache', 'redirections', 'redirect_hits' ) as $table ) {
+        foreach ( array( '404_logs', 'broken_links', 'gsc_cache', 'redirections', 'redirect_hits', 'ai_runs', 'ai_conversations', 'ai_messages' ) as $table ) {
             $this->assertContains( 'DROP TABLE IF EXISTS wp_statute_seo_' . $table, $this->queries );
         }
     }

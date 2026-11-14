@@ -16,11 +16,12 @@ class Database {
      * Bump it whenever a create_*_table() helper changes so existing installs
      * run install() again through maybe_upgrade(). 1.2 adds the redirect
      * extension columns (is_regex, conditions, group_id). 1.3 adds the AI
-     * runs table. 1.4 makes its cloud run ID unique per user.
+     * runs table. 1.4 makes its cloud run ID unique per user. 1.5 adds the AI
+     * chat conversations and messages tables.
      *
      * @since 1.0.0
      */
-    const SCHEMA_VERSION = '1.4';
+    const SCHEMA_VERSION = '1.5';
 
     /**
      * Option holding the schema version the site's tables were built with.
@@ -56,8 +57,10 @@ class Database {
         self::create_redirections_table();
         self::create_redirect_hits_table();
         self::create_ai_runs_table();
+        self::create_ai_conversations_table();
+        self::create_ai_messages_table();
 
-        if ( self::column_exists( self::get_redirections_table(), 'group_id' ) && self::index_exists( self::get_ai_runs_table(), 'user_run' ) ) {
+        if ( self::column_exists( self::get_redirections_table(), 'group_id' ) && self::index_exists( self::get_ai_runs_table(), 'user_run' ) && self::column_exists( self::get_ai_messages_table(), 'run_id' ) ) {
             update_option( self::SCHEMA_VERSION_OPTION, self::SCHEMA_VERSION, true );
         } else {
             set_transient( self::UPGRADE_RETRY_TRANSIENT, 1, 15 * MINUTE_IN_SECONDS );
@@ -469,6 +472,93 @@ class Database {
     }
 
     /**
+     * Create or upgrade the AI chat conversations table.
+     *
+     * One row per chat a user had about a post in the drawer Chat tab. The
+     * messages are in the AI messages table.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    private static function create_ai_conversations_table(): void {
+        global $wpdb;
+
+        $table_name      = self::get_ai_conversations_table();
+        $charset_collate = $wpdb->get_charset_collate();
+
+        $sql = "CREATE TABLE $table_name (
+            id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+            user_id bigint(20) unsigned NOT NULL,
+            post_id bigint(20) unsigned NOT NULL DEFAULT 0,
+            title varchar(255) NOT NULL DEFAULT '',
+            created_at datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            updated_at datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY  (id),
+            KEY user_post (user_id,post_id)
+        ) $charset_collate;";
+
+        require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+        dbDelta( $sql );
+    }
+
+    /**
+     * Get the AI chat conversations table name.
+     *
+     * @since 1.0.0
+     *
+     * @return string
+     */
+    public static function get_ai_conversations_table(): string {
+        global $wpdb;
+        return $wpdb->prefix . 'statute_seo_ai_conversations';
+    }
+
+    /**
+     * Create or upgrade the AI chat messages table.
+     *
+     * One row per message in a chat conversation: the user's question or the
+     * AI's reply. A reply names the AI run that wrote it (`run_id`, a row of
+     * the AI runs table), or 0.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    private static function create_ai_messages_table(): void {
+        global $wpdb;
+
+        $table_name      = self::get_ai_messages_table();
+        $charset_collate = $wpdb->get_charset_collate();
+
+        $sql = "CREATE TABLE $table_name (
+            id bigint(20) unsigned NOT NULL AUTO_INCREMENT,
+            conversation_id bigint(20) unsigned NOT NULL,
+            role varchar(16) NOT NULL,
+            content longtext DEFAULT NULL,
+            run_id bigint(20) unsigned NOT NULL DEFAULT 0,
+            created_at datetime NOT NULL DEFAULT CURRENT_TIMESTAMP,
+            PRIMARY KEY  (id),
+            KEY conversation_id (conversation_id,id)
+        ) $charset_collate;";
+
+        require_once ABSPATH . 'wp-admin/includes/upgrade.php';
+        dbDelta( $sql );
+    }
+
+    /**
+     * Get the AI chat messages table name.
+     *
+     * @since 1.0.0
+     *
+     * @return string
+     */
+    public static function get_ai_messages_table(): string {
+        global $wpdb;
+        return $wpdb->prefix . 'statute_seo_ai_messages';
+    }
+
+    /**
      * Get the name of every table the plugin creates.
      *
      * Uninstall drops these when the site chose to delete its data, so a
@@ -486,6 +576,8 @@ class Database {
             self::get_redirections_table(),
             self::get_redirect_hits_table(),
             self::get_ai_runs_table(),
+            self::get_ai_conversations_table(),
+            self::get_ai_messages_table(),
         );
     }
 

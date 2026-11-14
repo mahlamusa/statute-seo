@@ -35,7 +35,7 @@ describe('readStream', () => {
         expect(events.map((e) => e.type)).toEqual(['meta', 'delta', 'delta', 'usage', 'delta', 'done'])
         expect(events.filter((e) => e.type === 'delta').map((e) => e.text).join('')).toBe('Café €5 日本語 Hi 😀.')
         expect(events[0]).toMatchObject({ runId: 'run-1', tier: 'standard', modelFamily: 'gemini' })
-        expect(events[5]).toEqual({ type: 'done', words: 5, credits: 1, balance: 40, stopped: null })
+        expect(events[5]).toEqual({ type: 'done', words: 5, credits: 1, balance: 40, stopped: null, reply: null })
     })
 
     it('keeps the text intact when every byte is its own chunk', async () => {
@@ -131,6 +131,11 @@ describe('normalizeEvent and mapCloudCode', () => {
         expect(mapCloudCode('credits_exhausted')).toBe('insufficient_credits')
         expect(mapCloudCode('provider_unavailable')).toBe('provider_unavailable')
         expect(mapCloudCode(undefined)).toBe('stream_error')
+    })
+
+    it('reads the chat reply flags of a done event', () => {
+        const done = normalizeEvent({ event: 'done', data: JSON.stringify({ words: 9, credits_charged: 1, reply: { characters: 52, fits_seo_title: true, fits_meta_description: 'yes' } }) })
+        expect(done.reply).toEqual({ characters: 52, fitsSeoTitle: true, fitsMetaDescription: false })
     })
 
     it('throws a StreamError for malformed data', () => {

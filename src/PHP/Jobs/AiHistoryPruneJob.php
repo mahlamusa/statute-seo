@@ -1,6 +1,6 @@
 <?php
 /**
- * AiHistoryPruneJob — daily prune of old Content AI history rows.
+ * AiHistoryPruneJob — daily prune of old Content AI history and chat rows.
  *
  * @package StatuteSeo\Jobs
  * @since   1.0.0
@@ -9,11 +9,12 @@
 namespace StatuteSeo\Jobs;
 
 use StatuteSeo\Utils\Logger;
+use StatuteSeo\Writing\ConversationRepository;
 use StatuteSeo\Writing\HistoryPruner;
 use StatuteSeo\Writing\HistoryRepository;
 
 /**
- * Recurring job that deletes the Content AI runs older than the history retention setting.
+ * Recurring job that deletes the Content AI runs and chats older than the history retention setting.
  *
  * Runs whether or not the Content AI writer module is on, because the runs
  * already saved stay on the site either way and the retention promise
@@ -68,7 +69,7 @@ class AiHistoryPruneJob extends AbstractJob implements RecurringJobInterface {
     }
 
     /**
-     * Prune the Content AI runs older than the retention setting.
+     * Prune the Content AI runs and chats older than the retention setting.
      *
      * @since 1.0.0
      *
@@ -87,7 +88,7 @@ class AiHistoryPruneJob extends AbstractJob implements RecurringJobInterface {
             'statute_seo_ai_history_prune_lock',
             10 * MINUTE_IN_SECONDS,
             function () {
-                $deleted = ( new HistoryPruner( new HistoryRepository() ) )->prune();
+                $deleted = ( new HistoryPruner( new HistoryRepository(), new ConversationRepository() ) )->prune();
                 if ( $deleted > 0 ) {
                     Logger::log( 'content_ai', 'history_pruned', array( 'deleted' => $deleted ) );
                 }

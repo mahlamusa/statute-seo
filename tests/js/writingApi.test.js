@@ -7,6 +7,7 @@ import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { completeRun, pollJob, requestTicket, startJob } from '@/js/writing/writingApi'
 import { createVoice, deleteVoice, listVoices, updateVoice } from '@/js/writing/voicesApi'
 import { generateImages, sideloadImage } from '@/js/writing/imagesApi'
+import { getConversation, listConversations, saveExchange } from '@/js/writing/chatApi'
 
 let calls
 
@@ -66,5 +67,22 @@ describe('images REST client', () => {
     it('rejects with the not implemented answer until the feature ships', async () => {
         await expect(generateImages({ prompt: 'x' })).rejects.toMatchObject({ status: 501, payload: { code: 'not_implemented' } })
         await expect(sideloadImage({ url: 'x' })).rejects.toMatchObject({ status: 501 })
+    })
+})
+
+describe('chat REST client', () => {
+    it('lists, reads and saves conversations with the nonce', async () => {
+        await listConversations(12)
+        await getConversation(5)
+        await saveExchange({ conversation_id: 0, post_id: 12, message: 'Hi', reply: 'Hello', run_id: 9 })
+
+        expect(calls.map((c) => c.url)).toEqual([
+            'https://site.test/wp-json/statute-seo/v1/chat/conversations?post_id=12',
+            'https://site.test/wp-json/statute-seo/v1/chat/conversations/5',
+            'https://site.test/wp-json/statute-seo/v1/chat/messages',
+        ])
+        expect(calls[2].init.method).toBe('POST')
+        expect(calls[2].init.headers['X-WP-Nonce']).toBe('nonce-1')
+        expect(JSON.parse(calls[2].init.body)).toEqual({ conversation_id: 0, post_id: 12, message: 'Hi', reply: 'Hello', run_id: 9 })
     })
 })

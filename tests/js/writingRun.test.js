@@ -207,6 +207,19 @@ describe('createWritingRun', () => {
         await run.start(RUN)
 
         expect(run.state.stopped).toBe('max_words')
+        expect(run.state.reply).toBeNull()
+    })
+
+    it('keeps the chat reply flags of the done event', async () => {
+        const events = [
+            { event: 'delta', data: { text: 'A title' } },
+            { event: 'done', data: { words: 2, credits_charged: 1, credit_balance: 3, stopped: null, reply: { characters: 7, fits_seo_title: true, fits_meta_description: true } } },
+        ]
+        const { run } = setup([fakeFetch(chunkBytes(sseBytes(events), 9))])
+
+        await run.start({ ...RUN, action: 'chat', kind: 'chat' })
+
+        expect(run.state.reply).toEqual({ characters: 7, fitsSeoTitle: true, fitsMetaDescription: true })
     })
 
     it('runs the same request again from the start', async () => {

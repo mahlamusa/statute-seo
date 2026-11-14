@@ -12,6 +12,7 @@ use Brain\Monkey\Functions;
 use DateTimeZone;
 use StatuteSeo\REST\WritingHistoryController;
 use StatuteSeo\Tests\Cloud\StubsPendingJobs;
+use StatuteSeo\Writing\ConversationRepository;
 use StatuteSeo\Writing\HistoryFilter;
 use StatuteSeo\Writing\HistoryPresenter;
 use StatuteSeo\Writing\HistoryPruner;
@@ -420,7 +421,7 @@ class HistoryListTest extends WritingTestCase {
         $old                   = $this->add( array( 'created_at' => gmdate( 'Y-m-d H:i:s', time() - 31 * DAY_IN_SECONDS ) ) );
         $recent                = $this->add( array( 'created_at' => gmdate( 'Y-m-d H:i:s', time() - 29 * DAY_IN_SECONDS ) ) );
 
-        $deleted = ( new HistoryPruner( new HistoryRepository() ) )->prune();
+        $deleted = ( new HistoryPruner( new HistoryRepository(), $this->createStub( ConversationRepository::class ) ) )->prune();
 
         $this->assertSame( 1, $deleted );
         $this->assertArrayNotHasKey( $old, $this->db->runs );
@@ -438,7 +439,7 @@ class HistoryListTest extends WritingTestCase {
             $this->add( array( 'created_at' => $old ) );
         }
 
-        $this->assertSame( 1100, ( new HistoryPruner( new HistoryRepository() ) )->prune() );
+        $this->assertSame( 1100, ( new HistoryPruner( new HistoryRepository(), $this->createStub( ConversationRepository::class ) ) )->prune() );
 
         $deletes = array_values(
             array_filter(
@@ -462,7 +463,7 @@ class HistoryListTest extends WritingTestCase {
         $this->settings_option = array( 'content_ai' => array( 'history_retention' => 'forever' ) );
         $this->add( array( 'created_at' => '2001-01-01 00:00:00' ) );
         $this->assertNull( HistoryPruner::retention_days() );
-        $this->assertSame( 0, ( new HistoryPruner( new HistoryRepository() ) )->prune() );
+        $this->assertSame( 0, ( new HistoryPruner( new HistoryRepository(), $this->createStub( ConversationRepository::class ) ) )->prune() );
         $this->assertCount( 1, $this->db->runs );
 
         $this->settings_option = array( 'content_ai' => array( 'history_retention' => '7' ) );

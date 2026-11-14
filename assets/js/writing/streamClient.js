@@ -19,7 +19,7 @@
  * - `section`: `{ id, index, title }`, an article section starts.
  * - `delta`: `{ text }`, the next piece of text.
  * - `usage`: `{ words, credits }`, words sent so far and the credits they cost so far.
- * - `done`: `{ words, credits_charged, credit_balance, stopped }`, the final server count, the credits charged, the balance left and why the run ended early (`max_words`, `timeout`, or null).
+ * - `done`: `{ words, credits_charged, credit_balance, stopped, reply? }`, the final server count, the credits charged, the balance left and why the run ended early (`max_words`, `timeout`, or null). A chat run adds `reply: { characters, fits_seo_title, fits_meta_description }`; other actions leave it out.
  * - `error`: `{ code, message, refunded, words, credits_charged }`; codes `provider_unavailable`, `provider_error`, `empty_output`.
  *
  * Statute Cloud also sends `: connected` and `: keepalive` comment lines, which
@@ -131,6 +131,9 @@ export function normalizeEvent(raw) {
                 credits: number(data.credits_charged),
                 balance: typeof data.credit_balance === 'number' ? data.credit_balance : null,
                 stopped: typeof data.stopped === 'string' ? data.stopped : null,
+                reply: data.reply && typeof data.reply === 'object'
+                    ? { characters: number(data.reply.characters), fitsSeoTitle: data.reply.fits_seo_title === true, fitsMetaDescription: data.reply.fits_meta_description === true }
+                    : null,
             }
         default:
             return {
