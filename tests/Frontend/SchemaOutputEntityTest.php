@@ -355,6 +355,54 @@ class SchemaOutputEntityTest extends TestCase {
     }
 
     /**
+     * A custom meta description with variables resolves in the page and article description.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_custom_description_variables_resolve(): void {
+        $this->stub_plugin( '', array() );
+
+        $post               = new WP_Post();
+        $post->ID           = 7;
+        $post->post_type    = 'post';
+        $post->post_title   = 'Hello world';
+        $post->post_author  = 3;
+        $post->post_excerpt = 'Short summary';
+
+        Functions\when( '__' )->returnArg();
+        Functions\when( 'is_singular' )->justReturn( true );
+        Functions\when( 'get_queried_object' )->justReturn( $post );
+        Functions\when( 'get_queried_object_id' )->justReturn( 7 );
+        Functions\when( 'get_post' )->justReturn( $post );
+        Functions\when( 'get_bloginfo' )->justReturn( 'Nimbly Mail' );
+        Functions\when( 'get_post_meta' )->alias(
+            static function ( $post_id, $key ) {
+                return '_statute_seo_meta_description' === $key ? '%excerpt% on %sitename%' : '';
+            }
+        );
+        Functions\when( 'get_the_title' )->justReturn( 'Hello world' );
+        Functions\when( 'wp_strip_all_tags' )->returnArg();
+        Functions\when( 'strip_shortcodes' )->returnArg();
+        Functions\when( 'wp_get_canonical_url' )->justReturn( 'https://example.test/post/' );
+        Functions\when( 'get_the_date' )->justReturn( '2026-01-01T00:00:00+00:00' );
+        Functions\when( 'get_the_modified_date' )->justReturn( '2026-01-02T00:00:00+00:00' );
+        Functions\when( 'get_the_author_meta' )->justReturn( 'Ada' );
+        Functions\when( 'get_author_posts_url' )->justReturn( 'https://example.test/author/ada/' );
+        Functions\when( 'get_post_thumbnail_id' )->justReturn( 0 );
+        Functions\when( 'get_permalink' )->justReturn( 'https://example.test/post/' );
+
+        $graph = $this->render_graph();
+
+        $this->assertSame( 'Short summary on Nimbly Mail', $graph['WebPage']['description'] );
+        $this->assertSame( 'Short summary on Nimbly Mail', $graph['Article']['description'] );
+    }
+
+    /**
      * A post keeps its Article schema when the Rich Snippet module is off.
      *
      * @runInSeparateProcess
@@ -517,6 +565,7 @@ class SchemaOutputEntityTest extends TestCase {
 
         $wc_product->shouldReceive( 'get_short_description' )->andReturn( 'Fresh &amp; coarse' );
         Functions\when( 'get_post_meta' )->justReturn( '' );
+        Functions\when( 'taxonomy_exists' )->justReturn( false );
         $product_schema = $this->call_private( WooCommerce::class, 'build_product_schema', array( $product ) );
         $this->assertSame( 'Fresh & coarse', $product_schema['description'] );
     }

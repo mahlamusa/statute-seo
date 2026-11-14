@@ -37,6 +37,7 @@ function interpolateVariables(text) {
     '%site_description%': 'Site tagline goes here',
     '%excerpt%':          'A short excerpt of the post content, trimmed to a sensible length.',
     '%category%':         'Category',
+    '%primary_category%': 'Category',
     '%tag%':              'Tag',
     '%author%':           'Author',
     '%date%':             new Date().toLocaleDateString(),

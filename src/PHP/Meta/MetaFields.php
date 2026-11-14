@@ -210,11 +210,6 @@ class MetaFields {
                 'sanitize' => $string_sanitize,
                 'auth'     => 'edit_post',
             ),
-            '_statute_seo_gtin'                 => array(
-                'type'     => 'string',
-                'sanitize' => $string_sanitize,
-                'auth'     => 'edit_post',
-            ),
             '_statute_seo_mpn'                  => array(
                 'type'     => 'string',
                 'sanitize' => $string_sanitize,

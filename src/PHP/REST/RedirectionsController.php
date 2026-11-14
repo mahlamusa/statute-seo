@@ -57,7 +57,7 @@ class RedirectionsController {
                         ),
                         'status'      => array(
                             'type' => 'string',
-                            'enum' => array( 'active', 'inactive', 'trashed' ),
+                            'enum' => array( 'active', 'inactive' ),
                         ),
                         'header_code' => array(
                             'type' => 'integer',

@@ -4,6 +4,7 @@ namespace StatuteSeo\REST;
 use StatuteSeo\Audit\AuditEngine;
 use StatuteSeo\Audit\AuditMetaStore;
 use StatuteSeo\Frontend\TwitterCardType;
+use StatuteSeo\Meta\PrimaryTerm;
 use StatuteSeo\Meta\RobotsDirectives;
 use StatuteSeo\Utils\TitleTemplate;
 use WP_REST_Request;
@@ -46,6 +47,7 @@ class PostSettingsController {
         '_statute_seo_twitter_image',
         '_statute_seo_twitter_image_id',
         '_statute_seo_twitter_card_type',
+        PrimaryTerm::CATEGORY_META_KEY,
     );
 
     /**
@@ -94,6 +96,8 @@ class PostSettingsController {
      *
      * The defaults also carry the site X (Twitter) card type, which the
      * drawer shows as selected while the post has no card type of its own.
+     * `categories` lists the saved categories the primary category can be
+     * chosen from.
      *
      * @since 1.0.0
      *
@@ -112,26 +116,28 @@ class PostSettingsController {
         foreach ( self::EDITABLE_KEYS as $key ) {
             $fields[ $key ] = get_post_meta( $post_id, $key, true );
         }
-        $fields[ RobotsDirectives::META_KEY ] = RobotsDirectives::normalize( $fields[ RobotsDirectives::META_KEY ] );
+        $fields[ RobotsDirectives::META_KEY ]     = RobotsDirectives::normalize( $fields[ RobotsDirectives::META_KEY ] );
+        $fields[ PrimaryTerm::CATEGORY_META_KEY ] = absint( $fields[ PrimaryTerm::CATEGORY_META_KEY ] );
 
         $thumbnail_id       = get_post_thumbnail_id( $post_id );
         $featured_image_url = $thumbnail_id ? wp_get_attachment_image_url( $thumbnail_id, 'full' ) : '';
 
         return new WP_REST_Response(
             array(
-                'fields'    => $fields,
-                'label'     => $post->post_title,
-                'url'       => get_permalink( $post_id ),
-                'defaults'  => array(
+                'fields'     => $fields,
+                'label'      => $post->post_title,
+                'url'        => get_permalink( $post_id ),
+                'defaults'   => array(
                     '_statute_seo_title'            => TitleTemplate::resolve_title( $post ),
                     '_statute_seo_meta_description' => TitleTemplate::resolve_description( $post ),
                     'featured_image'                => $featured_image_url ? $featured_image_url : '',
                     TwitterCardType::META_KEY       => TwitterCardType::site_default(),
                 ),
-                'templates' => array(
+                'templates'  => array(
                     '_statute_seo_title'            => TitleTemplate::get_title_template( $post->post_type ),
                     '_statute_seo_meta_description' => TitleTemplate::get_description_template( $post->post_type ),
                 ),
+                'categories' => PrimaryTerm::category_options( $post ),
             ),
             200
         );
@@ -208,7 +214,7 @@ class PostSettingsController {
             return TwitterCardType::sanitize( $value );
         }
 
-        if ( str_ends_with( $key, '_image_id' ) ) {
+        if ( str_ends_with( $key, '_image_id' ) || PrimaryTerm::CATEGORY_META_KEY === $key ) {
             return absint( $value );
         }
 

@@ -69,6 +69,22 @@
                     @update:model-value="store.update('_statute_seo_pillar_content', $event)"
                 />
             </Field>
+            <Field
+                v-if="store.categories.length > 1"
+                :label="__( 'Primary category', 'statute-seo' )"
+                :hint="__( 'Used in the breadcrumb trail and in permalinks that include the category. Lists the categories saved with the post.', 'statute-seo' )"
+            >
+                <select
+                    class="select"
+                    :value="Number( store.fields._statute_seo_primary_term_category ) || 0"
+                    @change="store.update('_statute_seo_primary_term_category', Number( $event.target.value ))"
+                >
+                    <option :value="0">{{ __( 'Default', 'statute-seo' ) }}</option>
+                    <option v-for="category in store.categories" :key="category.id" :value="category.id">
+                        {{ category.name }}
+                    </option>
+                </select>
+            </Field>
         </section>
 
         <!-- Redirects: old URLs that send visitors to this page. Saved right

@@ -3,6 +3,7 @@ namespace StatuteSeo\Frontend;
 
 use StatuteSeo\Meta\RobotsDirectives;
 use StatuteSeo\Settings;
+use StatuteSeo\Utils\TitleTemplate;
 use WP_Post;
 use WP_Query;
 
@@ -371,21 +372,32 @@ class LlmsTxtOutput {
     /**
      * Format a single post entry as a markdown link with optional full content.
      *
+     * The SEO title and meta description can hold template variables such
+     * as %sep% and %sitename%; they are resolved with the same resolver the
+     * title tag uses, so llms.txt never prints a raw variable.
+     *
+     * @since 1.0.0
+     *
      * @param WP_Post $post The post object.
      * @param bool    $full Whether to include full content.
+     *
      * @return string Formatted entry.
      */
     private function format_entry( WP_Post $post, bool $full ): string {
         // Title: prefer SEO title, fall back to post_title.
-        $title = get_post_meta( $post->ID, '_statute_seo_title', true );
-        if ( empty( $title ) ) {
+        $title = (string) get_post_meta( $post->ID, '_statute_seo_title', true );
+        if ( '' === $title ) {
             $title = $post->post_title;
+        } else {
+            $title = TitleTemplate::resolve_title_template( $title, $post );
         }
 
         // Description: prefer SEO meta description, fall back to excerpt.
-        $description = get_post_meta( $post->ID, '_statute_seo_meta_description', true );
-        if ( empty( $description ) ) {
+        $description = (string) get_post_meta( $post->ID, '_statute_seo_meta_description', true );
+        if ( '' === $description ) {
             $description = $post->post_excerpt;
+        } else {
+            $description = TitleTemplate::resolve_description_template( $description, $post );
         }
 
         $url   = get_permalink( $post->ID );

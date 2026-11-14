@@ -8,10 +8,11 @@ use StatuteSeo\Audit\CriterionResult;
 /**
  * Checks that all images in the post are within the file-size threshold.
  *
- * Thresholds (filterable via statute_seo/audit/image_weight_threshold):
- * - pass    : all images <500KB
- * - warning : any image 500KB–1MB
- * - fail    : any image >1MB
+ * Thresholds (filterable via statute_seo_audit_image_weight_threshold),
+ * and the result messages name the thresholds in use:
+ * - pass    : all images under the pass threshold (default 500KB)
+ * - warning : any image between the pass and warn thresholds
+ * - fail    : any image over the warn threshold (default 1MB)
  *
  * Uses HEAD requests with 24h transient caching per URL.
  *
@@ -118,19 +119,36 @@ final class ImageWeightUnderThreshold extends AbstractCriterion {
             }
         }
 
+        $pass_size = (string) size_format( $pass_bytes );
+        $warn_size = (string) size_format( $warn_bytes );
+
         if ( 'fail' === $worst ) {
-            return $this->fail( __( 'One or more images exceed 1MB — consider optimising.', 'statute-seo' ) );
+            return $this->fail(
+                sprintf(
+                    /* translators: %s: largest image file size allowed, for example 1 MB. */
+                    __( 'One or more images exceed %s — consider optimising.', 'statute-seo' ),
+                    $warn_size
+                )
+            );
         }
 
         if ( 'warning' === $worst ) {
-            return $this->warning( __( 'One or more images are between 500KB and 1MB — consider optimising.', 'statute-seo' ) );
+            return $this->warning(
+                sprintf(
+                    /* translators: 1: recommended image file size, for example 500 KB. 2: largest image file size allowed, for example 1 MB. */
+                    __( 'One or more images are between %1$s and %2$s — consider optimising.', 'statute-seo' ),
+                    $pass_size,
+                    $warn_size
+                )
+            );
         }
 
         return $this->pass(
             sprintf(
-                /* translators: %d is the number of images, all under the threshold */
-                _n( '%d image is under 500KB.', 'All %d images are under 500KB.', $count, 'statute-seo' ),
-                $count
+                /* translators: 1: number of images. 2: recommended image file size, for example 500 KB. */
+                _n( '%1$d image is under %2$s.', 'All %1$d images are under %2$s.', $count, 'statute-seo' ),
+                $count,
+                $pass_size
             )
         );
     }

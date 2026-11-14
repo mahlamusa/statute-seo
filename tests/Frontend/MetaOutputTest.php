@@ -167,7 +167,6 @@ class MetaOutputTest extends TestCase {
 
         $product = Mockery::mock();
         $product->shouldReceive( 'get_name' )->andReturn( 'Blue Mug' );
-        $product->shouldReceive( 'get_price_html' )->andReturn( '' );
         $product->shouldReceive( 'get_sku' )->andReturn( '' );
         $product->shouldReceive( 'get_short_description' )->andReturn( 'Product short description' );
 
@@ -175,6 +174,7 @@ class MetaOutputTest extends TestCase {
         $woocommerce->shouldReceive( 'is_product_page' )->andReturn( $is_product );
         $woocommerce->shouldReceive( 'is_product_taxonomy' )->andReturn( false );
         $woocommerce->shouldReceive( 'get_product' )->andReturn( $product );
+        $woocommerce->shouldReceive( 'get_plain_price' )->andReturn( '' );
     }
 
     /**
@@ -341,6 +341,51 @@ class MetaOutputTest extends TestCase {
         $title = ( new MetaOutput() )->filter_pre_get_document_title( 'WordPress default' );
 
         $this->assertSame( 'About us | Nimbly Mail', $title );
+    }
+
+    /**
+     * The post type template resolves %primary_category% to the primary category.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_post_type_template_resolves_primary_category(): void {
+        $this->stub_title_request( array( 'is_singular' => true ), array( 'post_title_template' => '%title% %sep% %primary_category%' ) );
+        Functions\when( 'get_queried_object_id' )->justReturn( 42 );
+        Functions\when( 'get_post' )->justReturn( $this->make_post( 'post', 'Hello' ) );
+        $primary_term = Mockery::mock( 'alias:\StatuteSeo\Meta\PrimaryTerm' );
+        $primary_term->shouldReceive( 'category_name' )->once()->andReturn( 'Guides' );
+
+        $title = ( new MetaOutput() )->filter_pre_get_document_title( 'WordPress default' );
+
+        $this->assertSame( 'Hello - Guides', $title );
+    }
+
+    /**
+     * A custom SEO title resolves %primary_category% to the primary category.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_custom_title_resolves_primary_category(): void {
+        $this->stub_title_request( array( 'is_singular' => true ), array() );
+        Functions\when( 'get_queried_object_id' )->justReturn( 42 );
+        Functions\when( 'get_post_meta' )->justReturn( 'Hello in %primary_category%' );
+        Functions\when( 'get_post' )->justReturn( $this->make_post( 'post', 'Hello' ) );
+        $primary_term = Mockery::mock( 'alias:\StatuteSeo\Meta\PrimaryTerm' );
+        $primary_term->shouldReceive( 'category_name' )->once()->andReturn( 'Guides' );
+
+        $title = ( new MetaOutput() )->filter_pre_get_document_title( 'WordPress default' );
+
+        $this->assertSame( 'Hello in Guides', $title );
     }
 
     /**

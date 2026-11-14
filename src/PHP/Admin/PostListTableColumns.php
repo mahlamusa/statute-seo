@@ -151,22 +151,27 @@ class PostListTableColumns {
     /**
      * Output SEO Title cell: custom title or global template fallback.
      *
+     * Template variables in a custom title are resolved the way the title
+     * tag resolves them.
+     *
      * @since 1.0.0
      *
      * @param int    $post_id   Post ID.
      * @param string $post_type Post type (kept in the signature for the parent
      *                          custom-column dispatch — resolution happens via
      *                          the post object inside TitleTemplate).
+     *
+     * @return void
      */
     private function render_title( int $post_id, string $post_type ): void { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- Dispatch signature.
         unset( $post_type );
-        $title = get_post_meta( $post_id, '_statute_seo_title', true );
-        if ( is_string( $title ) && '' !== $title ) {
-            echo esc_html( $title );
-            return;
-        }
         $post = get_post( $post_id );
         if ( ! $post ) {
+            return;
+        }
+        $title = get_post_meta( $post_id, '_statute_seo_title', true );
+        if ( is_string( $title ) && '' !== $title ) {
+            echo esc_html( TitleTemplate::resolve_title_template( $title, $post ) );
             return;
         }
         echo esc_html( TitleTemplate::resolve_title( $post ) );
@@ -175,28 +180,27 @@ class PostListTableColumns {
     /**
      * Output SEO Description cell: custom description or global template fallback, truncated.
      *
+     * Template variables in a custom description are resolved as well.
+     *
      * @since 1.0.0
      *
      * @param int    $post_id   Post ID.
      * @param string $post_type Post type (kept in the signature for the parent
      *                          custom-column dispatch — resolution happens via
      *                          the post object inside TitleTemplate).
+     *
+     * @return void
      */
     private function render_desc( int $post_id, string $post_type ): void { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- Dispatch signature.
         unset( $post_type );
-        $desc = get_post_meta( $post_id, '_statute_seo_meta_description', true );
-        if ( is_string( $desc ) && '' !== $desc ) {
-            $display = mb_strlen( $desc ) > self::DESC_TRUNCATE
-                ? mb_substr( $desc, 0, self::DESC_TRUNCATE ) . '…'
-                : $desc;
-            echo esc_html( $display );
-            return;
-        }
         $post = get_post( $post_id );
         if ( ! $post ) {
             return;
         }
-        $formatted = TitleTemplate::resolve_description( $post );
+        $desc      = get_post_meta( $post_id, '_statute_seo_meta_description', true );
+        $formatted = is_string( $desc ) && '' !== $desc
+            ? TitleTemplate::resolve_description_template( $desc, $post )
+            : TitleTemplate::resolve_description( $post );
         $display   = mb_strlen( $formatted ) > self::DESC_TRUNCATE
             ? mb_substr( $formatted, 0, self::DESC_TRUNCATE ) . '…'
             : $formatted;

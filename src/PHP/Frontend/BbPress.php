@@ -41,9 +41,16 @@ class BbPress {
 
     /**
      * Register hooks.
+     *
+     * The forum page titles hook the WordPress document title parts, which
+     * apply only when no SEO title template covers the page.
+     *
+     * @since 1.0.0
+     *
+     * @return void
      */
     public function register_hooks(): void {
-        add_filter( 'statute_seo_title_parts', array( $this, 'filter_title_parts' ) );
+        add_filter( 'document_title_parts', array( $this, 'filter_title_parts' ) );
         add_filter( 'statute_seo_robots_directives', array( $this, 'filter_robots_directives' ) );
         add_filter( 'statute_seo_schema_graph', array( $this, 'add_qa_page_schema' ) );
     }
@@ -51,8 +58,11 @@ class BbPress {
     /**
      * Filter title parts for bbPress pages.
      *
+     * @since 1.0.0
+     *
      * @param array $parts Title parts.
-     * @return array
+     *
+     * @return array Title parts, with the forum, topic, user or tag title on bbPress pages.
      */
     public function filter_title_parts( array $parts ): array {
         if ( ! $this->is_bbpress() ) {

@@ -150,6 +150,25 @@ export function snippetText(text, max) {
 }
 
 /**
+ * Name of the post's primary category, as %primary_category% resolves it.
+ *
+ * The chosen primary category when it is among the saved categories,
+ * otherwise the first saved category, like the server does.
+ *
+ * @since 1.0.0
+ *
+ * @param {Array<{id: number, name: string}>} categories Saved categories of the post.
+ * @param {number|string}                     primaryId  Chosen primary category ID, 0 for none.
+ * @returns {string} Category name, or an empty string without categories.
+ */
+export function primaryCategoryName(categories, primaryId) {
+    const list = Array.isArray(categories) ? categories : []
+    const primary = list.find((category) => category.id === Number(primaryId))
+    const category = primary || list[0]
+    return category ? category.name : ''
+}
+
+/**
  * Provide a `resolveTemplate()` that substitutes the supported %variables% with
  * their current values. Only tokens the frontend actually resolves are mapped;
  * unknown tokens are left intact so nothing silently disappears.
@@ -173,6 +192,7 @@ export function useTemplateResolver() {
             '%sitedesc%': config.tagline || '',
             '%sep%': config.separator || '-',
             '%term_title%': store.objectLabel || '',
+            '%primary_category%': primaryCategoryName(store.categories, store.fields._statute_seo_primary_term_category),
         }
     })
 

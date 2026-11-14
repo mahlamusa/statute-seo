@@ -697,7 +697,8 @@ class ApiClient {
      *
      * The return_url is where the browser is sent after the user grants
      * (or denies) Google consent. Connect bounces back with
-     * `statute_gsc=1&session=...` appended.
+     * `statute_gsc_status=ok&statute_gsc_session=...`, or with
+     * `statute_gsc_status=error&error_code=...`, appended.
      *
      * @since 1.0.0
      *

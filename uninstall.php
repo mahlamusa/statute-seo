@@ -10,6 +10,7 @@ use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\CredentialStore;
 use StatuteSeo\Cloud\OAuthClient;
 use StatuteSeo\Cloud\RankingsClient;
+use StatuteSeo\Database;
 use StatuteSeo\Jobs\JobDispatcher;
 use StatuteSeo\RoleManager\CapabilityManager;
 use StatuteSeo\Services\RankTracking\RankTrackingService;
@@ -138,11 +139,8 @@ $statute_seo_uninstall_site = static function () {
         );
     }
 
-    // Drop custom tables.
-    $tables = array(
-        $wpdb->prefix . 'statute_seo_404_logs',
-    );
-    foreach ( $tables as $table ) {
+    // Drop every custom table.
+    foreach ( Database::tables() as $table ) {
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.PreparedSQL.InterpolatedNotPrepared
         $wpdb->query( "DROP TABLE IF EXISTS $table" );
     }

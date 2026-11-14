@@ -133,6 +133,24 @@ class PostSettingsControllerTest extends TestCase {
     }
 
     /**
+     * The primary category is saved as a term ID.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_primary_category_is_saved_as_term_id(): void {
+        Functions\when( 'absint' )->alias(
+            static function ( $value ) {
+                return abs( (int) $value );
+            }
+        );
+
+        $this->assertSame( 12, $this->sanitize( '_statute_seo_primary_term_category', '12' ) );
+        $this->assertSame( 0, $this->sanitize( '_statute_seo_primary_term_category', 'news' ) );
+    }
+
+    /**
      * The X card type chosen in the drawer is saved to post meta.
      *
      * @since 1.0.0
