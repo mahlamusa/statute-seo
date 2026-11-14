@@ -26,7 +26,7 @@ class AcfFieldOptions {
             ),
         );
 
-        if ( ! function_exists( 'acf_get_field_groups' ) || ! function_exists( 'acf_get_fields' ) ) {
+        if ( ! class_exists( 'ACF' ) || ! function_exists( 'acf_get_field_groups' ) ) {
             return $options;
         }
 

@@ -1297,7 +1297,7 @@ class Settings {
             'label'       => __( 'Rich Snippet', 'statute-seo' ),
             'description' => __( 'Control schema markup and rich snippet settings.', 'statute-seo' ),
             'fields'      => array(
-                'default_article_type'  => array(
+                'default_article_type' => array(
                     'label'   => __( 'Default article type', 'statute-seo' ),
                     'help'    => __( 'The schema.org article subtype applied to posts by default. Choose BlogPosting for blogs, NewsArticle for news sites, or TechArticle for technical content.', 'statute-seo' ),
                     'type'    => 'select',
