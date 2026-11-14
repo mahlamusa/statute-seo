@@ -141,6 +141,8 @@ import {
 const props = defineProps({
     // Post to suggest links for.
     postId: { type: Number, required: true },
+    // Skip the save-first prompt: the article wizard saves the draft itself before links, and the classic editor would still report the change it saved over REST.
+    saved: { type: Boolean, default: false },
 })
 
 // Emitted after Insert or Undo changed the saved post.
@@ -159,6 +161,18 @@ const busyId = ref(0)
 const requesting = ref(false)
 const rowErrors = reactive({})
 const saveFirst = useSaveFirst()
+
+/**
+ * Whether an action may run now, asking to save the post first unless it is known to be saved.
+ *
+ * @since 1.0.0
+ *
+ * @param {function} resume Runs the action after the save.
+ * @returns {boolean} True when the action may run now.
+ */
+function guarded(resume) {
+    return props.saved || saveFirst.guard(props.postId, resume)
+}
 
 // About three minutes of polling; a failed job reports itself sooner.
 const job = useJobResult({
@@ -219,7 +233,7 @@ function show(status) {
 async function suggest() {
     error.value = ''
     notice.value = ''
-    if (!saveFirst.guard(props.postId, () => runHeldAction(requestAndShow, onRequestError))) return
+    if (!guarded(() => runHeldAction(requestAndShow, onRequestError))) return
     await requestAndShow()
 }
 
@@ -271,7 +285,7 @@ function onRequestError(err) {
  */
 async function insert(item) {
     if (busyId.value) return
-    if (!saveFirst.guard(props.postId, () => insert(item))) return
+    if (!guarded(() => insert(item))) return
     busyId.value = item.target_post_id
     delete rowErrors[item.target_post_id]
     try {
@@ -306,7 +320,7 @@ async function insert(item) {
  */
 async function undo(item) {
     if (busyId.value) return
-    if (!saveFirst.guard(props.postId, () => undo(item))) return
+    if (!guarded(() => undo(item))) return
     busyId.value = item.target_post_id
     delete rowErrors[item.target_post_id]
     try {

@@ -115,6 +115,7 @@
     </div>
     <OptimizeScopeModal />
     <BulkMetaDialog />
+    <ArticleWizard v-if="canWrite" />
     <!--
         The one ConnectDialog and CreditsDialog of the drawer app, on every
         screen the drawer loads. The Posts list bulk optimize and the drawer
@@ -145,6 +146,7 @@ import WriteTab    from './tabs/WriteTab.vue'
 import ChatTab     from './tabs/ChatTab.vue'
 import LinksTab    from './tabs/LinksTab.vue'
 import OptimizeScopeModal from './optimize/OptimizeScopeModal.vue'
+import ArticleWizard from '@/js/writing/wizard/ArticleWizard.vue'
 import BulkMetaDialog from '@/js/components/bulk-meta/BulkMetaDialog.vue'
 import ConnectDialog from '@/js/components/ai/ConnectDialog.vue'
 import CreditsDialog from '@/js/components/ai/CreditsDialog.vue'

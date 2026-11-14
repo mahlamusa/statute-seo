@@ -55,6 +55,14 @@
                     <AiAccountCard />
                 </div>
 
+                <div v-if="canWrite" class="card ai-page__notice ai-page__wizard">
+                    <div>
+                        <strong>{{ __( 'Write an article with AI', 'statute-seo' ) }}</strong>
+                        <p class="dim">{{ __( 'From a keyword to a researched, SEO-ready draft in a few minutes. The article opens as a new draft; nothing is published.', 'statute-seo' ) }}</p>
+                    </div>
+                    <a class="btn btn--accent btn--sm" :href="newDraftUrl('post')">{{ __( 'Write an article', 'statute-seo' ) }}</a>
+                </div>
+
                 <AiToolGrid />
 
                 <div class="ai-page__bottom">
@@ -89,7 +97,8 @@
  * they edit the voice profiles. Users who may write with Content AI get
  * the Write tab (the writing tools library) and the History tab, listing what
  * Content AI wrote on this site; users who manage AI templates also get the
- * Templates tab (custom templates). Everything about the connection, plan, balance and prices
+ * Templates tab (custom templates). Overview has the button that opens the
+ * article wizard in a new draft. Everything about the connection, plan, balance and prices
  * comes from the cloud context. The OAuth callback returns here with
  * `cloud_connected`, or `cloud_error` with an error code, in the query string.
  *
@@ -104,6 +113,7 @@ import ConnectDialog from '@/js/components/ai/ConnectDialog.vue'
 import CreditsDialog from '@/js/components/ai/CreditsDialog.vue'
 import { ensureCloudContext, refreshCloudContext, siteMovedError, useCloudContext } from '@/js/cloud/cloudContext'
 import { openConnectDialog } from '@/js/cloud/cloudDialogs'
+import { newDraftUrl } from '@/js/writing/wizard/articleDraft'
 import { takeConnectCallback } from '@/js/cloud/connectCallback'
 import AiConnectView from './ai/AiConnectView.vue'
 import AiCreditMeter from './ai/AiCreditMeter.vue'
@@ -119,7 +129,7 @@ import TemplateManager from '@/js/writing/components/TemplateManager.vue'
 const cloud = useCloudContext()
 
 const canManageVoices = Boolean(((window.statuteSeoConfig || {}).currentUser || {}).canManageAiTemplates)
-// The Write and History tabs need the Content AI writer module and the right to write.
+// The Write and History tabs and the article wizard need the Content AI writer module and the right to write.
 const canWrite = Boolean((window.statuteSeoConfig || {}).canWrite)
 // The Templates tab needs the writer module and the Manage AI templates permission.
 const writerOn = Boolean(((window.statuteSeoConfig || {}).modules || {}).contentWriter)
@@ -177,6 +187,13 @@ onMounted(() => {
 }
 .ai-page__error {
     color: var(--red);
+}
+.ai-page__wizard {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 16px;
+    flex-wrap: wrap;
 }
 .ai-page__notice p {
     margin: 0 0 12px;

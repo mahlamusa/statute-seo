@@ -10,6 +10,7 @@ namespace StatuteSeo\Writing;
 
 use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\REST\AiImagesController;
+use StatuteSeo\REST\ArticleDraftController;
 use StatuteSeo\REST\ChatController;
 use StatuteSeo\REST\VoiceLearnController;
 use StatuteSeo\REST\WritingController;
@@ -94,7 +95,7 @@ class WritingModule {
     }
 
     /**
-     * Register the writing, voice learning, history, chat and AI images routes.
+     * Register the writing, voice learning, history, chat, article draft and AI images routes.
      *
      * @since 1.0.0
      *
@@ -116,6 +117,7 @@ class WritingModule {
         ( new VoiceLearnController( $tickets, new VoiceLearnRequest( $posts ), $posts ) )->register_routes();
         ( new WritingHistoryController( $history, new HistoryPresenter() ) )->register_routes();
         ( new ChatController( new ConversationRepository(), new ChatExchangeRequest() ) )->register_routes();
+        ( new ArticleDraftController( new ArticleDrafts() ) )->register_routes();
         ( new AiImagesController() )->register_routes();
         ( new WritingToolsController( new ToolCatalog( $this->api ), $this->templates(), new ProductContext() ) )->register_routes();
         ( new WritingTemplatesController( $this->templates() ) )->register_routes();

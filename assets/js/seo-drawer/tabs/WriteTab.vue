@@ -1,6 +1,18 @@
 <template>
     <div class="dtab">
         <section class="dcard">
+            <div class="eyebrow">{{ __( 'Article wizard', 'statute-seo' ) }}</div>
+            <h2 class="dh2">{{ __( 'Write a full article', 'statute-seo' ) }}</h2>
+            <p class="dim" style="margin: 6px 0 10px; font-size: 13px; line-height: 1.5;">
+                {{ __( 'From a keyword to a researched, SEO-ready draft: research, title, outline, the article, then SEO set-up, FAQ and internal links.', 'statute-seo' ) }}
+            </p>
+            <button type="button" class="btn btn--accent btn--sm" @click="openWizard">
+                {{ __( 'Write an article', 'statute-seo' ) }}
+            </button>
+            <p v-if="wizardMessage" class="dim" role="alert" style="font-size: 12.5px; margin: 8px 0 0;">{{ wizardMessage }}</p>
+        </section>
+
+        <section class="dcard">
             <div class="dcard__head">
                 <div>
                     <div class="eyebrow">{{ __( 'Writing tools', 'statute-seo' ) }}</div>
@@ -118,7 +130,8 @@
  * the text after it, and Copy puts it on the clipboard; nothing changes in
  * the post before that. The tool library, inline commands and the article
  * wizard add their own screens on top of the same run, preview and editor
- * adapter. Below it, the post's Content AI history. Shown only when the
+ * adapter. Above it, the button that opens the article wizard; below it,
+ * the post's Content AI history. Shown only when the
  * Content AI writer module is on and the user may use it.
  *
  * @since 1.0.0
@@ -136,6 +149,7 @@ import { countWords, estimateFromContext } from '@/js/writing/estimate'
 import { pickEditorAdapter } from '@/js/writing/pickEditorAdapter'
 import { applyPreviewAction } from '@/js/writing/previewState'
 import { useWritingRun } from '@/js/writing/useWritingRun'
+import { openArticleWizard } from '@/js/writing/wizard/wizardLauncher'
 import { useCloudContext } from '@/js/cloud/cloudContext'
 import { useDrawerStore } from '../store'
 
@@ -150,6 +164,7 @@ const maxWords = ref(400)
 const voiceId = ref('')
 const message = ref('')
 const copied = ref(false)
+const wizardMessage = ref('')
 
 const postId = computed(() => Number(store.activeObject && store.activeObject.id) || 0)
 // WordPress names the post type of the edit screen in `typenow`.
@@ -185,6 +200,17 @@ async function onWrite() {
         voice_id: voiceId.value,
         input: { prompt: instruction.value.trim() },
     })
+}
+
+/**
+ * Open the article wizard on the post in the editor.
+ *
+ * @since 1.0.0
+ *
+ * @returns {void}
+ */
+function openWizard() {
+    wizardMessage.value = openArticleWizard() ? '' : __( 'Open the post in the editor to write an article with the wizard.', 'statute-seo' )
 }
 
 // Show why a run failed, including a background job. A connect, credits or plan problem opened its dialog and has no message of its own.

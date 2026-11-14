@@ -15,8 +15,8 @@
  *
  * Events (the `event:` name, then `data:` as one JSON object):
  * - `meta`: `{ run_id, tier, model_family }`.
- * - `sources`: `{ sources: [{ url, title }] }` (article research).
- * - `section`: `{ id, index, title }`, an article section starts.
+ * - `sources`: `{ keyword, country, sources: [{ id, rank, url, title, domain, description, read, words }], questions, related_searches, typical_words }` (article research).
+ * - `section`: `{ index, total, heading, subheadings, brief, target_words }`, an article section starts; its body follows as `delta` events.
  * - `delta`: `{ text }`, the next piece of text.
  * - `usage`: `{ words, credits }`, words sent so far and the credits they cost so far.
  * - `done`: `{ words, credits_charged, credit_balance, stopped, reply? }`, the final server count, the credits charged, the balance left and why the run ended early (`max_words`, `timeout`, or null). A chat run adds `reply: { characters, fits_seo_title, fits_meta_description }`; other actions leave it out.
@@ -107,6 +107,7 @@ export function normalizeEvent(raw) {
     }
 
     const number = (value) => (typeof value === 'number' && Number.isFinite(value) ? value : 0)
+    const strings = (value) => (Array.isArray(value) ? value.filter((item) => typeof item === 'string') : [])
 
     switch (raw.event) {
         case 'meta':
@@ -115,11 +116,28 @@ export function normalizeEvent(raw) {
             return {
                 type: 'sources',
                 sources: (Array.isArray(data.sources) ? data.sources : [])
-                    .filter((source) => source && typeof source.url === 'string')
-                    .map((source) => ({ url: source.url, title: typeof source.title === 'string' ? source.title : '' })),
+                    // Only web addresses: a source becomes a link on the site.
+                    .filter((source) => source && typeof source.url === 'string' && /^https?:\/\//i.test(source.url))
+                    .map((source) => ({
+                        url: source.url,
+                        title: typeof source.title === 'string' ? source.title : '',
+                        id: number(source.id),
+                        domain: typeof source.domain === 'string' ? source.domain : '',
+                        description: typeof source.description === 'string' ? source.description : '',
+                    })),
+                questions: strings(data.questions),
+                typicalWords: number(data.typical_words),
             }
         case 'section':
-            return { type: 'section', id: String(data.id ?? data.index ?? ''), index: number(data.index), title: String(data.title || '') }
+            return {
+                type: 'section',
+                id: String(data.id ?? data.index ?? ''),
+                index: number(data.index),
+                total: number(data.total),
+                title: String(data.title || data.heading || ''),
+                subheadings: strings(data.subheadings),
+                brief: data.brief === true,
+            }
         case 'delta':
             return { type: 'delta', text: typeof data.text === 'string' ? data.text : '' }
         case 'usage':

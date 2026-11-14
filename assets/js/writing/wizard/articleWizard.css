@@ -1,0 +1,296 @@
+/**
+ * Statute SEO - Styles of the article wizard modal.
+ *
+ * The modal renders inside the SEO drawer's root, so it uses the drawer's
+ * tokens and utilities (buttons, inputs, checkboxes) and only adds its own
+ * layout here, scoped to that root.
+ *
+ * @since 1.0.0
+ */
+:where(#statute-seo-drawer-root) .awz-root {
+    position: fixed;
+    inset: 0;
+    z-index: 100001;
+    display: flex;
+    align-items: center;
+    justify-content: center;
+    padding: 16px;
+}
+
+:where(#statute-seo-drawer-root) .awz-scrim {
+    position: absolute;
+    inset: 0;
+    background: rgba(0, 33, 71, 0.45);
+}
+
+:where(#statute-seo-drawer-root) .awz {
+    position: relative;
+    display: flex;
+    flex-direction: column;
+    width: 100%;
+    max-width: 760px;
+    max-height: calc(100vh - 32px);
+    background: var(--surface);
+    border: 1px solid var(--line);
+    border-radius: var(--radius-lg);
+    box-shadow: var(--shadow-lg);
+    color: var(--ink);
+    font-family: var(--sans);
+}
+
+:where(#statute-seo-drawer-root) .awz__head {
+    display: flex;
+    align-items: flex-start;
+    justify-content: space-between;
+    gap: 12px;
+    padding: 18px 20px 8px;
+}
+
+:where(#statute-seo-drawer-root) .awz__title {
+    margin: 4px 0 0;
+    font-family: var(--serif);
+    font-size: 22px;
+    font-weight: 500;
+}
+
+:where(#statute-seo-drawer-root) .awz__steps {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 12px;
+    margin: 0;
+    padding: 0 20px 10px;
+    list-style: none;
+    border-bottom: 1px solid var(--line);
+    font-size: 12px;
+    color: var(--ink-3);
+}
+
+:where(#statute-seo-drawer-root) .awz__steps .is-active {
+    color: var(--ink);
+    font-weight: 700;
+}
+
+:where(#statute-seo-drawer-root) .awz__body {
+    flex: 1;
+    overflow-y: auto;
+    padding: 16px 20px;
+}
+
+:where(#statute-seo-drawer-root) .awz__foot {
+    display: flex;
+    align-items: center;
+    gap: 8px;
+    padding: 12px 20px;
+    border-top: 1px solid var(--line);
+}
+
+:where(#statute-seo-drawer-root) .awz__credits {
+    flex: 1;
+    font-size: 12px;
+}
+
+:where(#statute-seo-drawer-root) .awz-step {
+    display: flex;
+    flex-direction: column;
+    gap: 12px;
+    font-size: 13.5px;
+}
+
+:where(#statute-seo-drawer-root) .awz-field {
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+    min-width: 0;
+}
+
+:where(#statute-seo-drawer-root) .awz-field__label {
+    font-size: 12.5px;
+    font-weight: 600;
+}
+
+:where(#statute-seo-drawer-root) .awz-grid {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(160px, 1fr));
+    gap: 10px;
+}
+
+:where(#statute-seo-drawer-root) .awz-grid--tight {
+    align-items: end;
+    margin-top: 6px;
+}
+
+:where(#statute-seo-drawer-root) .awz-extras {
+    display: flex;
+    flex-direction: column;
+    gap: 6px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+:where(#statute-seo-drawer-root) .awz-status,
+:where(#statute-seo-drawer-root) .awz-notice {
+    margin: 0;
+    padding: 10px 12px;
+    background: var(--surface-2);
+    border-radius: var(--radius);
+}
+
+:where(#statute-seo-drawer-root) .awz-notice p {
+    margin: 0 0 8px;
+}
+
+:where(#statute-seo-drawer-root) .awz-error {
+    margin: 12px 0 0;
+    color: var(--red);
+}
+
+:where(#statute-seo-drawer-root) .awz-lead,
+:where(#statute-seo-drawer-root) .awz-note,
+:where(#statute-seo-drawer-root) .awz-estimate {
+    margin: 0;
+    font-size: 12.5px;
+}
+
+:where(#statute-seo-drawer-root) .awz-sources,
+:where(#statute-seo-drawer-root) .awz-list,
+:where(#statute-seo-drawer-root) .awz-outline,
+:where(#statute-seo-drawer-root) .awz-outline__subs,
+:where(#statute-seo-drawer-root) .awz-progress,
+:where(#statute-seo-drawer-root) .awz-extras-list {
+    margin: 0;
+    padding: 0;
+    list-style: none;
+}
+
+:where(#statute-seo-drawer-root) .awz-sources li {
+    padding: 6px 0;
+    border-bottom: 1px solid var(--line);
+}
+
+:where(#statute-seo-drawer-root) .awz-sources__domain {
+    display: block;
+    font-size: 12px;
+}
+
+:where(#statute-seo-drawer-root) .awz-list li {
+    padding: 2px 0 2px 12px;
+    border-left: 2px solid var(--line);
+    margin-bottom: 4px;
+}
+
+:where(#statute-seo-drawer-root) .awz-titles {
+    display: flex;
+    flex-direction: column;
+    gap: 8px;
+    margin: 0;
+    padding: 0;
+    border: 0;
+}
+
+:where(#statute-seo-drawer-root) .awz-outline__section {
+    padding: 8px;
+    margin-bottom: 8px;
+    border: 1px solid var(--line);
+    border-radius: var(--radius);
+    background: var(--surface);
+}
+
+:where(#statute-seo-drawer-root) .awz-outline__section.is-dragging {
+    opacity: 0.5;
+}
+
+:where(#statute-seo-drawer-root) .awz-outline__row {
+    display: flex;
+    align-items: center;
+    gap: 4px;
+}
+
+:where(#statute-seo-drawer-root) .awz-outline__row .input {
+    flex: 1;
+    min-width: 0;
+}
+
+:where(#statute-seo-drawer-root) .awz-outline__grip {
+    cursor: grab;
+    color: var(--ink-3);
+}
+
+:where(#statute-seo-drawer-root) .awz-outline__subs {
+    margin: 6px 0 0 28px;
+    display: flex;
+    flex-direction: column;
+    gap: 4px;
+}
+
+:where(#statute-seo-drawer-root) .awz-outline__tools {
+    display: flex;
+    align-items: center;
+    gap: 12px;
+    margin: 6px 0 0 28px;
+}
+
+:where(#statute-seo-drawer-root) .awz-row {
+    gap: 8px;
+    flex-wrap: wrap;
+}
+
+:where(#statute-seo-drawer-root) .awz-progress li {
+    display: flex;
+    gap: 8px;
+    padding: 4px 0;
+    color: var(--ink-3);
+}
+
+:where(#statute-seo-drawer-root) .awz-progress li.is-done,
+:where(#statute-seo-drawer-root) .awz-progress li.is-writing {
+    color: var(--ink);
+}
+
+:where(#statute-seo-drawer-root) .awz-live {
+    padding: 10px 12px;
+    border-left: 3px solid var(--gold);
+    background: var(--surface-2);
+    font-size: 13px;
+    white-space: pre-wrap;
+}
+
+:where(#statute-seo-drawer-root) .awz-live p {
+    margin: 4px 0 0;
+}
+
+:where(#statute-seo-drawer-root) .awz-extra {
+    padding: 10px 0;
+    border-bottom: 1px solid var(--line);
+}
+
+:where(#statute-seo-drawer-root) .awz-extra__head {
+    display: flex;
+    align-items: center;
+    gap: 10px;
+    flex-wrap: wrap;
+}
+
+:where(#statute-seo-drawer-root) .awz-summary {
+    display: grid;
+    grid-template-columns: repeat(auto-fit, minmax(120px, 1fr));
+    gap: 12px;
+    margin: 0;
+}
+
+:where(#statute-seo-drawer-root) .awz-summary dd {
+    margin: 4px 0 0;
+    font-size: 20px;
+    font-family: var(--serif);
+}
+
+@media (max-width: 480px) {
+    :where(#statute-seo-drawer-root) .awz-root {
+        padding: 0;
+    }
+
+    :where(#statute-seo-drawer-root) .awz {
+        max-height: 100vh;
+        border-radius: 0;
+    }
+}
