@@ -13,12 +13,16 @@ use WP_User;
  * Reads the post-type-specific template from the `titles` settings group
  * ({@see \StatuteSeo\Settings}) — schema defaults kick in when the admin
  * hasn't customised the template — and resolves the placeholders against a
- * real WP_Post. Used by:
+ * post, a term or an author; without one only the site variables resolve.
+ * Used by:
  *
  * - {@see \StatuteSeo\Admin\PostListTableColumns} for the SEO Title/Desc
  *   cells when a post has no custom meta.
  * - {@see \StatuteSeo\REST\PostSettingsController} to surface the resolved
  *   values to the SEO drawer as placeholder defaults.
+ * - The meta description, Open Graph and Twitter Card output, against the
+ *   queried post, term or author (see {@see self::queried_context()}).
+ * - The schema, llms.txt and content audit, against a post.
  *
  * Centralising the lookup means the drawer placeholder, the list-table cell,
  * and any future consumer all see the same value the frontend will emit when
@@ -65,6 +69,9 @@ final class TitleTemplate {
      * Substitutes the title placeholders (%title%/%sep%/%sitename%) using the
      * same vars the global title template uses, then trims dangling separators.
      * On a term or author %title% is the term name or the author name.
+     * Without a context (for example a front page that shows the latest
+     * posts) only the site variables resolve: %sitename%, %site_name%,
+     * %sep%, %tagline% and %sitedesc%.
      * Strings without a `%` placeholder pass through untouched, so a literal
      * per-post title is never altered by separator trimming.
      *
@@ -74,7 +81,7 @@ final class TitleTemplate {
      * @param WP_Post|WP_Term|WP_User|null $context  Post, term or author to resolve against, or null when there is
      *                                              no such context (e.g. a search or date archive).
      *
-     * @return string Resolved string. Returned unresolved when there is no context.
+     * @return string Resolved string. Only the site variables resolve when there is no context.
      */
     public static function resolve_title_template( string $template, $context = null ): string {
         if ( false === strpos( $template, '%' ) ) {
@@ -86,13 +93,16 @@ final class TitleTemplate {
         if ( $context instanceof WP_Term || $context instanceof WP_User ) {
             return self::trim_separators( self::replace_placeholders( $template, self::archive_vars( $context ) ) );
         }
-        return $template;
+        return self::trim_separators( self::replace_placeholders( $template, self::site_vars() ) );
     }
 
     /**
      * Resolve an arbitrary description template string against a post, term or author.
      *
-     * Strings without a `%` placeholder pass through untouched.
+     * Without a context (for example a front page that shows the latest
+     * posts) only the site variables resolve: %sitename%, %site_name%,
+     * %sep%, %tagline% and %sitedesc%. Strings without a `%` placeholder
+     * pass through untouched.
      *
      * @since 1.0.0
      *
@@ -100,7 +110,7 @@ final class TitleTemplate {
      * @param WP_Post|WP_Term|WP_User|null $context  Post, term or author to resolve against, or null when there is
      *                                              no such context (e.g. a search or date archive).
      *
-     * @return string Resolved string. Returned unresolved when there is no context.
+     * @return string Resolved string. Only the site variables resolve when there is no context.
      */
     public static function resolve_description_template( string $template, $context = null ): string {
         if ( false === strpos( $template, '%' ) ) {
@@ -112,7 +122,7 @@ final class TitleTemplate {
         if ( $context instanceof WP_Term || $context instanceof WP_User ) {
             return self::replace_placeholders( $template, self::archive_vars( $context ) );
         }
-        return $template;
+        return self::replace_placeholders( $template, self::site_vars() );
     }
 
     /**
@@ -314,6 +324,28 @@ final class TitleTemplate {
     }
 
     /**
+     * Build the placeholder map of the site variables.
+     *
+     * %sep%, %sitename%, %site_name%, %tagline% and %sitedesc%, which
+     * resolve on any request.
+     *
+     * @since 1.0.0
+     *
+     * @return array<string, string>
+     */
+    private static function site_vars(): array {
+        $sitename = self::site_name();
+        $tagline  = get_bloginfo( 'description', 'display' );
+        return array(
+            'sep'       => Settings::get( 'titles', 'title_separator', '-' ),
+            'sitename'  => $sitename,
+            'site_name' => $sitename,
+            'tagline'   => $tagline,
+            'sitedesc'  => $tagline,
+        );
+    }
+
+    /**
      * Build the placeholder map for a term or author archive.
      *
      * %title% is the term name or the author name, %excerpt% is empty, a
@@ -327,16 +359,8 @@ final class TitleTemplate {
      * @return array<string, string>
      */
     private static function archive_vars( $archive ): array {
-        $sitename = self::site_name();
-        $tagline  = get_bloginfo( 'description', 'display' );
-        $vars     = array(
-            'sep'       => Settings::get( 'titles', 'title_separator', '-' ),
-            'sitename'  => $sitename,
-            'site_name' => $sitename,
-            'tagline'   => $tagline,
-            'sitedesc'  => $tagline,
-            'excerpt'   => '',
-        );
+        $vars            = self::site_vars();
+        $vars['excerpt'] = '';
         if ( $archive instanceof WP_Term ) {
             $vars['title']            = $archive->name;
             $vars['term_title']       = $archive->name;

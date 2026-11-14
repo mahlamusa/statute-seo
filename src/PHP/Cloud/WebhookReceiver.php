@@ -200,8 +200,8 @@ final class WebhookReceiver {
      * dispatches to the appropriate handler, records bulk optimize and bulk
      * titles and descriptions progress, then forgets the job and releases the
      * claim. The cached cloud context is forgotten so the next read shows the
-     * balance after the job. A delivery that finds the job claimed gets 429 so Connect retries
-     * it later. A handler that fails or throws is recorded as a failed job,
+     * balance after the job. A delivery that finds the job claimed gets 429 so
+     * Connect retries it later. A handler that fails or throws is recorded as a failed job,
      * and the cloud still gets 200 so it does not retry into the replay guard.
      *
      * @since 1.0.0

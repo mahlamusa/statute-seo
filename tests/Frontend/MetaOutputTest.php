@@ -908,4 +908,21 @@ class MetaOutputTest extends TestCase {
 
         $this->assertSame( '<meta name="description" content="News on Nimbly Mail." />' . "\n", $this->render_meta_description() );
     }
+
+    /**
+     * On a front page that shows the latest posts there is no queried
+     * object, and the homepage description still resolves its site variables.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_latest_posts_homepage_description_resolves_site_variables(): void {
+        $this->stub_title_request( array(), array( 'homepage_description' => 'Welcome to %sitename% %sep% %tagline%.' ) );
+        Functions\when( 'is_front_page' )->justReturn( true );
+        Functions\when( 'esc_attr' )->returnArg();
+
+        $this->assertSame( '<meta name="description" content="Welcome to Nimbly Mail - Just another site." />' . "\n", $this->render_meta_description() );
+    }
 }

@@ -270,26 +270,35 @@ class TitleTemplateTest extends TestCase {
     }
 
     /**
-     * A null $post (the shape OpenGraphOutput/TwitterCardOutput/MetaOutput
-     * pass on non-singular/non-front-page requests — taxonomy archives,
-     * search, 404) must not fatal, and returns the template unresolved
-     * since there is no post context to substitute placeholders from.
+     * Without a context (the front page showing the latest posts, a search
+     * or a 404) only the site variables resolve; the post variables stay.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
      *
      * @return void
      */
-    public function test_resolve_title_template_with_null_post_returns_template_unresolved(): void {
+    public function test_resolve_title_template_without_context_resolves_site_variables_only(): void {
+        $this->stub_archive_settings();
+
         $this->assertSame( 'Some Term Name', TitleTemplate::resolve_title_template( 'Some Term Name', null ) );
-        $this->assertSame( '%title% %sep% %sitename%', TitleTemplate::resolve_title_template( '%title% %sep% %sitename%', null ) );
+        $this->assertSame( '%title% - Test Site Name', TitleTemplate::resolve_title_template( '%title% %sep% %sitename%', null ) );
     }
 
     /**
      * Same guarantee as above for resolve_description_template().
      *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
      * @return void
      */
-    public function test_resolve_description_template_with_null_post_returns_template_unresolved(): void {
+    public function test_resolve_description_template_without_context_resolves_site_variables_only(): void {
+        $this->stub_archive_settings();
+
         $this->assertSame( 'Some term description.', TitleTemplate::resolve_description_template( 'Some term description.', null ) );
         $this->assertSame( '%excerpt%', TitleTemplate::resolve_description_template( '%excerpt%', null ) );
+        $this->assertSame( 'Welcome to Test Site Name.', TitleTemplate::resolve_description_template( 'Welcome to %sitename%.', null ) );
     }
 
     /**
@@ -319,9 +328,10 @@ class TitleTemplateTest extends TestCase {
      */
     public function test_templates_resolve_against_a_term(): void {
         $this->stub_archive_settings();
+        Functions\when( 'wp_strip_all_tags' )->alias( 'strip_tags' );
         $term              = Mockery::mock( 'WP_Term' );
         $term->name        = 'News';
-        $term->description = 'Latest news.';
+        $term->description = '<p>Latest <strong>news</strong>.</p>';
 
         $this->assertSame( 'News - Test Site Name', TitleTemplate::resolve_title_template( '%term_title% %sep% %sitename%', $term ) );
         $this->assertSame( 'News: Latest news.', TitleTemplate::resolve_description_template( '%title%: %term_description%', $term ) );
