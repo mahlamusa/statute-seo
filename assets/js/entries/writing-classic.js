@@ -40,4 +40,5 @@ window.addEventListener('statute-seo:content-ai', (event) => {
     })
 })
 
-registerMediaTab(window.wp, currentPostId)
+// AI images go into the Media Library, so only users who may upload get the tab.
+if ((window.statuteSeoDrawer || {}).canUploadFiles) registerMediaTab(window.wp, currentPostId)

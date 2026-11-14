@@ -212,6 +212,10 @@ class ImageSideloader {
      */
     private function file_name( string $title, string $extension ): string {
         $slug = sanitize_title( $title );
+        // A title in a non-Latin script becomes percent-encoded bytes, which make a meaningless file name.
+        if ( false !== strpos( $slug, '%' ) ) {
+            $slug = '';
+        }
 
         return ( '' !== $slug ? substr( $slug, 0, 60 ) : 'ai-image' ) . '.' . $extension;
     }

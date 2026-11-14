@@ -30,4 +30,5 @@ registerBlockToolbar(wp, (commandId, clientId) => {
     })
 })
 
-registerMediaTab(wp, currentPostId)
+// AI images go into the Media Library, so only users who may upload get the tab.
+if ((window.statuteSeoDrawer || {}).canUploadFiles) registerMediaTab(wp, currentPostId)

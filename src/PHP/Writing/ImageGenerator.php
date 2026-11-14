@@ -117,11 +117,7 @@ class ImageGenerator {
             return $this->error( $response );
         }
 
-        $images = $this->images( $response['images'] ?? array() );
-        if ( array() === $images ) {
-            return new WP_Error( 'image_failed', __( 'Statute Cloud did not return any images. Try again.', 'statute-seo' ), array( 'status' => 502 ) );
-        }
-
+        $images  = $this->images( $response['images'] ?? array() );
         $run_id  = isset( $response['run_id'] ) && is_string( $response['run_id'] ) ? $response['run_id'] : '';
         $credits = $this->number( $response['credits_charged'] ?? null );
 
@@ -141,12 +137,17 @@ class ImageGenerator {
             )
         );
 
+        // Saved first: Statute Cloud charged for what it made, even when none of it can be shown here.
+        if ( array() === $images ) {
+            return new WP_Error( 'image_failed', __( 'Statute Cloud did not return any usable images. Try again.', 'statute-seo' ), array( 'status' => 502 ) );
+        }
+
         return array(
             'run_id'          => $run_id,
             'images'          => $images,
             'expires_at'      => isset( $response['expires_at'] ) && is_string( $response['expires_at'] ) ? $response['expires_at'] : '',
             'requested'       => $this->number( $response['requested'] ?? null ) ?? $request['count'],
-            'generated'       => count( $images ),
+            'generated'       => $this->number( $response['generated'] ?? null ) ?? count( $images ),
             'refused'         => $this->number( $response['refused'] ?? null ) ?? 0,
             'failed'          => $this->number( $response['failed'] ?? null ) ?? 0,
             'credits_charged' => $credits,

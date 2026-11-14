@@ -60,7 +60,7 @@
                     :class="['ai-images__option', selectedId === option.id && 'is-selected']"
                     @click="select(option)"
                 >
-                    <img :src="option.url" :alt="option.alt || sprintf( __( 'Option %d', 'statute-seo' ), index + 1 )" loading="lazy">
+                    <img :src="option.url" :alt="option.alt || optionLabel(index)" loading="lazy">
                 </button>
             </div>
             <p v-if="shortNote" class="ai-images__note dim" role="status">{{ shortNote }}</p>
@@ -181,6 +181,19 @@ async function onGenerate() {
     } finally {
         generating.value = false
     }
+}
+
+/**
+ * Fallback alt text of an option.
+ *
+ * @since 1.0.0
+ *
+ * @param {number} index Option index, from 0.
+ * @returns {string} Label.
+ */
+function optionLabel(index) {
+    /* translators: %d: option number */
+    return sprintf( __( 'Option %d', 'statute-seo' ), index + 1 )
 }
 
 /**

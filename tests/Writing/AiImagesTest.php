@@ -406,6 +406,7 @@ class AiImagesTest extends WritingTestCase {
         $response = $controller->generate( $this->request( $this->generate_body() ) );
         $this->assertSame( 502, $response->get_status() );
         $this->assertSame( 'image_failed', $response->get_data()['code'] );
+        $this->assertCount( 2, $this->db->runs, 'A charged run is saved even when no option can be shown.' );
     }
 
     /**

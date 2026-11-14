@@ -591,6 +591,7 @@ class Admin {
                 'canRedirect'       => ModuleRegistry::is_enabled( 'redirections' ) && current_user_can( 'manage_options' ),
                 // The Write tab needs the module and the same capability the writing routes check.
                 'canWrite'          => ModuleRegistry::is_enabled( 'content-writer' ) && ( current_user_can( 'statute_seo_optimizer' ) || current_user_can( 'manage_options' ) ),
+                'canUploadFiles'    => current_user_can( 'upload_files' ),
                 'i18n'              => array(
                     'SEO settings'                       => __( 'SEO settings', 'statute-seo' ),
                     'General'                            => __( 'General', 'statute-seo' ),

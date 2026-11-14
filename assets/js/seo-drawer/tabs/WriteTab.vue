@@ -94,7 +94,7 @@
             </p>
         </section>
 
-        <section class="dcard">
+        <section v-if="canUploadFiles" class="dcard">
             <div class="dcard__head">
                 <div>
                     <div class="eyebrow">{{ __( 'Image', 'statute-seo' ) }}</div>
@@ -192,6 +192,8 @@ const voiceId = ref('')
 const message = ref('')
 const copied = ref(false)
 const wizardMessage = ref('')
+// AI images go into the Media Library, so the Image tool needs the right to upload.
+const canUploadFiles = typeof window !== 'undefined' && Boolean((window.statuteSeoDrawer || {}).canUploadFiles)
 const imagePrompt = ref('')
 const addedImage = ref(null)
 const imageMessage = ref('')

@@ -4,7 +4,7 @@
  * Adds a Generate with AI tab next to Upload files and Media Library in the
  * WordPress media modal, in the block editor (image blocks, featured image)
  * and the classic editor (Add Media, featured image). The tab shows the image
- * generator; the image the user adds is selected in the Media Library tab, so
+ * generator, one per modal, kept while the user switches tabs; the image the user adds is selected in the Media Library tab, so
  * the modal's own button inserts it or sets it as the featured image. Modals
  * that only take other media (audio, video) do not get the tab.
  *
@@ -74,21 +74,23 @@ export function registerMediaTab(wp, getPostId) {
     if (Select.prototype.statuteSeoAiImages) return true
     Select.prototype.statuteSeoAiImages = true
 
+    // One generator per frame, kept while the user switches tabs, so options they paid for are not lost.
     const TabView = media.View.extend({
         className: 'statute-seo-media-ai',
         initialize(options) {
             const frame = options.frame
-            this.app = createApp(ImageGenerator, {
-                postId: Number(getPostId()) || 0,
-                initialPrompt: currentPostTitle(),
-                onAdded: (attachment) => selectAdded(media, frame, attachment),
-            })
-            this.app.mount(this.el)
-        },
-        remove() {
-            if (this.app) this.app.unmount()
-            this.app = null
-            return media.View.prototype.remove.apply(this, arguments)
+            if (!frame.statuteSeoAiHost) {
+                const host = document.createElement('div')
+                const app = createApp(ImageGenerator, {
+                    postId: Number(getPostId()) || 0,
+                    initialPrompt: currentPostTitle(),
+                    onAdded: (attachment) => selectAdded(media, frame, attachment),
+                })
+                app.config.idPrefix = 'statute-seo-media-ai'
+                app.mount(host)
+                frame.statuteSeoAiHost = host
+            }
+            this.el.appendChild(frame.statuteSeoAiHost)
         },
     })
 
