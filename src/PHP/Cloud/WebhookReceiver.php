@@ -199,7 +199,8 @@ final class WebhookReceiver {
      * Claims the job (see {@see JobClaim}), looks up the pending job,
      * dispatches to the appropriate handler, records bulk optimize and bulk
      * titles and descriptions progress, then forgets the job and releases the
-     * claim. A delivery that finds the job claimed gets 429 so Connect retries
+     * claim. The cached cloud context is forgotten so the next read shows the
+     * balance after the job. A delivery that finds the job claimed gets 429 so Connect retries
      * it later. A handler that fails or throws is recorded as a failed job,
      * and the cloud still gets 200 so it does not retry into the replay guard.
      *
@@ -265,6 +266,9 @@ final class WebhookReceiver {
 
         // A bulk optimize or bulk titles and descriptions post counts towards its batch whether it succeeded or failed.
         ( new BulkProgress() )->record( $job, $this->bulk_outcome( $job, $failed ) );
+
+        // The job spent or refunded credits, so the next context read fetches the balance from the cloud.
+        CloudContext::forget();
 
         // Forgotten only now, so status reads see the job queued until its result is stored.
         PendingJobs::delete( $job_id );

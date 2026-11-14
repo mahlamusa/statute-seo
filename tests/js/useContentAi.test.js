@@ -54,6 +54,17 @@ describe('useContentAi', () => {
         expect(ai.state.polling).toBe(false)
     })
 
+    it('refreshes the balance when a job completes, since the run spent credits', async () => {
+        fetchContentAiStatus.mockResolvedValue({ status: 'completed', data: { titles: ['T'] } })
+        const ai = useContentAi('generate-meta', vi.fn().mockResolvedValue({ cached: false, job_id: 'job-1', hash: 'abc' }))
+
+        await ai.run(7)
+        expect(refreshCloudContext).not.toHaveBeenCalled()
+        await vi.advanceTimersByTimeAsync(INTERVAL)
+
+        expect(refreshCloudContext).toHaveBeenCalledWith(true)
+    })
+
     it('reports a failed job and refreshes the refunded balance', async () => {
         fetchContentAiStatus.mockResolvedValue({ status: 'failed', message: 'No result' })
         const ai = useContentAi('readability', vi.fn().mockResolvedValue({ cached: false, job_id: 'job-1', hash: 'abc' }))
