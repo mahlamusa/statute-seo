@@ -13,7 +13,7 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Lists the published posts and pages Statute Cloud may suggest as internal-link targets.
  *
- * Pages marked as pillar content come first and are never cut by the cap.
+ * Pages marked as pillar content come first, so the cap cuts newer posts before them.
  *
  * @since 1.0.0
  */
@@ -49,8 +49,8 @@ final class SitePostsProvider {
     /**
      * Published link candidates, pillar content first, then the newest posts.
      *
-     * Pillar content is always included, however old, so a hub page never
-     * falls out of the capped list on a large site.
+     * Pillar content is included however old, up to the cap, so a hub page
+     * does not fall out of the list on a large site.
      *
      * @since 1.0.0
      *
