@@ -15,6 +15,8 @@ use StatuteSeo\Services\SettingsMigrator;
 use StatuteSeo\Settings;
 
 /**
+ * SettingsMigrator test suite.
+ *
  * @covers \StatuteSeo\Services\SettingsMigrator
  */
 class SettingsMigratorTest extends TestCase {
@@ -38,6 +40,10 @@ class SettingsMigratorTest extends TestCase {
     private array $current_settings = array();
 
     /**
+     * Set up Brain\\Monkey and the option stubs.
+     *
+     * @since 1.0.0
+     *
      * @return void
      */
     protected function setUp(): void {
@@ -49,7 +55,7 @@ class SettingsMigratorTest extends TestCase {
         // Replace Settings::get/update_from_nested with deterministic stubs by
         // mocking the underlying get_option / update_option layer.
         Functions\when( 'get_option' )->alias(
-            function ( $name, $default = array() ) {
+            function ( $name, $default_value = array() ) {
                 if ( Settings::OPTION_KEY === $name ) {
                     $stored = array();
                     foreach ( $this->current_settings as $path => $value ) {
@@ -59,7 +65,7 @@ class SettingsMigratorTest extends TestCase {
                     }
                     return $stored;
                 }
-                return $default;
+                return $default_value;
             }
         );
         Functions\when( 'update_option' )->alias(
@@ -86,6 +92,10 @@ class SettingsMigratorTest extends TestCase {
     }
 
     /**
+     * Tear down Brain\\Monkey and Mockery.
+     *
+     * @since 1.0.0
+     *
      * @return void
      */
     protected function tearDown(): void {
@@ -94,6 +104,10 @@ class SettingsMigratorTest extends TestCase {
     }
 
     /**
+     * Skips entries with empty value.
+     *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_skips_entries_with_empty_value(): void {
@@ -117,6 +131,10 @@ class SettingsMigratorTest extends TestCase {
     }
 
     /**
+     * Writes entry when target setting is empty.
+     *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_writes_entry_when_target_setting_is_empty(): void {
@@ -135,6 +153,10 @@ class SettingsMigratorTest extends TestCase {
     }
 
     /**
+     * Skips entry when target already has value.
+     *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_skips_entry_when_target_already_has_value(): void {
@@ -155,6 +177,10 @@ class SettingsMigratorTest extends TestCase {
     }
 
     /**
+     * Converts template variables when is template flag set.
+     *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_converts_template_variables_when_is_template_flag_set(): void {
@@ -174,6 +200,10 @@ class SettingsMigratorTest extends TestCase {
     }
 
     /**
+     * Dig navigates nested paths.
+     *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_dig_navigates_nested_paths(): void {
@@ -183,11 +213,55 @@ class SettingsMigratorTest extends TestCase {
     }
 
     /**
+     * Dig returns null for missing segments.
+     *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_dig_returns_null_for_missing_segments(): void {
         $tree   = array( 'a' => array( 'b' => array() ) );
         $actual = SettingsMigrator::dig( $tree, 'a.b.c' );
         $this->assertNull( $actual );
+    }
+
+    /**
+     * An import never writes the modules group, so enabled and disabled modules stay as they are.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_never_writes_the_modules_group(): void {
+        $written = SettingsMigrator::apply(
+            'rankmath',
+            array(
+                SettingsMigrator::entry( 'modules', 'enabled', array( 'sitemap' ) ),
+                SettingsMigrator::entry( 'modules', 'disabled', array( 'woocommerce' ) ),
+            )
+        );
+
+        $this->assertSame( 0, $written );
+        $this->assertEmpty( $this->captured );
+    }
+
+    /**
+     * Entries for settings that are not in the Statute SEO schema are skipped.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_skips_entries_for_settings_not_in_the_schema(): void {
+        $written = SettingsMigrator::apply(
+            'surerank',
+            array(
+                SettingsMigrator::entry( 'general', 'open_graph_enabled', true ),
+                SettingsMigrator::entry( 'sitemap', 'enabled', true ),
+            )
+        );
+
+        $this->assertSame( 0, $written );
+        $this->assertEmpty( $this->captured );
     }
 }

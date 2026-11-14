@@ -25,8 +25,8 @@ use StatuteSeo\Meta\RobotsDirectives;
  *   3. Per-term meta on the `wpseo_*` keys.
  *
  * Statute SEO's site-wide "skip if already populated" guarantee is enforced by the
- * shared `SettingsMigrator` for options and by per-meta-key `''`/`null` checks here
- * for post and term meta.
+ * shared `SettingsMigrator` for options and by the shared `ImportedMetaWriter` for
+ * post and term meta.
  *
  * @since 1.0.0
  */
@@ -78,6 +78,17 @@ class YoastMigrationService {
         'wpseo_twitter-image'         => '_statute_seo_twitter_image',
         'wpseo_bctitle'               => '_statute_seo_breadcrumb_title',
     );
+
+    /**
+     * What this importer brings across, as keys understood by MigrationService.
+     *
+     * @since 1.0.0
+     *
+     * @return array<int, string>
+     */
+    public static function imports(): array {
+        return array( 'titles', 'descriptions', 'focus_keywords', 'canonical', 'social', 'robots', 'breadcrumb_titles', 'primary_terms', 'cornerstone', 'settings' );
+    }
 
     /**
      * Phase 1: Migrate plugin-level settings from Yoast options.
@@ -197,19 +208,11 @@ class YoastMigrationService {
 
         foreach ( self::$post_meta_map as $src_key => $dest_key ) {
             $value = get_post_meta( $post_id, $src_key, true );
-            if ( SettingsMigrator::is_blank( $value ) ) {
-                continue;
+            if ( '_yoast_wpseo_focuskw' === $src_key && ! SettingsMigrator::is_blank( $value ) ) {
+                $arr   = is_array( $value ) ? $value : array_map( 'trim', explode( ',', (string) $value ) );
+                $value = array_slice( array_filter( $arr ), 0, 5 );
             }
-            if ( '' !== (string) get_post_meta( $post_id, $dest_key, true ) ) {
-                continue;
-            }
-            if ( '_yoast_wpseo_focuskw' === $src_key ) {
-                $arr = is_array( $value ) ? $value : array_map( 'trim', explode( ',', (string) $value ) );
-                update_post_meta( $post_id, $dest_key, wp_slash( array_slice( array_filter( $arr ), 0, 5 ) ) );
-            } else {
-                update_post_meta( $post_id, $dest_key, wp_slash( $value ) );
-            }
-            $wrote = true;
+            $wrote = ImportedMetaWriter::fill( 'post', $post_id, $dest_key, $value ) || $wrote;
         }
 
         // Robots flags: Yoast value `1` means "noindex/nofollow this URL"; `2` means
@@ -222,12 +225,7 @@ class YoastMigrationService {
         if ( '1' === (string) get_post_meta( $post_id, '_yoast_wpseo_meta-robots-nofollow', true ) ) {
             $flags[] = 'nofollow';
         }
-        $robots = RobotsDirectives::normalize( get_post_meta( $post_id, RobotsDirectives::META_KEY, true ) );
-        $merged = RobotsDirectives::merge( $robots, $flags );
-        if ( $merged !== $robots ) {
-            update_post_meta( $post_id, RobotsDirectives::META_KEY, $merged );
-            $wrote = true;
-        }
+        $wrote = ImportedMetaWriter::fill( 'post', $post_id, RobotsDirectives::META_KEY, RobotsDirectives::normalize( $flags ) ) || $wrote;
 
         $adv = get_post_meta( $post_id, '_yoast_wpseo_meta-robots-adv', true );
         if ( is_string( $adv ) && '' !== $adv ) {
@@ -239,30 +237,16 @@ class YoastMigrationService {
                     }
                 )
             );
-            if ( ! empty( $directives ) ) {
-                $current = get_post_meta( $post_id, '_statute_seo_advanced_robots', true );
-                if ( empty( $current ) ) {
-                    update_post_meta( $post_id, '_statute_seo_advanced_robots', $directives );
-                    $wrote = true;
-                }
-            }
+            $wrote      = ImportedMetaWriter::fill( 'post', $post_id, '_statute_seo_advanced_robots', $directives ) || $wrote;
         }
 
         $primary_category = get_post_meta( $post_id, '_yoast_wpseo_primary_category', true );
         if ( is_numeric( $primary_category ) && (int) $primary_category > 0 ) {
-            $current = get_post_meta( $post_id, '_statute_seo_primary_term_category', true );
-            if ( '' === (string) $current ) {
-                update_post_meta( $post_id, '_statute_seo_primary_term_category', (int) $primary_category );
-                $wrote = true;
-            }
+            $wrote = ImportedMetaWriter::fill( 'post', $post_id, '_statute_seo_primary_term_category', (int) $primary_category ) || $wrote;
         }
 
         if ( '1' === (string) get_post_meta( $post_id, '_yoast_wpseo_is_cornerstone', true ) ) {
-            $current = get_post_meta( $post_id, '_statute_seo_pillar_content', true );
-            if ( '' === (string) $current ) {
-                update_post_meta( $post_id, '_statute_seo_pillar_content', true );
-                $wrote = true;
-            }
+            $wrote = ImportedMetaWriter::fill( 'post', $post_id, '_statute_seo_pillar_content', true ) || $wrote;
         }
 
         return $wrote;
@@ -322,32 +306,16 @@ class YoastMigrationService {
     private static function migrate_single_term( int $term_id, array $meta ): bool {
         $wrote = false;
         foreach ( self::$term_meta_map as $src_key => $dest_key ) {
-            if ( ! array_key_exists( $src_key, $meta ) ) {
-                continue;
+            $value = $meta[ $src_key ] ?? '';
+            if ( 'wpseo_focuskw' === $src_key && ! SettingsMigrator::is_blank( $value ) ) {
+                $arr   = is_array( $value ) ? $value : array_map( 'trim', explode( ',', (string) $value ) );
+                $value = array_slice( array_filter( $arr ), 0, 5 );
             }
-            $value = $meta[ $src_key ];
-            if ( SettingsMigrator::is_blank( $value ) ) {
-                continue;
-            }
-            if ( '' !== (string) get_term_meta( $term_id, $dest_key, true ) ) {
-                continue;
-            }
-            if ( 'wpseo_focuskw' === $src_key ) {
-                $arr = is_array( $value ) ? $value : array_map( 'trim', explode( ',', (string) $value ) );
-                update_term_meta( $term_id, $dest_key, wp_slash( array_slice( array_filter( $arr ), 0, 5 ) ) );
-            } else {
-                update_term_meta( $term_id, $dest_key, wp_slash( $value ) );
-            }
-            $wrote = true;
+            $wrote = ImportedMetaWriter::fill( 'term', $term_id, $dest_key, $value ) || $wrote;
         }
 
         if ( isset( $meta['wpseo_noindex'] ) && 'noindex' === $meta['wpseo_noindex'] ) {
-            $robots = RobotsDirectives::normalize( get_term_meta( $term_id, RobotsDirectives::META_KEY, true ) );
-            $merged = RobotsDirectives::merge( $robots, array( 'noindex' ) );
-            if ( $merged !== $robots ) {
-                update_term_meta( $term_id, RobotsDirectives::META_KEY, $merged );
-                $wrote = true;
-            }
+            $wrote = ImportedMetaWriter::fill( 'term', $term_id, RobotsDirectives::META_KEY, array( 'noindex' ) ) || $wrote;
         }
         return $wrote;
     }

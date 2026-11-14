@@ -68,7 +68,7 @@ class SchemaMigrationSlashingTest extends TestCase {
                 return is_string( $value ) ? unserialize( $value ) : $value; // phpcs:ignore WordPress.PHP.DiscouragedPHPFunctions.serialize_unserialize
             }
         );
-        Functions\when( 'get_post_meta' )->justReturn( 'Article' );
+        Functions\when( 'get_post_meta' )->justReturn( '' );
         foreach ( array( 'update_post_meta', 'update_term_meta' ) as $function ) {
             Functions\when( $function )->alias(
                 function ( $id, $key, $value ) {

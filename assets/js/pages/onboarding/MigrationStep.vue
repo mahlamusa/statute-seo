@@ -10,7 +10,7 @@
     </div>
     <h2 class="h2" style="margin-bottom: 8px;">{{ __( 'Import from another SEO plugin?', 'statute-seo' ) }}</h2>
     <p class="dim" style="margin-bottom: 24px;">
-      {{ __( 'If you used Yoast, RankMath, AIOSEO, or SureRank before, we can bring their meta titles, descriptions, and redirects across.', 'statute-seo' ) }}
+      {{ __( 'If you used Yoast, Rank Math, AIOSEO, SEOPress or SureRank before, we can bring their SEO titles, descriptions and other SEO data across. Keep the old plugin active until the import finishes.', 'statute-seo' ) }}
     </p>
 
     <div v-if="loading" class="dim">{{ __( 'Scanning for installed SEO plugins…', 'statute-seo' ) }}</div>

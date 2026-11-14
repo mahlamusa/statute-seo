@@ -12,6 +12,9 @@
       </div>
 
       <a-spin :spinning="detecting">
+        <p v-if="activePlugins.length" class="dim migrations__note">
+          {{ __( 'Keep the old SEO plugin active until the import finishes. Statute SEO only lists active plugins, and some importers read data the old plugin provides while it runs. Deactivate it afterwards.', 'statute-seo' ) }}
+        </p>
         <template v-if="activePlugins.length">
           <div class="audit-list">
             <div v-for="plugin in activePlugins" :key="plugin.key" class="issue">
@@ -33,7 +36,10 @@
                   <Pill tone="green">{{ __( 'Active', 'statute-seo' ) }}</Pill>
                 </div>
                 <div class="issue__desc">
-                  {{ __( 'Import SEO metadata (titles, descriptions, keywords, redirects) into Statute SEO.', 'statute-seo' ) }}
+                  {{
+                    /* translators: %s: comma-separated list of the data this importer brings across */
+                    sprintf( __( 'Imports: %s.', 'statute-seo' ), (plugin.imports || []).join( ', ' ) )
+                  }}
                 </div>
                 <div v-if="migrating === plugin.key" class="migration-progress">
                   <Bar :value="migrationProgress" style="margin-bottom: 4px;" />
@@ -120,18 +126,27 @@
         <a-checkbox v-model:checked="migrateData">
           <strong>{{ __( 'Migrate post and term data', 'statute-seo' ) }}</strong>
           <div class="dim" style="font-size: 12.5px;">
-            {{ __( 'Imports titles, descriptions, social meta, robots directives, canonical URLs, and primary categories per post and term.', 'statute-seo' ) }}
+            {{ __( 'Imports the SEO data stored on each post, term and author, plus the redirects and logs this plugin keeps.', 'statute-seo' ) }}
           </div>
         </a-checkbox>
         <a-checkbox v-model:checked="migrateSettings">
           <strong>{{ __( 'Migrate plugin settings', 'statute-seo' ) }}</strong>
           <div class="dim" style="font-size: 12.5px;">
-            {{ __( 'Imports title separator, title and description templates, social defaults, and webmaster verification codes.', 'statute-seo' ) }}
+            {{ __( 'Imports the plugin-wide settings that have a Statute SEO equivalent. Enabled modules are not changed.', 'statute-seo' ) }}
           </div>
         </a-checkbox>
       </div>
+      <p v-if="confirmPlugin?.imports?.length" class="dim" style="font-size: 13px; margin-top: 12px;">
+        {{
+          /* translators: %s: comma-separated list of the data this importer brings across */
+          sprintf( __( 'This importer brings across: %s.', 'statute-seo' ), confirmPlugin.imports.join( ', ' ) )
+        }}
+      </p>
       <p class="dim" style="font-size: 13px; margin-top: 12px;">
         {{ __( 'Statute SEO fields that already have values are preserved — only empty fields receive migrated data.', 'statute-seo' ) }}
+      </p>
+      <p class="dim" style="font-size: 13px;">
+        {{ __( 'Keep the old plugin active until the import finishes.', 'statute-seo' ) }}
       </p>
     </a-modal>
 
@@ -255,6 +270,10 @@ function historySummary(entry) {
   if (redirects > 0) {
     parts.push( sprintf( _n( '%d redirect', '%d redirects', redirects, 'statute-seo' ), redirects ) )
   }
+  const logs404 = Number(entry.logs_404_migrated ?? 0)
+  if (logs404 > 0) {
+    parts.push( sprintf( _n( '%d 404 log entry', '%d 404 log entries', logs404, 'statute-seo' ), logs404 ) )
+  }
   if (parts.length === 0) {
     return __( 'Nothing migrated.', 'statute-seo' )
   }
@@ -309,6 +328,11 @@ onBeforeUnmount(() => {
 }
 
 .plugin-logo--small.plugin-logo--placeholder {
+  font-size: 13px;
+}
+
+.migrations__note {
+  margin: 0 22px 12px;
   font-size: 13px;
 }
 
