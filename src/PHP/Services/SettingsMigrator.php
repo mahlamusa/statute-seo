@@ -16,9 +16,12 @@ use StatuteSeo\Settings;
  * Each per-plugin migration service (Yoast, AIOSEO, SEOPress, Rank Math, SureRank)
  * reads the competitor's option(s) and produces a flat list of "entries" — one for
  * each target Statute SEO setting it wants to populate. This class applies that
- * list with two cross-plugin rules:
+ * list with these cross-plugin rules:
  *
  *   - Never overwrite a Statute SEO setting that already has a non-empty value.
+ *   - Only write settings that exist in the Statute SEO settings schema, and
+ *     never write the `modules` group, so an import never changes which
+ *     modules are enabled.
  *   - Run template-shaped values (title and description templates) through
  *     {@see TemplateVariableConverter} so competitor placeholder syntax is
  *     translated to Statute SEO's `%token%` shape.
@@ -29,6 +32,15 @@ use StatuteSeo\Settings;
  * @since 1.0.0
  */
 class SettingsMigrator {
+
+    /**
+     * Settings group holding the enabled-modules list, which imports never write.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    private const MODULES_GROUP = 'modules';
 
     /**
      * Apply a list of settings entries.
@@ -47,6 +59,7 @@ class SettingsMigrator {
 
         $payload = array();
         $written = 0;
+        $schema  = Settings::get_schema();
 
         foreach ( $entries as $entry ) {
             if ( ! self::is_valid_entry( $entry ) ) {
@@ -56,6 +69,10 @@ class SettingsMigrator {
             $group = $entry['target_group'];
             $key   = $entry['target_key'];
             $value = $entry['value'];
+
+            if ( self::MODULES_GROUP === $group || ! isset( $schema[ $group ]['fields'][ $key ] ) ) {
+                continue;
+            }
 
             if ( self::is_empty( $value ) ) {
                 continue;

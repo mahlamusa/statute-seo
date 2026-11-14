@@ -14,6 +14,8 @@ use Brain\Monkey\Functions;
 use StatuteSeo\Services\MigrationService;
 
 /**
+ * MigrationService test suite.
+ *
  * @covers \StatuteSeo\Services\MigrationService
  */
 class MigrationServiceTest extends TestCase {
@@ -31,6 +33,7 @@ class MigrationServiceTest extends TestCase {
 
         Functions\when( 'get_transient' )->justReturn( false );
         Functions\when( 'set_transient' )->justReturn( true );
+        Functions\when( '__' )->returnArg();
 
         $wpdb           = \Mockery::mock();
         $wpdb->postmeta = 'wp_postmeta';
@@ -42,7 +45,7 @@ class MigrationServiceTest extends TestCase {
         );
         $wpdb->shouldReceive( 'get_var' )->andReturn( '0' );
         $wpdb->shouldReceive( 'get_col' )->andReturn( array() );
-        $GLOBALS['wpdb'] = $wpdb;
+        $GLOBALS['wpdb'] = $wpdb; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
     }
 
     /**
@@ -60,6 +63,10 @@ class MigrationServiceTest extends TestCase {
     }
 
     /**
+     * Detect returns empty when no plugins installed.
+     *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_detect_returns_empty_when_no_plugins_installed(): void {
@@ -72,6 +79,10 @@ class MigrationServiceTest extends TestCase {
     }
 
     /**
+     * Detect returns yoast with post count field.
+     *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_detect_returns_yoast_with_post_count_field(): void {
@@ -91,6 +102,10 @@ class MigrationServiceTest extends TestCase {
     }
 
     /**
+     * Detect returns seopress when present.
+     *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_detect_returns_seopress_when_present(): void {
@@ -108,6 +123,10 @@ class MigrationServiceTest extends TestCase {
     }
 
     /**
+     * Detect returns all five competitors when all present.
+     *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_detect_returns_all_five_competitors_when_all_present(): void {
@@ -133,6 +152,10 @@ class MigrationServiceTest extends TestCase {
     }
 
     /**
+     * Migrate from unknown plugin returns zero.
+     *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_migrate_from_unknown_plugin_returns_zero(): void {
@@ -141,6 +164,10 @@ class MigrationServiceTest extends TestCase {
     }
 
     /**
+     * Migrate from rankmath returns zero because phased.
+     *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_migrate_from_rankmath_returns_zero_because_phased(): void {
@@ -149,10 +176,47 @@ class MigrationServiceTest extends TestCase {
     }
 
     /**
+     * Migrate from surerank returns zero because phased.
+     *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_migrate_from_surerank_returns_zero_because_phased(): void {
         $result = MigrationService::migrate_from( 'surerank' );
         $this->assertSame( 0, $result );
+    }
+
+    /**
+     * The import list says Redirects only for importers that bring redirects across.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_import_labels_list_redirects_only_for_sources_that_have_them(): void {
+        $this->assertContains( 'Redirects', MigrationService::import_labels( 'rankmath' ) );
+        $this->assertContains( 'Redirects', MigrationService::import_labels( 'surerank' ) );
+        $this->assertNotContains( 'Redirects', MigrationService::import_labels( 'yoast' ) );
+        $this->assertNotContains( 'Redirects', MigrationService::import_labels( 'aio' ) );
+        $this->assertNotContains( 'Redirects', MigrationService::import_labels( 'seopress' ) );
+        $this->assertSame( array(), MigrationService::import_labels( 'unknown' ) );
+    }
+
+    /**
+     * Each detected plugin carries the list of what its importer brings across.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_detect_adds_import_labels_to_each_plugin(): void {
+        Functions\when( 'get_plugins' )->justReturn( array( 'wordpress-seo/wp-seo.php' => array( 'Name' => 'Yoast SEO' ) ) );
+        Functions\when( 'is_plugin_active' )->justReturn( true );
+
+        $result = MigrationService::detect_installed_plugins();
+
+        $this->assertSame( MigrationService::import_labels( 'yoast' ), $result[0]['imports'] );
+        $this->assertContains( 'SEO titles', $result[0]['imports'] );
     }
 }

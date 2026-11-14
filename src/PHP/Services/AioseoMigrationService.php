@@ -70,6 +70,17 @@ class AioseoMigrationService {
     );
 
     /**
+     * What this importer brings across, as keys understood by MigrationService.
+     *
+     * @since 1.0.0
+     *
+     * @return array<int, string>
+     */
+    public static function imports(): array {
+        return array( 'titles', 'descriptions', 'focus_keywords', 'canonical', 'social', 'robots', 'cornerstone', 'settings' );
+    }
+
+    /**
      * Phase 1: Migrate plugin-level settings from `aioseo_options`.
      *
      * @since 1.0.0
@@ -188,18 +199,7 @@ class AioseoMigrationService {
         foreach ( $by_term as $term_id => $meta ) {
             $wrote = false;
             foreach ( $term_map as $src => $dest ) {
-                if ( ! isset( $meta[ $src ] ) ) {
-                    continue;
-                }
-                $value = $meta[ $src ];
-                if ( '' === (string) $value ) {
-                    continue;
-                }
-                if ( '' !== (string) get_term_meta( $term_id, $dest, true ) ) {
-                    continue;
-                }
-                update_term_meta( $term_id, $dest, wp_slash( $value ) );
-                $wrote = true;
+                $wrote = ImportedMetaWriter::fill( 'term', $term_id, $dest, $meta[ $src ] ?? '' ) || $wrote;
             }
             if ( $wrote ) {
                 ++$migrated;
@@ -239,46 +239,23 @@ class AioseoMigrationService {
         // Postmeta path.
         foreach ( self::$post_meta_map as $src_key => $dest_key ) {
             $value = get_post_meta( $post_id, $src_key, true );
-            if ( SettingsMigrator::is_blank( $value ) ) {
-                continue;
-            }
-            if ( '' !== (string) get_post_meta( $post_id, $dest_key, true ) ) {
-                continue;
-            }
             if ( '_aioseo_keywords' === $src_key ) {
-                $arr = self::parse_keywords( $value );
-                if ( ! empty( $arr ) ) {
-                    update_post_meta( $post_id, $dest_key, wp_slash( array_slice( $arr, 0, 5 ) ) );
-                    $wrote = true;
-                }
-                continue;
+                $value = array_slice( self::parse_keywords( $value ), 0, 5 );
             }
-            update_post_meta( $post_id, $dest_key, wp_slash( $value ) );
-            $wrote = true;
+            $wrote = ImportedMetaWriter::fill( 'post', $post_id, $dest_key, $value ) || $wrote;
         }
 
-        // Table path — only fill keys we haven't written yet.
+        // Table path — only fills keys that are still empty.
         if ( is_array( $table_row ) ) {
             foreach ( self::$table_column_map as $column => $dest_key ) {
-                $value = $table_row[ $column ] ?? null;
-                if ( SettingsMigrator::is_blank( $value ) ) {
-                    continue;
-                }
-                if ( '' !== (string) get_post_meta( $post_id, $dest_key, true ) ) {
-                    continue;
-                }
-                update_post_meta( $post_id, $dest_key, wp_slash( $value ) );
-                $wrote = true;
+                $wrote = ImportedMetaWriter::fill( 'post', $post_id, $dest_key, $table_row[ $column ] ?? null ) || $wrote;
             }
 
             $focus = self::parse_keyphrases( $table_row['keyphrases'] ?? null );
             if ( empty( $focus ) ) {
                 $focus = self::parse_keywords( $table_row['keywords'] ?? null );
             }
-            if ( ! empty( $focus ) && '' === (string) get_post_meta( $post_id, '_statute_seo_focus_keywords', true ) ) {
-                update_post_meta( $post_id, '_statute_seo_focus_keywords', wp_slash( array_slice( $focus, 0, 5 ) ) );
-                $wrote = true;
-            }
+            $wrote = ImportedMetaWriter::fill( 'post', $post_id, '_statute_seo_focus_keywords', array_slice( $focus, 0, 5 ) ) || $wrote;
 
             $flags = array();
             if ( ! empty( $table_row['robots_noindex'] ) ) {
@@ -287,15 +264,9 @@ class AioseoMigrationService {
             if ( ! empty( $table_row['robots_nofollow'] ) ) {
                 $flags[] = 'nofollow';
             }
-            $robots = RobotsDirectives::normalize( get_post_meta( $post_id, RobotsDirectives::META_KEY, true ) );
-            $merged = RobotsDirectives::merge( $robots, $flags );
-            if ( $merged !== $robots ) {
-                update_post_meta( $post_id, RobotsDirectives::META_KEY, $merged );
-                $wrote = true;
-            }
-            if ( ! empty( $table_row['pillar_content'] ) && '' === (string) get_post_meta( $post_id, '_statute_seo_pillar_content', true ) ) {
-                update_post_meta( $post_id, '_statute_seo_pillar_content', true );
-                $wrote = true;
+            $wrote = ImportedMetaWriter::fill( 'post', $post_id, RobotsDirectives::META_KEY, RobotsDirectives::normalize( $flags ) ) || $wrote;
+            if ( ! empty( $table_row['pillar_content'] ) ) {
+                $wrote = ImportedMetaWriter::fill( 'post', $post_id, '_statute_seo_pillar_content', true ) || $wrote;
             }
         }
 

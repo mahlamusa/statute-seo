@@ -1,91 +1,230 @@
 <?php
+/**
+ * RankMathMigrationService — import data from Rank Math into Statute SEO.
+ *
+ * @package StatuteSeo\Services
+ * @since   1.0.0
+ */
+
 namespace StatuteSeo\Services;
 
 use StatuteSeo\Database;
-use StatuteSeo\Frontend\Monitor404;
 use StatuteSeo\RoleManager\CapabilityManager;
 use StatuteSeo\RoleManager\RoleManagerHelper;
 use StatuteSeo\Settings;
 use RankMath\Helper;
 
 /**
- * Two-phase migration from Rank Math: settings first, then content meta.
+ * Multi-phase migration from Rank Math: settings first, then content meta,
+ * redirects and 404 logs.
  *
- * Rank Math structure (audit):
- * - Options: rank-math-options-titles, rank-math-options-general, rank-math-options-sitemap, rank_math_modules
- * - Post/term/user meta: rank_math_title, rank_math_description, rank_math_focus_keyword (no leading underscore)
+ * Rank Math structure:
+ * - Options: rank-math-options-titles, rank-math-options-general, rank-math-options-sitemap,
+ *   rank-math-options-instant-indexing.
+ * - Post/term/user meta: rank_math_title, rank_math_description, rank_math_focus_keyword (no leading underscore).
+ * - Tables: rank_math_redirections, rank_math_404_logs.
+ *
+ * Like every importer, it only fills Statute SEO settings and meta that are
+ * still empty and never changes which modules are enabled.
+ *
+ * @since 1.0.0
  */
 class RankMathMigrationService {
 
-    const BATCH_SIZE = 200;
-
-    const IMPORTED_OPTIONS_KEY = 'statute_seo_imported_rank_math_options';
-
     /**
-     * Phase 1: Migrate all Rank Math settings into Statute SEO (and backup).
-     *
-     * Reads options without loading Rank Math. Writes into nested statute_seo_settings groups.
-     * Only the enabled module list is replaced, so the modules a user switched
-     * off stay remembered.
+     * Option holding a copy of the Rank Math settings read by the last import.
      *
      * @since 1.0.0
      *
-     * @return bool True if any settings were migrated.
+     * @var string
      */
-    public static function migrate_settings(): bool {
-        $titles           = get_option( 'rank-math-options-titles', array() );
-        $general          = get_option( 'rank-math-options-general', array() );
-        $sitemap          = get_option( 'rank-math-options-sitemap', array() );
-        $instant_indexing = get_option( 'rank-math-options-instant-indexing', array() );
-        $modules          = get_option( 'rank_math_modules', array() );
+    const IMPORTED_OPTIONS_KEY = 'statute_seo_imported_rank_math_options';
 
-        if ( ! is_array( $titles ) ) {
-            $titles = array();
-        }
-        if ( ! is_array( $general ) ) {
-            $general = array();
-        }
-        if ( ! is_array( $sitemap ) ) {
-            $sitemap = array();
-        }
-        if ( ! is_array( $instant_indexing ) ) {
-            $instant_indexing = array();
-        }
-        if ( ! is_array( $modules ) ) {
-            $modules = array();
-        }
+    /**
+     * Statute SEO settings groups whose field keys match Rank Math option keys.
+     *
+     * Statute SEO named these fields after Rank Math's options, so a field is
+     * filled from the Rank Math option of the same name.
+     *
+     * @since 1.0.0
+     *
+     * @var array<string, string>
+     */
+    private static array $same_key_groups = array(
+        'titles'  => 'rank-math-options-titles',
+        'general' => 'rank-math-options-general',
+        'sitemap' => 'rank-math-options-sitemap',
+    );
 
-        $backup = array(
-            'titles'           => $titles,
-            'general'          => $general,
-            'sitemap'          => $sitemap,
-            'instant_indexing' => $instant_indexing,
-            'modules'          => $modules,
+    /**
+     * Fields that share a key with Rank Math but not its meaning or format.
+     *
+     * Rank Math stores `breadcrumbs_home` and `homepage_custom_robots` as on/off
+     * toggles, while Statute SEO stores a URL and a robots value under those
+     * keys, so they are not imported. `robots_global` is not imported either:
+     * Rank Math usually holds `index` there, and Statute SEO adds the global
+     * value to every page, next to a page's own `noindex`. The other keys hold
+     * values in a different format and are mapped one by one in
+     * {@see migrate_settings()}.
+     *
+     * @since 1.0.0
+     *
+     * @var string[]
+     */
+    private static array $different_meaning_keys = array( 'breadcrumbs_home', 'homepage_custom_robots', 'knowledgegraph_type', 'twitter_card_type', 'robots_global', 'advanced_robots_global', 'homepage_advanced_robots' );
+
+    /**
+     * Rank Math post meta saved as a toggle, imported as a boolean.
+     *
+     * Rank Math saves these as `on` / `off` (or `1` / empty), so only an `on`
+     * or truthy value is imported; `off` leaves the Statute SEO value unset.
+     *
+     * @since 1.0.0
+     *
+     * @var string[]
+     */
+    private static array $flag_meta_keys = array( 'rank_math_pillar_content', 'rank_math_twitter_use_facebook', 'rank_math_exclude_sitemap', 'rank_math_lock_modified_date' );
+
+    /**
+     * Rank Math knowledge graph type => Statute SEO knowledge graph type.
+     *
+     * @since 1.0.0
+     *
+     * @var array<string, string>
+     */
+    private static array $knowledge_graph_types = array(
+        'company' => 'Organization',
+        'person'  => 'Person',
+    );
+
+    /**
+     * What this importer brings across, as keys understood by MigrationService.
+     *
+     * @since 1.0.0
+     *
+     * @return array<int, string>
+     */
+    public static function imports(): array {
+        return array( 'titles', 'descriptions', 'focus_keywords', 'canonical', 'social', 'robots', 'breadcrumb_titles', 'primary_terms', 'cornerstone', 'schema', 'redirects', '404_logs', 'settings', 'role_capabilities' );
+    }
+
+    /**
+     * Phase 1: Migrate Rank Math settings into empty Statute SEO settings.
+     *
+     * Reads options without loading Rank Math. Fields whose key matches the
+     * Rank Math option key are filled directly, the rest are mapped one by one.
+     * Everything goes through {@see SettingsMigrator}, so settings that already
+     * have a value and the enabled-modules list are left alone.
+     *
+     * @since 1.0.0
+     *
+     * @return int Number of settings written.
+     */
+    public static function migrate_settings(): int {
+        $options = array();
+        foreach ( array( 'rank-math-options-titles', 'rank-math-options-general', 'rank-math-options-sitemap', 'rank-math-options-instant-indexing' ) as $name ) {
+            $value            = get_option( $name, array() );
+            $options[ $name ] = is_array( $value ) ? $value : array();
+        }
+        $titles           = $options['rank-math-options-titles'];
+        $general          = $options['rank-math-options-general'];
+        $instant_indexing = $options['rank-math-options-instant-indexing'];
+
+        update_option(
+            self::IMPORTED_OPTIONS_KEY,
+            array(
+                'titles'           => $titles,
+                'general'          => $general,
+                'sitemap'          => $options['rank-math-options-sitemap'],
+                'instant_indexing' => $instant_indexing,
+            ),
+            false
         );
-        update_option( self::IMPORTED_OPTIONS_KEY, $backup );
 
-        $current                       = Settings::get_all();
-        $current['titles']             = $titles;
-        $current['general']            = $general;
-        $current['sitemap']            = $sitemap;
-        $current['instant_indexing']   = $instant_indexing;
-        $current['modules']['enabled'] = array_values( $modules );
-
-        $post_types = self::extract_post_types_from_rank_math( $titles, $general );
-        if ( ! empty( $post_types ) ) {
-            $current['optimization']['post_types'] = $post_types;
+        $schema  = Settings::get_schema();
+        $entries = array();
+        foreach ( self::$same_key_groups as $group => $option_name ) {
+            foreach ( $schema[ $group ]['fields'] ?? array() as $key => $field ) {
+                if ( array_key_exists( $key, $options[ $option_name ] ) && ! in_array( $key, self::$different_meaning_keys, true ) ) {
+                    $entries[] = self::same_key_entry( $group, $key, $field, $options[ $option_name ][ $key ] );
+                }
+            }
         }
 
-        update_option( Settings::OPTION_KEY, $current );
+        $card_type = $titles['twitter_card_type'] ?? '';
+        $entries[] = SettingsMigrator::entry( 'titles', 'knowledgegraph_type', self::$knowledge_graph_types[ $titles['knowledgegraph_type'] ?? '' ] ?? null );
+        $entries[] = SettingsMigrator::entry( 'titles', 'twitter_card_type', 'summary_card' === $card_type ? 'summary' : $card_type );
+        $entries[] = SettingsMigrator::entry( 'titles', 'advanced_robots_global', self::advanced_robots_list( $titles['advanced_robots_global'] ?? null ) );
+        $entries[] = SettingsMigrator::entry( 'titles', 'homepage_advanced_robots', self::advanced_robots_list( $titles['homepage_advanced_robots'] ?? null ) );
 
-        return true;
+        $entries[] = SettingsMigrator::entry( 'titles', 'post_title_template', $titles['pt_post_title'] ?? '', true );
+        $entries[] = SettingsMigrator::entry( 'titles', 'post_description_template', $titles['pt_post_description'] ?? '', true );
+        $entries[] = SettingsMigrator::entry( 'titles', 'page_title_template', $titles['pt_page_title'] ?? '', true );
+        $entries[] = SettingsMigrator::entry( 'titles', 'page_description_template', $titles['pt_page_description'] ?? '', true );
+
+        $entries[] = SettingsMigrator::entry( 'social', 'default_og_image', $titles['open_graph_image'] ?? '' );
+        $entries[] = SettingsMigrator::entry( 'social', 'homepage_og_title', $titles['homepage_facebook_title'] ?? '', true );
+        $entries[] = SettingsMigrator::entry( 'social', 'homepage_og_description', $titles['homepage_facebook_description'] ?? '', true );
+        $entries[] = SettingsMigrator::entry( 'social', 'facebook_url', $titles['social_url_facebook'] ?? '' );
+        $entries[] = SettingsMigrator::entry( 'social', 'twitter_username', SettingsMigrator::strip_twitter_handle( $titles['twitter_author_names'] ?? '' ) );
+
+        $entries[] = SettingsMigrator::entry( 'instant_indexing', 'api_key', $instant_indexing['indexnow_api_key'] ?? '' );
+        $entries[] = SettingsMigrator::entry( 'instant_indexing', 'auto_submit_post_types', $instant_indexing['bing_post_types'] ?? null );
+
+        $entries[] = SettingsMigrator::entry( 'optimization', 'post_types', self::extract_post_types_from_rank_math( $titles, $general ) );
+
+        return SettingsMigrator::apply( 'rankmath', $entries );
+    }
+
+    /**
+     * Build a settings entry from a Rank Math option with the same key.
+     *
+     * Rank Math stores toggles as `on` / `off`, so boolean fields are converted;
+     * text fields that hold title or description templates are flagged for
+     * template variable conversion.
+     *
+     * @since 1.0.0
+     *
+     * @param string $group Statute SEO settings group.
+     * @param string $key   Field key, shared by both plugins.
+     * @param array  $field Statute SEO schema entry for the field.
+     * @param mixed  $value Rank Math option value.
+     *
+     * @return array{target_group: string, target_key: string, value: mixed, is_template: bool}
+     */
+    private static function same_key_entry( string $group, string $key, array $field, $value ): array {
+        switch ( $field['type'] ?? 'string' ) {
+            case 'boolean':
+                if ( 'on' === $value || 'off' === $value ) {
+                    $value = 'on' === $value;
+                } elseif ( ! is_bool( $value ) ) {
+                    $value = null;
+                }
+                break;
+            case 'integer':
+                $value = is_numeric( $value ) ? (int) $value : null;
+                break;
+            case 'array':
+            case 'multiselect':
+                $value = is_array( $value ) ? array_values( $value ) : null;
+                break;
+            default:
+                $value = is_scalar( $value ) ? (string) $value : null;
+        }
+
+        $is_template = (bool) preg_match( '/_(title|description)$/', $key );
+
+        return SettingsMigrator::entry( $group, $key, $value, $is_template );
     }
 
     /**
      * Extract list of post types Rank Math was configured for (pt_* keys in titles/general).
      *
+     * @since 1.0.0
+     *
      * @param array $titles  rank-math-options-titles.
      * @param array $general rank-math-options-general.
+     *
      * @return array<string> Post type slugs.
      */
     private static function extract_post_types_from_rank_math( array $titles, array $general ): array {
@@ -109,7 +248,12 @@ class RankMathMigrationService {
 
     /**
      * Map Rank Math role capabilities to Statute SEO capabilities (optional phase).
-     * Only runs if Rank Math Helper is available (plugin active).
+     *
+     * Only runs if Rank Math Helper is available (plugin active). A role that
+     * already has Statute SEO capabilities keeps them; only roles with none
+     * receive the mapped Rank Math capabilities.
+     *
+     * @since 1.0.0
      *
      * @return bool True if migration ran.
      */
@@ -158,7 +302,8 @@ class RankMathMigrationService {
         }
         $merged = array();
         foreach ( array_keys( RoleManagerHelper::get_roles() ) as $role_slug ) {
-            $merged[ $role_slug ] = isset( $mapped[ $role_slug ] ) ? $mapped[ $role_slug ] : ( isset( $current[ $role_slug ] ) ? $current[ $role_slug ] : array() );
+            $existing             = isset( $current[ $role_slug ] ) ? $current[ $role_slug ] : array();
+            $merged[ $role_slug ] = empty( $existing ) && isset( $mapped[ $role_slug ] ) ? $mapped[ $role_slug ] : $existing;
         }
         RoleManagerHelper::set_capabilities( $merged );
         return true;
@@ -166,6 +311,8 @@ class RankMathMigrationService {
 
     /**
      * Rank Math post meta key => Statute SEO post meta key.
+     *
+     * @since 1.0.0
      *
      * @var array<string, string>
      */
@@ -193,6 +340,8 @@ class RankMathMigrationService {
 
     /**
      * Phase 2: Migrate SEO meta for posts. Uses rank_math_* meta keys (no leading underscore).
+     *
+     * @since 1.0.0
      *
      * @return array{ migrated: int, total: int }
      */
@@ -239,47 +388,92 @@ class RankMathMigrationService {
         update_post_meta( $post_id, '_statute_seo_original_title', wp_slash( is_string( $title ) ? $title : '' ) );
         update_post_meta( $post_id, '_statute_seo_original_description', wp_slash( is_string( $desc ) ? $desc : '' ) );
 
+        $wrote = false;
         foreach ( self::$post_meta_map as $rm_key => $our_key ) {
-            $value = get_post_meta( $post_id, $rm_key, true );
-            if ( '' === $value || null === $value ) {
-                continue;
-            }
-            if ( 'rank_math_focus_keyword' === $rm_key ) {
-                $arr = is_array( $value ) ? $value : array_map( 'trim', explode( ',', (string) $value ) );
-                update_post_meta( $post_id, $our_key, wp_slash( array_slice( array_filter( $arr ), 0, 5 ) ) );
-                continue;
-            }
-            // Rank Math saves the pillar toggle as on or off, and off must not become pillar content.
-            if ( 'rank_math_pillar_content' === $rm_key ) {
-                if ( 'on' === $value ) {
-                    update_post_meta( $post_id, $our_key, true );
-                }
-                continue;
-            }
-            if ( in_array( $rm_key, array( 'rank_math_robots', 'rank_math_advanced_robots' ), true ) && ! is_array( $value ) ) {
-                $value = is_string( $value ) ? array_filter( array_map( 'trim', explode( ',', $value ) ) ) : array();
-            }
-            update_post_meta( $post_id, $our_key, wp_slash( $value ) );
+            $value = self::to_statute_value( $rm_key, get_post_meta( $post_id, $rm_key, true ) );
+            $wrote = ImportedMetaWriter::fill( 'post', $post_id, $our_key, $value ) || $wrote;
         }
 
-        self::migrate_per_type_schemas( $post_id );
-        self::migrate_primary_terms( $post_id );
+        $wrote = self::migrate_per_type_schemas( $post_id ) || $wrote;
+        $wrote = self::migrate_primary_terms( $post_id ) || $wrote;
 
-        return true;
+        return $wrote;
+    }
+
+    /**
+     * Convert a Rank Math meta value to the shape Statute SEO stores.
+     *
+     * Focus keywords become an array of at most five keywords; robots values
+     * stored as comma-separated strings become arrays; advanced robots become
+     * `name:value` directives; on/off toggles become true, or are skipped when off.
+     *
+     * @since 1.0.0
+     *
+     * @param string $rm_key Rank Math meta key.
+     * @param mixed  $value  Rank Math meta value.
+     *
+     * @return mixed Value to store under the matching Statute SEO key.
+     */
+    private static function to_statute_value( string $rm_key, $value ) {
+        if ( SettingsMigrator::is_blank( $value ) ) {
+            return $value;
+        }
+        if ( 'rank_math_focus_keyword' === $rm_key ) {
+            $arr = is_array( $value ) ? $value : array_map( 'trim', explode( ',', (string) $value ) );
+            return array_slice( array_filter( $arr ), 0, 5 );
+        }
+        if ( in_array( $rm_key, self::$flag_meta_keys, true ) ) {
+            return 'on' === $value || '1' === (string) $value ? true : '';
+        }
+        if ( 'rank_math_advanced_robots' === $rm_key && is_array( $value ) ) {
+            return self::advanced_robots_list( $value );
+        }
+        if ( in_array( $rm_key, array( 'rank_math_robots', 'rank_math_advanced_robots' ), true ) && ! is_array( $value ) ) {
+            return is_string( $value ) ? array_values( array_filter( array_map( 'trim', explode( ',', $value ) ) ) ) : array();
+        }
+        return $value;
+    }
+
+    /**
+     * Turn Rank Math advanced robots into Statute SEO directives.
+     *
+     * Rank Math stores advanced robots as `name => value` pairs (for example
+     * `max-snippet => -1`), while Statute SEO stores `name:value` strings.
+     * Pairs with an empty value are dropped, as Rank Math does.
+     *
+     * @since 1.0.0
+     *
+     * @param mixed $value Rank Math advanced robots value.
+     *
+     * @return array<int, string>|null Directives, or null when the value is not an array.
+     */
+    private static function advanced_robots_list( $value ): ?array {
+        if ( ! is_array( $value ) ) {
+            return null;
+        }
+        $directives = array();
+        foreach ( $value as $name => $setting ) {
+            if ( is_string( $name ) && is_scalar( $setting ) && '' !== (string) $setting ) {
+                $directives[] = $name . ':' . $setting;
+            } elseif ( is_int( $name ) && is_string( $setting ) && '' !== $setting ) {
+                $directives[] = $setting;
+            }
+        }
+        return $directives;
     }
 
     /**
      * Aggregate `rank_math_schema_{Type}` meta into a single `_statute_seo_schema_data`
-     * JSON array. Sets `_statute_seo_schema_type` to the first type encountered if not
-     * already populated by `rank_math_rich_snippet` from the main mapping loop.
+     * JSON array. Sets `_statute_seo_schema_type` to the first type encountered.
+     * Both are only written when still empty.
      *
      * @since 1.0.0
      *
      * @param int $post_id Post ID.
      *
-     * @return void
+     * @return bool True when any meta was written.
      */
-    private static function migrate_per_type_schemas( int $post_id ): void {
+    private static function migrate_per_type_schemas( int $post_id ): bool {
         global $wpdb;
         $rows = $wpdb->get_results(
             $wpdb->prepare(
@@ -290,7 +484,7 @@ class RankMathMigrationService {
             ARRAY_A
         );
         if ( empty( $rows ) ) {
-            return;
+            return false;
         }
         $collected = array();
         foreach ( $rows as $row ) {
@@ -300,27 +494,23 @@ class RankMathMigrationService {
             }
         }
         if ( empty( $collected ) ) {
-            return;
+            return false;
         }
-        update_post_meta( $post_id, '_statute_seo_schema_data', wp_slash( wp_json_encode( $collected ) ) );
-        if ( '' === (string) get_post_meta( $post_id, '_statute_seo_schema_type', true ) ) {
-            $first = $collected[0];
-            if ( isset( $first['@type'] ) ) {
-                update_post_meta( $post_id, '_statute_seo_schema_type', (string) $first['@type'] );
-            }
-        }
+        $wrote = ImportedMetaWriter::fill( 'post', $post_id, '_statute_seo_schema_data', wp_json_encode( $collected ) );
+        $type  = isset( $collected[0]['@type'] ) ? (string) $collected[0]['@type'] : '';
+        return ImportedMetaWriter::fill( 'post', $post_id, '_statute_seo_schema_type', $type ) || $wrote;
     }
 
     /**
-     * Copy every `rank_math_primary_{taxonomy}` value to `_statute_seo_primary_term_{taxonomy}`.
+     * Copy every `rank_math_primary_{taxonomy}` value to an empty `_statute_seo_primary_term_{taxonomy}`.
      *
      * @since 1.0.0
      *
      * @param int $post_id Post ID.
      *
-     * @return void
+     * @return bool True when any meta was written.
      */
-    private static function migrate_primary_terms( int $post_id ): void {
+    private static function migrate_primary_terms( int $post_id ): bool {
         global $wpdb;
         $rows = $wpdb->get_results(
             $wpdb->prepare(
@@ -331,22 +521,24 @@ class RankMathMigrationService {
             ARRAY_A
         );
         if ( empty( $rows ) ) {
-            return;
+            return false;
         }
+        $wrote = false;
         foreach ( $rows as $row ) {
             $taxonomy = substr( $row['meta_key'], strlen( 'rank_math_primary_' ) );
-            if ( '' === $taxonomy ) {
+            $term_id  = (int) $row['meta_value'];
+            if ( '' === $taxonomy || $term_id <= 0 ) {
                 continue;
             }
-            $term_id = (int) $row['meta_value'];
-            if ( $term_id > 0 ) {
-                update_post_meta( $post_id, '_statute_seo_primary_term_' . $taxonomy, $term_id );
-            }
+            $wrote = ImportedMetaWriter::fill( 'post', $post_id, '_statute_seo_primary_term_' . $taxonomy, $term_id ) || $wrote;
         }
+        return $wrote;
     }
 
     /**
      * Phase 2 (terms): Migrate term meta from Rank Math to Statute SEO.
+     *
+     * @since 1.0.0
      *
      * @return array{ migrated: int, total: int }
      */
@@ -398,7 +590,7 @@ class RankMathMigrationService {
             if ( ! isset( $by_term[ $tid ] ) ) {
                 $by_term[ $tid ] = array();
             }
-            $by_term[ $tid ][ $row['meta_key'] ] = $row['meta_value'];
+            $by_term[ $tid ][ $row['meta_key'] ] = maybe_unserialize( $row['meta_value'] );
         }
         $total    = count( $by_term );
         $migrated = 0;
@@ -408,18 +600,8 @@ class RankMathMigrationService {
                 if ( ! array_key_exists( $rm_key, $meta ) ) {
                     continue;
                 }
-                $value = $meta[ $rm_key ];
-                if ( '' === $value || null === $value ) {
-                    continue;
-                }
-                $our_key = $our_keys[ $i ];
-                if ( 'rank_math_focus_keyword' === $rm_key ) {
-                    $arr = is_array( $value ) ? $value : array_map( 'trim', explode( ',', (string) $value ) );
-                    update_term_meta( $term_id, $our_key, wp_slash( array_slice( array_filter( $arr ), 0, 5 ) ) );
-                } else {
-                    update_term_meta( $term_id, $our_key, wp_slash( $value ) );
-                }
-                $did = true;
+                $value = self::to_statute_value( $rm_key, $meta[ $rm_key ] );
+                $did   = ImportedMetaWriter::fill( 'term', $term_id, $our_keys[ $i ], $value ) || $did;
             }
             if ( $did ) {
                 ++$migrated;
@@ -432,60 +614,66 @@ class RankMathMigrationService {
     }
 
     /**
-     * Phase 3: Import Rank Math redirections + 404 logs into the Statute SEO 404 table.
+     * Phase 3: Import active Rank Math redirects into Statute SEO Redirections.
      *
-     * Both Rank Math sources are mapped into `wp_statute_seo_404_logs`:
-     * - `wp_rank_math_redirections` → rows with `status='redirected'` and `redirect_to`.
-     * - `wp_rank_math_404_logs`     → rows with `status='active'` and the original hit count.
+     * Each exact-match source of an active `wp_rank_math_redirections` row
+     * becomes one redirect with the same target and redirect type. Sources
+     * that use another comparison (contains, starts with, ends with, regex)
+     * are skipped because Statute SEO matches redirect sources exactly. A
+     * source that already has a Statute SEO redirect is left as it is.
      *
-     * Existing URIs in the Statute SEO table are not overwritten.
+     * @since 1.0.0
+     *
+     * @param ImportedRedirectWriter $writer Saves the redirects to the Redirections table.
+     *
+     * @return array{ migrated: int, total: int }
+     */
+    public static function migrate_redirections( ImportedRedirectWriter $writer ): array {
+        global $wpdb;
+
+        $table = $wpdb->prefix . 'rank_math_redirections';
+        if ( ! Database::table_exists( $table ) ) {
+            return array(
+                'migrated' => 0,
+                'total'    => 0,
+            );
+        }
+
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table comes from $wpdb prefix.
+        $rows  = $wpdb->get_results( "SELECT sources, url_to, header_code FROM {$table} WHERE status = 'active'", ARRAY_A );
+        $rules = array();
+        foreach ( (array) $rows as $row ) {
+            $sources = maybe_unserialize( $row['sources'] );
+            foreach ( is_array( $sources ) ? $sources : array() as $source ) {
+                if ( ! is_array( $source ) || 'exact' !== ( $source['comparison'] ?? '' ) || empty( $source['pattern'] ) ) {
+                    continue;
+                }
+                $rules[] = array(
+                    'source' => (string) $source['pattern'],
+                    'target' => (string) $row['url_to'],
+                    'code'   => (int) $row['header_code'],
+                );
+            }
+        }
+
+        return $writer->import( $rules );
+    }
+
+    /**
+     * Phase 3: Import Rank Math 404 logs into the Statute SEO 404 Monitor table.
+     *
+     * Each `wp_rank_math_404_logs` row becomes an active 404 log entry with the
+     * original hit count. URIs already in the Statute SEO table are skipped.
      *
      * @since 1.0.0
      *
      * @return array{ migrated: int, total: int }
      */
-    public static function migrate_redirections_and_404s(): array {
+    public static function migrate_404_logs(): array {
         global $wpdb;
         $target   = Database::get_404_logs_table();
         $total    = 0;
         $migrated = 0;
-
-        $rm_redirects = $wpdb->prefix . 'rank_math_redirections';
-        if ( Database::table_exists( $rm_redirects ) ) {
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table comes from $wpdb prefix.
-            $rows = $wpdb->get_results( "SELECT sources, url_to, header_code FROM {$rm_redirects} WHERE status = 'active'", ARRAY_A );
-            if ( is_array( $rows ) ) {
-                foreach ( $rows as $row ) {
-                    ++$total;
-                    $sources = maybe_unserialize( $row['sources'] );
-                    if ( ! is_array( $sources ) || empty( $sources ) ) {
-                        continue;
-                    }
-                    $first = $sources[0];
-                    $uri   = is_array( $first ) ? ( $first['pattern'] ?? '' ) : (string) $first;
-                    if ( '' === $uri || empty( $row['url_to'] ) ) {
-                        continue;
-                    }
-                    if ( Database::logs_404_uri_exists( $uri ) ) {
-                        continue;
-                    }
-                    $wpdb->insert(
-                        $target,
-                        array(
-                            'uri'           => $uri,
-                            'status'        => 'redirected',
-                            'redirect_to'   => (string) $row['url_to'],
-                            'redirect_type' => (int) $row['header_code'],
-                            'hits'          => 0,
-                        ),
-                        array( '%s', '%s', '%s', '%d', '%d' )
-                    );
-                    ++$migrated;
-                }
-            }
-        }
-
-        $redirects_migrated = $migrated;
 
         $rm_404s = $wpdb->prefix . 'rank_math_404_logs';
         if ( Database::table_exists( $rm_404s ) ) {
@@ -514,10 +702,6 @@ class RankMathMigrationService {
             }
         }
 
-        if ( $redirects_migrated > 0 ) {
-            Monitor404::clear_redirect_cache();
-        }
-
         return array(
             'migrated' => $migrated,
             'total'    => $total,
@@ -526,6 +710,8 @@ class RankMathMigrationService {
 
     /**
      * Phase 2 (users): Migrate user meta from Rank Math to Statute SEO (author archives).
+     *
+     * @since 1.0.0
      *
      * @return array{ migrated: int, total: int }
      */
@@ -549,7 +735,7 @@ class RankMathMigrationService {
             if ( ! isset( $by_user[ $uid ] ) ) {
                 $by_user[ $uid ] = array();
             }
-            $by_user[ $uid ][ $row['meta_key'] ] = $row['meta_value'];
+            $by_user[ $uid ][ $row['meta_key'] ] = maybe_unserialize( $row['meta_value'] );
         }
         $total    = count( $by_user );
         $migrated = 0;
@@ -559,12 +745,8 @@ class RankMathMigrationService {
                 if ( ! array_key_exists( $rm_key, $meta ) ) {
                     continue;
                 }
-                $value = $meta[ $rm_key ];
-                if ( '' === $value || null === $value ) {
-                    continue;
-                }
-                update_user_meta( $user_id, $our_keys[ $i ], wp_slash( $value ) );
-                $did = true;
+                $value = self::to_statute_value( $rm_key, $meta[ $rm_key ] );
+                $did   = ImportedMetaWriter::fill( 'user', $user_id, $our_keys[ $i ], $value ) || $did;
             }
             if ( $did ) {
                 ++$migrated;

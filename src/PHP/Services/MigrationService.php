@@ -28,41 +28,47 @@ class MigrationService {
      * Catalog of supported competitor SEO plugins.
      *
      * The post meta keys here are used purely to count posts for the detection UI;
-     * the canonical meta lists live in each per-plugin migration service.
+     * the canonical meta lists live in each per-plugin migration service, named
+     * by `service`.
      *
      * @since 1.0.0
      *
-     * @var array<string, array{file: string, name: string, key: string, meta_keys: string[]}>
+     * @var array<string, array{file: string, name: string, key: string, service: string, meta_keys: string[]}>
      */
     private static array $catalog = array(
         'yoast'    => array(
             'file'      => 'wordpress-seo/wp-seo.php',
             'name'      => 'Yoast SEO',
             'key'       => 'yoast',
+            'service'   => YoastMigrationService::class,
             'meta_keys' => array( '_yoast_wpseo_title', '_yoast_wpseo_metadesc', '_yoast_wpseo_focuskw' ),
         ),
         'rankmath' => array(
             'file'      => 'seo-by-rank-math/rank-math.php',
             'name'      => 'Rank Math',
             'key'       => 'rankmath',
+            'service'   => RankMathMigrationService::class,
             'meta_keys' => array( 'rank_math_title', 'rank_math_description', 'rank_math_focus_keyword' ),
         ),
         'aio'      => array(
             'file'      => 'all-in-one-seo-pack/all_in_one_seo_pack.php',
             'name'      => 'All in One SEO',
             'key'       => 'aio',
+            'service'   => AioseoMigrationService::class,
             'meta_keys' => array( '_aioseo_title', '_aioseo_description' ),
         ),
         'surerank' => array(
             'file'      => 'surerank/surerank.php',
             'name'      => 'SureRank',
             'key'       => 'surerank',
+            'service'   => SureRankMigrationService::class,
             'meta_keys' => array( 'surerank_settings_general', 'surerank_settings_social' ),
         ),
         'seopress' => array(
             'file'      => 'wp-seopress/seopress.php',
             'name'      => 'SEOPress',
             'key'       => 'seopress',
+            'service'   => SEOPressMigrationService::class,
             'meta_keys' => array( '_seopress_titles_title', '_seopress_titles_desc' ),
         ),
     );
@@ -91,18 +97,21 @@ class MigrationService {
      * and the Status & Tools page re-loads on every navigation. Pass `$force = true`
      * to bypass the cache (used by the UI's explicit "Rescan" button).
      *
+     * Each entry also lists what that plugin's importer brings across
+     * (`imports`, translated labels), read from the importer itself so the UI
+     * never promises data an importer does not handle. The labels are added
+     * after the cache so they follow the current language.
+     *
      * @since 1.0.0
      *
      * @param bool $force When true, bypasses the transient and recomputes the result.
      *
-     * @return array<int, array{name: string, key: string, file: string, active: bool, post_count: int}>
+     * @return array<int, array{name: string, key: string, file: string, active: bool, post_count: int, imports: string[]}>
      */
     public static function detect_installed_plugins( bool $force = false ): array {
-        if ( ! $force ) {
-            $cached = get_transient( self::DETECTION_TRANSIENT );
-            if ( is_array( $cached ) ) {
-                return $cached;
-            }
+        $cached = $force ? false : get_transient( self::DETECTION_TRANSIENT );
+        if ( is_array( $cached ) ) {
+            return self::with_imports( $cached );
         }
 
         if ( ! function_exists( 'get_plugins' ) ) {
@@ -124,7 +133,58 @@ class MigrationService {
         }
 
         set_transient( self::DETECTION_TRANSIENT, $installed, 5 * MINUTE_IN_SECONDS );
+        return self::with_imports( $installed );
+    }
+
+    /**
+     * Add the translated list of imported data to each detected plugin.
+     *
+     * @since 1.0.0
+     *
+     * @param array<int, array<string, mixed>> $installed Detected plugins, each with a `key`.
+     *
+     * @return array<int, array<string, mixed>> The same entries with an `imports` list of labels.
+     */
+    private static function with_imports( array $installed ): array {
+        foreach ( $installed as $index => $plugin ) {
+            $installed[ $index ]['imports'] = self::import_labels( (string) ( $plugin['key'] ?? '' ) );
+        }
         return $installed;
+    }
+
+    /**
+     * Labels for what one plugin's importer brings across, in a fixed order.
+     *
+     * @since 1.0.0
+     *
+     * @param string $plugin_key Plugin key in {@see $catalog}.
+     *
+     * @return string[] Translated labels; empty for an unknown key.
+     */
+    public static function import_labels( string $plugin_key ): array {
+        if ( ! isset( self::$catalog[ $plugin_key ] ) ) {
+            return array();
+        }
+        $service = self::$catalog[ $plugin_key ]['service'];
+        $labels  = array(
+            'titles'            => __( 'SEO titles', 'statute-seo' ),
+            'descriptions'      => __( 'Meta descriptions', 'statute-seo' ),
+            'focus_keywords'    => __( 'Focus keywords', 'statute-seo' ),
+            'canonical'         => __( 'Canonical URLs', 'statute-seo' ),
+            'social'            => __( 'Social titles, descriptions and images', 'statute-seo' ),
+            'robots'            => __( 'Robots directives', 'statute-seo' ),
+            'breadcrumb_titles' => __( 'Breadcrumb titles', 'statute-seo' ),
+            'primary_terms'     => __( 'Primary categories', 'statute-seo' ),
+            'cornerstone'       => __( 'Cornerstone content', 'statute-seo' ),
+            'schema'            => __( 'Schema markup', 'statute-seo' ),
+            'redirects'         => __( 'Redirects', 'statute-seo' ),
+            '404_logs'          => __( '404 logs', 'statute-seo' ),
+            'robots_txt'        => __( 'robots.txt rules', 'statute-seo' ),
+            'settings'          => __( 'Plugin settings', 'statute-seo' ),
+            'role_capabilities' => __( 'Role capabilities', 'statute-seo' ),
+        );
+
+        return array_values( array_intersect_key( $labels, array_flip( $service::imports() ) ) );
     }
 
     /**
