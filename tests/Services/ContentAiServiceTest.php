@@ -99,8 +99,8 @@ class ContentAiServiceTest extends TestCase {
         $api     = Mockery::mock( ApiClient::class );
         $service = new ContentAiService( $api );
 
-        $h1 = $service->content_hash( $this->fake_post( 1, 'Hello world.' ), array() );
-        $h2 = $service->content_hash( $this->fake_post( 1, 'Hello world.' ), array() );
+        $h1 = $service->content_hash( $this->fake_post( 1, 'Hello world.' ), array(), false );
+        $h2 = $service->content_hash( $this->fake_post( 1, 'Hello world.' ), array(), false );
 
         $this->assertSame( $h1, $h2 );
         $this->assertSame( 64, strlen( $h1 ), 'SHA-256 hex is 64 chars.' );
@@ -125,8 +125,8 @@ class ContentAiServiceTest extends TestCase {
         $api     = Mockery::mock( ApiClient::class );
         $service = new ContentAiService( $api );
 
-        $h1 = $service->content_hash( $this->fake_post( 1, 'Hello world.' ), array() );
-        $h2 = $service->content_hash( $this->fake_post( 1, 'Hello universe.' ), array() );
+        $h1 = $service->content_hash( $this->fake_post( 1, 'Hello world.' ), array(), false );
+        $h2 = $service->content_hash( $this->fake_post( 1, 'Hello universe.' ), array(), false );
 
         $this->assertNotSame( $h1, $h2 );
     }
@@ -150,10 +150,10 @@ class ContentAiServiceTest extends TestCase {
         $service = new ContentAiService( $api );
 
         Functions\when( 'get_post_meta' )->justReturn( array( 'one' ) );
-        $h1 = $service->content_hash( $this->fake_post( 1, 'Hello.' ), array() );
+        $h1 = $service->content_hash( $this->fake_post( 1, 'Hello.' ), array(), false );
 
         Functions\when( 'get_post_meta' )->justReturn( array( 'one', 'two' ) );
-        $h2 = $service->content_hash( $this->fake_post( 1, 'Hello.' ), array() );
+        $h2 = $service->content_hash( $this->fake_post( 1, 'Hello.' ), array(), false );
 
         $this->assertNotSame( $h1, $h2 );
     }
@@ -177,7 +177,7 @@ class ContentAiServiceTest extends TestCase {
                 ),
             )
         );
-        $h1 = $service->content_hash( $this->fake_post( 1, 'Hello.' ), array() );
+        $h1 = $service->content_hash( $this->fake_post( 1, 'Hello.' ), array(), false );
 
         Functions\when( 'get_option' )->justReturn(
             array(
@@ -187,7 +187,7 @@ class ContentAiServiceTest extends TestCase {
                 ),
             )
         );
-        $h2 = $service->content_hash( $this->fake_post( 1, 'Hello.' ), array() );
+        $h2 = $service->content_hash( $this->fake_post( 1, 'Hello.' ), array(), false );
 
         $this->assertNotSame( $h1, $h2 );
     }
@@ -216,7 +216,7 @@ class ContentAiServiceTest extends TestCase {
 
         // Pre-compute the hash the service will derive for these inputs.
         Functions\when( 'get_post_meta' )->justReturn( array() );
-        $expected_hash = ( new ContentAiService( Mockery::mock( ApiClient::class ) ) )->content_hash( $this->fake_post( 7, 'Hello.' ), array() );
+        $expected_hash = ( new ContentAiService( Mockery::mock( ApiClient::class ) ) )->content_hash( $this->fake_post( 7, 'Hello.' ), array(), false );
 
         Functions\when( 'get_post_meta' )->alias(
             function ( $post_id, $key, $single ) use ( $cached, $expected_hash ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- callback signature mirrors get_post_meta().
@@ -388,7 +388,7 @@ class ContentAiServiceTest extends TestCase {
         );
 
         Functions\when( 'get_post_meta' )->justReturn( array() );
-        $expected_hash = ( new ContentAiService( Mockery::mock( ApiClient::class ) ) )->content_hash( $this->fake_post( 9, 'Body.' ), array() );
+        $expected_hash = ( new ContentAiService( Mockery::mock( ApiClient::class ) ) )->content_hash( $this->fake_post( 9, 'Body.' ), array(), false );
 
         Functions\when( 'get_post_meta' )->alias(
             function ( $post_id, $key, $single ) use ( $cached, $expected_hash ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.FoundAfterLastUsed -- callback signature mirrors get_post_meta().
@@ -555,8 +555,9 @@ class ContentAiServiceTest extends TestCase {
     }
 
     /**
-     * Every endpoint sends the saved post as plain text, the post title and
-     * no empty focus keyword, in the shape Statute Cloud validates.
+     * Every endpoint sends the saved post as plain text (the readability
+     * analysis with its paragraphs and headings), the post title and no
+     * empty focus keyword, in the shape Statute Cloud validates.
      *
      * @since 1.0.0
      *
@@ -591,7 +592,7 @@ class ContentAiServiceTest extends TestCase {
         $this->assertSame( 7, $post_id );
         $this->assertSame( 64, strlen( $hash ) );
         $this->assertSame( 'My post', $context['title'] );
-        $this->assertSame( 'Intro Hello world .', $context['content'] );
+        $this->assertSame( 'analyze_readability' === $api_method ? "## Intro\n\nHello world." : 'Intro Hello world .', $context['content'] );
         $this->assertSame( array(), $context['focus_keywords'] );
         $this->assertSame( 'professional', $context['tone'] );
         $this->assertSame( 'auto', $context['language'] );
@@ -658,8 +659,8 @@ class ContentAiServiceTest extends TestCase {
         $post    = $this->fake_post( 7, '<p>Saved.</p>' );
 
         $this->assertNotSame(
-            $service->content_hash( $post, array() ),
-            $service->content_hash( $post, array( 'post_content' => '<p>Draft.</p>' ) )
+            $service->content_hash( $post, array(), false ),
+            $service->content_hash( $post, array( 'post_content' => '<p>Draft.</p>' ), false )
         );
     }
 

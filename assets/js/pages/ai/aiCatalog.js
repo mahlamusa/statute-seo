@@ -36,6 +36,9 @@ export const RANK_CHECK_ACTION = 'rank_check'
 /**
  * Pricing key of the keyword volume lookup, priced per 10 keywords.
  *
+ * The cloud context carries its price as `pricing.keyword_volumes` (credits
+ * per 10 keywords), apart from the flat prices in `pricing.actions`.
+ *
  * @since 1.0.0
  *
  * @type {string}
@@ -161,6 +164,11 @@ export function humanizeAction(action) {
 /**
  * Rows of the cost table, in catalog order then any new actions.
  *
+ * Lists every action the cloud context prices: flat prices from
+ * `pricing.actions` (an action the catalog does not know gets a name made
+ * from its key), the keyword volumes price from `pricing.keyword_volumes`,
+ * optimize and the daily rank check.
+ *
  * Each row carries the raw numbers; the page formats them. `kind` is
  * `flat` (one price per run), `per_ten` (price per 10 keywords),
  * `optimize` (base + per check fixed, capped at max) or `rank_check`
@@ -204,7 +212,8 @@ export function costRows(context) {
     if (!actions) return rows
 
     const priced = [OPTIMIZE_ACTION, RANK_CHECK_ACTION]
-    const known = Object.keys(catalog).filter((action) => !priced.includes(action) && typeof actions[action] === 'number')
+    const prices = { ...actions, [PER_TEN_KEYWORDS_ACTION]: pricing.keyword_volumes }
+    const known = Object.keys(catalog).filter((action) => !priced.includes(action) && typeof prices[action] === 'number')
     const extra = Object.keys(actions).filter((action) => !catalog[action] && typeof actions[action] === 'number')
 
     known.forEach((action) => {
@@ -212,7 +221,7 @@ export function costRows(context) {
             action,
             ...catalog[action],
             kind: action === PER_TEN_KEYWORDS_ACTION ? 'per_ten' : 'flat',
-            cost: actions[action],
+            cost: prices[action],
         })
     })
     extra.forEach((action) => {

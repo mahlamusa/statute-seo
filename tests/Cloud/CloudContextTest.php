@@ -169,11 +169,11 @@ class CloudContextTest extends TestCase {
                 ),
                 'plan_order'     => array( 'free', 'payg', 'starter', 7, 'business', 'agency' ),
                 'actions'        => array(
-                    'generate_meta'     => 1,
-                    'keyword_research'  => '3',
-                    'bad'               => 'x',
-                    'pagespeed_analyze' => 1,
-                    'rank_check'        => array(
+                    'generate_meta'       => 1,
+                    'keyword_research'    => '3',
+                    'bad'                 => 'x',
+                    'pagespeed_analyze'   => 1,
+                    'rank_check'          => array(
                         'credits'      => 1,
                         'per_keywords' => 10,
                     ),
