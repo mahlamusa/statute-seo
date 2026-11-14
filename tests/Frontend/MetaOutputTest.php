@@ -253,4 +253,83 @@ class MetaOutputTest extends TestCase {
             $this->render_meta_description()
         );
     }
+    /**
+     * Stub a single bbPress forum or topic request with the forum and topic title formats.
+     *
+     * @param bool $is_topic Whether the request is a topic rather than a forum.
+     *
+     * @return void
+     */
+    private function stub_bbpress_title( bool $is_topic ): void {
+        Functions\when( 'is_front_page' )->justReturn( false );
+        Functions\when( 'is_singular' )->justReturn( true );
+        Functions\when( 'get_queried_object_id' )->justReturn( 7 );
+        Functions\when( 'get_post_meta' )->justReturn( '' );
+        Functions\when( 'get_the_excerpt' )->justReturn( '' );
+        Functions\when( 'is_bbpress' )->justReturn( true );
+        Functions\when( 'bbp_is_single_forum' )->justReturn( ! $is_topic );
+        Functions\when( 'bbp_is_single_topic' )->justReturn( $is_topic );
+        Functions\when( 'bbp_is_single_user' )->justReturn( false );
+        Functions\when( 'bbp_get_topic_title' )->justReturn( 'Cannot log in' );
+        Functions\when( 'bbp_get_topic_forum_id' )->justReturn( 3 );
+        Functions\when( 'bbp_get_forum_title' )->justReturn( 'Support' );
+
+        $settings = Mockery::mock( 'alias:\StatuteSeo\Settings' );
+        $settings->shouldReceive( 'get' )->andReturnUsing(
+            function ( $group, $key, $default_value ) {
+                if ( 'bbpress' === $group && 'forum_title' === $key ) {
+                    return 'Forum: %forum_title% %sep% %sitename%';
+                }
+                if ( 'bbpress' === $group && 'topic_title' === $key ) {
+                    return '%topic_title% in %forum_title%';
+                }
+                if ( 'title_separator' === $key ) {
+                    return '-';
+                }
+                return $default_value;
+            }
+        );
+
+        $modules = Mockery::mock( 'alias:\StatuteSeo\Services\ModuleRegistry' );
+        $modules->shouldReceive( 'is_enabled' )->with( 'bbpress' )->andReturn( true );
+
+        $web_stories = Mockery::mock( 'alias:\StatuteSeo\Frontend\WebStories' );
+        $web_stories->shouldReceive( 'is_web_story_post' )->andReturn( false );
+
+        $woocommerce = Mockery::mock( 'alias:\StatuteSeo\Frontend\WooCommerce' );
+        $woocommerce->shouldReceive( 'is_product_page' )->andReturn( false );
+        $woocommerce->shouldReceive( 'is_product_taxonomy' )->andReturn( false );
+    }
+
+    /**
+     * A single forum uses the bbPress forum title format.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_single_forum_uses_forum_title_format(): void {
+        $this->stub_bbpress_title( false );
+
+        $title = ( new MetaOutput() )->filter_pre_get_document_title( 'WordPress default' );
+
+        $this->assertSame( 'Forum: Support - Nimbly Mail', $title );
+    }
+
+    /**
+     * A single topic uses the bbPress topic title format.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_single_topic_uses_topic_title_format(): void {
+        $this->stub_bbpress_title( true );
+
+        $title = ( new MetaOutput() )->filter_pre_get_document_title( 'WordPress default' );
+
+        $this->assertSame( 'Cannot log in in Support', $title );
+    }
 }

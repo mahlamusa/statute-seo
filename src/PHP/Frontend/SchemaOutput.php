@@ -55,6 +55,8 @@ class SchemaOutput {
     /**
      * Build the @graph array of schema entities.
      *
+     * @since 1.0.0
+     *
      * @return array
      */
     private function build_graph() {
@@ -75,7 +77,13 @@ class SchemaOutput {
             $post    = get_queried_object();
             $post_id = $post instanceof WP_Post ? $post->ID : 0;
 
-            if ( $post instanceof WP_Post && $post_id && RichSnippet::is_module_enabled() ) {
+            if ( $post instanceof WP_Post && $post_id && WebStories::is_web_story_post( $post_id ) ) {
+                // Stories follow the Web Stories switch alone, since the module
+                // turns off the Article markup Web Stories prints itself.
+                if ( Settings::get( 'web_stories', 'enable_schema', true ) ) {
+                    $graph[] = $this->get_article_schema( $post );
+                }
+            } elseif ( $post instanceof WP_Post && $post_id && RichSnippet::is_module_enabled() ) {
                 $schema_type = RichSnippet::get_schema_type( $post_id );
 
                 // Complex types (Recipe, HowTo, FAQ, etc.) are handled by RichSnippet via filter.
@@ -86,8 +94,6 @@ class SchemaOutput {
                 } elseif ( 'post' === $post->post_type && 'none' === $schema_type ) { // phpcs:ignore Generic.CodeAnalysis.EmptyStatement.DetectedElseif -- Intentional no-op: user explicitly chose "none" to suppress Article schema.
                     // Intentionally empty.
                 } elseif ( 'post' === $post->post_type ) {
-                    $graph[] = $this->get_article_schema( $post );
-                } elseif ( WebStories::is_web_story_post( $post_id ) && Settings::get( 'web_stories', 'enable_schema', true ) ) {
                     $graph[] = $this->get_article_schema( $post );
                 }
             }

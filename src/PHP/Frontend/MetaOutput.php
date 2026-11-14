@@ -2,6 +2,7 @@
 namespace StatuteSeo\Frontend;
 
 use StatuteSeo\Settings;
+use StatuteSeo\Frontend\BbPress;
 use StatuteSeo\Frontend\WebStories;
 use StatuteSeo\Frontend\WooCommerce;
 use StatuteSeo\Utils\TitleTemplate;
@@ -101,6 +102,8 @@ class MetaOutput {
     /**
      * Get the SEO title for the current page context.
      *
+     * @since 1.0.0
+     *
      * @return string SEO title or empty string.
      */
     private function get_seo_title() {
@@ -151,6 +154,12 @@ class MetaOutput {
                 // Run through replace_title_vars so any leftover template tokens
                 // (e.g. %site_name%, %sitename%) resolve instead of emitting literally.
                 return $this->replace_title_vars( $seo_title, $post_id );
+            }
+
+            // bbPress forum and topic title formats.
+            $template = BbPress::get_title_template();
+            if ( '' !== $template ) {
+                return $this->replace_title_vars( $template, $post_id );
             }
 
             if ( WebStories::is_web_story_post( $post_id ) ) {
