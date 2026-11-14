@@ -6,8 +6,19 @@ use StatuteSeo\Services\ModuleRegistry;
 
 /**
  * Local SEO integration: LocalBusiness schema for local businesses.
+ *
+ * @since 1.0.0
  */
 class LocalSeo {
+
+    /**
+     * Settings group holding the Local SEO fields.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    private const GROUP = 'local_seo';
 
     /**
      * Cached module enabled state.
@@ -58,17 +69,25 @@ class LocalSeo {
     /**
      * Build LocalBusiness schema from settings.
      *
-     * @return array
+     * Every value is read defensively: settings that are empty, of the wrong
+     * type or malformed are left out of the entity instead of breaking the
+     * schema output.
+     *
+     * @since 1.0.0
+     *
+     * @return array LocalBusiness entity, or an empty array when no business name is set.
      */
     private function build_local_business_schema(): array {
-        $s = 'local_seo';
-
-        $business_name = Settings::get( $s, 'business_name', '' );
+        $business_name = $this->text( 'business_name' );
         if ( '' === $business_name ) {
             return array();
         }
 
-        $type = Settings::get( $s, 'business_type', 'LocalBusiness' );
+        // A schema.org type name is a single PascalCase word.
+        $type = $this->text( 'business_type' );
+        if ( ! preg_match( '/^[A-Z][A-Za-z]+$/', $type ) ) {
+            $type = 'LocalBusiness';
+        }
 
         $schema = array(
             '@type' => $type,
@@ -76,24 +95,20 @@ class LocalSeo {
             'name'  => $business_name,
         );
 
-        // Legal name.
-        $legal_name = Settings::get( $s, 'legal_name', '' );
+        $legal_name = $this->text( 'legal_name' );
         if ( '' !== $legal_name ) {
             $schema['legalName'] = $legal_name;
         }
 
-        // Description.
-        $description = Settings::get( $s, 'description', '' );
+        $description = $this->text( 'description' );
         if ( '' !== $description ) {
             $schema['description'] = $description;
         }
 
-        // URL.
-        $website       = Settings::get( $s, 'website', '' );
-        $schema['url'] = '' !== $website ? esc_url( $website ) : home_url( '/' );
+        $website       = esc_url_raw( $this->text( 'website' ) );
+        $schema['url'] = '' !== $website ? $website : home_url( '/' );
 
-        // Logo.
-        $logo_id = intval( Settings::get( $s, 'logo_id', 0 ) );
+        $logo_id = absint( $this->text( 'logo_id' ) );
         if ( $logo_id ) {
             $logo_url = wp_get_attachment_url( $logo_id );
             if ( $logo_url ) {
@@ -101,126 +116,73 @@ class LocalSeo {
             }
         }
 
-        // Address.
-        $street  = Settings::get( $s, 'street_address', '' );
-        $city    = Settings::get( $s, 'address_locality', '' );
-        $region  = Settings::get( $s, 'address_region', '' );
-        $postal  = Settings::get( $s, 'postal_code', '' );
-        $country = Settings::get( $s, 'address_country', 'US' );
-
-        if ( '' !== $street || '' !== $city ) {
-            $address = array( '@type' => 'PostalAddress' );
-            if ( '' !== $street ) {
-                $address['streetAddress'] = $street;
-            }
-            if ( '' !== $city ) {
-                $address['addressLocality'] = $city;
-            }
-            if ( '' !== $region ) {
-                $address['addressRegion'] = $region;
-            }
-            if ( '' !== $postal ) {
-                $address['postalCode'] = $postal;
-            }
-            if ( '' !== $country ) {
-                $address['addressCountry'] = $country;
-            }
-            $schema['address'] = $address;
+        $address = array_filter(
+            array(
+                'streetAddress'   => $this->text( 'street_address' ),
+                'addressLocality' => $this->text( 'address_locality' ),
+                'addressRegion'   => $this->text( 'address_region' ),
+                'postalCode'      => $this->text( 'postal_code' ),
+                'addressCountry'  => $this->text( 'address_country' ),
+            ),
+            'strlen'
+        );
+        if ( isset( $address['streetAddress'] ) || isset( $address['addressLocality'] ) ) {
+            $schema['address'] = array_merge( array( '@type' => 'PostalAddress' ), $address );
         }
 
-        // Geo coordinates.
-        $lat = Settings::get( $s, 'geo_latitude', '' );
-        $lng = Settings::get( $s, 'geo_longitude', '' );
-        if ( '' !== $lat && '' !== $lng ) {
+        $lat = $this->text( 'geo_latitude' );
+        $lng = $this->text( 'geo_longitude' );
+        if ( is_numeric( $lat ) && is_numeric( $lng ) ) {
             $schema['geo'] = array(
                 '@type'     => 'GeoCoordinates',
-                'latitude'  => floatval( $lat ),
-                'longitude' => floatval( $lng ),
+                'latitude'  => (float) $lat,
+                'longitude' => (float) $lng,
             );
         }
 
-        // Telephone.
-        $telephone = Settings::get( $s, 'telephone', '' );
+        $telephone = $this->text( 'telephone' );
         if ( '' !== $telephone ) {
             $schema['telephone'] = $telephone;
         }
 
-        // Email.
-        $email = Settings::get( $s, 'email', '' );
-        if ( '' !== $email ) {
+        $email = $this->text( 'email' );
+        if ( '' !== $email && is_email( $email ) ) {
             $schema['email'] = $email;
         }
 
-        // Opening hours.
-        $hours = Settings::get( $s, 'opening_hours', array() );
-        if ( is_array( $hours ) && ! empty( $hours ) ) {
-            $spec = $this->build_opening_hours( $hours );
-            if ( ! empty( $spec ) ) {
-                $schema['openingHoursSpecification'] = $spec;
-            }
+        $hours = OpeningHours::to_specification( Settings::get( self::GROUP, 'opening_hours', array() ) );
+        if ( ! empty( $hours ) ) {
+            $schema['openingHoursSpecification'] = $hours;
         }
 
-        // Price range.
-        $price_range = Settings::get( $s, 'price_range', '' );
+        $price_range = $this->text( 'price_range' );
         if ( '' !== $price_range ) {
             $schema['priceRange'] = $price_range;
         }
 
-        // Social profiles (sameAs).
-        $same_as = Settings::get( $s, 'same_as', array() );
-        if ( is_array( $same_as ) && ! empty( $same_as ) ) {
-            $schema['sameAs'] = array_filter( array_map( 'esc_url', $same_as ) );
+        $same_as = Settings::get( self::GROUP, 'same_as', array() );
+        if ( is_array( $same_as ) ) {
+            $profiles = array_values( array_filter( array_map( 'esc_url_raw', array_filter( $same_as, 'is_string' ) ) ) );
+            if ( ! empty( $profiles ) ) {
+                $schema['sameAs'] = $profiles;
+            }
         }
 
         return $schema;
     }
 
     /**
-     * Build opening hours specification array.
+     * Read a Local SEO setting as trimmed text.
      *
-     * @param array $hours Opening hours data from settings.
-     * @return array
+     * @since 1.0.0
+     *
+     * @param string $key Field key in the Local SEO settings group.
+     *
+     * @return string The value, or an empty string when it is missing or not a scalar.
      */
-    private function build_opening_hours( array $hours ): array {
-        $spec = array();
-        $days = array( 'Monday', 'Tuesday', 'Wednesday', 'Thursday', 'Friday', 'Saturday', 'Sunday' );
+    private function text( string $key ): string {
+        $value = Settings::get( self::GROUP, $key, '' );
 
-        foreach ( $hours as $entry ) {
-            if ( ! is_array( $entry ) ) {
-                continue;
-            }
-
-            $day    = isset( $entry['day'] ) ? $entry['day'] : '';
-            $opens  = isset( $entry['opens'] ) ? $entry['opens'] : '';
-            $closes = isset( $entry['closes'] ) ? $entry['closes'] : '';
-
-            if ( '' === $day || '' === $opens || '' === $closes ) {
-                continue;
-            }
-
-            // Validate day name.
-            if ( ! in_array( $day, $days, true ) ) {
-                continue;
-            }
-
-            // The 24-hour case is `opens=00:00` and `closes=23:59`.
-            if ( '00:00' === $opens && '23:59' === $closes ) {
-                $spec[] = array(
-                    '@type'     => 'OpeningHoursSpecification',
-                    'dayOfWeek' => $day,
-                    'opens'     => '00:00',
-                    'closes'    => '23:59',
-                );
-            } else {
-                $spec[] = array(
-                    '@type'     => 'OpeningHoursSpecification',
-                    'dayOfWeek' => $day,
-                    'opens'     => sanitize_text_field( $opens ),
-                    'closes'    => sanitize_text_field( $closes ),
-                );
-            }
-        }
-
-        return $spec;
+        return is_scalar( $value ) ? trim( (string) $value ) : '';
     }
 }
