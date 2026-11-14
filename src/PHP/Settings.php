@@ -299,13 +299,13 @@ class Settings {
                         'label'   => __( 'Forum title format', 'statute-seo' ),
                         'help'    => __( 'Template for the browser title on individual forum pages. Supports the same variables as other title format fields.', 'statute-seo' ),
                         'type'    => 'string',
-                        'default' => '%forum_title% - %sitename%',
+                        'default' => '%forum_title% %sep% %sitename%',
                     ),
                     'topic_title'    => array(
                         'label'   => __( 'Topic title format', 'statute-seo' ),
                         'help'    => __( 'Template for the browser title on individual topic pages. Supports topic and forum name variables.', 'statute-seo' ),
                         'type'    => 'string',
-                        'default' => '%topic_title% | %forum_title%',
+                        'default' => '%topic_title% %sep% %forum_title% %sep% %sitename%',
                     ),
                     'noindex_forums' => array(
                         'label'   => __( 'Noindex forums', 'statute-seo' ),

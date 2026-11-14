@@ -96,6 +96,12 @@ class AuditContextContentFilterTest extends TestCase {
     /**
      * The ACF integration adds field text as its own paragraph with no label.
      *
+     * Runs in its own process because the ACF function stub would otherwise
+     * stay defined and make later module checks see ACF as active.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
      * @since 1.0.0
      *
      * @return void
