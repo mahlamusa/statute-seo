@@ -206,15 +206,13 @@
                             <thead>
                                 <tr>
                                     <th>{{ __( 'URL', 'statute-seo' ) }}</th>
-                                    <th style="width: 180px;">{{ __( 'Reason', 'statute-seo' ) }}</th>
-                                    <th style="width: 120px;">{{ __( 'Last crawl', 'statute-seo' ) }}</th>
+                                    <th v-for="column in coverageErrorColumns" :key="column.key" style="width: 180px;">{{ column.label }}</th>
                                 </tr>
                             </thead>
                             <tbody>
                                 <tr v-for="(err, idx) in coverage.errors" :key="idx">
                                     <td class="mono" style="font-size: 12px; word-break: break-all;">{{ err.url }}</td>
-                                    <td>{{ err.reason }}</td>
-                                    <td>{{ err.last_crawl }}</td>
+                                    <td v-for="column in coverageErrorColumns" :key="column.key">{{ err[column.key] }}</td>
                                 </tr>
                             </tbody>
                         </table>
@@ -235,7 +233,7 @@ import Icon from '@/js/components/ui/Icon.vue'
 import Pill from '@/js/components/ui/Pill.vue'
 import { startCloudConnect } from '@/js/cloud/cloudContext'
 import { takeConnectCallback } from '@/js/cloud/connectCallback'
-import { defaultProperty, isNotCovering, needsStatusReload, selectPropertyErrorMessage } from '@/js/cloud/searchConsole'
+import { coverageColumns, defaultProperty, isNotCovering, needsStatusReload, selectPropertyErrorMessage, takeGscCallback } from '@/js/cloud/searchConsole'
 
 defineProps({
     standalone: { type: Boolean, default: false },
@@ -277,6 +275,7 @@ const pages = ref([])
 const pagesLoading = ref(false)
 const coverage = ref(null)
 const coverageLoading = ref(false)
+const coverageErrorColumns = computed(() => coverageColumns(coverage.value?.errors))
 
 const kpis = computed(() => {
     const t = totals.value || { clicks: 0, impressions: 0, ctr: 0, position: 0 }
@@ -507,7 +506,9 @@ async function onDisconnect() {
 }
 
 onMounted(async () => {
-    const callbackError = takeConnectCallback()?.error || ''
+    const cloudError = takeConnectCallback()?.error || ''
+    const gscError = takeGscCallback()
+    const callbackError = cloudError || gscError
     error.value = callbackError
     await loadStatus()
     if (callbackError && !error.value) error.value = callbackError

@@ -47,15 +47,6 @@ class GscService {
     public const CONNECTION_OPTION = 'statute_seo_gsc_connection';
 
     /**
-     * Query var Connect appends when redirecting back from the consent flow.
-     *
-     * @since 1.0.0
-     *
-     * @var string
-     */
-    public const RETURN_QUERY_VAR = 'statute_gsc';
-
-    /**
      * Error code returned when Connect has no Search Console property for this site.
      *
      * The local property is cleared at the same time, so the admin page

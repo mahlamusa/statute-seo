@@ -7,7 +7,8 @@
  * page has to reload its status to show the property picker or the connect
  * button. A property choice Statute Cloud refuses gets its own message, and the
  * picker defaults to the first property Statute Cloud says covers this site.
- * Used by the Search Console page only.
+ * It also reads the result of connecting Google and picks the coverage table
+ * columns the response carries. Used by the Search Console page only.
  *
  * @since 1.0.0
  */
@@ -91,4 +92,87 @@ export function isNotCovering(property) {
 export function defaultProperty(properties) {
     const covering = (Array.isArray(properties) ? properties : []).find((p) => p?.coversSite === true)
     return covering ? covering.siteUrl : null
+}
+
+/**
+ * Sentence for the error code the Google Search Console connection came back with.
+ *
+ * The codes come from Google's consent screen, Statute Cloud and the plugin's
+ * session exchange. Any other value gets the general sentence and is never
+ * shown, so a crafted link cannot make the page show text of its choosing.
+ *
+ * @since 1.0.0
+ *
+ * @param {string} code Error code from the `gsc_error` query argument.
+ * @returns {string} Translated sentence.
+ */
+export function gscConnectErrorMessage(code) {
+    switch (code) {
+        case 'access_denied':
+            return __( 'Google Search Console did not connect: access was not allowed on the Google screen. Connect again and allow access.', 'statute-seo' )
+        case 'session_expired':
+        case 'invalid_session':
+            return __( 'Google Search Console did not connect: the connection took too long to finish or was already used. Connect again.', 'statute-seo' )
+        case 'token_exchange_failed':
+        case 'missing_code':
+            return __( 'Google Search Console did not connect: Google did not confirm the connection. Connect again.', 'statute-seo' )
+        case 'organization_inactive':
+            return __( 'Google Search Console did not connect: your Statute Cloud account is not active.', 'statute-seo' )
+        case 'session_account_mismatch':
+            return __( 'Google Search Console did not connect: the connection was started from a different Statute Cloud account. Connect again from this site.', 'statute-seo' )
+        case 'cloud_unreachable':
+            return __( 'Google Search Console did not connect: this site could not reach Statute Cloud to finish connecting. Try again in a few minutes.', 'statute-seo' )
+        default:
+            return __( 'Google Search Console did not connect. Connect again.', 'statute-seo' )
+    }
+}
+
+/**
+ * Read the Google connection result from the URL, then drop it so a reload does not repeat it.
+ *
+ * @since 1.0.0
+ *
+ * @param {Window} win Browser window.
+ * @returns {string} The error sentence, or an empty string when the connection did not fail.
+ */
+export function takeGscCallback(win = window) {
+    const params = new URLSearchParams(win.location.search)
+    if (!params.has('gsc_connected') && !params.has('gsc_error')) return ''
+
+    const code = params.get('gsc_error')
+    params.delete('gsc_connected')
+    params.delete('gsc_error')
+    const query = params.toString()
+    win.history.replaceState(null, '', win.location.pathname + (query ? '?' + query : '') + win.location.hash)
+
+    return code === null ? '' : gscConnectErrorMessage(code)
+}
+
+/**
+ * Optional coverage table columns, in display order.
+ *
+ * @since 1.0.0
+ *
+ * @type {Array<{key: string, label: string}>}
+ */
+const COVERAGE_COLUMNS = [
+    { key: 'error_type', label: __( 'Issue', 'statute-seo' ) },
+    { key: 'reason', label: __( 'Reason', 'statute-seo' ) },
+    { key: 'last_crawl', label: __( 'Last crawl', 'statute-seo' ) },
+]
+
+/**
+ * Coverage table columns, besides the URL, that the error rows carry.
+ *
+ * Statute Cloud sends `url` and `error_type` today; a column shows only when
+ * at least one row has a value for it, so no column stays empty.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object[]} errors Coverage error rows.
+ * @returns {Array<{key: string, label: string}>} Columns to show.
+ */
+export function coverageColumns(errors) {
+    const rows = Array.isArray(errors) ? errors : []
+    return COVERAGE_COLUMNS.filter(({ key }) => rows.some((row) => row && row[key] !== undefined && row[key] !== null && row[key] !== ''))
 }
