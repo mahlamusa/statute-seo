@@ -105,6 +105,11 @@ class Admin {
     /**
      * Register all admin menu pages.
      *
+     * The Dashboard and Site Auditor pages need the capabilities the Role
+     * Manager assigns to them, so a role given those capabilities can open
+     * them without manage_options. When a user lacks the Dashboard capability
+     * WordPress points the top-level menu at the first page the user can open.
+     *
      * @since 1.0.0
      *
      * @return void
@@ -113,7 +118,7 @@ class Admin {
         add_menu_page(
             __( 'Statute SEO', 'statute-seo' ),
             __( 'Statute SEO', 'statute-seo' ),
-            'manage_options',
+            'statute_seo_dashboard',
             'statute-seo',
             array( $this, 'render_app' ),
             $this->get_menu_icon(),
@@ -124,7 +129,7 @@ class Admin {
             'statute-seo',
             __( 'Dashboard', 'statute-seo' ),
             __( 'Dashboard', 'statute-seo' ),
-            'manage_options',
+            'statute_seo_dashboard',
             'statute-seo',
             array( $this, 'render_app' )
         );
@@ -145,7 +150,7 @@ class Admin {
                 'statute-seo',
                 __( 'Site Auditor', 'statute-seo' ),
                 __( 'Site Auditor', 'statute-seo' ),
-                'manage_options',
+                'statute_seo_site_auditor',
                 'statute-seo-site-auditor',
                 array( $this, 'render_app' )
             );

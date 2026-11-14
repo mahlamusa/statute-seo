@@ -144,7 +144,10 @@ class BrokenLinksController {
     }
 
     /**
-     * Permission: settings-level capability for the cross-site widget.
+     * Permission: the cross-site widget on the Site Auditor page.
+     *
+     * Users who can open the Site Auditor see the widget, as do users with
+     * the settings capability or manage_options.
      *
      * @since 1.0.0
      *
@@ -153,7 +156,7 @@ class BrokenLinksController {
      * @return bool
      */
     public function check_dashboard_permission( WP_REST_Request $_request ): bool { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
-        return current_user_can( 'statute_seo_settings' ) || current_user_can( 'manage_options' );
+        return current_user_can( 'statute_seo_site_auditor' ) || current_user_can( 'statute_seo_settings' ) || current_user_can( 'manage_options' );
     }
 
     /**
