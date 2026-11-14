@@ -6,7 +6,8 @@
  * not a draft: append below, or start a new draft), `brief`, `research`,
  * `title`, `outline`, `write`, `extras`, `summary`.
  *
- * Moving on is allowed when the current step is complete; moving back is
+ * The Extras step is left out when the brief chose no extras. Moving on is
+ * allowed when the current step is complete; moving back is
  * allowed until writing starts, after which the article is in the post and
  * the earlier steps no longer apply. Research may be skipped with a reason
  * (not available on the plan or not set up on Statute Cloud), and the later
@@ -58,6 +59,8 @@ export function initialWizardState({ hasContent = false, isDraft = true, canLink
         step: hasContent || !isDraft ? 'place' : 'brief',
         // Append below the content when the post is a draft; otherwise only a new draft is possible.
         canAppend: isDraft,
+        // Appending keeps the post's own title.
+        keepsTitle: hasContent,
         canLink,
         brief,
         // The brief the research, titles and outline were made for.
@@ -123,7 +126,8 @@ export function stepProblem(state) {
  */
 export function nextStep(state) {
     if (stepProblem(state) !== '') return state.step
-    return STEPS[STEPS.indexOf(state.step) + 1] || state.step
+    const next = STEPS[STEPS.indexOf(state.step) + 1] || state.step
+    return next === 'extras' && chosenExtras(state).length === 0 ? 'summary' : next
 }
 
 /**
@@ -204,6 +208,18 @@ export function applyBrief(state, key) {
     state.title = ''
     state.outline = []
     return cleared
+}
+
+/**
+ * Whether the wizard made anything that closing it would lose.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object} state Wizard state.
+ * @returns {boolean} True once research, titles, an outline or a section exist, or credits were spent.
+ */
+export function hasProgress(state) {
+    return Boolean(state.research) || state.titles.length > 0 || state.outline.length > 0 || state.written.length > 0 || state.credits > 0
 }
 
 /**

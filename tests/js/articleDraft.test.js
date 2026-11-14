@@ -124,6 +124,21 @@ describe('article draft', () => {
         expect(visual.setDirty).toHaveBeenCalledWith(false)
     })
 
+    it('tells autosave the classic post is saved, so leaving the page does not warn', async () => {
+        const visual = { isHidden: () => false, getContent: () => '<h2>Fit</h2>', setDirty: vi.fn() }
+        const env = classicEnv({ post_ID: '5', title: 'T' }, visual)
+        const trigger = vi.fn()
+        env.jQuery = vi.fn(() => ({ trigger }))
+        env.wpCookies = { set: vi.fn() }
+
+        await saveDraft({ postId: 5 }, env)
+
+        expect(env.wpCookies.set).toHaveBeenCalledWith('wp-saving-post', '5-saved', 86400)
+
+        expect(env.jQuery).toHaveBeenCalledWith(env.document)
+        expect(trigger).toHaveBeenCalledWith('tinymce-editor-init.autosave', [visual])
+    })
+
     it('takes the saved content back into either editor', async () => {
         const block = blockEnv()
         await reloadContent(12, block)

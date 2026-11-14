@@ -24,7 +24,8 @@ defined( 'ABSPATH' ) || exit;
  *   into the saved post).
  * - `POST` with `title`, `content` and `slug` saves them to the draft and
  *   answers the same shape. A post that is not a draft is refused with 409
- *   `not_a_draft`.
+ *   `not_a_draft`, content for a post type without the editor with 409
+ *   `no_editor`, and a post another user has open with 423 `post_locked`.
  *
  * Both need the Content Optimizer capability or `manage_options`, like the
  * other writing routes, the right to edit the post, and the REST nonce core

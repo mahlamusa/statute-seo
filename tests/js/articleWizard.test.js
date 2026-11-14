@@ -16,6 +16,7 @@ import {
     continueAt,
     goBack,
     goNext,
+    hasProgress,
     initialWizardState,
     keptSources,
     nextStep,
@@ -179,5 +180,28 @@ describe('article wizard state machine', () => {
         expect(state.research).not.toBeNull()
         expect(applyBrief(state, 'b')).toBe(true)
         expect(state).toMatchObject({ research: null, titles: [], title: '', outline: [] })
+    })
+
+    it('goes from writing straight to the summary when no extras were chosen', () => {
+        const state = initialWizardState()
+        Object.assign(state, { step: 'write', written: [{ index: 0, heading: 'A', html: '<h2>A</h2>' }], writeStatus: 'done' })
+        state.brief.extras = { seo: false, faq: false, links: false, images: false }
+        expect(nextStep(state)).toBe('summary')
+
+        state.brief.extras.faq = true
+        expect(nextStep(state)).toBe('extras')
+    })
+
+    it('knows when closing would lose work the wizard made', () => {
+        const state = initialWizardState()
+        expect(hasProgress(state)).toBe(false)
+        expect(hasProgress({ ...state, titles: ['A title'] })).toBe(true)
+        expect(hasProgress({ ...state, research: RESEARCH })).toBe(true)
+        expect(hasProgress({ ...state, credits: 1 })).toBe(true)
+    })
+
+    it('keeps the post title when appending to a post with content', () => {
+        expect(initialWizardState({ hasContent: true }).keepsTitle).toBe(true)
+        expect(initialWizardState().keepsTitle).toBe(false)
     })
 })

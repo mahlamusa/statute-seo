@@ -2,7 +2,7 @@
     <div class="awz-step">
         <label class="awz-field">
             <span class="awz-field__label">{{ __( 'Focus keyword', 'statute-seo' ) }} <span aria-hidden="true">*</span></span>
-            <input v-model="brief.keyword" class="input" type="text" maxlength="200" required aria-required="true" :placeholder="__( 'For example: trail running shoes', 'statute-seo' )">
+            <input v-model="brief.keyword" class="input" type="text" data-autofocus maxlength="200" required aria-required="true" :placeholder="__( 'For example: trail running shoes', 'statute-seo' )">
         </label>
         <label class="awz-field">
             <span class="awz-field__label">{{ __( 'Secondary keywords', 'statute-seo' ) }}</span>
@@ -66,8 +66,7 @@
                     <input v-model.number="brief.imageCount" class="input" type="number" min="0" :max="MAX_IMAGES">
                 </label>
                 <label class="check"><input v-model="brief.featuredImage" type="checkbox"> {{ __( 'Featured image', 'statute-seo' ) }}</label>
-                <!-- translators: %d: options generated for each image -->
-                <p class="dim awz-note">{{ sprintf( __( 'Each image comes with %d options to pick from; every option is charged.', 'statute-seo' ), IMAGE_OPTIONS ) }}</p>
+                <p class="dim awz-note">{{ __( 'Each image comes with one option. Try again makes another; every option is charged.', 'statute-seo' ) }}</p>
             </div>
         </fieldset>
 
@@ -95,7 +94,6 @@ import { requiredPlan, useCloudContext } from '@/js/cloud/cloudContext'
 import { commandLanguages } from '../commands'
 import VoicePicker from '../components/VoicePicker.vue'
 import { CUSTOM_WORDS, MAX_IMAGES, estimateArticle } from './articleRequests'
-import { IMAGE_OPTIONS } from './wizardImages'
 
 const props = defineProps({
     // Wizard state; the brief is edited in place.

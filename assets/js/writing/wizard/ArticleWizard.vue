@@ -13,9 +13,9 @@
             <header class="awz__head">
                 <div>
                     <div class="eyebrow">{{ __( 'Content AI', 'statute-seo' ) }}</div>
-                    <h2 id="statute-seo-awz-title" class="awz__title">{{ TITLES[wizard.step] }}</h2>
+                    <h2 id="statute-seo-awz-title" ref="heading" class="awz__title" tabindex="-1">{{ TITLES[wizard.step] }}</h2>
                 </div>
-                <button type="button" class="drawer__close" :aria-label="__( 'Close the article wizard', 'statute-seo' )" @click="close">✕</button>
+                <button type="button" class="drawer__close" :aria-label="__( 'Close the article wizard', 'statute-seo' )" @click="requestClose">✕</button>
             </header>
             <ol class="awz__steps" :aria-label="__( 'Wizard steps', 'statute-seo' )">
                 <li v-for="step in shownSteps" :key="step" :class="{ 'is-active': step === wizard.step }" :aria-current="step === wizard.step ? 'step' : undefined">
@@ -36,7 +36,7 @@
                 <WizardTitle v-else-if="wizard.step === 'title'" :state="wizard" :busy="busy" @regenerate="perform(controller.titles)" />
                 <WizardOutline v-else-if="wizard.step === 'outline'" :state="wizard" :busy="busy" @regenerate="perform(controller.outline)" />
                 <WizardWrite v-else-if="wizard.step === 'write'" :state="wizard" :live="live" @continue="write(true)" @retry="write(false)" />
-                <WizardExtras v-else-if="wizard.step === 'extras'" :state="wizard" :post-id="launcher.post.postId" :busy="busy" @retry="runExtra" @links-changed="perform(reloadAfterLinks)" @use-image="(key, id) => controller.useImage(key, id)" @skip-image="(key) => controller.skipImage(key)" />
+                <WizardExtras v-else-if="wizard.step === 'extras'" :state="wizard" :post-id="launcher.post.postId" :busy="busy" @retry="runExtra" @links-changed="perform(reloadAfterLinks)" @links-requested="addLinkCredits" @use-image="(key, id) => controller.useImage(key, id)" @skip-image="(key) => controller.skipImage(key)" @another-image="(key) => perform(() => controller.anotherImage(key))" />
                 <WizardSummary v-else :state="wizard" :busy="busy" @insert-sources="perform(controller.insertSources)" />
 
                 <p v-if="error" class="awz-error" role="alert">{{ error }}</p>
@@ -45,8 +45,7 @@
             <footer class="awz__foot">
                 <button v-if="canGoBack(wizard) && !busy" type="button" class="btn btn--ghost" @click="goBack(wizard)">{{ __( 'Back', 'statute-seo' ) }}</button>
                 <span class="dim awz__credits">
-                    <!-- translators: %d: credits -->
-                    {{ wizard.credits > 0 ? sprintf( __( 'Credits used so far: %d', 'statute-seo' ), wizard.credits ) : '' }}
+                    {{ wizard.credits > 0 ? sprintf( /* translators: %d: credits */ __( 'Credits used so far: %d', 'statute-seo' ), wizard.credits ) : '' }}
                 </span>
                 <button v-if="running" type="button" class="btn" @click="controller.stop()">{{ __( 'Stop', 'statute-seo' ) }}</button>
                 <button v-if="primaryLabel" type="button" class="btn btn--accent" :disabled="busy || stepProblem(wizard) !== ''" @click="next">
@@ -69,12 +68,18 @@
  * article itself, then the extras in order. Opened from the drawer Write
  * tab, or by the edit screen that **Add new with AI** opens.
  *
+ * Focus stays in the dialog: it starts on the keyword field, moves to the
+ * step heading when the step changes or a step starts working, and goes
+ * back to the opener on close. Closing after something was made asks
+ * first, and opening the wizard again on the same post, until the page is
+ * left, picks up where it stopped.
+ *
  * @since 1.0.0
  */
 import './articleWizard.css'
-import { computed, nextTick, reactive, ref, shallowRef, watch } from 'vue'
+import { computed, nextTick, onBeforeUnmount, reactive, ref, shallowRef, watch } from 'vue'
 import { __, sprintf } from '@wordpress/i18n'
-import { refreshCloudContext, requiredPlan, useCloudContext } from '@/js/cloud/cloudContext'
+import { actionCost, refreshCloudContext, requiredPlan, useCloudContext } from '@/js/cloud/cloudContext'
 import { handleCloudError } from '@/js/cloud/handleCloudError'
 import { saveObject } from '@/js/seo-drawer/api'
 import { insertFaq } from '@/js/seo-drawer/faq/faqBlocks'
@@ -89,12 +94,14 @@ import writingApi from '../writingApi'
 import { newDraftUrl, reloadContent, saveDraft, setPostSlug, setPostTitle } from './articleDraft'
 import {
     STEPS,
+    addUsage,
     applyBrief,
     appendToPost,
     canGoBack,
     chosenExtras,
     goBack,
     goNext,
+    hasProgress,
     initialWizardState,
     setExtra,
     stepProblem,
@@ -141,13 +148,21 @@ const controller = shallowRef(null)
 const busy = ref(false)
 const error = ref('')
 const dialog = ref(null)
+const heading = ref(null)
 // Where focus was before the wizard opened, to return it on close.
 let opener = null
+// The wizard closed before it finished, kept so opening it again on the same post resumes it.
+let paused = null
+// Steps still running, also after a close: a resumed wizard stays busy until they end.
+let pending = 0
 // Bumped by the run's text, so the live section re-renders as text arrives.
 const live = computed(() => (controller.value && wizard.value && wizard.value.writeStatus === 'writing' ? controller.value.liveSection(runState.text) : null))
 
 const running = computed(() => runState.status === 'preparing' || runState.status === 'streaming')
-const shownSteps = computed(() => STEPS.filter((step) => step !== 'place' || (wizard.value && wizard.value.step === 'place')))
+const shownSteps = computed(() => STEPS.filter((step) => {
+    if (step === 'place') return wizard.value && wizard.value.step === 'place'
+    return step !== 'extras' || (wizard.value && chosenExtras(wizard.value).length > 0)
+}))
 // The plan research needs, when the current plan is known to be too low.
 const researchPlan = computed(() => requiredPlan(cloud, 'write.research'))
 
@@ -211,12 +226,25 @@ function editorFor(post) {
     }
 }
 
-// A fresh wizard each time it opens.
+// A fresh wizard each time it opens, unless it was closed on this post before it finished.
 watch(
     () => launcher.open,
     (open) => {
         if (!open) return
         const post = launcher.post
+        error.value = ''
+        busy.value = pending > 0
+        opener = document.activeElement
+        document.addEventListener('keydown', onStrayKeydown)
+        if (paused && paused.postId === post.postId) {
+            wizard.value = paused.wizard
+            controller.value = paused.controller
+            paused = null
+            refreshCloudContext(true)
+            focusLater(() => heading.value)
+            return
+        }
+        paused = null
         Object.assign(runState, initialRunState())
         wizard.value = reactive(initialWizardState({ hasContent: post.hasContent, isDraft: post.isDraft, canLink: post.canLink }))
         controller.value = createArticleWizardController({
@@ -231,14 +259,46 @@ watch(
             generateImages,
             sideloadImage,
         })
-        error.value = ''
-        busy.value = false
         refreshCloudContext(true)
-        opener = document.activeElement
-        nextTick(() => dialog.value && dialog.value.focus())
+        // The keyword field on the brief, or the first choice on the place step.
+        focusLater(() => dialog.value && dialog.value.querySelector('.awz__body [data-autofocus], .awz__body button, .awz__body a[href]'))
     },
     { immediate: true },
 )
+
+// A new step starts with focus on its heading.
+watch(
+    () => (wizard.value ? wizard.value.step : null),
+    (step, previous) => {
+        if (step && previous) focusLater(() => heading.value)
+    },
+)
+
+/**
+ * Focus an element of the dialog once the DOM has updated, or the dialog itself.
+ *
+ * @since 1.0.0
+ *
+ * @param {function(): (HTMLElement|null)} find Finds the element to focus.
+ * @returns {void}
+ */
+function focusLater(find) {
+    nextTick(() => {
+        const element = find() || dialog.value
+        if (element) element.focus()
+    })
+}
+
+/**
+ * Add the credits of a new internal link suggestions job to the total.
+ *
+ * @since 1.0.0
+ *
+ * @returns {void}
+ */
+function addLinkCredits() {
+    if (wizard.value) addUsage(wizard.value, { credits: actionCost(cloud, 'internal_links') })
+}
 
 /**
  * Run a step, showing its error.
@@ -249,8 +309,11 @@ watch(
  * @returns {Promise<boolean>} True when it finished without an error.
  */
 async function perform(step) {
+    pending++
     busy.value = true
     error.value = ''
+    // The button that started the step is disabled or gone now; keep focus in the dialog.
+    focusLater(() => (dialog.value && dialog.value.contains(document.activeElement) && !document.activeElement.disabled ? document.activeElement : heading.value))
     try {
         await step()
         return true
@@ -259,7 +322,8 @@ async function perform(step) {
         if (caught && caught.code !== 'stopped') error.value = (caught && caught.message) || __( 'Something went wrong. Try again.', 'statute-seo' )
         return false
     } finally {
-        busy.value = false
+        pending--
+        busy.value = pending > 0
     }
 }
 
@@ -382,7 +446,7 @@ async function next() {
 function onKeydown(event) {
     if (event.key === 'Escape') {
         event.stopPropagation()
-        if (!running.value) close()
+        if (!running.value) requestClose()
         return
     }
     if (event.key !== 'Tab' || !dialog.value) return
@@ -390,24 +454,62 @@ function onKeydown(event) {
     if (focusable.length === 0) return
     const first = focusable[0]
     const last = focusable[focusable.length - 1]
-    if (event.shiftKey && (document.activeElement === first || document.activeElement === dialog.value)) {
+    const outside = !dialog.value.contains(document.activeElement)
+    if (outside || (event.shiftKey && (document.activeElement === first || document.activeElement === dialog.value || document.activeElement === heading.value))) {
         event.preventDefault()
-        last.focus()
+        if (outside && !event.shiftKey) first.focus()
+        else last.focus()
     } else if (!event.shiftKey && document.activeElement === last) {
         event.preventDefault()
         first.focus()
     }
 }
 
+onBeforeUnmount(() => document.removeEventListener('keydown', onStrayKeydown))
+
+/**
+ * Handle a key pressed while focus is on the page body, for example after the focused control was removed.
+ *
+ * @since 1.0.0
+ *
+ * @param {KeyboardEvent} event Key event.
+ * @returns {void}
+ */
+function onStrayKeydown(event) {
+    if (event.target === document.body && ['Escape', 'Tab'].includes(event.key)) onKeydown(event)
+}
+
+/**
+ * Close the wizard, asking first when closing would leave work it made.
+ *
+ * @since 1.0.0
+ *
+ * @returns {void}
+ */
+function requestClose() {
+    const state = wizard.value
+    if (state && state.step !== 'summary' && hasProgress(state)
+        && !window.confirm(__( 'Close the article wizard? Until you leave this page, opening the wizard again on this post picks up where you stopped.', 'statute-seo' ))) {
+        return
+    }
+    close()
+}
+
 /**
  * Close the wizard. A run in progress stops; what was written stays in the post.
+ *
+ * A wizard closed before the summary is kept, so opening it again on the
+ * same post resumes it.
  *
  * @since 1.0.0
  *
  * @returns {void}
  */
 function close() {
+    const state = wizard.value
     if (controller.value) controller.value.stop()
+    paused = state && state.step !== 'summary' && hasProgress(state) ? { postId: launcher.post.postId, wizard: state, controller: controller.value } : null
+    document.removeEventListener('keydown', onStrayKeydown)
     closeArticleWizard()
     wizard.value = null
     controller.value = null

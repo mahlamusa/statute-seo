@@ -2,7 +2,7 @@
  * Statute SEO - Article wizard, Images step helpers.
  *
  * The wizard asks for a featured image and images for the first sections,
- * each with a few options to pick from. The picked image goes into the Media
+ * one option each, with Try again for another option. The picked image goes into the Media
  * Library; the featured one becomes the post's featured image, a section one
  * goes right after its heading.
  *
@@ -12,8 +12,8 @@ import { __, sprintf } from '@wordpress/i18n'
 import { htmlToText } from '../editorAdapter'
 import { insertElementorAfterHeading, isElementorEditor } from '../elementor/elementorDocument'
 
-// Options generated for each image; every option is charged, so the brief's estimate counts them.
-export const IMAGE_OPTIONS = 2
+// Options generated for each image at first; every option is charged, so the brief's estimate counts them.
+export const IMAGE_OPTIONS = 1
 
 const PROMPT_MAX = 2000
 

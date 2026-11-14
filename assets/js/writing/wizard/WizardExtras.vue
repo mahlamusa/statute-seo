@@ -11,18 +11,18 @@
                     </button>
                 </div>
                 <p v-if="extra === 'seo' && state.extras.seo === 'done' && state.score !== null" class="dim awz-note">
-                    <!-- translators: %d: SEO score out of 100 -->
-                    {{ sprintf( __( 'SEO score: %d / 100', 'statute-seo' ), state.score ) }}
+                    {{ sprintf( /* translators: %d: SEO score out of 100 */ __( 'SEO score: %d / 100', 'statute-seo' ), state.score ) }}
                 </p>
                 <WizardImages
                     v-if="extra === 'images' && state.images.length"
                     :slots="state.images"
                     @use="(key, id) => $emit('use-image', key, id)"
                     @skip="(key) => $emit('skip-image', key)"
+                    @another="(key) => $emit('another-image', key)"
                 />
                 <template v-if="extra === 'links' && linksReady">
                     <p class="dim awz-note">{{ __( 'Review each suggestion: Insert adds the link to the draft, Dismiss skips it.', 'statute-seo' ) }}</p>
-                    <InternalLinksPanel :post-id="postId" saved @changed="$emit('links-changed')" />
+                    <InternalLinksPanel :post-id="postId" saved @changed="$emit('links-changed')" @requested="$emit('links-requested')" />
                 </template>
             </li>
         </ul>
@@ -55,7 +55,7 @@ const props = defineProps({
     busy: { type: Boolean, default: false },
 })
 
-defineEmits(['retry', 'links-changed', 'use-image', 'skip-image'])
+defineEmits(['retry', 'links-changed', 'links-requested', 'use-image', 'skip-image', 'another-image'])
 
 const LABELS = {
     seo: __( 'SEO set-up', 'statute-seo' ),
@@ -82,7 +82,7 @@ function statusLabel(extra) {
         case 'running':
             return __( 'Working…', 'statute-seo' )
         case 'done':
-            return extra === 'images' ? __( 'Pick an option for each image, or skip it.', 'statute-seo' ) : __( 'Done and saved', 'statute-seo' )
+            return extra === 'images' ? __( 'Use the image, try again for another, or skip it.', 'statute-seo' ) : __( 'Done and saved', 'statute-seo' )
         case 'failed':
             return __( 'Not finished', 'statute-seo' )
         case 'unavailable':

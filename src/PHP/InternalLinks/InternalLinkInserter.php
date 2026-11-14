@@ -40,15 +40,6 @@ defined( 'ABSPATH' ) || exit;
 final class InternalLinkInserter {
 
     /**
-     * Block types a link may be added to.
-     *
-     * @since 1.0.0
-     *
-     * @var string[]
-     */
-    private const LINKABLE_TYPES = array( 'paragraph', 'list' );
-
-    /**
      * Insert the stored suggestion that points at a target post.
      *
      * @since 1.0.0
@@ -131,7 +122,7 @@ final class InternalLinkInserter {
 
         foreach ( ( new ContentBlocks() )->describe( $content ) as $block ) {
             $text = (string) ( $block['text'] ?? '' );
-            if ( ! in_array( $block['type'] ?? '', self::LINKABLE_TYPES, true ) || false === mb_stripos( $text, $anchor ) ) {
+            if ( ! in_array( $block['type'] ?? '', LinkableText::TYPES, true ) || false === mb_stripos( $text, $anchor ) ) {
                 continue;
             }
 

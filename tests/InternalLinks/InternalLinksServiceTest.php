@@ -108,6 +108,7 @@ class InternalLinksServiceTest extends TestCase {
         );
         Functions\when( 'get_option' )->justReturn( array() );
         Functions\when( 'wp_strip_all_tags' )->alias( 'strip_tags' );
+        Functions\when( 'has_blocks' )->justReturn( false );
         Functions\when( 'sanitize_text_field' )->returnArg();
         Functions\when( 'wp_json_encode' )->alias( 'json_encode' );
         Functions\when( '__' )->returnArg();
@@ -151,7 +152,7 @@ class InternalLinksServiceTest extends TestCase {
                 Mockery::type( 'string' ),
                 Mockery::on(
                     static function ( $context ) {
-                        return '<p>We offer divorce mediation.</p>' === $context['content']
+                        return 'We offer divorce mediation.' === $context['content']
                             && array(
                                 array(
                                     'id'    => 7,
@@ -205,6 +206,80 @@ class InternalLinksServiceTest extends TestCase {
         $this->assertCount( 1, $result['suggestions'] );
         $this->assertSame( 'https://example.test/?p=7', $result['suggestions'][0]['target_url'] );
         $this->assertSame( 'Post & 7', $result['suggestions'][0]['target_title'] );
+    }
+
+    /**
+     * Only the text of paragraphs and lists is sent; a suggestion whose anchor is only in a heading is dropped,
+     * and the context shown is the sentence of the post that holds the anchor.
+     *
+     * @return void
+     */
+    public function test_suggestions_use_only_text_that_can_take_a_link(): void {
+        $post               = new WP_Post();
+        $post->ID           = 5;
+        $post->post_title   = 'Family law';
+        $post->post_content = '<h2>Child custody basics</h2><p>Courts look at many things. We offer divorce mediation for couples.</p>';
+        Functions\when( 'get_post' )->justReturn( $post );
+        $this->site_posts[] = (object) array(
+            'ID'         => 9,
+            'post_title' => 'Custody guide',
+        );
+
+        $sent = '';
+        $api  = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'suggest_internal_links' )
+            ->once()
+            ->andReturnUsing(
+                static function ( $post_id, $hash, $context ) use ( &$sent ) {
+                    $sent = $context['content'];
+                    return new JobReceipt( 'job-1', 'queued', null );
+                }
+            );
+        $hash = $this->service( $api )->request( 5, false )['hash'];
+        $this->assertSame( 'Courts look at many things. We offer divorce mediation for couples.', $sent );
+
+        $this->meta[ InternalLinksHandler::META_KEY ] = array(
+            'hash' => $hash,
+            'data' => array(
+                'suggestions' => array(
+                    array(
+                        'target_post_id'  => 9,
+                        'anchor_text'     => 'child custody',
+                        'context_excerpt' => 'Child custody basics',
+                    ),
+                    array(
+                        'target_post_id'  => 7,
+                        'anchor_text'     => 'Divorce Mediation',
+                        'context_excerpt' => 'A sentence the AI made up.',
+                    ),
+                ),
+            ),
+        );
+
+        $result = $this->service( $api )->status( 5, $hash );
+
+        $this->assertCount( 1, $result['suggestions'] );
+        $this->assertSame( 7, $result['suggestions'][0]['target_post_id'] );
+        $this->assertSame( 'We offer divorce mediation for couples.', $result['suggestions'][0]['context_excerpt'] );
+    }
+
+    /**
+     * A post without paragraphs or lists has nothing to link from, so the cloud is not called.
+     *
+     * @return void
+     */
+    public function test_post_without_linkable_text_skips_cloud_call(): void {
+        $post               = new WP_Post();
+        $post->ID           = 5;
+        $post->post_title   = 'Family law';
+        $post->post_content = '<h2>Only a heading</h2>';
+        Functions\when( 'get_post' )->justReturn( $post );
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldNotReceive( 'suggest_internal_links' );
+
+        $result = $this->service( $api )->request( 5, false );
+
+        $this->assertSame( 'empty_content', $result->get_error_code() );
     }
 
     /**

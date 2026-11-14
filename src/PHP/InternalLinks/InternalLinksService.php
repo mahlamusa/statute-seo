@@ -22,9 +22,10 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Asks Statute Cloud for internal link suggestions and reads them back.
  *
- * The request sends the post's saved title and content plus the site's own
- * published posts and pages as the only allowed link targets. Results are
- * cached per hash of everything sent, so a changed post or a newly published
+ * The request sends the post's saved title, the text of its paragraphs and
+ * lists (the only blocks a link can go in, {@see LinkableText}) plus the
+ * site's own published posts and pages as the only allowed link targets.
+ * Results are cached per hash of everything sent, so a changed post or a newly published
  * target asks again; asking again on purpose, or after every cached
  * suggestion was used, starts a new generation with its own hash so the new
  * result is never confused with the previous one. Asking for the same
@@ -137,11 +138,10 @@ final class InternalLinksService {
         if ( ! $post instanceof WP_Post ) {
             return new WP_Error( 'post_not_found', __( 'Post not found.', 'statute-seo' ), array( 'status' => 404 ) );
         }
-        if ( '' === trim( wp_strip_all_tags( (string) $post->post_content ) ) ) {
-            return new WP_Error( 'empty_content', __( 'Add some content to this post before asking for link suggestions.', 'statute-seo' ), array( 'status' => 422 ) );
-        }
-
         $context = $this->context( $post );
+        if ( '' === $context['content'] ) {
+            return new WP_Error( 'empty_content', __( 'Add some paragraphs to this post before asking for link suggestions.', 'statute-seo' ), array( 'status' => 422 ) );
+        }
         if ( empty( $context['site_posts'] ) ) {
             return new WP_Error( 'no_link_targets', __( 'There are no other published posts or pages to link to yet.', 'statute-seo' ), array( 'status' => 422 ) );
         }
@@ -273,7 +273,9 @@ final class InternalLinksService {
      * A completed status with the suggestions that can still be inserted.
      *
      * Adds each target's current title and local URL and drops targets that
-     * are no longer published posts or pages of this site.
+     * are no longer published posts or pages of this site, and suggestions
+     * whose anchor is not in a paragraph or list of the saved post. The
+     * context shown is the sentence of the post that holds the anchor.
      *
      * @since 1.0.0
      *
@@ -284,18 +286,24 @@ final class InternalLinksService {
      * @return array{status: string, hash: string, suggestions: array<int, array<string, mixed>>} Completed status.
      */
     private function completed( int $post_id, string $hash, array $suggestions ): array {
+        $post     = get_post( $post_id );
+        $linkable = new LinkableText();
+        $texts    = $post instanceof WP_Post ? $linkable->texts( (string) $post->post_content ) : array();
+
         $list = array();
         foreach ( $suggestions as $suggestion ) {
             $target = (int) ( $suggestion['target_post_id'] ?? 0 );
             $url    = $target > 0 ? LinkTarget::url( $post_id, $target ) : null;
-            if ( null === $url ) {
+            $quote  = $linkable->quote( $texts, (string) ( $suggestion['anchor_text'] ?? '' ) );
+            if ( null === $url || null === $quote ) {
                 continue;
             }
             $list[] = array_merge(
                 $suggestion,
                 array(
-                    'target_title' => html_entity_decode( get_the_title( $target ), ENT_QUOTES, 'UTF-8' ),
-                    'target_url'   => $url,
+                    'context_excerpt' => $quote,
+                    'target_title'    => html_entity_decode( get_the_title( $target ), ENT_QUOTES, 'UTF-8' ),
+                    'target_url'      => $url,
                 )
             );
         }
@@ -328,7 +336,7 @@ final class InternalLinksService {
 
         return array(
             'title'          => Sanitizer::truncate( (string) $post->post_title, self::MAX_TITLE ),
-            'content'        => (string) $post->post_content,
+            'content'        => implode( "\n\n", ( new LinkableText() )->texts( (string) $post->post_content ) ),
             'focus_keywords' => Sanitizer::cloud_focus_keywords( get_post_meta( (int) $post->ID, '_statute_seo_focus_keywords', true ) ),
             'tone'           => VoicePreferences::tone(),
             'language'       => VoicePreferences::LANGUAGE_AUTO,

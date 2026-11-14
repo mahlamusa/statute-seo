@@ -47,6 +47,29 @@ export function assertEditorAdapter(adapter) {
 }
 
 /**
+ * A range of text without the whitespace at its ends.
+ *
+ * The output of a command never starts or ends with whitespace, so Replace
+ * swaps only the selected words and keeps the spaces around them, even when
+ * the selection took in a space at either end.
+ *
+ * @since 1.0.0
+ *
+ * @param {string} text Text the offsets point into.
+ * @param {number} from Start offset.
+ * @param {number} to   End offset.
+ * @returns {{from: number, to: number}} The narrowed offsets; unchanged when the range holds only whitespace.
+ */
+export function trimRange(text, from, to) {
+    const value = String(text)
+    let start = from
+    let end = to
+    while (start < end && /\s/u.test(value[start])) start++
+    while (end > start && /\s/u.test(value[end - 1])) end--
+    return start === end ? { from, to } : { from: start, to: end }
+}
+
+/**
  * The last words of a text.
  *
  * @since 1.0.0

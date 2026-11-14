@@ -44,16 +44,42 @@ class ArticleDraftsTest extends WritingTestCase {
     private array $editable = array();
 
     /**
+     * ID of the user holding each post's lock.
+     *
+     * @var array<int, int>
+     */
+    private array $locks = array();
+
+    /**
+     * Post types without the editor.
+     *
+     * @var string[]
+     */
+    private array $no_editor = array();
+
+    /**
      * Set up the post stubs.
      *
      * @return void
      */
     protected function setUp(): void {
         parent::setUp();
-        $this->posts    = array();
-        $this->updates  = array();
-        $this->editable = array();
+        $this->posts     = array();
+        $this->updates   = array();
+        $this->editable  = array();
+        $this->locks     = array();
+        $this->no_editor = array();
 
+        Functions\when( 'wp_check_post_lock' )->alias(
+            function ( $id ) {
+                return $this->locks[ (int) $id ] ?? false;
+            }
+        );
+        Functions\when( 'post_type_supports' )->alias(
+            function ( $type, $feature ): bool {
+                return 'editor' !== $feature || ! in_array( $type, $this->no_editor, true );
+            }
+        );
         Functions\when( 'get_post' )->alias(
             function ( $id ) {
                 return $this->posts[ (int) $id ] ?? null;
@@ -184,6 +210,42 @@ class ArticleDraftsTest extends WritingTestCase {
 
         $this->assertSame( 'post_not_found', $drafts->save( 404, array() )->get_error_code() );
         $this->assertSame( 'post_not_found', $drafts->get( 404 )->get_error_code() );
+    }
+
+    /**
+     * Content is refused for a post type without the editor; a slug alone is still saved.
+     *
+     * @return void
+     */
+    public function test_refuses_content_for_post_type_without_editor(): void {
+        $this->add_post( 12, 'draft' );
+        $this->posts[12]->post_type = 'statute_form';
+        $this->no_editor            = array( 'statute_form' );
+        $drafts                     = new ArticleDrafts();
+
+        $refused = $drafts->save( 12, array( 'content' => '<p>New</p>' ) );
+        $this->assertSame( 'no_editor', $refused->get_error_code() );
+        $this->assertSame( array(), $this->updates );
+
+        $saved = $drafts->save( 12, array( 'slug' => 'form' ) );
+        $this->assertSame( 'draft', $saved['status'] );
+        $this->assertSame( 'form', $this->updates[0]['post_name'] );
+    }
+
+    /**
+     * A post another user has open is not saved.
+     *
+     * @return void
+     */
+    public function test_refuses_locked_post(): void {
+        $this->add_post( 13, 'draft' );
+        $this->locks[13] = 2;
+
+        $result = ( new ArticleDrafts() )->save( 13, array( 'content' => '<p>New</p>' ) );
+
+        $this->assertSame( 'post_locked', $result->get_error_code() );
+        $this->assertSame( 423, $result->get_error_data()['status'] );
+        $this->assertSame( array(), $this->updates );
     }
 
     /**

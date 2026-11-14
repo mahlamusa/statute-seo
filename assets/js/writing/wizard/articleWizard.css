@@ -51,6 +51,11 @@
     font-family: var(--serif);
     font-size: 22px;
     font-weight: 500;
+    line-height: 1.25;
+}
+
+:where(#statute-seo-drawer-root) .awz__title:focus {
+    outline: none;
 }
 
 :where(#statute-seo-drawer-root) .awz__steps {

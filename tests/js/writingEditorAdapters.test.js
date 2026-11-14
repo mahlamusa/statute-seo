@@ -4,7 +4,7 @@
  * @since 1.0.0
  */
 import { describe, expect, it, vi } from 'vitest'
-import { assertEditorAdapter, htmlToText, lastWords } from '@/js/writing/editorAdapter'
+import { assertEditorAdapter, htmlToText, lastWords, trimRange } from '@/js/writing/editorAdapter'
 import { createBlockEditorAdapter } from '@/js/writing/blockEditorAdapter'
 import { createClassicEditorAdapter, unwrapSingleParagraph } from '@/js/writing/classicEditorAdapter'
 import { pickEditorAdapter } from '@/js/writing/pickEditorAdapter'
@@ -155,6 +155,14 @@ describe('block editor adapter: text ranges', () => {
         expect(dispatch.updateBlockAttributes).toHaveBeenCalledOnce()
         expect(dispatch.updateBlockAttributes).toHaveBeenCalledWith('a', { content: 'First sentence here.' })
         expect(dispatch.replaceBlocks).not.toHaveBeenCalled()
+    })
+
+    it('keeps the spaces at the ends of the selection when replacing', () => {
+        const { dispatch, ...deps } = fakeBlockEditor(['a'], inField('a', 'content', 5, 16))
+
+        createBlockEditorAdapter(deps).replaceSelection('<p>sentence</p>')
+
+        expect(dispatch.updateBlockAttributes).toHaveBeenCalledWith('a', { content: 'First sentence here.' })
     })
 
     it('replaces the whole field when nothing was highlighted, keeping the block', () => {
@@ -341,6 +349,7 @@ function fakeCaptureTinymce(collapsed, sameBlock = true) {
             select: (node, content) => log.push(['select', node.textContent, content]),
             setContent: (html) => log.push(['setContent', html]),
             getRng: () => ({ startContainer: 'node', startOffset: 3, endContainer: 'node', endOffset: 5 }),
+            setRng: () => {},
         },
         undoManager: { transact: vi.fn((fn) => { log.push('transact'); fn() }) },
         dom: { getParent: (node) => node, isBlock: () => true, insertAfter: (fragment, node) => log.push(['insertAfter', fragment, node.textContent]), createFragment: (html) => `frag:${html}` },
@@ -409,10 +418,52 @@ describe('classic editor adapter: captured selections', () => {
         expect(textarea.setRangeText).toHaveBeenCalledWith('small', 6, 9, 'end')
     })
 
+    it('keeps the spaces at the ends of a Text tab selection', () => {
+        const textarea = { value: 'the schedule. working day', selectionStart: 13, selectionEnd: 21, setRangeText: vi.fn() }
+        const target = createClassicEditorAdapter({ tinymce: fakeTinymce(true).tinymce, textarea }).captureSelection()
+
+        expect(target.text).toBe('working')
+        target.replaceSelection('busy')
+        expect(textarea.setRangeText).toHaveBeenCalledWith('busy', 14, 21, 'end')
+    })
+
+    it('narrows a Visual tab selection to leave out the spaces at its ends', () => {
+        const node = { nodeType: 3, data: 'the schedule. working day' }
+        const range = {
+            collapsed: false,
+            startContainer: node,
+            startOffset: 13,
+            endContainer: node,
+            endOffset: 22,
+            setStart(container, offset) { this.startOffset = offset },
+            setEnd(container, offset) { this.endOffset = offset },
+        }
+        const { tinymce, editor } = fakeCaptureTinymce(false)
+        editor.selection.getRng = () => range
+        editor.selection.setRng = vi.fn()
+
+        createClassicEditorAdapter({ tinymce }).captureSelection()
+
+        expect(range.startOffset).toBe(14)
+        expect(range.endOffset).toBe(21)
+        expect(editor.selection.setRng).toHaveBeenCalledWith(range)
+    })
+
     it('unwraps exactly one paragraph only', () => {
         expect(unwrapSingleParagraph('<p>A <b>b</b></p>')).toBe('A <b>b</b>')
         expect(unwrapSingleParagraph('<p>A</p><p>B</p>')).toBe('<p>A</p><p>B</p>')
         expect(unwrapSingleParagraph('<ul><li>A</li></ul>')).toBe('<ul><li>A</li></ul>')
+    })
+})
+
+describe('trimRange', () => {
+    it('leaves the spaces at the ends of a range out of it', () => {
+        expect(trimRange('the schedule. working day', 13, 22)).toEqual({ from: 14, to: 21 })
+        expect(trimRange('a\u00a0b', 1, 3)).toEqual({ from: 2, to: 3 })
+    })
+
+    it('keeps a range of only spaces as it is', () => {
+        expect(trimRange('a   b', 1, 4)).toEqual({ from: 1, to: 4 })
     })
 })
 

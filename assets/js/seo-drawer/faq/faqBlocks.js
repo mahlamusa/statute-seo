@@ -11,7 +11,7 @@
  * @since 1.0.0
  */
 import { isClassicEditScreen } from '../editorReload'
-import { insertElementorFaq, isElementorEditor } from '@/js/writing/elementor/elementorDocument'
+import { editsPostOrPage, insertElementorFaq, isElementorEditor } from '@/js/writing/elementor/elementorDocument'
 
 /**
  * Class name that marks a FAQ section; shared with the PHP FAQ schema reader.
@@ -154,7 +154,7 @@ function classicContent(postId) {
 }
 
 /**
- * Whether the block or classic editor on this page shows the post and can take a FAQ.
+ * Whether the block or classic editor on this page shows the post and can take a FAQ, or Elementor edits a post or page.
  *
  * @since 1.0.0
  *
@@ -162,7 +162,8 @@ function classicContent(postId) {
  * @returns {boolean} True when an editor on this page can insert the FAQ into the post.
  */
 export function canInsertFaq(postId) {
-    return isElementorEditor(window) || blockEditorShows(postId) || Boolean(classicContent(postId))
+    if (isElementorEditor(window)) return editsPostOrPage(window)
+    return blockEditorShows(postId) || Boolean(classicContent(postId))
 }
 
 /**
@@ -224,6 +225,8 @@ const FAQ_HTML_PATTERN = new RegExp(`<div class="${FAQ_SECTION_CLASS}">[\\s\\S]*
  */
 export function insertFaq(postId, pairs, heading) {
     if (isElementorEditor(window)) {
+        // A header or footer edited in place is not where the post's FAQ goes.
+        if (!editsPostOrPage(window)) return ''
         const html = buildFaqHtml(pairs, heading)
         return html ? insertElementorFaq(window, html, FAQ_HTML_PATTERN) : ''
     }
