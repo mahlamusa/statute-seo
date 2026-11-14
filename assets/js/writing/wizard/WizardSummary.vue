@@ -39,6 +39,7 @@
  *
  * @since 1.0.0
  */
+import { __ } from '@wordpress/i18n'
 import { computed } from 'vue'
 import { keptSources } from './articleWizard'
 
