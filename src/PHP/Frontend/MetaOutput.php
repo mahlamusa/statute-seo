@@ -188,7 +188,7 @@ class MetaOutput {
             if ( $term instanceof WP_Term ) {
                 $seo_title = get_term_meta( $term->term_id, '_statute_seo_title', true );
                 if ( is_string( $seo_title ) && '' !== $seo_title ) {
-                    return $seo_title;
+                    return $this->replace_title_vars( $seo_title );
                 }
             }
 
@@ -218,7 +218,7 @@ class MetaOutput {
             if ( $author instanceof WP_User ) {
                 $seo_title = get_user_meta( $author->ID, '_statute_seo_title', true );
                 if ( is_string( $seo_title ) && '' !== $seo_title ) {
-                    return $seo_title;
+                    return $this->replace_title_vars( $seo_title );
                 }
             }
             $pattern = Settings::get( 'titles', 'author_archive_title', '' );
@@ -261,6 +261,9 @@ class MetaOutput {
     /**
      * Replace common title pattern variables.
      *
+     * On term and author archives without an explicit post, %title% is the
+     * term name or the author name rather than the title of a post.
+     *
      * @since 1.0.0
      *
      * @param string $pattern Title pattern with variables.
@@ -269,6 +272,7 @@ class MetaOutput {
      * @return string
      */
     private function replace_title_vars( $pattern, $post_id = 0 ) {
+        $queried = $post_id ? null : get_queried_object();
         if ( ! $post_id ) {
             $post_id = get_queried_object_id();
         }
@@ -288,6 +292,15 @@ class MetaOutput {
             '%title%'        => get_the_title( $post_id ),
             '%excerpt%'      => $post_id ? get_the_excerpt( $post_id ) : '',
         );
+
+        if ( $queried instanceof WP_Term ) {
+            $replacements['%title%']      = $queried->name;
+            $replacements['%term_title%'] = $queried->name;
+            $replacements['%excerpt%']    = '';
+        } elseif ( $queried instanceof WP_User ) {
+            $replacements['%title%']   = $queried->display_name;
+            $replacements['%excerpt%'] = '';
+        }
 
         if ( WebStories::is_web_story_post( $post_id ) ) {
             $replacements['%poster_url%'] = WebStories::get_poster_url( $post_id );

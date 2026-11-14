@@ -40,6 +40,7 @@ class MetaOutputTest extends TestCase {
         Functions\when( 'is_author' )->justReturn( false );
         Functions\when( 'get_option' )->justReturn( 0 );
         Functions\when( 'get_queried_object_id' )->justReturn( 0 );
+        Functions\when( 'get_queried_object' )->justReturn( null );
         Functions\when( 'get_the_title' )->justReturn( '' );
         Functions\when( 'get_bloginfo' )->alias(
             function ( $show ) {
@@ -575,5 +576,49 @@ class MetaOutputTest extends TestCase {
         $this->assertStringContainsString( '<meta name="yandex-verification" content="y-code" />', $html );
         $this->assertStringContainsString( '<meta name="baidu-site-verification" content="bd-code" />', $html );
         $this->assertStringContainsString( '<meta name="p:domain_verify" content="p-code" />', $html );
+    }
+
+    /**
+     * A custom SEO title on a term resolves its variables, with %title% as the term name.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_term_custom_title_resolves_variables(): void {
+        $this->stub_title_request( array( 'is_category' => true ), array() );
+        $term          = Mockery::mock( 'WP_Term' );
+        $term->term_id = 5;
+        $term->name    = 'News';
+        Functions\when( 'get_queried_object' )->justReturn( $term );
+        Functions\when( 'get_queried_object_id' )->justReturn( 5 );
+        Functions\when( 'get_term_meta' )->justReturn( '%title% %sep% %sitename%' );
+
+        $title = ( new MetaOutput() )->filter_pre_get_document_title( 'WordPress default' );
+
+        $this->assertSame( 'News - Nimbly Mail', $title );
+    }
+
+    /**
+     * A custom SEO title on an author resolves its variables.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_author_custom_title_resolves_variables(): void {
+        $this->stub_title_request( array( 'is_author' => true ), array() );
+        $author               = new WP_User();
+        $author->ID           = 3;
+        $author->display_name = 'Ada Lovelace';
+        Functions\when( 'get_queried_object' )->justReturn( $author );
+        Functions\when( 'get_queried_object_id' )->justReturn( 3 );
+        Functions\when( 'get_user_meta' )->justReturn( '%user_name% writes for %sitename%' );
+
+        $title = ( new MetaOutput() )->filter_pre_get_document_title( 'WordPress default' );
+
+        $this->assertSame( 'Ada Lovelace writes for Nimbly Mail', $title );
     }
 }
