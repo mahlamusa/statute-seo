@@ -28,6 +28,7 @@ class ModuleRegistry {
         'amp'              => array( 'AMP' => 'function:amp_is_request' ),
         'bbpress'          => array( 'bbPress' => 'function:bbpress' ),
         'buddypress'       => array( 'BuddyPress' => 'function:buddypress' ),
+        'content-writer'   => array(),
         'image-seo'        => array(),
         'instant-indexing' => array(),
         'link-counter'     => array(),
@@ -55,6 +56,7 @@ class ModuleRegistry {
      */
     public const DEFAULT_ENABLED = array(
         '404-monitor',
+        'content-writer',
         'instant-indexing',
         'link-counter',
         'redirections',
@@ -117,6 +119,13 @@ class ModuleRegistry {
                 'icon'         => 'team',
                 'has_settings' => true,
                 'settings_url' => 'admin.php?page=statute-seo-settings#buddypress',
+            ),
+            'content-writer'   => array(
+                'title'        => __( 'Content AI writer', 'statute-seo' ),
+                'description'  => __( 'Write with AI in the editor: stream text into your posts, keep a history of what the AI wrote and use your voice profiles. Paid with Statute Cloud credits.', 'statute-seo' ),
+                'icon'         => 'edit',
+                'has_settings' => false,
+                'settings_url' => '',
             ),
             'image-seo'        => array(
                 'title'        => __( 'Image SEO', 'statute-seo' ),

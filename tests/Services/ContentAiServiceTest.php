@@ -19,6 +19,7 @@ use StatuteSeo\Cloud\PendingJobs;
 use StatuteSeo\Cloud\Jobs\SuggestKeywordsHandler;
 use StatuteSeo\Services\ContentAiService;
 use StatuteSeo\Tests\Cloud\StubsPendingJobs;
+use StatuteSeo\Writing\VoiceProfiles;
 use WP_Error;
 use WP_Post;
 
@@ -159,7 +160,7 @@ class ContentAiServiceTest extends TestCase {
     }
 
     /**
-     * Changing the tone setting should produce a different hash.
+     * Changing the tone of the default voice profile should produce a different hash.
      *
      * @return void
      */
@@ -169,24 +170,24 @@ class ContentAiServiceTest extends TestCase {
         $api     = Mockery::mock( ApiClient::class );
         $service = new ContentAiService( $api );
 
-        Functions\when( 'get_option' )->justReturn(
-            array(
-                'content_ai' => array(
-                    'tone'     => 'professional',
-                    'language' => 'auto',
-                ),
-            )
-        );
+        $voice = static function ( string $tone ): callable {
+            return static function ( $name, $fallback = false ) use ( $tone ) {
+                return VoiceProfiles::OPTION === $name
+                    ? array(
+                        array(
+                            'id'         => 'voice-1',
+                            'is_default' => true,
+                            'tone'       => $tone,
+                        ),
+                    )
+                    : $fallback;
+            };
+        };
+
+        Functions\when( 'get_option' )->alias( $voice( 'professional' ) );
         $h1 = $service->content_hash( $this->fake_post( 1, 'Hello.' ), array(), false );
 
-        Functions\when( 'get_option' )->justReturn(
-            array(
-                'content_ai' => array(
-                    'tone'     => 'casual',
-                    'language' => 'auto',
-                ),
-            )
-        );
+        Functions\when( 'get_option' )->alias( $voice( 'casual' ) );
         $h2 = $service->content_hash( $this->fake_post( 1, 'Hello.' ), array(), false );
 
         $this->assertNotSame( $h1, $h2 );

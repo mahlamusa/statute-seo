@@ -45,6 +45,7 @@ const ICON_MAP = {
   'llms_txt': 'globe',
   'bbpress': 'log',
   'buddypress': 'home',
+  'content-writer': 'wand',
 }
 
 function iconFor(slug) {

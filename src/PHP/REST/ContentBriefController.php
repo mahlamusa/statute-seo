@@ -127,8 +127,7 @@ class ContentBriefController {
     /**
      * Start a brief for the current user.
      *
-     * The search results are read in the site language; the brief is written
-     * in the language saved on the AI page, or the site language when none is saved.
+     * The search results are read in the site language.
      *
      * @since 1.0.0
      *

@@ -1,6 +1,6 @@
 <?php
 /**
- * Tests for the AI preferences in ApiClient job requests.
+ * Tests for the voice preferences in ApiClient job requests.
  *
  * @package StatuteSeo\Tests\Cloud
  * @since   1.0.0
@@ -26,10 +26,10 @@ use WP_Error;
  *
  * @covers \StatuteSeo\Cloud\ApiClient
  */
-class ApiClientAiPreferencesTest extends TestCase {
+class ApiClientVoicePreferencesTest extends TestCase {
 
     use StubsPendingJobs;
-    use AiPreferencesFixture;
+    use VoicePreferencesFixture;
 
     /**
      * Request body captured from wp_remote_request().
@@ -61,7 +61,7 @@ class ApiClientAiPreferencesTest extends TestCase {
         );
         Functions\when( 'wp_json_encode' )->alias( 'json_encode' );
         $this->stub_pending_jobs();
-        $this->settings_option = array( 'content_ai' => self::saved_ai_preferences() );
+        $this->voice_profiles = self::saved_voice_profiles();
         Functions\when( 'wp_remote_request' )->alias(
             function ( $url, $args ) {
                 $this->url  = $url;
@@ -136,7 +136,7 @@ class ApiClientAiPreferencesTest extends TestCase {
                 'post_id'      => 7,
                 'content_hash' => 'hash-1',
                 'context'      => $context,
-                'preferences'  => self::sent_ai_preferences(),
+                'preferences'  => self::sent_voice_preferences(),
             ),
             $this->sent
         );
@@ -166,7 +166,7 @@ class ApiClientAiPreferencesTest extends TestCase {
         $this->assertSame(
             array(
                 'images'      => $images,
-                'preferences' => self::sent_ai_preferences(),
+                'preferences' => self::sent_voice_preferences(),
             ),
             $this->sent
         );

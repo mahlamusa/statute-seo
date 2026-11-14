@@ -31,7 +31,7 @@ Keyword suggestions reads your saved post and its focus keywords and returns thr
 - Use questions as subheadings, or as the starting point for a FAQ section (see [Add a FAQ section with AI](11-faq-generator.md)).
 - Work LSI terms into the text where they fit naturally.
 
-Suggestions follow your **Language** setting in AI preferences.
+Suggestions follow your default voice profile. The language is detected from the post.
 
 ## Keyword suggestions or keyword research?
 

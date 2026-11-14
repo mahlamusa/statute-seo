@@ -59,7 +59,7 @@ The **Write descriptions** button on the Dashboard's **Fix it with AI** card (un
 
 ## Apply without review
 
-Turn on **Apply bulk titles and descriptions without review** in **Statute SEO > AI > AI preferences** to fill **empty** fields straight away. A field that already has a value is never overwritten; its suggestion still waits for your review.
+Turn on **Apply bulk titles and descriptions without review** in **Statute SEO > AI > AI settings** to fill **empty** fields straight away. A field that already has a value is never overwritten; its suggestion still waits for your review.
 
 ## Cancelling
 
@@ -68,5 +68,5 @@ Turn on **Apply bulk titles and descriptions without review** in **Statute SEO >
 ## Related
 
 - [Generate a title and description with AI](04-ai-titles-and-descriptions.md)
-- [Set your AI preferences](01-ai-preferences.md)
+- [Set your AI voice and settings](01-ai-preferences.md)
 - [Work through action items](../dashboard/02-action-items.md)

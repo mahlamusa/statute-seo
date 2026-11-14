@@ -8,8 +8,8 @@
 
 namespace StatuteSeo\BulkMeta;
 
-use StatuteSeo\Settings;
 use StatuteSeo\Utils\Sanitizer;
+use StatuteSeo\Writing\VoicePreferences;
 use WP_Post;
 
 defined( 'ABSPATH' ) || exit;
@@ -54,8 +54,8 @@ class BulkMetaRequestBuilder {
             'content'        => $content,
             'title'          => Sanitizer::truncate( wp_strip_all_tags( (string) $post->post_title ), 255 ),
             'focus_keywords' => Sanitizer::cloud_focus_keywords( get_post_meta( (int) $post->ID, '_statute_seo_focus_keywords', true ) ),
-            'tone'           => Sanitizer::truncate( (string) Settings::get( 'content_ai', 'tone', 'professional' ), 32 ),
-            'language'       => Sanitizer::truncate( (string) Settings::get( 'content_ai', 'language', 'auto' ), 16 ),
+            'tone'           => VoicePreferences::tone(),
+            'language'       => VoicePreferences::LANGUAGE_AUTO,
         );
 
         return array(

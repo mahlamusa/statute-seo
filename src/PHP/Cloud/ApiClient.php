@@ -15,6 +15,7 @@ use StatuteSeo\Cloud\Jobs\FaqJobHandler;
 use StatuteSeo\Cloud\Jobs\GenerateMetaHandler;
 use StatuteSeo\Cloud\Jobs\InternalLinksHandler;
 use StatuteSeo\Cloud\Jobs\SuggestKeywordsHandler;
+use StatuteSeo\Writing\VoicePreferences;
 use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
@@ -24,8 +25,8 @@ defined( 'ABSPATH' ) || exit;
  *
  * Every method submits a job and returns a JobReceipt immediately. The actual
  * result arrives later via webhook callback handled by WebhookReceiver.
- * Every AI job request carries the saved AI writing preferences
- * ({@see AiPreferences}) as its top-level `preferences` object, once per batch.
+ * Every AI job request carries the default voice profile as its top-level
+ * `preferences` object ({@see VoicePreferences}), once per batch.
  *
  * On 401 the client auto-refreshes the access token once via OAuthClient. On
  * network errors, timeouts or 5xx responses without a coded Statute error body
@@ -77,6 +78,18 @@ class ApiClient {
      * @var int
      */
     private const UPLOAD_TIMEOUT = 30;
+
+    /**
+     * Request timeout in seconds for writing tickets and background writing jobs.
+     *
+     * Statute Cloud validates the plan and reserves the credits for the run
+     * before it answers.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    private const WRITE_TIMEOUT = 10;
 
     /**
      * Request timeout in seconds for batch job submissions.
@@ -196,7 +209,7 @@ class ApiClient {
     /**
      * Enqueue an AI content optimization job for a post.
      *
-     * Sends the AI preferences with the request. Records the job as pending
+     * Sends the voice preferences with the request. Records the job as pending
      * and as the post's latest optimize job, so another optimize for the post
      * is not sent while this one runs.
      *
@@ -208,7 +221,7 @@ class ApiClient {
      * @return JobReceipt|WP_Error The job receipt or a WP_Error on failure.
      */
     public function optimize_post( array $payload, array $job ): JobReceipt|WP_Error {
-        $result = $this->request( 'POST', $this->get_base_url() . '/v1/jobs/optimize', $payload + array( 'preferences' => AiPreferences::read() ) );
+        $result = $this->request( 'POST', $this->get_base_url() . '/v1/jobs/optimize', $payload + array( 'preferences' => VoicePreferences::read() ) );
 
         if ( is_wp_error( $result ) ) {
             return $result;
@@ -225,7 +238,7 @@ class ApiClient {
     /**
      * Enqueue a bulk optimization batch: one optimize job per post.
      *
-     * The AI preferences are sent once, next to the posts. Each returned job
+     * The voice preferences are sent once, next to the posts. Each returned job
      * is stored as its own pending `optimize` job carrying
      * the batch ID and the user who started it, so each per-post webhook
      * applies its result and updates that user's batch progress. Each job is
@@ -246,7 +259,7 @@ class ApiClient {
             $this->get_base_url() . '/v1/jobs/bulk-optimize',
             array(
                 'posts'       => $posts,
-                'preferences' => AiPreferences::read(),
+                'preferences' => VoicePreferences::read(),
             ),
             false,
             self::BATCH_TIMEOUT
@@ -278,7 +291,7 @@ class ApiClient {
     /**
      * Enqueue an AI keyword research job for a user.
      *
-     * Sends the AI preferences with the seed. The pending job keeps the user,
+     * Sends the voice preferences with the seed. The pending job keeps the user,
      * so the webhook stores the result for the user who asked whatever the
      * cloud echoes back.
      *
@@ -296,7 +309,7 @@ class ApiClient {
             array(
                 'seed'        => $seed,
                 'user_id'     => $user_id,
-                'preferences' => AiPreferences::read(),
+                'preferences' => VoicePreferences::read(),
             ),
             $user_id
         );
@@ -330,9 +343,8 @@ class ApiClient {
      *
      * Statute Cloud reads the live search results for the keyword and writes
      * an outline, questions, a target length and related terms from them,
-     * following the saved AI preferences sent with the request, so a saved
-     * language writes the brief in that language. The top-level language only
-     * picks the language of the search results. The cloud gates it by plan
+     * following the voice preferences sent with the request. The top-level
+     * language picks the language of the search results. The cloud gates it by plan
      * and answers 503 `serp_not_configured` before reserving credits when
      * live search data is not set up.
      *
@@ -353,7 +365,7 @@ class ApiClient {
                 'keyword'     => $keyword,
                 'country'     => $country,
                 'language'    => $language,
-                'preferences' => AiPreferences::read(),
+                'preferences' => VoicePreferences::read(),
             ),
             $user_id
         );
@@ -439,7 +451,7 @@ class ApiClient {
     /**
      * Enqueue a FAQ generator job for a post.
      *
-     * Sends the AI preferences with the request. Records the job as pending
+     * Sends the voice preferences with the request. Records the job as pending
      * and as the post's latest FAQ job, so the same request is not sent
      * again while this one runs.
      *
@@ -450,7 +462,7 @@ class ApiClient {
      * @return JobReceipt|WP_Error The job receipt or a WP_Error on failure.
      */
     public function faq( array $body ): JobReceipt|WP_Error {
-        $result = $this->request( 'POST', $this->get_base_url() . '/v1/jobs/faq', $body + array( 'preferences' => AiPreferences::read() ) );
+        $result = $this->request( 'POST', $this->get_base_url() . '/v1/jobs/faq', $body + array( 'preferences' => VoicePreferences::read() ) );
 
         if ( is_wp_error( $result ) ) {
             return $result;
@@ -555,7 +567,7 @@ class ApiClient {
                 'post_id'      => $post_id,
                 'content_hash' => $content_hash,
                 'context'      => $context,
-                'preferences'  => AiPreferences::read(),
+                'preferences'  => VoicePreferences::read(),
             )
         );
 
@@ -657,7 +669,7 @@ class ApiClient {
     /**
      * Submit a batch of image alt text jobs.
      *
-     * Only sends the request, with the AI preferences once for the whole
+     * Only sends the request, with the voice preferences once for the whole
      * batch; the bulk alt text tool builds the images and stores the pending
      * jobs. Base64 image data makes the body up to a few
      * megabytes, so the request gets a longer timeout than the other calls.
@@ -674,11 +686,29 @@ class ApiClient {
             $this->get_base_url() . '/v1/jobs/image-alt/batch',
             array(
                 'images'      => $images,
-                'preferences' => AiPreferences::read(),
+                'preferences' => VoicePreferences::read(),
             ),
             false,
             self::UPLOAD_TIMEOUT
         );
+    }
+
+    /**
+     * Call a Statute Cloud writing endpoint.
+     *
+     * Writing requests answer at once with a stream ticket or a background job
+     * receipt, so the writing ticket client gets the decoded response and
+     * records the pending job itself.
+     *
+     * @since 1.0.0
+     *
+     * @param string               $path Segment under /v1/write, for example `tickets` or `jobs`.
+     * @param array<string, mixed> $body Request body.
+     *
+     * @return array<string, mixed>|WP_Error Decoded response body or error.
+     */
+    public function write( string $path, array $body ): array|WP_Error {
+        return $this->request( 'POST', $this->get_base_url() . '/v1/write/' . $path, $body, false, self::WRITE_TIMEOUT );
     }
 
     /**
@@ -990,9 +1020,11 @@ class ApiClient {
     }
 
     /**
-     * Whether a request submits work whose result Statute Cloud sends back by webhook.
+     * Whether a request submits work that reserves credits for a result sent to this site.
      *
-     * Covers every POST under /v1/jobs and the cloud audit, but not the batch
+     * Covers every POST under /v1/jobs, the cloud audit and every POST under
+     * /v1/write (stream tickets, which are bound to the site address, and
+     * background writing jobs, whose result comes back by webhook), but not the batch
      * routes under /v1/jobs/batches or a job's unapplied report: cancelling a
      * batch and reporting dropped edits refund credits and must keep working.
      *
@@ -1010,6 +1042,7 @@ class ApiClient {
         $base = $this->get_base_url();
 
         return $base . '/v1/audit' === $url
+            || str_starts_with( $url, $base . '/v1/write/' )
             || ( str_starts_with( $url, $base . '/v1/jobs/' ) && ! str_starts_with( $url, $base . '/v1/jobs/batches/' ) && ! str_ends_with( $url, '/unapplied' ) );
     }
 
@@ -1146,7 +1179,7 @@ class ApiClient {
      *
      * @return string Base URL without trailing slash.
      */
-    private function get_base_url(): string {
+    public function get_base_url(): string {
         $default = defined( 'STATUTE_SEO_API_BASE_URL' ) ? STATUTE_SEO_API_BASE_URL : 'https://api.statuteseo.com';
         $url     = apply_filters( 'statute_seo_api_base_url', $default );
         return rtrim( (string) $url, '/' );

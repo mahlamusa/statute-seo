@@ -19,7 +19,7 @@ All AI tools run on Statute Cloud, so your site must be connected (see [Connect 
 | [Bulk optimize](03-bulk-optimize.md) | Optimise up to 50 posts | Posts list **Optimize SEO** bulk action; Dashboard **Optimize low-score posts** | Same, per post | |
 | [Titles and descriptions](04-ai-titles-and-descriptions.md) | Title and meta description options for a post | Drawer **General** tab **Generate with AI**; drawer **AI** tab **Content AI** | 1 | |
 | [Bulk titles and descriptions](05-bulk-titles-and-descriptions.md) | Titles and descriptions for up to 50 posts, with review | Posts list bulk action; AI page tool; Dashboard **Write descriptions** | 1 per post | |
-| [Generate on publish](06-generate-meta-on-publish.md) | Fills a missing title and description when a post is published | AI page **AI preferences** | 1 per post | |
+| [Generate on publish](06-generate-meta-on-publish.md) | Fills a missing title and description when a post is published | AI page **AI settings** | 1 per post | |
 | [Keyword suggestions](07-keyword-suggestions.md) | Related, LSI and question keywords for a post | Drawer **AI** tab | 1 | |
 | [Keyword research](08-keyword-research.md) | Keyword ideas with volume, difficulty and intent | Drawer **AI** tab; AI page | 1 (AI estimates), 2 (live search data) | Solo for live search data |
 | [Content brief](09-content-brief.md) | Outline, questions, length and terms from the search results; create a draft | Drawer **AI** tab; AI page | 5 | Solo |
@@ -40,7 +40,7 @@ All AI tools run on Statute Cloud, so your site must be connected (see [Connect 
 
 1. Save the post. AI tools work on the saved version and ask you to save first.
 2. Set a focus keyword. Most tools use it.
-3. Set your [AI preferences](01-ai-preferences.md) once, so results match your voice.
+3. Create a [voice profile](01-ai-preferences.md) once, so results match your voice.
 
 ## Related
 

@@ -30,7 +30,7 @@ const EMPTY = {
     top_up_balance: null,
     free_bonus_credits: null,
     rankings: { keyword_limit: null, keyword_limits: null },
-    pricing: { actions: null, optimize: null, rank_check: null, required_plans: null, plan_order: null },
+    pricing: { actions: null, optimize: null, rank_check: null, writing: null, required_plans: null, plan_order: null },
     urls: {},
     can_connect: false,
     site_moved: false,

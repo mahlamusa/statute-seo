@@ -525,12 +525,45 @@ class ApiClientTest extends TestCase {
             $client->image_alt_batch( array() ),
             $client->faq( array( 'post_id' => 12 ) ),
             $client->cloud_audit( array( 'site_url' => 'https://example.test/' ) ),
+            $client->write( 'tickets', array( 'action' => 'freeform' ) ),
+            $client->write( 'jobs', array( 'action' => 'freeform' ) ),
         );
 
         foreach ( $results as $result ) {
             $this->assertInstanceOf( WP_Error::class, $result );
             $this->assertSame( 'site_moved', $result->get_error_code() );
         }
+    }
+
+    /**
+     * A writing request is a JSON POST under /v1/write with the site token and returns the decoded body.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_write_posts_to_the_write_endpoint(): void {
+        $this->remembered( array() );
+        $sent = array();
+        Functions\when( 'wp_remote_request' )->alias(
+            static function ( $url, $args ) use ( &$sent ) {
+                $sent = array(
+                    'url'  => $url,
+                    'args' => $args,
+                );
+                return array();
+            }
+        );
+        Functions\when( 'wp_remote_retrieve_response_code' )->justReturn( 200 );
+        Functions\when( 'wp_remote_retrieve_body' )->justReturn( '{"ticket":"abc"}' );
+
+        $result = $this->new_client()->write( 'tickets', array( 'action' => 'freeform' ) );
+
+        $this->assertSame( array( 'ticket' => 'abc' ), $result );
+        $this->assertStringEndsWith( '/v1/write/tickets', $sent['url'] );
+        $this->assertSame( 'POST', $sent['args']['method'] );
+        $this->assertSame( '{"action":"freeform"}', $sent['args']['body'] );
+        $this->assertSame( 'Bearer mock-token', $sent['args']['headers']['Authorization'] );
     }
 
     /**

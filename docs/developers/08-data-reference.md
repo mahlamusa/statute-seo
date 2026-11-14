@@ -111,7 +111,8 @@ Used on author archives. Writing them needs `edit_user`. Not exposed in the REST
 
 | Option | What it holds |
 |---|---|
-| `statute_seo_settings` | All settings, as `[ group ][ key ]`. Groups: `general`, `titles`, `optimization`, `social`, `sitemap`, `llms_txt`, `image_seo`, `rich_snippet`, `404_monitor`, `broken_links`, `search_console`, `instant_indexing`, `crawl_optimization`, `email_reports`, `redirections`, `woocommerce`, `local_seo`, `web_stories`, `acf`, `bbpress`, `buddypress`, `content_ai` (AI preferences) and `modules` (`[ 'modules' ][ 'enabled' ]` lists the built-in modules that are on; `[ 'modules' ][ 'disabled' ]` lists modules the user switched off, so an integration module stays off when its partner plugin is reactivated). Only values that differ from the default are stored, so read settings with `StatuteSeo\Settings::get( $group, $key, $default )`, which falls back to the default, rather than reading the option directly. |
+| `statute_seo_settings` | All settings, as `[ group ][ key ]`. Groups: `general`, `titles`, `optimization`, `social`, `sitemap`, `llms_txt`, `image_seo`, `rich_snippet`, `404_monitor`, `broken_links`, `search_console`, `instant_indexing`, `crawl_optimization`, `email_reports`, `redirections`, `woocommerce`, `local_seo`, `web_stories`, `acf`, `bbpress`, `buddypress`, `content_ai` (AI settings: creativity, suggestions per request, output length, emoji, bulk auto-apply and generate on publish; the voice lives in `statute_seo_voice_profiles`) and `modules` (`[ 'modules' ][ 'enabled' ]` lists the built-in modules that are on; `[ 'modules' ][ 'disabled' ]` lists modules the user switched off, so an integration module stays off when its partner plugin is reactivated). Only values that differ from the default are stored, so read settings with `StatuteSeo\Settings::get( $group, $key, $default )`, which falls back to the default, rather than reading the option directly. |
+| `statute_seo_voice_profiles` | The voice profiles, a list of up to 20 (`id`, `name`, `tone`, `audience`, `style_notes`, `words_use`, `words_avoid`, `reading_level`, `sample`, `is_default`). Not autoloaded. The default profile is what the AI tools send as their voice. |
 | `statute_seo_onboarding_complete` | Set when the setup wizard is finished or skipped. |
 | `statute_seo_robots_txt_content` | Custom robots.txt from the robots.txt editor. |
 | `statute_seo_cloud_account` | Statute Cloud credentials, encrypted with the site's WordPress salts. Never copy it between sites. |
@@ -141,10 +142,11 @@ Transients and short-lived options also use the `statute_seo_` prefix (caches, l
 | `{prefix}statute_seo_404_logs` | 404 Monitor log |
 | `{prefix}statute_seo_broken_links` | Broken link check results |
 | `{prefix}statute_seo_gsc_cache` | Cached Search Console data |
+| `{prefix}statute_seo_ai_runs` | The history of Content AI runs: what the AI wrote, for whom, with how many words and credits |
 
 ## What uninstalling removes
 
-Deleting the plugin always removes its capabilities and its scheduled background jobs. When **Settings > General > Delete all data on uninstall** is on, it also stops rank tracking and revokes the Statute Cloud token, then deletes every `statute_seo_` option and transient and every `_statute_seo_` post, term and user meta key, and drops all five of its database tables.
+Deleting the plugin always removes its capabilities and its scheduled background jobs. When **Settings > General > Delete all data on uninstall** is on, it also stops rank tracking and revokes the Statute Cloud token, then deletes every `statute_seo_` option and transient and every `_statute_seo_` post, term and user meta key, and drops all six of its database tables.
 
 ## REST API
 
@@ -163,6 +165,7 @@ Namespace: `statute-seo/v1`, under `/wp-json/statute-seo/v1/`. These routes serv
 | Role Manager | `/role-manager` |
 | Statute Cloud account and sync | `/cloud` |
 | AI tools | `/ai`, `/keyword-research`, `/content-brief`, `/rank-tracking`, and the internal link routes `/insert`, `/dismiss`, `/undo` |
+| Content AI writing | `/write/ticket`, `/write/complete`, `/write/job`, `/voices`, and the `/images` routes (not available yet) |
 | Search Console | `/gsc` |
 | Broken links | `/broken-links` |
 

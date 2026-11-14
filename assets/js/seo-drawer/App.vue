@@ -78,6 +78,7 @@
                     <SchemaTab   v-if="activeTab === 'schema'"   class="fade-in" />
                     <LinksTab    v-if="activeTab === 'links'"    class="fade-in" />
                     <AiTab       v-if="activeTab === 'ai'"       class="fade-in" />
+                    <WriteTab    v-if="activeTab === 'write'"    class="fade-in" />
                 </template>
             </div>
 
@@ -139,6 +140,7 @@ import SocialTab   from './tabs/SocialTab.vue'
 import AdvancedTab from './tabs/AdvancedTab.vue'
 import SchemaTab   from './tabs/SchemaTab.vue'
 import AiTab       from './tabs/AiTab.vue'
+import WriteTab    from './tabs/WriteTab.vue'
 import LinksTab    from './tabs/LinksTab.vue'
 import OptimizeScopeModal from './optimize/OptimizeScopeModal.vue'
 import BulkMetaDialog from '@/js/components/bulk-meta/BulkMetaDialog.vue'
@@ -158,11 +160,15 @@ const TABS = [
     { id: 'schema',   label: __( 'Schema',   'statute-seo' ), icon: 'code',  postOnly: true },
     { id: 'links',    label: __( 'Links',    'statute-seo' ), icon: 'arrow-right', postOnly: true },
     { id: 'ai',       label: __( 'AI',       'statute-seo' ), icon: 'wand',  postOnly: true },
+    { id: 'write',    label: __( 'Write',    'statute-seo' ), icon: 'wand',  postOnly: true, writeOnly: true },
 ]
+
+// The Write tab shows only when the Content AI writer module is on and the user may use it.
+const canWrite = Boolean((window.statuteSeoDrawer || {}).canWrite)
 
 const isPost = computed(() => store.activeObject?.type === OBJECT_TYPES.POST)
 
-const visibleTabs = computed(() => TABS.filter((tab) => !tab.postOnly || isPost.value))
+const visibleTabs = computed(() => TABS.filter((tab) => (!tab.postOnly || isPost.value) && (!tab.writeOnly || canWrite)))
 
 // Build the kicker line ("Post · post #123" etc.).
 const objectKicker = computed(() => {

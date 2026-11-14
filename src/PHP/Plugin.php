@@ -37,6 +37,7 @@ use StatuteSeo\REST\BulkMetaController;
 use StatuteSeo\REST\ContentAiController;
 use StatuteSeo\REST\KeywordResearchController;
 use StatuteSeo\REST\ContentBriefController;
+use StatuteSeo\REST\VoiceProfilesController;
 use StatuteSeo\REST\RankTrackingController;
 use StatuteSeo\REST\InternalLinksController;
 use StatuteSeo\REST\FaqController;
@@ -126,6 +127,9 @@ use StatuteSeo\Services\IndexNowAutoSubmit;
 use StatuteSeo\Sitemap\SitemapRouter;
 use StatuteSeo\Services\ModuleRegistry;
 use StatuteSeo\Utils\Logger;
+use StatuteSeo\Writing\VoiceProfileSanitizer;
+use StatuteSeo\Writing\VoiceProfiles;
+use StatuteSeo\Writing\WritingModule;
 use StatuteSeoPro\REST\ProRedirectionsController;
 use Throwable;
 use WP_Post;
@@ -412,6 +416,9 @@ class Plugin {
         // Rank tracking AI tool (registry entry).
         ( new RankTrackingTool() )->register_hooks();
 
+        // Content AI writer: writing routes, history privacy tools and failed-job handling.
+        ( new WritingModule( $this->get_cloud_api() ) )->register_hooks();
+
         // Internal link suggestions: AI tools list entry and failed-job marker.
         add_filter( AiToolRegistry::FILTER, array( InternalLinksTool::class, 'register' ) );
         add_action( 'statute_seo_cloud_job_failed', array( InternalLinksHandler::class, 'failed' ), 10, 3 );
@@ -551,6 +558,7 @@ class Plugin {
             new OgImageController(),
             new CloudAuditController(),
             new ContentBriefController(),
+            new VoiceProfilesController( new VoiceProfiles( new VoiceProfileSanitizer() ) ),
         );
         foreach ( $controllers as $controller ) {
             if ( method_exists( $controller, 'register_routes' ) ) {
