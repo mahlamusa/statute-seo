@@ -44,7 +44,9 @@
             <ol v-else class="chat-log" :aria-label="__( 'Messages', 'statute-seo' )">
                 <li v-for="(message, index) in messages" :key="message.id || `new-${index}`" :class="['chat-msg', `chat-msg--${message.role}`]">
                     <div class="chat-msg__who">{{ message.role === 'user' ? __( 'You', 'statute-seo' ) : __( 'AI', 'statute-seo' ) }}</div>
-                    <div class="chat-msg__text">{{ message.content }}</div>
+                    <!-- eslint-disable-next-line vue/no-v-html -- Sanitized with the insertion allow list in replyHtml(). -->
+                    <div v-if="message.role === 'assistant'" class="chat-msg__text chat-msg__text--html" v-html="replyHtml(message.content)" />
+                    <div v-else class="chat-msg__text">{{ message.content }}</div>
                     <div v-if="message.role === 'assistant'" class="chat-msg__actions">
                         <button type="button" class="btn btn--ghost btn--sm" @click="copy(message.content)">{{ __( 'Copy', 'statute-seo' ) }}</button>
                         <button type="button" class="btn btn--ghost btn--sm" @click="apply('insert', message.content)">{{ __( 'Insert at cursor', 'statute-seo' ) }}</button>
@@ -65,7 +67,9 @@
                     <li class="chat-msg chat-msg--assistant" aria-busy="true">
                         <div class="chat-msg__who">{{ __( 'AI', 'statute-seo' ) }}</div>
                         <!-- Screen readers get the sentence announcements below instead of every token. -->
-                        <div class="chat-msg__text" aria-hidden="true">{{ state.text || __( 'Thinking…', 'statute-seo' ) }}<span class="chat-caret" /></div>
+                        <!-- eslint-disable-next-line vue/no-v-html -- Sanitized with the insertion allow list in replyHtml(). -->
+                        <div v-if="state.text" class="chat-msg__text chat-msg__text--html" aria-hidden="true" v-html="replyHtml(state.text)" />
+                        <div v-else class="chat-msg__text" aria-hidden="true">{{ __( 'Thinking…', 'statute-seo' ) }}<span class="chat-caret" /></div>
                     </li>
                 </template>
             </ol>
@@ -146,7 +150,8 @@ import Icon from '@/js/components/ui/Icon.vue'
 import CreditEstimate from '@/js/writing/components/CreditEstimate.vue'
 import VoicePicker from '@/js/writing/components/VoicePicker.vue'
 import chatApi from '@/js/writing/chatApi'
-import { CHAT_LIMITS, CHAT_MAX_WORDS, buildChatInput, failingChecks, replyAsField } from '@/js/writing/chatContext'
+import { CHAT_LIMITS, CHAT_MAX_WORDS, buildChatInput, failingChecks, replyAsField, replyHtml } from '@/js/writing/chatContext'
+import { outputText } from '@/js/writing/historyApi'
 import { runChatTurn } from '@/js/writing/chatTurn'
 import { initialRunState } from '@/js/writing/createWritingRun'
 import { countWords, estimateFromContext } from '@/js/writing/estimate'
@@ -471,7 +476,7 @@ function useAsField(key, content) {
  */
 async function copy(content) {
     try {
-        await navigator.clipboard.writeText(content)
+        await navigator.clipboard.writeText(outputText(replyHtml(content)))
         flash(__( 'Copied.', 'statute-seo' ))
     } catch (error) {
         message.value = __( 'Could not copy the text.', 'statute-seo' )
@@ -573,6 +578,25 @@ onBeforeUnmount(() => {
     overflow-wrap: anywhere;
     font-size: 13.5px;
     line-height: 1.55;
+}
+.chat-msg__text--html {
+    white-space: normal;
+}
+.chat-msg__text--html > :first-child {
+    margin-top: 0;
+}
+.chat-msg__text--html > :last-child {
+    margin-bottom: 0;
+}
+.chat-msg__text--html :is(p, ul, ol, blockquote, h2, h3, h4) {
+    margin: 0 0 8px;
+}
+.chat-msg__text--html :is(ul, ol) {
+    padding-left: 20px;
+}
+.chat-msg__text--html :is(h2, h3, h4) {
+    font-size: 14px;
+    font-weight: 600;
 }
 .chat-msg__actions {
     display: flex;
