@@ -59,7 +59,7 @@
     <div class="card">
       <div style="padding: 22px;">
 
-        <Field :label="__( 'robots.txt content', 'statute-seo' )" :hint="__( 'One directive per line.', 'statute-seo' )">
+        <Field :label="__( 'robots.txt content', 'statute-seo' )" :hint="__( 'One directive per line. When robots.txt is served, lines that plugins add (such as WooCommerce rules and the Sitemap and llms.txt lines) are added to this content.', 'statute-seo' )">
           <textarea
             v-model="draft"
             class="robots-editor__code"
