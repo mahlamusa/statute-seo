@@ -8,7 +8,7 @@
       <!-- eslint-disable-next-line vue/no-v-html -->
       <h1 class="h1" style="margin-bottom: 12px;" v-html="headline" />
       <p class="dim" style="font-size: 14.5px; line-height: 1.6; max-width: 480px; margin: 0 auto;">
-        {{ __( 'Statute SEO is set up on this site. Run your first audit to see how your content scores, then dive into the modules and settings to tune things.', 'statute-seo' ) }}
+        {{ __( 'Statute SEO is set up on this site. The core modules, such as the sitemap, redirections and schema, are already on. Run your first audit to see how your content scores, then review the modules and settings to tune things.', 'statute-seo' ) }}
       </p>
     </div>
 
