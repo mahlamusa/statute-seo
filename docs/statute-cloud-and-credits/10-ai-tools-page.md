@@ -5,10 +5,10 @@ category: statute-cloud-and-credits
 category_title: Statute Cloud and credits
 tags: [ai, credits, settings]
 order: 10
-excerpt: A tour of Statute SEO > AI: your credits, your Statute Cloud account, the AI tools, the price list, your voice profiles, your AI settings and your Content AI history.
+excerpt: A tour of Statute SEO > AI: your credits, your Statute Cloud account, the AI tools, the price list, your AI settings and the Content AI tabs for writing, voices, history and templates.
 plan: statute-cloud
 screenshots: [statute-cloud-and-credits--ai-tools-page--01-overview.png, statute-cloud-and-credits--ai-tools-page--02-tools-grid.png]
-updated: 2026-11-14
+updated: 2026-11-15
 ---
 
 **Statute SEO > AI** ("Write, fix and optimize with AI.") is home for everything that runs on Statute Cloud.
@@ -17,9 +17,23 @@ updated: 2026-11-14
 
 What you see depends on the connection:
 
-- **Not connected**: a **Connect Statute Cloud for free** view with the free-credit offer, "What you can do with AI" and the cost of each action. See [Connect your site to Statute Cloud](02-connect-statute-cloud.md).
+- **Not connected**: a **Connect Statute Cloud for free** view with the free-credit offer, "What you can do with AI" and the cost of each action. See [Connect your site to Statute Cloud](02-connect-statute-cloud.md). The **Voices** and **History** tabs still show, because voice profiles and the history are stored on your site.
 - **Statute Cloud unreachable**: "Statute Cloud is unreachable right now. Try again in a few minutes." with **Try again**. The account card still shows, so you can disconnect if needed.
-- **Connected**: the sections below. Users who can manage AI templates also see tabs: **Overview** holds these sections and **Voices** holds the voice profiles. When the **Content AI writer** module is on, users who can write with AI also get a **History** tab, the list of what Content AI wrote on this site. See [Find what the AI wrote in your history](../ai-tools/17-content-ai-history.md).
+- **Connected**: the sections below.
+
+## Tabs
+
+The page has tabs. Which ones you see depends on your permissions and on the **Content AI writer** module (Write, History and Templates need it):
+
+| Tab | What it holds | Who sees it |
+|---|---|---|
+| **Overview** | The sections below: credits, account, the article wizard card, the AI tools, the price list and AI settings. | Everyone who can open the page |
+| **Write** | The writing tools library. See [Use the writing tools](../content-ai/03-content-ai-writing-tools.md). | Users who can write with Content AI, on a connected site |
+| **Voices** | Your voice profiles and **Learn from my posts**. See [Set up voice profiles](../content-ai/07-content-ai-voice-profiles.md). | Users with **Manage AI templates** |
+| **History** | Everything Content AI wrote on this site. See [Find what the AI wrote in your history](../content-ai/09-content-ai-history.md). | Users who can write with Content AI |
+| **Templates** | Your custom writing tools. See [Create custom templates](../content-ai/04-content-ai-custom-templates.md). | Users with **Manage AI templates**, on a connected site |
+
+Use the arrow keys, Home and End to move between tabs.
 
 ## Credits
 
@@ -28,6 +42,10 @@ Your balance, monthly allowance, renewal date and the **Top up** / **Upgrade pla
 ## Statute Cloud account
 
 The connected email and plan, with **Reconnect** and **Disconnect**. See [Disconnect or reconnect Statute Cloud](06-disconnect-or-reconnect.md).
+
+## Write an article with AI
+
+The **Write an article** button opens a new post draft with the article wizard. See [Write an article with the article wizard](../content-ai/05-content-ai-article-wizard.md).
 
 ## AI tools
 
@@ -54,11 +72,11 @@ Optimize, title and description suggestions, keyword suggestions and readability
 
 ## What each action costs
 
-The live price list for your account. See [What each AI action costs](04-what-each-action-costs.md).
+The live price list for your account. Content AI writing is priced by the words written, so it is not in this table: each writing run shows its own estimate before it starts. See [What each AI action costs](04-what-each-action-costs.md).
 
-## Voices and AI settings
+## AI settings
 
-Voice profiles (tone, audience, style notes, words to use or avoid) shape how the AI writes. They are on the **Voices** tab, where you can also draft one with **Learn from my posts**. The AI settings card on the **Overview** tab holds the other options, including how long Content AI history is kept. See [Set your AI voice and settings](../ai-tools/01-ai-preferences.md).
+The **AI settings** card holds the creativity, number of suggestions, output length and emoji options, how bulk titles and descriptions are applied, and how long Content AI history is kept. See [Choose your AI settings](../ai-tools/01-ai-settings.md).
 
 ## Who can see the page
 
@@ -67,5 +85,5 @@ Users with the Statute SEO settings permission (administrators by default) can o
 ## Related
 
 - [What is Statute Cloud?](01-what-is-statute-cloud.md)
-- [Find what the AI wrote in your history](../ai-tools/17-content-ai-history.md)
+- [Find what the AI wrote in your history](../content-ai/09-content-ai-history.md)
 - [Control who can use Statute SEO](../settings-and-tools/05-role-manager.md)

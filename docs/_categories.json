@@ -70,45 +70,52 @@
     "icon": "sparkle"
   },
   {
+    "slug": "content-ai",
+    "title": "Content AI",
+    "description": "Write articles, product copy and posts with AI, in your own voice.",
+    "order": 11,
+    "icon": "sparkles"
+  },
+  {
     "slug": "rank-tracking",
     "title": "Rank tracking",
     "description": "Track Google positions for your keywords.",
-    "order": 11,
+    "order": 12,
     "icon": "chart-line"
   },
   {
     "slug": "search-console",
     "title": "Search Console",
     "description": "Clicks, impressions, queries and index coverage from Google.",
-    "order": 12,
+    "order": 13,
     "icon": "search"
   },
   {
     "slug": "integrations",
     "title": "Integrations",
     "description": "WooCommerce, local business, multilingual and other plugins.",
-    "order": 13,
+    "order": 14,
     "icon": "blocks-link"
   },
   {
     "slug": "switching-plugins",
     "title": "Switching plugins",
     "description": "Import from Yoast, Rank Math, AIOSEO and others.",
-    "order": 14,
+    "order": 15,
     "icon": "swap"
   },
   {
     "slug": "troubleshooting",
     "title": "Troubleshooting",
     "description": "Fixes for common problems and error messages.",
-    "order": 15,
+    "order": 16,
     "icon": "warning"
   },
   {
     "slug": "developers",
     "title": "Developers",
     "description": "Hooks, filters, template tags and data reference.",
-    "order": 16,
+    "order": 17,
     "icon": "code-slash"
   }
 ]

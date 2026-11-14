@@ -58,7 +58,7 @@ if ( ModuleRegistry::is_enabled( 'sitemap' ) ) {
 
 Module slugs: `404-monitor`, `acf`, `amp`, `bbpress`, `buddypress`, `image-seo`, `instant-indexing`, `link-counter`, `local-seo`, `rich-snippet`, `redirections`, `role-manager`, `seo-analysis`, `sitemap`, `woocommerce`, `web-stories`.
 
-On a fresh install, Sitemap, Rich Snippet, Redirections, 404 Monitor, Instant Indexing, Site Auditor (`seo-analysis`) and Link Counter are on; Local SEO, Image SEO and Role Manager are off. Integration modules (`acf`, `amp`, `bbpress`, `buddypress`, `woocommerce`, `web-stories`) are on while their partner plugin is active, unless the user switched them off. Site owners can change any of this, so do not assume a module is on: check it with `ModuleRegistry::is_enabled()`.
+On a fresh install, Sitemap, Rich Snippet, Redirections, 404 Monitor, Instant Indexing, Site Auditor (`seo-analysis`), Link Counter and Content AI writer (`content-writer`) are on; Local SEO, Image SEO and Role Manager are off. Integration modules (`acf`, `amp`, `bbpress`, `buddypress`, `woocommerce`, `web-stories`) are on while their partner plugin is active, unless the user switched them off. Site owners can change any of this, so do not assume a module is on: check it with `ModuleRegistry::is_enabled()`.
 
 The full list of option names, meta keys and database tables is in [Meta keys and options reference](08-data-reference.md).
 

@@ -68,5 +68,5 @@ Turn on **Apply bulk titles and descriptions without review** in **Statute SEO >
 ## Related
 
 - [Generate a title and description with AI](04-ai-titles-and-descriptions.md)
-- [Set your AI voice and settings](01-ai-preferences.md)
+- [Choose your AI settings](01-ai-settings.md)
 - [Work through action items](../dashboard/02-action-items.md)

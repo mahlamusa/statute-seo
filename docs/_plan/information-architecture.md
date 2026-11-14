@@ -49,7 +49,7 @@ Six slugs are already seeded by the theme (`themes/statute-seo-theme/inc/knowled
 
 Use only these slugs (2 to 4 per article):
 
-`setup`, `settings`, `modules`, `dashboard`, `site-audit`, `editor`, `seo-score`, `keywords`, `titles`, `meta-description`, `schema`, `social`, `breadcrumbs`, `robots`, `sitemap`, `indexnow`, `llms-txt`, `redirects`, `404`, `broken-links`, `ai`, `credits`, `bulk`, `media`, `readability`, `search-console`, `rank-tracking`, `woocommerce`, `local-seo`, `multilingual`, `migration`, `email-reports`, `permissions`, `performance`, `hooks`, `troubleshooting`.
+`setup`, `settings`, `modules`, `dashboard`, `site-audit`, `editor`, `seo-score`, `keywords`, `titles`, `meta-description`, `schema`, `social`, `breadcrumbs`, `robots`, `sitemap`, `indexnow`, `llms-txt`, `redirects`, `404`, `broken-links`, `ai`, `credits`, `bulk`, `media`, `readability`, `search-console`, `rank-tracking`, `woocommerce`, `local-seo`, `multilingual`, `migration`, `email-reports`, `permissions`, `performance`, `hooks`, `troubleshooting`, `content-ai`, `privacy`.
 
 No plan tags (`plan` is its own front-matter field).
 
@@ -214,7 +214,7 @@ One credit-spending run per tool, on post 244 unless stated.
 
 | # | Slug | Title | Plan | Scope | Covers | Screens | WP |
 |---|---|---|---|---|---|---|---|
-| 1 | ai-preferences | Set your AI voice and settings | statute-cloud | Voice profiles (tone, audience, style notes, words to use and avoid, reading level, writing sample, default); AI settings: creativity, suggestions, length, emoji, auto-apply, generate on publish, history retention. | F-8.5 | A AI page Voices tab and AI settings card | WP3 |
+| 1 | ai-settings | Choose your AI settings | statute-cloud | AI settings: creativity, suggestions, length, emoji, auto-apply, generate on publish, history retention. Voice profiles moved to content-ai/content-ai-voice-profiles. | F-8.5 | A AI page Voices tab and AI settings card | WP3 |
 | 2 | optimize-a-post | Fix failing checks with AI Optimize | statute-cloud | Save first, scope modal, cost estimate, review, revert. | F-4.7 | A drawer AI tab; A scope modal; A result | WP3 |
 | 3 | bulk-optimize | Optimize many posts at once | statute-cloud | Posts list bulk action, Dashboard "Optimize low-score posts", AI page Optimize posts; 50 max; cancel. | F-4.10, F-8.11 | A `BASE/wp-admin/edit.php` bulk modal + banner | WP3 |
 | 4 | ai-titles-and-descriptions | Generate a title and description with AI | statute-cloud | General tab "Generate with AI" and AI tab Content AI; apply/undo. | F-4.2, F-4.7 | A suggestion picker | WP3 |
@@ -230,6 +230,22 @@ One credit-spending run per tool, on post 244 unless stated.
 | 14 | ai-image-alt-text | Write image alt text with AI | statute-cloud | Media Library list view, missing-alt filter, bulk action, copy into posts. | F-4.11 | A `BASE/wp-admin/upload.php?mode=list&post_mime_type=image&statute_seo_alt=missing`; A modal | WP3 |
 | 15 | cloud-audit | Check authority and backlinks with a cloud audit | statute-cloud | Site Auditor panel, metrics, top pages/keywords (Solo, 5 credits). | F-1.3a | A Site Auditor Cloud audit panel | WP3 |
 | 16 | ai-tools-overview | AI tools at a glance | statute-cloud | Every AI tool, where it lives (editor, lists, Media, AI page), cost and plan. | F-8.6, §0.1 | none | WP3 |
+
+### content-ai (Content AI, spec 061)
+
+| # | Slug | Title | Plan | Scope |
+|---|---|---|---|---|
+| 1 | content-ai-overview | Content AI overview | statute-cloud | Features, where to find them, module and permissions, quality, voice, language, word pricing, background fallback, privacy. |
+| 2 | content-ai-inline-commands | Improve selected text with inline commands | statute-cloud | Block toolbar and TinyMCE Content AI, the 11 commands, preview buttons, keyboard. |
+| 3 | content-ai-writing-tools | Use the writing tools | statute-cloud | AI page Write tab and drawer Write tab, tool form, result buttons, the built-in catalogue. |
+| 4 | content-ai-custom-templates | Create custom templates | statute-cloud | Templates tab, fields, placeholders, export and import. |
+| 5 | content-ai-article-wizard | Write an article with the article wizard | statute-cloud | Entry points, Place, Brief, Research, Title, Outline, Write, Extras, Summary, resume. |
+| 6 | content-ai-chat | Chat with AI about your post | statute-cloud | Drawer Chat tab, starter prompts, reply buttons, context, conversations. |
+| 7 | content-ai-voice-profiles | Set up voice profiles | statute-cloud | Voices tab, fields, default, Learn from my posts, which tools use which voice. |
+| 8 | content-ai-images | Create images with AI | statute-cloud | Media window tab, drawer Image section, wizard images, what is saved, errors. |
+| 9 | content-ai-history | Find what the AI wrote in your history | statute-cloud | History tab, editor history, retention, personal data export and erase, what Statute Cloud keeps. |
+| 10 | content-ai-woocommerce | Write product copy for WooCommerce | statute-cloud | Product bars, product facts, Product tools, supported editors. |
+| 11 | elementor | Write with Content AI in Elementor | statute-cloud | Widget commands, drawer from page settings, wizard in Elementor. |
 
 ### integrations (WP5)
 
@@ -361,7 +377,7 @@ One credit-spending run per tool, on post 244 unless stated.
 | F-7.1 | redirects/create-a-redirect, redirect-types, automatic-redirects, redirect-hits, import-export-redirects |
 | F-7.2 | redirects/404-monitor, fix-404s |
 | F-8 / F-8.1–F-8.4 | statute-cloud-and-credits/what-is-statute-cloud, connect-statute-cloud, disconnect-or-reconnect, site-moved, credits-and-plans, top-up-or-upgrade |
-| F-8.5 | ai-tools/ai-preferences |
+| F-8.5 | ai-tools/ai-settings; content-ai/content-ai-voice-profiles |
 | F-8.6 | ai-tools/ai-tools-overview; statute-cloud-and-credits/ai-tools-page |
 | F-8.7 | statute-cloud-and-credits/how-ai-jobs-work; troubleshooting/ai-results-slow |
 | F-8.8 | troubleshooting/ai-error-messages |

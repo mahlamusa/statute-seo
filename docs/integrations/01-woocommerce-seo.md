@@ -8,7 +8,7 @@ order: 1
 excerpt: Give your WooCommerce products search-friendly titles and descriptions, Product structured data with price and stock, and product sharing tags.
 plan: free
 screenshots: [integrations--woocommerce-seo--01-modules-integrations.png, integrations--woocommerce-seo--02-settings.png, integrations--woocommerce-seo--03-product-schema.png, integrations--woocommerce-seo--04-product-meta-tags.png, integrations--woocommerce-seo--05-product-identifiers.png]
-updated: 2026-11-14
+updated: 2026-11-15
 ---
 
 The WooCommerce module adds product SEO to your shop: title and description templates for products, title templates for product categories and the shop page, Product structured data built from your WooCommerce data, and Open Graph product tags for sharing. It is part of the free plugin.
@@ -117,6 +117,8 @@ The shop page and product category and tag pages get an `ItemList` of the first 
 
 If your site is connected to Statute Cloud, you can fill in missing product titles and descriptions in bulk: on **Products > All Products**, select products and choose **Generate SEO titles and descriptions** from **Bulk actions**. It costs 1 credit per product. Products must be ticked in **Post types** (step 4) for the bulk action to appear. See [Write titles and descriptions for many posts](../ai-tools/05-bulk-titles-and-descriptions.md).
 
+To write the product description and short description themselves, use the **Content AI** bar on the product screen. See [Write product copy for WooCommerce](../content-ai/10-content-ai-woocommerce.md).
+
 ## Tips
 
 - Keep product title formats short. The product name plus the site name is usually enough; long titles get cut off in search results.
@@ -133,6 +135,8 @@ If your site is connected to Statute Cloud, you can fill in missing product titl
 
 - [Manage modules](../modules/01-manage-modules.md)
 - [Choose which post types to optimise](../settings-and-tools/02-choose-post-types.md)
+- [Write product copy for WooCommerce](../content-ai/10-content-ai-woocommerce.md)
+- [Write with Content AI in Elementor](../content-ai/11-elementor.md)
 - [Structured data overview](../titles-meta-and-schema/08-structured-data-overview.md)
 - [Set up XML sitemaps](../sitemaps-and-indexing/01-xml-sitemaps.md)
 - [Write titles and descriptions for many posts](../ai-tools/05-bulk-titles-and-descriptions.md)
