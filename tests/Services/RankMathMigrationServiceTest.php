@@ -187,7 +187,7 @@ class RankMathMigrationServiceTest extends TestCase {
         $this->assertSame( 'Organization', $all['titles']['knowledgegraph_type'] );
         $this->assertSame( 'summary', $all['titles']['twitter_card_type'] );
         $this->assertSame( array( 'max-snippet:-1', 'max-image-preview:large' ), $all['titles']['advanced_robots_global'] );
-        $this->assertSame( '', $all['titles']['homepage_custom_robots'] );
+        $this->assertArrayNotHasKey( 'homepage_custom_robots', $all['titles'] );
         $this->assertSame( '', $all['titles']['robots_global'] );
         $this->assertSame( '', $all['general']['breadcrumbs_home'] );
         $this->assertFalse( $all['general']['breadcrumbs'] );

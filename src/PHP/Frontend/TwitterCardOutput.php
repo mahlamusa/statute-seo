@@ -71,6 +71,11 @@ class TwitterCardOutput {
         }
         $tags['twitter:card'] = $card_type;
 
+        $handle = SocialProfiles::twitter_handle();
+        if ( '' !== $handle ) {
+            $tags['twitter:site'] = '@' . $handle;
+        }
+
         // BuddyPress.
         if ( function_exists( 'is_buddypress' ) && is_buddypress() ) {
             if ( ( bp_is_user() || bp_displayed_user_id() ) && bp_displayed_user_id() ) {

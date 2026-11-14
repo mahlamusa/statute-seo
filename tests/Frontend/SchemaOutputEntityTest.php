@@ -78,13 +78,17 @@ class SchemaOutputEntityTest extends TestCase {
      * @param string                                       $website_name         Value of the website name setting.
      * @param array<int, array{name: string, url: string}> $crumbs               Breadcrumb trail.
      * @param bool                                         $rich_snippet_enabled Whether the Rich Snippet module is on.
+     * @param array<string, string>                        $social               Settings > Social values.
      *
      * @return void
      */
-    private function stub_plugin( string $website_name, array $crumbs, bool $rich_snippet_enabled = true ): void {
+    private function stub_plugin( string $website_name, array $crumbs, bool $rich_snippet_enabled = true, array $social = array() ): void {
         $settings = Mockery::mock( 'alias:\StatuteSeo\Settings' );
         $settings->shouldReceive( 'get' )->andReturnUsing(
-            static function ( $group, $key, $default_value ) use ( $website_name ) {
+            static function ( $group, $key, $default_value ) use ( $website_name, $social ) {
+                if ( 'social' === $group && isset( $social[ $key ] ) ) {
+                    return $social[ $key ];
+                }
                 if ( 'knowledgegraph_type' === $key ) {
                     return 'organization';
                 }
@@ -168,6 +172,34 @@ class SchemaOutputEntityTest extends TestCase {
 
         $this->assertSame( $expected, $graph['WebSite']['name'] );
         $this->assertSame( $expected, $graph['Organization']['name'] );
+    }
+
+    /**
+     * The Facebook page and X profile from Settings > Social are listed in the Organization sameAs.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_organization_same_as_lists_social_profiles(): void {
+        $this->stub_plugin(
+            '',
+            array(),
+            true,
+            array(
+                'facebook_url'     => 'https://facebook.com/nimbly',
+                'twitter_username' => '@nimbly',
+            )
+        );
+        Functions\when( 'is_singular' )->justReturn( false );
+        Functions\when( 'get_bloginfo' )->justReturn( 'Nimbly Mail' );
+
+        $graph = $this->render_graph();
+
+        $this->assertSame( array( 'https://facebook.com/nimbly', 'https://x.com/nimbly' ), $graph['Organization']['sameAs'] );
     }
 
     /**
@@ -273,6 +305,53 @@ class SchemaOutputEntityTest extends TestCase {
         $this->assertSame( "O'Brien & Co", $graph['Article']['author']['name'] );
         $this->assertSame( 'News & Views', $graph['BreadcrumbList']['itemListElement'][1]['name'] );
         $this->assertSame( $expected, $graph['BreadcrumbList']['itemListElement'][2]['name'] );
+    }
+
+    /**
+     * A custom SEO title with variables resolves in the page name and the article headline.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_custom_title_variables_resolve_in_name_and_headline(): void {
+        $this->stub_plugin( '', array() );
+
+        $post               = new WP_Post();
+        $post->ID           = 7;
+        $post->post_type    = 'post';
+        $post->post_title   = 'Hello world';
+        $post->post_author  = 3;
+        $post->post_excerpt = '';
+
+        Functions\when( '__' )->returnArg();
+        Functions\when( 'is_singular' )->justReturn( true );
+        Functions\when( 'get_queried_object' )->justReturn( $post );
+        Functions\when( 'get_queried_object_id' )->justReturn( 7 );
+        Functions\when( 'get_post' )->justReturn( $post );
+        Functions\when( 'get_bloginfo' )->justReturn( 'Nimbly Mail' );
+        Functions\when( 'get_post_meta' )->alias(
+            static function ( $post_id, $key ) {
+                return '_statute_seo_title' === $key ? '%title% %sep% %sitename%' : '';
+            }
+        );
+        Functions\when( 'get_the_title' )->justReturn( 'Hello world' );
+        Functions\when( 'wp_strip_all_tags' )->returnArg();
+        Functions\when( 'wp_get_canonical_url' )->justReturn( 'https://example.test/post/' );
+        Functions\when( 'get_the_date' )->justReturn( '2026-01-01T00:00:00+00:00' );
+        Functions\when( 'get_the_modified_date' )->justReturn( '2026-01-02T00:00:00+00:00' );
+        Functions\when( 'get_the_author_meta' )->justReturn( 'Ada' );
+        Functions\when( 'get_author_posts_url' )->justReturn( 'https://example.test/author/ada/' );
+        Functions\when( 'get_post_thumbnail_id' )->justReturn( 0 );
+        Functions\when( 'get_permalink' )->justReturn( 'https://example.test/post/' );
+
+        $graph = $this->render_graph();
+
+        $this->assertSame( 'Hello world - Nimbly Mail', $graph['WebPage']['name'] );
+        $this->assertSame( 'Hello world - Nimbly Mail', $graph['Article']['headline'] );
     }
 
     /**
@@ -440,5 +519,33 @@ class SchemaOutputEntityTest extends TestCase {
         Functions\when( 'get_post_meta' )->justReturn( '' );
         $product_schema = $this->call_private( WooCommerce::class, 'build_product_schema', array( $product ) );
         $this->assertSame( 'Fresh & coarse', $product_schema['description'] );
+    }
+
+    /**
+     * A Facebook value that is not a web address is left out of the Organization sameAs.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_organization_same_as_skips_invalid_facebook_url(): void {
+        $this->stub_plugin(
+            '',
+            array(),
+            true,
+            array(
+                'facebook_url'     => 'facebook nimbly',
+                'twitter_username' => 'nimbly',
+            )
+        );
+        Functions\when( 'is_singular' )->justReturn( false );
+        Functions\when( 'get_bloginfo' )->justReturn( 'Nimbly Mail' );
+
+        $graph = $this->render_graph();
+
+        $this->assertSame( array( 'https://x.com/nimbly' ), $graph['Organization']['sameAs'] );
     }
 }

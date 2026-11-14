@@ -49,6 +49,7 @@ class SettingsStorageTest extends TestCase {
         Functions\when( '__' )->returnArg();
         Functions\when( 'sanitize_text_field' )->returnArg();
         Functions\when( 'sanitize_textarea_field' )->returnArg();
+        Functions\when( 'wp_kses_post' )->returnArg();
         Functions\when( 'delete_transient' )->justReturn( true );
         Functions\when( 'get_option' )->alias(
             function ( $name, $fallback = false ) {
