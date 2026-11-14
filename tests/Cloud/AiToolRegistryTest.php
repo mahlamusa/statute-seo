@@ -94,10 +94,46 @@ class AiToolRegistryTest extends TestCase {
                     'action'      => 'keyword_research',
                     'icon'        => '',
                     'capability'  => 'edit_posts',
+                    'url'         => '',
                 ),
             ),
             AiToolRegistry::all()
         );
+    }
+
+    /**
+     * A tool added from PHP keeps its http(s) link, so its card can open it.
+     *
+     * @return void
+     */
+    public function test_added_tool_keeps_its_link(): void {
+        Functions\when( 'current_user_can' )->justReturn( true );
+        Functions\when( 'esc_url_raw' )->alias(
+            function ( $url, $protocols ) {
+                return in_array( strtolower( (string) strtok( $url, ':' ) ), $protocols, true ) ? $url : '';
+            }
+        );
+        Filters\expectApplied( AiToolRegistry::FILTER )
+            ->once()
+            ->andReturn(
+                array(
+                    array(
+                        'id'    => 'my-tool',
+                        'label' => 'My tool',
+                        'url'   => 'https://example.test/wp-admin/admin.php?page=my-tool',
+                    ),
+                    array(
+                        'id'    => 'bad-link',
+                        'label' => 'Bad link',
+                        'url'   => 'javascript:alert(1)',
+                    ),
+                )
+            );
+
+        $tools = AiToolRegistry::all();
+
+        $this->assertSame( 'https://example.test/wp-admin/admin.php?page=my-tool', $tools[0]['url'] );
+        $this->assertSame( '', $tools[1]['url'] );
     }
 
     /**
