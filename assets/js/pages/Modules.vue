@@ -114,11 +114,13 @@ async function toggleModule(slug, next) {
   }
 }
 
+// Bulk actions sit under the built-in heading, so they leave integration
+// modules alone: switching those off would be remembered as an opt-out.
 async function bulkToggle(enabled) {
   bulkLoading.value = true
   try {
     await Promise.all(
-      modules.value.map((m) => {
+      builtIn.value.map((m) => {
         if (m.user_enabled === enabled) return Promise.resolve()
         return toggleModule(m.slug, enabled)
       })
@@ -154,7 +156,7 @@ onMounted(loadAll)
           {{ __( 'Pick your', 'statute-seo' ) }} <em>{{ __( 'modules.', 'statute-seo' ) }}</em>
         </h1>
         <p class="dim" style="max-width: 580px; margin-top: 12px; font-size: 14.5px;">
-          {{ __( 'Each module is a self-contained part of the SEO score. Toggle on what you need; everything else stays disabled.', 'statute-seo' ) }}
+          {{ __( 'Each module is a self-contained part of the SEO score. The core modules are on from the start; switch off what you do not need and turn on extras such as Local SEO.', 'statute-seo' ) }}
         </p>
       </div>
 
@@ -272,7 +274,7 @@ onMounted(loadAll)
           <div style="margin-bottom: 14px;">
             <h2 class="h2">{{ __( 'Integrations', 'statute-seo' ) }}</h2>
             <p class="dim" style="margin-top: 6px; font-size: 13.5px;">
-              {{ __( 'Bring in your data from other SEO plugins or compatible frameworks.', 'statute-seo' ) }}
+              {{ __( 'Integration modules switch on by themselves while their plugin is active. Switch one off and it stays off, even when that plugin is reactivated. Data from other SEO plugins can be imported here too.', 'statute-seo' ) }}
             </p>
           </div>
 
@@ -281,14 +283,14 @@ onMounted(loadAll)
             <div
               v-for="mod in integrations"
               :key="mod.slug"
-              :class="cx('module', mod.user_enabled && 'is-on')"
+              :class="cx('module', mod.enabled && 'is-on')"
             >
               <div class="module__head">
                 <div
                   class="module__icon"
                   :style="{
-                    background: mod.user_enabled ? 'var(--gold-soft)' : 'var(--surface-2)',
-                    color: mod.user_enabled ? 'var(--gold)' : 'var(--ink-3)',
+                    background: mod.enabled ? 'var(--gold-soft)' : 'var(--surface-2)',
+                    color: mod.enabled ? 'var(--gold)' : 'var(--ink-3)',
                   }"
                 >
                   <Icon :name="iconFor(mod.slug)" :size="18" />

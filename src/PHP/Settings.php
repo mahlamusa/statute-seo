@@ -263,9 +263,15 @@ class Settings {
                 'label'       => __( 'Modules', 'statute-seo' ),
                 'description' => __( 'Enabled modules', 'statute-seo' ),
                 'fields'      => array(
-                    'enabled' => array(
+                    'enabled'  => array(
                         'label'   => __( 'Enabled modules', 'statute-seo' ),
-                        'help'    => __( 'List of active plugin modules, one slug per line. Disabling a module turns off all of its features site-wide.', 'statute-seo' ),
+                        'help'    => __( 'List of active built-in modules, one slug per line. Disabling a module turns off all of its features site-wide.', 'statute-seo' ),
+                        'type'    => 'array',
+                        'default' => ModuleRegistry::DEFAULT_ENABLED,
+                    ),
+                    'disabled' => array(
+                        'label'   => __( 'Switched-off modules', 'statute-seo' ),
+                        'help'    => __( 'Modules you switched off. Integration modules turn on by themselves while their partner plugin is active, except the ones listed here.', 'statute-seo' ),
                         'type'    => 'array',
                         'default' => array(),
                     ),
