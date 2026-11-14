@@ -951,6 +951,21 @@ onUnmounted(() => {
                       />
                     </Field>
                     <Field
+                      v-if="schema.local_seo.fields.logo_id"
+                      :label="schema.local_seo.fields.logo_id.label"
+                      :hint="schema.local_seo.fields.logo_id.help || ''"
+                    >
+                      <input
+                        v-model="values.local_seo.logo_id"
+                        type="text"
+                        inputmode="numeric"
+                        pattern="[0-9]*"
+                        class="input"
+                        style="max-width: 160px;"
+                        :placeholder="fieldPlaceholder('logo_id', schema.local_seo.fields.logo_id)"
+                      />
+                    </Field>
+                    <Field
                       v-if="schema.local_seo.fields.website"
                       :label="schema.local_seo.fields.website.label"
                     >
