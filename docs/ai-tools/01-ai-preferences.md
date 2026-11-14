@@ -78,7 +78,7 @@ The **AI settings** card on **Statute SEO > AI** holds the settings that are not
 | **Allow emoji** | On / off | Off | Lets the AI use emoji in titles and descriptions. Most SEO advice avoids them. |
 | **Apply bulk titles and descriptions without review** | On / off | Off | Empty fields are filled straight away by bulk runs and by publishing. Fields that already have a value always wait for your review. See [Write titles and descriptions in bulk](05-bulk-titles-and-descriptions.md). |
 | **Generate a missing title and description on publish** | On / off | Off | Publishing a post without an SEO title or meta description asks Statute Cloud for them. See [Fill missing meta automatically on publish](06-generate-meta-on-publish.md). |
-| **Keep Content AI history** | 30 days, 90 days, 180 days, 1 year, Forever | 90 days | How long what Content AI wrote stays in the history. Older runs are deleted once a day. See [Find what the AI wrote in your history](17-content-ai-history.md). |
+| **Keep Content AI history** | 30 days, 90 days, 180 days, 1 year, Forever | 90 days | How long what Content AI wrote stays in the history, and how long chats are kept. Older runs and chat messages are deleted once a day. See [Find what the AI wrote in your history](17-content-ai-history.md). |
 
 ## Tips
 

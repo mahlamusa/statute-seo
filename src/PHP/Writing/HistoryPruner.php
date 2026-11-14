@@ -1,6 +1,6 @@
 <?php
 /**
- * AI run history pruner.
+ * AI run and chat history pruner.
  *
  * @package StatuteSeo\Writing
  * @since   1.0.0
@@ -13,13 +13,15 @@ use StatuteSeo\Settings;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Deletes the AI runs older than the history retention setting.
+ * Deletes the AI runs and chat history older than the history retention setting.
  *
- * The setting (Content AI group, `history_retention`) keeps runs for 30, 90
- * (the default), 180 or 365 days, or forever. Runs are deleted oldest first
- * in batches of {@see self::BATCH}, so one statement never locks a large
- * part of the table, and at most {@see self::MAX_BATCHES} batches run at a
- * time; whatever is left goes on the next daily run.
+ * The setting (Content AI group, `history_retention`) keeps runs, chat
+ * messages and chat conversations for 30, 90 (the default), 180 or 365
+ * days, or forever. A conversation counts from its last message. Rows are
+ * deleted oldest first in batches of {@see self::BATCH}, so one statement
+ * never locks a large part of a table, and at most {@see self::MAX_BATCHES}
+ * batches run per table at a time; whatever is left goes on the next daily
+ * run.
  *
  * @since 1.0.0
  */
@@ -71,7 +73,7 @@ class HistoryPruner {
     public const BATCH = 500;
 
     /**
-     * Most batches in one run.
+     * Most batches per table in one run.
      *
      * @since 1.0.0
      *
@@ -89,14 +91,25 @@ class HistoryPruner {
     private HistoryRepository $history;
 
     /**
+     * Chat conversation repository.
+     *
+     * @since 1.0.0
+     *
+     * @var ConversationRepository
+     */
+    private ConversationRepository $conversations;
+
+    /**
      * Constructor.
      *
      * @since 1.0.0
      *
-     * @param HistoryRepository $history History repository.
+     * @param HistoryRepository      $history       History repository.
+     * @param ConversationRepository $conversations Chat conversation repository.
      */
-    public function __construct( HistoryRepository $history ) {
-        $this->history = $history;
+    public function __construct( HistoryRepository $history, ConversationRepository $conversations ) {
+        $this->history       = $history;
+        $this->conversations = $conversations;
     }
 
     /**
@@ -116,11 +129,11 @@ class HistoryPruner {
     }
 
     /**
-     * Delete the runs older than the retention setting.
+     * Delete the runs, chat messages and chat conversations older than the retention setting.
      *
      * @since 1.0.0
      *
-     * @return int Runs deleted.
+     * @return int Rows deleted, across the three tables.
      */
     public function prune(): int {
         $days = self::retention_days();
@@ -128,10 +141,27 @@ class HistoryPruner {
             return 0;
         }
 
-        $before  = gmdate( 'Y-m-d H:i:s', time() - $days * DAY_IN_SECONDS );
+        $before = gmdate( 'Y-m-d H:i:s', time() - $days * DAY_IN_SECONDS );
+
+        return $this->in_batches( array( $this->history, 'delete_older_than' ), $before )
+            + $this->in_batches( array( $this->conversations, 'delete_messages_older_than' ), $before )
+            + $this->in_batches( array( $this->conversations, 'delete_conversations_older_than' ), $before );
+    }
+
+    /**
+     * Run a delete in batches until a batch is not full or the batch cap is reached.
+     *
+     * @since 1.0.0
+     *
+     * @param callable $delete Takes the cutoff time and a batch size; returns the rows deleted.
+     * @param string   $before Time, in UTC; rows older than it are deleted.
+     *
+     * @return int Rows deleted.
+     */
+    private function in_batches( callable $delete, string $before ): int {
         $deleted = 0;
         for ( $batch = 0; $batch < self::MAX_BATCHES; $batch++ ) {
-            $count    = $this->history->delete_older_than( $before, self::BATCH );
+            $count    = (int) $delete( $before, self::BATCH );
             $deleted += $count;
             if ( $count < self::BATCH ) {
                 break;

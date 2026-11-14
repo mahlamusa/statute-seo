@@ -14,6 +14,8 @@ use StatuteSeo\Writing\ChatExchangeRequest;
 use StatuteSeo\Writing\ChatPrivacyEraser;
 use StatuteSeo\Writing\ChatPrivacyExporter;
 use StatuteSeo\Writing\ConversationRepository;
+use StatuteSeo\Writing\HistoryPruner;
+use StatuteSeo\Writing\HistoryRepository;
 use WP_REST_Request;
 
 /**
@@ -22,6 +24,7 @@ use WP_REST_Request;
  * @covers \StatuteSeo\REST\ChatController
  * @covers \StatuteSeo\Writing\ChatExchangeRequest
  * @covers \StatuteSeo\Writing\ConversationRepository
+ * @covers \StatuteSeo\Writing\HistoryPruner
  * @covers \StatuteSeo\Writing\ChatPrivacyExporter
  * @covers \StatuteSeo\Writing\ChatPrivacyEraser
  */
@@ -346,5 +349,98 @@ class ChatTest extends WritingTestCase {
         $this->assertSame( array( 'Not mine' ), array_column( $this->db->conversations, 'title' ) );
         $this->assertSame( array( 'Not mine', 'Trail Running Shoes: A Buyer Guide' ), array_values( array_column( $this->db->messages, 'content' ) ) );
         $this->assertFalse( $eraser->erase( 'a@example.com' )['items_removed'] );
+    }
+
+    /**
+     * Pruning deletes the chat messages and conversations older than the retention setting.
+     *
+     * A conversation counts from its last message, so a chat still in use
+     * keeps its recent messages and loses only the old ones.
+     *
+     * @return void
+     */
+    public function test_pruning_removes_chats_older_than_the_setting(): void {
+        Functions\when( 'get_option' )->alias(
+            static function ( $name, $fallback = false ) {
+                return 'statute_seo_settings' === $name ? array( 'content_ai' => array( 'history_retention' => '30' ) ) : $fallback;
+            }
+        );
+        $old    = gmdate( 'Y-m-d H:i:s', time() - 40 * DAY_IN_SECONDS );
+        $recent = gmdate( 'Y-m-d H:i:s', time() - 5 * DAY_IN_SECONDS );
+
+        $this->db->conversations = array(
+            1 => array(
+                'id'         => 1,
+                'user_id'    => 1,
+                'post_id'    => 7,
+                'title'      => 'Stale',
+                'created_at' => $old,
+                'updated_at' => $old,
+            ),
+            2 => array(
+                'id'         => 2,
+                'user_id'    => 1,
+                'post_id'    => 7,
+                'title'      => 'In use',
+                'created_at' => $old,
+                'updated_at' => $recent,
+            ),
+        );
+        $this->db->messages      = array(
+            1 => array(
+                'id'              => 1,
+                'conversation_id' => 1,
+                'role'            => 'user',
+                'content'         => 'a',
+                'run_id'          => 0,
+                'created_at'      => $old,
+            ),
+            2 => array(
+                'id'              => 2,
+                'conversation_id' => 1,
+                'role'            => 'assistant',
+                'content'         => 'b',
+                'run_id'          => 0,
+                'created_at'      => $old,
+            ),
+            3 => array(
+                'id'              => 3,
+                'conversation_id' => 2,
+                'role'            => 'user',
+                'content'         => 'c',
+                'run_id'          => 0,
+                'created_at'      => $old,
+            ),
+            4 => array(
+                'id'              => 4,
+                'conversation_id' => 2,
+                'role'            => 'assistant',
+                'content'         => 'd',
+                'run_id'          => 0,
+                'created_at'      => $old,
+            ),
+            5 => array(
+                'id'              => 5,
+                'conversation_id' => 2,
+                'role'            => 'user',
+                'content'         => 'e',
+                'run_id'          => 0,
+                'created_at'      => $recent,
+            ),
+            6 => array(
+                'id'              => 6,
+                'conversation_id' => 2,
+                'role'            => 'assistant',
+                'content'         => 'f',
+                'run_id'          => 0,
+                'created_at'      => $recent,
+            ),
+        );
+
+        $deleted = ( new HistoryPruner( $this->createStub( HistoryRepository::class ), new ConversationRepository() ) )->prune();
+
+        $this->assertSame( 5, $deleted );
+        $this->assertSame( array( 2 ), array_keys( $this->db->conversations ) );
+        $this->assertSame( array( 5, 6 ), array_keys( $this->db->messages ) );
     }
 }

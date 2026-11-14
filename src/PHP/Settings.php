@@ -1616,7 +1616,7 @@ class Settings {
                 ),
                 'history_retention'        => array(
                     'label'   => __( 'Keep Content AI history', 'statute-seo' ),
-                    'help'    => __( 'How long the text the AI wrote stays in the History tab. Older runs are deleted once a day. The history is stored on this site only.', 'statute-seo' ),
+                    'help'    => __( 'How long the text the AI wrote stays in the History tab, and how long chats are kept. Older runs and chat messages are deleted once a day. The history is stored on this site only.', 'statute-seo' ),
                     'type'    => 'select',
                     'default' => '90',
                     'options' => array(

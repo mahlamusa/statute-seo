@@ -179,7 +179,7 @@ class FakeChatDb {
     }
 
     /**
-     * Delete messages by conversation, or conversations by ID.
+     * Delete messages by conversation or age, or conversations by ID or age.
      *
      * @param array{0: string, 1: array<int, mixed>} $query Prepared query.
      *
@@ -187,8 +187,23 @@ class FakeChatDb {
      */
     public function query( $query ): int {
         list( $sql, $ids ) = $query;
-        $ids               = array_map( 'intval', $ids );
-        $deleted           = 0;
+
+        if ( preg_match( '/WHERE (created_at|updated_at) < %s/', $sql, $match ) ) {
+            list( $before, $limit ) = $ids;
+            $table                  = false !== strpos( $sql, 'ai_messages' ) ? 'messages' : 'conversations';
+            $deleted                = 0;
+            foreach ( $this->$table as $id => $row ) {
+                if ( $deleted < (int) $limit && $row[ $match[1] ] < $before ) {
+                    unset( $this->$table[ $id ] );
+                    ++$deleted;
+                }
+            }
+
+            return $deleted;
+        }
+
+        $ids     = array_map( 'intval', $ids );
+        $deleted = 0;
 
         if ( false !== strpos( $sql, 'ai_messages' ) ) {
             foreach ( $this->messages as $id => $row ) {

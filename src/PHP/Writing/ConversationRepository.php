@@ -204,6 +204,49 @@ class ConversationRepository {
     }
 
     /**
+     * Delete up to a number of messages written before a time, oldest first.
+     *
+     * @since 1.0.0
+     *
+     * @param string $before Time, in UTC; messages written before it are deleted.
+     * @param int    $limit  Most messages to delete.
+     *
+     * @return int Messages deleted.
+     */
+    public function delete_messages_older_than( string $before, int $limit ): int {
+        global $wpdb;
+
+        $table = Database::get_ai_messages_table();
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table; name from an internal helper.
+        $deleted = $wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE created_at < %s ORDER BY id ASC LIMIT %d", $before, $limit ) );
+
+        return is_numeric( $deleted ) ? (int) $deleted : 0;
+    }
+
+    /**
+     * Delete up to a number of conversations last used before a time, oldest first.
+     *
+     * Their messages are older still, so {@see self::delete_messages_older_than()}
+     * with the same time removes them.
+     *
+     * @since 1.0.0
+     *
+     * @param string $before Time, in UTC; conversations last used before it are deleted.
+     * @param int    $limit  Most conversations to delete.
+     *
+     * @return int Conversations deleted.
+     */
+    public function delete_conversations_older_than( string $before, int $limit ): int {
+        global $wpdb;
+
+        $table = Database::get_ai_conversations_table();
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table; name from an internal helper.
+        $deleted = $wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE updated_at < %s ORDER BY id ASC LIMIT %d", $before, $limit ) );
+
+        return is_numeric( $deleted ) ? (int) $deleted : 0;
+    }
+
+    /**
      * Add a message to a conversation.
      *
      * @since 1.0.0
