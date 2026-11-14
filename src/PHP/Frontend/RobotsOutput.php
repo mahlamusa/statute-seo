@@ -70,6 +70,11 @@ class RobotsOutput {
     /**
      * Build the array of robots directives for the current page.
      *
+     * On the front page the homepage robots setting, when set, replaces the
+     * global robots setting; the advanced robots settings add to each other.
+     *
+     * @since 1.0.0
+     *
      * @return array<int, string>
      */
     private function get_robots_directives() {
@@ -96,9 +101,15 @@ class RobotsOutput {
             }
         }
 
+        // Homepage robots replace the global robots directives on the front page.
+        $homepage_robots = ! $is_bp_virtual_page && is_front_page() ? Settings::get( 'titles', 'homepage_robots', array() ) : array();
+        if ( ! is_array( $homepage_robots ) ) {
+            $homepage_robots = array();
+        }
+
         // Global robots directives.
         $global = Settings::get( 'titles', 'robots_global', '' );
-        if ( is_string( $global ) && '' !== $global ) {
+        if ( empty( $homepage_robots ) && is_string( $global ) && '' !== $global ) {
             $directives = array_merge( $directives, array_map( 'trim', explode( ',', $global ) ) );
         }
 
@@ -114,10 +125,7 @@ class RobotsOutput {
         if ( $is_bp_virtual_page ) {
             // Intentionally empty.
         } elseif ( is_front_page() ) {
-            $homepage_robots = Settings::get( 'titles', 'homepage_robots', array() );
-            if ( is_array( $homepage_robots ) && ! empty( $homepage_robots ) ) {
-                $directives = array_merge( $directives, $homepage_robots );
-            }
+            $directives = array_merge( $directives, $homepage_robots );
 
             $homepage_advanced = Settings::get( 'titles', 'homepage_advanced_robots', array() );
             if ( is_array( $homepage_advanced ) && ! empty( $homepage_advanced ) ) {
