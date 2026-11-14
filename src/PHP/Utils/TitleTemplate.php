@@ -1,6 +1,7 @@
 <?php
 namespace StatuteSeo\Utils;
 
+use StatuteSeo\Meta\PrimaryTerm;
 use StatuteSeo\Settings;
 use WP_Post;
 
@@ -38,7 +39,7 @@ final class TitleTemplate {
      */
     public static function resolve_title( WP_Post $post ): string {
         $template = self::title_template_for_post_type( $post->post_type );
-        $resolved = self::replace_placeholders( $template, self::title_vars( $post ) );
+        $resolved = self::replace_placeholders( $template, self::title_vars( $post, $template ) );
         return self::trim_separators( $resolved );
     }
 
@@ -53,7 +54,7 @@ final class TitleTemplate {
      */
     public static function resolve_description( WP_Post $post ): string {
         $template = self::description_template_for_post_type( $post->post_type );
-        return self::replace_placeholders( $template, self::description_vars( $post ) );
+        return self::replace_placeholders( $template, self::description_vars( $post, $template ) );
     }
 
     /**
@@ -76,7 +77,7 @@ final class TitleTemplate {
         if ( null === $post || false === strpos( $template, '%' ) ) {
             return $template;
         }
-        return self::trim_separators( self::replace_placeholders( $template, self::title_vars( $post ) ) );
+        return self::trim_separators( self::replace_placeholders( $template, self::title_vars( $post, $template ) ) );
     }
 
     /**
@@ -96,11 +97,11 @@ final class TitleTemplate {
         if ( null === $post || false === strpos( $template, '%' ) ) {
             return $template;
         }
-        return self::replace_placeholders( $template, self::description_vars( $post ) );
+        return self::replace_placeholders( $template, self::description_vars( $post, $template ) );
     }
 
     /**
-     * Substitute %title% / %sitename% / %sep% / %excerpt% in a template.
+     * Substitute %title% / %sitename% / %sep% / %excerpt% / %primary_category% in a template.
      *
      * Exposed publicly so callers can resolve ad-hoc templates without
      * re-reading settings (e.g. preview tooling in admin pages).
@@ -218,24 +219,26 @@ final class TitleTemplate {
      *
      * @since 1.0.0
      *
-     * @param WP_Post $post Post to resolve against.
+     * @param WP_Post $post     Post to resolve against.
+     * @param string  $template Template being resolved.
      *
      * @return array<string, string>
      */
-    private static function title_vars( WP_Post $post ): array {
+    private static function title_vars( WP_Post $post, string $template ): array {
         $sitename = self::site_name();
         $sep      = Settings::get( 'titles', 'title_separator', '-' );
         $tagline  = get_bloginfo( 'description', 'display' );
         $title    = '' !== $post->post_title ? $post->post_title : __( '(no title)', 'statute-seo' );
         return array(
-            'title'     => $title,
-            'sep'       => $sep,
-            'sitename'  => $sitename,
+            'title'            => $title,
+            'sep'              => $sep,
+            'sitename'         => $sitename,
             // Aliases for tokens users may have imported from other plugins
             // (e.g. SureRank's %site_name%, %tagline% syntax).
-            'site_name' => $sitename,
-            'tagline'   => $tagline,
-            'sitedesc'  => $tagline,
+            'site_name'        => $sitename,
+            'tagline'          => $tagline,
+            'sitedesc'         => $tagline,
+            'primary_category' => self::primary_category( $post, $template ),
         );
     }
 
@@ -248,11 +251,12 @@ final class TitleTemplate {
      *
      * @since 1.0.0
      *
-     * @param WP_Post $post Post to resolve against.
+     * @param WP_Post $post     Post to resolve against.
+     * @param string  $template Template being resolved.
      *
      * @return array<string, string>
      */
-    private static function description_vars( WP_Post $post ): array {
+    private static function description_vars( WP_Post $post, string $template ): array {
         if ( '' !== trim( (string) $post->post_excerpt ) ) {
             $excerpt = wp_strip_all_tags( strip_shortcodes( $post->post_excerpt ) );
         } else {
@@ -261,14 +265,36 @@ final class TitleTemplate {
         $sitename = self::site_name();
         $tagline  = get_bloginfo( 'description', 'display' );
         return array(
-            'excerpt'   => $excerpt,
-            'title'     => $post->post_title,
-            'sitename'  => $sitename,
+            'excerpt'          => $excerpt,
+            'title'            => $post->post_title,
+            'sitename'         => $sitename,
             // Aliases for tokens users may have imported from other plugins.
-            'site_name' => $sitename,
-            'tagline'   => $tagline,
-            'sitedesc'  => $tagline,
+            'site_name'        => $sitename,
+            'tagline'          => $tagline,
+            'sitedesc'         => $tagline,
+            'primary_category' => self::primary_category( $post, $template ),
         );
+    }
+
+    /**
+     * Get the value of %primary_category% for a post.
+     *
+     * Looked up only when the template uses the variable, so templates
+     * without it cost no category lookup.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_Post $post     Post to resolve against.
+     * @param string  $template Template being resolved.
+     *
+     * @return string The primary category name, or an empty string when the template does not use it or the post has no categories.
+     */
+    private static function primary_category( WP_Post $post, string $template ): string {
+        if ( false === strpos( $template, '%primary_category%' ) ) {
+            return '';
+        }
+
+        return PrimaryTerm::category_name( $post );
     }
 
     /**

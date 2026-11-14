@@ -173,6 +173,72 @@ class PrimaryTermTest extends TestCase {
     }
 
     /**
+     * Name of post 7's category for %primary_category%, with the given stored primary category.
+     *
+     * @since 1.0.0
+     *
+     * @param mixed $stored Stored `_statute_seo_primary_term_category` value.
+     *
+     * @return string The category name.
+     */
+    private function primary_category_name( $stored ): string {
+        $news         = $this->category( 3 );
+        $news->name   = 'News';
+        $guides       = $this->category( 4 );
+        $guides->name = 'Guides';
+
+        Functions\when( 'is_object_in_taxonomy' )->justReturn( true );
+        Functions\expect( 'get_the_category' )->once()->with( 7 )->andReturn( array( $news, $guides ) );
+        Functions\when( 'get_post_meta' )->justReturn( $stored );
+
+        $post            = new WP_Post( new stdClass() );
+        $post->ID        = 7;
+        $post->post_type = 'post';
+
+        return PrimaryTerm::category_name( $post );
+    }
+
+    /**
+     * The %primary_category% variable is the primary category.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_category_name_uses_primary_category(): void {
+        $this->assertSame( 'Guides', $this->primary_category_name( '4' ) );
+    }
+
+    /**
+     * Without a primary category the %primary_category% variable is the first category.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_category_name_falls_back_to_first_category(): void {
+        $this->assertSame( 'News', $this->primary_category_name( '' ) );
+    }
+
+    /**
+     * A post type without categories has an empty %primary_category%.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_category_name_empty_without_categories(): void {
+        Functions\when( 'is_object_in_taxonomy' )->justReturn( false );
+        Functions\expect( 'get_the_category' )->never();
+
+        $post            = new WP_Post( new stdClass() );
+        $post->ID        = 7;
+        $post->post_type = 'page';
+
+        $this->assertSame( '', PrimaryTerm::category_name( $post ) );
+    }
+
+    /**
      * The hook is registered with the arguments the filter reads.
      *
      * @since 1.0.0

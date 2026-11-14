@@ -176,4 +176,70 @@ class ProductIdentifiersTest extends TestCase {
         $this->assertSame( '0012345678905', $schema['gtin'] );
         $this->assertSame( 'MUG-1', $schema['mpn'] );
     }
+
+    /**
+     * The Brand field wins over the WooCommerce Brands term.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_brand_field_wins_over_the_brands_term(): void {
+        Functions\when( 'get_post_meta' )->justReturn( 'Acme' );
+        Functions\expect( 'get_the_terms' )->never();
+
+        $this->assertSame( 'Acme', WooCommerce::get_brand( 11 ) );
+    }
+
+    /**
+     * Without a Brand field the first WooCommerce Brands term is used.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_brand_falls_back_to_the_brands_term(): void {
+        $term       = new stdClass();
+        $term->name = 'Globex';
+
+        Functions\when( 'get_post_meta' )->justReturn( '' );
+        Functions\when( 'taxonomy_exists' )->alias(
+            static function ( $taxonomy ) {
+                return 'product_brand' === $taxonomy;
+            }
+        );
+        Functions\expect( 'get_the_terms' )->once()->with( 11, 'product_brand' )->andReturn( array( $term ) );
+
+        $this->assertSame( 'Globex', WooCommerce::get_brand( 11 ) );
+    }
+
+    /**
+     * Without a Brand field or the Brands taxonomy there is no brand.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_no_brand_without_field_or_brands_taxonomy(): void {
+        Functions\when( 'get_post_meta' )->justReturn( '' );
+        Functions\when( 'taxonomy_exists' )->justReturn( false );
+        Functions\expect( 'get_the_terms' )->never();
+
+        $this->assertSame( '', WooCommerce::get_brand( 11 ) );
+    }
+
+    /**
+     * A product with no brand terms has no brand.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_no_brand_when_the_product_has_no_brands_term(): void {
+        Functions\when( 'get_post_meta' )->justReturn( '' );
+        Functions\when( 'taxonomy_exists' )->justReturn( true );
+        Functions\when( 'get_the_terms' )->justReturn( false );
+
+        $this->assertSame( '', WooCommerce::get_brand( 11 ) );
+    }
 }

@@ -65,7 +65,7 @@ class ProductSchemaFields {
                 'id'          => self::BRAND_META_KEY,
                 'label'       => __( 'Brand', 'statute-seo' ),
                 'desc_tip'    => true,
-                'description' => __( 'Brand name shown to search engines in the product structured data.', 'statute-seo' ),
+                'description' => __( 'Brand name shown to search engines in the product structured data. Leave empty to use the product brand from WooCommerce Brands.', 'statute-seo' ),
             )
         );
 

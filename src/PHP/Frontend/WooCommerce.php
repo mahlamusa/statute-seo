@@ -1,6 +1,7 @@
 <?php
 namespace StatuteSeo\Frontend;
 
+use StatuteSeo\Admin\ProductSchemaFields;
 use StatuteSeo\Settings;
 use StatuteSeo\Services\ModuleRegistry;
 use WC_Product;
@@ -165,6 +166,37 @@ class WooCommerce {
     }
 
     /**
+     * Get a product's brand name.
+     *
+     * The Brand field Statute SEO adds to the product Inventory tab wins when
+     * it is set. Otherwise the product's first WooCommerce Brands term is
+     * used, on WooCommerce versions that have the Brands taxonomy.
+     *
+     * @since 1.0.0
+     *
+     * @param int $post_id Product post ID.
+     *
+     * @return string Brand name, or an empty string when the product has none.
+     */
+    public static function get_brand( int $post_id ): string {
+        $brand = get_post_meta( $post_id, ProductSchemaFields::BRAND_META_KEY, true );
+        if ( is_string( $brand ) && '' !== $brand ) {
+            return $brand;
+        }
+
+        if ( ! taxonomy_exists( 'product_brand' ) ) {
+            return '';
+        }
+
+        $terms = get_the_terms( $post_id, 'product_brand' );
+        if ( ! is_array( $terms ) || empty( $terms ) ) {
+            return '';
+        }
+
+        return reset( $terms )->name;
+    }
+
+    /**
      * Add Product or ItemList schema to the graph.
      *
      * @param array $graph Schema graph items.
@@ -220,7 +252,8 @@ class WooCommerce {
      * Build Product schema for a single product.
      *
      * The brand and MPN come from the fields Statute SEO adds to the product
-     * Inventory tab, the GTIN from WooCommerce's own GTIN field.
+     * Inventory tab, the brand falling back to the WooCommerce Brands term,
+     * and the GTIN from WooCommerce's own GTIN field.
      *
      * @since 1.0.0
      *
@@ -275,8 +308,8 @@ class WooCommerce {
             $schema['sku'] = $sku;
         }
 
-        $brand = get_post_meta( $post->ID, '_statute_seo_brand', true );
-        if ( is_string( $brand ) && '' !== $brand ) {
+        $brand = self::get_brand( $post->ID );
+        if ( '' !== $brand ) {
             $schema['brand'] = array(
                 '@type' => 'Brand',
                 'name'  => SchemaOutput::plain_text( $brand ),

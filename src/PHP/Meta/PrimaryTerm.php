@@ -92,6 +92,28 @@ final class PrimaryTerm {
     }
 
     /**
+     * Name of a post's primary category, for the %primary_category% variable.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_Post $post Post.
+     *
+     * @return string The primary category name, the first category name when none is chosen, or an empty string when the post has no categories.
+     */
+    public static function category_name( WP_Post $post ): string {
+        if ( ! is_object_in_taxonomy( $post->post_type, 'category' ) ) {
+            return '';
+        }
+
+        $categories = get_the_category( $post->ID );
+        if ( empty( $categories ) ) {
+            return '';
+        }
+
+        return self::pick( $categories, $post->ID, 'category' )->name;
+    }
+
+    /**
      * Categories the SEO panel offers as the post's primary category.
      *
      * @since 1.0.0

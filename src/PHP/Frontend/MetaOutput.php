@@ -5,6 +5,7 @@ use StatuteSeo\Settings;
 use StatuteSeo\Frontend\BbPress;
 use StatuteSeo\Frontend\WebStories;
 use StatuteSeo\Frontend\WooCommerce;
+use StatuteSeo\Meta\PrimaryTerm;
 use StatuteSeo\Utils\TitleTemplate;
 use WP_Post;
 use WP_Term;
@@ -326,6 +327,15 @@ class MetaOutput {
         } elseif ( $queried instanceof WP_User ) {
             $replacements['%title%']   = $queried->display_name;
             $replacements['%excerpt%'] = '';
+        }
+
+        // Looked up only when the pattern uses it, so other titles cost no category lookup.
+        $replacements['%primary_category%'] = '';
+        if ( $post_id && false !== strpos( $pattern, '%primary_category%' ) ) {
+            $post = get_post( $post_id );
+            if ( $post instanceof WP_Post ) {
+                $replacements['%primary_category%'] = PrimaryTerm::category_name( $post );
+            }
         }
 
         if ( WebStories::is_web_story_post( $post_id ) ) {

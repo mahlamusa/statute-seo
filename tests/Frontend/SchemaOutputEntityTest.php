@@ -517,6 +517,7 @@ class SchemaOutputEntityTest extends TestCase {
 
         $wc_product->shouldReceive( 'get_short_description' )->andReturn( 'Fresh &amp; coarse' );
         Functions\when( 'get_post_meta' )->justReturn( '' );
+        Functions\when( 'taxonomy_exists' )->justReturn( false );
         $product_schema = $this->call_private( WooCommerce::class, 'build_product_schema', array( $product ) );
         $this->assertSame( 'Fresh & coarse', $product_schema['description'] );
     }

@@ -344,6 +344,51 @@ class MetaOutputTest extends TestCase {
     }
 
     /**
+     * The post type template resolves %primary_category% to the primary category.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_post_type_template_resolves_primary_category(): void {
+        $this->stub_title_request( array( 'is_singular' => true ), array( 'post_title_template' => '%title% %sep% %primary_category%' ) );
+        Functions\when( 'get_queried_object_id' )->justReturn( 42 );
+        Functions\when( 'get_post' )->justReturn( $this->make_post( 'post', 'Hello' ) );
+        $primary_term = Mockery::mock( 'alias:\StatuteSeo\Meta\PrimaryTerm' );
+        $primary_term->shouldReceive( 'category_name' )->once()->andReturn( 'Guides' );
+
+        $title = ( new MetaOutput() )->filter_pre_get_document_title( 'WordPress default' );
+
+        $this->assertSame( 'Hello - Guides', $title );
+    }
+
+    /**
+     * A custom SEO title resolves %primary_category% to the primary category.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_custom_title_resolves_primary_category(): void {
+        $this->stub_title_request( array( 'is_singular' => true ), array() );
+        Functions\when( 'get_queried_object_id' )->justReturn( 42 );
+        Functions\when( 'get_post_meta' )->justReturn( 'Hello in %primary_category%' );
+        Functions\when( 'get_post' )->justReturn( $this->make_post( 'post', 'Hello' ) );
+        $primary_term = Mockery::mock( 'alias:\StatuteSeo\Meta\PrimaryTerm' );
+        $primary_term->shouldReceive( 'category_name' )->once()->andReturn( 'Guides' );
+
+        $title = ( new MetaOutput() )->filter_pre_get_document_title( 'WordPress default' );
+
+        $this->assertSame( 'Hello in Guides', $title );
+    }
+
+    /**
      * A custom SEO title still wins over the post type template.
      *
      * @runInSeparateProcess

@@ -129,6 +129,63 @@ class TitleTemplateTest extends TestCase {
     }
 
     /**
+     * The %primary_category% variable resolves to the post's primary category.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_resolve_title_template_with_primary_category(): void {
+        $post             = new WP_Post( new stdClass() );
+        $post->post_type  = 'post';
+        $post->post_title = 'My Test Post';
+
+        $settings = Mockery::mock( 'alias:\StatuteSeo\Settings' );
+        $settings->shouldReceive( 'get' )->andReturnUsing(
+            function ( $group, $key, $default_value ) {
+                return 'title_separator' === $key ? '-' : $default_value;
+            }
+        );
+        $primary_term = Mockery::mock( 'alias:\StatuteSeo\Meta\PrimaryTerm' );
+        $primary_term->shouldReceive( 'category_name' )->once()->with( $post )->andReturn( 'Guides' );
+
+        $this->assertSame( 'My Test Post - Guides', TitleTemplate::resolve_title_template( '%title% %sep% %primary_category%', $post ) );
+    }
+
+    /**
+     * Templates without %primary_category% do no category lookup.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_primary_category_not_looked_up_when_unused(): void {
+        $post               = new WP_Post( new stdClass() );
+        $post->post_type    = 'post';
+        $post->post_title   = 'My Test Post';
+        $post->post_content = '';
+        $post->post_excerpt = 'Short.';
+
+        $settings = Mockery::mock( 'alias:\StatuteSeo\Settings' );
+        $settings->shouldReceive( 'get' )->andReturnUsing(
+            function ( $group, $key, $default_value ) {
+                return $default_value;
+            }
+        );
+        $primary_term = Mockery::mock( 'alias:\StatuteSeo\Meta\PrimaryTerm' );
+        $primary_term->shouldReceive( 'category_name' )->never();
+
+        $this->assertSame( 'Short.', TitleTemplate::resolve_description_template( '%excerpt%', $post ) );
+        $this->assertSame( 'My Test Post', TitleTemplate::resolve_title_template( '%title%', $post ) );
+    }
+
+    /**
      * Replace placeholders works directly.
      *
      * @return void
