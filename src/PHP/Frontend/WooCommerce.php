@@ -219,10 +219,14 @@ class WooCommerce {
     /**
      * Build Product schema for a single product.
      *
+     * The brand and MPN come from the fields Statute SEO adds to the product
+     * Inventory tab, the GTIN from WooCommerce's own GTIN field.
+     *
      * @since 1.0.0
      *
      * @param WP_Post $post Product post object.
-     * @return array
+     *
+     * @return array Product entity, or an empty array when the post is not a product.
      */
     private function build_product_schema( WP_Post $post ): array {
         $product = self::get_product( $post->ID );
@@ -279,8 +283,9 @@ class WooCommerce {
             );
         }
 
-        $gtin = get_post_meta( $post->ID, '_statute_seo_gtin', true );
-        if ( is_string( $gtin ) && '' !== $gtin ) {
+        // WooCommerce's own GTIN, UPC, EAN or ISBN field.
+        $gtin = method_exists( $product, 'get_global_unique_id' ) ? (string) $product->get_global_unique_id() : '';
+        if ( '' !== $gtin ) {
             $schema['gtin'] = $gtin;
         }
 

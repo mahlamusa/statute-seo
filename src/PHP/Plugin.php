@@ -12,6 +12,7 @@ use StatuteSeo\ImageAlt\ImageAltTool;
 use StatuteSeo\Admin\ClassicEditorTrigger;
 use StatuteSeo\Admin\PostListFilters;
 use StatuteSeo\Admin\PostListTableColumns;
+use StatuteSeo\Admin\ProductSchemaFields;
 use StatuteSeo\Admin\TermListTableColumns;
 use StatuteSeo\Admin\UserListTableColumns;
 use StatuteSeo\Meta\MetaFields;
@@ -318,6 +319,10 @@ class Plugin {
         if ( ModuleRegistry::is_enabled( 'woocommerce' ) ) {
             $woocommerce = new WooCommerce();
             $woocommerce->register_hooks();
+
+            if ( is_admin() ) {
+                ( new ProductSchemaFields() )->register_hooks();
+            }
         }
 
         if ( ModuleRegistry::is_enabled( 'rich-snippet' ) ) {
