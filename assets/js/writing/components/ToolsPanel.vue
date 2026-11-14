@@ -96,6 +96,7 @@ onMounted(async () => {
         // On a product, the Product tools come first.
         library.value = facts.value ? [...groups.filter((group) => group.id === 'product'), ...groups.filter((group) => group.id !== 'product')] : groups
         if (catalogue.error === 'not_connected') loadError.value = __( 'Connect Statute Cloud to use the writing tools.', 'statute-seo' )
+        else if (catalogue.error) loadError.value = __( 'The built-in writing tools could not be loaded from Statute Cloud. Try again in a few minutes; your custom templates still work.', 'statute-seo' )
     } catch (error) {
         loadError.value = (error && error.message) || __( 'The writing tools could not be loaded. Reload the page and try again.', 'statute-seo' )
     } finally {
