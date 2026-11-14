@@ -52,7 +52,7 @@
         </form>
 
         <p v-if="filters.post_id" class="ai-history__post-filter">
-            {{ sprintf( __( 'Showing runs for: %s', 'statute-seo' ), postFilterLabel ) }}
+            {{ sprintf( /* translators: %s: post title. */ __( 'Showing runs for: %s', 'statute-seo' ), postFilterLabel ) }}
             <button type="button" class="btn btn--ghost btn--sm" @click="filterByPost(0)">{{ __( 'Show all posts', 'statute-seo' ) }}</button>
         </p>
 
@@ -84,7 +84,7 @@
                 </thead>
                 <tbody>
                     <tr v-for="item in items" :key="item.id">
-                        <td class="ai-history__date">{{ runDate(item.created_at) }}</td>
+                        <td class="ai-history__date">{{ item.date }}</td>
                         <td>
                             <div>{{ toolLabel(item.tool) || kindLabel(item.kind) }}</div>
                             <div class="dim ai-history__small">
@@ -95,7 +95,7 @@
                         <td>
                             <template v-if="item.post_id">
                                 <button type="button" class="ai-history__link" :title="__( 'Show only this post', 'statute-seo' )" @click="filterByPost(item.post_id, item.post_title)">
-                                    {{ item.post_title || sprintf( __( 'Post #%d', 'statute-seo' ), item.post_id ) }}
+                                    {{ item.post_title || sprintf( /* translators: %d: post ID. */ __( 'Post #%d', 'statute-seo' ), item.post_id ) }}
                                 </button>
                             </template>
                             <span v-else class="dim">—</span>
@@ -112,10 +112,10 @@
         </div>
 
         <div v-if="pages > 1" class="row ai-history__pager">
-            <span class="dim">{{ sprintf( _n( '%d run', '%d runs', total, 'statute-seo' ), total ) }}</span>
+            <span class="dim">{{ sprintf( /* translators: %d: number of runs. */ _n( '%d run', '%d runs', total, 'statute-seo' ), total ) }}</span>
             <div class="row" style="gap: 6px;">
                 <button type="button" class="btn btn--ghost btn--sm" :disabled="page <= 1 || loading" @click="load(page - 1)">{{ __( 'Previous', 'statute-seo' ) }}</button>
-                <span class="dim">{{ sprintf( __( 'Page %1$d of %2$d', 'statute-seo' ), page, pages ) }}</span>
+                <span class="dim">{{ sprintf( /* translators: 1: current page, 2: number of pages. */ __( 'Page %1$d of %2$d', 'statute-seo' ), page, pages ) }}</span>
                 <button type="button" class="btn btn--ghost btn--sm" :disabled="page >= pages || loading" @click="load(page + 1)">{{ __( 'Next', 'statute-seo' ) }}</button>
             </div>
         </div>
@@ -139,7 +139,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { __, _n, sprintf } from '@wordpress/i18n'
 import RunDetail from '@/js/writing/components/RunDetail.vue'
-import { historyFilters, kindLabel, listHistory, runDate, statusLabel, toolLabel } from '@/js/writing/historyApi'
+import { historyFilters, kindLabel, listHistory, statusLabel, toolLabel } from '@/js/writing/historyApi'
 
 const EMPTY = { search: '', kind: '', tool: '', user_id: 0, post_id: 0, from: '', to: '' }
 
@@ -157,7 +157,7 @@ const postTitle = ref('')
 let requestId = 0
 
 const filtered = computed(() => Object.keys(EMPTY).some((key) => filters[key] !== EMPTY[key]))
-const postFilterLabel = computed(() => postTitle.value || sprintf( __( 'Post #%d', 'statute-seo' ), filters.post_id ))
+const postFilterLabel = computed(() => postTitle.value || sprintf( /* translators: %d: post ID. */ __( 'Post #%d', 'statute-seo' ), filters.post_id ))
 
 /**
  * Load a page of runs with the current filters.

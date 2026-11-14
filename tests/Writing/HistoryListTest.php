@@ -84,6 +84,11 @@ class HistoryListTest extends WritingTestCase {
                 return 'https://example.com/wp-admin/post.php?post=' . $id . '&action=edit';
             }
         );
+        Functions\when( 'wp_date' )->alias(
+            static function ( $format, $timestamp ) {
+                return gmdate( 'Y-m-d H:i', $timestamp );
+            }
+        );
         Functions\when( 'get_permalink' )->justReturn( 'https://example.com/trail/' );
         Functions\when( 'wp_strip_all_tags' )->alias(
             static function ( $text ) {
@@ -314,6 +319,7 @@ class HistoryListTest extends WritingTestCase {
         $this->assertLessThanOrEqual( 201, mb_strlen( $item['excerpt'] ) );
         $this->assertSame( 'Trail & road', $item['post_title'] );
         $this->assertStringContainsString( 'post=11', $item['edit_link'] );
+        $this->assertSame( '2026-11-01 10:00', $item['date'] );
     }
 
     /**

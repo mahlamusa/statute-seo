@@ -112,6 +112,7 @@ class HistoryRepository {
             }
         }
 
+        // VALUES() is what MariaDB supports; MySQL 8 deprecates it but still runs it.
         $sql = "INSERT INTO {$table} (" . implode( ', ', $columns ) . ') VALUES (' . implode( ', ', $values ) . ') ON DUPLICATE KEY UPDATE ' . implode( ', ', $updates );
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared -- Custom table; column names are the sanitizer's fixed keys and every value is a placeholder.
         $saved = $wpdb->query( $wpdb->prepare( $sql, array_values( $row ) ) );
@@ -306,7 +307,7 @@ class HistoryRepository {
      * @return array<string, mixed> Run summary.
      */
     private function summary( array $row ): array {
-        $text = trim( (string) preg_replace( '/\s+/u', ' ', wp_strip_all_tags( str_replace( '<', ' <', (string) ( $row['excerpt'] ?? '' ) ) ) ) );
+        $text = trim( (string) preg_replace( '/\s+/u', ' ', html_entity_decode( wp_strip_all_tags( str_replace( '<', ' <', (string) ( $row['excerpt'] ?? '' ) ) ), ENT_QUOTES | ENT_HTML5, 'UTF-8' ) ) );
 
         return array(
             'id'           => (int) $row['id'],

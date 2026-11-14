@@ -9,7 +9,6 @@
  */
 import { __ } from '@wordpress/i18n'
 import { cloudRequest } from '@/js/cloud/cloudContext'
-import { localDateTime } from '@/js/lib/localDateTime'
 
 /**
  * The filters the list route accepts.
@@ -125,19 +124,6 @@ export function statusLabel(status) {
 export function toolLabel(tool) {
     const words = String(tool || '').replace(/[_-]+/g, ' ').trim()
     return words === '' ? '' : words.charAt(0).toUpperCase() + words.slice(1)
-}
-
-/**
- * When a run was saved, in the browser's time zone.
- *
- * @since 1.0.0
- *
- * @param {string} createdAt `Y-m-d H:i:s` in UTC, as the history stores it.
- * @returns {string} Local date and time, or an empty string.
- */
-export function runDate(createdAt) {
-    if (!createdAt) return ''
-    return localDateTime(String(createdAt).replace(' ', 'T') + 'Z')
 }
 
 /**

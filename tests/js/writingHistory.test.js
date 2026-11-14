@@ -4,7 +4,7 @@
  * @since 1.0.0
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { getRun, historyFilters, historyQuery, kindLabel, listHistory, outputText, runDate, statusLabel, toolLabel } from '@/js/writing/historyApi'
+import { getRun, historyFilters, historyQuery, kindLabel, listHistory, outputText, statusLabel, toolLabel } from '@/js/writing/historyApi'
 
 let calls
 
@@ -55,12 +55,6 @@ describe('history helpers', () => {
         expect(statusLabel('stopped')).toBe('Stopped')
         expect(toolLabel('product_description')).toBe('Product description')
         expect(toolLabel('')).toBe('')
-    })
-
-    it('reads the stored time as UTC', () => {
-        const local = new Date('2026-11-14T10:00:00Z').toLocaleString(undefined, { dateStyle: 'medium', timeStyle: 'short' })
-        expect(runDate('2026-11-14 10:00:00')).toBe(local)
-        expect(runDate('')).toBe('')
     })
 
     it('turns output HTML into text with paragraphs kept apart', () => {

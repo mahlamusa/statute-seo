@@ -18,7 +18,7 @@
             <li v-for="item in items" :key="item.id" class="post-history__item">
                 <div class="post-history__meta">
                     <span>{{ toolLabel(item.tool) || kindLabel(item.kind) }}</span>
-                    <span class="dim">{{ runDate(item.created_at) }}</span>
+                    <span class="dim">{{ item.date }}</span>
                 </div>
                 <p class="post-history__excerpt">{{ item.excerpt || '—' }}</p>
                 <div class="row post-history__actions">
@@ -51,7 +51,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { __ } from '@wordpress/i18n'
 import RunDetail from '@/js/writing/components/RunDetail.vue'
-import { kindLabel, listHistory, runDate, statusLabel, toolLabel } from '@/js/writing/historyApi'
+import { kindLabel, listHistory, statusLabel, toolLabel } from '@/js/writing/historyApi'
 
 const props = defineProps({
     /** Post whose history to show. */
@@ -67,11 +67,15 @@ const loading = ref(false)
 const error = ref('')
 const openRun = ref(0)
 
+let requestId = 0
+
 // An administrator sees everyone's runs; name the user only when the list has more than one.
 const manyUsers = computed(() => new Set(items.value.map((item) => item.user_id)).size > 1)
 
 /**
  * Load a page of the post's runs; page 1 replaces the list, later pages add to it.
+ *
+ * A slower answer to an older request (another post, or a reload) is ignored.
  *
  * @since 1.0.0
  *
@@ -80,17 +84,19 @@ const manyUsers = computed(() => new Set(items.value.map((item) => item.user_id)
  */
 async function load(target) {
     if (!props.postId) return
+    const id = ++requestId
     loading.value = true
     error.value = ''
     try {
         const result = await listHistory({ post_id: props.postId }, target)
+        if (id !== requestId) return
         items.value = target === 1 ? result.items || [] : items.value.concat(result.items || [])
         page.value = result.page || target
         pages.value = result.pages || 0
     } catch (e) {
-        error.value = e.message || __( 'Could not load the history.', 'statute-seo' )
+        if (id === requestId) error.value = e.message || __( 'Could not load the history.', 'statute-seo' )
     } finally {
-        loading.value = false
+        if (id === requestId) loading.value = false
     }
 }
 

@@ -6,13 +6,14 @@
         :title="null"
         :closable="false"
         wrap-class-name="statute-seo-run-detail"
+        :wrap-props="{ 'aria-labelledby': titleId }"
         @cancel="emit('close')"
     >
         <div class="statute-seo-app-container run-detail">
             <header class="run-detail__head">
                 <div>
                     <div class="eyebrow">{{ run ? kindLabel(run.kind) : __( 'Content AI history', 'statute-seo' ) }}</div>
-                    <h2 class="run-detail__title">{{ run ? (toolLabel(run.tool) || kindLabel(run.kind)) : __( 'Loading…', 'statute-seo' ) }}</h2>
+                    <h2 :id="titleId" class="run-detail__title">{{ run ? (toolLabel(run.tool) || kindLabel(run.kind)) : __( 'Loading…', 'statute-seo' ) }}</h2>
                 </div>
                 <button type="button" class="btn btn--ghost btn--sm" :aria-label="__( 'Close', 'statute-seo' )" @click="emit('close')">
                     <Icon name="x" :size="14" />
@@ -23,14 +24,14 @@
 
             <template v-else-if="run">
                 <dl class="run-detail__meta">
-                    <div><dt>{{ __( 'Date', 'statute-seo' ) }}</dt><dd>{{ runDate(run.created_at) }}</dd></div>
+                    <div><dt>{{ __( 'Date', 'statute-seo' ) }}</dt><dd>{{ run.date }}</dd></div>
                     <div v-if="run.user_name"><dt>{{ __( 'User', 'statute-seo' ) }}</dt><dd>{{ run.user_name }}</dd></div>
                     <div><dt>{{ __( 'Status', 'statute-seo' ) }}</dt><dd>{{ statusLabel(run.status) }}</dd></div>
                     <div><dt>{{ __( 'Quality', 'statute-seo' ) }}</dt><dd>{{ run.tier === 'premium' ? __( 'Premium', 'statute-seo' ) : __( 'Standard', 'statute-seo' ) }}</dd></div>
                     <div v-if="run.language"><dt>{{ __( 'Language', 'statute-seo' ) }}</dt><dd>{{ run.language }}</dd></div>
                     <div><dt>{{ __( 'Words', 'statute-seo' ) }}</dt><dd class="mono">{{ run.words }}</dd></div>
                     <div><dt>{{ __( 'Credits', 'statute-seo' ) }}</dt><dd class="mono">{{ run.credits }}</dd></div>
-                    <div v-if="run.post_id"><dt>{{ __( 'Post', 'statute-seo' ) }}</dt><dd>{{ run.post_title || sprintf( __( 'Post #%d', 'statute-seo' ), run.post_id ) }}</dd></div>
+                    <div v-if="run.post_id"><dt>{{ __( 'Post', 'statute-seo' ) }}</dt><dd>{{ run.post_title || sprintf( /* translators: %d: post ID. */ __( 'Post #%d', 'statute-seo' ), run.post_id ) }}</dd></div>
                 </dl>
 
                 <div v-if="inputRows.length" class="run-detail__section">
@@ -88,7 +89,7 @@ import { Modal as AModal } from 'ant-design-vue'
 import Icon from '@/js/components/ui/Icon.vue'
 import { sanitizeHtml } from '@/js/writing/sanitizeHtml'
 import { outputToHtml } from '@/js/writing/outputHtml'
-import { getRun, kindLabel, outputText, runDate, statusLabel, toolLabel } from '@/js/writing/historyApi'
+import { getRun, kindLabel, outputText, statusLabel, toolLabel } from '@/js/writing/historyApi'
 
 const props = defineProps({
     /** Run to show; 0 closes the dialog. */
@@ -96,6 +97,9 @@ const props = defineProps({
 })
 
 const emit = defineEmits(['close'])
+
+// Names the dialog for screen readers.
+const titleId = `statute-seo-run-detail-${Math.random().toString(36).slice(2)}`
 
 const run = ref(null)
 const error = ref('')

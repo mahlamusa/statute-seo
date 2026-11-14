@@ -36,7 +36,7 @@ To narrow the list:
 | **Type** | Inline command, writing tool, custom template, article, chat, image or voice profile. |
 | **Tool** | The writing tools you have used. |
 | **User** | Administrators only: one user's runs. |
-| **From** and **To** | Runs saved between two dates, both days included. |
+| **From** and **To** | Runs saved between two dates, both days included. Dates in the history and in these filters use your site's time zone (**Settings > General**). |
 | **Post** | Click a post name in the list to see only the runs for that post. Click **Show all posts** to go back. |
 
 Click **Clear filters** to see everything again.
