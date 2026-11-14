@@ -213,7 +213,6 @@
           <option value="">{{ __( 'All statuses', 'statute-seo' ) }}</option>
           <option value="active">{{ __( 'Active', 'statute-seo' ) }}</option>
           <option value="inactive">{{ __( 'Inactive', 'statute-seo' ) }}</option>
-          <option value="trashed">{{ __( 'Trashed', 'statute-seo' ) }}</option>
         </select>
         <select v-model="codeFilter" class="select" style="max-width: 160px;" @change="fetchRedirects">
           <option value="">{{ __( 'All codes', 'statute-seo' ) }}</option>
@@ -634,7 +633,7 @@
             {{ sprintf( _n( 'Import %d redirect?', 'Import %d redirects?', importParsed ? importParsed.redirects.length : 0, 'statute-seo' ), importParsed ? importParsed.redirects.length : 0 ) }}
           </h3>
           <p class="dim redir-confirm__lead">
-            {{ __( 'Redirects whose source URL already exists on this site will be skipped. New redirects will be added as active.', 'statute-seo' ) }}
+            {{ __( 'Redirects whose source URL already exists on this site will be skipped. New redirects keep the status from the file, or are added as active when the file has none.', 'statute-seo' ) }}
           </p>
         </div>
 
