@@ -10,6 +10,7 @@ composer.lock
 .playground-test-runs/
 *.png
 !/docs/_media/*.png
+!/.wordpress.org/*.png
 *.yaml
 auth.json
 .phpunit.result.cache

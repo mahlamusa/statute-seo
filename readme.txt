@@ -1,0 +1,204 @@
+=== Statute SEO ===
+Contributors: mahlamusa
+Tags: seo, schema, sitemap, redirects, ai
+Requires at least: 6.4
+Tested up to: 7.1
+Requires PHP: 8.1
+Stable tag: 1.0.0
+License: GPL-2.0-or-later
+License URI: https://www.gnu.org/licenses/gpl-2.0.html
+
+SEO for WordPress: titles, meta, schema, sitemaps, redirects and site audits, with optional AI tools from Statute Cloud.
+
+== Description ==
+
+Statute SEO gives every post, page, term and author full control of how it appears in search and on social networks, scores your content against 42 SEO and readability checks, and audits the whole site so you know what to fix next.
+
+Everything below works on its own, with no account. The AI tools, rank tracking and Google Search Console reports are optional and need a free Statute Cloud connection (see External services).
+
+Most features are modules that you can turn on and off in **Statute SEO > Modules**. A fresh install starts with Sitemap, Redirections, 404 Monitor, Instant Indexing, Rich Snippet, Site Auditor and Link Counter on. Integration modules such as WooCommerce turn on by themselves while their plugin is active.
+
+= The SEO editor =
+
+* One SEO drawer for posts, pages, custom post types, terms and users, opened from the block editor, the classic editor, list screens and the dashboard.
+* SEO title and meta description with a live search preview and template variables.
+* Up to five focus keywords per post.
+* An SEO score from 0 to 100 built from 42 checks: basic SEO, title and content readability, technical checks on the live page, media and links. Readability word lists for English, Spanish, French, German, Italian and Portuguese.
+* Social tab for Open Graph and X (Twitter) titles, descriptions and images, with a preview.
+* Advanced tab for canonical URL, noindex and nofollow, and pillar content.
+* Schema tab with a per-post schema type and a JSON-LD preview.
+* Links tab with the broken links found in the post.
+* SEO columns, score chips and SEO filters on the posts, terms and users lists, and a Run SEO Audit bulk action.
+
+= Titles, meta and schema =
+
+* Title and description templates for posts, pages, archives, search and 404 pages, and a homepage card.
+* Robots meta: site-wide defaults, automatic noindex for search results, empty terms and paginated pages, and per-item overrides.
+* Open Graph and X (Twitter) card tags, with site-wide social defaults.
+* One JSON-LD graph per page: WebSite, Organization or Person, WebPage, BreadcrumbList, and Article types.
+* Per-post schema types (Rich Snippet module): Recipe, HowTo, FAQ, Course, Event, Review, Person and SoftwareApplication.
+* FAQPage schema from FAQ sections in your content.
+* Breadcrumbs with the `[statute_seo_breadcrumbs]` shortcode or the `statute_seo_breadcrumbs()` template function.
+* Google and Bing site verification tags.
+* Link options: nofollow external links, nofollow image links, open external links in a new tab.
+* Text before and after RSS feed content.
+
+= Sitemaps and indexing =
+
+* XML sitemaps for your post types, taxonomies, authors and images, with per-item exclusions.
+* robots.txt editor that adds your sitemap and llms.txt lines.
+* llms.txt and llms-full.txt for AI crawlers.
+* Instant Indexing with IndexNow: automatic submission when a post is published, updated or unpublished, manual submission of up to 10,000 URLs, and a submission history.
+* Crawl optimisation: remove shortlinks, RSD, WLW manifest, generator, emoji scripts, REST API and oEmbed links, adjacent post links, feed links and more from the page head.
+
+= Redirects and 404s =
+
+* Redirections module: 301, 302, 307, 410 and 451 rules, ordering, active toggle, hit logs and JSON import and export.
+* Automatic redirects when a post slug changes, and optionally when a post is deleted.
+* 404 Monitor: log 404s, see the top missing URLs, set a redirect on a log row or promote it to a redirect rule.
+
+= Dashboard and site audit =
+
+* Dashboard with an Authority Score, prioritised action items, score and traffic trends, and every page ranked by score.
+* Site Auditor: audits every post in the background and groups issues by Critical, Warning and Info.
+* Broken link detection on save and in a daily scan.
+* Weekly or monthly email summary reports.
+
+= Settings and tools =
+
+* Role Manager to choose which roles can use each part of the plugin.
+* Logs, Scheduled Actions, and settings import and export.
+* Setup wizard for first-time configuration.
+
+= Switching from another SEO plugin =
+
+Import post, term and settings data from Yoast SEO, Rank Math, All in One SEO, SEOPress and SureRank.
+
+= Integrations =
+
+* WooCommerce: product titles, Open Graph product tags, and Product, Offer and review schema.
+* Local SEO: site-wide LocalBusiness schema with address, opening hours and profiles.
+* Multilingual hreflang for WPML, Polylang, MultilingualPress, qTranslate-XT, Bogo, TranslatePress, Weglot, GTranslate and Linguise.
+* bbPress, BuddyPress, Web Stories and AMP.
+
+= AI tools with Statute Cloud (optional) =
+
+Connect the site to Statute Cloud to use the AI tools. Every AI action shows its cost in credits before it runs.
+
+* Optimize a post or many posts: fix failing checks in the title, description, keywords, content, links and image alt text, with one-click revert.
+* SEO title and description suggestions, in the editor or in bulk, and optionally on publish.
+* Keyword suggestions, keyword research and content briefs.
+* Readability analysis.
+* FAQ generator.
+* Social image generator.
+* Internal link suggestions.
+* AI image alt text in bulk from the Media Library.
+* Cloud audit with authority and backlink data.
+* Rank tracking for your focus keywords.
+* Google Search Console clicks, impressions, queries, pages and index coverage.
+
+= For developers =
+
+Filters and actions for the head output, titles, robots, the schema graph, breadcrumbs, sitemaps, hreflang, audit checks, AI tools and email reports. See the developer docs at https://statuteseo.com/docs/.
+
+== Installation ==
+
+1. In your WordPress admin, go to **Plugins > Add New Plugin**, search for "Statute SEO", then click **Install Now** and **Activate**. Or upload the plugin zip from **Plugins > Add New Plugin > Upload Plugin**.
+2. Follow the setup wizard: choose the post types to optimise and, if you used another SEO plugin, import its data.
+3. Go to **Statute SEO > Modules** and check which modules are on. Turn on extras such as Local SEO or Image SEO, and turn off any you do not need.
+4. Review **Statute SEO > Settings**, starting with Titles & Meta.
+5. Optional: to use the AI tools, go to **Statute SEO > AI** and click Connect.
+
+== Frequently Asked Questions ==
+
+= Do I need a Statute Cloud account? =
+
+No. The SEO editor, scores, schema, sitemaps, redirects, site audit and every other non-AI feature work without an account. Statute Cloud is only needed for the AI tools, rank tracking and Google Search Console reports.
+
+= Why do I not see a feature after installing? =
+
+Some modules start off, such as Local SEO, Image SEO and Role Manager. Turn them on in **Statute SEO > Modules**. If you saved the module list before, only the modules you chose are on.
+
+= Can I move from Yoast SEO, Rank Math or All in One SEO? =
+
+Yes. Go to **Statute SEO > Status & Tools > Migrations**, or use the migration step of the setup wizard. Statute SEO also imports from SEOPress and SureRank.
+
+= Does it work with WooCommerce? =
+
+Yes. The WooCommerce module turns on by itself while WooCommerce is active and adds product titles, Open Graph product tags and Product schema. Statute SEO replaces WooCommerce's own structured data so products are not marked up twice.
+
+= What data does Statute SEO send to other services? =
+
+Instant Indexing is on by default and submits the address of each post or page you publish, update or unpublish to IndexNow; turn the module off in **Statute SEO > Modules** to stop it. The plugin admin also fetches the public Statute Cloud price list, which sends no site data. Everything else that leaves your site, such as the AI tools, runs only after you connect Statute Cloud. See External services below for every remote request, what it sends and when.
+
+= What happens to my data when I delete the plugin? =
+
+By default your SEO data is kept, so you can reinstall without losing work. To remove all of it, turn on **Delete all data on uninstall** in **Statute SEO > Settings > General** (Danger zone) before deleting the plugin. With that setting on, deleting the plugin also stops rank tracking for the site and asks Statute Cloud to revoke the site's access token.
+
+= Where is the documentation? =
+
+The user guide is at https://statuteseo.com/docs/.
+
+== External services ==
+
+Statute SEO connects to the services below. Each entry says when the request is made.
+
+= Statute Cloud (statuteseo.com) =
+
+Statute Cloud runs the AI tools, rank tracking and the Google Search Console connection. It is operated by Statute SEO. Terms of service: https://statuteseo.com/terms/. Privacy policy: https://statuteseo.com/privacy-policy/.
+
+* **Price list** (api.statuteseo.com): while the site is not connected, opening a plugin screen that shows AI costs (the Dashboard, the AI page, the setup wizard's last step, the Connect dialog and the AI buttons and bulk tools) fetches the public price list so the plugin can show what each action costs. No site or user data is sent. The answer is cached for an hour, or five minutes after a failure.
+* **Connecting** (connect.statuteseo.com): when an administrator clicks Connect, the browser goes to Statute Cloud to sign in or register. The request carries the site address, the address Statute Cloud returns to, the address it sends results to and a one-time security code. After approval the site exchanges the code for an access token, and refreshes that token when it expires. On disconnect, and when the plugin is deleted with **Delete all data on uninstall** on, the site stops tracking its rank keywords and asks Statute Cloud to revoke the token.
+* **AI tools** (api.statuteseo.com): when a user runs a tool, and, if you turn on **Generate a missing title and description on publish** (off by default), when a post without them is published. Depending on the tool, the request sends the post ID, type, address, title, content, excerpt, SEO title and description, focus keywords, the site's AI preferences, the titles and addresses of your other published posts (internal link suggestions), the image file or image address (image alt text), the title, excerpt, colours and logo address (social image), a seed keyword with country and language (keyword research and content briefs), or the site address (cloud audit). Results are sent back to the site's REST API, and generated social images are downloaded into the Media Library.
+* **Account** (api.statuteseo.com): a connected site reads its plan and credit balance to show them in the admin.
+* **Rank tracking** (api.statuteseo.com): the keywords you choose to track, with the country and language.
+* **Hub sync** (hub.statuteseo.com): only while connected. Once a day, and when you click Sync in the top bar, the site sends the WordPress version, plugin version and edition with the site's average SEO score and its counts of posts missing meta, low-score posts, audited posts and broken links. The first sync also registers the site with its name. The plugin itself sends no content or personal data here; add-ons can add fields through the `statute_seo_hub_telemetry` filter.
+
+= Google Search Console, through Statute Cloud =
+
+When a connected site's administrator connects Google Search Console, the browser goes to Google to grant access, and Statute Cloud stores the Google token. The plugin never contacts Google directly: it asks Statute Cloud for clicks, impressions, queries, pages and index coverage of the chosen property when you open the Search Console page and in a daily background sync, and Statute Cloud requests them from Google. Google terms of service: https://policies.google.com/terms. Google privacy policy: https://policies.google.com/privacy.
+
+= IndexNow (api.indexnow.org) =
+
+The Instant Indexing module and its automatic submission are on by default for posts and pages. While they are on, the plugin sends the site's host name, its IndexNow key, the key file address and the URLs to submit to IndexNow. This happens about 30 seconds after a post of a chosen type is published, updated or unpublished, and when you submit URLs by hand. Turn the module off in **Statute SEO > Modules**, or change the post types in its settings, to stop automatic submissions. IndexNow shares the URLs with participating search engines. Terms: https://www.indexnow.org/terms.
+
+= Requests to your own site and to linked pages =
+
+* Broken link detection (on by default, in **Statute SEO > Settings**) checks the links in your content when a post is saved and in a daily scan. It sends a HEAD or GET request to each linked address, including links to other websites unless you turn off external link checking. No site data is sent beyond a standard request with the user agent "Statute SEO Broken Link Checker".
+* The SEO audit and the Site Auditor load your own pages, sitemap and images, including images hosted on other sites, to check them.
+
+== Screenshots ==
+
+1. The dashboard: site health, Authority Score and what to fix first.
+2. The SEO drawer in the block editor, with the search preview and SEO title.
+3. The SEO score and the checks that still need work.
+4. The Site Auditor groups issues by severity.
+5. Title and description templates for posts and pages.
+6. XML sitemap settings.
+7. Redirections: rules, types and hits.
+8. Optimize a post with AI: choose what to fix and see the cost in credits.
+
+== Changelog ==
+
+= 1.0.0 =
+Unreleased.
+
+Initial release.
+
+* SEO editor: one SEO drawer for posts, pages, terms and users, with search preview, SEO title and description, up to five focus keywords, and Social, Advanced, Schema and Links tabs.
+* SEO score: 42 SEO and readability checks with a live checklist, readability word lists in six languages, and SEO columns, filters and bulk audits on the list screens.
+* Titles and meta: templates, homepage settings, robots meta, Open Graph and X cards, breadcrumbs, site verification and link options.
+* Schema: one JSON-LD graph per page, per-post schema types and FAQPage schema from FAQ sections.
+* Sitemaps and indexing: XML sitemaps, robots.txt editor, llms.txt, crawl optimisation and IndexNow instant indexing.
+* Redirects and 404s: redirect rules with hit logs, automatic redirects on slug change and optionally on deletion, and a 404 Monitor.
+* Dashboard and site audit: Authority Score, action items, trends, a full site audit, broken link detection and email reports.
+* Tools: modules, setup wizard, Role Manager, logs, scheduled actions, and settings import and export.
+* Importers for Yoast SEO, Rank Math, All in One SEO, SEOPress and SureRank.
+* Integrations: WooCommerce, Local SEO, multilingual hreflang, bbPress, BuddyPress, Web Stories and AMP.
+* Statute Cloud (optional): AI optimize, title and description suggestions, keyword research, content briefs, readability analysis, FAQ generator, social images, internal link suggestions, image alt text, cloud audit, rank tracking and Google Search Console reports.
+* Developer hooks for head output, schema, breadcrumbs, sitemaps, audits and AI tools.
+
+== Upgrade Notice ==
+
+= 1.0.0 =
+Initial release.
