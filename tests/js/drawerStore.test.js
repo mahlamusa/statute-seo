@@ -32,16 +32,16 @@ describe('drawer store refresh', () => {
     })
 
     it('keeps unsaved edits and their dirty flags while clean fields take the server values', async () => {
-        fetchObject.mockResolvedValueOnce({ fields: { _statute_seo_title: 'Saved title', _statute_seo_h1_tag: 'Old heading' } })
+        fetchObject.mockResolvedValueOnce({ fields: { _statute_seo_title: 'Saved title', _statute_seo_meta_description: 'Old description' } })
         const store = useDrawerStore()
         await store.openFor(5, 'post')
 
         store.update('_statute_seo_title', 'Typed title')
-        fetchObject.mockResolvedValueOnce({ fields: { _statute_seo_title: 'Server title', _statute_seo_h1_tag: 'New heading' } })
+        fetchObject.mockResolvedValueOnce({ fields: { _statute_seo_title: 'Server title', _statute_seo_meta_description: 'New description' } })
         await store.refresh()
 
         expect(store.fields._statute_seo_title).toBe('Typed title')
-        expect(store.fields._statute_seo_h1_tag).toBe('New heading')
+        expect(store.fields._statute_seo_meta_description).toBe('New description')
         expect(store.dirtyKeys).toEqual(['_statute_seo_title'])
         expect(store.dirty).toBe(true)
     })

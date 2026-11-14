@@ -54,11 +54,6 @@ class MetaFields {
                 'sanitize' => array( __CLASS__, 'sanitize_keywords' ),
                 'auth'     => 'edit_post',
             ),
-            '_statute_seo_h1_tag'               => array(
-                'type'     => 'string',
-                'sanitize' => $string_sanitize,
-                'auth'     => 'edit_post',
-            ),
             '_statute_seo_internal_links'       => array(
                 'type'     => 'integer',
                 'sanitize' => 'absint',
@@ -67,11 +62,6 @@ class MetaFields {
             '_statute_seo_external_links'       => array(
                 'type'     => 'integer',
                 'sanitize' => 'absint',
-                'auth'     => 'edit_post',
-            ),
-            '_statute_seo_geo_target'           => array(
-                'type'     => 'string',
-                'sanitize' => $string_sanitize,
                 'auth'     => 'edit_post',
             ),
             '_statute_seo_pillar_content'       => array(
@@ -236,8 +226,6 @@ class MetaFields {
             '_statute_seo_title',
             '_statute_seo_meta_description',
             '_statute_seo_focus_keywords',
-            '_statute_seo_h1_tag',
-            '_statute_seo_geo_target',
             '_statute_seo_pillar_content',
             '_statute_seo_canonical_url',
             '_statute_seo_schema_type',

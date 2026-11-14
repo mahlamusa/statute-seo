@@ -249,6 +249,13 @@ class RankMathMigrationService {
                 update_post_meta( $post_id, $our_key, wp_slash( array_slice( array_filter( $arr ), 0, 5 ) ) );
                 continue;
             }
+            // Rank Math saves the pillar toggle as on or off, and off must not become pillar content.
+            if ( 'rank_math_pillar_content' === $rm_key ) {
+                if ( 'on' === $value ) {
+                    update_post_meta( $post_id, $our_key, true );
+                }
+                continue;
+            }
             if ( in_array( $rm_key, array( 'rank_math_robots', 'rank_math_advanced_robots' ), true ) && ! is_array( $value ) ) {
                 $value = is_string( $value ) ? array_filter( array_map( 'trim', explode( ',', $value ) ) ) : array();
             }
