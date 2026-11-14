@@ -20,7 +20,8 @@ use WP_REST_Request;
 /**
  * The page reads next_run, which the endpoint did not send, and every action
  * showed as pending because action objects do not carry their status. Pending
- * actions must carry an ISO 8601 UTC next run and the status from the store.
+ * actions must carry an ISO 8601 UTC next run and the status from the store,
+ * and finished actions their last Action Scheduler log message as the result.
  *
  * @since 1.0.0
  *
@@ -105,7 +106,23 @@ class ScheduledActionsNextRunTest extends TestCase {
     }
 
     /**
-     * Pending actions carry their next run; finished actions carry their own status and none.
+     * Build an Action Scheduler log entry double.
+     *
+     * @since 1.0.0
+     *
+     * @param string $message Log message.
+     *
+     * @return object Log entry double.
+     */
+    private function log_entry( string $message ) {
+        $entry = Mockery::mock();
+        $entry->shouldReceive( 'get_message' )->andReturn( $message );
+
+        return $entry;
+    }
+
+    /**
+     * Pending actions carry their next run; finished actions carry their own status, no next run and their last log message.
      *
      * @runInSeparateProcess
      * @preserveGlobalState disabled
@@ -120,6 +137,17 @@ class ScheduledActionsNextRunTest extends TestCase {
         $store->shouldReceive( 'get_status' )->with( 12 )->andReturn( 'complete' );
         $store_class = Mockery::mock( 'alias:\ActionScheduler_Store' );
         $store_class->shouldReceive( 'instance' )->andReturn( $store );
+
+        // The alias double stands in for both the class and the logger it returns.
+        $logger = Mockery::mock( 'alias:\ActionScheduler_Logger' );
+        $logger->shouldReceive( 'get_logs' )->with( 12 )->andReturn(
+            array(
+                $this->log_entry( 'action created' ),
+                $this->log_entry( 'action complete via WP Cron' ),
+            )
+        );
+        $logger->shouldNotReceive( 'get_logs' )->with( 11 );
+        $logger->shouldReceive( 'instance' )->andReturn( $logger );
 
         $pending  = $this->action( '2026-11-14 12:30:00' );
         $complete = $this->action( '2026-11-14 10:00:00' );
@@ -140,5 +168,7 @@ class ScheduledActionsNextRunTest extends TestCase {
         $this->assertSame( '2026-11-14T12:30:00+00:00', $jobs[11]['next_run'] );
         $this->assertSame( 'complete', $jobs[12]['status'] );
         $this->assertSame( '', $jobs[12]['next_run'] );
+        $this->assertSame( '', $jobs[11]['last_result'] );
+        $this->assertSame( 'action complete via WP Cron', $jobs[12]['last_result'] );
     }
 }

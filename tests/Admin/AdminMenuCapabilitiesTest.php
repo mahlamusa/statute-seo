@@ -16,7 +16,8 @@ use StatuteSeo\Admin;
 
 /**
  * The Role Manager assigns the Dashboard and Site Auditor capabilities, so the
- * pages must require those capabilities rather than manage_options.
+ * pages must open for roles with those capabilities, and always for users with
+ * manage_options, as the REST endpoints allow.
  *
  * @since 1.0.0
  *
@@ -55,15 +56,23 @@ class AdminMenuCapabilitiesTest extends TestCase {
      *
      * @since 1.0.0
      *
+     * @param string[] $user_caps Capabilities the current user has.
+     *
      * @return array<string, string> Capability keyed by page slug, top-level menu under "menu".
      */
-    private function register_menu(): array {
+    private function register_menu( array $user_caps ): array {
         if ( ! defined( 'STATUTE_SEO_DIR' ) ) {
             define( 'STATUTE_SEO_DIR', dirname( __DIR__, 2 ) );
         }
 
         $modules = Mockery::mock( 'alias:\StatuteSeo\Services\ModuleRegistry' );
         $modules->shouldReceive( 'is_enabled' )->andReturn( true );
+
+        Functions\when( 'current_user_can' )->alias(
+            static function ( $cap ) use ( $user_caps ) {
+                return in_array( $cap, $user_caps, true );
+            }
+        );
 
         $caps = array();
         Functions\when( 'add_menu_page' )->alias(
@@ -83,7 +92,7 @@ class AdminMenuCapabilitiesTest extends TestCase {
     }
 
     /**
-     * The Dashboard and Site Auditor pages require their Role Manager capabilities.
+     * For users without manage_options the Dashboard and Site Auditor pages require their Role Manager capabilities.
      *
      * @runInSeparateProcess
      * @preserveGlobalState disabled
@@ -93,10 +102,29 @@ class AdminMenuCapabilitiesTest extends TestCase {
      * @return void
      */
     public function test_dashboard_and_site_auditor_use_role_manager_capabilities(): void {
-        $caps = $this->register_menu();
+        $caps = $this->register_menu( array( 'statute_seo_dashboard', 'statute_seo_site_auditor' ) );
 
         $this->assertSame( 'statute_seo_dashboard', $caps['menu'] );
         $this->assertSame( 'statute_seo_dashboard', $caps['statute-seo'] );
         $this->assertSame( 'statute_seo_site_auditor', $caps['statute-seo-site-auditor'] );
+        $this->assertSame( 'manage_options', $caps['statute-seo-settings'] );
+    }
+
+    /**
+     * Users with manage_options open both pages even when their role lost the mapped capabilities.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_manage_options_always_opens_dashboard_and_site_auditor(): void {
+        $caps = $this->register_menu( array( 'manage_options' ) );
+
+        $this->assertSame( 'manage_options', $caps['menu'] );
+        $this->assertSame( 'manage_options', $caps['statute-seo'] );
+        $this->assertSame( 'manage_options', $caps['statute-seo-site-auditor'] );
     }
 }

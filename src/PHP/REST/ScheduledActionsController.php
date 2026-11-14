@@ -1,6 +1,7 @@
 <?php
 namespace StatuteSeo\REST;
 
+use ActionScheduler_Logger;
 use ActionScheduler_Store;
 use Exception;
 use Throwable;
@@ -112,7 +113,9 @@ class ScheduledActionsController {
      *
      * Pending actions carry their next run as an ISO 8601 UTC time with its
      * offset, which the page shows in the browser's time zone. Actions that
-     * already ran or were cancelled have no next run.
+     * already ran or were cancelled have no next run and carry their last
+     * Action Scheduler log message, such as action complete or the error a
+     * failed action logged, as their last result.
      *
      * @since 1.0.0
      *
@@ -145,12 +148,12 @@ class ScheduledActionsController {
                 }
 
                 $jobs[] = array(
-                    'id'       => $action_id,
-                    'name'     => $hook,
-                    'status'   => $status,
-                    'next_run' => $next_run,
-                    'lastRun'  => '',
-                    'args'     => $action->get_args(),
+                    'id'          => $action_id,
+                    'name'        => $hook,
+                    'status'      => $status,
+                    'next_run'    => $next_run,
+                    'last_result' => '',
+                    'args'        => $action->get_args(),
                 );
             }
         }
@@ -162,7 +165,32 @@ class ScheduledActionsController {
             }
         );
 
-        return new WP_REST_Response( array( 'jobs' => array_slice( $jobs, 0, 100 ) ), 200 );
+        $jobs   = array_slice( $jobs, 0, 100 );
+        $logger = ActionScheduler_Logger::instance();
+        foreach ( $jobs as $index => $job ) {
+            if ( 'pending' !== $job['status'] ) {
+                $jobs[ $index ]['last_result'] = $this->last_log_message( $logger, (int) $job['id'] );
+            }
+        }
+
+        return new WP_REST_Response( array( 'jobs' => $jobs ), 200 );
+    }
+
+    /**
+     * The newest Action Scheduler log message for an action.
+     *
+     * @since 1.0.0
+     *
+     * @param ActionScheduler_Logger $logger    Action Scheduler logger.
+     * @param int                    $action_id Action ID.
+     *
+     * @return string The message, or an empty string when the action has no log entries.
+     */
+    private function last_log_message( ActionScheduler_Logger $logger, int $action_id ): string {
+        $entries = $logger->get_logs( $action_id );
+        $last    = $entries ? end( $entries ) : null;
+
+        return $last ? (string) $last->get_message() : '';
     }
 
     /**
