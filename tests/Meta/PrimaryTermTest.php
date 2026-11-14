@@ -12,11 +12,13 @@ use Brain\Monkey;
 use Brain\Monkey\Functions;
 use PHPUnit\Framework\TestCase;
 use StatuteSeo\Meta\PrimaryTerm;
+use StatuteSeo\Tests\Frontend\Breadcrumbs_Test_Term;
 use stdClass;
 use WP_Post;
 use WP_Term;
 
 require_once dirname( __DIR__ ) . '/Multilingual/stubs/WP_Term.php';
+require_once dirname( __DIR__ ) . '/Frontend/stubs/Breadcrumbs_Test_Term.php';
 
 /**
  * The %category% permalink tag uses the primary category when it is assigned.
@@ -66,7 +68,7 @@ class PrimaryTermTest extends TestCase {
      * @return WP_Term The category.
      */
     private function category( int $id ): WP_Term {
-        $term           = new WP_Term();
+        $term           = new Breadcrumbs_Test_Term();
         $term->term_id  = $id;
         $term->taxonomy = 'category';
 
@@ -123,6 +125,51 @@ class PrimaryTermTest extends TestCase {
      */
     public function test_permalink_ignores_unassigned_primary_category(): void {
         $this->assertSame( 3, $this->permalink_category( 9 ) );
+    }
+
+    /**
+     * The SEO panel offers the post's saved categories with decoded names.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_category_options_list_saved_categories(): void {
+        $news       = $this->category( 3 );
+        $news->name = 'News &amp; Views';
+        Functions\when( 'is_object_in_taxonomy' )->justReturn( true );
+        Functions\expect( 'get_the_terms' )->once()->with( 7, 'category' )->andReturn( array( $news ) );
+
+        $post            = new WP_Post( new stdClass() );
+        $post->ID        = 7;
+        $post->post_type = 'post';
+
+        $this->assertSame(
+            array(
+                array(
+                    'id'   => 3,
+                    'name' => 'News & Views',
+                ),
+            ),
+            PrimaryTerm::category_options( $post )
+        );
+    }
+
+    /**
+     * A post type without categories gets no options.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_category_options_empty_without_categories(): void {
+        Functions\when( 'is_object_in_taxonomy' )->justReturn( false );
+
+        $post            = new WP_Post( new stdClass() );
+        $post->ID        = 7;
+        $post->post_type = 'page';
+
+        $this->assertSame( array(), PrimaryTerm::category_options( $post ) );
     }
 
     /**

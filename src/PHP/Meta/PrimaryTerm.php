@@ -92,6 +92,36 @@ final class PrimaryTerm {
     }
 
     /**
+     * Categories the SEO panel offers as the post's primary category.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_Post $post Post.
+     *
+     * @return array<int, array{id: int, name: string}> The post's saved categories, or an empty list when its post type has no categories.
+     */
+    public static function category_options( WP_Post $post ): array {
+        if ( ! is_object_in_taxonomy( $post->post_type, 'category' ) ) {
+            return array();
+        }
+
+        $terms = get_the_terms( $post->ID, 'category' );
+        if ( ! is_array( $terms ) ) {
+            return array();
+        }
+
+        $options = array();
+        foreach ( $terms as $term ) {
+            $options[] = array(
+                'id'   => (int) $term->term_id,
+                'name' => html_entity_decode( $term->name, ENT_QUOTES, 'UTF-8' ),
+            );
+        }
+
+        return $options;
+    }
+
+    /**
      * Find the stored primary term among a post's terms.
      *
      * @since 1.0.0
