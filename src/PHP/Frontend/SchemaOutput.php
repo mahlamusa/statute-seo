@@ -179,11 +179,11 @@ class SchemaOutput {
 
         // Social profiles from Settings > Social.
         $same_as  = array();
-        $facebook = (string) Settings::get( 'social', 'facebook_url', '' );
+        $facebook = SocialProfiles::facebook_url();
         if ( '' !== $facebook ) {
             $same_as[] = $facebook;
         }
-        $twitter = ltrim( (string) Settings::get( 'social', 'twitter_username', '' ), '@' );
+        $twitter = SocialProfiles::twitter_handle();
         if ( '' !== $twitter ) {
             $same_as[] = 'https://x.com/' . $twitter;
         }

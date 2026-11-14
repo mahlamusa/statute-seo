@@ -60,7 +60,7 @@ const FIELD_PLACEHOLDERS = {
   breadcrumbs_home_label:     'Home',
   google_verify:              'abc123XYZ',
   bing_verify:                'ABC123def456',
-  rss_before_content:         '<p>Originally published at <a href="%post_url%">example.com</a>.</p>',
+  rss_before_content:         '<p>Originally published as %POSTLINK% on %BLOGLINK%.</p>',
   rss_after_content:          '<p>Copyright 2025 Example Site.</p>',
   // sitemap
   items_per_page:             '200',

@@ -50,14 +50,18 @@ class MetaOutput {
     /**
      * Override the document title entirely when a custom SEO title is set.
      *
+     * @since 1.0.0
+     *
      * @param string $title Default title.
-     * @return string
+     *
+     * @return string Escaped SEO title, or the default title when there is none.
      */
     public function filter_pre_get_document_title( $title ) {
         $seo_title = $this->get_seo_title();
 
+        // WordPress outputs this title as is, without the escaping it applies to its own titles.
         if ( '' !== $seo_title ) {
-            return $seo_title;
+            return esc_html( $seo_title );
         }
 
         return $title;
@@ -66,8 +70,11 @@ class MetaOutput {
     /**
      * Filter the document title parts array.
      *
+     * @since 1.0.0
+     *
      * @param array $title_parts Title parts.
-     * @return array
+     *
+     * @return array Filtered title parts.
      */
     public function filter_document_title_parts( $title_parts ) {
         $title_parts = apply_filters( 'statute_seo_title_parts', $title_parts );
@@ -80,12 +87,24 @@ class MetaOutput {
             unset( $title_parts['site'] );
         }
 
-        $capitalize = Settings::get( 'titles', 'capitalize_titles', false );
-        if ( $capitalize && isset( $title_parts['title'] ) ) {
-            $title_parts['title'] = ucwords( $title_parts['title'] );
+        if ( isset( $title_parts['title'] ) ) {
+            $title_parts['title'] = $this->maybe_capitalize( $title_parts['title'] );
         }
 
         return $title_parts;
+    }
+
+    /**
+     * Capitalize each word of an automatically generated title when Capitalize titles is on.
+     *
+     * @since 1.0.0
+     *
+     * @param string $title Title.
+     *
+     * @return string Title, in title case when the setting is on.
+     */
+    private function maybe_capitalize( $title ) {
+        return Settings::get( 'titles', 'capitalize_titles', false ) ? ucwords( $title ) : $title;
     }
 
     /**
@@ -174,10 +193,11 @@ class MetaOutput {
                 }
             }
 
-            // Post type title template from Titles & Meta.
+            // Post type title template from Titles & Meta. It replaces the core
+            // title parts, so Capitalize titles is applied here.
             $post = get_post( $post_id );
             if ( $post instanceof WP_Post ) {
-                return TitleTemplate::resolve_title( $post );
+                return $this->maybe_capitalize( TitleTemplate::resolve_title( $post ) );
             }
             return '';
         }
@@ -278,8 +298,8 @@ class MetaOutput {
         }
 
         $replacements = array(
-            '%sitename%'     => get_bloginfo( 'name' ),
-            '%site_name%'    => get_bloginfo( 'name' ),
+            '%sitename%'     => TitleTemplate::site_name(),
+            '%site_name%'    => TitleTemplate::site_name(),
             '%sitedesc%'     => get_bloginfo( 'description' ),
             '%tagline%'      => get_bloginfo( 'description' ),
             '%sep%'          => Settings::get( 'titles', 'title_separator', '-' ),
@@ -514,8 +534,8 @@ class MetaOutput {
     /**
      * Output canonical URL tag.
      *
-     * Page 2 and later of a term archive point at themselves rather than
-     * page 1, unless the term has a custom canonical URL.
+     * Page 2 and later of a term or author archive point at themselves rather
+     * than page 1, unless the term has a custom canonical URL.
      *
      * @since 1.0.0
      *
@@ -566,6 +586,9 @@ class MetaOutput {
             }
         } elseif ( is_author() ) {
             $canonical = get_author_posts_url( get_queried_object_id() );
+            if ( is_paged() ) {
+                $canonical = $this->get_paged_url( $canonical, (int) get_query_var( 'paged' ) );
+            }
         }
 
         if ( ! is_string( $canonical ) || '' === $canonical ) {

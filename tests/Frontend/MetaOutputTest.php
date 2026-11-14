@@ -33,6 +33,7 @@ class MetaOutputTest extends TestCase {
         parent::setUp();
         Monkey\setUp();
         Functions\when( '__' )->returnArg();
+        Functions\when( 'esc_html' )->returnArg();
         Functions\when( 'is_front_page' )->justReturn( true );
         Functions\when( 'is_paged' )->justReturn( false );
         Functions\when( 'is_search' )->justReturn( false );
@@ -620,5 +621,125 @@ class MetaOutputTest extends TestCase {
         $title = ( new MetaOutput() )->filter_pre_get_document_title( 'WordPress default' );
 
         $this->assertSame( 'Ada Lovelace writes for Nimbly Mail', $title );
+    }
+    /**
+     * The homepage title resolves %sitename% to the Titles & Meta website name, like post type templates do.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_homepage_title_sitename_uses_website_name_setting(): void {
+        $settings = Mockery::mock( 'alias:\StatuteSeo\Settings' );
+        $settings->shouldReceive( 'get' )->andReturnUsing(
+            function ( $group, $key, $default_value ) {
+                $values = array(
+                    'homepage_title'  => '%sitename% %sep% %tagline%',
+                    'title_separator' => '-',
+                    'website_name'    => 'Nimbly',
+                );
+                return $values[ $key ] ?? $default_value;
+            }
+        );
+        $web_stories = Mockery::mock( 'alias:\StatuteSeo\Frontend\WebStories' );
+        $web_stories->shouldReceive( 'is_web_story_post' )->andReturn( false );
+        $woocommerce = Mockery::mock( 'alias:\StatuteSeo\Frontend\WooCommerce' );
+        $woocommerce->shouldReceive( 'is_product_page' )->andReturn( false );
+        $woocommerce->shouldReceive( 'is_product_taxonomy' )->andReturn( false );
+
+        $title = ( new MetaOutput() )->filter_pre_get_document_title( 'WordPress default' );
+
+        $this->assertSame( 'Nimbly - Just another site', $title );
+    }
+
+    /**
+     * Capitalize titles applies to the post type template title, which replaces the core title parts.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_singular_template_title_is_capitalized_when_setting_is_on(): void {
+        $this->stub_title_request(
+            array( 'is_singular' => true ),
+            array(
+                'post_title_template' => '%title% %sep% %sitename%',
+                'capitalize_titles'   => true,
+            )
+        );
+        Functions\when( 'get_queried_object_id' )->justReturn( 42 );
+        Functions\when( 'get_post' )->justReturn( $this->make_post( 'post', 'hello big world' ) );
+
+        $title = ( new MetaOutput() )->filter_pre_get_document_title( 'WordPress default' );
+
+        $this->assertSame( 'Hello Big World - Nimbly Mail', $title );
+    }
+
+    /**
+     * The SEO title is HTML escaped, because WordPress prints a pre_get_document_title value as is.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_seo_title_is_escaped(): void {
+        $this->stub_title_request( array( 'is_singular' => true ), array( 'post_title_template' => '%title%' ) );
+        Functions\when( 'esc_html' )->alias(
+            function ( $value ) {
+                return htmlspecialchars( $value, ENT_QUOTES );
+            }
+        );
+        Functions\when( 'get_queried_object_id' )->justReturn( 42 );
+        Functions\when( 'get_post' )->justReturn( $this->make_post( 'post', 'Tags </title> & more' ) );
+
+        $title = ( new MetaOutput() )->filter_pre_get_document_title( 'WordPress default' );
+
+        $this->assertSame( 'Tags &lt;/title&gt; &amp; more', $title );
+    }
+
+    /**
+     * Page 2 of an author archive has a self-referencing canonical.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_paged_author_archive_canonical_points_at_itself(): void {
+        Functions\when( 'is_front_page' )->justReturn( false );
+        foreach ( array( 'is_singular', 'is_category', 'is_tag', 'is_tax' ) as $tag ) {
+            Functions\when( $tag )->justReturn( false );
+        }
+        Functions\when( 'is_author' )->justReturn( true );
+        Functions\when( 'is_paged' )->justReturn( true );
+        Functions\when( 'get_query_var' )->justReturn( 2 );
+        Functions\when( 'get_author_posts_url' )->justReturn( 'https://example.com/author/ada/' );
+        Functions\when( 'trailingslashit' )->alias(
+            function ( $value ) {
+                return rtrim( $value, '/' ) . '/';
+            }
+        );
+        Functions\when( 'user_trailingslashit' )->alias(
+            function ( $value ) {
+                return rtrim( $value, '/' ) . '/';
+            }
+        );
+        Functions\when( 'esc_url' )->returnArg();
+
+        $rewrite                  = Mockery::mock();
+        $rewrite->pagination_base = 'page';
+        $rewrite->shouldReceive( 'using_permalinks' )->andReturn( true );
+        $GLOBALS['wp_rewrite'] = $rewrite; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Isolated test process stands in for the rewrite object.
+
+        $method = new ReflectionMethod( MetaOutput::class, 'output_canonical_url' );
+        $method->setAccessible( true );
+
+        ob_start();
+        $method->invoke( new MetaOutput() );
+
+        $this->assertSame( '<link rel="canonical" href="https://example.com/author/ada/page/2/" />' . "\n", (string) ob_get_clean() );
     }
 }

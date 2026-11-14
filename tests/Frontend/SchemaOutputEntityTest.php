@@ -457,4 +457,31 @@ class SchemaOutputEntityTest extends TestCase {
         $product_schema = $this->call_private( WooCommerce::class, 'build_product_schema', array( $product ) );
         $this->assertSame( 'Fresh & coarse', $product_schema['description'] );
     }
+
+    /**
+     * A Facebook value that is not a web address is left out of the Organization sameAs.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_organization_same_as_skips_invalid_facebook_url(): void {
+        $this->stub_plugin(
+            '',
+            array(),
+            array(
+                'facebook_url'     => 'facebook nimbly',
+                'twitter_username' => 'nimbly',
+            )
+        );
+        Functions\when( 'is_singular' )->justReturn( false );
+        Functions\when( 'get_bloginfo' )->justReturn( 'Nimbly Mail' );
+
+        $graph = $this->render_graph();
+
+        $this->assertSame( array( 'https://x.com/nimbly' ), $graph['Organization']['sameAs'] );
+    }
 }

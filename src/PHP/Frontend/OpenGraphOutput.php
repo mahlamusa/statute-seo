@@ -187,7 +187,7 @@ class OpenGraphOutput {
                     $tags['article:published_time'] = get_the_date( 'c', $post_id );
                     $tags['article:modified_time']  = get_the_modified_date( 'c', $post_id );
                     $tags['article:author']         = get_the_author_meta( 'display_name', $post->post_author );
-                    $tags['article:publisher']      = (string) Settings::get( 'social', 'facebook_url', '' );
+                    $tags['article:publisher']      = SocialProfiles::facebook_url();
                 }
             }
 
@@ -409,9 +409,7 @@ class OpenGraphOutput {
      * @return string Image URL, or an empty string.
      */
     private function get_default_image_url() {
-        $url = Settings::get( 'social', 'default_og_image', '' );
-
-        return is_string( $url ) ? $url : '';
+        return SocialImageSource::default_og_image_url();
     }
 
     /**

@@ -101,4 +101,30 @@ class TwitterCardOutputTest extends TestCase {
     public function test_no_username_no_twitter_site(): void {
         $this->assertArrayNotHasKey( 'twitter:site', $this->build_tags( '' ) );
     }
+
+    /**
+     * A profile URL saved as the username is reduced to its handle.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_profile_url_is_reduced_to_handle(): void {
+        Functions\when( 'wp_parse_url' )->alias( 'parse_url' );
+
+        $this->assertSame( '@nimbly', $this->build_tags( 'https://x.com/nimbly' )['twitter:site'] );
+    }
+
+    /**
+     * A value that is not a valid X handle is not output.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_invalid_username_no_twitter_site(): void {
+        $this->assertArrayNotHasKey( 'twitter:site', $this->build_tags( 'nimbly mail' ) );
+    }
 }

@@ -71,7 +71,7 @@ class TwitterCardOutput {
         }
         $tags['twitter:card'] = $card_type;
 
-        $handle = ltrim( (string) Settings::get( 'social', 'twitter_username', '' ), '@' );
+        $handle = SocialProfiles::twitter_handle();
         if ( '' !== $handle ) {
             $tags['twitter:site'] = '@' . $handle;
         }
