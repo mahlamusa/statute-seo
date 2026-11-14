@@ -166,7 +166,7 @@ const props = defineProps({
     useAsMeta: { type: Function, default: null },
 })
 
-defineEmits(['back'])
+const emit = defineEmits(['back', 'saved'])
 
 const cloud = useCloudContext()
 const run = useWritingRun()
@@ -224,6 +224,14 @@ watch(
     () => state.error,
     (error) => {
         if (error) message.value = error.message || __( 'The AI could not finish writing. Try again.', 'statute-seo' )
+    },
+)
+
+// Tell the page when a run was saved to the history, so a history list can reload.
+watch(
+    () => state.historyId,
+    (id) => {
+        if (id) emit('saved', id)
     },
 )
 

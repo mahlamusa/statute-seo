@@ -9,6 +9,7 @@
             :can-insert="canInsert"
             :use-as-meta="useAsMeta"
             @back="selected = null"
+            @saved="$emit('saved', $event)"
         />
 
         <template v-else>
@@ -73,6 +74,8 @@ const props = defineProps({
     // Sets the post's meta description, or null where there is none to set.
     useAsMeta: { type: Function, default: null },
 })
+
+defineEmits(['saved'])
 
 const loading = ref(true)
 const loadError = ref('')
