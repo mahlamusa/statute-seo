@@ -3,10 +3,13 @@ namespace StatuteSeo\Audit\Criteria;
 
 use WP_Post;
 use StatuteSeo\Audit\AuditContext;
+use StatuteSeo\Audit\ImageAltAttribute;
 use StatuteSeo\Audit\CriterionResult;
 
 /**
- * Checks that all images in the post content have non-empty alt text.
+ * Checks that all images in the post content have an alt attribute.
+ *
+ * Images with an empty alt are treated as decorative and pass.
  *
  * @since 1.0.0
  */
@@ -46,7 +49,7 @@ final class AllImagesHaveAlt extends AbstractCriterion {
     }
 
     /**
-     * Evaluate whether all images have non-empty alt attributes.
+     * Evaluate whether all images have an alt attribute, empty for decorative images.
      *
      * @since 1.0.0
      *
@@ -63,8 +66,8 @@ final class AllImagesHaveAlt extends AbstractCriterion {
         $total   = count( $img_tags[0] );
         $missing = 0;
         foreach ( $img_tags[0] as $tag ) {
-            // Check for missing alt attribute or empty alt value.
-            if ( ! preg_match( '/\balt\s*=\s*["\'][^"\']+["\']/i', $tag ) ) {
+            // Empty alt marks a decorative image, so only a missing attribute counts.
+            if ( ImageAltAttribute::is_missing( $tag ) ) {
                 ++$missing;
             }
         }
@@ -72,8 +75,8 @@ final class AllImagesHaveAlt extends AbstractCriterion {
         if ( 0 === $missing ) {
             return $this->pass(
                 sprintf(
-                    /* translators: %d is the number of images, all with alt text */
-                    _n( 'All %d image has alt text.', 'All %d images have alt text.', $total, 'statute-seo' ),
+                    /* translators: %d is the number of images, all with alt text or an empty alt marking them decorative */
+                    _n( 'All %d image has alt text or is marked decorative.', 'All %d images have alt text or are marked decorative.', $total, 'statute-seo' ),
                     $total
                 )
             );
