@@ -284,29 +284,19 @@ function fieldPlaceholder(fieldKey, field) {
   return ''
 }
 
-// Business-type → optional fields visibility map for Local SEO. Only specific
-// schema.org subtypes get hospitality/retail fields like `price_range`.
-const LOCAL_SEO_PRICE_TYPES = new Set([
-  'Restaurant',
-  'Bakery',
-  'CafeOrCoffeeShop',
-  'Hotel',
-  'Store',
-  'ShoppingCenter',
-])
-
-/**
- * Whether a Local SEO optional field should be visible for the current
- * business type.
- *
- * @param {string} fieldKey The optional field key (e.g. 'price_range').
- * @returns {boolean}
- */
-function localSeoShows(fieldKey) {
-  const type = values?.local_seo?.business_type
-  if (fieldKey === 'price_range') return LOCAL_SEO_PRICE_TYPES.has(type)
-  return true
-}
+// Business type shown in the Local SEO select. A stored value the list does
+// not offer shows as empty, so the select asks for a choice instead of showing
+// a type the schema outputs as plain LocalBusiness.
+const localSeoBusinessType = computed({
+  get() {
+    const type = values?.local_seo?.business_type
+    const options = schema.value?.local_seo?.fields?.business_type?.options || []
+    return options.some((opt) => opt.value === type) ? type : undefined
+  },
+  set(type) {
+    values.local_seo.business_type = type
+  },
+})
 
 /**
  * Count of fields in a given schema group (synthetic sections return null).
@@ -787,7 +777,7 @@ onUnmounted(() => {
                 >
                   <a-select
                     v-if="values.local_seo"
-                    v-model:value="values.local_seo.business_type"
+                    v-model:value="localSeoBusinessType"
                     :options="schema.local_seo.fields.business_type.options || []"
                     :field-names="{ label: 'label', value: 'value' }"
                     show-search
@@ -902,9 +892,9 @@ onUnmounted(() => {
                   />
                 </Field>
 
-                <!-- Conditional: hospitality-style fields (price range, opening hours) -->
+                <!-- Price range: a LocalBusiness property, so every business type has it -->
                 <Field
-                  v-if="schema.local_seo.fields.price_range && localSeoShows('price_range')"
+                  v-if="schema.local_seo.fields.price_range"
                   :label="schema.local_seo.fields.price_range.label"
                   :hint="schema.local_seo.fields.price_range.help || __( 'How expensive is this business?', 'statute-seo' )"
                 >
@@ -948,6 +938,21 @@ onUnmounted(() => {
                         type="text"
                         class="input"
                         :placeholder="fieldPlaceholder('description', schema.local_seo.fields.description)"
+                      />
+                    </Field>
+                    <Field
+                      v-if="schema.local_seo.fields.logo_id"
+                      :label="schema.local_seo.fields.logo_id.label"
+                      :hint="schema.local_seo.fields.logo_id.help || ''"
+                    >
+                      <input
+                        v-model="values.local_seo.logo_id"
+                        type="text"
+                        inputmode="numeric"
+                        pattern="[0-9]*"
+                        class="input"
+                        style="max-width: 160px;"
+                        :placeholder="fieldPlaceholder('logo_id', schema.local_seo.fields.logo_id)"
                       />
                     </Field>
                     <Field

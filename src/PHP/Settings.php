@@ -1089,8 +1089,8 @@ class Settings {
                 'label' => 'Dentist',
             ),
             array(
-                'value' => 'Doctor',
-                'label' => 'Doctor',
+                'value' => 'Physician',
+                'label' => 'Physician',
             ),
             array(
                 'value' => 'Electrician',
@@ -1121,16 +1121,16 @@ class Settings {
                 'label' => 'CafeOrCoffeeShop',
             ),
             array(
-                'value' => 'GymOrFitnessCenter',
-                'label' => 'GymOrFitnessCenter',
+                'value' => 'ExerciseGym',
+                'label' => 'ExerciseGym',
             ),
             array(
-                'value' => 'Lawyer',
-                'label' => 'Lawyer',
+                'value' => 'LegalService',
+                'label' => 'LegalService',
             ),
             array(
-                'value' => 'Accounting Firm',
-                'label' => 'Accounting Firm',
+                'value' => 'AccountingService',
+                'label' => 'AccountingService',
             ),
             array(
                 'value' => 'AutomotiveBusiness',
@@ -1164,12 +1164,12 @@ class Settings {
                 'label' => '$$',
             ),
             array(
-                'value' => '$$$$',
-                'label' => '$$$$\n',
+                'value' => '$$$',
+                'label' => '$$$',
             ),
             array(
                 'value' => '$$$$',
-                'label' => '$$$$\n',
+                'label' => '$$$$',
             ),
         );
 
@@ -1204,7 +1204,7 @@ class Settings {
                 ),
                 'logo_id'          => array(
                     'label'   => __( 'Logo ID', 'statute-seo' ),
-                    'help'    => __( 'The WordPress media library attachment ID of your business logo, used in schema markup and the knowledge graph.', 'statute-seo' ),
+                    'help'    => __( 'The Media Library attachment ID of your business logo, used as the logo in LocalBusiness schema. Open the image in Media > Library and copy the number after post= in the page address.', 'statute-seo' ),
                     'type'    => 'string',
                     'default' => '',
                 ),
@@ -1963,8 +1963,14 @@ class Settings {
                     'type'    => 'select',
                     'default' => 'weekly',
                     'options' => array(
-                        'weekly'  => __( 'Weekly', 'statute-seo' ),
-                        'monthly' => __( 'Monthly', 'statute-seo' ),
+                        array(
+                            'value' => 'weekly',
+                            'label' => __( 'Weekly', 'statute-seo' ),
+                        ),
+                        array(
+                            'value' => 'monthly',
+                            'label' => __( 'Monthly', 'statute-seo' ),
+                        ),
                     ),
                 ),
                 'recipients'          => array(
@@ -1980,13 +1986,34 @@ class Settings {
                     'type'    => 'select',
                     'default' => '1',
                     'options' => array(
-                        '1' => __( 'Monday', 'statute-seo' ),
-                        '2' => __( 'Tuesday', 'statute-seo' ),
-                        '3' => __( 'Wednesday', 'statute-seo' ),
-                        '4' => __( 'Thursday', 'statute-seo' ),
-                        '5' => __( 'Friday', 'statute-seo' ),
-                        '6' => __( 'Saturday', 'statute-seo' ),
-                        '7' => __( 'Sunday', 'statute-seo' ),
+                        array(
+                            'value' => '1',
+                            'label' => __( 'Monday', 'statute-seo' ),
+                        ),
+                        array(
+                            'value' => '2',
+                            'label' => __( 'Tuesday', 'statute-seo' ),
+                        ),
+                        array(
+                            'value' => '3',
+                            'label' => __( 'Wednesday', 'statute-seo' ),
+                        ),
+                        array(
+                            'value' => '4',
+                            'label' => __( 'Thursday', 'statute-seo' ),
+                        ),
+                        array(
+                            'value' => '5',
+                            'label' => __( 'Friday', 'statute-seo' ),
+                        ),
+                        array(
+                            'value' => '6',
+                            'label' => __( 'Saturday', 'statute-seo' ),
+                        ),
+                        array(
+                            'value' => '7',
+                            'label' => __( 'Sunday', 'statute-seo' ),
+                        ),
                     ),
                 ),
                 'send_hour'           => array(
