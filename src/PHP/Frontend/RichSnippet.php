@@ -13,20 +13,22 @@ use WP_Post;
 class RichSnippet {
 
     /**
-     * Schema types that are built by this module (not Article variants).
+     * Schema types built by this module (not Article variants), mapped to their builder method.
      *
-     * @var array<string>
+     * @since 1.0.0
+     *
+     * @var array<string, string>
      */
-    public static $complex_types = array(
-        'Recipe',
-        'HowTo',
-        'FAQ',
-        'Course',
-        'Event',
-        'Review',
-        'Person',
-        'LocalBusiness',
-        'SoftwareApplication',
+    private const COMPLEX_TYPE_BUILDERS = array(
+        'Recipe'              => 'build_recipe_schema',
+        'HowTo'               => 'build_howto_schema',
+        'FAQ'                 => 'build_faq_schema',
+        'Course'              => 'build_course_schema',
+        'Event'               => 'build_event_schema',
+        'Review'              => 'build_review_schema',
+        'Person'              => 'build_person_schema',
+        'LocalBusiness'       => 'build_local_business_schema',
+        'SoftwareApplication' => 'build_software_application_schema',
     );
 
     /**
@@ -357,11 +359,14 @@ class RichSnippet {
     /**
      * Check if a schema type is a complex type (built by this class, not an Article variant).
      *
+     * @since 1.0.0
+     *
      * @param string $type Schema type.
+     *
      * @return bool
      */
     public static function is_complex_type( $type ): bool {
-        return in_array( $type, self::$complex_types, true );
+        return is_string( $type ) && isset( self::COMPLEX_TYPE_BUILDERS[ $type ] );
     }
 
     /**
@@ -410,18 +415,16 @@ class RichSnippet {
     /**
      * Build a schema array for the given type.
      *
-    @param string  $type Schema type.
+     * @since 1.0.0
+     *
+     * @param string  $type Complex schema type, a key of the complex type builder map.
      * @param WP_Post $post Post object.
-     * @return array
+     *
+     * @return array Schema entity, or an empty array when the builder produced nothing.
      */
     private function build_schema( $type, WP_Post $post ): array {
-        $data = self::get_schema_data( $post->ID );
-
-        $method = 'build_' . strtolower( str_replace( array( ' ', 'SoftwareApplication' ), array( '_', 'software_application' ), $type ) ) . '_schema';
-        if ( ! method_exists( $this, $method ) ) {
-            return array();
-        }
-
+        $data   = self::get_schema_data( $post->ID );
+        $method = self::COMPLEX_TYPE_BUILDERS[ $type ];
         $schema = $this->$method( $data, $post );
         if ( empty( $schema ) ) {
             return array();
