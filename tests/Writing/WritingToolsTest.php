@@ -128,6 +128,19 @@ class WritingToolsTest extends WritingTestCase {
                 ),
                 array( 'id' => 'nameless' ),
             ),
+            'commands'   => array(
+                array(
+                    'id'    => 'improve',
+                    'label' => 'Improve',
+                ),
+                array( 'label' => 'No ID' ),
+            ),
+            'tones'      => array(
+                array(
+                    'value' => 'friendly',
+                    'label' => 'Friendly',
+                ),
+            ),
         );
     }
 
@@ -177,6 +190,8 @@ class WritingToolsTest extends WritingTestCase {
     public function test_missing_or_failing_catalogue(): void {
         $missing = $this->catalog( new WP_Error( 'api_error', 'Not found', array( 'status' => 404 ) ) )->get();
         $this->assertFalse( $missing['available'] );
+        $this->assertSame( array(), $missing['commands'] );
+        $this->assertSame( array(), $missing['tones'] );
         $this->assertArrayNotHasKey( 'error', $missing );
         $this->assertSame( 3600, $this->ttl[ ToolCatalog::TRANSIENT ] );
 
@@ -315,6 +330,25 @@ class WritingToolsTest extends WritingTestCase {
 
         $data = $controller->list_tools()->get_data();
         $this->assertTrue( $data['available'] );
+        // The inline commands and tones pass through for the editor toolbar.
+        $this->assertSame(
+            array(
+                array(
+                    'id'    => 'improve',
+                    'label' => 'Improve',
+                ),
+            ),
+            $data['commands']
+        );
+        $this->assertSame(
+            array(
+                array(
+                    'value' => 'friendly',
+                    'label' => 'Friendly',
+                ),
+            ),
+            $data['tones']
+        );
         $this->assertSame(
             array(
                 'id'   => 3,

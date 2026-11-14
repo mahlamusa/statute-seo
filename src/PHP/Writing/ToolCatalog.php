@@ -27,8 +27,9 @@ defined( 'ABSPATH' ) || exit;
  *   {@see ToolFieldSchema}. `action` is `tool` (input `{ tool, fields }`)
  *   or, for Freeform, `freeform` (input `{ prompt, context }`).
  *
- * The answer's `commands` and `tones` lists belong to the inline commands
- * and are not read here.
+ * - `commands`: the inline commands as `{ id, label }`, and `tones`: the
+ *   tones of the rewrite command as `{ value, label }`. Both are passed on
+ *   for the inline commands; empty lists when the answer has none.
  *
  * A good answer is cached for six hours. A Statute Cloud that does not have
  * the catalogue yet (404) is remembered for an hour and reported as
@@ -81,11 +82,11 @@ class ToolCatalog {
      *
      * @since 1.0.0
      *
-     * @return array{available: bool, categories: array<int, array{id: string, label: string}>, tools: array<int, array<string, mixed>>, error?: string} The tools by category; `available` is false when Statute Cloud has no catalogue yet or could not be asked, with the error code in `error` for the second case.
+     * @return array{available: bool, categories: array<int, array{id: string, label: string}>, tools: array<int, array<string, mixed>>, commands: array<int, array{id: string, label: string}>, tones: array<int, array{value: string, label: string}>, error?: string} The tools by category, the inline commands and tones; `available` is false when Statute Cloud has no catalogue yet or could not be asked, with the error code in `error` for the second case.
      */
     public function get(): array {
         $cached = get_transient( self::TRANSIENT );
-        if ( is_array( $cached ) && isset( $cached['available'], $cached['tools'], $cached['categories'] ) ) {
+        if ( is_array( $cached ) && isset( $cached['available'], $cached['tools'], $cached['categories'], $cached['commands'], $cached['tones'] ) ) {
             return $cached;
         }
 
@@ -133,7 +134,7 @@ class ToolCatalog {
      *
      * @param array<string, mixed> $response Decoded answer.
      *
-     * @return array{available: bool, categories: array<int, array{id: string, label: string}>, tools: array<int, array<string, mixed>>} Clean catalogue.
+     * @return array{available: bool, categories: array<int, array{id: string, label: string}>, tools: array<int, array<string, mixed>>, commands: array<int, array{id: string, label: string}>, tones: array<int, array{value: string, label: string}>} Clean catalogue.
      */
     public static function normalize( array $response ): array {
         $tools = array();
@@ -169,7 +170,36 @@ class ToolCatalog {
             'available'  => array() !== $tools,
             'categories' => array_values( $categories ),
             'tools'      => array_values( $tools ),
+            'commands'   => self::pairs( $response['commands'] ?? array(), 'id' ),
+            'tones'      => self::pairs( $response['tones'] ?? array(), 'value' ),
         );
+    }
+
+    /**
+     * Clean a list of `{ <key>, label }` pairs, such as the commands or the tones.
+     *
+     * @since 1.0.0
+     *
+     * @param mixed  $items Raw list.
+     * @param string $key   Name of the ID key: `id` or `value`.
+     *
+     * @return array<int, array<string, string>> Pairs with a non-empty ID, the label defaulting to the ID.
+     */
+    private static function pairs( $items, string $key ): array {
+        $clean = array();
+        foreach ( is_array( $items ) ? $items : array() as $item ) {
+            $id = is_array( $item ) && isset( $item[ $key ] ) && is_string( $item[ $key ] ) ? sanitize_key( $item[ $key ] ) : '';
+            if ( '' === $id ) {
+                continue;
+            }
+            $label   = isset( $item['label'] ) && is_string( $item['label'] ) ? sanitize_text_field( $item['label'] ) : '';
+            $clean[] = array(
+                $key    => $id,
+                'label' => '' === $label ? $id : $label,
+            );
+        }
+
+        return $clean;
     }
 
     /**
@@ -231,13 +261,15 @@ class ToolCatalog {
      *
      * @since 1.0.0
      *
-     * @return array{available: bool, categories: array<int, mixed>, tools: array<int, mixed>} Empty catalogue.
+     * @return array{available: bool, categories: array<int, mixed>, tools: array<int, mixed>, commands: array<int, mixed>, tones: array<int, mixed>} Empty catalogue.
      */
     private static function empty_catalogue(): array {
         return array(
             'available'  => false,
             'categories' => array(),
             'tools'      => array(),
+            'commands'   => array(),
+            'tones'      => array(),
         );
     }
 }

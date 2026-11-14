@@ -20,10 +20,12 @@ defined( 'ABSPATH' ) || exit;
 /**
  * `statute-seo/v1/write/tools`: the writing tools library.
  *
- * - `GET /write/tools` answers `{ available, categories, tools, templates }`:
+ * - `GET /write/tools` answers `{ available, categories, tools, commands,
+ *   tones, templates }`:
  *   the built-in tools from Statute Cloud (`available` is false, with an
  *   `error` code when it could not be asked, when the catalogue is not there
- *   yet) and the site's custom templates without their instructions.
+ *   yet), Statute Cloud's inline commands and rewrite tones, and the site's
+ *   custom templates without their instructions.
  * - `GET /write/tools/product?post_id=` answers the product facts that
  *   prefill the Product tools, or `{ product: null }`.
  *
@@ -142,7 +144,7 @@ class WritingToolsController {
      *
      * @since 1.0.0
      *
-     * @return WP_REST_Response `{ available, categories, tools, templates, error? }`.
+     * @return WP_REST_Response `{ available, categories, tools, commands, tones, templates, error? }`.
      */
     public function list_tools(): WP_REST_Response {
         $templates = array_map(
