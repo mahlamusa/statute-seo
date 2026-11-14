@@ -102,7 +102,6 @@ defineProps({
   stepCount: { type: Number, required: true },
 })
 
-
 const loading = ref(true)
 const detectedPlugins = ref([])
 const migrating = ref(null)

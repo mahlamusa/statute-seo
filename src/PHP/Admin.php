@@ -344,7 +344,9 @@ class Admin {
             'ajaxUrl'          => admin_url( 'admin-ajax.php' ),
             'adminUrl'         => admin_url(),
             'version'          => STATUTE_SEO_VERSION,
-            'settings'         => Settings::get_all(),
+            // Password fields are masked: roles without the settings capability
+            // can open the Dashboard and Site Auditor pages.
+            'settings'         => Settings::get_nested_values(),
             'pluginsUrl'       => plugins_url() . '/',
             'pluginUrl'        => STATUTE_SEO_URL,
             'currentUser'      => array(
