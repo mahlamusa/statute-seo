@@ -126,7 +126,7 @@
         <a-checkbox v-model:checked="migrateData">
           <strong>{{ __( 'Migrate post and term data', 'statute-seo' ) }}</strong>
           <div class="dim" style="font-size: 12.5px;">
-            {{ __( 'Imports the SEO data stored on each post, term and author, plus the redirects and logs this plugin keeps.', 'statute-seo' ) }}
+            {{ dataImportDescription( confirmPlugin?.import_keys ) }}
           </div>
         </a-checkbox>
         <a-checkbox v-model:checked="migrateSettings">
@@ -168,6 +168,7 @@ import Pill from '@/js/components/ui/Pill.vue'
 import Icon from '@/js/components/ui/Icon.vue'
 import Bar from '@/js/components/ui/Bar.vue'
 import { usePluginLogos } from '@/js/composables/usePluginLogos'
+import { dataImportDescription } from '@/js/pages/migrations/migrationCopy'
 
 const { pluginLogo, pluginDisplayName } = usePluginLogos()
 

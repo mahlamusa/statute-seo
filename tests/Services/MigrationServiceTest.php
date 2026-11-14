@@ -218,5 +218,30 @@ class MigrationServiceTest extends TestCase {
 
         $this->assertSame( MigrationService::import_labels( 'yoast' ), $result[0]['imports'] );
         $this->assertContains( 'SEO titles', $result[0]['imports'] );
+        $this->assertSame( MigrationService::import_keys( 'yoast' ), $result[0]['import_keys'] );
+    }
+
+    /**
+     * The data keys say which importers bring redirects and the 404 log across.
+     *
+     * Only Rank Math and SureRank import redirects, and only Rank Math imports
+     * the 404 log, so the confirm dialog must not promise them for the others.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_import_keys_list_redirects_and_404_logs_only_for_sources_that_have_them(): void {
+        $this->assertContains( 'redirects', MigrationService::import_keys( 'rankmath' ) );
+        $this->assertContains( '404_logs', MigrationService::import_keys( 'rankmath' ) );
+        $this->assertContains( 'redirects', MigrationService::import_keys( 'surerank' ) );
+        $this->assertNotContains( '404_logs', MigrationService::import_keys( 'surerank' ) );
+
+        foreach ( array( 'yoast', 'aio', 'seopress' ) as $key ) {
+            $this->assertNotContains( 'redirects', MigrationService::import_keys( $key ) );
+            $this->assertNotContains( '404_logs', MigrationService::import_keys( $key ) );
+        }
+
+        $this->assertSame( array(), MigrationService::import_keys( 'unknown' ) );
     }
 }
