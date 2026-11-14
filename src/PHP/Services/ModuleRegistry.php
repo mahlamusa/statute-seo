@@ -42,6 +42,28 @@ class ModuleRegistry {
     );
 
     /**
+     * Built-in modules a site starts with before it ever saves a module list.
+     *
+     * Left out: Local SEO, whose business schema needs details the owner has
+     * not entered yet; Image SEO, which rewrites image alt and title text in
+     * published content; and Role Manager, an advanced permissions screen.
+     * Integration modules are not listed: they follow their partner plugin.
+     *
+     * @since 1.0.0
+     *
+     * @var array<int, string>
+     */
+    public const DEFAULT_ENABLED = array(
+        '404-monitor',
+        'instant-indexing',
+        'link-counter',
+        'redirections',
+        'rich-snippet',
+        'seo-analysis',
+        'sitemap',
+    );
+
+    /**
      * Per-request cache for `get_definitions()` so callers like `is_enabled()`
      * that fire multiple times per request don't rebuild the definitions array.
      *
@@ -192,7 +214,9 @@ class ModuleRegistry {
      *
      * Each entry gets these flags:
      *   - `slug`               — the module's slug.
-     *   - `user_enabled`       — whether the user toggled it on in Modules.
+     *   - `user_enabled`       — whether the user wants it on: in the enabled
+     *                            list for a built-in module, not switched off
+     *                            for an integration module.
      *   - `dependencies_met`   — whether all `requires` checks pass.
      *   - `enabled`            — convenience: user_enabled && dependencies_met.
      *   - `missing_requires`   — array of human labels that aren't satisfied.
@@ -206,12 +230,11 @@ class ModuleRegistry {
      */
     public static function get_all() {
         $definitions = self::get_definitions();
-        $enabled     = self::get_enabled_slugs();
 
         foreach ( $definitions as $slug => &$module ) {
             $missing                    = self::resolve_missing_requires( self::REQUIRES[ $slug ] );
             $module['slug']             = $slug;
-            $module['user_enabled']     = in_array( $slug, $enabled, true );
+            $module['user_enabled']     = self::is_wanted( $slug );
             $module['dependencies_met'] = empty( $missing );
             $module['missing_requires'] = $missing;
             $module['enabled']          = $module['user_enabled'] && $module['dependencies_met'];
@@ -285,19 +308,60 @@ class ModuleRegistry {
     }
 
     /**
-     * Get the array of enabled module slugs from settings.
+     * Get the enabled module slugs from settings.
      *
-     * @return array<string>
+     * A site that never saved a module list gets {@see self::DEFAULT_ENABLED}.
+     * A saved list, even an empty one, is kept as it is.
+     *
+     * @since 1.0.0
+     *
+     * @return array<int, string>
      */
     private static function get_enabled_slugs() {
-        $enabled = Settings::get_raw( 'modules', 'enabled', array() );
+        $enabled = Settings::get_raw( 'modules', 'enabled', self::DEFAULT_ENABLED );
         return is_array( $enabled ) ? $enabled : array();
     }
 
     /**
-     * Get only the enabled module slugs.
+     * Get the slugs of modules the user switched off.
      *
-     * @return array<string>
+     * Integration modules come on by themselves while their partner plugin is
+     * active, so this list remembers the ones the user turned off.
+     *
+     * @since 1.0.0
+     *
+     * @return array<int, string>
+     */
+    private static function get_disabled_slugs() {
+        $disabled = Settings::get_raw( 'modules', 'disabled', array() );
+        return is_array( $disabled ) ? $disabled : array();
+    }
+
+    /**
+     * Whether the user wants a module on, ignoring its plugin dependencies.
+     *
+     * A built-in module is wanted when it is in the enabled list. An
+     * integration module is wanted unless the user switched it off.
+     *
+     * @since 1.0.0
+     *
+     * @param string $slug Module slug.
+     *
+     * @return bool
+     */
+    private static function is_wanted( $slug ) {
+        if ( ! empty( self::REQUIRES[ $slug ] ) ) {
+            return ! in_array( $slug, self::get_disabled_slugs(), true );
+        }
+        return in_array( $slug, self::get_enabled_slugs(), true );
+    }
+
+    /**
+     * Get the enabled module slugs stored in settings.
+     *
+     * @since 1.0.0
+     *
+     * @return array<int, string>
      */
     public static function get_enabled() {
         return self::get_enabled_slugs();
@@ -306,8 +370,9 @@ class ModuleRegistry {
     /**
      * Check if a specific module is enabled and its dependencies are met.
      *
-     * A module is "enabled" only if (a) the user toggled it on in the Modules
-     * page AND (b) its underlying-plugin dependencies (if any) are satisfied.
+     * A built-in module is on when the user has it in the enabled list. An
+     * integration module is on while its partner plugin is active, unless
+     * the user switched it off.
      *
      * @since 1.0.0
      *
@@ -316,7 +381,7 @@ class ModuleRegistry {
      * @return bool
      */
     public static function is_enabled( $slug ) {
-        if ( ! in_array( $slug, self::get_enabled_slugs(), true ) ) {
+        if ( ! isset( self::REQUIRES[ $slug ] ) || ! self::is_wanted( $slug ) ) {
             return false;
         }
         return self::dependencies_met( $slug );
@@ -325,30 +390,36 @@ class ModuleRegistry {
     /**
      * Toggle a module's enabled state.
      *
+     * Switching a module off also records it in the switched-off list, so an
+     * integration module stays off when its partner plugin is reactivated.
+     * Switching it on removes it from that list.
+     *
+     * @since 1.0.0
+     *
      * @param string $slug    Module slug.
      * @param bool   $enabled Whether to enable or disable.
+     *
      * @return bool True if slug is valid and was toggled.
      */
     public static function toggle( $slug, $enabled ) {
-        $definitions = self::get_definitions();
-        if ( ! isset( $definitions[ $slug ] ) ) {
+        if ( ! isset( self::REQUIRES[ $slug ] ) ) {
             return false;
         }
 
-        $current = self::get_enabled_slugs();
+        $current  = array_values( array_diff( self::get_enabled_slugs(), array( $slug ) ) );
+        $disabled = array_values( array_diff( self::get_disabled_slugs(), array( $slug ) ) );
 
         if ( $enabled ) {
-            if ( ! in_array( $slug, $current, true ) ) {
-                $current[] = $slug;
-            }
+            $current[] = $slug;
         } else {
-            $current = array_values( array_diff( $current, array( $slug ) ) );
+            $disabled[] = $slug;
         }
 
         Settings::update_from_nested(
             array(
                 'modules' => array(
-                    'enabled' => $current,
+                    'enabled'  => $current,
+                    'disabled' => $disabled,
                 ),
             )
         );
