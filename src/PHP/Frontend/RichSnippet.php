@@ -3,6 +3,7 @@ namespace StatuteSeo\Frontend;
 
 use StatuteSeo\Settings;
 use StatuteSeo\Services\ModuleRegistry;
+use StatuteSeo\Utils\SchemaProperties;
 use WP_Post;
 
 /**
@@ -415,6 +416,9 @@ class RichSnippet {
     /**
      * Build a schema array for the given type.
      *
+     * Properties the builder left empty are omitted rather than output as
+     * empty strings.
+     *
      * @since 1.0.0
      *
      * @param string  $type Complex schema type, a key of the complex type builder map.
@@ -425,7 +429,7 @@ class RichSnippet {
     private function build_schema( $type, WP_Post $post ): array {
         $data   = self::get_schema_data( $post->ID );
         $method = self::COMPLEX_TYPE_BUILDERS[ $type ];
-        $schema = $this->$method( $data, $post );
+        $schema = SchemaProperties::without_empty( $this->$method( $data, $post ) );
         if ( empty( $schema ) ) {
             return array();
         }

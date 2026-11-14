@@ -127,4 +127,25 @@ class RichSnippetBuilderTest extends TestCase {
             $this->assertFalse( RichSnippet::is_complex_type( $type ), $type );
         }
     }
+
+    /**
+     * A LocalBusiness without an address or telephone omits both rather than printing empty strings.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_local_business_omits_empty_properties(): void {
+        $post             = new WP_Post();
+        $post->ID         = 7;
+        $post->post_title = 'Acme';
+
+        $method = new ReflectionMethod( RichSnippet::class, 'build_schema' );
+        $method->setAccessible( true );
+        $schema = $method->invoke( new RichSnippet(), 'LocalBusiness', $post );
+
+        $this->assertSame( 'Acme', $schema['name'] );
+        $this->assertArrayNotHasKey( 'address', $schema );
+        $this->assertArrayNotHasKey( 'telephone', $schema );
+    }
 }
