@@ -54,6 +54,8 @@ class WritingModuleTest extends WritingTestCase {
         Actions\expectAdded( 'statute_seo_cloud_job_failed' )->once()->with( array( WriteJobHandler::class, 'failed' ), 10, 2 );
         Filters\expectAdded( 'wp_privacy_personal_data_exporters' )->twice();
         Filters\expectAdded( 'wp_privacy_personal_data_erasers' )->twice();
+        // The editor and product screen scripts both load after the drawer (priority 11), or the drawer never loads.
+        Actions\expectAdded( 'admin_enqueue_scripts' )->twice()->with( Mockery::any(), 20 );
 
         $this->assertTrue( ModuleRegistry::is_enabled( 'content-writer' ) );
         ( new WritingModule( Mockery::mock( ApiClient::class ) ) )->register_hooks();
