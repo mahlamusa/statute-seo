@@ -225,7 +225,8 @@ const parsedGroups = computed(() => {
 
 function groupLabel(id) {
   const g = groups.value.find((x) => x.id === id)
-  return g ? g.label : id
+  if (g) return g.label
+  return id === AI_TEMPLATES ? __('AI templates', 'statute-seo') : id
 }
 
 async function loadGroups() {

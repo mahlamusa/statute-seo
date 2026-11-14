@@ -88,7 +88,7 @@
                         </select>
                     </label>
                     <label v-if="field.type === 'select'" class="template-form__field template-form__wide">
-                        <span>{{ __( 'Choices, separated by commas', 'statute-seo' ) }}</span>
+                        <span>{{ __( 'Choices, separated by commas (write value|label to show a different label)', 'statute-seo' ) }}</span>
                         <input v-model="field.options" type="text" class="input" />
                     </label>
                     <label class="template-form__field template-form__wide">

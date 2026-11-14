@@ -197,19 +197,24 @@ class CustomTemplatesTest extends WritingTestCase {
         $this->assertInstanceOf( WP_Error::class, $unknown );
         $this->assertStringContainsString( '{venue}', $unknown->get_error_message() );
 
-        // A bad tier falls back to Standard, and a select without options is dropped.
+        // A bad tier falls back to Standard.
+        $fields         = $this->template();
+        $fields['tier'] = 'ultra';
+        $this->assertSame( 'standard', $store->create( $fields )['tier'] );
+
+        // A choice without choices, or a field whose name does not start with a letter, is refused, not dropped.
         $fields             = $this->template();
-        $fields['tier']     = 'ultra';
         $fields['fields'][] = array(
             'name' => 'empty',
             'type' => 'select',
         );
-        $created            = $store->create( $fields );
-        $this->assertSame( 'standard', $created['tier'] );
-
-        // Field names must start with a letter, and a long text field takes no more than Statute Cloud accepts.
+        $this->assertSame( 'invalid_template', $store->create( $fields )->get_error_code() );
         $fields             = $this->template();
         $fields['fields'][] = array( 'name' => '9lives' );
+        $this->assertSame( 'invalid_template', $store->create( $fields )->get_error_code() );
+
+        // A dash becomes an underscore, and a long text field takes no more than Statute Cloud accepts.
+        $fields             = $this->template();
         $fields['fields'][] = array(
             'name' => 'long-notes',
             'type' => 'textarea',
@@ -217,7 +222,6 @@ class CustomTemplatesTest extends WritingTestCase {
         $named              = $store->create( $fields );
         $this->assertSame( array( 'event', 'mood', 'long_notes' ), array_column( $named['fields'], 'name' ) );
         $this->assertSame( 10000, $named['fields'][2]['max_length'] );
-        $this->assertCount( 2, $created['fields'] );
     }
 
     /**

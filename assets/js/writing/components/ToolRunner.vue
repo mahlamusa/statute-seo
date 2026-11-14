@@ -14,25 +14,29 @@
         </div>
 
         <form class="tool-runner__form" novalidate @submit.prevent>
-            <label v-for="field in entry.fields" :key="field.name" class="tool-field">
-                <span class="tool-field__label">
+            <div v-for="field in entry.fields" :key="field.name" class="tool-field">
+                <label class="tool-field__label" :for="fieldId(field)">
                     {{ field.label }}<span v-if="field.required" aria-hidden="true"> *</span>
-                </span>
+                </label>
                 <textarea
                     v-if="field.type === 'textarea'"
+                    :id="fieldId(field)"
                     v-model="values[field.name]"
                     class="input"
                     rows="4"
                     :maxlength="field.max_length || undefined"
                     :placeholder="field.placeholder"
                     :required="field.required"
+                    :aria-describedby="field.help ? `${fieldId(field)}-help` : undefined"
                     :aria-invalid="problem && problem.field === field.name ? 'true' : 'false'"
                 />
                 <select
                     v-else-if="field.type === 'select'"
+                    :id="fieldId(field)"
                     v-model="values[field.name]"
                     class="select"
                     :required="field.required"
+                    :aria-describedby="field.help ? `${fieldId(field)}-help` : undefined"
                     :aria-invalid="problem && problem.field === field.name ? 'true' : 'false'"
                 >
                     <option v-if="!field.required" value="">{{ __( 'Any', 'statute-seo' ) }}</option>
@@ -40,16 +44,18 @@
                 </select>
                 <input
                     v-else
+                    :id="fieldId(field)"
                     v-model="values[field.name]"
                     type="text"
                     class="input"
                     :maxlength="field.max_length || undefined"
                     :placeholder="field.placeholder"
                     :required="field.required"
+                    :aria-describedby="field.help ? `${fieldId(field)}-help` : undefined"
                     :aria-invalid="problem && problem.field === field.name ? 'true' : 'false'"
                 />
-                <span v-if="field.help" class="dim tool-field__help">{{ field.help }}</span>
-            </label>
+                <span v-if="field.help" :id="`${fieldId(field)}-help`" class="dim tool-field__help">{{ field.help }}</span>
+            </div>
 
             <div class="tool-runner__row">
                 <label class="tool-field">
@@ -223,6 +229,21 @@ watch(
 
 // Leaving the tool ends the run, so text is not written and paid for out of sight.
 onBeforeUnmount(() => run.stop())
+
+// Unique per runner, so two runners on a page never share field IDs.
+const idPrefix = `statute-tool-${Math.random().toString(36).slice(2, 8)}`
+
+/**
+ * The element ID of a form field.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object} field Field definition.
+ * @returns {string} ID.
+ */
+function fieldId(field) {
+    return `${idPrefix}-${field.name}`
+}
 
 /**
  * Check the form and start the run.

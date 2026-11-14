@@ -151,8 +151,8 @@ const copied = ref(false)
 const postId = computed(() => Number(store.activeObject && store.activeObject.id) || 0)
 // WordPress names the post type of the edit screen in `typenow`.
 const isProduct = typeof window !== 'undefined' && window.typenow === 'product'
-// The drawer also opens from the posts list, where there is no editor to insert into.
-const canInsert = pickEditorAdapter() !== null
+// The drawer also opens from the posts list, where there is no editor to insert into. The editor may load after the drawer, so this checks the screen, not the editor.
+const canInsert = typeof window !== 'undefined' && ['post-php', 'post-new-php'].includes(window.adminpage)
 // The Meta description tool's result can go straight into the drawer's meta description field.
 const useAsMeta = (text) => store.update('_statute_seo_meta_description', text)
 const inputWords = computed(() => countWords(instruction.value))

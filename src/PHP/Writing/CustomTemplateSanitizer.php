@@ -96,12 +96,23 @@ class CustomTemplateSanitizer {
             return $this->invalid( sprintf( __( 'Keep the instructions under %d characters.', 'statute-seo' ), self::MAX_INSTRUCTIONS ) );
         }
 
+        $raw = isset( $fields['fields'] ) && is_array( $fields['fields'] ) ? $fields['fields'] : array();
+        if ( count( $raw ) > self::MAX_FIELDS ) {
+            /* translators: %d: most fields a template can have */
+            return $this->invalid( sprintf( __( 'A template can have up to %d fields.', 'statute-seo' ), self::MAX_FIELDS ) );
+        }
+        foreach ( $raw as $field ) {
+            if ( null === ToolFieldSchema::clean( $field ) ) {
+                return $this->invalid( __( 'Each field needs a placeholder name that starts with a letter (letters, digits and underscores), and a choice field needs at least one choice.', 'statute-seo' ) );
+            }
+        }
+
         $form    = array_map(
             static function ( array $field ): array {
                 $field['max_length'] = min( $field['max_length'], self::MAX_VALUE_LENGTH );
                 return $field;
             },
-            ToolFieldSchema::clean_all( $fields['fields'] ?? array(), self::MAX_FIELDS )
+            ToolFieldSchema::clean_all( $raw, self::MAX_FIELDS )
         );
         $unknown = array_diff( self::placeholders( $instructions ), array_column( $form, 'name' ) );
         if ( array() !== $unknown ) {

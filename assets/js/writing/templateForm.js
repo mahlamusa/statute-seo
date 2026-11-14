@@ -2,7 +2,8 @@
  * Statute SEO - The custom template editor's form.
  *
  * Turns a saved template into an editable form and back. In the form a
- * select field keeps its options as one comma-separated line, and a field's
+ * select field keeps its options as one comma-separated line, each option
+ * its value, or `value|label` when the label differs, and a field's
  * name (the `{name}` placeholder in the instructions) is made from its label
  * unless the user typed one.
  *
@@ -84,7 +85,7 @@ export function templateToForm(template) {
             type: field.type,
             required: Boolean(field.required),
             help: field.help || '',
-            options: (field.options || []).map((option) => option.value).join(', '),
+            options: (field.options || []).map((option) => (option.label && option.label !== option.value ? `${option.value}|${option.label}` : option.value)).join(', '),
         })),
     }
 }
@@ -113,7 +114,19 @@ export function formToTemplate(form) {
                 type: field.type,
                 required: field.required,
                 help: field.help.trim(),
-                options: field.type === 'select' ? field.options.split(',').map((option) => option.trim()).filter(Boolean).map((value) => ({ value, label: value })) : [],
+                options: field.type === 'select' ? field.options.split(',').map((option) => option.trim()).filter(Boolean).map(optionFromText) : [],
             })),
     }
+}
+
+/**
+ * An option from its text in the form: `value` or `value|label`.
+ *
+ * @param {string} text Option text.
+ * @returns {{value: string, label: string}} Option.
+ */
+function optionFromText(text) {
+    const [value, ...label] = text.split('|')
+    const name = label.join('|').trim()
+    return { value: value.trim(), label: name || value.trim() }
 }

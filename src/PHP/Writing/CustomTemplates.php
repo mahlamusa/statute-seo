@@ -304,8 +304,15 @@ class CustomTemplates {
             $post['ID'] = $id;
         }
 
-        // The instructions are plain text the AI reads; content filters must not turn them into HTML.
+        // The fields are already plain text. Without unfiltered_html, the kses save filters would encode entities again (Q&A becoming Q&amp;A), which the AI and the editor would then show.
+        $kses = false !== has_filter( 'content_save_pre', 'wp_filter_post_kses' );
+        if ( $kses ) {
+            kses_remove_filters();
+        }
         $saved = $id > 0 ? wp_update_post( wp_slash( $post ), true, false ) : wp_insert_post( wp_slash( $post ), true, false );
+        if ( $kses ) {
+            kses_init_filters();
+        }
         if ( is_wp_error( $saved ) || 0 === (int) $saved ) {
             return new WP_Error( 'template_not_saved', __( 'The template could not be saved. Try again.', 'statute-seo' ), array( 'status' => 500 ) );
         }

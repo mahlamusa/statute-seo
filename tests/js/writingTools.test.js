@@ -146,6 +146,12 @@ describe('custom template form', () => {
         expect(body.fields[1].options).toEqual([])
         expect(body).not.toHaveProperty('id')
     })
+
+    it('keeps option labels that differ from their values', () => {
+        const form = templateToForm({ id: 1, name: 'T', fields: [{ name: 'size', label: 'Size', type: 'select', options: [{ value: 's', label: 'Small' }, { value: 'm', label: 'm' }] }] })
+        expect(form.fields[0].options).toBe('s|Small, m')
+        expect(formToTemplate(form).fields[0].options).toEqual([{ value: 's', label: 'Small' }, { value: 'm', label: 'm' }])
+    })
 })
 
 describe('product buttons', () => {

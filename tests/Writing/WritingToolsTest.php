@@ -284,6 +284,24 @@ class WritingToolsTest extends WritingTestCase {
             )
         );
         $this->assertSame( 'invalid_run', $input->filter( array( 'tool' => 'unknown' ), 'tool' )->get_error_code() );
+        $this->transients = array();
+        $freeform         = new ToolRunInput(
+            $this->catalog(
+                array(
+                    'tools' => array(
+                        array(
+                            'id'     => 'freeform',
+                            'action' => 'freeform',
+                            'name'   => 'Freeform',
+                        ),
+                    ),
+                )
+            ),
+            $templates
+        );
+        $this->assertSame( 'invalid_run', $freeform->filter( array( 'tool' => 'freeform' ), 'tool' )->get_error_code() );
+        $this->assertSame( 'freeform', $this->transients[ ToolCatalog::TRANSIENT ]['tools'][0]['id'] );
+        $this->transients = array();
         $this->assertSame( 'invalid_run', $input->filter( array( 'tool' => 'product_description' ), 'tool' )->get_error_code() );
 
         $custom = $input->filter(

@@ -98,7 +98,8 @@ class ToolRunInput {
     private function tool( array $input ): array|WP_Error {
         $id   = isset( $input['tool'] ) && is_string( $input['tool'] ) ? sanitize_key( $input['tool'] ) : '';
         $tool = '' === $id ? null : $this->catalog->find( $id );
-        if ( null === $tool ) {
+        // The Freeform tool runs as the freeform action, never as a tool.
+        if ( null === $tool || 'tool' !== $tool['action'] ) {
             return new WP_Error( 'invalid_run', __( 'That writing tool is not available. Reload the page and try again.', 'statute-seo' ), array( 'status' => 400 ) );
         }
 
