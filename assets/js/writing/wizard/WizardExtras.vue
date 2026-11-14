@@ -16,7 +16,7 @@
                 </p>
                 <template v-if="extra === 'links' && linksReady">
                     <p class="dim awz-note">{{ __( 'Review each suggestion: Insert adds the link to the draft, Dismiss skips it.', 'statute-seo' ) }}</p>
-                    <InternalLinksPanel :post-id="postId" @changed="$emit('links-changed')" />
+                    <InternalLinksPanel :post-id="postId" saved @changed="$emit('links-changed')" />
                 </template>
             </li>
         </ul>

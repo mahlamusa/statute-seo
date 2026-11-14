@@ -11,6 +11,7 @@
  *
  * @since 1.0.0
  */
+import { __ } from '@wordpress/i18n'
 import { cloudRequest } from '@/js/cloud/cloudContext'
 
 /**
@@ -178,14 +179,14 @@ export async function saveDraft({ postId, slug = '' }, env = window) {
     const editor = blockEditor(env)
     if (editor) {
         if (!DRAFT_STATUSES.includes(editor.getEditedPostAttribute('status'))) {
-            const error = new Error('This post is not a draft.')
+            const error = new Error(__( 'This post is not a draft, so the wizard does not save it.', 'statute-seo' ))
             error.payload = { code: 'not_a_draft' }
             throw error
         }
         await env.wp.data.dispatch('core/editor').savePost()
         // savePost() reports a failed save in the store, not by rejecting.
         if (editor.didPostSaveRequestFail()) {
-            throw new Error('The draft could not be saved.')
+            throw new Error(__( 'The draft could not be saved. Save it from the editor.', 'statute-seo' ))
         }
         return
     }

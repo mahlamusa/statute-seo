@@ -15,7 +15,7 @@
         <div v-if="canContinue" class="row awz-row">
             <button type="button" class="btn btn--sm" @click="$emit('continue')">{{ __( 'Continue writing', 'statute-seo' ) }}</button>
         </div>
-        <div v-else-if="state.writeStatus === 'failed'" class="row awz-row">
+        <div v-else-if="state.writeStatus === 'failed' || state.writeStatus === 'idle'" class="row awz-row">
             <button type="button" class="btn btn--sm" @click="$emit('retry')">{{ __( 'Try again', 'statute-seo' ) }}</button>
         </div>
     </div>
@@ -70,6 +70,8 @@ const status = computed(() => {
             return __( 'Writing stopped. What was written is in the post and saved as a draft.', 'statute-seo' )
         case 'failed':
             return __( 'Nothing was written. Try again.', 'statute-seo' )
+        case 'idle':
+            return __( 'Writing stopped before any text. Start again when you are ready.', 'statute-seo' )
         default:
             return ''
     }

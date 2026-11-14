@@ -116,7 +116,8 @@ export function normalizeEvent(raw) {
             return {
                 type: 'sources',
                 sources: (Array.isArray(data.sources) ? data.sources : [])
-                    .filter((source) => source && typeof source.url === 'string')
+                    // Only web addresses: a source becomes a link on the site.
+                    .filter((source) => source && typeof source.url === 'string' && /^https?:\/\//i.test(source.url))
                     .map((source) => ({
                         url: source.url,
                         title: typeof source.title === 'string' ? source.title : '',

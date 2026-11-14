@@ -8,7 +8,7 @@
             role="dialog"
             aria-modal="true"
             aria-labelledby="statute-seo-awz-title"
-            @keydown.esc.stop="close"
+            @keydown="onKeydown"
         >
             <header class="awz__head">
                 <div>
@@ -87,6 +87,7 @@ import writingApi from '../writingApi'
 import { newDraftUrl, reloadContent, saveDraft, setPostSlug, setPostTitle } from './articleDraft'
 import {
     STEPS,
+    applyBrief,
     appendToPost,
     canGoBack,
     chosenExtras,
@@ -97,6 +98,7 @@ import {
     stepProblem,
 } from './articleWizard'
 import { createArticleWizardController, researchNotice } from './articleWizardController'
+import { briefInput } from './articleRequests'
 import { closeArticleWizard, useArticleWizardLauncher } from './wizardLauncher'
 import WizardBrief from './WizardBrief.vue'
 import WizardResearch from './WizardResearch.vue'
@@ -181,16 +183,19 @@ function editorFor(post) {
             if (!adapter) throw new Error(__( 'There is no editor open to write into.', 'statute-seo' ))
             adapter.appendBlocks(sanitizeHtml(html))
         },
-        setTitle: (title) => setPostTitle(title),
+        // A post that had content keeps its title.
+        setTitle: (title) => {
+            if (!post.hasContent) setPostTitle(title)
+        },
         setSlug: (slug) => setPostSlug(slug),
         saveDraft: ({ slug = '' } = {}) => saveDraft({ postId: post.postId, slug }),
         insertFaq: (pairs) => insertFaq(post.postId, pairs, __( 'Frequently asked questions', 'statute-seo' )) !== '',
         async saveSeo({ title, description, keywords }) {
-            const saved = await saveObject('post', post.postId, {
-                _statute_seo_title: title,
-                _statute_seo_meta_description: description,
-                _statute_seo_focus_keywords: keywords,
-            })
+            // A field the AI left empty keeps what the post has.
+            const fields = { _statute_seo_focus_keywords: keywords }
+            if (title) fields._statute_seo_title = title
+            if (description) fields._statute_seo_meta_description = description
+            const saved = await saveObject('post', post.postId, fields)
             const score = saved && typeof saved.score === 'number' ? saved.score : null
             // An open drawer and the editor's score badge refresh from this.
             window.dispatchEvent(new CustomEvent('statute-seo:saved', { detail: { id: post.postId, type: 'post', score } }))
@@ -274,9 +279,11 @@ function startResearch() {
  * @returns {Promise<boolean>} True when it finished without an error.
  */
 function write(resume) {
+    const current = controller.value
+    const state = wizard.value
     return perform(async () => {
-        await controller.value.write(resume)
-        if (runState.error && wizard.value.writeStatus !== 'done') throw new Error(runState.error.message || __( 'Writing stopped before the end. Continue writing to finish the article.', 'statute-seo' ))
+        await current.write(resume)
+        if (runState.error && state.writeStatus !== 'done') throw new Error(runState.error.message || __( 'Writing stopped before the end. Continue writing to finish the article.', 'statute-seo' ))
     })
 }
 
@@ -289,7 +296,7 @@ function write(resume) {
  * @returns {Promise<boolean>} True when it finished without an error.
  */
 function runExtra(extra) {
-    return perform(controller.value[extra])
+    return controller.value ? perform(controller.value[extra]) : Promise.resolve(false)
 }
 
 /**
@@ -300,9 +307,12 @@ function runExtra(extra) {
  * @returns {Promise<void>}
  */
 async function runExtras() {
+    const current = controller.value
     for (const extra of chosenExtras(wizard.value)) {
         if (extra === 'links') continue
         await runExtra(extra)
+        // Stop or close ends the extras: the next one would start a new paid run.
+        if (controller.value !== current || runState.status === 'stopped') return
     }
 }
 
@@ -327,8 +337,9 @@ async function reloadAfterLinks() {
  */
 async function next() {
     const state = wizard.value
-    if (state.step === 'brief' && researchPlan.value !== null) {
-        controller.value.skip(researchNotice('plan_required'))
+    if (state.step === 'brief' && stepProblem(state) === '') {
+        applyBrief(state, JSON.stringify([briefInput(state.brief), state.brief.language, state.brief.voiceId, state.brief.tier, state.brief.length, state.brief.customWords]))
+        if (researchPlan.value !== null) controller.value.skip(researchNotice('plan_required'))
     }
     if (!goNext(state)) return
 
@@ -349,6 +360,34 @@ async function next() {
             await runExtras()
             break
         default:
+    }
+}
+
+/**
+ * Keep the keyboard in the dialog: Tab cycles through its controls, and Esc closes it unless a run is in progress.
+ *
+ * @since 1.0.0
+ *
+ * @param {KeyboardEvent} event Key event.
+ * @returns {void}
+ */
+function onKeydown(event) {
+    if (event.key === 'Escape') {
+        event.stopPropagation()
+        if (!running.value) close()
+        return
+    }
+    if (event.key !== 'Tab' || !dialog.value) return
+    const focusable = Array.from(dialog.value.querySelectorAll('a[href], button:not([disabled]), input:not([disabled]), select:not([disabled]), textarea:not([disabled]), [tabindex]:not([tabindex="-1"])'))
+    if (focusable.length === 0) return
+    const first = focusable[0]
+    const last = focusable[focusable.length - 1]
+    if (event.shiftKey && (document.activeElement === first || document.activeElement === dialog.value)) {
+        event.preventDefault()
+        last.focus()
+    } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault()
+        first.focus()
     }
 }
 

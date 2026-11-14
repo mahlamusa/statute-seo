@@ -7,7 +7,7 @@ import { describe, expect, it, vi } from 'vitest'
 import { initialRunState } from '@/js/writing/createWritingRun'
 import { readStream } from '@/js/writing/streamClient'
 import { initialWizardState, toggleSource } from '@/js/writing/wizard/articleWizard'
-import { createArticleWizardController, researchNotice } from '@/js/writing/wizard/articleWizardController'
+import { createArticleWizardController, researchNotice, writeStatusAfter } from '@/js/writing/wizard/articleWizardController'
 import { outlineFrom } from '@/js/writing/wizard/outline'
 import { chunkBytes, fakeFetch, sseBytes } from './fixtures/fakeStream'
 
@@ -276,5 +276,27 @@ describe('article wizard controller', () => {
         expect(editor.appendHtml).toHaveBeenCalledOnce()
         expect(editor.appendHtml.mock.calls[0][0]).toBe('<h2>Sources</h2>\n<ul><li><a href="https://a.test/?a=1&amp;b=2">A &lt;b&gt;</a></li></ul>')
         expect(editor.saveDraft).toHaveBeenCalledOnce()
+    })
+
+    it('keeps paid research sources when the summary cannot be read', async () => {
+        const { controller, state } = setup([[
+            { event: 'sources', data: SOURCES },
+            { event: 'delta', data: { text: 'not json' } },
+            { event: 'done', data: { words: 2, credits_charged: 3, credit_balance: 1 } },
+        ]])
+
+        await controller.research()
+
+        expect(state.research.sources).toHaveLength(2)
+        expect(state.research.summary).toEqual({ topics: [], gaps: [], questions: [] })
+    })
+
+    it('treats a run that ended before the last section as stopped, and an early stop as no failure', () => {
+        expect(writeStatusAfter('done', 2, true)).toBe('stopped')
+        expect(writeStatusAfter('done', 3, false)).toBe('done')
+        expect(writeStatusAfter('done', 0, true)).toBe('failed')
+        expect(writeStatusAfter('stopped', 0, true)).toBe('idle')
+        expect(writeStatusAfter('interrupted', 1, true)).toBe('interrupted')
+        expect(writeStatusAfter('stopped', 1, true)).toBe('stopped')
     })
 })

@@ -56,6 +56,8 @@ export function initialWizardState({ hasContent = false, isDraft = true } = {}) 
         // Append below the content when the post is a draft; otherwise only a new draft is possible.
         canAppend: isDraft,
         brief: initialBrief(),
+        // The brief the research, titles and outline were made for.
+        briefKey: '',
         research: null,
         researchSkipped: '',
         excludedSources: [],
@@ -171,6 +173,31 @@ export function appendToPost(state) {
     if (state.step !== 'place' || !state.canAppend) return false
     state.step = 'brief'
     return true
+}
+
+/**
+ * Forget what an earlier brief produced when the brief changed.
+ *
+ * Going back to the brief and changing it would otherwise carry the old
+ * research, titles and outline into the article.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object} state Wizard state; changed in place.
+ * @param {string} key   What the research depends on in the brief, such as its JSON.
+ * @returns {boolean} True when the earlier results were cleared.
+ */
+export function applyBrief(state, key) {
+    if (state.briefKey === key) return false
+    const cleared = state.briefKey !== ''
+    state.briefKey = key
+    state.research = null
+    state.researchSkipped = ''
+    state.excludedSources = []
+    state.titles = []
+    state.title = ''
+    state.outline = []
+    return cleared
 }
 
 /**

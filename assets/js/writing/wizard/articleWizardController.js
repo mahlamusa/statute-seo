@@ -75,6 +75,26 @@ function stepError(runState) {
 }
 
 /**
+ * Where writing stands after a run of the article.
+ *
+ * A run that ended `done` before the last section (Statute Cloud stopped at
+ * the word limit or a time limit) is stopped, so the user can continue it.
+ * A stop the user chose before any text is not a failure.
+ *
+ * @since 1.0.0
+ *
+ * @param {string}  status   The run's status.
+ * @param {number}  written  Sections written so far.
+ * @param {boolean} sectionsLeft Whether sections of the outline are left.
+ * @returns {string} `done`, `stopped`, `interrupted`, `idle` or `failed`.
+ */
+export function writeStatusAfter(status, written, sectionsLeft) {
+    if (written === 0) return status === 'stopped' ? 'idle' : 'failed'
+    if (status === 'done') return sectionsLeft ? 'stopped' : 'done'
+    return status === 'interrupted' ? 'interrupted' : 'stopped'
+}
+
+/**
  * Create the wizard controller.
  *
  * @since 1.0.0
@@ -183,7 +203,13 @@ export function createArticleWizardController({ state, runState, api, readStream
                 if (event.type === 'sources') Object.assign(sources, { sources: event.sources, questions: event.questions, typicalWords: event.typicalWords })
             }
             try {
-                const summary = await jsonStep(researchRun(state.brief, post.postId), readResearch)
+                let summary = { topics: [], gaps: [], questions: [] }
+                try {
+                    summary = await jsonStep(researchRun(state.brief, post.postId), readResearch)
+                } catch (error) {
+                    // The sources are paid for once they arrive: keep them even when the summary cannot be read.
+                    if (error.code !== 'unreadable' || sources.sources.length === 0) throw error
+                }
                 if (sources.sources.length === 0) {
                     skipResearch(state, researchNotice('research_empty'))
                     return
@@ -265,13 +291,7 @@ export function createArticleWizardController({ state, runState, api, readStream
                 observer = null
                 writer = null
             }
-            if (runState.status === 'done') {
-                state.writeStatus = 'done'
-            } else if (state.written.length === 0) {
-                state.writeStatus = 'failed'
-            } else {
-                state.writeStatus = runState.status === 'interrupted' ? 'interrupted' : 'stopped'
-            }
+            state.writeStatus = writeStatusAfter(runState.status, state.written.length, continueAt(state) < state.outline.length)
             if (state.written.length > 0) await save()
         },
 

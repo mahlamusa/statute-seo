@@ -8,6 +8,7 @@ import {
     addUsage,
     addWrittenSection,
     appendToPost,
+    applyBrief,
     articleHtml,
     canContinueWriting,
     canGoBack,
@@ -165,5 +166,18 @@ describe('article wizard state machine', () => {
         addUsage(state, { words: 1500, credits: 6 }, true)
         expect(state.credits).toBe(7)
         expect(state.words).toBe(1500)
+    })
+
+    it('forgets research, titles and outline made for an earlier brief', () => {
+        const state = initialWizardState()
+        expect(applyBrief(state, 'a')).toBe(false)
+        setResearch(state, RESEARCH)
+        state.titles = ['T']
+        state.title = 'T'
+        state.outline = outlineFrom([{ heading: 'Fit' }])
+        expect(applyBrief(state, 'a')).toBe(false)
+        expect(state.research).not.toBeNull()
+        expect(applyBrief(state, 'b')).toBe(true)
+        expect(state).toMatchObject({ research: null, titles: [], title: '', outline: [] })
     })
 })

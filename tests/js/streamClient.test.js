@@ -48,7 +48,7 @@ describe('readStream', () => {
             fakeFetch(
                 chunkBytes(
                     sseBytes([
-                        { event: 'sources', data: { sources: [{ url: 'https://a.test', title: 'A' }, { nope: 1 }] } },
+                        { event: 'sources', data: { sources: [{ url: 'https://a.test', title: 'A' }, { nope: 1 }, { url: 'javascript:alert(1)', title: 'X' }] } },
                         { event: 'section', data: { index: 2, title: 'Why' } },
                         { event: 'done', data: { words: 0, credits_charged: 0, credit_balance: 3 } },
                     ]),
