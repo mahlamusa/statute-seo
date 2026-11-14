@@ -29,7 +29,8 @@ defined( 'ABSPATH' ) || exit;
  *   browser streams the draft profile and saves the run to the history
  *   through `/write/complete`.
  *
- * Both routes need the Manage AI templates capability or `manage_options`.
+ * Both routes need `manage_options`, or the Manage AI templates and Content
+ * Optimizer capabilities together.
  * When Statute Cloud rejects the action itself (it does not offer voice
  * learning yet), the answer is 501 `voice_learn_unavailable`, so the Voices
  * tab can say the feature is not available yet instead of showing an error.
@@ -128,12 +129,17 @@ class VoiceLearnController {
     /**
      * Whether the current user may learn a voice profile.
      *
+     * Learning makes a voice profile, which needs Manage AI templates, and
+     * is a writing run saved to the history, which needs the Content
+     * Optimizer capability.
+     *
      * @since 1.0.0
      *
-     * @return bool True with the Manage AI templates capability or `manage_options`.
+     * @return bool True with `manage_options`, or with both the Manage AI templates and Content Optimizer capabilities.
      */
     public function check_permission(): bool {
-        return current_user_can( 'statute_seo_ai_templates' ) || current_user_can( 'manage_options' );
+        return current_user_can( 'manage_options' )
+            || ( current_user_can( 'statute_seo_ai_templates' ) && current_user_can( 'statute_seo_optimizer' ) );
     }
 
     /**

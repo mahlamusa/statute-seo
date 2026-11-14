@@ -20,8 +20,7 @@
                 <button type="button" class="btn btn--ghost btn--sm" @click="load">{{ __( 'Retry', 'statute-seo' ) }}</button>
             </p>
             <template v-else>
-                <!-- translators: 1: profiles, 2: most profiles -->
-                <p class="dim ai-voices__count">{{ sprintf( __( '%1$d of %2$d profiles', 'statute-seo' ), voices.length, max ) }}</p>
+                <p class="dim ai-voices__count">{{ sprintf( /* translators: 1: profiles, 2: most profiles */ __( '%1$d of %2$d profiles', 'statute-seo' ), voices.length, max ) }}</p>
                 <p v-if="voices.length === 0" class="ai-voices__empty">
                     {{ __( 'No voice profiles yet. Until you add one, the AI writes in a professional tone.', 'statute-seo' ) }}
                 </p>

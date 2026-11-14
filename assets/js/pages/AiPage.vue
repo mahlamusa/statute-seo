@@ -49,7 +49,7 @@
                 </button>
             </div>
 
-            <div v-if="activeTab === 'overview'" id="ai-panel-overview" role="tabpanel" aria-labelledby="ai-tab-overview">
+            <div v-if="activeTab === 'overview'" id="ai-panel-overview" :role="tabs.length > 1 ? 'tabpanel' : undefined" :aria-labelledby="tabs.length > 1 ? 'ai-tab-overview' : undefined">
                 <div class="ai-page__top">
                     <AiCreditMeter />
                     <AiAccountCard />

@@ -100,7 +100,7 @@ class VoiceLearnPosts {
             return null;
         }
 
-        $text = trim( (string) preg_replace( '/\s+/u', ' ', wp_strip_all_tags( strip_shortcodes( $post->post_content ) ) ) );
+        $text = trim( (string) preg_replace( '/\s+/u', ' ', html_entity_decode( wp_strip_all_tags( strip_shortcodes( $post->post_content ) ), ENT_QUOTES, 'UTF-8' ) ) );
         if ( '' === $text ) {
             return null;
         }

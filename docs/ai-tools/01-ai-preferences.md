@@ -50,7 +50,7 @@ Let Statute Cloud draft a profile from posts you already published.
 3. Click **Draft a profile**. The panel says "Reading your posts and drafting a profile…" while it works; **Stop** cancels.
 4. The draft opens in the profile form with the tone, audience, style notes, words to use, words to avoid and reading level filled in. Check every field, give the profile a name, and click **Save profile**. Nothing is saved until you do.
 
-Learning costs a fixed number of credits (3 by default; the panel shows the current price) and needs the **Content AI writer** module switched on in **Statute SEO > Modules**. Only published posts that are not password protected can be picked, and Statute Cloud reads at most the first 1,500 words of each. Statute Cloud keeps nothing from your posts after the run.
+Learning costs a fixed number of credits (3 by default; the panel shows the current price) and needs the **Content AI writer** module switched on in **Statute SEO > Modules**. A role other than administrator needs both the **Manage AI templates** and **Content Optimizer** permissions to learn from posts. Only published posts that are not password protected can be picked, and Statute Cloud reads at most the first 1,500 words of each. Statute Cloud keeps nothing from your posts after the run.
 
 If your Statute Cloud does not offer this yet, the panel says "Learn from my posts is not available on Statute Cloud yet. Fill in the profile yourself for now." Use **Add profile** instead.
 

@@ -50,6 +50,8 @@ export function isValidTone(tone) {
 /**
  * A text value cut to a length, or an empty string when it is not text.
  *
+ * @since 1.0.0
+ *
  * @param {*} value Value.
  * @param {number} max Most characters.
  * @returns {string} Text.

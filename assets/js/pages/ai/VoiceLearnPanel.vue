@@ -4,11 +4,9 @@
             <div>
                 <div class="eyebrow">{{ __( 'Learn from my posts', 'statute-seo' ) }}</div>
                 <p class="dim voice-learn__lead">
-                    <!-- translators: 1: fewest posts, 2: most posts -->
-                    {{ sprintf( __( 'Pick %1$d to %2$d published posts that sound like you. Statute Cloud drafts a profile from them; you check it and save it.', 'statute-seo' ), min, max ) }}
+                    {{ sprintf( /* translators: 1: fewest posts, 2: most posts */ __( 'Pick %1$d to %2$d published posts that sound like you. Statute Cloud drafts a profile from them; you check it and save it.', 'statute-seo' ), min, max ) }}
                     <template v-if="price !== null">
-                        <!-- translators: %d: credits -->
-                        {{ sprintf( _n( 'Costs %d credit.', 'Costs %d credits.', price, 'statute-seo' ), price ) }}
+                        {{ sprintf( /* translators: %d: credits */ _n( 'Costs %d credit.', 'Costs %d credits.', price, 'statute-seo' ), price ) }}
                     </template>
                 </p>
             </div>
@@ -29,6 +27,15 @@
                 <button type="submit" class="btn btn--sm" :disabled="loadingPosts">{{ __( 'Search', 'statute-seo' ) }}</button>
             </form>
 
+            <ul v-if="pickedPosts.length" class="voice-learn__picked" :aria-label="__( 'Picked posts', 'statute-seo' )">
+                <li v-for="post in pickedPosts" :key="post.id">
+                    <span>{{ post.title || __( '(no title)', 'statute-seo' ) }}</span>
+                    <button type="button" class="btn btn--ghost btn--sm" :disabled="busy" @click="toggle(post)">
+                        {{ __( 'Remove', 'statute-seo' ) }}<span class="screen-reader-text"> {{ post.title }}</span>
+                    </button>
+                </li>
+            </ul>
+
             <p v-if="loadingPosts" class="dim">{{ __( 'Loading posts…', 'statute-seo' ) }}</p>
             <p v-else-if="postsError" class="voice-learn__error" role="alert">{{ postsError }}</p>
             <p v-else-if="posts.length === 0" class="dim">{{ __( 'No published posts found.', 'statute-seo' ) }}</p>
@@ -40,7 +47,7 @@
                         :value="post.id"
                         :checked="picked.includes(post.id)"
                         :disabled="!picked.includes(post.id) && picked.length >= max"
-                        @change="toggle(post.id)"
+                        @change="toggle(post)"
                     />
                     <span class="voice-learn__title">{{ post.title || __( '(no title)', 'statute-seo' ) }}</span>
                     <span class="dim voice-learn__meta">{{ post.type }} · {{ post.date }}</span>
@@ -51,8 +58,7 @@
             <p v-if="runError" class="voice-learn__error" role="alert">{{ runError }}</p>
 
             <div class="voice-learn__actions">
-                <!-- translators: 1: posts picked, 2: most posts -->
-                <span class="dim">{{ sprintf( __( '%1$d of %2$d picked', 'statute-seo' ), picked.length, max ) }}</span>
+                <span class="dim">{{ sprintf( /* translators: 1: posts picked, 2: most posts */ __( '%1$d of %2$d picked', 'statute-seo' ), picked.length, max ) }}</span>
                 <button v-if="busy" type="button" class="btn btn--sm" @click="run.stop()">{{ __( 'Stop', 'statute-seo' ) }}</button>
                 <button v-else type="button" class="btn btn--primary btn--sm" :disabled="picked.length < min || picked.length > max" @click="learn">
                     {{ runError ? __( 'Try again', 'statute-seo' ) : __( 'Draft a profile', 'statute-seo' ) }}
@@ -77,7 +83,7 @@
 import { computed, onMounted, reactive, ref } from 'vue'
 import { __, _n, sprintf } from '@wordpress/i18n'
 import { refreshCloudContext, useCloudContext } from '@/js/cloud/cloudContext'
-import { handleCloudError } from '@/js/cloud/handleCloudError'
+import { handleCloudError, normalizeCloudError } from '@/js/cloud/handleCloudError'
 import { initialRunState } from '@/js/writing/createWritingRun'
 import { readStream } from '@/js/writing/streamClient'
 import { parseVoiceDraft } from '@/js/writing/voiceDraft'
@@ -89,7 +95,9 @@ const cloud = useCloudContext()
 const moduleOn = Boolean((((window.statuteSeoConfig || {}).modules) || {}).contentWriter)
 
 const posts = ref([])
-const picked = ref([])
+// Picked posts stay listed when a new search no longer shows them.
+const pickedPosts = ref([])
+const picked = computed(() => pickedPosts.value.map((post) => post.id))
 const search = ref('')
 const min = ref(3)
 const max = ref(5)
@@ -115,7 +123,8 @@ const runError = computed(() => {
     if (unreadable.value) return __( 'The draft from Statute Cloud could not be read. Try again.', 'statute-seo' )
     if (run.state.status === 'stopped') return __( 'Stopped. Nothing was drafted.', 'statute-seo' )
     const error = run.state.error
-    if (!error || unavailable.value || !['failed', 'interrupted'].includes(run.state.status)) return ''
+    // A credits, plan or connect problem opens its dialog instead.
+    if (!error || unavailable.value || normalizeCloudError(error) || !['failed', 'interrupted'].includes(run.state.status)) return ''
     return error.message || __( 'Statute Cloud could not draft a profile. Try again.', 'statute-seo' )
 })
 
@@ -146,11 +155,11 @@ async function loadPosts() {
  *
  * @since 1.0.0
  *
- * @param {number} id Post ID.
+ * @param {Object} post Post from the list.
  * @returns {void}
  */
-function toggle(id) {
-    picked.value = picked.value.includes(id) ? picked.value.filter((one) => one !== id) : [...picked.value, id]
+function toggle(post) {
+    pickedPosts.value = picked.value.includes(post.id) ? pickedPosts.value.filter((one) => one.id !== post.id) : [...pickedPosts.value, post]
 }
 
 /**
@@ -213,6 +222,19 @@ onMounted(() => {
 .voice-learn__search .input {
     flex: 1;
     min-width: 0;
+}
+.voice-learn__picked {
+    margin: 0 0 12px;
+    padding: 0;
+    list-style: none;
+    font-size: 13px;
+}
+.voice-learn__picked li {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 8px;
+    overflow-wrap: anywhere;
 }
 .voice-learn__posts {
     border: 0;

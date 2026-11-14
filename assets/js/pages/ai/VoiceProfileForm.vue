@@ -1,5 +1,5 @@
 <template>
-    <form class="card voice-form" :aria-label="title" @submit.prevent="submit">
+    <form ref="root" class="card voice-form" :aria-label="title" tabindex="-1" @submit.prevent="submit">
         <div class="voice-form__head">
             <div>
                 <div class="eyebrow">{{ title }}</div>
@@ -16,6 +16,7 @@
         <Field :label="__( 'Tone', 'statute-seo' )" :hint="__( 'Pick a tone or write your own. Letters, digits, spaces, hyphens and underscores only.', 'statute-seo' )">
             <div class="voice-form__tone">
                 <select v-model="toneChoice" class="select" :aria-label="__( 'Tone', 'statute-seo' )">
+                    <option value="">{{ __( 'No tone', 'statute-seo' ) }}</option>
                     <option v-for="preset in TONE_PRESETS" :key="preset.value" :value="preset.value">{{ preset.label }}</option>
                     <option value="custom">{{ __( 'Custom…', 'statute-seo' ) }}</option>
                 </select>
@@ -36,18 +37,15 @@
             <input v-model="form.audience" type="text" class="input" :maxlength="VOICE_LIMITS.audience" :aria-label="__( 'Audience', 'statute-seo' )" />
         </Field>
 
-        <!-- translators: %d: most characters -->
-        <Field :label="__( 'Style notes', 'statute-seo' )" :hint="sprintf( __( 'Up to %d characters.', 'statute-seo' ), VOICE_LIMITS.styleNotes )">
+        <Field :label="__( 'Style notes', 'statute-seo' )" :hint="sprintf( /* translators: %d: most characters */ __( 'Up to %d characters.', 'statute-seo' ), VOICE_LIMITS.styleNotes )">
             <textarea v-model="form.style_notes" class="input" rows="3" :maxlength="VOICE_LIMITS.styleNotes" :aria-label="__( 'Style notes', 'statute-seo' )" />
         </Field>
 
-        <!-- translators: %d: most terms -->
-        <Field :label="__( 'Words to use', 'statute-seo' )" :hint="sprintf( __( 'Separate with commas. Up to %d.', 'statute-seo' ), VOICE_LIMITS.wordsUse )">
+        <Field :label="__( 'Words to use', 'statute-seo' )" :hint="sprintf( /* translators: %d: most terms */ __( 'Separate with commas. Up to %d.', 'statute-seo' ), VOICE_LIMITS.wordsUse )">
             <input v-model="wordsUse" type="text" class="input" :aria-label="__( 'Words to use', 'statute-seo' )" :aria-invalid="wordsUseError ? 'true' : 'false'" />
         </Field>
 
-        <!-- translators: %d: most terms -->
-        <Field :label="__( 'Words to avoid', 'statute-seo' )" :hint="sprintf( __( 'Separate with commas. Up to %d.', 'statute-seo' ), VOICE_LIMITS.wordsAvoid )">
+        <Field :label="__( 'Words to avoid', 'statute-seo' )" :hint="sprintf( /* translators: %d: most terms */ __( 'Separate with commas. Up to %d.', 'statute-seo' ), VOICE_LIMITS.wordsAvoid )">
             <input v-model="wordsAvoid" type="text" class="input" :aria-label="__( 'Words to avoid', 'statute-seo' )" :aria-invalid="wordsAvoidError ? 'true' : 'false'" />
         </Field>
 
@@ -59,8 +57,7 @@
             </select>
         </Field>
 
-        <!-- translators: 1: words in the sample, 2: most words -->
-        <Field :label="__( 'Writing sample', 'statute-seo' )" :hint="sprintf( __( '%1$d of %2$d words. A piece of your own writing for the AI to match.', 'statute-seo' ), sampleWords, VOICE_LIMITS.sampleWords )">
+        <Field :label="__( 'Writing sample', 'statute-seo' )" :hint="sprintf( /* translators: 1: words in the sample, 2: most words */ __( '%1$d of %2$d words. A piece of your own writing for the AI to match.', 'statute-seo' ), sampleWords, VOICE_LIMITS.sampleWords )">
             <textarea v-model="form.sample" class="input" rows="6" :aria-label="__( 'Writing sample', 'statute-seo' )" :aria-invalid="sampleError ? 'true' : 'false'" />
         </Field>
 
@@ -93,7 +90,7 @@
  *
  * @since 1.0.0
  */
-import { computed, reactive, ref } from 'vue'
+import { computed, onMounted, reactive, ref } from 'vue'
 import { __, sprintf } from '@wordpress/i18n'
 import Field from '@/js/components/ui/Field.vue'
 import Toggle from '@/js/components/ui/Toggle.vue'
@@ -111,6 +108,11 @@ const props = defineProps({
 
 const emit = defineEmits(['save', 'cancel'])
 
+const root = ref(null)
+
+// The form opens below the list: take focus so keyboard and screen reader users land in it.
+onMounted(() => { if (root.value) root.value.focus() })
+
 const TONE_PRESETS = [
     { value: 'professional', label: __( 'Professional', 'statute-seo' ) },
     { value: 'conversational', label: __( 'Conversational', 'statute-seo' ) },
@@ -120,10 +122,10 @@ const TONE_PRESETS = [
 
 const form = reactive({ ...emptyVoice(), ...props.voice })
 const wasDefault = Boolean(props.voice.id && props.voice.is_default)
-const startTone = (form.tone || '').toLowerCase()
-const isPreset = TONE_PRESETS.some((preset) => preset.value === startTone)
-const toneChoice = ref(form.tone === '' ? 'professional' : isPreset ? startTone : 'custom')
-const customTone = ref(isPreset ? '' : form.tone)
+const startTone = form.tone || ''
+const isPreset = startTone === '' || TONE_PRESETS.some((preset) => preset.value === startTone)
+const toneChoice = ref(isPreset ? startTone : 'custom')
+const customTone = ref(isPreset ? '' : startTone)
 const wordsUse = ref((form.words_use || []).join(', '))
 const wordsAvoid = ref((form.words_avoid || []).join(', '))
 const submitted = ref(false)
@@ -137,6 +139,8 @@ const defaultHint = computed(() => (wasDefault
 
 /**
  * Split a comma separated list into terms, keeping every term so the count can be checked.
+ *
+ * @since 1.0.0
  *
  * @param {string} value Comma separated list.
  * @returns {string[]} Terms.

@@ -237,7 +237,7 @@ class VoiceLearnTest extends WritingTestCase {
     }
 
     /**
-     * Only users who manage AI templates may learn a voice.
+     * Only users who manage AI templates and may write with AI can learn a voice.
      *
      * @return void
      */
@@ -246,6 +246,9 @@ class VoiceLearnTest extends WritingTestCase {
         $this->assertFalse( $this->controller()->check_permission() );
 
         $this->caps = array( 'statute_seo_ai_templates' );
+        $this->assertFalse( $this->controller()->check_permission() );
+
+        $this->caps = array( 'statute_seo_ai_templates', 'statute_seo_optimizer' );
         $this->assertTrue( $this->controller()->check_permission() );
 
         $this->caps = array( 'manage_options' );
