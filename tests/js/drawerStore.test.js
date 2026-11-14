@@ -79,3 +79,21 @@ describe('drawer store refresh', () => {
         expect(store.fields._statute_seo_primary_term_category).toBe(0)
     })
 })
+
+describe('drawer store requested tab', () => {
+    beforeEach(() => {
+        setActivePinia(createPinia())
+        fetchObject.mockReset().mockResolvedValue({ fields: {} })
+        fetchPostScore.mockReset().mockResolvedValue({ score: 70 })
+        previewAudit.mockReset().mockResolvedValue({ score: 70, criteria: {} })
+    })
+
+    it('keeps the tab the opener asked for, and forgets it on the next plain open', async () => {
+        const store = useDrawerStore()
+        await store.openFor(5, 'post', 'write')
+        expect(store.requestedTab).toBe('write')
+
+        await store.openFor(6, 'post')
+        expect(store.requestedTab).toBe('')
+    })
+})

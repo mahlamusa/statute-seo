@@ -48,14 +48,18 @@ export const MAX_TITLE_LENGTH = 300
  * @param {Object}  post
  * @param {boolean} post.hasContent Whether the post already has content.
  * @param {boolean} post.isDraft    Whether the post is a draft the wizard may save.
+ * @param {boolean} post.canLink    Whether internal links can be inserted into the post.
  * @returns {Object} Fresh state.
  */
-export function initialWizardState({ hasContent = false, isDraft = true } = {}) {
+export function initialWizardState({ hasContent = false, isDraft = true, canLink = true } = {}) {
+    const brief = initialBrief()
+    if (!canLink) brief.extras.links = false
     return {
         step: hasContent || !isDraft ? 'place' : 'brief',
         // Append below the content when the post is a draft; otherwise only a new draft is possible.
         canAppend: isDraft,
-        brief: initialBrief(),
+        canLink,
+        brief,
         // The brief the research, titles and outline were made for.
         briefKey: '',
         research: null,

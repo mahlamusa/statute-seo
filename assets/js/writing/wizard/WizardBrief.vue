@@ -58,7 +58,7 @@
             <legend class="awz-field__label">{{ __( 'Extras after writing', 'statute-seo' ) }}</legend>
             <label class="check"><input v-model="brief.extras.seo" type="checkbox"> {{ __( 'SEO set-up (title, description, keywords, slug)', 'statute-seo' ) }}</label>
             <label class="check"><input v-model="brief.extras.faq" type="checkbox"> {{ __( 'FAQ section with FAQ schema', 'statute-seo' ) }}</label>
-            <label class="check"><input v-model="brief.extras.links" type="checkbox"> {{ __( 'Internal links to your posts', 'statute-seo' ) }}</label>
+            <label v-if="state.canLink" class="check"><input v-model="brief.extras.links" type="checkbox"> {{ __( 'Internal links to your posts', 'statute-seo' ) }}</label>
             <label class="check"><input v-model="brief.extras.images" type="checkbox"> {{ __( 'AI images', 'statute-seo' ) }}</label>
             <div v-if="brief.extras.images" class="awz-grid awz-grid--tight">
                 <label class="awz-field">

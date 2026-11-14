@@ -179,9 +179,11 @@ const primaryLabel = computed(() => {
  * @returns {Object} Editor operations.
  */
 function editorFor(post) {
+    // One adapter for the whole run, so in Elementor every section goes into the same new Text Editor.
+    let adapter = null
     return {
         appendHtml(html) {
-            const adapter = pickEditorAdapter()
+            adapter = adapter || pickEditorAdapter()
             if (!adapter) throw new Error(__( 'There is no editor open to write into.', 'statute-seo' ))
             adapter.appendBlocks(sanitizeHtml(html))
         },
@@ -216,7 +218,7 @@ watch(
         if (!open) return
         const post = launcher.post
         Object.assign(runState, initialRunState())
-        wizard.value = reactive(initialWizardState({ hasContent: post.hasContent, isDraft: post.isDraft }))
+        wizard.value = reactive(initialWizardState({ hasContent: post.hasContent, isDraft: post.isDraft, canLink: post.canLink }))
         controller.value = createArticleWizardController({
             state: wizard.value,
             runState,

@@ -3,7 +3,8 @@
  *
  * Mounts one Vue app into #statute-seo-drawer-root. Every "Edit SEO" trigger
  * across post lists, term lists, user lists, classic editor, and the block
- * editor dispatches a `statute-seo:open` CustomEvent that this app listens to.
+ * editor dispatches a `statute-seo:open` CustomEvent that this app listens to;
+ * its detail is `{ id, type }`, plus `tab` to open on a given tab.
  * The app also hosts the optimize scope modal used by the AI tab and the
  * Posts-list "Optimize SEO" bulk action, and the dialog of the Posts-list
  * "Generate SEO titles and descriptions" bulk action, and the Content AI
@@ -48,7 +49,7 @@ function boot() {
         if (!detail.id || !detail.type) {
             return
         }
-        store.openFor(parseInt(detail.id, 10), detail.type)
+        store.openFor(parseInt(detail.id, 10), detail.type, typeof detail.tab === 'string' ? detail.tab : '')
     })
 
     installListTrigger()

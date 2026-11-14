@@ -79,13 +79,13 @@ afterEach(() => {
 
 describe('article draft', () => {
     it('reads the post of the block editor', () => {
-        expect(editedPost(blockEnv({ content: '<!-- wp:paragraph --><p>x</p>' }))).toEqual({ editor: 'block', postId: 12, postType: 'page', isDraft: true, hasContent: true })
+        expect(editedPost(blockEnv({ content: '<!-- wp:paragraph --><p>x</p>' }))).toEqual({ editor: 'block', postId: 12, postType: 'page', isDraft: true, hasContent: true, canLink: true })
         expect(editedPost(blockEnv({ status: 'publish' })).isDraft).toBe(false)
     })
 
     it('reads the post of the classic editor, and nothing without an editor', () => {
         const env = classicEnv({ post_ID: '5', post_type: 'post', original_post_status: 'draft', content: '' }, { isHidden: () => false, getContent: () => '<p>Hi</p>' })
-        expect(editedPost(env)).toEqual({ editor: 'classic', postId: 5, postType: 'post', isDraft: true, hasContent: true })
+        expect(editedPost(env)).toEqual({ editor: 'classic', postId: 5, postType: 'post', isDraft: true, hasContent: true, canLink: true })
         expect(editedPost(classicEnv({}))).toBeNull()
     })
 

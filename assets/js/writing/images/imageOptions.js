@@ -7,6 +7,7 @@
  * @since 1.0.0
  */
 import { __ } from '@wordpress/i18n'
+import { elementorTitle, isElementorEditor, setElementorFeaturedImage } from '../elementor/elementorDocument'
 
 export const MAX_IMAGES = 4
 
@@ -110,6 +111,7 @@ export function imageFigureHtml(attachment) {
  * @returns {string} Title, or an empty string.
  */
 export function currentPostTitle(env = typeof window === 'undefined' ? {} : window) {
+    if (isElementorEditor(env)) return elementorTitle(env)
     try {
         const editor = env.wp && env.wp.data && env.wp.data.select('core/editor')
         if (editor && typeof editor.getEditedPostAttribute === 'function') {
@@ -132,6 +134,7 @@ export function currentPostTitle(env = typeof window === 'undefined' ? {} : wind
  * @returns {boolean} True when an editor took it.
  */
 export function setFeaturedImage(id, env = typeof window === 'undefined' ? {} : window) {
+    if (isElementorEditor(env)) return setElementorFeaturedImage(env, id)
     const wp = env.wp || {}
     try {
         const dispatch = wp.data && wp.data.dispatch('core/editor')

@@ -46,6 +46,8 @@ export const useDrawerStore = defineStore('statuteSeoDrawer', {
         saving: false,
         error: '',
         activeObject: null,
+        // Tab the opener asked for, such as `write` from Elementor's Write with AI; empty for the default.
+        requestedTab: '',
         objectLabel: '',
         objectUrl: '',
         fields: EMPTY_FIELDS(),
@@ -118,10 +120,21 @@ export const useDrawerStore = defineStore('statuteSeoDrawer', {
         },
     },
     actions: {
-        async openFor(id, type) {
+        /**
+         * Open the drawer for an object and load its fields.
+         *
+         * @since 1.0.0
+         *
+         * @param {number} id     Object ID.
+         * @param {string} type   `post`, `term` or `user`.
+         * @param {string} [tab]  Tab to show, when the opener asks for one (for example `write`).
+         * @returns {Promise<void>}
+         */
+        async openFor(id, type, tab = '') {
             this.isOpen = true
             this.loading = true
             this.error = ''
+            this.requestedTab = tab
             this.activeObject = { id, type }
             this.dirtyKeys = []
             this.score = null

@@ -99,6 +99,8 @@ class Admin {
         add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_drawer' ), 11 );
         add_action( 'admin_enqueue_scripts', array( $this, 'enqueue_list_table_scores' ), 12 );
         add_action( 'enqueue_block_editor_assets', array( $this, 'enqueue_drawer' ) );
+        // The Elementor editor prints its own page, without admin_enqueue_scripts.
+        add_action( 'elementor/editor/after_enqueue_scripts', array( $this, 'enqueue_drawer' ) );
         add_filter( 'script_loader_tag', array( $this, 'script_module_type' ), 10, 3 );
         add_action( 'admin_init', array( $this, 'maybe_redirect_to_onboarding' ) );
     }
@@ -429,7 +431,8 @@ class Admin {
     /**
      * Enqueue the universal SEO drawer Vue app on any screen that surfaces a
      * trigger button (post lists, term lists, user list, classic editor,
-     * block editor) plus the block editor assets hook.
+     * block editor) plus the block editor assets hook and the Elementor
+     * editor, which WordPress serves from the post edit screen.
      *
      * @since 1.0.0
      *

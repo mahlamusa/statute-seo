@@ -33,6 +33,7 @@ class FaqSchemaTest extends TestCase {
         parent::setUp();
         Monkey\setUp();
         Functions\when( 'get_permalink' )->justReturn( 'https://example.test/post/' );
+        Functions\when( 'get_post_meta' )->justReturn( '' );
     }
 
     /**
@@ -187,6 +188,61 @@ class FaqSchemaTest extends TestCase {
         $this->assertSame( 'Q2', $pairs[1]['question'] );
         $this->assertStringStartsWith( 'A2', $pairs[1]['answer'] );
         $this->assertSame( array(), libxml_get_errors() );
+    }
+
+    /**
+     * A page built with Elementor gets the FAQPage from its Text Editor widgets.
+     *
+     * @return void
+     */
+    public function test_builds_faq_page_from_elementor_text_editor_widgets(): void {
+        $faq  = '<div class="statute-seo-faq"><h2>FAQ</h2><details><summary>Rock plate?</summary><p>On sharp trails.</p></details></div>';
+        $data = array(
+            array(
+                'elType'   => 'container',
+                'elements' => array(
+                    array(
+                        'elType'     => 'widget',
+                        'widgetType' => 'heading',
+                        'settings'   => array( 'title' => 'Trail shoes' ),
+                    ),
+                    array(
+                        'elType'     => 'widget',
+                        'widgetType' => 'text-editor',
+                        'settings'   => array( 'editor' => $faq ),
+                    ),
+                ),
+            ),
+        );
+        Functions\when( 'get_post_meta' )->alias(
+            static function ( $id, $key ) use ( $data ) {
+                return array(
+                    '_elementor_edit_mode' => 'builder',
+                    '_elementor_data'      => json_encode( $data ), // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Test fixture without WordPress.
+                )[ $key ] ?? '';
+            }
+        );
+
+        // Elementor's plain copy in the post content has lost the class.
+        $entity = ( new FaqSchema( new FaqContentReader() ) )->build( $this->post( '<h2>FAQ</h2><details><summary>Rock plate?</summary><p>On sharp trails.</p></details>' ), array() );
+
+        $this->assertSame( 'Rock plate?', $entity['mainEntity'][0]['name'] );
+        $this->assertCount( 1, $entity['mainEntity'] );
+    }
+
+    /**
+     * A page not built with Elementor reads only its content.
+     *
+     * @return void
+     */
+    public function test_ignores_elementor_data_of_a_page_not_built_with_elementor(): void {
+        Functions\when( 'get_post_meta' )->alias(
+            static function ( $id, $key ) {
+                return '_elementor_data' === $key ? '[{"widgetType":"text-editor","settings":{"editor":"<div class=\\"statute-seo-faq\\"><details><summary>Q</summary><p>A</p></details></div>"}}]' : '';
+            }
+        );
+
+        $this->assertNull( ( new FaqSchema( new FaqContentReader() ) )->build( $this->post( '<p>No FAQ.</p>' ), array() ) );
     }
 
     /**

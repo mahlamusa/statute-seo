@@ -96,6 +96,7 @@ class EditorAssetsTest extends WritingTestCase {
     public function test_registers_hooks(): void {
         Actions\expectAdded( 'enqueue_block_editor_assets' )->once()->with( Mockery::any(), 20 );
         Actions\expectAdded( 'admin_enqueue_scripts' )->once()->with( Mockery::any(), 20 );
+        Actions\expectAdded( 'elementor/editor/after_enqueue_scripts' )->once()->with( Mockery::any(), 20 );
         Filters\expectAdded( 'mce_external_plugins' )->once();
         Filters\expectAdded( 'mce_buttons' )->once();
         Filters\expectAdded( 'tiny_mce_before_init' )->once();
@@ -199,7 +200,38 @@ class EditorAssetsTest extends WritingTestCase {
     }
 
     /**
-     * The two editor scripts load as ES modules; other tags are unchanged.
+     * The Elementor editor gets its script after the drawer, for a user who may write.
+     *
+     * @return void
+     */
+    public function test_elementor_script_loads_for_a_writer(): void {
+        $this->built( 'js/writing-elementor.min.js' );
+        $this->caps = array( 'statute_seo_optimizer' );
+        Functions\expect( 'wp_enqueue_script' )->once()->with(
+            EditorAssets::ELEMENTOR_HANDLE,
+            STATUTE_SEO_URL . 'assets/dist/js/writing-elementor.min.js',
+            array( 'statute-seo-drawer', 'wp-i18n' ),
+            Mockery::any(),
+            true
+        );
+
+        ( new EditorAssets() )->enqueue_elementor();
+    }
+
+    /**
+     * The Elementor script does not load for a user who may not write.
+     *
+     * @return void
+     */
+    public function test_elementor_script_is_gated(): void {
+        $this->built( 'js/writing-elementor.min.js' );
+        Functions\expect( 'wp_enqueue_script' )->never();
+
+        ( new EditorAssets() )->enqueue_elementor();
+    }
+
+    /**
+     * The editor scripts load as ES modules; other tags are unchanged.
      *
      * @return void
      */
@@ -211,6 +243,7 @@ class EditorAssetsTest extends WritingTestCase {
 
         $this->assertSame( $module, $assets->module_type( $tag, EditorAssets::BLOCK_HANDLE ) );
         $this->assertSame( $module, $assets->module_type( $tag, EditorAssets::CLASSIC_HANDLE ) );
+        $this->assertSame( $module, $assets->module_type( $tag, EditorAssets::ELEMENTOR_HANDLE ) );
         $this->assertSame( $tag, $assets->module_type( $tag, 'other' ) );
     }
 }

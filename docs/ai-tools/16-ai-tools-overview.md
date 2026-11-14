@@ -47,4 +47,5 @@ All AI tools run on Statute Cloud, so your site must be connected (see [Connect 
 - [What each AI action costs](../statute-cloud-and-credits/04-what-each-action-costs.md)
 - [The AI page](../statute-cloud-and-credits/10-ai-tools-page.md)
 - [Find what the AI wrote in your history](17-content-ai-history.md)
+- [Write with Content AI in Elementor](../integrations/08-elementor.md)
 - [How AI results arrive](../statute-cloud-and-credits/09-how-ai-jobs-work.md)
