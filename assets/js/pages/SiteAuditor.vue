@@ -124,7 +124,7 @@
             <div>
               <div class="eyebrow">{{ __( 'Site health', 'statute-seo' ) }}</div>
               <div class="mono" style="font-size: 28px; font-weight: 600; letter-spacing: -0.02em;">
-                {{ healthScore }}<span class="dim" style="font-size: 16px; font-weight: 400;"> / 100</span>
+                {{ findingsLoaded ? healthScore : '—' }}<span class="dim" style="font-size: 16px; font-weight: 400;"> / 100</span>
               </div>
               <div class="dim" style="font-size: 12.5px; margin-top: 4px;">{{ healthLabel }}</div>
             </div>
@@ -314,6 +314,7 @@ import CreditsDialog from '@/js/components/ai/CreditsDialog.vue'
 import CloudAuditPanel from './site-auditor/CloudAuditPanel.vue'
 import OptimizeScopeModal from '@/js/seo-drawer/optimize/OptimizeScopeModal.vue'
 import { isPostFinding } from './site-auditor/auditOptimize'
+import { hasAuditResults } from './site-auditor/auditResults'
 import { openPostOptimize } from '@/js/seo-drawer/optimize/openOptimize'
 import { canRunOptimizerTools } from '@/js/cloud/aiTools'
 import { takeConnectCallback } from '@/js/cloud/connectCallback'
@@ -448,6 +449,7 @@ const lastAuditSummary = computed(() => {
 })
 
 const healthLabel = computed(() => {
+  if (!findingsLoaded.value) return __( 'No audit yet', 'statute-seo' )
   const s = healthScore.value
   if (s >= 90) return __( 'Excellent', 'statute-seo' )
   if (s >= 70) return __( 'Good', 'statute-seo' )
@@ -554,7 +556,9 @@ async function fetchResults() {
   findings.critical = issues.critical || []
   findings.warning  = issues.warning  || []
   findings.info     = issues.info     || []
-  findingsLoaded.value = true
+  // Before the first audit completes the endpoint answers with no results,
+  // which must not read as a clean site with a perfect score.
+  findingsLoaded.value = hasAuditResults(data)
 }
 
 // ---------------------------------------------------------------------------

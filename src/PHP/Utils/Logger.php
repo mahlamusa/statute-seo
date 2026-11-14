@@ -12,9 +12,16 @@ class Logger {
     /**
      * Append one log entry.
      *
+     * The timestamp is an ISO 8601 UTC time with its offset, so the Logs page
+     * shows the right relative time whatever the site and browser time zones.
+     *
+     * @since 1.0.0
+     *
      * @param string $action Action name (e.g. optimize, migrate).
      * @param string $status Status (e.g. success, error).
      * @param array  $data   Optional payload.
+     *
+     * @return void
      */
     public static function log( $action, $status, $data = array() ): void {
         $logs = get_option( self::OPTION_KEY, array() );
@@ -24,7 +31,7 @@ class Logger {
         $logs[] = array(
             'action'    => $action,
             'status'    => $status,
-            'timestamp' => current_time( 'mysql' ),
+            'timestamp' => gmdate( 'c' ),
             'data'      => $data,
         );
         update_option( self::OPTION_KEY, array_slice( $logs, -self::MAX_ENTRIES ) );
