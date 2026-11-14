@@ -14,6 +14,12 @@
                     <!-- translators: %d: SEO score out of 100 -->
                     {{ sprintf( __( 'SEO score: %d / 100', 'statute-seo' ), state.score ) }}
                 </p>
+                <WizardImages
+                    v-if="extra === 'images' && state.images.length"
+                    :slots="state.images"
+                    @use="(key, id) => $emit('use-image', key, id)"
+                    @skip="(key) => $emit('skip-image', key)"
+                />
                 <template v-if="extra === 'links' && linksReady">
                     <p class="dim awz-note">{{ __( 'Review each suggestion: Insert adds the link to the draft, Dismiss skips it.', 'statute-seo' ) }}</p>
                     <InternalLinksPanel :post-id="postId" saved @changed="$emit('links-changed')" />
@@ -28,7 +34,7 @@
  * Statute SEO - Article wizard, Extras step.
  *
  * SEO set-up, FAQ and images run one after another, each with its own
- * result and Try again. Internal links come last, after everything else is
+ * result and Try again. Images then show their options to pick from. Internal links come last, after everything else is
  * saved: the existing link suggestions panel shows each suggestion for
  * review, and inserts the chosen links into the saved draft.
  *
@@ -37,6 +43,7 @@
 import { computed } from 'vue'
 import { __, sprintf } from '@wordpress/i18n'
 import InternalLinksPanel from '@/js/internal-links/InternalLinksPanel.vue'
+import WizardImages from './WizardImages.vue'
 import { chosenExtras } from './articleWizard'
 
 const props = defineProps({
@@ -48,7 +55,7 @@ const props = defineProps({
     busy: { type: Boolean, default: false },
 })
 
-defineEmits(['retry', 'links-changed'])
+defineEmits(['retry', 'links-changed', 'use-image', 'skip-image'])
 
 const LABELS = {
     seo: __( 'SEO set-up', 'statute-seo' ),
@@ -75,7 +82,7 @@ function statusLabel(extra) {
         case 'running':
             return __( 'Working…', 'statute-seo' )
         case 'done':
-            return __( 'Done and saved', 'statute-seo' )
+            return extra === 'images' ? __( 'Pick an option for each image, or skip it.', 'statute-seo' ) : __( 'Done and saved', 'statute-seo' )
         case 'failed':
             return __( 'Not finished', 'statute-seo' )
         case 'unavailable':

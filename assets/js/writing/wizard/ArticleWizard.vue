@@ -36,7 +36,7 @@
                 <WizardTitle v-else-if="wizard.step === 'title'" :state="wizard" :busy="busy" @regenerate="perform(controller.titles)" />
                 <WizardOutline v-else-if="wizard.step === 'outline'" :state="wizard" :busy="busy" @regenerate="perform(controller.outline)" />
                 <WizardWrite v-else-if="wizard.step === 'write'" :state="wizard" :live="live" @continue="write(true)" @retry="write(false)" />
-                <WizardExtras v-else-if="wizard.step === 'extras'" :state="wizard" :post-id="launcher.post.postId" :busy="busy" @retry="runExtra" @links-changed="perform(reloadAfterLinks)" />
+                <WizardExtras v-else-if="wizard.step === 'extras'" :state="wizard" :post-id="launcher.post.postId" :busy="busy" @retry="runExtra" @links-changed="perform(reloadAfterLinks)" @use-image="(key, id) => controller.useImage(key, id)" @skip-image="(key) => controller.skipImage(key)" />
                 <WizardSummary v-else :state="wizard" :busy="busy" @insert-sources="perform(controller.insertSources)" />
 
                 <p v-if="error" class="awz-error" role="alert">{{ error }}</p>
@@ -79,7 +79,9 @@ import { handleCloudError } from '@/js/cloud/handleCloudError'
 import { saveObject } from '@/js/seo-drawer/api'
 import { insertFaq } from '@/js/seo-drawer/faq/faqBlocks'
 import { initialRunState } from '../createWritingRun'
-import { generateImages } from '../imagesApi'
+import { generateImages, sideloadImage } from '../imagesApi'
+import { setFeaturedImage } from '../images/imageOptions'
+import { insertAfterHeading } from './wizardImages'
 import { pickEditorAdapter } from '../pickEditorAdapter'
 import { sanitizeHtml } from '../sanitizeHtml'
 import { readStream } from '../streamClient'
@@ -188,6 +190,9 @@ function editorFor(post) {
             if (!post.hasContent) setPostTitle(title)
         },
         setSlug: (slug) => setPostSlug(slug),
+        setFeaturedImage: (id) => setFeaturedImage(id),
+        // The image block is built from the attachment with every value escaped; the sanitizer would drop the image.
+        insertAfterHeading: (heading, html) => insertAfterHeading(heading, html),
         saveDraft: ({ slug = '' } = {}) => saveDraft({ postId: post.postId, slug }),
         insertFaq: (pairs) => insertFaq(post.postId, pairs, __( 'Frequently asked questions', 'statute-seo' )) !== '',
         async saveSeo({ title, description, keywords }) {
@@ -222,6 +227,7 @@ watch(
             editor: editorFor(post),
             post,
             generateImages,
+            sideloadImage,
         })
         error.value = ''
         busy.value = false

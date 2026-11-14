@@ -66,6 +66,8 @@
                     <input v-model.number="brief.imageCount" class="input" type="number" min="0" :max="MAX_IMAGES">
                 </label>
                 <label class="check"><input v-model="brief.featuredImage" type="checkbox"> {{ __( 'Featured image', 'statute-seo' ) }}</label>
+                <!-- translators: %d: options generated for each image -->
+                <p class="dim awz-note">{{ sprintf( __( 'Each image comes with %d options to pick from; every option is charged.', 'statute-seo' ), IMAGE_OPTIONS ) }}</p>
             </div>
         </fieldset>
 
@@ -93,6 +95,7 @@ import { requiredPlan, useCloudContext } from '@/js/cloud/cloudContext'
 import { commandLanguages } from '../commands'
 import VoicePicker from '../components/VoicePicker.vue'
 import { CUSTOM_WORDS, MAX_IMAGES, estimateArticle } from './articleRequests'
+import { IMAGE_OPTIONS } from './wizardImages'
 
 const props = defineProps({
     // Wizard state; the brief is edited in place.
