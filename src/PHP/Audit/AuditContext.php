@@ -193,7 +193,18 @@ class AuditContext {
 
         // Future integrations for Divi, Beaver Builder, etc. can go here.
 
-        return $content;
+        /**
+         * Filter the post content the audit and content analysis read.
+         *
+         * Lets integrations add text stored outside the post body, such as
+         * custom field values, so it counts towards the on-page checks.
+         *
+         * @since 1.0.0
+         *
+         * @param string $content Rendered HTML content of the post.
+         * @param int    $post_id Post ID.
+         */
+        return (string) apply_filters( 'statute_seo_post_content', $content, $post->ID );
     }
 
     /**

@@ -2,6 +2,7 @@
 namespace StatuteSeo;
 
 use StatuteSeo\Frontend\LlmsTxtOutput;
+use StatuteSeo\Services\AcfFieldOptions;
 use StatuteSeo\Services\ModuleRegistry;
 use StatuteSeo\Sitemap\SitemapCache;
 
@@ -277,7 +278,7 @@ class Settings {
                 'fields'      => array(
                     'analyze_fields' => array(
                         'label'   => __( 'Fields to analyze', 'statute-seo' ),
-                        'help'    => __( 'Which ACF custom fields are included when calculating SEO scores. Choose "all" or select specific fields.', 'statute-seo' ),
+                        'help'    => __( 'Which ACF custom fields are included when calculating SEO scores. Choose All fields or select specific fields.', 'statute-seo' ),
                         'type'    => 'multiselect',
                         'default' => array( 'all' ),
                         'options' => array(),
@@ -2165,6 +2166,9 @@ class Settings {
         }
         if ( isset( $schema['bbpress']['fields']['noindex_forums'] ) ) {
             $schema['bbpress']['fields']['noindex_forums']['options'] = $forum_options;
+        }
+        if ( isset( $schema['acf']['fields']['analyze_fields'] ) ) {
+            $schema['acf']['fields']['analyze_fields']['options'] = AcfFieldOptions::get();
         }
 
         $module_registry = array_values( ModuleRegistry::get_all() );
