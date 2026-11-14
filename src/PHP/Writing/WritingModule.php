@@ -90,7 +90,8 @@ class WritingModule {
             add_action( 'rest_api_init', array( $this, 'register_routes' ) );
             ( new EditorAssets() )->register_hooks();
             add_filter( 'statute_seo_writing_run_input', array( new ToolRunInput( new ToolCatalog( $this->api ), $this->templates() ), 'filter' ), 10, 2 );
-            add_action( 'admin_enqueue_scripts', array( new ProductEditorAssets(), 'enqueue' ) );
+            // After the drawer (priority 11): a script queued earlier that depends on the drawer makes the drawer look enqueued, so it would never load.
+            add_action( 'admin_enqueue_scripts', array( new ProductEditorAssets(), 'enqueue' ), 20 );
             ( new ElementorIntegration() )->register_hooks();
         }
     }
