@@ -7,6 +7,7 @@ use StatuteSeo\Admin\MediaAltFilter;
 use StatuteSeo\Admin\MediaAltTextScript;
 use StatuteSeo\Admin\MediaBulkActions;
 use StatuteSeo\Admin\ScriptTranslationPath;
+use StatuteSeo\Admin\LinkCountColumn;
 use StatuteSeo\Admin\ViteManifest;
 use StatuteSeo\ImageAlt\ImageAltTool;
 use StatuteSeo\Admin\ClassicEditorTrigger;
@@ -292,6 +293,10 @@ class Plugin {
         if ( ModuleRegistry::is_enabled( 'link-counter' ) ) {
             $link_counter = new LinkCounter();
             $link_counter->register_hooks();
+
+            if ( is_admin() ) {
+                ( new LinkCountColumn() )->register_hooks();
+            }
         }
 
         if ( ModuleRegistry::is_enabled( 'acf' ) ) {

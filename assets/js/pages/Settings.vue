@@ -104,9 +104,6 @@ const FIELD_PLACEHOLDERS = {
   max_words_per_entry:        '2000',
   custom_about:               'We help small businesses grow with better marketing.',
   excluded_posts:             '12, 45',
-  // bbpress
-  forum_title:                '%forum_title% - %sitename%',
-  topic_title:                '%topic_title% | %forum_title%',
   // buddypress
   member_title:               '%user_name% - %sitename%',
   member_description:         'View this member\'s profile on %sitename%.',

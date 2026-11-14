@@ -105,15 +105,25 @@ class Admin {
     /**
      * Register all admin menu pages.
      *
+     * The Dashboard and Site Auditor pages need the capabilities the Role
+     * Manager assigns to them, so a role given those capabilities can open
+     * them without manage_options. Users with manage_options always open both
+     * pages, as their REST endpoints allow. When a user lacks the Dashboard
+     * capability WordPress points the top-level menu at the first page the
+     * user can open.
+     *
      * @since 1.0.0
      *
      * @return void
      */
     public function register_menu(): void {
+        $dashboard_cap    = $this->page_capability( 'statute_seo_dashboard' );
+        $site_auditor_cap = $this->page_capability( 'statute_seo_site_auditor' );
+
         add_menu_page(
             __( 'Statute SEO', 'statute-seo' ),
             __( 'Statute SEO', 'statute-seo' ),
-            'manage_options',
+            $dashboard_cap,
             'statute-seo',
             array( $this, 'render_app' ),
             $this->get_menu_icon(),
@@ -124,7 +134,7 @@ class Admin {
             'statute-seo',
             __( 'Dashboard', 'statute-seo' ),
             __( 'Dashboard', 'statute-seo' ),
-            'manage_options',
+            $dashboard_cap,
             'statute-seo',
             array( $this, 'render_app' )
         );
@@ -145,7 +155,7 @@ class Admin {
                 'statute-seo',
                 __( 'Site Auditor', 'statute-seo' ),
                 __( 'Site Auditor', 'statute-seo' ),
-                'manage_options',
+                $site_auditor_cap,
                 'statute-seo-site-auditor',
                 array( $this, 'render_app' )
             );
@@ -207,6 +217,23 @@ class Admin {
             'statute-seo-onboarding',
             array( $this, 'render_app' )
         );
+    }
+
+    /**
+     * Capability a Role Manager page requires from the current user.
+     *
+     * Users with manage_options keep the page even when the Role Manager took
+     * its capability away from their role; everyone else needs the mapped
+     * capability.
+     *
+     * @since 1.0.0
+     *
+     * @param string $mapped_cap Capability the Role Manager assigns for the page.
+     *
+     * @return string manage_options for site administrators, otherwise the mapped capability.
+     */
+    private function page_capability( string $mapped_cap ): string {
+        return current_user_can( 'manage_options' ) ? 'manage_options' : $mapped_cap;
     }
 
     /**
@@ -317,7 +344,9 @@ class Admin {
             'ajaxUrl'          => admin_url( 'admin-ajax.php' ),
             'adminUrl'         => admin_url(),
             'version'          => STATUTE_SEO_VERSION,
-            'settings'         => Settings::get_all(),
+            // Password fields are masked: roles without the settings capability
+            // can open the Dashboard and Site Auditor pages.
+            'settings'         => Settings::get_nested_values(),
             'pluginsUrl'       => plugins_url() . '/',
             'pluginUrl'        => STATUTE_SEO_URL,
             'currentUser'      => array(

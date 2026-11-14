@@ -475,16 +475,17 @@ class ContentController {
         // Hook get_post_metadata to short-circuit overridden keys with the
         // draft values for the duration of the audit. This avoids mutating
         // the database and is safe — the filter is removed in finally.
-        $filter = static function ( $value, $object_id, $meta_key, $single ) use ( $post_id, $overrides ) {
+        $filter = static function ( $value, $object_id, $meta_key ) use ( $post_id, $overrides ) {
             if ( $object_id !== $post_id || ! array_key_exists( $meta_key, $overrides ) ) {
                 return $value;
             }
-            $override = $overrides[ $meta_key ];
-            // get_post_meta with $single=true returns the value directly; otherwise an array.
-            return $single ? $override : array( $override );
+            // WordPress returns the first element of the filtered array for a
+            // single read, so the value is always wrapped: an array value such
+            // as an empty list would otherwise be read at index 0 and warn.
+            return array( $overrides[ $meta_key ] );
         };
 
-        add_filter( 'get_post_metadata', $filter, 10, 4 );
+        add_filter( 'get_post_metadata', $filter, 10, 3 );
         try {
             $engine = new AuditEngine();
             $audit  = $engine->run_quick_audit( $post_id );

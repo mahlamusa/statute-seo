@@ -137,19 +137,42 @@ class MigrationService {
     }
 
     /**
-     * Add the translated list of imported data to each detected plugin.
+     * Add the list of imported data to each detected plugin.
+     *
+     * Each entry gets the translated labels to show, and the raw data keys so
+     * the screen can say which extra records, such as redirects and the 404
+     * log, the importer brings across.
      *
      * @since 1.0.0
      *
      * @param array<int, array<string, mixed>> $installed Detected plugins, each with a `key`.
      *
-     * @return array<int, array<string, mixed>> The same entries with an `imports` list of labels.
+     * @return array<int, array<string, mixed>> The same entries with an `imports` list of labels and an `import_keys` list of data keys.
      */
     private static function with_imports( array $installed ): array {
         foreach ( $installed as $index => $plugin ) {
-            $installed[ $index ]['imports'] = self::import_labels( (string) ( $plugin['key'] ?? '' ) );
+            $key                                = (string) ( $plugin['key'] ?? '' );
+            $installed[ $index ]['imports']     = self::import_labels( $key );
+            $installed[ $index ]['import_keys'] = self::import_keys( $key );
         }
         return $installed;
+    }
+
+    /**
+     * Data keys one plugin's importer brings across, as its imports() lists them.
+     *
+     * @since 1.0.0
+     *
+     * @param string $plugin_key Plugin key in {@see $catalog}.
+     *
+     * @return string[] Data keys such as `titles`, `redirects` or `404_logs`; empty for an unknown key.
+     */
+    public static function import_keys( string $plugin_key ): array {
+        if ( ! isset( self::$catalog[ $plugin_key ] ) ) {
+            return array();
+        }
+
+        return array_values( self::$catalog[ $plugin_key ]['service']::imports() );
     }
 
     /**
@@ -165,8 +188,7 @@ class MigrationService {
         if ( ! isset( self::$catalog[ $plugin_key ] ) ) {
             return array();
         }
-        $service = self::$catalog[ $plugin_key ]['service'];
-        $labels  = array(
+        $labels = array(
             'titles'            => __( 'SEO titles', 'statute-seo' ),
             'descriptions'      => __( 'Meta descriptions', 'statute-seo' ),
             'focus_keywords'    => __( 'Focus keywords', 'statute-seo' ),
@@ -184,7 +206,7 @@ class MigrationService {
             'role_capabilities' => __( 'Role capabilities', 'statute-seo' ),
         );
 
-        return array_values( array_intersect_key( $labels, array_flip( $service::imports() ) ) );
+        return array_values( array_intersect_key( $labels, array_flip( self::import_keys( $plugin_key ) ) ) );
     }
 
     /**

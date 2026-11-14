@@ -201,7 +201,8 @@ import { __, sprintf } from '@wordpress/i18n'
 import { useDrawerStore } from '../store'
 import { generateMeta } from '../api'
 import { TEMPLATE_VARIABLES } from '../constants'
-import { useTemplateResolver, contentAiOverrides, getEditorDraft } from '../useTemplateResolver'
+import { useTemplateResolver, contentAiOverrides, getEditorDraft, snippetText } from '../useTemplateResolver'
+import { decodeEntities } from '../../internal-links/api'
 import { containsKeyword, htmlToText } from '../keywordSignals'
 import { useContentAi } from '../useContentAi'
 import AiSuggestionPicker from '../components/AiSuggestionPicker.vue'
@@ -349,7 +350,7 @@ const descTemplate  = computed(() => store.templates?._statute_seo_meta_descript
 const { resolveTemplate } = useTemplateResolver()
 
 const titleLen = computed(() => resolveTemplate(store.fields._statute_seo_title || titleTemplate.value).length)
-const descLen  = computed(() => resolveTemplate(store.fields._statute_seo_meta_description || descTemplate.value).length)
+const descLen  = computed(() => descText.value.length)
 
 // good = titleMin-titleMax, over = >titleMax, low = <titleMin
 const titleState = computed(() => {
@@ -379,14 +380,22 @@ const descBarValue  = computed(() => Math.min(100, (descLen.value / descMax) * 1
 const defaultTitle = computed(() => store.defaults?._statute_seo_title || '')
 const defaultDesc  = computed(() => store.defaults?._statute_seo_meta_description || '')
 
+/**
+ * The description the front end prints: the object's own description, or
+ * the description template resolved by the server exactly as the front end
+ * resolves it, so the preview never shows the whole post body.
+ */
+const descText = computed(() => {
+    const own = store.fields._statute_seo_meta_description
+    if (own) return resolveTemplate(own)
+    return decodeEntities(defaultDesc.value) || resolveTemplate(descTemplate.value)
+})
+
 const previewTitle = computed(() => {
     const raw = store.fields._statute_seo_title || titleTemplate.value || defaultTitle.value || store.objectLabel || ''
     return resolveTemplate( raw ) || __( '(no title)', 'statute-seo' )
 })
-const previewDesc = computed(() => {
-    const raw = store.fields._statute_seo_meta_description || descTemplate.value || defaultDesc.value || ''
-    return resolveTemplate( raw ) || __( 'No meta description set.', 'statute-seo' )
-})
+const previewDesc = computed(() => snippetText(descText.value, descMax) || __( 'No meta description set.', 'statute-seo' ))
 const previewUrl = computed(() => store.objectUrl || config.homeUrl || '')
 
 /**

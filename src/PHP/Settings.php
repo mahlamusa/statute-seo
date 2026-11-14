@@ -795,6 +795,8 @@ class Settings {
     /**
      * General group schema (Rank Math field ids).
      *
+     * @since 1.0.0
+     *
      * @return array{label: string, fields: array}
      */
     private static function get_general_schema() {
@@ -804,92 +806,92 @@ class Settings {
             'label'  => __( 'General', 'statute-seo' ),
             'fields' => array(
                 'strip_category_base'       => array(
-                    'label'   => 'Strip category base',
-                    'help'    => 'When on, removes the /category/ prefix from category URLs, turning /category/news/ into /news/.',
+                    'label'   => __( 'Strip category base', 'statute-seo' ),
+                    'help'    => __( 'When on, removes the /category/ prefix from category URLs, turning /category/news/ into /news/.', 'statute-seo' ),
                     'type'    => 'boolean',
                     'default' => false,
                 ),
                 'nofollow_external_links'   => array(
-                    'label'   => 'Nofollow external links',
-                    'help'    => 'When on, adds rel="nofollow" to all outbound links in post content, signalling to search engines not to pass ranking credit.',
+                    'label'   => __( 'Nofollow external links', 'statute-seo' ),
+                    'help'    => __( 'When on, adds rel="nofollow" to all outbound links in post content, signalling to search engines not to pass ranking credit.', 'statute-seo' ),
                     'type'    => 'boolean',
                     'default' => false,
                 ),
                 'nofollow_image_links'      => array(
-                    'label'   => 'Nofollow image links',
-                    'help'    => 'When on, adds rel="nofollow" to links that wrap images, in addition to the general external link setting.',
+                    'label'   => __( 'Nofollow image links', 'statute-seo' ),
+                    'help'    => __( 'When on, adds rel="nofollow" to links in post content that point to an image file (.jpg, .png, .gif, .webp, .svg, .bmp or .ico), whether the link is internal or external.', 'statute-seo' ),
                     'type'    => 'boolean',
                     'default' => false,
                 ),
                 'new_window_external_links' => array(
-                    'label'   => 'Open external links in new window',
-                    'help'    => 'When on, adds target="_blank" to outbound links so visitors are not navigated away from your site.',
+                    'label'   => __( 'Open external links in new window', 'statute-seo' ),
+                    'help'    => __( 'When on, adds target="_blank" to outbound links so visitors are not navigated away from your site.', 'statute-seo' ),
                     'type'    => 'boolean',
                     'default' => false,
                 ),
                 'breadcrumbs'               => array(
-                    'label'   => 'Breadcrumbs',
-                    'help'    => 'When on, enables the breadcrumb trail feature. Use the statute_seo_breadcrumbs() template tag to display it in your theme.',
+                    'label'   => __( 'Breadcrumbs', 'statute-seo' ),
+                    'help'    => __( 'When on, enables the breadcrumb trail feature. Use the statute_seo_breadcrumbs() template tag to display it in your theme.', 'statute-seo' ),
                     'type'    => 'boolean',
                     'default' => true,
                 ),
                 'breadcrumbs_separator'     => array(
-                    'label'   => 'Breadcrumbs separator',
-                    'help'    => 'The character placed between breadcrumb items, for example "/" produces Home / Category / Post.',
+                    'label'   => __( 'Breadcrumbs separator', 'statute-seo' ),
+                    'help'    => __( 'The character placed between breadcrumb items, for example "/" produces Home / Category / Post.', 'statute-seo' ),
                     'type'    => 'string',
                     'default' => '-',
                 ),
                 'breadcrumbs_home'          => array(
-                    'label'   => 'Breadcrumbs home',
-                    'help'    => 'The URL the home breadcrumb item links to. Leave blank to use the site URL.',
+                    'label'   => __( 'Breadcrumbs home', 'statute-seo' ),
+                    'help'    => __( 'The URL the home breadcrumb item links to. Leave blank to use the site URL.', 'statute-seo' ),
                     'type'    => 'string',
                     'default' => $default_str,
                 ),
                 'breadcrumbs_home_label'    => array(
-                    'label'   => 'Breadcrumbs home label',
-                    'help'    => 'The text label for the first breadcrumb item. Defaults to "Home" when left blank.',
+                    'label'   => __( 'Breadcrumbs home label', 'statute-seo' ),
+                    'help'    => __( 'The text label for the first breadcrumb item. Defaults to "Home" when left blank.', 'statute-seo' ),
                     'type'    => 'string',
                     'default' => $default_str,
                 ),
                 'google_verify'             => array(
-                    'label'   => 'Google verification',
-                    'help'    => 'Paste the meta tag content value from Google Search Console to verify site ownership. Only the content attribute value is needed.',
+                    'label'   => __( 'Google verification', 'statute-seo' ),
+                    'help'    => __( 'Paste the meta tag content value from Google Search Console to verify site ownership. Only the content attribute value is needed.', 'statute-seo' ),
                     'type'    => 'string',
                     'default' => $default_str,
                 ),
                 'bing_verify'               => array(
-                    'label'   => 'Bing verification',
-                    'help'    => 'Paste the meta tag content value from Bing Webmaster Tools to verify site ownership. Only the content attribute value is needed.',
+                    'label'   => __( 'Bing verification', 'statute-seo' ),
+                    'help'    => __( 'Paste the meta tag content value from Bing Webmaster Tools to verify site ownership. Only the content attribute value is needed.', 'statute-seo' ),
                     'type'    => 'string',
                     'default' => $default_str,
                 ),
                 'yandex_verify'             => array(
-                    'label'   => 'Yandex verification',
-                    'help'    => 'Paste the meta tag content value from Yandex Webmaster to verify site ownership. Only the content attribute value is needed.',
+                    'label'   => __( 'Yandex verification', 'statute-seo' ),
+                    'help'    => __( 'Paste the meta tag content value from Yandex Webmaster to verify site ownership. Only the content attribute value is needed.', 'statute-seo' ),
                     'type'    => 'string',
                     'default' => $default_str,
                 ),
                 'baidu_verify'              => array(
-                    'label'   => 'Baidu verification',
-                    'help'    => 'Paste the meta tag content value from Baidu Webmaster Tools to verify site ownership. Only the content attribute value is needed.',
+                    'label'   => __( 'Baidu verification', 'statute-seo' ),
+                    'help'    => __( 'Paste the meta tag content value from Baidu Webmaster Tools to verify site ownership. Only the content attribute value is needed.', 'statute-seo' ),
                     'type'    => 'string',
                     'default' => $default_str,
                 ),
                 'pinterest_verify'          => array(
-                    'label'   => 'Pinterest verification',
-                    'help'    => 'Paste the meta tag content value from Pinterest site verification to verify site ownership. Only the content attribute value is needed.',
+                    'label'   => __( 'Pinterest verification', 'statute-seo' ),
+                    'help'    => __( 'Paste the meta tag content value from Pinterest site verification to verify site ownership. Only the content attribute value is needed.', 'statute-seo' ),
                     'type'    => 'string',
                     'default' => $default_str,
                 ),
                 'rss_before_content'        => array(
-                    'label'   => 'RSS before content',
-                    'help'    => 'HTML snippet injected before post content in your RSS feed, useful for adding a notice or link back to the original post.',
+                    'label'   => __( 'RSS before content', 'statute-seo' ),
+                    'help'    => __( 'HTML snippet injected before post content in your RSS feed, useful for adding a notice or link back to the original post.', 'statute-seo' ),
                     'type'    => 'html',
                     'default' => $default_str,
                 ),
                 'rss_after_content'         => array(
-                    'label'   => 'RSS after content',
-                    'help'    => 'HTML snippet injected after post content in your RSS feed, useful for adding a byline or copyright notice.',
+                    'label'   => __( 'RSS after content', 'statute-seo' ),
+                    'help'    => __( 'HTML snippet injected after post content in your RSS feed, useful for adding a byline or copyright notice.', 'statute-seo' ),
                     'type'    => 'html',
                     'default' => $default_str,
                 ),
@@ -1006,7 +1008,7 @@ class Settings {
             'fields'      => array(
                 'add_alt'      => array(
                     'label'   => __( 'Add missing alt text', 'statute-seo' ),
-                    'help'    => __( 'When on, images that have no alt attribute automatically receive one based on the format template below.', 'statute-seo' ),
+                    'help'    => __( 'When on, images with no alt text or an empty alt automatically receive one based on the format template below. Images marked decorative (an empty alt with role="presentation" or aria-hidden="true") are left as they are.', 'statute-seo' ),
                     'type'    => 'boolean',
                     'default' => true,
                 ),

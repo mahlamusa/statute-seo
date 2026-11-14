@@ -134,7 +134,7 @@ class ModuleRegistry {
             ),
             'link-counter'     => array(
                 'title'        => __( 'Link Counter', 'statute-seo' ),
-                'description'  => __( 'Count and track internal and external links in content.', 'statute-seo' ),
+                'description'  => __( 'Counts the internal and external links in each post when it is saved and shows them in the Links column of the posts list.', 'statute-seo' ),
                 'icon'         => 'link',
                 'has_settings' => false,
                 'settings_url' => '',

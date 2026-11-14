@@ -1,11 +1,11 @@
 <?php
 /**
  * Plugin Name: Statute SEO
- * Plugin URI: https://example.com/statute-seo
+ * Plugin URI: https://statuteseo.com
  * Description: Statute SEO — The Standard of Search. AI-powered SEO authority for WordPress.
  * Version: 1.0.0
- * Author: Your Company
- * Author URI: https://example.com
+ * Author: Statute SEO
+ * Author URI: https://statuteseo.com
  * License: GPL-2.0+
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain: statute-seo

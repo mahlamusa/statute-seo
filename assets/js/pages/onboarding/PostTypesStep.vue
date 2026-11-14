@@ -42,17 +42,6 @@
       {{ __( 'No public post types found.', 'statute-seo' ) }}
     </p>
 
-    <div style="display: flex; gap: 10px;">
-      <button
-        class="btn btn--primary"
-        :disabled="!selected.length"
-        @click="emit('next', selected)"
-      >
-        {{ __( 'Continue', 'statute-seo' ) }} <Icon name="arrow-right" :size="12" />
-      </button>
-      <button class="btn btn--ghost btn--sm" @click="emit('back')">{{ __( 'Back', 'statute-seo' ) }}</button>
-      <button class="btn btn--ghost btn--sm" style="margin-left: auto;" @click="emit('skip')">{{ __( 'Skip for now', 'statute-seo' ) }}</button>
-    </div>
   </div>
 </template>
 
@@ -60,7 +49,6 @@
 import { ref, watch } from 'vue'
 import { __, sprintf } from '@wordpress/i18n'
 import Toggle from '@/js/components/ui/Toggle.vue'
-import Icon from '@/js/components/ui/Icon.vue'
 import cx from '@/js/components/ui/cx.js'
 
 const props = defineProps({
@@ -71,7 +59,8 @@ const props = defineProps({
   stepCount: { type: Number, required: true },
 })
 
-const emit = defineEmits(['update:postTypes', 'next', 'back', 'skip'])
+// Back, Skip and Continue live in the wizard footer.
+const emit = defineEmits(['update:postTypes'])
 
 const selected = ref([...props.postTypes])
 

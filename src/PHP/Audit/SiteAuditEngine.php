@@ -30,6 +30,11 @@ class SiteAuditEngine {
     /**
      * Start a new site-wide audit.
      *
+     * The start time is stored as an ISO 8601 UTC time with its offset, so the
+     * Site Auditor shows the right relative time in any browser time zone.
+     *
+     * @since 1.0.0
+     *
      * @return array{success: bool, message: string}
      */
     public function start_audit() {
@@ -65,7 +70,7 @@ class SiteAuditEngine {
             'total'      => $total,
             'completed'  => 0,
             'current'    => '',
-            'started_at' => current_time( 'mysql' ),
+            'started_at' => gmdate( 'c' ),
             'post_types' => $post_types,
         );
         update_option( self::STATUS_OPTION, $status, false );
@@ -802,7 +807,13 @@ class SiteAuditEngine {
     /**
      * Finalize audit: detect site issues, calculate score, store results.
      *
+     * The completion time is stored as an ISO 8601 UTC time with its offset.
+     *
+     * @since 1.0.0
+     *
      * @param array $status Current status array.
+     *
+     * @return void
      */
     private function finalize_audit( $status ): void {
         $post_types = $status['post_types'] ?? array( 'post', 'page' );
@@ -850,7 +861,7 @@ class SiteAuditEngine {
             'total_posts'    => count( $posts ),
             'issues'         => $site_issues,
             'distribution'   => $distribution,
-            'completed_at'   => current_time( 'mysql' ),
+            'completed_at'   => gmdate( 'c' ),
             'started_at'     => $status['started_at'] ?? '',
         );
 

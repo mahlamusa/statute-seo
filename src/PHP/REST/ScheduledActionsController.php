@@ -1,6 +1,7 @@
 <?php
 namespace StatuteSeo\REST;
 
+use ActionScheduler_Logger;
 use ActionScheduler_Store;
 use Exception;
 use Throwable;
@@ -110,11 +111,21 @@ class ScheduledActionsController {
     /**
      * Return Statute SEO scheduled actions from Action Scheduler.
      *
+     * Pending actions carry their next run as an ISO 8601 UTC time with its
+     * offset, which the page shows in the browser's time zone. Actions that
+     * already ran or were cancelled have no next run and carry their last
+     * Action Scheduler log message, such as action complete or the error a
+     * failed action logged, as their last result.
+     *
+     * @since 1.0.0
+     *
      * @param WP_REST_Request $_request Request object.
+     *
      * @return WP_REST_Response
      */
     public function get_actions( WP_REST_Request $_request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found
-        $jobs = array();
+        $jobs  = array();
+        $store = ActionScheduler_Store::instance();
 
         foreach ( self::STATUTE_SEO_HOOKS as $hook ) {
             $actions = as_get_scheduled_actions(
@@ -127,24 +138,22 @@ class ScheduledActionsController {
             );
 
             foreach ( $actions as $action_id => $action ) {
-                $status = 'pending';
-                if ( method_exists( $action, 'get_status' ) ) {
-                    $status = $action->get_status();
-                }
+                // Action objects do not carry their status; the store does.
+                $status = $store->get_status( $action_id );
 
                 $schedule = $action->get_schedule();
                 $next_run = '';
-                if ( method_exists( $schedule, 'get_date' ) && $schedule->get_date() ) {
-                    $next_run = $schedule->get_date()->format( 'Y-m-d H:i:s' );
+                if ( 'pending' === $status && method_exists( $schedule, 'get_date' ) && $schedule->get_date() ) {
+                    $next_run = $schedule->get_date()->format( 'c' );
                 }
 
                 $jobs[] = array(
-                    'id'      => $action_id,
-                    'name'    => $hook,
-                    'status'  => $status,
-                    'nextRun' => $next_run,
-                    'lastRun' => '',
-                    'args'    => $action->get_args(),
+                    'id'          => $action_id,
+                    'name'        => $hook,
+                    'status'      => $status,
+                    'next_run'    => $next_run,
+                    'last_result' => '',
+                    'args'        => $action->get_args(),
                 );
             }
         }
@@ -156,7 +165,32 @@ class ScheduledActionsController {
             }
         );
 
-        return new WP_REST_Response( array( 'jobs' => array_slice( $jobs, 0, 100 ) ), 200 );
+        $jobs   = array_slice( $jobs, 0, 100 );
+        $logger = ActionScheduler_Logger::instance();
+        foreach ( $jobs as $index => $job ) {
+            if ( 'pending' !== $job['status'] ) {
+                $jobs[ $index ]['last_result'] = $this->last_log_message( $logger, (int) $job['id'] );
+            }
+        }
+
+        return new WP_REST_Response( array( 'jobs' => $jobs ), 200 );
+    }
+
+    /**
+     * The newest Action Scheduler log message for an action.
+     *
+     * @since 1.0.0
+     *
+     * @param ActionScheduler_Logger $logger    Action Scheduler logger.
+     * @param int                    $action_id Action ID.
+     *
+     * @return string The message, or an empty string when the action has no log entries.
+     */
+    private function last_log_message( ActionScheduler_Logger $logger, int $action_id ): string {
+        $entries = $logger->get_logs( $action_id );
+        $last    = $entries ? end( $entries ) : null;
+
+        return $last ? (string) $last->get_message() : '';
     }
 
     /**

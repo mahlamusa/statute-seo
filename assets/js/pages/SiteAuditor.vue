@@ -71,7 +71,7 @@
         </div>
 
         <p
-          v-if="status.started_at"
+          v-if="completedAt"
           class="dim"
           style="max-width: 520px; margin-top: 12px; margin-bottom: 24px; font-size: 14.5px; line-height: 1.5;"
         >
@@ -124,7 +124,7 @@
             <div>
               <div class="eyebrow">{{ __( 'Site health', 'statute-seo' ) }}</div>
               <div class="mono" style="font-size: 28px; font-weight: 600; letter-spacing: -0.02em;">
-                {{ healthScore }}<span class="dim" style="font-size: 16px; font-weight: 400;"> / 100</span>
+                {{ findingsLoaded ? healthScore : '—' }}<span class="dim" style="font-size: 16px; font-weight: 400;"> / 100</span>
               </div>
               <div class="dim" style="font-size: 12.5px; margin-top: 4px;">{{ healthLabel }}</div>
             </div>
@@ -146,7 +146,7 @@
           <div class="card">
             <div class="eyebrow">{{ __( 'Last run', 'statute-seo' ) }}</div>
             <div class="h3" style="margin: 6px 0 10px;">{{ relativeTime(status.started_at) || __( 'Never', 'statute-seo' ) }}</div>
-            <Pill :tone="statePillTone">{{ statePillLabel }}</Pill>
+            <Pill :tone="statePill.tone">{{ statePill.label }}</Pill>
           </div>
 
         </div>
@@ -314,6 +314,7 @@ import CreditsDialog from '@/js/components/ai/CreditsDialog.vue'
 import CloudAuditPanel from './site-auditor/CloudAuditPanel.vue'
 import OptimizeScopeModal from '@/js/seo-drawer/optimize/OptimizeScopeModal.vue'
 import { isPostFinding } from './site-auditor/auditOptimize'
+import { hasAuditResults, auditStatePill } from './site-auditor/auditResults'
 import { openPostOptimize } from '@/js/seo-drawer/optimize/openOptimize'
 import { canRunOptimizerTools } from '@/js/cloud/aiTools'
 import { takeConnectCallback } from '@/js/cloud/connectCallback'
@@ -351,6 +352,8 @@ const findings = reactive({ critical: [], warning: [], info: [] })
 // modal and its dialogs are mounted, to users who may optimize.
 const canOptimize = props.standalone && canRunOptimizerTools()
 const findingsLoaded = ref(false)
+// Finish time of the last completed audit, from the stored results.
+const completedAt = ref('')
 const scoreHistory = ref([]) // [{ date, avgScore, postsAudited, ... }]
 
 const starting = ref(false)
@@ -404,7 +407,7 @@ const healthScore = computed(() => {
  * tags around the relative time and counts colour correctly.
  */
 const lastAuditSummary = computed(() => {
-  const when = `<strong style="color: var(--ink);">${relativeTime(status.value.started_at)}</strong>`
+  const when = `<strong style="color: var(--ink);">${relativeTime(completedAt.value)}</strong>`
   const posts = status.value.total || 0
   const issues =
     findings.critical.length +
@@ -448,6 +451,7 @@ const lastAuditSummary = computed(() => {
 })
 
 const healthLabel = computed(() => {
+  if (!findingsLoaded.value) return __( 'No audit yet', 'statute-seo' )
   const s = healthScore.value
   if (s >= 90) return __( 'Excellent', 'statute-seo' )
   if (s >= 70) return __( 'Good', 'statute-seo' )
@@ -471,20 +475,7 @@ const sparkData = computed(() => scoreHistory.value.map((row) => row.avgScore))
 /** Whether we have enough history points to draw a meaningful trend. */
 const hasTrend = computed(() => sparkData.value.length >= 2)
 
-const statePillTone = computed(() => {
-  const map = { idle: 'neutral', running: 'accent', cancelled: 'gold', failed: 'red' }
-  return map[status.value.state] || 'neutral'
-})
-
-const statePillLabel = computed(() => {
-  const map = {
-    idle:      __( 'Idle', 'statute-seo' ),
-    running:   __( 'Running', 'statute-seo' ),
-    cancelled: __( 'Cancelled', 'statute-seo' ),
-    failed:    __( 'Failed', 'statute-seo' ),
-  }
-  return map[ status.value.state ] || __( 'Idle', 'statute-seo' )
-})
+const statePill = computed(() => auditStatePill(status.value.state))
 
 const hasFindings = computed(() => {
   return (
@@ -554,7 +545,10 @@ async function fetchResults() {
   findings.critical = issues.critical || []
   findings.warning  = issues.warning  || []
   findings.info     = issues.info     || []
-  findingsLoaded.value = true
+  // Before the first audit completes the endpoint answers with no results,
+  // which must not read as a clean site with a perfect score.
+  findingsLoaded.value = hasAuditResults(data)
+  completedAt.value = findingsLoaded.value ? data.completed_at : ''
 }
 
 // ---------------------------------------------------------------------------
