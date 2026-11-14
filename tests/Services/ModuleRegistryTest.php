@@ -14,6 +14,7 @@ use PHPUnit\Framework\TestCase;
 use ReflectionClassConstant;
 use ReflectionProperty;
 use StatuteSeo\Services\ModuleRegistry;
+use StatuteSeo\Settings;
 
 /**
  * Pins the module definitions now that AI features are gated by the Statute
@@ -24,6 +25,15 @@ use StatuteSeo\Services\ModuleRegistry;
  * @covers \StatuteSeo\Services\ModuleRegistry
  */
 class ModuleRegistryTest extends TestCase {
+
+    /**
+     * In-memory statute_seo_settings option, or null when never saved.
+     *
+     * @since 1.0.0
+     *
+     * @var array<string, mixed>|null
+     */
+    private ?array $settings = null;
 
     /**
      * Set up Brain Monkey and the translation stub.
@@ -124,5 +134,148 @@ class ModuleRegistryTest extends TestCase {
         $this->assertTrue( $all['woocommerce']['is_integration'] );
         $this->assertTrue( $all['sitemap']['dependencies_met'] );
         $this->assertFalse( $all['sitemap']['is_integration'] );
+    }
+
+    /**
+     * Point get_option and update_option at an in-memory settings option.
+     *
+     * @since 1.0.0
+     *
+     * @param array<string, mixed>|null $settings Stored settings, or null when the option was never saved.
+     *
+     * @return void
+     */
+    private function use_settings_store( ?array $settings ): void {
+        $this->settings = $settings;
+        Functions\when( 'sanitize_text_field' )->returnArg();
+        Functions\when( 'sanitize_textarea_field' )->returnArg();
+        Functions\when( 'delete_transient' )->justReturn( true );
+        Functions\when( 'get_option' )->alias(
+            function ( $key, $fallback = false ) {
+                if ( 'statute_seo_settings' === $key ) {
+                    return null === $this->settings ? $fallback : $this->settings;
+                }
+                return $fallback;
+            }
+        );
+        Functions\when( 'update_option' )->alias(
+            function ( $key, $value ) {
+                if ( 'statute_seo_settings' === $key ) {
+                    $this->settings = $value;
+                }
+                return true;
+            }
+        );
+    }
+
+    /**
+     * A site that never saved a module list starts with the core modules on.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_fresh_install_enables_core_modules(): void {
+        $this->use_settings_store( null );
+
+        foreach ( array( 'sitemap', 'rich-snippet', 'redirections', '404-monitor', 'instant-indexing', 'seo-analysis', 'link-counter' ) as $slug ) {
+            $this->assertTrue( ModuleRegistry::is_enabled( $slug ), $slug );
+        }
+        foreach ( array( 'local-seo', 'image-seo', 'role-manager' ) as $slug ) {
+            $this->assertFalse( ModuleRegistry::is_enabled( $slug ), $slug );
+        }
+    }
+
+    /**
+     * The settings schema seeds the same core list, so saving any other
+     * settings group on a fresh site keeps the core modules on.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_settings_defaults_match_core_modules(): void {
+        $defaults = Settings::get_defaults();
+
+        $this->assertSame( ModuleRegistry::DEFAULT_ENABLED, $defaults['modules']['enabled'] );
+        $this->assertSame( array(), $defaults['modules']['disabled'] );
+    }
+
+    /**
+     * A saved module list is kept as it is, even when it is empty.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_saved_module_list_is_kept(): void {
+        $this->use_settings_store( array( 'modules' => array( 'enabled' => array() ) ) );
+
+        $this->assertFalse( ModuleRegistry::is_enabled( 'sitemap' ) );
+    }
+
+    /**
+     * An integration module is on while its partner plugin is active, even
+     * when it is not in the enabled list, and off while the partner is not.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_integration_follows_partner_plugin(): void {
+        $this->use_settings_store( array( 'modules' => array( 'enabled' => array( 'sitemap' ) ) ) );
+        Functions\when( 'bbpress' )->justReturn( true );
+
+        $this->assertTrue( ModuleRegistry::is_enabled( 'bbpress' ), 'bbPress is active.' );
+        $this->assertFalse( ModuleRegistry::is_enabled( 'buddypress' ), 'BuddyPress is not active.' );
+
+        $all = ModuleRegistry::get_all();
+        $this->assertTrue( $all['bbpress']['user_enabled'] );
+        $this->assertTrue( $all['bbpress']['enabled'] );
+        $this->assertTrue( $all['buddypress']['user_enabled'] );
+        $this->assertFalse( $all['buddypress']['enabled'] );
+    }
+
+    /**
+     * Switching an integration module off is remembered, so it stays off
+     * while the partner plugin is active, and switching it on clears that.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_integration_opt_out_is_remembered(): void {
+        $this->use_settings_store( null );
+        Functions\when( 'bbpress' )->justReturn( true );
+
+        $this->assertTrue( ModuleRegistry::toggle( 'bbpress', false ) );
+        $this->assertSame( array( 'bbpress' ), $this->settings['modules']['disabled'] );
+        $this->assertSame( ModuleRegistry::DEFAULT_ENABLED, $this->settings['modules']['enabled'], 'Turning one module off keeps the core modules on.' );
+        $this->assertFalse( ModuleRegistry::is_enabled( 'bbpress' ) );
+        $this->assertFalse( ModuleRegistry::get_all()['bbpress']['user_enabled'] );
+
+        $this->assertTrue( ModuleRegistry::toggle( 'bbpress', true ) );
+        $this->assertSame( array(), $this->settings['modules']['disabled'] );
+        $this->assertTrue( ModuleRegistry::is_enabled( 'bbpress' ) );
+    }
+
+    /**
+     * Switching a core module off and on again updates the enabled list.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_core_module_toggle(): void {
+        $this->use_settings_store( null );
+
+        $this->assertTrue( ModuleRegistry::toggle( 'sitemap', false ) );
+        $this->assertFalse( ModuleRegistry::is_enabled( 'sitemap' ) );
+        $this->assertNotContains( 'sitemap', $this->settings['modules']['enabled'] );
+
+        $this->assertTrue( ModuleRegistry::toggle( 'sitemap', true ) );
+        $this->assertTrue( ModuleRegistry::is_enabled( 'sitemap' ) );
+        $this->assertNotContains( 'sitemap', $this->settings['modules']['disabled'] );
+        $this->assertFalse( ModuleRegistry::toggle( 'unknown', true ) );
     }
 }
