@@ -187,7 +187,17 @@ class OptimizeRequestBuilderTest extends TestCase {
             ->with(
                 Mockery::on(
                     static function ( $args ) {
-                        return array( 42 ) === $args['exclude'] && 200 === $args['posts_per_page'] && 'publish' === $args['post_status'];
+                        return isset( $args['meta_key'] );
+                    }
+                )
+            )
+            ->andReturn( array() );
+        Functions\expect( 'get_posts' )
+            ->once()
+            ->with(
+                Mockery::on(
+                    static function ( $args ) {
+                        return ! isset( $args['meta_key'] ) && array( 42 ) === $args['exclude'] && 200 === $args['posts_per_page'] && 'publish' === $args['post_status'];
                     }
                 )
             )
