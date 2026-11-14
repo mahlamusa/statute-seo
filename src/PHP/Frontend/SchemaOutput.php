@@ -137,6 +137,9 @@ class SchemaOutput {
     /**
      * Get Organization or Person schema based on settings.
      *
+     * The Facebook page and the X profile from Settings > Social are listed
+     * in sameAs.
+     *
      * @since 1.0.0
      *
      * @return array
@@ -172,6 +175,20 @@ class SchemaOutput {
                     );
                 }
             }
+        }
+
+        // Social profiles from Settings > Social.
+        $same_as  = array();
+        $facebook = (string) Settings::get( 'social', 'facebook_url', '' );
+        if ( '' !== $facebook ) {
+            $same_as[] = $facebook;
+        }
+        $twitter = ltrim( (string) Settings::get( 'social', 'twitter_username', '' ), '@' );
+        if ( '' !== $twitter ) {
+            $same_as[] = 'https://x.com/' . $twitter;
+        }
+        if ( ! empty( $same_as ) ) {
+            $schema['sameAs'] = $same_as;
         }
 
         return $schema;

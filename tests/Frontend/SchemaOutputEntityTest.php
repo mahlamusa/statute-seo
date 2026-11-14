@@ -77,13 +77,17 @@ class SchemaOutputEntityTest extends TestCase {
      *
      * @param string                                       $website_name Value of the website name setting.
      * @param array<int, array{name: string, url: string}> $crumbs       Breadcrumb trail.
+     * @param array<string, string>                        $social       Settings > Social values.
      *
      * @return void
      */
-    private function stub_plugin( string $website_name, array $crumbs ): void {
+    private function stub_plugin( string $website_name, array $crumbs, array $social = array() ): void {
         $settings = Mockery::mock( 'alias:\StatuteSeo\Settings' );
         $settings->shouldReceive( 'get' )->andReturnUsing(
-            static function ( $group, $key, $default_value ) use ( $website_name ) {
+            static function ( $group, $key, $default_value ) use ( $website_name, $social ) {
+                if ( 'social' === $group && isset( $social[ $key ] ) ) {
+                    return $social[ $key ];
+                }
                 if ( 'knowledgegraph_type' === $key ) {
                     return 'organization';
                 }
@@ -167,6 +171,33 @@ class SchemaOutputEntityTest extends TestCase {
 
         $this->assertSame( $expected, $graph['WebSite']['name'] );
         $this->assertSame( $expected, $graph['Organization']['name'] );
+    }
+
+    /**
+     * The Facebook page and X profile from Settings > Social are listed in the Organization sameAs.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_organization_same_as_lists_social_profiles(): void {
+        $this->stub_plugin(
+            '',
+            array(),
+            array(
+                'facebook_url'     => 'https://facebook.com/nimbly',
+                'twitter_username' => '@nimbly',
+            )
+        );
+        Functions\when( 'is_singular' )->justReturn( false );
+        Functions\when( 'get_bloginfo' )->justReturn( 'Nimbly Mail' );
+
+        $graph = $this->render_graph();
+
+        $this->assertSame( array( 'https://facebook.com/nimbly', 'https://x.com/nimbly' ), $graph['Organization']['sameAs'] );
     }
 
     /**
