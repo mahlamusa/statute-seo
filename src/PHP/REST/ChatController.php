@@ -187,6 +187,10 @@ class ChatController {
             if ( is_wp_error( $conversation ) ) {
                 return $this->error( $conversation );
             }
+            // A conversation stays about one post.
+            if ( $exchange['post_id'] > 0 && $exchange['post_id'] !== $conversation['post_id'] ) {
+                return $this->error( new WP_Error( 'invalid_chat', __( 'That chat is about another post.', 'statute-seo' ), array( 'status' => 400 ) ) );
+            }
         } elseif ( ! current_user_can( 'edit_post', $exchange['post_id'] ) ) {
             return $this->error( $this->forbidden() );
         }

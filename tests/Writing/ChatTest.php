@@ -58,6 +58,18 @@ class ChatTest extends WritingTestCase {
         $this->db        = new FakeChatDb();
         $GLOBALS['wpdb'] = $this->db; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Database stand-in for the test.
         $this->caps      = array( 'statute_seo_optimizer' );
+        Functions\when( 'wp_check_invalid_utf8' )->returnArg();
+        Functions\when( 'wp_specialchars_decode' )->alias(
+            static function ( $text ) {
+                return htmlspecialchars_decode( (string) $text, ENT_QUOTES );
+            }
+        );
+        Functions\when( 'wp_kses_post' )->alias(
+            static function ( $value ) {
+                // Like kses: drop scripts and encode a bare ampersand.
+                return (string) preg_replace( '/&(?![a-z]+;)/', '&amp;', (string) preg_replace( '#<script\b.*?</script>#is', '', (string) $value ) );
+            }
+        );
         Functions\when( 'get_current_user_id' )->alias(
             function (): int {
                 return $this->user_id;
@@ -171,21 +183,42 @@ class ChatTest extends WritingTestCase {
     }
 
     /**
-     * The reply is filtered like post content, the message is plain text, and the title is short.
+     * The reply is filtered like post content but kept as readable text, the message is kept as typed, and the title is short plain text.
      *
      * @return void
      */
     public function test_save_sanitizes_the_exchange(): void {
         $this->save(
             array(
-                'message' => '<b>Why</b> is my score low? ' . str_repeat( 'word ', 50 ),
-                'reply'   => '<p>Because</p><script>alert(1)</script>',
+                'message' => 'Why is my <h2> weak? ' . str_repeat( 'word ', 50 ),
+                'reply'   => '<p>Tips & tricks</p><script>alert(1)</script>',
             )
         );
 
-        $this->assertSame( '<p>Because</p>', $this->db->messages[2]['content'] );
-        $this->assertStringStartsWith( 'Why is my score low?', $this->db->messages[1]['content'] );
+        $this->assertSame( '<p>Tips & tricks</p>', $this->db->messages[2]['content'] );
+        $this->assertStringStartsWith( 'Why is my <h2> weak?', $this->db->messages[1]['content'] );
+        $this->assertStringStartsWith( 'Why is my weak?', $this->db->conversations[1]['title'] );
         $this->assertLessThanOrEqual( ChatExchangeRequest::TITLE_MAX, mb_strlen( $this->db->conversations[1]['title'] ) );
+    }
+
+    /**
+     * A conversation stays about the post it started on.
+     *
+     * @return void
+     */
+    public function test_save_refuses_another_post_for_a_conversation(): void {
+        $id = $this->save( array() )->get_data()['conversation']['id'];
+
+        $this->assertSame(
+            400,
+            $this->save(
+                array(
+                    'conversation_id' => $id,
+                    'post_id'         => 13,
+                )
+            )->get_status()
+        );
+        $this->assertCount( 2, $this->db->messages );
     }
 
     /**

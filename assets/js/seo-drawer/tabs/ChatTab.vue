@@ -225,6 +225,20 @@ function focusKeyword() {
 }
 
 /**
+ * Text of a value the page printed escaped for HTML.
+ *
+ * @since 1.0.0
+ *
+ * @param {string} value Escaped text, such as the site name.
+ * @returns {string} Plain text.
+ */
+function decodeEntities(value) {
+    const field = document.createElement('textarea')
+    field.innerHTML = String(value || '')
+    return field.value
+}
+
+/**
  * Words of the post the next turn sends, for the credit estimate.
  *
  * @since 1.0.0
@@ -332,8 +346,8 @@ async function send() {
         currentSection: selection !== '' ? selection : adapter ? adapter.getTextBefore(300) : '',
         focusKeyword: focusKeyword(),
         failingChecks: failingChecks(store.actionItems),
-        siteName: config.siteName || '',
-        siteTagline: config.tagline || '',
+        siteName: decodeEntities(config.siteName),
+        siteTagline: decodeEntities(config.tagline),
         history: messages.value,
     })
 
@@ -343,9 +357,12 @@ async function send() {
     announcer = createSentenceAnnouncer()
     announcement.value = ''
     const conversationId = activeId.value
+    const turnPost = postId.value
 
-    const turn = await runChatTurn({ run, api: chatApi, input, postId: postId.value, conversationId, tier: tier.value, voiceId: voiceId.value })
+    const turn = await runChatTurn({ run, api: chatApi, input, postId: turnPost, conversationId, tier: tier.value, voiceId: voiceId.value })
     pendingMessage.value = ''
+    // The drawer moved to another post during the reply: the exchange was saved to its own post's chat, so this one is left alone.
+    if (postId.value !== turnPost) return
     if (!turn) {
         // Nothing was written: give the message back so it can be sent again.
         if (draft.value === '') draft.value = text
@@ -471,7 +488,7 @@ async function copy(content) {
 async function openLatest() {
     measureContext()
     await loadConversations()
-    if (conversations.value.length > 0 && activeId.value === 0 && messages.value.length === 0 && !busy.value) {
+    if (conversations.value.length > 0 && activeId.value === 0 && messages.value.length === 0) {
         await openConversation(conversations.value[0].id)
     }
 }
@@ -479,9 +496,13 @@ async function openLatest() {
 onMounted(openLatest)
 
 // The drawer can be opened for another post from the post list while this tab stays open.
+// A reply still being written is stopped but left to settle, so it is saved to its own post's chat and history.
 watch(postId, () => {
-    newChat()
+    run.stop()
+    activeId.value = 0
+    messages.value = []
     conversations.value = []
+    message.value = ''
     openLatest()
 })
 

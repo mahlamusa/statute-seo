@@ -28,7 +28,7 @@ class ChatPrivacyExporter {
      *
      * @var int
      */
-    public const PER_PAGE = 20;
+    public const PER_PAGE = 5;
 
     /**
      * Conversation repository.
@@ -113,7 +113,7 @@ class ChatPrivacyExporter {
                     ),
                     array(
                         'name'  => __( 'Messages', 'statute-seo' ),
-                        'value' => $this->transcript( $this->conversations->messages( $conversation['id'] ) ),
+                        'value' => $this->transcript( $this->conversations->messages( $conversation['id'], PHP_INT_MAX ) ),
                     ),
                 ),
             );

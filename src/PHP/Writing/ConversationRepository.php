@@ -132,21 +132,22 @@ class ConversationRepository {
     /**
      * The messages of a conversation, oldest first.
      *
-     * Reads the newest {@see self::MESSAGES_MAX}. The caller checks the
-     * conversation belongs to the user first.
+     * Reads the newest `$limit` messages. The caller checks the conversation
+     * belongs to the user first.
      *
      * @since 1.0.0
      *
      * @param int $conversation_id Conversation.
+     * @param int $limit           Most messages to read; the personal data export reads them all.
      *
      * @return array<int, array{id: int, role: string, content: string, run_id: int, created_at: string}> Messages.
      */
-    public function messages( int $conversation_id ): array {
+    public function messages( int $conversation_id, int $limit = self::MESSAGES_MAX ): array {
         global $wpdb;
 
         $table = Database::get_ai_messages_table();
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table; name from an internal helper.
-        $rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE conversation_id = %d ORDER BY id DESC LIMIT %d", $conversation_id, self::MESSAGES_MAX ), ARRAY_A );
+        $rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE conversation_id = %d ORDER BY id DESC LIMIT %d", $conversation_id, $limit ), ARRAY_A );
 
         return array_reverse( array_map( array( $this, 'present_message' ), is_array( $rows ) ? $rows : array() ) );
     }

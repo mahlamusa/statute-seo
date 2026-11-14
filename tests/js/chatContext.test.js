@@ -4,9 +4,9 @@
  * @since 1.0.0
  */
 import { describe, expect, it } from 'vitest'
-import { CHAT_LIMITS, buildChatInput, clip, failingChecks, historyForCloud, replyAsField, replyTargets } from '@/js/writing/chatContext'
+import { CHAT_LIMITS, buildChatInput, clip, failingChecks, historyForCloud, jsonBytes, replyAsField, replyTargets } from '@/js/writing/chatContext'
 
-const bytes = (value) => new TextEncoder().encode(JSON.stringify(value)).length
+const bytes = jsonBytes
 
 describe('buildChatInput', () => {
     it('sends the post context and leaves out empty fields', () => {
@@ -56,7 +56,7 @@ describe('buildChatInput', () => {
         const input = buildChatInput({ message: 'Hi', content: 'é'.repeat(150000), currentSection: 'section', history }, 100000)
 
         expect(bytes(input)).toBeLessThanOrEqual(100000)
-        expect(input.content.length).toBeGreaterThan(40000)
+        expect(input.content.length).toBeGreaterThan(10000)
         expect(input.current_section).toBe('section')
         expect(input.messages).toHaveLength(4)
     })
@@ -70,6 +70,14 @@ describe('buildChatInput', () => {
         expect(input.current_section).toBeUndefined()
         expect(input.messages.length).toBeLessThan(20)
         expect(input.messages[input.messages.length - 1].content.startsWith('19 ')).toBe(true)
+    })
+})
+
+describe('jsonBytes', () => {
+    it('counts like PHP wp_json_encode: non-ASCII as \\u escapes and slashes escaped', () => {
+        // strlen( wp_json_encode( array( 'a' => 'жж/😀' ) ) ) is 34 in PHP.
+        expect(jsonBytes({ a: 'жж/😀' })).toBe(34)
+        expect(jsonBytes({ a: 'abc' })).toBe(11)
     })
 })
 

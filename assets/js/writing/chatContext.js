@@ -5,7 +5,7 @@
  * focus_keyword, failing_checks, site_name, site_tagline, messages }`, with
  * the limits in {@see CHAT_LIMITS}. Statute Cloud trims the post itself, so
  * the whole post is sent, but the plugin's ticket route refuses an input
- * larger than {@see INPUT_BUDGET_BYTES} of JSON: when a turn would be larger,
+ * larger than 200,000 bytes of JSON: when a turn would be larger,
  * the post content is cut first, then the current section, then the oldest
  * messages.
  *
@@ -49,8 +49,6 @@ export const CHAT_MAX_WORDS = 600
 // A simple check of what the user asked for, so a reply to "Suggest headings I'm missing" never offers to become the SEO title.
 const TITLE_INTENT = /\b(?:seo\s+)?(?:title|headline)s?\b/i
 const DESCRIPTION_INTENT = /\b(?:meta\s*)?descriptions?\b|\bsnippets?\b/i
-
-const encoder = new TextEncoder()
 
 /**
  * Cut a string to a number of characters.
@@ -103,13 +101,26 @@ export function historyForCloud(messages) {
 }
 
 /**
- * Size of a value as JSON, in bytes.
+ * Size of a value as JSON, in bytes, counted the way the ticket route counts.
  *
- * @param {Object} value Value.
+ * PHP's `wp_json_encode()` escapes every character outside ASCII as `\uXXXX`
+ * (six bytes per UTF-16 unit) and every `/` as `\/`, so a post in Cyrillic
+ * or Japanese is three to six times larger there than in UTF-8.
+ *
+ * @since 1.0.0
+ *
+ * @param {*} value Value.
  * @returns {number} Bytes.
  */
-function jsonBytes(value) {
-    return encoder.encode(JSON.stringify(value)).length
+export function jsonBytes(value) {
+    const json = JSON.stringify(value)
+    let size = json.length
+    for (let i = 0; i < json.length; i++) {
+        const code = json.charCodeAt(i)
+        if (code > 0x7f) size += 5
+        else if (code === 0x2f) size += 1
+    }
+    return size
 }
 
 /**

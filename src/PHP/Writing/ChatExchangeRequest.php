@@ -16,8 +16,11 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Validates a chat exchange the drawer Chat tab saves: the user's message and the AI's reply.
  *
- * The reply is model output, so it is untrusted HTML: it is cut to a size
- * limit and filtered like post content. The message is plain text.
+ * Both are kept as the text the Chat tab shows: the reply is model output,
+ * so it is filtered like post content and then its entities are decoded
+ * again, because the tab shows it as text and sanitizes it when it goes into
+ * the editor. The message is kept as typed, so a question about markup such
+ * as `<h2>` keeps it.
  *
  * @since 1.0.0
  */
@@ -60,8 +63,8 @@ class ChatExchangeRequest {
      * @return array{conversation_id: int, post_id: int, title: string, message: string, reply: string, run_id: int}|WP_Error The clean exchange, or `invalid_chat` (400).
      */
     public function clean( array $params ): array|WP_Error {
-        $message = isset( $params['message'] ) && is_string( $params['message'] ) ? sanitize_textarea_field( $params['message'] ) : '';
-        $reply   = isset( $params['reply'] ) && is_string( $params['reply'] ) ? trim( wp_kses_post( Sanitizer::truncate( $params['reply'], self::REPLY_MAX ) ) ) : '';
+        $message = isset( $params['message'] ) && is_string( $params['message'] ) ? trim( wp_check_invalid_utf8( $params['message'] ) ) : '';
+        $reply   = isset( $params['reply'] ) && is_string( $params['reply'] ) ? trim( wp_specialchars_decode( wp_kses_post( Sanitizer::truncate( wp_check_invalid_utf8( $params['reply'] ), self::REPLY_MAX ) ), ENT_QUOTES ) ) : '';
         if ( '' === $message || '' === $reply ) {
             return new WP_Error( 'invalid_chat', __( 'There is no message and reply to save.', 'statute-seo' ), array( 'status' => 400 ) );
         }
