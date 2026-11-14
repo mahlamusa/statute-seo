@@ -1,9 +1,9 @@
 /**
  * Statute SEO - JSON-LD preview object for the drawer Schema tab.
  *
- * The SEO title can hold template variables such as %sep% and %sitename%.
- * The front end resolves them in the schema name and headline it outputs, so
- * the preview resolves them the same way and never shows a raw variable.
+ * The SEO title and meta description can hold template variables such as
+ * %sep% and %sitename%. The front end resolves them in the schema it outputs,
+ * so the preview resolves them the same way and never shows a raw variable.
  *
  * @since 1.0.0
  */
@@ -12,7 +12,8 @@
  * Build the JSON-LD preview object for the current post.
  *
  * Matches the front end: the name falls back to the post title when the
- * post has no SEO title, and the description is the SEO meta description.
+ * post has no SEO title, and the description is the resolved SEO meta
+ * description.
  *
  * @since 1.0.0
  *
@@ -26,7 +27,7 @@ export function buildJsonLdPreview(store, resolveTemplate) {
         '@context': 'https://schema.org',
         '@type': fields._statute_seo_schema_type || 'Article',
         name: fields._statute_seo_title ? resolveTemplate(fields._statute_seo_title) : (store.objectLabel || ''),
-        description: fields._statute_seo_meta_description || '',
+        description: fields._statute_seo_meta_description ? resolveTemplate(fields._statute_seo_meta_description) : '',
     }
     if (store.objectUrl) obj.url = store.objectUrl
     return obj

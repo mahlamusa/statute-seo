@@ -200,23 +200,28 @@ class SchemaOutput {
     /**
      * Get WebPage schema for singular pages.
      *
+     * Template variables in a custom SEO title and meta description are
+     * resolved the way the title and description tags resolve them.
+     *
      * @since 1.0.0
      *
      * @return array
      */
     private function get_webpage_schema() {
         $post_id = get_queried_object_id();
+        $post    = get_post( $post_id );
 
         $name = get_post_meta( $post_id, '_statute_seo_title', true );
         if ( is_string( $name ) && '' !== $name ) {
-            $name = TitleTemplate::resolve_title_template( $name, get_post( $post_id ) );
+            $name = TitleTemplate::resolve_title_template( $name, $post );
         } else {
             $name = get_the_title( $post_id );
         }
 
         $description = get_post_meta( $post_id, '_statute_seo_meta_description', true );
-        if ( ! is_string( $description ) || '' === $description ) {
-            $post        = get_post( $post_id );
+        if ( is_string( $description ) && '' !== $description ) {
+            $description = TitleTemplate::resolve_description_template( $description, $post );
+        } else {
             $description = $post ? wp_strip_all_tags( $post->post_excerpt ) : '';
         }
 
@@ -267,6 +272,9 @@ class SchemaOutput {
     /**
      * Get Article/BlogPosting schema for single posts.
      *
+     * Template variables in a custom SEO title and meta description are
+     * resolved the way the title and description tags resolve them.
+     *
      * @since 1.0.0
      *
      * @param WP_Post $post Post object.
@@ -283,7 +291,9 @@ class SchemaOutput {
         }
 
         $description = get_post_meta( $post->ID, '_statute_seo_meta_description', true );
-        if ( ! is_string( $description ) || '' === $description ) {
+        if ( is_string( $description ) && '' !== $description ) {
+            $description = TitleTemplate::resolve_description_template( $description, $post );
+        } else {
             $description = wp_strip_all_tags( $post->post_excerpt );
         }
 

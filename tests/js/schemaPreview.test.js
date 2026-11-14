@@ -19,12 +19,12 @@ function resolveTemplate(str) {
 }
 
 describe('buildJsonLdPreview', () => {
-    it('resolves variables in the SEO title', () => {
+    it('resolves variables in the SEO title and meta description', () => {
         const preview = buildJsonLdPreview({
             fields: {
                 _statute_seo_schema_type: 'BlogPosting',
                 _statute_seo_title: '%title%: 7 Easy Steps %sep% %sitename%',
-                _statute_seo_meta_description: 'Grow food.',
+                _statute_seo_meta_description: '%excerpt% on %sitename%',
             },
             objectUrl: 'https://example.test/garden/',
         }, resolveTemplate)
@@ -33,7 +33,7 @@ describe('buildJsonLdPreview', () => {
             '@context': 'https://schema.org',
             '@type': 'BlogPosting',
             name: 'Plan a Garden: 7 Easy Steps | Green Thumb',
-            description: 'Grow food.',
+            description: 'Grow food. on Green Thumb',
             url: 'https://example.test/garden/',
         })
     })

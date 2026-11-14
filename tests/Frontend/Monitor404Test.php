@@ -12,6 +12,7 @@ use Brain\Monkey;
 use Brain\Monkey\Functions;
 use PHPUnit\Framework\TestCase;
 use ReflectionProperty;
+use RuntimeException;
 use StatuteSeo\Frontend\Monitor404;
 
 /**
@@ -189,5 +190,42 @@ class Monitor404Test extends TestCase {
         $this->assertSame( 4, $this->db->row['hits'] );
         $this->assertSame( 'ignored', $this->db->row['status'] );
         $this->assertStringNotContainsString( 'status', $this->db->queries[0] );
+    }
+
+    /**
+     * A redirected entry counts the hit before the redirect exits.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_redirected_entry_counts_the_hit(): void {
+        $this->db->row['status'] = 'redirected';
+        $_SERVER['REQUEST_URI']  = '/old-page';
+        Functions\when( 'is_admin' )->justReturn( false );
+        Functions\when( 'get_transient' )->justReturn(
+            array(
+                '/old-page' => array(
+                    'uri'           => '/old-page',
+                    'redirect_to'   => 'https://example.test/',
+                    'redirect_type' => 301,
+                ),
+            )
+        );
+        Functions\when( 'wp_safe_redirect' )->alias(
+            static function () {
+                throw new RuntimeException( 'redirected' );
+            }
+        );
+
+        try {
+            ( new Monitor404() )->execute_redirects();
+            $this->fail( 'The redirect was not sent.' );
+        } catch ( RuntimeException $e ) {
+            $this->assertSame( 'redirected', $e->getMessage() );
+        }
+
+        $this->assertSame( 4, $this->db->row['hits'] );
+        $this->assertStringContainsString( "WHERE uri = '/old-page' AND status = 'redirected'", $this->db->queries[0] );
     }
 }

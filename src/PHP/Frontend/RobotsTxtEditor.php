@@ -52,6 +52,11 @@ class RobotsTxtEditor {
     /**
      * Replace the core base robots.txt block with the user's saved content.
      *
+     * User-agent lines are written the way core writes them (`User-agent: *`),
+     * whatever case the saved content uses, so filters that look for that
+     * exact line (WooCommerce) add their rules to the saved group instead of
+     * starting a second one.
+     *
      * @since 1.0.0
      *
      * @param string $output    Base output assembled by WordPress core.
@@ -63,7 +68,7 @@ class RobotsTxtEditor {
         if ( ! self::applies( $is_public ) ) {
             return $output;
         }
-        return self::get_content() . "\n";
+        return preg_replace( '/^[ \t]*user-agent[ \t]*:[ \t]*(.*?)[ \t]*$/mi', 'User-agent: $1', self::get_content() ) . "\n";
     }
 
     /**

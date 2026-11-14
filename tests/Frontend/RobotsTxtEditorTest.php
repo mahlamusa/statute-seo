@@ -144,6 +144,28 @@ class RobotsTxtEditorTest extends TestCase {
     }
 
     /**
+     * A saved User-Agent line in another case still takes the other plugin lines.
+     *
+     * The earlier suggestion wrote `User-Agent: *`, which WooCommerce does not
+     * match, so its rules started a second `User-agent: *` group.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_user_agent_case_does_not_split_the_group(): void {
+        $this->saved = "User-Agent:  *\nDisallow: /private/";
+
+        $served = $this->serve();
+
+        $this->assertSame( 1, preg_match_all( '/^user-agent/mi', $served ) );
+        $this->assertSame(
+            "User-agent: *\nDisallow: /*?add-to-cart=\nDisallow: /private/\n\nSitemap: https://example.test/sitemap_index.xml\n",
+            $served
+        );
+    }
+
+    /**
      * Lines that the saved content already has are not repeated.
      *
      * @since 1.0.0

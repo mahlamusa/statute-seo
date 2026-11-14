@@ -74,6 +74,13 @@ class Monitor404 {
 
     /**
      * Execute redirects for URIs that have been configured to redirect.
+     *
+     * The redirect exits before the 404 logger runs, so the hit on the
+     * redirected entry is counted here.
+     *
+     * @since 1.0.0
+     *
+     * @return void
      */
     public function execute_redirects(): void {
         if ( is_admin() ) {
@@ -94,6 +101,14 @@ class Monitor404 {
         if ( ! in_array( $status, array( 301, 302, 303, 307, 308 ), true ) ) {
             $status = 301;
         }
+
+        global $wpdb;
+        $table = Database::get_404_logs_table();
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $table is from Database::get_404_logs_table() (internal). The URI passes through a %s placeholder. Custom table.
+        $wpdb->query(
+            $wpdb->prepare( "UPDATE {$table} SET hits = hits + 1 WHERE uri = %s AND status = 'redirected'", $uri )
+        );
+        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
 
         wp_safe_redirect( $redirect['redirect_to'], $status, 'Statute SEO 404 Redirect' );
         exit;
