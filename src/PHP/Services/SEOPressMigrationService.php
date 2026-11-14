@@ -14,8 +14,8 @@ use StatuteSeo\Meta\RobotsDirectives;
  * Multi-phase SEOPress migration.
  *
  * SEOPress is straightforward to migrate at the meta layer — all per-post data lives
- * in postmeta on `_seopress_*` keys — but its settings are split across four separate
- * `wp_options` rows that each store a flat array. Title and description templates for
+ * in postmeta on `_seopress_*` keys — but the settings it imports are split across three
+ * `wp_options` rows (titles, social and advanced) that each store a flat array. Title and description templates for
  * a given post type are nested under `seopress_titles_single_titles[post_type][title]`
  * which is unusual; the service unpacks these manually.
  *
@@ -90,7 +90,6 @@ class SEOPressMigrationService {
         $titles_opt   = get_option( 'seopress_titles_option_name', array() );
         $social_opt   = get_option( 'seopress_social_option_name', array() );
         $advanced_opt = get_option( 'seopress_advanced_option_name', array() );
-        $sitemap_opt  = get_option( 'seopress_xml_sitemap_option_name', array() );
 
         if ( ! is_array( $titles_opt ) ) {
             $titles_opt = array();
@@ -100,9 +99,6 @@ class SEOPressMigrationService {
         }
         if ( ! is_array( $advanced_opt ) ) {
             $advanced_opt = array();
-        }
-        if ( ! is_array( $sitemap_opt ) ) {
-            $sitemap_opt = array();
         }
 
         $entries = array();
@@ -131,11 +127,6 @@ class SEOPressMigrationService {
         $entries[] = SettingsMigrator::entry( 'general', 'bing_verify', $advanced_opt['seopress_advanced_advanced_bing'] ?? '' );
         $entries[] = SettingsMigrator::entry( 'general', 'yandex_verify', $advanced_opt['seopress_advanced_advanced_yandex'] ?? '' );
         $entries[] = SettingsMigrator::entry( 'general', 'pinterest_verify', $advanced_opt['seopress_advanced_advanced_pinterest'] ?? '' );
-
-        if ( isset( $sitemap_opt['seopress_xml_sitemap_general_enable'] ) ) {
-            // SEOPress stores "1" when enabled.
-            $entries[] = SettingsMigrator::entry( 'sitemap', 'enabled', '1' === (string) $sitemap_opt['seopress_xml_sitemap_general_enable'] );
-        }
 
         return SettingsMigrator::apply( 'seopress', $entries );
     }

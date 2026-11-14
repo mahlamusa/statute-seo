@@ -11,6 +11,7 @@ namespace StatuteSeo\Tests\Services;
 use PHPUnit\Framework\TestCase;
 use Brain\Monkey;
 use Brain\Monkey\Functions;
+use Mockery;
 use StatuteSeo\Services\SEOPressMigrationService;
 use StatuteSeo\Tests\Support\MetaSlashing;
 
@@ -249,5 +250,50 @@ class SEOPressMigrationServiceTest extends TestCase {
         $this->assertArrayNotHasKey( '7._statute_seo_robots', $this->written_meta );
         $this->assertSame( 'My own title', $this->post_meta['7._statute_seo_title'] );
         $this->assertSame( 'Imported description', $this->written_meta['7._statute_seo_meta_description'] ?? null );
+    }
+
+    /**
+     * The settings import writes no sitemap setting, since SEOPress has none Statute SEO stores.
+     *
+     * The XML sitemap on/off switch has no Statute SEO setting to land in, so
+     * importing it only produced an entry that was silently dropped.
+     *
+     * @since 1.0.0
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_settings_import_writes_no_sitemap_setting(): void {
+        Functions\when( 'get_option' )->alias(
+            static function ( $name, $default_value = false ) {
+                return 'seopress_xml_sitemap_option_name' === $name
+                    ? array( 'seopress_xml_sitemap_general_enable' => '1' )
+                    : $default_value;
+            }
+        );
+        $groups   = array();
+        $migrator = Mockery::mock( 'alias:\StatuteSeo\Services\SettingsMigrator' );
+        $migrator->shouldReceive( 'entry' )->andReturnUsing(
+            static function ( $group, $key ) {
+                return array(
+                    'target_group' => $group,
+                    'target_key'   => $key,
+                );
+            }
+        );
+        $migrator->shouldReceive( 'strip_twitter_handle' )->andReturn( '' );
+        $migrator->shouldReceive( 'apply' )->andReturnUsing(
+            static function ( $plugin_key, $entries ) use ( &$groups ) {
+                $groups = array_unique( array_column( $entries, 'target_group' ) );
+                return count( $entries );
+            }
+        );
+
+        SEOPressMigrationService::migrate_settings();
+
+        $this->assertNotEmpty( $groups );
+        $this->assertNotContains( 'sitemap', $groups );
     }
 }
