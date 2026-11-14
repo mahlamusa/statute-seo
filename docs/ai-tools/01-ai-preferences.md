@@ -5,7 +5,7 @@ category: ai-tools
 category_title: AI tools
 tags: [ai, settings, voice]
 order: 1
-excerpt: Create voice profiles that tell the AI how to write for your site, pick the default one, and choose how bulk titles and descriptions are applied.
+excerpt: Create voice profiles that tell the AI how to write for your site, learn one from your posts, pick the default one, and choose how bulk titles and descriptions are applied.
 plan: statute-cloud
 updated: 2026-11-14
 ---
@@ -29,7 +29,30 @@ Create up to 20 profiles, for example one for the brand and one for a casual blo
 | **Reading level** | Simple, General, Expert | Lower levels use shorter sentences and simpler words. |
 | **Writing sample** | Up to 1,500 words | A piece of your own writing for the AI to match. |
 
-Voice profiles are managed on **Statute SEO > AI**, on the **Voices** tab. Administrators can manage them by default. To let another role do it, give that role the **Manage AI templates** permission in [Role Manager](../settings-and-tools/05-role-manager.md).
+Voice profiles are managed on **Statute SEO > AI**, on the **Voices** tab. Administrators can manage them by default. To let another role do it, give that role the **Manage AI templates** permission in [Role Manager](../settings-and-tools/05-role-manager.md). Users without that permission don't see the tab.
+
+### Create, edit or delete a profile
+
+1. Go to **Statute SEO > AI** and open the **Voices** tab.
+2. Click **Add profile**, or **Edit** next to a profile.
+3. Fill in the fields. For **Tone**, pick Professional, Conversational, Casual or Academic, or pick **Custom…** and type your own. Separate **Words to use** and **Words to avoid** with commas. The word count under **Writing sample** shows how much of the 1,500 words you used.
+4. Turn on **Default profile** to make it the default.
+5. Click **Save profile**. You see "Voice profile saved."
+
+**Make default** next to a profile makes it the default. **Delete** asks you to confirm first. The tab shows how many of your 20 profiles you used; **Add profile** and **Learn from my posts** are greyed out at 20.
+
+### Learn from my posts
+
+Let Statute Cloud draft a profile from posts you already published.
+
+1. On the **Voices** tab, click **Learn from my posts**.
+2. Pick 3 to 5 published posts that sound like you. Search to find older posts.
+3. Click **Draft a profile**. The panel says "Reading your posts and drafting a profile…" while it works; **Stop** cancels.
+4. The draft opens in the profile form with the tone, audience, style notes, words to use, words to avoid and reading level filled in. Check every field, give the profile a name, and click **Save profile**. Nothing is saved until you do.
+
+Learning costs a fixed number of credits (3 by default; the panel shows the current price) and needs the **Content AI writer** module switched on in **Statute SEO > Modules**. Only published posts that are not password protected can be picked, and Statute Cloud reads at most the first 1,500 words of each. Statute Cloud keeps nothing from your posts after the run.
+
+If your Statute Cloud does not offer this yet, the panel says "Learn from my posts is not available on Statute Cloud yet. Fill in the profile yourself for now." Use **Add profile** instead.
 
 ### Which tools use which voice
 
@@ -40,9 +63,9 @@ Language is not part of a voice profile. The older tools detect the language of 
 
 ## AI settings
 
-The card on **Statute SEO > AI** holds the settings that are not about voice.
+The **AI settings** card on **Statute SEO > AI** holds the settings that are not about voice.
 
-1. Go to **Statute SEO > AI**.
+1. Go to **Statute SEO > AI**. If you see tabs, stay on **Overview**.
 2. Scroll to **AI settings**.
 3. Change the settings you want.
 4. Click **Save settings**. You see "AI settings saved."

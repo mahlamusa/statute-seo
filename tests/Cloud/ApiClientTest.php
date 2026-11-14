@@ -567,6 +567,28 @@ class ApiClientTest extends TestCase {
     }
 
     /**
+     * A validation answer keeps the names of the fields it rejected, so a feature can tell an action Statute Cloud does not offer.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_validation_error_keeps_the_rejected_field_names(): void {
+        $this->remembered( array() );
+        Functions\when( 'wp_remote_request' )->justReturn( array() );
+        Functions\when( 'wp_remote_retrieve_response_code' )->justReturn( 422 );
+        Functions\when( 'wp_remote_retrieve_body' )->justReturn( '{"message":"The selected action is invalid.","errors":{"action":["The selected action is invalid."],"input.posts":["Required."]}}' );
+
+        $result = $this->new_client()->write( 'tickets', array( 'action' => 'voice.learn' ) );
+
+        $this->assertInstanceOf( WP_Error::class, $result );
+        $data = $result->get_error_data();
+        $this->assertSame( 422, $data['status'] );
+        $this->assertSame( array( 'action', 'input.posts' ), $data['invalid_fields'] );
+        $this->assertSame( 'The selected action is invalid.', $result->get_error_message() );
+    }
+
+    /**
      * Cancelling a batch and reading the account still reach Statute Cloud after a move.
      *
      * Cancelling refunds the jobs, and the account read is how the plugin

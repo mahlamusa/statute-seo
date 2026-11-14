@@ -1057,13 +1057,16 @@ class ApiClient {
      * a locked organization and the support email sent with it so it can say
      * why the organization is locked and whom to contact, and the plan,
      * keyword limit and active keyword count of the rank tracking limit answer
-     * so the rank tracking tool can show the limit.
+     * so the rank tracking tool can show the limit. The names of the fields
+     * a validation answer rejected are kept as `invalid_fields`, so a feature
+     * can tell an action Statute Cloud does not offer yet (the `action` field
+     * is rejected) from input it did not accept.
      *
      * @since 1.0.0
      *
      * @param string $body Raw response body.
      *
-     * @return array{code: string, message: string, details: array<string, int|string>} Parsed error; empty strings when absent.
+     * @return array{code: string, message: string, details: array<string, int|string|string[]>} Parsed error; empty strings when absent.
      */
     private function parse_error_body( string $body ): array {
         $decoded = json_decode( $body, true );
@@ -1109,6 +1112,9 @@ class ApiClient {
             if ( isset( $fields[ $key ] ) && is_numeric( $fields[ $key ] ) ) {
                 $parsed['details'][ $key ] = (int) $fields[ $key ];
             }
+        }
+        if ( isset( $decoded['errors'] ) && is_array( $decoded['errors'] ) ) {
+            $parsed['details']['invalid_fields'] = array_map( 'strval', array_keys( $decoded['errors'] ) );
         }
 
         return $parsed;

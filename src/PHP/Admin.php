@@ -350,7 +350,9 @@ class Admin {
             'pluginsUrl'       => plugins_url() . '/',
             'pluginUrl'        => STATUTE_SEO_URL,
             'currentUser'      => array(
-                'name' => isset( $current_user->display_name ) ? (string) $current_user->display_name : '',
+                'name'                 => isset( $current_user->display_name ) ? (string) $current_user->display_name : '',
+                // Voice profiles and custom templates need the Manage AI templates permission.
+                'canManageAiTemplates' => current_user_can( 'statute_seo_ai_templates' ) || current_user_can( 'manage_options' ),
             ),
             'trackedPostTypes' => $this->get_tracked_post_types(),
             'cloudConnected'   => ( new CredentialStore() )->is_connected(),
@@ -360,6 +362,7 @@ class Admin {
                 'monitor404'      => ModuleRegistry::is_enabled( '404-monitor' ),
                 'roleManager'     => ModuleRegistry::is_enabled( 'role-manager' ),
                 'redirections'    => ModuleRegistry::is_enabled( 'redirections' ),
+                'contentWriter'   => ModuleRegistry::is_enabled( 'content-writer' ),
             ),
         );
 

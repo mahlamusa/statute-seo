@@ -32,17 +32,38 @@
                 </button>
             </div>
 
-            <div class="ai-page__top">
-                <AiCreditMeter />
-                <AiAccountCard />
+            <div v-if="tabs.length > 1" class="tabs" role="tablist" :aria-label="__( 'AI page sections', 'statute-seo' )">
+                <button
+                    v-for="tab in tabs"
+                    :id="`ai-tab-${tab.key}`"
+                    :key="tab.key"
+                    type="button"
+                    role="tab"
+                    class="tab"
+                    :class="{ 'is-active': activeTab === tab.key }"
+                    :aria-selected="activeTab === tab.key ? 'true' : 'false'"
+                    :aria-controls="`ai-panel-${tab.key}`"
+                    @click="activeTab = tab.key"
+                >
+                    {{ tab.label }}
+                </button>
             </div>
 
-            <AiToolGrid />
+            <div v-if="activeTab === 'overview'" id="ai-panel-overview" role="tabpanel" aria-labelledby="ai-tab-overview">
+                <div class="ai-page__top">
+                    <AiCreditMeter />
+                    <AiAccountCard />
+                </div>
 
-            <div class="ai-page__bottom">
-                <AiCostTable />
-                <AiSettings />
+                <AiToolGrid />
+
+                <div class="ai-page__bottom">
+                    <AiCostTable />
+                    <AiSettings />
+                </div>
             </div>
+
+            <AiVoices v-else-if="activeTab === 'voices'" id="ai-panel-voices" role="tabpanel" aria-labelledby="ai-tab-voices" />
         </template>
     </div>
 
@@ -59,7 +80,8 @@
  * button. Connected, it shows the credit meter with Top up and Subscribe or
  * Upgrade, the account, the AI tools, the cost of each action and the AI
  * settings, after a reconnect prompt when the site address changed since
- * it connected. Everything about the connection, plan, balance and prices
+ * it connected. Users who manage AI templates also get the Voices tab, where
+ * they edit the voice profiles. Everything about the connection, plan, balance and prices
  * comes from the cloud context. The OAuth callback returns here with
  * `cloud_connected`, or `cloud_error` with an error code, in the query string.
  *
@@ -81,8 +103,16 @@ import AiAccountCard from './ai/AiAccountCard.vue'
 import AiToolGrid from './ai/AiToolGrid.vue'
 import AiCostTable from './ai/AiCostTable.vue'
 import AiSettings from './ai/AiSettings.vue'
+import AiVoices from './ai/AiVoices.vue'
 
 const cloud = useCloudContext()
+
+const canManageVoices = Boolean(((window.statuteSeoConfig || {}).currentUser || {}).canManageAiTemplates)
+const tabs = [
+    { key: 'overview', label: __( 'Overview', 'statute-seo' ) },
+    canManageVoices && { key: 'voices', label: __( 'Voices', 'statute-seo' ) },
+].filter(Boolean)
+const activeTab = ref('overview')
 
 const callbackError = ref('')
 
