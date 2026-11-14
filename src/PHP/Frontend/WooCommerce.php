@@ -115,7 +115,7 @@ class WooCommerce {
      * called multiple times per page from MetaOutput, OpenGraphOutput,
      * SchemaOutput, etc.
      *
-     * @var array<int, \WC_Product|null>
+     * @var array<int, WC_Product|null>
      */
     private static $product_cache = array();
 
@@ -123,7 +123,7 @@ class WooCommerce {
      * Get a WooCommerce product object by post ID.
      *
      * @param int $post_id Post ID.
-     * @return \WC_Product|null
+     * @return WC_Product|null
      */
     public static function get_product( $post_id ) {
         $post_id = (int) $post_id;
