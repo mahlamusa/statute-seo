@@ -26,7 +26,7 @@ Google Search Console shows how your site performs in Google Search: which searc
 
    ![The Search Console page before Google is connected](../_media/search-console--connect-search-console--01-not-connected.png)
 
-3. Google opens. Choose the Google account that has access to your Search Console property, and allow the access Statute SEO asks for.
+3. Google opens. Choose the Google account that has access to your Search Console property, and allow the access Statute SEO asks for. Statute SEO asks only for read-only access: it can view your Search Console data but cannot change your property.
 4. You return to the **Search Console** page, which now shows a green **Connected** label and the Google account's email address.
 5. If one of your properties covers this site, Statute SEO selects it for you and your data appears. If not, the page asks you to **Choose a property to monitor**:
    1. Open the list and pick the property for this site. Properties marked **does not cover this site** are for other addresses and cannot be chosen.
@@ -54,6 +54,7 @@ Statute Cloud removes its access to your Google account, and the Search Console 
 - **"Statute Cloud cannot use that property for this site. Check that your Google account has access to it."** The Google account you connected is not an owner or user of that property. Add it in Search Console under **Settings > Users and permissions**, or disconnect and connect with the right account.
 - **The property list is empty.** The Google account you connected has no Search Console properties. Disconnect, then connect again with the account that owns your property.
 - **You are back on the page and it still says Connect Google Search Console.** The connection did not finish, for example because you closed the Google window or declined access. A "Something went wrong" box at the top of the page says why, such as "Google Search Console did not connect: access was not allowed on the Google screen. Connect again and allow access." Click **Connect Google Search Console** again.
+- **"Google Search Console did not connect: permission to view your Search Console data was not given on the Google screen."** Google lets you untick each permission it asks for. Statute SEO cannot work without viewing your Search Console data. Click **Connect Google Search Console** again and leave that permission ticked.
 - **"Something went wrong" with a Statute Cloud message.** Statute Cloud may be unreachable for a moment. Click **Retry**. If your site address changed since you connected Statute Cloud, see [Your site moved or changed address](../statute-cloud-and-credits/07-site-moved.md).
 
 ## Related

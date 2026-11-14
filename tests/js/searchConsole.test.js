@@ -102,6 +102,13 @@ describe('takeGscCallback', () => {
         expect(win.history.replaceState).toHaveBeenCalledWith(null, '', '/wp-admin/admin.php?page=statute-seo-search-console')
     })
 
+    it('explains a Google grant without Search Console read access', () => {
+        const win = fakeWindow('?page=statute-seo-search-console&gsc_error=scope_not_granted')
+
+        expect(takeGscCallback(win)).toBe(gscConnectErrorMessage('scope_not_granted'))
+        expect(gscConnectErrorMessage('scope_not_granted')).toContain('permission to view your Search Console data was not given')
+    })
+
     it('never shows text from the URL', () => {
         const win = fakeWindow('?page=statute-seo-search-console&gsc_error=Call%20this%20number')
 
