@@ -15,6 +15,7 @@ use StatuteSeo\Admin\PostListTableColumns;
 use StatuteSeo\Admin\TermListTableColumns;
 use StatuteSeo\Admin\UserListTableColumns;
 use StatuteSeo\Meta\MetaFields;
+use StatuteSeo\Meta\PrimaryTerm;
 use StatuteSeo\REST\ContentController;
 use StatuteSeo\REST\OptimizeController;
 use StatuteSeo\REST\CloudAuditController;
@@ -266,6 +267,8 @@ class Plugin {
 
         $breadcrumbs = new Breadcrumbs();
         $breadcrumbs->register_hooks();
+
+        ( new PrimaryTerm() )->register_hooks();
 
         $link_modifier = new LinkModifier();
         $link_modifier->register_hooks();

@@ -1,0 +1,140 @@
+<?php
+/**
+ * Tests for PrimaryTerm.
+ *
+ * @package StatuteSeo\Tests\Meta
+ * @since   1.0.0
+ */
+
+namespace StatuteSeo\Tests\Meta;
+
+use Brain\Monkey;
+use Brain\Monkey\Functions;
+use PHPUnit\Framework\TestCase;
+use StatuteSeo\Meta\PrimaryTerm;
+use stdClass;
+use WP_Post;
+use WP_Term;
+
+require_once dirname( __DIR__ ) . '/Multilingual/stubs/WP_Term.php';
+
+/**
+ * The %category% permalink tag uses the primary category when it is assigned.
+ *
+ * @since 1.0.0
+ *
+ * @covers \StatuteSeo\Meta\PrimaryTerm
+ */
+class PrimaryTermTest extends TestCase {
+
+    /**
+     * Set up Brain\Monkey.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    protected function setUp(): void {
+        parent::setUp();
+        Monkey\setUp();
+        Functions\when( 'absint' )->alias(
+            static function ( $value ) {
+                return abs( (int) $value );
+            }
+        );
+    }
+
+    /**
+     * Tear down Brain\Monkey.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    protected function tearDown(): void {
+        Monkey\tearDown();
+        parent::tearDown();
+    }
+
+    /**
+     * Build a category.
+     *
+     * @since 1.0.0
+     *
+     * @param int $id Term ID.
+     *
+     * @return WP_Term The category.
+     */
+    private function category( int $id ): WP_Term {
+        $term           = new WP_Term();
+        $term->term_id  = $id;
+        $term->taxonomy = 'category';
+
+        return $term;
+    }
+
+    /**
+     * Filter the permalink category of post 7 with the given stored primary category.
+     *
+     * @since 1.0.0
+     *
+     * @param mixed $stored Stored `_statute_seo_primary_term_category` value.
+     *
+     * @return int ID of the category the permalink uses.
+     */
+    private function permalink_category( $stored ): int {
+        Functions\expect( 'get_post_meta' )->once()->with( 7, '_statute_seo_primary_term_category', true )->andReturn( $stored );
+
+        $post       = new WP_Post( new stdClass() );
+        $post->ID   = 7;
+        $categories = array( $this->category( 3 ), $this->category( 4 ) );
+
+        return ( new PrimaryTerm() )->filter_post_link_category( $categories[0], $categories, $post )->term_id;
+    }
+
+    /**
+     * The primary category replaces the one WordPress picked.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_permalink_uses_primary_category(): void {
+        $this->assertSame( 4, $this->permalink_category( '4' ) );
+    }
+
+    /**
+     * Without a primary category the permalink keeps the category WordPress picked.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_permalink_keeps_default_without_primary_category(): void {
+        $this->assertSame( 3, $this->permalink_category( '' ) );
+    }
+
+    /**
+     * A primary category no longer assigned to the post is ignored.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_permalink_ignores_unassigned_primary_category(): void {
+        $this->assertSame( 3, $this->permalink_category( 9 ) );
+    }
+
+    /**
+     * The hook is registered with the arguments the filter reads.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_registers_post_link_category_filter(): void {
+        ( new PrimaryTerm() )->register_hooks();
+
+        $this->assertNotFalse( has_filter( 'post_link_category', PrimaryTerm::class . '->filter_post_link_category()' ) );
+    }
+}
