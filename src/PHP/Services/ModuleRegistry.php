@@ -357,17 +357,6 @@ class ModuleRegistry {
     }
 
     /**
-     * Get the enabled module slugs stored in settings.
-     *
-     * @since 1.0.0
-     *
-     * @return array<int, string>
-     */
-    public static function get_enabled() {
-        return self::get_enabled_slugs();
-    }
-
-    /**
      * Check if a specific module is enabled and its dependencies are met.
      *
      * A built-in module is on when the user has it in the enabled list. An

@@ -178,7 +178,6 @@ class ModuleRegistryTest extends TestCase {
     public function test_fresh_install_enables_core_modules(): void {
         $this->use_settings_store( null );
 
-        $this->assertSame( ModuleRegistry::DEFAULT_ENABLED, ModuleRegistry::get_enabled() );
         foreach ( array( 'sitemap', 'rich-snippet', 'redirections', '404-monitor', 'instant-indexing', 'seo-analysis', 'link-counter' ) as $slug ) {
             $this->assertTrue( ModuleRegistry::is_enabled( $slug ), $slug );
         }
@@ -212,7 +211,6 @@ class ModuleRegistryTest extends TestCase {
     public function test_saved_module_list_is_kept(): void {
         $this->use_settings_store( array( 'modules' => array( 'enabled' => array() ) ) );
 
-        $this->assertSame( array(), ModuleRegistry::get_enabled() );
         $this->assertFalse( ModuleRegistry::is_enabled( 'sitemap' ) );
     }
 
