@@ -27,6 +27,7 @@
 import { computed } from 'vue'
 import { __, _n, sprintf } from '@wordpress/i18n'
 import { requiredPlan, useCloudContext } from '@/js/cloud/cloudContext'
+import { planLabel } from '@/js/pages/ai/aiCatalog'
 import { estimateFromContext } from '../estimate'
 
 const props = defineProps({
@@ -44,7 +45,7 @@ const range = computed(() => estimateFromContext(cloud, { tier: props.tier, maxW
 const gate = computed(() => {
     const plan = props.tier === 'premium' ? requiredPlan(cloud, 'write.premium') : null
     /* translators: %s: plan name */
-    return plan ? sprintf( __( 'The Premium tier needs the %s plan or higher.', 'statute-seo' ), plan ) : ''
+    return plan ? sprintf( __( 'The Premium tier needs the %s plan or higher.', 'statute-seo' ), planLabel( plan ) ) : ''
 })
 
 const label = computed(() => {

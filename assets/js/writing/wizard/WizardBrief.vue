@@ -91,6 +91,7 @@
 import { computed } from 'vue'
 import { __, sprintf } from '@wordpress/i18n'
 import { requiredPlan, useCloudContext } from '@/js/cloud/cloudContext'
+import { planLabel } from '@/js/pages/ai/aiCatalog'
 import { commandLanguages } from '../commands'
 import VoicePicker from '../components/VoicePicker.vue'
 import { CUSTOM_WORDS, MAX_IMAGES, estimateArticle } from './articleRequests'
@@ -123,6 +124,6 @@ const balanceLabel = computed(() => {
 const premiumPlan = computed(() => {
     const plan = brief.value.tier === 'premium' ? requiredPlan(cloud, 'write.premium') : null
     /* translators: %s: plan name */
-    return plan ? sprintf( __( 'The Premium tier needs the %s plan or higher.', 'statute-seo' ), plan ) : ''
+    return plan ? sprintf( __( 'The Premium tier needs the %s plan or higher.', 'statute-seo' ), planLabel( plan ) ) : ''
 })
 </script>
