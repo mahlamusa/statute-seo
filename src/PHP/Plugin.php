@@ -117,7 +117,7 @@ use StatuteSeo\Multilingual\MultilingualService;
 use StatuteSeo\REST\InstantIndexingController;
 use StatuteSeo\REST\Monitor404Controller;
 use StatuteSeo\REST\ModulesController;
-use StatuteSeo\Services\IndexNowService;
+use StatuteSeo\Services\IndexNowAutoSubmit;
 use StatuteSeo\Sitemap\SitemapRouter;
 use StatuteSeo\Services\ModuleRegistry;
 use StatuteSeo\Utils\Logger;
@@ -496,7 +496,7 @@ class Plugin {
         add_action( 'add_option_' . Settings::OPTION_KEY, array( $this, 'on_settings_add' ), 10, 2 );
 
         // IndexNow auto-submit on post status transition.
-        add_action( 'transition_post_status', array( $this, 'on_post_status_transition' ), 10, 3 );
+        ( new IndexNowAutoSubmit() )->register_hooks();
     }
 
     /**
@@ -844,48 +844,6 @@ class Plugin {
 
         wp_safe_redirect( $target );
         exit;
-    }
-
-    /**
-     * Handle post status transitions for IndexNow auto-submit.
-     *
-     * @param string  $new_status New post status.
-     * @param string  $old_status Old post status.
-     * @param WP_Post $post       Post object.
-     */
-    public function on_post_status_transition( string $new_status, string $old_status, WP_Post $post ): void {
-        if ( ! Settings::get( 'instant_indexing', 'enabled', true ) ) {
-            return;
-        }
-
-        if ( wp_is_post_revision( $post->ID ) || wp_is_post_autosave( $post->ID ) ) {
-            return;
-        }
-
-        $allowed_types = Settings::get( 'instant_indexing', 'auto_submit_post_types', array( 'post', 'page' ) );
-        if ( ! is_array( $allowed_types ) || ! in_array( $post->post_type, $allowed_types, true ) ) {
-            return;
-        }
-
-        $should_submit = false;
-
-        // Published or updated while published.
-        if ( 'publish' === $new_status ) {
-            $should_submit = true;
-        }
-
-        // Unpublished (transitioned away from publish).
-        if ( 'publish' === $old_status && 'publish' !== $new_status ) {
-            $should_submit = true;
-        }
-
-        if ( ! $should_submit ) {
-            return;
-        }
-
-        $url     = get_permalink( $post->ID );
-        $service = new IndexNowService();
-        $service->queue_url_for_submission( $url );
     }
 
     /**
