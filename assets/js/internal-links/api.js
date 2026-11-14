@@ -118,13 +118,13 @@ export function withoutTarget(suggestions, targetPostId) {
 }
 
 /**
- * Named HTML entities that WordPress puts in rendered titles.
+ * Named HTML entities that WordPress puts in rendered titles and trimmed excerpts.
  *
  * @since 1.0.0
  *
  * @type {Object<string, string>}
  */
-const NAMED_ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0' }
+const NAMED_ENTITIES = { amp: '&', lt: '<', gt: '>', quot: '"', apos: "'", nbsp: '\u00a0', hellip: '\u2026' }
 
 /**
  * Plain text of a rendered WordPress title, such as a `wp/v2/search` result.

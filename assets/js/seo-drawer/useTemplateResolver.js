@@ -104,6 +104,52 @@ export function contentAiOverrides(focusKeywords, force) {
 }
 
 /**
+ * Number of words WordPress keeps when it builds an excerpt from the post
+ * content, as the front end does for the %excerpt% variable.
+ *
+ * @since 1.0.0
+ */
+export const EXCERPT_WORDS = 30
+
+/**
+ * Turn post content into the %excerpt% text the front end prints: tags
+ * stripped and the first 30 words kept, followed by an ellipsis when the
+ * content is longer, like wp_trim_words().
+ *
+ * @since 1.0.0
+ *
+ * @param {string} html Post content.
+ * @returns {string} The excerpt text.
+ */
+export function excerptFromContent(html) {
+    const words = (html || '').replace(/<[^>]*>/g, ' ').split(/\s+/).filter(Boolean)
+    if (words.length <= EXCERPT_WORDS) {
+        return words.join(' ')
+    }
+    return words.slice(0, EXCERPT_WORDS).join(' ') + '\u2026'
+}
+
+/**
+ * Cut a description to the length a search result shows, at a word
+ * boundary, with an ellipsis when anything was cut.
+ *
+ * @since 1.0.0
+ *
+ * @param {string} text Description text.
+ * @param {number} max  Longest snippet length in characters.
+ * @returns {string} The snippet.
+ */
+export function snippetText(text, max) {
+    const value = (text || '').trim()
+    if (value.length <= max) {
+        return value
+    }
+    const cut = value.slice(0, max)
+    const space = cut.lastIndexOf(' ')
+    return (space > 0 ? cut.slice(0, space) : cut).replace(/[\s.,;:\u2026-]+$/, '') + '\u2026'
+}
+
+/**
  * Provide a `resolveTemplate()` that substitutes the supported %variables% with
  * their current values. Only tokens the frontend actually resolves are mapped;
  * unknown tokens are left intact so nothing silently disappears.
@@ -119,7 +165,7 @@ export function useTemplateResolver() {
     const resolvedVars = computed(() => {
         const draft = getEditorDraft()
         const title = (draft && draft.post_title) || store.objectLabel || ''
-        const excerpt = ((draft && draft.post_content) || '').replace(/<[^>]*>/g, ' ').replace(/\s+/g, ' ').trim()
+        const excerpt = excerptFromContent(draft && draft.post_content)
         return {
             '%title%': title,
             '%excerpt%': excerpt,
