@@ -44,9 +44,12 @@ class ImportedRedirectWriter {
     /**
      * Save a list of imported redirect rules.
      *
-     * The source is reduced to a root-relative path (with query string), as
-     * the Redirections table expects. Rules that fail validation, or whose
-     * source already has a redirect, are counted in the total but not saved.
+     * The source is reduced to a root-relative path (with query string) without
+     * a trailing slash, as the Redirections table expects. Redirections match
+     * sources with or without a trailing slash, so a rule whose source already
+     * has a redirect in either form is skipped. The rest are saved through
+     * {@see RedirectionService::import()}, which also skips duplicates and
+     * rules that fail validation. Skipped rules are counted in the total only.
      *
      * @since 1.0.0
      *
@@ -55,27 +58,23 @@ class ImportedRedirectWriter {
      * @return array{migrated: int, total: int} Saved rules and rules seen.
      */
     public function import( array $rules ): array {
-        $migrated = 0;
+        $rows = array();
         foreach ( $rules as $rule ) {
             $source = self::to_source_path( $rule['source'] );
-            if ( '' === $source ) {
+            if ( '' === $source || $this->redirections->exists( $source . '/' ) ) {
                 continue;
             }
-            $result = $this->redirections->create(
-                array(
-                    'source_url'  => $source,
-                    'target_url'  => $rule['target'],
-                    'header_code' => $rule['code'],
-                    'status'      => 'active',
-                )
+            $rows[] = array(
+                'source_url'  => $source,
+                'target_url'  => $rule['target'],
+                'header_code' => $rule['code'],
+                'status'      => 'active',
             );
-            if ( ! is_wp_error( $result ) ) {
-                ++$migrated;
-            }
         }
+        $result = $this->redirections->import( $rows );
 
         return array(
-            'migrated' => $migrated,
+            'migrated' => $result['created'],
             'total'    => count( $rules ),
         );
     }
@@ -87,7 +86,8 @@ class ImportedRedirectWriter {
      *
      * @param string $source Source URL, absolute or relative, with or without a leading slash.
      *
-     * @return string Path starting with a slash, or an empty string when nothing is left.
+     * @return string Path starting with a slash and without a trailing slash, or an
+     *                empty string when no path is left (the site root is not redirected).
      */
     private static function to_source_path( string $source ): string {
         $source = trim( $source );
@@ -96,8 +96,12 @@ class ImportedRedirectWriter {
             $query  = (string) wp_parse_url( $source, PHP_URL_QUERY );
             $source = '' === $query ? $path : $path . '?' . $query;
         }
-        $source = ltrim( $source, '/' );
+        $parts = explode( '?', $source, 2 );
+        $path  = trim( $parts[0], '/' );
+        if ( '' === $path ) {
+            return '';
+        }
 
-        return '' === $source ? '' : '/' . $source;
+        return '/' . $path . ( isset( $parts[1] ) ? '?' . $parts[1] : '' );
     }
 }

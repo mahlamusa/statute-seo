@@ -55,14 +55,16 @@ class ImportedRedirectWriterTest extends TestCase {
     }
 
     /**
-     * Sources become root-relative paths and a source that already has a redirect is not counted.
+     * Sources become root-relative paths without a trailing slash, and a source that already has a redirect, with or without a trailing slash, is not counted.
      *
      * @since 1.0.0
      *
      * @return void
      */
     public function test_normalises_sources_and_keeps_existing_redirects(): void {
-        $service = Mockery::mock( RedirectionService::class );
+        $service = Mockery::mock( RedirectionService::class )->makePartial();
+        $service->shouldReceive( 'exists' )->with( '/kept/' )->andReturn( true );
+        $service->shouldReceive( 'exists' )->andReturn( false );
         $service->shouldReceive( 'create' )->once()->with(
             array(
                 'source_url'  => '/shop/old?ref=1',
@@ -71,6 +73,14 @@ class ImportedRedirectWriterTest extends TestCase {
                 'status'      => 'active',
             )
         )->andReturn( 3 );
+        $service->shouldReceive( 'create' )->once()->with(
+            array(
+                'source_url'  => '/old-folder',
+                'target_url'  => '/new-folder/',
+                'header_code' => 301,
+                'status'      => 'active',
+            )
+        )->andReturn( 4 );
         $service->shouldReceive( 'create' )->once()->with(
             array(
                 'source_url'  => '/taken',
@@ -93,6 +103,16 @@ class ImportedRedirectWriterTest extends TestCase {
                     'code'   => 302,
                 ),
                 array(
+                    'source' => '/old-folder/',
+                    'target' => '/new-folder/',
+                    'code'   => 301,
+                ),
+                array(
+                    'source' => '/kept',
+                    'target' => '/new-kept/',
+                    'code'   => 301,
+                ),
+                array(
                     'source' => '',
                     'target' => '/nowhere',
                     'code'   => 301,
@@ -102,8 +122,8 @@ class ImportedRedirectWriterTest extends TestCase {
 
         $this->assertSame(
             array(
-                'migrated' => 1,
-                'total'    => 3,
+                'migrated' => 2,
+                'total'    => 5,
             ),
             $result
         );

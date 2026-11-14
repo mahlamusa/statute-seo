@@ -43,7 +43,11 @@ class SureRankMigrationService {
     }
 
     /**
-     * Backup option storing the raw SureRank payload before we overwrite anything.
+     * Option holding a copy of the SureRank settings read by the last import.
+     *
+     * @since 1.0.0
+     *
+     * @var string
      */
     const IMPORTED_OPTIONS_KEY = 'statute_seo_imported_surerank_options';
 

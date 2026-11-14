@@ -193,7 +193,8 @@ class SureRankMigrationServiceTest extends TestCase {
             ),
         );
 
-        $service = Mockery::mock( RedirectionService::class );
+        $service = Mockery::mock( RedirectionService::class )->makePartial();
+        $service->shouldReceive( 'exists' )->andReturn( false );
         $service->shouldReceive( 'create' )->once()->with(
             array(
                 'source_url'  => '/old-page',

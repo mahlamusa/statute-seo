@@ -24,15 +24,16 @@ use StatuteSeo\Utils\Logger;
  * Every competitor flows through this job. The job has three phases:
  *
  *   1. Plugin-level settings (title separator, social defaults, webmaster verification
- *      codes, sitemap config). Skipped when the caller passes `$migrate_settings = false`.
+ *      codes, sitemap config, SureRank robots.txt). Skipped when the caller passes
+ *      `$migrate_settings = false`.
  *   2. Per-post / per-term / per-user meta and any extras (Rank Math and SureRank
- *      redirects, which go to the Redirections table, Rank Math 404 logs, SureRank
- *      robots.txt). Skipped when the caller passes `$migrate_data = false`.
+ *      redirects, which go to the Redirections table, and Rank Math 404 logs).
+ *      Skipped when the caller passes `$migrate_data = false`.
+ *   3. History recording — always runs, with per-phase counters in the entry so the
+ *      UI can show "150 posts, 25 terms, 18 settings migrated".
  *
  * Every phase only fills Statute SEO values that are still empty and never
  * changes which modules are enabled.
- *   3. History recording — always runs, with per-phase counters in the entry so the
- *      UI can show "150 posts, 25 terms, 18 settings migrated".
  *
  * Failures are caught and logged rather than thrown, because migrations are
  * non-idempotent — auto-retry by Action Scheduler could double-write meta or leave a

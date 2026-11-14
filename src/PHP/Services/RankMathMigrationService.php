@@ -31,8 +31,13 @@ use RankMath\Helper;
  */
 class RankMathMigrationService {
 
-    const BATCH_SIZE = 200;
-
+    /**
+     * Option holding a copy of the Rank Math settings read by the last import.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
     const IMPORTED_OPTIONS_KEY = 'statute_seo_imported_rank_math_options';
 
     /**
@@ -49,6 +54,47 @@ class RankMathMigrationService {
         'titles'  => 'rank-math-options-titles',
         'general' => 'rank-math-options-general',
         'sitemap' => 'rank-math-options-sitemap',
+    );
+
+    /**
+     * Fields that share a key with Rank Math but not its meaning or format.
+     *
+     * Rank Math stores `breadcrumbs_home` and `homepage_custom_robots` as on/off
+     * toggles, while Statute SEO stores a URL and a robots value under those
+     * keys, so they are not imported. `robots_global` is not imported either:
+     * Rank Math usually holds `index` there, and Statute SEO adds the global
+     * value to every page, next to a page's own `noindex`. The other keys hold
+     * values in a different format and are mapped one by one in
+     * {@see migrate_settings()}.
+     *
+     * @since 1.0.0
+     *
+     * @var string[]
+     */
+    private static array $different_meaning_keys = array( 'breadcrumbs_home', 'homepage_custom_robots', 'knowledgegraph_type', 'twitter_card_type', 'robots_global', 'advanced_robots_global', 'homepage_advanced_robots' );
+
+    /**
+     * Rank Math post meta saved as a toggle, imported as a boolean.
+     *
+     * Rank Math saves these as `on` / `off` (or `1` / empty), so only an `on`
+     * or truthy value is imported; `off` leaves the Statute SEO value unset.
+     *
+     * @since 1.0.0
+     *
+     * @var string[]
+     */
+    private static array $flag_meta_keys = array( 'rank_math_pillar_content', 'rank_math_twitter_use_facebook', 'rank_math_exclude_sitemap', 'rank_math_lock_modified_date' );
+
+    /**
+     * Rank Math knowledge graph type => Statute SEO knowledge graph type.
+     *
+     * @since 1.0.0
+     *
+     * @var array<string, string>
+     */
+    private static array $knowledge_graph_types = array(
+        'company' => 'Organization',
+        'person'  => 'Person',
     );
 
     /**
@@ -91,18 +137,25 @@ class RankMathMigrationService {
                 'general'          => $general,
                 'sitemap'          => $options['rank-math-options-sitemap'],
                 'instant_indexing' => $instant_indexing,
-            )
+            ),
+            false
         );
 
         $schema  = Settings::get_schema();
         $entries = array();
         foreach ( self::$same_key_groups as $group => $option_name ) {
             foreach ( $schema[ $group ]['fields'] ?? array() as $key => $field ) {
-                if ( array_key_exists( $key, $options[ $option_name ] ) ) {
+                if ( array_key_exists( $key, $options[ $option_name ] ) && ! in_array( $key, self::$different_meaning_keys, true ) ) {
                     $entries[] = self::same_key_entry( $group, $key, $field, $options[ $option_name ][ $key ] );
                 }
             }
         }
+
+        $card_type = $titles['twitter_card_type'] ?? '';
+        $entries[] = SettingsMigrator::entry( 'titles', 'knowledgegraph_type', self::$knowledge_graph_types[ $titles['knowledgegraph_type'] ?? '' ] ?? null );
+        $entries[] = SettingsMigrator::entry( 'titles', 'twitter_card_type', 'summary_card' === $card_type ? 'summary' : $card_type );
+        $entries[] = SettingsMigrator::entry( 'titles', 'advanced_robots_global', self::advanced_robots_list( $titles['advanced_robots_global'] ?? null ) );
+        $entries[] = SettingsMigrator::entry( 'titles', 'homepage_advanced_robots', self::advanced_robots_list( $titles['homepage_advanced_robots'] ?? null ) );
 
         $entries[] = SettingsMigrator::entry( 'titles', 'post_title_template', $titles['pt_post_title'] ?? '', true );
         $entries[] = SettingsMigrator::entry( 'titles', 'post_description_template', $titles['pt_post_description'] ?? '', true );
@@ -351,7 +404,8 @@ class RankMathMigrationService {
      * Convert a Rank Math meta value to the shape Statute SEO stores.
      *
      * Focus keywords become an array of at most five keywords; robots values
-     * stored as comma-separated strings become arrays.
+     * stored as comma-separated strings become arrays; advanced robots become
+     * `name:value` directives; on/off toggles become true, or are skipped when off.
      *
      * @since 1.0.0
      *
@@ -368,10 +422,44 @@ class RankMathMigrationService {
             $arr = is_array( $value ) ? $value : array_map( 'trim', explode( ',', (string) $value ) );
             return array_slice( array_filter( $arr ), 0, 5 );
         }
+        if ( in_array( $rm_key, self::$flag_meta_keys, true ) ) {
+            return 'on' === $value || '1' === (string) $value ? true : '';
+        }
+        if ( 'rank_math_advanced_robots' === $rm_key && is_array( $value ) ) {
+            return self::advanced_robots_list( $value );
+        }
         if ( in_array( $rm_key, array( 'rank_math_robots', 'rank_math_advanced_robots' ), true ) && ! is_array( $value ) ) {
             return is_string( $value ) ? array_values( array_filter( array_map( 'trim', explode( ',', $value ) ) ) ) : array();
         }
         return $value;
+    }
+
+    /**
+     * Turn Rank Math advanced robots into Statute SEO directives.
+     *
+     * Rank Math stores advanced robots as `name => value` pairs (for example
+     * `max-snippet => -1`), while Statute SEO stores `name:value` strings.
+     * Pairs with an empty value are dropped, as Rank Math does.
+     *
+     * @since 1.0.0
+     *
+     * @param mixed $value Rank Math advanced robots value.
+     *
+     * @return array<int, string>|null Directives, or null when the value is not an array.
+     */
+    private static function advanced_robots_list( $value ): ?array {
+        if ( ! is_array( $value ) ) {
+            return null;
+        }
+        $directives = array();
+        foreach ( $value as $name => $setting ) {
+            if ( is_string( $name ) && is_scalar( $setting ) && '' !== (string) $setting ) {
+                $directives[] = $name . ':' . $setting;
+            } elseif ( is_int( $name ) && is_string( $setting ) && '' !== $setting ) {
+                $directives[] = $setting;
+            }
+        }
+        return $directives;
     }
 
     /**

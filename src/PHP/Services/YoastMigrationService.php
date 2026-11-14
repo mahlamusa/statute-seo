@@ -127,7 +127,10 @@ class YoastMigrationService {
         $entries[] = SettingsMigrator::entry( 'titles', 'page_title_template', $titles['title-page'] ?? '', true );
         $entries[] = SettingsMigrator::entry( 'titles', 'page_description_template', $titles['metadesc-page'] ?? '', true );
         $entries[] = SettingsMigrator::entry( 'titles', 'author_archive_title', $titles['title-author-wpseo'] ?? '', true );
-        $entries[] = SettingsMigrator::entry( 'titles', 'disable_author_archives', ! empty( $titles['noindex-author-wpseo'] ) );
+        // Yoast's noindex-author-wpseo only noindexes author archives, and Statute SEO
+        // has no setting for that, so it is not imported. disable-author is the
+        // setting that turns author archives off, like disable_author_archives.
+        $entries[] = SettingsMigrator::entry( 'titles', 'disable_author_archives', ! empty( $titles['disable-author'] ) );
         $entries[] = SettingsMigrator::entry( 'titles', 'disable_date_archives', ! empty( $titles['disable-date'] ) );
         $entries[] = SettingsMigrator::entry( 'titles', 'twitter_card_type', self::yoast_twitter_card_type( $social ) );
 

@@ -151,6 +151,100 @@ class RankMathMigrationServiceTest extends TestCase {
     }
 
     /**
+     * Settings that share a key with Rank Math but differ in meaning or format
+     * are converted or skipped.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_settings_with_a_different_format_are_converted(): void {
+        $this->options['rank-math-options-titles']  = array(
+            'knowledgegraph_type'    => 'company',
+            'twitter_card_type'      => 'summary_card',
+            'homepage_custom_robots' => 'off',
+            'robots_global'          => array( 'index' ),
+            'advanced_robots_global' => array(
+                'max-snippet'       => '-1',
+                'max-video-preview' => '',
+                'max-image-preview' => 'large',
+            ),
+        );
+        $this->options['rank-math-options-general'] = array(
+            'breadcrumbs_home' => 'on',
+            'breadcrumbs'      => 'off',
+        );
+
+        RankMathMigrationService::migrate_settings();
+
+        $stored = $this->options[ Settings::OPTION_KEY ];
+        $this->assertSame( 'Organization', $stored['titles']['knowledgegraph_type'] );
+        $this->assertSame( 'summary', $stored['titles']['twitter_card_type'] );
+        $this->assertSame( array( 'max-snippet:-1', 'max-image-preview:large' ), $stored['titles']['advanced_robots_global'] );
+        $this->assertSame( '', $stored['titles']['homepage_custom_robots'] );
+        $this->assertSame( '', $stored['titles']['robots_global'] );
+        $this->assertSame( '', $stored['general']['breadcrumbs_home'] );
+        $this->assertFalse( $stored['general']['breadcrumbs'] );
+    }
+
+    /**
+     * Rank Math toggles saved as on import as true, and toggles saved as off are not imported.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_on_off_post_meta_imports_only_when_on(): void {
+        $this->mock_wpdb_with_post( 42 );
+        $this->post_meta['42.rank_math_pillar_content']       = 'on';
+        $this->post_meta['42.rank_math_twitter_use_facebook'] = 'off';
+        $this->post_meta['42.rank_math_exclude_sitemap']      = '1';
+        $this->post_meta['42.rank_math_lock_modified_date']   = 'off';
+
+        RankMathMigrationService::migrate_content_meta();
+
+        $this->assertTrue( $this->written_meta['42._statute_seo_pillar_content'] ?? null );
+        $this->assertTrue( $this->written_meta['42._statute_seo_exclude_sitemap'] ?? null );
+        $this->assertArrayNotHasKey( '42._statute_seo_twitter_use_facebook', $this->written_meta );
+        $this->assertArrayNotHasKey( '42._statute_seo_lock_modified_date', $this->written_meta );
+    }
+
+    /**
+     * A Rank Math pillar toggle switched off does not import as pillar content.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_pillar_content_off_is_not_imported(): void {
+        $this->mock_wpdb_with_post( 42 );
+        $this->post_meta['42.rank_math_pillar_content'] = 'off';
+
+        RankMathMigrationService::migrate_content_meta();
+
+        $this->assertArrayNotHasKey( '42._statute_seo_pillar_content', $this->written_meta );
+    }
+
+    /**
+     * Rank Math advanced robots pairs import as name:value directives.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_advanced_robots_pairs_import_as_directives(): void {
+        $this->mock_wpdb_with_post( 42 );
+        $this->post_meta['42.rank_math_advanced_robots'] = array(
+            'max-snippet'       => '-1',
+            'max-image-preview' => 'large',
+        );
+
+        RankMathMigrationService::migrate_content_meta();
+
+        $this->assertSame( array( 'max-snippet:-1', 'max-image-preview:large' ), $this->written_meta['42._statute_seo_advanced_robots'] ?? null );
+    }
+
+    /**
      * Post meta import keeps Statute SEO values that are already set.
      *
      * @since 1.0.0
@@ -221,7 +315,8 @@ class RankMathMigrationServiceTest extends TestCase {
         $wpdb->shouldNotReceive( 'insert' );
         $GLOBALS['wpdb'] = $wpdb; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited
 
-        $service = Mockery::mock( RedirectionService::class );
+        $service = Mockery::mock( RedirectionService::class )->makePartial();
+        $service->shouldReceive( 'exists' )->andReturn( false );
         $service->shouldReceive( 'create' )->once()->with(
             array(
                 'source_url'  => '/old-page',
