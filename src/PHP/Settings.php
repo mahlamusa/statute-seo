@@ -1744,6 +1744,8 @@ class Settings {
     /**
      * Web Stories group schema.
      *
+     * @since 1.0.0
+     *
      * @return array{label: string, description: string, fields: array}
      */
     private static function get_web_stories_schema() {
@@ -1764,8 +1766,8 @@ class Settings {
                     'default' => '%excerpt%',
                 ),
                 'enable_schema'      => array(
-                    'label'   => __( 'Enable WebStory schema', 'statute-seo' ),
-                    'help'    => __( 'When on, Web Story pages include WebStory schema markup, which may improve how they appear in Google Discover.', 'statute-seo' ),
+                    'label'   => __( 'Enable Article schema for stories', 'statute-seo' ),
+                    'help'    => __( 'When on, Web Story pages include Article schema markup, the markup Google recommends for Web Stories.', 'statute-seo' ),
                     'type'    => 'boolean',
                     'default' => true,
                 ),
