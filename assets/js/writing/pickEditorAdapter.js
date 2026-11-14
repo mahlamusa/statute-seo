@@ -21,8 +21,8 @@ import { createClassicEditorAdapter } from './classicEditorAdapter'
 export function pickEditorAdapter(env = typeof window === 'undefined' ? {} : window) {
     const wp = env.wp || {}
     try {
-        if (wp.data && wp.data.select('core/block-editor') && wp.blocks) {
-            return createBlockEditorAdapter({ data: wp.data, blocks: wp.blocks, getDomSelection: () => env.getSelection() })
+        if (wp.data && wp.data.select('core/block-editor') && wp.blocks && wp.richText) {
+            return createBlockEditorAdapter({ data: wp.data, blocks: wp.blocks, richText: wp.richText })
         }
     } catch (error) {
         // The block editor store is not registered on this screen.
