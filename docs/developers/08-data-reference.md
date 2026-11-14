@@ -99,19 +99,20 @@ Registered for every public taxonomy. Writing them needs `edit_term`. All are ex
 
 ## User meta
 
-Used on author archives. Writing them needs `edit_user`. Not exposed in the REST API.
+The SEO keys are used on author archives; writing them needs `edit_user`. None is exposed in the REST API.
 
 | Key | Type | What it holds |
 |---|---|---|
 | `_statute_seo_title` | string | SEO title of the author archive |
 | `_statute_seo_meta_description` | string | Meta description |
 | `_statute_seo_robots` | array of strings | Robots directives |
+| `_statute_seo_pending_write_jobs` | array | Background Content AI runs the user started that may still be waiting for their result (job ID and start time), so erasing the user's personal data can cancel them. Entries older than the pending-job lifetime are dropped. |
 
 ## Options
 
 | Option | What it holds |
 |---|---|
-| `statute_seo_settings` | All settings, as `[ group ][ key ]`. Groups: `general`, `titles`, `optimization`, `social`, `sitemap`, `llms_txt`, `image_seo`, `rich_snippet`, `404_monitor`, `broken_links`, `search_console`, `instant_indexing`, `crawl_optimization`, `email_reports`, `redirections`, `woocommerce`, `local_seo`, `web_stories`, `acf`, `bbpress`, `buddypress`, `content_ai` (AI settings: creativity, suggestions per request, output length, emoji, bulk auto-apply and generate on publish; the voice lives in `statute_seo_voice_profiles`) and `modules` (`[ 'modules' ][ 'enabled' ]` lists the built-in modules that are on; `[ 'modules' ][ 'disabled' ]` lists modules the user switched off, so an integration module stays off when its partner plugin is reactivated). Only values that differ from the default are stored, so read settings with `StatuteSeo\Settings::get( $group, $key, $default )`, which falls back to the default, rather than reading the option directly. |
+| `statute_seo_settings` | All settings, as `[ group ][ key ]`. Groups: `general`, `titles`, `optimization`, `social`, `sitemap`, `llms_txt`, `image_seo`, `rich_snippet`, `404_monitor`, `broken_links`, `search_console`, `instant_indexing`, `crawl_optimization`, `email_reports`, `redirections`, `woocommerce`, `local_seo`, `web_stories`, `acf`, `bbpress`, `buddypress`, `content_ai` (AI settings: creativity, suggestions per request, output length, emoji, bulk auto-apply, generate on publish and `history_retention`, the days Content AI runs are kept (`30`, `90`, `180`, `365` or `forever`); the voice lives in `statute_seo_voice_profiles`) and `modules` (`[ 'modules' ][ 'enabled' ]` lists the built-in modules that are on; `[ 'modules' ][ 'disabled' ]` lists modules the user switched off, so an integration module stays off when its partner plugin is reactivated). Only values that differ from the default are stored, so read settings with `StatuteSeo\Settings::get( $group, $key, $default )`, which falls back to the default, rather than reading the option directly. |
 | `statute_seo_voice_profiles` | The voice profiles, a list of up to 20 (`id`, `name`, `tone`, `audience`, `style_notes`, `words_use`, `words_avoid`, `reading_level`, `sample`, `is_default`). Not autoloaded. The default profile is what the AI tools send as their voice. |
 | `statute_seo_onboarding_complete` | Set when the setup wizard is finished or skipped. |
 | `statute_seo_robots_txt_content` | Custom robots.txt from the robots.txt editor. |
@@ -142,7 +143,7 @@ Transients and short-lived options also use the `statute_seo_` prefix (caches, l
 | `{prefix}statute_seo_404_logs` | 404 Monitor log |
 | `{prefix}statute_seo_broken_links` | Broken link check results |
 | `{prefix}statute_seo_gsc_cache` | Cached Search Console data |
-| `{prefix}statute_seo_ai_runs` | The history of Content AI runs: what the AI wrote, for whom, with how many words and credits |
+| `{prefix}statute_seo_ai_runs` | The history of Content AI runs: what the AI wrote, for whom, with how many words and credits. A run's `cloud_run_id` is unique per user (NULL when Statute Cloud gave none). Pruned daily by the `statute_seo_ai_history_prune` action to the `content_ai` `history_retention` setting. |
 
 ## What uninstalling removes
 

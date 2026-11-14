@@ -10,6 +10,7 @@ namespace StatuteSeo\REST;
 
 use StatuteSeo\Cloud\CloudContext;
 use StatuteSeo\Cloud\CloudErrorMapper;
+use StatuteSeo\Cloud\PendingJobs;
 use StatuteSeo\Writing\HistoryRepository;
 use StatuteSeo\Writing\RunSanitizer;
 use StatuteSeo\Writing\TicketClient;
@@ -233,13 +234,16 @@ class WritingController {
      * Save a streamed run to the current user's history.
      *
      * The word and credit counts in the request are shown in the history
-     * only; Statute Cloud bills its own count.
+     * only; Statute Cloud bills its own count. A run whose ID is a background
+     * job still waiting for its result is refused: the webhook is the only
+     * writer of a background run, so the browser cannot save text under the
+     * job that the result then replaces.
      *
      * @since 1.0.0
      *
      * @param WP_REST_Request $request Request with the run: cloud_run_id, kind, tool, post_id, voice_id, language, tier, input, output, sources, words, credits, status.
      *
-     * @return WP_REST_Response 201 with `{ id }`, or the error.
+     * @return WP_REST_Response 201 with `{ id }`, 409 `run_pending` for a background job still waiting for its result, or the error.
      */
     public function complete( WP_REST_Request $request ): WP_REST_Response {
         $params = (array) $request->get_json_params();
@@ -251,7 +255,12 @@ class WritingController {
             return $this->error( $access );
         }
 
-        $id = $this->history->save( $this->sanitizer->clean( $params, get_current_user_id() ) );
+        $run = $this->sanitizer->clean( $params, get_current_user_id() );
+        if ( $this->is_pending_job( $run['cloud_run_id'] ) ) {
+            return $this->error( new WP_Error( 'run_pending', __( 'This run is still being written in the background. Its result is saved to the history when it arrives.', 'statute-seo' ), array( 'status' => 409 ) ) );
+        }
+
+        $id = $this->history->save( $run );
         if ( 0 === $id ) {
             return new WP_REST_Response(
                 array(
@@ -266,6 +275,21 @@ class WritingController {
         CloudContext::forget();
 
         return new WP_REST_Response( array( 'id' => $id ), 201 );
+    }
+
+    /**
+     * Whether a run ID is a background writing job still waiting for its result.
+     *
+     * @since 1.0.0
+     *
+     * @param string $cloud_run_id Run ID from the request.
+     *
+     * @return bool True when a pending writing job has that ID.
+     */
+    private function is_pending_job( string $cloud_run_id ): bool {
+        $job = '' === $cloud_run_id ? null : PendingJobs::get( $cloud_run_id );
+
+        return null !== $job && TicketClient::JOB_TYPE === ( $job['type'] ?? '' );
     }
 
     /**
@@ -319,7 +343,7 @@ class WritingController {
         $status = is_array( $data ) && isset( $data['status'] ) ? (int) $data['status'] : 0;
 
         // Errors this controller raised carry no cloud call to a mapped action: answer them as they are.
-        if ( in_array( $error->get_error_code(), array( 'invalid_run', 'voice_not_found', 'rest_forbidden', 'invalid_ticket', 'invalid_job' ), true ) ) {
+        if ( in_array( $error->get_error_code(), array( 'invalid_run', 'voice_not_found', 'rest_forbidden', 'invalid_ticket', 'invalid_job', 'run_pending' ), true ) ) {
             return new WP_REST_Response(
                 array(
                     'code'    => $error->get_error_code(),

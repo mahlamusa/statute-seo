@@ -4,7 +4,7 @@
             <div>
                 <div class="eyebrow">{{ __( 'AI settings', 'statute-seo' ) }}</div>
                 <p class="dim ai-settings__lead">
-                    {{ __( 'How many suggestions title and description tools return and how they handle them. Tone, audience and words to use or avoid come from your default voice profile.', 'statute-seo' ) }}
+                    {{ __( 'How many suggestions title and description tools return, how they handle them, and how long Content AI history is kept. Tone, audience and words to use or avoid come from your default voice profile.', 'statute-seo' ) }}
                 </p>
             </div>
             <button
@@ -54,9 +54,9 @@
  * Statute SEO - AI settings on the AI page.
  *
  * Edits the `content_ai` settings group (creativity, suggestion count, output
- * length, emoji, and the bulk and on-publish titles and descriptions
- * switches) through the settings REST route, rendering whatever fields the
- * PHP schema declares. The voice (tone, audience, style notes, words to use
+ * length, emoji, the bulk and on-publish titles and descriptions
+ * switches, and the Content AI history retention) through the settings
+ * REST route, rendering whatever fields the PHP schema declares. The voice (tone, audience, style notes, words to use
  * or avoid) is not in this group: it comes from the voice profiles.
  *
  * @since 1.0.0

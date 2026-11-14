@@ -1614,6 +1614,34 @@ class Settings {
                     'type'    => 'boolean',
                     'default' => false,
                 ),
+                'history_retention'        => array(
+                    'label'   => __( 'Keep Content AI history', 'statute-seo' ),
+                    'help'    => __( 'How long the text the AI wrote stays in the History tab. Older runs are deleted once a day. The history is stored on this site only.', 'statute-seo' ),
+                    'type'    => 'select',
+                    'default' => '90',
+                    'options' => array(
+                        array(
+                            'value' => '30',
+                            'label' => __( '30 days', 'statute-seo' ),
+                        ),
+                        array(
+                            'value' => '90',
+                            'label' => __( '90 days', 'statute-seo' ),
+                        ),
+                        array(
+                            'value' => '180',
+                            'label' => __( '180 days', 'statute-seo' ),
+                        ),
+                        array(
+                            'value' => '365',
+                            'label' => __( '1 year', 'statute-seo' ),
+                        ),
+                        array(
+                            'value' => 'forever',
+                            'label' => __( 'Forever', 'statute-seo' ),
+                        ),
+                    ),
+                ),
             ),
         );
     }

@@ -125,7 +125,8 @@ class TicketClient {
      * Submit the run as a background job.
      *
      * The pending job keeps the user and the run, so the webhook can save the
-     * result to that user's history whatever the payload says.
+     * result to that user's history whatever the payload says. The job is
+     * also listed for the user, so erasing their personal data drops it.
      *
      * @since 1.0.0
      *
@@ -161,6 +162,7 @@ class TicketClient {
                 'input'    => $run['input'],
             )
         );
+        PendingWriteJobs::track( $user_id, $job_id );
 
         return array(
             'job_id'      => $job_id,

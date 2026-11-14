@@ -12,6 +12,7 @@ use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\REST\AiImagesController;
 use StatuteSeo\REST\VoiceLearnController;
 use StatuteSeo\REST\WritingController;
+use StatuteSeo\REST\WritingHistoryController;
 use StatuteSeo\Services\ModuleRegistry;
 
 defined( 'ABSPATH' ) || exit;
@@ -79,7 +80,7 @@ class WritingModule {
     }
 
     /**
-     * Register the writing, voice learning and AI images routes.
+     * Register the writing, voice learning, history and AI images routes.
      *
      * @since 1.0.0
      *
@@ -99,6 +100,7 @@ class WritingModule {
             new WriteJobStatus( $history )
         ) )->register_routes();
         ( new VoiceLearnController( $tickets, new VoiceLearnRequest( $posts ), $posts ) )->register_routes();
+        ( new WritingHistoryController( $history, new HistoryPresenter() ) )->register_routes();
         ( new AiImagesController() )->register_routes();
     }
 }

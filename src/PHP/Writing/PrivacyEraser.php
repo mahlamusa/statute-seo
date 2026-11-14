@@ -15,8 +15,10 @@ defined( 'ABSPATH' ) || exit;
  *
  * Registered on `wp_privacy_personal_data_erasers`. Deletes in batches of
  * {@see self::BATCH}, the way WordPress asks, and reports it is done when a
- * batch was not full. Other Content AI data (chat conversations) registers
- * its own eraser next to this one.
+ * batch was not full. It also drops the user's background writing jobs that
+ * are still waiting for their result, so their input is erased and a result
+ * that arrives later cannot save a run again. Other Content AI data (chat
+ * conversations) registers its own eraser next to this one.
  *
  * @since 1.0.0
  */
@@ -82,11 +84,21 @@ class PrivacyEraser {
      * @return array{items_removed: bool, items_retained: bool, messages: string[], done: bool} Eraser response.
      */
     public function erase( string $email ): array {
-        $user    = get_user_by( 'email', $email );
-        $removed = $user ? $this->history->delete_for_user( (int) $user->ID, self::BATCH ) : 0;
+        $user = get_user_by( 'email', $email );
+        if ( ! $user ) {
+            return array(
+                'items_removed'  => false,
+                'items_retained' => false,
+                'messages'       => array(),
+                'done'           => true,
+            );
+        }
+
+        $dropped = PendingWriteJobs::drop_for_user( (int) $user->ID );
+        $removed = $this->history->delete_for_user( (int) $user->ID, self::BATCH );
 
         return array(
-            'items_removed'  => $removed > 0,
+            'items_removed'  => $removed > 0 || $dropped > 0,
             'items_retained' => false,
             'messages'       => array(),
             'done'           => $removed < self::BATCH,

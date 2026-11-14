@@ -311,6 +311,39 @@ class WritingControllerTest extends WritingTestCase {
     }
 
     /**
+     * The browser cannot save a run under a background job that is still waiting for its result.
+     *
+     * @return void
+     */
+    public function test_complete_refuses_a_pending_job_id(): void {
+        Functions\when( 'get_transient' )->alias(
+            static function ( $key ) {
+                return 'statute_seo_job_job-7' === $key
+                    ? array(
+                        'type'       => 'write',
+                        'user_id'    => 3,
+                        'connection' => '',
+                    )
+                    : false;
+            }
+        );
+        Functions\when( 'get_option' )->justReturn( '' );
+
+        $response = $this->controller()->complete(
+            $this->request(
+                array(
+                    'cloud_run_id' => 'job-7',
+                    'output'       => 'Early',
+                )
+            )
+        );
+
+        $this->assertSame( 409, $response->get_status() );
+        $this->assertSame( 'run_pending', $response->get_data()['code'] );
+        $this->assertSame( array(), $this->db->runs );
+    }
+
+    /**
      * A save with nothing to save is refused.
      *
      * @return void

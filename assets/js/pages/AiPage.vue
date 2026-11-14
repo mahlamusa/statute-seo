@@ -64,6 +64,7 @@
             </div>
 
             <AiVoices v-else-if="activeTab === 'voices'" id="ai-panel-voices" role="tabpanel" aria-labelledby="ai-tab-voices" />
+            <AiHistory v-else-if="activeTab === 'history'" id="ai-panel-history" role="tabpanel" aria-labelledby="ai-tab-history" />
         </template>
     </div>
 
@@ -81,7 +82,8 @@
  * Upgrade, the account, the AI tools, the cost of each action and the AI
  * settings, after a reconnect prompt when the site address changed since
  * it connected. Users who manage AI templates also get the Voices tab, where
- * they edit the voice profiles. Everything about the connection, plan, balance and prices
+ * they edit the voice profiles. Users who may write with Content AI get
+ * the History tab, listing what Content AI wrote on this site. Everything about the connection, plan, balance and prices
  * comes from the cloud context. The OAuth callback returns here with
  * `cloud_connected`, or `cloud_error` with an error code, in the query string.
  *
@@ -104,13 +106,17 @@ import AiToolGrid from './ai/AiToolGrid.vue'
 import AiCostTable from './ai/AiCostTable.vue'
 import AiSettings from './ai/AiSettings.vue'
 import AiVoices from './ai/AiVoices.vue'
+import AiHistory from './ai/AiHistory.vue'
 
 const cloud = useCloudContext()
 
 const canManageVoices = Boolean(((window.statuteSeoConfig || {}).currentUser || {}).canManageAiTemplates)
+// The History tab needs the Content AI writer module and the right to write.
+const canWrite = Boolean((window.statuteSeoConfig || {}).canWrite)
 const tabs = [
     { key: 'overview', label: __( 'Overview', 'statute-seo' ) },
     canManageVoices && { key: 'voices', label: __( 'Voices', 'statute-seo' ) },
+    canWrite && { key: 'history', label: __( 'History', 'statute-seo' ) },
 ].filter(Boolean)
 const activeTab = ref('overview')
 

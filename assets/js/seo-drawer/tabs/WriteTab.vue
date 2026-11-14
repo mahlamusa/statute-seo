@@ -93,6 +93,8 @@
                 {{ __( 'The text was written, but it could not be saved to your history.', 'statute-seo' ) }}
             </p>
         </section>
+
+        <PostHistory v-if="postId" :post-id="postId" :refresh-key="state.historyId" />
     </div>
 </template>
 
@@ -106,8 +108,8 @@
  * the text after it, and Copy puts it on the clipboard; nothing changes in
  * the post before that. The tool library, inline commands and the article
  * wizard add their own screens on top of the same run, preview and editor
- * adapter. Shown only when the Content AI writer module is on and the user
- * may use it.
+ * adapter. Below it, the post's Content AI history. Shown only when the
+ * Content AI writer module is on and the user may use it.
  *
  * @since 1.0.0
  */
@@ -117,6 +119,7 @@ import AiActionButton from '@/js/components/ai/AiActionButton.vue'
 import CreditEstimate from '@/js/writing/components/CreditEstimate.vue'
 import PreviewPopover from '@/js/writing/components/PreviewPopover.vue'
 import VoicePicker from '@/js/writing/components/VoicePicker.vue'
+import PostHistory from '@/js/writing/components/PostHistory.vue'
 import { initialRunState } from '@/js/writing/createWritingRun'
 import { countWords, estimateFromContext } from '@/js/writing/estimate'
 import { pickEditorAdapter } from '@/js/writing/pickEditorAdapter'
@@ -141,6 +144,7 @@ const inputWords = computed(() => countWords(instruction.value))
 const estimate = computed(() => estimateFromContext(cloud, { tier: tier.value, maxWords: maxWords.value, inputWords: inputWords.value }))
 const writing = computed(() => state.status === 'preparing' || state.status === 'streaming')
 const showPreview = computed(() => state.text !== '' || writing.value)
+const postId = computed(() => Number(store.activeObject && store.activeObject.id) || 0)
 
 /**
  * Start the run.
@@ -158,7 +162,7 @@ async function onWrite() {
         tier: tier.value,
         language: 'auto',
         max_words: maxWords.value,
-        post_id: Number(store.activeObject && store.activeObject.id) || 0,
+        post_id: postId.value,
         voice_id: voiceId.value,
         input: { prompt: instruction.value.trim() },
     })
