@@ -7,10 +7,17 @@ use Brain\Monkey\Functions;
 use StatuteSeo\Settings;
 
 /**
+ * Settings test suite.
+ *
  * @covers \StatuteSeo\Settings
  */
 class SettingsTest extends TestCase {
 
+    /**
+     * Set up Brain\Monkey and the sanitising functions.
+     *
+     * @return void
+     */
     protected function setUp(): void {
         parent::setUp();
         Monkey\setUp();
@@ -19,11 +26,21 @@ class SettingsTest extends TestCase {
         Functions\when( 'sanitize_textarea_field' )->returnArg();
     }
 
+    /**
+     * Tear down Brain\Monkey.
+     *
+     * @return void
+     */
     protected function tearDown(): void {
         Monkey\tearDown();
         parent::tearDown();
     }
 
+    /**
+     * Defaults are a nested array holding every settings group.
+     *
+     * @return void
+     */
     public function test_get_defaults_returns_nested_array_with_all_groups(): void {
         $defaults = Settings::get_defaults();
         $this->assertIsArray( $defaults );
@@ -34,6 +51,11 @@ class SettingsTest extends TestCase {
         $this->assertArrayHasKey( 'modules', $defaults );
     }
 
+    /**
+     * A stored option that is not an array still yields every group.
+     *
+     * @return void
+     */
     public function test_get_all_handles_non_array_stored_option(): void {
         Functions\when( 'get_option' )->justReturn( 'broken' );
 
@@ -42,12 +64,22 @@ class SettingsTest extends TestCase {
         $this->assertArrayHasKey( 'optimization', $all );
     }
 
+    /**
+     * An unknown field returns the given default.
+     *
+     * @return void
+     */
     public function test_get_returns_default_for_missing_field(): void {
         Functions\when( 'get_option' )->justReturn( array() );
 
         $this->assertSame( 'fallback', Settings::get( 'optimization', 'nonexistent', 'fallback' ) );
     }
 
+    /**
+     * Boolean fields are cast to bool.
+     *
+     * @return void
+     */
     public function test_sanitize_field_boolean(): void {
         $field = array(
             'type'    => 'boolean',
@@ -58,6 +90,11 @@ class SettingsTest extends TestCase {
         $this->assertTrue( Settings::sanitize_field( 'test', 'yes', $field ) );
     }
 
+    /**
+     * Integer fields are cast to int.
+     *
+     * @return void
+     */
     public function test_sanitize_field_integer(): void {
         $field = array(
             'type'    => 'integer',
@@ -67,6 +104,11 @@ class SettingsTest extends TestCase {
         $this->assertSame( 0, Settings::sanitize_field( 'test', 'abc', $field ) );
     }
 
+    /**
+     * Multiselect fields keep an array of values.
+     *
+     * @return void
+     */
     public function test_sanitize_field_multiselect(): void {
         $field  = array(
             'type'    => 'multiselect',
@@ -76,6 +118,11 @@ class SettingsTest extends TestCase {
         $this->assertSame( array( 'post', 'page' ), $result );
     }
 
+    /**
+     * Multiselect fields split a comma-separated string.
+     *
+     * @return void
+     */
     public function test_sanitize_field_multiselect_from_string(): void {
         $field  = array(
             'type'    => 'multiselect',
@@ -85,6 +132,11 @@ class SettingsTest extends TestCase {
         $this->assertSame( array( 'post', 'page' ), $result );
     }
 
+    /**
+     * Select fields keep the chosen value.
+     *
+     * @return void
+     */
     public function test_sanitize_field_select(): void {
         $field = array(
             'type'    => 'select',
@@ -93,6 +145,11 @@ class SettingsTest extends TestCase {
         $this->assertSame( 'gpt-4o', Settings::sanitize_field( 'test', 'gpt-4o', $field ) );
     }
 
+    /**
+     * Password fields keep the value.
+     *
+     * @return void
+     */
     public function test_sanitize_field_password(): void {
         $field = array(
             'type'    => 'password',
@@ -101,6 +158,11 @@ class SettingsTest extends TestCase {
         $this->assertSame( 'sk-key', Settings::sanitize_field( 'test', 'sk-key', $field ) );
     }
 
+    /**
+     * String fields keep plain text.
+     *
+     * @return void
+     */
     public function test_sanitize_field_string_default(): void {
         $field = array(
             'type'    => 'string',
@@ -159,11 +221,21 @@ class SettingsTest extends TestCase {
         $this->assertSame( 'textarea', $schema['404_monitor']['fields']['exclude_patterns']['type'] );
     }
 
+    /**
+     * An unknown group is empty.
+     *
+     * @return void
+     */
     public function test_get_group_returns_empty_for_unknown_group(): void {
         Functions\when( 'get_option' )->justReturn( array() );
         $this->assertSame( array(), Settings::get_group( 'nonexistent' ) );
     }
 
+    /**
+     * Export returns every group when no groups are requested.
+     *
+     * @return void
+     */
     public function test_get_for_export_returns_all_groups_when_filter_empty(): void {
         Functions\when( 'get_option' )->justReturn( array() );
 
@@ -173,6 +245,11 @@ class SettingsTest extends TestCase {
         $this->assertArrayHasKey( 'titles', $exported );
     }
 
+    /**
+     * Export returns only the requested groups.
+     *
+     * @return void
+     */
     public function test_get_for_export_filters_to_requested_groups(): void {
         Functions\when( 'get_option' )->justReturn( array() );
 
@@ -180,6 +257,11 @@ class SettingsTest extends TestCase {
         $this->assertSame( array( 'optimization' ), array_keys( $exported ) );
     }
 
+    /**
+     * Export leaves out password fields.
+     *
+     * @return void
+     */
     public function test_get_for_export_excludes_password_fields(): void {
         Functions\when( 'get_option' )->justReturn(
             array(
@@ -196,6 +278,11 @@ class SettingsTest extends TestCase {
         $this->assertArrayHasKey( 'enabled', $exported['instant_indexing'] );
     }
 
+    /**
+     * Export keeps keys that are not in the schema.
+     *
+     * @return void
+     */
     public function test_get_for_export_preserves_dynamic_non_schema_keys(): void {
         // The `titles` group stores dynamic pt_*/tax_* keys not declared in get_schema().
         // Export must include them — they hold per-post-type and per-taxonomy SEO config.
