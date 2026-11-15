@@ -36,7 +36,7 @@ Administrators always keep the **Role Manager** permission, so you can't lock yo
 | Permission | Lets the role… | Default roles |
 |---|---|---|
 | **Dashboard** | Open **Statute SEO > Dashboard** and see its data. | Administrator, Editor, Author |
-| **Content Optimizer** | Use the AI features for posts they can edit: the SEO drawer's **AI** tab, **Optimize with AI**, the **Optimize SEO** and **Generate SEO titles and descriptions** bulk actions, keyword research, content briefs and rank tracking, and Content AI: inline commands, the **Write** and **Chat** tabs, the article wizard, product copy and their own Content AI history. AI images also need the WordPress permission to upload files. AI actions spend the site's Statute Cloud credits. | Administrator, Editor, Author |
+| **Content Optimizer** | Use the AI features for posts they can edit: the SEO drawer's **AI** tab, **Optimize with AI**, the **Optimize SEO** and **Generate SEO titles and descriptions** bulk actions, keyword research, content briefs and rank tracking, and Content AI: inline commands, the **Write** and **Chat** tabs, the article wizard, product copy and their own Content AI history, also on the **History** tab of **Statute SEO > AI**. AI images also need the WordPress permission to upload files. AI actions spend the site's Statute Cloud credits. | Administrator, Editor, Author |
 | **Site Auditor** | Open **Statute SEO > Site Auditor** to run and view site audits. | Administrator, Editor |
 | **Status & Tools** | Open **Status & Tools**: logs, scheduled actions, the robots.txt editor and the 404 Monitor. | Administrator, Editor |
 | **Role Manager** | Change these permissions. | Administrator |
@@ -58,7 +58,7 @@ What non-administrators can reach in practice:
 - **Dashboard**, with the Dashboard permission (editors and authors by default). The **Pages, by score** table also needs the Content Optimizer permission; without it, the rest of the Dashboard shows and the table is hidden.
 - **Site Auditor**, with the Site Auditor permission (editors by default),
 - **Status & Tools**, with the Status & Tools permission (editors by default),
-- **Statute SEO > AI**, with the Settings permission.
+- **Statute SEO > AI**, with the Settings permission, or with Content Optimizer for the **Write** and **History** tabs only (their own runs) while the Content AI writer module is on.
 
 ## Reset to the defaults
 

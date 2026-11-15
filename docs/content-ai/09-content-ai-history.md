@@ -17,9 +17,9 @@ The history is stored on your own site, in your WordPress database. Statute Clou
 
 ## Who sees what
 
-- Each user sees the runs they started.
+- Each user sees the runs they started. Editors and authors see only their own runs, on the AI page and in the editor.
 - Administrators (users who can manage the site's options) see everyone's runs and can filter by user.
-- You need the **Content Optimizer** permission to use the history, the same permission that lets you write with AI. See [Control who can use Statute SEO](../settings-and-tools/05-role-manager.md).
+- You need the **Content Optimizer** permission to use the history, the same permission that lets you write with AI. The site checks this on every request, so a user cannot read another user's runs by changing the address. See [Control who can use Statute SEO](../settings-and-tools/05-role-manager.md).
 
 ## The History tab
 
@@ -43,7 +43,7 @@ To narrow the list:
 
 Click **Clear filters** to see everything again.
 
-The History tab shows when the **Content AI writer** module is on (see [Turn modules on and off](../modules/01-manage-modules.md)). The AI page itself needs the Statute SEO settings permission, so editors and authors find their history in the editor instead (below).
+The History tab shows when the **Content AI writer** module is on (see [Turn modules on and off](../modules/01-manage-modules.md)). Editors and authors with the **Content Optimizer** permission can open **Statute SEO > AI** too: they see the **History** tab (and **Write** on a connected site), but not the **Overview** tab with the credits, account, prices and AI settings.
 
 ## Read, copy or open a run
 

@@ -167,17 +167,19 @@ export function humanizeAction(action) {
  * Lists every action the cloud context prices: flat prices from
  * `pricing.actions` (an action the catalog does not know gets a name made
  * from its key), the keyword volumes price from `pricing.keyword_volumes`,
- * optimize and the daily rank check.
+ * optimize, the daily rank check and, last, the Content AI writing prices
+ * from `pricing.writing` ({@see writingCostRows}).
  *
  * Each row carries the raw numbers; the page formats them. `kind` is
  * `flat` (one price per run), `per_ten` (price per 10 keywords),
- * `optimize` (base + per check fixed, capped at max) or `rank_check`
- * (credits per batch of `perKeywords` tracked keywords, every day).
+ * `optimize` (base + per check fixed, capped at max), `rank_check`
+ * (credits per batch of `perKeywords` tracked keywords, every day) or
+ * `per_words` (`cost` credits per `perWords` words written).
  *
  * @since 1.0.0
  *
  * @param {Object} context Cloud context.
- * @returns {Array<{action: string, label: string, description: string, kind: string, cost: number|null, base?: number, perMetric?: number, max?: number, perKeywords?: number}>} Rows; empty when the cloud reports no prices.
+ * @returns {Array<{action: string, label: string, description: string, kind: string, cost: number|null, base?: number, perMetric?: number, max?: number, perKeywords?: number, perWords?: number}>} Rows; empty when the cloud reports no prices.
  */
 export function costRows(context) {
     const pricing = (context && context.pricing) || {}
@@ -209,7 +211,7 @@ export function costRows(context) {
         })
     }
 
-    if (!actions) return rows
+    if (!actions) return rows.concat(writingCostRows(context))
 
     const priced = [OPTIMIZE_ACTION, RANK_CHECK_ACTION]
     const prices = { ...actions, [PER_TEN_KEYWORDS_ACTION]: pricing.keyword_volumes }
@@ -228,7 +230,70 @@ export function costRows(context) {
         rows.push({ action, label: humanizeAction(action), description: '', kind: 'flat', cost: actions[action] })
     })
 
-    return rows
+    return rows.concat(writingCostRows(context))
+}
+
+/**
+ * Rows of the cost table for Content AI writing, from `pricing.writing`.
+ *
+ * The same block the editor estimate reads: Standard and Premium are priced
+ * per words written (`kind` `per_words`, one credit per `perWords` words),
+ * research, images and voice learning at a flat price. The action keys are
+ * the ones Statute Cloud gates by plan (`write.premium`, `write.research`),
+ * so the plan note shows for them. A tier or price the cloud does not
+ * report is left out.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object} context Cloud context.
+ * @returns {Array<{action: string, label: string, description: string, kind: string, cost: number, perWords?: number}>} Rows; empty when the cloud reports no writing prices.
+ */
+export function writingCostRows(context) {
+    const writing = context && context.pricing && context.pricing.writing
+    if (!writing || typeof writing !== 'object') return []
+
+    const tiers = writing.tiers && typeof writing.tiers === 'object' ? writing.tiers : {}
+    const tierRows = [
+        {
+            action: 'write.standard',
+            tier: 'standard',
+            label: __( 'Content AI writing, Standard', 'statute-seo' ),
+            description: __( 'Text the AI writes in Standard quality, billed by the words written.', 'statute-seo' ),
+        },
+        {
+            action: 'write.premium',
+            tier: 'premium',
+            label: __( 'Content AI writing, Premium', 'statute-seo' ),
+            description: __( 'Text the AI writes in Premium quality, billed by the words written.', 'statute-seo' ),
+        },
+    ]
+        .filter((row) => tiers[row.tier] && typeof tiers[row.tier].words_per_credit === 'number' && tiers[row.tier].words_per_credit > 0)
+        .map(({ action, label, description, tier }) => ({ action, label, description, kind: 'per_words', cost: 1, perWords: tiers[tier].words_per_credit }))
+
+    const flatRows = [
+        {
+            action: 'write.research',
+            key: 'research_credits',
+            label: __( 'Live search research', 'statute-seo' ),
+            description: __( 'Researches the pages that rank for your keyword before the article wizard writes, per article.', 'statute-seo' ),
+        },
+        {
+            action: 'write.image',
+            key: 'image_credits',
+            label: __( 'AI image', 'statute-seo' ),
+            description: __( 'Generates an image for a post, per image.', 'statute-seo' ),
+        },
+        {
+            action: 'write.voice_learn',
+            key: 'voice_learn_credits',
+            label: __( 'Learn a voice from my posts', 'statute-seo' ),
+            description: __( 'Drafts a voice profile from posts you pick.', 'statute-seo' ),
+        },
+    ]
+        .filter((row) => typeof writing[row.key] === 'number')
+        .map(({ action, label, description, key }) => ({ action, label, description, kind: 'flat', cost: writing[key] }))
+
+    return tierRows.concat(flatRows)
 }
 
 /**

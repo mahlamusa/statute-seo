@@ -23,7 +23,7 @@
         </template>
 
         <template v-else>
-            <div v-if="cloud.connected && cloud.site_moved" class="card ai-page__notice" role="alert">
+            <div v-if="canManageAi && cloud.connected && cloud.site_moved" class="card ai-page__notice" role="alert">
                 <p>{{ siteMovedError().message }}</p>
                 <button type="button" class="btn btn--sm btn--accent" @click="openConnectDialog(siteMovedError())">
                     {{ __( 'Connect Statute Cloud', 'statute-seo' ) }}
@@ -75,7 +75,7 @@
             </div>
 
             <AiVoices v-else-if="activeTab === 'voices'" id="ai-panel-voices" role="tabpanel" aria-labelledby="ai-tab-voices" />
-            <AiHistory v-else-if="activeTab === 'history'" id="ai-panel-history" role="tabpanel" aria-labelledby="ai-tab-history" />
+            <AiHistory v-else-if="activeTab === 'history'" id="ai-panel-history" :role="tabs.length > 1 ? 'tabpanel' : undefined" :aria-labelledby="tabs.length > 1 ? 'ai-tab-history' : undefined" />
             <div v-else-if="activeTab === 'write'" id="ai-panel-write" role="tabpanel" aria-labelledby="ai-tab-write" class="card ai-page__tab">
                 <ToolsPanel />
             </div>
@@ -91,7 +91,10 @@
 /**
  * Statute SEO - The AI page (Statute SEO › AI).
  *
- * Always listed, whatever the module or connection state. Not connected, the
+ * Always listed for users with the Statute SEO settings permission, whatever
+ * the module or connection state. Editors and authors who may write with
+ * Content AI open it too, for the Write and History tabs only: History then
+ * lists only their own runs, which the history REST routes enforce. Not connected, the
  * Overview tab shows the free-credit offer, what each AI feature does and the
  * Connect button. Connected, it shows the credit meter with Top up and Subscribe or
  * Upgrade, the account, the AI tools, the cost of each action and the AI
@@ -137,17 +140,19 @@ import TemplateManager from '@/js/writing/components/TemplateManager.vue'
 
 const cloud = useCloudContext()
 
+// Overview (connection, credits, prices and AI settings) needs the Statute SEO settings permission.
+const canManageAi = Boolean(((window.statuteSeoConfig || {}).currentUser || {}).canManageAi)
 const canManageVoices = Boolean(((window.statuteSeoConfig || {}).currentUser || {}).canManageAiTemplates)
 // The Write and History tabs and the article wizard need the Content AI writer module and the right to write.
 const canWrite = Boolean((window.statuteSeoConfig || {}).canWrite)
 // The Templates tab needs the writer module and the Manage AI templates permission.
 const writerOn = Boolean(((window.statuteSeoConfig || {}).modules || {}).contentWriter)
-const tabs = computed(() => aiPageTabs({ canWrite, canManageVoices, writerOn, connected: Boolean(cloud.connected) }))
-const activeTab = ref('overview')
+const tabs = computed(() => aiPageTabs({ canManageAi, canWrite, canManageVoices, writerOn, connected: Boolean(cloud.connected) }))
+const activeTab = ref(tabs.value.length ? tabs.value[0].key : '')
 
-// Write and Templates go away when the site disconnects: fall back to Overview.
+// Write and Templates go away when the site disconnects: fall back to the first tab.
 watch(tabs, (list) => {
-    if (!list.some((tab) => tab.key === activeTab.value)) activeTab.value = 'overview'
+    if (list.length && !list.some((tab) => tab.key === activeTab.value)) activeTab.value = list[0].key
 })
 
 /**
