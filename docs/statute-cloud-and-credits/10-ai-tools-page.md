@@ -27,10 +27,10 @@ The page has tabs. Which ones you see depends on your permissions and on the **C
 
 | Tab | What it holds | Who sees it |
 |---|---|---|
-| **Overview** | The sections below: credits, account, the article wizard card, the AI tools, the price list and AI settings. | Everyone who can open the page |
+| **Overview** | The sections below: credits, account, the article wizard card, the AI tools, the price list and AI settings. | Users with the Settings permission |
 | **Write** | The writing tools library. See [Use the writing tools](../content-ai/03-content-ai-writing-tools.md). | Users who can write with Content AI, on a connected site |
 | **Voices** | Your voice profiles and **Learn from my posts**. See [Set up voice profiles](../content-ai/07-content-ai-voice-profiles.md). | Users with **Manage AI templates** |
-| **History** | Everything Content AI wrote on this site. See [Find what the AI wrote in your history](../content-ai/09-content-ai-history.md). | Users who can write with Content AI |
+| **History** | What Content AI wrote on this site: administrators see everyone's runs, other users only their own. See [Find what the AI wrote in your history](../content-ai/09-content-ai-history.md). | Users who can write with Content AI |
 | **Templates** | Your custom writing tools. See [Create custom templates](../content-ai/04-content-ai-custom-templates.md). | Users with **Manage AI templates**, on a connected site |
 
 Use the arrow keys, Home and End to move between tabs.
@@ -72,7 +72,7 @@ Optimize, title and description suggestions, keyword suggestions and readability
 
 ## What each action costs
 
-The live price list for your account. Content AI writing is priced by the words written, so it is not in this table: each writing run shows its own estimate before it starts. See [What each AI action costs](04-what-each-action-costs.md).
+The live price list for your account. The Content AI writing rows come last: Standard and Premium writing (credits per words written), live search research, AI images and learning a voice from your posts. Each writing run also shows its own estimate before it starts. See [What each AI action costs](04-what-each-action-costs.md).
 
 ## AI settings
 
@@ -80,7 +80,7 @@ The **AI settings** card holds the creativity, number of suggestions, output len
 
 ## Who can see the page
 
-Users with the Statute SEO settings permission (administrators by default) can open the AI page. Only administrators can connect, disconnect, buy credits and change the social image settings.
+Users with the Statute SEO settings permission (administrators by default) can open the whole AI page. While the **Content AI writer** module is on, users with the **Content Optimizer** permission (editors and authors by default) can open it too, for their own **History** and the **Write** tab (and **Voices** and **Templates** with **Manage AI templates**); they do not see the **Overview** tab, and still see their History when Statute Cloud is unreachable. Only administrators can connect, disconnect, buy credits and change the social image settings.
 
 ## Related
 

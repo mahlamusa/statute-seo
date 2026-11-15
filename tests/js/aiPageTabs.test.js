@@ -7,7 +7,7 @@ import { describe, expect, it } from 'vitest'
 import { aiPageTabs } from '@/js/pages/ai/aiPageTabs'
 
 const keys = (access) => aiPageTabs(access).map((tab) => tab.key)
-const ALL = { canWrite: true, canManageVoices: true, writerOn: true }
+const ALL = { canManageAi: true, canWrite: true, canManageVoices: true, writerOn: true }
 
 describe('aiPageTabs', () => {
     it('shows every tab to a writer who manages templates on a connected site', () => {
@@ -19,8 +19,14 @@ describe('aiPageTabs', () => {
     })
 
     it('follows the user permissions', () => {
-        expect(keys({ canWrite: false, canManageVoices: true, writerOn: true, connected: false })).toEqual(['overview', 'voices'])
-        expect(keys({ canWrite: true, canManageVoices: false, writerOn: true, connected: true })).toEqual(['overview', 'write', 'history'])
-        expect(keys({ canWrite: false, canManageVoices: false, writerOn: false, connected: true })).toEqual(['overview'])
+        expect(keys({ canManageAi: true, canWrite: false, canManageVoices: true, writerOn: true, connected: false })).toEqual(['overview', 'voices'])
+        expect(keys({ canManageAi: true, canWrite: true, canManageVoices: false, writerOn: true, connected: true })).toEqual(['overview', 'write', 'history'])
+        expect(keys({ canManageAi: true, canWrite: false, canManageVoices: false, writerOn: false, connected: true })).toEqual(['overview'])
+    })
+
+    it('gives editors and authors who write with Content AI their history without the Overview', () => {
+        const writer = { canManageAi: false, canWrite: true, canManageVoices: false, writerOn: true }
+        expect(keys({ ...writer, connected: true })).toEqual(['write', 'history'])
+        expect(keys({ ...writer, connected: false })).toEqual(['history'])
     })
 })

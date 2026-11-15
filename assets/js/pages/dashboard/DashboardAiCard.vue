@@ -37,7 +37,7 @@
                         <div class="eyebrow">{{ __( 'AI', 'statute-seo' ) }}</div>
                         <h2 class="h2 dash-ai__heading">{{ __( 'Fix it with AI', 'statute-seo' ) }}</h2>
                     </div>
-                    <a class="btn btn--sm btn--ghost" :href="aiPageUrl">
+                    <a v-if="canManageAi" class="btn btn--sm btn--ghost" :href="aiPageUrl">
                         {{ __( 'All AI tools', 'statute-seo' ) }} <Icon name="arrow-right" :size="11" />
                     </a>
                 </div>
@@ -49,7 +49,7 @@
                     ) }}
                 </p>
 
-                <div v-if="canRun" class="dash-ai__action">
+                <div v-if="canRun && canManageAi" class="dash-ai__action">
                     <div>
                         <div class="dash-ai__action-title">{{ __( 'Write missing descriptions', 'statute-seo' ) }}</div>
                         <div class="dim dash-ai__action-desc">{{ missingMetaLabel }}</div>
@@ -134,6 +134,8 @@ const callbackError = ref('')
 const actionError = ref('')
 
 const canRun = canRunOptimizerTools()
+// The AI tools grid, where All AI tools and Write missing descriptions lead, is on the AI page Overview, which needs the settings permission.
+const canManageAi = Boolean(((window.statuteSeoConfig || {}).currentUser || {}).canManageAi)
 
 const missingMetaLabel = computed(() => {
     /* translators: %d: number of posts without a meta description */

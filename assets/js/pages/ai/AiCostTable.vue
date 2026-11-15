@@ -33,7 +33,8 @@
  *
  * Lists what each action costs exactly as Statute Cloud publishes it in
  * `GET /v1/account`, read from the cloud context, with the plan an action
- * needs when the current plan ranks too low. Shows a "not available yet"
+ * needs when the current plan ranks too low. The Content AI writing rows
+ * come from the same `pricing.writing` block as the editor estimate. Shows a "not available yet"
  * note when the cloud does not report prices.
  *
  * @since 1.0.0
@@ -53,7 +54,7 @@ const rows = computed(() => costRows(cloud))
  * @since 1.0.0
  *
  * @param {Object} row Row from costRows().
- * @returns {string} For example "2", "1 per 10 keywords", "1 per 10 keywords a day" or "1 + 1 per check fixed, up to 10".
+ * @returns {string} For example "2", "1 per 10 keywords", "1 per 10 keywords a day", "1 per 1,000 words" or "1 + 1 per check fixed, up to 10".
  */
 function formatCost(row) {
     if (row.kind === 'optimize') {
@@ -63,6 +64,10 @@ function formatCost(row) {
     if (row.kind === 'rank_check') {
         /* translators: 1: credits per batch of tracked keywords, 2: keywords in a batch */
         return sprintf( __( '%1$d per %2$d keywords a day', 'statute-seo' ), row.cost, row.perKeywords )
+    }
+    if (row.kind === 'per_words') {
+        /* translators: 1: credits, 2: words written for those credits, for example 1,000 */
+        return sprintf( __( '%1$d per %2$s words', 'statute-seo' ), row.cost, row.perWords.toLocaleString() )
     }
     if (row.kind === 'per_ten') {
         /* translators: %d: credits per 10 keywords */

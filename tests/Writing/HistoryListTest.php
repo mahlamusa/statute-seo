@@ -196,6 +196,22 @@ class HistoryListTest extends WritingTestCase {
     }
 
     /**
+     * The settings capability alone does not show other users' runs: only administrators see everyone's.
+     *
+     * @return void
+     */
+    public function test_a_settings_user_who_is_not_an_administrator_sees_only_their_own_runs(): void {
+        $this->caps = array( 'statute_seo_optimizer', 'statute_seo_settings' );
+        $this->add( array( 'user_id' => 3 ) );
+        $this->add( array( 'user_id' => 5 ) );
+
+        $mine = $this->index();
+
+        $this->assertSame( 1, $mine['total'] );
+        $this->assertSame( array( 3 ), array_column( $mine['items'], 'user_id' ) );
+    }
+
+    /**
      * An administrator sees everyone's runs and can filter by user.
      *
      * @return void
