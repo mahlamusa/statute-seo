@@ -276,12 +276,14 @@ describe('article wizard controller', () => {
         state.title = 'Trail shoes'
         state.brief.featuredImage = true
         state.brief.imageCount = 1
+        state.brief.imageStyle = 'watercolour'
+        state.brief.imageAspectRatio = '4:3'
         state.written = [{ index: 0, heading: 'Fit', html: '' }, { index: 1, heading: 'Grip', html: '' }]
 
         await controller.images()
 
         expect(generateImages).toHaveBeenCalledTimes(2)
-        expect(generateImages).toHaveBeenCalledWith({ post_id: 7, prompt: 'Trail shoes', style: 'photo', aspect_ratio: '16:9', count: 1 })
+        expect(generateImages).toHaveBeenCalledWith({ post_id: 7, prompt: 'Trail shoes', style: 'watercolour', aspect_ratio: '4:3', count: 1 })
         expect(state.images.map((slot) => [slot.key, slot.status])).toEqual([['featured', 'ready'], ['section-0', 'ready']])
         expect(state.extras.images).toBe('done')
         expect(sideloadImage).not.toHaveBeenCalled()

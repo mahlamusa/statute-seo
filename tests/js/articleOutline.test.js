@@ -10,6 +10,7 @@ import {
     addSection,
     addSubheading,
     createSection,
+    focusAfterRemoval,
     moveSection,
     outlineForRequest,
     outlineFrom,
@@ -92,5 +93,11 @@ describe('outline editor', () => {
             { heading: 'Grip', subheadings: [], brief: true },
             { heading: 'Price', subheadings: [], brief: false },
         ])
+    })
+
+    it('moves focus to the next item after a removal, or to the add button after the last', () => {
+        expect(focusAfterRemoval(1, 3)).toBe(1)
+        expect(focusAfterRemoval(3, 3)).toBe(-1)
+        expect(focusAfterRemoval(0, 0)).toBe(-1)
     })
 })

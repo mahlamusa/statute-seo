@@ -114,7 +114,28 @@ export function statusLabel(status) {
 }
 
 /**
- * A tool slug as words: `product_description` becomes `Product description`.
+ * Words of tool slugs written in capitals or with inner capitals.
+ *
+ * @since 1.0.0
+ */
+const SPECIAL_WORDS = {
+    ai: 'AI',
+    aida: 'AIDA',
+    bab: 'BAB',
+    cta: 'CTA',
+    fab: 'FAB',
+    faq: 'FAQ',
+    linkedin: 'LinkedIn',
+    pas: 'PAS',
+    seo: 'SEO',
+    url: 'URL',
+    youtube: 'YouTube',
+}
+
+/**
+ * The name of a tool: an article wizard step by its name, other slugs as
+ * words, so `product_description` becomes `Product description` and
+ * `faq_answers` becomes `FAQ answers`.
  *
  * @since 1.0.0
  *
@@ -122,7 +143,17 @@ export function statusLabel(status) {
  * @returns {string} Readable name, or an empty string.
  */
 export function toolLabel(tool) {
-    const words = String(tool || '').replace(/[_-]+/g, ' ').trim()
+    const steps = {
+        'article-research': __( 'Article research', 'statute-seo' ),
+        'article-titles': __( 'Article titles', 'statute-seo' ),
+        'article-outline': __( 'Article outline', 'statute-seo' ),
+        'article-section': __( 'Article section', 'statute-seo' ),
+        'article-seo': __( 'Article SEO', 'statute-seo' ),
+        'article-faq': __( 'Article FAQ', 'statute-seo' ),
+    }
+    const own = (map, key) => Object.prototype.hasOwnProperty.call(map, key)
+    if (own(steps, tool)) return steps[tool]
+    const words = String(tool || '').split(/[_-]+/).filter(Boolean).map((word) => (own(SPECIAL_WORDS, word) ? SPECIAL_WORDS[word] : word)).join(' ')
     return words === '' ? '' : words.charAt(0).toUpperCase() + words.slice(1)
 }
 

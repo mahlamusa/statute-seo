@@ -36,7 +36,7 @@
                 <WizardTitle v-else-if="wizard.step === 'title'" :state="wizard" :busy="busy" @regenerate="perform(controller.titles)" />
                 <WizardOutline v-else-if="wizard.step === 'outline'" :state="wizard" :busy="busy" @regenerate="perform(controller.outline)" />
                 <WizardWrite v-else-if="wizard.step === 'write'" :state="wizard" :live="live" @continue="write(true)" @retry="write(false)" />
-                <WizardExtras v-else-if="wizard.step === 'extras'" :state="wizard" :post-id="launcher.post.postId" :busy="busy" @retry="runExtra" @links-changed="perform(reloadAfterLinks)" @links-requested="addLinkCredits" @use-image="(key, id) => controller.useImage(key, id)" @skip-image="(key) => controller.skipImage(key)" @another-image="(key) => perform(() => controller.anotherImage(key))" />
+                <WizardExtras v-else-if="wizard.step === 'extras'" :state="wizard" :post-id="launcher.post.postId" :busy="busy || linksBusy" @retry="runExtra" @links-changed="perform(reloadAfterLinks)" @links-requested="addLinkCredits" @links-busy="(writing) => (linksBusy = writing)" @use-image="(key, id) => perform(() => controller.useImage(key, id))" @skip-image="(key) => controller.skipImage(key)" @another-image="(key) => perform(() => controller.anotherImage(key))" />
                 <WizardSummary v-else :state="wizard" :busy="busy" @insert-sources="perform(controller.insertSources)" />
 
                 <p v-if="error" class="awz-error" role="alert">{{ error }}</p>
@@ -48,7 +48,7 @@
                     {{ wizard.credits > 0 ? sprintf( /* translators: %d: credits */ __( 'Credits used so far: %d', 'statute-seo' ), wizard.credits ) : '' }}
                 </span>
                 <button v-if="running" type="button" class="btn" @click="controller.stop()">{{ __( 'Stop', 'statute-seo' ) }}</button>
-                <button v-if="primaryLabel" type="button" class="btn btn--accent" :disabled="busy || stepProblem(wizard) !== ''" @click="next">
+                <button v-if="primaryLabel" type="button" class="btn btn--accent" :disabled="busy || linksBusy || stepProblem(wizard) !== ''" @click="next">
                     {{ primaryLabel }}
                 </button>
                 <button v-else-if="wizard.step === 'summary'" type="button" class="btn btn--accent" @click="close">{{ __( 'Open in editor', 'statute-seo' ) }}</button>
@@ -99,9 +99,12 @@ import {
     appendToPost,
     canGoBack,
     chosenExtras,
+    extrasToRun,
+    finishLinks,
     goBack,
     goNext,
     hasProgress,
+    imagesWaitForLinks,
     initialWizardState,
     setExtra,
     stepProblem,
@@ -146,6 +149,8 @@ const wizard = ref(null)
 const runState = reactive(initialRunState())
 const controller = shallowRef(null)
 const busy = ref(false)
+// Whether the links panel is writing a link into the saved post.
+const linksBusy = ref(false)
 const error = ref('')
 const dialog = ref(null)
 const heading = ref(null)
@@ -179,7 +184,8 @@ const primaryLabel = computed(() => {
         case 'write':
             return chosenExtras(wizard.value).length > 0 ? __( 'Continue to extras', 'statute-seo' ) : __( 'Finish', 'statute-seo' )
         case 'extras':
-            return __( 'Finish', 'statute-seo' )
+            if (extrasToRun(wizard.value).length > 0) return __( 'Continue', 'statute-seo' )
+            return imagesWaitForLinks(wizard.value) ? __( 'Continue to images', 'statute-seo' ) : __( 'Finish', 'statute-seo' )
         default:
             return ''
     }
@@ -234,6 +240,7 @@ watch(
         const post = launcher.post
         error.value = ''
         busy.value = pending > 0
+        linksBusy.value = false
         opener = document.activeElement
         document.addEventListener('keydown', onStrayKeydown)
         if (paused && paused.postId === post.postId) {
@@ -372,7 +379,9 @@ function runExtra(extra) {
 }
 
 /**
- * Run the extras in order. Internal links wait for the user's review.
+ * Run the extras that have not run yet, in order. Internal links wait for
+ * the user's review, and the images after them start when the user goes on
+ * from it. A stop or close ends the run; Continue picks up the rest.
  *
  * @since 1.0.0
  *
@@ -380,8 +389,7 @@ function runExtra(extra) {
  */
 async function runExtras() {
     const current = controller.value
-    for (const extra of chosenExtras(wizard.value)) {
-        if (extra === 'links') continue
+    for (const extra of extrasToRun(wizard.value)) {
         await runExtra(extra)
         // Stop or close ends the extras: the next one would start a new paid run.
         if (controller.value !== current || runState.status === 'stopped') return
@@ -401,7 +409,8 @@ async function reloadAfterLinks() {
 }
 
 /**
- * Move to the next step and run it.
+ * Move to the next step and run it. On the Extras step, run the extras a
+ * stop left, or go from the links review on to the images, instead.
  *
  * @since 1.0.0
  *
@@ -409,6 +418,15 @@ async function reloadAfterLinks() {
  */
 async function next() {
     const state = wizard.value
+    if (state.step === 'extras' && extrasToRun(state).length > 0) {
+        await runExtras()
+        return
+    }
+    if (state.step === 'extras' && imagesWaitForLinks(state)) {
+        finishLinks(state)
+        await runExtra('images')
+        return
+    }
     if (state.step === 'brief' && stepProblem(state) === '') {
         applyBrief(state, JSON.stringify([briefInput(state.brief), state.brief.language, state.brief.voiceId, state.brief.tier, state.brief.length, state.brief.customWords]))
         if (researchPlan.value !== null) controller.value.skip(researchNotice('plan_required'))
@@ -488,6 +506,8 @@ function onStrayKeydown(event) {
  */
 function requestClose() {
     const state = wizard.value
+    // A link being written into the saved post must reach the editor before the wizard lets go.
+    if (linksBusy.value) return
     if (state && state.step !== 'summary' && hasProgress(state)
         && !window.confirm(__( 'Close the article wizard? Until you leave this page, opening the wizard again on this post picks up where you stopped.', 'statute-seo' ))) {
         return

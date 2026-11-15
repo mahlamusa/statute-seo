@@ -55,6 +55,12 @@ describe('history helpers', () => {
         expect(statusLabel('stopped')).toBe('Stopped')
         expect(toolLabel('product_description')).toBe('Product description')
         expect(toolLabel('')).toBe('')
+        expect(toolLabel('article-faq')).toBe('Article FAQ')
+        expect(toolLabel('article-seo')).toBe('Article SEO')
+        expect(toolLabel('faq_answers')).toBe('FAQ answers')
+        expect(toolLabel('youtube_script')).toBe('YouTube script')
+        expect(toolLabel('aida')).toBe('AIDA')
+        expect(toolLabel('constructor')).toBe('Constructor')
     })
 
     it('turns output HTML into text with paragraphs kept apart', () => {

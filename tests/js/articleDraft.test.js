@@ -139,6 +139,27 @@ describe('article draft', () => {
         expect(trigger).toHaveBeenCalledWith('tinymce-editor-init.autosave', [visual])
     })
 
+    it('tells autosave the classic post is saved from the Text tab, without copying the hidden Visual tab', async () => {
+        const hidden = { isHidden: () => true, setDirty: vi.fn(), save: vi.fn() }
+        const env = classicEnv({ post_ID: '5', title: 'T', content: '<h2>Fit</h2>' }, hidden)
+        const trigger = vi.fn()
+        env.jQuery = vi.fn(() => ({ trigger }))
+        env.wpCookies = { set: vi.fn() }
+
+        await saveDraft({ postId: 5 }, env)
+
+        expect(JSON.parse(calls[0].init.body)).toEqual({ title: 'T', content: '<h2>Fit</h2>' })
+        expect(hidden.setDirty).toHaveBeenCalledWith(false)
+        expect(env.wpCookies.set).not.toHaveBeenCalled()
+        const [event, [editor]] = trigger.mock.calls[0]
+        expect(event).toBe('tinymce-editor-init.autosave')
+        expect(editor).not.toBe(hidden)
+        expect(editor.id).toBe('content')
+        editor.save()
+        expect(hidden.save).not.toHaveBeenCalled()
+        expect(env.elements.content.value).toBe('<h2>Fit</h2>')
+    })
+
     it('takes the saved content back into either editor', async () => {
         const block = blockEnv()
         await reloadContent(12, block)

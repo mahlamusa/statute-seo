@@ -203,8 +203,8 @@ export function createArticleWizardController({ state, runState, api, readStream
             const result = await generateImages({
                 post_id: post.postId,
                 prompt: slot.prompt,
-                style: 'photo',
-                aspect_ratio: '16:9',
+                style: state.brief.imageStyle,
+                aspect_ratio: state.brief.imageAspectRatio,
                 count: IMAGE_OPTIONS,
             })
             addUsage(state, { credits: result && result.credits_charged })

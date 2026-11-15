@@ -197,6 +197,22 @@ export function removeSubheading(outline, index, sub) {
 }
 
 /**
+ * Which item takes focus after one was removed from a list.
+ *
+ * The item that moved into the removed one's place; none when the last
+ * item was removed, so focus goes to the list's add button.
+ *
+ * @since 1.0.0
+ *
+ * @param {number} index Index of the removed item.
+ * @param {number} left  Items left in the list.
+ * @returns {number} Index to focus, or -1 when no item follows the removed one.
+ */
+export function focusAfterRemoval(index, left) {
+    return index < left ? index : -1
+}
+
+/**
  * Why an outline cannot be written yet.
  *
  * @since 1.0.0
