@@ -59,9 +59,9 @@ Statute Cloud looks up the top search results and the questions people ask for y
 
 How research is charged:
 
-- You are charged once the search answers with results, even if you close the wizard or leave the page while the pages are read or summarised.
+- You are charged once the search answers with results, even if you close the wizard or leave the page before the research is shown, including while the search is still running.
 - If the search fails or finds nothing, you are not charged.
-- If you left after the search answered, running the research again for the same keyword and language within 10 minutes of that search (when this page was written) reuses the search you paid for and is not charged again.
+- If you left before the research was shown and the search did answer, running the research again for the same keyword and language within 10 minutes of that search (when this page was written) reuses the search you paid for and is not charged again.
 
 ![The Research step with the ranking pages, the questions searchers ask and the gaps to cover](../_media/content-ai--content-ai-article-wizard--03-research.png)
 
