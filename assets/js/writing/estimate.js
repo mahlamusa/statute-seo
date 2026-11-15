@@ -10,6 +10,7 @@
  *
  * @since 1.0.0
  */
+import { _n, sprintf } from '@wordpress/i18n'
 
 const ASIAN_CHARACTER = /[\u0e00-\u0e7f\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff]/gu
 
@@ -67,4 +68,22 @@ export function estimateCredits(writing, { tier, maxWords, inputWords = 0 }) {
  */
 export function estimateFromContext(context, run) {
     return estimateCredits(context && context.pricing ? context.pricing.writing : null, run)
+}
+
+/**
+ * A credit range as short text, such as "1 to 3 credits".
+ *
+ * @since 1.0.0
+ *
+ * @param {{min: number, max: number}|null} range Credit range, or null when unknown.
+ * @returns {string} Translated text, empty when the range is unknown.
+ */
+export function creditRangeLabel(range) {
+    if (!range) return ''
+    if (range.min === range.max) {
+        /* translators: %d: credits */
+        return sprintf( _n( '%d credit', '%d credits', range.max, 'statute-seo' ), range.max )
+    }
+    /* translators: 1: fewest credits, 2: most credits */
+    return sprintf( _n( '%1$d to %2$d credits', '%1$d to %2$d credits', range.max, 'statute-seo' ), range.min, range.max )
 }

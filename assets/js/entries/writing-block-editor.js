@@ -2,7 +2,8 @@
  * Statute SEO - Content AI in the block editor.
  *
  * Adds the Content AI dropdown to the block toolbars and mounts the inline
- * panel. A command captures the selection the block editor holds, opens the
+ * panel. The dropdown shows each command's estimate on the current selection.
+ * A command captures the selection the block editor holds, opens the
  * panel next to it and, when the panel closes, puts focus back in the block.
  * Adds the Generate with AI tab to the media modal.
  *
@@ -28,7 +29,7 @@ registerBlockToolbar(wp, (commandId, clientId) => {
         // Replace may swap the block for new ones; the editor then selects those.
         returnFocus: () => focusBlock(wp.data.select('core/block-editor').getSelectedBlockClientId() || clientId),
     })
-})
+}, () => panel.estimates(adapter))
 
 // AI images go into the Media Library, so only users who may upload get the tab.
 if ((window.statuteSeoDrawer || {}).canUploadFiles) registerMediaTab(wp, currentPostId)

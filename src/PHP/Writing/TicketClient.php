@@ -34,7 +34,7 @@ defined( 'ABSPATH' ) || exit;
  * - `max_words`: most words the run may generate; the credits for this many are reserved.
  * - `voice`: the voice profile rendered as text, at most 4000 characters.
  * - `origins`: the site's `home_url` and `site_url` origins (scheme, host, port), deduplicated, one or two. The editor runs on the `site_url` origin, which differs from the `home_url` origin on some hosts. Statute Cloud accepts only origins that match the registered site or webhook address, and the stream CORS policy allows only these.
- * - `wp_user_id`: the WordPress user ID; Statute Cloud stores a hash of it with the site ID.
+ * - `user_hash`: HMAC-SHA256 of the WordPress user ID keyed with the site's `auth` salt, 64 lowercase hex characters. The user ID itself never leaves the site; Statute Cloud stores a hash of this value with the site ID.
  * - `input`: the action fields (freeform: `prompt`, optional `context`).
  *
  * Ticket response (201): `ticket`, `stream_url` (absolute URL on the API
@@ -43,8 +43,8 @@ defined( 'ABSPATH' ) || exit;
  * validation, 426 `plan_upgrade_required`, 429 `credits_exhausted`,
  * `rate_limited` or `too_many_streams`, 503 `provider_unavailable`.
  *
- * Background job, `POST /v1/write/jobs`: the same body without `origins` and
- * `wp_user_id`, plus `post_id`. Response (202): `job_id`, `status`,
+ * Background job, `POST /v1/write/jobs`: the same body without `origins`,
+ * plus `post_id`. Response (202): `job_id`, `status`,
  * `eta_seconds`, `cached`, `run_id`. The result arrives by the signed webhook
  * as `{ run_id, action, tier, model_family, text, words, credits, stopped }`.
  *
@@ -97,10 +97,7 @@ class TicketClient {
     public function create_ticket( array $run, int $user_id ): array|WP_Error {
         $response = $this->api->write(
             'tickets',
-            $this->common( $run ) + array(
-                'origins'    => $this->origins(),
-                'wp_user_id' => $user_id,
-            )
+            $this->common( $run, $user_id ) + array( 'origins' => $this->origins() )
         );
         CloudContext::forget();
         if ( is_wp_error( $response ) ) {
@@ -139,7 +136,7 @@ class TicketClient {
      * @return array{job_id: string, status: string, eta_seconds: int|null}|WP_Error The receipt, or the cloud error, or `invalid_job` when the answer has no job ID.
      */
     public function submit_job( array $run, int $user_id ): array|WP_Error {
-        $response = $this->api->write( 'jobs', $this->common( $run ) + array( 'post_id' => $run['post_id'] ) );
+        $response = $this->api->write( 'jobs', $this->common( $run, $user_id ) + array( 'post_id' => $run['post_id'] ) );
         CloudContext::forget();
         if ( is_wp_error( $response ) ) {
             return $response;
@@ -179,11 +176,12 @@ class TicketClient {
      *
      * @since 1.0.0
      *
-     * @param array<string, mixed> $run Clean run.
+     * @param array<string, mixed> $run     Clean run.
+     * @param int                  $user_id User who writes.
      *
      * @return array<string, mixed> Request body fields.
      */
-    private function common( array $run ): array {
+    private function common( array $run, int $user_id ): array {
         return array(
             'action'    => $run['action'],
             'tier'      => $run['tier'],
@@ -191,7 +189,24 @@ class TicketClient {
             'max_words' => $run['max_words'],
             'voice'     => $run['voice'],
             'input'     => $run['input'],
+            'user_hash' => $this->user_hash( $user_id ),
         );
+    }
+
+    /**
+     * The hash Statute Cloud knows the user by.
+     *
+     * Keyed with the site's secret salt, so the WordPress user ID cannot be
+     * read back from it or guessed by hashing small numbers.
+     *
+     * @since 1.0.0
+     *
+     * @param int $user_id User who writes.
+     *
+     * @return string 64 lowercase hex characters, stable for the user on this site.
+     */
+    private function user_hash( int $user_id ): string {
+        return hash_hmac( 'sha256', (string) $user_id, wp_salt( 'auth' ) );
     }
 
     /**

@@ -56,17 +56,18 @@ class AdminMenuCapabilitiesTest extends TestCase {
      *
      * @since 1.0.0
      *
-     * @param string[] $user_caps Capabilities the current user has.
+     * @param string[] $user_caps  Capabilities the current user has.
+     * @param bool     $modules_on Whether every module is on.
      *
      * @return array<string, string> Capability keyed by page slug, top-level menu under "menu".
      */
-    private function register_menu( array $user_caps ): array {
+    private function register_menu( array $user_caps, bool $modules_on = true ): array {
         if ( ! defined( 'STATUTE_SEO_DIR' ) ) {
             define( 'STATUTE_SEO_DIR', dirname( __DIR__, 2 ) );
         }
 
         $modules = Mockery::mock( 'alias:\StatuteSeo\Services\ModuleRegistry' );
-        $modules->shouldReceive( 'is_enabled' )->andReturn( true );
+        $modules->shouldReceive( 'is_enabled' )->andReturn( $modules_on );
 
         Functions\when( 'current_user_can' )->alias(
             static function ( $cap ) use ( $user_caps ) {
@@ -126,5 +127,53 @@ class AdminMenuCapabilitiesTest extends TestCase {
         $this->assertSame( 'manage_options', $caps['menu'] );
         $this->assertSame( 'manage_options', $caps['statute-seo'] );
         $this->assertSame( 'manage_options', $caps['statute-seo-site-auditor'] );
+    }
+
+    /**
+     * The AI page needs the settings capability from users who have it.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_ai_page_uses_the_settings_capability(): void {
+        $caps = $this->register_menu( array( 'statute_seo_settings', 'statute_seo_optimizer' ) );
+
+        $this->assertSame( 'statute_seo_settings', $caps['statute-seo-ai'] );
+    }
+
+    /**
+     * Editors and authors who write with Content AI open the AI page for their history.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_ai_page_opens_for_content_ai_writers(): void {
+        $caps = $this->register_menu( array( 'statute_seo_dashboard', 'statute_seo_optimizer' ) );
+
+        $this->assertSame( 'statute_seo_optimizer', $caps['statute-seo-ai'] );
+    }
+
+    /**
+     * Without the Content AI writer module the AI page needs the settings capability.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_ai_page_needs_settings_when_the_writer_module_is_off(): void {
+        $caps = $this->register_menu( array( 'statute_seo_dashboard', 'statute_seo_optimizer' ), false );
+
+        $this->assertSame( 'statute_seo_settings', $caps['statute-seo-ai'] );
     }
 }

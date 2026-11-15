@@ -17,9 +17,9 @@ The history is stored on your own site, in your WordPress database. Statute Clou
 
 ## Who sees what
 
-- Each user sees the runs they started.
+- Each user sees the runs they started. Editors and authors see only their own runs, on the AI page and in the editor.
 - Administrators (users who can manage the site's options) see everyone's runs and can filter by user.
-- You need the **Content Optimizer** permission to use the history, the same permission that lets you write with AI. See [Control who can use Statute SEO](../settings-and-tools/05-role-manager.md).
+- You need the **Content Optimizer** permission to use the history, the same permission that lets you write with AI. The site checks this on every request, so a user cannot read another user's runs by changing the address. See [Control who can use Statute SEO](../settings-and-tools/05-role-manager.md).
 
 ## The History tab
 
@@ -43,7 +43,7 @@ To narrow the list:
 
 Click **Clear filters** to see everything again.
 
-The History tab shows when the **Content AI writer** module is on (see [Turn modules on and off](../modules/01-manage-modules.md)). The AI page itself needs the Statute SEO settings permission, so editors and authors find their history in the editor instead (below).
+The History tab shows when the **Content AI writer** module is on (see [Turn modules on and off](../modules/01-manage-modules.md)). Editors and authors with the **Content Optimizer** permission can open **Statute SEO > AI** too: they see the **History** tab (and **Write** on a connected site), but not the **Overview** tab with the credits, account, prices and AI settings.
 
 ## Read, copy or open a run
 
@@ -86,7 +86,13 @@ The history is part of WordPress's personal data tools, so you can answer a priv
 
 Statute Cloud needs your text to write, so each run sends it what the feature needs: the selected text or the form you filled in, the voice profile, the language and, for chat, the post and the recent messages. Statute Cloud keeps no copy of your prompts or of what it wrote after the run. It keeps a billing record with the words and credits, and a background run's input for at most 30 minutes until the result is delivered.
 
+Statute Cloud never receives WordPress user IDs. Each writing run carries a one-way hash of the user ID, keyed with a secret of your site, so usage can be counted per user without saying who the user is.
+
 For the article wizard's research, Statute Cloud reads the public pages that rank for your keyword. It identifies itself as StatuteBot, respects robots.txt, and keeps the page text for 24 hours so the same page is not fetched again.
+
+## Your privacy policy
+
+Statute SEO adds suggested text for your privacy policy under **Settings > Privacy > Policy Guide**, in the **Statute SEO** section. It covers what Content AI sends to Statute Cloud, the AI providers it uses (Google Gemini, Anthropic Claude and a Google image model), the article wizard's research through DataForSEO and StatuteBot, the history and voice profiles kept on your site, and the user hash. Copy what applies to your site into your own policy.
 
 ## Related
 

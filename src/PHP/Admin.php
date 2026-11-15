@@ -142,13 +142,14 @@ class Admin {
             array( $this, 'render_app' )
         );
 
-        // Always listed: the AI page is where the site connects to Statute
-        // Cloud, so it must not depend on a module or on the connection.
+        // Always listed for the settings capability: the AI page is where the
+        // site connects to Statute Cloud, so it must not depend on a module or
+        // on the connection.
         add_submenu_page(
             'statute-seo',
             __( 'AI', 'statute-seo' ),
             __( 'AI', 'statute-seo' ),
-            'statute_seo_settings',
+            $this->ai_page_capability(),
             'statute-seo-ai',
             array( $this, 'render_app' )
         );
@@ -220,6 +221,26 @@ class Admin {
             'statute-seo-onboarding',
             array( $this, 'render_app' )
         );
+    }
+
+    /**
+     * Capability the AI page requires from the current user.
+     *
+     * Users with the Statute SEO settings capability open the whole page.
+     * While the Content AI writer module is on, users who may write with
+     * Content AI (editors and authors by default) open it too, for their own
+     * Write and History tabs; the page hides the rest from them.
+     *
+     * @since 1.0.0
+     *
+     * @return string statute_seo_settings, or statute_seo_optimizer for a Content AI writer without the settings capability.
+     */
+    private function ai_page_capability(): string {
+        if ( current_user_can( 'statute_seo_settings' ) || ! ModuleRegistry::is_enabled( WritingModule::SLUG ) ) {
+            return 'statute_seo_settings';
+        }
+
+        return 'statute_seo_optimizer';
     }
 
     /**
@@ -356,6 +377,8 @@ class Admin {
                 'name'                 => isset( $current_user->display_name ) ? (string) $current_user->display_name : '',
                 // Voice profiles and custom templates need the Manage AI templates permission.
                 'canManageAiTemplates' => current_user_can( 'statute_seo_ai_templates' ) || current_user_can( 'manage_options' ),
+                // The AI page Overview (connection, credits, prices, AI settings) needs the settings permission.
+                'canManageAi'          => current_user_can( 'statute_seo_settings' ) || current_user_can( 'manage_options' ),
             ),
             'trackedPostTypes' => $this->get_tracked_post_types(),
             'cloudConnected'   => ( new CredentialStore() )->is_connected(),

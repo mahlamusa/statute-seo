@@ -20,6 +20,8 @@ Inline commands work on the text you are editing. Select a sentence or a paragra
 3. In the block toolbar, click **Content AI** (the sparkle icon).
 4. Pick a command. Most commands start straight away.
 
+Each command in the menu shows what it may cost on your selection, such as "1 to 3 credits". The top of the menu names the quality the estimate is for (**Standard (fast)** or **Premium (best quality)**): the quality you used last on this screen. To run in the other quality, change **Quality** in the panel after the command starts and click **Try again**. If the price list is not available yet, the commands show without an estimate.
+
 ![The Content AI menu in the block toolbar](../_media/content-ai--content-ai-inline-commands--01-toolbar-menu.png)
 
 The commands are:
@@ -36,9 +38,11 @@ The commands are:
 | **Summarize** | Writes a short summary. |
 | **Turn into a list** | Turns the text into a list. |
 | **Explain with an analogy** | Explains the point with a comparison. |
-| **Translate** | Translates into the language you pick, from 30 languages. English is selected first. |
+| **Translate** | Translates into the language you pick, from 30 languages. The post language is selected first. |
 
 **Rewrite in a tone** and **Translate** first ask for the tone or language. Pick one, check the estimate and click **Run**.
+
+**Translate** starts in the language of the post: the post's language when a multilingual plugin such as WPML or Polylang sets one, otherwise the site language (**Settings > General > Site Language**). If Content AI does not write in that language, English is selected. You can pick another language each time; your choice is kept for the next Translate on the same screen.
 
 Statute Cloud can add commands and tones without a plugin update, so your menu may list more.
 
@@ -66,8 +70,9 @@ A selection can be up to 30,000 characters. A longer one asks you to "Select a s
 
 1. Select text in the **Visual** tab.
 2. Click **Content AI** in the editor toolbar.
-3. Pick a command from the list (the arrow keys and Enter work too).
-4. Use the result as described above.
+3. Check **Quality** at the top of the list. Each command shows what it may cost on your selection in that quality; change **Quality** and the estimates follow.
+4. Pick a command from the list (the arrow keys and Enter work too).
+5. Use the result as described above.
 
 With nothing selected, a command works on the paragraph, heading or list item the cursor is in.
 
