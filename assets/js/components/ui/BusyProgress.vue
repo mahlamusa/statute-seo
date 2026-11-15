@@ -1,7 +1,7 @@
 <template>
     <div class="busy-progress">
-        <p v-if="label" class="busy-progress__label" role="status">{{ label }}</p>
-        <div class="busy-progress__bar" role="progressbar" :aria-label="name || label">
+        <p v-if="label" :id="labelId" class="busy-progress__label" role="status">{{ label }}</p>
+        <div class="busy-progress__bar" role="progressbar" :aria-labelledby="label ? labelId : undefined" :aria-label="label ? undefined : name">
             <span class="busy-progress__fill" />
         </div>
         <p class="busy-progress__meta">
@@ -16,7 +16,7 @@
  * Statute SEO - A progress bar for work of unknown length.
  *
  * An animated indeterminate bar, the stage the work is at, and the time
- * since it started, so a long wait does not look stuck. The stage label is
+ * since the bar appeared, so a long wait does not look stuck. The stage label is
  * a polite live region, so pass one only when it changes a few times at
  * most and nothing else on screen announces the same; the elapsed time
  * sits outside it, so it is never read out every second. With reduced
@@ -37,6 +37,8 @@ defineProps({
     hint: { type: String, default: '' },
 })
 
+// The label names the bar, so the stage is not read twice. Unique on the page: the drawer and the wizard are separate Vue apps.
+const labelId = `statute-seo-busy-${Math.random().toString(36).slice(2, 10)}`
 const started = Date.now()
 const now = ref(started)
 const timer = setInterval(() => {

@@ -11,6 +11,8 @@ import { formatElapsed } from '@/js/lib/elapsed'
 /**
  * A run state with some fields changed.
  *
+ * @since 1.0.0
+ *
  * @param {Object} changes Fields to set.
  * @returns {Object} Run state.
  */
@@ -49,14 +51,14 @@ describe('runProgress', () => {
         expect(runProgress('research', run({ status: 'streaming', tier: 'standard', sources: [SOURCE], text: '{"topics"' })).stage).toBe('summarising')
     })
 
-    it('says the AI is thinking until the first text of a title or outline run', () => {
-        expect(runProgress('titles', run({ status: 'streaming', tier: 'standard' }))).toEqual({ stage: 'thinking', label: 'Thinking about title ideas…' })
-        expect(runProgress('outline', run({ status: 'streaming', tier: 'premium' }))).toEqual({ stage: 'thinking', label: 'Thinking about the outline…' })
+    it('says a title or outline run is writing once it has started, with no extra stage for the first text', () => {
+        expect(runProgress('titles', run({ status: 'streaming', tier: 'standard' }))).toEqual({ stage: 'writing', label: 'Writing title ideas…' })
+        expect(runProgress('titles', run({ status: 'streaming', tier: 'standard', text: '[' })).stage).toBe('writing')
+        expect(runProgress('outline', run({ status: 'streaming', tier: 'premium' }))).toEqual({ stage: 'writing', label: 'Writing the outline…' })
     })
 
-    it('says the answer is being written once text arrives', () => {
-        expect(runProgress('titles', run({ status: 'streaming', tier: 'standard', text: '[' }))).toEqual({ stage: 'writing', label: 'Writing title ideas…' })
-        expect(runProgress('outline', run({ status: 'done', tier: 'standard', text: '[]' }))).toEqual({ stage: 'writing', label: 'Writing the outline…' })
+    it('goes back to starting when a retry forgot the first attempt', () => {
+        expect(runProgress('research', run({ status: 'streaming', tier: '', sources: [] })).stage).toBe('starting')
     })
 })
 
