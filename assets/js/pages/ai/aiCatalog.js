@@ -323,7 +323,7 @@ function rankCheckPrice(context) {
  *
  * @param {Object} context Cloud context.
  * @param {string} action  Pricing action key of the tool.
- * @returns {string} For example "2 credits", "1 to 6 credits a post" or "1 credit per 10 keywords a day"; empty when unknown.
+ * @returns {string} For example "2 credits", "Free", "1 to 6 credits a post" or "1 credit per 10 keywords a day"; empty when unknown.
  */
 export function toolPriceLabel(context, action) {
     if (action === OPTIMIZE_ACTION) {
@@ -335,6 +335,7 @@ export function toolPriceLabel(context, action) {
         return price ? sprintf( _n( '%1$d credit per %2$d keywords a day', '%1$d credits per %2$d keywords a day', price.credits, 'statute-seo' ), price.credits, price.per_keywords ) : ''
     }
     const cost = actionCost(context, action)
+    if (cost === 0) return __( 'Free', 'statute-seo' )
     /* translators: %d: credits one run costs */
     return cost === null ? '' : sprintf( _n( '%d credit', '%d credits', cost, 'statute-seo' ), cost )
 }

@@ -33,8 +33,8 @@ defined( 'ABSPATH' ) || exit;
  * network errors, timeouts or 5xx responses without a coded Statute error body
  * a 5-minute "cloud unreachable" transient is set so the UI can show a
  * meaningful error without hammering the cloud. A timeout on a call that was
- * given longer than the default timeout (AI images, the social image render,
- * a writing ticket) means Statute Cloud is slow, not down, so it returns
+ * given longer than the default timeout (AI images, a writing ticket) means
+ * Statute Cloud is slow, not down, so it returns
  * `cloud_timeout` and does not set the transient; so does a 504 or 524
  * without a coded body on such a call, which is a proxy in front of Statute
  * Cloud giving up while Statute Cloud is still working. Before such a call
@@ -58,18 +58,6 @@ class ApiClient {
      * @var string
      */
     public const UNREACHABLE_TRANSIENT = 'statute_seo_cloud_unreachable';
-
-    /**
-     * Request timeout in seconds for the social image render.
-     *
-     * Statute Cloud fetches the featured image and logo, then renders the
-     * image before it answers, which takes longer than the other calls.
-     *
-     * @since 1.0.0
-     *
-     * @var int
-     */
-    private const RENDER_TIMEOUT = 30;
 
     /**
      * Request timeout in seconds (fail-closed at 5s).
@@ -196,19 +184,34 @@ class ApiClient {
     }
 
     /**
-     * Render a branded social (Open Graph) image.
+     * Ask for a branded social (Open Graph) image.
      *
-     * Synchronous: Statute Cloud renders the image inline and answers with
-     * its URL, however long the render takes.
+     * Statute Cloud renders on a queue and answers at once: `{url, width,
+     * height, cached: true}` for inputs it rendered before, otherwise
+     * `{job_id, status, eta_seconds, cached: false}`. The result of a queued
+     * render arrives by the `og_image` webhook and from {@see self::og_image_job()}.
      *
      * @since 1.0.0
      *
-     * @param array<string, mixed> $body Request built by OgImageRequestBuilder (title, excerpt, template, brand, featured_image_url).
+     * @param array<string, mixed> $body Request built by OgImageRequestBuilder (title, template, post_id, site_name, brand, featured_image_url).
      *
-     * @return array<string, mixed>|WP_Error Decoded response ({url, width, height, cached}) or error.
+     * @return array<string, mixed>|WP_Error Decoded response or error.
      */
     public function og_image_generate( array $body ): array|WP_Error {
-        return $this->request( 'POST', $this->get_base_url() . '/v1/og-image/generate', $body, false, self::RENDER_TIMEOUT );
+        return $this->request( 'POST', $this->get_base_url() . '/v1/og-image/generate', $body );
+    }
+
+    /**
+     * Read a social image render job (`GET /v1/jobs/{id}`).
+     *
+     * @since 1.0.0
+     *
+     * @param string $job_id Job ID from og_image_generate().
+     *
+     * @return array<string, mixed>|WP_Error `{job_id, type, status, result: {url, width, height}|null, error_code}` or error.
+     */
+    public function og_image_job( string $job_id ): array|WP_Error {
+        return $this->request( 'GET', $this->get_base_url() . '/v1/jobs/' . rawurlencode( $job_id ) );
     }
 
     /**

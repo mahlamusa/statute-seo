@@ -15,8 +15,8 @@ defined( 'ABSPATH' ) || exit;
  *
  * Hooked to the `statute_seo_ai_tools` filter. The AI page card opens the
  * site-wide defaults (template, colours, logo); images are generated per post
- * from the Social tab of the SEO panel. The cost is read from the cloud
- * `pricing.actions` map under `og_image`.
+ * from the Social tab of the SEO panel. Renders are free; the price shown
+ * is read from the cloud `pricing.actions` map under `og_image` (0).
  *
  * @since 1.0.0
  */
@@ -45,7 +45,7 @@ final class OgImageTool {
         $tools[] = array(
             'id'          => self::ID,
             'label'       => __( 'Social image', 'statute-seo' ),
-            'description' => __( 'Generates a branded image for sharing a post on Facebook and Twitter. Set the template, colours and logo here, then generate from the Social tab of the SEO panel.', 'statute-seo' ),
+            'description' => __( 'Makes a branded image for sharing a post on Facebook and Twitter, free. Set the template, colours and logo here, then create it from the Social tab of the SEO panel. It updates when the title or featured image changes.', 'statute-seo' ),
             'action'      => 'og_image',
             'icon'        => 'image',
             'capability'  => 'edit_posts',

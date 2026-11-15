@@ -78,7 +78,7 @@ class OgImageDefaultsTest extends TestCase {
     public function test_sanitize_keeps_valid_values(): void {
         $this->assertSame(
             array(
-                'template'        => 'overlay',
+                'template'        => 'minimal',
                 'primary_color'   => '#0f2a47',
                 'secondary_color' => '#c9a227',
                 'logo_source'     => 'custom',
@@ -86,7 +86,7 @@ class OgImageDefaultsTest extends TestCase {
             ),
             ( new OgImageDefaults() )->sanitize(
                 array(
-                    'template'        => 'overlay',
+                    'template'        => 'minimal',
                     'primary_color'   => '#0F2A47',
                     'secondary_color' => '#c9a227',
                     'logo_source'     => 'custom',
@@ -98,7 +98,7 @@ class OgImageDefaultsTest extends TestCase {
     }
 
     /**
-     * Unknown templates and logo sources, short or named colours and non-http logos are dropped.
+     * Unknown templates (overlay is chosen per post, by its background), logo sources, short or named colours and non-http logos are dropped.
      *
      * @since 1.0.0
      *
@@ -115,7 +115,7 @@ class OgImageDefaultsTest extends TestCase {
             ),
             ( new OgImageDefaults() )->sanitize(
                 array(
-                    'template'        => 'neon',
+                    'template'        => 'overlay',
                     'primary_color'   => '#fff',
                     'secondary_color' => 'red;}body{',
                     'logo_source'     => 'site',

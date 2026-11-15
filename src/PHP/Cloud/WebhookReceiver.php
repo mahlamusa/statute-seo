@@ -18,8 +18,10 @@ use StatuteSeo\Cloud\Jobs\GenerateMetaHandler;
 use StatuteSeo\Cloud\Jobs\ImageAltHandler;
 use StatuteSeo\Cloud\Jobs\InternalLinksHandler;
 use StatuteSeo\Cloud\Jobs\KeywordResearchHandler;
+use StatuteSeo\Cloud\Jobs\OgImageJobHandler;
 use StatuteSeo\Cloud\Jobs\OptimizeJobHandler;
 use StatuteSeo\Cloud\Jobs\SuggestKeywordsHandler;
+use StatuteSeo\Cloud\OgImage\OgImageService;
 use StatuteSeo\Optimize\BulkProgress;
 use StatuteSeo\Optimize\OptimizeStatus;
 use StatuteSeo\Utils\Logger;
@@ -428,6 +430,9 @@ final class WebhookReceiver {
 
             case FaqJobHandler::TYPE:
                 return FaqJobHandler::handle( $post_id, $result );
+
+            case OgImageService::JOB_TYPE:
+                return OgImageJobHandler::handle( $job_id, $post_id, $result );
 
             case TicketClient::JOB_TYPE:
                 // Saved to the history of the user on the pending job, like a content brief.

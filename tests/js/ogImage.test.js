@@ -38,25 +38,72 @@ describe('social image api', () => {
     beforeEach(() => vi.unstubAllGlobals())
     afterEach(() => vi.unstubAllGlobals())
 
-    it('posts the post id and returns the image', async () => {
+    it('posts the post id and background and returns the image', async () => {
         const fetch = respond([200, READY])
         const api = await loadApi(fetch)
 
-        await expect(api.generateOgImage(5)).resolves.toEqual(READY)
+        await expect(api.generateOgImage(5, 'featured')).resolves.toEqual(READY)
         const [url, options] = fetch.mock.calls[0]
         expect(url).toBe('/wp-json/statute-seo/v1/ai/og-image')
         expect(options.method).toBe('POST')
-        expect(JSON.parse(options.body)).toEqual({ post_id: 5 })
+        expect(JSON.parse(options.body)).toEqual({ post_id: 5, background: 'featured' })
         expect(options.headers['X-WP-Nonce']).toBe('n1')
     })
 
-    it('throws the mapped cloud error so the upgrade dialog can open', async () => {
-        const body = { code: 'plan_required', message: 'Upgrade', cta: 'upgrade', required_plan: 'starter' }
-        const api = await loadApi(respond([426, body]))
+    it('returns a queued render without an image', async () => {
+        const queued = { status: 'queued', job_id: 'j-1', eta_seconds: 5 }
+        const api = await loadApi(respond([200, queued]))
 
-        const error = await api.generateOgImage(5).catch((err) => err)
-        expect(error.status).toBe(426)
+        await expect(api.generateOgImage(5, 'plain')).resolves.toEqual(queued)
+    })
+
+    it('throws when neither an image nor a queued render came back', async () => {
+        const api = await loadApi(respond([200, { status: 'ready' }]))
+
+        await expect(api.generateOgImage(5, 'plain')).rejects.toThrow('Statute Cloud did not return an image.')
+    })
+
+    it('throws the mapped cloud error so the Connect dialog can open', async () => {
+        const body = { code: 'not_connected', message: 'Connect', cta: 'connect' }
+        const api = await loadApi(respond([409, body]))
+
+        const error = await api.generateOgImage(5, 'plain').catch((err) => err)
+        expect(error.status).toBe(409)
         expect(error.payload).toEqual(body)
+    })
+
+    it('reads the state of a post', async () => {
+        const fetch = respond([200, { render: null, background: 'plain' }])
+        const api = await loadApi(fetch)
+
+        await api.fetchOgImageState(5)
+        expect(fetch.mock.calls[0][0]).toBe('/wp-json/statute-seo/v1/ai/og-image?post_id=5')
+    })
+
+    it('posts the post id to make an AI background', async () => {
+        const fetch = respond([200, { attachment_id: 9, url: 'https://site.test/bg.jpg' }])
+        const api = await loadApi(fetch)
+
+        await expect(api.makeOgBackground(5)).resolves.toEqual({ attachment_id: 9, url: 'https://site.test/bg.jpg' })
+        expect(fetch.mock.calls[0][0]).toBe('/wp-json/statute-seo/v1/ai/og-image/background')
+        expect(JSON.parse(fetch.mock.calls[0][1].body)).toEqual({ post_id: 5 })
+    })
+
+    it('takes over the saved image fields except those the user is editing', async () => {
+        const { savedFieldUpdates } = await loadApi(respond([200, {}]))
+        const fields = {
+            _statute_seo_facebook_image: 'https://site.test/new.jpg',
+            _statute_seo_facebook_image_id: '77',
+            _statute_seo_twitter_image: 'https://site.test/mine.jpg',
+            _statute_seo_twitter_image_id: '12',
+            _statute_seo_title: 'not an image field',
+        }
+
+        expect(savedFieldUpdates(fields, ['_statute_seo_twitter_image', '_statute_seo_twitter_image_id'])).toEqual({
+            _statute_seo_facebook_image: 'https://site.test/new.jpg',
+            _statute_seo_facebook_image_id: '77',
+        })
+        expect(savedFieldUpdates(undefined, [])).toEqual({})
     })
 
     it('saves only the five default fields', async () => {
