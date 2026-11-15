@@ -10,6 +10,7 @@ namespace StatuteSeo\Writing;
 
 use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\ApiUrl;
+use StatuteSeo\Utils\TimeLimit;
 use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
@@ -152,6 +153,9 @@ class ImageSideloader {
     /**
      * Download the image to a file and check it.
      *
+     * Raises the PHP time limit first, so a host that stops requests after
+     * 30 seconds leaves time for the download and the resized copies.
+     *
      * @since 1.0.0
      *
      * @param string $url  Signed image URL on the API host.
@@ -160,6 +164,7 @@ class ImageSideloader {
      * @return string|WP_Error The file extension for the sniffed type, or the error.
      */
     private function download( string $url, string $file ): string|WP_Error {
+        TimeLimit::allow_wait( self::TIMEOUT );
         $response = wp_remote_get(
             $url,
             array(

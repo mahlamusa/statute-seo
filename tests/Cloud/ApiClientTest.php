@@ -17,6 +17,7 @@ use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\CloudSiteUrl;
 use StatuteSeo\Cloud\CredentialStore;
 use StatuteSeo\Cloud\OAuthClient;
+use StatuteSeo\Utils\TimeLimit;
 use WP_Error;
 
 /**
@@ -542,6 +543,101 @@ class ApiClientTest extends TestCase {
         );
 
         $this->assertSame( 'cloud_unreachable', $result->get_error_code() );
+    }
+
+    /**
+     * Proxy timeout statuses without a coded body.
+     *
+     * @since 1.0.0
+     *
+     * @return array<string, array{int, string}> Status and body.
+     */
+    public static function proxy_timeout_provider(): array {
+        return array(
+            'web server gateway timeout' => array( 504, '<html><head><title>504 Gateway Time-out</title></head></html>' ),
+            'Cloudflare timeout'         => array( 524, '<html><body>A timeout occurred</body></html>' ),
+        );
+    }
+
+    /**
+     * A proxy that stops waiting for the image call returns cloud_timeout and does not mark the cloud unreachable.
+     *
+     * @since 1.0.0
+     *
+     * @dataProvider proxy_timeout_provider
+     *
+     * @param int    $status HTTP status to simulate.
+     * @param string $body   Response body.
+     *
+     * @return void
+     */
+    public function test_proxy_timeout_on_a_slow_call_does_not_mark_cloud_unreachable( int $status, string $body ): void {
+        Functions\when( 'wp_json_encode' )->alias( 'json_encode' );
+        $this->mock_response( $status, $body );
+        Functions\expect( 'set_transient' )->never();
+
+        $result = $this->new_client()->generate_images(
+            array(
+                'prompt'       => 'A red fox',
+                'style'        => 'photo',
+                'aspect_ratio' => '1:1',
+                'count'        => 1,
+            )
+        );
+
+        $this->assertInstanceOf( WP_Error::class, $result );
+        $this->assertSame( 'cloud_timeout', $result->get_error_code() );
+        $this->assertSame( 504, $result->get_error_data()['status'] );
+    }
+
+    /**
+     * A proxy timeout on a batch submission still marks the cloud unreachable.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_proxy_timeout_on_a_batch_marks_cloud_unreachable(): void {
+        Functions\when( 'wp_json_encode' )->alias( 'json_encode' );
+        $this->mock_response( 524, '' );
+        Functions\expect( 'set_transient' )
+            ->once()
+            ->with( ApiClient::UNREACHABLE_TRANSIENT, 1, 5 * MINUTE_IN_SECONDS );
+
+        $this->assertSame( 'cloud_unreachable', $this->new_client()->post_batch_job( 'generate-meta/batch', array( 'posts' => array() ) )->get_error_code() );
+    }
+
+    /**
+     * The image call raises a 30 second PHP time limit to its 95 second timeout plus the margin; a default call leaves it.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_image_call_raises_the_php_time_limit(): void {
+        Functions\when( 'wp_json_encode' )->alias( 'json_encode' );
+        Functions\when( 'wp_remote_request' )->justReturn( array() );
+        Functions\when( 'wp_remote_retrieve_response_code' )->justReturn( 200 );
+        Functions\when( 'wp_remote_retrieve_body' )->justReturn( '{"images":[]}' );
+        $limit = ini_get( 'max_execution_time' );
+
+        try {
+            set_time_limit( 30 );
+            $this->new_client()->write_tools();
+            $this->assertSame( '30', ini_get( 'max_execution_time' ) );
+
+            $this->new_client()->generate_images(
+                array(
+                    'prompt'       => 'A red fox',
+                    'style'        => 'photo',
+                    'aspect_ratio' => '1:1',
+                    'count'        => 1,
+                )
+            );
+            $this->assertSame( (string) ( 95 + TimeLimit::MARGIN ), ini_get( 'max_execution_time' ) );
+        } finally {
+            set_time_limit( (int) $limit );
+        }
     }
 
     /**

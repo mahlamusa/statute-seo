@@ -15,6 +15,7 @@ use StatuteSeo\Cloud\Jobs\FaqJobHandler;
 use StatuteSeo\Cloud\Jobs\GenerateMetaHandler;
 use StatuteSeo\Cloud\Jobs\InternalLinksHandler;
 use StatuteSeo\Cloud\Jobs\SuggestKeywordsHandler;
+use StatuteSeo\Utils\TimeLimit;
 use StatuteSeo\Writing\VoicePreferences;
 use WP_Error;
 
@@ -34,7 +35,12 @@ defined( 'ABSPATH' ) || exit;
  * meaningful error without hammering the cloud. A timeout on a call that was
  * given longer than the default timeout (AI images, the social image render,
  * a writing ticket) means Statute Cloud is slow, not down, so it returns
- * `cloud_timeout` and does not set the transient. Batch submissions under
+ * `cloud_timeout` and does not set the transient; so does a 504 or 524
+ * without a coded body on such a call, which is a proxy in front of Statute
+ * Cloud giving up while Statute Cloud is still working. Before such a call
+ * the PHP time limit is raised to its timeout plus a margin
+ * ({@see TimeLimit}), so a host that stops requests after 30 seconds does not
+ * stop the request right after the answer arrives. Batch submissions under
  * `/v1/jobs/` keep setting it: the cloud may already have charged for the
  * batch, and the flag holds back an immediate second submission. A 5xx that carries a coded error (for example
  * no provider available) means the cloud answered, so it is returned as that
@@ -96,16 +102,30 @@ class ApiClient {
     private const WRITE_TIMEOUT = 10;
 
     /**
+     * HTTP statuses a proxy in front of Statute Cloud answers when it stops waiting.
+     *
+     * 504 is the gateway timeout of the web server and 524 the timeout of the
+     * Cloudflare proxy.
+     *
+     * @since 1.0.0
+     *
+     * @var int[]
+     */
+    private const PROXY_TIMEOUT_STATUSES = array( 504, 524 );
+
+    /**
      * Request timeout in seconds for AI image generation.
      *
-     * Statute Cloud generates the images before it answers, which takes up to
-     * about 40 seconds for four images.
+     * Statute Cloud generates the images before it answers, which takes 40
+     * to 55 seconds for an image and is kept under 90 seconds for the whole
+     * request. Waiting 95 seconds lets that answer arrive and stays under the
+     * 100 second limit of the Cloudflare proxy in front of Statute Cloud.
      *
      * @since 1.0.0
      *
      * @var int
      */
-    private const IMAGE_TIMEOUT = 60;
+    private const IMAGE_TIMEOUT = 95;
 
     /**
      * Request timeout in seconds for batch job submissions.
@@ -731,7 +751,8 @@ class ApiClient {
      * Generate AI images (`POST /v1/images/generate`).
      *
      * Synchronous: the answer carries the generated options with their
-     * short-lived signed URLs, so the request gets the image timeout.
+     * short-lived signed URLs, so the request gets the image timeout (95
+     * seconds).
      *
      * @since 1.0.0
      *
@@ -890,7 +911,10 @@ class ApiClient {
      * carries no Statute error code. A timeout on a call given more than the
      * default timeout, other than a batch under `/v1/jobs/`, returns
      * `cloud_timeout` (504) without the transient: a slow image must not
-     * block every other AI button for five minutes. A 429 `rate_limited`
+     * block every other AI button for five minutes. A 504 or 524 without a
+     * coded body on such a call is a proxy that stopped waiting, so it
+     * returns `cloud_timeout` too. Before such a call the PHP time limit is
+     * raised to the timeout plus {@see TimeLimit::MARGIN}. A 429 `rate_limited`
      * answer carries `retry_after` when Statute Cloud sends a `Retry-After`
      * header in seconds. A 5xx with a coded error body returns a
      * WP_Error whose code is that error code and does not set the transient,
@@ -972,15 +996,16 @@ class ApiClient {
             $args['body'] = wp_json_encode( $body );
         }
 
+        $slow_call = $this->is_slow_call( $url, $timeout );
+        if ( $timeout > self::TIMEOUT ) {
+            TimeLimit::allow_wait( $timeout );
+        }
+
         $response = wp_remote_request( $url, $args );
 
         if ( is_wp_error( $response ) ) {
-            if ( $timeout > self::TIMEOUT && $this->is_timeout( $response ) && ! str_starts_with( $url, $this->get_base_url() . '/v1/jobs/' ) ) {
-                return new WP_Error(
-                    'cloud_timeout',
-                    __( 'Statute Cloud took too long to answer. Try again in a moment.', 'statute-seo' ),
-                    array( 'status' => 504 )
-                );
+            if ( $slow_call && $this->is_timeout( $response ) ) {
+                return $this->timeout_error();
             }
 
             set_transient( self::UNREACHABLE_TRANSIENT, 1, 5 * MINUTE_IN_SECONDS );
@@ -1008,6 +1033,11 @@ class ApiClient {
                         $parsed['details']
                     )
                 );
+            }
+
+            // A proxy gave up waiting for a slow call: Statute Cloud was still working.
+            if ( $slow_call && in_array( $status, self::PROXY_TIMEOUT_STATUSES, true ) ) {
+                return $this->timeout_error();
             }
 
             set_transient( self::UNREACHABLE_TRANSIENT, 1, 5 * MINUTE_IN_SECONDS );
@@ -1080,6 +1110,41 @@ class ApiClient {
         }
 
         return $decoded;
+    }
+
+    /**
+     * Whether a call may take long enough that a timeout means Statute Cloud is slow, not down.
+     *
+     * True for a call given more than the default timeout, other than a batch
+     * submission under `/v1/jobs/`: the cloud may already have charged for
+     * the batch, and the unreachable flag holds back a second submission.
+     *
+     * @since 1.0.0
+     *
+     * @param string $url     Full request URL.
+     * @param int    $timeout Request timeout in seconds.
+     *
+     * @return bool True for a slow call.
+     */
+    private function is_slow_call( string $url, int $timeout ): bool {
+        return $timeout > self::TIMEOUT && ! str_starts_with( $url, $this->get_base_url() . '/v1/jobs/' );
+    }
+
+    /**
+     * Build the error for a slow call that ran out of time.
+     *
+     * Does not mark Statute Cloud unreachable, so the user can try again at once.
+     *
+     * @since 1.0.0
+     *
+     * @return WP_Error The `cloud_timeout` error (504).
+     */
+    private function timeout_error(): WP_Error {
+        return new WP_Error(
+            'cloud_timeout',
+            __( 'Statute Cloud took too long to answer. Try again in a moment.', 'statute-seo' ),
+            array( 'status' => 504 )
+        );
     }
 
     /**

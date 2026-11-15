@@ -13,14 +13,16 @@
  *
  * @since 1.0.0
  */
+import { __ } from '@wordpress/i18n'
 import { cloudRequest } from '@/js/cloud/cloudContext'
 
 /**
  * Generate image options.
  *
- * Synchronous: resolves once Statute Cloud has made the images, up to about
- * 40 seconds for four. The URLs are signed previews valid for 15 minutes;
- * nothing is in the Media Library yet.
+ * Synchronous: resolves once Statute Cloud has made the images, usually 40
+ * to 55 seconds and at most about 95. The URLs are signed previews valid for
+ * 15 minutes; nothing is in the Media Library yet. When the site stopped the
+ * request (for example at its PHP time limit) the error says so in plain words.
  *
  * @since 1.0.0
  *
@@ -33,7 +35,10 @@ import { cloudRequest } from '@/js/cloud/cloudContext'
  * @returns {Promise<{run_id: string, images: Array<{id: string, url: string, mime: string, width: number, height: number, alt: string}>, expires_at: string, requested: number, generated: number, refused: number, failed: number, credits_charged: number|null, credit_balance: number|null, history_id: number}>} The options.
  */
 export function generateImages(request) {
-    return cloudRequest('images/generate', { method: 'POST', body: JSON.stringify(request) })
+    return cloudRequest('images/generate', { method: 'POST', body: JSON.stringify(request) }).catch((error) => {
+        if (error && error.siteStopped) error.message = __( 'The site stopped the request before the image was ready. Try again.', 'statute-seo' )
+        throw error
+    })
 }
 
 /**
