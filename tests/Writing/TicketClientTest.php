@@ -42,6 +42,7 @@ class TicketClientTest extends WritingTestCase {
         $this->stub_pending_jobs();
         Functions\when( 'home_url' )->justReturn( 'https://example.com' );
         Functions\when( 'site_url' )->justReturn( 'https://example.com/wp' );
+        Functions\when( 'wp_salt' )->justReturn( 'test-auth-salt' );
         $this->api = Mockery::mock( ApiClient::class );
         $this->api->shouldReceive( 'get_base_url' )->andReturn( 'https://api.statute.test' );
     }
@@ -67,7 +68,18 @@ class TicketClientTest extends WritingTestCase {
     }
 
     /**
-     * The ticket request carries the run, the user and the site origins, once each.
+     * The hash the test salt gives a user.
+     *
+     * @param int $user_id User ID.
+     *
+     * @return string Hash.
+     */
+    private function hash_of( int $user_id ): string {
+        return hash_hmac( 'sha256', (string) $user_id, 'test-auth-salt' );
+    }
+
+    /**
+     * The ticket request carries the run, the user hash and the site origins, once each.
      *
      * @return void
      */
@@ -77,14 +89,14 @@ class TicketClientTest extends WritingTestCase {
             ->with(
                 'tickets',
                 array(
-                    'action'     => 'freeform',
-                    'tier'       => 'premium',
-                    'language'   => 'en',
-                    'max_words'  => 500,
-                    'voice'      => 'Tone: casual',
-                    'input'      => array( 'prompt' => 'Write a haiku' ),
-                    'origins'    => array( 'https://example.com' ),
-                    'wp_user_id' => 3,
+                    'action'    => 'freeform',
+                    'tier'      => 'premium',
+                    'language'  => 'en',
+                    'max_words' => 500,
+                    'voice'     => 'Tone: casual',
+                    'input'     => array( 'prompt' => 'Write a haiku' ),
+                    'user_hash' => $this->hash_of( 3 ),
+                    'origins'   => array( 'https://example.com' ),
                 )
             )
             ->andReturn(
@@ -105,6 +117,35 @@ class TicketClientTest extends WritingTestCase {
     }
 
     /**
+     * The user is sent as a 64 character hex hash, never as the user ID, stable per user and different between users.
+     *
+     * @return void
+     */
+    public function test_user_hash_replaces_the_user_id(): void {
+        $bodies = array();
+        $this->api->shouldReceive( 'write' )
+            ->times( 3 )
+            ->andReturnUsing(
+                function ( $path, $body ) use ( &$bodies ) {
+                    $bodies[] = $body;
+                    return new WP_Error( 'x', 'y' );
+                }
+            );
+
+        $client = new TicketClient( $this->api );
+        $client->create_ticket( $this->a_run(), 3 );
+        $client->create_ticket( $this->a_run(), 3 );
+        $client->create_ticket( $this->a_run(), 4 );
+
+        foreach ( $bodies as $body ) {
+            $this->assertMatchesRegularExpression( '/^[0-9a-f]{64}$/', $body['user_hash'] );
+            $this->assertArrayNotHasKey( 'wp_user_id', $body );
+        }
+        $this->assertSame( $bodies[0]['user_hash'], $bodies[1]['user_hash'] );
+        $this->assertNotSame( $bodies[0]['user_hash'], $bodies[2]['user_hash'] );
+    }
+
+    /**
      * Both origins are sent when the editor host differs from the home host.
      *
      * @return void
@@ -115,7 +156,7 @@ class TicketClientTest extends WritingTestCase {
             ->once()
             ->withArgs(
                 function ( $path, $body ) {
-                    return array( 'https://example.com', 'https://admin.example.com:8443' ) === $body['origins'] && 3 === $body['wp_user_id'];
+                    return array( 'https://example.com', 'https://admin.example.com:8443' ) === $body['origins'] && $this->hash_of( 3 ) === $body['user_hash'];
                 }
             )
             ->andReturn( new WP_Error( 'x', 'y' ) );
@@ -193,7 +234,7 @@ class TicketClientTest extends WritingTestCase {
             ->once()
             ->withArgs(
                 function ( $path, $body ) {
-                    return 'jobs' === $path && 'freeform' === $body['action'] && 12 === $body['post_id'] && ! isset( $body['origins'] ) && ! isset( $body['wp_user_id'] );
+                    return 'jobs' === $path && 'freeform' === $body['action'] && 12 === $body['post_id'] && ! isset( $body['origins'] ) && ! isset( $body['wp_user_id'] ) && $this->hash_of( 3 ) === $body['user_hash'];
                 }
             )
             ->andReturn(
