@@ -17,7 +17,7 @@
  * @since 1.0.0
  */
 import { __ } from '@wordpress/i18n'
-import { MAX_TEXT_CHARS, buildCommandRun, commandText, findCommand } from '../commands'
+import { MAX_TEXT_CHARS, buildCommandRun, commandSources, commandText, findCommand } from '../commands'
 import { initialRunState } from '../createWritingRun'
 import { applyPreviewAction } from '../previewState'
 
@@ -25,24 +25,27 @@ import { applyPreviewAction } from '../previewState'
  * The state of a closed panel.
  *
  * The tier, voice, tone and language stay as the author left them for the
- * next command on the same screen.
+ * next command on the same screen. `sources` holds the text each command
+ * would work on while the command list shows, for its estimates.
  *
  * @since 1.0.0
  *
+ * @param {string} language The language Translate starts with, from `defaultCommandLanguage()`.
  * @returns {Object} Fresh state.
  */
-export function initialInlineState() {
+export function initialInlineState(language) {
     return {
         open: false,
         phase: 'menu',
         commandId: '',
         sourceText: '',
+        sources: {},
         anchor: null,
         notice: '',
         tier: 'standard',
         voiceId: '',
         tone: 'professional',
-        language: 'en',
+        language,
     }
 }
 
@@ -58,7 +61,7 @@ export function initialInlineState() {
  * @param {function} [deps.apply] Puts the output in the editor, as `applyPreviewAction()`.
  * @returns {Object} Controller: `state`, `run`, `open`, `choose`, `runCommand`, `apply`, `discard`.
  */
-export function createInlineCommand({ run, state = initialInlineState(), connectWhenNeeded = () => false, apply = applyPreviewAction }) {
+export function createInlineCommand({ run, state = initialInlineState('en'), connectWhenNeeded = () => false, apply = applyPreviewAction }) {
     let session = null
 
     /**
@@ -107,7 +110,9 @@ export function createInlineCommand({ run, state = initialInlineState(), connect
         open({ adapter, commandId = '', anchor = null, postId = 0, returnFocus = () => {} }) {
             clearRun()
             session = { target: adapter.captureSelection(), postId, returnFocus }
-            Object.assign(state, { open: true, phase: 'menu', commandId: '', sourceText: '', anchor, notice: '' })
+            // The command list shows what each command may cost, so it needs the text each one would work on.
+            const sources = commandId ? {} : commandSources(session.target)
+            Object.assign(state, { open: true, phase: 'menu', commandId: '', sourceText: '', sources, anchor, notice: '' })
             return commandId ? this.choose(commandId) : Promise.resolve()
         },
 

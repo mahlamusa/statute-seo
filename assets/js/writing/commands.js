@@ -18,7 +18,7 @@
  * @since 1.0.0
  */
 import { __ } from '@wordpress/i18n'
-import { countWords } from './estimate'
+import { countWords, estimateFromContext } from './estimate'
 
 // Statute Cloud writing action that runs an inline command.
 export const COMMAND_ACTION = 'command'
@@ -184,6 +184,85 @@ export function commandLanguages() {
         { value: 'sv', label: __( 'Swedish', 'statute-seo' ) },
         { value: 'tr', label: __( 'Turkish', 'statute-seo' ) },
     ]
+}
+
+/**
+ * The language Translate starts with: the post language when Content AI writes in it, else English.
+ *
+ * @since 1.0.0
+ *
+ * @param {string} postLanguage The post language as a code or locale (`fr`, `pt_BR`, `pt-BR`); empty when unknown.
+ * @returns {string} A language code from {@see commandLanguages}.
+ */
+export function defaultCommandLanguage(postLanguage) {
+    const code = String(postLanguage || '').toLowerCase().split(/[-_]/u)[0]
+    return commandLanguages().some((language) => language.value === code) ? code : 'en'
+}
+
+/**
+ * The texts each command would work on, by command ID.
+ *
+ * Read once when the command list opens, so the list can show what each
+ * command may cost before the author picks one. The estimates are only a
+ * help: a text the editor cannot give is left empty, so the command shows
+ * without an estimate and the list still opens.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object} target A selection from an editor adapter's `captureSelection()`.
+ * @returns {Object<string, string>} Text by command ID, as {@see commandText} gives it.
+ */
+export function commandSources(target) {
+    const textOf = (command) => {
+        try {
+            return commandText(command, target)
+        } catch (error) {
+            return ''
+        }
+    }
+    return Object.fromEntries(inlineCommands().map((command) => [command.id, textOf(command)]))
+}
+
+/**
+ * The credits a command may cost on a text, before it runs.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object} command A command from {@see inlineCommands}.
+ * @param {string} text    The text it works on.
+ * @param {string} tier    `standard` or `premium`.
+ * @param {Object} context Cloud context, with the `pricing.writing` block when Statute Cloud reports it.
+ * @returns {{min: number, max: number}|null} Credit range, or null when there is no text, the text is too long to run, or the price is unknown.
+ */
+export function commandEstimate(command, text, tier, context) {
+    if (typeof text !== 'string' || text.trim() === '' || text.length > MAX_TEXT_CHARS) return null
+    return estimateFromContext(context, { tier, maxWords: commandMaxWords(command, text), inputWords: countWords(text) })
+}
+
+/**
+ * The credits each command may cost, before it runs.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object<string, string>} sources Text by command ID, from {@see commandSources}.
+ * @param {string}                 tier    `standard` or `premium`.
+ * @param {Object}                 context Cloud context.
+ * @returns {Object<string, {min: number, max: number}|null>} Credit range by command ID, as {@see commandEstimate} gives it.
+ */
+export function commandEstimates(sources, tier, context) {
+    return Object.fromEntries(inlineCommands().map((command) => [command.id, commandEstimate(command, sources[command.id], tier, context)]))
+}
+
+/**
+ * The label of a quality tier.
+ *
+ * @since 1.0.0
+ *
+ * @param {string} tier `standard` or `premium`.
+ * @returns {string} Translated label.
+ */
+export function tierLabel(tier) {
+    return tier === 'premium' ? __( 'Premium (best quality)', 'statute-seo' ) : __( 'Standard (fast)', 'statute-seo' )
 }
 
 /**

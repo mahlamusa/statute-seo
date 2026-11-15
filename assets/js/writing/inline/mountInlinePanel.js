@@ -8,6 +8,8 @@
  * editor screen; they share the dialog state through the same modules. The
  * commands and tones follow Statute Cloud's tool catalogue when the plugin's
  * `write/tools` route returns them, and the built-in lists otherwise.
+ * Translate starts in the post language, which the plugin localizes as
+ * `statuteSeoContentAi.postLanguage`.
  *
  * @since 1.0.0
  */
@@ -15,7 +17,7 @@ import './inlinePanel.css'
 import { createApp, reactive } from 'vue'
 import { cloudRequest, ensureCloudContext, useCloudContext } from '@/js/cloud/cloudContext'
 import { openConnectWhenNeeded } from '@/js/cloud/cloudDialogs'
-import { applyCommandCatalog, commandUnavailableError } from '../commands'
+import { applyCommandCatalog, commandEstimates, commandSources, commandUnavailableError, defaultCommandLanguage } from '../commands'
 import { useWritingRun } from '../useWritingRun'
 import writingApi from '../writingApi'
 import { createInlineCommand, initialInlineState } from './inlineCommand'
@@ -28,7 +30,9 @@ const ROOT_ID = 'statute-seo-inline-ai-root'
  *
  * @since 1.0.0
  *
- * @returns {{open: function(Object): Promise<void>}} `open()` takes the options of the controller's `open()`.
+ * @returns {{open: function(Object): Promise<void>, estimates: function(Object): Object}} `open()` takes the options of
+ *          the controller's `open()`; `estimates()` takes an editor adapter and gives the tier the next command runs in
+ *          and each command's credit range on the adapter's selection (null when unknown), for a command list outside the panel.
  */
 export function mountInlinePanel() {
     const api = {
@@ -37,7 +41,7 @@ export function mountInlinePanel() {
     }
     const controller = createInlineCommand({
         run: useWritingRun({ api }),
-        state: reactive(initialInlineState()),
+        state: reactive(initialInlineState(defaultCommandLanguage((window.statuteSeoContentAi || {}).postLanguage))),
         connectWhenNeeded: () => openConnectWhenNeeded(useCloudContext()),
     })
 
@@ -50,6 +54,19 @@ export function mountInlinePanel() {
     cloudRequest('write/tools').then(applyCommandCatalog).catch(() => {})
 
     return {
+        estimates(adapter) {
+            // Fetch the live prices for the panel; this list uses the ones the page has now.
+            ensureCloudContext()
+            const { tier } = controller.state
+            // Called while the block toolbar renders, so a selection the editor cannot give only hides the estimates.
+            let sources = {}
+            try {
+                sources = commandSources(adapter.captureSelection())
+            } catch (error) {
+                sources = {}
+            }
+            return { tier, credits: commandEstimates(sources, tier, useCloudContext()) }
+        },
         open(options) {
             // The estimate needs the live prices, not the ones cached at page load.
             ensureCloudContext()

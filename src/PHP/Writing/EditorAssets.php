@@ -25,7 +25,8 @@ defined( 'ABSPATH' ) || exit;
  * build exists. The scripts depend on the SEO drawer, which carries the
  * REST address, the nonce and the Statute Cloud context they read and hosts
  * the Connect and credits dialogs. Registered by {@see WritingModule} when
- * the Content AI writer module is on.
+ * the Content AI writer module is on. Each script also gets the post
+ * language ({@see PostLanguage}), which Translate starts with.
  *
  * @since 1.0.0
  */
@@ -294,7 +295,7 @@ class EditorAssets {
     }
 
     /**
-     * Enqueue a built entry with its stylesheets and translations.
+     * Enqueue a built entry with its stylesheets, translations and the post language.
      *
      * @since 1.0.0
      *
@@ -318,6 +319,12 @@ class EditorAssets {
         $this->styles->enqueue_entry( $entry, array(), array( AdminStyles::SHARED_RESET_CSS ) );
         wp_enqueue_script( $handle, STATUTE_SEO_URL . $relative, $deps, AssetVersion::of( $relative ), true );
         wp_set_script_translations( $handle, 'statute-seo', STATUTE_SEO_DIR . '/languages' );
+        $post = get_post();
+        wp_localize_script(
+            $handle,
+            'statuteSeoContentAi',
+            array( 'postLanguage' => ( new PostLanguage() )->code( $post ? (int) $post->ID : 0 ) )
+        );
 
         return true;
     }

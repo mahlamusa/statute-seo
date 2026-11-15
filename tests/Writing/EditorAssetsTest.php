@@ -48,6 +48,8 @@ class EditorAssetsTest extends WritingTestCase {
         Functions\when( 'wp_set_script_translations' )->justReturn( true );
         Functions\when( 'wp_script_is' )->justReturn( true );
         Functions\when( 'wp_enqueue_style' )->justReturn( null );
+        Functions\when( 'wp_localize_script' )->justReturn( true );
+        Functions\when( 'get_post' )->justReturn( null );
         Functions\when( 'add_query_arg' )->alias(
             static function ( $key, $value, $url ) {
                 return $url . '?' . $key . '=' . $value;
@@ -228,6 +230,29 @@ class EditorAssetsTest extends WritingTestCase {
         Functions\expect( 'wp_enqueue_script' )->never();
 
         ( new EditorAssets() )->enqueue_elementor();
+    }
+
+    /**
+     * Each editor script gets the post language, which Translate starts with.
+     *
+     * @return void
+     */
+    public function test_scripts_get_the_post_language(): void {
+        $this->built( 'js/writing-elementor.min.js' );
+        $this->caps = array( 'manage_options' );
+        Functions\when( 'wp_enqueue_script' )->justReturn( null );
+        Functions\when( 'get_locale' )->justReturn( 'fr_FR' );
+        $localized = array();
+        Functions\when( 'wp_localize_script' )->alias(
+            static function ( ...$args ) use ( &$localized ) {
+                $localized[] = $args;
+                return true;
+            }
+        );
+
+        ( new EditorAssets() )->enqueue_elementor();
+
+        $this->assertSame( array( array( EditorAssets::ELEMENTOR_HANDLE, 'statuteSeoContentAi', array( 'postLanguage' => 'fr' ) ) ), $localized );
     }
 
     /**

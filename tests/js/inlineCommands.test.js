@@ -5,10 +5,11 @@
  * @since 1.0.0
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { COMMAND_ACTION, applyCommandCatalog, buildCommandRun, commandTones, commandLanguages, commandMaxWords, commandText, commandUnavailableError, findCommand, inlineCommands } from '@/js/writing/commands'
+import { COMMAND_ACTION, applyCommandCatalog, buildCommandRun, commandEstimate, commandEstimates, commandSources, commandTones, commandLanguages, commandMaxWords, commandText, commandUnavailableError, defaultCommandLanguage, findCommand, inlineCommands } from '@/js/writing/commands'
+import { creditRangeLabel } from '@/js/writing/estimate'
 import { createWritingRun } from '@/js/writing/createWritingRun'
 import { readStream } from '@/js/writing/streamClient'
-import { createInlineCommand } from '@/js/writing/inline/inlineCommand'
+import { createInlineCommand, initialInlineState } from '@/js/writing/inline/inlineCommand'
 import { SUPPORTED_BLOCKS, createToolbarFilter, registerBlockToolbar } from '@/js/writing/block-editor/blockToolbar'
 import { chunkBytes, fakeFetch, sampleEvents, sseBytes } from './fixtures/fakeStream'
 
@@ -89,6 +90,93 @@ describe('inline commands', () => {
         expect(commandUnavailableError(other)).toBe(other)
         const credits = Object.assign(new Error('No credits'), { status: 402 })
         expect(commandUnavailableError(credits)).toBe(credits)
+    })
+})
+
+// Writing prices as Statute Cloud reports them in the cloud context.
+const CONTEXT = {
+    pricing: {
+        writing: {
+            tiers: {
+                standard: { words_per_credit: 1000, input_words_per_credit: 20000, minimum_credits: 1 },
+                premium: { words_per_credit: 250, input_words_per_credit: 8000, minimum_credits: 1 },
+            },
+        },
+    },
+}
+
+describe('command estimates', () => {
+    const thousand = Array(1000).fill('word').join(' ')
+    const sources = commandSources({ text: thousand, textBefore: () => thousand })
+
+    it('prices each command on its text in the standard tier', () => {
+        const credits = commandEstimates(sources, 'standard', CONTEXT)
+        expect(Object.keys(credits)).toEqual(inlineCommands().map((command) => command.id))
+        expect(credits).toMatchObject({
+            improve: { min: 1, max: 2 },
+            shorten: { min: 1, max: 1 },
+            expand: { min: 1, max: 3 },
+            continue: { min: 1, max: 1 },
+            summarize: { min: 1, max: 1 },
+            translate: { min: 1, max: 2 },
+        })
+    })
+
+    it('prices each command on its text in the premium tier', () => {
+        expect(commandEstimates(sources, 'premium', CONTEXT)).toMatchObject({
+            improve: { min: 1, max: 6 },
+            shorten: { min: 1, max: 3 },
+            expand: { min: 1, max: 9 },
+            continue: { min: 1, max: 2 },
+            summarize: { min: 1, max: 3 },
+            translate: { min: 1, max: 7 },
+        })
+    })
+
+    it('prices Continue writing on the text before the cursor, not the selection', () => {
+        const before = commandSources({ text: 'One word', textBefore: () => thousand })
+        expect(before.improve).toBe('One word')
+        expect(before.continue).toBe(thousand)
+        expect(commandEstimate(findCommand('continue'), before.continue, 'premium', CONTEXT)).toEqual({ min: 1, max: 2 })
+    })
+
+    it('has no estimate without text or without prices', () => {
+        expect(commandEstimate(findCommand('improve'), '', 'standard', CONTEXT)).toBeNull()
+        expect(commandEstimate(findCommand('improve'), '  ', 'standard', CONTEXT)).toBeNull()
+        expect(commandEstimate(findCommand('improve'), thousand, 'standard', { pricing: { writing: null } })).toBeNull()
+        expect(commandEstimates({}, 'standard', CONTEXT).improve).toBeNull()
+        expect(commandEstimate(findCommand('improve'), 'x'.repeat(30001), 'standard', CONTEXT)).toBeNull()
+    })
+
+    it('leaves a text the editor cannot give empty, so the list still opens', () => {
+        const failing = { text: 'Selected', textBefore: () => { throw new Error('gone') } }
+        expect(commandSources(failing)).toMatchObject({ improve: 'Selected', continue: '' })
+    })
+
+    it('labels a credit range', () => {
+        expect(creditRangeLabel({ min: 1, max: 1 })).toBe('1 credit')
+        expect(creditRangeLabel({ min: 2, max: 2 })).toBe('2 credits')
+        expect(creditRangeLabel({ min: 1, max: 6 })).toBe('1 to 6 credits')
+        expect(creditRangeLabel(null)).toBe('')
+    })
+})
+
+describe('Translate default language', () => {
+    it('starts in the post language when Content AI writes in it', () => {
+        expect(defaultCommandLanguage('fr')).toBe('fr')
+        expect(defaultCommandLanguage('pt_BR')).toBe('pt')
+        expect(defaultCommandLanguage('pt-BR')).toBe('pt')
+        expect(defaultCommandLanguage('ZH_cn')).toBe('zh')
+    })
+
+    it('falls back to English for an unknown or unsupported language', () => {
+        expect(defaultCommandLanguage('')).toBe('en')
+        expect(defaultCommandLanguage(undefined)).toBe('en')
+        expect(defaultCommandLanguage('th')).toBe('en')
+    })
+
+    it('sets the panel language, which the author can still change', () => {
+        expect(initialInlineState('de').language).toBe('de')
     })
 })
 
@@ -180,6 +268,7 @@ describe('inline command flow', () => {
         await controller.open({ adapter })
 
         expect(controller.state.phase).toBe('menu')
+        expect(controller.state.sources).toMatchObject({ improve: 'Some selected words.', continue: 'Words before the cursor.' })
         expect(api.requestTicket).not.toHaveBeenCalled()
 
         await controller.choose('improve')
@@ -252,17 +341,20 @@ function fakeWp() {
     return {
         element: { createElement: el, Fragment: 'Fragment' },
         blockEditor: { BlockControls: 'BlockControls' },
-        components: { ToolbarGroup: 'ToolbarGroup', ToolbarDropdownMenu: 'ToolbarDropdownMenu', SVG: 'SVG', Path: 'Path' },
+        components: { ToolbarGroup: 'ToolbarGroup', ToolbarDropdownMenu: 'ToolbarDropdownMenu', MenuGroup: 'MenuGroup', MenuItem: 'MenuItem', SVG: 'SVG', Path: 'Path' },
         compose: { createHigherOrderComponent: (inner) => inner },
         hooks: { addFilter: vi.fn() },
         data: { select: () => ({ isFirstMultiSelectedBlock: (id) => id === 'first' }) },
     }
 }
 
+// No prices known: the menu lists the commands without estimates.
+const noEstimates = () => ({ tier: 'standard', credits: {} })
+
 describe('block toolbar dropdown', () => {
     it('adds the Content AI dropdown to the selected supported blocks only', () => {
         const onCommand = vi.fn()
-        const render = createToolbarFilter(fakeWp(), onCommand)('BlockEdit')
+        const render = createToolbarFilter(fakeWp(), onCommand, noEstimates)('BlockEdit')
 
         for (const name of SUPPORTED_BLOCKS) {
             const tree = render({ name, isSelected: true, clientId: 'c1' })
@@ -273,24 +365,36 @@ describe('block toolbar dropdown', () => {
         expect(render({ name: 'core/paragraph', isSelected: false, clientId: 'first' }).type).toBe('Fragment')
     })
 
-    it('lists every command and passes the picked one with the block', () => {
+    it('lists every command with its estimate when the menu opens, and passes the picked one with the block', () => {
         const onCommand = vi.fn()
-        const tree = createToolbarFilter(fakeWp(), onCommand)('BlockEdit')({ name: 'core/table', isSelected: true, clientId: 'c9' })
+        const estimates = vi.fn(() => ({ tier: 'premium', credits: { improve: { min: 1, max: 6 }, shorten: { min: 1, max: 1 }, expand: null } }))
+        const tree = createToolbarFilter(fakeWp(), onCommand, estimates)('BlockEdit')({ name: 'core/table', isSelected: true, clientId: 'c9' })
         const controls = tree.children[1]
-        const menu = controls.children[0].children[0]
+        const dropdown = controls.children[0].children[0]
 
         expect(controls.props.group).toBe('other')
-        expect(menu.type).toBe('ToolbarDropdownMenu')
-        expect(menu.props.label).toBe('Content AI')
-        expect(menu.props.controls.map((control) => control.title)).toEqual(inlineCommands().map((command) => command.label))
+        expect(dropdown.type).toBe('ToolbarDropdownMenu')
+        expect(dropdown.props.label).toBe('Content AI')
+        // Nothing is read until the menu opens.
+        expect(estimates).not.toHaveBeenCalled()
 
-        menu.props.controls[2].onClick()
+        const onClose = vi.fn()
+        const group = dropdown.children[0]({ onClose })
+        const items = group.children[0]
+        expect(estimates).toHaveBeenCalledOnce()
+        expect(group.type).toBe('MenuGroup')
+        expect(group.props.label).toBe('Quality: Premium (best quality)')
+        expect(items.map((item) => item.children[0])).toEqual(inlineCommands().map((command) => command.label))
+        expect(items.slice(0, 4).map((item) => item.props.info)).toEqual(['1 to 6 credits', '', '1 credit', ''])
+
+        items[2].props.onClick()
+        expect(onClose).toHaveBeenCalledOnce()
         expect(onCommand).toHaveBeenCalledWith('shorten', 'c9')
     })
 
     it('registers on the editor.BlockEdit filter', () => {
         const wp = fakeWp()
-        registerBlockToolbar(wp, vi.fn())
+        registerBlockToolbar(wp, vi.fn(), noEstimates)
         expect(wp.hooks.addFilter).toHaveBeenCalledWith('editor.BlockEdit', 'statute-seo/content-ai-toolbar', expect.any(Function))
     })
 })
