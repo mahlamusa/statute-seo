@@ -15,7 +15,7 @@ defined( 'ABSPATH' ) || exit;
  *
  * Stored in its own option. Values are checked the same way Statute Cloud
  * checks them, so a saved default never makes a render request invalid: the
- * template is one of the cloud templates, colours are `#rrggbb` and the logo
+ * template is one of the plain background templates, colours are `#rrggbb` and the logo
  * is an http(s) URL. An empty colour leaves the cloud default. The logo source
  * picks the theme custom logo, the custom logo URL or no logo at all.
  *
@@ -33,13 +33,16 @@ final class OgImageDefaults {
     public const OPTION = 'statute_seo_og_image_defaults';
 
     /**
-     * Templates Statute Cloud renders.
+     * Templates of a plain background.
+     *
+     * A post whose social image has a background image always uses the
+     * `overlay` template, which draws the title over the picture.
      *
      * @since 1.0.0
      *
      * @var string[]
      */
-    public const TEMPLATES = array( 'gradient', 'overlay', 'minimal' );
+    public const TEMPLATES = array( 'gradient', 'minimal' );
 
     /**
      * Template used until the site picks one.

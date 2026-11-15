@@ -1,7 +1,7 @@
 <template>
     <div class="og-defaults">
         <p class="dim og-defaults__lead">
-            {{ __( 'Every social image generated from the Social tab of the SEO panel uses these settings. Empty colours use the Statute Cloud defaults.', 'statute-seo' ) }}
+            {{ __( 'Every social image created from the Social tab of the SEO panel uses these settings. Social images are free. Empty colours use the Statute Cloud defaults.', 'statute-seo' ) }}
         </p>
 
         <p v-if="loading" class="dim" role="status">{{ __( 'Loading…', 'statute-seo' ) }}</p>
@@ -11,7 +11,7 @@
         </p>
 
         <template v-else>
-            <Field :label="__( 'Template', 'statute-seo' )" :hint="__( 'Overlay shows the featured image behind the title.', 'statute-seo' )">
+            <Field :label="__( 'Template', 'statute-seo' )" :hint="__( 'Used with the plain branded background. Over the featured image or an AI background, the title is set on a darkened photo.', 'statute-seo' )">
                 <select v-model="values.template" class="select" :disabled="!canEdit" :aria-label="__( 'Template', 'statute-seo' )">
                     <option v-for="template in templates" :key="template" :value="template">{{ templateLabel(template) }}</option>
                 </select>
@@ -36,7 +36,7 @@
                 </div>
             </Field>
 
-            <Field :label="__( 'Logo', 'statute-seo' )" :hint="__( 'Statute Cloud fetches the logo, so it must be reachable from the internet.', 'statute-seo' )">
+            <Field :label="__( 'Logo', 'statute-seo' )" :hint="__( 'Statute Cloud fetches the logo, so it must be reachable from the internet. A PNG, JPEG, WebP or GIF of at most 640 pixels and 1 MB; others are left out.', 'statute-seo' )">
                 <select v-model="values.logo_source" class="select" :disabled="!canEdit" :aria-label="__( 'Logo', 'statute-seo' )">
                     <option value="theme">{{ __( 'Theme logo', 'statute-seo' ) }}</option>
                     <option value="custom">{{ __( 'Custom logo URL', 'statute-seo' ) }}</option>
@@ -114,7 +114,6 @@ const values = reactive({ template: '', primary_color: '', secondary_color: '', 
 function templateLabel(template) {
     const labels = {
         gradient: __( 'Gradient', 'statute-seo' ),
-        overlay: __( 'Overlay (featured image)', 'statute-seo' ),
         minimal: __( 'Minimal', 'statute-seo' ),
     }
     return labels[template] || template

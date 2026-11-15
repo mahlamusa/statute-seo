@@ -19,7 +19,7 @@ use StatuteSeo\Cloud\OAuthClient;
 use WP_Error;
 
 /**
- * The social image render call: endpoint, body and the longer timeout.
+ * The social image calls: the render request and the job status.
  *
  * @covers \StatuteSeo\Cloud\ApiClient
  * @since 1.0.0
@@ -82,27 +82,52 @@ class ApiClientOgImageTest extends TestCase {
     }
 
     /**
-     * The body goes to /v1/og-image/generate with a 30 second timeout.
+     * The client with a connected account.
+     *
+     * @since 1.0.0
+     *
+     * @return ApiClient Client.
+     */
+    private function client(): ApiClient {
+        $store = Mockery::mock( CredentialStore::class );
+        $store->shouldReceive( 'get_account' )->andReturn( new Account( 'acc', 'a@b.test', 'pro', 'token', 'refresh', 'secret', time() + 3600 ) );
+
+        return new ApiClient( $store, Mockery::mock( OAuthClient::class ) );
+    }
+
+    /**
+     * The body goes to /v1/og-image/generate with the default timeout: Statute Cloud queues the render and answers at once.
      *
      * @since 1.0.0
      *
      * @return void
      */
-    public function test_posts_body_with_render_timeout(): void {
-        $store = Mockery::mock( CredentialStore::class );
-        $store->shouldReceive( 'get_account' )->andReturn( new Account( 'acc', 'a@b.test', 'pro', 'token', 'refresh', 'secret', time() + 3600 ) );
-        $client = new ApiClient( $store, Mockery::mock( OAuthClient::class ) );
-        $body   = array(
+    public function test_posts_body_with_default_timeout(): void {
+        $body = array(
             'title'    => 'Hello',
             'template' => 'gradient',
         );
 
-        $result = $client->og_image_generate( $body );
+        $result = $this->client()->og_image_generate( $body );
 
         $this->assertSame( 'https://cdn.example/a.png', $result['url'] );
         $this->assertSame( 'https://api.statuteseo.com/v1/og-image/generate', $this->sent['url'] );
         $this->assertSame( 'POST', $this->sent['args']['method'] );
-        $this->assertSame( 30, $this->sent['args']['timeout'] );
+        $this->assertSame( 5, $this->sent['args']['timeout'] );
         $this->assertSame( $body, json_decode( $this->sent['args']['body'], true ) );
+    }
+
+    /**
+     * A render job is read from /v1/jobs/{id}.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_reads_render_job(): void {
+        $this->client()->og_image_job( 'a1b2' );
+
+        $this->assertSame( 'https://api.statuteseo.com/v1/jobs/a1b2', $this->sent['url'] );
+        $this->assertSame( 'GET', $this->sent['args']['method'] );
     }
 }

@@ -169,6 +169,33 @@ class JobDispatcher {
     }
 
     /**
+     * Schedule a single-shot job after a delay, replacing a pending one with the same hook+args+group.
+     *
+     * Each call pushes the run back, so the job runs once, the delay after
+     * the last call. Unlike single(), a run of the same job that is already
+     * in progress does not stop the new one from being scheduled, so a
+     * change made while it runs is not missed.
+     *
+     * @since 1.0.0
+     *
+     * @param JobInterface $job           Job to schedule.
+     * @param int          $delay_seconds Delay in seconds before execution.
+     *
+     * @return void
+     */
+    public static function debounce( JobInterface $job, int $delay_seconds ): void {
+        as_unschedule_all_actions( $job->get_hook(), $job->get_args(), $job->get_group() );
+        as_schedule_single_action(
+            time() + max( 0, $delay_seconds ),
+            $job->get_hook(),
+            $job->get_args(),
+            $job->get_group(),
+            false,
+            $job->get_priority()
+        );
+    }
+
+    /**
      * Schedule a recurring job. Typically called from activation.
      *
      * No-op if a pending action already exists for the same hook+args+group,

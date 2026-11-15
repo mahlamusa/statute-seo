@@ -15,12 +15,19 @@ use StatuteSeo\Cloud\OgImage\OgImageRequestBuilder;
 use WP_Post;
 
 /**
- * The render request is built from the saved post and the site defaults.
+ * The render request is built from the saved post, the site defaults and the background image.
  *
  * @covers \StatuteSeo\Cloud\OgImage\OgImageRequestBuilder
  * @since 1.0.0
  */
 class OgImageRequestBuilderTest extends TestCase {
+
+    /**
+     * Image sizes by attachment ID and size name: URL, width, height.
+     *
+     * @var array<int, array<string, array{0: string, 1: int, 2: int}>>
+     */
+    private array $sizes = array();
 
     /**
      * Set up Brain\Monkey and the WordPress helpers the builder calls.
@@ -32,6 +39,9 @@ class OgImageRequestBuilderTest extends TestCase {
     protected function setUp(): void {
         parent::setUp();
         Monkey\setUp();
+        Functions\when( '__' )->returnArg();
+        Functions\when( 'get_option' )->justReturn( array() );
+        Functions\when( 'get_bloginfo' )->justReturn( 'Garden &amp; Home' );
         Functions\when( 'get_the_title' )->alias(
             function ( $post ) {
                 return 'Private: ' . $post->post_title;
@@ -39,17 +49,18 @@ class OgImageRequestBuilderTest extends TestCase {
         );
         Functions\when( 'get_theme_mod' )->justReturn( 0 );
         Functions\when( 'wp_strip_all_tags' )->alias( 'strip_tags' );
-        Functions\when( 'strip_shortcodes' )->returnArg();
-        Functions\when( 'wp_trim_words' )->alias(
-            function ( $text, $words, $more ) {
-                $parts = preg_split( '/\s+/', trim( wp_strip_all_tags( $text ) ) );
-                return count( $parts ) > $words ? implode( ' ', array_slice( $parts, 0, $words ) ) . $more : implode( ' ', $parts );
-            }
+        $this->sizes = array(
+            9  => array(
+                'large'        => array( 'https://example.com/featured-1024x576.jpg', 1024, 576 ),
+                'medium_large' => array( 'https://example.com/featured-768x432.jpg', 768, 432 ),
+            ),
+            12 => array(
+                'medium' => array( 'https://example.com/logo-300x80.png', 300, 80 ),
+            ),
         );
-        Functions\when( 'get_post_thumbnail_id' )->justReturn( 9 );
-        Functions\when( 'wp_get_attachment_url' )->alias(
-            function ( $id ) {
-                return 9 === $id ? 'https://example.com/featured.jpg' : 'https://example.com/custom-logo.png';
+        Functions\when( 'wp_get_attachment_image_src' )->alias(
+            function ( $id, $size ) {
+                return $this->sizes[ $id ][ $size ] ?? false;
             }
         );
     }
@@ -67,23 +78,21 @@ class OgImageRequestBuilderTest extends TestCase {
     }
 
     /**
-     * A post with the given fields.
+     * A post with the given title.
      *
      * @since 1.0.0
      *
-     * @param string $title   Title.
-     * @param string $excerpt Excerpt.
-     * @param string $content Content.
+     * @param string $title Title.
      *
      * @return WP_Post Post.
      */
-    private function post( string $title, string $excerpt = '', string $content = '' ): WP_Post {
+    private function post( string $title ): WP_Post {
         return new WP_Post(
             (object) array(
                 'ID'           => 5,
                 'post_title'   => $title,
-                'post_excerpt' => $excerpt,
-                'post_content' => $content,
+                'post_excerpt' => 'An excerpt that is not drawn.',
+                'post_content' => '',
             )
         );
     }
@@ -100,7 +109,7 @@ class OgImageRequestBuilderTest extends TestCase {
      *
      * @return array{template: string, primary_color: string, secondary_color: string, logo_source: string, logo_url: string} Defaults.
      */
-    private function defaults( string $template, string $primary = '', string $logo_source = 'theme', string $logo = '' ): array {
+    private function defaults( string $template = 'gradient', string $primary = '', string $logo_source = 'theme', string $logo = '' ): array {
         return array(
             'template'        => $template,
             'primary_color'   => $primary,
@@ -111,156 +120,147 @@ class OgImageRequestBuilderTest extends TestCase {
     }
 
     /**
-     * Title and excerpt are plain text; empty brand values are not sent.
+     * A plain background sends the plain title, the site template, the post ID and the site name, and no excerpt.
      *
      * @since 1.0.0
      *
      * @return void
      */
-    public function test_builds_plain_title_and_excerpt_without_empty_brand(): void {
-        $body = ( new OgImageRequestBuilder() )->build(
-            $this->post( 'Tom &amp; <b>Jerry</b>', '  A short   excerpt. ' ),
-            $this->defaults( 'gradient' )
-        );
+    public function test_plain_background_uses_site_template_without_excerpt(): void {
+        $body = ( new OgImageRequestBuilder() )->build( $this->post( '<b>Fish &amp; chips</b>' ), $this->defaults( 'minimal' ), 0 );
 
         $this->assertSame(
             array(
-                'title'    => 'Tom & Jerry',
-                'excerpt'  => 'A short excerpt.',
-                'template' => 'gradient',
+                'title'     => 'Fish & chips',
+                'template'  => 'minimal',
+                'post_id'   => 5,
+                'site_name' => 'Garden & Home',
             ),
             $body
         );
     }
 
     /**
-     * Without an excerpt the first words of the content are used.
+     * A background image uses the overlay template and is sent at the large size.
      *
      * @since 1.0.0
      *
      * @return void
      */
-    public function test_falls_back_to_trimmed_content(): void {
-        $content = '<p>' . implode( ' ', array_fill( 0, 40, 'word' ) ) . '</p>';
+    public function test_background_image_uses_overlay_and_large_size(): void {
+        $body = ( new OgImageRequestBuilder() )->build( $this->post( 'T' ), $this->defaults( 'gradient' ), 9 );
 
-        $body = ( new OgImageRequestBuilder() )->build( $this->post( 'T', '', $content ), $this->defaults( 'minimal' ) );
-
-        $this->assertSame( implode( ' ', array_fill( 0, 30, 'word' ) ) . '…', $body['excerpt'] );
+        $this->assertSame( 'overlay', $body['template'] );
+        $this->assertSame( 'https://example.com/featured-1024x576.jpg', $body['featured_image_url'] );
     }
 
     /**
-     * Title and excerpt are cut to the lengths the cloud accepts.
+     * An original too large for Statute Cloud, returned because no large size was made, falls back to a smaller size.
      *
      * @since 1.0.0
      *
      * @return void
      */
-    public function test_clips_long_title_and_excerpt(): void {
-        $body = ( new OgImageRequestBuilder() )->build(
-            $this->post( str_repeat( 'é', 300 ), str_repeat( 'a', 600 ) ),
-            $this->defaults( 'gradient' )
-        );
+    public function test_too_large_original_falls_back_to_smaller_size(): void {
+        $this->sizes[9]['large'] = array( 'https://example.com/featured.jpg', 4000, 2250 );
+
+        $body = ( new OgImageRequestBuilder() )->build( $this->post( 'T' ), $this->defaults(), 9 );
+
+        $this->assertSame( 'https://example.com/featured-768x432.jpg', $body['featured_image_url'] );
+    }
+
+    /**
+     * A background image without a usable URL leaves a plain background.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_missing_background_image_leaves_plain_background(): void {
+        $body = ( new OgImageRequestBuilder() )->build( $this->post( 'T' ), $this->defaults( 'gradient' ), 404 );
+
+        $this->assertSame( 'gradient', $body['template'] );
+        $this->assertArrayNotHasKey( 'featured_image_url', $body );
+    }
+
+    /**
+     * A long title is clipped to what the cloud accepts.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_clips_long_title(): void {
+        $body = ( new OgImageRequestBuilder() )->build( $this->post( str_repeat( 'a', 300 ) ), $this->defaults(), 0 );
 
         $this->assertSame( 255, mb_strlen( $body['title'] ) );
-        $this->assertSame( 500, mb_strlen( $body['excerpt'] ) );
     }
 
     /**
-     * Brand values are sent when set.
-     *
-     * @since 1.0.0
-     *
-     * @return void
-     */
-    public function test_sends_set_brand_values(): void {
-        $body = ( new OgImageRequestBuilder() )->build(
-            $this->post( 'T', 'E' ),
-            $this->defaults( 'gradient', '#112233', 'custom', 'https://example.com/logo.png' )
-        );
-
-        $this->assertSame(
-            array(
-                'primary_color' => '#112233',
-                'logo_url'      => 'https://example.com/logo.png',
-            ),
-            $body['brand']
-        );
-    }
-
-    /**
-     * Only the overlay template gets the featured image.
-     *
-     * @since 1.0.0
-     *
-     * @return void
-     */
-    public function test_sends_featured_image_only_for_overlay(): void {
-        $builder = new OgImageRequestBuilder();
-
-        $this->assertSame( 'https://example.com/featured.jpg', $builder->build( $this->post( 'T', 'E' ), $this->defaults( 'overlay' ) )['featured_image_url'] );
-        $this->assertArrayNotHasKey( 'featured_image_url', $builder->build( $this->post( 'T', 'E' ), $this->defaults( 'gradient' ) ) );
-        $this->assertArrayNotHasKey( 'featured_image_url', $builder->build( $this->post( 'T', 'E' ), $this->defaults( 'minimal' ) ) );
-    }
-
-    /**
-     * The raw post title is sent, never the display title with its Private or Protected prefix.
+     * The raw title is sent, without the Private or Protected prefix.
      *
      * @since 1.0.0
      *
      * @return void
      */
     public function test_uses_raw_title_without_display_prefix(): void {
-        $body = ( new OgImageRequestBuilder() )->build( $this->post( 'Members news' ), $this->defaults( 'gradient' ) );
-
-        $this->assertSame( 'Members news', $body['title'] );
+        $this->assertSame( 'Secret plans', ( new OgImageRequestBuilder() )->build( $this->post( 'Secret plans' ), $this->defaults(), 0 )['title'] );
     }
 
     /**
-     * The theme logo source sends the theme custom logo, not the saved custom URL.
+     * Brand colours are sent when set.
      *
      * @since 1.0.0
      *
      * @return void
      */
-    public function test_theme_logo_source_sends_theme_custom_logo(): void {
-        Functions\when( 'get_theme_mod' )->justReturn( 12 );
+    public function test_sends_set_brand_values(): void {
+        $body = ( new OgImageRequestBuilder() )->build( $this->post( 'T' ), $this->defaults( 'gradient', '#112233', 'none' ), 0 );
 
-        $body = ( new OgImageRequestBuilder() )->build( $this->post( 'T', 'E' ), $this->defaults( 'gradient', '', 'theme', 'https://example.com/logo.png' ) );
-
-        $this->assertSame( 'https://example.com/custom-logo.png', $body['brand']['logo_url'] );
+        $this->assertSame( array( 'primary_color' => '#112233' ), $body['brand'] );
     }
 
     /**
-     * The theme logo source sends no logo when the theme has none.
+     * The theme logo is sent at the medium size.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_theme_logo_is_sent_at_medium_size(): void {
+        Functions\when( 'get_theme_mod' )->justReturn( 12 );
+
+        $body = ( new OgImageRequestBuilder() )->build( $this->post( 'T' ), $this->defaults(), 0 );
+
+        $this->assertSame( array( 'logo_url' => 'https://example.com/logo-300x80.png' ), $body['brand'] );
+    }
+
+    /**
+     * Without a theme logo no brand is sent.
      *
      * @since 1.0.0
      *
      * @return void
      */
     public function test_theme_logo_source_without_theme_logo_sends_no_brand(): void {
-        $body = ( new OgImageRequestBuilder() )->build( $this->post( 'T', 'E' ), $this->defaults( 'gradient' ) );
-
-        $this->assertArrayNotHasKey( 'brand', $body );
+        $this->assertArrayNotHasKey( 'brand', ( new OgImageRequestBuilder() )->build( $this->post( 'T' ), $this->defaults(), 0 ) );
     }
 
     /**
-     * The custom logo source sends the saved URL, never the theme custom logo.
+     * The custom logo source sends the custom URL.
      *
      * @since 1.0.0
      *
      * @return void
      */
     public function test_custom_logo_source_sends_custom_url(): void {
-        Functions\when( 'get_theme_mod' )->justReturn( 12 );
+        $body = ( new OgImageRequestBuilder() )->build( $this->post( 'T' ), $this->defaults( 'gradient', '', 'custom', 'https://cdn.example/logo.png' ), 0 );
 
-        $builder = new OgImageRequestBuilder();
-
-        $this->assertSame( 'https://example.com/logo.png', $builder->build( $this->post( 'T', 'E' ), $this->defaults( 'gradient', '', 'custom', 'https://example.com/logo.png' ) )['brand']['logo_url'] );
-        $this->assertArrayNotHasKey( 'brand', $builder->build( $this->post( 'T', 'E' ), $this->defaults( 'gradient', '', 'custom' ) ) );
+        $this->assertSame( 'https://cdn.example/logo.png', $body['brand']['logo_url'] );
     }
 
     /**
-     * The none logo source sends no logo, even with a theme logo and a saved URL.
+     * The none logo source sends no logo even when the theme has one.
      *
      * @since 1.0.0
      *
@@ -269,8 +269,6 @@ class OgImageRequestBuilderTest extends TestCase {
     public function test_none_logo_source_sends_no_logo(): void {
         Functions\when( 'get_theme_mod' )->justReturn( 12 );
 
-        $body = ( new OgImageRequestBuilder() )->build( $this->post( 'T', 'E' ), $this->defaults( 'gradient', '#112233', 'none', 'https://example.com/logo.png' ) );
-
-        $this->assertSame( array( 'primary_color' => '#112233' ), $body['brand'] );
+        $this->assertArrayNotHasKey( 'brand', ( new OgImageRequestBuilder() )->build( $this->post( 'T' ), $this->defaults( 'gradient', '', 'none' ), 0 ) );
     }
 }

@@ -61,9 +61,11 @@ use StatuteSeo\Cloud\Jobs\FaqJobHandler;
 use StatuteSeo\Cloud\CredentialStore;
 use StatuteSeo\Cloud\Hub\HubClient;
 use StatuteSeo\Cloud\Jobs\InternalLinksHandler;
+use StatuteSeo\Cloud\Jobs\OgImageJobHandler;
 use StatuteSeo\Cloud\Hub\HubCredentials;
 use StatuteSeo\Cloud\Hub\HubSigner;
 use StatuteSeo\Cloud\OAuthClient;
+use StatuteSeo\Cloud\OgImage\OgImageAutoRender;
 use StatuteSeo\Cloud\OgImage\OgImageTool;
 use StatuteSeo\Email\UnsubscribeHandler;
 use StatuteSeo\InternalLinks\InternalLinksTool;
@@ -82,6 +84,7 @@ use StatuteSeo\Jobs\AiHistoryPruneJob;
 use StatuteSeo\Jobs\EmailReportJob;
 use StatuteSeo\Jobs\EmailReportRetryJob;
 use StatuteSeo\Jobs\GenerateMetaOnPublishJob;
+use StatuteSeo\Jobs\OgImageRenderJob;
 use StatuteSeo\Jobs\HourlyMaintenanceJob;
 use StatuteSeo\Jobs\ImageAltContentJob;
 use StatuteSeo\Jobs\IndexNowBatchSubmitJob;
@@ -389,8 +392,10 @@ class Plugin {
         $robots_txt_editor = new RobotsTxtEditor();
         $robots_txt_editor->register_hooks();
 
-        // Social image generator: AI tools list entry (site-wide defaults card).
+        // Social image generator: AI tools list entry (site-wide defaults card), render results and the free re-render on update.
         add_filter( AiToolRegistry::FILTER, array( OgImageTool::class, 'register' ) );
+        OgImageJobHandler::register_hooks();
+        ( new OgImageAutoRender() )->register_hooks();
 
         // Flush rewrite rules once after a settings/module save that affects
         // sitemap routing. Runs late on init so the SitemapRouter above has
@@ -435,6 +440,7 @@ class Plugin {
         // Background job handlers — every job's hook is bound by JobDispatcher::register().
         JobDispatcher::register( new RunAuditJob() );
         JobDispatcher::register( new GenerateMetaOnPublishJob() );
+        JobDispatcher::register( new OgImageRenderJob() );
         JobDispatcher::register( new ImageAltContentJob() );
         JobDispatcher::register( new OptimizeUnappliedJob() );
         JobDispatcher::register( new SiteAuditBatchJob() );

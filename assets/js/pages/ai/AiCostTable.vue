@@ -54,7 +54,7 @@ const rows = computed(() => costRows(cloud))
  * @since 1.0.0
  *
  * @param {Object} row Row from costRows().
- * @returns {string} For example "2", "1 per 10 keywords", "1 per 10 keywords a day", "1 per 1,000 words" or "1 + 1 per check fixed, up to 10".
+ * @returns {string} For example "2", "Free", "1 per 10 keywords", "1 per 10 keywords a day", "1 per 1,000 words" or "1 + 1 per check fixed, up to 10".
  */
 function formatCost(row) {
     if (row.kind === 'optimize') {
@@ -73,7 +73,7 @@ function formatCost(row) {
         /* translators: %d: credits per 10 keywords */
         return sprintf( __( '%d per 10 keywords', 'statute-seo' ), row.cost )
     }
-    return String(row.cost)
+    return row.cost === 0 ? __( 'Free', 'statute-seo' ) : String(row.cost)
 }
 </script>
 

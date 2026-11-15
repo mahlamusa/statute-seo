@@ -12,23 +12,57 @@ import { __ } from '@wordpress/i18n'
 import { cloudRequest } from '@/js/cloud/cloudContext'
 
 /**
- * Generate the social image of a post and save it into the Media Library.
+ * Save the background chosen for a post and ask for its free social image.
+ *
+ * Statute Cloud answers with the image when it made the same one before;
+ * otherwise the render is queued and fetchOgImageState() tells when it is done.
+ *
+ * @since 1.0.0
+ *
+ * @param {number} postId     Post ID.
+ * @param {string} background `featured`, `ai` or `plain`.
+ * @returns {Promise<{status: string, attachment_id?: number, url?: string, applied?: string[], job_id?: string}>} `ready` with the image in the Media Library (and the networks whose image it replaced), or `queued`.
+ * @throws {Error} The cloud or server error, or an error when neither came back.
+ */
+export async function generateOgImage(postId, background) {
+    const result = await cloudRequest('ai/og-image', {
+        method: 'POST',
+        body: JSON.stringify({ post_id: postId, background }),
+    })
+    if (!result || (result.status !== 'queued' && (typeof result.url !== 'string' || !result.url))) {
+        throw new Error(__( 'Statute Cloud did not return an image.', 'statute-seo' ))
+    }
+    return result
+}
+
+/**
+ * The social image state of a post: its latest render and its backgrounds.
+ *
+ * A queued render is checked with Statute Cloud on each call, so polling
+ * this brings the image in even when the result webhook cannot reach the site.
  *
  * @since 1.0.0
  *
  * @param {number} postId Post ID.
- * @returns {Promise<{attachment_id: number, url: string, width: number, height: number}>} The image in the Media Library.
- * @throws {Error} The cloud or server error, or an error when no image came back.
+ * @returns {Promise<{render: {status: string, message: string, attachment_id: number, url: string}|null, background: string, featured_url: string, ai_background: {attachment_id: number, url: string}|null}>} State.
  */
-export async function generateOgImage(postId) {
-    const result = await cloudRequest('ai/og-image', {
+export function fetchOgImageState(postId) {
+    return cloudRequest('ai/og-image', { query: { post_id: postId } })
+}
+
+/**
+ * Make an AI background image for a post and choose it; charged at the AI image price.
+ *
+ * @since 1.0.0
+ *
+ * @param {number} postId Post ID.
+ * @returns {Promise<{attachment_id: number, url: string}>} The background in the Media Library.
+ */
+export function makeOgBackground(postId) {
+    return cloudRequest('ai/og-image/background', {
         method: 'POST',
         body: JSON.stringify({ post_id: postId }),
     })
-    if (!result || typeof result.url !== 'string' || !result.url) {
-        throw new Error(__( 'Statute Cloud did not return an image.', 'statute-seo' ))
-    }
-    return result
 }
 
 /**
@@ -74,4 +108,37 @@ export function saveOgImageDefaults(values) {
  */
 export function replacesChosenImage(currentUrl, newUrl) {
     return typeof currentUrl === 'string' && currentUrl !== '' && currentUrl !== newUrl
+}
+
+/**
+ * URL and attachment ID field of each network's image, as the SEO panel stores them.
+ *
+ * @since 1.0.0
+ *
+ * @type {Object<string, {url: string, id: string}>}
+ */
+export const IMAGE_FIELDS = {
+    facebook: { url: '_statute_seo_facebook_image', id: '_statute_seo_facebook_image_id' },
+    twitter: { url: '_statute_seo_twitter_image', id: '_statute_seo_twitter_image_id' },
+}
+
+/**
+ * The saved image fields the panel should take over: a render may have replaced them on the server.
+ *
+ * A field the user is editing in the panel keeps its unsaved value.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object<string, string>|undefined} fields    Saved values by field key, from fetchOgImageState().
+ * @param {string[]}                         dirtyKeys Keys the user changed in the panel and has not saved.
+ * @returns {Object<string, string>} Values to put in the panel fields.
+ */
+export function savedFieldUpdates(fields, dirtyKeys) {
+    const updates = {}
+    Object.values(IMAGE_FIELDS).forEach(({ url, id }) => {
+        [url, id].forEach((key) => {
+            if (fields && typeof fields[key] === 'string' && !dirtyKeys.includes(key)) updates[key] = fields[key]
+        })
+    })
+    return updates
 }

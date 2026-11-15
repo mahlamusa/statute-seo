@@ -312,6 +312,10 @@ describe('toolPriceLabel', () => {
         expect(toolPriceLabel(context, 'faq')).toBe('1 credit')
     })
 
+    it('shows a free action as Free', () => {
+        expect(toolPriceLabel({ pricing: { actions: { og_image: 0 } } }, 'og_image')).toBe('Free')
+    })
+
     it('shows the optimize range per post', () => {
         expect(toolPriceLabel(context, 'optimize')).toBe('2 to 6 credits a post')
     })
