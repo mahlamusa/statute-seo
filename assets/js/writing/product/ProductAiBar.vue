@@ -65,7 +65,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { __ } from '@wordpress/i18n'
 import PreviewPopover from '../components/PreviewPopover.vue'
-import { useCloudContext } from '@/js/cloud/cloudContext'
+import { ensureCloudContext, useCloudContext } from '@/js/cloud/cloudContext'
 import { initialRunState } from '../createWritingRun'
 import { creditRangeLabel, estimateFromContext } from '../estimate'
 import { applyPreviewAction } from '../previewState'
@@ -128,6 +128,8 @@ onMounted(() => refreshEstimates())
  */
 async function refreshEstimates() {
     if (estimatesFailed) return
+    // The page only carries cached account data; fetch it when stale so the writing prices are known.
+    await ensureCloudContext()
     if (!estimateFromContext(cloud, { tier: tier.value, maxWords: 0 })) {
         credits.value = {}
         return
