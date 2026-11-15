@@ -37,7 +37,7 @@ A post that is not a draft (for example, a published post) can only get the arti
 
 Tell the wizard what to write.
 
-![The Brief step with a keyword, length, extras and the estimated cost](../_media/content-ai--content-ai-article-wizard--02-brief.png)
+![The Brief step with a keyword, the extras, AI images in Watercolour and Square (1:1), and the estimated cost](../_media/content-ai--content-ai-article-wizard--02-brief.png)
 
 | Field | What to enter |
 |---|---|
