@@ -13,7 +13,7 @@ updated: 2026-11-15
 
 If you build pages with Elementor, you can use Content AI without leaving the Elementor editor. The **Text Editor** and **Heading** widgets get a **Content AI** control, and the page settings get a **Statute SEO** section that opens the SEO drawer, with its Write and Chat tabs and the article wizard.
 
-Elementor landing pages are treated like pages: they get the same Content AI controls, the article wizard, the FAQ and the SEO drawer, and they are listed in your sitemap with your pages. Headers, footers and other Elementor templates do not.
+Elementor landing pages are treated like pages: they get the same Content AI controls, the article wizard, the FAQ and the SEO drawer, their SEO title and meta are output like a page's, and they are listed in your sitemap whenever pages are. Headers, footers and other Elementor templates do not. To score and audit landing pages too, tick **Landing Pages** in [the post types Statute SEO optimises](../settings-and-tools/02-choose-post-types.md).
 
 Everything here was tested with Elementor 4.3 and 4.4, with containers and with sections. You need:
 

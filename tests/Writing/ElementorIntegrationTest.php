@@ -226,6 +226,8 @@ class ElementorIntegrationTest extends WritingTestCase {
     /**
      * An Elementor landing page gets the Statute SEO section, like a page.
      *
+     * @since 1.0.0
+     *
      * @runInSeparateProcess
      * @preserveGlobalState disabled
      *
@@ -246,6 +248,8 @@ class ElementorIntegrationTest extends WritingTestCase {
 
     /**
      * Elementor older than 3.20 gets no controls.
+     *
+     * @since 1.0.0
      *
      * @runInSeparateProcess
      * @preserveGlobalState disabled
@@ -268,6 +272,8 @@ class ElementorIntegrationTest extends WritingTestCase {
 
     /**
      * Elementor 3.20 itself gets the controls.
+     *
+     * @since 1.0.0
      *
      * @runInSeparateProcess
      * @preserveGlobalState disabled
