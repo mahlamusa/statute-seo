@@ -4,7 +4,7 @@
  * @since 1.0.0
  */
 import { describe, expect, it } from 'vitest'
-import { countWords, estimateCredits, estimateFromContext } from '@/js/writing/estimate'
+import { aboutCreditsLabel, countWords, creditRangeLabel, estimateCredits, estimatedCostLabel, estimateFromContext } from '@/js/writing/estimate'
 
 const writing = {
     tiers: {
@@ -43,5 +43,24 @@ describe('countWords', () => {
     it('counts Chinese, Japanese and Thai characters as half a word', () => {
         expect(countWords('日本語です')).toBe(3)
         expect(countWords('hello 日本')).toBe(2)
+    })
+})
+
+describe('credit range labels', () => {
+    it('names one value once, not as a range from it to itself', () => {
+        expect(creditRangeLabel({ min: 2, max: 2 })).toBe('2 credits')
+        expect(creditRangeLabel({ min: 1, max: 1 })).toBe('1 credit')
+        expect(aboutCreditsLabel({ min: 2, max: 2 })).toBe('About 2 credits')
+        expect(estimatedCostLabel({ min: 1, max: 1 })).toBe('Estimated cost: 1 credit')
+    })
+
+    it('names a range from the fewest to the most credits', () => {
+        expect(aboutCreditsLabel({ min: 1, max: 3 })).toBe('About 1 to 3 credits')
+        expect(estimatedCostLabel({ min: 1, max: 3 })).toBe('Estimated cost: 1 to 3 credits')
+    })
+
+    it('is empty when the cost is unknown', () => {
+        expect(aboutCreditsLabel(null)).toBe('')
+        expect(estimatedCostLabel(null)).toBe('')
     })
 })
