@@ -138,6 +138,29 @@ class OptimizeInFlightTest extends TestCase {
     }
 
     /**
+     * While Statute Cloud is marked unreachable a bulk run sends nothing, and the message names no wait time.
+     *
+     * The flag can last only seconds after a failed token refresh, so the
+     * message must not promise a duration.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_bulk_optimize_while_unreachable_names_no_wait_time(): void {
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( true );
+        $api->shouldNotReceive( 'bulk_optimize' );
+
+        $result = ( new BulkOptimizeService( $api ) )->queue( array( 5 ), 3, array( 'basic' ) );
+
+        $this->assertInstanceOf( WP_Error::class, $result );
+        $this->assertSame( 'cloud_unreachable', $result->get_error_code() );
+        $this->assertSame( ApiClient::unreachable_error()->get_error_message(), $result->get_error_message() );
+        $this->assertStringNotContainsString( 'min', $result->get_error_message() );
+    }
+
+    /**
      * A bulk run does not send a post whose optimize job still runs and reports it as in progress.
      *
      * @since 1.0.0

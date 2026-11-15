@@ -27,7 +27,7 @@ You need permission to upload files, as well as the **Content Optimizer** permis
 2. Pick a **Style**: Photo, Illustration, Flat, 3D or Watercolour.
 3. Pick a **Shape**: Wide (16:9), Standard (4:3), Square (1:1) or Tall (9:16).
 4. Pick how many **Options** to make, 1 to 4. Each option is charged, so the note shows the most it can cost, for example "Up to 4 credits (2 per image generated)."
-5. Click **Generate images**. Making them can take up to a minute.
+5. Click **Generate images**. Making them usually takes under a minute.
 
 ![The media window's Generate with AI tab](../_media/content-ai--content-ai-images--02-media-modal-tab.png)
 
@@ -53,6 +53,9 @@ The options are kept on Statute Cloud only for a short time: their links expire 
 
 - "This prompt cannot be made into an image, for example because it names a real person or a brand. Change the prompt and try again. No credits were charged." Images of real, named people and brand logos are not made.
 - "The image service is busy. Try again in a few minutes."
+- "The image took too long to make. Try again. No credits were charged." The image model did not finish in time.
+- "Statute Cloud took too long to answer. Try again in a moment." Statute Cloud did not answer in time. Try again.
+- "The site stopped the request before the image was ready. Try again." Your site ended the request while it waited for the image, usually because the host stops requests that run too long. Statute SEO asks for more time where the host allows it. If it keeps happening, ask your host to let requests run for at least two minutes.
 - "Too many images were requested in a short time." Wait the time it says and try again.
 - "AI images are not available on Statute Cloud yet." Your Statute Cloud does not offer images yet.
 

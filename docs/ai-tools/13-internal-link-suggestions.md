@@ -8,7 +8,7 @@ order: 13
 excerpt: Get suggestions for links from a post to your other published content, insert the ones you like with one click, and undo them later.
 plan: statute-cloud
 screenshots: [ai-tools--internal-link-suggestions--02-suggestions.png, ai-tools--internal-link-suggestions--03-inserted.png, ai-tools--internal-link-suggestions--01-ai-page-tool.png]
-updated: 2026-11-14
+updated: 2026-11-15
 ---
 
 Internal links help visitors and search engines find your other content. Statute Cloud reads your post and your published posts and pages, and suggests where to link. It costs **2 credits** per request and needs the **Solo** plan or higher. Nothing is added to the post until you insert a suggestion.
@@ -17,7 +17,7 @@ Internal links help visitors and search engines find your other content. Statute
 
 1. Save the post.
 2. Open the SEO drawer and the **Links** tab.
-3. In **Internal link suggestions**, click **Suggest links**. The button shows **Finding links…**.
+3. In **Internal link suggestions**, click **Suggest links**. The button shows **Finding links…**, and a progress bar shows the time elapsed until the suggestions arrive.
 4. Each suggestion shows:
    - the words in your post that would become the link (the anchor text),
    - the post or page it would link to,
