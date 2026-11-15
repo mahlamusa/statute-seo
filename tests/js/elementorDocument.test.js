@@ -35,9 +35,10 @@ function node(id, { elType = 'widget', widgetType = '', settings = {} } = {}, ch
  * @param {string} [options.editor] Content of the Text Editor widget.
  * @param {string} [options.type]   Elementor document type.
  * @param {boolean} [options.changed] Whether the document has unsaved changes.
+ * @param {string} [options.postType] Post type named in the link to its list screen.
  * @returns {Object} Window, the page settings container and the commands run.
  */
-function fakeEnv({ status = 'draft', editor = '<p>Hello</p>', type = 'wp-page', changed = true } = {}) {
+function fakeEnv({ status = 'draft', editor = '<p>Hello</p>', type = 'wp-page', changed = true, postType = 'page' } = {}) {
     const text = node('t1', { widgetType: 'text-editor', settings: { editor } })
     const document = node('document', { elType: 'document' }, [node('c1', { elType: 'container' }, [text])])
     const pageSettings = { id: 'page' }
@@ -45,7 +46,7 @@ function fakeEnv({ status = 'draft', editor = '<p>Hello</p>', type = 'wp-page', 
     const env = {
         elementor: {
             getPreviewContainer: () => document,
-            documents: { getCurrent: () => ({ config: { id: 31, type, urls: { all_post_type: 'https://example.test/wp-admin/edit.php?post_type=page' } }, editor: { isChanged: changed } }) },
+            documents: { getCurrent: () => ({ config: { id: 31, type, urls: { all_post_type: `https://example.test/wp-admin/edit.php?post_type=${postType}` } }, editor: { isChanged: changed } }) },
             settings: { page: { model: { get: (key) => ({ post_status: status, post_title: 'Trail shoes' }[key] || '') }, getEditedView: () => ({ getContainer: () => pageSettings }) } },
         },
         $e: {
@@ -81,6 +82,12 @@ describe('Elementor page for the article wizard', () => {
         const header = fakeEnv({ type: 'header' }).env
         expect(editsPostOrPage(header)).toBe(false)
         expect(elementorPost(header)).toBeNull()
+    })
+
+    it('writes into an Elementor landing page like a page', () => {
+        const { env } = fakeEnv({ type: 'landing-page', postType: 'e-landing-page' })
+        expect(editsPostOrPage(env)).toBe(true)
+        expect(elementorPost(env)).toMatchObject({ postId: 31, postType: 'e-landing-page' })
     })
 
     it('saves only the slug of a page Elementor would refuse to save because nothing changed', async () => {

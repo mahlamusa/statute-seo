@@ -19,8 +19,8 @@ import { createElementorAdapter, settingKey } from '../elementorAdapter'
 // Statuses of a page the wizard may save, as in `articleDraft.js`.
 const DRAFT_STATUSES = ['auto-draft', 'draft', 'pending']
 
-// Elementor document types of posts and pages; headers, footers and other templates are left alone.
-const CONTENT_DOCUMENT_TYPES = ['wp-post', 'wp-page']
+// Elementor document types of posts, pages and landing pages; headers, footers and other templates are left alone.
+const CONTENT_DOCUMENT_TYPES = ['wp-post', 'wp-page', 'landing-page']
 
 /**
  * Whether the page is the Elementor editor, with the API the adapter uses.
@@ -49,12 +49,12 @@ function currentDocument(elementor) {
 }
 
 /**
- * Whether the document being edited is a post or a page, not a template such as a header or footer.
+ * Whether the document being edited is a post, a page or a landing page, not a template such as a header or footer.
  *
  * @since 1.0.0
  *
  * @param {Object} env `window`.
- * @returns {boolean} True for a post or page document.
+ * @returns {boolean} True for a post, page or landing page document.
  */
 export function editsPostOrPage(env) {
     const document = currentDocument(env.elementor)

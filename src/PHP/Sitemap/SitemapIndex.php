@@ -31,7 +31,7 @@ class SitemapIndex {
         $sitemaps = array();
 
         // Post type sitemaps.
-        $post_types = $this->get_enabled_post_types();
+        $post_types = SitemapPostTypes::get();
         foreach ( $post_types as $post_type ) {
             $total = $this->get_post_type_count( $post_type );
             if ( 0 === $total ) {
@@ -84,19 +84,6 @@ class SitemapIndex {
         }
 
         return $this->build_index_xml( $sitemaps );
-    }
-
-    /**
-     * Get enabled post types for sitemaps.
-     *
-     * @return array<string> Post type slugs.
-     */
-    private function get_enabled_post_types(): array {
-        $types = Settings::get( 'optimization', 'post_types', array( 'post', 'page' ) );
-        if ( ! is_array( $types ) || empty( $types ) ) {
-            $types = array( 'post', 'page' );
-        }
-        return $types;
     }
 
     /**

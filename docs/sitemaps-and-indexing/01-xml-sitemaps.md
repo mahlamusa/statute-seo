@@ -8,7 +8,7 @@ order: 1
 excerpt: Statute SEO builds an XML sitemap index of your posts, pages, categories and tags so search engines find all your content. Learn where it is and how to set it up.
 plan: free
 screenshots: [sitemaps-and-indexing--xml-sitemaps--01-settings.png, sitemaps-and-indexing--xml-sitemaps--02-sitemap-index.png, sitemaps-and-indexing--xml-sitemaps--03-post-sitemap.png]
-updated: 2026-11-14
+updated: 2026-11-15
 ---
 
 An XML sitemap is a list of the pages on your site that you want search engines to find. Statute SEO builds one for you and keeps it up to date as you publish.
@@ -38,6 +38,7 @@ The number at the end is the page. When a type has more entries than **Items per
 ## What is included
 
 - Published posts of each post type chosen under **Statute SEO > Settings > Optimization > Post types** (posts and pages by default).
+- Elementor landing pages, whenever pages are chosen. They act like pages, so they are listed in their own `sitemap-e-landing-page-1.xml`. Elementor templates are never listed.
 - Every public taxonomy, such as categories and tags.
 - Not included: drafts, private posts, anything marked **noindex**, and the posts and terms you exclude. See [Leave content out of your sitemap](02-exclude-from-sitemap.md).
 

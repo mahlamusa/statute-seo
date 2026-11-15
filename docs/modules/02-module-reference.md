@@ -61,7 +61,7 @@ These work without switching anything on:
 
 ## Default state
 
-On new installs, Sitemap, Rich Snippet, Redirections, 404 Monitor, Instant Indexing, Site Auditor, Link Counter and Content AI writer are switched on. Local SEO, Image SEO and Role Manager stay off until you switch them on. Integration modules are on while their partner plugin is active, unless you switch them off; Statute SEO remembers that choice. Sites that already saved their module choices keep them.
+On new installs, Sitemap, Rich Snippet, Redirections, 404 Monitor, Site Auditor, Link Counter and Content AI writer are switched on. Instant Indexing, Local SEO, Image SEO and Role Manager stay off until you switch them on. Integration modules are on while their partner plugin is active, unless you switch them off; Statute SEO remembers that choice. Sites that already saved their module choices keep them.
 
 ## Related
 

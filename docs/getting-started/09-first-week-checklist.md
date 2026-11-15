@@ -8,7 +8,7 @@ order: 9
 excerpt: A day-by-day plan for your first week with Statute SEO, from the basics on day one to Search Console, redirects and AI by the end of the week.
 plan: free
 screenshots: []
-updated: 2026-11-14
+updated: 2026-11-15
 ---
 
 You have installed Statute SEO and run the setup wizard. This checklist spreads the rest of the setup over a week, most important first. Each step takes 10 to 30 minutes and links to the article that explains it. Everything up to day 5 is free.
@@ -25,7 +25,7 @@ You have installed Statute SEO and run the setup wizard. This checklist spreads 
 - [ ] **Open your sitemap** at `yoursite.com/sitemap_index.xml` and check your posts and pages are listed. [Set up XML sitemaps](../sitemaps-and-indexing/01-xml-sitemaps.md)
 - [ ] **Submit the sitemap** to Google Search Console and Bing Webmaster Tools. [Submit your sitemap to Google and Bing](../sitemaps-and-indexing/03-submit-sitemap.md)
 - [ ] **Verify your site** with Google and Bing if you haven't already. [Verify your site with Google and Bing](../titles-meta-and-schema/12-webmaster-verification.md)
-- [ ] **Check Instant Indexing is on** (it is by default) so Bing and other IndexNow search engines hear about new posts straight away. [Notify search engines instantly with IndexNow](../sitemaps-and-indexing/06-instant-indexing.md)
+- [ ] **Turn on Instant Indexing** (it is off until you switch it on in **Statute SEO > Modules**) so Bing and other IndexNow search engines hear about new posts straight away. [Notify search engines instantly with IndexNow](../sitemaps-and-indexing/06-instant-indexing.md)
 
 ## Day 3: your most important pages
 

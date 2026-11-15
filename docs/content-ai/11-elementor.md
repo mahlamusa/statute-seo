@@ -13,13 +13,16 @@ updated: 2026-11-15
 
 If you build pages with Elementor, you can use Content AI without leaving the Elementor editor. The **Text Editor** and **Heading** widgets get a **Content AI** control, and the page settings get a **Statute SEO** section that opens the SEO drawer, with its Write and Chat tabs and the article wizard.
 
+Elementor landing pages are treated like pages: they get the same Content AI controls, the article wizard, the FAQ and the SEO drawer, and they are listed in your sitemap with your pages. Headers, footers and other Elementor templates do not.
+
 Everything here was tested with Elementor 4.3 and 4.4, with containers and with sections. You need:
 
+- Elementor 3.20 or newer. With an older version the Content AI controls do not show; the rest of Statute SEO works as usual;
 - the **Content AI writer** module switched on in **Statute SEO > Modules** (it is on unless you switched it off);
 - the **Content Optimizer** permission (administrators have it). See [Control who can use Statute SEO](../settings-and-tools/05-role-manager.md);
 - a site connected to Statute Cloud, with credits. Writing is paid for in credits by the words the AI writes.
 
-If Elementor is not active, or a future Elementor version changes the parts of its editor that Statute SEO uses, the controls simply do not show. Nothing else on your site is affected.
+If Elementor is not active, is older than 3.20, or a future Elementor version changes the parts of its editor that Statute SEO uses, the controls simply do not show. Nothing else on your site is affected.
 
 ## Improve the text of a widget
 
@@ -67,7 +70,7 @@ Changes to the SEO fields are saved with **Save changes** in the drawer. Text pu
 2. On the **Write** tab, click **Write an article**.
 3. Follow the wizard: the brief, the research, the title, the outline, the writing, then the extras. See [Write an article with the article wizard](05-content-ai-article-wizard.md).
 
-The wizard and the FAQ work on Elementor posts and pages only, not on headers, footers or other Elementor templates: "The article wizard writes into posts and pages, not into headers, footers or other templates."
+The wizard and the FAQ work on Elementor posts, pages and landing pages, not on headers, footers or other Elementor templates: "The article wizard writes into posts, pages and landing pages, not into headers, footers or other templates."
 
 In Elementor:
 

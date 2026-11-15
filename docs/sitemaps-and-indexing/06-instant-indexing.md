@@ -8,18 +8,18 @@ order: 6
 excerpt: Tell Bing and other IndexNow search engines the moment you publish, update or remove a page, and submit any list of URLs by hand.
 plan: free
 screenshots: [sitemaps-and-indexing--instant-indexing--01-submit-urls.png, sitemaps-and-indexing--instant-indexing--02-settings.png, sitemaps-and-indexing--instant-indexing--03-history.png]
-updated: 2026-11-14
+updated: 2026-11-15
 ---
 
 IndexNow is a free protocol that lets your site tell search engines a page has changed, instead of waiting for them to crawl it. Bing, Yandex and other IndexNow search engines share submissions with each other. Google does not use IndexNow; for Google, rely on your [sitemap](03-submit-sitemap.md) and Search Console.
 
 Statute SEO's **Instant Indexing** module submits your pages automatically and lets you submit URLs by hand.
 
-## Check Instant Indexing is on
+## Turn on Instant Indexing
 
-The **Instant Indexing** module is on by default on new installs. If the **Instant Indexing** tab is missing under **Statute SEO > Status & Tools**, go to **Statute SEO > Modules** and switch on **Instant Indexing**.
+Instant Indexing is opt-in: the module is off on new installs, and nothing is sent to IndexNow until you turn it on. Go to **Statute SEO > Modules** and switch on **Instant Indexing**. The **Instant Indexing** tab then appears under **Statute SEO > Status & Tools**.
 
-Statute SEO creates your IndexNow key for you. Nothing else is needed.
+When you switch it on, Statute SEO creates your IndexNow key and its key file for you. Nothing else is needed.
 
 ## How automatic submission works
 

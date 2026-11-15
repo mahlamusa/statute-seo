@@ -224,6 +224,65 @@ class ElementorIntegrationTest extends WritingTestCase {
     }
 
     /**
+     * An Elementor landing page gets the Statute SEO section, like a page.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_landing_page_gets_the_statute_seo_section(): void {
+        $this->with_elementor();
+        $this->caps = array( 'manage_options' );
+        Functions\when( 'get_post_type' )->justReturn( 'e-landing-page' );
+        Functions\when( 'is_post_type_viewable' )->justReturn( true );
+        $landing_page = new FakeControlsStack( 7 );
+
+        ( new ElementorIntegration() )->add_document_controls( $landing_page );
+
+        $this->assertCount( 4, $landing_page->calls );
+        $this->assertSame( array( 'start_controls_section', ElementorIntegration::DOCUMENT_SECTION ), array_slice( $landing_page->calls[0], 0, 2 ) );
+    }
+
+    /**
+     * Elementor older than 3.20 gets no controls.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_elementor_older_than_the_minimum_gets_no_controls(): void {
+        define( 'ELEMENTOR_VERSION', '3.19.9' );
+        $this->with_elementor();
+        $this->caps  = array( 'manage_options' );
+        $integration = new ElementorIntegration();
+        $widget      = new FakeControlsStack();
+
+        $integration->add_widget_control( $widget );
+
+        $this->assertSame( '3.20.0', ElementorIntegration::MIN_VERSION );
+        $this->assertFalse( $integration->is_available() );
+        $this->assertSame( array(), $widget->calls );
+    }
+
+    /**
+     * Elementor 3.20 itself gets the controls.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_elementor_at_the_minimum_gets_the_controls(): void {
+        define( 'ELEMENTOR_VERSION', '3.20.0' );
+        $this->with_elementor();
+        $this->caps = array( 'manage_options' );
+
+        $this->assertTrue( ( new ElementorIntegration() )->is_available() );
+    }
+
+    /**
      * The controls are hidden until the script is ready, and the panels go above Elementor's bars.
      *
      * @runInSeparateProcess

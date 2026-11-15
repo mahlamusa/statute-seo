@@ -8,7 +8,7 @@ order: 7
 excerpt: Seven checks to run after importing from another SEO plugin, so your titles, redirects and sitemap carry on working and your rankings are safe.
 plan: free
 screenshots: []
-updated: 2026-11-14
+updated: 2026-11-15
 ---
 
 An import moves your data, but a few things are worth checking by hand before you remove the old plugin. Work through this list in order.
@@ -24,7 +24,7 @@ Also check the homepage title and description in **Settings > Titles & Meta > Ho
 
 ## 2. Switch on the modules you need
 
-Imports do not change your modules. On a new install, **Sitemap**, **Rich Snippet**, **Redirections**, **404 Monitor**, **Instant Indexing**, **Site Auditor** and **Link Counter** are already on, and **WooCommerce** and the other integration modules are on while their plugin is active. Go to **Statute SEO > Modules** and check that the features you used in the old plugin are on, and switch on the optional ones you need, such as **Local SEO**, **Image SEO** or **Role Manager**.
+Imports do not change your modules. On a new install, **Sitemap**, **Rich Snippet**, **Redirections**, **404 Monitor**, **Site Auditor** and **Link Counter** are already on, and **WooCommerce** and the other integration modules are on while their plugin is active. Go to **Statute SEO > Modules** and check that the features you used in the old plugin are on, and switch on the optional ones you need, such as **Instant Indexing**, **Local SEO**, **Image SEO** or **Role Manager**.
 
 ## 3. Check your redirects
 

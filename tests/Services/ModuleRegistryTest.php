@@ -169,7 +169,7 @@ class ModuleRegistryTest extends TestCase {
     }
 
     /**
-     * A site that never saved a module list starts with the core modules on.
+     * A site that never saved a module list starts with the core modules on, and Instant Indexing off until the owner opts in.
      *
      * @since 1.0.0
      *
@@ -178,10 +178,10 @@ class ModuleRegistryTest extends TestCase {
     public function test_fresh_install_enables_core_modules(): void {
         $this->use_settings_store( null );
 
-        foreach ( array( 'sitemap', 'rich-snippet', 'redirections', '404-monitor', 'instant-indexing', 'seo-analysis', 'link-counter' ) as $slug ) {
+        foreach ( array( 'sitemap', 'rich-snippet', 'redirections', '404-monitor', 'seo-analysis', 'link-counter' ) as $slug ) {
             $this->assertTrue( ModuleRegistry::is_enabled( $slug ), $slug );
         }
-        foreach ( array( 'local-seo', 'image-seo', 'role-manager' ) as $slug ) {
+        foreach ( array( 'local-seo', 'image-seo', 'role-manager', 'instant-indexing' ) as $slug ) {
             $this->assertFalse( ModuleRegistry::is_enabled( $slug ), $slug );
         }
     }

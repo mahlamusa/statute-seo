@@ -1,6 +1,7 @@
 <?php
 namespace StatuteSeo\REST;
 
+use StatuteSeo\Services\IndexNowService;
 use StatuteSeo\Services\ModuleRegistry;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -8,6 +9,8 @@ use WP_REST_Server;
 
 /**
  * REST endpoints for module management.
+ *
+ * @since 1.0.0
  */
 class ModulesController {
 
@@ -60,7 +63,13 @@ class ModulesController {
     /**
      * Toggle a module on or off.
      *
+     * Switching Instant Indexing on creates the IndexNow key, which its key
+     * file serves once the rewrite rules are flushed on the next request.
+     *
+     * @since 1.0.0
+     *
      * @param WP_REST_Request $request Request with module and enabled params.
+     *
      * @return WP_REST_Response
      */
     public function toggle_module( WP_REST_Request $request ) {
@@ -77,6 +86,10 @@ class ModulesController {
                 ),
                 400
             );
+        }
+
+        if ( $enabled && 'instant-indexing' === $slug ) {
+            ( new IndexNowService() )->get_api_key();
         }
 
         return new WP_REST_Response(
