@@ -1,0 +1,273 @@
+<?php
+/**
+ * Tests for the tracked post types.
+ *
+ * @package StatuteSeo\Tests
+ * @since   1.0.0
+ */
+
+namespace StatuteSeo\Tests;
+
+use Brain\Monkey;
+use Brain\Monkey\Functions;
+use PHPUnit\Framework\TestCase;
+use ReflectionProperty;
+use StatuteSeo\Frontend\LlmsTxtOutput;
+use StatuteSeo\Settings;
+use StatuteSeo\Sitemap\SitemapCache;
+use StatuteSeo\TrackedPostTypes;
+
+/**
+ * Checks that Elementor landing pages are tracked by default, that sites
+ * without Elementor see no unknown post type, and that a saved list wins.
+ *
+ * @since 1.0.0
+ *
+ * @covers \StatuteSeo\TrackedPostTypes
+ * @covers \StatuteSeo\Settings
+ */
+class TrackedPostTypesTest extends TestCase {
+
+    /**
+     * In-memory options table.
+     *
+     * @since 1.0.0
+     *
+     * @var array<string, mixed>
+     */
+    private array $options = array();
+
+    /**
+     * Whether Elementor has registered its landing page post type.
+     *
+     * @since 1.0.0
+     *
+     * @var bool
+     */
+    private bool $landing_pages = true;
+
+    /**
+     * Stub the option store, sanitizers and the post type check.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    protected function setUp(): void {
+        parent::setUp();
+        Monkey\setUp();
+        $this->options       = array();
+        $this->landing_pages = true;
+
+        Functions\when( '__' )->returnArg();
+        Functions\when( 'sanitize_key' )->returnArg();
+        Functions\when( 'sanitize_text_field' )->returnArg();
+        Functions\when( 'sanitize_textarea_field' )->returnArg();
+        Functions\when( 'wp_kses_post' )->returnArg();
+        Functions\when( 'delete_transient' )->justReturn( true );
+        Functions\when( 'get_option' )->alias(
+            function ( $name, $fallback = false ) {
+                return array_key_exists( $name, $this->options ) ? $this->options[ $name ] : $fallback;
+            }
+        );
+        Functions\when( 'update_option' )->alias(
+            function ( $name, $value ) {
+                $this->options[ $name ] = $value;
+                return true;
+            }
+        );
+        Functions\when( 'post_type_exists' )->alias(
+            function ( $type ): bool {
+                return in_array( $type, array( 'post', 'page', 'product' ), true )
+                    || ( TrackedPostTypes::LANDING_PAGE === $type && $this->landing_pages );
+            }
+        );
+
+        foreach ( array( SitemapCache::class, LlmsTxtOutput::class ) as $class ) {
+            $flag = new ReflectionProperty( $class, 'invalidated' );
+            $flag->setAccessible( true );
+            $flag->setValue( null, false );
+        }
+    }
+
+    /**
+     * Tear down Brain Monkey.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    protected function tearDown(): void {
+        Monkey\tearDown();
+        parent::tearDown();
+    }
+
+    /**
+     * Store a tracked post type list as the owner would.
+     *
+     * @since 1.0.0
+     *
+     * @param array<int, string> $types Post type slugs.
+     *
+     * @return void
+     */
+    private function save( array $types ): void {
+        Settings::update_from_nested( array( 'optimization' => array( 'post_types' => $types ) ) );
+    }
+
+    /**
+     * The setting and the IndexNow auto-submit list default to posts, pages and landing pages.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_defaults_include_landing_pages(): void {
+        $defaults = Settings::get_defaults();
+
+        $this->assertSame( array( 'post', 'page', 'e-landing-page' ), $defaults['optimization']['post_types'] );
+        $this->assertSame( array( 'post', 'page', 'e-landing-page' ), $defaults['instant_indexing']['auto_submit_post_types'] );
+    }
+
+    /**
+     * With Elementor active and nothing saved, landing pages are tracked.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_landing_pages_are_tracked_by_default(): void {
+        $this->assertSame( array( 'post', 'page', 'e-landing-page' ), TrackedPostTypes::get() );
+    }
+
+    /**
+     * Without Elementor, the default drops the unregistered landing page type.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_no_landing_pages_without_elementor(): void {
+        $this->landing_pages = false;
+
+        $this->assertSame( array( 'post', 'page' ), TrackedPostTypes::get() );
+    }
+
+    /**
+     * Before init the raw reader keeps the full default, registered or not.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_raw_reader_does_not_check_registration(): void {
+        $this->landing_pages = false;
+
+        $this->assertSame( array( 'post', 'page', 'e-landing-page' ), TrackedPostTypes::get_raw() );
+    }
+
+    /**
+     * A saved list without landing pages keeps them untracked, sitemap included.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_saved_list_without_landing_pages_is_respected(): void {
+        $this->save( array( 'post', 'page' ) );
+
+        $this->assertSame( array( 'page', 'post' ), $this->options[ Settings::OPTION_KEY ]['optimization']['post_types'] );
+        $this->assertSame( array( 'page', 'post' ), TrackedPostTypes::get() );
+        $this->assertSame( array( 'page', 'post' ), TrackedPostTypes::get_raw() );
+    }
+
+    /**
+     * An empty or malformed stored list falls back to the defaults.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_empty_or_malformed_list_falls_back_to_defaults(): void {
+        $this->options[ Settings::OPTION_KEY ] = array( 'optimization' => array( 'post_types' => array() ) );
+        $this->assertSame( array( 'post', 'page', 'e-landing-page' ), TrackedPostTypes::get() );
+
+        $this->options[ Settings::OPTION_KEY ] = array( 'optimization' => array( 'post_types' => 'post' ) );
+        $this->assertSame( array( 'post', 'page', 'e-landing-page' ), TrackedPostTypes::get_raw() );
+    }
+
+    /**
+     * A stored type that is no longer registered is dropped after init.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_unregistered_saved_type_is_dropped(): void {
+        $this->options[ Settings::OPTION_KEY ] = array( 'optimization' => array( 'post_types' => array( 'post', 'gone' ) ) );
+
+        $this->assertSame( array( 'post' ), TrackedPostTypes::get() );
+    }
+
+    /**
+     * Without Elementor, the Settings page values show no unknown post type.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_settings_values_hide_unregistered_landing_pages(): void {
+        $this->landing_pages = false;
+
+        $values = Settings::get_nested_values();
+
+        $this->assertSame( array( 'post', 'page' ), $values['optimization']['post_types'] );
+        $this->assertSame( array( 'post', 'page' ), $values['instant_indexing']['auto_submit_post_types'] );
+    }
+
+    /**
+     * Without Elementor, saving the shown list keeps the default, so landing pages are tracked once Elementor is installed.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_saving_without_elementor_keeps_the_default(): void {
+        $this->landing_pages = false;
+
+        $this->save( array( 'post', 'page' ) );
+
+        $this->assertArrayNotHasKey( 'post_types', $this->options[ Settings::OPTION_KEY ]['optimization'] );
+
+        $this->landing_pages = true;
+        $this->assertSame( array( 'post', 'page', 'e-landing-page' ), TrackedPostTypes::get() );
+    }
+
+    /**
+     * The order the types were ticked in does not make a default list differ.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_saving_in_another_order_keeps_the_default(): void {
+        $this->landing_pages = false;
+
+        $this->save( array( 'page', 'post' ) );
+
+        $this->assertArrayNotHasKey( 'post_types', $this->options[ Settings::OPTION_KEY ]['optimization'] );
+    }
+
+    /**
+     * Saving drops post types that are not registered.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_saving_drops_unregistered_types(): void {
+        $this->save( array( 'post', 'product', 'gone' ) );
+
+        $this->assertSame( array( 'post', 'product' ), $this->options[ Settings::OPTION_KEY ]['optimization']['post_types'] );
+    }
+}

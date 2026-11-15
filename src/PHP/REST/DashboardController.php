@@ -2,7 +2,7 @@
 namespace StatuteSeo\REST;
 
 use StatuteSeo\Services\ScoreHistoryService;
-use StatuteSeo\Settings;
+use StatuteSeo\TrackedPostTypes;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
@@ -367,21 +367,14 @@ class DashboardController {
     }
 
     /**
-     * Get configured post types, sanitised and validated.
+     * Get the tracked post types that are registered on this site.
+     *
+     * @since 1.0.0
      *
      * @return string[]
      */
     private function get_post_types(): array {
-        $post_types = Settings::get( 'optimization', 'post_types', array( 'post', 'page' ) );
-        if ( ! is_array( $post_types ) ) {
-            $post_types = array( 'post', 'page' );
-        }
-        $allowed    = array_keys( get_post_types( array( 'public' => true ), 'names' ) );
-        $post_types = array_intersect( array_map( 'sanitize_key', $post_types ), $allowed );
-        if ( empty( $post_types ) ) {
-            $post_types = array( 'post', 'page' );
-        }
-        return $post_types;
+        return TrackedPostTypes::get();
     }
 
     /**

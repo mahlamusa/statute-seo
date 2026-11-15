@@ -2,7 +2,7 @@
 namespace StatuteSeo\Frontend;
 
 use StatuteSeo\Services\LinkExtractor;
-use StatuteSeo\Settings;
+use StatuteSeo\TrackedPostTypes;
 use WP_Post;
 
 /**
@@ -25,16 +25,19 @@ class LinkCounter {
     /**
      * Extract and store link counts when a post is saved.
      *
+     * @since 1.0.0
+     *
      * @param int     $post_id Post ID.
      * @param WP_Post $post    Post object.
+     *
+     * @return void
      */
     public function on_save_post( int $post_id, WP_Post $post ): void {
         if ( wp_is_post_revision( $post_id ) || wp_is_post_autosave( $post_id ) ) {
             return;
         }
 
-        $post_types = Settings::get( 'optimization', 'post_types', array( 'post', 'page' ) );
-        if ( ! is_array( $post_types ) || ! in_array( $post->post_type, $post_types, true ) ) {
+        if ( ! in_array( $post->post_type, TrackedPostTypes::get(), true ) ) {
             return;
         }
 

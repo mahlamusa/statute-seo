@@ -12,6 +12,7 @@ use StatuteSeo\Database;
 use StatuteSeo\RoleManager\CapabilityManager;
 use StatuteSeo\RoleManager\RoleManagerHelper;
 use StatuteSeo\Settings;
+use StatuteSeo\TrackedPostTypes;
 use RankMath\Helper;
 
 /**
@@ -242,7 +243,7 @@ class RankMathMigrationService {
                 }
             }
         }
-        return ! empty( $post_types ) ? $post_types : array( 'post', 'page' );
+        return ! empty( $post_types ) ? $post_types : TrackedPostTypes::DEFAULTS;
     }
 
     /**

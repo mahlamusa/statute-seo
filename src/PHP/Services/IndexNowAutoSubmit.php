@@ -2,6 +2,7 @@
 namespace StatuteSeo\Services;
 
 use StatuteSeo\Settings;
+use StatuteSeo\TrackedPostTypes;
 use WP_Post;
 
 /**
@@ -45,7 +46,7 @@ class IndexNowAutoSubmit {
             return;
         }
 
-        $allowed_types = Settings::get( 'instant_indexing', 'auto_submit_post_types', array( 'post', 'page' ) );
+        $allowed_types = Settings::get( 'instant_indexing', 'auto_submit_post_types', TrackedPostTypes::DEFAULTS );
         if ( ! is_array( $allowed_types ) || ! in_array( $post->post_type, $allowed_types, true ) ) {
             return;
         }

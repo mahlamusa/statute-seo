@@ -7,6 +7,7 @@ use StatuteSeo\Plugin;
 
 use StatuteSeo\Services\ModuleRegistry;
 use StatuteSeo\Settings;
+use StatuteSeo\TrackedPostTypes;
 use StatuteSeo\Utils\Logger;
 
 /**
@@ -259,7 +260,7 @@ class SiteAuditEngine {
         $resolved = (array) apply_filters( 'statute_seo_site_audit_post_types', $resolved, $configured );
 
         if ( empty( $resolved ) ) {
-            $resolved = array( 'post', 'page' );
+            $resolved = TrackedPostTypes::registered( TrackedPostTypes::DEFAULTS );
         }
 
         return $resolved;

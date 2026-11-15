@@ -689,11 +689,7 @@ class Plugin {
         if ( wp_is_post_revision( $post_id ) || wp_is_post_autosave( $post_id ) || ! $post ) {
             return;
         }
-        $types = Settings::get( 'optimization', 'post_types', array( 'post', 'page' ) );
-        if ( ! is_array( $types ) ) {
-            $types = array( 'post', 'page' );
-        }
-        if ( ! in_array( $post->post_type, $types, true ) ) {
+        if ( ! in_array( $post->post_type, TrackedPostTypes::get(), true ) ) {
             return;
         }
 

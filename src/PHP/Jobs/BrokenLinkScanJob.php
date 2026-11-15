@@ -10,6 +10,7 @@ namespace StatuteSeo\Jobs;
 
 use StatuteSeo\Database;
 use StatuteSeo\Settings;
+use StatuteSeo\TrackedPostTypes;
 use StatuteSeo\Utils\Logger;
 use Throwable;
 
@@ -164,10 +165,6 @@ class BrokenLinkScanJob extends AbstractJob implements RecurringJobInterface {
      * @return string[]
      */
     private function scanned_post_types(): array {
-        $types = Settings::get( 'optimization', 'post_types', array( 'post', 'page' ) );
-        if ( ! is_array( $types ) || empty( $types ) ) {
-            return array( 'post', 'page' );
-        }
-        return array_values( array_filter( array_map( 'strval', $types ) ) );
+        return TrackedPostTypes::get();
     }
 }

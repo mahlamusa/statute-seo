@@ -4,7 +4,7 @@ namespace StatuteSeo\REST;
 use StatuteSeo\Jobs\JobDispatcher;
 use StatuteSeo\Jobs\RunAuditJob;
 use StatuteSeo\Utils\Logger;
-use StatuteSeo\Settings;
+use StatuteSeo\TrackedPostTypes;
 use StatuteSeo\Audit\AuditEngine;
 use StatuteSeo\Services\LinkExtractor;
 use StatuteSeo\Services\ModuleRegistry;
@@ -556,14 +556,14 @@ class ContentController {
     /**
      * Build WP_Query args from request filter/sort params.
      *
+     * @since 1.0.0
+     *
      * @param WP_REST_Request $request Request with filter params.
+     *
      * @return array WP_Query arguments.
      */
     private function build_query_args( WP_REST_Request $request ): array {
-        $post_types = Settings::get( 'optimization', 'post_types', array( 'post', 'page' ) );
-        if ( ! is_array( $post_types ) ) {
-            $post_types = array( 'post', 'page' );
-        }
+        $post_types = TrackedPostTypes::get();
 
         // Filter by specific post type if provided.
         $filter_type = sanitize_text_field( $request->get_param( 'post_type' ) );
