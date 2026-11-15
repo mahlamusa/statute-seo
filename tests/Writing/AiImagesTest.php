@@ -481,6 +481,18 @@ class AiImagesTest extends WritingTestCase {
             ),
             array(
                 new WP_Error(
+                    'api_error',
+                    'Timed out',
+                    array(
+                        'status' => 504,
+                        'code'   => 'image_timeout',
+                    )
+),
+                504,
+                'image_timeout',
+            ),
+            array(
+                new WP_Error(
                     'provider_unavailable',
                     'Busy',
                     array(

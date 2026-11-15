@@ -30,7 +30,7 @@ defined( 'ABSPATH' ) || exit;
  * picks to {@see ImageSideloader}.
  *
  * Errors the image tools act on get their own codes: `image_refused` (change
- * the prompt; the credits were released), `image_failed` (try again),
+ * the prompt; the credits were released), `image_failed` (try again), `image_timeout` (took too long; try again),
  * `provider_unavailable` and `rate_limited` (which says when to try again
  * when Statute Cloud sends `Retry-After`). A Statute Cloud without the
  * images endpoint answers 404, which becomes 501 `images_unavailable`.
@@ -209,6 +209,7 @@ class ImageGenerator {
         $messages    = array(
             'image_refused'        => __( 'This prompt cannot be made into an image, for example because it names a real person or a brand. Change the prompt and try again. No credits were charged.', 'statute-seo' ),
             'image_failed'         => __( 'The images could not be made this time. Try again.', 'statute-seo' ),
+            'image_timeout'        => __( 'The image took too long to make. Try again. No credits were charged.', 'statute-seo' ),
             'provider_unavailable' => __( 'The image service is busy. Try again in a few minutes.', 'statute-seo' ),
             'rate_limited'         => __( 'Too many images were requested in a short time. Wait a minute and try again.', 'statute-seo' ),
         );

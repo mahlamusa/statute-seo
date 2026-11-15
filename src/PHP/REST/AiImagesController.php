@@ -53,6 +53,7 @@ class AiImagesController {
         ImageGenerator::UNAVAILABLE,
         'image_refused',
         'image_failed',
+        'image_timeout',
         'provider_unavailable',
         'rate_limited',
         'image_host_rejected',
