@@ -52,6 +52,8 @@ export function mountInlinePanel() {
 
     // Without the catalogue (not connected, or an older route) the built-in commands and tones stay.
     cloudRequest('write/tools').then(applyCommandCatalog).catch(() => {})
+    // The page carries cached account data that may lack writing prices; load them now so the first command list shows costs.
+    ensureCloudContext()
 
     return {
         estimates(adapter) {
