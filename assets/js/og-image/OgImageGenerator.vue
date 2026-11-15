@@ -18,11 +18,12 @@
                 type="button"
                 :class="['seg__btn', background === option.value && 'is-active']"
                 :aria-pressed="background === option.value ? 'true' : 'false'"
+                :aria-describedby="option.value === 'featured' && !featuredUrl ? 'og-gen-featured-hint' : undefined"
                 :disabled="option.disabled || busy"
                 @click="background = option.value"
             >{{ option.label }}</button>
         </div>
-        <p v-if="!featuredUrl" class="hint og-gen__hint">{{ __( 'Set a featured image to use it as the background.', 'statute-seo' ) }}</p>
+        <p v-if="!featuredUrl" id="og-gen-featured-hint" class="hint og-gen__hint">{{ __( 'Set a featured image to use it as the background.', 'statute-seo' ) }}</p>
 
         <div v-if="background === 'ai'" class="og-gen__ai">
             <img v-if="aiBackground" class="og-gen__thumb" :src="aiBackground.url" alt="" />
@@ -139,6 +140,9 @@ const backgroundOptions = computed(() => [
     { value: 'plain', label: __( 'Plain branded background', 'statute-seo' ), disabled: false },
 ])
 
+// Post the render being polled belongs to.
+let polledPostId = 0
+
 const render = useJobResult({
     fetchStatus: (postId) => fetchOgImageState(postId),
     intervalMs: 3000,
@@ -149,6 +153,7 @@ const render = useJobResult({
 
 watch(render.status, (status) => {
     if (status === 'polling' || status === 'idle') return
+    if (!isOpen(polledPostId)) return
     generating.value = false
     const state = render.result.value
     if (state) applyState(state)
@@ -160,6 +165,32 @@ watch(render.status, (status) => {
         error.value = __( 'Statute Cloud is still making the social image. Open this panel again later to see it.', 'statute-seo' )
     }
 })
+
+/**
+ * Whether the panel still shows a post.
+ *
+ * @since 1.0.0
+ *
+ * @param {number} postId Post ID.
+ * @returns {boolean} True when the post is open.
+ */
+function isOpen(postId) {
+    return Boolean(store.activeObject) && store.activeObject.id === postId
+}
+
+/**
+ * Follow a queued render of a post until it is done.
+ *
+ * @since 1.0.0
+ *
+ * @param {number} postId Post ID.
+ * @returns {void}
+ */
+function poll(postId) {
+    polledPostId = postId
+    generating.value = true
+    render.start(postId)
+}
 
 /**
  * Show a post's social image state and keep the panel's image fields in step with the saved ones.
@@ -190,11 +221,12 @@ function applyState(state) {
 async function load(postId) {
     try {
         const state = await fetchOgImageState(postId)
-        if (!store.activeObject || store.activeObject.id !== postId) return
+        if (!isOpen(postId)) return
         applyState(state)
         if (state.render && state.render.status === 'queued') {
-            generating.value = true
-            render.start(postId)
+            poll(postId)
+        } else if (state.render && state.render.status === 'failed') {
+            error.value = state.render.message
         }
     } catch (err) {
         // The panel still works: Create shows any error.
@@ -206,6 +238,7 @@ watch(() => store.activeObject && store.activeObject.id, (postId) => {
     saveFirst.reset()
     render.stop()
     generating.value = false
+    makingBackground.value = false
     image.value = null
     error.value = ''
     notice.value = ''
@@ -241,15 +274,20 @@ async function generate(postId) {
     generating.value = true
     try {
         const result = await generateOgImage(postId, background.value)
+        if (!isOpen(postId)) return
         if (result.status === 'queued') {
             notice.value = __( 'Statute Cloud is making the social image…', 'statute-seo' )
-            render.start(postId)
+            poll(postId)
             return
         }
-        applyState(await fetchOgImageState(postId))
+        const state = await fetchOgImageState(postId)
+        if (!isOpen(postId)) return
+        applyState(state)
         notice.value = __( 'The social image is ready.', 'statute-seo' )
         generating.value = false
     } catch (err) {
+        // A request for a post the panel no longer shows has nobody to tell.
+        if (!isOpen(postId)) return
         generating.value = false
         throw err
     }
@@ -269,12 +307,15 @@ async function onMakeBackground() {
     const postId = store.activeObject.id
     const make = async () => {
         makingBackground.value = true
+        let made = null
         try {
-            aiBackground.value = await makeOgBackground(postId)
-            background.value = 'ai'
+            made = await makeOgBackground(postId)
         } finally {
-            makingBackground.value = false
+            if (isOpen(postId)) makingBackground.value = false
         }
+        if (!isOpen(postId)) return
+        aiBackground.value = made
+        background.value = 'ai'
         await generate(postId)
     }
     if (!saveFirst.guard(postId, () => runHeldAction(make, onError))) return

@@ -53,6 +53,15 @@ final class OgImageAiBackground {
     private const EXCERPT_WORDS = 80;
 
     /**
+     * Seconds a post's background request blocks another one, longer than the image wait.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    private const LOCK_SECONDS = 150;
+
+    /**
      * Statute Cloud API client.
      *
      * @since 1.0.0
@@ -110,11 +119,36 @@ final class OgImageAiBackground {
         if ( ! $post instanceof WP_Post ) {
             return new WP_Error( 'og_image_no_post', __( 'Post not found.', 'statute-seo' ), array( 'status' => 404 ) );
         }
-        $title = self::plain( (string) $post->post_title );
+        $title = OgImageRequestBuilder::plain( (string) $post->post_title );
         if ( '' === $title ) {
             return new WP_Error( 'og_image_no_title', __( 'Give the post a title and save it before making a background image.', 'statute-seo' ), array( 'status' => 422 ) );
         }
 
+        // A second click while the first image is made would pay twice.
+        $lock = 'statute_seo_og_background_' . $post_id;
+        if ( get_transient( $lock ) ) {
+            return new WP_Error( 'og_background_busy', __( 'A background image for this post is already being made. Wait for it to finish.', 'statute-seo' ), array( 'status' => 409 ) );
+        }
+        set_transient( $lock, 1, self::LOCK_SECONDS );
+        try {
+            return $this->generate( $post, $title );
+        } finally {
+            delete_transient( $lock );
+        }
+    }
+
+    /**
+     * Ask Statute Cloud for the background image and keep it.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_Post $post  Post.
+     * @param string  $title Plain post title.
+     *
+     * @return array{attachment_id: int, url: string}|WP_Error The new background, or the error.
+     */
+    private function generate( WP_Post $post, string $title ): array|WP_Error {
+        $post_id  = (int) $post->ID;
         $response = $this->api->generate_images(
             array(
                 'context'      => $this->context( $post, $title ),
@@ -175,8 +209,8 @@ final class OgImageAiBackground {
         return array_filter(
             array(
                 'title'         => $title,
-                'focus_keyword' => is_array( $keywords ) && isset( $keywords[0] ) && is_string( $keywords[0] ) ? self::plain( $keywords[0] ) : '',
-                'excerpt'       => mb_substr( self::plain( $excerpt ), 0, self::MAX_EXCERPT ),
+                'focus_keyword' => is_array( $keywords ) && isset( $keywords[0] ) && is_string( $keywords[0] ) ? OgImageRequestBuilder::plain( $keywords[0] ) : '',
+                'excerpt'       => mb_substr( OgImageRequestBuilder::plain( $excerpt ), 0, self::MAX_EXCERPT ),
                 'post_type'     => (string) $post->post_type,
             )
         );
@@ -230,20 +264,5 @@ final class OgImageAiBackground {
         }
 
         return $error;
-    }
-
-    /**
-     * Strip tags and entities and collapse whitespace.
-     *
-     * @since 1.0.0
-     *
-     * @param string $text Raw text.
-     *
-     * @return string Plain text.
-     */
-    private static function plain( string $text ): string {
-        $text = html_entity_decode( wp_strip_all_tags( $text ), ENT_QUOTES, 'UTF-8' );
-
-        return trim( (string) preg_replace( '/\s+/u', ' ', $text ) );
     }
 }

@@ -35,8 +35,9 @@ defined( 'ABSPATH' ) || exit;
  *   featured and AI background images, for the SEO panel to show and poll.
  * - `POST statute-seo/v1/ai/og-image/background` makes an AI background
  *   image for `post_id` (charged at the AI image price) and chooses it:
- *   200 `{ attachment_id, url }`.
- *   These three are for users who can edit the post and upload files.
+ *   200 `{ attachment_id, url }`. It spends site credits, so it also needs
+ *   the Content Optimizer capability or `manage_options`, as AI images do.
+ *   All three are for users who can edit the post and upload files.
  * - `GET statute-seo/v1/ai/og-image/defaults` returns the site-wide template,
  *   colours and logo, and whether the user may change them.
  * - `POST statute-seo/v1/ai/og-image/defaults` saves them (administrators).
@@ -102,7 +103,7 @@ class OgImageController {
             array(
                 'methods'             => WP_REST_Server::CREATABLE,
                 'callback'            => array( $this, 'make_background' ),
-                'permission_callback' => array( $this, 'can_generate' ),
+                'permission_callback' => array( $this, 'can_make_background' ),
                 'args'                => array( 'post_id' => $post_id ),
             )
         );
@@ -146,6 +147,28 @@ class OgImageController {
         return new WP_Error(
             'rest_forbidden',
             __( 'Only users who can edit this post and upload files can generate its social image. Ask an editor or a site administrator to generate it.', 'statute-seo' ),
+            array( 'status' => rest_authorization_required_code() )
+        );
+    }
+
+    /**
+     * Whether the user may make a paid AI background for the post.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_REST_Request $request Incoming request.
+     *
+     * @return true|WP_Error True when the user may generate the post's social image and use AI images, else a 403 error saying who can.
+     */
+    public function can_make_background( WP_REST_Request $request ): bool|WP_Error {
+        $allowed = $this->can_generate( $request );
+        if ( true === $allowed && ( current_user_can( 'statute_seo_optimizer' ) || current_user_can( 'manage_options' ) ) ) {
+            return true;
+        }
+
+        return new WP_Error(
+            'rest_forbidden',
+            __( 'Only users who can edit this post, upload files and use AI images can make a background image. Ask an editor or a site administrator to make it.', 'statute-seo' ),
             array( 'status' => rest_authorization_required_code() )
         );
     }

@@ -8,10 +8,12 @@
 
 namespace StatuteSeo\Jobs;
 
+use StatuteSeo\Cloud\OgImage\OgImageErrors;
 use StatuteSeo\Cloud\OgImage\OgImageFields;
 use StatuteSeo\Cloud\OgImage\OgImageService;
 use StatuteSeo\Cloud\OgImage\OgImageStatus;
 use StatuteSeo\Utils\Logger;
+use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -55,6 +57,15 @@ class OgImageRenderJob extends AbstractJob {
      * @var int
      */
     private const CHECK_DELAY = 15;
+
+    /**
+     * Seconds to wait when Statute Cloud is busy with other renders of the organization.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    private const BUSY_DELAY = 60;
 
     /**
      * Post to render.
@@ -139,6 +150,30 @@ class OgImageRenderJob extends AbstractJob {
             return;
         }
 
+        // One run per post at a time: a run that finds another one working checks again later.
+        $this->with_lock(
+            'statute_seo_og_image_render_' . $post_id,
+            MINUTE_IN_SECONDS,
+            function () use ( $post_id, $attempt ): void {
+                $this->run( $post_id, $attempt );
+            },
+            function () use ( $post_id, $attempt ): void {
+                $this->check_later( $post_id, $attempt, self::CHECK_DELAY );
+            }
+        );
+    }
+
+    /**
+     * Check the queued render, or render again when the social image changed.
+     *
+     * @since 1.0.0
+     *
+     * @param int $post_id Post ID.
+     * @param int $attempt This run's attempt.
+     *
+     * @return void
+     */
+    private function run( int $post_id, int $attempt ): void {
         $service = $this->service();
         $status  = $service->check( $post_id );
         if ( null !== $status && OgImageStatus::QUEUED === $status['status'] ) {
@@ -152,21 +187,50 @@ class OgImageRenderJob extends AbstractJob {
 
         $result = $service->generate( $post_id );
         if ( is_wp_error( $result ) ) {
-            OgImageStatus::failed( $post_id, $result->get_error_message() );
-            Logger::log(
-                'cloud_job',
-                'error',
-                array(
-                    'post_id' => $post_id,
-                    'type'    => 'og_image_render',
-                    'message' => $result->get_error_message(),
-                )
-            );
+            $this->failed( $post_id, $attempt, $result );
             return;
         }
         if ( OgImageService::QUEUED === $result['status'] ) {
             $this->check_later( $post_id, $attempt, max( self::CHECK_DELAY, (int) $result['eta_seconds'] ) );
         }
+    }
+
+    /**
+     * Handle a render request that failed.
+     *
+     * Statute Cloud being busy with other renders of the organization is
+     * retried a minute later. A request it refused for good was recorded by
+     * the service; any other failure is recorded here. Both are logged:
+     * nobody asked for this render directly, and the SEO panel shows the
+     * failed render.
+     *
+     * @since 1.0.0
+     *
+     * @param int      $post_id Post ID.
+     * @param int      $attempt This run's attempt.
+     * @param WP_Error $error   The failure.
+     *
+     * @return void
+     */
+    private function failed( int $post_id, int $attempt, WP_Error $error ): void {
+        $data = $error->get_error_data();
+        $code = is_array( $data ) ? (string) ( $data['code'] ?? '' ) : '';
+        if ( 'too_many_pending' === $code ) {
+            $this->check_later( $post_id, $attempt, self::BUSY_DELAY );
+            return;
+        }
+        if ( ! in_array( $code, OgImageErrors::PERMANENT, true ) ) {
+            OgImageStatus::failed( $post_id, $error->get_error_message(), '' );
+        }
+        Logger::log(
+            'cloud_job',
+            'error',
+            array(
+                'post_id' => $post_id,
+                'type'    => 'og_image_render',
+                'message' => $error->get_error_message(),
+            )
+        );
     }
 
     /**

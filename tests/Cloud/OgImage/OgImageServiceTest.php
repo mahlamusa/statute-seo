@@ -337,7 +337,7 @@ class OgImageServiceTest extends TestCase {
         $this->assertSame( 'og_image', PendingJobs::get( 'j-1' )['type'] );
         $this->assertSame( 5, PendingJobs::get( 'j-1' )['post_id'] );
         $this->assertSame( 'j-1', OgImageStatus::get( 5 )['job_id'] );
-        $this->assertTrue( $this->service()->changed( 5 ) );
+        $this->assertFalse( $this->service()->changed( 5 ), 'A queued request is not sent again.' );
     }
 
     /**
@@ -376,6 +376,99 @@ class OgImageServiceTest extends TestCase {
         $status = OgImageStatus::get( 5 );
         $this->assertSame( OgImageStatus::FAILED, $status['status'] );
         $this->assertStringContainsString( 'publicly reachable', $status['message'] );
+    }
+
+    /**
+     * A request refused for good keeps its hash, so it is not sent again until something changes.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_permanent_refusal_is_recorded_with_the_hash(): void {
+        $this->given_post( 'Hello' );
+        $this->api->shouldReceive( 'og_image_generate' )->once()->andReturn(
+            new WP_Error(
+                'api_error',
+                'Cloud message.',
+                array(
+                    'status' => 422,
+                    'code'   => 'unsupported_script',
+                )
+            )
+        );
+
+        $this->service()->generate( 5 );
+
+        $status = OgImageStatus::get( 5 );
+        $this->assertSame( OgImageStatus::FAILED, $status['status'] );
+        $this->assertStringContainsString( 'right-to-left', $status['message'] );
+        $this->assertNotSame( '', $status['hash'] );
+        $this->assertFalse( $this->service()->changed( 5 ) );
+
+        $this->given_post( 'Hello again' );
+        $this->assertTrue( $this->service()->changed( 5 ) );
+    }
+
+    /**
+     * A refusal worth retrying records no hash, so the next save sends the request again.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_retryable_failure_leaves_the_image_changed(): void {
+        $this->given_post( 'Hello' );
+        $this->queue_render();
+
+        $this->service()->fail_job( 'j-1', 5, 'render_failed' );
+
+        $this->assertSame( OgImageStatus::FAILED, OgImageStatus::get( 5 )['status'] );
+        $this->assertSame( '', OgImageStatus::get( 5 )['hash'] );
+        $this->assertTrue( $this->service()->changed( 5 ) );
+    }
+
+    /**
+     * A queued render whose result can no longer arrive reads as failed without its hash.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_outlived_queued_render_clears_the_hash(): void {
+        $this->given_post( 'Hello' );
+        $this->queue_render();
+        $this->assertNotSame( '', OgImageStatus::get( 5 )['hash'] );
+        $this->meta[5]['_statute_seo_social_image_status']['at'] = 1;
+
+        $status = OgImageStatus::get( 5 );
+
+        $this->assertSame( OgImageStatus::FAILED, $status['status'] );
+        $this->assertSame( '', $status['hash'] );
+        $this->assertTrue( $this->service()->changed( 5 ) );
+    }
+
+    /**
+     * A failed render keeps the last image of the post in its record.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_failed_render_keeps_the_last_image(): void {
+        $this->meta[5]['_statute_seo_social_image_status'] = array(
+            'status'        => 'completed',
+            'attachment_id' => 77,
+            'url'           => 'https://site.example/og.jpg',
+            'connection'    => '',
+        );
+
+        OgImageStatus::failed( 5, 'Nope', 'h' );
+
+        $status = OgImageStatus::get( 5 );
+        $this->assertSame( 77, $status['attachment_id'] );
+        $this->assertSame( 'https://site.example/og.jpg', $status['url'] );
+        $this->assertSame( 'h', $status['hash'] );
     }
 
     /**

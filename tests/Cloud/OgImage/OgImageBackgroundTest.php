@@ -72,6 +72,12 @@ class OgImageBackgroundTest extends TestCase {
                 return true;
             }
         );
+        Functions\when( 'delete_post_meta' )->alias(
+            function ( $id, $key ) {
+                unset( $this->meta[ $id ][ $key ] );
+                return true;
+            }
+        );
         Functions\when( 'get_post_type' )->alias(
             function ( $id ) {
                 return $this->types[ $id ] ?? false;
@@ -154,6 +160,44 @@ class OgImageBackgroundTest extends TestCase {
         ( new OgImageBackground() )->choose( 5, 'featured' );
 
         $this->assertSame( 'featured', $this->meta[5][ OgImageBackground::CHOICE_META ] );
+    }
+
+    /**
+     * Choosing the default background stores nothing and clears an earlier choice.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_choose_deletes_the_meta_for_the_default(): void {
+        $background                                      = new OgImageBackground();
+        $this->meta[5][ OgImageBackground::CHOICE_META ] = 'ai';
+
+        $background->choose( 5, 'plain' );
+        $this->assertArrayNotHasKey( OgImageBackground::CHOICE_META, $this->meta[5] );
+
+        $this->thumbnail                                 = 12;
+        $this->meta[5][ OgImageBackground::CHOICE_META ] = 'plain';
+        $background->choose( 5, 'featured' );
+        $this->assertArrayNotHasKey( OgImageBackground::CHOICE_META, $this->meta[5] );
+    }
+
+    /**
+     * A choice that is not the default is stored.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_choose_stores_a_non_default_choice(): void {
+        $background = new OgImageBackground();
+
+        $background->choose( 5, 'ai' );
+        $this->assertSame( 'ai', $this->meta[5][ OgImageBackground::CHOICE_META ] );
+
+        $this->thumbnail = 12;
+        $background->choose( 5, 'plain' );
+        $this->assertSame( 'plain', $this->meta[5][ OgImageBackground::CHOICE_META ] );
     }
 
     /**

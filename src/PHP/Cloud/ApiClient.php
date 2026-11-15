@@ -759,7 +759,7 @@ class ApiClient {
      *
      * @since 1.0.0
      *
-     * @param array{prompt: string, style: string, aspect_ratio: string, count: int} $body Request body.
+     * @param array<string, mixed> $body Request body: `style`, `aspect_ratio`, `count` and `prompt` or `context`, with optional `mode`, `exact`, `house_style` and `language`.
      *
      * @return array<string, mixed>|WP_Error Decoded response body or error.
      */

@@ -66,6 +66,13 @@ class OgImageAiBackgroundTest extends TestCase {
     private array $deleted = array();
 
     /**
+     * Transients by key.
+     *
+     * @var array<string, mixed>
+     */
+    private array $transients = array();
+
+    /**
      * The test post.
      *
      * @var WP_Post|null
@@ -83,9 +90,10 @@ class OgImageAiBackgroundTest extends TestCase {
         parent::setUp();
         Monkey\setUp();
         ProviderRegistry::reset();
-        $this->meta    = array();
-        $this->deleted = array();
-        $this->post    = new WP_Post(
+        $this->meta       = array();
+        $this->deleted    = array();
+        $this->transients = array();
+        $this->post       = new WP_Post(
             (object) array(
                 'ID'           => 5,
                 'post_title'   => 'Best <b>Coffee</b> Beans',
@@ -132,9 +140,28 @@ class OgImageAiBackgroundTest extends TestCase {
                 return true;
             }
         );
+        Functions\when( 'get_post_thumbnail_id' )->justReturn( 0 );
+        Functions\when( 'delete_post_meta' )->alias(
+            function ( $id, $key ) {
+                unset( $this->meta[ $id ][ $key ] );
+                return true;
+            }
+        );
+        Functions\when( 'get_transient' )->alias(
+            function ( $key ) {
+                return $this->transients[ $key ] ?? false;
+            }
+        );
+        Functions\when( 'set_transient' )->alias(
+            function ( $key, $value ) {
+                $this->transients[ $key ] = $value;
+                return true;
+            }
+        );
         Functions\when( 'delete_transient' )->alias(
             function ( $key ) {
                 $this->deleted[] = $key;
+                unset( $this->transients[ $key ] );
                 return true;
             }
         );
@@ -250,7 +277,7 @@ class OgImageAiBackgroundTest extends TestCase {
         );
         $this->assertSame( 77, $this->meta[5]['_statute_seo_social_background'] );
         $this->assertSame( 'ai', $this->meta[5]['_statute_seo_social_image_background'] );
-        $this->assertSame( array( CloudContext::CACHE_TRANSIENT ), $this->deleted );
+        $this->assertContains( CloudContext::CACHE_TRANSIENT, $this->deleted );
     }
 
     /**
@@ -274,7 +301,7 @@ class OgImageAiBackgroundTest extends TestCase {
         $this->assertSame( 'image_refused', $result->get_error_code() );
         $this->assertStringContainsString( 'No credits were charged.', $result->get_error_message() );
         $this->assertSame( $data, $result->get_error_data() );
-        $this->assertSame( array( CloudContext::CACHE_TRANSIENT ), $this->deleted );
+        $this->assertContains( CloudContext::CACHE_TRANSIENT, $this->deleted );
     }
 
     /**
@@ -328,6 +355,55 @@ class OgImageAiBackgroundTest extends TestCase {
         $this->assertInstanceOf( WP_Error::class, $result );
         $this->assertSame( 'og_image_no_title', $result->get_error_code() );
         $this->assertSame( array(), $this->deleted );
+    }
+
+    /**
+     * A background already being made for the post is refused without calling Statute Cloud.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_a_held_lock_is_busy_and_does_not_call_the_api(): void {
+        $this->transients['statute_seo_og_background_5'] = 1;
+        $this->api->shouldNotReceive( 'generate_images' );
+        $this->sideloader->shouldNotReceive( 'sideload' );
+
+        $result = $this->maker()->make( 5 );
+
+        $this->assertInstanceOf( WP_Error::class, $result );
+        $this->assertSame( 'og_background_busy', $result->get_error_code() );
+        $this->assertSame( array( 'status' => 409 ), $result->get_error_data() );
+        $this->assertSame( 1, $this->transients['statute_seo_og_background_5'], 'The other run keeps its lock.' );
+    }
+
+    /**
+     * The lock is taken for the run and released afterwards, on success and on an error.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_the_lock_is_released_after_a_run(): void {
+        $seen = null;
+        $this->api->shouldReceive( 'generate_images' )->twice()->andReturnUsing(
+            function () use ( &$seen ) {
+                $seen = $this->transients['statute_seo_og_background_5'] ?? null;
+                return new WP_Error( 'api_error', 'Down', array( 'status' => 500 ) );
+            },
+            function () {
+                return array( 'images' => array( array( 'url' => self::IMAGE_URL ) ) );
+            }
+        );
+        $this->sideloader->shouldReceive( 'sideload' )->once()->andReturn( 77 );
+
+        $this->maker()->make( 5 );
+        $this->assertSame( 1, $seen );
+        $this->assertArrayNotHasKey( 'statute_seo_og_background_5', $this->transients );
+
+        $this->maker()->make( 5 );
+        $this->assertArrayNotHasKey( 'statute_seo_og_background_5', $this->transients );
+        $this->assertContains( 'statute_seo_og_background_5', $this->deleted );
     }
 
     /**

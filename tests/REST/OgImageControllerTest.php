@@ -40,6 +40,13 @@ class OgImageControllerTest extends TestCase {
     private array $meta = array();
 
     /**
+     * Transients by key.
+     *
+     * @var array<string, mixed>
+     */
+    private array $transients = array();
+
+    /**
      * Set up Brain\Monkey.
      *
      * @since 1.0.0
@@ -50,7 +57,32 @@ class OgImageControllerTest extends TestCase {
         parent::setUp();
         Monkey\setUp();
         Functions\when( '__' )->returnArg();
-        $this->meta = array();
+        $this->meta       = array();
+        $this->transients = array();
+        Functions\when( 'get_post_thumbnail_id' )->justReturn( 0 );
+        Functions\when( 'delete_post_meta' )->alias(
+            function ( $id, $key ) {
+                unset( $this->meta[ $id ][ $key ] );
+                return true;
+            }
+        );
+        Functions\when( 'get_transient' )->alias(
+            function ( $key ) {
+                return $this->transients[ $key ] ?? false;
+            }
+        );
+        Functions\when( 'set_transient' )->alias(
+            function ( $key, $value ) {
+                $this->transients[ $key ] = $value;
+                return true;
+            }
+        );
+        Functions\when( 'delete_transient' )->alias(
+            function ( $key ) {
+                unset( $this->transients[ $key ] );
+                return true;
+            }
+        );
         Functions\when( 'update_post_meta' )->alias(
             function ( $id, $key, $value ) {
                 $this->meta[ $id ][ $key ] = $value;
@@ -543,6 +575,81 @@ class OgImageControllerTest extends TestCase {
     }
 
     /**
+     * Making a background also needs the AI images capability: the optimizer role or an administrator.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_make_background_needs_the_optimizer_capability_or_manage_options(): void {
+        $caps = array(
+            'edit_post'    => true,
+            'upload_files' => true,
+        );
+        Functions\when( 'current_user_can' )->alias(
+            function ( $cap ) use ( &$caps ) {
+                return ! empty( $caps[ $cap ] );
+            }
+        );
+        Functions\when( 'rest_authorization_required_code' )->justReturn( 403 );
+        $controller = new OgImageController();
+
+        $denied = $controller->can_make_background( $this->request() );
+        $this->assertInstanceOf( WP_Error::class, $denied );
+        $this->assertSame( 'rest_forbidden', $denied->get_error_code() );
+        $this->assertSame( array( 'status' => 403 ), $denied->get_error_data() );
+
+        $caps['statute_seo_optimizer'] = true;
+        $this->assertTrue( $controller->can_make_background( $this->request() ) );
+
+        $caps = array(
+            'edit_post'      => true,
+            'upload_files'   => true,
+            'manage_options' => true,
+        );
+        $this->assertTrue( $controller->can_make_background( $this->request() ) );
+    }
+
+    /**
+     * A user who cannot edit the post is denied even with the optimizer capability.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_make_background_denies_a_user_who_cannot_edit_the_post(): void {
+        Functions\when( 'current_user_can' )->alias(
+            function ( $cap ) {
+                return 'statute_seo_optimizer' === $cap || 'upload_files' === $cap;
+            }
+        );
+        Functions\when( 'rest_authorization_required_code' )->justReturn( 403 );
+
+        $this->assertInstanceOf( WP_Error::class, ( new OgImageController() )->can_make_background( $this->request() ) );
+    }
+
+    /**
+     * A background already being made answers 409 og_background_busy and does not call Statute Cloud.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_make_background_busy_is_409(): void {
+        $this->transients['statute_seo_og_background_5'] = 1;
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldNotReceive( 'generate_images' );
+        $sideloader = Mockery::mock( ImageSideloader::class );
+        $this->stub_post_for_background();
+        $controller = $this->controller_with( null, new OgImageAiBackground( $api, $sideloader, new OgImageBackground() ) );
+
+        $response = $controller->make_background( $this->request() );
+
+        $this->assertSame( 409, $response->get_status() );
+        $this->assertSame( 'og_background_busy', $response->get_data()['code'] );
+    }
+
+    /**
      * Stub what the AI background maker reads: post 5, its meta and the post language.
      *
      * @since 1.0.0
@@ -566,7 +673,6 @@ class OgImageControllerTest extends TestCase {
         Functions\when( 'sanitize_textarea_field' )->returnArg();
         Functions\when( 'wp_parse_url' )->alias( 'parse_url' );
         Functions\when( 'get_locale' )->justReturn( 'en_US' );
-        Functions\when( 'delete_transient' )->justReturn( true );
         $provider = Mockery::mock( ProviderInterface::class );
         $provider->shouldReceive( 'get_slug' )->andReturn( 'stub' );
         $provider->shouldReceive( 'get_translations' )->andReturn( array() );

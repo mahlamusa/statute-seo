@@ -54,6 +54,13 @@ class OgImageRenderJobTest extends TestCase {
     private array $options = array();
 
     /**
+     * Transients by key.
+     *
+     * @var array<string, mixed>
+     */
+    private array $transients = array();
+
+    /**
      * Set up Brain\Monkey, a generated Facebook image and the scheduler stubs.
      *
      * @since 1.0.0
@@ -70,6 +77,7 @@ class OgImageRenderJobTest extends TestCase {
         $this->post_status = 'publish';
         $this->scheduled   = array();
         $this->options     = array();
+        $this->transients  = array();
 
         Functions\when( '__' )->returnArg();
         Functions\when( 'get_post_status' )->alias(
@@ -96,6 +104,23 @@ class OgImageRenderJobTest extends TestCase {
         Functions\when( 'update_option' )->alias(
             function ( $name, $value ) {
                 $this->options[ $name ] = $value;
+                return true;
+            }
+        );
+        Functions\when( 'get_transient' )->alias(
+            function ( $key ) {
+                return $this->transients[ $key ] ?? false;
+            }
+        );
+        Functions\when( 'set_transient' )->alias(
+            function ( $key, $value ) {
+                $this->transients[ $key ] = $value;
+                return true;
+            }
+        );
+        Functions\when( 'delete_transient' )->alias(
+            function ( $key ) {
+                unset( $this->transients[ $key ] );
                 return true;
             }
         );
@@ -371,6 +396,101 @@ class OgImageRenderJobTest extends TestCase {
     }
 
     /**
+     * A run that finds another run of the post working only checks again later.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_a_held_lock_schedules_a_check_without_rendering(): void {
+        $this->transients['statute_seo_og_image_render_5'] = 1;
+        $service = Mockery::mock( OgImageService::class );
+        $service->shouldNotReceive( 'check' );
+        $service->shouldNotReceive( 'generate' );
+
+        $this->job( $service )->handle( 5, 0 );
+
+        $this->assertCount( 1, $this->scheduled );
+        $this->assertSame( array( 5, 1 ), $this->scheduled[0][2] );
+        $this->assertSame( 1, $this->transients['statute_seo_og_image_render_5'], 'The other run keeps its lock.' );
+    }
+
+    /**
+     * The lock is released when the run is over.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_the_lock_is_released_after_the_run(): void {
+        $service = $this->service();
+        $service->shouldReceive( 'changed' )->once()->andReturn( false );
+
+        $this->job( $service )->handle( 5, 0 );
+
+        $this->assertArrayNotHasKey( 'statute_seo_og_image_render_5', $this->transients );
+    }
+
+    /**
+     * Statute Cloud being busy is retried after a minute and is not recorded as a failed render.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_too_many_pending_is_retried_after_a_minute(): void {
+        $service = $this->service();
+        $service->shouldReceive( 'changed' )->once()->andReturn( true );
+        $service->shouldReceive( 'generate' )->once()->andReturn(
+            new WP_Error(
+                'api_error',
+                'Busy',
+                array(
+                    'status' => 429,
+                    'code'   => 'too_many_pending',
+                )
+            )
+        );
+        $before = time();
+
+        $this->job( $service )->handle( 5, 0 );
+
+        $this->assertCount( 1, $this->scheduled );
+        $this->assertGreaterThanOrEqual( $before + 60, $this->scheduled[0][0] );
+        $this->assertLessThanOrEqual( time() + 60, $this->scheduled[0][0] );
+        $this->assertSame( array( 5, 1 ), $this->scheduled[0][2] );
+        $this->assertArrayNotHasKey( '_statute_seo_social_image_status', $this->meta[5] );
+    }
+
+    /**
+     * A refusal for good was recorded by the service, so the job only logs it.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_a_permanent_refusal_is_only_logged(): void {
+        $service = $this->service();
+        $service->shouldReceive( 'changed' )->once()->andReturn( true );
+        $service->shouldReceive( 'generate' )->once()->andReturn(
+            new WP_Error(
+                'api_error',
+                'Unsupported',
+                array(
+                    'status' => 422,
+                    'code'   => 'unsupported_script',
+                )
+            )
+        );
+
+        $this->job( $service )->handle( 5, 0 );
+
+        $this->assertArrayNotHasKey( '_statute_seo_social_image_status', $this->meta[5] );
+        $this->assertSame( array(), $this->scheduled );
+        $this->assertSame( 'Unsupported', $this->options['statute_seo_logs'][0]['data']['message'] );
+    }
+
+    /**
      * An error from Statute Cloud is recorded as a failed render and logged.
      *
      * @since 1.0.0
@@ -387,6 +507,7 @@ class OgImageRenderJobTest extends TestCase {
         $status = $this->meta[5]['_statute_seo_social_image_status'];
         $this->assertSame( 'failed', $status['status'] );
         $this->assertSame( 'Render failed', $status['message'] );
+        $this->assertSame( '', $status['hash'] );
         $this->assertSame( array(), $this->scheduled );
         $log = $this->options['statute_seo_logs'][0];
         $this->assertSame( 'cloud_job', $log['action'] );

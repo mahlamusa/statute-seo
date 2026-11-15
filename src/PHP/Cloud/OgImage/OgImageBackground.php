@@ -97,11 +97,15 @@ final class OgImageBackground {
             return $saved;
         }
 
-        return (int) get_post_thumbnail_id( $post_id ) > 0 ? self::FEATURED : self::PLAIN;
+        return $this->default_choice( $post_id );
     }
 
     /**
      * Save the background chosen for a post.
+     *
+     * The default (the featured image when the post has one, else plain) is
+     * not stored, so a post that had no featured image when its social image
+     * was made switches to the featured image once one is set.
      *
      * @since 1.0.0
      *
@@ -111,9 +115,27 @@ final class OgImageBackground {
      * @return void
      */
     public function choose( int $post_id, string $choice ): void {
-        if ( in_array( $choice, self::CHOICES, true ) ) {
-            update_post_meta( $post_id, self::CHOICE_META, $choice );
+        if ( ! in_array( $choice, self::CHOICES, true ) ) {
+            return;
         }
+        if ( $choice === $this->default_choice( $post_id ) ) {
+            delete_post_meta( $post_id, self::CHOICE_META );
+            return;
+        }
+        update_post_meta( $post_id, self::CHOICE_META, $choice );
+    }
+
+    /**
+     * The background of a post without a saved choice.
+     *
+     * @since 1.0.0
+     *
+     * @param int $post_id Post ID.
+     *
+     * @return string `featured` when the post has a featured image, else `plain`.
+     */
+    private function default_choice( int $post_id ): string {
+        return (int) get_post_thumbnail_id( $post_id ) > 0 ? self::FEATURED : self::PLAIN;
     }
 
     /**

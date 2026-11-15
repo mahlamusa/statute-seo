@@ -183,7 +183,7 @@ final class OgImageRequestBuilder {
      *
      * @return string Plain text.
      */
-    private static function plain( string $text ): string {
+    public static function plain( string $text ): string {
         $text = html_entity_decode( wp_strip_all_tags( $text ), ENT_QUOTES, 'UTF-8' );
 
         return trim( (string) preg_replace( '/\s+/u', ' ', $text ) );

@@ -123,15 +123,31 @@ final class OgImageStatus {
     /**
      * Record a failed render.
      *
+     * The last image stays in the record, so the panel can still show it. A
+     * request Statute Cloud refused for good (an unsupported title, an image
+     * it cannot use) keeps its hash, so the same request is not sent again
+     * until something changes; a failure worth retrying keeps none.
+     *
      * @since 1.0.0
      *
      * @param int    $post_id Post ID.
      * @param string $message Message to show.
+     * @param string $hash    Hash of a request refused for good, or an empty string.
      *
      * @return void
      */
-    public static function failed( int $post_id, string $message ): void {
-        self::set( $post_id, self::FAILED, array( 'message' => $message ) );
+    public static function failed( int $post_id, string $message, string $hash ): void {
+        $last = self::get( $post_id );
+        self::set(
+            $post_id,
+            self::FAILED,
+            array(
+                'message'       => $message,
+                'hash'          => $hash,
+                'attachment_id' => null !== $last ? $last['attachment_id'] : 0,
+                'url'           => null !== $last ? $last['url'] : '',
+            )
+        );
     }
 
     /**
@@ -163,9 +179,11 @@ final class OgImageStatus {
         if ( ! ConnectionStamp::matches( $value ) ) {
             $status['status']  = self::FAILED;
             $status['message'] = ConnectionStamp::disconnected_message();
+            $status['hash']    = '';
         } elseif ( PendingJobs::outlived( $status['at'] ) ) {
             $status['status']  = self::FAILED;
             $status['message'] = __( 'No social image arrived from Statute Cloud. Create it again.', 'statute-seo' );
+            $status['hash']    = '';
         }
 
         return $status;

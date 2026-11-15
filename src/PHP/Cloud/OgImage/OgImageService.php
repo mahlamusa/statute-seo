@@ -179,7 +179,13 @@ class OgImageService {
 
         $result = $this->api->og_image_generate( $body );
         if ( is_wp_error( $result ) ) {
-            return OgImageErrors::explain( $result );
+            $error = OgImageErrors::explain( $result );
+            $data  = $result->get_error_data();
+            $code  = is_array( $data ) ? (string) ( $data['code'] ?? '' ) : '';
+            if ( in_array( $code, OgImageErrors::PERMANENT, true ) ) {
+                OgImageStatus::failed( $post_id, $error->get_error_message(), $hash );
+            }
+            return $error;
         }
 
         if ( isset( $result['url'] ) && is_string( $result['url'] ) ) {
@@ -191,6 +197,8 @@ class OgImageService {
             return new WP_Error( 'og_image_invalid_response', __( 'Statute Cloud did not return an image.', 'statute-seo' ), array( 'status' => 502 ) );
         }
 
+        // Recorded before the pending job, so a webhook that arrives at once finds the render it belongs to.
+        OgImageStatus::queued( $post_id, $job_id, $hash );
         PendingJobs::add(
             $job_id,
             array(
@@ -198,7 +206,6 @@ class OgImageService {
                 'type'    => self::JOB_TYPE,
             )
         );
-        OgImageStatus::queued( $post_id, $job_id, $hash );
 
         return array(
             'status'      => self::QUEUED,
@@ -211,7 +218,9 @@ class OgImageService {
      * Whether anything the social image of a post draws changed since its last render.
      *
      * Covers the title, the background image, the template, the brand
-     * colours and logo, and the site name.
+     * colours and logo, and the site name. A request that is queued, or that
+     * Statute Cloud refused for good, does not count as a change, so it is
+     * not sent again.
      *
      * @since 1.0.0
      *
@@ -225,8 +234,13 @@ class OgImageService {
             return false;
         }
         $body = $this->body( $post );
+        if ( '' === $body['title'] ) {
+            return false;
+        }
+        $hash   = self::hash( $body );
+        $status = OgImageStatus::get( $post_id );
 
-        return '' !== $body['title'] && self::hash( $body ) !== OgImageStatus::rendered_hash( $post_id );
+        return OgImageStatus::rendered_hash( $post_id ) !== $hash && ( null === $status || $status['hash'] !== $hash );
     }
 
     /**
@@ -294,7 +308,7 @@ class OgImageService {
 
         $result = $this->finish( $post, $status['hash'], $url );
         if ( is_wp_error( $result ) ) {
-            OgImageStatus::failed( $post_id, $result->get_error_message() );
+            OgImageStatus::failed( $post_id, $result->get_error_message(), '' );
             return false;
         }
 
@@ -322,7 +336,11 @@ class OgImageService {
         PendingJobs::delete( $job_id );
 
         $message = OgImageErrors::message( $code );
-        OgImageStatus::failed( $post_id, '' !== $message ? $message : OgImageErrors::message( 'render_failed' ) );
+        OgImageStatus::failed(
+            $post_id,
+            '' !== $message ? $message : OgImageErrors::message( 'render_failed' ),
+            in_array( $code, OgImageErrors::PERMANENT, true ) ? $status['hash'] : ''
+        );
     }
 
     /**

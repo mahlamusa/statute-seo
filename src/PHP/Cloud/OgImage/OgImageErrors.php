@@ -25,6 +25,15 @@ defined( 'ABSPATH' ) || exit;
 final class OgImageErrors {
 
     /**
+     * Codes of requests Statute Cloud refuses for good: sending the same request again fails the same way.
+     *
+     * @since 1.0.0
+     *
+     * @var string[]
+     */
+    public const PERMANENT = array( 'unsafe_image_url', 'invalid_image', 'background_too_large', 'unsupported_script', 'empty_title' );
+
+    /**
      * Message for a Statute Cloud error code.
      *
      * @since 1.0.0
@@ -43,7 +52,7 @@ final class OgImageErrors {
             case 'background_too_large':
                 return __( 'The background image is too large for a social image. Use an image of at most 2560 pixels and 10 MB.', 'statute-seo' );
             case 'unsupported_script':
-                return __( 'Social images cannot show this title yet: right-to-left scripts such as Arabic and Hebrew, and Chinese, Japanese, Korean, Indic and Thai text are not supported. The featured image is shared instead.', 'statute-seo' );
+                return __( 'Social images cannot show this title yet: right-to-left scripts such as Arabic and Hebrew, and Chinese, Japanese, Korean, Indic and Thai text are not supported. Use the featured image or an image of your own as the Facebook and Twitter image instead.', 'statute-seo' );
             case 'empty_title':
                 return __( 'The title has only emoji or symbols, which a social image cannot show. Add words to the title and try again.', 'statute-seo' );
             case 'too_many_pending':
