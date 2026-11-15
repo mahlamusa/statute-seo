@@ -1,6 +1,7 @@
 <template>
     <div class="awz-step">
         <p class="awz-status" role="status" aria-live="polite">{{ status }}</p>
+        <BusyProgress v-if="state.writeStatus === 'writing' && !live" :name="status" />
         <ol class="awz-progress">
             <li v-for="(section, index) in state.outline" :key="section.key" :class="`is-${sectionState(index)}`">
                 <span class="awz-progress__mark" aria-hidden="true">{{ MARKS[sectionState(index)] }}</span>
@@ -27,12 +28,14 @@
  *
  * The outline as a progress list while the sections stream into the editor,
  * the section being written, and Continue writing after a stop (a new run
- * that starts at the next section).
+ * that starts at the next section). Until the first section starts, a
+ * progress bar shows the time the run has taken.
  *
  * @since 1.0.0
  */
 import { computed } from 'vue'
 import { __, sprintf } from '@wordpress/i18n'
+import BusyProgress from '@/js/components/ui/BusyProgress.vue'
 import { htmlToText } from '../editorAdapter'
 import { canContinueWriting } from './articleWizard'
 

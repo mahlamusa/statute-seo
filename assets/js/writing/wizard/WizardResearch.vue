@@ -1,8 +1,6 @@
 <template>
     <div class="awz-step">
-        <p v-if="busy" class="awz-status" role="status">
-            {{ __( 'Reading the top search results for your keyword. This takes up to a minute.', 'statute-seo' ) }}
-        </p>
+        <BusyProgress v-if="busy" :label="progress.label" :hint="__( 'This can take a minute or two.', 'statute-seo' )" />
 
         <div v-else-if="state.researchSkipped" class="awz-notice" role="status">
             <p>{{ state.researchSkipped }}</p>
@@ -51,19 +49,24 @@
  *
  * Shows the pages that rank for the keyword, so the user can untick any,
  * and the questions and gaps the research found. When research cannot run
- * it says why; the wizard then goes on from the brief alone.
+ * it says why; the wizard then goes on from the brief alone. While the
+ * research runs, a progress bar shows its stage and the time it has taken.
  *
  * @since 1.0.0
  */
 import { computed } from 'vue'
 import { __, sprintf } from '@wordpress/i18n'
+import BusyProgress from '@/js/components/ui/BusyProgress.vue'
 import { researchQuestions, toggleSource } from './articleWizard'
+import { runProgress } from './wizardProgress'
 
 const props = defineProps({
     // Wizard state.
     state: { type: Object, required: true },
     // Whether the research is running.
     busy: { type: Boolean, default: false },
+    // The run's state, from `initialRunState()`.
+    run: { type: Object, required: true },
     // Whether trying again could help (false when the plan or Statute Cloud rules it out).
     canRetry: { type: Boolean, default: true },
 })
@@ -71,4 +74,5 @@ const props = defineProps({
 defineEmits(['retry'])
 
 const questions = computed(() => researchQuestions(props.state))
+const progress = computed(() => runProgress('research', props.run))
 </script>

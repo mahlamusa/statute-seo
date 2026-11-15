@@ -20,6 +20,7 @@
             </p>
             <p v-if="notice" class="ilinks__note">{{ notice }}</p>
         </div>
+        <BusyProgress v-if="job.polling.value || requesting" :name="__( 'Finding links…', 'statute-seo' )" />
         <SaveFirstPrompt
             :action="saveFirst.state.action"
             :saving="saveFirst.state.saving"
@@ -113,12 +114,15 @@
  * post editor edits are saved first. Shown in
  * the editor drawer Links tab and in the internal link suggestions tool on
  * the AI page. Needs ConnectDialog and CreditsDialog mounted in the app.
+ * While suggestions are on their way, a progress bar shows the time it
+ * has taken.
  *
  * @since 1.0.0
  */
 import { reactive, ref, watch, onBeforeUnmount, onMounted } from 'vue'
 import { __, sprintf } from '@wordpress/i18n'
 import AiActionButton from '@/js/components/ai/AiActionButton.vue'
+import BusyProgress from '@/js/components/ui/BusyProgress.vue'
 import DotPill from '@/js/components/ui/DotPill.vue'
 import Icon from '@/js/components/ui/Icon.vue'
 import SaveFirstPrompt from '@/js/seo-drawer/components/SaveFirstPrompt.vue'

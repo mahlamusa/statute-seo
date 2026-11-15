@@ -1,6 +1,6 @@
 <template>
     <div class="awz-step">
-        <p v-if="busy" class="awz-status" role="status">{{ __( 'Writing the outline…', 'statute-seo' ) }}</p>
+        <BusyProgress v-if="busy" :label="progress.label" />
         <template v-else>
             <p class="dim awz-lead">
                 {{ __( 'Each heading is a section of the article. Rename, add, remove or drag sections; mark one to be written briefly.', 'statute-seo' ) }}
@@ -78,12 +78,14 @@
  * move buttons from the keyboard), mark a section "write briefly", and
  * regenerate. Every change goes through `outline.js`. Removing a section
  * or subheading moves focus to the one that took its place, or to the add
- * button when it was the last.
+ * button when it was the last. While the outline is being written, a
+ * progress bar shows the stage and the time it has taken.
  *
  * @since 1.0.0
  */
 import { computed, nextTick, ref } from 'vue'
 import { __, sprintf } from '@wordpress/i18n'
+import BusyProgress from '@/js/components/ui/BusyProgress.vue'
 import {
     MAX_HEADING_LENGTH,
     MAX_SECTIONS,
@@ -99,16 +101,20 @@ import {
     renameSubheading,
     toggleBrief,
 } from './outline'
+import { runProgress } from './wizardProgress'
 
 const props = defineProps({
     // Wizard state; `outline` is replaced on every change.
     state: { type: Object, required: true },
     // Whether the outline is being written.
     busy: { type: Boolean, default: false },
+    // The run's state, from `initialRunState()`.
+    run: { type: Object, required: true },
 })
 
 defineEmits(['regenerate'])
 
+const progress = computed(() => runProgress('outline', props.run))
 const dragFrom = ref(-1)
 const list = ref(null)
 const addButton = ref(null)

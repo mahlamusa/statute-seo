@@ -1,6 +1,6 @@
 <template>
     <div class="awz-step">
-        <p v-if="busy" class="awz-status" role="status">{{ __( 'Writing title ideas…', 'statute-seo' ) }}</p>
+        <BusyProgress v-if="busy" :label="progress.label" />
         <fieldset v-else class="awz-titles">
             <legend class="awz-field__label">{{ __( 'Pick a title, or write your own', 'statute-seo' ) }}</legend>
             <label v-for="(title, index) in state.titles" :key="index" class="check awz-titles__option">
@@ -35,24 +35,31 @@
  *
  * Five title options plus the user's own; the chosen one is the wizard's
  * `title`. When the article is appended to a post with content, the post
- * keeps its own title, and the step says so.
+ * keeps its own title, and the step says so. While the titles are being
+ * written, a progress bar shows the stage and the time it has taken.
  *
  * @since 1.0.0
  */
 import { __ } from '@wordpress/i18n'
-import { ref, watch } from 'vue'
+import { computed, ref, watch } from 'vue'
+import BusyProgress from '@/js/components/ui/BusyProgress.vue'
 import { MAX_TITLE_LENGTH } from './articleWizard'
+import { runProgress } from './wizardProgress'
 
 const props = defineProps({
     // Wizard state; `title` is set from the choice.
     state: { type: Object, required: true },
     // Whether titles are being written.
     busy: { type: Boolean, default: false },
+    // The run's state, from `initialRunState()`.
+    run: { type: Object, required: true },
 })
 
 defineEmits(['regenerate'])
 
 const CUSTOM = '\u0000custom'
+
+const progress = computed(() => runProgress('titles', props.run))
 
 const choice = ref(props.state.title && !props.state.titles.includes(props.state.title) ? CUSTOM : props.state.title)
 const custom = ref(choice.value === CUSTOM ? props.state.title : '')

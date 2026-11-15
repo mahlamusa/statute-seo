@@ -201,6 +201,9 @@ export function createWritingRun({ state = initialRunState(), api, readStream, h
             }
             // A connection that failed before any text gets one more try with a new ticket.
             if (state.text === '' && error instanceof StreamError && error.network && attemptNumber < MAX_ATTEMPTS) {
+                // The new stream sends its own meta and sources; the old ones would show a stage it has not reached.
+                state.tier = ''
+                state.sources = []
                 return attempt(attemptNumber + 1, mine)
             }
             fail(error, !(error instanceof StreamError) || error.status === 0 || error.status >= 500)

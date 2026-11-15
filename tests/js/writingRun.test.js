@@ -92,6 +92,28 @@ describe('createWritingRun', () => {
         expect(run.state.status).toBe('done')
     })
 
+    it('forgets the meta and sources of a failed attempt before the retry', async () => {
+        const events = [
+            { event: 'meta', data: { run_id: 'run-1', tier: 'standard', model_family: 'x' } },
+            { event: 'sources', data: { sources: [{ id: 1, url: 'https://a.test', title: 'A' }] } },
+        ]
+        const dropped = fakeFetch(chunkBytes(sseBytes(events), 5), { failAfter: new TypeError('reset') })
+        const seen = []
+        const { run } = setup([dropped, good()], {
+            api: {
+                requestTicket: vi.fn(async () => {
+                    seen.push({ tier: run.state.tier, sources: run.state.sources.length })
+                    return TICKET
+                }),
+            },
+        })
+
+        await run.start(RUN)
+
+        expect(seen).toEqual([{ tier: '', sources: 0 }, { tier: '', sources: 0 }])
+        expect(run.state.status).toBe('done')
+    })
+
     it('offers the background run when the connection keeps failing', async () => {
         const failing = async () => {
             throw new TypeError('Failed to fetch')

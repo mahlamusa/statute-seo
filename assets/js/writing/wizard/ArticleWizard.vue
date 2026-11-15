@@ -32,9 +32,9 @@
                     </div>
                 </div>
                 <WizardBrief v-else-if="wizard.step === 'brief'" :state="wizard" :research="researchPlan === null" />
-                <WizardResearch v-else-if="wizard.step === 'research'" :state="wizard" :busy="busy" :can-retry="researchPlan === null" @retry="startResearch" />
-                <WizardTitle v-else-if="wizard.step === 'title'" :state="wizard" :busy="busy" @regenerate="perform(controller.titles)" />
-                <WizardOutline v-else-if="wizard.step === 'outline'" :state="wizard" :busy="busy" @regenerate="perform(controller.outline)" />
+                <WizardResearch v-else-if="wizard.step === 'research'" :state="wizard" :busy="busy" :run="runState" :can-retry="researchPlan === null" @retry="startResearch" />
+                <WizardTitle v-else-if="wizard.step === 'title'" :state="wizard" :busy="busy" :run="runState" @regenerate="perform(controller.titles)" />
+                <WizardOutline v-else-if="wizard.step === 'outline'" :state="wizard" :busy="busy" :run="runState" @regenerate="perform(controller.outline)" />
                 <WizardWrite v-else-if="wizard.step === 'write'" :state="wizard" :live="live" @continue="write(true)" @retry="write(false)" />
                 <WizardExtras v-else-if="wizard.step === 'extras'" :state="wizard" :post-id="launcher.post.postId" :busy="busy || linksBusy" @retry="runExtra" @links-changed="perform(reloadAfterLinks)" @links-requested="addLinkCredits" @links-busy="(writing) => (linksBusy = writing)" @use-image="(key, id) => perform(() => controller.useImage(key, id))" @skip-image="(key) => controller.skipImage(key)" @another-image="(key) => perform(() => controller.anotherImage(key))" />
                 <WizardSummary v-else :state="wizard" :busy="busy" @insert-sources="perform(controller.insertSources)" />
