@@ -63,7 +63,7 @@ For example, a 1,000-word Standard article costs about 1 or 2 credits for the wr
 - **An article is one run.** The article wizard charges the minimum once for the whole article (once more if you stop and use **Continue writing**). The research, titles, outline, SEO set-up, FAQ, images and internal links are each charged as they run.
 - **Images** are charged per image made. A refused image ("This prompt cannot be made into an image…") is not charged.
 
-These prices are not in the **What each action costs** table on the AI page. See [Content AI overview](../content-ai/01-content-ai-overview.md).
+The **What each action costs** table on the AI page lists these prices for your account too, at the end: **Content AI writing, Standard** and **Content AI writing, Premium** (credits per words written), **Live search research**, **AI image** and **Learn a voice from my posts**. They come from Statute Cloud, the same prices the editor estimate uses. See [Content AI overview](../content-ai/01-content-ai-overview.md).
 
 ## How some costs are worked out
 

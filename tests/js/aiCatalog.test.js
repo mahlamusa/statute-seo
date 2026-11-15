@@ -4,7 +4,7 @@
  * @since 1.0.0
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { builtInFeatures, costRows, creditMeter, humanizeAction, isSubscribed, newAccountCreditsLabel, planLabel, planNote, toolPriceLabel } from '@/js/pages/ai/aiCatalog'
+import { builtInFeatures, costRows, creditMeter, humanizeAction, isSubscribed, newAccountCreditsLabel, planLabel, planNote, toolPriceLabel, writingCostRows } from '@/js/pages/ai/aiCatalog'
 
 describe('costRows', () => {
     it('lists optimize, then known actions in catalog order, then new actions', () => {
@@ -86,6 +86,67 @@ describe('costRows', () => {
 
         expect(rows).toEqual([expect.objectContaining({ action: 'content_brief', label: 'Content brief', kind: 'flat', cost: 5 })])
         expect(rows[0].description).not.toBe('')
+    })
+})
+
+// The `pricing.writing` block as Statute Cloud reports it, the same one the editor estimate reads.
+const writingPricing = {
+    tiers: {
+        standard: { words_per_credit: 1000, input_words_per_credit: 20000, minimum_credits: 1 },
+        premium: { words_per_credit: 250, input_words_per_credit: 8000, minimum_credits: 1 },
+    },
+    research_credits: 3,
+    image_credits: 2,
+    voice_learn_credits: 3,
+}
+
+describe('writingCostRows', () => {
+    it('lists Standard and Premium per words written, then research, image and voice learning', () => {
+        const rows = writingCostRows({ pricing: { writing: writingPricing } })
+
+        expect(rows.map((row) => row.action)).toEqual(['write.standard', 'write.premium', 'write.research', 'write.image', 'write.voice_learn'])
+        expect(rows[0]).toMatchObject({ kind: 'per_words', cost: 1, perWords: 1000 })
+        expect(rows[1]).toMatchObject({ kind: 'per_words', cost: 1, perWords: 250 })
+        expect(rows[2]).toMatchObject({ kind: 'flat', cost: 3 })
+        expect(rows[3]).toMatchObject({ kind: 'flat', cost: 2 })
+        expect(rows[4]).toMatchObject({ kind: 'flat', cost: 3 })
+        rows.forEach((row) => {
+            expect(row.label).not.toBe('')
+            expect(row.description).not.toBe('')
+        })
+    })
+
+    it('follows the prices the cloud reports, nothing hard-coded', () => {
+        const rows = writingCostRows({ pricing: { writing: { ...writingPricing, tiers: { ...writingPricing.tiers, premium: { words_per_credit: 400, input_words_per_credit: 8000, minimum_credits: 1 } }, image_credits: 5 } } })
+
+        expect(rows.find((row) => row.action === 'write.premium').perWords).toBe(400)
+        expect(rows.find((row) => row.action === 'write.image').cost).toBe(5)
+    })
+
+    it('leaves out a tier or price the cloud does not report', () => {
+        const rows = writingCostRows({ pricing: { writing: { tiers: { standard: writingPricing.tiers.standard }, research_credits: null, image_credits: 2, voice_learn_credits: '3' } } })
+
+        expect(rows.map((row) => row.action)).toEqual(['write.standard', 'write.image'])
+    })
+
+    it('is empty when the cloud reports no writing prices', () => {
+        expect(writingCostRows({ pricing: { writing: null } })).toEqual([])
+        expect(writingCostRows({ pricing: {} })).toEqual([])
+        expect(writingCostRows(null)).toEqual([])
+    })
+
+    it('adds the writing rows to the end of the cost table, with or without action prices', () => {
+        expect(costRows({ pricing: { actions: { generate_meta: 2 }, writing: writingPricing } }).map((row) => row.action))
+            .toEqual(['generate_meta', 'write.standard', 'write.premium', 'write.research', 'write.image', 'write.voice_learn'])
+        expect(costRows({ pricing: { actions: null, writing: writingPricing } })).toHaveLength(5)
+    })
+
+    it('shows the plan Premium and research need', () => {
+        const context = { plan: 'free', pricing: { writing: writingPricing, required_plans: { 'write.premium': 'starter', 'write.research': 'starter' }, plan_order: ['free', 'starter'] } }
+
+        expect(planNote(context, 'write.premium')).not.toBe('')
+        expect(planNote(context, 'write.research')).not.toBe('')
+        expect(planNote(context, 'write.standard')).toBe('')
     })
 })
 
