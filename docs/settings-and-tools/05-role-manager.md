@@ -40,7 +40,7 @@ Administrators always keep the **Role Manager** permission, so you can't lock yo
 | **Site Auditor** | Open **Statute SEO > Site Auditor** to run and view site audits. | Administrator, Editor |
 | **Status & Tools** | Open **Status & Tools**: logs, scheduled actions, the robots.txt editor and the 404 Monitor. | Administrator, Editor |
 | **Role Manager** | Change these permissions. | Administrator |
-| **Manage AI templates** | Create and change voice profiles and custom templates, and import or export templates. The **Voices** and **Templates** tabs are on the AI page, which also needs the Settings permission. **Learn from my posts** also needs Content Optimizer. See [Set up voice profiles](../content-ai/07-content-ai-voice-profiles.md) and [Create custom templates](../content-ai/04-content-ai-custom-templates.md). | Administrator |
+| **Manage AI templates** | Create and change voice profiles and custom templates, and import or export templates. The **Voices** and **Templates** tabs are on the AI page, which also needs the Settings permission or, while the Content AI writer module is on, Content Optimizer. **Learn from my posts** also needs Content Optimizer. See [Set up voice profiles](../content-ai/07-content-ai-voice-profiles.md) and [Create custom templates](../content-ai/04-content-ai-custom-templates.md). | Administrator |
 | **Settings** | Change Statute SEO settings, modules and migrations, manage broken links, Instant Indexing, Search Console and settings import/export, and open the **AI** page. | Administrator |
 
 Editing a post's SEO title, description and other fields in the SEO drawer follows WordPress's own rules: anyone who can edit the post can edit its SEO fields.
@@ -58,7 +58,7 @@ What non-administrators can reach in practice:
 - **Dashboard**, with the Dashboard permission (editors and authors by default). The **Pages, by score** table also needs the Content Optimizer permission; without it, the rest of the Dashboard shows and the table is hidden.
 - **Site Auditor**, with the Site Auditor permission (editors by default),
 - **Status & Tools**, with the Status & Tools permission (editors by default),
-- **Statute SEO > AI**, with the Settings permission, or with Content Optimizer for the **Write** and **History** tabs only (their own runs) while the Content AI writer module is on.
+- **Statute SEO > AI**, with the Settings permission. While the Content AI writer module is on, Content Optimizer also opens it, without the **Overview** tab: **Write** and **History** (their own runs), plus **Voices** and **Templates** with Manage AI templates.
 
 ## Reset to the defaults
 

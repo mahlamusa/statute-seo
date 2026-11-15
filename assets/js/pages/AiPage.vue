@@ -11,7 +11,8 @@
 
         <p v-if="callbackError" class="card ai-page__notice ai-page__error" role="alert">{{ callbackError }}</p>
 
-        <template v-if="cloud.unreachable">
+        <!-- Users without the Overview still get their History, which is stored on this site. -->
+        <template v-if="cloud.unreachable && canManageAi">
             <div class="card ai-page__notice" role="status">
                 <p>{{ __( 'Statute Cloud is unreachable right now. Try again in a few minutes.', 'statute-seo' ) }}</p>
                 <button type="button" class="btn btn--sm" :disabled="cloud.loading" @click="refreshCloudContext(true)">
@@ -23,7 +24,7 @@
         </template>
 
         <template v-else>
-            <div v-if="canManageAi && cloud.connected && cloud.site_moved" class="card ai-page__notice" role="alert">
+            <div v-if="cloud.can_connect && cloud.connected && cloud.site_moved" class="card ai-page__notice" role="alert">
                 <p>{{ siteMovedError().message }}</p>
                 <button type="button" class="btn btn--sm btn--accent" @click="openConnectDialog(siteMovedError())">
                     {{ __( 'Connect Statute Cloud', 'statute-seo' ) }}

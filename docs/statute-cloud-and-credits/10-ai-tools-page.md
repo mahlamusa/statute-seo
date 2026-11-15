@@ -80,7 +80,7 @@ The **AI settings** card holds the creativity, number of suggestions, output len
 
 ## Who can see the page
 
-Users with the Statute SEO settings permission (administrators by default) can open the whole AI page. While the **Content AI writer** module is on, users with the **Content Optimizer** permission (editors and authors by default) can open it too, for their own **History** and the **Write** tab; they do not see the **Overview** tab. Only administrators can connect, disconnect, buy credits and change the social image settings.
+Users with the Statute SEO settings permission (administrators by default) can open the whole AI page. While the **Content AI writer** module is on, users with the **Content Optimizer** permission (editors and authors by default) can open it too, for their own **History** and the **Write** tab (and **Voices** and **Templates** with **Manage AI templates**); they do not see the **Overview** tab, and still see their History when Statute Cloud is unreachable. Only administrators can connect, disconnect, buy credits and change the social image settings.
 
 ## Related
 

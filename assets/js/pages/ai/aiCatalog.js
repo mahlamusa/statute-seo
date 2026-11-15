@@ -258,13 +258,13 @@ export function writingCostRows(context) {
             action: 'write.standard',
             tier: 'standard',
             label: __( 'Content AI writing, Standard', 'statute-seo' ),
-            description: __( 'Text the AI writes in Standard quality, billed by the words written.', 'statute-seo' ),
+            description: __( 'Text the AI writes in Standard quality, billed by the words written plus the words it reads, with a minimum per run.', 'statute-seo' ),
         },
         {
             action: 'write.premium',
             tier: 'premium',
             label: __( 'Content AI writing, Premium', 'statute-seo' ),
-            description: __( 'Text the AI writes in Premium quality, billed by the words written.', 'statute-seo' ),
+            description: __( 'Text the AI writes in Premium quality, billed by the words written plus the words it reads, with a minimum per run.', 'statute-seo' ),
         },
     ]
         .filter((row) => tiers[row.tier] && typeof tiers[row.tier].words_per_credit === 'number' && tiers[row.tier].words_per_credit > 0)
