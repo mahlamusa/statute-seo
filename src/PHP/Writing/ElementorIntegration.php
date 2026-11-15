@@ -36,7 +36,7 @@ class ElementorIntegration {
      *
      * @var string
      */
-    public const MIN_VERSION = '3.6.0';
+    public const MIN_VERSION = '3.20.0';
 
     /**
      * Name of the Content AI widget control.
@@ -195,7 +195,8 @@ class ElementorIntegration {
      * Add the Statute SEO section to the page settings.
      *
      * Only for documents of a public post type, since the SEO drawer edits
-     * posts: not for Elementor's own templates and site settings.
+     * posts: Elementor landing pages get it like pages do, Elementor's own
+     * templates and site settings do not.
      *
      * @since 1.0.0
      *

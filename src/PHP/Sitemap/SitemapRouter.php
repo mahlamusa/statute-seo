@@ -264,8 +264,11 @@ class SitemapRouter {
     /**
      * Generate sitemap XML for a given type and page.
      *
+     * @since 1.0.0
+     *
      * @param string $type Sitemap type ('index', post type slug, taxonomy slug, 'author').
      * @param int    $page Page number.
+     *
      * @return string|false XML string or false if invalid type.
      */
     private function generate_sitemap( string $type, int $page ) {
@@ -277,11 +280,7 @@ class SitemapRouter {
         $generator = new SitemapGenerator();
 
         // Check if it's a post type.
-        $post_types = Settings::get( 'optimization', 'post_types', array( 'post', 'page' ) );
-        if ( ! is_array( $post_types ) ) {
-            $post_types = array( 'post', 'page' );
-        }
-        if ( in_array( $type, $post_types, true ) && post_type_exists( $type ) ) {
+        if ( in_array( $type, SitemapPostTypes::get(), true ) && post_type_exists( $type ) ) {
             return $generator->generate_post_type_sitemap( $type, $page );
         }
 

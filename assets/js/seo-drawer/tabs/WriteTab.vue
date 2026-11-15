@@ -106,7 +106,7 @@ function openWizard() {
     if (openArticleWizard()) {
         wizardMessage.value = ''
     } else if (isElementorEditor(window) && !editsPostOrPage(window)) {
-        wizardMessage.value = __( 'The article wizard writes into posts and pages, not into headers, footers or other templates.', 'statute-seo' )
+        wizardMessage.value = __( 'The article wizard writes into posts, pages and landing pages, not into headers, footers or other templates.', 'statute-seo' )
     } else {
         wizardMessage.value = __( 'Open the post in the editor to write an article with the wizard.', 'statute-seo' )
     }

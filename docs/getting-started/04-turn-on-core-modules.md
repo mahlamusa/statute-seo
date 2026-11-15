@@ -8,14 +8,14 @@ order: 4
 excerpt: Statute SEO is split into modules you can switch on and off. Check the core modules every site should run, and add the extras your site needs.
 plan: free
 screenshots: [getting-started--turn-on-core-modules--01-built-in-modules.png]
-updated: 2026-11-14
+updated: 2026-11-15
 ---
 
 Statute SEO is built from modules: sitemaps, redirects, the 404 monitor, the site auditor and so on. Each one can be switched on or off in **Statute SEO > Modules**. A module you switch off disappears from the menu, stops its background jobs and stops changing your site's output, so you only run what you use.
 
 ## What is on after installing
 
-On a new install, Statute SEO switches on the core modules most sites need: Sitemap, Rich Snippet, Redirections, 404 Monitor, Instant Indexing, Site Auditor, Link Counter and Content AI writer. Integration modules, such as WooCommerce, switch on by themselves when their partner plugin is active, unless you switched them off before. If you upgraded from an earlier version, your existing module choices are kept.
+On a new install, Statute SEO switches on the core modules most sites need: Sitemap, Rich Snippet, Redirections, 404 Monitor, Site Auditor, Link Counter and Content AI writer. Instant Indexing, which sends your page addresses to IndexNow search engines, stays off until you switch it on. Integration modules, such as WooCommerce, switch on by themselves when their partner plugin is active, unless you switched them off before. If you upgraded from an earlier version, your existing module choices are kept.
 
 Local SEO, Image SEO and Role Manager stay off until you switch them on: Local SEO needs your business details first, Image SEO changes the alt and title text in your published content, and Role Manager is only needed when several people work on the site.
 

@@ -8,6 +8,7 @@ use StatuteSeo\Jobs\RecordScoreSnapshotJob;
 use StatuteSeo\Settings;
 use StatuteSeo\RoleManager\CapabilityManager;
 use StatuteSeo\Services\IndexNowService;
+use StatuteSeo\Services\ModuleRegistry;
 use StatuteSeo\Sitemap\SitemapRouter;
 use StatuteSeo\Frontend\LlmsTxtOutput;
 use StatuteSeo\Frontend\IndexNowKeyFile;
@@ -51,8 +52,8 @@ class Activate {
             add_option( 'statute_seo_onboarding_complete', false );
         }
 
-        // Auto-generate IndexNow API key on activation if not set.
-        if ( class_exists( IndexNowService::class ) ) {
+        // Instant Indexing is opt-in: create the IndexNow key only for a site that has it on.
+        if ( class_exists( IndexNowService::class ) && ModuleRegistry::is_enabled( 'instant-indexing' ) ) {
             $indexnow_service = new IndexNowService();
             $indexnow_service->get_api_key(); // Auto-generates if empty.
         }

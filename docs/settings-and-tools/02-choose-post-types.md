@@ -8,7 +8,7 @@ order: 2
 excerpt: The Post types setting decides which kinds of content Statute SEO scores, audits, lists and puts in your sitemap. Posts and pages are included by default.
 plan: free
 screenshots: [settings-and-tools--choose-post-types--01-post-types.png]
-updated: 2026-11-14
+updated: 2026-11-15
 ---
 
 WordPress content comes in post types: posts, pages, and others added by plugins, such as WooCommerce products. **Statute SEO > Settings > Optimization** decides which of them Statute SEO works on. Posts and pages are on by default; you may have changed this in the setup wizard.
@@ -33,6 +33,8 @@ For each post type you select, Statute SEO:
 - counts its links (when the Link Counter module is on).
 
 Post types you leave out still get the basic front-end output, such as the canonical link and Open Graph tags. They are simply not scored, audited or put in the sitemap.
+
+Elementor landing pages act like pages: while **Pages** is chosen, they are always in your sitemap, even if **Landing Pages** is not ticked. Tick **Landing Pages** as well to score and audit them and to show the SEO columns in their list.
 
 ## Which types to choose
 

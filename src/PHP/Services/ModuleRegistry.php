@@ -47,7 +47,9 @@ class ModuleRegistry {
      *
      * Left out: Local SEO, whose business schema needs details the owner has
      * not entered yet; Image SEO, which rewrites image alt and title text in
-     * published content; and Role Manager, an advanced permissions screen.
+     * published content; Role Manager, an advanced permissions screen; and
+     * Instant Indexing, which sends the site's addresses to IndexNow, so the
+     * owner opts in to it.
      * Integration modules are not listed: they follow their partner plugin.
      *
      * @since 1.0.0
@@ -57,7 +59,6 @@ class ModuleRegistry {
     public const DEFAULT_ENABLED = array(
         '404-monitor',
         'content-writer',
-        'instant-indexing',
         'link-counter',
         'redirections',
         'rich-snippet',
