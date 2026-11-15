@@ -89,7 +89,9 @@ export function productRunRequest({ button, field, facts, text, library, tier, p
 export function productRunEstimate(request, context) {
     if (!request) return null
     const input = request.input || {}
-    return estimateFromContext(context, { tier: request.tier, maxWords: request.max_words, inputWords: inputWordsOf(input.fields || input) })
+    // Like the inline commands, a rewrite counts the text it works on, not its instruction.
+    const sent = input.fields || (typeof input.context === 'string' ? { context: input.context } : input)
+    return estimateFromContext(context, { tier: request.tier, maxWords: request.max_words, inputWords: inputWordsOf(sent) })
 }
 
 /**

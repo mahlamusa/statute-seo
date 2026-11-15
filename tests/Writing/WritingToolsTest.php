@@ -427,7 +427,6 @@ class WritingToolsTest extends WritingTestCase {
                     'get_name'              => 'Trail <b>boot</b>',
                     'get_type'              => 'simple',
                     'get_attributes'        => array( $attribute ),
-                    'is_type'               => false,
                     'get_price'             => '80',
                     'get_regular_price'     => '100',
                     'is_on_sale'            => true,
@@ -440,12 +439,13 @@ class WritingToolsTest extends WritingTestCase {
                     'get_name'              => 'Tee',
                     'get_type'              => 'variable',
                     'get_attributes'        => array(),
-                    'is_type'               => true,
                     'get_description'       => '',
                     'get_short_description' => '',
                 )
             ),
         );
+        $products[5]->shouldReceive( 'is_type' )->with( 'variable' )->andReturn( false );
+        $products[6]->shouldReceive( 'is_type' )->with( 'variable' )->andReturn( true );
         $products[6]->shouldReceive( 'get_variation_price' )->with( 'min' )->andReturn( '10' );
         $products[6]->shouldReceive( 'get_variation_price' )->with( 'max' )->andReturn( '15' );
         Functions\when( 'wc_get_product' )->alias(
@@ -477,6 +477,8 @@ class WritingToolsTest extends WritingTestCase {
      *
      * A Mockery double rather than a stand-in class, so the test does not
      * depend on which test declared WC_Product first.
+     *
+     * @since 1.0.0
      *
      * @param array<string, mixed> $returns Return value by method name.
      *

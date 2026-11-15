@@ -199,16 +199,16 @@ describe('product buttons', () => {
         const text = Array.from({ length: 100 }, () => 'word').join(' ')
         const ranges = productRunEstimates({ field: 'description', facts: FACTS, text, library, tier: 'standard', postId: 9 }, CONTEXT)
 
-        // Each range is the run's words out plus everything it sends in (the facts, or the prompt and the text).
+        // Each range is the run's words out plus what it works on (the facts, or the text; the context of a freeform run).
         const max = (button, tier, outPerCredit) => {
             const run = productRunRequest({ button, field: 'description', facts: FACTS, text, library, tier, postId: 9 })
-            return Math.ceil(run.max_words / outPerCredit + inputWordsOf(run.input.fields || run.input) / 50)
+            return Math.ceil(run.max_words / outPerCredit + inputWordsOf(run.input.fields || { context: run.input.context }) / 50)
         }
         expect(ranges.write).toEqual({ min: 1, max: max('write', 'standard', 100) })
         expect(ranges.improve).toEqual({ min: 1, max: max('improve', 'standard', 100) })
         expect(ranges.shorten).toEqual({ min: 1, max: max('shorten', 'standard', 100) })
-        // The text is counted: 100 words in alone is two credits at 50 input words a credit.
-        expect(ranges.shorten.max).toBeGreaterThan(2)
+        // Shorten: 50 words out is one credit, and the 100 words of text are two more.
+        expect(ranges.shorten).toEqual({ min: 1, max: 3 })
 
         const premium = productRunEstimates({ field: 'description', facts: FACTS, text, library, tier: 'premium', postId: 9 }, CONTEXT)
         expect(premium.shorten).toEqual({ min: 2, max: max('shorten', 'premium', 25) })

@@ -55,13 +55,14 @@
  * The text streams into a preview; Replace swaps the whole field for it and
  * Insert below adds it at the end, each one undo step, and nothing changes
  * before that. Pros and cons and feature lists go in as real lists. Each
- * button shows what its run may cost in the quality picked, worked out again
- * when the pointer or focus comes to the bar and when the quality changes,
- * since the field's text changes as the author types.
+ * button shows what its run may cost in the quality picked: worked out when
+ * the bar loads, and again when the pointer or focus comes to the bar, the
+ * quality changes or a result goes into the field, since the field's text
+ * changes as the author types.
  *
  * @since 1.0.0
  */
-import { computed, ref, watch } from 'vue'
+import { computed, onMounted, ref, watch } from 'vue'
 import { __ } from '@wordpress/i18n'
 import PreviewPopover from '../components/PreviewPopover.vue'
 import { useCloudContext } from '@/js/cloud/cloudContext'
@@ -90,6 +91,8 @@ const message = ref('')
 const request = ref(null)
 // What each button may cost, as text by button; empty until worked out or when the price is unknown.
 const credits = ref({})
+// Set when the product details could not be loaded, so hovering does not ask again; a button click tries again.
+let estimatesFailed = false
 
 const buttons = [
     { id: 'write', label: __( 'Write', 'statute-seo' ) },
@@ -111,6 +114,7 @@ watch(
 )
 
 watch(tier, () => refreshEstimates())
+onMounted(() => refreshEstimates())
 
 /**
  * Work out what each button may cost on the field as it is now.
@@ -123,6 +127,7 @@ watch(tier, () => refreshEstimates())
  * @returns {Promise<void>} Resolves when the estimates are shown.
  */
 async function refreshEstimates() {
+    if (estimatesFailed) return
     if (!estimateFromContext(cloud, { tier: tier.value, maxWords: 0 })) {
         credits.value = {}
         return
@@ -132,6 +137,7 @@ async function refreshEstimates() {
         const ranges = productRunEstimates({ field: props.field, facts: loaded.facts, text: props.target.getText(), library: loaded.library, tier: tier.value, postId: props.postId }, cloud)
         credits.value = Object.fromEntries(Object.entries(ranges).map(([id, range]) => [id, creditRangeLabel(range)]))
     } catch (error) {
+        estimatesFailed = true
         credits.value = {}
     }
 }
@@ -146,6 +152,7 @@ async function refreshEstimates() {
  */
 async function start(button) {
     message.value = ''
+    estimatesFailed = false
     let loaded
     try {
         loaded = await props.load()
@@ -177,6 +184,7 @@ function apply(action) {
     try {
         applyPreviewAction(action, { adapter, text: state.text })
         discard()
+        refreshEstimates()
     } catch (error) {
         message.value = __( 'The text could not be added to the editor. Copy it from the preview instead.', 'statute-seo' )
     }

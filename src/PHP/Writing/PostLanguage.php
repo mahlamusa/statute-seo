@@ -28,7 +28,8 @@ class PostLanguage {
      * Post meta where Bogo stores a post's locale.
      *
      * Bogo lists no translations for a post that has none, so the locale is
-     * read from this meta instead.
+     * read from this meta instead; a post without it is in Bogo's default
+     * language.
      *
      * @since 1.0.0
      *
@@ -49,9 +50,8 @@ class PostLanguage {
         $provider = $post_id > 0 ? ProviderRegistry::get_active() : null;
         if ( $provider && 'bogo' === $provider->get_slug() ) {
             $locale = (string) get_post_meta( $post_id, self::BOGO_LOCALE_META, true );
-            if ( '' !== $locale ) {
-                return $this->language_of( $locale );
-            }
+
+            return $this->language_of( '' !== $locale ? $locale : $provider->get_default_language() );
         }
 
         $own = array();

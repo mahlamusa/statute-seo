@@ -31,12 +31,16 @@ class PostLanguageTest extends WritingTestCase {
     /**
      * Slug of the stub provider.
      *
+     * @since 1.0.0
+     *
      * @var string
      */
     private string $slug = 'stub';
 
     /**
      * Locale stored in Bogo's post meta, by post ID.
+     *
+     * @since 1.0.0
      *
      * @var array<int, string>
      */
@@ -132,6 +136,8 @@ class PostLanguageTest extends WritingTestCase {
     /**
      * With Bogo, the locale Bogo stores on the post is used, translated or not.
      *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_uses_the_bogo_post_locale(): void {
@@ -157,7 +163,7 @@ class PostLanguageTest extends WritingTestCase {
         );
         $this->assertSame( 'pt', ( new PostLanguage() )->code( 12 ) );
 
-        // A post Bogo has no locale for uses the site language.
+        // A post Bogo has no locale for is in Bogo's default language, the site language here.
         ProviderRegistry::reset();
         $this->translations = array();
         $this->assertSame( 'de', ( new PostLanguage() )->code( 13 ) );
@@ -165,6 +171,8 @@ class PostLanguageTest extends WritingTestCase {
 
     /**
      * The same meta key means nothing when Bogo is not the multilingual plugin.
+     *
+     * @since 1.0.0
      *
      * @return void
      */
