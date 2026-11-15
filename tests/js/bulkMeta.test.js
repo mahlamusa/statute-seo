@@ -5,7 +5,7 @@
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
 import { BULK_META_FIELDS, acceptSuggestion, bulkMetaCost, bulkMetaFieldOptions, fetchSuggestions, scopeBody } from '@/js/bulk-meta/bulkMeta'
-import { postsListUrl } from '@/js/cloud/cloudContext'
+import { postsListUrl, useCloudContext } from '@/js/cloud/cloudContext'
 import { closeBulkMetaDialog, openBulkMetaReview, useBulkMetaDialog } from '@/js/bulk-meta/useBulkMetaDialog'
 import { openBulkMeta } from '@/js/seo-drawer/triggers/bulkMeta'
 import { closeCloudDialog, useCloudDialogs } from '@/js/cloud/cloudDialogs'
@@ -110,21 +110,27 @@ describe('postsListUrl', () => {
 })
 
 describe('openBulkMeta', () => {
-    it('opens the generate dialog when the site is connected', () => {
-        expect(openBulkMeta(['4', '7'], { connected: true })).toBe(true)
+    it('opens the generate dialog when the site is connected', async () => {
+        Object.assign(useCloudContext(), { connected: true, unreachable: false, site_moved: false })
+
+        expect(await openBulkMeta(['4', '7'])).toBe(true)
         expect(useBulkMetaDialog().view).toBe('generate')
         expect(useBulkMetaDialog().postIds).toEqual([4, 7])
         expect(useCloudDialogs().dialog).toBe('')
     })
 
-    it('opens the Connect dialog instead when the site is not connected', () => {
-        expect(openBulkMeta(['4'], { connected: false })).toBe(false)
+    it('opens the Connect dialog instead when the site is not connected', async () => {
+        Object.assign(useCloudContext(), { connected: false, unreachable: false, site_moved: false })
+
+        expect(await openBulkMeta(['4'])).toBe(false)
         expect(useBulkMetaDialog().view).toBe('')
         expect(useCloudDialogs().dialog).toBe('connect')
     })
 
-    it('opens the Connect dialog instead when the site address changed since it connected', () => {
-        expect(openBulkMeta(['4'], { connected: true, site_moved: true })).toBe(false)
+    it('opens the Connect dialog instead when the site address changed since it connected', async () => {
+        Object.assign(useCloudContext(), { connected: true, unreachable: false, site_moved: true })
+
+        expect(await openBulkMeta(['4'])).toBe(false)
         expect(useBulkMetaDialog().view).toBe('')
         expect(useCloudDialogs().dialog).toBe('connect')
         expect(useCloudDialogs().error.code).toBe('site_moved')

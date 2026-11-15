@@ -293,6 +293,19 @@ describe('inline command flow', () => {
         expect(controller.state.phase).toBe('options')
     })
 
+    it('starts nothing when the panel closes while Statute Cloud is checked again', async () => {
+        let answer = null
+        const { controller, adapter, api } = setup({ connectWhenNeeded: () => new Promise((resolve) => { answer = resolve }) })
+        const running = controller.open({ adapter, commandId: 'improve' })
+
+        controller.discard()
+        answer(false)
+        await running
+
+        expect(api.requestTicket).not.toHaveBeenCalled()
+        expect(controller.state.open).toBe(false)
+    })
+
     it('refuses a selection longer than Statute Cloud accepts, and cuts Continue writing to the last part', async () => {
         const long = 'x'.repeat(30001)
         const { controller, adapter, api } = setup({ target: { text: long, textBefore: () => `start ${long}`, replaceSelection: vi.fn(), insertBelow: vi.fn() } })

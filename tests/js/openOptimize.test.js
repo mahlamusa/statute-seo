@@ -11,8 +11,19 @@ const api = await import('@/js/seo-drawer/api')
 const { openPostOptimize, openPostsOptimize, queueOnConfirm } = await import('@/js/seo-drawer/optimize/openOptimize')
 const { closeOptimizeScope, useOptimizeScope } = await import('@/js/seo-drawer/optimize/useOptimizeScope')
 const { closeCloudDialog, useCloudDialogs } = await import('@/js/cloud/cloudDialogs')
+const { useCloudContext } = await import('@/js/cloud/cloudContext')
 
-const connected = { connected: true, site_moved: false }
+/**
+ * Put the shared cloud context in a state.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object} context Context fields to set.
+ * @returns {void}
+ */
+function cloudState(context) {
+    Object.assign(useCloudContext(), { connected: true, unreachable: false, site_moved: false }, context)
+}
 
 afterEach(() => {
     closeOptimizeScope()
@@ -25,7 +36,9 @@ describe('openPostOptimize', () => {
         const onQueued = vi.fn()
         api.optimizePost.mockResolvedValue({ queued: true })
 
-        expect(openPostOptimize(7, onQueued, connected)).toBe(true)
+        cloudState({})
+
+        expect(await openPostOptimize(7, onQueued)).toBe(true)
         expect(useOptimizeScope().postIds).toEqual([7])
         expect(useOptimizeScope().bulk).toBe(false)
 
@@ -34,8 +47,10 @@ describe('openPostOptimize', () => {
         expect(onQueued).toHaveBeenCalledWith({ queued: true })
     })
 
-    it('opens the Connect dialog instead when the site is not connected', () => {
-        expect(openPostOptimize(7, vi.fn(), { connected: false })).toBe(false)
+    it('opens the Connect dialog instead when the site is not connected', async () => {
+        cloudState({ connected: false })
+
+        expect(await openPostOptimize(7, vi.fn())).toBe(false)
         expect(useOptimizeScope().open).toBe(false)
         expect(useCloudDialogs().dialog).toBe('connect')
     })
@@ -46,7 +61,9 @@ describe('openPostsOptimize', () => {
         const onQueued = vi.fn()
         api.bulkOptimizePosts.mockResolvedValue({ queued: 2 })
 
-        expect(openPostsOptimize([4, 9, 12], onQueued, connected)).toBe(true)
+        cloudState({})
+
+        expect(await openPostsOptimize([4, 9, 12], onQueued)).toBe(true)
         expect(useOptimizeScope().bulk).toBe(true)
 
         await useOptimizeScope().onConfirm(['content'], { featuredImage: false, postIds: [4, 9] })
@@ -54,8 +71,10 @@ describe('openPostsOptimize', () => {
         expect(onQueued).toHaveBeenCalledWith({ queued: 2 })
     })
 
-    it('opens the Connect dialog when the site address changed since it connected', () => {
-        expect(openPostsOptimize([4], vi.fn(), { connected: true, site_moved: true })).toBe(false)
+    it('opens the Connect dialog when the site address changed since it connected', async () => {
+        cloudState({ site_moved: true })
+
+        expect(await openPostsOptimize([4], vi.fn())).toBe(false)
         expect(useCloudDialogs().dialog).toBe('connect')
     })
 })

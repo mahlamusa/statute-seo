@@ -85,13 +85,13 @@ describe.each([
         expect(useCloudDialogs().dialog).toBe('')
     })
 
-    it('still opens the dialog when Apply submits the form', () => {
+    it('still opens the dialog when Apply submits the form', async () => {
         Object.assign(useCloudContext(), { connected: true, site_moved: false, unreachable: false })
         const event = submitBy('')
 
         installOn(install, action, checkName)(event)
 
         expect(event.preventDefault).toHaveBeenCalled()
-        expect(dialogOpen()).toBe(true)
+        await vi.waitFor(() => expect(dialogOpen()).toBe(true))
     })
 })

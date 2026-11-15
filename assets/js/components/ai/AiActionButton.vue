@@ -94,10 +94,10 @@ const balanceLabel = computed(() => {
  */
 async function onClick() {
     if (busy.value) return
-    if (openConnectWhenNeeded(cloud)) return
 
     running.value = true
     try {
+        if (await openConnectWhenNeeded()) return
         const required = await confirmPlan(props.action)
         if (required) {
             openCreditsDialog({ code: 'plan_required', current_plan: cloud.plan, required_plan: required })

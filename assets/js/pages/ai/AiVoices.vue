@@ -80,14 +80,11 @@ import { computed, createVNode, onMounted, ref } from 'vue'
 import { __, sprintf } from '@wordpress/i18n'
 import { message, Modal } from 'ant-design-vue'
 import { ExclamationCircleOutlined } from '@ant-design/icons-vue'
-import { useCloudContext } from '@/js/cloud/cloudContext'
 import { openConnectWhenNeeded } from '@/js/cloud/cloudDialogs'
 import { createVoice, deleteVoice, listVoices, updateVoice } from '@/js/writing/voicesApi'
 import { emptyVoice } from '@/js/writing/voiceDraft'
 import VoiceLearnPanel from './VoiceLearnPanel.vue'
 import VoiceProfileForm from './VoiceProfileForm.vue'
-
-const cloud = useCloudContext()
 
 const READING_LEVEL_LABELS = {
     simple: __( 'Simple', 'statute-seo' ),
@@ -175,15 +172,15 @@ function openLearn() {
 /**
  * Open Learn from my posts once the site can use Statute Cloud, asking first when a profile is in the form.
  *
- * Not connected, or moved since it connected, the Connect dialog opens
+ * Not connected, Statute Cloud unreachable, or moved since it connected, the Connect dialog opens
  * instead. The panel replaces the form, so changes in the form would be lost.
  *
  * @since 1.0.0
  *
- * @returns {void}
+ * @returns {Promise<void>}
  */
-function askLearn() {
-    if (openConnectWhenNeeded(cloud)) return
+async function askLearn() {
+    if (await openConnectWhenNeeded()) return
     if (!editing.value) {
         openLearn()
         return

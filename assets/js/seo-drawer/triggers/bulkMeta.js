@@ -12,7 +12,6 @@
 import { BULK_META_ACTION } from '../constants'
 import { REVIEW_EVENT } from '@/js/bulk-meta/bulkMeta'
 import { openBulkMetaGenerate, openBulkMetaReview } from '@/js/bulk-meta/useBulkMetaDialog'
-import { useCloudContext } from '@/js/cloud/cloudContext'
 import { openConnectWhenNeeded } from '@/js/cloud/cloudDialogs'
 import { isFilterSubmit } from '@/js/lib/filterSubmit'
 import { chosenAction } from './bulkOptimize'
@@ -23,11 +22,10 @@ import { chosenAction } from './bulkOptimize'
  * @since 1.0.0
  *
  * @param {Array<number|string>} postIds Selected posts.
- * @param {Object}               cloud   Cloud context.
- * @returns {boolean} True when the generate dialog opened.
+ * @returns {Promise<boolean>} True when the generate dialog opened.
  */
-export function openBulkMeta(postIds, cloud = useCloudContext()) {
-    if (openConnectWhenNeeded(cloud)) return false
+export async function openBulkMeta(postIds) {
+    if (await openConnectWhenNeeded()) return false
     openBulkMetaGenerate(postIds)
     return true
 }

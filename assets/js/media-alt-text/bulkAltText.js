@@ -14,7 +14,6 @@
  * @since 1.0.0
  */
 import { ALT_UPDATE_CONTENT_FIELD, BULK_ALT_TEXT_ACTION, openBulkAltText } from './useBulkAltText'
-import { useCloudContext } from '@/js/cloud/cloudContext'
 import { openConnectWhenNeeded } from '@/js/cloud/cloudDialogs'
 import { handleCloudError } from '@/js/cloud/handleCloudError'
 import { isFilterSubmit } from '@/js/lib/filterSubmit'
@@ -44,11 +43,10 @@ export function chosenAction(form) {
  *
  * @param {number}   count     Selected images.
  * @param {Function} onConfirm Confirm callback.
- * @param {Object}   cloud     Cloud context.
- * @returns {boolean} True when the confirm dialog opened.
+ * @returns {Promise<boolean>} True when the confirm dialog opened.
  */
-export function startBulkAltText(count, onConfirm, cloud = useCloudContext()) {
-    if (openConnectWhenNeeded(cloud)) return false
+export async function startBulkAltText(count, onConfirm) {
+    if (await openConnectWhenNeeded()) return false
     openBulkAltText({ count, onConfirm })
     return true
 }
