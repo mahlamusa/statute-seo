@@ -146,7 +146,7 @@ import AiActionButton from '@/js/components/ai/AiActionButton.vue'
 import CreditEstimate from './CreditEstimate.vue'
 import VoicePicker from './VoicePicker.vue'
 import { useCloudContext } from '@/js/cloud/cloudContext'
-import { estimateFromContext } from '../estimate'
+import { aboutCreditsLabel, estimateFromContext } from '../estimate'
 import { pickEditorAdapter } from '../pickEditorAdapter'
 import { applyPreviewAction, createSentenceAnnouncer } from '../previewState'
 import { firstProblem, initialValues, inputWordsOf, MAX_RUN_WORDS, refineRequest, toolRunRequest } from '../toolLibrary'
@@ -193,8 +193,7 @@ const creditsLabel = computed(() => {
         /* translators: %d: credits the run cost */
         return sprintf( _n( '%d credit used', '%d credits used', state.credits, 'statute-seo' ), state.credits )
     }
-    /* translators: 1: fewest credits, 2: most credits */
-    return estimate.value ? sprintf( __( 'About %1$d to %2$d credits', 'statute-seo' ), estimate.value.min, estimate.value.max ) : ''
+    return aboutCreditsLabel(estimate.value)
 })
 
 const PROBLEMS = {

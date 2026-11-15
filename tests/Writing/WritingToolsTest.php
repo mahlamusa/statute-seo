@@ -10,6 +10,7 @@ namespace StatuteSeo\Tests\Writing;
 
 use Brain\Monkey\Functions;
 use Mockery;
+use Mockery\MockInterface;
 use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\REST\WritingToolsController;
 use StatuteSeo\Writing\CustomTemplates;
@@ -392,7 +393,6 @@ class WritingToolsTest extends WritingTestCase {
      * @return void
      */
     public function test_product_context(): void {
-        require_once __DIR__ . '/FakeWcProduct.php';
         $attribute = new class() {
             /**
              * Name.
@@ -422,30 +422,32 @@ class WritingToolsTest extends WritingTestCase {
             }
         };
         $products  = array(
-            5 => new \WC_Product(
+            5 => $this->product(
                 array(
-                    'id'                => 5,
-                    'name'              => 'Trail <b>boot</b>',
-                    'type'              => 'simple',
-                    'attributes'        => array( $attribute ),
-                    'price'             => '80',
-                    'regular_price'     => '100',
-                    'is_on_sale'        => true,
-                    'description'       => '<p>Grippy sole.</p>',
-                    'short_description' => '',
+                    'get_name'              => 'Trail <b>boot</b>',
+                    'get_type'              => 'simple',
+                    'get_attributes'        => array( $attribute ),
+                    'get_price'             => '80',
+                    'get_regular_price'     => '100',
+                    'is_on_sale'            => true,
+                    'get_description'       => '<p>Grippy sole.</p>',
+                    'get_short_description' => '',
                 )
             ),
-            6 => new \WC_Product(
+            6 => $this->product(
                 array(
-                    'id'         => 6,
-                    'name'       => 'Tee',
-                    'type'       => 'variable',
-                    'attributes' => array(),
-                    'price_min'  => '10',
-                    'price_max'  => '15',
+                    'get_name'              => 'Tee',
+                    'get_type'              => 'variable',
+                    'get_attributes'        => array(),
+                    'get_description'       => '',
+                    'get_short_description' => '',
                 )
             ),
         );
+        $products[5]->shouldReceive( 'is_type' )->with( 'variable' )->andReturn( false );
+        $products[6]->shouldReceive( 'is_type' )->with( 'variable' )->andReturn( true );
+        $products[6]->shouldReceive( 'get_variation_price' )->with( 'min' )->andReturn( '10' );
+        $products[6]->shouldReceive( 'get_variation_price' )->with( 'max' )->andReturn( '15' );
         Functions\when( 'wc_get_product' )->alias(
             static function ( $id ) use ( $products ) {
                 return $products[ $id ] ?? false;
@@ -468,5 +470,26 @@ class WritingToolsTest extends WritingTestCase {
         $this->assertSame( 'USD 10 - 15', $variable['price'] );
 
         $this->assertNull( ( new ProductContext() )->for_product( 7 ) );
+    }
+
+    /**
+     * A WooCommerce product double that answers the given getters.
+     *
+     * A Mockery double rather than a stand-in class, so the test does not
+     * depend on which test declared WC_Product first.
+     *
+     * @since 1.0.0
+     *
+     * @param array<string, mixed> $returns Return value by method name.
+     *
+     * @return MockInterface Product.
+     */
+    private function product( array $returns ): MockInterface {
+        $product = Mockery::mock( 'WC_Product' );
+        foreach ( $returns as $method => $value ) {
+            $product->shouldReceive( $method )->andReturn( $value );
+        }
+
+        return $product;
     }
 }

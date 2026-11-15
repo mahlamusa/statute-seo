@@ -10,7 +10,7 @@
  *
  * @since 1.0.0
  */
-import { _n, sprintf } from '@wordpress/i18n'
+import { __, _n, sprintf } from '@wordpress/i18n'
 
 const ASIAN_CHARACTER = /[\u0e00-\u0e7f\u3040-\u30ff\u3400-\u4dbf\u4e00-\u9fff]/gu
 
@@ -86,4 +86,30 @@ export function creditRangeLabel(range) {
     }
     /* translators: 1: fewest credits, 2: most credits */
     return sprintf( _n( '%1$d to %2$d credits', '%1$d to %2$d credits', range.max, 'statute-seo' ), range.min, range.max )
+}
+
+/**
+ * A credit range as an approximate cost, such as "About 1 to 3 credits" or "About 2 credits".
+ *
+ * @since 1.0.0
+ *
+ * @param {{min: number, max: number}|null} range Credit range, or null when unknown.
+ * @returns {string} Translated text, empty when the range is unknown.
+ */
+export function aboutCreditsLabel(range) {
+    /* translators: %s: credits, such as "1 to 3 credits" */
+    return range ? sprintf( __( 'About %s', 'statute-seo' ), creditRangeLabel( range ) ) : ''
+}
+
+/**
+ * A credit range as the estimated cost of a run, such as "Estimated cost: 1 to 3 credits".
+ *
+ * @since 1.0.0
+ *
+ * @param {{min: number, max: number}|null} range Credit range, or null when unknown.
+ * @returns {string} Translated text, empty when the range is unknown.
+ */
+export function estimatedCostLabel(range) {
+    /* translators: %s: credits, such as "1 to 3 credits" */
+    return range ? sprintf( __( 'Estimated cost: %s', 'statute-seo' ), creditRangeLabel( range ) ) : ''
 }

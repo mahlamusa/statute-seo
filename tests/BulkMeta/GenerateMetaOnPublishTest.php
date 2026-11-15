@@ -74,6 +74,11 @@ class GenerateMetaOnPublishTest extends TestCase {
             }
         );
         Functions\when( 'sanitize_key' )->returnArg();
+        Functions\when( 'post_type_exists' )->alias(
+            static function ( $type ): bool {
+                return in_array( $type, array( 'post', 'page' ), true );
+            }
+        );
         Functions\when( 'wp_is_post_revision' )->justReturn( false );
         Functions\when( 'wp_is_post_autosave' )->justReturn( false );
         Functions\when( 'get_current_user_id' )->alias(

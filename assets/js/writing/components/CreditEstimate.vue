@@ -25,10 +25,10 @@
  * @since 1.0.0
  */
 import { computed } from 'vue'
-import { __, _n, sprintf } from '@wordpress/i18n'
+import { __, sprintf } from '@wordpress/i18n'
 import { requiredPlan, useCloudContext } from '@/js/cloud/cloudContext'
 import { planLabel } from '@/js/pages/ai/aiCatalog'
-import { estimateFromContext } from '../estimate'
+import { estimateFromContext, estimatedCostLabel } from '../estimate'
 
 const props = defineProps({
     tier: { type: String, default: 'standard' },
@@ -48,15 +48,7 @@ const gate = computed(() => {
     return plan ? sprintf( __( 'The Premium tier needs the %s plan or higher.', 'statute-seo' ), planLabel( plan ) ) : ''
 })
 
-const label = computed(() => {
-    const { min, max } = range.value
-    if (min === max) {
-        /* translators: %d: credits */
-        return sprintf( _n( 'Estimated cost: %d credit', 'Estimated cost: %d credits', max, 'statute-seo' ), max )
-    }
-    /* translators: 1: fewest credits, 2: most credits */
-    return sprintf( __( 'Estimated cost: %1$d to %2$d credits', 'statute-seo' ), min, max )
-})
+const label = computed(() => estimatedCostLabel(range.value))
 </script>
 
 <style scoped>

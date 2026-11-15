@@ -48,6 +48,7 @@
 import { computed, onMounted, ref, watch } from 'vue'
 import { __, _n, sprintf } from '@wordpress/i18n'
 import { createSentenceAnnouncer } from '../previewState'
+import { aboutCreditsLabel } from '../estimate'
 
 const props = defineProps({
     // Output so far.
@@ -79,11 +80,7 @@ const meta = computed(() => {
         /* translators: %d: credits the run cost */
         return sprintf( _n( '%d credit used', '%d credits used', props.credits, 'statute-seo' ), props.credits )
     }
-    if (props.estimate) {
-        /* translators: 1: fewest credits, 2: most credits */
-        return sprintf( __( 'About %1$d to %2$d credits', 'statute-seo' ), props.estimate.min, props.estimate.max )
-    }
-    return ''
+    return aboutCreditsLabel(props.estimate)
 })
 
 // Announce each finished sentence, and the last unfinished one when the stream ends.

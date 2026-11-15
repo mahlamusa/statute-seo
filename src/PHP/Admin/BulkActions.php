@@ -114,7 +114,8 @@ class BulkActions {
     /**
      * Get post types that have SEO optimization enabled.
      *
-     * Also the post types the bulk titles and descriptions tool works on.
+     * Read before post types are registered, to name the list table hooks,
+     * so the list can include a post type this site does not have.
      *
      * @since 1.0.0
      *

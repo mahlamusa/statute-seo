@@ -8,11 +8,11 @@
 
 namespace StatuteSeo\BulkMeta;
 
-use StatuteSeo\Admin\BulkActions;
 use StatuteSeo\Cloud\CredentialStore;
 use StatuteSeo\Jobs\GenerateMetaOnPublishJob;
 use StatuteSeo\Jobs\JobDispatcher;
 use StatuteSeo\Settings;
+use StatuteSeo\TrackedPostTypes;
 use WP_Post;
 
 defined( 'ABSPATH' ) || exit;
@@ -69,7 +69,7 @@ class GenerateMetaOnPublish {
         if ( wp_is_post_revision( $post ) || wp_is_post_autosave( $post ) ) {
             return;
         }
-        if ( ! in_array( $post->post_type, BulkActions::get_post_types(), true ) ) {
+        if ( ! in_array( $post->post_type, TrackedPostTypes::get(), true ) ) {
             return;
         }
         if ( ! Settings::get( 'content_ai', self::SETTING, false ) || ! ( new CredentialStore() )->is_connected() ) {

@@ -6,7 +6,7 @@
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
 import { buildLibrary, filterLibrary, firstProblem, initialValues, inputWordsOf, refineRequest, toolRunRequest } from '@/js/writing/toolLibrary'
 import { emptyField, fieldNameFromLabel, formToTemplate, templateToForm, unknownPlaceholders } from '@/js/writing/templateForm'
-import { factsText, productRunRequest } from '@/js/writing/product/productRuns'
+import { factsText, productRunEstimate, productRunEstimates, productRunRequest } from '@/js/writing/product/productRuns'
 import { createBlockFieldTarget, createClassicFieldTarget, currentProductName } from '@/js/writing/product/productFields'
 import { createTemplate, deleteTemplate, listTemplates, listTools, productFacts, updateTemplate } from '@/js/writing/toolsApi'
 import { fakeToolCatalogue } from './fixtures/fakeToolCatalogue'
@@ -181,6 +181,48 @@ describe('product buttons', () => {
 
         expect(productRunRequest({ button: 'shorten', field: 'description', facts: FACTS, text, library, tier: 'standard', postId: 9 }).max_words).toBe(50)
         expect(productRunRequest({ button: 'shorten', field: 'description', facts: FACTS, text: '  ', library, tier: 'standard', postId: 9 })).toBeNull()
+    })
+
+    // Writing prices as Statute Cloud reports them in the cloud context.
+    const CONTEXT = {
+        pricing: {
+            writing: {
+                tiers: {
+                    standard: { words_per_credit: 100, input_words_per_credit: 50, minimum_credits: 1 },
+                    premium: { words_per_credit: 25, input_words_per_credit: 50, minimum_credits: 2 },
+                },
+            },
+        },
+    }
+
+    it('estimates each button from the request it would send, before it runs', () => {
+        const text = Array.from({ length: 100 }, () => 'word').join(' ')
+        const ranges = productRunEstimates({ field: 'description', facts: FACTS, text, library, tier: 'standard', postId: 9 }, CONTEXT)
+
+        // Each range is the run's words out plus what it works on (the facts, or the text; the context of a freeform run).
+        const max = (button, tier, outPerCredit) => {
+            const run = productRunRequest({ button, field: 'description', facts: FACTS, text, library, tier, postId: 9 })
+            return Math.ceil(run.max_words / outPerCredit + inputWordsOf(run.input.fields || { context: run.input.context }) / 50)
+        }
+        expect(ranges.write).toEqual({ min: 1, max: max('write', 'standard', 100) })
+        expect(ranges.improve).toEqual({ min: 1, max: max('improve', 'standard', 100) })
+        expect(ranges.shorten).toEqual({ min: 1, max: max('shorten', 'standard', 100) })
+        // Shorten: 50 words out is one credit, and the 100 words of text are two more.
+        expect(ranges.shorten).toEqual({ min: 1, max: 3 })
+
+        const premium = productRunEstimates({ field: 'description', facts: FACTS, text, library, tier: 'premium', postId: 9 }, CONTEXT)
+        expect(premium.shorten).toEqual({ min: 2, max: max('shorten', 'premium', 25) })
+    })
+
+    it('has no estimate without text to work on or without prices', () => {
+        const empty = productRunEstimates({ field: 'description', facts: FACTS, text: '', library, tier: 'standard', postId: 9 }, CONTEXT)
+        expect(empty.improve).toBeNull()
+        expect(empty.shorten).toBeNull()
+        expect(empty.write).not.toBeNull()
+
+        const unpriced = productRunEstimates({ field: 'description', facts: FACTS, text: 'Some text', library, tier: 'standard', postId: 9 }, { pricing: { writing: null } })
+        expect(unpriced).toEqual({ write: null, improve: null, shorten: null })
+        expect(productRunEstimate(null, CONTEXT)).toBeNull()
     })
 
     it('lists only the known facts as context', () => {
