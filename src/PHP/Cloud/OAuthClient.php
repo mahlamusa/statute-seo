@@ -356,7 +356,7 @@ class OAuthClient {
                     return $stored;
                 }
                 if ( $this->is_unreachable_now() ) {
-                    return $this->unreachable_error();
+                    return ApiClient::unreachable_error();
                 }
             } while ( microtime( true ) < $deadline );
 
@@ -388,7 +388,7 @@ class OAuthClient {
      */
     public function refresh_expired_token( Account $account ): Account|WP_Error {
         if ( $this->is_unreachable() ) {
-            return $this->unreachable_error();
+            return ApiClient::unreachable_error();
         }
 
         return $this->refresh_token( $account );
@@ -559,23 +559,6 @@ class OAuthClient {
         }
 
         return $this->is_unreachable();
-    }
-
-    /**
-     * Build the error returned while Statute Cloud is unreachable.
-     *
-     * Names no wait time: the flag lasts five minutes after an API failure but
-     * only {@see self::REFRESH_RETRY_SECONDS} after a refresh failure.
-     *
-     * @since 1.0.0
-     *
-     * @return WP_Error The `cloud_unreachable` error.
-     */
-    private function unreachable_error(): WP_Error {
-        return new WP_Error(
-            'cloud_unreachable',
-            __( 'Statute Cloud unreachable — retry shortly. Check status at status.statuteseo.com.', 'statute-seo' )
-        );
     }
 
     /**

@@ -55,7 +55,7 @@ The bottom line shows the estimated cost of the whole article, as a range of cre
 
 ## 2. Research
 
-Statute Cloud looks up the top search results and the questions people ask for your keyword, reads the ranking pages and summarises them. This takes up to a minute. Live research needs the Solo plan or higher and costs a fixed number of credits (3 when this page was written).
+Statute Cloud looks up the top search results and the questions people ask for your keyword, reads the ranking pages and summarises them. This can take a minute or two. While it runs, a progress bar shows the stage ("Contacting Statute Cloud…", then "Searching for your keyword and reading the top pages…", then, for example, "Found 8 pages. Summarising what they cover…") and the time elapsed, such as "0:42 elapsed". Live research needs the Solo plan or higher and costs a fixed number of credits (3 when this page was written).
 
 How research is charged:
 
@@ -136,6 +136,7 @@ Close the wizard with **✕** or Esc. If anything was made, it asks first. Until
 
 ## Good to know
 
+- Every longer wait shows a moving progress bar with the time elapsed: research, title ideas, the outline, the start of writing ("Starting to write…" until the first section streams in), the SEO set-up, the FAQ, each image and the internal link suggestions. The bar shows that the wizard is working, not how much is left. If your device is set to reduce motion, the bar stands still.
 - The wizard never publishes. It only saves drafts and refuses to save into a post that is not a draft.
 - If someone else is editing the post, the draft is not saved: "Someone else is editing this post, so the draft was not saved."
 - Every step is saved to your [history](09-content-ai-history.md), including the sources the article was researched from.

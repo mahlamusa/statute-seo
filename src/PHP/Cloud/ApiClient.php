@@ -787,6 +787,24 @@ class ApiClient {
     }
 
     /**
+     * Build the error returned while Statute Cloud is marked unreachable.
+     *
+     * Names no wait time: the flag lasts five minutes after a failed call but
+     * only {@see OAuthClient::REFRESH_RETRY_SECONDS} after a failed token
+     * refresh, and a check before a call cannot tell which one set it.
+     *
+     * @since 1.0.0
+     *
+     * @return WP_Error The `cloud_unreachable` error.
+     */
+    public static function unreachable_error(): WP_Error {
+        return new WP_Error(
+            'cloud_unreachable',
+            __( 'Statute Cloud unreachable — retry shortly. Check status at status.statuteseo.com.', 'statute-seo' )
+        );
+    }
+
+    /**
      * Request a Google Search Console OAuth authorize URL from Connect.
      *
      * The return_url is where the browser is sent after the user grants

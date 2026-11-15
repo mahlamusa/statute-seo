@@ -356,6 +356,29 @@ class MetaBatchClientTest extends TestCase {
     }
 
     /**
+     * While Statute Cloud is marked unreachable nothing is sent, and the message names no wait time.
+     *
+     * The flag can last only seconds after a failed token refresh, so the
+     * message must not promise a duration.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_unreachable_cloud_sends_nothing_and_names_no_wait_time(): void {
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( true );
+        $api->shouldNotReceive( 'post_batch_job' );
+
+        $result = ( new BulkMetaService( $api ) )->queue( array( 1 ), 7, array( 'title' ), 'empty' );
+
+        $this->assertInstanceOf( WP_Error::class, $result );
+        $this->assertSame( 'cloud_unreachable', $result->get_error_code() );
+        $this->assertSame( ApiClient::unreachable_error()->get_error_message(), $result->get_error_message() );
+        $this->assertStringNotContainsString( 'min', $result->get_error_message() );
+    }
+
+    /**
      * Queueing only posts without a stored audit sends nothing and says an audit is on its way.
      *
      * @since 1.0.0

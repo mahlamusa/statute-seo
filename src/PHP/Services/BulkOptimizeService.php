@@ -111,10 +111,7 @@ class BulkOptimizeService {
         $api_client = $this->api_client ?? Plugin::get_instance()->get_cloud_api();
 
         if ( $api_client->is_cloud_unreachable() ) {
-            return new WP_Error(
-                'cloud_unreachable',
-                __( 'Statute Cloud unreachable — retry in 5 min.', 'statute-seo' )
-            );
+            return ApiClient::unreachable_error();
         }
 
         $posts       = array();

@@ -46,8 +46,13 @@ Shown under a Content AI quality picker when you pick **Premium (best quality)**
 
 ## Availability messages
 
-**"Statute Cloud is unreachable right now. Try again in a few minutes."** or **"Statute Cloud unreachable — retry in 5 min. Check status at status.statuteseo.com."**
-Your site could not reach Statute Cloud. Wait a few minutes and try again, and check the status page. If only your site is affected, ask your host whether outgoing HTTPS requests from the server are blocked.
+**"Statute Cloud is unreachable right now. Try again in a few minutes."** or **"Statute Cloud unreachable — retry … Check status at status.statuteseo.com."**
+Your site could not reach Statute Cloud, so it holds back AI requests for a short while before trying again. Wait a little, try again, and check the status page. If only your site is affected, ask your host whether outgoing HTTPS requests from the server are blocked.
+
+When you click an AI button while Statute Cloud is marked unreachable, the button checks Statute Cloud again first. After a short outage the action runs, without reloading the page. If Statute Cloud is still unreachable, the **Statute Cloud is unavailable** dialog opens. Click **Try again** to check again: the dialog closes once Statute Cloud is back, and you can click the AI button again. If Statute Cloud answers but the site is not connected, or its address changed since it connected, the dialog shows how to connect instead. **Not now** closes the dialog.
+
+**"The site stopped the request before it finished. Try again."**
+Your own site ended the request before it could answer, for example because the host stops requests that run too long, or because a PHP error stopped it with a critical error. Try again. If it keeps happening, check the PHP error log or ask your host.
 
 **"Statute Cloud is taking longer than usual. Try again in a few minutes."**
 The request timed out. Try again later. See [An AI result is taking a long time](06-ai-results-slow.md).
@@ -89,7 +94,13 @@ You edited or deleted the selected text while the AI was writing, so it was not 
 **"This post is not a draft, so the wizard does not save it."** or **"Someone else is editing this post, so the draft was not saved."**
 The article wizard only writes into drafts, and not while another user holds the post. Choose **Open in a new draft**, or wait until the other user has finished.
 
-For image messages, see [Create images with AI](../content-ai/08-content-ai-images.md).
+### Image messages
+
+- **"The image took too long to make. Try again. No credits were charged."** The image model did not finish in time. Try again.
+- **"Statute Cloud took too long to answer. Try again in a moment."** Statute Cloud did not answer the image request in time. Try again.
+- **"The site stopped the request before the image was ready. Try again."** Your site ended the request while it was waiting for the image, usually because the host stops requests that run too long. Try again; if it keeps happening, ask your host to let requests run for at least two minutes.
+
+For the other image messages, see [Create images with AI](../content-ai/08-content-ai-images.md).
 
 ## Tool-specific messages
 

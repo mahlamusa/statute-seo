@@ -8,6 +8,7 @@
 
 namespace StatuteSeo\REST;
 
+use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\CloudErrorMapper;
 use StatuteSeo\Jobs\RunAuditJob;
 use StatuteSeo\Optimize\BulkProgress;
@@ -412,7 +413,7 @@ class OptimizeController {
             return null;
         }
         return new WP_REST_Response(
-            array( 'error' => __( 'Statute Cloud unreachable — retry in 5 min. Check status at status.statuteseo.com.', 'statute-seo' ) ),
+            array( 'error' => ApiClient::unreachable_error()->get_error_message() ),
             503
         );
     }
