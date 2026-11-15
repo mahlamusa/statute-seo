@@ -5,6 +5,7 @@
                 <strong>{{ slot.featured ? __( 'Featured image', 'statute-seo' ) : slot.heading }}</strong>
                 <span class="dim" role="status">{{ statusLabel(slot) }}</span>
             </div>
+            <BusyProgress v-if="['generating', 'adding'].includes(slot.status)" :name="statusLabel(slot)" />
             <template v-if="slot.options.length > 0 && ['ready', 'adding', 'generating'].includes(slot.status)">
                 <div class="awz-images__grid" role="group" :aria-label="__( 'Options', 'statute-seo' )">
                     <button
@@ -42,11 +43,13 @@
  * Try again makes one more option (charged like the first), and Skip leaves
  * the image out. Only the clicked option is downloaded. While a step runs,
  * the buttons wait, so an image is never added twice or while another is
- * being made or added.
+ * being made or added. While an image is made or added, a progress bar
+ * shows the time it has taken.
  *
  * @since 1.0.0
  */
 import { __, sprintf } from '@wordpress/i18n'
+import BusyProgress from '@/js/components/ui/BusyProgress.vue'
 
 defineProps({
     // Image slots from `imageSlots()`.

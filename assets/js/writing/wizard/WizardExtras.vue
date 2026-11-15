@@ -10,6 +10,7 @@
                         {{ __( 'Try again', 'statute-seo' ) }}
                     </button>
                 </div>
+                <BusyProgress v-if="['seo', 'faq'].includes(extra) && state.extras[extra] === 'running'" :name="LABELS[extra]" />
                 <p v-if="extra === 'seo' && state.extras.seo === 'done' && state.score !== null" class="dim awz-note">
                     {{ sprintf( /* translators: %d: SEO score out of 100 */ __( 'SEO score: %d / 100', 'statute-seo' ), state.score ) }}
                 </p>
@@ -41,12 +42,14 @@
  * link suggestions panel shows each suggestion for review, and inserts the
  * chosen links into the saved draft. Images come last, when the user goes
  * on from the links (or right away without links), and show their options
- * to pick from.
+ * to pick from. While the SEO set-up or the FAQ is written, a progress bar
+ * shows the time it has taken.
  *
  * @since 1.0.0
  */
 import { computed } from 'vue'
 import { __, sprintf } from '@wordpress/i18n'
+import BusyProgress from '@/js/components/ui/BusyProgress.vue'
 import InternalLinksPanel from '@/js/internal-links/InternalLinksPanel.vue'
 import WizardImages from './WizardImages.vue'
 import { chosenExtras, imagesWaitForLinks, linksOpen } from './articleWizard'
