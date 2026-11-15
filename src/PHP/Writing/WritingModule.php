@@ -22,13 +22,13 @@ use StatuteSeo\Services\ModuleRegistry;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Wires the `content-writer` module: its REST routes, editor scripts, Elementor controls, history and chat privacy tools, job failure handling, writing tools and the product screen.
+ * Wires the `content-writer` module: its REST routes, editor scripts, Elementor controls, history and chat privacy tools, suggested privacy policy text, job failure handling, writing tools and the product screen.
  *
  * The module is on by default. Switched off, the writing and chat routes and
  * the inline commands of the editors (Elementor included) are not registered, so nothing can start
- * a run. The history and chat privacy exporters and erasers and the failed-job
- * handler stay on either way: runs and conversations already saved must
- * remain exportable and erasable, and a background job started before
+ * a run. The history and chat privacy exporters and erasers, the suggested
+ * privacy policy text and the failed-job handler stay on either way: runs and
+ * conversations already saved must remain exportable and erasable, and a background job started before
  * the module was switched off must still settle. Voice profiles are not part
  * of the module because the existing AI tools read them. The custom template
  * post type is registered either way, so templates survive the module being
@@ -82,6 +82,7 @@ class WritingModule {
         add_filter( 'wp_privacy_personal_data_erasers', array( new PrivacyEraser( $history ), 'register' ) );
         add_filter( 'wp_privacy_personal_data_exporters', array( new ChatPrivacyExporter( $conversations ), 'register' ) );
         add_filter( 'wp_privacy_personal_data_erasers', array( new ChatPrivacyEraser( $conversations ), 'register' ) );
+        add_action( 'admin_init', array( new PrivacyPolicyContent(), 'register' ) );
         add_action( 'statute_seo_cloud_job_failed', array( WriteJobHandler::class, 'failed' ), 10, 2 );
         add_action( 'init', array( CustomTemplates::class, 'register_post_type' ) );
         ( new CustomTemplatesTransfer( $this->templates() ) )->register_hooks();

@@ -86,7 +86,13 @@ The history is part of WordPress's personal data tools, so you can answer a priv
 
 Statute Cloud needs your text to write, so each run sends it what the feature needs: the selected text or the form you filled in, the voice profile, the language and, for chat, the post and the recent messages. Statute Cloud keeps no copy of your prompts or of what it wrote after the run. It keeps a billing record with the words and credits, and a background run's input for at most 30 minutes until the result is delivered.
 
+Statute Cloud never receives WordPress user IDs. Each writing run carries a one-way hash of the user ID, keyed with a secret of your site, so usage can be counted per user without saying who the user is.
+
 For the article wizard's research, Statute Cloud reads the public pages that rank for your keyword. It identifies itself as StatuteBot, respects robots.txt, and keeps the page text for 24 hours so the same page is not fetched again.
+
+## Your privacy policy
+
+Statute SEO adds suggested text for your privacy policy under **Settings > Privacy > Policy Guide**, in the **Statute SEO** section. It covers what Content AI sends to Statute Cloud, the AI providers it uses (Google Gemini, Anthropic Claude and a Google image model), the article wizard's research through DataForSEO and StatuteBot, the history and voice profiles kept on your site, and the user hash. Copy what applies to your site into your own policy.
 
 ## Related
 
