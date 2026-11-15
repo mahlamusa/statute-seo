@@ -82,6 +82,11 @@ class MetaBatchClientTest extends TestCase {
         );
         Functions\when( 'get_option' )->justReturn( array() );
         Functions\when( 'sanitize_key' )->returnArg();
+        Functions\when( 'post_type_exists' )->alias(
+            static function ( $type ): bool {
+                return in_array( $type, array( 'post', 'page' ), true );
+            }
+        );
         Functions\when( 'current_user_can' )->alias(
             static function ( $cap, $id ) {
                 return 99 !== $id;

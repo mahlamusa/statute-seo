@@ -8,7 +8,7 @@
 
 namespace StatuteSeo\BulkMeta;
 
-use StatuteSeo\Admin\BulkActions;
+use StatuteSeo\TrackedPostTypes;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -157,7 +157,7 @@ class BulkMetaSuggestions {
             'intval',
             get_posts(
                 array(
-                    'post_type'      => BulkActions::get_post_types(),
+                    'post_type'      => TrackedPostTypes::get(),
                     'post_status'    => 'any',
                     // One more than a page tells whether a later page has posts.
                     'posts_per_page' => self::PAGE_SIZE + 1,

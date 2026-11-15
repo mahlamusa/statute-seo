@@ -12,7 +12,9 @@ use StatuteSeo\Database;
 use StatuteSeo\Email\ReportTemplate;
 use StatuteSeo\Email\UnsubscribeHandler;
 use StatuteSeo\Settings;
+use StatuteSeo\TrackedPostTypes;
 use StatuteSeo\Utils\Logger;
+use WP_Query;
 
 /**
  * Recurring background job that builds and dispatches the periodic SEO email report.
@@ -321,6 +323,9 @@ class EmailReportJob extends AbstractJob implements RecurringJobInterface {
     /**
      * Query the top N posts by stored SEO score.
      *
+     * Looks at every tracked post type, so landing pages and other tracked
+     * types appear next to posts and pages.
+     *
      * @since 1.0.0
      *
      * @param int $limit Maximum rows to return.
@@ -328,9 +333,9 @@ class EmailReportJob extends AbstractJob implements RecurringJobInterface {
      * @return array<int, array{title:string,url:string,score:int}>
      */
     private function get_top_pages( int $limit ): array {
-        $query = new \WP_Query(
+        $query = new WP_Query(
             array(
-                'post_type'      => array( 'post', 'page' ),
+                'post_type'      => TrackedPostTypes::get(),
                 'post_status'    => 'publish',
                 'posts_per_page' => max( 1, $limit ),
                 'orderby'        => 'meta_value_num',

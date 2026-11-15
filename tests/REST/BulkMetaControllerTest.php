@@ -13,6 +13,7 @@ use Brain\Monkey\Functions;
 use PHPUnit\Framework\TestCase;
 use StatuteSeo\BulkMeta\BulkMetaSuggestions;
 use StatuteSeo\REST\BulkMetaController;
+use StatuteSeo\Settings;
 use WP_Post;
 use WP_REST_Request;
 
@@ -72,6 +73,11 @@ class BulkMetaControllerTest extends TestCase {
 
         Functions\when( 'sanitize_text_field' )->alias( 'trim' );
         Functions\when( 'sanitize_key' )->returnArg();
+        Functions\when( 'post_type_exists' )->alias(
+            static function ( $type ): bool {
+                return in_array( $type, array( 'post', 'page' ), true );
+            }
+        );
         Functions\when( 'get_option' )->justReturn( array() );
         Functions\when( 'current_user_can' )->justReturn( true );
         Functions\when( 'get_the_title' )->alias(
@@ -142,6 +148,45 @@ class BulkMetaControllerTest extends TestCase {
         $this->assertFalse( $second['has_more'] );
         $this->assertSame( 2, $second['page'] );
         $this->assertSame( BulkMetaSuggestions::PAGE_SIZE, $this->query['offset'] );
+    }
+
+    /**
+     * A saved list of only unregistered post types falls back to the default
+     * post types, as the optimization queue does, instead of offering none.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_saved_unregistered_post_types_fall_back_to_the_defaults(): void {
+        Functions\when( 'get_option' )->alias(
+            static function ( $name, $fallback = false ) {
+                return Settings::OPTION_KEY === $name
+                    ? array( 'optimization' => array( 'post_types' => array( 'book' ) ) )
+                    : $fallback;
+            }
+        );
+        Functions\when( 'get_post_type_object' )->alias(
+            static function ( $name ) {
+                return (object) array( 'labels' => (object) array( 'name' => ucfirst( $name ) . 's' ) );
+            }
+        );
+        $controller = new BulkMetaController();
+
+        $this->assertSame(
+            array(
+                array(
+                    'name'  => 'post',
+                    'label' => 'Posts',
+                ),
+                array(
+                    'name'  => 'page',
+                    'label' => 'Pages',
+                ),
+            ),
+            $controller->post_types()->get_data()['items']
+        );
+        $this->assertSame( 400, $controller->preview( $this->request( array( 'post_type' => 'book' ) ) )->get_status() );
     }
 
     /**

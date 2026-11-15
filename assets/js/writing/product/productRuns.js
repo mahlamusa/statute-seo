@@ -5,12 +5,16 @@
  * prefilled with the product's facts. When Statute Cloud does not have that
  * tool yet, it falls back to a freeform request built from the same facts,
  * so the button still works. Improve and Shorten rewrite the field's current
- * text with the freeform action.
+ * text with the freeform action. Each button shows what its run may cost
+ * before it starts, priced from the request it would send.
  *
  * @since 1.0.0
  */
-import { countWords } from '../estimate'
-import { initialValues, MAX_RUN_WORDS, toolRunRequest } from '../toolLibrary'
+import { countWords, estimateFromContext } from '../estimate'
+import { initialValues, inputWordsOf, MAX_RUN_WORDS, toolRunRequest } from '../toolLibrary'
+
+// The buttons of a product field's bar, in order.
+const PRODUCT_BUTTONS = ['write', 'improve', 'shorten']
 
 // The catalogue tool each field's Write button uses, and its length when the catalogue has no tool.
 export const FIELD_TOOLS = {
@@ -71,6 +75,34 @@ export function productRunRequest({ button, field, facts, text, library, tier, p
             context: text,
         },
     }
+}
+
+/**
+ * The credits a run may cost, before it starts.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object|null} request A request from {@see productRunRequest}, or null when the button has nothing to work on.
+ * @param {Object}      context Cloud context, with the `pricing.writing` block when Statute Cloud reports it.
+ * @returns {{min: number, max: number}|null} Credit range, or null when there is no request or the price is unknown.
+ */
+export function productRunEstimate(request, context) {
+    if (!request) return null
+    const input = request.input || {}
+    return estimateFromContext(context, { tier: request.tier, maxWords: request.max_words, inputWords: inputWordsOf(input.fields || input) })
+}
+
+/**
+ * The credits each button may cost, before it runs.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object} options As for {@see productRunRequest}, without the button.
+ * @param {Object} context Cloud context.
+ * @returns {Object<string, {min: number, max: number}|null>} Credit range by button, as {@see productRunEstimate} gives it.
+ */
+export function productRunEstimates(options, context) {
+    return Object.fromEntries(PRODUCT_BUTTONS.map((button) => [button, productRunEstimate(productRunRequest({ ...options, button }), context)]))
 }
 
 /**

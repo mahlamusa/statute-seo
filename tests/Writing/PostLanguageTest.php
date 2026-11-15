@@ -29,6 +29,20 @@ class PostLanguageTest extends WritingTestCase {
     private array $translations = array();
 
     /**
+     * Slug of the stub provider.
+     *
+     * @var string
+     */
+    private string $slug = 'stub';
+
+    /**
+     * Locale stored in Bogo's post meta, by post ID.
+     *
+     * @var array<int, string>
+     */
+    private array $bogo_locales = array();
+
+    /**
      * Make the stub provider the active multilingual plugin.
      *
      * @return void
@@ -37,9 +51,14 @@ class PostLanguageTest extends WritingTestCase {
         parent::setUp();
         ProviderRegistry::reset();
         Functions\when( 'get_locale' )->justReturn( 'de_DE' );
+        Functions\when( 'get_post_meta' )->alias(
+            function ( $post_id, $key ) {
+                return '_locale' === $key ? ( $this->bogo_locales[ $post_id ] ?? '' ) : '';
+            }
+        );
         Filters\expectApplied( 'statute_seo_multilingual_active_provider' )->andReturnUsing(
             function () {
-                return $this->provider( $this->translations );
+                return $this->provider( $this->translations, $this->slug );
             }
         );
     }
@@ -111,14 +130,60 @@ class PostLanguageTest extends WritingTestCase {
     }
 
     /**
+     * With Bogo, the locale Bogo stores on the post is used, translated or not.
+     *
+     * @return void
+     */
+    public function test_uses_the_bogo_post_locale(): void {
+        $this->slug         = 'bogo';
+        $this->bogo_locales = array(
+            11 => 'fr_FR',
+            12 => 'pt_BR',
+        );
+
+        // Bogo lists no translations for a post that has none.
+        $this->assertSame( 'fr', ( new PostLanguage() )->code( 11 ) );
+
+        ProviderRegistry::reset();
+        $this->translations = array(
+            'en-US' => array(
+                'id'  => 10,
+                'url' => 'https://example.test/en/',
+            ),
+            'pt-BR' => array(
+                'id'  => 12,
+                'url' => 'https://example.test/pt/',
+            ),
+        );
+        $this->assertSame( 'pt', ( new PostLanguage() )->code( 12 ) );
+
+        // A post Bogo has no locale for uses the site language.
+        ProviderRegistry::reset();
+        $this->translations = array();
+        $this->assertSame( 'de', ( new PostLanguage() )->code( 13 ) );
+    }
+
+    /**
+     * The same meta key means nothing when Bogo is not the multilingual plugin.
+     *
+     * @return void
+     */
+    public function test_ignores_the_locale_meta_without_bogo(): void {
+        $this->bogo_locales = array( 11 => 'fr_FR' );
+
+        $this->assertSame( 'de', ( new PostLanguage() )->code( 11 ) );
+    }
+
+    /**
      * A provider that reports fixed translations.
      *
      * @param array<string, array{id: int, url: string}> $translations Translations by locale.
+     * @param string                                     $slug         Provider slug.
      *
      * @return AbstractProvider Provider.
      */
-    private function provider( array $translations ): AbstractProvider {
-        return new class( $translations ) extends AbstractProvider {
+    private function provider( array $translations, string $slug ): AbstractProvider {
+        return new class( $translations, $slug ) extends AbstractProvider {
 
             /**
              * Translations by locale.
@@ -128,12 +193,21 @@ class PostLanguageTest extends WritingTestCase {
             private array $translations;
 
             /**
-             * Keep the translations.
+             * Slug.
+             *
+             * @var string
+             */
+            private string $slug;
+
+            /**
+             * Keep the translations and the slug.
              *
              * @param array<string, array{id: int, url: string}> $translations Translations by locale.
+             * @param string                                     $slug         Provider slug.
              */
-            public function __construct( array $translations ) {
+            public function __construct( array $translations, string $slug ) {
                 $this->translations = $translations;
+                $this->slug         = $slug;
             }
 
             /**
@@ -151,7 +225,7 @@ class PostLanguageTest extends WritingTestCase {
              * @return string
              */
             public function get_slug(): string {
-                return 'stub';
+                return $this->slug;
             }
 
             /**

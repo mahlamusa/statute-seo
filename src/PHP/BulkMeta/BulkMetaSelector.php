@@ -8,12 +8,12 @@
 
 namespace StatuteSeo\BulkMeta;
 
-use StatuteSeo\Admin\BulkActions;
 use StatuteSeo\Cloud\Jobs\BulkMetaHandler;
 use StatuteSeo\Cloud\LatestPostJob;
 use StatuteSeo\Jobs\JobDispatcher;
 use StatuteSeo\Jobs\RunAuditJob;
 use StatuteSeo\Optimize\OptimizePreview;
+use StatuteSeo\TrackedPostTypes;
 use WP_Post;
 
 defined( 'ABSPATH' ) || exit;
@@ -102,7 +102,7 @@ class BulkMetaSelector {
         $selected          = array();
         $this->not_audited = array();
         $this->examined    = 0;
-        $post_types        = BulkActions::get_post_types();
+        $post_types        = TrackedPostTypes::get();
         foreach ( array_unique( array_map( 'intval', $post_ids ) ) as $post_id ) {
             if ( count( $selected ) >= self::MAX_POSTS ) {
                 break;

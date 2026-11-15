@@ -8,7 +8,6 @@
 
 namespace StatuteSeo\REST;
 
-use StatuteSeo\Admin\BulkActions;
 use StatuteSeo\BulkMeta\BulkMetaApplier;
 use StatuteSeo\BulkMeta\BulkMetaFields;
 use StatuteSeo\BulkMeta\BulkMetaSelector;
@@ -17,6 +16,7 @@ use StatuteSeo\BulkMeta\BulkMetaSuggestions;
 use StatuteSeo\BulkMeta\SuggestionRecheck;
 use StatuteSeo\Cloud\CloudErrorMapper;
 use StatuteSeo\Optimize\BulkProgress;
+use StatuteSeo\TrackedPostTypes;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
@@ -137,7 +137,7 @@ class BulkMetaController {
         $post_type = sanitize_key( (string) $request->get_param( 'post_type' ) );
         $paging    = array();
         if ( '' !== $post_type ) {
-            if ( ! in_array( $post_type, BulkActions::get_post_types(), true ) ) {
+            if ( ! in_array( $post_type, TrackedPostTypes::get(), true ) ) {
                 return new WP_REST_Response( array( 'message' => __( 'SEO is not enabled for this post type.', 'statute-seo' ) ), 400 );
             }
             $offset   = max( 0, (int) $request->get_param( 'offset' ) );
@@ -182,7 +182,7 @@ class BulkMetaController {
      */
     public function post_types(): WP_REST_Response {
         $items = array();
-        foreach ( BulkActions::get_post_types() as $name ) {
+        foreach ( TrackedPostTypes::get() as $name ) {
             $object = get_post_type_object( $name );
             if ( null !== $object ) {
                 $items[] = array(
