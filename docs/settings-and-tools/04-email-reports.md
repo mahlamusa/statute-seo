@@ -8,7 +8,7 @@ order: 4
 excerpt: Have Statute SEO email a weekly or monthly summary of your site's SEO health, 404 errors, top pages and top issues to you and your team.
 plan: free
 screenshots: [settings-and-tools--email-reports--01-settings.png, settings-and-tools--email-reports--02-test-email.png]
-updated: 2026-11-14
+updated: 2026-11-15
 ---
 
 Statute SEO can send you a regular summary email, so you notice problems without logging in. It is free, needs no module and no Statute Cloud account, and is off until you switch it on.
@@ -20,7 +20,7 @@ The subject reads "*Your site name* — Statute SEO Weekly Report" (or Monthly R
 - **Authority Score**: your site's average SEO score and how it changed since the previous report.
 - **New issues** found by the Site Auditor.
 - **404 errors**: how many unresolved 404s were logged since the previous report (needs the 404 Monitor module).
-- **Top performing pages**: your five highest-scoring pages.
+- **Top performing pages**: your five highest-scoring published posts, pages and other content of the post types you optimise (**Settings > Optimization**), such as products or Elementor landing pages.
 - **Issues to address**: the top five issues from your latest site audit, by severity.
 - A **View Full Dashboard** button that opens Statute SEO in your admin.
 - An **Unsubscribe** link.
@@ -44,7 +44,7 @@ The figures come from your latest site audit, so the email is most useful when a
 | **Send hour (24h, site timezone)** | 9 | The hour it is sent, in your site's time zone (**Settings > General > Timezone**). 0 is midnight, 23 is 11pm. |
 | **Include audit score** | On | Show the Authority Score and its change. |
 | **Include 404 count** | On | Show the number of 404 errors. |
-| **Include top pages** | On | List the five highest-scoring pages. |
+| **Include top pages** | On | List the five highest-scoring items of the post types you optimise. |
 
 No email is sent while **Recipients** is empty, even with reports switched on. Add at least one address.
 

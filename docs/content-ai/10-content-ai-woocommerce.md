@@ -21,6 +21,8 @@ On a WooCommerce product, Content AI puts a small bar above the product descript
    - **Write** for new copy from the product's details,
    - **Improve** to rework the text already in the field,
    - **Shorten** to make it about half as long.
+
+   Each button shows what it may cost before you click it, for example "1 credit" or "1 to 3 credits", in the quality you picked. **Improve** and **Shorten** show a cost once the field has text. If the price list or the product details are not available, the buttons show without a cost.
 4. The text streams into a preview. Nothing changes in the field yet.
 
 ![The Content AI bar above the product description](../_media/content-ai--content-ai-woocommerce--01-product-bar.png)

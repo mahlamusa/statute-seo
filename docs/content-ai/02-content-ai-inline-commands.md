@@ -42,7 +42,7 @@ The commands are:
 
 **Rewrite in a tone** and **Translate** first ask for the tone or language. Pick one, check the estimate and click **Run**.
 
-**Translate** starts in the language of the post: the post's language when a multilingual plugin such as WPML or Polylang sets one, otherwise the site language (**Settings > General > Site Language**). If Content AI does not write in that language, English is selected. You can pick another language each time; your choice is kept for the next Translate on the same screen.
+**Translate** starts in the language of the post: the post's language when a multilingual plugin such as WPML, Polylang or Bogo sets one, otherwise the site language (**Settings > General > Site Language**). If Content AI does not write in that language, English is selected. You can pick another language each time; your choice is kept for the next Translate on the same screen.
 
 Statute Cloud can add commands and tones without a plugin update, so your menu may list more.
 

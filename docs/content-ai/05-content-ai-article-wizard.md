@@ -5,7 +5,7 @@ category: content-ai
 category_title: Content AI
 tags: [content-ai, ai, keywords]
 order: 5
-excerpt: Go from a focus keyword to a researched, SEO-ready draft: live search research, a title, an outline you can edit, the article, then SEO set-up, FAQ, images and internal links.
+excerpt: Go from a focus keyword to a researched, SEO-ready draft: live search research, a title, an outline you can edit, the article, then SEO set-up, FAQ, internal links and images.
 plan: statute-cloud
 screenshots: [content-ai--content-ai-article-wizard--01-add-new-with-ai.png, content-ai--content-ai-article-wizard--02-brief.png, content-ai--content-ai-article-wizard--03-research.png, content-ai--content-ai-article-wizard--04-title.png, content-ai--content-ai-article-wizard--05-outline.png]
 updated: 2026-11-15
@@ -15,14 +15,14 @@ The article wizard writes a whole article from a keyword. It reads what already 
 
 ## Open the wizard
 
-- **Posts > Add new with AI**, next to **Add Post**, opens a new draft with the wizard. The button shows on the list screens of the post types Statute SEO optimises (posts and pages unless you changed them in the settings).
+- **Posts > Add new with AI**, next to **Add Post**, opens a new draft with the wizard. The button shows on the list screens of the post types Statute SEO optimises (posts, pages and Elementor landing pages unless you changed them in the settings).
 - **The SEO drawer's Write tab**, under **Article wizard**, has **Write an article** for the post you are editing.
 - **Statute SEO > AI**, on the **Overview** tab: **Write an article** opens a new post draft.
 - **Elementor**: see [Write with Content AI in Elementor](11-elementor.md).
 
 ![The Add new with AI button on the Posts screen](../_media/content-ai--content-ai-article-wizard--01-add-new-with-ai.png)
 
-The wizard works in the block editor and the classic editor.
+The wizard works in the block editor and the classic editor, in its **Visual** or **Text** tab. After the wizard saves the draft, you can leave the page without an unsaved changes warning, unless you have changed the post since.
 
 ## If the post already has content
 
@@ -49,13 +49,19 @@ Tell the wizard what to write.
 | **Length** | Short (about 800 words), Medium (about 1,500 words), Long (about 2,500 words), or Custom (300 to 4,000 words). |
 | **Point of view** | Let the AI choose, First person (I, we), Second person (you) or Third person. |
 | **Audience** | Who the article is for. |
-| **Extras after writing** | **SEO set-up**, **FAQ section with FAQ schema** and **Internal links to your posts** are ticked. Tick **AI images** to add a featured image and up to 6 **Section images**. |
+| **Extras after writing** | **SEO set-up**, **FAQ section with FAQ schema** and **Internal links to your posts** are ticked. Tick **AI images** to add a **Featured image** and up to 6 **Section images**, and pick their **Image style** (Photo, Illustration, Flat, 3D or Watercolour) and **Image shape** (Wide (16:9), Standard (4:3), Square (1:1) or Tall (9:16)). In Elementor, internal links are not offered and the brief says why. |
 
-The bottom line shows the estimated cost of the whole article and your balance. Click **Research the keyword**.
+The bottom line shows the estimated cost of the whole article, as a range of credits or as one number when the lowest and highest cost are the same, and your balance. Click **Research the keyword**.
 
 ## 2. Research
 
 Statute Cloud looks up the top search results and the questions people ask for your keyword, reads the ranking pages and summarises them. This takes up to a minute. Live research needs the Solo plan or higher and costs a fixed number of credits (3 when this page was written).
+
+How research is charged:
+
+- You are charged once the search answers with results, even if you close the wizard or leave the page while the pages are read or summarised.
+- If the search fails or finds nothing, you are not charged.
+- If you left after the search answered, running the research again for the same keyword and language within 10 minutes of that search (when this page was written) reuses the search you paid for and is not charged again.
 
 ![The Research step with the ranking pages, the questions searchers ask and the gaps to cover](../_media/content-ai--content-ai-article-wizard--03-research.png)
 
@@ -82,7 +88,7 @@ When you append to a post with content, the post keeps its own title; the one yo
 Each heading is a section of the article. Before anything is written, shape it:
 
 - type over a heading to rename it, or drag the handle to move a section (**↑** and **↓** work too);
-- **✕** removes a section or subheading; **Add subheading** and **Add section** add one;
+- **✕** removes a section or subheading, and moves the keyboard focus to the next one (or to **Add section** or **Add subheading** when it was the last); **Add subheading** and **Add section** add one;
 - tick **Write briefly** for a section that only needs a short answer;
 - **Regenerate outline** writes a new one.
 
@@ -105,16 +111,18 @@ Click **Continue to extras**, or **Finish** if you chose none.
 
 ## 6. Extras
 
-The extras you ticked run one after another, and the draft is saved after each:
+The extras you ticked run in this order, and the draft is saved after each:
 
 | Extra | What it does |
 |---|---|
 | **SEO set-up** | Fills the SEO title, meta description, focus and secondary keywords and the slug, saves them and shows the new SEO score. |
 | **FAQ** | Adds a "Frequently asked questions" section with five questions and answers, based on the questions searchers ask, with FAQPage schema. See [Add a FAQ section with AI](../ai-tools/11-faq-generator.md). |
-| **Images** | Makes one option for the featured image and for each section image (photo style, wide). For each, click **Use this image**, **Try again** for another option (charged), or **Skip this image**. The featured image is set; section images go under their heading. See [Create images with AI](08-content-ai-images.md). |
-| **Internal links** | Runs last. Click **Suggest links**, then **Insert** or **Dismiss** each suggestion. See [Add internal links with AI](../ai-tools/13-internal-link-suggestions.md). Internal link suggestions need the Solo plan. |
+| **Internal links** | Opens once the SEO set-up and FAQ are saved. Click **Suggest links**, then **Insert** or **Dismiss** each suggestion. See [Add internal links with AI](../ai-tools/13-internal-link-suggestions.md). Internal link suggestions need the Solo plan. |
+| **Images** | Makes one option for the featured image and for each section image, in the style and shape you picked in the brief. For each, click **Use this image**, **Try again** for another option (charged), or **Skip this image**. The featured image is set; section images go under their heading. See [Create images with AI](08-content-ai-images.md). |
 
-If an extra fails, **Try again** runs it again.
+With both internal links and images chosen, the images wait until you have reviewed the links: click **Continue to images** when you are done. Without internal links, the images start right after the FAQ.
+
+If an extra fails, **Try again** runs it again. If you click **Stop** during the extras, **Continue** runs the ones that did not finish; extras that already finished are not run or charged again.
 
 ## 7. Summary
 

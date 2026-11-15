@@ -13,7 +13,7 @@ updated: 2026-11-15
 
 If you build pages with Elementor, you can use Content AI without leaving the Elementor editor. The **Text Editor** and **Heading** widgets get a **Content AI** control, and the page settings get a **Statute SEO** section that opens the SEO drawer, with its Write and Chat tabs and the article wizard.
 
-Elementor landing pages are treated like pages: they get the same Content AI controls, the article wizard, the FAQ and the SEO drawer, their SEO title and meta are output like a page's, and they are listed in your sitemap whenever pages are. Headers, footers and other Elementor templates do not. To score and audit landing pages too, tick **Landing Pages** in [the post types Statute SEO optimises](../settings-and-tools/02-choose-post-types.md).
+Elementor landing pages are treated like pages: they get the same Content AI controls, the article wizard, the FAQ and the SEO drawer, and their SEO title and meta are output like a page's. Headers, footers and other Elementor templates do not. Landing pages are also in [the post types Statute SEO optimises](../settings-and-tools/02-choose-post-types.md) by default, so they are scored, audited and listed in your sitemap. Remove **Landing Pages** there to leave them out.
 
 Everything here was tested with Elementor 4.3 and 4.4, with containers and with sections. You need:
 
@@ -79,7 +79,7 @@ In Elementor:
 - **SEO set-up** saves the SEO title, description, keywords and the slug.
 - **AI images** puts each section image after its heading in the article's Text Editor widget and sets the featured image in the page settings; it is saved when the page is saved.
 - **FAQ** adds the questions in their own Text Editor widget at the end of the page (or replaces the FAQ a widget already holds), and the page gets FAQ schema.
-- **Internal links** is not offered in Elementor: the links are added to the saved post content, which Elementor rebuilds from its widgets. Add links to your text in the widget instead.
+- **Internal links** is not offered in Elementor, and the brief says why: the links are added to the saved post content, which Elementor rebuilds from its widgets when it saves, so they would be lost. Add links to your text in the Text Editor widget instead.
 
 ## Good to know
 

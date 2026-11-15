@@ -80,7 +80,7 @@ Import post, term and settings data from Yoast SEO, Rank Math, All in One SEO, S
 * Local SEO: site-wide LocalBusiness schema with address, opening hours and profiles.
 * Multilingual hreflang for WPML, Polylang, MultilingualPress, qTranslate-XT, Bogo, TranslatePress, Weglot, GTranslate and Linguise.
 * bbPress, BuddyPress, Web Stories and AMP.
-* Elementor 3.20 or newer: Content AI on Text Editor and Heading widgets, and the SEO drawer in the page settings, on posts, pages and Elementor landing pages.
+* Elementor 3.20 or newer: Content AI on Text Editor and Heading widgets, and the SEO drawer in the page settings, on posts, pages and Elementor landing pages. Landing pages are scored, audited and listed in the sitemap by default.
 
 = AI tools with Statute Cloud (optional) =
 
@@ -151,7 +151,7 @@ Yes. The WooCommerce module turns on by itself while WooCommerce is active and a
 
 = What data does Statute SEO send to other services? =
 
-Instant Indexing is off by default. Once you turn it on in **Statute SEO > Modules**, it submits the address of each post or page you publish, update or unpublish to IndexNow; turn the module off to stop it. The plugin admin also fetches the public Statute Cloud price list, which sends no site data. Everything else that leaves your site, such as the AI tools, runs only after you connect Statute Cloud. See External services below for every remote request, what it sends and when.
+Instant Indexing is off by default. Once you turn it on in **Statute SEO > Modules**, it submits the address of each post, page or other item of a chosen post type that you publish, update or unpublish to IndexNow; turn the module off to stop it. The plugin admin also fetches the public Statute Cloud price list, which sends no site data. Everything else that leaves your site, such as the AI tools, runs only after you connect Statute Cloud. See External services below for every remote request, what it sends and when.
 
 = What happens to my data when I delete the plugin? =
 
@@ -196,7 +196,7 @@ When the article wizard researches a keyword, and for live keyword data in keywo
 
 = IndexNow (api.indexnow.org) =
 
-The Instant Indexing module is opt-in: it is off on a new install and nothing is sent to IndexNow until you turn it on in **Statute SEO > Modules**. Turning it on creates the site's IndexNow key and key file. While the module and its automatic submission are on (for posts and pages by default), the plugin sends the site's host name, its IndexNow key, the key file address and the URLs to submit to IndexNow. This happens about 30 seconds after a post of a chosen type is published, updated or unpublished, and when you submit URLs by hand. Turn the module off in **Statute SEO > Modules**, or change the post types in its settings, to stop automatic submissions. IndexNow shares the URLs with participating search engines. Terms: https://www.indexnow.org/terms.
+The Instant Indexing module is opt-in: it is off on a new install and nothing is sent to IndexNow until you turn it on in **Statute SEO > Modules**. Turning it on creates the site's IndexNow key and key file. While the module and its automatic submission are on (for posts, pages and Elementor landing pages by default), the plugin sends the site's host name, its IndexNow key, the key file address and the URLs to submit to IndexNow. This happens about 30 seconds after a post of a chosen type is published, updated or unpublished, and when you submit URLs by hand. Turn the module off in **Statute SEO > Modules**, or change the post types in its settings, to stop automatic submissions. IndexNow shares the URLs with participating search engines. Terms: https://www.indexnow.org/terms.
 
 = Requests to your own site and to linked pages =
 

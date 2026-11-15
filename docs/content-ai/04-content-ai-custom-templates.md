@@ -15,7 +15,7 @@ A custom template is a writing tool you design: a short form for the writer to f
 
 ## Who can create templates
 
-Templates are on **Statute SEO > AI**, on the **Templates** tab. You need the **Settings** permission to open the AI page and the **Manage AI templates** permission for the tab (administrators have both by default; see [Control who can use Statute SEO](../settings-and-tools/05-role-manager.md)), a site connected to Statute Cloud and the **Content AI writer** module switched on.
+Templates are on **Statute SEO > AI**, on the **Templates** tab. You need the **Manage AI templates** permission for the tab (administrators by default), a site connected to Statute Cloud and the **Content AI writer** module switched on. To open the AI page you also need the **Settings** permission or the **Content Optimizer** permission, so an editor or author you give **Manage AI templates** can manage templates too. See [Control who can use Statute SEO](../settings-and-tools/05-role-manager.md).
 
 ## Create a template
 
