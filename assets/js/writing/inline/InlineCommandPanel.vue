@@ -17,21 +17,15 @@
             </button>
         </header>
 
-        <ul v-if="state.phase === 'menu'" ref="menu" class="inline-ai__menu" role="menu" @keydown="onMenuKey">
-            <li v-for="item in commands" :key="item.id" role="none">
-                <button type="button" role="menuitem" class="inline-ai__item" @click="controller.choose(item.id)">{{ item.label }}</button>
-            </li>
-        </ul>
-
-        <template v-else>
-            <div class="inline-ai__options">
-                <label class="inline-ai__field">
-                    <span>{{ __( 'Quality', 'statute-seo' ) }}</span>
-                    <select v-model="state.tier" class="select" :disabled="busy">
-                        <option value="standard">{{ __( 'Standard (fast)', 'statute-seo' ) }}</option>
-                        <option value="premium">{{ __( 'Premium (best quality)', 'statute-seo' ) }}</option>
-                    </select>
-                </label>
+        <div class="inline-ai__options">
+            <label class="inline-ai__field">
+                <span>{{ __( 'Quality', 'statute-seo' ) }}</span>
+                <select v-model="state.tier" class="select" :disabled="busy">
+                    <option value="standard">{{ tierLabel( 'standard' ) }}</option>
+                    <option value="premium">{{ tierLabel( 'premium' ) }}</option>
+                </select>
+            </label>
+            <template v-if="state.phase !== 'menu'">
                 <label v-if="command && command.tone" class="inline-ai__field">
                     <span>{{ __( 'Tone', 'statute-seo' ) }}</span>
                     <select ref="firstOption" v-model="state.tone" class="select" :disabled="busy">
@@ -45,8 +39,19 @@
                     </select>
                 </label>
                 <VoicePicker v-model="state.voiceId" class="inline-ai__field" :disabled="busy" />
-            </div>
+            </template>
+        </div>
 
+        <ul v-if="state.phase === 'menu'" ref="menu" class="inline-ai__menu" role="menu" @keydown="onMenuKey">
+            <li v-for="item in commands" :key="item.id" role="none">
+                <button type="button" role="menuitem" class="inline-ai__item" :aria-label="menuCredits[item.id] ? `${item.label}, ${menuCredits[item.id]}` : null" @click="controller.choose(item.id)">
+                    <span>{{ item.label }}</span>
+                    <span v-if="menuCredits[item.id]" class="inline-ai__cost dim">{{ menuCredits[item.id] }}</span>
+                </button>
+            </li>
+        </ul>
+
+        <template v-else>
             <template v-if="state.phase === 'options'">
                 <CreditEstimate v-if="state.sourceText" :tier="state.tier" :max-words="maxWords" :input-words="inputWords" />
                 <div v-if="state.sourceText" class="inline-ai__actions">
@@ -86,8 +91,9 @@
 /**
  * Statute SEO - The inline Content AI panel of the block and classic editors.
  *
- * Shows next to the selection: the command list (classic editor), the
- * quality, tone, language and voice of the command, the estimated credits,
+ * Shows next to the selection: the command list (classic editor and
+ * Elementor) with what each command may cost in the quality picked above it,
+ * the quality, tone, language and voice of the command, the estimated credits,
  * and the streamed output in the preview popover with Replace, Insert below,
  * Try again and Discard. Try again uses the options as they are now, so the
  * author can switch to Premium or another tone and run the command again.
@@ -101,8 +107,8 @@ import { __ } from '@wordpress/i18n'
 import CreditEstimate from '../components/CreditEstimate.vue'
 import PreviewPopover from '../components/PreviewPopover.vue'
 import VoicePicker from '../components/VoicePicker.vue'
-import { commandLanguages, commandMaxWords, commandTones, findCommand, inlineCommands } from '../commands'
-import { countWords, estimateFromContext } from '../estimate'
+import { commandEstimates, commandLanguages, commandMaxWords, commandTones, findCommand, inlineCommands, tierLabel } from '../commands'
+import { countWords, creditRangeLabel, estimateFromContext } from '../estimate'
 import { useCloudContext } from '@/js/cloud/cloudContext'
 
 const props = defineProps({
@@ -131,6 +137,12 @@ const busy = computed(() => run.state.status === 'preparing' || run.state.status
 const inputWords = computed(() => countWords(state.sourceText))
 const maxWords = computed(() => (command.value ? commandMaxWords(command.value, state.sourceText) : 0))
 const estimate = computed(() => estimateFromContext(cloud, { tier: state.tier, maxWords: maxWords.value, inputWords: inputWords.value }))
+// What each command in the list may cost on the captured text, in the tier picked above the list.
+const menuCredits = computed(() => {
+    if (state.phase !== 'menu') return {}
+    const ranges = commandEstimates(state.sources, state.tier, cloud)
+    return Object.fromEntries(Object.entries(ranges).map(([id, range]) => [id, creditRangeLabel(range)]))
+})
 const unavailable = computed(() => Boolean(run.state.error && run.state.error.code === 'command_unavailable'))
 
 // Why the run failed (a Connect, credits or plan problem opened its dialog instead), or what the controller noticed.
@@ -230,7 +242,9 @@ function onMenuKey(event) {
     padding: 0;
 }
 .inline-ai__item {
-    display: block;
+    display: flex;
+    justify-content: space-between;
+    gap: 12px;
     width: 100%;
     padding: 7px 8px;
     border: 0;
@@ -240,6 +254,10 @@ function onMenuKey(event) {
     font: inherit;
     text-align: start;
     cursor: pointer;
+}
+.inline-ai__cost {
+    flex-shrink: 0;
+    font-size: 12px;
 }
 .inline-ai__item:hover,
 .inline-ai__item:focus-visible {

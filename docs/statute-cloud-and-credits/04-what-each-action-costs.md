@@ -47,6 +47,8 @@ AI post audit, Authority data, Keyword volumes, Search results snapshot, Backlin
 
 Content AI is priced by the words the AI writes, in two quality levels, plus a few fixed prices. These are the prices when this page was written; each writing run shows its estimate and your balance before it starts, and the credits used when it ends.
 
+For inline commands, the command menu shows each command's estimate on your selection before you pick one, in the quality you have chosen. There is no extra confirmation step: picking a command runs it.
+
 | Item | Credits | Needs plan |
 |---|---|---|
 | Standard quality | 1 per 1,000 words written, plus 1 per 20,000 words sent to the AI; at least 1 per run | |

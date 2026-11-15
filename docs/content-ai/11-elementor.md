@@ -27,7 +27,7 @@ If Elementor is not active, or a future Elementor version changes the parts of i
 2. Click a **Text Editor** or **Heading** widget.
 3. To work on part of the text, select it on the page, or, for a Text Editor, in the **Visual** tab of the panel's text box. To work on the whole widget, select nothing.
 4. In the panel's **Content** tab, scroll to **Content AI** and click **AI commands**.
-5. Pick a command: Improve, Rewrite in a tone, Shorten, Expand, Simplify, Continue writing, Fix grammar and spelling, Summarize, Turn into a list, Explain with an analogy or Translate.
+5. Pick a command: Improve, Rewrite in a tone, Shorten, Expand, Simplify, Continue writing, Fix grammar and spelling, Summarize, Turn into a list, Explain with an analogy or Translate. Each command shows what it may cost in the **Quality** chosen at the top of the list. **Translate** starts in the page's language.
 6. Pick the quality and voice if you want to change them, and check the credit estimate.
 7. The text streams into the panel. Nothing changes on your page yet. Then choose:
    - **Replace** puts the new text in place of what you selected (or the whole widget's text).
