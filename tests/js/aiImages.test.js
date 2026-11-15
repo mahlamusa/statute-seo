@@ -23,6 +23,20 @@ describe('imagesApi', () => {
         expect(cloudRequest).toHaveBeenCalledWith('images/generate', { method: 'POST', body: JSON.stringify(request) })
     })
 
+    it('says the site stopped the request before the image was ready', async () => {
+        const stopped = Object.assign(new Error('The site stopped the request before it finished. Try again.'), { status: 500, siteStopped: true })
+        cloudRequest.mockRejectedValueOnce(stopped)
+        const error = await generateImages({ prompt: 'A fox', style: 'photo', aspect_ratio: '1:1', count: 1 }).catch((e) => e)
+        expect(error.message).toBe('The site stopped the request before the image was ready. Try again.')
+        expect(error.status).toBe(500)
+    })
+
+    it('keeps the message of any other image error', async () => {
+        cloudRequest.mockRejectedValueOnce(Object.assign(new Error('Statute Cloud took too long to answer. Try again in a moment.'), { status: 504, siteStopped: false }))
+        const error = await generateImages({ prompt: 'A fox', style: 'photo', aspect_ratio: '1:1', count: 1 }).catch((e) => e)
+        expect(error.message).toBe('Statute Cloud took too long to answer. Try again in a moment.')
+    })
+
     it('posts only the chosen option to the sideload route', async () => {
         const request = { url: 'https://api.test/i/b', alt: 'A fox', prompt: 'A fox', post_id: 4 }
         await sideloadImage(request)

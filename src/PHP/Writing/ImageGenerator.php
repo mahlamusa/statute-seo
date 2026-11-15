@@ -22,7 +22,7 @@ defined( 'ABSPATH' ) || exit;
  *
  * Request, `POST /v1/images/generate` (site token, `Statute-API-Version: 1`):
  * `{ prompt, style, aspect_ratio, count }`. Statute Cloud answers once the
- * images exist (up to about 40 seconds for four) with
+ * images exist (usually 40 to 55 seconds; the site waits up to 95) with
  * `{ run_id, images: [{ id, url, mime, width, height, bytes, alt }], expires_at,
  * requested, generated, refused, failed, credits_charged, credit_balance }`.
  * Each `url` is signed, on the API host and valid for 15 minutes; nothing is

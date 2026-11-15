@@ -215,7 +215,11 @@ class OAuthClientTest extends TestCase {
     }
 
     /**
-     * A rate limited, failing or unreachable Connect keeps the account and marks the cloud unreachable.
+     * A rate limited, failing or unreachable Connect keeps the account and marks the cloud unreachable for 30 seconds.
+     *
+     * Statute Cloud accepts the just-rotated refresh token once more for 120
+     * seconds when its answer was lost, so the retry must come well inside
+     * that time instead of after five minutes.
      *
      * @since 1.0.0
      *
@@ -229,7 +233,7 @@ class OAuthClientTest extends TestCase {
         Functions\expect( 'wp_remote_post' )->once()->andReturn( $response );
         Functions\expect( 'set_transient' )
             ->once()
-            ->with( ApiClient::UNREACHABLE_TRANSIENT, 1, 5 * MINUTE_IN_SECONDS );
+            ->with( ApiClient::UNREACHABLE_TRANSIENT, 1, OAuthClient::REFRESH_RETRY_SECONDS );
         $deleted = $this->record_deleted_transients();
 
         $store = Mockery::mock( CredentialStore::class );
@@ -241,6 +245,8 @@ class OAuthClientTest extends TestCase {
 
         $this->assertInstanceOf( WP_Error::class, $result );
         $this->assertSame( 'cloud_unreachable', $result->get_error_code() );
+        $this->assertSame( 30, OAuthClient::REFRESH_RETRY_SECONDS );
+        $this->assertStringContainsString( '30 seconds', $result->get_error_message() );
         $this->assertSame( array(), $deleted->getArrayCopy() );
         $this->assertSame( array(), $this->db->rows );
     }

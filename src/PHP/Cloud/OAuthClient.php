@@ -87,6 +87,19 @@ class OAuthClient {
     private const REFRESH_WAIT_SECONDS = 5;
 
     /**
+     * Seconds Statute Cloud stays marked unreachable after a refresh that can be retried.
+     *
+     * Short, because Statute Cloud accepts the just-rotated refresh token
+     * once more for 120 seconds when its answer was lost: a site that waits
+     * longer than that before retrying is disconnected.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    public const REFRESH_RETRY_SECONDS = 30;
+
+    /**
      * Credential store used to persist the account after token exchange.
      *
      * @since 1.0.0
@@ -493,20 +506,26 @@ class OAuthClient {
     }
 
     /**
-     * Mark Statute Cloud unreachable after a refresh that can be retried.
+     * Mark Statute Cloud unreachable for a short time after a refresh that can be retried.
      *
-     * Sets the same 5-minute flag ApiClient sets for other temporary cloud
-     * failures, so callers back off instead of retrying the refresh on every
-     * request, and the error is not mistaken for a lost connection.
+     * Sets the flag ApiClient sets for other temporary cloud failures, so
+     * callers back off instead of retrying the refresh on every request, and
+     * the error is not mistaken for a lost connection. The flag lasts
+     * {@see self::REFRESH_RETRY_SECONDS} instead of five minutes, so the retry
+     * falls inside the time Statute Cloud still accepts the rotated refresh
+     * token.
      *
      * @since 1.0.0
      *
      * @return WP_Error The `cloud_unreachable` error.
      */
     private function refresh_unavailable(): WP_Error {
-        set_transient( ApiClient::UNREACHABLE_TRANSIENT, 1, 5 * MINUTE_IN_SECONDS );
+        set_transient( ApiClient::UNREACHABLE_TRANSIENT, 1, self::REFRESH_RETRY_SECONDS );
 
-        return $this->unreachable_error();
+        return new WP_Error(
+            'cloud_unreachable',
+            __( 'Statute Cloud unreachable — retry in 30 seconds. Check status at status.statuteseo.com.', 'statute-seo' )
+        );
     }
 
     /**
@@ -545,6 +564,9 @@ class OAuthClient {
     /**
      * Build the error returned while Statute Cloud is unreachable.
      *
+     * Names no wait time: the flag lasts five minutes after an API failure but
+     * only {@see self::REFRESH_RETRY_SECONDS} after a refresh failure.
+     *
      * @since 1.0.0
      *
      * @return WP_Error The `cloud_unreachable` error.
@@ -552,7 +574,7 @@ class OAuthClient {
     private function unreachable_error(): WP_Error {
         return new WP_Error(
             'cloud_unreachable',
-            __( 'Statute Cloud unreachable — retry in 5 min. Check status at status.statuteseo.com.', 'statute-seo' )
+            __( 'Statute Cloud unreachable — retry shortly. Check status at status.statuteseo.com.', 'statute-seo' )
         );
     }
 

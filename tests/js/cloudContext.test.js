@@ -258,4 +258,39 @@ describe('cloudRequest', () => {
         expect(fetchMock.mock.calls[0][0]).toBe('https://example.test/?rest_route=/statute-seo/v1/rank-tracking&days=30')
         expect(fetchMock.mock.calls[0][1]).not.toHaveProperty('query')
     })
+
+    it('turns a body that is not JSON into a plain message', async () => {
+        vi.stubGlobal('window', { statuteSeoDrawer: { restUrl: '/wp-json/statute-seo/v1/', nonce: 'n' } })
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 500, json: () => Promise.reject(new SyntaxError('Unexpected token <')) }))
+
+        const error = await cloudRequest('images/generate', { method: 'POST' }).catch((e) => e)
+
+        expect(error.message).toBe('The site stopped the request before it finished. Try again.')
+        expect(error.siteStopped).toBe(true)
+        expect(error.status).toBe(500)
+        expect(error.payload).toEqual({})
+    })
+
+    it('does not show the HTML message of the WordPress critical error answer', async () => {
+        vi.stubGlobal('window', { statuteSeoDrawer: { restUrl: '/wp-json/statute-seo/v1/', nonce: 'n' } })
+        const body = { code: 'internal_server_error', message: '<p>There has been a critical error on this website.</p>', data: { status: 500 } }
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 500, json: () => Promise.resolve(body) }))
+
+        const error = await cloudRequest('images/generate', { method: 'POST' }).catch((e) => e)
+
+        expect(error.message).not.toContain('<p>')
+        expect(error.siteStopped).toBe(true)
+    })
+
+    it('keeps the message of a coded error', async () => {
+        vi.stubGlobal('window', { statuteSeoDrawer: { restUrl: '/wp-json/statute-seo/v1/', nonce: 'n' } })
+        const body = { code: 'cloud_timeout', message: 'Statute Cloud took too long to answer. Try again in a moment.' }
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: false, status: 504, json: () => Promise.resolve(body) }))
+
+        const error = await cloudRequest('images/generate', { method: 'POST' }).catch((e) => e)
+
+        expect(error.message).toBe(body.message)
+        expect(error.siteStopped).toBe(false)
+        expect(error.payload).toEqual(body)
+    })
 })

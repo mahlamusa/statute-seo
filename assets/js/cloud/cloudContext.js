@@ -87,8 +87,12 @@ export function useCloudContext() {
  *
  * @param {string} path    Route relative to the statute-seo/v1 namespace, without a query string.
  * @param {Object} options fetch options, plus `query` for the query parameters.
+ * When the site itself stopped the request (a body that is not JSON, or the
+ * WordPress critical error answer, whose message is HTML) the error gets a
+ * plain message and `siteStopped`, so no screen shows the raw page.
+ *
  * @returns {Promise<Object>} Decoded JSON body.
- * @throws {Error} With the server message, the HTTP status as `status` and the body as `payload`, on a non-2xx response.
+ * @throws {Error} With the server message, the HTTP status as `status`, the body as `payload` and `siteStopped`, on a non-2xx response.
  */
 export async function cloudRequest(path, options = {}) {
     const config = cloudConfig()
@@ -99,14 +103,17 @@ export async function cloudRequest(path, options = {}) {
         ...init,
         headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': config.nonce || '', ...(init.headers || {}) },
     })
-    const payload = await res.json().catch(() => ({}))
+    const decoded = await res.json().catch(() => null)
+    const payload = decoded && typeof decoded === 'object' ? decoded : {}
     if (!res.ok) {
-        const error = new Error(payload.message || `Request failed: ${res.status}`)
+        const siteStopped = payload !== decoded || payload.code === 'internal_server_error'
+        const error = new Error(siteStopped ? __( 'The site stopped the request before it finished. Try again.', 'statute-seo' ) : (payload.message || `Request failed: ${res.status}`))
         error.status = res.status
         error.payload = payload
+        error.siteStopped = siteStopped
         throw error
     }
-    return payload
+    return decoded === null ? {} : decoded
 }
 
 /**
