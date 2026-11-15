@@ -90,6 +90,8 @@ export function initialBrief() {
         extras: { seo: true, faq: true, links: true, images: false },
         imageCount: 0,
         featuredImage: true,
+        imageStyle: 'photo',
+        imageAspectRatio: '16:9',
     }
 }
 

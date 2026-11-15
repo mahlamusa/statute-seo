@@ -145,8 +145,9 @@ const props = defineProps({
     saved: { type: Boolean, default: false },
 })
 
-// `changed` after Insert or Undo changed the saved post; `requested` when a new, paid suggestions job was queued.
-const emit = defineEmits(['changed', 'requested'])
+// `changed` after Insert or Undo changed the saved post; `requested` when a new, paid suggestions job was queued;
+// `busy` with true while an Insert or Undo writes into the saved post, and false when it ends.
+const emit = defineEmits(['changed', 'requested', 'busy'])
 
 const IMPACT_TONES = { high: 'green', medium: 'blue', low: 'neutral' }
 
@@ -161,6 +162,8 @@ const busyId = ref(0)
 const requesting = ref(false)
 const rowErrors = reactive({})
 const saveFirst = useSaveFirst()
+
+watch(() => busyId.value !== 0, (writing) => emit('busy', writing))
 
 /**
  * Whether an action may run now, asking to save the post first unless it is known to be saved.

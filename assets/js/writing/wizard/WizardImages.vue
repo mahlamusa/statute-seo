@@ -12,7 +12,7 @@
                         :key="option.id"
                         type="button"
                         class="awz-images__option"
-                        :disabled="slot.status !== 'ready'"
+                        :disabled="busy || slot.status !== 'ready'"
                         @click="$emit('use', slot.key, option.id)"
                     >
                         <img :src="option.url" :alt="option.alt || optionLabel(index)" loading="lazy">
@@ -20,10 +20,10 @@
                     </button>
                 </div>
                 <div class="awz-images__actions">
-                    <button type="button" class="btn btn--sm" :disabled="slot.status !== 'ready'" @click="$emit('another', slot.key)">
+                    <button type="button" class="btn btn--sm" :disabled="busy || slot.status !== 'ready'" @click="$emit('another', slot.key)">
                         {{ __( 'Try again', 'statute-seo' ) }}
                     </button>
-                    <button type="button" class="btn btn--ghost btn--sm" :disabled="slot.status !== 'ready'" @click="$emit('skip', slot.key)">
+                    <button type="button" class="btn btn--ghost btn--sm" :disabled="busy || slot.status !== 'ready'" @click="$emit('skip', slot.key)">
                         {{ __( 'Skip this image', 'statute-seo' ) }}
                     </button>
                 </div>
@@ -40,7 +40,9 @@
  * One row per image the brief asked for: the featured image and the first
  * sections. Clicking an option adds it to the Media Library and places it;
  * Try again makes one more option (charged like the first), and Skip leaves
- * the image out. Only the clicked option is downloaded.
+ * the image out. Only the clicked option is downloaded. While a step runs,
+ * the buttons wait, so an image is never added twice or while another is
+ * being made or added.
  *
  * @since 1.0.0
  */
@@ -49,6 +51,8 @@ import { __, sprintf } from '@wordpress/i18n'
 defineProps({
     // Image slots from `imageSlots()`.
     slots: { type: Array, required: true },
+    // Whether a wizard step is running, such as making an image or adding one: the buttons wait for it.
+    busy: { type: Boolean, default: false },
 })
 
 defineEmits(['use', 'skip', 'another'])

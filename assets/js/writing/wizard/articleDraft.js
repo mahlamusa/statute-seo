@@ -219,12 +219,14 @@ export async function saveDraft({ postId, slug = '' }, env = window) {
  *
  * WordPress warns when the Visual tab is dirty or the title or content
  * differ from what autosave remembered when the page loaded. Autosave
- * remembers them again when it hears that the Visual tab started, so this
- * announces that after the save. Autosave's browser backup hears it too and
- * then compares itself with the post; the `wp-saving-post` cookie a normal
- * save sets tells it the post was saved, so it drops the backup instead of
- * offering to restore it. In the Text tab, autosave would copy the hidden
- * Visual tab over the content, so the warning stays there.
+ * remembers them again when it hears that the Visual tab started, after it
+ * asks that editor to copy its content into the content field. So this
+ * announces that after the save: with the Visual tab's own editor when it
+ * is showing, and in the Text tab with a stand-in that copies nothing, so
+ * the hidden, out of date Visual tab is not copied over the saved content.
+ * Autosave's browser backup hears it too and then compares itself with the
+ * post; the `wp-saving-post` cookie a normal save sets tells it the post
+ * was saved, so it drops the backup instead of offering to restore it.
  *
  * @since 1.0.0
  *
@@ -233,11 +235,11 @@ export async function saveDraft({ postId, slug = '' }, env = window) {
  * @returns {void}
  */
 export function markClassicSaved(postId, env = window) {
-    const editor = visualEditor(env)
-    if (!editor) return
-    if (typeof editor.setDirty === 'function') editor.setDirty(false)
+    const tinymce = env.tinymce && typeof env.tinymce.get === 'function' ? env.tinymce.get('content') : null
+    if (tinymce && typeof tinymce.setDirty === 'function') tinymce.setDirty(false)
     if (!env.jQuery || !env.document) return
     if (env.wpCookies && typeof env.wpCookies.set === 'function') env.wpCookies.set('wp-saving-post', `${postId}-saved`, 24 * 60 * 60)
+    const editor = visualEditor(env) || { id: 'content', save() {} }
     env.jQuery(env.document).trigger('tinymce-editor-init.autosave', [editor])
 }
 

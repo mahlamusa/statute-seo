@@ -59,6 +59,7 @@
             <label class="check"><input v-model="brief.extras.seo" type="checkbox"> {{ __( 'SEO set-up (title, description, keywords, slug)', 'statute-seo' ) }}</label>
             <label class="check"><input v-model="brief.extras.faq" type="checkbox"> {{ __( 'FAQ section with FAQ schema', 'statute-seo' ) }}</label>
             <label v-if="state.canLink" class="check"><input v-model="brief.extras.links" type="checkbox"> {{ __( 'Internal links to your posts', 'statute-seo' ) }}</label>
+            <p v-else class="dim awz-note">{{ __( 'Internal links are not offered in Elementor: Elementor rebuilds the page from its widgets when it saves, so links added to the saved page would be lost. Add links in the Text Editor widget instead.', 'statute-seo' ) }}</p>
             <label class="check"><input v-model="brief.extras.images" type="checkbox"> {{ __( 'AI images', 'statute-seo' ) }}</label>
             <div v-if="brief.extras.images" class="awz-grid awz-grid--tight">
                 <label class="awz-field">
@@ -66,6 +67,18 @@
                     <input v-model.number="brief.imageCount" class="input" type="number" min="0" :max="MAX_IMAGES">
                 </label>
                 <label class="check"><input v-model="brief.featuredImage" type="checkbox"> {{ __( 'Featured image', 'statute-seo' ) }}</label>
+                <label class="awz-field">
+                    <span class="awz-field__label">{{ __( 'Image style', 'statute-seo' ) }}</span>
+                    <select v-model="brief.imageStyle" class="select">
+                        <option v-for="option in imageStyles" :key="option.value" :value="option.value">{{ option.label }}</option>
+                    </select>
+                </label>
+                <label class="awz-field">
+                    <span class="awz-field__label">{{ __( 'Image shape', 'statute-seo' ) }}</span>
+                    <select v-model="brief.imageAspectRatio" class="select">
+                        <option v-for="option in imageAspectRatios" :key="option.value" :value="option.value">{{ option.label }}</option>
+                    </select>
+                </label>
                 <p class="dim awz-note">{{ __( 'Each image comes with one option. Try again makes another; every option is charged.', 'statute-seo' ) }}</p>
             </div>
         </fieldset>
@@ -83,8 +96,10 @@
  * Statute SEO - Article wizard, Brief step.
  *
  * Keyword, secondary keywords, language, voice, quality, length, audience,
- * point of view and the extras to run after writing, with the estimated
- * credits for the whole article and the balance.
+ * point of view and the extras to run after writing (with the style and
+ * shape of the AI images), with the estimated credits for the whole
+ * article and the balance. Where internal links cannot be offered
+ * (Elementor), the brief says why.
  *
  * @since 1.0.0
  */
@@ -93,6 +108,8 @@ import { __, sprintf } from '@wordpress/i18n'
 import { requiredPlan, useCloudContext } from '@/js/cloud/cloudContext'
 import { planLabel } from '@/js/pages/ai/aiCatalog'
 import { commandLanguages } from '../commands'
+import { imageAspectRatios as aspectRatioChoices, imageStyles as styleChoices } from '../images/imageOptions'
+import { creditRangeLabel } from '../estimate'
 import VoicePicker from '../components/VoicePicker.vue'
 import { CUSTOM_WORDS, MAX_IMAGES, estimateArticle } from './articleRequests'
 
@@ -105,14 +122,16 @@ const props = defineProps({
 
 const cloud = useCloudContext()
 const languages = commandLanguages()
+const imageStyles = styleChoices()
+const imageAspectRatios = aspectRatioChoices()
 const brief = computed(() => props.state.brief)
 
 const estimate = computed(() => estimateArticle(cloud.pricing ? cloud.pricing.writing : null, brief.value, props.research))
 
 const estimateLabel = computed(() => {
     if (!estimate.value) return __( 'The cost of the article is not available yet.', 'statute-seo' )
-    /* translators: 1: fewest credits, 2: most credits */
-    return sprintf( __( 'Estimated cost of the whole article: %1$d to %2$d credits', 'statute-seo' ), estimate.value.min, estimate.value.max )
+    /* translators: %s: credits, such as "12 credits" or "10 to 14 credits" */
+    return sprintf( __( 'Estimated cost of the whole article: %s', 'statute-seo' ), creditRangeLabel( estimate.value ) )
 })
 
 const balanceLabel = computed(() => {

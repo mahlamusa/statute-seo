@@ -26,13 +26,15 @@ import { outlineProblem } from './outline'
 export const STEPS = ['place', 'brief', 'research', 'title', 'outline', 'write', 'extras', 'summary']
 
 /**
- * The extras, in the order they run. Internal links run last: they change
- * the saved post on the server, so every change made in the editor must be
- * saved before them.
+ * The extras, in the order they run. Internal links change the saved post
+ * on the server, so they start once SEO set-up and the FAQ are saved, and
+ * wait for the user's review. Images follow the links: they start when the
+ * user is done with the links, so an image placed in the editor never
+ * races a link written on the server.
  *
  * @since 1.0.0
  */
-export const EXTRAS = ['seo', 'faq', 'images', 'links']
+export const EXTRAS = ['seo', 'faq', 'links', 'images']
 
 /**
  * Longest title Statute Cloud accepts.
@@ -381,4 +383,45 @@ export function setExtra(state, extra, status) {
  */
 export function chosenExtras(state) {
     return EXTRAS.filter((extra) => state.brief.extras[extra])
+}
+
+/**
+ * Whether the internal links review is open: the extras before it are
+ * finished and saved, and the images after it have not started.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object} state Wizard state.
+ * @returns {boolean} True while the user may insert links.
+ */
+export function linksOpen(state) {
+    const extras = chosenExtras(state)
+    if (!extras.includes('links')) return false
+    const before = extras.slice(0, extras.indexOf('links'))
+    if (before.some((extra) => ['pending', 'running'].includes(state.extras[extra]))) return false
+    return !extras.includes('images') || state.extras.images === 'pending'
+}
+
+/**
+ * Whether the images wait for the user to finish the links review.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object} state Wizard state.
+ * @returns {boolean} True when the next action is to go on to the images.
+ */
+export function imagesWaitForLinks(state) {
+    return linksOpen(state) && chosenExtras(state).includes('images')
+}
+
+/**
+ * End the internal links review: `done` when a link changed the post, otherwise `skipped`.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object} state Wizard state; changed in place.
+ * @returns {void}
+ */
+export function finishLinks(state) {
+    if (state.extras.links !== 'done') setExtra(state, 'links', 'skipped')
 }

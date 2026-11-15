@@ -14,11 +14,14 @@ import {
     canGoBack,
     chosenExtras,
     continueAt,
+    finishLinks,
     goBack,
     goNext,
     hasProgress,
+    imagesWaitForLinks,
     initialWizardState,
     keptSources,
+    linksOpen,
     nextStep,
     researchQuestions,
     setExtra,
@@ -147,10 +150,10 @@ describe('article wizard state machine', () => {
         expect(state.step).toBe('extras')
     })
 
-    it('runs the chosen extras in order, links last, and waits for a running extra', () => {
+    it('runs the chosen extras in order, links before images, and waits for a running extra', () => {
         const state = initialWizardState()
         state.brief.extras = { seo: true, faq: false, links: true, images: true }
-        expect(chosenExtras(state)).toEqual(['seo', 'images', 'links'])
+        expect(chosenExtras(state)).toEqual(['seo', 'links', 'images'])
 
         state.step = 'extras'
         setExtra(state, 'seo', 'running')
@@ -159,6 +162,32 @@ describe('article wizard state machine', () => {
         expect(goNext(state)).toBe(true)
         expect(state.step).toBe('summary')
         expect(goNext(state)).toBe(false)
+    })
+
+    it('opens the links review after the extras before it, and starts the images when it ends', () => {
+        const state = initialWizardState()
+        state.brief.extras = { seo: true, faq: true, links: true, images: true }
+        expect(linksOpen(state)).toBe(false)
+        setExtra(state, 'seo', 'done')
+        setExtra(state, 'faq', 'running')
+        expect(linksOpen(state)).toBe(false)
+        setExtra(state, 'faq', 'failed')
+        expect(linksOpen(state)).toBe(true)
+        expect(imagesWaitForLinks(state)).toBe(true)
+
+        finishLinks(state)
+        expect(state.extras.links).toBe('skipped')
+        setExtra(state, 'images', 'running')
+        expect(linksOpen(state)).toBe(false)
+        expect(imagesWaitForLinks(state)).toBe(false)
+
+        const linked = initialWizardState()
+        linked.brief.extras = { seo: false, faq: false, links: true, images: false }
+        setExtra(linked, 'links', 'done')
+        expect(linksOpen(linked)).toBe(true)
+        expect(imagesWaitForLinks(linked)).toBe(false)
+        finishLinks(linked)
+        expect(linked.extras.links).toBe('done')
     })
 
     it('adds every run’s credits and only the article’s words', () => {
