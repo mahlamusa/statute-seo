@@ -52,7 +52,7 @@ Your site could not reach Statute Cloud, so it holds back AI requests for a shor
 When you click an AI button while Statute Cloud is marked unreachable, the button checks Statute Cloud again first. After a short outage the action runs, without reloading the page. If Statute Cloud is still unreachable, the **Statute Cloud is unavailable** dialog opens. Click **Try again** to check again: the dialog closes once Statute Cloud is back, and you can click the AI button again. If Statute Cloud answers but the site is not connected, or its address changed since it connected, the dialog shows how to connect instead. **Not now** closes the dialog.
 
 **"The site stopped the request before it finished. Try again."**
-Your own site ended the request before it could answer, for example because the host stops requests that run too long, or because of a PHP error (WordPress shows "There has been a critical error on this website" in that case). Try again. If it keeps happening, check the PHP error log or ask your host.
+Your own site ended the request before it could answer, for example because the host stops requests that run too long, or because a PHP error stopped it with a critical error. Try again. If it keeps happening, check the PHP error log or ask your host.
 
 **"Statute Cloud is taking longer than usual. Try again in a few minutes."**
 The request timed out. Try again later. See [An AI result is taking a long time](06-ai-results-slow.md).
