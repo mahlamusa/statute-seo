@@ -14,6 +14,7 @@ import {
     canGoBack,
     chosenExtras,
     continueAt,
+    extrasToRun,
     finishLinks,
     goBack,
     goNext,
@@ -164,6 +165,16 @@ describe('article wizard state machine', () => {
         expect(goNext(state)).toBe(false)
     })
 
+    it('runs the extras before the links review that have not run yet', () => {
+        const state = initialWizardState()
+        state.brief.extras = { seo: true, faq: true, links: true, images: true }
+        expect(extrasToRun(state)).toEqual(['seo', 'faq'])
+        setExtra(state, 'seo', 'done')
+        expect(extrasToRun(state)).toEqual(['faq'])
+        state.brief.extras.links = false
+        expect(extrasToRun(state)).toEqual(['faq', 'images'])
+    })
+
     it('opens the links review after the extras before it, and starts the images when it ends', () => {
         const state = initialWizardState()
         state.brief.extras = { seo: true, faq: true, links: true, images: true }
@@ -177,6 +188,7 @@ describe('article wizard state machine', () => {
 
         finishLinks(state)
         expect(state.extras.links).toBe('skipped')
+        expect(linksOpen(state)).toBe(false)
         setExtra(state, 'images', 'running')
         expect(linksOpen(state)).toBe(false)
         expect(imagesWaitForLinks(state)).toBe(false)

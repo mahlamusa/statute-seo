@@ -95,9 +95,9 @@ describe('outline editor', () => {
         ])
     })
 
-    it('moves focus to the next item after a removal, or the last, or nowhere', () => {
+    it('moves focus to the next item after a removal, or to the add button after the last', () => {
         expect(focusAfterRemoval(1, 3)).toBe(1)
-        expect(focusAfterRemoval(3, 3)).toBe(2)
+        expect(focusAfterRemoval(3, 3)).toBe(-1)
         expect(focusAfterRemoval(0, 0)).toBe(-1)
     })
 })

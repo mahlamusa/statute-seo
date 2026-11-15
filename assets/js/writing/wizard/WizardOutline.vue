@@ -77,8 +77,8 @@
  * An editable H2 and H3 tree: rename, add, remove, reorder (drag, or the
  * move buttons from the keyboard), mark a section "write briefly", and
  * regenerate. Every change goes through `outline.js`. Removing a section
- * or subheading moves focus to the one that took its place, or the last
- * one, or the add button when none is left.
+ * or subheading moves focus to the one that took its place, or to the add
+ * button when it was the last.
  *
  * @since 1.0.0
  */

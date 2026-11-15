@@ -224,9 +224,12 @@ export async function saveDraft({ postId, slug = '' }, env = window) {
  * announces that after the save: with the Visual tab's own editor when it
  * is showing, and in the Text tab with a stand-in that copies nothing, so
  * the hidden, out of date Visual tab is not copied over the saved content.
- * Autosave's browser backup hears it too and then compares itself with the
- * post; the `wp-saving-post` cookie a normal save sets tells it the post
- * was saved, so it drops the backup instead of offering to restore it.
+ * In the Visual tab, autosave's browser backup hears it too and then
+ * compares itself with the post; the `wp-saving-post` cookie a normal save
+ * sets tells it the post was saved, so it drops the backup instead of
+ * offering to restore it. The Text tab sets no cookie: a page that loaded
+ * there never reads it, and a cookie left behind would drop the backup of
+ * later edits on the next load.
  *
  * @since 1.0.0
  *
@@ -238,9 +241,10 @@ export function markClassicSaved(postId, env = window) {
     const tinymce = env.tinymce && typeof env.tinymce.get === 'function' ? env.tinymce.get('content') : null
     if (tinymce && typeof tinymce.setDirty === 'function') tinymce.setDirty(false)
     if (!env.jQuery || !env.document) return
-    if (env.wpCookies && typeof env.wpCookies.set === 'function') env.wpCookies.set('wp-saving-post', `${postId}-saved`, 24 * 60 * 60)
-    const editor = visualEditor(env) || { id: 'content', save() {} }
-    env.jQuery(env.document).trigger('tinymce-editor-init.autosave', [editor])
+    const editor = visualEditor(env)
+    // Only a page that loaded in the Visual tab reads the cookie back; left unread, it would drop a later backup.
+    if (editor && env.wpCookies && typeof env.wpCookies.set === 'function') env.wpCookies.set('wp-saving-post', `${postId}-saved`, 24 * 60 * 60)
+    env.jQuery(env.document).trigger('tinymce-editor-init.autosave', [editor || { id: 'content', save() {} }])
 }
 
 /**

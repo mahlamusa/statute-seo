@@ -150,7 +150,7 @@ describe('article draft', () => {
 
         expect(JSON.parse(calls[0].init.body)).toEqual({ title: 'T', content: '<h2>Fit</h2>' })
         expect(hidden.setDirty).toHaveBeenCalledWith(false)
-        expect(env.wpCookies.set).toHaveBeenCalledWith('wp-saving-post', '5-saved', 86400)
+        expect(env.wpCookies.set).not.toHaveBeenCalled()
         const [event, [editor]] = trigger.mock.calls[0]
         expect(event).toBe('tinymce-editor-init.autosave')
         expect(editor).not.toBe(hidden)

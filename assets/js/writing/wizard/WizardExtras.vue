@@ -23,7 +23,9 @@
                 />
                 <template v-if="extra === 'links' && open">
                     <p class="dim awz-note">{{ reviewNote }}</p>
-                    <InternalLinksPanel :post-id="postId" saved @changed="$emit('links-changed')" @requested="$emit('links-requested')" @busy="(writing) => $emit('links-busy', writing)" />
+                    <div :inert="busy || undefined">
+                        <InternalLinksPanel :post-id="postId" saved @changed="$emit('links-changed')" @requested="$emit('links-requested')" @busy="(working) => $emit('links-busy', working)" />
+                    </div>
                 </template>
             </li>
         </ul>
@@ -54,7 +56,7 @@ const props = defineProps({
     state: { type: Object, required: true },
     // Post the article is written into.
     postId: { type: Number, required: true },
-    // Whether an extra is running.
+    // Whether an extra is running or the links panel is working; the links panel waits while another step runs.
     busy: { type: Boolean, default: false },
 })
 

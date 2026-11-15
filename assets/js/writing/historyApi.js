@@ -147,7 +147,7 @@ export function toolLabel(tool) {
         'article-research': __( 'Article research', 'statute-seo' ),
         'article-titles': __( 'Article titles', 'statute-seo' ),
         'article-outline': __( 'Article outline', 'statute-seo' ),
-        'article-section': __( 'Article', 'statute-seo' ),
+        'article-section': __( 'Article section', 'statute-seo' ),
         'article-seo': __( 'Article SEO', 'statute-seo' ),
         'article-faq': __( 'Article FAQ', 'statute-seo' ),
     }

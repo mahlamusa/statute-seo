@@ -386,6 +386,21 @@ export function chosenExtras(state) {
 }
 
 /**
+ * The extras that run one after another without the user: those before the
+ * internal links review that have not run yet (all of them without links).
+ *
+ * @since 1.0.0
+ *
+ * @param {Object} state Wizard state.
+ * @returns {string[]} Extras, in order.
+ */
+export function extrasToRun(state) {
+    const extras = chosenExtras(state)
+    const until = extras.indexOf('links')
+    return (until === -1 ? extras : extras.slice(0, until)).filter((extra) => state.extras[extra] === 'pending')
+}
+
+/**
  * Whether the internal links review is open: the extras before it are
  * finished and saved, and the images after it have not started.
  *
@@ -398,6 +413,7 @@ export function linksOpen(state) {
     const extras = chosenExtras(state)
     if (!extras.includes('links')) return false
     const before = extras.slice(0, extras.indexOf('links'))
+    if (state.extras.links === 'skipped') return false
     if (before.some((extra) => ['pending', 'running'].includes(state.extras[extra]))) return false
     return !extras.includes('images') || state.extras.images === 'pending'
 }
