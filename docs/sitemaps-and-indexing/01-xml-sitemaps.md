@@ -37,8 +37,8 @@ The number at the end is the page. When a type has more entries than **Items per
 
 ## What is included
 
-- Published posts of each post type chosen under **Statute SEO > Settings > Optimization > Post types** (posts and pages by default).
-- Elementor landing pages, whenever pages are chosen. They act like pages, so they are listed in their own `sitemap-e-landing-page-1.xml`. Elementor templates are never listed.
+- Published posts of each post type chosen under **Statute SEO > Settings > Optimization > Post types** (posts, pages and, on a site with Elementor landing pages, landing pages by default).
+- Elementor landing pages are listed in their own `sitemap-e-landing-page-1.xml` while **Landing Pages** is chosen there. Remove it from the post types to take them out of the sitemap. Elementor templates are never listed.
 - Every public taxonomy, such as categories and tags.
 - Not included: drafts, private posts, anything marked **noindex**, and the posts and terms you exclude. See [Leave content out of your sitemap](02-exclude-from-sitemap.md).
 

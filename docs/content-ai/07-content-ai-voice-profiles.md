@@ -17,7 +17,7 @@ Until you create a profile, the AI writes in a professional tone.
 
 ## Who can manage voice profiles
 
-Voice profiles are on **Statute SEO > AI**, on the **Voices** tab. Administrators can manage them. The AI page itself needs the **Settings** permission; a user who has it also needs **Manage AI templates** to see the Voices tab. See [Control who can use Statute SEO](../settings-and-tools/05-role-manager.md).
+Voice profiles are on **Statute SEO > AI**, on the **Voices** tab. Administrators can manage them. Other users need the **Manage AI templates** permission to see the Voices tab, and to open the AI page they need the **Settings** permission or, while the **Content AI writer** module is on, the **Content Optimizer** permission. See [Control who can use Statute SEO](../settings-and-tools/05-role-manager.md).
 
 The Voices tab also shows when the site is not connected to Statute Cloud, because profiles are stored on your site. **Learn from my posts** needs a connection.
 

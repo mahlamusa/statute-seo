@@ -57,9 +57,10 @@ For inline commands, the command menu shows each command's estimate on your sele
 | AI image | 2 per image generated | |
 | Learn from my posts | 3 | |
 
-For example, a 1,000-word Standard article costs about 1 or 2 credits for the writing, and the same article on Premium about 4 or 5. The words sent are what the AI reads: your selection, the form you filled in, the voice profile and, for chat, the post.
+For example, a 1,000-word Standard article costs about 1 or 2 credits for the writing, and the same article on Premium about 4 or 5. The words sent are what the AI reads: your selection, the form you filled in, the voice profile and, for chat, the post. A long link or product code in what you send is kept, cut at 2,048 characters, and counts as at least one word for every six characters.
 
 - **You pay for the words actually written.** The estimate is the most a run can cost; Statute Cloud counts the words it wrote and charges only for those. If you stop a run, or the connection breaks, you pay for the words written so far.
+- **Live search research is charged once the search answers.** If you close the wizard or leave the page before the research is shown, even while the search is still running, you still pay once the search answers. A search that fails or finds nothing is not charged. If you left and the search did answer, running the research again for the same keyword and language within 10 minutes of the search (when this page was written) reuses it at no charge. See [Write an article with the article wizard](../content-ai/05-content-ai-article-wizard.md).
 - **An article is one run.** The article wizard charges the minimum once for the whole article (once more if you stop and use **Continue writing**). The research, titles, outline, SEO set-up, FAQ, images and internal links are each charged as they run.
 - **Images** are charged per image made. A refused image ("This prompt cannot be made into an image…") is not charged.
 

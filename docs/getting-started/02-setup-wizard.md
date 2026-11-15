@@ -8,7 +8,7 @@ order: 2
 excerpt: The four-step setup wizard picks the content Statute SEO optimises, imports data from your old SEO plugin and offers to connect Statute Cloud. Here is what each step does.
 plan: free
 screenshots: [getting-started--setup-wizard--01-welcome.png, getting-started--setup-wizard--02-post-types.png, getting-started--setup-wizard--03-migration.png, getting-started--setup-wizard--04-complete.png]
-updated: 2026-11-14
+updated: 2026-11-15
 ---
 
 The setup wizard opens automatically the first time an administrator visits a Statute SEO page. It has four steps: **Welcome**, **Post Types**, **Migration** and **Complete**. It takes about two minutes, and every choice can be changed later.
@@ -23,7 +23,7 @@ Click **Get Started**.
 
 ## Step 2: Choose the post types to optimise
 
-"Which post types should we optimize?" lists every public content type on your site, such as Posts, Pages, Media and, on a WooCommerce shop, Products. Posts and Pages are switched on by default.
+"Which post types should we optimize?" lists every public content type on your site, such as Posts, Pages, Media and, on a WooCommerce shop, Products. Posts and Pages are switched on by default, and so is Landing Pages on a site with Elementor landing pages.
 
 ![Step 2: switch on the content types Statute SEO should score and audit](../_media/getting-started--setup-wizard--02-post-types.png)
 

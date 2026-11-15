@@ -8,7 +8,7 @@ order: 8
 excerpt: Audit every page on your site in one pass, then read the site health score and the list of critical issues, warnings and tips. Free and runs on your own site.
 plan: free
 screenshots: [getting-started--run-your-first-site-audit--01-audit-in-progress.png, getting-started--run-your-first-site-audit--02-results.png]
-updated: 2026-11-14
+updated: 2026-11-15
 ---
 
 The SEO score in the editor tells you about one post. The **Site Auditor** checks all of them at once and adds site-wide checks, such as HTTPS and your sitemap. Run it on your first day to get a to-do list, then again whenever you have made a round of changes. It is free and runs on your own site; nothing is sent to Statute Cloud.
@@ -30,7 +30,7 @@ The audit runs in the background, in batches. A progress bar shows "Audit in pro
 
 You can leave the page while it runs; the audit carries on. To stop it, click **Cancel** and confirm **Yes, cancel**. A cancelled audit's progress is lost, so you start again next time.
 
-The audit covers the published content of the post types you chose to optimise (posts and pages unless you changed it in **Settings > Optimization**).
+The audit covers the published content of the post types you chose to optimise (posts, pages and Elementor landing pages unless you changed it in **Settings > Optimization**).
 
 ## 3. Read the results
 

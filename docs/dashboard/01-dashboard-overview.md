@@ -15,7 +15,7 @@ updated: 2026-11-15
 
 ![The Statute SEO dashboard](../_media/dashboard--dashboard-overview--01-full.png)
 
-The dashboard counts the published content of the post types you optimise (posts and pages unless you changed **Settings > Optimization**).
+The dashboard counts the published content of the post types you optimise (posts, pages and Elementor landing pages unless you changed **Settings > Optimization**).
 
 ## The headline and authority score
 

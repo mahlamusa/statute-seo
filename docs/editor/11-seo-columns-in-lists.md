@@ -8,10 +8,10 @@ order: 11
 excerpt: The Posts and Pages lists show each item's SEO score, focus keyword, schema type, SEO title and description. Sort by score to find the pages that need work.
 plan: free
 screenshots: [editor--seo-columns-in-lists--01-posts-list.png]
-updated: 2026-11-14
+updated: 2026-11-15
 ---
 
-Statute SEO adds four columns (five with Link Counter) to the list screens of the post types you optimise (Posts and Pages by default), so you can review SEO without opening each post.
+Statute SEO adds four columns (five with Link Counter) to the list screens of the post types you optimise (Posts, Pages and Elementor Landing Pages by default), so you can review SEO without opening each post.
 
 ![SEO columns in the Posts list](../_media/editor--seo-columns-in-lists--01-posts-list.png)
 

@@ -29,7 +29,7 @@ While the module is on, Statute SEO submits a page's URL when you:
 - update it while it is published,
 - unpublish it (move it to draft, private or the trash), so search engines learn it is gone.
 
-Only post types ticked in **Auto-Submit Post Types** are submitted (posts and pages by default). Nothing is submitted automatically while the module is off, even if **Enable Instant Indexing** is still on in Settings, because search engines could not read your key file then. Changes are collected and sent together about 30 seconds later, so editing a post several times in a row sends one request.
+Only post types ticked in **Auto-Submit Post Types** are submitted (posts, pages and Elementor landing pages by default). This list is separate from the post types Statute SEO optimises, so removing a type there does not change it. Nothing is submitted automatically while the module is off, even if **Enable Instant Indexing** is still on in Settings, because search engines could not read your key file then. Changes are collected and sent together about 30 seconds later, so editing a post several times in a row sends one request.
 
 ## Choose what is submitted automatically
 
