@@ -237,11 +237,12 @@ class Settings {
                 'description' => __( 'Control how and where optimizations are applied.', 'statute-seo' ),
                 'fields'      => array(
                     'post_types' => array(
-                        'label'   => __( 'Post types', 'statute-seo' ),
-                        'help'    => __( 'Which post types appear in the SEO optimization queue. Only selected types will be analyzed and scored.', 'statute-seo' ),
-                        'type'    => 'multiselect',
-                        'default' => array( 'post', 'page' ),
-                        'options' => array(),
+                        'label'     => __( 'Post types', 'statute-seo' ),
+                        'help'      => __( 'Which post types appear in the SEO optimization queue. Only selected types will be analyzed and scored.', 'statute-seo' ),
+                        'type'      => 'multiselect',
+                        'item_type' => 'post_type',
+                        'default'   => TrackedPostTypes::DEFAULTS,
+                        'options'   => array(),
                     ),
                 ),
             ),
@@ -983,11 +984,12 @@ class Settings {
                     'default' => '',
                 ),
                 'auto_submit_post_types' => array(
-                    'label'   => __( 'Auto-submit post types', 'statute-seo' ),
-                    'help'    => __( 'Only URLs belonging to the selected post types are automatically submitted when published or updated.', 'statute-seo' ),
-                    'type'    => 'multiselect',
-                    'default' => array( 'post', 'page' ),
-                    'options' => array(),
+                    'label'     => __( 'Auto-submit post types', 'statute-seo' ),
+                    'help'      => __( 'Only URLs belonging to the selected post types are automatically submitted when published or updated.', 'statute-seo' ),
+                    'type'      => 'multiselect',
+                    'item_type' => 'post_type',
+                    'default'   => TrackedPostTypes::DEFAULTS,
+                    'options'   => array(),
                 ),
             ),
         );
@@ -2010,6 +2012,12 @@ class Settings {
     /**
      * Get values organized by group for REST/Vue. Masks password fields.
      *
+     * Post type lists keep only the post types registered on this site, so a
+     * default such as Elementor landing pages does not show as an unknown
+     * value where Elementor is not active.
+     *
+     * @since 1.0.0
+     *
      * @return array<string, array<string, mixed>>
      */
     public static function get_nested_values() {
@@ -2022,6 +2030,9 @@ class Settings {
             foreach ( $schema[ $group_id ]['fields'] as $key => $field ) {
                 if ( isset( $field['type'] ) && 'password' === $field['type'] && isset( $all[ $group_id ][ $key ] ) && '' !== $all[ $group_id ][ $key ] ) {
                     $all[ $group_id ][ $key ] = self::MASK_PLACEHOLDER;
+                }
+                if ( isset( $field['item_type'] ) && 'post_type' === $field['item_type'] && isset( $all[ $group_id ][ $key ] ) && is_array( $all[ $group_id ][ $key ] ) ) {
+                    $all[ $group_id ][ $key ] = TrackedPostTypes::registered( $all[ $group_id ][ $key ] );
                 }
             }
         }
@@ -2279,6 +2290,8 @@ class Settings {
      *
      * Textarea fields keep their line breaks and html fields keep the markup
      * allowed in post content; other text fields are single-line plain text.
+     * Post type lists keep only registered post types, so on a site without
+     * Elementor a saved list matches the default and is not stored.
      *
      * @since 1.0.0
      *
@@ -2311,6 +2324,9 @@ class Settings {
                         }
                     }
                     return array_values( array_unique( $emails ) );
+                }
+                if ( isset( $field['item_type'] ) && 'post_type' === $field['item_type'] ) {
+                    return TrackedPostTypes::registered( array_map( 'sanitize_text_field', array_filter( $items, 'is_string' ) ) );
                 }
                 return array_map( 'sanitize_text_field', $items );
             case 'textarea':

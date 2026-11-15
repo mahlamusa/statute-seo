@@ -68,6 +68,7 @@ class RankMathMigrationServiceTest extends TestCase {
         $this->post_meta    = array();
         $this->written_meta = array();
         $this->stub_wp_slash();
+        Functions\when( 'post_type_exists' )->justReturn( true );
 
         Functions\when( 'get_option' )->alias(
             function ( $name, $default_value = false ) {

@@ -2,6 +2,7 @@
 namespace StatuteSeo\Sitemap;
 
 use StatuteSeo\Settings;
+use StatuteSeo\TrackedPostTypes;
 use WP_Post;
 use WP_Query;
 
@@ -31,7 +32,7 @@ class SitemapIndex {
         $sitemaps = array();
 
         // Post type sitemaps.
-        $post_types = SitemapPostTypes::get();
+        $post_types = TrackedPostTypes::get();
         foreach ( $post_types as $post_type ) {
             $total = $this->get_post_type_count( $post_type );
             if ( 0 === $total ) {

@@ -15,7 +15,7 @@ use StatuteSeo\Jobs\RunAuditJob;
 use StatuteSeo\Optimize\OptimizeMetrics;
 use StatuteSeo\Optimize\OptimizeService;
 use StatuteSeo\Services\BulkOptimizeService;
-use StatuteSeo\Settings;
+use StatuteSeo\TrackedPostTypes;
 use WP_Error;
 
 /**
@@ -121,11 +121,7 @@ class BulkActions {
      * @return array<int, string>
      */
     public static function get_post_types(): array {
-        $post_types = Settings::get_raw( 'optimization', 'post_types', array( 'post', 'page' ) );
-        if ( ! is_array( $post_types ) ) {
-            $post_types = array( 'post', 'page' );
-        }
-        return array_values( array_filter( array_map( 'sanitize_key', $post_types ) ) );
+        return TrackedPostTypes::get_raw();
     }
 
     /**

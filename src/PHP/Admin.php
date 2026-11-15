@@ -533,10 +533,7 @@ class Admin {
             STATUTE_SEO_DIR . '/languages'
         );
 
-        $post_types = Settings::get( 'optimization', 'post_types', array( 'post', 'page' ) );
-        if ( ! is_array( $post_types ) ) {
-            $post_types = array( 'post', 'page' );
-        }
+        $post_types = TrackedPostTypes::get();
 
         $taxonomies = get_taxonomies( array( 'public' => true ), 'names' );
 
@@ -768,23 +765,15 @@ class Admin {
      * @return string Minified CSS.
      */
     /**
-     * Return the configured tracked post type slugs, sanitised and validated
-     * against the registered public post types. Mirrors the resolution used
-     * by REST/DashboardController and PostListTableColumns so the Dashboard's
-     * "Fix" buttons always land on a real, tracked post type.
+     * Return the tracked post type slugs that are registered on this site, so
+     * the Dashboard's "Fix" buttons always land on a real, tracked post type.
      *
      * @since 1.0.0
      *
      * @return array<int, string>
      */
     private function get_tracked_post_types(): array {
-        $tracked = Settings::get_raw( 'optimization', 'post_types', array( 'post', 'page' ) );
-        if ( ! is_array( $tracked ) ) {
-            $tracked = array( 'post', 'page' );
-        }
-        $allowed  = array_keys( get_post_types( array( 'public' => true ), 'names' ) );
-        $resolved = array_values( array_intersect( array_map( 'sanitize_key', $tracked ), $allowed ) );
-        return ! empty( $resolved ) ? $resolved : array( 'post', 'page' );
+        return TrackedPostTypes::get();
     }
 
     /**

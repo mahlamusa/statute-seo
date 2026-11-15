@@ -2,7 +2,7 @@
 namespace StatuteSeo\Admin;
 
 use StatuteSeo\Frontend\LinkCounter;
-use StatuteSeo\Settings;
+use StatuteSeo\TrackedPostTypes;
 
 /**
  * Shows the Link Counter module's internal and external link counts in the post list tables.
@@ -31,12 +31,7 @@ class LinkCountColumn {
      * @return void
      */
     public function register_hooks(): void {
-        $post_types = Settings::get( 'optimization', 'post_types', array( 'post', 'page' ) );
-        if ( ! is_array( $post_types ) ) {
-            return;
-        }
-
-        foreach ( array_filter( array_map( 'sanitize_key', $post_types ) ) as $post_type ) {
+        foreach ( TrackedPostTypes::get_raw() as $post_type ) {
             add_filter( "manage_{$post_type}_posts_columns", array( $this, 'add_column' ) );
             add_action( "manage_{$post_type}_posts_custom_column", array( $this, 'render_column' ), 10, 2 );
         }

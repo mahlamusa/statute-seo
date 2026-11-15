@@ -1,7 +1,7 @@
 <?php
 namespace StatuteSeo\Admin;
 
-use StatuteSeo\Settings;
+use StatuteSeo\TrackedPostTypes;
 use StatuteSeo\Utils\TitleTemplate;
 use WP_Query;
 
@@ -22,14 +22,15 @@ class PostListTableColumns {
     /**
      * Get post types that have SEO optimization enabled.
      *
+     * Read before init to name the list table hooks, so the list can include
+     * a post type this site does not register; its hooks never fire.
+     *
+     * @since 1.0.0
+     *
      * @return array<int, string>
      */
     private function get_post_types(): array {
-        $post_types = Settings::get_raw( 'optimization', 'post_types', array( 'post', 'page' ) );
-        if ( ! is_array( $post_types ) ) {
-            $post_types = array( 'post', 'page' );
-        }
-        return array_values( array_filter( array_map( 'sanitize_key', $post_types ) ) );
+        return TrackedPostTypes::get_raw();
     }
 
     /**

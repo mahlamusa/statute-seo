@@ -30,6 +30,7 @@ class ImportExportControllerTest extends TestCase {
         Functions\when( 'sanitize_text_field' )->returnArg();
         Functions\when( 'sanitize_textarea_field' )->returnArg();
         Functions\when( 'wp_verify_nonce' )->justReturn( 1 );
+        Functions\when( 'post_type_exists' )->justReturn( true );
         if ( ! defined( 'STATUTE_SEO_VERSION' ) ) {
             define( 'STATUTE_SEO_VERSION', '1.0.0' );
         }

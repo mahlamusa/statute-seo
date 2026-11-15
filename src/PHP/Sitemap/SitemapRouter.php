@@ -2,6 +2,7 @@
 namespace StatuteSeo\Sitemap;
 
 use StatuteSeo\Settings;
+use StatuteSeo\TrackedPostTypes;
 
 /**
  * Routes sitemap requests via WordPress rewrite rules.
@@ -280,7 +281,7 @@ class SitemapRouter {
         $generator = new SitemapGenerator();
 
         // Check if it's a post type.
-        if ( in_array( $type, SitemapPostTypes::get(), true ) && post_type_exists( $type ) ) {
+        if ( in_array( $type, TrackedPostTypes::get(), true ) ) {
             return $generator->generate_post_type_sitemap( $type, $page );
         }
 

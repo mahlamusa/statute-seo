@@ -1,7 +1,7 @@
 <?php
 namespace StatuteSeo\Services;
 
-use StatuteSeo\Settings;
+use StatuteSeo\TrackedPostTypes;
 
 /**
  * Records and retrieves daily site-wide SEO score snapshots.
@@ -34,10 +34,7 @@ class ScoreHistoryService {
     public static function record_snapshot(): array {
         $today = current_time( 'Y-m-d' );
 
-        $tracked = Settings::get( 'optimization', 'post_types', array( 'post', 'page' ) );
-        if ( ! is_array( $tracked ) || empty( $tracked ) ) {
-            $tracked = array( 'post', 'page' );
-        }
+        $tracked = TrackedPostTypes::get();
 
         global $wpdb;
         $in_clause = implode( ', ', array_fill( 0, count( $tracked ), '%s' ) );
