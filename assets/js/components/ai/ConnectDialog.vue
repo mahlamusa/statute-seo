@@ -52,7 +52,8 @@
  * to Statute Cloud, was removed from or paused in it, or its address changed
  * since it connected (then the dialog shows the explanation and the button
  * reconnects the site). While Statute Cloud is unreachable it offers Try
- * again, which checks the cloud again and closes once it is back. Says how many free credits a new account gets when
+ * again, which checks the cloud again and closes once it is back. Says how
+ * many free credits a new account gets when
  * the public price list reports it. Administrators
  * start the connection from here; other users are told to ask one. Mount once per app. Used by the Content AI page,
  * the editor drawer AI tab, the Posts list bulk actions and every AI tool.

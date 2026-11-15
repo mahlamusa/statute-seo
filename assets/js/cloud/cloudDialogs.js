@@ -73,8 +73,9 @@ export async function openConnectWhenNeeded() {
  * Check Statute Cloud again from the Connect dialog shown while it was unreachable.
  *
  * Closes the dialog when the site can use Statute Cloud again. When the cloud
- * answers but the site is not connected the dialog stays open and shows the
- * Connect prompt instead.
+ * answers but the site is not connected, or its address changed since it
+ * connected, the dialog stays open and shows the Connect prompt instead, with
+ * the reconnect explanation for a changed address.
  *
  * @since 1.0.0
  *
@@ -83,9 +84,12 @@ export async function openConnectWhenNeeded() {
 export async function retryCloudConnection() {
     const cloud = useCloudContext()
     await refreshCloudContext(true)
-    if (!cloudUsable(cloud)) return false
-    closeCloudDialog()
-    return true
+    if (cloudUsable(cloud)) {
+        closeCloudDialog()
+        return true
+    }
+    if (cloud.connected && !cloud.unreachable && cloud.site_moved) openConnectDialog(siteMovedError())
+    return false
 }
 
 /**

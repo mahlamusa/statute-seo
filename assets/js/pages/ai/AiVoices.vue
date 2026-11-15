@@ -172,7 +172,7 @@ function openLearn() {
 /**
  * Open Learn from my posts once the site can use Statute Cloud, asking first when a profile is in the form.
  *
- * Not connected, or moved since it connected, the Connect dialog opens
+ * Not connected, Statute Cloud unreachable, or moved since it connected, the Connect dialog opens
  * instead. The panel replaces the form, so changes in the form would be lost.
  *
  * @since 1.0.0

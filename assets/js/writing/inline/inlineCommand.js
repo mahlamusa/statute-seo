@@ -161,12 +161,14 @@ export function createInlineCommand({ run, state = initialInlineState('en'), con
                 return
             }
             // Not connected or unreachable: the Connect dialog opens, and Run is there for when the site can use Statute Cloud.
-            if (await connectWhenNeeded()) {
+            const checked = session
+            const blocked = await connectWhenNeeded()
+            // The panel can close, or open on another selection, while Statute Cloud is checked again.
+            if (session !== checked) return
+            if (blocked) {
                 state.phase = 'options'
                 return
             }
-            // The panel can close while Statute Cloud is checked again.
-            if (!session) return
 
             state.phase = 'result'
             return run.start(buildCommandRun(command, {

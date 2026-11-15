@@ -16,6 +16,8 @@ const { useCloudContext } = await import('@/js/cloud/cloudContext')
 /**
  * Put the shared cloud context in a state.
  *
+ * @since 1.0.0
+ *
  * @param {Object} context Context fields to set.
  * @returns {void}
  */

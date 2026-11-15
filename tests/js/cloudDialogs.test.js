@@ -134,4 +134,14 @@ describe('retryCloudConnection', () => {
         expect(useCloudDialogs().dialog).toBe('connect')
         expect(useCloudContext().unreachable).toBe(false)
     })
+
+    it('shows the reconnect explanation when the cloud is back but the site address changed', async () => {
+        cloudState({ connected: false, unreachable: true })
+        openConnectDialog()
+        serverContext({ connected: true, unreachable: false, site_moved: true })
+
+        expect(await retryCloudConnection()).toBe(false)
+        expect(useCloudDialogs().dialog).toBe('connect')
+        expect(useCloudDialogs().error.code).toBe('site_moved')
+    })
 })
