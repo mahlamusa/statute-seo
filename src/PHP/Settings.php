@@ -2290,8 +2290,9 @@ class Settings {
      *
      * Textarea fields keep their line breaks and html fields keep the markup
      * allowed in post content; other text fields are single-line plain text.
-     * Post type lists keep only registered post types, so on a site without
-     * Elementor a saved list matches the default and is not stored.
+     * Post type lists keep only registered post types, in a fixed order, so on
+     * a site without Elementor a saved list matches the default and is not
+     * stored, whatever order the types were ticked in.
      *
      * @since 1.0.0
      *
@@ -2326,7 +2327,9 @@ class Settings {
                     return array_values( array_unique( $emails ) );
                 }
                 if ( isset( $field['item_type'] ) && 'post_type' === $field['item_type'] ) {
-                    return TrackedPostTypes::registered( array_map( 'sanitize_text_field', array_filter( $items, 'is_string' ) ) );
+                    $types = array_unique( TrackedPostTypes::registered( array_map( 'sanitize_text_field', array_filter( $items, 'is_string' ) ) ) );
+                    sort( $types );
+                    return $types;
                 }
                 return array_map( 'sanitize_text_field', $items );
             case 'textarea':

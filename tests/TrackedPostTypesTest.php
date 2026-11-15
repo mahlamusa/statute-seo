@@ -176,9 +176,9 @@ class TrackedPostTypesTest extends TestCase {
     public function test_saved_list_without_landing_pages_is_respected(): void {
         $this->save( array( 'post', 'page' ) );
 
-        $this->assertSame( array( 'post', 'page' ), $this->options[ Settings::OPTION_KEY ]['optimization']['post_types'] );
-        $this->assertSame( array( 'post', 'page' ), TrackedPostTypes::get() );
-        $this->assertSame( array( 'post', 'page' ), TrackedPostTypes::get_raw() );
+        $this->assertSame( array( 'page', 'post' ), $this->options[ Settings::OPTION_KEY ]['optimization']['post_types'] );
+        $this->assertSame( array( 'page', 'post' ), TrackedPostTypes::get() );
+        $this->assertSame( array( 'page', 'post' ), TrackedPostTypes::get_raw() );
     }
 
     /**
@@ -241,6 +241,21 @@ class TrackedPostTypesTest extends TestCase {
 
         $this->landing_pages = true;
         $this->assertSame( array( 'post', 'page', 'e-landing-page' ), TrackedPostTypes::get() );
+    }
+
+    /**
+     * The order the types were ticked in does not make a default list differ.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_saving_in_another_order_keeps_the_default(): void {
+        $this->landing_pages = false;
+
+        $this->save( array( 'page', 'post' ) );
+
+        $this->assertArrayNotHasKey( 'post_types', $this->options[ Settings::OPTION_KEY ]['optimization'] );
     }
 
     /**
