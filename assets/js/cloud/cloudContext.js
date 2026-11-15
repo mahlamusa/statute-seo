@@ -113,7 +113,7 @@ export async function cloudRequest(path, options = {}) {
         error.siteStopped = siteStopped
         throw error
     }
-    return payload
+    return decoded === null ? {} : decoded
 }
 
 /**

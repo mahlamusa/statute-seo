@@ -997,6 +997,7 @@ class ApiClient {
         }
 
         $slow_call = $this->is_slow_call( $url, $timeout );
+        // Every longer call raises the limit, batches too: is_slow_call() only decides how a timeout is reported.
         if ( $timeout > self::TIMEOUT ) {
             TimeLimit::allow_wait( $timeout );
         }
