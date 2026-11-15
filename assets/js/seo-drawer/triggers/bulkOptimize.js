@@ -15,7 +15,6 @@
  */
 import { BULK_OPTIMIZE_ACTION, OPTIMIZE_FEATURED_IMAGE_FIELD, OPTIMIZE_GROUPS_FIELD, OPTIMIZE_NOT_AUDITED_FIELD } from '../constants'
 import { openOptimizeScope } from '../optimize/useOptimizeScope'
-import { useCloudContext } from '@/js/cloud/cloudContext'
 import { openConnectWhenNeeded } from '@/js/cloud/cloudDialogs'
 import { handleCloudError } from '@/js/cloud/handleCloudError'
 import { isFilterSubmit } from '@/js/lib/filterSubmit'
@@ -49,11 +48,10 @@ export function chosenAction(form) {
  *
  * @param {number[]|string[]} postIds   Selected posts.
  * @param {Function}          onConfirm Scope modal confirm callback.
- * @param {Object}            cloud     Cloud context.
- * @returns {boolean} True when the scope modal opened.
+ * @returns {Promise<boolean>} True when the scope modal opened.
  */
-export function openBulkOptimize(postIds, onConfirm, cloud = useCloudContext()) {
-    if (openConnectWhenNeeded(cloud)) return false
+export async function openBulkOptimize(postIds, onConfirm) {
+    if (await openConnectWhenNeeded()) return false
     openOptimizeScope({ postIds, onConfirm, bulk: true })
     return true
 }

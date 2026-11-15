@@ -9,7 +9,7 @@
  * @since 1.0.0
  */
 import { reactive } from 'vue'
-import { siteMovedError } from './cloudContext'
+import { refreshCloudContext, siteMovedError, useCloudContext } from './cloudContext'
 
 const state = reactive({
     dialog: '',
@@ -30,18 +30,35 @@ export function openConnectDialog(error = null) {
 }
 
 /**
- * Open the Connect dialog when the site cannot send AI actions to Statute Cloud.
- *
- * That is when the site is not connected, or when its address changed since
- * it connected; the dialog then explains the change before reconnecting.
+ * Whether the cloud context lets the site send AI actions.
  *
  * @since 1.0.0
  *
  * @param {Object} cloud Cloud context.
- * @returns {boolean} True when the Connect dialog opened and the action must not run.
+ * @returns {boolean} True when connected, reachable and at the address it connected from.
  */
-export function openConnectWhenNeeded(cloud) {
-    if (!cloud.connected) {
+function cloudUsable(cloud) {
+    return Boolean(cloud.connected) && !cloud.unreachable && !cloud.site_moved
+}
+
+/**
+ * Open the Connect dialog when the site cannot send AI actions to Statute Cloud.
+ *
+ * That is when the site is not connected, when Statute Cloud is unreachable,
+ * or when its address changed since it connected; the dialog then explains
+ * the change before reconnecting. The page keeps the context it last loaded,
+ * so when that context says Statute Cloud is unreachable it is fetched again
+ * first: after a short outage the action runs instead of staying blocked
+ * until the page reloads.
+ *
+ * @since 1.0.0
+ *
+ * @returns {Promise<boolean>} True when the Connect dialog opened and the action must not run.
+ */
+export async function openConnectWhenNeeded() {
+    const cloud = useCloudContext()
+    if (cloud.unreachable) await refreshCloudContext(true)
+    if (!cloud.connected || cloud.unreachable) {
         openConnectDialog()
         return true
     }
@@ -50,6 +67,25 @@ export function openConnectWhenNeeded(cloud) {
         return true
     }
     return false
+}
+
+/**
+ * Check Statute Cloud again from the Connect dialog shown while it was unreachable.
+ *
+ * Closes the dialog when the site can use Statute Cloud again. When the cloud
+ * answers but the site is not connected the dialog stays open and shows the
+ * Connect prompt instead.
+ *
+ * @since 1.0.0
+ *
+ * @returns {Promise<boolean>} True when the cloud is back and the dialog closed.
+ */
+export async function retryCloudConnection() {
+    const cloud = useCloudContext()
+    await refreshCloudContext(true)
+    if (!cloudUsable(cloud)) return false
+    closeCloudDialog()
+    return true
 }
 
 /**

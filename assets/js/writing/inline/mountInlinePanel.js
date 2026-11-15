@@ -42,7 +42,7 @@ export function mountInlinePanel() {
     const controller = createInlineCommand({
         run: useWritingRun({ api }),
         state: reactive(initialInlineState(defaultCommandLanguage((window.statuteSeoContentAi || {}).postLanguage))),
-        connectWhenNeeded: () => openConnectWhenNeeded(useCloudContext()),
+        connectWhenNeeded: openConnectWhenNeeded,
     })
 
     const host = document.createElement('div')

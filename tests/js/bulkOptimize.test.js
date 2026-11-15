@@ -3,21 +3,24 @@
  *
  * @since 1.0.0
  */
-import { afterEach, describe, expect, it } from 'vitest'
+import { afterEach, describe, expect, it, vi } from 'vitest'
 import { openBulkOptimize, prepareBulkOptimizeForm, showBulkOptimizeError } from '@/js/seo-drawer/triggers/bulkOptimize'
 import { closeOptimizeScope, openOptimizeScope, useOptimizeScope } from '@/js/seo-drawer/optimize/useOptimizeScope'
 import { closeCloudDialog, useCloudDialogs } from '@/js/cloud/cloudDialogs'
+import { useCloudContext } from '@/js/cloud/cloudContext'
 
 afterEach(() => {
     closeOptimizeScope()
     closeCloudDialog()
+    vi.unstubAllGlobals()
 })
 
 describe('openBulkOptimize', () => {
-    it('opens the scope modal when the site is connected', () => {
+    it('opens the scope modal when the site is connected', async () => {
         const onConfirm = () => {}
+        Object.assign(useCloudContext(), { connected: true, unreachable: false, site_moved: false })
 
-        expect(openBulkOptimize(['4', '7'], onConfirm, { connected: true })).toBe(true)
+        expect(await openBulkOptimize(['4', '7'], onConfirm)).toBe(true)
         expect(useOptimizeScope().open).toBe(true)
         expect(useOptimizeScope().postIds).toEqual([4, 7])
         expect(useOptimizeScope().bulk).toBe(true)
@@ -30,14 +33,19 @@ describe('openBulkOptimize', () => {
         expect(useOptimizeScope().bulk).toBe(false)
     })
 
-    it('opens the Connect dialog instead when the site is not connected', () => {
-        expect(openBulkOptimize(['4'], () => {}, { connected: false, unreachable: false })).toBe(false)
+    it('opens the Connect dialog instead when the site is not connected', async () => {
+        Object.assign(useCloudContext(), { connected: false, unreachable: false, site_moved: false })
+
+        expect(await openBulkOptimize(['4'], () => {})).toBe(false)
         expect(useOptimizeScope().open).toBe(false)
         expect(useCloudDialogs().dialog).toBe('connect')
     })
 
-    it('opens the Connect dialog when Statute Cloud is unreachable', () => {
-        expect(openBulkOptimize(['4'], () => {}, { connected: false, unreachable: true })).toBe(false)
+    it('opens the Connect dialog when Statute Cloud is still unreachable', async () => {
+        Object.assign(useCloudContext(), { connected: false, unreachable: true, site_moved: false })
+        vi.stubGlobal('fetch', vi.fn().mockResolvedValue({ ok: true, json: () => Promise.resolve({ connected: false, unreachable: true }) }))
+
+        expect(await openBulkOptimize(['4'], () => {})).toBe(false)
         expect(useCloudDialogs().dialog).toBe('connect')
     })
 })

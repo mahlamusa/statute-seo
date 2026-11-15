@@ -8,7 +8,6 @@
  *
  * @since 1.0.0
  */
-import { useCloudContext } from '@/js/cloud/cloudContext'
 import { openConnectWhenNeeded } from '@/js/cloud/cloudDialogs'
 import { handleCloudError } from '@/js/cloud/handleCloudError'
 import { bulkOptimizePosts, optimizePost } from '../api'
@@ -47,11 +46,10 @@ export function queueOnConfirm(send, onQueued) {
  *
  * @param {number}   postId   Post to optimize.
  * @param {Function} onQueued Called with the optimize response.
- * @param {Object}   cloud    Cloud context.
- * @returns {boolean} True when the scope modal opened.
+ * @returns {Promise<boolean>} True when the scope modal opened.
  */
-export function openPostOptimize(postId, onQueued, cloud = useCloudContext()) {
-    if (openConnectWhenNeeded(cloud)) return false
+export async function openPostOptimize(postId, onQueued) {
+    if (await openConnectWhenNeeded()) return false
     openOptimizeScope({
         postIds: [postId],
         onConfirm: queueOnConfirm((groups, options) => optimizePost(postId, groups, Boolean(options.featuredImage)), onQueued),
@@ -68,13 +66,11 @@ export function openPostOptimize(postId, onQueued, cloud = useCloudContext()) {
  *
  * @param {number[]} postIds  Posts to optimize.
  * @param {Function} onQueued Called with the bulk optimize response.
- * @param {Object}   cloud    Cloud context.
- * @returns {boolean} True when the scope modal opened.
+ * @returns {Promise<boolean>} True when the scope modal opened.
  */
-export function openPostsOptimize(postIds, onQueued, cloud = useCloudContext()) {
+export function openPostsOptimize(postIds, onQueued) {
     return openBulkOptimize(
         postIds,
         queueOnConfirm((groups, options) => bulkOptimizePosts(options.postIds || [], groups, Boolean(options.featuredImage)), onQueued),
-        cloud,
     )
 }

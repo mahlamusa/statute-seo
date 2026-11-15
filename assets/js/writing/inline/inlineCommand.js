@@ -57,7 +57,7 @@ export function initialInlineState(language) {
  * @param {Object}   deps
  * @param {Object}   deps.run   A writing run controller from `createWritingRun()`.
  * @param {Object}   [deps.state] State object to fill; pass a Vue `reactive()` for a reactive panel.
- * @param {function} [deps.connectWhenNeeded] Opens the Connect dialog when the site cannot run AI; returns true when it did.
+ * @param {function} [deps.connectWhenNeeded] Opens the Connect dialog when the site cannot run AI; returns, or resolves to, true when it did.
  * @param {function} [deps.apply] Puts the output in the editor, as `applyPreviewAction()`.
  * @returns {Object} Controller: `state`, `run`, `open`, `choose`, `runCommand`, `apply`, `discard`.
  */
@@ -143,9 +143,9 @@ export function createInlineCommand({ run, state = initialInlineState('en'), con
          *
          * @returns {Promise<void>} Resolves when the run has ended.
          */
-        runCommand() {
+        async runCommand() {
             const command = findCommand(state.commandId)
-            if (!command || !session) return Promise.resolve()
+            if (!command || !session) return
             state.notice = ''
 
             if (state.sourceText.trim() === '') {
@@ -153,18 +153,20 @@ export function createInlineCommand({ run, state = initialInlineState('en'), con
                 state.notice = command.id === 'continue'
                     ? __( 'Write something first, then Continue writing picks up where the cursor is.', 'statute-seo' )
                     : __( 'Select the text to work on first, or put the cursor in a paragraph.', 'statute-seo' )
-                return Promise.resolve()
+                return
             }
             if (state.sourceText.length > MAX_TEXT_CHARS) {
                 state.phase = 'options'
                 state.notice = __( 'That selection is too long for one command. Select a shorter part and try again.', 'statute-seo' )
-                return Promise.resolve()
+                return
             }
-            // Not connected: the Connect dialog opens, and Run is there for when the site is connected.
-            if (connectWhenNeeded()) {
+            // Not connected or unreachable: the Connect dialog opens, and Run is there for when the site can use Statute Cloud.
+            if (await connectWhenNeeded()) {
                 state.phase = 'options'
-                return Promise.resolve()
+                return
             }
+            // The panel can close while Statute Cloud is checked again.
+            if (!session) return
 
             state.phase = 'result'
             return run.start(buildCommandRun(command, {

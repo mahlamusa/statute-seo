@@ -21,7 +21,17 @@
                 {{ __( 'Not now', 'statute-seo' ) }}
             </button>
             <button
-                v-if="cloud.can_connect && !cloud.unreachable"
+                v-if="cloud.unreachable"
+                type="button"
+                class="btn btn--accent"
+                :disabled="cloud.loading"
+                @click="retryCloudConnection"
+            >
+                <Icon name="refresh" :size="12" :class="{ 'is-spinning': cloud.loading }" />
+                {{ __( 'Try again', 'statute-seo' ) }}
+            </button>
+            <button
+                v-else-if="cloud.can_connect"
                 type="button"
                 class="btn btn--accent"
                 :disabled="connecting"
@@ -41,7 +51,8 @@
  * Opened by an AI button (or handleCloudError) when the site is not connected
  * to Statute Cloud, was removed from or paused in it, or its address changed
  * since it connected (then the dialog shows the explanation and the button
- * reconnects the site). Says how many free credits a new account gets when
+ * reconnects the site). While Statute Cloud is unreachable it offers Try
+ * again, which checks the cloud again and closes once it is back. Says how many free credits a new account gets when
  * the public price list reports it. Administrators
  * start the connection from here; other users are told to ask one. Mount once per app. Used by the Content AI page,
  * the editor drawer AI tab, the Posts list bulk actions and every AI tool.
@@ -53,7 +64,7 @@ import { __, _n, sprintf } from '@wordpress/i18n'
 import Icon from '@/js/components/ui/Icon.vue'
 import CloudDialog from './CloudDialog.vue'
 import { freeBonusCredits, startCloudConnect, useCloudContext } from '@/js/cloud/cloudContext'
-import { closeCloudDialog, useCloudDialogs } from '@/js/cloud/cloudDialogs'
+import { closeCloudDialog, retryCloudConnection, useCloudDialogs } from '@/js/cloud/cloudDialogs'
 
 const cloud = useCloudContext()
 const dialogs = useCloudDialogs()

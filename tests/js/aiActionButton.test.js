@@ -52,7 +52,7 @@ describe('AiActionButton', () => {
         vi.clearAllMocks()
         Object.keys(cloud).forEach((key) => delete cloud[key])
         Object.assign(cloud, { connected: true, plan: 'free', credit_balance: 10 })
-        openConnectWhenNeeded.mockReturnValue(false)
+        openConnectWhenNeeded.mockResolvedValue(false)
         confirmPlan.mockResolvedValue('')
         confirmCredits.mockResolvedValue(true)
         handleCloudError.mockReturnValue(false)
@@ -76,13 +76,13 @@ describe('AiActionButton', () => {
         expect(refreshCloudContext).toHaveBeenCalledWith(true)
     })
 
-    it('opens the Connect dialog instead of running when not connected', async () => {
-        openConnectWhenNeeded.mockReturnValue(true)
+    it('opens the Connect dialog instead of running when the site cannot use Statute Cloud', async () => {
+        openConnectWhenNeeded.mockResolvedValue(true)
         const { click, run } = await renderButton()
 
         await click()
 
-        expect(openConnectWhenNeeded).toHaveBeenCalledWith(cloud)
+        expect(openConnectWhenNeeded).toHaveBeenCalledTimes(1)
         expect(confirmPlan).not.toHaveBeenCalled()
         expect(run).not.toHaveBeenCalled()
     })

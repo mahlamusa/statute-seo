@@ -7,6 +7,7 @@ import { afterEach, describe, expect, it } from 'vitest'
 import { chosenAction, showBulkAltTextError, startBulkAltText } from '@/js/media-alt-text/bulkAltText'
 import { closeBulkAltText, maxRunCost, useBulkAltText } from '@/js/media-alt-text/useBulkAltText'
 import { closeCloudDialog, useCloudDialogs } from '@/js/cloud/cloudDialogs'
+import { useCloudContext } from '@/js/cloud/cloudContext'
 import { getAiTools, registerAiTool } from '@/js/cloud/aiTools'
 import { missingAltUrl, registerBulkAltTextTool } from '@/js/cloud/tools/bulk-alt-text'
 
@@ -16,15 +17,19 @@ afterEach(() => {
 })
 
 describe('startBulkAltText', () => {
-    it('opens the confirm dialog when the site is connected', () => {
-        expect(startBulkAltText(3, () => {}, { connected: true })).toBe(true)
+    it('opens the confirm dialog when the site is connected', async () => {
+        Object.assign(useCloudContext(), { connected: true, unreachable: false, site_moved: false })
+
+        expect(await startBulkAltText(3, () => {})).toBe(true)
         expect(useBulkAltText().open).toBe(true)
         expect(useBulkAltText().count).toBe(3)
         expect(useCloudDialogs().dialog).toBe('')
     })
 
-    it('opens the Connect dialog instead when the site is not connected', () => {
-        expect(startBulkAltText(3, () => {}, { connected: false })).toBe(false)
+    it('opens the Connect dialog instead when the site is not connected', async () => {
+        Object.assign(useCloudContext(), { connected: false, unreachable: false, site_moved: false })
+
+        expect(await startBulkAltText(3, () => {})).toBe(false)
         expect(useBulkAltText().open).toBe(false)
         expect(useCloudDialogs().dialog).toBe('connect')
     })
