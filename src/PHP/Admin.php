@@ -216,7 +216,7 @@ class Admin {
         );
 
         // Hidden onboarding page (no parent = not in sidebar menu).
-        add_submenu_page(
+        $onboarding_hook = add_submenu_page(
             null,
             __( 'Statute SEO Setup', 'statute-seo' ),
             '',
@@ -224,6 +224,26 @@ class Admin {
             'statute-seo-onboarding',
             array( $this, 'render_app' )
         );
+        if ( is_string( $onboarding_hook ) ) {
+            add_action( 'load-' . $onboarding_hook, array( $this, 'set_onboarding_title' ) );
+        }
+    }
+
+    /**
+     * Give the hidden setup wizard page its admin title.
+     *
+     * A page registered without a parent has no menu entry, so WordPress finds
+     * no title for it and hands null to the admin header, which logs a PHP
+     * deprecation notice. Setting the title global first avoids that.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function set_onboarding_title(): void {
+        global $title;
+        // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- WordPress reads the admin page title from this global.
+        $title = __( 'Statute SEO Setup', 'statute-seo' );
     }
 
     /**
