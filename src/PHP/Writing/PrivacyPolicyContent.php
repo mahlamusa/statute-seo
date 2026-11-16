@@ -1,6 +1,6 @@
 <?php
 /**
- * Suggested privacy policy text for Content AI.
+ * Suggested privacy policy text for Content AI and social images.
  *
  * @package StatuteSeo\Writing
  * @since   1.0.0
@@ -11,7 +11,7 @@ namespace StatuteSeo\Writing;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Adds suggested privacy policy text for Content AI to the WordPress Policy Guide.
+ * Adds suggested privacy policy text for Content AI and social images to the WordPress Policy Guide.
  *
  * Registered on `admin_init`, the earliest point WordPress accepts the text.
  * Site owners find it under Settings > Privacy > Policy Guide and can copy it
@@ -47,11 +47,13 @@ class PrivacyPolicyContent {
         $suggested = '<strong class="privacy-policy-tutorial">' . esc_html__( 'Suggested text:', 'statute-seo' ) . ' </strong>';
 
         $paragraphs = array(
-            __( 'This text applies when your site uses Content AI, the Statute SEO writing features that run on Statute Cloud. Remove what you do not use.', 'statute-seo' ),
-            __( 'When someone writes with Content AI on this site, the text and context the feature needs are sent to Statute Cloud, a service operated by Statute SEO: for example the selected text, the form fields of a writing tool, the post title and content, the keyword and outline of an article, recent chat messages, product details, or the posts chosen to learn a writing voice from. Statute Cloud passes them to an AI provider to write the result, and keeps no copy of the prompts or of the text written after the run, only billing and usage records such as word counts and credits. The input of a run that finishes in the background is kept until its result is delivered, at most 30 minutes, and generated images for about a day.', 'statute-seo' ),
-            __( 'The AI providers used are Google Gemini and Anthropic Claude for text, and a Google image model for images.', 'statute-seo' ),
+            __( 'This text applies when your site uses Content AI or social images, the Statute SEO features that run on Statute Cloud. Remove what you do not use.', 'statute-seo' ),
+            __( 'When someone writes with Content AI on this site, the text and context the feature needs are sent to Statute Cloud, a service operated by Statute SEO: for example the selected text, the form fields of a writing tool, the post title and content, the keyword and outline of an article, recent chat messages, product details, or the posts chosen to learn a writing voice from. Statute Cloud passes them to an AI provider to write the result, and keeps no copy of the prompts or of the text written after the run, only billing and usage records such as word counts and credits. The input of a run that finishes in the background is kept until its result is delivered, at most 30 minutes.', 'statute-seo' ),
+            __( 'When someone makes AI images, the description, style, shape, house style notes, brand colours and post language are sent to Statute Cloud. Unless Use my words exactly is on, so is context from the post: the title, focus keyword, excerpt or start of the content and post type, a section heading and text in the article wizard, or the name, categories and short description of a product. Statute Cloud has its text model write a short image description from them, and the image model draws only that. Statute Cloud keeps no copy of the description, the post context or the image description, and keeps the generated images for about a day.', 'statute-seo' ),
+            __( 'When a social image is made, the post title and ID, the template, the site name, the brand colours and the addresses of the logo and of the background image (the featured image or a saved AI background) are sent to Statute Cloud. Statute Cloud downloads the background and logo, draws the image, stores it and sends it back to this site. It keeps the request with the job for 30 days, and the image until it has not been requested for 30 days. When a published post that already uses a generated social image is saved with a new title, background, template, brand or site name, this site asks for a new image automatically, for free.', 'statute-seo' ),
+            __( 'The AI providers used are Google Gemini and Anthropic Claude for text, and a Google image model for images. Gemini also writes the image description for AI images.', 'statute-seo' ),
             __( 'When the article wizard researches a keyword, Statute Cloud asks DataForSEO for the search results and then visits the public pages that rank, identifying itself as StatuteBot. The page text is kept for 24 hours.', 'statute-seo' ),
-            __( 'The history of Content AI runs, chat conversations and voice profiles are stored on this site, not on Statute Cloud. Users can ask for their history and chats to be exported or erased.', 'statute-seo' ),
+            __( 'The history of Content AI runs, chat conversations and voice profiles are stored on this site, not on Statute Cloud. For AI images, the history keeps the description and the image description that was used, and each image added to the Media Library keeps the image description. Users can ask for their history and chats to be exported or erased.', 'statute-seo' ),
             __( 'Statute Cloud does not receive WordPress user IDs. Each writing request carries a one-way hash of the user ID, keyed with a secret of this site, so usage can be counted per user without identifying who the user is.', 'statute-seo' ),
         );
 
