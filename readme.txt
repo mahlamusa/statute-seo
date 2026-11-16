@@ -1,7 +1,7 @@
 === Statute SEO ===
 Contributors: mahlamusa
 Tags: seo, schema, sitemap, redirects, ai
-Requires at least: 6.4
+Requires at least: 6.9
 Tested up to: 7.1
 Requires PHP: 8.1
 Stable tag: 1.0.0
@@ -204,13 +204,13 @@ Nothing is sent until you turn on Instant Indexing in **Statute SEO > Modules**,
 
 == Source code and libraries ==
 
-The scripts and styles in `assets/dist/` are built with Vite from the readable sources that ship with the plugin: `assets/js/` (the Vue apps and editor scripts) and `assets/css/`, with the build set-up in `package.json`, `package-lock.json` and `vite.config.js`. Each built script has a source map (`.map`) beside it. To rebuild, run `npm ci` and `npm run build` in the plugin folder.
+The scripts and styles in `assets/dist/` are built with Vite from the sources shipped in `assets/js/` and `assets/css/`, set up in `package.json`, `package-lock.json` and `vite.config.js`. Each built script has a source map beside it. Rebuild with `npm ci` and `npm run build`.
 
-Bundled third-party libraries:
+Bundled libraries:
 
-* Action Scheduler 3.9.3 (GPL-3.0-or-later), https://github.com/woocommerce/action-scheduler, in `vendor/woocommerce/action-scheduler/`.
-* Vue 3.5.45 (MIT), https://github.com/vuejs/core, Pinia 2.3.1 (MIT), https://github.com/vuejs/pinia, Ant Design Vue 4.2.6 and Ant Design Icons Vue 6.1.0 (MIT), https://github.com/vueComponent/ant-design-vue, axios 1.21.1 (MIT), https://github.com/axios/axios, and DOMPurify 3.4.18 (MPL-2.0 or Apache-2.0), https://github.com/cure53/DOMPurify, compiled into `assets/dist/` with their dependencies as pinned in `package-lock.json`.
-* Inter, JetBrains Mono and Playfair Display fonts from Fontsource 5.2.8 (SIL Open Font License 1.1), https://fontsource.org, in `assets/fonts/` with their licence texts.
+* Action Scheduler 4.2.0 (GPL-3.0-or-later): https://github.com/woocommerce/action-scheduler
+* Compiled into `assets/dist/`, with dependencies pinned in `package-lock.json`: Vue 3.5.45 (MIT) https://github.com/vuejs/core, Pinia 2.3.1 (MIT) https://github.com/vuejs/pinia, Ant Design Vue 4.2.6 and its icons 6.1.0 (MIT) https://github.com/vueComponent/ant-design-vue, axios 1.21.1 (MIT) https://github.com/axios/axios, DOMPurify 3.4.18 (MPL-2.0 or Apache-2.0) https://github.com/cure53/DOMPurify
+* Inter, JetBrains Mono and Playfair Display fonts, Fontsource 5.2.8 (SIL OFL 1.1) https://fontsource.org, in `assets/fonts/` with their licence texts.
 
 == Screenshots ==
 
