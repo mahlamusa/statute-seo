@@ -327,7 +327,7 @@ define( 'STATUTE_SEO_HUB_BASE_URL', 'https://hub.staging.example.com' );
 
 | Filter | Signature | Default | Notes |
 |---|---|---|---|
-| `statute_seo_api_base_url` | `apply_filters( 'statute_seo_api_base_url', $default )` | `STATUTE_SEO_API_BASE_URL` | Used for every API call and the public price list. Trailing slash removed. |
+| `statute_seo_api_base_url` | `apply_filters( 'statute_seo_api_base_url', $default )` | `STATUTE_SEO_API_BASE_URL` | Used for every API call. Trailing slash removed. |
 | `statute_seo_oauth_base_url` | `apply_filters( 'statute_seo_oauth_base_url', $default_base )` | `STATUTE_SEO_OAUTH_BASE_URL` | Sign-in, token exchange, refresh and revoke. |
 | `statute_seo_hub_base_url` | `apply_filters( 'statute_seo_hub_base_url', $default )` | `STATUTE_SEO_HUB_BASE_URL . '/v1'` | Hub API (enrolment and the daily heartbeat). Include the version path. |
 | `statute_seo_hub_web_url` | `apply_filters( 'statute_seo_hub_web_url', STATUTE_SEO_HUB_BASE_URL )` | `STATUTE_SEO_HUB_BASE_URL` | Links to the Hub website, for example billing. |

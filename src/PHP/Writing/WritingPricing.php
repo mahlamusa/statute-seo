@@ -17,7 +17,7 @@ defined( 'ABSPATH' ) || exit;
  * `pricing.writing`: `tiers.standard` and `tiers.premium`, each with
  * `words_per_credit`, `input_words_per_credit` and `minimum_credits`, plus
  * the flat `research_credits`, `image_credits` and `voice_learn_credits`.
- * It is part of both `GET /v1/account` and the public `GET /v1/pricing`. A
+ * It is part of the `GET /v1/account` response. A
  * Statute Cloud that does not report it yet gives null, and the editor shows
  * no estimate instead of failing.
  *

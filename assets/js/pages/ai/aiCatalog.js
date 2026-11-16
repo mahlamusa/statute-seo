@@ -9,7 +9,7 @@
  * @since 1.0.0
  */
 import { __, _n, sprintf } from '@wordpress/i18n'
-import { actionCost, freeBonusCredits, requiredPlan } from '@/js/cloud/cloudContext'
+import { actionCost, requiredPlan } from '@/js/cloud/cloudContext'
 import { optimizePriceLabel } from '@/js/pages/dashboard/dashboardAi'
 
 /**
@@ -338,24 +338,6 @@ export function toolPriceLabel(context, action) {
     if (cost === 0) return __( 'Free', 'statute-seo' )
     /* translators: %d: credits one run costs */
     return cost === null ? '' : sprintf( _n( '%d credit', '%d credits', cost, 'statute-seo' ), cost )
-}
-
-/**
- * Short offer of the free credits a new Statute Cloud account gets.
- *
- * Statute Cloud gives the free credits once, to a new account, so the
- * offer never promises them to every site that connects. Used by the AI
- * page Connect view and the Dashboard AI card.
- *
- * @since 1.0.0
- *
- * @param {Object} context Cloud context.
- * @returns {string} For example "100 free credits for new accounts", or empty when the number is unknown.
- */
-export function newAccountCreditsLabel(context) {
-    const credits = freeBonusCredits(context)
-    /* translators: %d: free credits a new Statute Cloud account gets */
-    return credits === null ? '' : sprintf( _n( '%d free credit for new accounts', '%d free credits for new accounts', credits, 'statute-seo' ), credits )
 }
 
 /**

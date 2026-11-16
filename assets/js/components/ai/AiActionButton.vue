@@ -20,8 +20,8 @@
  *
  * Shows the action, its cost and the balance left ("Generate · 1 credit ·
  * 94 left") when the cloud reports them, and hides them when it does not.
- * Before connecting it shows the cost from the public price list, without a
- * balance.
+ * Before connecting it shows neither, as nothing is asked of Statute Cloud
+ * until the site connects.
  * Not connected, or connected from an address that has since changed, opens
  * the Connect dialog; a plan below the one the action
  * needs, then a balance below the cost, is checked with the server once and,

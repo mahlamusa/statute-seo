@@ -29,7 +29,7 @@ This is the short version. For every detail, including error messages, read [Con
 
 ## Connect
 
-1. Go to **Statute SEO > AI**. A site that is not connected shows **Connect Statute Cloud for free**, the number of free credits new accounts get, and a list of what you can do with AI and what each action costs.
+1. Go to **Statute SEO > AI**. A site that is not connected shows **Connect Statute Cloud for free**, a list of what you can do with AI and a **See pricing** link. Credit prices show once the site is connected: Statute SEO asks Statute Cloud for nothing before that.
 2. Click **Connect Statute Cloud**. Your browser goes to Statute Cloud.
 3. Log in to the Hub, or create an account if you don't have one.
 4. Statute Cloud asks you to approve the connection. It shows the site being connected, so check the address is right.

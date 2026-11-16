@@ -17,7 +17,6 @@ use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\CloudContext;
 use StatuteSeo\Cloud\CloudSiteUrl;
 use StatuteSeo\Cloud\CredentialStore;
-use StatuteSeo\Cloud\PublicPricing;
 use WP_Error;
 
 /**
@@ -191,137 +190,31 @@ class CloudContextTest extends TestCase {
     }
 
     /**
-     * Stub the public price list answer.
-     *
-     * @param int                       $status HTTP status.
-     * @param array<string, mixed>|null $body   Decoded body, or null for an empty body.
+     * Not connected: connected false, no request to Statute Cloud, unknown prices and the pricing page link.
      *
      * @return void
      */
-    private function stub_public_pricing( int $status, ?array $body ): void {
-        Functions\expect( 'wp_remote_get' )->once()->andReturn( array( 'status' => $status ) );
-        Functions\when( 'wp_remote_retrieve_response_code' )->alias(
-            static function ( $response ) {
-                return $response['status'];
-            }
-        );
-        Functions\when( 'wp_remote_retrieve_body' )->justReturn( null === $body ? '' : json_encode( $body ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Raw body of the stubbed answer.
-    }
-
-    /**
-     * Public price list Statute Cloud publishes.
-     *
-     * @return array<string, mixed> Response.
-     */
-    private function pricing_response(): array {
-        return array(
-            'pricing'            => $this->account_response()['pricing'],
-            'plans'              => array(
-                array(
-                    'plan'               => 'free',
-                    'name'               => 'Free',
-                    'credits_per_period' => 0,
-                ),
-            ),
-            'credit_packs'       => array( array( 'credits' => 100 ) ),
-            'free_bonus_credits' => 100,
-            'rankings'           => array(
-                'keyword_limits' => array(
-                    'free'    => 0,
-                    'starter' => '50',
-                    'bad'     => 'x',
-                ),
-            ),
-        );
-    }
-
-    /**
-     * Not connected: connected false, no account call, and the public prices.
-     *
-     * Before public prices existed a site that was not connected never
-     * called the cloud; it now reads the public price list once.
-     *
-     * @return void
-     */
-    public function test_not_connected(): void {
+    public function test_not_connected_makes_no_cloud_request(): void {
+        Functions\expect( 'wp_remote_get' )->never();
+        Functions\expect( 'wp_remote_request' )->never();
         $api = Mockery::mock( ApiClient::class );
         $api->shouldNotReceive( 'get_account' );
-        $this->stub_public_pricing( 200, $this->pricing_response() );
+        $cloud = new CloudContext( $this->store( null ), $api );
 
-        $context = ( new CloudContext( $this->store( null ), $api, new PublicPricing() ) )->fetch( false, false );
-
-        $this->assertFalse( $context['connected'] );
-        $this->assertFalse( $context['stale'] );
-        $this->assertNull( $context['credit_balance'] );
-        $this->assertNull( $context['plan'] );
-        $this->assertSame( 'https://example.test/wp-admin/admin.php?page=statute-seo-ai', $context['urls']['connect'] );
-        $this->assertSame( '', $context['urls']['top_up'] );
-        $this->assertSame( '', $context['urls']['billing'] );
-        $this->assertSame( 1, $context['pricing']['actions']['generate_meta'] );
-        $this->assertSame( 10, $context['pricing']['optimize']['max'] );
-        $this->assertSame( 100, $context['free_bonus_credits'] );
-        $this->assertSame(
-            array(
-                'free'    => 0,
-                'starter' => 50,
-            ),
-            $context['rankings']['keyword_limits']
-        );
-        $this->assertNull( $context['rankings']['keyword_limit'] );
-    }
-
-    /**
-     * Not connected page loads read the cached price list only and are stale without it.
-     *
-     * @return void
-     */
-    public function test_not_connected_get_reads_cached_prices_only(): void {
-        Functions\expect( 'wp_remote_get' )->never();
-        $cloud = new CloudContext( $this->store( null ), Mockery::mock( ApiClient::class ), new PublicPricing() );
-
-        $context = $cloud->get();
-        $this->assertTrue( $context['stale'] );
-        $this->assertNull( $context['pricing']['actions'] );
-        $this->assertNull( $context['free_bonus_credits'] );
-
-        $this->transients[ PublicPricing::CACHE_TRANSIENT ] = $this->pricing_response();
-        $context = $cloud->get();
-        $this->assertFalse( $context['stale'] );
-        $this->assertSame( 100, $context['free_bonus_credits'] );
-        $this->assertSame( 1, $context['pricing']['actions']['generate_meta'] );
-    }
-
-    /**
-     * An unavailable price list shows no prices, is not stale and never marks the cloud unreachable.
-     *
-     * @return void
-     */
-    public function test_not_connected_without_price_list(): void {
-        $this->stub_public_pricing( 404, array( 'message' => 'Not found' ) );
-        $cloud = new CloudContext( $this->store( null ), Mockery::mock( ApiClient::class ), new PublicPricing() );
-
-        $context = $cloud->fetch( false, false );
-
-        $this->assertFalse( $context['connected'] );
-        $this->assertFalse( $context['unreachable'] );
-        $this->assertFalse( $context['stale'] );
-        $this->assertNull( $context['pricing']['actions'] );
-        $this->assertNull( $context['free_bonus_credits'] );
-        $this->assertNull( $context['rankings']['keyword_limits'] );
-        $this->assertFalse( $cloud->get()['stale'] );
-        $this->assertArrayNotHasKey( ApiClient::UNREACHABLE_TRANSIENT, $this->transients );
-    }
-
-    /**
-     * A free bonus of 0 is reported as 0, not as unknown.
-     *
-     * @return void
-     */
-    public function test_free_bonus_off_is_zero(): void {
-        $list                       = $this->pricing_response();
-        $list['free_bonus_credits'] = 0;
-
-        $this->assertSame( 0, CloudContext::snapshot_from_pricing( $list )['free_bonus_credits'] );
+        foreach ( array( $cloud->fetch( false, false ), $cloud->get() ) as $context ) {
+            $this->assertFalse( $context['connected'] );
+            $this->assertFalse( $context['unreachable'] );
+            $this->assertFalse( $context['stale'] );
+            $this->assertNull( $context['credit_balance'] );
+            $this->assertNull( $context['plan'] );
+            $this->assertNull( $context['pricing']['actions'] );
+            $this->assertNull( $context['pricing']['optimize'] );
+            $this->assertNull( $context['rankings']['keyword_limit'] );
+            $this->assertSame( 'https://example.test/wp-admin/admin.php?page=statute-seo-ai', $context['urls']['connect'] );
+            $this->assertSame( CloudContext::PRICING_URL, $context['urls']['pricing'] );
+            $this->assertSame( '', $context['urls']['top_up'] );
+            $this->assertSame( '', $context['urls']['billing'] );
+        }
     }
 
     /**
@@ -334,7 +227,7 @@ class CloudContextTest extends TestCase {
         $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( true );
         $api->shouldNotReceive( 'get_account' );
 
-        $context = ( new CloudContext( $this->store( $this->account() ), $api, new PublicPricing() ) )->fetch( false, false );
+        $context = ( new CloudContext( $this->store( $this->account() ), $api ) )->fetch( false, false );
 
         $this->assertFalse( $context['connected'] );
         $this->assertTrue( $context['unreachable'] );
@@ -350,7 +243,7 @@ class CloudContextTest extends TestCase {
         $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
         $api->shouldNotReceive( 'get_account' );
 
-        $context = ( new CloudContext( $this->store( $this->account() ), $api, new PublicPricing() ) )->get();
+        $context = ( new CloudContext( $this->store( $this->account() ), $api ) )->get();
 
         $this->assertTrue( $context['connected'] );
         $this->assertTrue( $context['stale'] );
@@ -370,7 +263,7 @@ class CloudContextTest extends TestCase {
         $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
         $api->shouldReceive( 'get_account' )->once()->andReturn( $this->account_response() );
 
-        $cloud = new CloudContext( $this->store( $this->account() ), $api, new PublicPricing() );
+        $cloud = new CloudContext( $this->store( $this->account() ), $api );
         $cloud->fetch( false, false );
         $context = $cloud->get();
 
@@ -402,9 +295,7 @@ class CloudContextTest extends TestCase {
             $context['pricing']['required_plans']
         );
         $this->assertSame( array( 'free', 'payg', 'starter', 'business', 'agency' ), $context['pricing']['plan_order'] );
-        $this->assertNull( $context['free_bonus_credits'] );
         $this->assertSame( 50, $context['rankings']['keyword_limit'] );
-        $this->assertNull( $context['rankings']['keyword_limits'] );
     }
 
     /**
@@ -431,7 +322,7 @@ class CloudContextTest extends TestCase {
 
         $this->options[ CloudSiteUrl::OPTION ] = 'https://old.example.test/';
 
-        $context = ( new CloudContext( $this->store( $this->account() ), $api, new PublicPricing() ) )->get();
+        $context = ( new CloudContext( $this->store( $this->account() ), $api ) )->get();
 
         $this->assertTrue( $context['connected'] );
         $this->assertTrue( $context['site_moved'] );
@@ -445,7 +336,7 @@ class CloudContextTest extends TestCase {
     public function test_site_not_moved_for_same_or_unknown_address(): void {
         $api = Mockery::mock( ApiClient::class );
         $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
-        $cloud = new CloudContext( $this->store( $this->account() ), $api, new PublicPricing() );
+        $cloud = new CloudContext( $this->store( $this->account() ), $api );
 
         $this->assertFalse( $cloud->get()['site_moved'] );
 
@@ -461,7 +352,7 @@ class CloudContextTest extends TestCase {
     public function test_site_moved_needs_a_connection(): void {
         $this->options[ CloudSiteUrl::OPTION ] = 'https://old.example.test/';
 
-        $context = ( new CloudContext( $this->store( null ), Mockery::mock( ApiClient::class ), new PublicPricing() ) )->get();
+        $context = ( new CloudContext( $this->store( null ), Mockery::mock( ApiClient::class ) ) )->get();
 
         $this->assertFalse( $context['site_moved'] );
     }
@@ -475,16 +366,16 @@ class CloudContextTest extends TestCase {
         $api = Mockery::mock( ApiClient::class );
         $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
         $api->shouldReceive( 'get_account' )->once()->andReturn( new WP_Error( 'refresh_failed', 'x' ) );
-        $this->stub_public_pricing( 200, $this->pricing_response() );
+        Functions\expect( 'wp_remote_get' )->never();
 
-        ( new CloudContext( $this->store( $this->account() ), $api, new PublicPricing() ) )->fetch( false, false );
+        ( new CloudContext( $this->store( $this->account() ), $api ) )->fetch( false, false );
 
-        $other_account = ( new CloudContext( $this->store( $this->account( 'acc_other' ) ), $api, new PublicPricing() ) )->get();
+        $other_account = ( new CloudContext( $this->store( $this->account( 'acc_other' ) ), $api ) )->get();
         $this->assertTrue( $other_account['connected'] );
         $this->assertTrue( $other_account['stale'] );
 
         $reconnected = new Account( 'acc_1', 'a@b.test', 'starter', 'new-token', 'refresh', 'secret', 4102448400 );
-        $context     = ( new CloudContext( $this->store( $reconnected ), $api, new PublicPricing() ) )->get();
+        $context     = ( new CloudContext( $this->store( $reconnected ), $api ) )->get();
         $this->assertTrue( $context['connected'] );
         $this->assertTrue( $context['stale'] );
     }
@@ -503,9 +394,9 @@ class CloudContextTest extends TestCase {
         $store     = Mockery::mock( CredentialStore::class );
         $store->shouldReceive( 'get_account' )->andReturn( $this->account(), $refreshed );
 
-        ( new CloudContext( $store, $api, new PublicPricing() ) )->fetch( false, false );
+        ( new CloudContext( $store, $api ) )->fetch( false, false );
 
-        $context = ( new CloudContext( $this->store( $refreshed ), $api, new PublicPricing() ) )->get();
+        $context = ( new CloudContext( $this->store( $refreshed ), $api ) )->get();
         $this->assertFalse( $context['stale'] );
         $this->assertSame( 94, $context['credit_balance'] );
     }
@@ -520,7 +411,7 @@ class CloudContextTest extends TestCase {
         $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
         $api->shouldReceive( 'get_account' )->twice()->andReturn( $this->account_response() );
 
-        $cloud = new CloudContext( $this->store( $this->account() ), $api, new PublicPricing() );
+        $cloud = new CloudContext( $this->store( $this->account() ), $api );
         $cloud->fetch( false, false );
         $cloud->fetch( true, false );
 
@@ -537,7 +428,7 @@ class CloudContextTest extends TestCase {
         $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
         $api->shouldReceive( 'get_account' )->once()->andReturn( $this->account_response() );
 
-        $cloud  = new CloudContext( $this->store( $this->account() ), $api, new PublicPricing() );
+        $cloud  = new CloudContext( $this->store( $this->account() ), $api );
         $first  = $cloud->fetch( true, false );
         $second = $cloud->fetch( true, false );
 
@@ -562,7 +453,7 @@ class CloudContextTest extends TestCase {
         $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
         $api->shouldReceive( 'get_account' )->twice()->andReturn( $this->account_response(), $after );
 
-        $cloud = new CloudContext( $this->store( $this->account() ), $api, new PublicPricing() );
+        $cloud = new CloudContext( $this->store( $this->account() ), $api );
         $cloud->fetch( true, false );
         CloudContext::forget();
 
@@ -579,7 +470,7 @@ class CloudContextTest extends TestCase {
         $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
         $api->shouldReceive( 'get_account' )->twice()->andReturn( $this->account_response() );
 
-        $cloud = new CloudContext( $this->store( $this->account() ), $api, new PublicPricing() );
+        $cloud = new CloudContext( $this->store( $this->account() ), $api );
         $cloud->fetch( true, false );
         Functions\when( 'get_current_user_id' )->justReturn( 8 );
         $cloud->fetch( true, false );
@@ -600,7 +491,7 @@ class CloudContextTest extends TestCase {
         $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
         $api->shouldReceive( 'get_account' )->twice()->andReturn( $this->account_response(), $topped_up );
 
-        $cloud = new CloudContext( $this->store( $this->account() ), $api, new PublicPricing() );
+        $cloud = new CloudContext( $this->store( $this->account() ), $api );
         $cloud->fetch( true, false );
         $back  = $cloud->fetch( true, true );
         $again = $cloud->fetch( true, true );
@@ -622,7 +513,7 @@ class CloudContextTest extends TestCase {
         $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
         $api->shouldReceive( 'get_account' )->andReturn( $this->account_response() );
 
-        $cloud = new CloudContext( $this->store( $this->account() ), $api, new PublicPricing() );
+        $cloud = new CloudContext( $this->store( $this->account() ), $api );
         $cloud->fetch( true, false );
         $cloud->fetch( true, true );
 
@@ -640,14 +531,14 @@ class CloudContextTest extends TestCase {
         $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
         $api->shouldReceive( 'get_account' )->andReturn( $this->account_response() );
 
-        $cloud = new CloudContext( $this->store( $this->account() ), $api, new PublicPricing() );
+        $cloud = new CloudContext( $this->store( $this->account() ), $api );
         $cloud->fetch( false, true );
 
         $this->assertArrayNotHasKey( CloudContext::BILLING_REFRESH_TRANSIENT_PREFIX . '7', $this->transients );
     }
 
     /**
-     * Credentials the cloud rejects report connected false, with the public prices.
+     * Credentials the cloud rejects report connected false, without asking for prices.
      *
      * @return void
      */
@@ -655,14 +546,14 @@ class CloudContextTest extends TestCase {
         $api = Mockery::mock( ApiClient::class );
         $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
         $api->shouldReceive( 'get_account' )->once()->andReturn( new WP_Error( 'refresh_failed', 'x' ) );
-        $this->stub_public_pricing( 200, $this->pricing_response() );
+        Functions\expect( 'wp_remote_get' )->never();
 
-        $cloud   = new CloudContext( $this->store( $this->account() ), $api, new PublicPricing() );
+        $cloud   = new CloudContext( $this->store( $this->account() ), $api );
         $context = $cloud->fetch( false, false );
 
         $this->assertFalse( $context['connected'] );
         $this->assertNull( $context['plan'] );
-        $this->assertSame( 100, $context['free_bonus_credits'] );
+        $this->assertNull( $context['pricing']['actions'] );
         $this->assertFalse( $cloud->get()['connected'] );
     }
 
@@ -676,7 +567,7 @@ class CloudContextTest extends TestCase {
         $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
         $api->shouldReceive( 'get_account' )->andReturn( new WP_Error( 'invalid_response', 'x' ) );
 
-        $context = ( new CloudContext( $this->store( $this->account() ), $api, new PublicPricing() ) )->fetch( false, false );
+        $context = ( new CloudContext( $this->store( $this->account() ), $api ) )->fetch( false, false );
 
         $this->assertTrue( $context['connected'] );
         $this->assertFalse( $context['stale'] );
@@ -694,7 +585,7 @@ class CloudContextTest extends TestCase {
         $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
         $api->shouldReceive( 'get_account' )->andReturn( new WP_Error( 'cloud_unreachable', 'x' ) );
 
-        $context = ( new CloudContext( $this->store( $this->account() ), $api, new PublicPricing() ) )->fetch( false, false );
+        $context = ( new CloudContext( $this->store( $this->account() ), $api ) )->fetch( false, false );
 
         $this->assertFalse( $context['connected'] );
         $this->assertTrue( $context['unreachable'] );
@@ -729,7 +620,7 @@ class CloudContextTest extends TestCase {
         $api->shouldReceive( 'is_cloud_unreachable' )->andReturn( false );
         $api->shouldReceive( 'get_account' )->once()->andReturn( $this->account_response() );
 
-        $context = ( new CloudContext( $this->store( $this->account() ), $api, new PublicPricing() ) )->fetch( false, false );
+        $context = ( new CloudContext( $this->store( $this->account() ), $api ) )->fetch( false, false );
 
         $this->assertSame( 'starter', $context['plan'] );
         $this->assertSame( 94, $context['credit_balance'] );
@@ -741,6 +632,7 @@ class CloudContextTest extends TestCase {
         $this->assertSame(
             array(
                 'connect'   => 'https://example.test/wp-admin/admin.php?page=statute-seo-ai',
+                'pricing'   => CloudContext::PRICING_URL,
                 'billing'   => 'https://hub.example.test/billing?org=org_1',
                 'top_up'    => 'https://hub.example.test/billing?org=org_1&top_up=1',
                 'subscribe' => 'https://hub.example.test/billing?org=org_1&subscribe=1',
