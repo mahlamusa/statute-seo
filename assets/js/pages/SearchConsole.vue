@@ -55,7 +55,8 @@
                     {{ __( 'Surface clicks, impressions, top queries, top pages, and index coverage from your Search Console property — right inside WordPress. No client-side keys to manage.', 'statute-seo' ) }}
                 </p>
                 <p class="dim" style="max-width: 560px; margin: 0 auto 24px; font-size: 13px;">
-                    {{ __( 'Google asks you for read-only access. Statute SEO can view your Search Console data but cannot change your property.', 'statute-seo' ) }}
+                    {{ __( 'Google asks you to share your email address and read-only access to your Search Console data. Statute SEO can view your Search Console data but cannot change your property, and uses it only to show it to you here.', 'statute-seo' ) }}
+                    <a :href="GOOGLE_DATA_POLICY_URL" target="_blank" rel="noopener noreferrer">{{ __( 'How we handle Google data', 'statute-seo' ) }}</a>
                 </p>
                 <button class="btn btn--accent" type="button" :disabled="connecting" @click="onConnect">
                     <Icon v-if="connecting" name="refresh" :size="13" />
@@ -238,6 +239,9 @@ import { coverageColumns, needsStatusReload, selectPropertyErrorMessage, takeGsc
 defineProps({
     standalone: { type: Boolean, default: false },
 })
+
+// The Google user data section of the Statute Cloud privacy policy, which Google's app verification checks.
+const GOOGLE_DATA_POLICY_URL = 'https://statuteseo.com/privacy/#google-user-data'
 
 const PRESETS = [
     { days: 7,   label: __( 'Last 7 days', 'statute-seo' ) },
