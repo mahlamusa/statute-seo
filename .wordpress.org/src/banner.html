@@ -7,56 +7,125 @@
 Source for banner-772x250.png and banner-1544x500.png. Render at a 772x250
 viewport (add ?scale=2 and a 1544x500 viewport for the retina banner).
 Colours and fonts come from assets/css/design-system.css and assets/fonts.
-The bottom-left corner stays empty for the wordpress.org title overlay.
+wordpress.org shows the plugin name below the banner, so the whole banner
+is used: a search result and an AI answer on the left, the lockup and the
+feature icons on the right. The icons are drawn inline here.
 Serve the plugin root over HTTP so the fonts and logo load from ../../assets.
 The icons: ../icon.svg is the source; icon-256x256.png and icon-128x128.png
 are it rendered at a 256x256 and a 128x128 viewport.
 -->
 <style>
 @font-face { font-family: "Playfair Display"; font-weight: 600; src: url("../../assets/fonts/playfair-display-600.woff2") format("woff2"); }
+@font-face { font-family: "Inter"; font-weight: 400; src: url("../../assets/fonts/inter-400.woff2") format("woff2"); }
 @font-face { font-family: "Inter"; font-weight: 500; src: url("../../assets/fonts/inter-500.woff2") format("woff2"); }
 @font-face { font-family: "Inter"; font-weight: 600; src: url("../../assets/fonts/inter-600.woff2") format("woff2"); }
-:root { --ink: #002147; --gold: #D4AF37; --bg: #f5f3ee; --ink-3: #708090; }
+:root { --ink: #002147; --gold: #D4AF37; --bg: #f5f3ee; --ink-3: #708090; --line: rgba(245, 243, 238, 0.14); }
 html, body { margin: 0; padding: 0; overflow: hidden; background: var(--ink); }
 .banner {
     position: relative; width: 772px; height: 250px; overflow: hidden;
     background:
-        radial-gradient(circle at 78% 30%, rgba(212, 175, 55, 0.10), transparent 55%),
+        radial-gradient(circle at 20% 45%, rgba(212, 175, 55, 0.10), transparent 45%),
+        radial-gradient(circle at 80% 30%, rgba(212, 175, 55, 0.08), transparent 50%),
         linear-gradient(135deg, #00193a 0%, #002147 55%, #0a2d5a 100%);
-    font-family: "Inter", sans-serif;
+    font-family: "Inter", sans-serif; color: var(--bg);
 }
 .banner.x2 { zoom: 2; }
 .grid {
-    position: absolute; inset: 0; opacity: 0.07;
+    position: absolute; inset: 0; opacity: 0.06;
     background-image: linear-gradient(var(--bg) 1px, transparent 1px), linear-gradient(90deg, var(--bg) 1px, transparent 1px);
     background-size: 26px 26px;
-    -webkit-mask-image: linear-gradient(90deg, transparent 30%, #000 100%);
-            mask-image: linear-gradient(90deg, transparent 30%, #000 100%);
 }
 .rule { position: absolute; left: 0; right: 0; top: 0; height: 4px; background: var(--gold); }
-.lockup { position: absolute; top: 42px; right: 44px; display: flex; align-items: center; gap: 22px; }
+svg { display: block; }
+
+/* Left: a search result and an AI answer. */
+.stage { position: absolute; left: 30px; top: 26px; width: 262px; }
+.search {
+    display: flex; align-items: center; gap: 8px; height: 30px; padding: 0 12px;
+    border-radius: 15px; background: var(--bg); color: #33475b; font-size: 11.5px; font-weight: 500;
+    box-shadow: 0 8px 20px -10px rgba(0, 0, 0, 0.6);
+}
+.search .q { flex: 1; }
+.result {
+    margin-top: 10px; padding: 10px 12px; border-radius: 10px;
+    background: rgba(245, 243, 238, 0.07); border: 1px solid var(--line);
+}
+.result .url { display: flex; align-items: center; gap: 6px; font-size: 9.5px; color: rgba(245, 243, 238, 0.65); }
+.result .fav { width: 14px; height: 14px; border-radius: 50%; background: var(--bg); display: flex; align-items: center; justify-content: center; }
+.result .fav img { width: 11px; height: 11px; }
+.result .title { margin-top: 5px; font-size: 12.5px; font-weight: 600; color: #f0d77a; }
+.result .bars { margin-top: 6px; }
+.result .bar { height: 4px; border-radius: 2px; background: rgba(245, 243, 238, 0.22); margin-top: 4px; }
+.result .meta { display: flex; align-items: center; gap: 6px; margin-top: 7px; font-size: 9.5px; color: rgba(245, 243, 238, 0.7); }
+.stars { color: var(--gold); letter-spacing: 1px; font-size: 10px; }
+.ai {
+    position: relative; margin: 10px 0 0 26px; padding: 9px 12px; border-radius: 10px;
+    background: linear-gradient(135deg, rgba(212, 175, 55, 0.22), rgba(212, 175, 55, 0.08));
+    border: 1px solid rgba(212, 175, 55, 0.5);
+    display: flex; align-items: center; gap: 9px; font-size: 10.5px; line-height: 1.35;
+}
+.ai b { color: #f0d77a; font-weight: 600; }
+
+/* Right: lockup, tagline and feature icons. */
+.lockup { position: absolute; top: 30px; left: 322px; right: 30px; }
+.head { display: flex; align-items: center; gap: 16px; }
 .mark {
-    width: 112px; height: 112px; border-radius: 50%; background: var(--bg); flex: none;
+    width: 84px; height: 84px; border-radius: 50%; background: var(--bg); flex: none;
     display: flex; align-items: center; justify-content: center;
     box-shadow: 0 0 0 3px rgba(212, 175, 55, 0.35), 0 12px 30px -10px rgba(0, 0, 0, 0.5);
 }
-.mark img { width: 96px; height: 96px; display: block; }
-.name { font-family: "Playfair Display", serif; font-weight: 600; font-size: 54px; line-height: 1; color: var(--bg); letter-spacing: -0.5px; white-space: nowrap; }
+.mark img { width: 72px; height: 72px; display: block; }
+.name { font-family: "Playfair Display", serif; font-weight: 600; font-size: 48px; line-height: 1; letter-spacing: -0.5px; white-space: nowrap; }
 .name span { color: var(--gold); }
-.tagline { margin-top: 12px; font-size: 13px; font-weight: 600; letter-spacing: 3.2px; text-transform: uppercase; color: var(--gold); }
-.sub { margin-top: 8px; font-size: 13.5px; font-weight: 500; color: rgba(245, 243, 238, 0.78); }
+.tagline { margin-top: 9px; font-size: 11.5px; font-weight: 600; letter-spacing: 3px; text-transform: uppercase; color: var(--gold); }
+.sub { margin-top: 14px; font-size: 13px; font-weight: 500; line-height: 1.45; color: rgba(245, 243, 238, 0.85); }
+.features { display: flex; justify-content: space-between; margin-top: 14px; }
+.feature { display: flex; flex-direction: column; align-items: center; gap: 5px; width: 60px; font-size: 9.5px; font-weight: 600; color: rgba(245, 243, 238, 0.8); }
+.feature .ic {
+    width: 32px; height: 32px; border-radius: 9px; display: flex; align-items: center; justify-content: center;
+    background: rgba(245, 243, 238, 0.08); border: 1px solid var(--line); color: var(--gold);
+}
+.feature.geo .ic { background: rgba(212, 175, 55, 0.2); border-color: rgba(212, 175, 55, 0.55); }
 </style>
 </head>
 <body>
 <div class="banner" id="banner">
     <div class="grid"></div>
     <div class="rule"></div>
+
+    <div class="stage">
+        <div class="search">
+            <svg width="13" height="13" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.6" stroke-linecap="round"><circle cx="10.5" cy="10.5" r="6.5"/><path d="M15.5 15.5 21 21"/></svg>
+            <span class="q">how to grow organic traffic</span>
+        </div>
+        <div class="result">
+            <div class="url"><span class="fav"><img src="../../assets/images/logo/statute-seo-icon.svg" alt=""></span>yoursite.com › guides</div>
+            <div class="title">Grow Organic Traffic: The Guide</div>
+            <div class="bars"><div class="bar" style="width: 96%"></div><div class="bar" style="width: 78%"></div></div>
+            <div class="meta"><span class="stars">★★★★★</span>Rich result · FAQ · Breadcrumbs</div>
+        </div>
+        <div class="ai">
+            <svg width="20" height="20" viewBox="0 0 24 24" fill="#D4AF37"><path d="M12 2.5l2.1 6.1 6.1 2.1-6.1 2.1L12 19l-2.1-6.2-6.1-2.1 6.1-2.1z"/><path d="M19 15l.9 2.4 2.4.9-2.4.9L19 21.6l-.9-2.4-2.4-.9 2.4-.9z"/></svg>
+            <div>AI answers cite <b>yoursite.com</b><br>as a trusted source</div>
+        </div>
+    </div>
+
     <div class="lockup">
-        <div class="mark"><img src="../../assets/images/logo/statute-seo-icon.svg" alt=""></div>
-        <div>
-            <div class="name">Statute <span>SEO</span></div>
-            <div class="tagline">The Standard of Search</div>
-            <div class="sub">Titles, schema, sitemaps, redirects and audits</div>
+        <div class="head">
+            <div class="mark"><img src="../../assets/images/logo/statute-seo-icon.svg" alt=""></div>
+            <div>
+                <div class="name">Statute <span>SEO</span></div>
+                <div class="tagline">The Standard of Search</div>
+            </div>
+        </div>
+        <div class="sub">Rank in search and get cited in AI answers.<br>Titles, schema, sitemaps, redirects and audits in one plugin.</div>
+        <div class="features">
+            <div class="feature"><span class="ic"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 6h16M4 12h10M4 18h13"/></svg></span>Titles</div>
+            <div class="feature"><span class="ic"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M8 4c-2 0-3 1-3 3v2.5c0 1.2-.8 2.5-2 2.5 1.2 0 2 1.3 2 2.5V17c0 2 1 3 3 3M16 4c2 0 3 1 3 3v2.5c0 1.2.8 2.5 2 2.5-1.2 0-2 1.3-2 2.5V17c0 2-1 3-3 3"/></svg></span>Schema</div>
+            <div class="feature"><span class="ic"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><rect x="9" y="3" width="6" height="5" rx="1"/><rect x="3" y="16" width="6" height="5" rx="1"/><rect x="15" y="16" width="6" height="5" rx="1"/><path d="M12 8v4M6 16v-4h12v4"/></svg></span>Sitemaps</div>
+            <div class="feature"><span class="ic"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 17V11a4 4 0 0 1 4-4h11"/><path d="M15 3l4 4-4 4"/></svg></span>Redirects</div>
+            <div class="feature"><span class="ic"><svg width="17" height="17" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round" stroke-linejoin="round"><path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/></svg></span>Audits</div>
+            <div class="feature geo"><span class="ic"><svg width="17" height="17" viewBox="0 0 24 24" fill="currentColor"><path d="M11 3l1.9 5.6L18.5 10.5l-5.6 1.9L11 18l-1.9-5.6L3.5 10.5l5.6-1.9z"/><path d="M18.5 14.5l.9 2.3 2.3.9-2.3.9-.9 2.3-.9-2.3-2.3-.9 2.3-.9z"/></svg></span>AI / GEO</div>
         </div>
     </div>
 </div>
