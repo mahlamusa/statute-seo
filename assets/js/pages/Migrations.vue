@@ -19,14 +19,8 @@
           <div class="audit-list">
             <div v-for="plugin in activePlugins" :key="plugin.key" class="issue">
               <div class="issue__sev" style="background: transparent; border: none; padding: 0;">
-                <img
-                  v-if="pluginLogo(plugin.key)"
-                  :src="pluginLogo(plugin.key)"
-                  :alt="plugin.name + ' logo'"
-                  class="plugin-logo"
-                />
-                <div v-else class="plugin-logo plugin-logo--placeholder">
-                  {{ plugin.name.charAt(0).toUpperCase() }}
+                <div class="plugin-badge" aria-hidden="true">
+                  {{ pluginInitial(plugin.name) }}
                 </div>
               </div>
 
@@ -84,14 +78,8 @@
         <div class="audit-list">
           <div v-for="entry in history" :key="entry.date" class="issue">
             <div class="issue__sev" style="background: transparent; border: none; padding: 0;">
-              <img
-                v-if="pluginLogo(entry.plugin_key)"
-                :src="pluginLogo(entry.plugin_key)"
-                :alt="pluginDisplayName(entry) + ' logo'"
-                class="plugin-logo plugin-logo--small"
-              />
-              <div v-else class="plugin-logo plugin-logo--small plugin-logo--placeholder">
-                {{ pluginDisplayName(entry).charAt(0).toUpperCase() }}
+              <div class="plugin-badge plugin-badge--small" aria-hidden="true">
+                {{ pluginInitial(pluginDisplayName(entry)) }}
               </div>
             </div>
             <div style="flex: 1;">
@@ -167,10 +155,10 @@ import {
 import Pill from '@/js/components/ui/Pill.vue'
 import Icon from '@/js/components/ui/Icon.vue'
 import Bar from '@/js/components/ui/Bar.vue'
-import { usePluginLogos } from '@/js/composables/usePluginLogos'
+import { usePluginNames } from '@/js/composables/usePluginNames'
 import { dataImportDescription } from '@/js/pages/migrations/migrationCopy'
 
-const { pluginLogo, pluginDisplayName } = usePluginLogos()
+const { pluginDisplayName, pluginInitial } = usePluginNames()
 
 const plugins = ref([])
 const history = ref([])
@@ -305,30 +293,26 @@ onBeforeUnmount(() => {
   padding: 0;
 }
 
-.plugin-logo {
+.plugin-badge {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
   width: 40px;
   height: 40px;
-  object-fit: contain;
+  background: var(--surface-2);
+  border: 1px solid var(--line);
   border-radius: var(--radius-sm);
+  color: var(--ink-2);
+  font-weight: 600;
+  font-size: 18px;
 }
 
-.plugin-logo--small {
+.plugin-badge--small {
   width: 28px;
   height: 28px;
 }
 
-.plugin-logo--placeholder {
-  display: inline-flex;
-  align-items: center;
-  justify-content: center;
-  background: var(--accent);
-  color: #fff;
-  font-weight: 600;
-  font-size: 18px;
-  border-radius: var(--radius-sm);
-}
-
-.plugin-logo--small.plugin-logo--placeholder {
+.plugin-badge--small {
   font-size: 13px;
 }
 
