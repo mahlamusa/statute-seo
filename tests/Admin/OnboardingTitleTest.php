@@ -73,7 +73,7 @@ class OnboardingTitleTest extends TestCase {
         Functions\when( 'add_menu_page' )->justReturn( 'toplevel_page_statute-seo' );
         Functions\when( 'add_submenu_page' )->alias(
             static function ( $parent_slug, $page_title, $menu_title, $capability, $slug ) {
-                return null === $parent_slug ? 'admin_page_' . $slug : 'statute-seo_page_' . $slug;
+                return '' === $parent_slug ? 'admin_page_' . $slug : 'statute-seo_page_' . $slug;
             }
         );
 
