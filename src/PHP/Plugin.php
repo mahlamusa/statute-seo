@@ -1,5 +1,15 @@
 <?php
+/**
+ * Main plugin orchestrator.
+ *
+ * @package StatuteSeo
+ * @since   1.0.0
+ */
+
 namespace StatuteSeo;
+
+// Before the imports: Plugin Check only looks for the guard in the first lines of a file.
+defined( 'ABSPATH' ) || exit;
 
 use StatuteSeo\Admin\AdminStyles;
 use StatuteSeo\Admin\BulkActions;
@@ -137,8 +147,6 @@ use StatuteSeo\Writing\WritingModule;
 use StatuteSeoPro\REST\ProRedirectionsController;
 use Throwable;
 use WP_Post;
-
-defined( 'ABSPATH' ) || exit;
 
 /**
  * Main plugin orchestrator.
