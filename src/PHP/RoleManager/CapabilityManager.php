@@ -1,6 +1,8 @@
 <?php
 namespace StatuteSeo\RoleManager;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Registers Statute SEO capabilities and assigns default caps to roles on install.
  */

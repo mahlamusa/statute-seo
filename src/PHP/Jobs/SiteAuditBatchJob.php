@@ -12,6 +12,8 @@ use StatuteSeo\Audit\SiteAuditEngine;
 use StatuteSeo\Utils\Logger;
 use Throwable;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Background batch job for site-wide SEO audit.
  *

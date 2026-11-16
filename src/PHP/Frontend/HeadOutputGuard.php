@@ -4,6 +4,8 @@ namespace StatuteSeo\Frontend;
 use StatuteSeo\Utils\Logger;
 use Throwable;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Renders front-end head output into a string so a failure cannot cut the page short.
  *

@@ -3,6 +3,8 @@ namespace StatuteSeo\Admin;
 
 use WP_User;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Adds an "SEO" column with an "Edit SEO" trigger button to the user list table
  * and an inline trigger on the user profile screen.

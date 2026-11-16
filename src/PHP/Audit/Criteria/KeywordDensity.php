@@ -5,6 +5,8 @@ use WP_Post;
 use StatuteSeo\Audit\AuditContext;
 use StatuteSeo\Audit\CriterionResult;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Checks whether keyword density is in the optimal 0.8–1.5% range.
  *

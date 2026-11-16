@@ -3,6 +3,8 @@ namespace StatuteSeo\Frontend;
 
 use StatuteSeo\Services\AcfExtractor;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * ACF Integration module: appends ACF field text to post content for SEO analysis.
  *

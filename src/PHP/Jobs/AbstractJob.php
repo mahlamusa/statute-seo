@@ -8,6 +8,8 @@
 
 namespace StatuteSeo\Jobs;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Convenience base class implementing the boilerplate parts of JobInterface.
  *

@@ -13,6 +13,8 @@ use StatuteSeo\Database;
 use StatuteSeo\Settings;
 use WP_Error;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Façade over the Statute Connect proxy for Google Search Console.
  *

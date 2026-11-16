@@ -13,6 +13,8 @@ use StatuteSeo\Sitemap\SitemapRouter;
 use StatuteSeo\Frontend\LlmsTxtOutput;
 use StatuteSeo\Frontend\IndexNowKeyFile;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Handles plugin activation logic.
  *

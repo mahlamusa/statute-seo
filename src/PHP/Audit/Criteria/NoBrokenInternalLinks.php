@@ -14,6 +14,8 @@ use StatuteSeo\Services\BrokenLinkService;
 use StatuteSeo\Settings;
 use WP_Post;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Checks that the post has no recorded broken links.
  *

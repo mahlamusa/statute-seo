@@ -6,6 +6,8 @@ use StatuteSeo\Services\ModuleRegistry;
 use StatuteSeo\Utils\SchemaProperties;
 use WP_Post;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Rich Snippet schema integration: per-post schema type selection and custom schema builders.
  *

@@ -9,6 +9,8 @@
  *
  * @return string[]
  */
+defined( 'ABSPATH' ) || exit;
+
 return array(
     '\b(is|are|was|were|be|been|being)\s+\w+ed\b',
     '\b(is|are|was|were|be|been|being)\s+\w+en\b',

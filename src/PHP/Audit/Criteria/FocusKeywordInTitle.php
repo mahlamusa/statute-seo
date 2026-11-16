@@ -5,6 +5,8 @@ use WP_Post;
 use StatuteSeo\Audit\AuditContext;
 use StatuteSeo\Audit\CriterionResult;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Checks whether the focus keyword appears in the SEO title.
  *

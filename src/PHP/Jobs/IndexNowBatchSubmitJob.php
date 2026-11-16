@@ -10,6 +10,8 @@ namespace StatuteSeo\Jobs;
 
 use StatuteSeo\Services\IndexNowService;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Background job: submit queued URLs to the IndexNow API in one batch.
  *

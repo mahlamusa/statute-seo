@@ -11,6 +11,8 @@ namespace StatuteSeo\Services;
 use StatuteSeo\Database;
 use StatuteSeo\Meta\RobotsDirectives;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Multi-phase All in One SEO migration.
  *

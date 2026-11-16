@@ -4,6 +4,8 @@ namespace StatuteSeo\Frontend;
 use StatuteSeo\Settings;
 use WP_Post;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * BuddyPress SEO integration.
  */

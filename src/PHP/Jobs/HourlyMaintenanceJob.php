@@ -8,6 +8,8 @@
 
 namespace StatuteSeo\Jobs;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Recurring maintenance job: keeps the statute_seo_logs option from growing unbounded.
  *

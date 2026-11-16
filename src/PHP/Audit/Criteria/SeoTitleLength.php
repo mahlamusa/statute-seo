@@ -5,6 +5,8 @@ use WP_Post;
 use StatuteSeo\Audit\AuditContext;
 use StatuteSeo\Audit\CriterionResult;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Checks that the SEO title is within the optimal 50–60 character range.
  *

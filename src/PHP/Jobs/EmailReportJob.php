@@ -16,6 +16,8 @@ use StatuteSeo\TrackedPostTypes;
 use StatuteSeo\Utils\Logger;
 use WP_Query;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Recurring background job that builds and dispatches the periodic SEO email report.
  *

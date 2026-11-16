@@ -8,6 +8,8 @@
 
 namespace StatuteSeo\Email;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Mirrors the dashboard's CSS custom properties (--ink, --gold, --surface-2,
  * --line, etc.) as PHP constants. Email HTML cannot use CSS variables because

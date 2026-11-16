@@ -6,6 +6,8 @@ use StatuteSeo\Utils\TitleTemplate;
 use WP_Term;
 use WP_User;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Twitter Card meta tag output in wp_head.
  *

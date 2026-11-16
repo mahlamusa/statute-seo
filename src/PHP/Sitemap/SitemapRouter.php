@@ -4,6 +4,8 @@ namespace StatuteSeo\Sitemap;
 use StatuteSeo\Settings;
 use StatuteSeo\TrackedPostTypes;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Routes sitemap requests via WordPress rewrite rules.
  *

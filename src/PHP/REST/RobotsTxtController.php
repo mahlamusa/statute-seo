@@ -7,6 +7,8 @@ use WP_REST_Server;
 
 use StatuteSeo\Frontend\RobotsTxtEditor;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * REST endpoints for the robots.txt editor.
  *

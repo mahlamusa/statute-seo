@@ -12,6 +12,8 @@ use StatuteSeo\Database;
 use StatuteSeo\Settings;
 use WP_Error;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Handles CRUD, matching, hit-logging, and bulk operations for redirects.
  *

@@ -10,6 +10,8 @@ namespace StatuteSeo\Jobs;
 
 use StatuteSeo\Cloud\Hub\HubClient;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Recurring job that sends daily hub heartbeat telemetry.
  *

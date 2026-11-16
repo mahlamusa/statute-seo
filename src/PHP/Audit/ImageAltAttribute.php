@@ -1,6 +1,8 @@
 <?php
 namespace StatuteSeo\Audit;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Decides whether an img tag lacks alt text or is explicitly marked decorative.
  *

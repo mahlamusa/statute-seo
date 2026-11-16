@@ -7,6 +7,8 @@ use WP_REST_Server;
 
 use StatuteSeo\Utils\Logger;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * REST endpoint for plugin operation logs.
  */

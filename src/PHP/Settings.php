@@ -7,6 +7,8 @@ use StatuteSeo\Services\ModuleRegistry;
 use StatuteSeo\Writing\ImageHouseStyle;
 use StatuteSeo\Sitemap\SitemapCache;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Nested settings schema and get/set.
  *

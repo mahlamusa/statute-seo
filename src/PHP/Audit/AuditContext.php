@@ -5,6 +5,8 @@ use StatuteSeo\Utils\TitleTemplate;
 use WP_Post;
 use Elementor\Plugin;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Shared context bag passed to every criterion during a single post audit.
  *

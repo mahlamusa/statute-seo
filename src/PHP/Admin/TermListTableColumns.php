@@ -1,6 +1,8 @@
 <?php
 namespace StatuteSeo\Admin;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Adds an "SEO" column with an "Edit SEO" trigger button to term list tables.
  *

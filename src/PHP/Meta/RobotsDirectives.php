@@ -1,6 +1,8 @@
 <?php
 namespace StatuteSeo\Meta;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Reads and edits the per-object robots directives list.
  *

@@ -18,6 +18,8 @@ use StatuteSeo\Services\SureRankMigrationService;
 use StatuteSeo\Services\YoastMigrationService;
 use StatuteSeo\Utils\Logger;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Background job: migrate SEO data from another plugin.
  *

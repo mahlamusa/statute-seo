@@ -5,6 +5,8 @@ use StatuteSeo\Settings;
 use WP_Term;
 use WP_User;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Robots meta tag output via the wp_robots filter (WP 5.7+).
  */

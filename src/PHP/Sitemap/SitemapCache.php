@@ -4,6 +4,8 @@ namespace StatuteSeo\Sitemap;
 use StatuteSeo\Meta\RobotsDirectives;
 use StatuteSeo\Settings;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Transient cache for generated sitemap XML.
  *

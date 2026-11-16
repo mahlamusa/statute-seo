@@ -8,6 +8,8 @@
 
 namespace StatuteSeo\Email;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Composes the standard Statute SEO transactional-email chrome.
  *

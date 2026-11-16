@@ -1,6 +1,8 @@
 <?php
 namespace StatuteSeo\Utils;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Validate SEO field lengths and counts.
  */

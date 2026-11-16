@@ -13,6 +13,8 @@ use StatuteSeo\Writing\ConversationRepository;
 use StatuteSeo\Writing\HistoryPruner;
 use StatuteSeo\Writing\HistoryRepository;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Recurring job that deletes the Content AI runs and chats older than the history retention setting.
  *

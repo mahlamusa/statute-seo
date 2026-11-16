@@ -8,6 +8,8 @@
 
 namespace StatuteSeo\Multilingual;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Contract every multilingual provider must implement.
  *

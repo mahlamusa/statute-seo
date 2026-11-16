@@ -3,6 +3,8 @@ namespace StatuteSeo\Frontend;
 
 use StatuteSeo\Settings;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * RSS feed content modifications: prepend/append content with variable replacement.
  */

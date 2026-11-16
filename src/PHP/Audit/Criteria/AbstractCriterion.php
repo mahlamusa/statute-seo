@@ -3,6 +3,8 @@ namespace StatuteSeo\Audit\Criteria;
 
 use StatuteSeo\Audit\CriterionResult;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Abstract base for criterion classes.
  *

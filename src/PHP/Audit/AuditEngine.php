@@ -4,6 +4,8 @@ namespace StatuteSeo\Audit;
 use StatuteSeo\Audit\Criteria\CriterionInterface;
 use WP_Post;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Per-post audit engine.
  *

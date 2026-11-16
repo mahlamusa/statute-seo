@@ -5,6 +5,8 @@ use StatuteSeo\Jobs\IndexNowBatchSubmitJob;
 use StatuteSeo\Jobs\JobDispatcher;
 use StatuteSeo\Settings;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * IndexNow API integration service.
  */

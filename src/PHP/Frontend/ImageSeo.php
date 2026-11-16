@@ -4,6 +4,8 @@ namespace StatuteSeo\Frontend;
 use StatuteSeo\Audit\ImageAltAttribute;
 use StatuteSeo\Settings;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Image SEO module: automatically adds missing alt and title attributes
  * to images in post content for better accessibility and SEO.

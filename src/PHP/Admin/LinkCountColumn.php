@@ -4,6 +4,8 @@ namespace StatuteSeo\Admin;
 use StatuteSeo\Frontend\LinkCounter;
 use StatuteSeo\TrackedPostTypes;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Shows the Link Counter module's internal and external link counts in the post list tables.
  *

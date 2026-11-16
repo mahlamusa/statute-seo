@@ -6,6 +6,8 @@ use StatuteSeo\Audit\AuditContext;
 use StatuteSeo\Audit\CriterionResult;
 use StatuteSeo\Meta\RobotsDirectives;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Checks that the post is not set to noindex.
  *

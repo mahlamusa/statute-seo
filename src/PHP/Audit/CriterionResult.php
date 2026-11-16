@@ -1,6 +1,8 @@
 <?php
 namespace StatuteSeo\Audit;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Immutable value object representing one criterion's evaluation result.
  *

@@ -10,6 +10,8 @@ namespace StatuteSeo\Services;
 
 use StatuteSeo\Settings;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Apply settings entries collected from a competitor plugin to Statute SEO settings.
  *

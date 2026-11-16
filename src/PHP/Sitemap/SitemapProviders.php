@@ -1,6 +1,8 @@
 <?php
 namespace StatuteSeo\Sitemap;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Registry of additional sitemap providers contributed by add-on plugins.
  *

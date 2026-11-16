@@ -6,6 +6,8 @@ use StatuteSeo\Audit\AuditContext;
 use StatuteSeo\Audit\CriterionResult;
 use StatuteSeo\Audit\Locale\FleschCalculator;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Calculates a Flesch-style reading ease score.
  *

@@ -8,6 +8,8 @@
 
 namespace StatuteSeo\Services;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Convert title and description template variables from other SEO plugins.
  *

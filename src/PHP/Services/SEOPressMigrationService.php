@@ -10,6 +10,8 @@ namespace StatuteSeo\Services;
 
 use StatuteSeo\Meta\RobotsDirectives;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Multi-phase SEOPress migration.
  *

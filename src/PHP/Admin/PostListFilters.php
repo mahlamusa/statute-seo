@@ -4,6 +4,8 @@ namespace StatuteSeo\Admin;
 use StatuteSeo\TrackedPostTypes;
 use WP_Query;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Deep-link the Dashboard's "Action items" into the wp-admin post list.
  *

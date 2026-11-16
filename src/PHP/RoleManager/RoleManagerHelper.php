@@ -1,6 +1,8 @@
 <?php
 namespace StatuteSeo\RoleManager;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Read/write role capabilities for the Role Manager UI.
  */

@@ -11,6 +11,8 @@ namespace StatuteSeo\Jobs;
 use ActionScheduler;
 use Throwable;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Hooks Action Scheduler's failure callback and retries plugin jobs with backoff.
  *

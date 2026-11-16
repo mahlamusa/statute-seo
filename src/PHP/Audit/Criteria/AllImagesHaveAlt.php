@@ -6,6 +6,8 @@ use StatuteSeo\Audit\AuditContext;
 use StatuteSeo\Audit\ImageAltAttribute;
 use StatuteSeo\Audit\CriterionResult;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Checks that all images in the post content have alt text.
  *

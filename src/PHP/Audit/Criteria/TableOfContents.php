@@ -6,6 +6,8 @@ use StatuteSeo\Audit\AuditContext;
 use StatuteSeo\Audit\CriterionResult;
 use StatuteSeo\Audit\Locale\TocDetector;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Checks whether the post appears to use a Table of Contents.
  *

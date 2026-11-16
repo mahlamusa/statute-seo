@@ -8,6 +8,8 @@
 
 namespace StatuteSeo\Jobs;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Marker / contract for recurring background jobs.
  *

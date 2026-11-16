@@ -12,6 +12,8 @@ use StatuteSeo\Settings;
 use StatuteSeo\Services\RedirectionService;
 use StatuteSeo\Utils\Logger;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Recurring job that deletes redirect hit rows older than the configured
  * retention window so the hits table does not grow unbounded.

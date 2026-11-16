@@ -11,6 +11,8 @@ namespace StatuteSeo\Services;
 use StatuteSeo\Database;
 use StatuteSeo\Settings;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Orchestrates broken-link extraction, HTTP checking, and persistence.
  *

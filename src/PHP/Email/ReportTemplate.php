@@ -8,6 +8,8 @@
 
 namespace StatuteSeo\Email;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Stateless composer that stitches the shared {@see EmailRenderer} chrome
  * around the report-specific body partial.
