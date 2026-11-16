@@ -260,16 +260,17 @@ class OgImageBackgroundTest extends TestCase {
     }
 
     /**
-     * Keeping an AI background stores it and chooses it.
+     * Keeping an AI background stores it apart, without choosing it: both happen when a preview over it is used.
      *
      * @since 1.0.0
      *
      * @return void
      */
-    public function test_keep_ai_stores_the_id_and_the_choice(): void {
+    public function test_keep_ai_stores_the_id_without_choosing_it(): void {
         ( new OgImageBackground() )->keep_ai( 5, 33 );
 
-        $this->assertSame( 33, $this->meta[5][ OgImageBackground::AI_META ] );
-        $this->assertSame( 'ai', $this->meta[5][ OgImageBackground::CHOICE_META ] );
+        $this->assertSame( 33, $this->meta[5][ OgImageBackground::NEW_AI_META ] );
+        $this->assertArrayNotHasKey( OgImageBackground::AI_META, $this->meta[5] );
+        $this->assertArrayNotHasKey( OgImageBackground::CHOICE_META, $this->meta[5] );
     }
 }

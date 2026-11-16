@@ -111,7 +111,7 @@ final class OgImageAiBackground {
     }
 
     /**
-     * Make the AI background of a post, keep it and choose it.
+     * Make the AI background of a post and keep it.
      *
      * Credits are spent on Statute Cloud, so the cached balance is forgotten.
      *

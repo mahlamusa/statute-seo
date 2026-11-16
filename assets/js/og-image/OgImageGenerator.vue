@@ -7,7 +7,7 @@
             </div>
         </div>
         <p class="hint og-gen__intro">
-            {{ __( 'A free 1200 × 630 image with the saved post title, made by Statute Cloud with the template, colours and logo set on the AI page. It is added to the Media Library.', 'statute-seo' ) }}
+            {{ __( 'A free 1200 × 630 image with the saved post title, made by Statute Cloud with the colours and logo set on the AI page. Create shows a preview; nothing is saved until you click Use this image.', 'statute-seo' ) }}
         </p>
 
         <div class="og-gen__label" id="og-gen-background">{{ __( 'Background', 'statute-seo' ) }}</div>
@@ -20,7 +20,7 @@
                 :aria-pressed="background === option.value ? 'true' : 'false'"
                 :aria-describedby="option.value === 'featured' && !featuredUrl ? 'og-gen-featured-hint' : undefined"
                 :disabled="option.disabled || busy"
-                @click="background = option.value"
+                @click="chooseBackground(option.value)"
             >{{ option.label }}</button>
         </div>
         <p v-if="!featuredUrl" id="og-gen-featured-hint" class="hint og-gen__hint">{{ __( 'Set a featured image to use it as the background.', 'statute-seo' ) }}</p>
@@ -45,15 +45,28 @@
             />
         </div>
 
+        <label class="og-gen__label og-gen__template-label" for="og-gen-template">{{ __( 'Template', 'statute-seo' ) }}</label>
+        <select
+            id="og-gen-template"
+            class="select og-gen__template"
+            :value="template"
+            :disabled="busy"
+            aria-describedby="og-gen-template-hint"
+            @change="chooseTemplate($event.target.value)"
+        >
+            <option v-for="option in templateOptions" :key="option.value" :value="option.value" :disabled="option.disabled">{{ option.label }}</option>
+        </select>
+        <p id="og-gen-template-hint" class="hint og-gen__hint">{{ __( 'Overlay sets the title over the background image, so it needs the featured image or an AI background.', 'statute-seo' ) }}</p>
+
         <div class="og-gen__create">
             <AiActionButton
-                :label="image ? __( 'Create again', 'statute-seo' ) : __( 'Create social image', 'statute-seo' )"
+                :label="preview ? __( 'Create again', 'statute-seo' ) : __( 'Create social image', 'statute-seo' )"
                 :busy-label="__( 'Creating…', 'statute-seo' )"
                 icon="image"
                 small
                 :run="onGenerate"
                 :loading="generating"
-                :disabled="(background === 'ai' && !aiBackground) || makingBackground || saveFirst.state.saving"
+                :disabled="!canRender || makingBackground || using || saveFirst.state.saving"
                 @error="onError"
             />
         </div>
@@ -68,21 +81,26 @@
 
         <p v-if="error" class="og-gen__error" role="alert">{{ error }}</p>
 
-        <div v-if="image" class="og-gen__result">
-            <img class="og-gen__img" :src="image.url" :alt="__( 'Generated social image', 'statute-seo' )" />
+        <div v-if="preview && preview.status === 'ready'" class="og-gen__result">
+            <div class="og-gen__label">{{ __( 'Preview', 'statute-seo' ) }}</div>
+            <img class="og-gen__img" :src="preview.url" :alt="__( 'Preview of the social image', 'statute-seo' )" />
             <div class="og-gen__actions">
-                <button v-if="!isSetAs('facebook')" type="button" class="btn btn--sm" @click="setAs('facebook')">
-                    {{ __( 'Set as Facebook image', 'statute-seo' ) }}
+                <button type="button" class="btn btn--primary btn--sm" :disabled="busy" @click="onUse">
+                    {{ using ? __( 'Saving…', 'statute-seo' ) : __( 'Use this image', 'statute-seo' ) }}
                 </button>
-                <button v-if="!isSetAs('twitter')" type="button" class="btn btn--sm" @click="setAs('twitter')">
-                    {{ __( 'Set as Twitter image', 'statute-seo' ) }}
+                <button type="button" class="btn btn--ghost btn--sm" :disabled="busy" @click="onDiscard">
+                    {{ __( 'Discard', 'statute-seo' ) }}
                 </button>
             </div>
         </div>
+        <div v-else-if="currentInUse" class="og-gen__result">
+            <div class="og-gen__label">{{ __( 'Social image in use', 'statute-seo' ) }}</div>
+            <img class="og-gen__img" :src="current.url" :alt="__( 'Social image in use', 'statute-seo' )" />
+        </div>
         <p class="hint og-gen__hint">
-            {{ __( 'Once it is the Facebook or Twitter image, it updates for free when you change the title or featured image and update the published post. An image you upload or pick yourself is never replaced.', 'statute-seo' ) }}
+            {{ __( 'Social images are made only when you click Create, never on publish. Once you use one, it updates for free when you change the title or featured image and update the published post. An image you upload or pick yourself is never replaced.', 'statute-seo' ) }}
         </p>
-        <!-- Always rendered so screen readers announce the result and each Set as. -->
+        <!-- Always rendered so screen readers announce each step. -->
         <p class="hint og-gen__notice" role="status">{{ notice }}</p>
     </section>
 </template>
@@ -93,16 +111,15 @@
  *
  * Asks Statute Cloud for a free branded image of the open post over the
  * chosen background (the featured image, an AI background or the plain brand
- * colours), shows it, and sets it as the Facebook or Twitter image when the
- * user asks. Statute Cloud usually queues the render, so the state is polled
- * until the image is in. Making an AI background is the only paid step and
- * runs only on its own click. A render replaces the Facebook or Twitter image
- * on the server only where it already holds a generated image; the panel
- * fields follow the saved values unless the user is editing them. Setting
- * the image fills the same fields as the image picker, so it is saved with
- * the panel's Save button; a different image the user already chose is only
- * replaced after they confirm. The image is made from the saved post, so
- * unsaved post editor edits are saved first.
+ * colours) with the chosen template, and shows it as a preview. Nothing is
+ * saved until the user clicks Use this image: then the image goes into the
+ * Media Library, becomes the Facebook and Twitter image, and its background
+ * and template are saved for the post. Discard drops the preview. Renders
+ * are free, so changing the background or template while a preview shows
+ * makes a new one. Statute Cloud usually queues a render, so the state is
+ * polled until the preview is in. Making an AI background is the only paid
+ * step and runs only on its own click. The image is made from the saved
+ * post, so unsaved post editor edits are saved first.
  *
  * @since 1.0.0
  */
@@ -116,23 +133,33 @@ import { useJobResult } from '@/js/composables/useJobResult'
 import { imageCost } from '@/js/writing/images/imageOptions'
 import { useDrawerStore } from '@/js/seo-drawer/store'
 import { useSaveFirst } from '@/js/seo-drawer/useSaveFirst'
-import { fetchOgImageState, generateOgImage, IMAGE_FIELDS, makeOgBackground, replacesChosenImage, savedFieldUpdates } from './api'
+import { defaultTemplate, discardOgImage, fetchOgImageState, IMAGE_FIELDS, makeOgBackground, ownImageNetworks, previewOgImage, savedFieldUpdates, useOgImage } from './api'
 
 const store = useDrawerStore()
 const cloud = useCloudContext()
 
 const background = ref('plain')
+const template = ref('gradient')
+// The design saved for the post, shown again after Discard.
+const saved = ref({ background: 'plain', template: 'gradient' })
+const siteTemplate = ref('gradient')
 const featuredUrl = ref('')
 const aiBackground = ref(null)
-const image = ref(null)
+const preview = ref(null)
+const current = ref(null)
 const error = ref('')
 const notice = ref('')
-// Whether a render runs or is polled; also covers one held behind the save prompt.
+// Whether a preview is requested or polled; also covers one held behind the save prompt.
 const generating = ref(false)
 const makingBackground = ref(false)
+const using = ref(false)
+const discarding = ref(false)
 const saveFirst = useSaveFirst()
 
-const busy = computed(() => generating.value || makingBackground.value)
+const busy = computed(() => generating.value || makingBackground.value || using.value || discarding.value)
+const canRender = computed(() => background.value !== 'ai' || Boolean(aiBackground.value))
+// The last generated image, shown while it is still the Facebook or Twitter image.
+const currentInUse = computed(() => Boolean(current.value) && Object.values(IMAGE_FIELDS).some(({ url }) => store.fields[url] === current.value.url))
 
 const backgroundOptions = computed(() => [
     { value: 'featured', label: __( 'Featured image', 'statute-seo' ), disabled: !featuredUrl.value },
@@ -140,15 +167,21 @@ const backgroundOptions = computed(() => [
     { value: 'plain', label: __( 'Plain branded background', 'statute-seo' ), disabled: false },
 ])
 
-// Post the render being polled belongs to.
+const templateOptions = computed(() => [
+    { value: 'gradient', label: __( 'Gradient', 'statute-seo' ), disabled: false },
+    { value: 'minimal', label: __( 'Minimal', 'statute-seo' ), disabled: false },
+    { value: 'overlay', label: __( 'Overlay', 'statute-seo' ), disabled: !hasImage(background.value) },
+])
+
+// Post the preview being polled belongs to.
 let polledPostId = 0
 
 const render = useJobResult({
     fetchStatus: (postId) => fetchOgImageState(postId),
     intervalMs: 3000,
     maxAttempts: 100,
-    isDone: (state) => Boolean(state && state.render) && state.render.status === 'completed',
-    isFailed: (state) => Boolean(state && state.render) && state.render.status === 'failed',
+    isDone: (state) => Boolean(state && state.preview) && state.preview.status === 'ready',
+    isFailed: (state) => !state || !state.preview || state.preview.status === 'failed',
 })
 
 watch(render.status, (status) => {
@@ -158,13 +191,29 @@ watch(render.status, (status) => {
     const state = render.result.value
     if (state) applyState(state)
     if (status === 'completed') {
-        notice.value = __( 'The social image is ready.', 'statute-seo' )
+        notice.value = __( 'The preview is ready. Use this image to save it as the Facebook and Twitter image, or discard it.', 'statute-seo' )
     } else if (status === 'failed') {
-        error.value = (state && state.render && state.render.message) || render.error.value || __( 'The social image could not be created.', 'statute-seo' )
+        // No preview at all means it was used or discarded elsewhere: nothing went wrong here.
+        if (state && !state.preview) return
+        error.value = (state && state.preview && state.preview.message) || render.error.value || __( 'The social image could not be created.', 'statute-seo' )
     } else if (status === 'timeout') {
         error.value = __( 'Statute Cloud is still making the social image. Open this panel again later to see it.', 'statute-seo' )
     }
 })
+
+/**
+ * Whether a background draws an image the overlay template can use.
+ *
+ * @since 1.0.0
+ *
+ * @param {string} value `featured`, `ai` or `plain`.
+ * @returns {boolean} True when the background has an image.
+ */
+function hasImage(value) {
+    if (value === 'featured') return Boolean(featuredUrl.value)
+    if (value === 'ai') return Boolean(aiBackground.value)
+    return false
+}
 
 /**
  * Whether the panel still shows a post.
@@ -179,7 +228,7 @@ function isOpen(postId) {
 }
 
 /**
- * Follow a queued render of a post until it is done.
+ * Follow a queued preview of a post until it is done.
  *
  * @since 1.0.0
  *
@@ -195,23 +244,30 @@ function poll(postId) {
 /**
  * Show a post's social image state and keep the panel's image fields in step with the saved ones.
  *
+ * The background and template show the preview's design while there is
+ * one, else the design saved for the post.
+ *
  * @since 1.0.0
  *
  * @param {Object} state State from fetchOgImageState().
  * @returns {void}
  */
 function applyState(state) {
-    background.value = state.background || 'plain'
+    saved.value = { background: state.background || 'plain', template: state.template || 'gradient' }
+    siteTemplate.value = state.site_template || 'gradient'
     featuredUrl.value = state.featured_url || ''
     aiBackground.value = state.ai_background || null
-    if (state.render && state.render.status === 'completed' && state.render.url) {
-        image.value = { attachment_id: state.render.attachment_id, url: state.render.url }
-    }
+    preview.value = state.preview && state.preview.status !== 'failed' ? state.preview : null
+    const design = preview.value || saved.value
+    background.value = design.background || saved.value.background
+    template.value = design.template || saved.value.template
+    const rendered = state.render && state.render.url ? state.render : null
+    current.value = rendered ? { attachment_id: rendered.attachment_id, url: rendered.url } : null
     Object.assign(store.fields, savedFieldUpdates(state.fields, store.dirtyKeys))
 }
 
 /**
- * Load the state of the open post, and follow a render still in progress.
+ * Load the state of the open post, and follow a preview still in progress.
  *
  * @since 1.0.0
  *
@@ -223,9 +279,11 @@ async function load(postId) {
         const state = await fetchOgImageState(postId)
         if (!isOpen(postId)) return
         applyState(state)
-        if (state.render && state.render.status === 'queued') {
+        if (state.preview && state.preview.status === 'queued') {
             poll(postId)
-        } else if (state.render && state.render.status === 'failed') {
+        } else if (state.preview && state.preview.status === 'failed') {
+            error.value = state.preview.message
+        } else if (!state.preview && state.render && state.render.status === 'failed') {
             error.value = state.render.message
         }
     } catch (err) {
@@ -239,14 +297,69 @@ watch(() => store.activeObject && store.activeObject.id, (postId) => {
     render.stop()
     generating.value = false
     makingBackground.value = false
-    image.value = null
+    using.value = false
+    discarding.value = false
+    preview.value = null
+    current.value = null
     error.value = ''
     notice.value = ''
     if (postId) load(postId)
 }, { immediate: true })
 
 /**
- * Create the image of the open post, once the post editor's edits are saved; run by the button.
+ * Choose a background, and make a showing preview again.
+ *
+ * A template still at the default of the old background moves to the
+ * default of the new one; a template the user picked is kept unless it no
+ * longer fits (Overlay without an image).
+ *
+ * @since 1.0.0
+ *
+ * @param {string} value `featured`, `ai` or `plain`.
+ * @returns {void}
+ */
+function chooseBackground(value) {
+    if (value === background.value) return
+    const wasDefault = template.value === defaultTemplate(hasImage(background.value), siteTemplate.value)
+    background.value = value
+    if (wasDefault || (template.value === 'overlay' && !hasImage(value))) {
+        template.value = defaultTemplate(hasImage(value), siteTemplate.value)
+    }
+    rerender()
+}
+
+/**
+ * Choose a template, and make a showing preview again.
+ *
+ * @since 1.0.0
+ *
+ * @param {string} value `gradient`, `minimal` or `overlay`.
+ * @returns {void}
+ */
+function chooseTemplate(value) {
+    template.value = value
+    rerender()
+}
+
+/**
+ * Make the preview again with the chosen design, when one shows; renders are free.
+ *
+ * @since 1.0.0
+ *
+ * @returns {void}
+ */
+function rerender() {
+    if (!preview.value) return
+    if (!canRender.value) {
+        // The shown preview no longer matches the chosen design, so it cannot be used as it is.
+        preview.value = null
+        return
+    }
+    runHeldAction(onGenerate, onError)
+}
+
+/**
+ * Preview the image of the open post, once the post editor's edits are saved; run by the button.
  *
  * @since 1.0.0
  *
@@ -262,39 +375,40 @@ async function onGenerate() {
 }
 
 /**
- * Ask for the image of a post and show it, or poll until it is made.
+ * Ask for a preview of a post with the chosen design and show it, or poll until it is made.
  *
  * @since 1.0.0
  *
- * @param {number} postId Post to make the image for.
+ * @param {number} postId Post to make the preview for.
  * @returns {Promise<void>}
  * @throws {Error} When the request fails.
  */
 async function generate(postId) {
     generating.value = true
     try {
-        const result = await generateOgImage(postId, background.value)
+        const result = await previewOgImage(postId, background.value, template.value)
         if (!isOpen(postId)) return
         if (result.status === 'queued') {
-            notice.value = __( 'Statute Cloud is making the social image…', 'statute-seo' )
+            notice.value = __( 'Statute Cloud is making the preview…', 'statute-seo' )
             poll(postId)
             return
         }
         const state = await fetchOgImageState(postId)
         if (!isOpen(postId)) return
         applyState(state)
-        notice.value = __( 'The social image is ready.', 'statute-seo' )
+        notice.value = __( 'The preview is ready. Use this image to save it as the Facebook and Twitter image, or discard it.', 'statute-seo' )
         generating.value = false
     } catch (err) {
         // A request for a post the panel no longer shows has nobody to tell.
         if (!isOpen(postId)) return
         generating.value = false
+        preview.value = null
         throw err
     }
 }
 
 /**
- * Make an AI background for the open post, then create the image over it; run by the button.
+ * Make an AI background for the open post, then preview the image over it; run by the button.
  *
  * @since 1.0.0
  *
@@ -316,10 +430,75 @@ async function onMakeBackground() {
         if (!isOpen(postId)) return
         aiBackground.value = made
         background.value = 'ai'
+        template.value = defaultTemplate(true, siteTemplate.value)
         await generate(postId)
     }
     if (!saveFirst.guard(postId, () => runHeldAction(make, onError))) return
     await make()
+}
+
+/**
+ * Use the preview: save it into the Media Library and set it as the Facebook and Twitter image.
+ *
+ * An image the user set themselves is only replaced after they confirm.
+ *
+ * @since 1.0.0
+ *
+ * @returns {Promise<void>}
+ */
+async function onUse() {
+    const postId = store.activeObject.id
+    error.value = ''
+    notice.value = ''
+    using.value = true
+    try {
+        // Fresh state, so an image the user saved since the panel loaded is known.
+        const before = await fetchOgImageState(postId)
+        if (!isOpen(postId)) return
+        if (ownImageNetworks(before.chosen, store.fields, store.dirtyKeys).length > 0 && !window.confirm(
+            __( 'Replace the Facebook or Twitter image you set for this post with this social image?', 'statute-seo' ),
+        )) {
+            return
+        }
+        await useOgImage(postId)
+        const state = await fetchOgImageState(postId)
+        if (!isOpen(postId)) return
+        // The server set both images; they replace any unsaved image the user just agreed to replace.
+        const keys = Object.values(IMAGE_FIELDS).flatMap(({ url, id }) => [url, id])
+        store.dirtyKeys = store.dirtyKeys.filter((key) => !keys.includes(key))
+        applyState(state)
+        notice.value = __( 'The social image is in the Media Library and set as the Facebook and Twitter image.', 'statute-seo' )
+    } catch (err) {
+        if (isOpen(postId)) onError(err)
+    } finally {
+        if (isOpen(postId)) using.value = false
+    }
+}
+
+/**
+ * Drop the preview and show the design saved for the post again.
+ *
+ * @since 1.0.0
+ *
+ * @returns {Promise<void>}
+ */
+async function onDiscard() {
+    const postId = store.activeObject.id
+    error.value = ''
+    discarding.value = true
+    try {
+        await discardOgImage(postId)
+    } catch (err) {
+        if (isOpen(postId)) onError(err)
+        return
+    } finally {
+        if (isOpen(postId)) discarding.value = false
+    }
+    if (!isOpen(postId)) return
+    preview.value = null
+    background.value = saved.value.background
+    template.value = saved.value.template
+    notice.value = __( 'The preview was discarded.', 'statute-seo' )
 }
 
 /**
@@ -332,43 +511,6 @@ async function onMakeBackground() {
  */
 function onError(err) {
     error.value = (err && err.message) || __( 'The social image could not be created.', 'statute-seo' )
-}
-
-/**
- * Whether a network's image field already holds the shown image.
- *
- * @since 1.0.0
- *
- * @param {string} network `facebook` or `twitter`.
- * @returns {boolean} True when it does.
- */
-function isSetAs(network) {
-    return Boolean(image.value) && store.fields[IMAGE_FIELDS[network].url] === image.value.url
-}
-
-/**
- * Put the generated image in the Facebook or Twitter image field.
- *
- * @since 1.0.0
- *
- * @param {string} network `facebook` or `twitter`.
- * @returns {void}
- */
-function setAs(network) {
-    const fields = IMAGE_FIELDS[network]
-    const current = store.fields[fields.url] || ''
-    if (replacesChosenImage(current, image.value.url) && !window.confirm(
-        network === 'facebook'
-            ? __( 'Replace the Facebook image already set for this post with the generated image?', 'statute-seo' )
-            : __( 'Replace the Twitter image already set for this post with the generated image?', 'statute-seo' ),
-    )) {
-        return
-    }
-    store.update(fields.url, image.value.url)
-    store.update(fields.id, String(image.value.attachment_id))
-    notice.value = network === 'facebook'
-        ? __( 'Set as the Facebook image. Click Save to apply it.', 'statute-seo' )
-        : __( 'Set as the Twitter image. Click Save to apply it.', 'statute-seo' )
 }
 </script>
 
@@ -389,6 +531,13 @@ function setAs(network) {
 }
 .og-gen__ai {
     margin-top: 10px;
+}
+.og-gen__template-label {
+    display: block;
+    margin-top: 12px;
+}
+.og-gen__template {
+    max-width: 220px;
 }
 .og-gen__ai .og-gen__hint {
     margin-bottom: 8px;

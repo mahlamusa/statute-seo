@@ -11,7 +11,7 @@
         </p>
 
         <template v-else>
-            <Field :label="__( 'Template', 'statute-seo' )" :hint="__( 'Used with the plain branded background. Over the featured image or an AI background, the title is set on a darkened photo.', 'statute-seo' )">
+            <Field :label="__( 'Template', 'statute-seo' )" :hint="__( 'The template a post starts with on the plain branded background. Over the featured image or an AI background it starts with Overlay, the title on a darkened photo. Each post can pick another in the Social tab of the SEO panel.', 'statute-seo' )">
                 <select v-model="values.template" class="select" :disabled="!canEdit" :aria-label="__( 'Template', 'statute-seo' )">
                     <option v-for="template in templates" :key="template" :value="template">{{ templateLabel(template) }}</option>
                 </select>

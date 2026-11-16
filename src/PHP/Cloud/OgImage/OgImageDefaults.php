@@ -35,8 +35,9 @@ final class OgImageDefaults {
     /**
      * Templates of a plain background.
      *
-     * A post whose social image has a background image always uses the
-     * `overlay` template, which draws the title over the picture.
+     * The site template is the default of a post whose social image has no
+     * background image; with one the default is `overlay`, which draws the
+     * title over the picture. Each post can pick its own ({@see OgImageTemplate}).
      *
      * @since 1.0.0
      *

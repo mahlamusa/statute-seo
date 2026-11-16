@@ -296,8 +296,8 @@ class OgImageAiBackgroundTest extends TestCase {
             ),
             $result
         );
-        $this->assertSame( 77, $this->meta[5]['_statute_seo_social_background'] );
-        $this->assertSame( 'ai', $this->meta[5]['_statute_seo_social_image_background'] );
+        $this->assertSame( 77, $this->meta[5]['_statute_seo_social_background_new'], 'Kept apart from the AI background in use until a preview over it is used.' );
+        $this->assertArrayNotHasKey( '_statute_seo_social_image_background', $this->meta[5], 'The background is chosen when a preview over it is used.' );
         $this->assertContains( CloudContext::CACHE_TRANSIENT, $this->deleted );
     }
 

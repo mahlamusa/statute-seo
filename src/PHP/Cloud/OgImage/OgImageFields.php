@@ -11,7 +11,7 @@ namespace StatuteSeo\Cloud\OgImage;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Tells a generated social image from one the owner set, and swaps in a new render.
+ * Tells a generated social image from one the owner set, and swaps in a new render or a used preview.
  *
  * A field holds a generated image when its attachment was imported from
  * Statute Cloud by {@see OgImageMediaImporter} (it carries the source URL
@@ -69,6 +69,49 @@ final class OgImageFields {
         foreach ( $networks as $network ) {
             update_post_meta( $post_id, self::FIELDS[ $network ]['url'], $url );
             update_post_meta( $post_id, self::FIELDS[ $network ]['id'], (string) $attachment_id );
+        }
+
+        return $networks;
+    }
+
+    /**
+     * Put an image in the Facebook and Twitter image fields.
+     *
+     * Used when the author chooses to use a social image they previewed.
+     *
+     * @since 1.0.0
+     *
+     * @param int    $post_id       Post ID.
+     * @param int    $attachment_id Attachment ID of the image.
+     * @param string $url           Its URL.
+     *
+     * @return string[] Networks whose field now holds the image (`facebook`, `twitter`).
+     */
+    public function set_all( int $post_id, int $attachment_id, string $url ): array {
+        foreach ( self::FIELDS as $field ) {
+            update_post_meta( $post_id, $field['url'], $url );
+            update_post_meta( $post_id, $field['id'], (string) $attachment_id );
+        }
+
+        return array_keys( self::FIELDS );
+    }
+
+    /**
+     * Networks whose image field holds an image the owner set: uploaded, picked or pasted.
+     *
+     * @since 1.0.0
+     *
+     * @param int $post_id Post ID.
+     *
+     * @return string[] `facebook` and or `twitter`.
+     */
+    public function chosen_networks( int $post_id ): array {
+        $generated = $this->generated_networks( $post_id );
+        $networks  = array();
+        foreach ( self::FIELDS as $network => $field ) {
+            if ( '' !== (string) get_post_meta( $post_id, $field['url'], true ) && ! in_array( $network, $generated, true ) ) {
+                $networks[] = $network;
+            }
         }
 
         return $networks;

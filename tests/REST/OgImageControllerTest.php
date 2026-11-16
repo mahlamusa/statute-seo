@@ -15,6 +15,7 @@ use PHPUnit\Framework\TestCase;
 use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\OgImage\OgImageAiBackground;
 use StatuteSeo\Cloud\OgImage\OgImageBackground;
+use StatuteSeo\Cloud\OgImage\OgImagePreviewService;
 use StatuteSeo\Cloud\OgImage\OgImageService;
 use StatuteSeo\Multilingual\ProviderInterface;
 use StatuteSeo\Multilingual\ProviderRegistry;
@@ -114,7 +115,7 @@ class OgImageControllerTest extends TestCase {
     }
 
     /**
-     * A controller whose service returns the given result for post 5.
+     * A controller whose service returns the given result for a plain gradient preview of post 5.
      *
      * @since 1.0.0
      *
@@ -123,36 +124,10 @@ class OgImageControllerTest extends TestCase {
      * @return OgImageController Controller.
      */
     private function controller_returning( $result ): OgImageController {
-        $service = Mockery::mock( OgImageService::class );
-        $service->shouldReceive( 'generate' )->once()->with( 5 )->andReturn( $result );
+        $previews = Mockery::mock( OgImagePreviewService::class );
+        $previews->shouldReceive( 'preview' )->once()->with( 5, 'plain', 'gradient' )->andReturn( $result );
 
-        return new class( $service ) extends OgImageController {
-
-            /**
-             * Service mock.
-             *
-             * @var OgImageService
-             */
-            private $mock;
-
-            /**
-             * Constructor.
-             *
-             * @param OgImageService $mock Service mock.
-             */
-            public function __construct( $mock ) {
-                $this->mock = $mock;
-            }
-
-            /**
-             * The service mock.
-             *
-             * @return OgImageService Service.
-             */
-            protected function service(): OgImageService {
-                return $this->mock;
-            }
-        };
+        return $this->controller_with( null, null, $previews );
     }
 
     /**
@@ -166,11 +141,12 @@ class OgImageControllerTest extends TestCase {
         $request = new WP_REST_Request();
         $request->set_param( 'post_id', 5 );
         $request->set_param( 'background', 'plain' );
+        $request->set_param( 'template', 'gradient' );
         return $request;
     }
 
     /**
-     * A ready image answers 200 with the attachment.
+     * A ready preview answers 200 with the image.
      *
      * @since 1.0.0
      *
@@ -178,14 +154,13 @@ class OgImageControllerTest extends TestCase {
      */
     public function test_ready_image_is_200(): void {
         $ready = array(
-            'status'        => 'ready',
-            'attachment_id' => 7,
-            'url'           => 'https://site.example/a.png',
-            'width'         => 1200,
-            'height'        => 630,
+            'status'     => 'ready',
+            'url'        => 'https://cloud.example/a.jpg',
+            'background' => 'plain',
+            'template'   => 'gradient',
         );
 
-        $response = $this->controller_returning( $ready )->generate( $this->request() );
+        $response = $this->controller_returning( $ready )->preview( $this->request() );
 
         $this->assertSame( 200, $response->get_status() );
         $this->assertSame( $ready, $response->get_data() );
@@ -210,7 +185,7 @@ class OgImageControllerTest extends TestCase {
             )
         );
 
-        $response = $this->controller_returning( $error )->generate( $this->request() );
+        $response = $this->controller_returning( $error )->preview( $this->request() );
         $data     = $response->get_data();
 
         $this->assertSame( 426, $response->get_status() );
@@ -237,7 +212,7 @@ class OgImageControllerTest extends TestCase {
             )
         );
 
-        $response = $this->controller_returning( $error )->generate( $this->request() );
+        $response = $this->controller_returning( $error )->preview( $this->request() );
 
         $this->assertSame( 402, $response->get_status() );
         $this->assertSame( 'insufficient_credits', $response->get_data()['code'] );
@@ -310,13 +285,14 @@ class OgImageControllerTest extends TestCase {
      *
      * @since 1.0.0
      *
-     * @param OgImageService|null      $service    Service, or null when it must not be used.
-     * @param OgImageAiBackground|null $ai         AI background maker, or null when it must not be used.
+     * @param OgImageService|null        $service  Service, or null when it must not be used.
+     * @param OgImageAiBackground|null   $ai       AI background maker, or null when it must not be used.
+     * @param OgImagePreviewService|null $previews Preview service, or null when it must not be used.
      *
      * @return OgImageController Controller.
      */
-    private function controller_with( ?OgImageService $service, ?OgImageAiBackground $ai = null ): OgImageController {
-        return new class( $service, $ai ) extends OgImageController {
+    private function controller_with( ?OgImageService $service, ?OgImageAiBackground $ai = null, ?OgImagePreviewService $previews = null ): OgImageController {
+        return new class( $service, $ai, $previews ) extends OgImageController {
 
             /**
              * Service.
@@ -333,14 +309,32 @@ class OgImageControllerTest extends TestCase {
             private $ai_double;
 
             /**
+             * Preview service.
+             *
+             * @var OgImagePreviewService|null
+             */
+            private $previews_double;
+
+            /**
              * Constructor.
              *
-             * @param OgImageService|null      $service Service.
-             * @param OgImageAiBackground|null $ai      AI background maker.
+             * @param OgImageService|null        $service  Service.
+             * @param OgImageAiBackground|null   $ai       AI background maker.
+             * @param OgImagePreviewService|null $previews Preview service.
              */
-            public function __construct( $service, $ai ) {
-                $this->service_double = $service;
-                $this->ai_double      = $ai;
+            public function __construct( $service, $ai, $previews ) {
+                $this->service_double  = $service;
+                $this->ai_double       = $ai;
+                $this->previews_double = $previews;
+            }
+
+            /**
+             * The preview service.
+             *
+             * @return OgImagePreviewService Preview service.
+             */
+            protected function previews(): OgImagePreviewService {
+                return $this->previews_double;
             }
 
             /**
@@ -373,35 +367,55 @@ class OgImageControllerTest extends TestCase {
     }
 
     /**
-     * Generating saves the chosen background before it asks for the image.
+     * A preview saves no background or template for the post.
      *
      * @since 1.0.0
      *
      * @return void
      */
-    public function test_generate_saves_the_background_choice(): void {
-        $request = $this->request();
-        $request->set_param( 'background', 'featured' );
+    public function test_preview_saves_no_choice(): void {
+        $this->controller_returning( array( 'status' => 'ready' ) )->preview( $this->request() );
 
-        $this->controller_returning( array( 'status' => 'ready' ) )->generate( $request );
-
-        $this->assertSame( 'featured', $this->meta[5][ OgImageBackground::CHOICE_META ] );
+        $this->assertSame( array(), $this->meta );
     }
 
     /**
-     * An invalid background is not saved.
+     * Use answers with the image in the Media Library; Discard drops the preview.
      *
      * @since 1.0.0
      *
      * @return void
      */
-    public function test_generate_does_not_save_an_invalid_background(): void {
-        $request = $this->request();
-        $request->set_param( 'background', 'sepia' );
+    public function test_use_and_discard_go_to_the_service(): void {
+        $used     = array(
+            'status'        => 'ready',
+            'attachment_id' => 7,
+            'url'           => 'https://site.example/a.jpg',
+            'width'         => 1200,
+            'height'        => 630,
+            'applied'       => array( 'facebook', 'twitter' ),
+        );
+        $previews = Mockery::mock( OgImagePreviewService::class );
+        $previews->shouldReceive( 'use_preview' )->once()->with( 5 )->andReturn( $used );
+        $previews->shouldReceive( 'discard' )->once()->with( 5 );
+        $controller = $this->controller_with( null, null, $previews );
 
-        $this->controller_returning( array( 'status' => 'ready' ) )->generate( $request );
+        $this->assertSame( $used, $controller->use_preview( $this->request() )->get_data() );
+        $this->assertSame( array( 'discarded' => true ), $controller->discard_preview( $this->request() )->get_data() );
+    }
 
-        $this->assertSame( array(), $this->meta );
+    /**
+     * Using without a ready preview is a 409.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_use_without_a_ready_preview_is_409(): void {
+        $previews = Mockery::mock( OgImagePreviewService::class );
+        $previews->shouldReceive( 'use_preview' )->once()->andReturn( new WP_Error( 'og_image_no_preview', 'Create one first.', array( 'status' => 409 ) ) );
+
+        $this->assertSame( 409, $this->controller_with( null, null, $previews )->use_preview( $this->request() )->get_status() );
     }
 
     /**
@@ -418,7 +432,7 @@ class OgImageControllerTest extends TestCase {
             'eta_seconds' => 5,
         );
 
-        $response = $this->controller_returning( $queued )->generate( $this->request() );
+        $response = $this->controller_returning( $queued )->preview( $this->request() );
 
         $this->assertSame( 200, $response->get_status() );
         $this->assertSame( 'queued', $response->get_data()['status'] );
@@ -426,7 +440,7 @@ class OgImageControllerTest extends TestCase {
     }
 
     /**
-     * The state holds the latest render without internals, the background, the images and the fields.
+     * The state holds the preview and the latest render without internals, the design, the images and the fields.
      *
      * @since 1.0.0
      *
@@ -445,9 +459,23 @@ class OgImageControllerTest extends TestCase {
         );
         Functions\when( 'get_post_type' )->justReturn( 'attachment' );
         Functions\when( 'get_post_thumbnail_id' )->justReturn( 12 );
+        Functions\when( 'get_option' )->justReturn( array( 'template' => 'minimal' ) );
+        Functions\when( 'esc_url_raw' )->returnArg();
         Functions\when( 'get_the_post_thumbnail_url' )->justReturn( 'https://site.example/featured-300.jpg' );
         Functions\when( 'wp_get_attachment_image_url' )->justReturn( 'https://site.example/bg-300.jpg' );
-        $service = Mockery::mock( OgImageService::class );
+        $service  = Mockery::mock( OgImageService::class );
+        $previews = Mockery::mock( OgImagePreviewService::class );
+        $previews->shouldReceive( 'check' )->once()->with( 5 )->andReturn(
+            array(
+                'status'     => 'ready',
+                'job_id'     => 'p1',
+                'hash'       => 'def',
+                'url'        => 'https://cloud.example/p.jpg',
+                'background' => 'plain',
+                'template'   => 'minimal',
+                'message'    => '',
+            )
+        );
         $service->shouldReceive( 'check' )->once()->with( 5 )->andReturn(
             array(
                 'status'        => 'completed',
@@ -462,11 +490,24 @@ class OgImageControllerTest extends TestCase {
         $request = new WP_REST_Request();
         $request->set_param( 'post_id', 5 );
 
-        $response = $this->controller_with( $service )->get_state( $request );
+        $response = $this->controller_with( $service, null, $previews )->get_state( $request );
         $data     = $response->get_data();
 
         $this->assertSame( 200, $response->get_status() );
-        $this->assertSame( array( 'render', 'background', 'featured_url', 'ai_background', 'fields' ), array_keys( $data ) );
+        $this->assertSame( array( 'preview', 'render', 'background', 'template', 'site_template', 'featured_url', 'ai_background', 'fields', 'chosen' ), array_keys( $data ) );
+        $this->assertSame(
+            array(
+                'status'     => 'ready',
+                'url'        => 'https://cloud.example/p.jpg',
+                'background' => 'plain',
+                'template'   => 'minimal',
+                'message'    => '',
+            ),
+            $data['preview']
+        );
+        $this->assertSame( 'overlay', $data['template'] );
+        $this->assertSame( 'minimal', $data['site_template'] );
+        $this->assertSame( array( 'facebook' ), $data['chosen'], 'A Facebook image URL without a generated attachment was set by the owner.' );
         $this->assertSame(
             array(
                 'status'        => 'completed',
@@ -506,16 +547,22 @@ class OgImageControllerTest extends TestCase {
     public function test_get_state_without_render_or_ai_background(): void {
         Functions\when( 'get_post_meta' )->justReturn( '' );
         Functions\when( 'get_post_thumbnail_id' )->justReturn( 0 );
+        Functions\when( 'get_option' )->justReturn( array() );
         Functions\when( 'get_the_post_thumbnail_url' )->justReturn( false );
-        $service = Mockery::mock( OgImageService::class );
+        $service  = Mockery::mock( OgImageService::class );
+        $previews = Mockery::mock( OgImagePreviewService::class );
+        $previews->shouldReceive( 'check' )->once()->with( 5 )->andReturn( null );
         $service->shouldReceive( 'check' )->once()->with( 5 )->andReturn( null );
         $request = new WP_REST_Request();
         $request->set_param( 'post_id', 5 );
 
-        $data = $this->controller_with( $service )->get_state( $request )->get_data();
+        $data = $this->controller_with( $service, null, $previews )->get_state( $request )->get_data();
 
+        $this->assertNull( $data['preview'] );
         $this->assertNull( $data['render'] );
         $this->assertSame( 'plain', $data['background'] );
+        $this->assertSame( 'gradient', $data['template'] );
+        $this->assertSame( array(), $data['chosen'] );
         $this->assertSame( '', $data['featured_url'] );
         $this->assertNull( $data['ai_background'] );
     }

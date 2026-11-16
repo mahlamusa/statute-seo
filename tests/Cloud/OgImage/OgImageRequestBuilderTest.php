@@ -127,7 +127,7 @@ class OgImageRequestBuilderTest extends TestCase {
      * @return void
      */
     public function test_plain_background_uses_site_template_without_excerpt(): void {
-        $body = ( new OgImageRequestBuilder() )->build( $this->post( '<b>Fish &amp; chips</b>' ), $this->defaults( 'minimal' ), 0 );
+        $body = ( new OgImageRequestBuilder() )->build( $this->post( '<b>Fish &amp; chips</b>' ), $this->defaults( 'minimal' ), 0, 'minimal' );
 
         $this->assertSame(
             array(
@@ -148,10 +148,24 @@ class OgImageRequestBuilderTest extends TestCase {
      * @return void
      */
     public function test_background_image_uses_overlay_and_large_size(): void {
-        $body = ( new OgImageRequestBuilder() )->build( $this->post( 'T' ), $this->defaults( 'gradient' ), 9 );
+        $body = ( new OgImageRequestBuilder() )->build( $this->post( 'T' ), $this->defaults( 'gradient' ), 9, 'overlay' );
 
         $this->assertSame( 'overlay', $body['template'] );
         $this->assertSame( 'https://example.com/featured-1024x576.jpg', $body['featured_image_url'] );
+    }
+
+    /**
+     * A plain template chosen over a background image does not send the image, which only overlay draws.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_plain_template_over_background_image_sends_no_image(): void {
+        $body = ( new OgImageRequestBuilder() )->build( $this->post( 'T' ), $this->defaults( 'gradient' ), 9, 'minimal' );
+
+        $this->assertSame( 'minimal', $body['template'] );
+        $this->assertArrayNotHasKey( 'featured_image_url', $body );
     }
 
     /**
@@ -164,20 +178,20 @@ class OgImageRequestBuilderTest extends TestCase {
     public function test_too_large_original_falls_back_to_smaller_size(): void {
         $this->sizes[9]['large'] = array( 'https://example.com/featured.jpg', 4000, 2250 );
 
-        $body = ( new OgImageRequestBuilder() )->build( $this->post( 'T' ), $this->defaults(), 9 );
+        $body = ( new OgImageRequestBuilder() )->build( $this->post( 'T' ), $this->defaults(), 9, 'overlay' );
 
         $this->assertSame( 'https://example.com/featured-768x432.jpg', $body['featured_image_url'] );
     }
 
     /**
-     * A background image without a usable URL leaves a plain background.
+     * An overlay whose background image has no usable URL falls back to the site template.
      *
      * @since 1.0.0
      *
      * @return void
      */
     public function test_missing_background_image_leaves_plain_background(): void {
-        $body = ( new OgImageRequestBuilder() )->build( $this->post( 'T' ), $this->defaults( 'gradient' ), 404 );
+        $body = ( new OgImageRequestBuilder() )->build( $this->post( 'T' ), $this->defaults( 'gradient' ), 404, 'overlay' );
 
         $this->assertSame( 'gradient', $body['template'] );
         $this->assertArrayNotHasKey( 'featured_image_url', $body );
@@ -191,7 +205,7 @@ class OgImageRequestBuilderTest extends TestCase {
      * @return void
      */
     public function test_clips_long_title(): void {
-        $body = ( new OgImageRequestBuilder() )->build( $this->post( str_repeat( 'a', 300 ) ), $this->defaults(), 0 );
+        $body = ( new OgImageRequestBuilder() )->build( $this->post( str_repeat( 'a', 300 ) ), $this->defaults(), 0, 'gradient' );
 
         $this->assertSame( 255, mb_strlen( $body['title'] ) );
     }
@@ -204,7 +218,7 @@ class OgImageRequestBuilderTest extends TestCase {
      * @return void
      */
     public function test_uses_raw_title_without_display_prefix(): void {
-        $this->assertSame( 'Secret plans', ( new OgImageRequestBuilder() )->build( $this->post( 'Secret plans' ), $this->defaults(), 0 )['title'] );
+        $this->assertSame( 'Secret plans', ( new OgImageRequestBuilder() )->build( $this->post( 'Secret plans' ), $this->defaults(), 0, 'gradient' )['title'] );
     }
 
     /**
@@ -215,7 +229,7 @@ class OgImageRequestBuilderTest extends TestCase {
      * @return void
      */
     public function test_sends_set_brand_values(): void {
-        $body = ( new OgImageRequestBuilder() )->build( $this->post( 'T' ), $this->defaults( 'gradient', '#112233', 'none' ), 0 );
+        $body = ( new OgImageRequestBuilder() )->build( $this->post( 'T' ), $this->defaults( 'gradient', '#112233', 'none' ), 0, 'gradient' );
 
         $this->assertSame( array( 'primary_color' => '#112233' ), $body['brand'] );
     }
@@ -230,7 +244,7 @@ class OgImageRequestBuilderTest extends TestCase {
     public function test_theme_logo_is_sent_at_medium_size(): void {
         Functions\when( 'get_theme_mod' )->justReturn( 12 );
 
-        $body = ( new OgImageRequestBuilder() )->build( $this->post( 'T' ), $this->defaults(), 0 );
+        $body = ( new OgImageRequestBuilder() )->build( $this->post( 'T' ), $this->defaults(), 0, 'gradient' );
 
         $this->assertSame( array( 'logo_url' => 'https://example.com/logo-300x80.png' ), $body['brand'] );
     }
@@ -243,7 +257,7 @@ class OgImageRequestBuilderTest extends TestCase {
      * @return void
      */
     public function test_theme_logo_source_without_theme_logo_sends_no_brand(): void {
-        $this->assertArrayNotHasKey( 'brand', ( new OgImageRequestBuilder() )->build( $this->post( 'T' ), $this->defaults(), 0 ) );
+        $this->assertArrayNotHasKey( 'brand', ( new OgImageRequestBuilder() )->build( $this->post( 'T' ), $this->defaults(), 0, 'gradient' ) );
     }
 
     /**
@@ -254,7 +268,7 @@ class OgImageRequestBuilderTest extends TestCase {
      * @return void
      */
     public function test_custom_logo_source_sends_custom_url(): void {
-        $body = ( new OgImageRequestBuilder() )->build( $this->post( 'T' ), $this->defaults( 'gradient', '', 'custom', 'https://cdn.example/logo.png' ), 0 );
+        $body = ( new OgImageRequestBuilder() )->build( $this->post( 'T' ), $this->defaults( 'gradient', '', 'custom', 'https://cdn.example/logo.png' ), 0, 'gradient' );
 
         $this->assertSame( 'https://cdn.example/logo.png', $body['brand']['logo_url'] );
     }
@@ -269,6 +283,6 @@ class OgImageRequestBuilderTest extends TestCase {
     public function test_none_logo_source_sends_no_logo(): void {
         Functions\when( 'get_theme_mod' )->justReturn( 12 );
 
-        $this->assertArrayNotHasKey( 'brand', ( new OgImageRequestBuilder() )->build( $this->post( 'T' ), $this->defaults( 'gradient', '', 'none' ), 0 ) );
+        $this->assertArrayNotHasKey( 'brand', ( new OgImageRequestBuilder() )->build( $this->post( 'T' ), $this->defaults( 'gradient', '', 'none' ), 0, 'gradient' ) );
     }
 }
