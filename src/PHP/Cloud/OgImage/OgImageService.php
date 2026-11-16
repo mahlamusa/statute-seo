@@ -18,17 +18,24 @@ use WP_Post;
 defined( 'ABSPATH' ) || exit;
 
 /**
- * Asks Statute Cloud for a post's branded social image and saves it into the Media Library.
+ * Renders a post's branded social image again, and settles its queued renders.
  *
  * Renders are free. Statute Cloud answers at once: with the image when it
  * rendered the same inputs before, otherwise with a queued job whose result
  * arrives by the `og_image` webhook ({@see self::complete_job()}) or from a
  * status poll ({@see self::check()}), whichever comes first; the job claim
- * lets only one of them import the image.
+ * lets only one of them settle it.
  *
- * A finished image replaces the post's Facebook and Twitter images only
+ * Asks for the re-render of the automatic re-render ({@see self::generate()}),
+ * with the post's saved background and template. It is saved into the Media
+ * Library at once and replaces the post's Facebook and Twitter images only
  * where they hold a generated social image ({@see OgImageFields}); an image
- * the owner set is kept, and the generator offers to set the new one.
+ * the owner set is kept.
+ *
+ * Also settles every queued `og_image` job of a post, the previews of
+ * OgImagePreviewService included: one job can be both the preview and the
+ * re-render, because Statute Cloud answers an identical request with the
+ * same job.
  *
  * @since 1.0.0
  */
@@ -116,6 +123,15 @@ class OgImageService {
     private OgImageFields $fields;
 
     /**
+     * Per-post template choice.
+     *
+     * @since 1.0.0
+     *
+     * @var OgImageTemplate
+     */
+    private OgImageTemplate $template;
+
+    /**
      * Constructor.
      *
      * @since 1.0.0
@@ -126,14 +142,16 @@ class OgImageService {
      * @param OgImageMediaImporter  $importer   Media Library importer.
      * @param OgImageBackground     $background Per-post background choice.
      * @param OgImageFields         $fields     The post's Facebook and Twitter image fields.
+     * @param OgImageTemplate       $template   Per-post template choice.
      */
-    public function __construct( ApiClient $api, OgImageRequestBuilder $builder, OgImageDefaults $defaults, OgImageMediaImporter $importer, OgImageBackground $background, OgImageFields $fields ) {
+    public function __construct( ApiClient $api, OgImageRequestBuilder $builder, OgImageDefaults $defaults, OgImageMediaImporter $importer, OgImageBackground $background, OgImageFields $fields, OgImageTemplate $template ) {
         $this->api        = $api;
         $this->builder    = $builder;
         $this->defaults   = $defaults;
         $this->importer   = $importer;
         $this->background = $background;
         $this->fields     = $fields;
+        $this->template   = $template;
     }
 
     /**
@@ -144,18 +162,24 @@ class OgImageService {
      * @return self Service.
      */
     public static function make(): self {
+        $defaults = new OgImageDefaults();
+
         return new self(
             Plugin::get_instance()->get_cloud_api(),
             new OgImageRequestBuilder(),
-            new OgImageDefaults(),
+            $defaults,
             new OgImageMediaImporter(),
             new OgImageBackground(),
-            new OgImageFields()
+            new OgImageFields(),
+            new OgImageTemplate( $defaults )
         );
     }
 
     /**
-     * Ask for the social image of a post, over the background chosen for it.
+     * Render the social image of a post again with its saved background and template, and use it.
+     *
+     * Used by the automatic re-render, which only runs for a post whose
+     * Facebook or Twitter image is a generated social image.
      *
      * @since 1.0.0
      *
@@ -168,21 +192,19 @@ class OgImageService {
     public function generate( int $post_id ): array|WP_Error {
         $post = get_post( $post_id );
         if ( ! $post instanceof WP_Post ) {
-            return new WP_Error( 'og_image_no_post', __( 'Post not found.', 'statute-seo' ), array( 'status' => 404 ) );
+            return self::no_post();
         }
 
         $body = $this->body( $post );
         if ( '' === $body['title'] ) {
-            return new WP_Error( 'og_image_no_title', __( 'Give the post a title and save it before creating a social image.', 'statute-seo' ), array( 'status' => 422 ) );
+            return self::no_title();
         }
         $hash = self::hash( $body );
 
         $result = $this->api->og_image_generate( $body );
         if ( is_wp_error( $result ) ) {
             $error = OgImageErrors::explain( $result );
-            $data  = $result->get_error_data();
-            $code  = is_array( $data ) ? (string) ( $data['code'] ?? '' ) : '';
-            if ( in_array( $code, OgImageErrors::PERMANENT, true ) ) {
+            if ( self::is_permanent( $result ) ) {
                 OgImageStatus::failed( $post_id, $error->get_error_message(), $hash );
             }
             return $error;
@@ -192,26 +214,15 @@ class OgImageService {
             return $this->finish( $post, $hash, $result['url'] );
         }
 
-        $job_id = isset( $result['job_id'] ) && is_string( $result['job_id'] ) ? $result['job_id'] : '';
+        $job_id = self::job_id( $result );
         if ( '' === $job_id ) {
-            return new WP_Error( 'og_image_invalid_response', __( 'Statute Cloud did not return an image.', 'statute-seo' ), array( 'status' => 502 ) );
+            return self::no_image();
         }
 
         // Recorded before the pending job, so a webhook that arrives at once finds the render it belongs to.
         OgImageStatus::queued( $post_id, $job_id, $hash );
-        PendingJobs::add(
-            $job_id,
-            array(
-                'post_id' => $post_id,
-                'type'    => self::JOB_TYPE,
-            )
-        );
 
-        return array(
-            'status'      => self::QUEUED,
-            'job_id'      => $job_id,
-            'eta_seconds' => isset( $result['eta_seconds'] ) ? max( 0, (int) $result['eta_seconds'] ) : 0,
-        );
+        return self::track( $post_id, $job_id, $result );
     }
 
     /**
@@ -259,11 +270,27 @@ class OgImageService {
         if ( null === $status || OgImageStatus::QUEUED !== $status['status'] ) {
             return $status;
         }
+        $this->poll( $status['job_id'], $post_id );
 
-        $job_id = $status['job_id'];
-        $claim  = JobClaim::claim( $job_id );
+        return OgImageStatus::get( $post_id );
+    }
+
+    /**
+     * Ask Statute Cloud for the status of a queued job and settle it when it is done.
+     *
+     * Skipped while a result webhook of the same job is being applied.
+     *
+     * @since 1.0.0
+     *
+     * @param string $job_id  Job ID.
+     * @param int    $post_id Post ID.
+     *
+     * @return void
+     */
+    public function poll( string $job_id, int $post_id ): void {
+        $claim = JobClaim::claim( $job_id );
         if ( null === $claim ) {
-            return $status;
+            return;
         }
         try {
             $job = $this->api->og_image_job( $job_id );
@@ -280,15 +307,15 @@ class OgImageService {
         } finally {
             JobClaim::release( $job_id, $claim );
         }
-
-        return OgImageStatus::get( $post_id );
     }
 
     /**
-     * Save the image of a finished render.
+     * Record a finished render: show a preview, or save the image of a re-render.
      *
-     * Called by the `og_image` webhook and by a status poll. A job that is
-     * not the post's latest queued render changes nothing.
+     * Called by the `og_image` webhook and by a status poll. Statute Cloud
+     * answers an identical request with the same job, so one job can finish
+     * both the preview and the re-render of a post. A job that is neither the
+     * post's queued preview nor its queued re-render changes nothing.
      *
      * @since 1.0.0
      *
@@ -296,9 +323,19 @@ class OgImageService {
      * @param int    $post_id Post ID.
      * @param string $url     Image URL Statute Cloud returned.
      *
-     * @return bool False when the image could not be saved.
+     * @return bool False when the image of a re-render could not be saved.
      */
     public function complete_job( string $job_id, int $post_id, string $url ): bool {
+        $preview = OgImagePreview::get( $post_id );
+        if ( null !== $preview && OgImagePreview::QUEUED === $preview['status'] && $job_id === $preview['job_id'] ) {
+            PendingJobs::delete( $job_id );
+            if ( self::is_https( $url ) ) {
+                OgImagePreview::ready( $post_id, $url, $preview['hash'], $preview['background'], $preview['template'], $preview['image_id'] );
+            } else {
+                OgImagePreview::failed( $post_id, self::no_image()->get_error_message() );
+            }
+        }
+
         $status = OgImageStatus::get( $post_id );
         $post   = get_post( $post_id );
         if ( null === $status || OgImageStatus::QUEUED !== $status['status'] || $job_id !== $status['job_id'] || ! $post instanceof WP_Post ) {
@@ -318,7 +355,7 @@ class OgImageService {
     /**
      * Record a failed render.
      *
-     * A job that is not the post's latest queued render changes nothing.
+     * A job that is neither the post's queued preview nor its queued re-render changes nothing.
      *
      * @since 1.0.0
      *
@@ -329,16 +366,24 @@ class OgImageService {
      * @return void
      */
     public function fail_job( string $job_id, int $post_id, string $code ): void {
+        $message = OgImageErrors::message( $code );
+        $message = '' !== $message ? $message : OgImageErrors::message( 'render_failed' );
+
+        $preview = OgImagePreview::get( $post_id );
+        if ( null !== $preview && OgImagePreview::QUEUED === $preview['status'] && $job_id === $preview['job_id'] ) {
+            PendingJobs::delete( $job_id );
+            OgImagePreview::failed( $post_id, $message );
+        }
+
         $status = OgImageStatus::get( $post_id );
         if ( null === $status || OgImageStatus::QUEUED !== $status['status'] || $job_id !== $status['job_id'] ) {
             return;
         }
         PendingJobs::delete( $job_id );
 
-        $message = OgImageErrors::message( $code );
         OgImageStatus::failed(
             $post_id,
-            '' !== $message ? $message : OgImageErrors::message( 'render_failed' ),
+            $message,
             in_array( $code, OgImageErrors::PERMANENT, true ) ? $status['hash'] : ''
         );
     }
@@ -369,7 +414,34 @@ class OgImageService {
     }
 
     /**
-     * The render request of a post.
+     * Record a queued job as pending and answer with it.
+     *
+     * @since 1.0.0
+     *
+     * @param int                  $post_id Post ID.
+     * @param string               $job_id  Job ID.
+     * @param array<string, mixed> $result  Statute Cloud answer.
+     *
+     * @return array{status: string, job_id: string, eta_seconds: int} The queued render.
+     */
+    public static function track( int $post_id, string $job_id, array $result ): array {
+        PendingJobs::add(
+            $job_id,
+            array(
+                'post_id' => $post_id,
+                'type'    => self::JOB_TYPE,
+            )
+        );
+
+        return array(
+            'status'      => self::QUEUED,
+            'job_id'      => $job_id,
+            'eta_seconds' => isset( $result['eta_seconds'] ) ? max( 0, (int) $result['eta_seconds'] ) : 0,
+        );
+    }
+
+    /**
+     * The render request of a post, with its saved background and template.
      *
      * @since 1.0.0
      *
@@ -378,9 +450,84 @@ class OgImageService {
      * @return array<string, mixed> Request body.
      */
     private function body( WP_Post $post ): array {
-        $choice = $this->background->choice( (int) $post->ID );
+        $post_id  = (int) $post->ID;
+        $image_id = $this->background->attachment_id( $post_id, $this->background->choice( $post_id ) );
 
-        return $this->builder->build( $post, $this->defaults->get(), $this->background->attachment_id( (int) $post->ID, $choice ) );
+        return $this->builder->build( $post, $this->defaults->get(), $image_id, $this->template->choice( $post_id, $image_id > 0 ) );
+    }
+
+    /**
+     * The job ID of a queued render.
+     *
+     * @since 1.0.0
+     *
+     * @param array<string, mixed> $result Statute Cloud answer.
+     *
+     * @return string Job ID, or an empty string when there is none.
+     */
+    public static function job_id( array $result ): string {
+        return isset( $result['job_id'] ) && is_string( $result['job_id'] ) ? $result['job_id'] : '';
+    }
+
+    /**
+     * Whether a cloud error refuses the request for good.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_Error $error Cloud error.
+     *
+     * @return bool True for a code in OgImageErrors::PERMANENT.
+     */
+    private static function is_permanent( WP_Error $error ): bool {
+        $data = $error->get_error_data();
+
+        return in_array( is_array( $data ) ? (string) ( $data['code'] ?? '' ) : '', OgImageErrors::PERMANENT, true );
+    }
+
+    /**
+     * Whether an image URL is https, the only kind the panel shows and the importer downloads.
+     *
+     * @since 1.0.0
+     *
+     * @param string $url Image URL.
+     *
+     * @return bool True for an https URL.
+     */
+    public static function is_https( string $url ): bool {
+        return 1 === preg_match( '#^https://#i', $url );
+    }
+
+    /**
+     * Error for a post that does not exist.
+     *
+     * @since 1.0.0
+     *
+     * @return WP_Error 404 error.
+     */
+    public static function no_post(): WP_Error {
+        return new WP_Error( 'og_image_no_post', __( 'Post not found.', 'statute-seo' ), array( 'status' => 404 ) );
+    }
+
+    /**
+     * Error for a post without a title.
+     *
+     * @since 1.0.0
+     *
+     * @return WP_Error 422 error.
+     */
+    public static function no_title(): WP_Error {
+        return new WP_Error( 'og_image_no_title', __( 'Give the post a title and save it before creating a social image.', 'statute-seo' ), array( 'status' => 422 ) );
+    }
+
+    /**
+     * Error for an answer without an image or a job.
+     *
+     * @since 1.0.0
+     *
+     * @return WP_Error 502 error.
+     */
+    public static function no_image(): WP_Error {
+        return new WP_Error( 'og_image_invalid_response', __( 'Statute Cloud did not return an image.', 'statute-seo' ), array( 'status' => 502 ) );
     }
 
     /**
@@ -392,7 +539,7 @@ class OgImageService {
      *
      * @return string Hash.
      */
-    private static function hash( array $body ): string {
+    public static function hash( array $body ): string {
         return md5( (string) wp_json_encode( $body ) );
     }
 }

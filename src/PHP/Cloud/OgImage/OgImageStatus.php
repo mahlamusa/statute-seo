@@ -173,20 +173,36 @@ final class OgImageStatus {
             'url'           => (string) ( $value['url'] ?? '' ),
             'at'            => (int) ( $value['at'] ?? 0 ),
         );
-        if ( self::QUEUED !== $status['status'] ) {
-            return $status;
-        }
-        if ( ! ConnectionStamp::matches( $value ) ) {
+        $lost   = self::QUEUED === $status['status'] ? self::lost_message( $value ) : '';
+        if ( '' !== $lost ) {
             $status['status']  = self::FAILED;
-            $status['message'] = ConnectionStamp::disconnected_message();
-            $status['hash']    = '';
-        } elseif ( PendingJobs::outlived( $status['at'] ) ) {
-            $status['status']  = self::FAILED;
-            $status['message'] = __( 'No social image arrived from Statute Cloud. Create it again.', 'statute-seo' );
+            $status['message'] = $lost;
             $status['hash']    = '';
         }
 
         return $status;
+    }
+
+    /**
+     * Why the result of a queued render can no longer arrive.
+     *
+     * Shared with OgImagePreview, whose queued previews expire the same way.
+     *
+     * @since 1.0.0
+     *
+     * @param array<string, mixed> $record Saved record of a queued render, with its `at` time and connection stamp.
+     *
+     * @return string The message to show, or an empty string while the result can still arrive.
+     */
+    public static function lost_message( array $record ): string {
+        if ( ! ConnectionStamp::matches( $record ) ) {
+            return ConnectionStamp::disconnected_message();
+        }
+        if ( PendingJobs::outlived( (int) ( $record['at'] ?? 0 ) ) ) {
+            return __( 'No social image arrived from Statute Cloud. Create it again.', 'statute-seo' );
+        }
+
+        return '';
     }
 
     /**

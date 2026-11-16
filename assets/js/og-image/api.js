@@ -12,22 +12,24 @@ import { __ } from '@wordpress/i18n'
 import { cloudRequest } from '@/js/cloud/cloudContext'
 
 /**
- * Save the background chosen for a post and ask for its free social image.
+ * Ask for a free preview of a post's social image over a background and with a template.
  *
- * Statute Cloud answers with the image when it made the same one before;
- * otherwise the render is queued and fetchOgImageState() tells when it is done.
+ * Nothing is saved for the post until useOgImage(). Statute Cloud answers
+ * with the image when it made the same one before; otherwise the render is
+ * queued and fetchOgImageState() tells when the preview is ready.
  *
  * @since 1.0.0
  *
  * @param {number} postId     Post ID.
  * @param {string} background `featured`, `ai` or `plain`.
- * @returns {Promise<{status: string, attachment_id?: number, url?: string, applied?: string[], job_id?: string}>} `ready` with the image in the Media Library (and the networks whose image it replaced), or `queued`.
+ * @param {string} template   `gradient`, `minimal` or `overlay`.
+ * @returns {Promise<{status: string, url?: string, background?: string, template?: string, job_id?: string}>} `ready` with the preview URL and the design it was drawn with, or `queued`.
  * @throws {Error} The cloud or server error, or an error when neither came back.
  */
-export async function generateOgImage(postId, background) {
+export async function previewOgImage(postId, background, template) {
     const result = await cloudRequest('ai/og-image', {
         method: 'POST',
-        body: JSON.stringify({ post_id: postId, background }),
+        body: JSON.stringify({ post_id: postId, background, template }),
     })
     if (!result || (result.status !== 'queued' && (typeof result.url !== 'string' || !result.url))) {
         throw new Error(__( 'Statute Cloud did not return an image.', 'statute-seo' ))
@@ -36,15 +38,45 @@ export async function generateOgImage(postId, background) {
 }
 
 /**
- * The social image state of a post: its latest render and its backgrounds.
- *
- * A queued render is checked with Statute Cloud on each call, so polling
- * this brings the image in even when the result webhook cannot reach the site.
+ * Use a post's ready preview: save it into the Media Library and set it as the Facebook and Twitter image.
  *
  * @since 1.0.0
  *
  * @param {number} postId Post ID.
- * @returns {Promise<{render: {status: string, message: string, attachment_id: number, url: string}|null, background: string, featured_url: string, ai_background: {attachment_id: number, url: string}|null}>} State.
+ * @returns {Promise<{status: string, attachment_id: number, url: string, applied: string[]}>} The image in the Media Library.
+ */
+export function useOgImage(postId) {
+    return cloudRequest('ai/og-image/use', {
+        method: 'POST',
+        body: JSON.stringify({ post_id: postId }),
+    })
+}
+
+/**
+ * Drop a post's preview.
+ *
+ * @since 1.0.0
+ *
+ * @param {number} postId Post ID.
+ * @returns {Promise<{discarded: boolean}>} Confirmation.
+ */
+export function discardOgImage(postId) {
+    return cloudRequest('ai/og-image/discard', {
+        method: 'POST',
+        body: JSON.stringify({ post_id: postId }),
+    })
+}
+
+/**
+ * The social image state of a post: its preview, the render it uses, its design and its backgrounds.
+ *
+ * A queued preview or render is checked with Statute Cloud on each call, so
+ * polling this brings the image in even when the result webhook cannot reach the site.
+ *
+ * @since 1.0.0
+ *
+ * @param {number} postId Post ID.
+ * @returns {Promise<{preview: {status: string, message: string, url: string, background: string, template: string}|null, render: {status: string, message: string, attachment_id: number, url: string}|null, background: string, template: string, site_template: string, featured_url: string, ai_background: {attachment_id: number, url: string}|null, fields: Object<string, string>, chosen: string[]}>} State.
  */
 export function fetchOgImageState(postId) {
     return cloudRequest('ai/og-image', { query: { post_id: postId } })
@@ -98,16 +130,37 @@ export function saveOgImageDefaults(values) {
 }
 
 /**
- * Whether setting a generated image would replace a different image the user chose.
+ * The template a background starts with: overlay over an image, else the site template.
  *
  * @since 1.0.0
  *
- * @param {string} currentUrl Image URL the field holds now.
- * @param {string} newUrl     Generated image URL.
- * @returns {boolean} True when the user should confirm the replacement.
+ * @param {boolean} hasImage     Whether the background is an image.
+ * @param {string}  siteTemplate Site template from the AI page.
+ * @returns {string} Template.
  */
-export function replacesChosenImage(currentUrl, newUrl) {
-    return typeof currentUrl === 'string' && currentUrl !== '' && currentUrl !== newUrl
+export function defaultTemplate(hasImage, siteTemplate) {
+    return hasImage ? 'overlay' : siteTemplate
+}
+
+/**
+ * Networks whose image the user set themselves, so using a social image should be confirmed.
+ *
+ * Saved images the server reported as set by the owner, plus an image field
+ * the user changed in the panel and has not saved yet.
+ *
+ * @since 1.0.0
+ *
+ * @param {string[]|undefined}     chosen    Networks the server reported, from fetchOgImageState().
+ * @param {Object<string, string>} fields    Panel field values.
+ * @param {string[]}               dirtyKeys Keys the user changed in the panel and has not saved.
+ * @returns {string[]} `facebook` and or `twitter`.
+ */
+export function ownImageNetworks(chosen, fields, dirtyKeys) {
+    return Object.keys(IMAGE_FIELDS).filter((network) => {
+        const key = IMAGE_FIELDS[network].url
+        if (dirtyKeys.includes(key)) return Boolean(fields[key])
+        return Array.isArray(chosen) && chosen.includes(network)
+    })
 }
 
 /**

@@ -22,11 +22,12 @@ defined( 'ABSPATH' ) || exit;
  * post title, so the Private and Protected prefixes WordPress adds for
  * display never reach the image. The excerpt is not drawn, so it is not sent.
  *
- * With a background image the `overlay` template draws the title over it;
- * the image is sent at the WordPress `large` size (about 1024 px wide), never
- * the original upload, because Statute Cloud refuses backgrounds over 2560 px
- * and scaling dominates its render time. Without one the site's template
- * (`gradient` or `minimal`) is used. The logo is the theme
+ * The template is the post's ({@see OgImageTemplate}). Only the `overlay`
+ * template draws the background image, so the image is sent only with it, at
+ * the WordPress `large` size (about 1024 px wide), never the original upload,
+ * because Statute Cloud refuses backgrounds over 2560 px and scaling dominates
+ * its render time. An `overlay` whose image has no usable URL falls back to
+ * the site template. The logo is the theme
  * custom logo at the `medium` size (Statute Cloud skips logos over 640 px),
  * the custom logo URL or none, as the site defaults pick.
  *
@@ -81,15 +82,16 @@ final class OgImageRequestBuilder {
      * @param WP_Post                                                                                                        $post          The post.
      * @param array{template: string, primary_color: string, secondary_color: string, logo_source: string, logo_url: string} $defaults      Site defaults from OgImageDefaults.
      * @param int                                                                                                            $background_id Attachment ID of the background image, or 0 for a plain background.
+     * @param string                                                                                                         $template      Template, one of OgImageTemplate::CHOICES.
      *
      * @return array<string, mixed> Request body; `title` is empty when the post has no title.
      */
-    public function build( WP_Post $post, array $defaults, int $background_id ): array {
-        $background = self::background_url( $background_id );
+    public function build( WP_Post $post, array $defaults, int $background_id, string $template ): array {
+        $background = OgImageTemplate::OVERLAY === $template ? self::background_url( $background_id ) : '';
 
         $body = array(
             'title'    => self::clip( self::plain( (string) $post->post_title ), self::MAX_TITLE ),
-            'template' => '' !== $background ? 'overlay' : $defaults['template'],
+            'template' => OgImageTemplate::OVERLAY === $template && '' === $background ? $defaults['template'] : $template,
             'post_id'  => (int) $post->ID,
         );
 

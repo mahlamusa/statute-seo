@@ -13,7 +13,9 @@ use StatuteSeo\Cloud\OgImage\OgImageAiBackground;
 use StatuteSeo\Cloud\OgImage\OgImageBackground;
 use StatuteSeo\Cloud\OgImage\OgImageDefaults;
 use StatuteSeo\Cloud\OgImage\OgImageFields;
+use StatuteSeo\Cloud\OgImage\OgImagePreviewService;
 use StatuteSeo\Cloud\OgImage\OgImageService;
+use StatuteSeo\Cloud\OgImage\OgImageTemplate;
 use StatuteSeo\Plugin;
 use StatuteSeo\Writing\ImageContextBuilder;
 use StatuteSeo\Writing\ImageHouseStyle;
@@ -29,18 +31,25 @@ defined( 'ABSPATH' ) || exit;
 /**
  * REST routes of the social image generator.
  *
- * - `POST statute-seo/v1/ai/og-image` saves the `background` chosen for
- *   `post_id` (featured, ai or plain) and asks for its free social image:
- *   200 `{ status: ready, attachment_id, url, width, height, applied }` when
- *   Statute Cloud had it, else `{ status: queued, job_id, eta_seconds }`.
- * - `GET statute-seo/v1/ai/og-image?post_id=` returns the latest render
- *   (checking a queued one with Statute Cloud), the chosen background and the
- *   featured and AI background images, for the SEO panel to show and poll.
+ * - `POST statute-seo/v1/ai/og-image` asks for a free preview of the social
+ *   image of `post_id` over a `background` (featured, ai or plain) with a
+ *   `template` (gradient, minimal or overlay): 200 `{ status: ready, url,
+ *   background, template }` when Statute Cloud had it, else `{ status: queued,
+ *   job_id, eta_seconds }`. Nothing else is saved for the post.
+ * - `POST statute-seo/v1/ai/og-image/use` saves the ready preview of
+ *   `post_id` into the Media Library, sets it as the Facebook and Twitter
+ *   image and saves its background and template for the post: 200 `{ status:
+ *   ready, attachment_id, url, width, height, applied }`.
+ * - `POST statute-seo/v1/ai/og-image/discard` drops the preview of `post_id`.
+ * - `GET statute-seo/v1/ai/og-image?post_id=` returns the preview and the
+ *   latest render the post uses (checking queued ones with Statute Cloud),
+ *   the saved background and template, and the featured and AI background
+ *   images, for the SEO panel to show and poll.
  * - `POST statute-seo/v1/ai/og-image/background` makes an AI background
- *   image for `post_id` (charged at the AI image price) and chooses it:
+ *   image for `post_id` (charged at the AI image price) and keeps it:
  *   200 `{ attachment_id, url }`. It spends site credits, so it also needs
  *   the Content Optimizer capability or `manage_options`, as AI images do.
- *   All three are for users who can edit the post and upload files.
+ *   All these are for users who can edit the post and upload files.
  * - `GET statute-seo/v1/ai/og-image/defaults` returns the site-wide template,
  *   colours and logo, and whether the user may change them.
  * - `POST statute-seo/v1/ai/og-image/defaults` saves them (administrators).
@@ -86,7 +95,7 @@ class OgImageController {
                 ),
                 array(
                     'methods'             => WP_REST_Server::CREATABLE,
-                    'callback'            => array( $this, 'generate' ),
+                    'callback'            => array( $this, 'preview' ),
                     'permission_callback' => array( $this, 'can_generate' ),
                     'args'                => array(
                         'post_id'    => $post_id,
@@ -95,8 +104,35 @@ class OgImageController {
                             'required' => true,
                             'enum'     => OgImageBackground::CHOICES,
                         ),
+                        'template'   => array(
+                            'type'     => 'string',
+                            'required' => true,
+                            'enum'     => OgImageTemplate::CHOICES,
+                        ),
                     ),
                 ),
+            )
+        );
+
+        register_rest_route(
+            self::NAMESPACE_V1,
+            '/ai/og-image/use',
+            array(
+                'methods'             => WP_REST_Server::CREATABLE,
+                'callback'            => array( $this, 'use_preview' ),
+                'permission_callback' => array( $this, 'can_generate' ),
+                'args'                => array( 'post_id' => $post_id ),
+            )
+        );
+
+        register_rest_route(
+            self::NAMESPACE_V1,
+            '/ai/og-image/discard',
+            array(
+                'methods'             => WP_REST_Server::CREATABLE,
+                'callback'            => array( $this, 'discard_preview' ),
+                'permission_callback' => array( $this, 'can_generate' ),
+                'args'                => array( 'post_id' => $post_id ),
             )
         );
 
@@ -199,19 +235,62 @@ class OgImageController {
     }
 
     /**
-     * Save the chosen background and ask for the social image of a post.
+     * Ask for a preview of the social image of a post.
      *
      * @since 1.0.0
      *
      * @param WP_REST_Request $request Incoming request.
      *
-     * @return WP_REST_Response 200 with the image or the queued render, or the mapped error.
+     * @return WP_REST_Response 200 with the preview or the queued render, or the mapped error.
      */
-    public function generate( WP_REST_Request $request ): WP_REST_Response {
-        $post_id = (int) $request->get_param( 'post_id' );
-        $this->background()->choose( $post_id, (string) $request->get_param( 'background' ) );
+    public function preview( WP_REST_Request $request ): WP_REST_Response {
+        return $this->respond(
+            $this->previews()->preview(
+                (int) $request->get_param( 'post_id' ),
+                (string) $request->get_param( 'background' ),
+                (string) $request->get_param( 'template' )
+            )
+        );
+    }
 
-        $result = $this->service()->generate( $post_id );
+    /**
+     * Use the preview of a post as its Facebook and Twitter image.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_REST_Request $request Incoming request.
+     *
+     * @return WP_REST_Response 200 with the image in the Media Library, or the mapped error.
+     */
+    public function use_preview( WP_REST_Request $request ): WP_REST_Response {
+        return $this->respond( $this->previews()->use_preview( (int) $request->get_param( 'post_id' ) ) );
+    }
+
+    /**
+     * Drop the preview of a post.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_REST_Request $request Incoming request.
+     *
+     * @return WP_REST_Response 200 `{ discarded: true }`.
+     */
+    public function discard_preview( WP_REST_Request $request ): WP_REST_Response {
+        $this->previews()->discard( (int) $request->get_param( 'post_id' ) );
+
+        return new WP_REST_Response( array( 'discarded' => true ), 200 );
+    }
+
+    /**
+     * A service result as a REST response.
+     *
+     * @since 1.0.0
+     *
+     * @param array<string, mixed>|WP_Error $result Service result.
+     *
+     * @return WP_REST_Response 200 with the result, or the mapped error.
+     */
+    private function respond( array|WP_Error $result ): WP_REST_Response {
         if ( is_wp_error( $result ) ) {
             return CloudErrorMapper::to_rest_response( $result );
         }
@@ -220,7 +299,7 @@ class OgImageController {
     }
 
     /**
-     * Make an AI background image for a post and choose it.
+     * Make an AI background image for a post and keep it.
      *
      * @since 1.0.0
      *
@@ -229,12 +308,7 @@ class OgImageController {
      * @return WP_REST_Response 200 `{ attachment_id, url }`, or the mapped error.
      */
     public function make_background( WP_REST_Request $request ): WP_REST_Response {
-        $result = $this->ai_background()->make( (int) $request->get_param( 'post_id' ) );
-        if ( is_wp_error( $result ) ) {
-            return CloudErrorMapper::to_rest_response( $result );
-        }
-
-        return new WP_REST_Response( $result, 200 );
+        return $this->respond( $this->ai_background()->make( (int) $request->get_param( 'post_id' ) ) );
     }
 
     /**
@@ -244,27 +318,35 @@ class OgImageController {
      *
      * @param WP_REST_Request $request Incoming request.
      *
-     * @return WP_REST_Response `{ render, background, featured_url, ai_background, fields }`: the latest render or null,
-     *                          the chosen background, the featured image thumbnail URL (empty without one), the AI
-     *                          background `{ attachment_id, url }` or null, and the saved Facebook and Twitter image
-     *                          fields, which a render may have replaced.
+     * @return WP_REST_Response `{ preview, render, background, template, site_template, featured_url, ai_background, fields, chosen }`:
+     *                          the preview or null, the latest render the post uses or null, the saved background and
+     *                          template, the site template, the featured image thumbnail URL (empty without one), the
+     *                          newest AI background `{ attachment_id, url }` or null, the saved Facebook and Twitter image fields
+     *                          (a render may have replaced them) and the networks whose image the owner set.
      */
     public function get_state( WP_REST_Request $request ): WP_REST_Response {
         $post_id    = (int) $request->get_param( 'post_id' );
         $background = $this->background();
+        $template   = $this->template();
+        $preview    = $this->previews()->check( $post_id );
         $render     = $this->service()->check( $post_id );
-        $ai_id      = $background->ai_attachment_id( $post_id );
+        $ai_id      = $background->newest_ai_attachment_id( $post_id );
+        $choice     = $background->choice( $post_id );
 
         return new WP_REST_Response(
             array(
+                'preview'       => null === $preview ? null : array_intersect_key( $preview, array_flip( array( 'status', 'message', 'url', 'background', 'template' ) ) ),
                 'render'        => null === $render ? null : array_intersect_key( $render, array_flip( array( 'status', 'message', 'attachment_id', 'url' ) ) ),
-                'background'    => $background->choice( $post_id ),
+                'background'    => $choice,
+                'template'      => $template->choice( $post_id, $background->attachment_id( $post_id, $choice ) > 0 ),
+                'site_template' => $template->default_template( false ),
                 'featured_url'  => (string) get_the_post_thumbnail_url( $post_id, 'medium' ),
                 'ai_background' => $ai_id > 0 ? array(
                     'attachment_id' => $ai_id,
                     'url'           => (string) wp_get_attachment_image_url( $ai_id, 'medium' ),
                 ) : null,
                 'fields'        => $this->image_fields( $post_id ),
+                'chosen'        => $this->fields()->chosen_networks( $post_id ),
             ),
             200
         );
@@ -347,6 +429,39 @@ class OgImageController {
      */
     protected function service(): OgImageService {
         return OgImageService::make();
+    }
+
+    /**
+     * The preview service.
+     *
+     * @since 1.0.0
+     *
+     * @return OgImagePreviewService Service wired to the plugin API client.
+     */
+    protected function previews(): OgImagePreviewService {
+        return OgImagePreviewService::make();
+    }
+
+    /**
+     * The per-post template choice.
+     *
+     * @since 1.0.0
+     *
+     * @return OgImageTemplate Template choice.
+     */
+    protected function template(): OgImageTemplate {
+        return new OgImageTemplate( new OgImageDefaults() );
+    }
+
+    /**
+     * The post's Facebook and Twitter image fields.
+     *
+     * @since 1.0.0
+     *
+     * @return OgImageFields Image fields.
+     */
+    protected function fields(): OgImageFields {
+        return new OgImageFields();
     }
 
     /**

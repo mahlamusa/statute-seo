@@ -5,19 +5,21 @@ category: ai-tools
 category_title: AI tools
 tags: [ai, social, media]
 order: 12
-excerpt: Create a branded 1200 × 630 image for Facebook and X from a post's title and excerpt, using your site-wide template, colours and logo.
+excerpt: Create a free branded 1200 × 630 image for Facebook and X from a post's title, preview it, and use it. It updates itself when the title or featured image changes.
 plan: statute-cloud
 screenshots: [ai-tools--social-image-generator--01-site-defaults.png, ai-tools--social-image-generator--02-generated.png]
-updated: 2026-11-14
+updated: 2026-11-16
 ---
 
-The social image generator makes the picture shown when a post is shared on Facebook, LinkedIn or X. It uses the post's saved title and excerpt and your site-wide design settings. It costs **1 credit** per image and needs the **Solo** plan or higher.
+The social image generator makes the picture shown when a post is shared on Facebook, LinkedIn or X: the post's saved title set over a background, with your colours and logo. Social images are **free** on every plan. Only an AI background costs credits, and only when you click to make one.
+
+Social images are made only when you click **Create social image**. Publishing a post never makes one by itself.
 
 ## Set the design once
 
 1. Go to **Statute SEO > AI** and click **Open** on the **Social image** card.
 2. Choose:
-   - **Template**: **Gradient**, **Overlay (featured image)** (the post's featured image behind the title) or **Minimal**.
+   - **Template**: **Gradient** or **Minimal**. Posts start with this template on the plain branded background. Over the featured image or an AI background they start with **Overlay**. Each post can pick another template.
    - **Primary colour** and **Secondary colour**. Leave them empty (**Use default**) for the Statute Cloud defaults.
    - **Logo**: **Theme logo**, **Custom logo URL** or **No logo**. For a custom logo, enter a public PNG or JPG address in **Logo URL**. Statute Cloud fetches the logo, so it must be reachable from the internet.
 3. Click **Save**. You see "Social image settings saved."
@@ -26,22 +28,30 @@ The social image generator makes the picture shown when a post is shared on Face
 
 Only administrators can change these settings.
 
-## Generate an image for a post
+## Create an image for a post
 
 1. Save the post.
 2. Open the SEO drawer and the **Social** tab.
-3. In **Generate a social image**, click **Generate image**.
-4. When it is ready ("The social image is ready."), the image appears in the card. It is also added to your Media Library.
-5. Click **Set as Facebook image** and/or **Set as Twitter image**. If the post already has one, you are asked before it is replaced.
-6. Click **Save changes** in the drawer.
+3. In **Social image**, choose the **Background**:
+   - **Featured image**: the post's featured image, darkened under the title.
+   - **AI background**: click **Make a background image** to have Statute Cloud make a picture of what the post is about, without text. This costs the AI image price; nothing is charged until you click. The background is kept and reused for free.
+   - **Plain branded background**: your brand colours only.
+4. Choose the **Template**: **Gradient**, **Minimal** or **Overlay**. **Overlay** sets the title over the background image, so it needs the featured image or an AI background.
+5. Click **Create social image**. When it is ready, a **Preview** appears. Nothing is saved yet: the image is not in your Media Library and your Facebook and Twitter images are unchanged.
+6. To try another look, change the background or template. The preview is made again, for free.
+7. Click **Use this image**. The image is added to your Media Library and set as the post's Facebook and Twitter image. If you set either image yourself, you are asked before it is replaced. Or click **Discard** to drop the preview.
 
-![A generated social image with Set as Facebook image and Set as Twitter image](../_media/ai-tools--social-image-generator--02-generated.png)
+![A social image preview with Use this image and Discard](../_media/ai-tools--social-image-generator--02-generated.png)
 
-**Generate again** makes a new image (1 credit).
+## Kept up to date for free
+
+Once a post uses a generated social image, it is made again for free when you change the title, the featured image, the template or the brand settings and update the published post. This happens about 10 to 30 seconds after the update, and it never makes a new AI background.
+
+An image you upload or pick yourself for Facebook or Twitter is never replaced.
 
 ## What visitors and platforms see
 
-The image is used in the page's `og:image` tag (and `twitter:image` if you set it, otherwise X uses the Facebook image). Platforms cache shared links, so an old image can show for a while; use the platform's sharing debugger to refresh it.
+The image is used in the page's `og:image` and `twitter:image` tags. Platforms cache shared links, so an old image can show for a while; use the platform's sharing debugger to refresh it.
 
 ## Related
 

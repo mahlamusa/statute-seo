@@ -56,6 +56,9 @@ Example: for "Watering a Raised Vegetable Garden: The Complete Guide", the defau
 | Poster text | Shortened to about 8 words. Statute Cloud reads the text back with the vision model; on a mismatch it retries once, then returns the image with a "text may be misspelt" warning. Charged once. |
 | Language | Alt text and poster text follow the post language (the same rule as Translate). The internal image prompt is always in English. |
 | Milestone | 1.0.0. |
+| Social image template (2026-11-16) | Chosen per post in the Social image panel: Gradient, Minimal or Overlay (Overlay only over a background image). It starts at the site template from the AI page, or Overlay over an image. |
+| Social image preview (2026-11-16) | Create shows a preview; nothing is added to the Media Library or set as the Facebook or Twitter image until **Use this image**. **Discard** drops it. The automatic re-render keeps updating the image directly. |
+| First publish (2026-11-16) | No social image is made automatically on publish. Social images are made only by a click, and kept up to date after that. |
 
 ## 5. User stories and acceptance criteria
 
@@ -133,14 +136,25 @@ As an author, I choose between a picture of the topic and a designed title poste
   - Rendering attachment 303's post gives a wrapped title in Inter over a gradient (or the featured image), with no cut words.
 
 ### US7 Social image flow (plugin)
-- The social image tool shows a preview with the background source:
+- The Social image panel (Social tab of the SEO panel) chooses the background source:
   - **Featured image** (default when set);
-  - **AI background**, with "Make a background image (2 credits)", which runs the US1 scene image at 16:9 from the post context and is cropped to 1.91:1;
+  - **AI background**, with "Make a background image (2 credits)", which runs the US1 scene image at 16:9 from the post context and is cropped to 1.91:1. Making it needs the Content Optimizer capability (`statute_seo_optimizer`) or `manage_options`, as other AI images do, as well as editing the post and uploading files;
   - **Plain branded background**.
-- Free re-render: when the post is published or updated (not on autosave) and the title, featured image, template or brand changed, the plugin asks Statute Cloud for a re-render. A social image set manually (uploaded or picked) is never replaced. The trigger is debounced: the request is queued, sent 10 s after the last change, and only once per post at a time.
-- An AI background is kept as the post's `_statute_seo_social_background` attachment and reused by later re-renders, so they stay free.
+- **Template** select: Gradient, Minimal or Overlay. Overlay is offered only when the background is an image. The template starts at the site template from the AI page, or at Overlay over an image. A saved Overlay without a background image falls back to the site template.
+- **Preview before saving**: **Create social image** renders (free) and shows the result as a preview from its Statute Cloud URL. Nothing is added to the Media Library and the Facebook and Twitter images are unchanged.
+  - **Use this image** imports the preview into the Media Library, sets it as the Facebook and Twitter image (after a confirm when the post has an image the owner set), and saves the background and template for the post.
+  - **Discard** drops the preview; the background and template saved for the post stay.
+  - Changing the background or template while a preview shows renders a new preview (free). An AI background is never made without its own click.
+  - Statute Cloud needs no change: render URLs are public, unsigned `https` URLs on its `public` disk, kept for 30 days after the last read (`OG_IMAGE_STALE_AFTER_DAYS`, `docs/operations/social-images.md`). An expired preview fails on **Use this image** with a plain message, and Create makes it again.
+- **No automatic social image on first publish.** Social images are made only by a click. After that they are kept up to date.
+- Free re-render: only for a published post whose Facebook or Twitter image is a generated social image (one imported from Statute Cloud). It runs on `wp_after_insert_post` (after the post and its meta are saved; not on autosave or revisions) when the title, background image, template, brand colours, logo or site name changed since the last render. A social image set manually (uploaded, picked or pasted) is never replaced; a re-render replaces only the fields that hold a generated image. The trigger is debounced: the request is queued with Action Scheduler, sent 10 s after the last change, and only once per post at a time. The re-render imports its image directly, with no preview, using the background and template saved for the post.
+- An AI background is kept as the post's `_statute_seo_social_background` attachment and reused by later renders, so they stay free. A newly made one is kept apart (`_statute_seo_social_background_new`) and previews are drawn over it; it replaces the one in use only when a preview over it is used, so making it never changes the image in use.
 - **Acceptance:**
-  - Changing the title and updating the post replaces the social image without a charge.
+  - Create shows a preview; the Media Library and the Facebook and Twitter images are unchanged until Use this image.
+  - Use this image sets the Facebook and Twitter image and saves the template and background; Discard leaves them as they were.
+  - Changing the template while a preview shows renders a new preview without a charge.
+  - Publishing a post with no generated social image makes none.
+  - Changing the title and updating a post that uses a generated social image replaces it without a charge.
   - Saving with no change sends no request.
   - With no featured image, nothing is charged until "Make a background image" is clicked.
 
@@ -185,14 +199,19 @@ As an author, I choose between a picture of the topic and a designed title poste
   - the product notice;
   - AI page › Images settings (house style).
 - Social image:
-  - `OgImageService` and `OgImageController`: the background source choice, the free re-render hook on `save_post` (published and updated only, not revisions or autosave) with a debounced Action Scheduler job, the "manual image wins" rule, and job polling;
+  - `OgImageService` and `OgImageController`: the background source and template choice, the preview (`OgImagePreview`, with Use this image and Discard), the free re-render hook on `wp_after_insert_post` (published posts whose social image is a generated one; not revisions or autosave) with a debounced Action Scheduler job, the "manual image wins" rule, and job polling;
   - `OgImageRequestBuilder` sends WordPress's `large` image size URL (about 1024 px) as the background, never the full-size original (section 10).
 
 ## 7. User interface summary
 - Image tool, media modal and wizard Images step:
   - Style (defaults to the house style), Shape, **Scene / Title poster**, description, **Use my words exactly**, Generate;
   - each option shows **Prompt used** (collapsed, editable) and, for posters, the text check result.
-- Social image panel: a live preview, Background (Featured image, AI background (2 credits), Plain), Template, and a note that "The social image updates when you change the title or featured image".
+- Social image panel:
+  - Background (Featured image, AI background (2 credits, after a click), Plain branded background);
+  - Template (Gradient, Minimal, Overlay; Overlay only over a background image);
+  - **Create social image** shows a preview, with **Use this image** and **Discard**; changing the background or template while a preview shows makes a new one;
+  - the social image in use, while it is the Facebook or Twitter image;
+  - a note that social images are made only by a click, never on publish, and that once used the image updates for free when the title or featured image changes and the published post is updated; an image the owner uploaded or picked is never replaced.
 - AI page › **Images**: default style, style notes, use brand colours.
 
 ## 8. Security
