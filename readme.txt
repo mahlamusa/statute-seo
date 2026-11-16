@@ -154,6 +154,12 @@ Instant Indexing is off by default. Once you turn it on in **Statute SEO > Modul
 
 By default your SEO data is kept, so you can reinstall without losing work. To remove all of it, turn on **Delete all data on uninstall** in **Statute SEO > Settings > General** (Danger zone) before deleting the plugin. With that setting on, deleting the plugin also stops rank tracking for the site and asks Statute Cloud to revoke the site's access token.
 
+= Which third-party libraries does it bundle? =
+
+* Action Scheduler 4.2.0 (GPL-3.0-or-later): https://github.com/woocommerce/action-scheduler
+* Compiled into `assets/dist/`, with dependencies pinned in `package-lock.json`: Vue 3.5.45 (MIT) https://github.com/vuejs/core, Pinia 2.3.1 (MIT) https://github.com/vuejs/pinia, Ant Design Vue 4.2.6 and its icons 6.1.0 (MIT) https://github.com/vueComponent/ant-design-vue, axios 1.21.1 (MIT) https://github.com/axios/axios, DOMPurify 3.4.18 (MPL-2.0 or Apache-2.0) https://github.com/cure53/DOMPurify
+* Inter, JetBrains Mono and Playfair Display fonts, Fontsource 5.2.8 (SIL OFL 1.1) https://fontsource.org, in `assets/fonts/` with their licence texts.
+
 = Where is the documentation? =
 
 The user guide is at https://statuteseo.com/docs/.
@@ -202,15 +208,9 @@ Nothing is sent until you turn on Instant Indexing in **Statute SEO > Modules**,
 * Broken link detection (on by default, in **Statute SEO > Settings**) sends a plain HEAD or GET request, with the user agent "Statute SEO Broken Link Checker", to each link in your content when a post is saved and in a daily scan, including other websites unless external link checking is off.
 * The SEO audit and Site Auditor load your pages, sitemap and images, including images hosted elsewhere.
 
-== Source code and libraries ==
+== Source code ==
 
-The scripts and styles in `assets/dist/` are built with Vite from the sources shipped in `assets/js/` and `assets/css/`, set up in `package.json`, `package-lock.json` and `vite.config.js`. Each built script has a source map beside it. Rebuild with `npm ci` and `npm run build`.
-
-Bundled libraries:
-
-* Action Scheduler 4.2.0 (GPL-3.0-or-later): https://github.com/woocommerce/action-scheduler
-* Compiled into `assets/dist/`, with dependencies pinned in `package-lock.json`: Vue 3.5.45 (MIT) https://github.com/vuejs/core, Pinia 2.3.1 (MIT) https://github.com/vuejs/pinia, Ant Design Vue 4.2.6 and its icons 6.1.0 (MIT) https://github.com/vueComponent/ant-design-vue, axios 1.21.1 (MIT) https://github.com/axios/axios, DOMPurify 3.4.18 (MPL-2.0 or Apache-2.0) https://github.com/cure53/DOMPurify
-* Inter, JetBrains Mono and Playfair Display fonts, Fontsource 5.2.8 (SIL OFL 1.1) https://fontsource.org, in `assets/fonts/` with their licence texts.
+The scripts and styles in `assets/dist/` are built with Vite from the sources shipped in `assets/js/` and `assets/css/`. Each built script has a source map beside it. Rebuild with `npm ci` and `npm run build`. Bundled libraries are listed in the FAQ.
 
 == Screenshots ==
 
