@@ -184,11 +184,15 @@ When a connected site's administrator connects Google Search Console, the browse
 
 = Google Gemini, through Statute Cloud =
 
-Statute Cloud uses Google's Gemini API to make AI images and to write Content AI text at the standard quality. The plugin never contacts Google: for images Statute Cloud sends the description, post context, house style and post language to Google to write the image prompt, sends the prompt, style and shape to Google to make the images, sends a title poster back to Google to read its text, and stores the images for about a day; for writing it sends the run's input described under Content AI writing above. Gemini API terms: https://ai.google.dev/gemini-api/terms. Google privacy policy: https://policies.google.com/privacy.
+Statute Cloud uses Google's Gemini API as the first provider for every AI tool, to write Content AI text at the standard quality and to make AI images. The plugin never contacts Google: for the AI tools (titles and descriptions, keywords, readability, internal links, optimize, FAQs, image alt text, keyword research, content briefs and the cloud audit) Statute Cloud sends the request described under AI tools above, with any post content stripped of HTML and of anything that looks like an email address, phone number or card number; for writing it sends the run's input described under Content AI writing above, with no fallback to another provider; for images it sends the description, post context, house style and post language to Google to write the image prompt, sends the prompt, style and shape to Google to make the images and sends a title poster back to Google to read its text. Statute Cloud keeps the generated images for 24 to 26 hours. Gemini API terms: https://ai.google.dev/gemini-api/terms. Google privacy policy: https://policies.google.com/privacy.
 
 = Anthropic Claude, through Statute Cloud =
 
-Statute Cloud uses Anthropic's Claude to write Content AI text at the premium quality. The plugin never contacts Anthropic: Statute Cloud sends the run's input described under Content AI writing above. Anthropic terms: https://www.anthropic.com/legal/commercial-terms. Anthropic privacy policy: https://www.anthropic.com/legal/privacy.
+Statute Cloud uses Anthropic's Claude to write Content AI text at the premium quality, and as the last fallback for the AI tools. The plugin never contacts Anthropic: for writing Statute Cloud sends the run's input described under Content AI writing above, with no fallback to another provider; for an AI tool it sends the same request it would send to Gemini, only when both Gemini and OpenAI failed to answer it. Anthropic terms: https://www.anthropic.com/legal/commercial-terms. Anthropic privacy policy: https://www.anthropic.com/legal/privacy.
+
+= OpenAI, through Statute Cloud =
+
+Statute Cloud uses OpenAI as the second provider for the AI tools (titles and descriptions, keywords, readability, internal links, optimize, FAQs, image alt text, keyword research, content briefs and the cloud audit). The plugin never contacts OpenAI: when Gemini fails to answer a request, Statute Cloud sends the same request to OpenAI, with the post content cleaned as described under Google Gemini above. Content AI writing and AI images are never sent to OpenAI. OpenAI terms of use: https://openai.com/policies/terms-of-use. OpenAI privacy policy: https://openai.com/policies/privacy-policy.
 
 = Search research, through Statute Cloud =
 
