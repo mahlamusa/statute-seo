@@ -250,7 +250,32 @@ class OgImageControllerTest extends TestCase {
     }
 
     /**
-     * Saving defaults is for administrators; the answer says whether the user may edit.
+     * Changing the site defaults needs the same permission as the other AI settings.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_save_defaults_needs_the_settings_capability_or_manage_options(): void {
+        $caps = array( 'edit_posts' => true );
+        Functions\when( 'current_user_can' )->alias(
+            function ( $cap ) use ( &$caps ) {
+                return ! empty( $caps[ $cap ] );
+            }
+        );
+        $controller = new OgImageController();
+
+        $this->assertFalse( $controller->can_save_defaults() );
+
+        $caps['statute_seo_settings'] = true;
+        $this->assertTrue( $controller->can_save_defaults() );
+
+        $caps = array( 'manage_options' => true );
+        $this->assertTrue( $controller->can_save_defaults() );
+    }
+
+    /**
+     * Saving defaults returns the saved values and whether the user may edit them.
      *
      * @since 1.0.0
      *
@@ -259,7 +284,7 @@ class OgImageControllerTest extends TestCase {
     public function test_save_defaults_returns_saved_values_and_can_edit(): void {
         Functions\when( 'current_user_can' )->alias(
             function ( $cap ) {
-                return 'manage_options' === $cap;
+                return 'statute_seo_settings' === $cap;
             }
         );
         Functions\when( 'esc_url_raw' )->returnArg();
