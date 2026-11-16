@@ -3,7 +3,7 @@
         <div class="dcard__head">
             <div>
                 <div class="eyebrow">{{ __( 'AI', 'statute-seo' ) }}</div>
-                <h2 class="dh2">{{ __( 'Social image', 'statute-seo' ) }}</h2>
+                <h2 ref="heading" class="dh2" tabindex="-1">{{ __( 'Social image', 'statute-seo' ) }}</h2>
             </div>
         </div>
         <p class="hint og-gen__intro">
@@ -60,6 +60,7 @@
 
         <div class="og-gen__create">
             <AiActionButton
+                ref="createButton"
                 :label="preview ? __( 'Create again', 'statute-seo' ) : __( 'Create social image', 'statute-seo' )"
                 :busy-label="__( 'Creating…', 'statute-seo' )"
                 icon="image"
@@ -123,7 +124,7 @@
  *
  * @since 1.0.0
  */
-import { computed, ref, watch } from 'vue'
+import { computed, nextTick, ref, watch } from 'vue'
 import { __ } from '@wordpress/i18n'
 import AiActionButton from '@/js/components/ai/AiActionButton.vue'
 import SaveFirstPrompt from '@/js/seo-drawer/components/SaveFirstPrompt.vue'
@@ -155,6 +156,9 @@ const makingBackground = ref(false)
 const using = ref(false)
 const discarding = ref(false)
 const saveFirst = useSaveFirst()
+// Where focus goes when the clicked preview button is gone or disabled.
+const heading = ref(null)
+const createButton = ref(null)
 
 const busy = computed(() => generating.value || makingBackground.value || using.value || discarding.value)
 const canRender = computed(() => background.value !== 'ai' || Boolean(aiBackground.value))
@@ -447,6 +451,8 @@ async function onMakeBackground() {
  * @returns {Promise<void>}
  */
 async function onUse() {
+    // A second click while the first is saving would import the image twice.
+    if (busy.value) return
     const postId = store.activeObject.id
     error.value = ''
     notice.value = ''
@@ -471,7 +477,10 @@ async function onUse() {
     } catch (err) {
         if (isOpen(postId)) onError(err)
     } finally {
-        if (isOpen(postId)) using.value = false
+        if (isOpen(postId)) {
+            using.value = false
+            restoreFocus()
+        }
     }
 }
 
@@ -483,22 +492,48 @@ async function onUse() {
  * @returns {Promise<void>}
  */
 async function onDiscard() {
+    if (busy.value) return
     const postId = store.activeObject.id
     error.value = ''
     discarding.value = true
     try {
         await discardOgImage(postId)
+        if (!isOpen(postId)) return
+        preview.value = null
+        background.value = saved.value.background
+        template.value = saved.value.template
+        notice.value = __( 'The preview was discarded.', 'statute-seo' )
     } catch (err) {
         if (isOpen(postId)) onError(err)
-        return
     } finally {
-        if (isOpen(postId)) discarding.value = false
+        if (isOpen(postId)) {
+            discarding.value = false
+            restoreFocus()
+        }
     }
-    if (!isOpen(postId)) return
-    preview.value = null
-    background.value = saved.value.background
-    template.value = saved.value.template
-    notice.value = __( 'The preview was discarded.', 'statute-seo' )
+}
+
+/**
+ * Keep keyboard focus in the panel after Use or Discard.
+ *
+ * The clicked button is disabled while the request runs and is gone once
+ * the preview is, so focus falls to the page. Once the panel has updated,
+ * focus moves to the Create button, or to the panel heading when that button
+ * is disabled. Focus the user moved elsewhere meanwhile is left alone.
+ *
+ * @since 1.0.0
+ *
+ * @returns {Promise<void>}
+ */
+async function restoreFocus() {
+    await nextTick()
+    if (document.activeElement && document.activeElement !== document.body) return
+    const button = createButton.value && createButton.value.$el
+    if (button && !button.disabled) {
+        button.focus()
+    } else if (heading.value) {
+        heading.value.focus()
+    }
 }
 
 /**
