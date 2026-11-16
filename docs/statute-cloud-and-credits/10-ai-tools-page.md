@@ -17,7 +17,7 @@ updated: 2026-11-16
 
 What you see depends on the connection:
 
-- **Not connected**: a **Connect Statute Cloud for free** view with "What you can do with AI" and a **See pricing** link; credit prices show once the site is connected. See [Connect your site to Statute Cloud](02-connect-statute-cloud.md). The **Voices** and **History** tabs still show, because voice profiles and the history are stored on your site.
+- **Not connected**: a **Connect Statute Cloud for free** view with "What you can do with AI", the free credits new accounts get and a **See pricing** link; credit prices show once the site is connected. See [Connect your site to Statute Cloud](02-connect-statute-cloud.md). The **Voices** and **History** tabs still show, because voice profiles and the history are stored on your site.
 - **Statute Cloud unreachable**: "Statute Cloud is unreachable right now. Try again in a few minutes." with **Try again**. The account card still shows, so you can disconnect if needed.
 - **Connected**: the sections below.
 

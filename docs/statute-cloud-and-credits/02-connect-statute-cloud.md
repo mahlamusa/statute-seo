@@ -7,7 +7,7 @@ tags: [setup, ai, credits]
 order: 2
 excerpt: Connect your WordPress site to Statute Cloud to use AI tools, rank tracking and Search Console data. New accounts get 100 free credits.
 plan: statute-cloud
-screenshots: [statute-cloud-and-credits--connect-statute-cloud--01-connected.png]
+screenshots: [statute-cloud-and-credits--connect-statute-cloud--01-connected.png, statute-cloud-and-credits--connect-statute-cloud--02-not-connected.png]
 updated: 2026-11-14
 ---
 
@@ -22,7 +22,10 @@ You need to be a WordPress **administrator** to connect. Other users see "Ask a 
 
 ## Connect
 
-1. Go to **Statute SEO > AI**. While the site is not connected, the page shows **Connect Statute Cloud for free**, a list of what you can do with AI and a **See pricing** link. Statute SEO asks Statute Cloud for nothing until you connect, so credit prices show once the site is connected.
+1. Go to **Statute SEO > AI**. While the site is not connected, the page shows **Connect Statute Cloud for free**, a list of what you can do with AI, the 100 free credits new accounts get and a **See pricing** link. Statute SEO asks Statute Cloud for nothing until you connect, so credit prices show once the site is connected.
+
+   ![The AI page before connecting: Connect Statute Cloud for free, what you can do with AI, and the free credits for new accounts](../_media/statute-cloud-and-credits--connect-statute-cloud--02-not-connected.png)
+
 2. Click **Connect Statute Cloud**.
 3. Statute Cloud opens. Sign in to your Hub account, or create one.
 4. Approve access for your site.

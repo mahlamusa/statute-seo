@@ -4,7 +4,7 @@
  * @since 1.0.0
  */
 import { afterEach, describe, expect, it, vi } from 'vitest'
-import { actionCost, canAfford, cloudRequest, confirmCredits, confirmPlan, planIncludes, pricingPageUrl, requiredPlan, startCloudConnect, useCloudContext } from '@/js/cloud/cloudContext'
+import { actionCost, canAfford, FREE_CREDITS, freeCreditOffer, cloudRequest, confirmCredits, confirmPlan, planIncludes, pricingPageUrl, requiredPlan, startCloudConnect, useCloudContext } from '@/js/cloud/cloudContext'
 
 describe('actionCost', () => {
     const context = { pricing: { actions: { generate_meta: 1, free_thing: 0, broken: '3' } } }
@@ -21,6 +21,13 @@ describe('actionCost', () => {
         expect(actionCost({ pricing: { actions: null } }, 'generate_meta')).toBeNull()
         expect(actionCost({}, 'generate_meta')).toBeNull()
         expect(actionCost(null, 'generate_meta')).toBeNull()
+    })
+})
+
+describe('freeCreditOffer', () => {
+    it('names the fixed free credits of a new account', () => {
+        expect(FREE_CREDITS).toBe(100)
+        expect(freeCreditOffer()).toBe('New Statute Cloud accounts get 100 free credits.')
     })
 })
 

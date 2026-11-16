@@ -14,7 +14,7 @@
  * @since 1.0.0
  */
 import { reactive } from 'vue'
-import { __ } from '@wordpress/i18n'
+import { __, _n, sprintf } from '@wordpress/i18n'
 import { httpUrl, withQuery } from './urls'
 
 const EMPTY = {
@@ -211,6 +211,29 @@ export function actionCost(context, action) {
     const actions = context && context.pricing && context.pricing.actions
     if (!action || !actions || typeof actions[action] !== 'number') return null
     return actions[action]
+}
+
+/**
+ * Free credits a new Statute Cloud account gets.
+ *
+ * Fixed text, because the plugin asks Statute Cloud for nothing before the
+ * site connects. Keep it in step with the free_bonus_credits default of
+ * Statute Cloud.
+ *
+ * @since 1.0.0
+ */
+export const FREE_CREDITS = 100
+
+/**
+ * Sentence offering the free credits of a new Statute Cloud account.
+ *
+ * @since 1.0.0
+ *
+ * @returns {string} For example "New Statute Cloud accounts get 100 free credits."
+ */
+export function freeCreditOffer() {
+    /* translators: %d: free credits a new Statute Cloud account gets */
+    return sprintf( _n( 'New Statute Cloud accounts get %d free credit.', 'New Statute Cloud accounts get %d free credits.', FREE_CREDITS, 'statute-seo' ), FREE_CREDITS )
 }
 
 /**
