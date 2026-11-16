@@ -5,6 +5,8 @@ use StatuteSeo\Settings;
 use StatuteSeo\TrackedPostTypes;
 use WP_Post;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Queues IndexNow submissions when a post is published, updated or unpublished.
  *

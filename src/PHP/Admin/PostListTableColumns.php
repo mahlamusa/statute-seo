@@ -5,6 +5,8 @@ use StatuteSeo\TrackedPostTypes;
 use StatuteSeo\Utils\TitleTemplate;
 use WP_Query;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Adds SEO columns to post list tables for all supported post types.
  *

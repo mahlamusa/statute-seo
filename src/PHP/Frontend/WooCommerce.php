@@ -8,6 +8,8 @@ use WC_Product;
 use WP_Comment;
 use WP_Post;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * WooCommerce SEO integration.
  *

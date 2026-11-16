@@ -1,6 +1,8 @@
 <?php
 namespace StatuteSeo\Utils;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Sanitize SEO field values (title, meta description, keywords).
  *

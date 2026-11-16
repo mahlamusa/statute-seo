@@ -138,6 +138,8 @@ use StatuteSeoPro\REST\ProRedirectionsController;
 use Throwable;
 use WP_Post;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Main plugin orchestrator.
  *

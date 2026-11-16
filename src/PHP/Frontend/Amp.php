@@ -3,6 +3,8 @@ namespace StatuteSeo\Frontend;
 
 use StatuteSeo\Services\ModuleRegistry;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Handle AMP compatibility for SEO meta output.
  *

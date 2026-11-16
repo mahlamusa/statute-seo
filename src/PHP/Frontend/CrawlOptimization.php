@@ -3,6 +3,8 @@ namespace StatuteSeo\Frontend;
 
 use StatuteSeo\Settings;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Crawl Optimization: strip WordPress head and HTTP-header bloat on the frontend.
  *

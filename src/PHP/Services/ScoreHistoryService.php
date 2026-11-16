@@ -3,6 +3,8 @@ namespace StatuteSeo\Services;
 
 use StatuteSeo\TrackedPostTypes;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Records and retrieves daily site-wide SEO score snapshots.
  *

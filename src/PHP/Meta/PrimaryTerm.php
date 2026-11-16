@@ -11,6 +11,8 @@ namespace StatuteSeo\Meta;
 use WP_Post;
 use WP_Term;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Reads the primary term chosen for a post in one of its taxonomies.
  *

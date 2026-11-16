@@ -11,6 +11,8 @@ namespace StatuteSeo\Multilingual;
 use StatuteSeo\Meta\RobotsDirectives;
 use WP_Term;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Wires multilingual providers to frontend `<head>` and sitemap XML output.
  *

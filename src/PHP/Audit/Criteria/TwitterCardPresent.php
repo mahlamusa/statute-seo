@@ -6,6 +6,8 @@ use StatuteSeo\Audit\AuditContext;
 use StatuteSeo\Audit\CriterionResult;
 use StatuteSeo\Frontend\SocialImageSource;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Checks that a Twitter/X Card image is present and resolves successfully.
  *

@@ -8,6 +8,8 @@
 
 namespace StatuteSeo\Services;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Fill empty Statute SEO post, term and user meta with imported values.
  *

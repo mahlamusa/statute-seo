@@ -8,6 +8,8 @@
 
 namespace StatuteSeo\Multilingual;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Base class for multilingual providers.
  *

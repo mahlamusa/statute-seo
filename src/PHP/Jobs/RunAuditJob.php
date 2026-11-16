@@ -12,6 +12,8 @@ use StatuteSeo\Audit\AuditMetaStore;
 use StatuteSeo\Plugin;
 use StatuteSeo\Utils\Logger;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Action Scheduler job: run on-site audit for a single post.
  *

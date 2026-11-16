@@ -5,6 +5,8 @@ use StatuteSeo\Settings;
 use WP_Post;
 use WP_Query;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Generates XML sitemaps for post types, taxonomies, and authors.
  *

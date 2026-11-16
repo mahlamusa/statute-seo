@@ -14,6 +14,8 @@ use StatuteSeo\TrackedPostTypes;
 use StatuteSeo\Utils\Logger;
 use Throwable;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Recurring job that walks published posts by least-recently-checked first.
  *

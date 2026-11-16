@@ -1,6 +1,8 @@
 <?php
 namespace StatuteSeo\Services;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Builds the choices for the ACF "Fields to analyze" setting.
  *

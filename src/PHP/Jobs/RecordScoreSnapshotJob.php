@@ -10,6 +10,8 @@ namespace StatuteSeo\Jobs;
 
 use StatuteSeo\Services\ScoreHistoryService;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Recurring job that records today's site-wide score snapshot once per day.
  *

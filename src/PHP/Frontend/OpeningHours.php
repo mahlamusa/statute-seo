@@ -1,6 +1,8 @@
 <?php
 namespace StatuteSeo\Frontend;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Turns opening hours lines such as "Mo-Fr 09:00-17:00" into OpeningHoursSpecification entities.
  *

@@ -1,6 +1,8 @@
 <?php
 namespace StatuteSeo\Utils;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Append-only log stored in options (action, status, data).
  */

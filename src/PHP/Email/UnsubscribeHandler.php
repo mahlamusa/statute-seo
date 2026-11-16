@@ -10,6 +10,8 @@ namespace StatuteSeo\Email;
 
 use StatuteSeo\Settings;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Handles the per-recipient unsubscribe link embedded in every report email.
  *

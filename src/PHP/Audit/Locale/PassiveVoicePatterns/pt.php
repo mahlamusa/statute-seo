@@ -6,6 +6,8 @@
  *
  * @return string[]
  */
+defined( 'ABSPATH' ) || exit;
+
 return array(
     '\b(é|são|foi|foram|ser|sido|sendo)\s+\w+ado\b',
     '\b(é|são|foi|foram|ser|sido|sendo)\s+\w+ido\b',

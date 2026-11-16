@@ -4,6 +4,8 @@ namespace StatuteSeo\Frontend;
 use StatuteSeo\Settings;
 use WP_Term;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Strip /category/ base from category URLs when setting is enabled.
  *

@@ -18,6 +18,8 @@ use StatuteSeo\Multilingual\Providers\TranslatePressProvider;
 use StatuteSeo\Multilingual\Providers\WeglotProvider;
 use StatuteSeo\Multilingual\Providers\WpmlProvider;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Detects which translation plugin is active and returns the right provider.
  *

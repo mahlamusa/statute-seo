@@ -3,6 +3,8 @@ namespace StatuteSeo\Services;
 
 use StatuteSeo\Settings;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Static registry of all Statute SEO modules.
  *

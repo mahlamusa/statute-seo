@@ -10,6 +10,8 @@ use StatuteSeo\Settings;
 use StatuteSeo\TrackedPostTypes;
 use StatuteSeo\Utils\Logger;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Site-wide SEO audit.
  *

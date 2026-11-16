@@ -4,6 +4,8 @@ namespace StatuteSeo\Admin;
 use StatuteSeo\Frontend\RichSnippet;
 use StatuteSeo\Frontend\WooCommerce;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Names the schema type a post outputs, for the posts list SEO Details column.
  *

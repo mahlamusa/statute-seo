@@ -1,6 +1,8 @@
 <?php
 namespace StatuteSeo\Meta;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Registration and sanitization for SEO post, term, and user meta keys.
  *

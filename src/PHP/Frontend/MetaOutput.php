@@ -11,6 +11,8 @@ use WP_Post;
 use WP_Term;
 use WP_User;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Frontend meta output: SEO title, meta description, canonical URL, verification tags.
  *

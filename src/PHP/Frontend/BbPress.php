@@ -5,6 +5,8 @@ use StatuteSeo\Services\ModuleRegistry;
 use StatuteSeo\Settings;
 use WP_Post;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * BbPress SEO integration.
  *

@@ -5,6 +5,8 @@ use StatuteSeo\Audit\AuditContext;
 use StatuteSeo\Audit\CriterionResult;
 use WP_Post;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Checks the percentage of sentences with more than 20 words.
  *

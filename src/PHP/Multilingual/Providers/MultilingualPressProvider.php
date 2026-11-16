@@ -10,6 +10,8 @@ namespace StatuteSeo\Multilingual\Providers;
 
 use StatuteSeo\Multilingual\AbstractProvider;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Bridges Statute SEO with MultilingualPress (Inpsyde).
  *

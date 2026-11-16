@@ -12,6 +12,8 @@ use StatuteSeo\Services\BrokenLinkService;
 use StatuteSeo\Utils\Logger;
 use Throwable;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Per-post broken-link check, dispatched async via Action Scheduler.
  *

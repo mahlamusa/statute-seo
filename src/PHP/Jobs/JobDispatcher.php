@@ -8,6 +8,8 @@
 
 namespace StatuteSeo\Jobs;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Static facade over Action Scheduler for the entire plugin.
  *

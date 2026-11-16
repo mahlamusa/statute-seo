@@ -1,6 +1,8 @@
 <?php
 namespace StatuteSeo\Services;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Service class for extracting and classifying links from HTML content.
  */

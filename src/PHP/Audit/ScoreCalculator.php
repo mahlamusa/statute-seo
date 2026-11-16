@@ -1,6 +1,8 @@
 <?php
 namespace StatuteSeo\Audit;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Weighted score calculation for audit criteria.
  *

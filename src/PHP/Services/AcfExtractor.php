@@ -3,6 +3,8 @@ namespace StatuteSeo\Services;
 
 use StatuteSeo\Settings;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Extracts plain text from ACF fields for SEO content analysis.
  *

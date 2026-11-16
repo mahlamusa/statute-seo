@@ -7,6 +7,8 @@ use StatuteSeo\Utils\Logger;
 use StatuteSeo\Utils\ScoreBands;
 use StatuteSeo\Utils\TitleTemplate;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Lazy SEO evaluation engine.
  *

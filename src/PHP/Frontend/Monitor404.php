@@ -4,6 +4,8 @@ namespace StatuteSeo\Frontend;
 use StatuteSeo\Database;
 use StatuteSeo\Settings;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * 404 Monitor module: captures, logs, and redirects 404 errors.
  *

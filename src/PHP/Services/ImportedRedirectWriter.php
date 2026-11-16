@@ -8,6 +8,8 @@
 
 namespace StatuteSeo\Services;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Save imported redirect rules to the Statute SEO Redirections table.
  *

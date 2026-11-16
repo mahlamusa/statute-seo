@@ -10,6 +10,8 @@ namespace StatuteSeo\Services;
 
 use StatuteSeo\Meta\RobotsDirectives;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Multi-phase migration from SureRank: settings, post meta, term meta, user meta,
  * robots.txt, redirections.

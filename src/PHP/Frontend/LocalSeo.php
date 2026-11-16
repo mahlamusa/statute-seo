@@ -4,6 +4,8 @@ namespace StatuteSeo\Frontend;
 use StatuteSeo\Settings;
 use StatuteSeo\Services\ModuleRegistry;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Local SEO integration: LocalBusiness schema for local businesses.
  *

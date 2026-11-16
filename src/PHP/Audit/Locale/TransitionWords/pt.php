@@ -6,6 +6,8 @@
  *
  * @return string[]
  */
+defined( 'ABSPATH' ) || exit;
+
 return array(
     'contudo',
     'portanto',

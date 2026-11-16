@@ -8,6 +8,8 @@ use WP_Post_Type;
 use WP_Term;
 use WP_User;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Breadcrumb trail generator: shortcode, template function, and structured data coordination.
  *

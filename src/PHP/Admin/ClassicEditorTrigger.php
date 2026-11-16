@@ -3,6 +3,8 @@ namespace StatuteSeo\Admin;
 
 use WP_Post;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Renders an "Edit SEO" trigger button on the classic post edit screen.
  *

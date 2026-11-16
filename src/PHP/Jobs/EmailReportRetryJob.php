@@ -10,6 +10,8 @@ namespace StatuteSeo\Jobs;
 
 use StatuteSeo\Utils\Logger;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * One-shot Action Scheduler job that retries a single recipient delivery.
  *

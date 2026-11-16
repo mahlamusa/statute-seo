@@ -12,6 +12,8 @@ use StatuteSeo\Services\GscService;
 use StatuteSeo\Utils\Logger;
 use Throwable;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Recurring background job that pre-warms the GSC cache once per day.
  *

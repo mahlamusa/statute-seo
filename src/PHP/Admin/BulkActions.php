@@ -18,6 +18,8 @@ use StatuteSeo\Services\BulkOptimizeService;
 use StatuteSeo\TrackedPostTypes;
 use WP_Error;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Registers the "Optimize SEO", "Generate SEO titles and descriptions" and
  * "Run SEO Audit" bulk actions on post list tables for every post type

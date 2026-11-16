@@ -12,6 +12,8 @@ use StatuteSeo\Optimize\BulkProgress;
 use StatuteSeo\Utils\AssetVersion;
 use StatuteSeo\Audit\Criteria\SeoTitleLength;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Admin menu and asset registration for Statute SEO.
  *

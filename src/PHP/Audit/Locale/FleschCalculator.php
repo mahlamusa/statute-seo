@@ -1,6 +1,8 @@
 <?php
 namespace StatuteSeo\Audit\Locale;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Per-locale Flesch readability score calculator.
  *

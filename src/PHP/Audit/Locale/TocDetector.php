@@ -1,6 +1,8 @@
 <?php
 namespace StatuteSeo\Audit\Locale;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Locale-aware Table of Contents detection.
  *

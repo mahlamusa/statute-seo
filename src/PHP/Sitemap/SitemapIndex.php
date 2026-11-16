@@ -6,6 +6,8 @@ use StatuteSeo\TrackedPostTypes;
 use WP_Post;
 use WP_Query;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Generates the sitemap index XML listing all child sitemaps.
  *

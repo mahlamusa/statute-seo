@@ -7,6 +7,8 @@ use StatuteSeo\Frontend\RichSnippet;
 use StatuteSeo\Utils\TitleTemplate;
 use WP_Post;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * JSON-LD structured data output in wp_head.
  *

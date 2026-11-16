@@ -10,6 +10,8 @@ namespace StatuteSeo\Jobs;
 
 use RuntimeException;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Exception thrown by job handlers to signal failure.
  *

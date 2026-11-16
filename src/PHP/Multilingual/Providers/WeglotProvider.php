@@ -10,6 +10,8 @@ namespace StatuteSeo\Multilingual\Providers;
 
 use StatuteSeo\Multilingual\AbstractProvider;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Detects Weglot and signals that it owns hreflang output.
  *

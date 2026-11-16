@@ -1,6 +1,8 @@
 <?php
 namespace StatuteSeo\Audit;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Stores a post's quick-audit result in post meta.
  *

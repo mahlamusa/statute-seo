@@ -8,6 +8,8 @@
 
 namespace StatuteSeo\Jobs;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Contract every background job class must implement.
  *

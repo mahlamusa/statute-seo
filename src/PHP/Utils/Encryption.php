@@ -1,6 +1,8 @@
 <?php
 namespace StatuteSeo\Utils;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Encryption utility using sodium_crypto_secretbox (PHP 7.2+) with openssl fallback.
  * Key derived from WordPress salts.

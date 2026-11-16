@@ -5,6 +5,8 @@ use StatuteSeo\Audit\AuditContext;
 use StatuteSeo\Audit\CriterionResult;
 use WP_Post;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Checks that content has a subheading roughly every 300 words.
  *

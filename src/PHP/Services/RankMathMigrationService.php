@@ -15,6 +15,8 @@ use StatuteSeo\Settings;
 use StatuteSeo\TrackedPostTypes;
 use RankMath\Helper;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Multi-phase migration from Rank Math: settings first, then content meta,
  * redirects and 404 logs.

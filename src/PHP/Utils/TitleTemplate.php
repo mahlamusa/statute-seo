@@ -7,6 +7,8 @@ use WP_Post;
 use WP_Term;
 use WP_User;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Shared resolver for the global SEO title/description templates.
  *

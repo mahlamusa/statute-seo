@@ -5,6 +5,8 @@ use StatuteSeo\Services\LinkExtractor;
 use StatuteSeo\TrackedPostTypes;
 use WP_Post;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Link Counter module: records the number of internal and external links
  * for posts on save.

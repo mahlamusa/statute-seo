@@ -3,6 +3,8 @@ namespace StatuteSeo\Admin;
 
 use StatuteSeo\Utils\ScoreBands;
 
+defined( 'ABSPATH' ) || exit;
+
 /**
  * Shared renderer for the Statute SEO "score chip" — a small status pill
  * with an inline SVG ring, a number, and a band label ("Excellent", "Good",
