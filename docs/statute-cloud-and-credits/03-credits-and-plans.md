@@ -8,7 +8,7 @@ order: 3
 excerpt: How Statute Cloud credits work, the difference between monthly credits and top-up credits, and which plans unlock which tools.
 plan: statute-cloud
 screenshots: [statute-cloud-and-credits--credits-and-plans--01-credit-meter.png]
-updated: 2026-11-14
+updated: 2026-11-16
 ---
 
 Every AI and live-data action on Statute Cloud uses credits. Your balance and plan show at the top of **Statute SEO > AI** and on the **Dashboard**.
@@ -43,7 +43,7 @@ New accounts get **100 free credits** once.
 | Business | see the Hub | Track up to 200 keywords. |
 | Agency | see the Hub | Track up to 1,000 keywords. |
 
-Some tools need **Solo or higher**: content brief, internal link suggestions, cloud audit, social image, live search data in keyword research, and rank tracking. On a lower plan the cost table and the tool cards say "Needs the Solo plan", and running the tool shows "Your Statute Cloud plan does not include this. Upgrade your plan to use it."
+Some tools need **Solo or higher**: content brief, internal link suggestions, cloud audit, live search data in keyword research, and rank tracking. On a lower plan the cost table and the tool cards say "Needs the Solo plan", and running the tool shows "Your Statute Cloud plan does not include this. Upgrade your plan to use it." Social images are free on every plan; only an AI background for one costs credits.
 
 The plugin never hard-codes prices. Costs and plan limits come from your Statute Cloud account, so the numbers in WordPress always match your account.
 

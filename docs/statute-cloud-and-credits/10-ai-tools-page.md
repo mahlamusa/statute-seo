@@ -8,7 +8,7 @@ order: 10
 excerpt: A tour of Statute SEO > AI: your credits, your Statute Cloud account, the AI tools, the price list, your AI settings and the Content AI tabs for writing, voices, history and templates.
 plan: statute-cloud
 screenshots: [statute-cloud-and-credits--ai-tools-page--01-overview.png, statute-cloud-and-credits--ai-tools-page--02-tools-grid.png]
-updated: 2026-11-15
+updated: 2026-11-16
 ---
 
 **Statute SEO > AI** ("Write, fix and optimize with AI.") is home for everything that runs on Statute Cloud.
@@ -56,7 +56,7 @@ A card for each tool with its cost and an **Open** button.
 | Tool | Opens |
 |---|---|
 | Bulk image alt text | The Media Library, filtered to images without alt text |
-| Social image | Site-wide settings for generated social images, on this page |
+| Social image | Site-wide settings for generated social images, on this page. Social images are free. |
 | Bulk titles and descriptions | A form to write titles and descriptions for many posts, on this page |
 | Keyword research | A keyword research panel, on this page |
 | Content brief | A content brief panel, on this page |
@@ -78,9 +78,13 @@ The live price list for your account. The Content AI writing rows come last: Sta
 
 The **AI settings** card holds the creativity, number of suggestions, output length and emoji options, how bulk titles and descriptions are applied, and how long Content AI history is kept. See [Choose your AI settings](../ai-tools/01-ai-settings.md).
 
+## Images
+
+The **Images** card, under **AI settings**, holds the house style of AI images: the **Default style** the image tools and the article wizard start from, optional **Style notes**, and **Use brand colours**. See [Set a house style](../content-ai/08-content-ai-images.md#set-a-house-style).
+
 ## Who can see the page
 
-Users with the Statute SEO settings permission (administrators by default) can open the whole AI page. While the **Content AI writer** module is on, users with the **Content Optimizer** permission (editors and authors by default) can open it too, for their own **History** and the **Write** tab (and **Voices** and **Templates** with **Manage AI templates**); they do not see the **Overview** tab, and still see their History when Statute Cloud is unreachable. Only administrators can connect, disconnect, buy credits and change the social image settings.
+Users with the Statute SEO settings permission (administrators by default) can open the whole AI page. While the **Content AI writer** module is on, users with the **Content Optimizer** permission (editors and authors by default) can open it too, for their own **History** and the **Write** tab (and **Voices** and **Templates** with **Manage AI templates**); they do not see the **Overview** tab, and still see their History when Statute Cloud is unreachable. Only administrators can connect, disconnect, buy credits and change the social image settings and the AI images house style.
 
 ## Related
 

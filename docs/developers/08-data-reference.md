@@ -8,7 +8,7 @@ order: 8
 excerpt: Every post, term and user meta key Statute SEO stores, which ones the REST API exposes, the option names and database tables it uses, and the route groups of its REST namespace.
 plan: free
 screenshots: []
-updated: 2026-11-15
+updated: 2026-11-16
 ---
 
 Use this page when you read Statute SEO data in your own code, migrate it, or clean it up. Every key starts with `_statute_seo_` (meta) or `statute_seo_` (options, transients, tables), so it is easy to find in the database.
@@ -56,13 +56,13 @@ All keys are registered for every post type with `register_post_meta()`, as sing
 | `_statute_seo_original_title` | string | no | The title the source plugin had, kept by the importer. |
 | `_statute_seo_original_description` | string | no | The description the source plugin had, kept by the importer. |
 | `_statute_seo_ai_generated` | integer | no | `1` on a Media Library image made with Content AI images. |
-| `_statute_seo_ai_prompt` | string | no | The description the Content AI image was made from. |
+| `_statute_seo_ai_prompt` | string | no | The prompt used to make the Content AI image: the prompt Statute Cloud wrote from the post and the description, or the user's own words when they were used exactly. |
 
 The product GTIN in Product schema comes from WooCommerce's own **GTIN, UPC, EAN, or ISBN** field, not from Statute SEO meta.
 
 `_statute_seo_primary_term_{taxonomy}` holds the ID of a post's primary term in that taxonomy. `_statute_seo_primary_term_category` is set by the **Primary category** field in the SEO drawer's **Advanced** tab (shown when a post has two or more categories) and by the Yoast, Rank Math and SEOPress importers. The breadcrumb trail, the `%category%` permalink tag (through the core `post_link_category` filter) and the `%primary_category%` variable use it. A stored term that is no longer assigned to the post is ignored.
 
-Other post meta written by the plugin and not registered (internal state that can change between versions): `_statute_seo_optimize_status`, `_statute_seo_optimize_batch`, `_statute_seo_og_image_source`, `_statute_seo_meta_suggestion`, `_statute_seo_keyword_research`, `_statute_seo_content_brief`, `_statute_seo_faq_status`, `_statute_seo_internal_links_requested`, `_statute_seo_internal_links_generation`, `_statute_seo_internal_links_failed`, `_statute_seo_ai_job_*` and `_statute_seo_ai_cache_*`.
+Other post meta written by the plugin and not registered (internal state that can change between versions): `_statute_seo_optimize_status`, `_statute_seo_optimize_batch`, `_statute_seo_og_image_source`, `_statute_seo_meta_suggestion`, `_statute_seo_keyword_research`, `_statute_seo_content_brief`, `_statute_seo_faq_status`, `_statute_seo_internal_links_requested`, `_statute_seo_internal_links_generation`, `_statute_seo_internal_links_failed`, `_statute_seo_social_image_background`, `_statute_seo_social_image_template`, `_statute_seo_social_image_status`, `_statute_seo_social_image_preview`, `_statute_seo_social_image_hash`, `_statute_seo_social_background`, `_statute_seo_social_background_new`, `_statute_seo_ai_job_*` and `_statute_seo_ai_cache_*`.
 
 ### Example: read the SEO title and description
 
@@ -114,7 +114,7 @@ The SEO keys are used on author archives; writing them needs `edit_user`. None i
 
 | Option | What it holds |
 |---|---|
-| `statute_seo_settings` | All settings, as `[ group ][ key ]`. Groups: `general`, `titles`, `optimization`, `social`, `sitemap`, `llms_txt`, `image_seo`, `rich_snippet`, `404_monitor`, `broken_links`, `search_console`, `instant_indexing`, `crawl_optimization`, `email_reports`, `redirections`, `woocommerce`, `local_seo`, `web_stories`, `acf`, `bbpress`, `buddypress`, `content_ai` (AI settings: creativity, suggestions per request, output length, emoji, bulk auto-apply, generate on publish and `history_retention`, the days Content AI runs and chats are kept (`30`, `90`, `180`, `365` or `forever`); the voice lives in `statute_seo_voice_profiles`) and `modules` (`[ 'modules' ][ 'enabled' ]` lists the built-in modules that are on; `[ 'modules' ][ 'disabled' ]` lists modules the user switched off, so an integration module stays off when its partner plugin is reactivated). Only values that differ from the default are stored, so read settings with `StatuteSeo\Settings::get( $group, $key, $default )`, which falls back to the default, rather than reading the option directly. |
+| `statute_seo_settings` | All settings, as `[ group ][ key ]`. Groups: `general`, `titles`, `optimization`, `social`, `sitemap`, `llms_txt`, `image_seo`, `rich_snippet`, `404_monitor`, `broken_links`, `search_console`, `instant_indexing`, `crawl_optimization`, `email_reports`, `redirections`, `woocommerce`, `local_seo`, `web_stories`, `acf`, `bbpress`, `buddypress`, `content_ai` (AI settings: creativity, suggestions per request, output length, emoji, bulk auto-apply, generate on publish and `history_retention`, the days Content AI runs and chats are kept (`30`, `90`, `180`, `365` or `forever`); the voice lives in `statute_seo_voice_profiles`), `ai_images` (the house style of AI images: `default_style`, `style_notes` and `use_brand_colors`) and `modules` (`[ 'modules' ][ 'enabled' ]` lists the built-in modules that are on; `[ 'modules' ][ 'disabled' ]` lists modules the user switched off, so an integration module stays off when its partner plugin is reactivated). Only values that differ from the default are stored, so read settings with `StatuteSeo\Settings::get( $group, $key, $default )`, which falls back to the default, rather than reading the option directly. |
 | `statute_seo_voice_profiles` | The voice profiles, a list of up to 20 (`id`, `name`, `tone`, `audience`, `style_notes`, `words_use`, `words_avoid`, `reading_level`, `sample`, `is_default`). Not autoloaded. The default profile is what the AI tools send as their voice. |
 | `statute_seo_onboarding_complete` | Set when the setup wizard is finished or skipped. |
 | `statute_seo_robots_txt_content` | Custom robots.txt from the robots.txt editor. |

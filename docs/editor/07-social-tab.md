@@ -8,7 +8,7 @@ order: 7
 excerpt: Use the Social tab to set the title, description and image that Facebook, LinkedIn and X show when someone shares your page, and preview the card first.
 plan: free
 screenshots: [editor--social-tab--01-preview.png, editor--social-tab--02-open-graph-fields.png, editor--social-tab--03-x-card.png]
-updated: 2026-11-14
+updated: 2026-11-16
 ---
 
 When someone shares your page on Facebook, LinkedIn or X, those sites build a card from tags in your page head: **Open Graph** tags for Facebook and LinkedIn, and **Twitter card** tags for X. Statute SEO writes these tags for every page. The **Social** tab lets you change them for one post.
@@ -83,7 +83,7 @@ Posts get `og:type` "article" with publish and update times. Pages get "website"
 
 ## Generate a share image with AI
 
-If your site is connected to Statute Cloud (Solo plan or higher), the Social tab can create a 1200 × 630 share image for you. See [Generate a social sharing image](../ai-tools/12-social-image-generator.md).
+If your site is connected to Statute Cloud, the Social tab can create a 1200 × 630 share image for you, free on every plan. You see a preview first, and it is set as the OG and Twitter image only when you click **Use this image**. See [Generate a social sharing image](../ai-tools/12-social-image-generator.md).
 
 ## Tips
 

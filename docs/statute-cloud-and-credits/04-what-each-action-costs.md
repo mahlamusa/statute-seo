@@ -8,7 +8,7 @@ order: 4
 excerpt: The credit cost of every Statute Cloud action, how Content AI writing is priced by words, which actions need the Solo plan, and where to check the live price list.
 plan: statute-cloud
 screenshots: [statute-cloud-and-credits--what-each-action-costs--01-cost-table.png]
-updated: 2026-11-15
+updated: 2026-11-16
 ---
 
 Every AI button shows its cost and your remaining balance before it runs, for example **Analyze readability · 2 credits · 201 left**. The full price list is on **Statute SEO > AI**, in the **What each action costs** table.
@@ -32,7 +32,7 @@ Costs below were current when this page was written. The table on your AI page a
 | Authority data | 1 | |
 | Cloud audit | 5 | Solo |
 | FAQ generator | 2 | |
-| Social image | 1 | Solo |
+| Social image | Free | |
 | Image alt text | 1 per image | |
 | Keyword volumes | 1 per 10 keywords | Solo |
 | Search results snapshot | 2 | Solo |
@@ -40,6 +40,8 @@ Costs below were current when this page was written. The table on your AI page a
 | Keyword ideas (keyword research with live search data) | 2 | Solo |
 | PageSpeed check | 1 | |
 | Rank tracking | 1 per 10 keywords a day | Solo |
+
+**Social image** renders are free on every plan. An AI background for a social image costs the **AI image** price below, and only when you click **Make a background image**. See [Generate a social sharing image](../ai-tools/12-social-image-generator.md).
 
 AI post audit, Authority data, Keyword volumes, Search results snapshot, Backlink data and PageSpeed check are priced by Statute Cloud but have no button of their own in Statute SEO. You may see some of them in the table on your AI page.
 
@@ -62,7 +64,7 @@ For example, a 1,000-word Standard article costs about 1 or 2 credits for the wr
 - **You pay for the words actually written.** The estimate is the most a run can cost; Statute Cloud counts the words it wrote and charges only for those. If you stop a run, or the connection breaks, you pay for the words written so far.
 - **Live search research is charged once the search answers.** If you close the wizard or leave the page before the research is shown, even while the search is still running, you still pay once the search answers. A search that fails or finds nothing is not charged. If you left and the search did answer, running the research again for the same keyword and language within 10 minutes of the search (when this page was written) reuses it at no charge. See [Write an article with the article wizard](../content-ai/05-content-ai-article-wizard.md).
 - **An article is one run.** The article wizard charges the minimum once for the whole article (once more if you stop and use **Continue writing**). The research, titles, outline, SEO set-up, FAQ, images and internal links are each charged as they run.
-- **Images** are charged per image made. A refused image ("This prompt cannot be made into an image…") is not charged.
+- **Images** are charged per image made. The price includes writing the prompt from the post and, for a title poster, checking its text and the one free remake. A refused image ("This prompt cannot be made into an image…") is not charged.
 
 The **What each action costs** table on the AI page lists these prices for your account too, at the end: **Content AI writing, Standard** and **Content AI writing, Premium** (credits per words written), **Live search research**, **AI image** and **Learn a voice from my posts**. They come from Statute Cloud, the same prices the editor estimate uses. See [Content AI overview](../content-ai/01-content-ai-overview.md).
 
