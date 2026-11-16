@@ -95,9 +95,11 @@ final class PublicPricing {
         $response = wp_remote_get(
             self::base_url() . '/v1/pricing',
             array(
-                'timeout'   => self::TIMEOUT,
-                'sslverify' => apply_filters( 'statute_seo_sslverify', true ),
-                'headers'   => array(
+                'timeout'    => self::TIMEOUT,
+                'sslverify'  => apply_filters( 'statute_seo_sslverify', true ),
+                // The default WordPress user agent carries the site address; the public price list needs no site data.
+                'user-agent' => 'Statute SEO/' . STATUTE_SEO_VERSION,
+                'headers'    => array(
                     'Accept'              => 'application/json',
                     'Statute-API-Version' => '1',
                 ),
