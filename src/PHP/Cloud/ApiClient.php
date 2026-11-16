@@ -928,6 +928,26 @@ class ApiClient {
     }
 
     /**
+     * List the connected Google account's Search Console properties again.
+     *
+     * Same list as the session exchange returns, each with `coversSite` for
+     * this site, without connecting again.
+     *
+     * @since 1.0.0
+     *
+     * @return array<string, mixed>|WP_Error Response body with `properties`, or an error.
+     */
+    public function gsc_properties(): array|WP_Error {
+        return $this->request(
+            'GET',
+            $this->get_base_url() . '/v1/gsc/properties',
+            array(),
+            false,
+            self::GSC_TIMEOUT
+        );
+    }
+
+    /**
      * Fetch the cached index-coverage summary maintained on Connect.
      *
      * Connect samples Google's URL Inspection API on a daily budget and

@@ -315,6 +315,34 @@ class GscService {
     }
 
     /**
+     * List the connected account's properties again and store the new list.
+     *
+     * Shows a property the user added in Search Console after connecting.
+     * The selected property is kept.
+     *
+     * @since 1.0.0
+     *
+     * @return array<int, array<string, mixed>>|WP_Error The new list, or an error.
+     */
+    public function refresh_properties(): array|WP_Error {
+        $record = $this->get_connection();
+        if ( null === $record ) {
+            return new WP_Error( 'not_connected', __( 'Search Console is not connected.', 'statute-seo' ) );
+        }
+
+        $result = $this->api->gsc_properties();
+        if ( is_wp_error( $result ) ) {
+            return $result;
+        }
+
+        $record['properties'] = isset( $result['properties'] ) && is_array( $result['properties'] ) ? $result['properties'] : array();
+        update_option( self::CONNECTION_OPTION, $record, true );
+        $this->connection_cache = $record;
+
+        return $record['properties'];
+    }
+
+    /**
      * Return the connected account's properties as a plain array.
      *
      * @since 1.0.0

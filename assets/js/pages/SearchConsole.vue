@@ -86,20 +86,16 @@
             </div>
 
             <!-- Property selector when no property is selected yet -->
-            <div v-if="!status.property" class="card" style="margin-bottom: 16px;">
-                <div class="h3" style="margin-bottom: 12px;">{{ __( 'Choose a property to monitor', 'statute-seo' ) }}</div>
-                <p v-if="propertyCleared" class="dim" style="margin: 0 0 12px; font-size: 13px;">
-                    {{ __( 'Statute Cloud has no Search Console property for this site, so the dashboard is paused until you choose one.', 'statute-seo' ) }}
-                </p>
-                <select v-model="selectedProperty" class="input" style="margin-bottom: 12px;">
-                    <option v-for="p in status.properties" :key="p.siteUrl" :value="p.siteUrl" :disabled="isNotCovering(p)">
-                        {{ p.siteUrl }} ({{ p.permissionLevel }}){{ isNotCovering(p) ? ' — ' + __( 'does not cover this site', 'statute-seo' ) : '' }}
-                    </option>
-                </select>
-                <button class="btn btn--accent" type="button" :disabled="!selectedProperty || saving" @click="onSelectProperty">
-                    {{ __( 'Confirm', 'statute-seo' ) }}
-                </button>
-            </div>
+            <GscPropertyPicker
+                v-if="!status.property"
+                :properties="status.properties || []"
+                :site-url="status.site_url || ''"
+                :google-verify="status.google_verify || ''"
+                :saving="saving"
+                :cleared="propertyCleared"
+                @confirm="onSelectProperty"
+                @refreshed="(list) => { status.properties = list }"
+            />
 
             <!-- Dashboard when property is set -->
             <template v-else>
@@ -234,9 +230,10 @@ import api from '@/js/api'
 import AppTopbar from '@/js/components/AppTopbar.vue'
 import Icon from '@/js/components/ui/Icon.vue'
 import Pill from '@/js/components/ui/Pill.vue'
+import GscPropertyPicker from '@/js/components/gsc/GscPropertyPicker.vue'
 import { startCloudConnect } from '@/js/cloud/cloudContext'
 import { takeConnectCallback } from '@/js/cloud/connectCallback'
-import { coverageColumns, defaultProperty, isNotCovering, needsStatusReload, selectPropertyErrorMessage, takeGscCallback } from '@/js/cloud/searchConsole'
+import { coverageColumns, needsStatusReload, selectPropertyErrorMessage, takeGscCallback } from '@/js/cloud/searchConsole'
 
 defineProps({
     standalone: { type: Boolean, default: false },
@@ -255,6 +252,8 @@ const status = reactive({
     property: null,
     properties: [],
     last_synced_at: null,
+    site_url: '',
+    google_verify: '',
 })
 
 const loading = ref(true)
@@ -265,7 +264,6 @@ const connecting = ref(false)
 const disconnecting = ref(false)
 const refreshing = ref(false)
 const saving = ref(false)
-const selectedProperty = ref(null)
 const propertyCleared = ref(false)
 let statusChanged = false
 
@@ -323,7 +321,6 @@ async function loadStatus() {
     try {
         const { data } = await api.get('/gsc/status')
         Object.assign(status, data)
-        selectedProperty.value = status.property || defaultProperty(status.properties)
         if (status.connected && status.property) {
             await loadDashboard()
         }
@@ -468,10 +465,10 @@ async function onConnectCloud() {
     }
 }
 
-async function onSelectProperty() {
+async function onSelectProperty(siteUrl) {
     saving.value = true
     try {
-        await api.post('/gsc/property', { site_url: selectedProperty.value })
+        await api.post('/gsc/property', { site_url: siteUrl })
         propertyCleared.value = false
         await loadStatus()
     } catch (e) {

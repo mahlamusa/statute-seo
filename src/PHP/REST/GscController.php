@@ -10,6 +10,7 @@ namespace StatuteSeo\REST;
 
 use StatuteSeo\Plugin;
 use StatuteSeo\Services\GscService;
+use StatuteSeo\Settings;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -79,6 +80,16 @@ class GscController {
                         'sanitize_callback' => 'esc_url_raw',
                     ),
                 ),
+            )
+        );
+
+        register_rest_route(
+            self::NAMESPACE_V1,
+            '/gsc/properties/refresh',
+            array(
+                'methods'             => WP_REST_Server::CREATABLE,
+                'callback'            => array( $this, 'refresh_properties' ),
+                'permission_callback' => array( $this, 'check_permission' ),
             )
         );
 
@@ -185,6 +196,8 @@ class GscController {
                 'properties'     => $connection['properties'] ?? array(),
                 'connected_at'   => $connection['connected_at'] ?? null,
                 'last_synced_at' => $connection['last_synced_at'] ?? null,
+                'site_url'       => home_url( '/' ),
+                'google_verify'  => (string) Settings::get( 'general', 'google_verify', '' ),
             ),
             200
         );
@@ -242,6 +255,25 @@ class GscController {
             ),
             200
         );
+    }
+
+    /**
+     * POST /gsc/properties/refresh — list the Google account's properties again.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_REST_Request $_request REST request (unused).
+     *
+     * @return WP_REST_Response
+     */
+    public function refresh_properties( WP_REST_Request $_request ): WP_REST_Response { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
+        $result = $this->service()->refresh_properties();
+
+        if ( is_wp_error( $result ) ) {
+            return $this->error_response( $result );
+        }
+
+        return new WP_REST_Response( array( 'properties' => $result ), 200 );
     }
 
     /**

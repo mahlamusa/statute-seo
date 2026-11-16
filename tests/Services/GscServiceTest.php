@@ -415,4 +415,67 @@ class GscServiceTest extends TestCase {
         $this->assertSame( 400, $result->get_error_data()['status'] );
         $this->assertSame( 'https://example.com/', $this->options[ GscService::CONNECTION_OPTION ]['property'] );
     }
+
+    /**
+     * Refreshing the properties stores the new list and keeps the selected property.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_refresh_properties_stores_new_list_and_keeps_selection(): void {
+        $this->given_connection();
+        $new = array(
+            array(
+                'siteUrl'         => 'https://example.com/',
+                'permissionLevel' => 'siteOwner',
+                'coversSite'      => true,
+            ),
+            array(
+                'siteUrl'         => 'sc-domain:example.com',
+                'permissionLevel' => 'siteOwner',
+                'coversSite'      => true,
+            ),
+        );
+        $this->api->shouldReceive( 'gsc_properties' )->once()->andReturn( array( 'properties' => $new ) );
+
+        $result = ( new GscService( $this->api ) )->refresh_properties();
+
+        $this->assertSame( $new, $result );
+        $this->assertSame( $new, $this->options[ GscService::CONNECTION_OPTION ]['properties'] );
+        $this->assertSame( 'https://example.com/', $this->options[ GscService::CONNECTION_OPTION ]['property'] );
+    }
+
+    /**
+     * A failed refresh returns the error and keeps the stored list.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_refresh_properties_error_keeps_stored_list(): void {
+        $this->given_connection();
+        $before = $this->options[ GscService::CONNECTION_OPTION ]['properties'];
+        $this->api->shouldReceive( 'gsc_properties' )->once()->andReturn( new WP_Error( 'cloud_timeout', 'slow' ) );
+
+        $result = ( new GscService( $this->api ) )->refresh_properties();
+
+        $this->assertInstanceOf( WP_Error::class, $result );
+        $this->assertSame( $before, $this->options[ GscService::CONNECTION_OPTION ]['properties'] );
+    }
+
+    /**
+     * Refreshing without a connection is refused without calling Statute Cloud.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_refresh_properties_requires_connection(): void {
+        $this->api->shouldNotReceive( 'gsc_properties' );
+
+        $result = ( new GscService( $this->api ) )->refresh_properties();
+
+        $this->assertSame( 'not_connected', $result->get_error_code() );
+    }
 }

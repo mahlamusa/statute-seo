@@ -485,6 +485,7 @@ class ApiClientTest extends TestCase {
             'property'         => array( static fn ( ApiClient $client ) => $client->gsc_select_property( 'https://example.com/' ) ),
             'proxy'            => array( static fn ( ApiClient $client ) => $client->gsc_proxy( 'webmasters.sites.list' ) ),
             'coverage'         => array( static fn ( ApiClient $client ) => $client->gsc_coverage() ),
+            'properties'       => array( static fn ( ApiClient $client ) => $client->gsc_properties() ),
             'disconnect'       => array( static fn ( ApiClient $client ) => $client->gsc_disconnect() ),
         );
     }

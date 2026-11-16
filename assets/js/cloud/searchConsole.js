@@ -180,3 +180,91 @@ export function coverageColumns(errors) {
     const rows = Array.isArray(errors) ? errors : []
     return COVERAGE_COLUMNS.filter(({ key }) => rows.some((row) => row && row[key] !== undefined && row[key] !== null && row[key] !== ''))
 }
+
+/**
+ * Kind of a Search Console property.
+ *
+ * @since 1.0.0
+ *
+ * @param {string} siteUrl Property identifier, such as `sc-domain:example.com` or `https://example.com/`.
+ * @returns {'domain'|'url'} `domain` for a Domain property, `url` for a URL-prefix property.
+ */
+export function propertyKind(siteUrl) {
+    return String(siteUrl || '').startsWith('sc-domain:') ? 'domain' : 'url'
+}
+
+/**
+ * Address of a property as people read it, without the `sc-domain:` prefix.
+ *
+ * @since 1.0.0
+ *
+ * @param {string} siteUrl Property identifier.
+ * @returns {string} For example `example.com` or `https://example.com/`.
+ */
+export function propertyAddress(siteUrl) {
+    return String(siteUrl || '').replace(/^sc-domain:/, '')
+}
+
+/**
+ * Plain name of a Search Console permission level.
+ *
+ * @since 1.0.0
+ *
+ * @param {string} level Google's permission level, such as `siteOwner`.
+ * @returns {string} Translated name; the level itself when it is unknown.
+ */
+export function permissionLabel(level) {
+    switch (level) {
+        case 'siteOwner':
+            return __( 'Owner', 'statute-seo' )
+        case 'siteFullUser':
+            return __( 'Full user', 'statute-seo' )
+        case 'siteRestrictedUser':
+            return __( 'Restricted user', 'statute-seo' )
+        case 'siteUnverifiedUser':
+            return __( 'Not verified', 'statute-seo' )
+        default:
+            return String(level || '')
+    }
+}
+
+/**
+ * Google verification code from what the user pasted.
+ *
+ * Accepts the code itself or the whole `<meta name="google-site-verification" content="…">` tag.
+ *
+ * @since 1.0.0
+ *
+ * @param {string} input Pasted text.
+ * @returns {string} The code, or an empty string when none is found.
+ */
+export function verificationCode(input) {
+    const text = String(input || '').trim()
+    const fromTag = text.match(/content\s*=\s*["']([^"']+)["']/i)
+    const code = fromTag ? fromTag[1].trim() : text
+    return /^[A-Za-z0-9_-]+$/.test(code) ? code : ''
+}
+
+/**
+ * Whether Google can reach a site address to verify it.
+ *
+ * Local development addresses, such as `localhost`, `.local`, `.test` and
+ * private IP addresses, cannot be added to Search Console.
+ *
+ * @since 1.0.0
+ *
+ * @param {string} siteUrl Site address.
+ * @returns {boolean} True for a public address.
+ */
+export function isPublicSiteUrl(siteUrl) {
+    let host
+    try {
+        host = new URL(siteUrl).hostname.toLowerCase()
+    } catch {
+        return false
+    }
+    if (host === 'localhost' || /\.(localhost|local|test|example|invalid)$/.test(host)) {
+        return false
+    }
+    return !/^(127\.|10\.|192\.168\.|172\.(1[6-9]|2\d|3[01])\.|\[?::1\]?$)/.test(host)
+}
