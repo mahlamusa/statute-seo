@@ -109,6 +109,10 @@ describe('takeGscCallback', () => {
         expect(gscConnectErrorMessage('scope_not_granted')).toContain('permission to view your Search Console data was not given')
     })
 
+    it('explains that Google took too long to answer', () => {
+        expect(gscConnectErrorMessage('cloud_timeout')).toContain('Google took too long to answer')
+    })
+
     it('never shows text from the URL', () => {
         const win = fakeWindow('?page=statute-seo-search-console&gsc_error=Call%20this%20number')
 

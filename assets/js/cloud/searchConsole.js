@@ -122,6 +122,8 @@ export function gscConnectErrorMessage(code) {
             return __( 'Google Search Console did not connect: your Statute Cloud account is not active.', 'statute-seo' )
         case 'session_account_mismatch':
             return __( 'Google Search Console did not connect: the connection was started from a different Statute Cloud account. Connect again from this site.', 'statute-seo' )
+        case 'cloud_timeout':
+            return __( 'Google Search Console did not connect: Google took too long to answer. Connect again.', 'statute-seo' )
         case 'cloud_unreachable':
             return __( 'Google Search Console did not connect: this site could not reach Statute Cloud to finish connecting. Try again in a few minutes.', 'statute-seo' )
         default:

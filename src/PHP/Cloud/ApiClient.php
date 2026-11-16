@@ -130,6 +130,18 @@ class ApiClient {
     private const BATCH_TIMEOUT = 30;
 
     /**
+     * Request timeout in seconds for Search Console calls that wait on Google.
+     *
+     * Statute Cloud answers these after calling Google, which it allows 20
+     * seconds, plus 15 seconds when it first refreshes the access token.
+     *
+     * @since 1.0.0
+     *
+     * @var int
+     */
+    private const GSC_TIMEOUT = 30;
+
+    /**
      * Credential store for reading/writing account tokens.
      *
      * @since 1.0.0
@@ -842,7 +854,9 @@ class ApiClient {
         return $this->request(
             'POST',
             $this->get_base_url() . '/v1/gsc/exchange-session',
-            array( 'session' => $session )
+            array( 'session' => $session ),
+            false,
+            self::GSC_TIMEOUT
         );
     }
 
@@ -859,7 +873,9 @@ class ApiClient {
         return $this->request(
             'POST',
             $this->get_base_url() . '/v1/gsc/property',
-            array( 'site_url' => $site_url )
+            array( 'site_url' => $site_url ),
+            false,
+            self::GSC_TIMEOUT
         );
     }
 
@@ -884,7 +900,9 @@ class ApiClient {
             array(
                 'endpoint' => $endpoint,
                 'params'   => $params,
-            )
+            ),
+            false,
+            self::GSC_TIMEOUT
         );
     }
 
@@ -902,7 +920,10 @@ class ApiClient {
     public function gsc_disconnect(): array|WP_Error {
         return $this->request(
             'POST',
-            $this->get_base_url() . '/v1/gsc/disconnect'
+            $this->get_base_url() . '/v1/gsc/disconnect',
+            array(),
+            false,
+            self::GSC_TIMEOUT
         );
     }
 
@@ -920,7 +941,10 @@ class ApiClient {
     public function gsc_coverage(): array|WP_Error {
         return $this->request(
             'GET',
-            $this->get_base_url() . '/v1/gsc/coverage'
+            $this->get_base_url() . '/v1/gsc/coverage',
+            array(),
+            false,
+            self::GSC_TIMEOUT
         );
     }
 

@@ -473,6 +473,54 @@ class ApiClientTest extends TestCase {
     }
 
     /**
+     * Search Console calls that wait on Google.
+     *
+     * @since 1.0.0
+     *
+     * @return array<string, array{0: callable}> Each case calls one Search Console method.
+     */
+    public static function gsc_call_provider(): array {
+        return array(
+            'exchange-session' => array( static fn ( ApiClient $client ) => $client->gsc_exchange_session( 'session-token' ) ),
+            'property'         => array( static fn ( ApiClient $client ) => $client->gsc_select_property( 'https://example.com/' ) ),
+            'proxy'            => array( static fn ( ApiClient $client ) => $client->gsc_proxy( 'webmasters.sites.list' ) ),
+            'coverage'         => array( static fn ( ApiClient $client ) => $client->gsc_coverage() ),
+            'disconnect'       => array( static fn ( ApiClient $client ) => $client->gsc_disconnect() ),
+        );
+    }
+
+    /**
+     * A Search Console call waits 30 seconds, and a timeout on it does not mark the cloud unreachable.
+     *
+     * @since 1.0.0
+     *
+     * @dataProvider gsc_call_provider
+     *
+     * @param callable $call Calls one Search Console method on the client.
+     *
+     * @return void
+     */
+    public function test_gsc_call_waits_on_google_without_marking_cloud_unreachable( callable $call ): void {
+        $timeout = null;
+        Functions\when( 'wp_json_encode' )->alias( 'json_encode' );
+        Functions\expect( 'wp_remote_request' )
+            ->once()
+            ->andReturnUsing(
+                function ( $url, $args ) use ( &$timeout ) {
+                    $timeout = $args['timeout'];
+                    return new WP_Error( 'http_request_failed', 'cURL error 28: Operation timed out after 30001 milliseconds with 0 bytes received' );
+                }
+            );
+        Functions\expect( 'set_transient' )->never();
+
+        $result = $call( $this->new_client() );
+
+        $this->assertSame( 30, $timeout );
+        $this->assertInstanceOf( WP_Error::class, $result );
+        $this->assertSame( 'cloud_timeout', $result->get_error_code() );
+    }
+
+    /**
      * A connection failure on a call with a longer timeout still marks the cloud unreachable.
      *
      * @since 1.0.0
