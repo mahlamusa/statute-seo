@@ -84,7 +84,7 @@ The history is part of WordPress's personal data tools, so you can answer a priv
 
 ## What Statute Cloud keeps
 
-Statute Cloud needs your text to write, so each run sends it what the feature needs: the selected text or the form you filled in, the voice profile, the language and, for chat, the post and the recent messages. Statute Cloud keeps no copy of your prompts or of what it wrote after the run. It keeps a billing record with the words and credits, and a background run's input for at most 30 minutes until the result is delivered.
+Statute Cloud needs your text to write, so each run sends it what the feature needs: the selected text or the form you filled in, the voice profile, the language and, for chat, the post and the recent messages. Statute Cloud keeps no copy of your prompts or of what it wrote after the run. It keeps a billing record with the words and credits. A run that finishes in the background keeps its input for at most 30 minutes, and the text written only until your site has received it, or for at most about 7 hours if your site cannot be reached.
 
 Statute Cloud never receives WordPress user IDs. Each writing run carries a one-way hash of the user ID, keyed with a secret of your site, so usage can be counted per user without saying who the user is.
 
