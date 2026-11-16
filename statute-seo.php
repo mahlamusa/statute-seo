@@ -25,8 +25,8 @@ defined( 'STATUTE_SEO_API_BASE_URL' ) || define( 'STATUTE_SEO_API_BASE_URL', 'ht
 defined( 'STATUTE_SEO_OAUTH_BASE_URL' ) || define( 'STATUTE_SEO_OAUTH_BASE_URL', 'https://connect.statuteseo.com' );
 defined( 'STATUTE_SEO_HUB_BASE_URL' ) || define( 'STATUTE_SEO_HUB_BASE_URL', 'https://hub.statuteseo.com' );
 
-$autoload = STATUTE_SEO_DIR . '/vendor/autoload.php';
-if ( ! file_exists( $autoload ) ) {
+$statute_seo_autoload = STATUTE_SEO_DIR . '/vendor/autoload.php';
+if ( ! file_exists( $statute_seo_autoload ) ) {
     add_action(
         'admin_notices',
         static function () {
@@ -37,10 +37,10 @@ if ( ! file_exists( $autoload ) ) {
     );
     return;
 }
-require_once $autoload;
+require_once $statute_seo_autoload;
 
-$action_scheduler = STATUTE_SEO_DIR . '/vendor/woocommerce/action-scheduler/action-scheduler.php';
-if ( ! file_exists( $action_scheduler ) ) {
+$statute_seo_action_scheduler = STATUTE_SEO_DIR . '/vendor/woocommerce/action-scheduler/action-scheduler.php';
+if ( ! file_exists( $statute_seo_action_scheduler ) ) {
     add_action(
         'admin_notices',
         static function () {
@@ -51,7 +51,7 @@ if ( ! file_exists( $action_scheduler ) ) {
     );
     return;
 }
-require_once $action_scheduler;
+require_once $statute_seo_action_scheduler;
 
 use StatuteSeo\Activate;
 use StatuteSeo\Frontend\Breadcrumbs;

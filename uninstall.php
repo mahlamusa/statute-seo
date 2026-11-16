@@ -17,15 +17,15 @@ use StatuteSeo\Services\RankTracking\RankTrackingService;
 
 defined( 'WP_UNINSTALL_PLUGIN' ) || exit;
 
-$autoload = __DIR__ . '/vendor/autoload.php';
-if ( file_exists( $autoload ) ) {
-    require_once $autoload;
+$statute_seo_autoload = __DIR__ . '/vendor/autoload.php';
+if ( file_exists( $statute_seo_autoload ) ) {
+    require_once $statute_seo_autoload;
 }
 
 // Bootstrap Action Scheduler so as_unschedule_all_actions is available below.
-$action_scheduler = __DIR__ . '/vendor/woocommerce/action-scheduler/action-scheduler.php';
-if ( file_exists( $action_scheduler ) ) {
-    require_once $action_scheduler;
+$statute_seo_action_scheduler = __DIR__ . '/vendor/woocommerce/action-scheduler/action-scheduler.php';
+if ( file_exists( $statute_seo_action_scheduler ) ) {
+    require_once $statute_seo_action_scheduler;
 }
 
 /**

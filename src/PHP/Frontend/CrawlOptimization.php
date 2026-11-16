@@ -155,6 +155,7 @@ class CrawlOptimization {
                         $urls,
                         static function ( $url ) {
                             $href = is_array( $url ) ? ( $url['href'] ?? '' ) : $url;
+                            // phpcs:ignore PluginCheck.CodeAnalysis.Offloading.OffloadedContent -- Names the core emoji CDN host only to remove its dns-prefetch hint; nothing is loaded from it.
                             return false === strpos( (string) $href, 's.w.org' );
                         }
                     )
