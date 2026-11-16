@@ -17,7 +17,7 @@ Statute SEO is a free WordPress plugin. Installing it takes a minute, and the fi
 
 Your site needs:
 
-- WordPress 6.4 or later
+- WordPress 6.9 or later
 - PHP 8.1 or later
 - An administrator account (only administrators can install plugins and run the setup wizard)
 

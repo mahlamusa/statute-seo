@@ -92,7 +92,7 @@ cat > "$STAGE_DIR/composer.json" <<EOF
     "license": "GPL-2.0-or-later",
     "require": {
         "php": ">=8.1",
-        "woocommerce/action-scheduler": "^3.8"
+        "woocommerce/action-scheduler": "^4.2"
     },
     "autoload": {
         "psr-4": {
