@@ -45,7 +45,7 @@ Labels from `assets/js/pages/ai/aiCatalog.js`. "Plan" = minimum plan from `requi
 - Plans (`plan_order`): Free, Pay as you go (`payg`), Solo (`starter`, 500 credits a month), Business, Agency.
 - New accounts get **100 free bonus credits**. Credit packs: 100, 500, 2000 credits.
 - Rank tracking keyword limits: Free 0, Pay as you go 0, Solo 50, Business 200, Agency 1000.
-- The plugin never hardcodes prices: it reads them from the account (`GET /v1/account`) when connected, or the public list when not (`src/PHP/Cloud/PublicPricing.php`, cached 1 h, failure cached 5 min as empty).
+- The plugin never hardcodes prices: it reads them from the account (`GET /v1/account`) once connected. Before connecting it requests nothing from Statute Cloud and shows no prices, only a link to https://statuteseo.com/pricing/ (`CloudContext::PRICING_URL`).
 
 ---
 
@@ -113,7 +113,7 @@ Top-level menu **Statute SEO** (slug `statute-seo`, position 25).
 **F-1.4 Modules page**: "Module library — Pick your modules."; Built-in modules (Enable all / Disable all; toggle, Settings link, Active/Off, "Missing: X" when the required plugin is absent); Integrations section (integration modules + detected SEO plugins with "Import from X"). Footer tip: disabled modules are removed from the menu and stop their background jobs.
 
 **F-1.2 AI page** (`pages/AiPage.vue`): title "AI — Write, fix and optimize with AI."
-- States: unreachable ("Statute Cloud is unreachable right now…", Try again); not connected (`AiConnectView.vue`: "Connect Statute Cloud for free", free-credits pill, "What you can do with AI" list with costs; non-admins see "Ask a site administrator to connect Statute Cloud."); connected.
+- States: unreachable ("Statute Cloud is unreachable right now…", Try again); not connected (`AiConnectView.vue`: "Connect Statute Cloud for free", "What you can do with AI" list without costs, and "Connect to Statute Cloud to see credit prices" with a See pricing link (no request to Statute Cloud before connecting); non-admins see "Ask a site administrator to connect Statute Cloud."); connected.
 - Connected components: **AiCreditMeter** "Credits" ("of N monthly credits left", renewal/end date, Top up / Upgrade plan / Subscribe); **AiAccountCard** "Statute Cloud account" (Email, Plan, Reconnect, Disconnect); **AiToolGrid** "AI tools" (Open / "Not available yet"); **AiCostTable** "What each action costs" ("Needs the X plan"); **AiSettings** "AI settings" (F-8.5, "Save settings"); **AiHistory** on the **History** tab (Content AI runs, when the Content AI writer module is on). OAuth errors show via `?cloud_error=`.
 - Tool panels opened from the grid: Bulk titles and descriptions, Keyword research, Content brief, Rank tracking, Bulk image alt text, Social image (site-wide defaults), Internal link suggestions, FAQ generator, Cloud audit, Optimize posts (`assets/js/cloud/tools/*.js`).
 
