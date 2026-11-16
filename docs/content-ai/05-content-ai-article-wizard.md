@@ -8,7 +8,7 @@ order: 5
 excerpt: Go from a focus keyword to a researched, SEO-ready draft: live search research, a title, an outline you can edit, the article, then SEO set-up, FAQ, internal links and images.
 plan: statute-cloud
 screenshots: [content-ai--content-ai-article-wizard--01-add-new-with-ai.png, content-ai--content-ai-article-wizard--02-brief.png, content-ai--content-ai-article-wizard--03-research.png, content-ai--content-ai-article-wizard--04-title.png, content-ai--content-ai-article-wizard--05-outline.png]
-updated: 2026-11-15
+updated: 2026-11-16
 ---
 
 The article wizard writes a whole article from a keyword. It reads what already ranks for the keyword, suggests titles and an outline you can change, writes the article into the editor section by section, and then sets up its SEO. The result is always a draft for you to edit. Nothing is published.
@@ -37,7 +37,7 @@ A post that is not a draft (for example, a published post) can only get the arti
 
 Tell the wizard what to write.
 
-![The Brief step with a keyword, the extras, AI images in Watercolour and Square (1:1), and the estimated cost](../_media/content-ai--content-ai-article-wizard--02-brief.png)
+![The Brief step with a keyword, the extras, AI images with two section images, a Title poster featured image in Watercolour and Square (1:1), and the estimated cost](../_media/content-ai--content-ai-article-wizard--02-brief.png)
 
 | Field | What to enter |
 |---|---|
@@ -49,7 +49,7 @@ Tell the wizard what to write.
 | **Length** | Short (about 800 words), Medium (about 1,500 words), Long (about 2,500 words), or Custom (300 to 4,000 words). |
 | **Point of view** | Let the AI choose, First person (I, we), Second person (you) or Third person. |
 | **Audience** | Who the article is for. |
-| **Extras after writing** | **SEO set-up**, **FAQ section with FAQ schema** and **Internal links to your posts** are ticked. Tick **AI images** to add a **Featured image** and up to 6 **Section images**, and pick their **Image style** (Photo, Illustration, Flat, 3D or Watercolour) and **Image shape** (Wide (16:9), Standard (4:3), Square (1:1) or Tall (9:16)). In Elementor, internal links are not offered and the brief says why. |
+| **Extras after writing** | **SEO set-up**, **FAQ section with FAQ schema** and **Internal links to your posts** are ticked. Tick **AI images** to add a **Featured image** and up to 6 **Section images**, and pick their **Image style** (Photo, Illustration, Flat, 3D or Watercolour; it starts at your [house style](08-content-ai-images.md#set-a-house-style)) and **Image shape** (Wide (16:9), Standard (4:3), Square (1:1) or Tall (9:16)). With the featured image ticked, **Featured image look** picks a **Scene** (the default, with no text) or a **Title poster** with the article title designed into it. Section images are always scenes. In Elementor, internal links are not offered and the brief says why. |
 
 The bottom line shows the estimated cost of the whole article, as a range of credits or as one number when the lowest and highest cost are the same, and your balance. Click **Research the keyword**.
 
@@ -118,7 +118,7 @@ The extras you ticked run in this order, and the draft is saved after each:
 | **SEO set-up** | Fills the SEO title, meta description, focus and secondary keywords and the slug, saves them and shows the new SEO score. |
 | **FAQ** | Adds a "Frequently asked questions" section with five questions and answers, based on the questions searchers ask, with FAQPage schema. See [Add a FAQ section with AI](../ai-tools/11-faq-generator.md). |
 | **Internal links** | Opens once the SEO set-up and FAQ are saved. Click **Suggest links**, then **Insert** or **Dismiss** each suggestion. See [Add internal links with AI](../ai-tools/13-internal-link-suggestions.md). Internal link suggestions need the Solo plan. |
-| **Images** | Makes one option for the featured image and for each section image, in the style and shape you picked in the brief. For each, click **Use this image**, **Try again** for another option (charged), or **Skip this image**. The featured image is set; section images go under their heading. See [Create images with AI](08-content-ai-images.md). |
+| **Images** | Makes one option for the featured image and for each section image, in the style and shape you picked in the brief. Each image is made from the article, not just its title: the featured image from the title, the focus keyword and the introduction; a section image from its heading, its text and the title. For each, click the option (**Use this image**), **Try again** for another option (charged), or **Skip this image**. Under the options, **Prompt used** shows the prompt the last option was made from; edit it and click **Try again** to have the next option made from your text exactly. A title poster whose text may be misspelt is marked **Text may be misspelt**. The featured image is set; section images go under their heading. The Media Library title of each image is the article title or the section heading. See [Create images with AI](08-content-ai-images.md). |
 
 With both internal links and images chosen, the images wait until you have reviewed the links: click **Continue to images** when you are done. Without internal links, the images start right after the FAQ.
 

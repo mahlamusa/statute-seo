@@ -8,7 +8,7 @@ order: 5
 excerpt: Every message Statute SEO shows when an AI tool, Content AI or Statute Cloud cannot run, what it means and how to fix it.
 plan: statute-cloud
 screenshots: []
-updated: 2026-11-15
+updated: 2026-11-16
 ---
 
 Every AI feature in Statute SEO runs on Statute Cloud. When a request cannot run, Statute SEO shows one of the messages below. Find the message you see and follow the fix.
@@ -39,7 +39,7 @@ AI features are paused on every site in your Statute Cloud organisation. Contact
 Your balance does not cover the action. Each AI button shows its cost in credits before you run it. Top up with a credit pack or subscribe from the dialog, or from **Statute SEO > AI > Credits**. The action was not charged.
 
 **"Your Statute Cloud plan does not include this. Upgrade your plan to use it."**
-Some tools need the Solo plan or higher: content brief, internal link suggestions, cloud audit, social image, live keyword data, rank tracking, and Content AI's Premium quality and live search research. Upgrade from the dialog or the Hub.
+Some tools need the Solo plan or higher: content brief, internal link suggestions, cloud audit, live keyword data, rank tracking, and Content AI's Premium quality and live search research. Upgrade from the dialog or the Hub.
 
 **"The Premium tier needs the Solo plan or higher."**
 Shown under a Content AI quality picker when you pick **Premium (best quality)** on a lower plan. Switch to **Standard (fast)**, or upgrade.
@@ -101,6 +101,40 @@ The article wizard only writes into drafts, and not while another user holds the
 - **"The site stopped the request before the image was ready. Try again."** Your site ended the request while it was waiting for the image, usually because the host stops requests that run too long. Try again; if it keeps happening, ask your host to let requests run for at least two minutes.
 
 For the other image messages, see [Create images with AI](../content-ai/08-content-ai-images.md).
+
+## Social image messages
+
+Social images are free, so none of these cost credits. Only **Make a background image** is charged, and its errors that say "No credits were charged." were not.
+
+**"Social images cannot show this title yet: right-to-left scripts such as Arabic and Hebrew, and Chinese, Japanese, Korean, Indic and Thai text are not supported. …"**
+The title is in a script social images cannot set yet. Use the featured image or an image of your own as the Facebook and Twitter image instead, in the drawer's **Social** tab.
+
+**"The title has only emoji or symbols, which a social image cannot show. Add words to the title and try again."**
+Emoji are left out of social images, so a title with nothing else is empty. Add words to the title, save the post and create the image again.
+
+**"Statute Cloud is still making other social images for your sites. Try again in a minute."**
+Your organisation has too many social images waiting to be made at once. Wait a minute and try again.
+
+**"Your sites made the most social images allowed in a day. Try again tomorrow."**
+Social images are free but limited per day for each Statute Cloud organisation. Try again the next day.
+
+**"Statute Cloud could not fetch the background image or the logo. They must be publicly reachable from the internet, which a local or private site is not. Choose the plain background or try again later."**
+Statute Cloud downloads the background image and the logo from your site. A site on your own computer, behind a login or on a private network cannot be reached, and Statute Cloud refuses addresses it considers unsafe. Choose **Plain branded background**, set **Logo** to **No logo**, or try again once the site is public.
+
+**"Statute Cloud could not read the background image or the logo. Use a JPEG, PNG, WebP or GIF image."**
+The file is not an image Statute Cloud can read. Choose another image.
+
+**"The background image is too large for a social image. Use an image of at most 2560 pixels and 10 MB."**
+Statute SEO sends a smaller size of the image when WordPress has one. Upload a smaller image, or choose the plain background.
+
+**"Statute Cloud could not make the social image. Try again in a moment."** or **"No social image arrived from Statute Cloud. Create it again."**
+The render failed or its result never arrived. Click **Create social image** again.
+
+**"The preview could not be saved into the Media Library; it may no longer be available. Create the social image again."**
+Previews are kept on Statute Cloud for a limited time. Create the image again, then click **Use this image**.
+
+**"Give the post a title and save it before creating a social image."**
+Social images use the saved title. Add a title and save the post first.
 
 ## Tool-specific messages
 

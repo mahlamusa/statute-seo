@@ -8,7 +8,7 @@ order: 16
 excerpt: Every Statute SEO AI tool in one table, with where to find it, what it costs and which plan it needs.
 plan: statute-cloud
 screenshots: []
-updated: 2026-11-15
+updated: 2026-11-16
 ---
 
 All AI tools run on Statute Cloud, so your site must be connected (see [Connect your site to Statute Cloud](../statute-cloud-and-credits/02-connect-statute-cloud.md)). Every button shows its cost and your balance before it runs. Costs below were current when this page was written; **Statute SEO > AI > What each action costs** always has your account's prices.
@@ -25,7 +25,7 @@ All AI tools run on Statute Cloud, so your site must be connected (see [Connect 
 | [Content brief](09-content-brief.md) | Outline, questions, length and terms from the search results; create a draft | Drawer **AI** tab; AI page | 5 | Solo |
 | [Readability analysis](10-readability-analysis.md) | Paragraph-level readability findings with rewrites | Drawer **AI** tab | 2 | |
 | [FAQ generator](11-faq-generator.md) | Questions and answers inserted as a FAQ section with FAQPage schema | Drawer **AI** tab (block editor) | 2 | |
-| [Social image](12-social-image-generator.md) | A 1200 × 630 sharing image | Drawer **Social** tab; design on the AI page | 1 | Solo |
+| [Social image](12-social-image-generator.md) | A 1200 × 630 sharing image, kept up to date when the title or featured image changes | Drawer **Social** tab; design on the AI page | Free (2 per image for an AI background, only when you make one) | |
 | [Internal link suggestions](13-internal-link-suggestions.md) | Links to your other posts, inserted one by one | Drawer **Links** tab; AI page | 2 | Solo |
 | [Image alt text](14-ai-image-alt-text.md) | Alt text for Media Library images | Media Library list view bulk action | 1 per image | |
 | [Cloud audit](15-cloud-audit.md) | Authority, backlinks and traffic estimates | Site Auditor | 5 | Solo |
@@ -43,7 +43,7 @@ Content AI writes new text, priced by the words written. See [Content AI overvie
 | [Article wizard](../content-ai/05-content-ai-article-wizard.md) | A researched, SEO-ready draft from a keyword | **Posts > Add new with AI**; drawer **Write** tab; AI page | By words written, plus 3 for research | Solo for research and Premium |
 | [Chat](../content-ai/06-content-ai-chat.md) | Questions and suggestions about the post you edit | Drawer **Chat** tab | By words written | Solo for Premium |
 | [Voice profiles](../content-ai/07-content-ai-voice-profiles.md) | How the AI writes for your site | AI page **Voices** tab | 3 for Learn from my posts | |
-| [AI images](../content-ai/08-content-ai-images.md) | Images added to the Media Library | Media window **Generate with AI**; drawer **Write** tab; article wizard | 2 per image | |
+| [AI images](../content-ai/08-content-ai-images.md) | Scenes or title posters made from the post or your description, added to the Media Library | Media window **Generate with AI**; drawer **Write** tab; article wizard | 2 per image | |
 | [Product copy](../content-ai/10-content-ai-woocommerce.md) | Product descriptions | WooCommerce product screen | By words written | Solo for Premium |
 | [Elementor](../content-ai/11-elementor.md) | Commands and the wizard in Elementor | Elementor editor | By words written | Solo for Premium |
 
@@ -51,7 +51,7 @@ Content AI writes new text, priced by the words written. See [Content AI overvie
 
 - AI tools in the editor, Content AI, bulk actions, keyword research, content briefs and rank tracking need the **Content Optimizer** permission. By default administrators, editors and authors have it. See [Control who can use Statute SEO](../settings-and-tools/05-role-manager.md).
 - Voice profiles and custom templates need the **Manage AI templates** permission (administrators by default).
-- Connecting, buying credits, social image design and the cloud audit are for administrators.
+- Connecting, buying credits, social image design, the AI images house style and the cloud audit are for administrators.
 
 ## Before you use AI on a post
 
