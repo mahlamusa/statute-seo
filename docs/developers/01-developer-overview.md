@@ -15,7 +15,7 @@ Statute SEO is extended with standard WordPress actions and filters. This page i
 
 ## Requirements and loading order
 
-- WordPress 6.4 or later, PHP 8.1 or later (plugin header in `statute-seo.php`).
+- WordPress 6.9 or later, PHP 8.1 or later (plugin header in `statute-seo.php`).
 - The plugin boots on `plugins_loaded` at priority 10. Add your own `add_filter()` and `add_action()` calls in a plugin, a must-use plugin or your theme's `functions.php`; all of these load before the hooks fire.
 - Background work runs through Action Scheduler (bundled). Jobs show up under **Statute SEO > Status & Tools > Scheduled Actions**.
 

@@ -215,9 +215,10 @@ class Admin {
             array( $this, 'render_app' )
         );
 
-        // Hidden onboarding page (no parent = not in sidebar menu).
+        // Hidden onboarding page: an empty parent keeps it out of the sidebar
+        // menu. Null would reach plugin_basename() and log PHP deprecations.
         $onboarding_hook = add_submenu_page(
-            null,
+            '',
             __( 'Statute SEO Setup', 'statute-seo' ),
             '',
             'manage_options',
