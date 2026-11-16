@@ -4,7 +4,7 @@
  * @since 1.0.0
  */
 import { describe, expect, it, vi } from 'vitest'
-import { coverageColumns, defaultProperty, gscConnectErrorMessage, isNotCovering, needsStatusReload, selectPropertyErrorMessage, takeGscCallback } from '@/js/cloud/searchConsole'
+import { coverageColumns, defaultProperty, gscConnectErrorMessage, isNotCovering, isPublicSiteUrl, needsStatusReload, permissionLabel, propertyAddress, propertyKind, selectPropertyErrorMessage, takeGscCallback, verificationCode } from '@/js/cloud/searchConsole'
 
 /**
  * An Axios-shaped error carrying a REST error body.
@@ -138,5 +138,39 @@ describe('coverageColumns', () => {
 
     it('shows no extra columns without rows', () => {
         expect(coverageColumns(undefined)).toEqual([])
+    })
+})
+
+describe('property helpers', () => {
+    it('tells a Domain property from a URL-prefix property', () => {
+        expect(propertyKind('sc-domain:example.com')).toBe('domain')
+        expect(propertyKind('https://example.com/')).toBe('url')
+        expect(propertyAddress('sc-domain:example.com')).toBe('example.com')
+        expect(propertyAddress('https://example.com/')).toBe('https://example.com/')
+    })
+
+    it('names permission levels', () => {
+        expect(permissionLabel('siteOwner')).toBe('Owner')
+        expect(permissionLabel('siteFullUser')).toBe('Full user')
+        expect(permissionLabel('siteUnverifiedUser')).toBe('Not verified')
+        expect(permissionLabel('somethingNew')).toBe('somethingNew')
+    })
+
+    it('reads the verification code from a pasted tag or code', () => {
+        expect(verificationCode('<meta name="google-site-verification" content="AbC_12-3" />')).toBe('AbC_12-3')
+        expect(verificationCode("  <meta content='xyz' name='google-site-verification'>")).toBe('xyz')
+        expect(verificationCode('AbC123')).toBe('AbC123')
+        expect(verificationCode('<script>alert(1)</script>')).toBe('')
+        expect(verificationCode('')).toBe('')
+    })
+
+    it('knows which addresses Google cannot reach', () => {
+        expect(isPublicSiteUrl('https://example.org/')).toBe(true)
+        expect(isPublicSiteUrl('http://statute-seo-ba6544-statute.localhost:8003/')).toBe(false)
+        expect(isPublicSiteUrl('http://localhost/')).toBe(false)
+        expect(isPublicSiteUrl('https://mysite.local/')).toBe(false)
+        expect(isPublicSiteUrl('https://mysite.test/')).toBe(false)
+        expect(isPublicSiteUrl('http://192.168.0.10/')).toBe(false)
+        expect(isPublicSiteUrl('not a url')).toBe(false)
     })
 })
