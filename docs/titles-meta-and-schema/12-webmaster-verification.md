@@ -8,7 +8,7 @@ order: 12
 excerpt: Prove you own your site to Google Search Console and Bing Webmaster Tools by pasting their verification code into Statute SEO.
 plan: free
 screenshots: [titles-meta-and-schema--webmaster-verification--01-google-and-bing.png]
-updated: 2026-11-14
+updated: 2026-11-16
 ---
 
 Google Search Console and Bing Webmaster Tools need proof that you own a site before they show you its data. One way is a verification meta tag on your homepage. Statute SEO adds the tag for you. You only paste the code.
@@ -25,6 +25,8 @@ Google Search Console and Bing Webmaster Tools need proof that you own a site be
 
 1. Add your site, and choose the **HTML Meta Tag** option.
 2. Bing shows `<meta name="msvalidate.01" content="1234ABCD…" />`. Copy only the `content` value.
+
+If Google Search Console is connected in Statute SEO, the **Search Console** page can walk you through the same steps: see [Add this site to Search Console](../search-console/01-connect-search-console.md#add-this-site-to-search-console). Its **Save code** box fills in the same **Google verification** setting.
 
 ## Paste it into Statute SEO
 
