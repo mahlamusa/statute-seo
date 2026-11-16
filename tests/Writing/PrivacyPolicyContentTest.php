@@ -58,7 +58,7 @@ class PrivacyPolicyContentTest extends WritingTestCase {
     public function test_text_covers_every_topic(): void {
         $html = ( new PrivacyPolicyContent() )->content();
 
-        foreach ( array( 'Statute Cloud', 'Google Gemini', 'Anthropic Claude', 'Google image model', 'Use my words exactly', 'image description', 'social image', 'not been requested for 30 days', 'email address, phone number or card number', 'at most about 7 hours', 'DataForSEO', 'StatuteBot', 'voice profiles', 'stored on this site', 'hash of the user ID', 'Suggested text:' ) as $needle ) {
+        foreach ( array( 'Statute Cloud', 'Google Gemini', 'Anthropic Claude', 'Google image model', 'Standard quality', 'Premium quality', 'Use my words exactly', 'image description', 'social image', 'not been requested for 30 days', 'email address, phone number or card number', 'at most about 7 hours', 'DataForSEO', 'StatuteBot', 'voice profiles', 'stored on this site', 'hash of the user ID', 'Suggested text:' ) as $needle ) {
             $this->assertStringContainsString( $needle, $html );
         }
         $this->assertStringStartsWith( '<p class="privacy-policy-tutorial">', $html );
