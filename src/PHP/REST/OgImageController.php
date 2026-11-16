@@ -52,7 +52,9 @@ defined( 'ABSPATH' ) || exit;
  *   All these are for users who can edit the post and upload files.
  * - `GET statute-seo/v1/ai/og-image/defaults` returns the site-wide template,
  *   colours and logo, and whether the user may change them.
- * - `POST statute-seo/v1/ai/og-image/defaults` saves them (administrators).
+ * - `POST statute-seo/v1/ai/og-image/defaults` saves them (users with the
+ *   Statute SEO settings capability or `manage_options`, like the other AI
+ *   settings).
  *
  * Cloud errors go through CloudErrorMapper so the browser opens the Connect,
  * credits or upgrade dialog.
@@ -226,12 +228,15 @@ class OgImageController {
     /**
      * Whether the user may change the site defaults.
      *
+     * Uses the same permission as the other AI settings, which are saved
+     * through the settings route.
+     *
      * @since 1.0.0
      *
-     * @return bool True for administrators.
+     * @return bool True when the user has the Statute SEO settings capability or `manage_options`.
      */
     public function can_save_defaults(): bool {
-        return current_user_can( 'manage_options' );
+        return current_user_can( 'statute_seo_settings' ) || current_user_can( 'manage_options' );
     }
 
     /**

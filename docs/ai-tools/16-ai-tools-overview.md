@@ -51,7 +51,8 @@ Content AI writes new text, priced by the words written. See [Content AI overvie
 
 - AI tools in the editor, Content AI, bulk actions, keyword research, content briefs and rank tracking need the **Content Optimizer** permission. By default administrators, editors and authors have it. See [Control who can use Statute SEO](../settings-and-tools/05-role-manager.md).
 - Voice profiles and custom templates need the **Manage AI templates** permission (administrators by default).
-- Connecting, buying credits, social image design, the AI images house style and the cloud audit are for administrators.
+- Connecting, buying credits and the cloud audit are for administrators.
+- Social image design and the AI images house style need the **Settings** permission (administrators by default).
 
 ## Before you use AI on a post
 
