@@ -112,12 +112,11 @@ class CustomTemplates {
     public function all(): array {
         $posts = get_posts(
             array(
-                'post_type'        => self::POST_TYPE,
-                'post_status'      => 'publish',
-                'numberposts'      => self::MAX_TEMPLATES,
-                'orderby'          => 'title',
-                'order'            => 'ASC',
-                'suppress_filters' => true,
+                'post_type'   => self::POST_TYPE,
+                'post_status' => 'publish',
+                'numberposts' => self::MAX_TEMPLATES,
+                'orderby'     => 'title',
+                'order'       => 'ASC',
             )
         );
 

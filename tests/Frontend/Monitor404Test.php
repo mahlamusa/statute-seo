@@ -55,6 +55,7 @@ class Monitor404Test extends TestCase {
             }
         );
         Functions\when( 'wp_unslash' )->returnArg();
+        Functions\when( 'esc_url_raw' )->returnArg();
         Functions\when( 'wp_parse_url' )->alias( 'parse_url' );
         Functions\when( 'untrailingslashit' )->alias(
             static function ( $value ) {

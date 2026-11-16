@@ -117,23 +117,25 @@ class Monitor404 {
     /**
      * Get the current request URI (normalized).
      *
-     * @return string
+     * @since 1.0.0
+     *
+     * @return string The request path, with its query string unless query parameters are ignored.
      */
     private function get_request_uri(): string {
         if ( empty( $_SERVER['REQUEST_URI'] ) ) {
             return '';
         }
 
-        $uri = wp_unslash( $_SERVER['REQUEST_URI'] );
-        $uri = wp_parse_url( $uri, PHP_URL_PATH );
-        $uri = untrailingslashit( $uri );
+        $request_uri = esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) );
+        $uri         = wp_parse_url( $request_uri, PHP_URL_PATH );
+        $uri         = untrailingslashit( (string) $uri );
 
         $settings = self::get_settings();
         if ( ! empty( $settings['ignore_query_params'] ) ) {
             return $uri;
         }
 
-        $query = wp_parse_url( wp_unslash( $_SERVER['REQUEST_URI'] ), PHP_URL_QUERY );
+        $query = wp_parse_url( $request_uri, PHP_URL_QUERY );
         if ( $query ) {
             $uri .= '?' . $query;
         }

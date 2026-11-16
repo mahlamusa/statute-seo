@@ -1883,8 +1883,8 @@ class Settings {
                     'default' => false,
                 ),
                 'remove_dns_prefetch'  => array(
-                    'label'   => __( 'Remove DNS prefetch for s.w.org', 'statute-seo' ),
-                    'help'    => __( 'Strip the dns-prefetch hint to s.w.org that WordPress adds to support its CDN-served emoji images.', 'statute-seo' ),
+                    'label'   => __( 'Remove DNS prefetch for the emoji CDN', 'statute-seo' ),
+                    'help'    => __( 'Strip the dns-prefetch hint to the WordPress.org emoji CDN that WordPress adds to support its CDN-served emoji images.', 'statute-seo' ),
                     'type'    => 'boolean',
                     'default' => false,
                 ),
