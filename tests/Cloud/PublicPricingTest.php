@@ -45,6 +45,10 @@ class PublicPricingTest extends TestCase {
         parent::setUp();
         Monkey\setUp();
 
+        if ( ! defined( 'STATUTE_SEO_VERSION' ) ) {
+            define( 'STATUTE_SEO_VERSION', '1.0.0' );
+        }
+
         $this->transients = array();
         $this->ttls       = array();
         Functions\when( 'apply_filters' )->returnArg( 2 );
@@ -103,7 +107,7 @@ class PublicPricingTest extends TestCase {
     }
 
     /**
-     * The list is fetched without a token, with the API version header, and cached for an hour.
+     * The list is fetched without a token or the site address, with the API version header, and cached for an hour.
      *
      * @return void
      */
@@ -119,6 +123,7 @@ class PublicPricingTest extends TestCase {
                 $this->assertSame( 'https://api.statuteseo.com/v1/pricing', $url );
                 $this->assertSame( '1', $args['headers']['Statute-API-Version'] );
                 $this->assertArrayNotHasKey( 'Authorization', $args['headers'] );
+                $this->assertSame( 'Statute SEO/' . STATUTE_SEO_VERSION, $args['user-agent'] );
                 return $this->answer( 200, (string) json_encode( $body ) ); // phpcs:ignore WordPress.WP.AlternativeFunctions.json_encode_json_encode -- Raw body of the stubbed answer.
             }
         );
