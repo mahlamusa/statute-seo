@@ -18,5 +18,10 @@ cp node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-400-normal
 cp node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-500-normal.woff2 assets/fonts/jetbrains-mono-500.woff2
 cp node_modules/@fontsource/jetbrains-mono/files/jetbrains-mono-latin-600-normal.woff2 assets/fonts/jetbrains-mono-600.woff2
 
-echo "Copied 11 WOFF2 subsets into assets/fonts/"
+# The SIL Open Font License must travel with the font files.
+for family in inter jetbrains-mono playfair-display; do
+    cp "node_modules/@fontsource/${family}/LICENSE" "assets/fonts/OFL-${family}.txt"
+done
+
+echo "Copied 11 WOFF2 subsets and their licences into assets/fonts/"
 ls -1 assets/fonts/

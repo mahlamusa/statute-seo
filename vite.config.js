@@ -29,6 +29,9 @@ export default defineConfig({
   },
   build: {
     outDir: 'assets/dist',
+    // Source maps ship with the bundles so every minified file maps back to
+    // the readable sources under assets/js and assets/css.
+    sourcemap: true,
     emptyOutDir: true,
     manifest: 'manifest.json',
     rollupOptions: {

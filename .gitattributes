@@ -19,6 +19,7 @@
 # Dev & QA
 /specs/                  export-ignore
 /docs/                   export-ignore
+/reports/                export-ignore
 /tests/                  export-ignore
 /phpcs.xml               export-ignore
 /phpstan.neon            export-ignore

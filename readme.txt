@@ -72,7 +72,7 @@ Most features are modules that you can turn on and off in **Statute SEO > Module
 
 = Switching from another SEO plugin =
 
-Import post, term and settings data from Yoast SEO, Rank Math, All in One SEO, SEOPress and SureRank.
+Import post, term and settings data from Yoast SEO, Rank Math, All in One SEO, SEOPress and SureRank. These names are trademarks of their owners; Statute SEO is not affiliated with them.
 
 = Integrations =
 
@@ -207,6 +207,16 @@ The Instant Indexing module is opt-in: it is off on a new install and nothing is
 * Broken link detection (on by default, in **Statute SEO > Settings**) checks the links in your content when a post is saved and in a daily scan. It sends a HEAD or GET request to each linked address, including links to other websites unless you turn off external link checking. No site data is sent beyond a standard request with the user agent "Statute SEO Broken Link Checker".
 * The SEO audit and the Site Auditor load your own pages, sitemap and images, including images hosted on other sites, to check them.
 
+== Source code and libraries ==
+
+The scripts and styles in `assets/dist/` are built with Vite from the readable sources that ship with the plugin: `assets/js/` (the Vue apps and editor scripts) and `assets/css/`, with the build set-up in `package.json`, `package-lock.json` and `vite.config.js`. Each built file has a source map (`.map`) beside it. To rebuild, run `npm ci` and `npm run build` in the plugin folder.
+
+Bundled third-party libraries:
+
+* Action Scheduler 3.9.3 (GPL-3.0-or-later), https://github.com/woocommerce/action-scheduler, in `vendor/woocommerce/action-scheduler/`.
+* Vue 3.5.29 (MIT), https://github.com/vuejs/core, Pinia 2.3.1 (MIT), https://github.com/vuejs/pinia, Ant Design Vue 4.2.6 and Ant Design Icons Vue 6.1.0 (MIT), https://github.com/vueComponent/ant-design-vue, axios 1.13.6 (MIT), https://github.com/axios/axios, and DOMPurify 3.2.6 (MPL-2.0 or Apache-2.0), https://github.com/cure53/DOMPurify, compiled into `assets/dist/` with their dependencies as pinned in `package-lock.json`.
+* Inter, JetBrains Mono and Playfair Display fonts from Fontsource 5.2.8 (SIL Open Font License 1.1), https://fontsource.org, in `assets/fonts/` with their licence texts.
+
 == Screenshots ==
 
 1. The SEO drawer in the block editor: SEO score, search preview and SEO title.
@@ -223,8 +233,6 @@ The Instant Indexing module is opt-in: it is off on a new install and nothing is
 == Changelog ==
 
 = 1.0.0 =
-Unreleased.
-
 Initial release.
 
 * SEO editor: one SEO drawer for posts, pages, terms and users, with search preview, SEO title and description, up to five focus keywords, and Social, Advanced, Schema and Links tabs.
