@@ -1,8 +1,9 @@
 <template>
     <section class="card card--lg ai-connect">
-        <Pill v-if="offer.pill" tone="gold">{{ offer.pill }}</Pill>
-        <h2 class="h2 ai-connect__title">{{ offer.title }}</h2>
-        <p class="dim ai-connect__lead">{{ offer.lead }}</p>
+        <h2 class="h2 ai-connect__title">{{ __( 'Connect Statute Cloud for free', 'statute-seo' ) }}</h2>
+        <p class="dim ai-connect__lead">
+            {{ __( 'AI runs on Statute Cloud. Connect this site to fix failed SEO checks, write titles and descriptions, and use every AI tool. Top up or subscribe for credits.', 'statute-seo' ) }}
+        </p>
 
         <p v-if="error" class="ai-connect__error" role="alert">{{ error }}</p>
 
@@ -25,10 +26,7 @@
             <li v-for="item in features" :key="item.key">
                 <Icon :name="item.icon || 'spark'" :size="14" />
                 <div>
-                    <div class="ai-connect__item-label">
-                        {{ item.label }}
-                        <span v-if="item.cost" class="dim">· {{ item.cost }}</span>
-                    </div>
+                    <div class="ai-connect__item-label">{{ item.label }}</div>
                     <div v-if="item.description" class="dim ai-connect__item-desc">{{ item.description }}</div>
                 </div>
             </li>
@@ -36,6 +34,7 @@
         <p class="dim ai-connect__foot">
             {{ __( 'Each AI button shows its cost in credits before it runs.', 'statute-seo' ) }}
         </p>
+        <CloudPricingNote />
     </section>
 </template>
 
@@ -43,20 +42,20 @@
 /**
  * Statute SEO - AI page view for a site that is not connected to Statute Cloud.
  *
- * The free-credit offer, what each AI feature and registered tool does (with
- * its cost when the cloud reports one) and the Connect button, which returns
- * to the AI page after authorizing. The number of free credits and the costs
- * come from the public price list; without it the view names neither.
+ * What each AI feature and registered tool does and the Connect button,
+ * which returns to the AI page after authorizing. Nothing is asked of
+ * Statute Cloud before the site connects, so the view names no prices and
+ * links to the public pricing page instead.
  *
  * @since 1.0.0
  */
 import { computed, ref } from 'vue'
-import { __, _n, sprintf } from '@wordpress/i18n'
+import { __ } from '@wordpress/i18n'
 import Icon from '@/js/components/ui/Icon.vue'
-import Pill from '@/js/components/ui/Pill.vue'
-import { freeBonusCredits, startCloudConnect, useCloudContext } from '@/js/cloud/cloudContext'
+import CloudPricingNote from '@/js/components/ai/CloudPricingNote.vue'
+import { startCloudConnect, useCloudContext } from '@/js/cloud/cloudContext'
 import { getAiTools } from '@/js/cloud/aiTools'
-import { builtInFeatures, newAccountCreditsLabel, OPTIMIZE_ACTION, toolPriceLabel } from './aiCatalog'
+import { builtInFeatures, OPTIMIZE_ACTION } from './aiCatalog'
 
 const cloud = useCloudContext()
 const tools = getAiTools()
@@ -64,48 +63,10 @@ const tools = getAiTools()
 const connecting = ref(false)
 const error = ref('')
 
-/**
- * Cost label for an action, or empty when the cloud does not report it.
- *
- * Optimize is priced per check fixed, so it shows its cap per post; other
- * actions show the price the AI tools grid shows.
- *
- * @since 1.0.0
- *
- * @param {string} action Pricing action key.
- * @returns {string} For example "1 credit", "up to 10 credits per post" or "1 credit per 10 keywords a day".
- */
-function costLabel(action) {
-    const optimize = cloud.pricing && cloud.pricing.optimize
-    if (action === OPTIMIZE_ACTION) {
-        if (!optimize || typeof optimize.max !== 'number') return ''
-        /* translators: %d: most credits optimizing one post costs */
-        return sprintf( _n( 'up to %d credit per post', 'up to %d credits per post', optimize.max, 'statute-seo' ), optimize.max )
-    }
-    return toolPriceLabel(cloud, action)
-}
-
-const offer = computed(() => {
-    const credits = freeBonusCredits(cloud)
-    if (credits === null) {
-        return {
-            pill: '',
-            title: __( 'Connect Statute Cloud for free', 'statute-seo' ),
-            lead: __( 'AI runs on Statute Cloud. Connect this site to fix failed SEO checks, write titles and descriptions, and use every AI tool. Top up or subscribe for credits.', 'statute-seo' ),
-        }
-    }
-    return {
-        pill: newAccountCreditsLabel(cloud),
-        title: __( 'Connect Statute Cloud for free', 'statute-seo' ),
-        /* translators: %d: free credits a new Statute Cloud account gets */
-        lead: sprintf( _n( 'AI runs on Statute Cloud. Connect this site to fix failed SEO checks, write titles and descriptions, and use every AI tool. New accounts get %d credit once; after that, top up or subscribe.', 'AI runs on Statute Cloud. Connect this site to fix failed SEO checks, write titles and descriptions, and use every AI tool. New accounts get %d credits once; after that, top up or subscribe.', credits, 'statute-seo' ), credits ),
-    }
-})
-
 const features = computed(() => [
-    ...builtInFeatures().map((feature) => ({ key: feature.action, ...feature, icon: 'wand', cost: costLabel(feature.action) })),
+    ...builtInFeatures().map((feature) => ({ key: feature.action, ...feature, icon: 'wand' })),
     // The optimize tool card is the bulk entry point of the optimize feature listed above.
-    ...tools.filter((tool) => tool.action !== OPTIMIZE_ACTION).map((tool) => ({ key: 'tool-' + tool.id, label: tool.label, description: tool.description, icon: tool.icon, cost: costLabel(tool.action) })),
+    ...tools.filter((tool) => tool.action !== OPTIMIZE_ACTION).map((tool) => ({ key: 'tool-' + tool.id, label: tool.label, description: tool.description, icon: tool.icon })),
 ])
 
 /**

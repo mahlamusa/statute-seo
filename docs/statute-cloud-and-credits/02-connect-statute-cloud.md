@@ -22,7 +22,7 @@ You need to be a WordPress **administrator** to connect. Other users see "Ask a 
 
 ## Connect
 
-1. Go to **Statute SEO > AI**. While the site is not connected, the page shows **Connect Statute Cloud for free**, the number of free credits for new accounts, and a list of what you can do with AI and what each action costs.
+1. Go to **Statute SEO > AI**. While the site is not connected, the page shows **Connect Statute Cloud for free**, a list of what you can do with AI and a **See pricing** link. Statute SEO asks Statute Cloud for nothing until you connect, so credit prices show once the site is connected.
 2. Click **Connect Statute Cloud**.
 3. Statute Cloud opens. Sign in to your Hub account, or create one.
 4. Approve access for your site.

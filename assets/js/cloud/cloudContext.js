@@ -2,8 +2,8 @@
  * Statute SEO - Statute Cloud context shared by every AI button.
  *
  * Holds the connection state, plan, credit balance, per-action costs and
- * billing links (before connecting: the public costs, free credits and rank
- * tracking keyword limits; once connected: the keyword limit of the plan) that PHP localizes into `window.statuteSeoConfig.cloud` (page
+ * billing links (once connected: also the keyword limit of the plan; before
+ * connecting nothing is asked of Statute Cloud) that PHP localizes into `window.statuteSeoConfig.cloud` (page
  * apps) or `window.statuteSeoDrawer.cloud` (editor drawer), and refreshes them
  * from `GET statute-seo/v1/cloud/context`. Used by the Content AI page, the
  * editor drawer AI tab, the Posts list bulk actions and every AI tool.
@@ -28,8 +28,7 @@ const EMPTY = {
     period_ends_at: null,
     allowance_balance: null,
     top_up_balance: null,
-    free_bonus_credits: null,
-    rankings: { keyword_limit: null, keyword_limits: null },
+    rankings: { keyword_limit: null },
     pricing: { actions: null, optimize: null, rank_check: null, writing: null, required_plans: null, plan_order: null },
     urls: {},
     can_connect: false,
@@ -215,18 +214,15 @@ export function actionCost(context, action) {
 }
 
 /**
- * Free credits a new Statute Cloud account gets.
- *
- * Known only before connecting, from the public price list.
+ * The public Statute Cloud pricing page, linked before the site connects.
  *
  * @since 1.0.0
  *
  * @param {Object} context Cloud context.
- * @returns {number|null} Credits, or null when unknown or when new accounts get none.
+ * @returns {string} The http(s) URL, or an empty string.
  */
-export function freeBonusCredits(context) {
-    const credits = context && context.free_bonus_credits
-    return typeof credits === 'number' && credits > 0 ? credits : null
+export function pricingPageUrl(context) {
+    return httpUrl(context && context.urls && context.urls.pricing)
 }
 
 /**

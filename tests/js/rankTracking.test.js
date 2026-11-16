@@ -57,12 +57,12 @@ describe('historyPoints', () => {
 
 describe('keywordLimit', () => {
     it('reads the keyword limit of the plan from the cloud context, keeping 0', () => {
-        expect(keywordLimit({ rankings: { keyword_limit: 50, keyword_limits: null } })).toBe(50)
+        expect(keywordLimit({ rankings: { keyword_limit: 50 } })).toBe(50)
         expect(keywordLimit({ rankings: { keyword_limit: 0 } })).toBe(0)
     })
 
     it('is null when the context does not report it', () => {
-        expect(keywordLimit({ rankings: { keyword_limit: null, keyword_limits: { starter: 50 } } })).toBeNull()
+        expect(keywordLimit({ rankings: { keyword_limit: null } })).toBeNull()
         expect(keywordLimit({ rankings: { keyword_limit: '50' } })).toBeNull()
         expect(keywordLimit({})).toBeNull()
         expect(keywordLimit(null)).toBeNull()

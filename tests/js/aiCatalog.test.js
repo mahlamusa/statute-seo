@@ -4,7 +4,7 @@
  * @since 1.0.0
  */
 import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
-import { builtInFeatures, costRows, creditMeter, humanizeAction, isSubscribed, newAccountCreditsLabel, planLabel, planNote, toolPriceLabel, writingCostRows } from '@/js/pages/ai/aiCatalog'
+import { builtInFeatures, costRows, creditMeter, humanizeAction, isSubscribed, planLabel, planNote, toolPriceLabel, writingCostRows } from '@/js/pages/ai/aiCatalog'
 
 describe('costRows', () => {
     it('lists optimize, then known actions in catalog order, then new actions', () => {
@@ -332,14 +332,3 @@ describe('toolPriceLabel', () => {
     })
 })
 
-describe('newAccountCreditsLabel', () => {
-    it('offers the free credits to new accounts only', () => {
-        expect(newAccountCreditsLabel({ free_bonus_credits: 100 })).toBe('100 free credits for new accounts')
-    })
-
-    it('is empty when the number is unknown or new accounts get none', () => {
-        expect(newAccountCreditsLabel({ free_bonus_credits: null })).toBe('')
-        expect(newAccountCreditsLabel({ free_bonus_credits: 0 })).toBe('')
-        expect(newAccountCreditsLabel(null)).toBe('')
-    })
-})

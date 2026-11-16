@@ -125,7 +125,6 @@ class WritingModuleTest extends WritingTestCase {
         $this->assertSame( 250, $pricing['tiers']['premium']['words_per_credit'] );
         $this->assertSame( 3, $pricing['research_credits'] );
         $this->assertSame( 2, CloudContext::snapshot_from_account( $account )['pricing']['writing']['image_credits'] );
-        $this->assertSame( 2, CloudContext::snapshot_from_pricing( $account )['pricing']['writing']['image_credits'] );
 
         unset( $account['pricing']['writing']['tiers']['premium']['words_per_credit'] );
         $this->assertNull( WritingPricing::from_response( $account ) );

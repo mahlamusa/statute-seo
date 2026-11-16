@@ -34,12 +34,9 @@ defined( 'ABSPATH' ) || exit;
  * the context reports `connected: false`. Once connected, the rank tracking
  * keyword limit of the account's plan comes from the account, so the rank
  * tracking panel and the editor drawer show it before the limit is hit.
- * While the site is not connected
- * (and the cloud is not unreachable) the prices, the free credits a new
- * account gets and the rank tracking keyword limit of every plan come from
- * the public price list ({@see PublicPricing}), so the Connect view, the
- * Connect dialog and the AI buttons can show them before connecting; when
- * the list is unavailable they stay null. A missing `pricing` or
+ * While the site is not connected the plugin makes no request to Statute
+ * Cloud at all: the prices stay null, and the Connect view and the Connect
+ * dialog link to the public pricing page (`urls.pricing`) instead. A missing `pricing` or
  * `pricing.actions` key means the costs are unknown and is reported as null.
  * `pricing.actions` keeps flat prices only; the rank check price, an object
  * of credits per batch of keywords, is reported apart as `rank_check`, and
@@ -135,6 +132,15 @@ final class CloudContext {
     private const BILLING_REFRESH_THROTTLE = 5;
 
     /**
+     * Public Statute Cloud pricing page, linked while the site is not connected.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const PRICING_URL = 'https://statuteseo.com/pricing/';
+
+    /**
      * Credential store.
      *
      * @since 1.0.0
@@ -153,27 +159,16 @@ final class CloudContext {
     private ApiClient $api;
 
     /**
-     * Public price list, read while the site is not connected.
-     *
-     * @since 1.0.0
-     *
-     * @var PublicPricing
-     */
-    private PublicPricing $public_pricing;
-
-    /**
      * Constructor.
      *
      * @since 1.0.0
      *
-     * @param CredentialStore $store          Credential store.
-     * @param ApiClient       $api            Cloud API client.
-     * @param PublicPricing   $public_pricing Public price list.
+     * @param CredentialStore $store Credential store.
+     * @param ApiClient       $api   Cloud API client.
      */
-    public function __construct( CredentialStore $store, ApiClient $api, PublicPricing $public_pricing ) {
-        $this->store          = $store;
-        $this->api            = $api;
-        $this->public_pricing = $public_pricing;
+    public function __construct( CredentialStore $store, ApiClient $api ) {
+        $this->store = $store;
+        $this->api   = $api;
     }
 
     /**
@@ -184,7 +179,7 @@ final class CloudContext {
      * @return self Cloud context.
      */
     public static function create(): self {
-        return new self( new CredentialStore(), Plugin::get_instance()->get_cloud_api(), new PublicPricing() );
+        return new self( new CredentialStore(), Plugin::get_instance()->get_cloud_api() );
     }
 
     /**
@@ -280,7 +275,7 @@ final class CloudContext {
      *
      * @param array<string, mixed> $account Account response.
      *
-     * @return array{plan: string|null, credit_balance: int|null, credits_per_period: int|null, period_renews_at: string|null, period_ends_at: string|null, allowance_balance: int|null, top_up_balance: int|null, free_bonus_credits: int|null, rankings: array{keyword_limit: int|null, keyword_limits: array<string, int>|null}, pricing: array{actions: array<string, int>|null, optimize: array{base: int, per_metric: int, max: int}|null, rank_check: array{credits: int, per_keywords: int}|null, writing: array<string, mixed>|null, keyword_volumes: int|null, required_plans: array<string, string>|null, plan_order: array<int, string>|null}, urls: array{billing: string, top_up: string, subscribe: string, upgrade: string}} Snapshot.
+     * @return array{plan: string|null, credit_balance: int|null, credits_per_period: int|null, period_renews_at: string|null, period_ends_at: string|null, allowance_balance: int|null, top_up_balance: int|null, rankings: array{keyword_limit: int|null}, pricing: array{actions: array<string, int>|null, optimize: array{base: int, per_metric: int, max: int}|null, rank_check: array{credits: int, per_keywords: int}|null, writing: array<string, mixed>|null, keyword_volumes: int|null, required_plans: array<string, string>|null, plan_order: array<int, string>|null}, urls: array{billing: string, top_up: string, subscribe: string, upgrade: string}} Snapshot.
      */
     public static function snapshot_from_account( array $account ): array {
         $billing = isset( $account['billing'] ) && is_array( $account['billing'] ) ? $account['billing'] : array();
@@ -293,10 +288,8 @@ final class CloudContext {
             'period_ends_at'     => isset( $billing['ends_at'] ) && is_string( $billing['ends_at'] ) ? $billing['ends_at'] : null,
             'allowance_balance'  => isset( $billing['allowance_balance'] ) && is_numeric( $billing['allowance_balance'] ) ? (int) $billing['allowance_balance'] : null,
             'top_up_balance'     => isset( $billing['top_up_balance'] ) && is_numeric( $billing['top_up_balance'] ) ? (int) $billing['top_up_balance'] : null,
-            'free_bonus_credits' => null,
             'rankings'           => array(
-                'keyword_limit'  => self::keyword_limit( $account ),
-                'keyword_limits' => null,
+                'keyword_limit' => self::keyword_limit( $account ),
             ),
             'pricing'            => array(
                 'actions'         => self::action_costs( $account ),
@@ -317,35 +310,6 @@ final class CloudContext {
     }
 
     /**
-     * The cloud part of the context from a GET /v1/pricing response, for a site that is not connected.
-     *
-     * The `pricing` block is the one GET /v1/account sends and is read the
-     * same way. The plan, balances and billing links stay unknown. Adds the
-     * free credits a new account gets (0 when the cloud gives none) and the
-     * rank tracking keyword limit of every plan, keyed by plan slug.
-     *
-     * @since 1.0.0
-     *
-     * @param array<string, mixed> $price_list Price list response.
-     *
-     * @return array<string, mixed> Snapshot, see {@see self::snapshot_from_account()}.
-     */
-    public static function snapshot_from_pricing( array $price_list ): array {
-        $bonus = $price_list['free_bonus_credits'] ?? null;
-
-        return array_merge(
-            self::snapshot_from_account( array( 'pricing' => $price_list['pricing'] ?? null ) ),
-            array(
-                'free_bonus_credits' => is_numeric( $bonus ) ? max( 0, (int) $bonus ) : null,
-                'rankings'           => array(
-                    'keyword_limit'  => null,
-                    'keyword_limits' => self::keyword_limits( $price_list ),
-                ),
-            )
-        );
-    }
-
-    /**
      * Rank tracking keyword limit of the account's plan, from `rankings.keyword_limit`.
      *
      * @since 1.0.0
@@ -358,30 +322,6 @@ final class CloudContext {
         $limit = $account['rankings']['keyword_limit'] ?? null;
 
         return is_numeric( $limit ) ? max( 0, (int) $limit ) : null;
-    }
-
-    /**
-     * Rank tracking keyword limit of every plan, from `rankings.keyword_limits`.
-     *
-     * @since 1.0.0
-     *
-     * @param array<string, mixed> $price_list Price list response.
-     *
-     * @return array<string, int>|null Keyword limit keyed by plan slug, or null when the cloud does not report it.
-     */
-    private static function keyword_limits( array $price_list ): ?array {
-        if ( ! isset( $price_list['rankings']['keyword_limits'] ) || ! is_array( $price_list['rankings']['keyword_limits'] ) ) {
-            return null;
-        }
-
-        $limits = array();
-        foreach ( $price_list['rankings']['keyword_limits'] as $plan => $limit ) {
-            if ( is_string( $plan ) && is_numeric( $limit ) ) {
-                $limits[ $plan ] = max( 0, (int) $limit );
-            }
-        }
-
-        return $limits;
     }
 
     /**
@@ -504,7 +444,7 @@ final class CloudContext {
     private function resolve( bool $allow_fetch, bool $refresh ): array {
         $account = $this->store->get_account();
         if ( null === $account ) {
-            return $this->not_connected( $allow_fetch );
+            return $this->not_connected();
         }
         if ( $this->api->is_cloud_unreachable() ) {
             return $this->build( false, true, null );
@@ -521,7 +461,7 @@ final class CloudContext {
         }
         if ( isset( $cached['error'] ) ) {
             if ( CloudErrorMapper::NOT_CONNECTED === $cached['error'] ) {
-                return $this->not_connected( $allow_fetch );
+                return $this->not_connected();
             }
             $unreachable = 'cloud_unreachable' === $cached['error'];
 
@@ -532,21 +472,17 @@ final class CloudContext {
     }
 
     /**
-     * The context of a site that is not connected, with the public prices when known.
+     * The context of a site that is not connected.
      *
-     * Stale while nothing about the price list is cached and the cloud may
-     * not be called, so the browser fetches it from the REST route.
+     * Nothing is requested from Statute Cloud before the site connects, so
+     * prices and credits are unknown and the context is never stale.
      *
      * @since 1.0.0
      *
-     * @param bool $allow_fetch Whether the cloud may be called.
-     *
      * @return array<string, mixed> Context.
      */
-    private function not_connected( bool $allow_fetch ): array {
-        $price_list = $this->public_pricing->get( $allow_fetch );
-
-        return $this->build( false, false, empty( $price_list ) ? null : self::snapshot_from_pricing( $price_list ), null, null === $price_list );
+    private function not_connected(): array {
+        return $this->build( false, false, null );
     }
 
     /**
@@ -646,16 +582,13 @@ final class CloudContext {
      * from the REST route), `plan`, `credit_balance`, `credits_per_period`,
      * `period_renews_at`, `period_ends_at` (when a cancelled subscription
      * ends, null otherwise), `allowance_balance` and `top_up_balance` (the
-     * balance split, null when the cloud does not send it), `free_bonus_credits`
-     * (credits a new account gets, known only before connecting), `rankings`
+     * balance split, null when the cloud does not send it), `rankings`
      * (`keyword_limit`, the rank tracking keyword limit of the account's plan,
-     * 0 when it cannot track keywords, known only once connected, and
-     * `keyword_limits`, the limit of every plan keyed by plan slug, known
-     * only before connecting), `pricing` (`actions` cost map or null, `optimize`
+     * 0 when it cannot track keywords, known only once connected), `pricing` (`actions` cost map or null, `optimize`
      * base / per_metric / max or null, `rank_check` credits / per_keywords or null,
      * `writing` the per-word writing prices ({@see WritingPricing}) or null,
      * `keyword_volumes` credits per 10 keywords or null,
-     * `required_plans` action to plan slug map or null, `plan_order` plan slugs lowest first or null), `urls` (`connect`, and the
+     * `required_plans` action to plan slug map or null, `plan_order` plan slugs lowest first or null), `urls` (`connect`, `pricing` the public pricing page, and the
      * `billing`, `top_up`, `subscribe` and `upgrade` links from the cloud,
      * empty when unknown), `can_connect` (the user may connect the site) and
      * `site_moved` (connected, but the site address changed since it
@@ -690,10 +623,8 @@ final class CloudContext {
             'period_ends_at'     => null !== $snapshot ? $snapshot['period_ends_at'] : null,
             'allowance_balance'  => null !== $snapshot ? $snapshot['allowance_balance'] : null,
             'top_up_balance'     => null !== $snapshot ? $snapshot['top_up_balance'] : null,
-            'free_bonus_credits' => null !== $snapshot ? $snapshot['free_bonus_credits'] : null,
             'rankings'           => null !== $snapshot ? $snapshot['rankings'] : array(
-                'keyword_limit'  => null,
-                'keyword_limits' => null,
+                'keyword_limit' => null,
             ),
             'pricing'            => null !== $snapshot ? $snapshot['pricing'] : array(
                 'actions'         => null,
@@ -704,7 +635,10 @@ final class CloudContext {
                 'required_plans'  => null,
                 'plan_order'      => null,
             ),
-            'urls'               => array( 'connect' => admin_url( 'admin.php?page=statute-seo-ai' ) ) + $billing_urls,
+            'urls'               => array(
+                'connect' => admin_url( 'admin.php?page=statute-seo-ai' ),
+                'pricing' => self::PRICING_URL,
+            ) + $billing_urls,
             'can_connect'        => current_user_can( 'manage_options' ),
             'site_moved'         => $connected && CloudSiteUrl::has_moved(),
         );

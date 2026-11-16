@@ -57,7 +57,7 @@ Not ready to import? Click **Skip for now**. You can run the same import later f
 
 "You're all set." The page confirms that the core modules, such as the sitemap, redirections and schema, are already on. The suggested next step is connecting Statute Cloud, which is optional.
 
-- **Not connected yet:** a **Connect Statute Cloud** card says the connection unlocks AI optimisation, keyword research and bulk content generation, and how many free credits a new Statute Cloud account gets. Click **Connect Statute Cloud** to start, or ignore it: "You can also connect later from the AI page."
+- **Not connected yet:** a **Connect Statute Cloud** card says the connection unlocks AI optimisation, keyword research and bulk content generation. Click **Connect Statute Cloud** to start, or ignore it: "You can also connect later from the AI page."
 - **Already connected:** the card shows "Connected to Statute Cloud" with the account email, your plan and your credit balance, plus **Reconnect** and **Disconnect** links.
 
 ![Step 4: setup complete, with the Statute Cloud connection shown](../_media/getting-started--setup-wizard--04-complete.png)
