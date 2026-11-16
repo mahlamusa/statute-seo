@@ -6,7 +6,7 @@
 import { beforeEach, describe, expect, it, vi } from 'vitest'
 import { cloudRequest } from '@/js/cloud/cloudContext'
 import { generateImages, sideloadImage } from '@/js/writing/imagesApi'
-import { currentPostTitle, imageAspectRatios, imageCost, imageFigureHtml, imageStyles, setFeaturedImage } from '@/js/writing/images/imageOptions'
+import { currentPostTitle, houseStyle, imageAspectRatios, imageCost, imageFigureHtml, imageModes, imageStyles, isProductScreen, mayBeMisspelt, retryRequest, setFeaturedImage } from '@/js/writing/images/imageOptions'
 import { MEDIA_TAB, acceptsImages, exposeCloudDialogs, registerMediaTab, selectAdded } from '@/js/writing/images/mediaTab'
 
 vi.mock('@/js/cloud/cloudContext', () => ({
@@ -163,5 +163,36 @@ describe('media modal tab', () => {
         exposeCloudDialogs({ getElementById: (id) => (id === 'statute-seo-drawer-root' ? root : null) })
         expect(root.removeAttribute).toHaveBeenCalledWith('aria-hidden')
         expect(() => exposeCloudDialogs({ getElementById: () => null })).not.toThrow()
+    })
+})
+
+describe('image look, house style and Try again', () => {
+    it('offers a scene and a title poster', () => {
+        expect(imageModes().map((mode) => mode.value)).toEqual(['scene', 'poster'])
+    })
+
+    it('starts from the house style, or photo when it is unknown', () => {
+        expect(houseStyle({ statuteSeoDrawer: { imageStyle: 'watercolour' } })).toBe('watercolour')
+        expect(houseStyle({ statuteSeoDrawer: { imageStyle: 'oil' } })).toBe('photo')
+        expect(houseStyle({})).toBe('photo')
+    })
+
+    it('draws an edited prompt used exactly, and repeats the request when it is unchanged or empty', () => {
+        const request = { prompt: '', context: { title: 'Raised beds' }, mode: 'scene', exact: false }
+        expect(retryRequest(request, 'A raised bed', ' A raised bed ')).toBe(request)
+        expect(retryRequest(request, 'A raised bed', '   ')).toBe(request)
+        expect(retryRequest(request, 'A raised bed', 'A raised bed at dawn')).toEqual({ ...request, prompt: 'A raised bed at dawn', exact: true })
+    })
+
+    it('warns only for a poster whose text may be misspelt', () => {
+        expect(mayBeMisspelt({ text_check: 'mismatch' })).toBe(true)
+        expect(mayBeMisspelt({ text_check: 'skipped' })).toBe(false)
+        expect(mayBeMisspelt({ text_check: null })).toBe(false)
+        expect(mayBeMisspelt(null)).toBe(false)
+    })
+
+    it('knows the product screen', () => {
+        expect(isProductScreen({ typenow: 'product' })).toBe(true)
+        expect(isProductScreen({ typenow: 'post' })).toBe(false)
     })
 })

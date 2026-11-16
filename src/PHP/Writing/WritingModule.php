@@ -122,9 +122,9 @@ class WritingModule {
         ( new ChatController( new ConversationRepository(), new ChatExchangeRequest(), $history ) )->register_routes();
         ( new ArticleDraftController( new ArticleDrafts() ) )->register_routes();
         ( new AiImagesController(
-            new ImageGenerateRequest(),
+            new ImageGenerateRequest( new ImageContextBuilder( new ProductContext() ) ),
             new ImageSideloadRequest(),
-            new ImageGenerator( $this->api, new RunSanitizer(), $history ),
+            new ImageGenerator( $this->api, new RunSanitizer(), $history, new ImageHouseStyle(), new PostLanguage() ),
             new ImageSideloader( $this->api )
         ) )->register_routes();
         ( new WritingToolsController( new ToolCatalog( $this->api ), $this->templates(), new ProductContext() ) )->register_routes();

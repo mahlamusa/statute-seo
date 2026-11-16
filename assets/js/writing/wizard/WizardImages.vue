@@ -18,8 +18,24 @@
                     >
                         <img :src="option.url" :alt="option.alt || optionLabel(index)" loading="lazy">
                         <span class="awz-images__use">{{ __( 'Use this image', 'statute-seo' ) }}</span>
+                        <span v-if="mayBeMisspelt(option)" class="awz-images__warning">{{ __( 'Text may be misspelt', 'statute-seo' ) }}</span>
                     </button>
                 </div>
+                <p v-if="slot.options.some(mayBeMisspelt)" class="dim awz-note" role="status">
+                    {{ __( 'The text in this image may be misspelt. Try again or use Scene.', 'statute-seo' ) }}
+                </p>
+                <details v-if="slot.promptUsed" class="awz-images__prompt">
+                    <summary>{{ __( 'Prompt used', 'statute-seo' ) }}</summary>
+                    <textarea
+                        v-model="slot.editedPrompt"
+                        class="input"
+                        rows="4"
+                        maxlength="2000"
+                        :disabled="busy || slot.status !== 'ready'"
+                        :aria-label="__( 'Prompt used', 'statute-seo' )"
+                    />
+                    <p class="dim awz-note">{{ __( 'Edit the prompt and choose Try again to make an image from your text exactly.', 'statute-seo' ) }}</p>
+                </details>
                 <div class="awz-images__actions">
                     <button type="button" class="btn btn--sm" :disabled="busy || slot.status !== 'ready'" @click="$emit('another', slot.key)">
                         {{ __( 'Try again', 'statute-seo' ) }}
@@ -41,7 +57,10 @@
  * One row per image the brief asked for: the featured image and the first
  * sections. Clicking an option adds it to the Media Library and places it;
  * Try again makes one more option (charged like the first), and Skip leaves
- * the image out. Only the clicked option is downloaded. While a step runs,
+ * the image out. Under the options, the collapsed Prompt used shows what
+ * the last option was made from; edited, Try again draws it exactly as
+ * written. A poster whose text may be misspelt is marked. Only the clicked
+ * option is downloaded. While a step runs,
  * the buttons wait, so an image is never added twice or while another is
  * being made or added. While an image is made or added, a progress bar
  * shows the time it has taken.
@@ -50,6 +69,7 @@
  */
 import { __, sprintf } from '@wordpress/i18n'
 import BusyProgress from '@/js/components/ui/BusyProgress.vue'
+import { mayBeMisspelt } from '../images/imageOptions'
 
 defineProps({
     // Image slots from `imageSlots()`.
@@ -147,6 +167,21 @@ function optionLabel(index) {
 .awz-images__option:disabled {
     opacity: 0.6;
     cursor: wait;
+}
+.awz-images__warning {
+    color: #8a4b00;
+}
+.awz-images__prompt {
+    margin: 6px 0;
+    font-size: 12.5px;
+}
+.awz-images__prompt summary {
+    cursor: pointer;
+    font-weight: 600;
+}
+.awz-images__prompt textarea {
+    width: 100%;
+    margin-top: 6px;
 }
 .awz-images__option img {
     width: 100%;

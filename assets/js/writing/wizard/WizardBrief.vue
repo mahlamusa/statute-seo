@@ -67,6 +67,12 @@
                     <input v-model.number="brief.imageCount" class="input" type="number" min="0" :max="MAX_IMAGES">
                 </label>
                 <label class="check"><input v-model="brief.featuredImage" type="checkbox"> {{ __( 'Featured image', 'statute-seo' ) }}</label>
+                <label v-if="brief.featuredImage" class="awz-field">
+                    <span class="awz-field__label">{{ __( 'Featured image look', 'statute-seo' ) }}</span>
+                    <select v-model="brief.imageMode" class="select">
+                        <option v-for="option in imageModes" :key="option.value" :value="option.value">{{ option.label }}</option>
+                    </select>
+                </label>
                 <label class="awz-field">
                     <span class="awz-field__label">{{ __( 'Image style', 'statute-seo' ) }}</span>
                     <select v-model="brief.imageStyle" class="select">
@@ -96,8 +102,9 @@
  * Statute SEO - Article wizard, Brief step.
  *
  * Keyword, secondary keywords, language, voice, quality, length, audience,
- * point of view and the extras to run after writing (with the style and
- * shape of the AI images), with the estimated credits for the whole
+ * point of view and the extras to run after writing (with the style, shape
+ * and, for the featured image, the look of the AI images: a scene or a
+ * title poster), with the estimated credits for the whole
  * article and the balance. Where internal links cannot be offered
  * (Elementor), the brief says why.
  *
@@ -108,7 +115,7 @@ import { __, sprintf } from '@wordpress/i18n'
 import { requiredPlan, useCloudContext } from '@/js/cloud/cloudContext'
 import { planLabel } from '@/js/pages/ai/aiCatalog'
 import { commandLanguages } from '../commands'
-import { imageAspectRatios as aspectRatioChoices, imageStyles as styleChoices } from '../images/imageOptions'
+import { imageAspectRatios as aspectRatioChoices, imageModes as modeChoices, imageStyles as styleChoices } from '../images/imageOptions'
 import { creditRangeLabel } from '../estimate'
 import VoicePicker from '../components/VoicePicker.vue'
 import { CUSTOM_WORDS, MAX_IMAGES, estimateArticle } from './articleRequests'
@@ -124,6 +131,7 @@ const cloud = useCloudContext()
 const languages = commandLanguages()
 const imageStyles = styleChoices()
 const imageAspectRatios = aspectRatioChoices()
+const imageModes = modeChoices()
 const brief = computed(() => props.state.brief)
 
 const estimate = computed(() => estimateArticle(cloud.pricing ? cloud.pricing.writing : null, brief.value, props.research))

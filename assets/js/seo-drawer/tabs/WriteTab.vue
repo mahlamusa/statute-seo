@@ -32,7 +32,7 @@
                     </p>
                 </div>
             </div>
-            <ImageGenerator :post-id="postId" :initial-prompt="imagePrompt" @added="addedImage = $event" />
+            <ImageGenerator :post-id="postId" :is-product="isProduct" @added="addedImage = $event" />
             <div v-if="addedImage" style="margin-top: 12px;">
                 <p class="dim" role="status" style="font-size: 12.5px; margin: 0 0 6px;">
                     {{ __( 'The image is in the Media Library.', 'statute-seo' ) }}
@@ -62,12 +62,12 @@
  *
  * @since 1.0.0
  */
-import { computed, onMounted, ref } from 'vue'
+import { computed, ref } from 'vue'
 import { __ } from '@wordpress/i18n'
 import PostHistory from '@/js/writing/components/PostHistory.vue'
 import ToolsPanel from '@/js/writing/components/ToolsPanel.vue'
 import ImageGenerator from '@/js/writing/images/ImageGenerator.vue'
-import { currentPostTitle, imageFigureHtml, setFeaturedImage } from '@/js/writing/images/imageOptions'
+import { imageFigureHtml, isProductScreen, setFeaturedImage } from '@/js/writing/images/imageOptions'
 import { editsPostOrPage, isElementorEditor } from '@/js/writing/elementor/elementorDocument'
 import { pickEditorAdapter } from '@/js/writing/pickEditorAdapter'
 import { openArticleWizard } from '@/js/writing/wizard/wizardLauncher'
@@ -78,16 +78,11 @@ const store = useDrawerStore()
 const wizardMessage = ref('')
 // AI images go into the Media Library, so the Image tool needs the right to upload.
 const canUploadFiles = typeof window !== 'undefined' && Boolean((window.statuteSeoDrawer || {}).canUploadFiles)
-const imagePrompt = ref('')
 const addedImage = ref(null)
 const imageMessage = ref('')
 
-// The post title is the first suggestion for the image prompt.
-onMounted(() => { imagePrompt.value = currentPostTitle() })
-
 const postId = computed(() => Number(store.activeObject && store.activeObject.id) || 0)
-// WordPress names the post type of the edit screen in `typenow`.
-const isProduct = typeof window !== 'undefined' && window.typenow === 'product'
+const isProduct = isProductScreen()
 // The drawer also opens from the posts list, where there is no editor to insert into. The editor may load after the drawer, so this checks the screen, not the editor.
 const canInsert = typeof window !== 'undefined' && ['post-php', 'post-new-php'].includes(window.adminpage)
 // The Meta description tool's result can go straight into the drawer's meta description field.

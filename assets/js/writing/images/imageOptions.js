@@ -2,7 +2,9 @@
  * Statute SEO - Choices, cost and editor helpers of the AI image tools.
  *
  * Shared by the image generator component in the media modal, the drawer
- * Write tab and the article wizard.
+ * Write tab and the article wizard: the styles, shapes and modes, the house
+ * style the tools start from, Try again with an edited prompt used, and the
+ * poster text warning.
  *
  * @since 1.0.0
  */
@@ -42,6 +44,79 @@ export function imageAspectRatios() {
         { value: '1:1', label: __( 'Square (1:1)', 'statute-seo' ) },
         { value: '9:16', label: __( 'Tall (9:16)', 'statute-seo' ) },
     ]
+}
+
+/**
+ * The image modes Statute Cloud offers: a scene with no text, or a designed title poster.
+ *
+ * @since 1.0.0
+ *
+ * @returns {Array<{value: string, label: string}>} Modes.
+ */
+export function imageModes() {
+    return [
+        { value: 'scene', label: __( 'Scene', 'statute-seo' ) },
+        { value: 'poster', label: __( 'Title poster', 'statute-seo' ) },
+    ]
+}
+
+/**
+ * The style the image tools start from: the house style set on the AI page.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object} [env] `window`, replaceable for tests.
+ * @returns {string} One of the image styles; `photo` when the house style is not known.
+ */
+export function houseStyle(env = typeof window === 'undefined' ? {} : window) {
+    const style = (env.statuteSeoDrawer || {}).imageStyle
+    return imageStyles().some((option) => option.value === style) ? style : 'photo'
+}
+
+/**
+ * The request for Try again.
+ *
+ * Unchanged, Try again asks for new options from the same description and
+ * context, so Statute Cloud writes a new brief. When the user edited the
+ * prompt used, the edited text is drawn exactly as written; an edit shorter
+ * than 3 characters is ignored.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object} request    The request the options were made from.
+ * @param {string} promptUsed The prompt Statute Cloud used.
+ * @param {string} edited     The prompt used as the user left it.
+ * @returns {Object} The request to send.
+ */
+export function retryRequest(request, promptUsed, edited) {
+    const text = String(edited || '').trim()
+    // Statute Cloud needs at least 3 characters to draw exactly.
+    if (text.length < 3 || text === String(promptUsed || '').trim()) return request
+    return { ...request, prompt: text, exact: true }
+}
+
+/**
+ * Whether the text of a poster option may be misspelt.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object} option Image option.
+ * @returns {boolean} True when Statute Cloud read back different text.
+ */
+export function mayBeMisspelt(option) {
+    return Boolean(option) && option.text_check === 'mismatch'
+}
+
+/**
+ * Whether the post being edited is a WooCommerce product.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object} [env] `window`, replaceable for tests.
+ * @returns {boolean} True on the product screen.
+ */
+export function isProductScreen(env = typeof window === 'undefined' ? {} : window) {
+    return env.typenow === 'product'
 }
 
 /**

@@ -14,7 +14,7 @@ import './mediaTab.css'
 import { createApp } from 'vue'
 import { __ } from '@wordpress/i18n'
 import ImageGenerator from './ImageGenerator.vue'
-import { currentPostTitle } from './imageOptions'
+import { isProductScreen } from './imageOptions'
 
 export const MEDIA_TAB = 'statute-seo-ai-images'
 
@@ -102,7 +102,7 @@ export function registerMediaTab(wp, getPostId) {
                 const host = document.createElement('div')
                 const app = createApp(ImageGenerator, {
                     postId: Number(getPostId()) || 0,
-                    initialPrompt: currentPostTitle(),
+                    isProduct: isProductScreen(),
                     onAdded: (attachment) => selectAdded(media, frame, attachment),
                 })
                 app.config.idPrefix = 'statute-seo-media-ai'

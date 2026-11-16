@@ -12,6 +12,7 @@ import { htmlToText } from '../editorAdapter'
 import { estimateCredits } from '../estimate'
 import { outlineForRequest } from './outline'
 import { IMAGE_OPTIONS } from './wizardImages'
+import { houseStyle } from '../images/imageOptions'
 
 /**
  * Target lengths in words.
@@ -90,8 +91,9 @@ export function initialBrief() {
         extras: { seo: true, faq: true, links: true, images: false },
         imageCount: 0,
         featuredImage: true,
-        imageStyle: 'photo',
+        imageStyle: houseStyle(),
         imageAspectRatio: '16:9',
+        imageMode: 'scene',
     }
 }
 

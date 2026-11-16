@@ -16,9 +16,14 @@ defined( 'ABSPATH' ) || exit;
  * Checks what the browser asks to generate before it goes to Statute Cloud.
  *
  * Mirrors the limits Statute Cloud applies, so a bad request fails here
- * without a cloud call: a prompt of 3 to 2000 characters, one of the styles
- * and aspect ratios, and 1 to 4 options. The post the images are for is
- * optional; when given, the user must be able to edit it.
+ * without a cloud call: one of the styles and aspect ratios, 1 to 4
+ * options, the mode (`scene`, the default, or `poster`) and whether to use
+ * the description exactly. The description is optional when the context
+ * has a title, 3 to 2000 characters when given, and required with `exact`.
+ * The post the images are for is optional; when given, the user must be
+ * able to edit it, and {@see ImageContextBuilder} adds what the post is
+ * about to the fields the browser sent in `context`. With `exact` no
+ * context is sent: Statute Cloud draws the description as it is.
  *
  * @since 1.0.0
  */
@@ -70,26 +75,62 @@ class ImageGenerateRequest {
     public const COUNT_MAX = 4;
 
     /**
+     * Image modes: a scene with no text, or a designed title poster.
+     *
+     * @since 1.0.0
+     *
+     * @var string[]
+     */
+    public const MODES = array( 'scene', 'poster' );
+
+    /**
+     * Context builder.
+     *
+     * @since 1.0.0
+     *
+     * @var ImageContextBuilder
+     */
+    private ImageContextBuilder $contexts;
+
+    /**
+     * Constructor.
+     *
+     * @since 1.0.0
+     *
+     * @param ImageContextBuilder $contexts Context builder.
+     */
+    public function __construct( ImageContextBuilder $contexts ) {
+        $this->contexts = $contexts;
+    }
+
+    /**
      * Clean a generation request.
      *
      * @since 1.0.0
      *
-     * @param array<string, mixed> $params Request parameters: prompt, style, aspect_ratio, count and optional post_id.
+     * @param array<string, mixed> $params Request parameters: prompt, style, aspect_ratio, count, mode, exact, context and post_id; all but style and aspect_ratio optional.
      *
-     * @return array{prompt: string, style: string, aspect_ratio: string, count: int, post_id: int}|WP_Error Clean request, `invalid_image_request` (400) or `rest_forbidden` (403) for a post the user cannot edit.
+     * @return array{prompt: string, style: string, aspect_ratio: string, count: int, mode: string, exact: bool, context: array<string, mixed>, post_id: int}|WP_Error Clean request, `invalid_image_request` (400) or `rest_forbidden` (403) for a post the user cannot edit.
      */
     public function clean( array $params ): array|WP_Error {
-        $prompt = self::prompt( $params['prompt'] ?? '' );
+        $raw    = isset( $params['prompt'] ) && is_string( $params['prompt'] ) ? trim( $params['prompt'] ) : '';
+        $prompt = self::prompt( $raw );
         $style  = $params['style'] ?? '';
         $aspect = $params['aspect_ratio'] ?? '';
-        $count  = $params['count'] ?? 0;
+        $count  = $params['count'] ?? 1;
+        $mode   = $params['mode'] ?? self::MODES[0];
+        $exact  = $params['exact'] ?? false;
 
-        if ( '' === $prompt
+        if ( ( '' !== $raw && '' === $prompt )
             || ! in_array( $style, self::STYLES, true )
             || ! in_array( $aspect, self::ASPECT_RATIOS, true )
             || ! is_numeric( $count ) || (int) $count < 1 || (int) $count > self::COUNT_MAX
+            || ! in_array( $mode, self::MODES, true )
+            || ! is_bool( $exact )
+            || ( $exact && '' === $prompt )
+            || ( isset( $params['context'] ) && ! is_array( $params['context'] ) )
         ) {
-            return new WP_Error( 'invalid_image_request', __( 'Describe the image in 3 to 2000 characters and pick a style, a shape and 1 to 4 options.', 'statute-seo' ), array( 'status' => 400 ) );
+            return self::invalid();
         }
 
         $post_id = self::post_id( $params['post_id'] ?? 0 );
@@ -97,13 +138,34 @@ class ImageGenerateRequest {
             return $post_id;
         }
 
+        // Use my words exactly skips the brief, so no post text needs to leave the site.
+        $client  = array_intersect_key( (array) ( $params['context'] ?? array() ), ImageContextBuilder::CLIENT_FIELDS );
+        $context = $exact ? array() : $this->contexts->build( $client, $post_id );
+        if ( '' === $prompt && empty( $context['title'] ) ) {
+            return self::invalid();
+        }
+
         return array(
             'prompt'       => $prompt,
             'style'        => $style,
             'aspect_ratio' => $aspect,
             'count'        => (int) $count,
+            'mode'         => $mode,
+            'exact'        => $exact,
+            'context'      => $context,
             'post_id'      => $post_id,
         );
+    }
+
+    /**
+     * The error for a request that cannot be sent.
+     *
+     * @since 1.0.0
+     *
+     * @return WP_Error `invalid_image_request` (400).
+     */
+    private static function invalid(): WP_Error {
+        return new WP_Error( 'invalid_image_request', __( 'Describe the image in 3 to 2000 characters, or give the post a title, and pick a style, a shape and 1 to 4 options. Use my words exactly needs a description.', 'statute-seo' ), array( 'status' => 400 ) );
     }
 
     /**

@@ -96,6 +96,30 @@ class OAuthClientTest extends TestCase {
     }
 
     /**
+     * A credential store that starts with the test account and keeps what is saved.
+     *
+     * @since 1.0.0
+     *
+     * @return CredentialStore The store, expecting one save.
+     */
+    private function saving_store(): CredentialStore {
+        $stored = $this->account();
+        $store  = Mockery::mock( CredentialStore::class );
+        $store->shouldReceive( 'get_fresh_account' )->andReturnUsing(
+            static function () use ( &$stored ) {
+                return $stored;
+            }
+        );
+        $store->shouldReceive( 'save_account' )->once()->andReturnUsing(
+            static function ( Account $account ) use ( &$stored ) {
+                $stored = $account;
+            }
+        );
+
+        return $store;
+    }
+
+    /**
      * Record the names of transients deleted during the test.
      *
      * @since 1.0.0
@@ -144,9 +168,7 @@ class OAuthClientTest extends TestCase {
             }
         );
 
-        $store = Mockery::mock( CredentialStore::class );
-        $store->shouldReceive( 'get_fresh_account' )->andReturn( $this->account() );
-        $store->shouldReceive( 'save_account' )->once();
+        $store   = $this->saving_store();
         $deleted = $this->record_deleted_transients();
 
         $result = ( new OAuthClient( $store ) )->refresh_token( $this->account() );
@@ -164,6 +186,64 @@ class OAuthClientTest extends TestCase {
         );
         $this->assertSame( array( ApiClient::UNREACHABLE_TRANSIENT ), $deleted->getArrayCopy() );
         $this->assertSame( array(), $this->db->rows );
+    }
+
+    /**
+     * New tokens that could not be saved are never used: the site keeps its old
+     * tokens and retries the refresh later, which Statute Cloud accepts while the
+     * new access token is unused.
+     *
+     * @since 1.0.0
+     *
+     * @dataProvider unsaved_tokens_provider
+     *
+     * @param bool $read_back_nothing Whether the store reads back no account at all.
+     *
+     * @return void
+     */
+    public function test_refresh_whose_tokens_were_not_saved_is_retried( bool $read_back_nothing ): void {
+        Functions\expect( 'wp_remote_post' )->once()->andReturn(
+            array(
+                'response' => array( 'code' => 200 ),
+                'body'     => wp_json_encode(
+                    array(
+                        'access_token'  => 'new-access',
+                        'refresh_token' => 'new-refresh',
+                        'expires_in'    => 3600,
+                    )
+                ),
+            )
+        );
+        Functions\expect( 'set_transient' )
+            ->once()
+            ->with( ApiClient::UNREACHABLE_TRANSIENT, 1, OAuthClient::REFRESH_RETRY_SECONDS );
+        $deleted = $this->record_deleted_transients();
+
+        $store = Mockery::mock( CredentialStore::class );
+        $store->shouldReceive( 'get_fresh_account' )->andReturn( $this->account(), $read_back_nothing ? null : $this->account() );
+        $store->shouldReceive( 'save_account' )->once();
+        $store->shouldReceive( 'disconnect' )->never();
+
+        $result = ( new OAuthClient( $store ) )->refresh_token( $this->account() );
+
+        $this->assertInstanceOf( WP_Error::class, $result );
+        $this->assertSame( 'cloud_unreachable', $result->get_error_code() );
+        $this->assertSame( array(), $deleted->getArrayCopy() );
+        $this->assertSame( array(), $this->db->rows );
+    }
+
+    /**
+     * How the store reads back after a failed save.
+     *
+     * @since 1.0.0
+     *
+     * @return array<string, array{0: bool}>
+     */
+    public static function unsaved_tokens_provider(): array {
+        return array(
+            'old tokens still stored' => array( false ),
+            'no account stored'       => array( true ),
+        );
     }
 
     /**
@@ -382,9 +462,7 @@ class OAuthClientTest extends TestCase {
             )
         );
 
-        $store = Mockery::mock( CredentialStore::class );
-        $store->shouldReceive( 'get_fresh_account' )->andReturn( $this->account() );
-        $store->shouldReceive( 'save_account' )->once();
+        $store = $this->saving_store();
 
         $result = ( new OAuthClient( $store ) )->refresh_token( $this->account() );
 
@@ -417,9 +495,7 @@ class OAuthClientTest extends TestCase {
             }
         );
 
-        $store = Mockery::mock( CredentialStore::class );
-        $store->shouldReceive( 'get_fresh_account' )->andReturn( $this->account() );
-        $store->shouldReceive( 'save_account' )->once();
+        $store = $this->saving_store();
 
         ( new OAuthClient( $store ) )->refresh_token( $this->account() );
 
@@ -469,9 +545,7 @@ class OAuthClientTest extends TestCase {
             )
         );
 
-        $store = Mockery::mock( CredentialStore::class );
-        $store->shouldReceive( 'get_fresh_account' )->andReturn( $this->account() );
-        $store->shouldReceive( 'save_account' )->once();
+        $store = $this->saving_store();
 
         $result = ( new OAuthClient( $store ) )->refresh_expired_token( $this->account() );
 

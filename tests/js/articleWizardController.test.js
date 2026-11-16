@@ -270,34 +270,68 @@ describe('article wizard controller', () => {
 
     it('generates options for the featured and section images, then places only the picked ones', async () => {
         const option = (id) => ({ id, url: `https://api.test/i/${id}`, alt: `Alt ${id}` })
-        const generateImages = vi.fn(async ({ prompt }) => ({ images: [option(`${prompt}-1`), option(`${prompt}-2`)] }))
+        const generateImages = vi.fn(async ({ context }) => {
+            const name = context.section_heading || context.title
+            return { images: [option(`${name}-1`), option(`${name}-2`)], prompt_used: `A scene about ${name}` }
+        })
         const sideloadImage = vi.fn(async ({ url }) => ({ id: url.endsWith('Trail shoes-2') ? 40 : 41, url: 'https://example.com/a.jpg', alt: 'Alt' }))
         const { controller, state, editor } = setup([[]], { generateImages, sideloadImage })
         state.title = 'Trail shoes'
+        state.brief.keyword = 'trail shoes'
         state.brief.featuredImage = true
         state.brief.imageCount = 1
         state.brief.imageStyle = 'watercolour'
         state.brief.imageAspectRatio = '4:3'
-        state.written = [{ index: 0, heading: 'Fit', html: '' }, { index: 1, heading: 'Grip', html: '' }]
+        state.brief.imageMode = 'poster'
+        state.written = [{ index: 0, heading: 'Fit', html: '<p>Snug</p>' }, { index: 1, heading: 'Grip', html: '' }]
 
         await controller.images()
 
         expect(generateImages).toHaveBeenCalledTimes(2)
-        expect(generateImages).toHaveBeenCalledWith({ post_id: 7, prompt: 'Trail shoes', style: 'watercolour', aspect_ratio: '4:3', count: 1 })
+        expect(generateImages).toHaveBeenCalledWith({
+            post_id: 7,
+            context: { title: 'Trail shoes', focus_keyword: 'trail shoes', excerpt: 'Snug' },
+            mode: 'poster',
+            style: 'watercolour',
+            aspect_ratio: '4:3',
+            count: 1,
+        })
+        expect(generateImages).toHaveBeenCalledWith(expect.objectContaining({ context: { title: 'Trail shoes', section_heading: 'Fit', section_text: 'Snug' }, mode: 'scene' }))
         expect(state.images.map((slot) => [slot.key, slot.status])).toEqual([['featured', 'ready'], ['section-0', 'ready']])
+        expect(state.images[0].promptUsed).toBe('A scene about Trail shoes')
         expect(state.extras.images).toBe('done')
         expect(sideloadImage).not.toHaveBeenCalled()
 
         await controller.useImage('featured', 'Trail shoes-2')
         expect(sideloadImage).toHaveBeenCalledTimes(1)
-        expect(sideloadImage).toHaveBeenCalledWith({ url: 'https://api.test/i/Trail shoes-2', alt: 'Alt Trail shoes-2', prompt: 'Trail shoes', post_id: 7 })
+        expect(sideloadImage).toHaveBeenCalledWith({ url: 'https://api.test/i/Trail shoes-2', alt: 'Alt Trail shoes-2', title: 'Trail shoes', prompt: 'A scene about Trail shoes', post_id: 7 })
         expect(editor.setFeaturedImage).toHaveBeenCalledWith(40)
         expect(state.images[0].status).toBe('added')
 
-        const sectionPrompt = state.images[1].prompt
-        await controller.useImage('section-0', `${sectionPrompt}-1`)
+        await controller.useImage('section-0', 'Fit-1')
+        expect(sideloadImage).toHaveBeenLastCalledWith(expect.objectContaining({ title: 'Fit', prompt: 'A scene about Fit' }))
         expect(editor.insertAfterHeading).toHaveBeenCalledWith('Fit', expect.stringContaining('wp-image-41'))
         expect(editor.saveDraft).toHaveBeenCalledTimes(2)
+    })
+
+    it('draws an edited prompt used exactly on Try again, and asks from the article when it is unchanged', async () => {
+        const generateImages = vi.fn()
+            .mockResolvedValueOnce({ images: [{ id: 'a', url: 'https://api.test/a' }], prompt_used: 'A raised bed being watered' })
+            .mockResolvedValueOnce({ images: [{ id: 'b', url: 'https://api.test/b' }], prompt_used: 'A watering can by a raised bed' })
+            .mockResolvedValueOnce({ images: [{ id: 'c', url: 'https://api.test/c' }], prompt_used: 'A raised bed at dawn, exactly' })
+        const { controller, state } = setup([[]], { generateImages })
+        state.title = 'Watering a raised bed'
+        state.brief.featuredImage = true
+
+        await controller.images()
+        await controller.anotherImage('featured')
+        expect(generateImages.mock.calls[1][0]).not.toHaveProperty('exact')
+        expect(state.images[0].editedPrompt).toBe('A watering can by a raised bed')
+
+        state.images[0].editedPrompt = ' A raised bed at dawn '
+        await controller.anotherImage('featured')
+        expect(generateImages.mock.calls[2][0]).toMatchObject({ prompt: 'A raised bed at dawn', exact: true, context: { title: 'Watering a raised bed' } })
+        expect(state.images[0].options.map((option) => option.promptUsed)).toEqual(['A raised bed being watered', 'A watering can by a raised bed', 'A raised bed at dawn, exactly'])
     })
 
     it('skips an image and retries only the images that failed', async () => {

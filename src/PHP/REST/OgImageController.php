@@ -15,7 +15,10 @@ use StatuteSeo\Cloud\OgImage\OgImageDefaults;
 use StatuteSeo\Cloud\OgImage\OgImageFields;
 use StatuteSeo\Cloud\OgImage\OgImageService;
 use StatuteSeo\Plugin;
+use StatuteSeo\Writing\ImageContextBuilder;
+use StatuteSeo\Writing\ImageHouseStyle;
 use StatuteSeo\Writing\ImageSideloader;
+use StatuteSeo\Writing\ProductContext;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -367,6 +370,6 @@ class OgImageController {
     protected function ai_background(): OgImageAiBackground {
         $api = Plugin::get_instance()->get_cloud_api();
 
-        return new OgImageAiBackground( $api, new ImageSideloader( $api ), $this->background() );
+        return new OgImageAiBackground( $api, new ImageSideloader( $api ), $this->background(), new ImageContextBuilder( new ProductContext() ), new ImageHouseStyle() );
     }
 }

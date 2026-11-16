@@ -8,44 +8,58 @@
  *
  * @since 1.0.0
  */
-import { __, sprintf } from '@wordpress/i18n'
 import { htmlToText } from '../editorAdapter'
 import { insertElementorAfterHeading, isElementorEditor } from '../elementor/elementorDocument'
 
 // Options generated for each image at first; every option is charged, so the brief's estimate counts them.
 export const IMAGE_OPTIONS = 1
 
-const PROMPT_MAX = 2000
+// Most characters of article text sent for one image; Statute Cloud keeps 120 words of the introduction and 150 of a section.
+const TEXT_MAX = 3000
 
 /**
  * The images the brief asks for.
+ *
+ * Each image is made from what the article is about, not from a typed
+ * description: the featured image from the title, the focus keyword and the
+ * introduction (in the look the brief chose, a scene or a title poster), a
+ * section image, always a scene, from its heading, its text and the title.
  *
  * @since 1.0.0
  *
  * @param {Object} state Wizard state.
  * @param {number} max   Most section images.
- * @returns {Array<{key: string, heading: string, prompt: string, featured: boolean, status: string, options: Array, attachment: Object|null, message: string}>} Image slots, the featured image first.
+ * @returns {Array<{key: string, heading: string, title: string, context: Object, mode: string, featured: boolean, status: string, options: Array, promptUsed: string, editedPrompt: string, attachment: Object|null, message: string}>} Image slots, the featured image first.
  */
 export function imageSlots(state, max) {
     const title = state.title.trim()
-    const slot = (key, heading, prompt, featured) => ({
+    const text = (html) => htmlToText(html || '').replace(/\s+/g, ' ').trim().slice(0, TEXT_MAX)
+    const slot = (key, heading, context, mode, featured) => ({
         key,
         heading,
-        prompt: prompt.slice(0, PROMPT_MAX),
+        // Title of the attachment the picked option becomes.
+        title: featured ? title : heading,
+        context,
+        mode,
         featured,
         status: 'pending',
         options: [],
+        // The prompt the last options were made from, and as the user edited it for Try again.
+        promptUsed: '',
+        editedPrompt: '',
         attachment: null,
         message: '',
     })
     const slots = []
     if (state.brief.featuredImage) {
-        slots.push(slot('featured', '', title, true))
+        const intro = state.written.length > 0 ? text(state.written[0].html) : ''
+        const context = { title, focus_keyword: String(state.brief.keyword || '').trim(), excerpt: intro }
+        slots.push(slot('featured', '', context, state.brief.imageMode === 'poster' ? 'poster' : 'scene', true))
     }
     const count = Math.min(max, Number(state.brief.imageCount) || 0)
     state.written.slice(0, count).forEach((section) => {
-        /* translators: 1: section heading, 2: article title */
-        slots.push(slot(`section-${section.index}`, section.heading, sprintf( __( '%1$s, for an article titled %2$s', 'statute-seo' ), section.heading, title ), false))
+        const context = { title, section_heading: section.heading, section_text: text(section.html) }
+        slots.push(slot(`section-${section.index}`, section.heading, context, 'scene', false))
     })
     return slots
 }

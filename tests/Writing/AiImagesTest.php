@@ -14,10 +14,14 @@ use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\ApiUrl;
 use StatuteSeo\REST\AiImagesController;
 use StatuteSeo\Writing\HistoryRepository;
+use StatuteSeo\Writing\ImageContextBuilder;
+use StatuteSeo\Writing\ImageHouseStyle;
 use StatuteSeo\Writing\ImageGenerateRequest;
 use StatuteSeo\Writing\ImageGenerator;
 use StatuteSeo\Writing\ImageSideloader;
 use StatuteSeo\Writing\ImageSideloadRequest;
+use StatuteSeo\Writing\PostLanguage;
+use StatuteSeo\Writing\ProductContext;
 use StatuteSeo\Writing\RunSanitizer;
 use WP_Error;
 use WP_REST_Request;
@@ -47,6 +51,20 @@ class AiImagesTest extends WritingTestCase {
      * @var \Mockery\MockInterface
      */
     private $api;
+
+    /**
+     * Mocked post language resolver.
+     *
+     * @var \Mockery\MockInterface
+     */
+    private $language;
+
+    /**
+     * Posts get_post() finds, by ID.
+     *
+     * @var array<int, object>
+     */
+    private array $posts = array();
 
     /**
      * In-memory runs table.
@@ -108,6 +126,25 @@ class AiImagesTest extends WritingTestCase {
         $GLOBALS['wpdb'] = $this->db; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Database stand-in for the test.
         $this->api       = Mockery::mock( ApiClient::class );
         $this->api->shouldReceive( 'get_base_url' )->andReturn( self::API );
+        $this->language = Mockery::mock( PostLanguage::class );
+        $this->language->shouldReceive( 'code' )->andReturn( 'en' )->byDefault();
+        $this->posts = array();
+        Functions\when( 'get_post' )->alias(
+            function ( $id ) {
+                return $this->posts[ $id ] ?? null;
+            }
+        );
+        Functions\when( 'get_post_meta' )->alias(
+            function ( $post_id, $key ) {
+                return $this->post_meta[ $post_id ][ $key ] ?? '';
+            }
+        );
+        Functions\when( 'wp_strip_all_tags' )->alias(
+            static function ( $text ) {
+                return strip_tags( (string) $text ); // phpcs:ignore WordPress.WP.AlternativeFunctions.strip_tags_strip_tags -- Test stub.
+            }
+        );
+        Functions\when( 'strip_shortcodes' )->returnArg();
         $this->answer        = array( 200, $this->png() );
         $this->downloads     = array();
         $this->download_args = array();
@@ -201,9 +238,9 @@ class AiImagesTest extends WritingTestCase {
      */
     private function controller(): AiImagesController {
         return new AiImagesController(
-            new ImageGenerateRequest(),
+            new ImageGenerateRequest( new ImageContextBuilder( new ProductContext() ) ),
             new ImageSideloadRequest(),
-            new ImageGenerator( $this->api, new RunSanitizer(), new HistoryRepository() ),
+            new ImageGenerator( $this->api, new RunSanitizer(), new HistoryRepository(), new ImageHouseStyle(), $this->language ),
             new ImageSideloader( $this->api )
         );
     }
@@ -271,6 +308,9 @@ class AiImagesTest extends WritingTestCase {
             'failed'          => 0,
             'credits_charged' => 6,
             'credit_balance'  => 94,
+            'prompt_used'     => 'A red fox in the snow, in fresh snow under a pale winter sky.',
+            'mode'            => 'scene',
+            'poster_text'     => null,
         );
     }
 
@@ -381,6 +421,18 @@ class AiImagesTest extends WritingTestCase {
             array( 'aspect_ratio' => '2:1' ),
             array( 'count' => 0 ),
             array( 'count' => 5 ),
+            array( 'mode' => 'banner' ),
+            array( 'exact' => 'yes' ),
+            array( 'context' => 'A title' ),
+            array(
+                'prompt' => '',
+                'exact'  => true,
+            ),
+            array( 'prompt' => '' ),
+            array(
+                'prompt'  => '   ',
+                'context' => array( 'focus_keyword' => 'fox' ),
+            ),
         ) as $override ) {
             $response = $controller->generate( $this->request( $this->generate_body( $override ) ) );
             $this->assertSame( 400, $response->get_status(), (string) wp_json_encode( $override ) );
@@ -405,6 +457,9 @@ class AiImagesTest extends WritingTestCase {
                     'style'        => 'photo',
                     'aspect_ratio' => '16:9',
                     'count'        => 3,
+                    'mode'         => 'scene',
+                    'exact'        => false,
+                    'language'     => 'en',
                 )
             )
             ->andReturn( $this->cloud_answer() );
@@ -428,6 +483,138 @@ class AiImagesTest extends WritingTestCase {
         $this->assertSame( "A red fox a\nA red fox b\nA red fox c", $row['output'] );
         $this->assertStringNotContainsString( 'signature', $row['output'] . $row['input'] );
         $this->assertSame( 'photo', json_decode( $row['input'], true )['style'] );
+        $this->assertSame( 'A red fox in the snow, in fresh snow under a pale winter sky.', json_decode( $row['input'], true )['prompt_used'] );
+        $this->assertSame( 'A red fox in the snow, in fresh snow under a pale winter sky.', $data['prompt_used'] );
+        $this->assertSame( 'scene', $data['mode'] );
+        $this->assertNull( $data['poster_text'] );
+        $this->assertSame( array( null, null, null ), array_column( $data['images'], 'text_check' ) );
+    }
+
+    /**
+     * With no description, the post context, the house style and the post language go to Statute Cloud,
+     * and a poster answer comes back with its text and check results.
+     *
+     * @return void
+     */
+    public function test_generate_sends_post_context_house_style_and_language(): void {
+        $this->caps                                     = array( 'edit_post' );
+        $this->posts[21]                                = (object) array(
+            'post_status'  => 'draft',
+            'post_title'   => 'Saved title',
+            'post_excerpt' => '',
+            'post_content' => '<!-- wp:paragraph --><p>Water   the bed <strong>deeply</strong> once a week.</p><!-- /wp:paragraph -->',
+            'post_type'    => 'post',
+        );
+        $this->post_meta[21]                            = array( '_statute_seo_focus_keywords' => array( 'raised bed watering', 'garden' ) );
+        $this->options['statute_seo_settings']          = array(
+            'ai_images' => array(
+                'style_notes'      => 'warm natural light',
+                'use_brand_colors' => true,
+            ),
+        );
+        $this->options['statute_seo_og_image_defaults'] = array(
+            'primary_color'   => '#112233',
+            'secondary_color' => '',
+        );
+        $this->language->shouldReceive( 'code' )->with( 21 )->andReturn( 'de' );
+
+        $answer                            = $this->cloud_answer();
+        $answer['mode']                    = 'poster';
+        $answer['poster_text']             = 'Hochbeet richtig giessen';
+        $answer['images'][0]['text_check'] = 'match';
+        $answer['images'][1]['text_check'] = 'mismatch';
+        $answer['images'][2]['text_check'] = 'garbled';
+        $this->api->shouldReceive( 'generate_images' )
+            ->once()
+            ->with(
+                array(
+                    'style'        => 'photo',
+                    'aspect_ratio' => '16:9',
+                    'count'        => 3,
+                    'mode'         => 'poster',
+                    'exact'        => false,
+                    'context'      => array(
+                        'title'         => 'Watering a Raised Vegetable Garden',
+                        'focus_keyword' => 'raised bed watering',
+                        'excerpt'       => 'Water the bed deeply once a week.',
+                        'post_type'     => 'post',
+                    ),
+                    'house_style'  => array(
+                        'notes'        => 'warm natural light',
+                        'brand_colors' => array( '#112233' ),
+                    ),
+                    'language'     => 'de',
+                )
+            )
+            ->andReturn( $answer );
+
+        $response = $this->controller()->generate(
+            $this->request(
+                $this->generate_body(
+                    array(
+                        'prompt'  => '',
+                        'mode'    => 'poster',
+                        'post_id' => 21,
+                        'context' => array(
+                            'title'     => 'Watering a Raised Vegetable Garden',
+                            'post_type' => 'product',
+                        ),
+                    )
+                )
+            )
+        );
+        $data     = $response->get_data();
+
+        $this->assertSame( 200, $response->get_status() );
+        $this->assertSame( 'poster', $data['mode'] );
+        $this->assertSame( 'Hochbeet richtig giessen', $data['poster_text'] );
+        $this->assertSame( array( 'match', 'mismatch', null ), array_column( $data['images'], 'text_check' ) );
+        $input = json_decode( array_values( $this->db->runs )[0]['input'], true );
+        $this->assertSame( '', $input['prompt'] );
+        $this->assertSame( 'poster', $input['mode'] );
+        $this->assertArrayNotHasKey( 'context', $input, 'The post text is not copied into the history.' );
+    }
+
+    /**
+     * Use my words exactly sends the description with `exact`, and no post text.
+     *
+     * @return void
+     */
+    public function test_generate_exact_sends_the_description(): void {
+        $this->api->shouldReceive( 'generate_images' )
+            ->once()
+            ->with(
+                Mockery::on(
+                    static function ( $body ) {
+                        return 'a dog on a red sofa' === $body['prompt'] && true === $body['exact'] && ! isset( $body['context'] );
+                    }
+                )
+            )
+            ->andReturn( $this->cloud_answer() );
+
+        $this->caps      = array( 'edit_post' );
+        $this->posts[22] = (object) array(
+            'post_status'  => 'private',
+            'post_title'   => 'Private notes',
+            'post_excerpt' => 'Not for Statute Cloud.',
+            'post_content' => '',
+            'post_type'    => 'post',
+        );
+
+        $response = $this->controller()->generate(
+            $this->request(
+                $this->generate_body(
+                    array(
+                        'prompt'  => '  a dog on a red sofa ',
+                        'exact'   => true,
+                        'post_id' => 22,
+                        'context' => array( 'title' => 'Private notes' ),
+                    )
+                )
+            )
+        );
+
+        $this->assertSame( 200, $response->get_status() );
     }
 
     /**
