@@ -49,7 +49,7 @@ class PrivacyPolicyContentTest extends WritingTestCase {
     }
 
     /**
-     * The text covers what is sent, AI images, social images, the providers, research, local storage and the user hash.
+     * The text covers what is sent, background runs, AI images and their redaction, social images, the providers, research, local storage and the user hash.
      *
      * @since 1.0.0
      *
@@ -58,7 +58,7 @@ class PrivacyPolicyContentTest extends WritingTestCase {
     public function test_text_covers_every_topic(): void {
         $html = ( new PrivacyPolicyContent() )->content();
 
-        foreach ( array( 'Statute Cloud', 'Google Gemini', 'Anthropic Claude', 'Google image model', 'Use my words exactly', 'image description', 'social image', 'not been requested for 30 days', 'DataForSEO', 'StatuteBot', 'voice profiles', 'stored on this site', 'hash of the user ID', 'Suggested text:' ) as $needle ) {
+        foreach ( array( 'Statute Cloud', 'Google Gemini', 'Anthropic Claude', 'Google image model', 'Use my words exactly', 'image description', 'social image', 'not been requested for 30 days', 'email address, phone number or card number', 'at most about 7 hours', 'DataForSEO', 'StatuteBot', 'voice profiles', 'stored on this site', 'hash of the user ID', 'Suggested text:' ) as $needle ) {
             $this->assertStringContainsString( $needle, $html );
         }
         $this->assertStringStartsWith( '<p class="privacy-policy-tutorial">', $html );
