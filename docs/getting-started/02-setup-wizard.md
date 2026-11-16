@@ -7,7 +7,7 @@ tags: [setup, settings, migration]
 order: 2
 excerpt: The four-step setup wizard picks the content Statute SEO optimises, imports data from your old SEO plugin and offers to connect Statute Cloud. Here is what each step does.
 plan: free
-screenshots: [getting-started--setup-wizard--01-welcome.png, getting-started--setup-wizard--02-post-types.png, getting-started--setup-wizard--03-migration.png, getting-started--setup-wizard--04-complete.png]
+screenshots: [getting-started--setup-wizard--01-welcome.png, getting-started--setup-wizard--02-post-types.png, getting-started--setup-wizard--03-migration.png, getting-started--setup-wizard--04-complete.png, getting-started--setup-wizard--05-complete-not-connected.png]
 updated: 2026-11-15
 ---
 
@@ -47,7 +47,7 @@ You can change this later in **Statute SEO > Settings > Optimization**. See [Cho
 - If it finds one, it lists the plugin with an **Import** button and a progress bar while the import runs.
 - If it finds none, it shows "No competing SEO plugins detected. You can skip this step."
 
-![Step 3: the wizard found no other SEO plugin on this site](../_media/getting-started--setup-wizard--03-migration.png)
+![Step 3: the wizard found Yoast SEO and Rank Math, each with an Import button](../_media/getting-started--setup-wizard--03-migration.png)
 
 Keep your old SEO plugin active until the import has finished. The import copies the titles, descriptions, focus keywords and other SEO data from your posts and terms, and fills only fields that are still empty in Statute SEO, so nothing you already set is overwritten. Settings are treated the same way: only settings you have not changed from their defaults are filled in, and your module switches are left alone. Redirects from Rank Math and SureRank are added to Statute SEO's Redirections. Each plugin brings slightly different data; see [Switch to Statute SEO from another SEO plugin](../switching-plugins/01-switching-overview.md) before you click **Import**.
 
@@ -57,8 +57,10 @@ Not ready to import? Click **Skip for now**. You can run the same import later f
 
 "You're all set." The page confirms that the core modules, such as the sitemap, redirections and schema, are already on. The suggested next step is connecting Statute Cloud, which is optional.
 
-- **Not connected yet:** a **Connect Statute Cloud** card says the connection unlocks AI optimisation, keyword research and bulk content generation. Click **Connect Statute Cloud** to start, or ignore it: "You can also connect later from the AI page."
+- **Not connected yet:** a **Connect Statute Cloud** card says the connection unlocks AI optimisation, keyword research and bulk content generation, and that new Statute Cloud accounts get 100 free credits. Click **Connect Statute Cloud** to start, or ignore it: "You can also connect later from the AI page."
 - **Already connected:** the card shows "Connected to Statute Cloud" with the account email, your plan and your credit balance, plus **Reconnect** and **Disconnect** links.
+
+![Step 4 on a site that is not connected: the Connect Statute Cloud card with the free credit offer](../_media/getting-started--setup-wizard--05-complete-not-connected.png)
 
 ![Step 4: setup complete, with the Statute Cloud connection shown](../_media/getting-started--setup-wizard--04-complete.png)
 

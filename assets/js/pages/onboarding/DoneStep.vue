@@ -122,6 +122,7 @@ import { __, sprintf, _n } from '@wordpress/i18n'
 import Icon from '@/js/components/ui/Icon.vue'
 import api from '@/js/api'
 import { useCloudAccount } from '@/js/composables/useCloudAccount'
+import { freeCreditOffer } from '@/js/cloud/cloudContext'
 
 defineProps({
   settings: { type: Object, default: () => ({}) },
@@ -131,7 +132,7 @@ const emit = defineEmits(['finish'])
 
 const headline = computed( () => __( "You're <em>all set.</em>", 'statute-seo' ) )
 
-const connectSub = computed( () => __( 'Optional — unlock AI optimization, keyword research, and bulk content generation.', 'statute-seo' ) )
+const connectSub = computed( () => __( 'Optional — unlock AI optimization, keyword research, and bulk content generation.', 'statute-seo' ) + ' ' + freeCreditOffer() )
 
 const {
   loadingState,

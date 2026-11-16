@@ -52,7 +52,7 @@ The **Migrations** tab is always available in **Status & Tools**, whichever modu
 5. Click **Start Migration**. The import runs in the background and its row shows progress (**Migrating data… n%**). You can leave the page.
 6. When it finishes, the import appears under **Migration History** with a summary, for example "120 posts, 38 terms, 14 settings migrated."
 
-![The Migrations tab: Detected SEO Plugins and Migration History](../_media/switching-plugins--switching-overview--01-migrations-tab.png)
+![The Migrations tab: Yoast SEO and Rank Math under Detected SEO Plugins, each with what it imports and a Migrate button, and Migration History](../_media/switching-plugins--switching-overview--01-migrations-tab.png)
 
 Each plugin's row lists what its importer brings across, after **Imports:** (for example "SEO titles, Meta descriptions, Focus keywords, …, Redirects, 404 logs, Plugin settings"), and the **Confirm Migration** dialog repeats the list.
 
