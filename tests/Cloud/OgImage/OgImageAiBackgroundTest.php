@@ -18,7 +18,10 @@ use StatuteSeo\Cloud\OgImage\OgImageAiBackground;
 use StatuteSeo\Cloud\OgImage\OgImageBackground;
 use StatuteSeo\Multilingual\ProviderInterface;
 use StatuteSeo\Multilingual\ProviderRegistry;
+use StatuteSeo\Writing\ImageContextBuilder;
+use StatuteSeo\Writing\ImageHouseStyle;
 use StatuteSeo\Writing\ImageSideloader;
+use StatuteSeo\Writing\ProductContext;
 use WP_Error;
 use WP_Post;
 
@@ -73,6 +76,15 @@ class OgImageAiBackgroundTest extends TestCase {
     private array $transients = array();
 
     /**
+     * Stored options, by name.
+     *
+     * @since 1.0.0
+     *
+     * @var array<string, mixed>
+     */
+    private array $options = array();
+
+    /**
      * The test post.
      *
      * @var WP_Post|null
@@ -93,6 +105,7 @@ class OgImageAiBackgroundTest extends TestCase {
         $this->meta       = array();
         $this->deleted    = array();
         $this->transients = array();
+        $this->options    = array();
         $this->post       = new WP_Post(
             (object) array(
                 'ID'           => 5,
@@ -141,6 +154,12 @@ class OgImageAiBackgroundTest extends TestCase {
             }
         );
         Functions\when( 'get_post_thumbnail_id' )->justReturn( 0 );
+        Functions\when( 'strip_shortcodes' )->returnArg();
+        Functions\when( 'get_option' )->alias(
+            function ( $name, $fallback = false ) {
+                return $this->options[ $name ] ?? $fallback;
+            }
+        );
         Functions\when( 'delete_post_meta' )->alias(
             function ( $id, $key ) {
                 unset( $this->meta[ $id ][ $key ] );
@@ -193,11 +212,11 @@ class OgImageAiBackgroundTest extends TestCase {
      * @return OgImageAiBackground Maker.
      */
     private function maker(): OgImageAiBackground {
-        return new OgImageAiBackground( $this->api, $this->sideloader, new OgImageBackground() );
+        return new OgImageAiBackground( $this->api, $this->sideloader, new OgImageBackground(), new ImageContextBuilder( new ProductContext() ), new ImageHouseStyle() );
     }
 
     /**
-     * The request names the post and asks for one text-free 16:9 photo scene in the post language.
+     * The request names the post and asks for one text-free 16:9 photo scene in the house style and the post language.
      *
      * @since 1.0.0
      *
@@ -205,6 +224,7 @@ class OgImageAiBackgroundTest extends TestCase {
      */
     public function test_requests_one_scene_with_the_post_context(): void {
         $this->meta[5]['_statute_seo_focus_keywords'] = array( 'coffee beans', 'roast' );
+        $this->options['statute_seo_settings']        = array( 'ai_images' => array( 'style_notes' => 'warm light' ) );
         $sent = null;
         $this->api->shouldReceive( 'generate_images' )->once()->andReturnUsing(
             function ( $body ) use ( &$sent ) {
@@ -228,6 +248,7 @@ class OgImageAiBackgroundTest extends TestCase {
                 'style'        => 'photo',
                 'aspect_ratio' => '16:9',
                 'count'        => 1,
+                'house_style'  => array( 'notes' => 'warm light' ),
                 'language'     => 'fr',
             ),
             $sent

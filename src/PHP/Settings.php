@@ -4,6 +4,7 @@ namespace StatuteSeo;
 use StatuteSeo\Frontend\LlmsTxtOutput;
 use StatuteSeo\Services\AcfFieldOptions;
 use StatuteSeo\Services\ModuleRegistry;
+use StatuteSeo\Writing\ImageHouseStyle;
 use StatuteSeo\Sitemap\SitemapCache;
 
 /**
@@ -100,8 +101,8 @@ class Settings {
      *
      * Groups without an entry here are still saveable via REST but do not appear
      * in the sub-nav (matches the historical behavior for internal-only groups
-     * like `modules`, and `content_ai`, whose AI settings are edited on the
-     * AI page instead).
+     * like `modules`, and `content_ai` and `ai_images`, whose AI settings are
+     * edited on the AI page instead).
      *
      * @since 1.0.0
      *
@@ -264,6 +265,7 @@ class Settings {
             'search_console'     => self::get_search_console_schema(),
             'redirections'       => self::get_redirections_schema(),
             'content_ai'         => self::get_content_ai_schema(),
+            'ai_images'          => self::get_ai_images_schema(),
             'modules'            => array(
                 'label'       => __( 'Modules', 'statute-seo' ),
                 'description' => __( 'Enabled modules', 'statute-seo' ),
@@ -1649,6 +1651,67 @@ class Settings {
     }
 
     /**
+     * AI images group schema: the house style.
+     *
+     * Edited on the AI page. The image tools start from the default style,
+     * and every AI image request sends the style notes and, when switched on,
+     * the social image brand colours, read through {@see ImageHouseStyle}.
+     *
+     * @since 1.0.0
+     *
+     * @return array{label: string, description: string, fields: array}
+     */
+    private static function get_ai_images_schema() {
+        return array(
+            'label'       => __( 'Images', 'statute-seo' ),
+            'description' => __( 'The house style of AI images: the style the image tools start from, and the notes and colours every image follows unless the description says otherwise.', 'statute-seo' ),
+            'fields'      => array(
+                'default_style'    => array(
+                    'label'   => __( 'Default style', 'statute-seo' ),
+                    'help'    => __( 'The style the image tools and the article wizard start from. It can be changed for each image.', 'statute-seo' ),
+                    'type'    => 'select',
+                    'default' => ImageHouseStyle::DEFAULT_STYLE,
+                    'options' => array(
+                        array(
+                            'value' => 'photo',
+                            'label' => __( 'Photo', 'statute-seo' ),
+                        ),
+                        array(
+                            'value' => 'illustration',
+                            'label' => __( 'Illustration', 'statute-seo' ),
+                        ),
+                        array(
+                            'value' => 'flat',
+                            'label' => __( 'Flat', 'statute-seo' ),
+                        ),
+                        array(
+                            'value' => '3d',
+                            'label' => __( '3D', 'statute-seo' ),
+                        ),
+                        array(
+                            'value' => 'watercolour',
+                            'label' => __( 'Watercolour', 'statute-seo' ),
+                        ),
+                    ),
+                ),
+                'style_notes'      => array(
+                    'label'      => __( 'Style notes', 'statute-seo' ),
+                    'help'       => __( 'Optional mood or colour notes for every image, up to 200 characters. For example: warm natural light, earthy colours.', 'statute-seo' ),
+                    'type'       => 'string',
+                    'default'    => '',
+                    'max_length' => ImageHouseStyle::NOTES_MAX,
+                ),
+                'use_brand_colors' => array(
+                    'label'   => __( 'Use brand colours', 'statute-seo' ),
+                    'help'    => __( 'When on, images lean towards the brand colours set for social images.', 'statute-seo' ),
+                    'type'    => 'boolean',
+                    'default' => false,
+                ),
+            ),
+        );
+    }
+
+    /**
      * Web Stories group schema.
      *
      * @since 1.0.0
@@ -2289,7 +2352,8 @@ class Settings {
      * Sanitize a single field value by type.
      *
      * Textarea fields keep their line breaks and html fields keep the markup
-     * allowed in post content; other text fields are single-line plain text.
+     * allowed in post content; other text fields are single-line plain text,
+     * cut to `max_length` characters when the field sets one.
      * Post type lists keep only registered post types, in a fixed order, so on
      * a site without Elementor a saved list matches the default and is not
      * stored, whatever order the types were ticked in.
@@ -2298,7 +2362,7 @@ class Settings {
      *
      * @param string $key   Field key.
      * @param mixed  $value Raw value from request.
-     * @param array  $field Schema field config (type, default, options, item_type).
+     * @param array  $field Schema field config (type, default, options, item_type, max_length).
      *
      * @return mixed Sanitized value.
      */
@@ -2339,7 +2403,8 @@ class Settings {
             case 'select':
             case 'password':
             default:
-                return sanitize_text_field( is_string( $value ) ? $value : '' );
+                $text = sanitize_text_field( is_string( $value ) ? $value : '' );
+                return isset( $field['max_length'] ) ? mb_substr( $text, 0, (int) $field['max_length'] ) : $text;
         }
     }
 }

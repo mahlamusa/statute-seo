@@ -13,16 +13,40 @@ describe('image slots', () => {
         state.title = ' Trail shoes '
         state.brief.featuredImage = true
         state.brief.imageCount = 2
-        state.written = [{ index: 0, heading: 'Fit' }, { index: 1, heading: 'Grip' }, { index: 2, heading: 'Price' }]
+        state.brief.keyword = ' trail running shoes '
+        state.written = [{ index: 0, heading: 'Fit', html: '<p>A snug   <strong>heel</strong>.</p>' }, { index: 1, heading: 'Grip' }, { index: 2, heading: 'Price' }]
 
         const slots = imageSlots(state, 6)
         expect(slots.map((slot) => slot.key)).toEqual(['featured', 'section-0', 'section-1'])
-        expect(slots[0]).toMatchObject({ prompt: 'Trail shoes', featured: true, status: 'pending' })
-        expect(slots[1]).toMatchObject({ heading: 'Fit', featured: false })
-        expect(slots[1].prompt).toContain('Fit')
+        expect(slots[0]).toMatchObject({
+            title: 'Trail shoes',
+            context: { title: 'Trail shoes', focus_keyword: 'trail running shoes', excerpt: 'A snug heel.' },
+            mode: 'scene',
+            featured: true,
+            status: 'pending',
+            promptUsed: '',
+        })
+        expect(slots[1]).toMatchObject({
+            heading: 'Fit',
+            title: 'Fit',
+            context: { title: 'Trail shoes', section_heading: 'Fit', section_text: 'A snug heel.' },
+            mode: 'scene',
+            featured: false,
+        })
+        expect(slots[2].context.section_text).toBe('')
 
         state.brief.featuredImage = false
         expect(imageSlots(state, 1).map((slot) => slot.key)).toEqual(['section-0'])
+    })
+
+    it('makes the featured image a title poster when the brief asks, and section images always scenes', () => {
+        const state = initialWizardState()
+        state.title = 'Trail shoes'
+        state.brief.imageMode = 'poster'
+        state.brief.imageCount = 1
+        state.written = [{ index: 0, heading: 'Fit', html: '' }]
+
+        expect(imageSlots(state, 6).map((slot) => slot.mode)).toEqual(['poster', 'scene'])
     })
 })
 

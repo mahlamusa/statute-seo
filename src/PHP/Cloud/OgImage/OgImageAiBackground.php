@@ -11,6 +11,8 @@ namespace StatuteSeo\Cloud\OgImage;
 use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\ApiUrl;
 use StatuteSeo\Cloud\CloudContext;
+use StatuteSeo\Writing\ImageContextBuilder;
+use StatuteSeo\Writing\ImageHouseStyle;
 use StatuteSeo\Writing\ImageSideloader;
 use StatuteSeo\Writing\PostLanguage;
 use WP_Error;
@@ -23,7 +25,8 @@ defined( 'ABSPATH' ) || exit;
  *
  * Runs only when the author clicks "Make a background image": it costs the
  * AI image price (2 credits). Statute Cloud writes a visual brief from the
- * post context (title, focus keyword, excerpt, post type) and makes a 16:9
+ * post context ({@see ImageContextBuilder}: title, focus keyword, excerpt,
+ * post type) in the site's house style ({@see ImageHouseStyle}) and makes a 16:9
  * scene without text (`POST /v1/images/generate`, mode `scene`); the alt text
  * is in the post language. The image is added to the Media Library and kept
  * as `_statute_seo_social_background` ({@see OgImageBackground}), so every
@@ -33,24 +36,6 @@ defined( 'ABSPATH' ) || exit;
  * @since 1.0.0
  */
 final class OgImageAiBackground {
-
-    /**
-     * Longest excerpt sent as context, in characters.
-     *
-     * @since 1.0.0
-     *
-     * @var int
-     */
-    private const MAX_EXCERPT = 600;
-
-    /**
-     * Words taken from the content when the post has no excerpt.
-     *
-     * @since 1.0.0
-     *
-     * @var int
-     */
-    private const EXCERPT_WORDS = 80;
 
     /**
      * Seconds a post's background request blocks another one, longer than the image wait.
@@ -89,18 +74,40 @@ final class OgImageAiBackground {
     private OgImageBackground $background;
 
     /**
+     * Builder of the post context, shared with the AI image tools.
+     *
+     * @since 1.0.0
+     *
+     * @var ImageContextBuilder
+     */
+    private ImageContextBuilder $contexts;
+
+    /**
+     * The site's house style for AI images.
+     *
+     * @since 1.0.0
+     *
+     * @var ImageHouseStyle
+     */
+    private ImageHouseStyle $house_style;
+
+    /**
      * Constructor.
      *
      * @since 1.0.0
      *
-     * @param ApiClient         $api        Statute Cloud API client.
-     * @param ImageSideloader   $sideloader Media Library sideloader of generated images.
-     * @param OgImageBackground $background Per-post background choice.
+     * @param ApiClient           $api         Statute Cloud API client.
+     * @param ImageSideloader     $sideloader  Media Library sideloader of generated images.
+     * @param OgImageBackground   $background  Per-post background choice.
+     * @param ImageContextBuilder $contexts    Builder of the post context.
+     * @param ImageHouseStyle     $house_style The site's house style for AI images.
      */
-    public function __construct( ApiClient $api, ImageSideloader $sideloader, OgImageBackground $background ) {
-        $this->api        = $api;
-        $this->sideloader = $sideloader;
-        $this->background = $background;
+    public function __construct( ApiClient $api, ImageSideloader $sideloader, OgImageBackground $background, ImageContextBuilder $contexts, ImageHouseStyle $house_style ) {
+        $this->api         = $api;
+        $this->sideloader  = $sideloader;
+        $this->background  = $background;
+        $this->contexts    = $contexts;
+        $this->house_style = $house_style;
     }
 
     /**
@@ -150,13 +157,16 @@ final class OgImageAiBackground {
     private function generate( WP_Post $post, string $title ): array|WP_Error {
         $post_id  = (int) $post->ID;
         $response = $this->api->generate_images(
-            array(
-                'context'      => $this->context( $post, $title ),
-                'mode'         => 'scene',
-                'style'        => 'photo',
-                'aspect_ratio' => '16:9',
-                'count'        => 1,
-                'language'     => ( new PostLanguage() )->code( $post_id ),
+            array_filter(
+                array(
+                    'context'      => $this->contexts->build( array( 'title' => $title ), $post_id ),
+                    'mode'         => 'scene',
+                    'style'        => 'photo',
+                    'aspect_ratio' => '16:9',
+                    'count'        => 1,
+                    'house_style'  => $this->house_style->payload(),
+                    'language'     => ( new PostLanguage() )->code( $post_id ),
+                )
             )
         );
         CloudContext::forget();
@@ -187,32 +197,6 @@ final class OgImageAiBackground {
         return array(
             'attachment_id' => $attachment_id,
             'url'           => (string) wp_get_attachment_image_url( $attachment_id, 'medium' ),
-        );
-    }
-
-    /**
-     * The post context Statute Cloud writes the visual brief from.
-     *
-     * @since 1.0.0
-     *
-     * @param WP_Post $post  Post.
-     * @param string  $title Plain post title.
-     *
-     * @return array<string, string> Context; empty fields are left out.
-     */
-    private function context( WP_Post $post, string $title ): array {
-        $keywords = get_post_meta( (int) $post->ID, '_statute_seo_focus_keywords', true );
-        $excerpt  = '' !== trim( (string) $post->post_excerpt )
-            ? (string) $post->post_excerpt
-            : wp_trim_words( strip_shortcodes( (string) $post->post_content ), self::EXCERPT_WORDS, '' );
-
-        return array_filter(
-            array(
-                'title'         => $title,
-                'focus_keyword' => is_array( $keywords ) && isset( $keywords[0] ) && is_string( $keywords[0] ) ? OgImageRequestBuilder::plain( $keywords[0] ) : '',
-                'excerpt'       => mb_substr( OgImageRequestBuilder::plain( $excerpt ), 0, self::MAX_EXCERPT ),
-                'post_type'     => (string) $post->post_type,
-            )
         );
     }
 

@@ -19,7 +19,10 @@ use StatuteSeo\Cloud\OgImage\OgImageService;
 use StatuteSeo\Multilingual\ProviderInterface;
 use StatuteSeo\Multilingual\ProviderRegistry;
 use StatuteSeo\REST\OgImageController;
+use StatuteSeo\Writing\ImageContextBuilder;
+use StatuteSeo\Writing\ImageHouseStyle;
 use StatuteSeo\Writing\ImageSideloader;
+use StatuteSeo\Writing\ProductContext;
 use WP_Error;
 use WP_Post;
 use WP_REST_Request;
@@ -538,7 +541,7 @@ class OgImageControllerTest extends TestCase {
         $sideloader->shouldReceive( 'sideload' )->once()->andReturn( 77 );
         $this->stub_post_for_background();
         Functions\when( 'wp_get_attachment_image_url' )->justReturn( 'https://site.example/bg-300.jpg' );
-        $controller = $this->controller_with( null, new OgImageAiBackground( $api, $sideloader, new OgImageBackground() ) );
+        $controller = $this->controller_with( null, new OgImageAiBackground( $api, $sideloader, new OgImageBackground(), new ImageContextBuilder( new ProductContext() ), new ImageHouseStyle() ) );
 
         $response = $controller->make_background( $this->request() );
 
@@ -565,7 +568,7 @@ class OgImageControllerTest extends TestCase {
         $sideloader = Mockery::mock( ImageSideloader::class );
         $sideloader->shouldNotReceive( 'sideload' );
         $this->stub_post_for_background();
-        $controller = $this->controller_with( null, new OgImageAiBackground( $api, $sideloader, new OgImageBackground() ) );
+        $controller = $this->controller_with( null, new OgImageAiBackground( $api, $sideloader, new OgImageBackground(), new ImageContextBuilder( new ProductContext() ), new ImageHouseStyle() ) );
 
         $response = $controller->make_background( $this->request() );
 
@@ -641,7 +644,7 @@ class OgImageControllerTest extends TestCase {
         $api->shouldNotReceive( 'generate_images' );
         $sideloader = Mockery::mock( ImageSideloader::class );
         $this->stub_post_for_background();
-        $controller = $this->controller_with( null, new OgImageAiBackground( $api, $sideloader, new OgImageBackground() ) );
+        $controller = $this->controller_with( null, new OgImageAiBackground( $api, $sideloader, new OgImageBackground(), new ImageContextBuilder( new ProductContext() ), new ImageHouseStyle() ) );
 
         $response = $controller->make_background( $this->request() );
 
@@ -668,6 +671,11 @@ class OgImageControllerTest extends TestCase {
         );
         Functions\when( 'get_post' )->justReturn( $post );
         Functions\when( 'get_post_meta' )->justReturn( '' );
+        Functions\when( 'get_option' )->alias(
+            static function ( $name, $fallback = false ) {
+                return $fallback;
+            }
+        );
         Functions\when( 'wp_strip_all_tags' )->alias( 'strip_tags' );
         Functions\when( 'sanitize_text_field' )->returnArg();
         Functions\when( 'sanitize_textarea_field' )->returnArg();

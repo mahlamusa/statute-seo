@@ -89,9 +89,10 @@ class OAuthClient {
     /**
      * Seconds Statute Cloud stays marked unreachable after a refresh that can be retried.
      *
-     * Short, because Statute Cloud accepts the just-rotated refresh token
-     * once more for 120 seconds when its answer was lost: a site that waits
-     * longer than that before retrying is disconnected.
+     * Statute Cloud accepts the just-rotated refresh token once more for up
+     * to 24 hours when its answer was lost, as long as the new access token
+     * it issued has not been used. The flag stays short anyway, so a site
+     * whose refresh failed retries soon instead of staying cut off.
      *
      * @since 1.0.0
      *
@@ -441,11 +442,16 @@ class OAuthClient {
      * so the next request can retry the refresh. A successful refresh clears
      * the unreachable flag.
      *
+     * The new tokens are used only once they are read back from the store.
+     * When they could not be saved, the site keeps the tokens it has and the
+     * refresh counts as one that can be retried: Statute Cloud accepts the old
+     * refresh token again while the new access token is unused.
+     *
      * @since 1.0.0
      *
      * @param Account $account Current account with the refresh token.
      *
-     * @return Account|WP_Error Updated account, `refresh_failed` after a rejection, or `cloud_unreachable` when the refresh can be retried.
+     * @return Account|WP_Error Updated account, `refresh_failed` after a rejection, or `cloud_unreachable` when the refresh can be retried or its tokens were not saved.
      */
     private function request_refresh( Account $account ): Account|WP_Error {
         $base_url  = $this->get_base_url();
@@ -500,6 +506,10 @@ class OAuthClient {
         );
 
         $this->store->save_account( $updated );
+        $saved = $this->store->get_fresh_account();
+        if ( null === $saved || $saved->get_access_token() !== $updated->get_access_token() || $saved->get_refresh_token() !== $updated->get_refresh_token() ) {
+            return $this->refresh_unavailable();
+        }
         delete_transient( ApiClient::UNREACHABLE_TRANSIENT );
 
         return $updated;
@@ -511,9 +521,10 @@ class OAuthClient {
      * Sets the flag ApiClient sets for other temporary cloud failures, so
      * callers back off instead of retrying the refresh on every request, and
      * the error is not mistaken for a lost connection. The flag lasts
-     * {@see self::REFRESH_RETRY_SECONDS} instead of five minutes, so the retry
-     * falls inside the time Statute Cloud still accepts the rotated refresh
-     * token.
+     * {@see self::REFRESH_RETRY_SECONDS} instead of five minutes, so the site
+     * retries soon, well inside the time Statute Cloud still accepts the
+     * rotated refresh token (up to 24 hours, while its new access token is
+     * unused).
      *
      * @since 1.0.0
      *

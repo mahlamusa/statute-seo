@@ -2,9 +2,9 @@
     <section class="card ai-settings">
         <div class="ai-settings__head">
             <div>
-                <div class="eyebrow">{{ __( 'AI settings', 'statute-seo' ) }}</div>
+                <div class="eyebrow">{{ title || __( 'AI settings', 'statute-seo' ) }}</div>
                 <p class="dim ai-settings__lead">
-                    {{ __( 'How many suggestions title and description tools return, how they handle them, and how long Content AI history is kept. Tone, audience and words to use or avoid come from your default voice profile.', 'statute-seo' ) }}
+                    {{ lead || __( 'How many suggestions title and description tools return, how they handle them, and how long Content AI history is kept. Tone, audience and words to use or avoid come from your default voice profile.', 'statute-seo' ) }}
                 </p>
             </div>
             <button
@@ -20,7 +20,7 @@
 
         <p v-if="loading" class="dim">{{ __( 'Loading settings…', 'statute-seo' ) }}</p>
         <p v-else-if="loadError" class="ai-settings__error" role="alert">
-            {{ __( 'Could not load the AI settings.', 'statute-seo' ) }}
+            {{ __( 'Could not load these settings.', 'statute-seo' ) }}
             <button type="button" class="btn btn--ghost btn--sm" @click="load">{{ __( 'Retry', 'statute-seo' ) }}</button>
         </p>
 
@@ -41,7 +41,7 @@
                     <input v-model.number="values[key]" type="number" class="input ai-settings__number" :aria-label="field.label" />
                 </Field>
                 <Field v-else :label="field.label" :hint="field.help || ''">
-                    <input v-model="values[key]" type="text" class="input" :aria-label="field.label" />
+                    <input v-model="values[key]" type="text" class="input" :maxlength="field.max_length || undefined" :aria-label="field.label" />
                 </Field>
             </template>
             <p v-if="saveError" class="ai-settings__error" role="alert">{{ saveError }}</p>
@@ -53,11 +53,13 @@
 /**
  * Statute SEO - AI settings on the AI page.
  *
- * Edits the `content_ai` settings group (creativity, suggestion count, output
- * length, emoji, the bulk and on-publish titles and descriptions
- * switches, and the Content AI history retention) through the settings
- * REST route, rendering whatever fields the PHP schema declares. The voice (tone, audience, style notes, words to use
- * or avoid) is not in this group: it comes from the voice profiles.
+ * Edits a settings group through the settings REST route, rendering
+ * whatever fields the PHP schema declares. By default the `content_ai`
+ * group (creativity, suggestion count, output length, emoji, the bulk and
+ * on-publish titles and descriptions switches, and the Content AI history
+ * retention); the voice (tone, audience, style notes, words to use or
+ * avoid) is not in it: it comes from the voice profiles. The AI page also
+ * shows it for the `ai_images` group, the house style of AI images.
  *
  * @since 1.0.0
  */
@@ -68,7 +70,14 @@ import Field from '@/js/components/ui/Field.vue'
 import Toggle from '@/js/components/ui/Toggle.vue'
 import api from '@/js/api'
 
-const GROUP = 'content_ai'
+const props = defineProps({
+    // Settings group to edit.
+    group: { type: String, default: 'content_ai' },
+    // Card title; "AI settings" when empty.
+    title: { type: String, default: '' },
+    // Card introduction; the Content AI one when empty.
+    lead: { type: String, default: '' },
+})
 
 const fields = ref(null)
 const values = reactive({})
@@ -107,8 +116,8 @@ async function load() {
     loadError.value = false
     try {
         const { data } = await api.get('/settings')
-        fields.value = (data.schema && data.schema[GROUP] && data.schema[GROUP].fields) || null
-        applyValues((data.values && data.values[GROUP]) || {})
+        fields.value = (data.schema && data.schema[props.group] && data.schema[props.group].fields) || null
+        applyValues((data.values && data.values[props.group]) || {})
         loadError.value = !fields.value
     } catch (err) {
         loadError.value = true
@@ -128,12 +137,12 @@ async function save() {
     saving.value = true
     saveError.value = ''
     try {
-        const { data } = await api.post('/settings', { settings: { [GROUP]: { ...values } } })
-        const stored = data && data.settings && data.settings.values && data.settings.values[GROUP]
+        const { data } = await api.post('/settings', { settings: { [props.group]: { ...values } } })
+        const stored = data && data.settings && data.settings.values && data.settings.values[props.group]
         applyValues(stored || values)
-        message.success(__( 'AI settings saved.', 'statute-seo' ))
+        message.success(__( 'Settings saved.', 'statute-seo' ))
     } catch (err) {
-        saveError.value = (err && err.response && err.response.data && err.response.data.message) || __( 'Could not save the AI settings.', 'statute-seo' )
+        saveError.value = (err && err.response && err.response.data && err.response.data.message) || __( 'Could not save these settings.', 'statute-seo' )
     } finally {
         saving.value = false
     }

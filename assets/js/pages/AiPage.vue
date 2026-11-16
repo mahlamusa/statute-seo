@@ -70,7 +70,14 @@
 
                     <div class="ai-page__bottom">
                         <AiCostTable />
-                        <AiSettings />
+                        <div class="ai-page__settings">
+                            <AiSettings />
+                            <AiSettings
+                                group="ai_images"
+                                :title="__( 'Images', 'statute-seo' )"
+                                :lead="__( 'The house style of AI images. The image tools and the article wizard start from the default style, and every image follows the style notes and brand colours unless its description says otherwise.', 'statute-seo' )"
+                            />
+                        </div>
                     </div>
                 </template>
             </div>
@@ -98,9 +105,9 @@
  * lists only their own runs, which the history REST routes enforce. Not connected, the
  * Overview tab shows the free-credit offer, what each AI feature does and the
  * Connect button. Connected, it shows the credit meter with Top up and Subscribe or
- * Upgrade, the account, the AI tools, the cost of each action and the AI
- * settings, after a reconnect prompt when the site address changed since
- * it connected. Users who manage AI templates also get the Voices tab, where
+ * Upgrade, the account, the AI tools, the cost of each action, the AI
+ * settings and the Images settings (the house style of AI images), after
+ * a reconnect prompt when the site address changed since it connected. Users who manage AI templates also get the Voices tab, where
  * they edit the voice profiles. Users who may write with Content AI get
  * the Write tab (the writing tools library) and the History tab, listing what
  * Content AI wrote on this site; users who manage AI templates also get the
@@ -229,6 +236,12 @@ onMounted(() => {
     justify-content: space-between;
     gap: 16px;
     flex-wrap: wrap;
+}
+.ai-page__settings {
+    display: flex;
+    flex-direction: column;
+    gap: 18px;
+    min-width: 0;
 }
 .ai-page__notice p {
     margin: 0 0 12px;

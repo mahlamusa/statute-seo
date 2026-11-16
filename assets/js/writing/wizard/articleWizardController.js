@@ -34,7 +34,7 @@ import {
 import { outlineFrom } from './outline'
 import { createSectionWriter } from './sectionWriter'
 import { IMAGE_OPTIONS, imageSlots } from './wizardImages'
-import { imageFigureHtml } from '../images/imageOptions'
+import { imageFigureHtml, retryRequest } from '../images/imageOptions'
 
 /**
  * Research error codes that mean research is not available, so the wizard goes on without it.
@@ -194,21 +194,32 @@ export function createArticleWizardController({ state, runState, api, readStream
     /**
      * Generate an option for an image slot and add it to the slot's options.
      *
+     * The image is made from the slot's context. When the user edited the
+     * prompt used, the edited prompt is drawn exactly as written.
+     *
      * @param {Object} slot Image slot; changed in place.
      * @returns {Promise<string>} `ok`, `failed`, `handled` (a dialog said why) or `unavailable` (Statute Cloud has no AI images).
      */
     async function generateFor(slot) {
         slot.message = ''
         try {
-            const result = await generateImages({
+            const request = retryRequest({
                 post_id: post.postId,
-                prompt: slot.prompt,
+                context: slot.context,
+                mode: slot.mode,
                 style: state.brief.imageStyle,
                 aspect_ratio: state.brief.imageAspectRatio,
                 count: IMAGE_OPTIONS,
-            })
+            }, slot.promptUsed, slot.editedPrompt)
+            const result = await generateImages(request)
             addUsage(state, { credits: result && result.credits_charged })
-            slot.options = [...slot.options, ...(result && Array.isArray(result.images) ? result.images : [])]
+            const promptUsed = result && typeof result.prompt_used === 'string' && result.prompt_used !== '' ? result.prompt_used : (request.prompt || '')
+            const made = result && Array.isArray(result.images) ? result.images.map((image) => ({ ...image, promptUsed })) : []
+            slot.options = [...slot.options, ...made]
+            if (made.length > 0) {
+                slot.promptUsed = promptUsed
+                slot.editedPrompt = promptUsed
+            }
             slot.status = slot.options.length > 0 ? 'ready' : 'failed'
             return slot.status === 'ready' ? 'ok' : 'failed'
         } catch (error) {
@@ -409,6 +420,9 @@ export function createArticleWizardController({ state, runState, api, readStream
         /**
          * Generate one more option for an image the user did not pick yet.
          *
+         * Made again from the article, or from the prompt used exactly as
+         * the user edited it.
+         *
          * @param {string} key Image slot key.
          * @returns {Promise<void>}
          */
@@ -438,7 +452,7 @@ export function createArticleWizardController({ state, runState, api, readStream
             slot.status = 'adding'
             slot.message = ''
             try {
-                const attachment = await sideloadImage({ url: option.url, alt: option.alt || '', prompt: slot.prompt, post_id: post.postId })
+                const attachment = await sideloadImage({ url: option.url, alt: option.alt || '', title: slot.title, prompt: option.promptUsed || slot.title, post_id: post.postId })
                 slot.attachment = attachment
                 slot.options = []
                 slot.status = 'added'
