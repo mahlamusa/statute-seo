@@ -22,7 +22,7 @@ Statute SEO keeps all per-page SEO settings in one panel, the **SEO drawer**. It
 
 The drawer opens on the **General** tab.
 
-![The SEO drawer open on the General tab, with the score at the top right](../_media/editor--open-the-seo-drawer--02-drawer-general.png)
+![The SEO drawer open on the General tab, with the score at the top right and the Write and Chat tabs shown](../_media/editor--open-the-seo-drawer--02-drawer-general.png)
 
 ## Open the drawer from other screens
 

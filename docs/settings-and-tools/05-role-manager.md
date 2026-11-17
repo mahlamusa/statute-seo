@@ -8,7 +8,7 @@ order: 5
 excerpt: Use the Role Manager module to choose which WordPress roles can use the content optimiser and AI tools, Status & Tools and other parts of Statute SEO.
 plan: free
 screenshots: [settings-and-tools--role-manager--01-permissions.png]
-updated: 2026-11-15
+updated: 2026-11-17
 ---
 
 On a site with several people, you may want writers to optimise their own posts with AI while only administrators change settings. Statute SEO gives each part of the plugin its own permission, and the **Role Manager** module lets you choose which WordPress roles have each one.
@@ -24,7 +24,7 @@ Without the module, the permissions still apply with their default values; you j
 
 The **Permissions** section shows a table with one row per WordPress role and one column per permission.
 
-![The Role Manager permissions table](../_media/settings-and-tools--role-manager--01-permissions.png)
+![The Role Manager permissions table, with the Manage AI templates column](../_media/settings-and-tools--role-manager--01-permissions.png)
 
 1. Tick or untick the boxes. Use **Filter roles…** to find a role on a site with many.
 2. Click **Save**. You see "Capabilities updated".
