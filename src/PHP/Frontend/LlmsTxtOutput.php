@@ -328,18 +328,23 @@ class LlmsTxtOutput {
      * Get formatted entries for a post type.
      *
      * Excluded posts are dropped in PHP after the query, which reads enough
-     * extra rows to still fill the cap.
+     * extra rows to still fill the cap. A cap of 0 means the WordPress
+     * posts per page setting, as WP_Query reads it; a negative cap means all
+     * posts.
      *
      * @since 1.0.0
      *
      * @param string     $post_type      Post type slug.
-     * @param int        $max_posts      Maximum number of posts.
+     * @param int        $max_posts      Maximum number of posts; 0 for the posts per page setting, below 0 for all.
      * @param array<int> $excluded_posts Post IDs to exclude.
      * @param bool       $full           Whether to include full content.
      *
      * @return array<string> Formatted entry strings.
      */
     private function get_entries_for_post_type( string $post_type, int $max_posts, array $excluded_posts, bool $full ): array {
+        if ( 0 === $max_posts ) {
+            $max_posts = (int) get_option( 'posts_per_page' );
+        }
         $window     = ExcludedIds::window( 1, $max_posts, $excluded_posts );
         $query_args = array(
             'post_type'      => $post_type,

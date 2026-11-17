@@ -116,6 +116,46 @@ class LlmsTxtOutputExcludedPostsTest extends TestCase {
     }
 
     /**
+     * A cap of 0 uses the WordPress posts per page setting, with or without excluded posts.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_zero_cap_uses_posts_per_page_setting(): void {
+        Functions\when( 'get_option' )->alias(
+            static function ( $name, $fallback = false ) {
+                return 'posts_per_page' === $name ? '3' : $fallback;
+            }
+        );
+
+        $this->assertCount( 3, $this->entries( 0, array() ) );
+        $this->assertSame( 3, WP_Query::$last_args['posts_per_page'] );
+
+        $entries = $this->entries( 0, array( 2 ) );
+        $this->assertSame(
+            array(
+                '- [Post 1](https://example.test/?p=1)',
+                '- [Post 3](https://example.test/?p=3)',
+                '- [Post 4](https://example.test/?p=4)',
+            ),
+            $entries
+        );
+    }
+
+    /**
+     * A negative cap lists every post.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_negative_cap_lists_every_post(): void {
+        $this->assertCount( 9, $this->entries( -1, array( 2 ) ) );
+        $this->assertSame( -1, WP_Query::$last_args['posts_per_page'] );
+    }
+
+    /**
      * Without excluded posts the query reads exactly the cap.
      *
      * @since 1.0.0
