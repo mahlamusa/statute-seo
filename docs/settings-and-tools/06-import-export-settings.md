@@ -8,7 +8,7 @@ order: 6
 excerpt: Export your Statute SEO settings to a JSON file to keep a backup or copy them to another site, and import a file to restore them.
 plan: free
 screenshots: [settings-and-tools--import-export-settings--01-export.png, settings-and-tools--import-export-settings--02-import.png]
-updated: 2026-11-15
+updated: 2026-11-17
 ---
 
 Once your settings are how you want them, save a copy. You can restore it after a mistake, or import it on a new site to start from the same setup. Both happen in **Statute SEO > Status & Tools > Import / Export**.
@@ -27,6 +27,7 @@ The groups match the sections of **Statute SEO > Settings**, plus:
 
 - **Content AI**: your AI settings from the AI page (voice profiles are not part of the export),
 - **Modules**: which modules are switched on.
+- **Images**: the house style for AI images from the AI page.
 - **AI templates**: your Content AI custom templates. This group shows only to users with the **Manage AI templates** permission. Importing updates templates that came from an earlier import instead of copying them. See [Create custom templates](../content-ai/04-content-ai-custom-templates.md).
 
 ## What is not in the export

@@ -8,7 +8,7 @@ order: 2
 excerpt: The four-step setup wizard picks the content Statute SEO optimises, imports data from your old SEO plugin and offers to connect Statute Cloud. Here is what each step does.
 plan: free
 screenshots: [getting-started--setup-wizard--01-welcome.png, getting-started--setup-wizard--02-post-types.png, getting-started--setup-wizard--03-migration.png, getting-started--setup-wizard--04-complete.png, getting-started--setup-wizard--05-complete-not-connected.png]
-updated: 2026-11-15
+updated: 2026-11-17
 ---
 
 The setup wizard opens automatically the first time an administrator visits a Statute SEO page. It has four steps: **Welcome**, **Post Types**, **Migration** and **Complete**. It takes about two minutes, and every choice can be changed later.
@@ -78,7 +78,7 @@ All three mark the wizard as finished, so it does not open again.
 
 ## Skip the wizard
 
-Each step has a **Skip for now** button that moves to the next step without saving that step. Nothing is lost by skipping: every option in the wizard is also in the Settings, Modules and Status & Tools screens.
+The **Post Types** and **Migration** steps each have a **Skip for now** button that moves to the next step without saving that step. Nothing is lost by skipping: every option in the wizard is also in the Settings, Modules and Status & Tools screens.
 
 ## Run the wizard again
 

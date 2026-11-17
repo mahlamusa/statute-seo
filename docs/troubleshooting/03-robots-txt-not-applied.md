@@ -8,7 +8,7 @@ order: 3
 excerpt: You saved robots.txt in Statute SEO but your-site.com/robots.txt still shows the old content. Check for a physical file, your site's visibility setting and caches.
 plan: free
 screenshots: []
-updated: 2026-11-14
+updated: 2026-11-17
 ---
 
 You edited robots.txt under **Statute SEO > Status & Tools > Robots.txt Editor**, but `https://your-site.com/robots.txt` still shows something else. The editor shows a badge at the top that tells you which of these causes applies.
@@ -36,7 +36,7 @@ Your host, a caching plugin or a CDN may serve a cached robots.txt. Clear them a
 
 ## The Sitemap or Llms-Txt line is missing
 
-Your saved content replaces only the WordPress default rules. Statute SEO adds the `Sitemap:` line while the Sitemap module is on, and the `Llms-Txt:` line while llms.txt is on. If a line is missing, check that the module or setting is on in **Statute SEO > Modules** or **Statute SEO > Settings > llms.txt**, then clear your caches.
+Your saved content replaces only the WordPress default rules. Statute SEO adds the `Sitemap:` line while the Sitemap module is on, and the `Llms-Txt:` line while llms.txt is on. If a line is missing, check that the module or setting is on in **Statute SEO > Modules** or **Statute SEO > Settings > LLM txt**, then clear your caches.
 
 ## Related
 

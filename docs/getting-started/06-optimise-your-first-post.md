@@ -8,7 +8,7 @@ order: 6
 excerpt: A worked example. Open the SEO drawer on a post, add a focus keyword, write the SEO title and meta description, read the checklist and save. The demo post goes from 64 to 81.
 plan: free
 screenshots: [getting-started--optimise-your-first-post--01-score-chip.png, getting-started--optimise-your-first-post--02-drawer-open.png, getting-started--optimise-your-first-post--05-focus-keyword.png, getting-started--optimise-your-first-post--03-seo-title.png, getting-started--optimise-your-first-post--04-meta-description.png, getting-started--optimise-your-first-post--06-search-preview.png, getting-started--optimise-your-first-post--07-checklist-and-score.png, getting-started--optimise-your-first-post--08-front-end-source.png]
-updated: 2026-11-14
+updated: 2026-11-17
 ---
 
 This walkthrough optimises one real post from start to finish, using the free tools in the SEO drawer. Our example is a 570-word recipe post, "How to bake sourdough bread at home". Before we start, its score is 64 (Needs work). Ten minutes later it is 81 (Good).
@@ -22,7 +22,7 @@ You need a post that is already written and published (or at least saved as a dr
 
 ![The SEO score chip in the block editor's top bar](../_media/getting-started--optimise-your-first-post--01-score-chip.png)
 
-The SEO drawer slides in from the right. Its header shows the post, its address and the **SEO score** ring. Below are six tabs: **General**, **Social**, **Advanced**, **Schema**, **Links** and **AI**. Everything in this walkthrough happens on **General**.
+The SEO drawer slides in from the right. Its header shows the post, its address and the **SEO score** ring. Below are the tabs: **General**, **Social**, **Advanced**, **Schema**, **Links** and **AI**, plus **Write** and **Chat** while the Content AI writer module is on. Everything in this walkthrough happens on **General**.
 
 ![The SEO drawer open on the General tab, with a score of 64](../_media/getting-started--optimise-your-first-post--02-drawer-open.png)
 

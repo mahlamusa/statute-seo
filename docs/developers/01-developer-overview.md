@@ -8,7 +8,7 @@ order: 1
 excerpt: How Statute SEO is put together for developers: where settings and SEO data are stored, the REST namespace, when the hooks fire, and what the plugin does not provide.
 plan: free
 screenshots: []
-updated: 2026-11-15
+updated: 2026-11-17
 ---
 
 Statute SEO is extended with standard WordPress actions and filters. This page is the map: where things are stored, when the hooks run, and which articles cover each group of hooks. Every hook listed in these articles exists in Statute SEO 1.0.0 and is marked `Since: 1.0.0`.
@@ -56,7 +56,7 @@ if ( ModuleRegistry::is_enabled( 'sitemap' ) ) {
 }
 ```
 
-Module slugs: `404-monitor`, `acf`, `amp`, `bbpress`, `buddypress`, `image-seo`, `instant-indexing`, `link-counter`, `local-seo`, `rich-snippet`, `redirections`, `role-manager`, `seo-analysis`, `sitemap`, `woocommerce`, `web-stories`.
+Module slugs: `404-monitor`, `acf`, `amp`, `bbpress`, `buddypress`, `content-writer`, `image-seo`, `instant-indexing`, `link-counter`, `local-seo`, `rich-snippet`, `redirections`, `role-manager`, `seo-analysis`, `sitemap`, `woocommerce`, `web-stories`.
 
 On a fresh install, Sitemap, Rich Snippet, Redirections, 404 Monitor, Site Auditor (`seo-analysis`), Link Counter and Content AI writer (`content-writer`) are on; Instant Indexing (`instant-indexing`), Local SEO, Image SEO and Role Manager are off. Integration modules (`acf`, `amp`, `bbpress`, `buddypress`, `woocommerce`, `web-stories`) are on while their partner plugin is active, unless the user switched them off. Site owners can change any of this, so do not assume a module is on: check it with `ModuleRegistry::is_enabled()`.
 
