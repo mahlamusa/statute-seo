@@ -12,6 +12,7 @@ use StatuteSeo\Services\ModuleRegistry;
 use StatuteSeo\Sitemap\SitemapRouter;
 use StatuteSeo\Frontend\LlmsTxtOutput;
 use StatuteSeo\Frontend\IndexNowKeyFile;
+use StatuteSeo\Utils\QueryCache;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -96,6 +97,7 @@ class Activate {
         global $wpdb;
 
         // Delete every audit-related post meta key the pre-redesign code wrote.
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-off cleanup on activation; the cached post reads are invalidated below.
         $wpdb->query(
             $wpdb->prepare(
                 "DELETE FROM {$wpdb->postmeta} WHERE meta_key IN (%s, %s, %s)",
@@ -104,5 +106,8 @@ class Activate {
                 '_statute_seo_score'
             )
         );
+
+        // The direct delete skips the meta API, which would invalidate the cached post reads.
+        QueryCache::invalidate( QueryCache::POSTS );
     }
 }

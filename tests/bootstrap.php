@@ -393,6 +393,13 @@ if ( ! class_exists( 'WP_Post' ) ) {
         public $post_author = 0;
 
         /**
+         * Post publish date in GMT.
+         *
+         * @var string
+         */
+        public $post_date_gmt = '0000-00-00 00:00:00';
+
+        /**
          * Copy the given object's fields onto the stub.
          *
          * @param object|null $post Source post fields.

@@ -61,6 +61,7 @@ class UninstallTest extends TestCase {
         Functions\when( 'as_unschedule_all_actions' )->justReturn( null );
         Functions\when( 'wp_json_encode' )->alias( 'json_encode' );
         Functions\when( 'wp_cache_delete' )->justReturn( true );
+        Functions\when( 'wp_cache_set_last_changed' )->justReturn( '1' );
         Functions\when( 'is_multisite' )->justReturn( false );
         Functions\when( 'home_url' )->justReturn( 'https://example.test/' );
         Functions\when( 'current_time' )->justReturn( '2026-01-01 00:00:00' );
@@ -322,6 +323,30 @@ class UninstallTest extends TestCase {
         $this->run_uninstall();
 
         $this->assertContains( "DELETE FROM wp_options WHERE option_name LIKE 'statute\\_seo\\_%'", $this->queries );
+    }
+
+    /**
+     * With data deletion chosen, the cached reads of the posts and 404 logs
+     * tables are invalidated, since the direct deletes skip the WordPress API.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_data_deletion_invalidates_cached_reads(): void {
+        $this->stub_options( true );
+        Functions\when( 'wp_remote_post' )->justReturn( array( 'response' => array( 'code' => 200 ) ) );
+        $invalidated = array();
+        Functions\when( 'wp_cache_set_last_changed' )->alias(
+            static function ( $group ) use ( &$invalidated ) {
+                $invalidated[] = $group;
+                return '1';
+            }
+        );
+
+        $this->run_uninstall();
+
+        $this->assertSame( array( 'posts', 'statute_seo_404_logs' ), $invalidated );
     }
 
     /**

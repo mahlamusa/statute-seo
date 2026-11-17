@@ -4,6 +4,7 @@ namespace StatuteSeo\Audit\Criteria;
 use WP_Post;
 use StatuteSeo\Audit\AuditContext;
 use StatuteSeo\Audit\CriterionResult;
+use StatuteSeo\Utils\QueryCache;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -53,6 +54,8 @@ final class NotOrphaned extends AbstractCriterion {
     /**
      * Evaluate whether the post is linked from other content.
      *
+     * The count of linking posts is cached until a post or post meta changes.
+     *
      * @since 1.0.0
      *
      * @param WP_Post      $post Post to evaluate.
@@ -72,17 +75,24 @@ final class NotOrphaned extends AbstractCriterion {
             return $this->info( __( 'Could not determine post URL.', 'statute-seo' ) );
         }
 
-        global $wpdb;
-        $count = (int) $wpdb->get_var(
-            $wpdb->prepare(
-                "SELECT COUNT(*) FROM {$wpdb->posts}
-                 WHERE post_status = 'publish'
-                   AND ID != %d
-                   AND post_content LIKE %s",
-                $post->ID,
-                '%' . $wpdb->esc_like( $permalink ) . '%'
-            )
-        );
+        $cache_key = QueryCache::key( 'audit_inbound_links', array( QueryCache::POSTS ), array( $post->ID, $permalink ) );
+        $count     = wp_cache_get( $cache_key, QueryCache::GROUP );
+
+        if ( false === $count ) {
+            global $wpdb;
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Cached in the object cache.
+            $count = (int) $wpdb->get_var(
+                $wpdb->prepare(
+                    "SELECT COUNT(*) FROM {$wpdb->posts}
+                     WHERE post_status = 'publish'
+                       AND ID != %d
+                       AND post_content LIKE %s",
+                    $post->ID,
+                    '%' . $wpdb->esc_like( $permalink ) . '%'
+                )
+            );
+            wp_cache_set( $cache_key, $count, QueryCache::GROUP, QueryCache::TTL );
+        }
 
         if ( $count >= 1 ) {
             return $this->pass( __( 'Post is linked from other content.', 'statute-seo' ) );

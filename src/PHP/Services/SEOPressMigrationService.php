@@ -154,7 +154,7 @@ class SEOPressMigrationService {
         );
         $placeholders = implode( ',', array_fill( 0, count( $keys ), '%s' ) );
         $query        = "SELECT DISTINCT post_id FROM {$wpdb->postmeta} WHERE meta_key IN ($placeholders)";
-        $ids          = $wpdb->get_col( $wpdb->prepare( $query, $keys ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+        $ids          = $wpdb->get_col( $wpdb->prepare( $query, $keys ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-off import read of another plugin's data; runs once per migration, so caching would only hold stale data.
         $ids          = array_map( 'intval', array_filter( (array) $ids ) );
         $total        = count( $ids );
         $migrated     = 0;
@@ -227,7 +227,7 @@ class SEOPressMigrationService {
         $keys         = array_merge( array_keys( self::$term_meta_map ), array( '_seopress_robots_index' ) );
         $placeholders = implode( ',', array_fill( 0, count( $keys ), '%s' ) );
         $query        = "SELECT term_id, meta_key, meta_value FROM {$wpdb->termmeta} WHERE meta_key IN ($placeholders)";
-        $rows         = $wpdb->get_results( $wpdb->prepare( $query, $keys ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+        $rows         = $wpdb->get_results( $wpdb->prepare( $query, $keys ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-off import read of another plugin's data; runs once per migration, so caching would only hold stale data.
         if ( empty( $rows ) ) {
             return array(
                 'migrated' => 0,
