@@ -48,7 +48,7 @@ Tabs:
 | Tab | Shown for | What it holds |
 |---|---|---|
 | **General** | everything | Search preview, SEO title, meta description, focus keywords and the "What needs work" checklist. |
-| **Social** | everything | Facebook and X previews, Open Graph and Twitter fields. |
+| **Social** | posts, pages, categories and tags (not authors) | Facebook and X previews, Open Graph and Twitter fields. |
 | **Advanced** | everything | Canonical URL, robots (noindex, nofollow), content signals and redirects to this page. |
 | **Schema** | posts and pages | The structured data type for this page. |
 | **Links** | posts and pages | Broken links found in this post and AI internal link suggestions. |

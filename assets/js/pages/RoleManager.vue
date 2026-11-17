@@ -266,12 +266,10 @@ onMounted(fetchData)
   left: 0;
   background: var(--surface);
   z-index: 2;
-  min-width: 140px;
 }
 
 .role-manager__col-cap {
   text-align: center;
-  min-width: 110px;
 }
 
 .role-manager__role-cell {

@@ -132,6 +132,7 @@ import { message } from 'ant-design-vue'
 import { configureMessage } from '@/js/lib/configureMessage'
 import { useDrawerStore } from './store'
 import { OBJECT_TYPES } from './constants'
+import { drawerTabs } from './drawerTabs'
 import { scoreBand } from '@/js/lib/scoreBands'
 import Ring    from '@/js/components/ui/Ring.vue'
 import DotPill from '@/js/components/ui/DotPill.vue'
@@ -156,23 +157,12 @@ configureMessage()
 const store = useDrawerStore()
 const activeTab = ref('general')
 
-const TABS = [
-    { id: 'general',  label: __( 'General',  'statute-seo' ), icon: 'settings' },
-    { id: 'social',   label: __( 'Social',   'statute-seo' ), icon: 'image' },
-    { id: 'advanced', label: __( 'Advanced', 'statute-seo' ), icon: 'code' },
-    { id: 'schema',   label: __( 'Schema',   'statute-seo' ), icon: 'code',  postOnly: true },
-    { id: 'links',    label: __( 'Links',    'statute-seo' ), icon: 'arrow-right', postOnly: true },
-    { id: 'ai',       label: __( 'AI',       'statute-seo' ), icon: 'wand',  postOnly: true },
-    { id: 'write',    label: __( 'Write',    'statute-seo' ), icon: 'wand',  postOnly: true, writeOnly: true },
-    { id: 'chat',     label: __( 'Chat',     'statute-seo' ), icon: 'spark', postOnly: true, writeOnly: true },
-]
-
 // The Write and Chat tabs show only when the Content AI writer module is on and the user may use it.
 const canWrite = Boolean((window.statuteSeoDrawer || {}).canWrite)
 
 const isPost = computed(() => store.activeObject?.type === OBJECT_TYPES.POST)
 
-const visibleTabs = computed(() => TABS.filter((tab) => (!tab.postOnly || isPost.value) && (!tab.writeOnly || canWrite)))
+const visibleTabs = computed(() => drawerTabs(store.activeObject?.type, canWrite))
 
 // Build the kicker line ("Post · post #123" etc.).
 const objectKicker = computed(() => {
