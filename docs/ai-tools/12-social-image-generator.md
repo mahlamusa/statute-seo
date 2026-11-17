@@ -8,7 +8,7 @@ order: 12
 excerpt: Create a free branded 1200 × 630 image for Facebook and X from a post's title, preview it, and use it. It updates itself when the title or featured image changes.
 plan: statute-cloud
 screenshots: [ai-tools--social-image-generator--01-site-defaults.png, ai-tools--social-image-generator--02-generated.png]
-updated: 2026-11-16
+updated: 2026-11-17
 ---
 
 The social image generator makes the picture shown when a post is shared on Facebook, LinkedIn or X: the post's saved title set over a background, with your colours and logo. Social images are **free** on every plan. Only an AI background costs credits, and only when you click to make one.
@@ -26,7 +26,7 @@ Social images are made only when you click **Create social image**. Publishing a
 
 ![Site-wide social image settings](../_media/ai-tools--social-image-generator--01-site-defaults.png)
 
-Only administrators can change these settings.
+Only users with the Statute SEO **Settings** permission (administrators by default) can change these settings.
 
 ## Create an image for a post
 

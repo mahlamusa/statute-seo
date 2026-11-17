@@ -8,7 +8,7 @@ order: 7
 excerpt: Create voice profiles that tell the AI how to write for your site, draft one from your own posts with Learn from my posts, and pick the default.
 plan: statute-cloud
 screenshots: [content-ai--content-ai-voice-profiles--01-profile-form.png, content-ai--content-ai-voice-profiles--02-learn-from-my-posts.png]
-updated: 2026-11-15
+updated: 2026-11-17
 ---
 
 A voice profile is a named set of instructions for the AI: the tone, who you write for, your style notes, words to use and words to avoid. Content AI and the other AI tools read it, so what they write sounds like your site.
@@ -74,7 +74,7 @@ Good to know:
 ## Which tools use which voice
 
 - **Content AI** (inline commands, writing tools, custom templates, the article wizard and chat) has a **Voice** picker on every run. It starts on the default profile. The profile you pick sends all its fields, including the reading level and the writing sample, up to 4,000 characters in all, so a long writing sample is shortened. Product copy on the WooCommerce product screen always uses the default profile.
-- **The other AI tools** (titles and descriptions, keyword suggestions, readability, FAQ, content brief, image alt text and internal links) always use the default profile. They send its tone, audience, style notes and words to use and avoid, but not the reading level or the writing sample.
+- **The other AI tools** (AI optimize, titles and descriptions, keyword suggestions, readability, FAQ, content brief, keyword research, image alt text and internal links) always use the default profile. They send its tone, audience, style notes and words to use and avoid, but not the writing sample. Titles and descriptions for a single post, keyword suggestions and readability analysis also send its reading level; the other tools do not.
 
 Language is not part of a voice profile. See [Content AI overview](01-content-ai-overview.md) for how the language is chosen.
 
