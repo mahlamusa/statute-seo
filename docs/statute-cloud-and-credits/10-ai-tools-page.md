@@ -8,7 +8,7 @@ order: 10
 excerpt: A tour of Statute SEO > AI: your credits, your Statute Cloud account, the AI tools, the price list, your AI settings and the Content AI tabs for writing, voices, history and templates.
 plan: statute-cloud
 screenshots: [statute-cloud-and-credits--ai-tools-page--01-overview.png, statute-cloud-and-credits--ai-tools-page--02-tools-grid.png]
-updated: 2026-11-16
+updated: 2026-11-17
 ---
 
 **Statute SEO > AI** ("Write, fix and optimize with AI.") is home for everything that runs on Statute Cloud.
@@ -76,7 +76,7 @@ The live price list for your account. The Content AI writing rows come last: Sta
 
 ## AI settings
 
-The **AI settings** card holds the creativity, number of suggestions, output length and emoji options, how bulk titles and descriptions are applied, and how long Content AI history is kept. See [Choose your AI settings](../ai-tools/01-ai-settings.md).
+The **AI settings** card holds the creativity, number of suggestions, output length and emoji options, how bulk titles and descriptions are applied, whether a missing title and description are written on publish, and how long Content AI history is kept. See [Choose your AI settings](../ai-tools/01-ai-settings.md).
 
 ## Images
 

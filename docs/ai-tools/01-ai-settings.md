@@ -8,7 +8,7 @@ order: 1
 excerpt: Set how creative the AI is, how many title and description options it gives, how bulk results are applied and how long Content AI history is kept.
 plan: statute-cloud
 screenshots: []
-updated: 2026-11-15
+updated: 2026-11-17
 ---
 
 The **AI settings** card on **Statute SEO > AI** holds the options that apply to all AI tools. It shows while the site is connected to Statute Cloud. How the AI writes (its tone, audience and words to use or avoid) is set in a voice profile instead. See [Set up voice profiles](../content-ai/07-content-ai-voice-profiles.md).
@@ -18,7 +18,7 @@ The **AI settings** card on **Statute SEO > AI** holds the options that apply to
 1. Go to **Statute SEO > AI**. If you see tabs, stay on **Overview**.
 2. Scroll to **AI settings**.
 3. Change the settings you want.
-4. Click **Save settings**. You see "AI settings saved."
+4. Click **Save settings**. You see "Settings saved."
 
 | Setting | Options | Default | What it does |
 |---|---|---|---|

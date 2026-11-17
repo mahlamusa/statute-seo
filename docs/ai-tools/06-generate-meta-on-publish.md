@@ -8,7 +8,7 @@ order: 6
 excerpt: Have Statute Cloud write an SEO title and meta description whenever a post is published without them.
 plan: statute-cloud
 screenshots: [ai-tools--generate-meta-on-publish--01-preference.png]
-updated: 2026-11-14
+updated: 2026-11-17
 ---
 
 If you or your writers often publish without filling in the SEO title or meta description, Statute SEO can ask Statute Cloud for them automatically.
@@ -25,7 +25,7 @@ It is off by default.
 
 ## When it runs
 
-- When a post is **first published**, including scheduled posts when their time comes.
+- When a post is **published**, including scheduled posts when their time comes. Updating a post that is already published does not run it.
 - Only for post types you optimise (**Statute SEO > Settings > Optimization**).
 - Only while the site is connected to Statute Cloud.
 - Only for fields that are still empty. A title or description you saved with the post is kept.

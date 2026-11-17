@@ -8,7 +8,7 @@ order: 1
 excerpt: Statute SEO is the free plugin. Statute Cloud is the optional credits service that runs its AI tools and live data. The Hub is where you manage your Statute Cloud account.
 plan: statute-cloud
 screenshots: []
-updated: 2026-11-14
+updated: 2026-11-17
 ---
 
 Statute SEO has three parts. Knowing which part does what tells you what you can do for free and what uses credits.
@@ -25,7 +25,7 @@ You never need Statute Cloud to use the plugin. Everything outside the AI page, 
 
 - **All AI tools**: AI optimize, titles and descriptions (one post or in bulk), keyword suggestions, keyword research, content briefs, readability analysis, the FAQ generator, internal link suggestions, social images and image alt text. See [AI tools at a glance](../ai-tools/16-ai-tools-overview.md).
 - **Rank tracking**: daily Google positions for your keywords.
-- **Google Search Console data**: the Search Console page and the Dashboard traffic chart. Search Console data goes through Statute Cloud, so you connect Statute Cloud first.
+- **Google Search Console data**: the Search Console page. Search Console data goes through Statute Cloud, so you connect Statute Cloud first.
 - **Cloud audit**: authority and backlink data in the Site Auditor.
 
 ## How credits work
