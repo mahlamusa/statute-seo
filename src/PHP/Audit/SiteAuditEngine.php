@@ -353,7 +353,7 @@ class SiteAuditEngine {
         }
 
         // Missing meta descriptions.
-        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared
+        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- The appended noindex_exclusion_sql() fragment is fixed SQL that only names the postmeta table.
         $missing_desc = $wpdb->get_results(
             $wpdb->prepare(
                 "SELECT p.ID, p.post_title
@@ -366,7 +366,7 @@ class SiteAuditEngine {
                 ...$post_types
             )
         );
-        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared
+        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter
         if ( ! empty( $missing_desc ) ) {
             $posts_list = array();
             foreach ( $missing_desc as $row ) {
@@ -386,7 +386,7 @@ class SiteAuditEngine {
         }
 
         // Missing focus keywords.
-        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared
+        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- The appended noindex_exclusion_sql() fragment is fixed SQL that only names the postmeta table.
         $missing_focus = $wpdb->get_results(
             $wpdb->prepare(
                 "SELECT p.ID, p.post_title
@@ -399,7 +399,7 @@ class SiteAuditEngine {
                 ...$post_types
             )
         );
-        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared
+        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter
         if ( ! empty( $missing_focus ) ) {
             $posts_list = array();
             foreach ( $missing_focus as $row ) {
@@ -420,7 +420,7 @@ class SiteAuditEngine {
 
         // Thin content (under 300 words) -- use CHAR_LENGTH heuristic to avoid loading full content.
         // Average English word is ~5 chars + 1 space = ~6 chars, so 300 words ~ 1800 chars.
-        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared
+        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- The appended noindex_exclusion_sql() fragment is fixed SQL that only names the postmeta table.
         $thin_candidates = $wpdb->get_results(
             $wpdb->prepare(
                 "SELECT p.ID, p.post_title
@@ -432,7 +432,7 @@ class SiteAuditEngine {
                 ...$post_types
             )
         );
-        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared
+        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter
         $thin_list = array();
         foreach ( $thin_candidates as $row ) {
             $content    = get_post_field( 'post_content', (int) $row->ID );
@@ -458,7 +458,7 @@ class SiteAuditEngine {
         }
 
         // Missing alt text -- only load posts that contain <img tags.
-        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared
+        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- The appended noindex_exclusion_sql() fragment is fixed SQL that only names the postmeta table.
         $img_posts = $wpdb->get_results(
             $wpdb->prepare(
                 "SELECT p.ID, p.post_title, p.post_content
@@ -470,7 +470,7 @@ class SiteAuditEngine {
                 ...array_merge( $post_types, array( '%<img%' ) )
             )
         );
-        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared
+        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter
         $missing_alt_list = array();
         foreach ( $img_posts as $row ) {
             if ( preg_match_all( '/<img\b[^>]*>/i', $row->post_content, $img_matches ) ) {

@@ -289,8 +289,8 @@ class BulkActions {
      */
     private function requested_groups(): array {
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Bulk action request; core checks the bulk-posts nonce before handle_bulk_actions runs. Values are whitelisted below.
-        $raw = isset( $_REQUEST[ self::GROUPS_FIELD ] ) ? wp_unslash( (array) $_REQUEST[ self::GROUPS_FIELD ] ) : array();
-        return OptimizeMetrics::sanitize_groups( array_map( 'sanitize_key', $raw ) );
+        $raw = isset( $_REQUEST[ self::GROUPS_FIELD ] ) ? array_map( 'sanitize_key', wp_unslash( (array) $_REQUEST[ self::GROUPS_FIELD ] ) ) : array();
+        return OptimizeMetrics::sanitize_groups( $raw );
     }
 
     /**

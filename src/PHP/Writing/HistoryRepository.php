@@ -114,7 +114,7 @@ class HistoryRepository {
 
         // VALUES() is what MariaDB supports; MySQL 8 deprecates it but still runs it.
         $sql = 'INSERT INTO %i (' . implode( ', ', $columns ) . ') VALUES (' . implode( ', ', $values ) . ') ON DUPLICATE KEY UPDATE ' . implode( ', ', $updates );
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared -- Custom table; column names are the sanitizer's fixed keys and every value is a placeholder.
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Custom table; column names are the sanitizer's fixed keys and every value is a placeholder.
         $saved = $wpdb->query( $wpdb->prepare( $sql, array_merge( array( $table ), array_values( $row ) ) ) );
 
         return false === $saved ? 0 : (int) $wpdb->insert_id;
@@ -182,11 +182,11 @@ class HistoryRepository {
 
         $columns = 'id, user_id, post_id, kind, tool, voice_id, language, tier, words, credits, status, cloud_run_id, created_at, SUBSTRING(output, 1, ' . self::EXCERPT_SOURCE . ') AS excerpt';
         $sql     = "SELECT {$columns} FROM %i {$where} ORDER BY created_at DESC, id DESC LIMIT %d OFFSET %d";
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared -- Custom table; the condition comes from HistoryFilter with every value a placeholder.
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Custom table; the condition comes from HistoryFilter with every value a placeholder.
         $rows = $wpdb->get_results( $wpdb->prepare( $sql, array_merge( array( $table ), $args, array( $per_page, max( 0, $page - 1 ) * $per_page ) ) ), ARRAY_A );
 
         $count_sql = "SELECT COUNT(*) FROM %i {$where}";
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared -- Custom table; the condition comes from HistoryFilter with every value a placeholder.
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Custom table; the condition comes from HistoryFilter with every value a placeholder.
         $total = $wpdb->get_var( $wpdb->prepare( $count_sql, array_merge( array( $table ), $args ) ) );
 
         return array(

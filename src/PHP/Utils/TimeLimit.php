@@ -56,6 +56,6 @@ class TimeLimit {
             return;
         }
 
-        set_time_limit( max( $limit, $seconds + self::MARGIN ) );
+        set_time_limit( max( $limit, $seconds + self::MARGIN ) ); // phpcs:ignore Squiz.PHP.DiscouragedFunctions.Discouraged -- Raising the limit is the point of this helper; it only ever extends a finite limit.
     }
 }
