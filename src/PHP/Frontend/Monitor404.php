@@ -3,6 +3,7 @@ namespace StatuteSeo\Frontend;
 
 use StatuteSeo\Database;
 use StatuteSeo\Settings;
+use StatuteSeo\Utils\QueryCache;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -12,6 +13,15 @@ defined( 'ABSPATH' ) || exit;
  * @since 1.0.0
  */
 class Monitor404 {
+
+    /**
+     * Cache key of the redirect map, in the transients and the object cache.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    const REDIRECTS_CACHE_KEY = 'statute_seo_404_redirects';
 
     /**
      * Cached settings for the current request.
@@ -106,11 +116,12 @@ class Monitor404 {
 
         global $wpdb;
         $table = Database::get_404_logs_table();
-        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The URI passes through a %s placeholder. Custom table.
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The URI passes through a %s placeholder. Custom table write; the cached reads of the table are invalidated below.
         $wpdb->query(
             $wpdb->prepare( "UPDATE %i SET hits = hits + 1 WHERE uri = %s AND status = 'redirected'", $table, $uri )
         );
         // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+        QueryCache::invalidate( QueryCache::LOGS_404 );
 
         wp_safe_redirect( $redirect['redirect_to'], $status, 'Statute SEO 404 Redirect' );
         exit;
@@ -183,7 +194,9 @@ class Monitor404 {
      * Log a 404 hit. Upserts the URI row (increments hit count if exists).
      *
      * A repeat hit only adds to the count: an entry keeps its status, so an
-     * ignored or redirected entry stays that way.
+     * ignored or redirected entry stays that way. The lookups here feed the
+     * write, so they read the database directly; every write invalidates the
+     * cached reads of the table.
      *
      * @since 1.0.0
      *
@@ -199,7 +212,7 @@ class Monitor404 {
         $mode      = $settings['mode'] ?? 'simple';
         $log_limit = (int) ( $settings['log_limit'] ?? 1000 );
 
-        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery -- User values pass through %s/%d placeholders. Custom table.
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- User values pass through %s/%d placeholders. Custom table; the lookup feeds the write, which invalidates the cached reads of the table.
         $existing = $wpdb->get_row(
             $wpdb->prepare( 'SELECT id, hits FROM %i WHERE uri = %s', $table, $uri ),
             ARRAY_A
@@ -213,10 +226,11 @@ class Monitor404 {
                     (int) $existing['id']
                 )
             );
-            // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery
+            // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+            QueryCache::invalidate( QueryCache::LOGS_404 );
             return;
         }
-        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery
+        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 
         $data = array(
             'uri'        => $uri,
@@ -229,7 +243,7 @@ class Monitor404 {
             $data['user_agent'] = isset( $_SERVER['HTTP_USER_AGENT'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_USER_AGENT'] ) ) : null;
         }
 
-        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery -- insert() uses WP's prepared-statement helper; the SELECT/DELETE below have no user input. Custom table.
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- insert() uses WP's prepared-statement helper; the SELECT/DELETE below have no user input. Custom table write; the cached reads of the table are invalidated below.
         $wpdb->insert( $table, $data );
 
         // Enforce log limit: delete oldest entries when exceeded.
@@ -246,11 +260,18 @@ class Monitor404 {
                 );
             }
         }
-        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery
+        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
+
+        QueryCache::invalidate( QueryCache::LOGS_404 );
     }
 
     /**
      * Get redirect configuration for a URI.
+     *
+     * The redirect map is kept in the object cache and, for sites without a
+     * persistent object cache, in a transient. It only changes when an entry
+     * is redirected, ignored or deleted, so hit counts do not clear it; see
+     * clear_redirect_cache().
      *
      * @since 1.0.0
      *
@@ -259,34 +280,47 @@ class Monitor404 {
      * @return array|null Redirect data or null.
      */
     private function get_redirect_for_uri( string $uri ): ?array {
-        $redirects = get_transient( 'statute_seo_404_redirects' );
+        $redirects = wp_cache_get( self::REDIRECTS_CACHE_KEY, QueryCache::GROUP );
 
         if ( false === $redirects ) {
-            global $wpdb;
-            $table = Database::get_404_logs_table();
+            $redirects = get_transient( self::REDIRECTS_CACHE_KEY );
 
-            // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery -- Results cached in a transient (see below).
-            $rows = $wpdb->get_results(
-                $wpdb->prepare( "SELECT uri, redirect_to, redirect_type FROM %i WHERE status = 'redirected' AND redirect_to IS NOT NULL AND redirect_to != ''", $table ),
-                ARRAY_A
-            );
-            // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery
+            if ( false === $redirects ) {
+                global $wpdb;
+                $table = Database::get_404_logs_table();
 
-            $redirects = array();
-            foreach ( $rows as $row ) {
-                $redirects[ $row['uri'] ] = $row;
+                // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery -- Results cached in the object cache and a transient (see below).
+                $rows = $wpdb->get_results(
+                    $wpdb->prepare( "SELECT uri, redirect_to, redirect_type FROM %i WHERE status = 'redirected' AND redirect_to IS NOT NULL AND redirect_to != ''", $table ),
+                    ARRAY_A
+                );
+                // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery
+
+                $redirects = array();
+                foreach ( $rows as $row ) {
+                    $redirects[ $row['uri'] ] = $row;
+                }
+
+                set_transient( self::REDIRECTS_CACHE_KEY, $redirects, HOUR_IN_SECONDS );
             }
 
-            set_transient( 'statute_seo_404_redirects', $redirects, HOUR_IN_SECONDS );
+            wp_cache_set( self::REDIRECTS_CACHE_KEY, $redirects, QueryCache::GROUP, QueryCache::TTL );
         }
 
         return $redirects[ $uri ] ?? null;
     }
 
     /**
-     * Clear the redirect cache. Called when redirect is added/modified/deleted.
+     * Clear the cached redirect map.
+     *
+     * Called whenever an entry is redirected, ignored or deleted.
+     *
+     * @since 1.0.0
+     *
+     * @return void
      */
     public static function clear_redirect_cache(): void {
-        delete_transient( 'statute_seo_404_redirects' );
+        wp_cache_delete( self::REDIRECTS_CACHE_KEY, QueryCache::GROUP );
+        delete_transient( self::REDIRECTS_CACHE_KEY );
     }
 }

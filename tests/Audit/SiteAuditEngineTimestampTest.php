@@ -13,6 +13,7 @@ use Brain\Monkey\Functions;
 use Mockery;
 use PHPUnit\Framework\TestCase;
 use StatuteSeo\Audit\SiteAuditEngine;
+use StatuteSeo\Tests\Support\ObjectCacheStub;
 
 /**
  * The Site Auditor turns the stored start time into "N minutes ago" in the
@@ -25,6 +26,8 @@ use StatuteSeo\Audit\SiteAuditEngine;
  */
 class SiteAuditEngineTimestampTest extends TestCase {
 
+    use ObjectCacheStub;
+
     /**
      * Set up Brain\Monkey.
      *
@@ -35,6 +38,7 @@ class SiteAuditEngineTimestampTest extends TestCase {
     protected function setUp(): void {
         parent::setUp();
         Monkey\setUp();
+        $this->stub_object_cache();
     }
 
     /**

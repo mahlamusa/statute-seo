@@ -14,6 +14,7 @@ use StatuteSeo\Database;
 use StatuteSeo\Jobs\JobDispatcher;
 use StatuteSeo\RoleManager\CapabilityManager;
 use StatuteSeo\Services\RankTracking\RankTrackingService;
+use StatuteSeo\Utils\QueryCache;
 
 defined( 'WP_UNINSTALL_PLUGIN' ) || exit;
 
@@ -145,9 +146,13 @@ $statute_seo_uninstall_site = static function () {
 
     // Drop every custom table.
     foreach ( Database::tables() as $table ) {
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.DirectDatabaseQuery.SchemaChange -- Uninstall drops the plugin tables only when Delete all data on uninstall is on.
         $wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $table ) );
     }
+
+    // The direct deletes above skip the WordPress API, so invalidate the cached reads of the posts and 404 logs tables.
+    QueryCache::invalidate( QueryCache::POSTS );
+    QueryCache::invalidate( QueryCache::LOGS_404 );
 };
 
 // A network uninstall removes the plugin from every site of the network, and

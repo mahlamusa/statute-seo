@@ -181,7 +181,7 @@ class SureRankMigrationService {
         $keys         = self::source_post_meta_keys();
         $placeholders = implode( ',', array_fill( 0, count( $keys ), '%s' ) );
         $query        = "SELECT DISTINCT post_id FROM {$wpdb->postmeta} WHERE meta_key IN ($placeholders) ORDER BY post_id ASC";
-        $ids          = $wpdb->get_col( $wpdb->prepare( $query, $keys ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+        $ids          = $wpdb->get_col( $wpdb->prepare( $query, $keys ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-off import read of another plugin's data; runs once per migration, so caching would only hold stale data.
         $ids          = array_map( 'intval', array_filter( (array) $ids ) );
 
         $total    = count( $ids );
@@ -243,7 +243,7 @@ class SureRankMigrationService {
         $keys         = self::source_post_meta_keys();
         $placeholders = implode( ',', array_fill( 0, count( $keys ), '%s' ) );
         $query        = "SELECT DISTINCT term_id FROM {$wpdb->termmeta} WHERE meta_key IN ($placeholders) ORDER BY term_id ASC";
-        $ids          = $wpdb->get_col( $wpdb->prepare( $query, $keys ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+        $ids          = $wpdb->get_col( $wpdb->prepare( $query, $keys ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-off import read of another plugin's data; runs once per migration, so caching would only hold stale data.
         $ids          = array_map( 'intval', array_filter( (array) $ids ) );
 
         $total    = count( $ids );
@@ -312,6 +312,7 @@ class SureRankMigrationService {
      */
     public static function migrate_user_meta(): array {
         global $wpdb;
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-off import read of another plugin's data; runs once per migration, so caching would only hold stale data.
         $rows = $wpdb->get_results(
             $wpdb->prepare( "SELECT user_id, meta_value FROM {$wpdb->usermeta} WHERE meta_key = %s", 'surerank_settings_schemas' ),
             ARRAY_A

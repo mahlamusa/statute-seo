@@ -50,6 +50,7 @@ final class OptionLock {
         }
 
         global $wpdb;
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Lock row: must read and write the database itself, never a cache.
         $held_since = $wpdb->get_var(
             $wpdb->prepare( "SELECT option_value FROM {$wpdb->options} WHERE option_name = %s", $name )
         );
@@ -59,6 +60,7 @@ final class OptionLock {
         }
 
         // Delete only the stale lock that was read, so of two requests taking it over only one succeeds.
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Lock row: must read and write the database itself, never a cache.
         $removed = $wpdb->delete(
             $wpdb->options,
             array(
@@ -84,6 +86,7 @@ final class OptionLock {
      */
     public static function release( string $name, string $token ): void {
         global $wpdb;
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Lock row: must read and write the database itself, never a cache.
         $wpdb->delete(
             $wpdb->options,
             array(
@@ -105,6 +108,7 @@ final class OptionLock {
      */
     private static function insert( string $name, string $token ): bool {
         global $wpdb;
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Lock row: must read and write the database itself, never a cache.
         $inserted = $wpdb->query(
             $wpdb->prepare(
                 "INSERT IGNORE INTO {$wpdb->options} (option_name, option_value, autoload) VALUES (%s, %s, 'off')",

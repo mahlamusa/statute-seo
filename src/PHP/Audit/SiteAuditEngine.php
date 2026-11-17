@@ -9,6 +9,7 @@ use StatuteSeo\Services\ModuleRegistry;
 use StatuteSeo\Settings;
 use StatuteSeo\TrackedPostTypes;
 use StatuteSeo\Utils\Logger;
+use StatuteSeo\Utils\QueryCache;
 
 defined( 'ABSPATH' ) || exit;
 
@@ -33,6 +34,7 @@ class SiteAuditEngine {
     /**
      * Start a new site-wide audit.
      *
+     * The count of posts to audit is cached until a post or post meta changes.
      * The start time is stored as an ISO 8601 UTC time with its offset, so the
      * Site Auditor shows the right relative time in any browser time zone.
      *
@@ -50,16 +52,23 @@ class SiteAuditEngine {
         }
 
         $post_types = $this->resolve_audit_post_types();
+        $cache_key  = QueryCache::key( 'site_audit_post_count', array( QueryCache::POSTS ), $post_types );
+        $total      = wp_cache_get( $cache_key, QueryCache::GROUP );
 
-        global $wpdb;
-        $placeholders = implode( ',', array_fill( 0, count( $post_types ), '%s' ) );
-        $total        = (int) $wpdb->get_var(
-            $wpdb->prepare(
-                // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- $placeholders contains only %s tokens from array_fill.
-                "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_status = 'publish' AND post_type IN ($placeholders)",
-                ...$post_types
-            )
-        );
+        if ( false === $total ) {
+            global $wpdb;
+            $placeholders = implode( ',', array_fill( 0, count( $post_types ), '%s' ) );
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Cached in the object cache.
+            $total = (int) $wpdb->get_var(
+                $wpdb->prepare(
+                    // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- $placeholders contains only %s tokens from array_fill.
+                    "SELECT COUNT(*) FROM {$wpdb->posts} WHERE post_status = 'publish' AND post_type IN ($placeholders)",
+                    ...$post_types
+                )
+            );
+            wp_cache_set( $cache_key, $total, QueryCache::GROUP, QueryCache::TTL );
+        }
+        $total = (int) $total;
 
         if ( 0 === $total ) {
             return array(
@@ -278,8 +287,6 @@ class SiteAuditEngine {
      * @return array{critical: array, warning: array, info: array}
      */
     public function detect_site_issues( $post_types ) {
-        global $wpdb;
-
         $issues = array(
             'critical' => array(),
             'warning'  => array(),
@@ -310,28 +317,11 @@ class SiteAuditEngine {
             );
         }
 
-        $placeholders = implode( ',', array_fill( 0, count( $post_types ), '%s' ) );
+        $rows = $this->find_post_issues( $post_types );
 
-        // Duplicate titles.
-        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared -- $placeholders contains only %s tokens built via array_fill; post types are sanitized settings values.
-        $dup_titles = $wpdb->get_results(
-            $wpdb->prepare(
-                "SELECT pm.meta_value AS title, GROUP_CONCAT(pm.post_id) AS post_ids, COUNT(*) AS cnt
-                 FROM {$wpdb->postmeta} pm
-                 INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id
-                 WHERE pm.meta_key = '_statute_seo_title'
-                   AND pm.meta_value != ''
-                   AND p.post_status = 'publish'
-                   AND p.post_type IN ($placeholders)
-                 GROUP BY pm.meta_value
-                 HAVING cnt > 1",
-                ...$post_types
-            )
-        );
-        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared
-        if ( ! empty( $dup_titles ) ) {
+        if ( ! empty( $rows['duplicate_titles'] ) ) {
             $dup_posts = array();
-            foreach ( $dup_titles as $row ) {
+            foreach ( $rows['duplicate_titles'] as $row ) {
                 $ids = array_map( 'intval', explode( ',', $row->post_ids ) );
                 foreach ( $ids as $id ) {
                     $dup_posts[] = array(
@@ -352,24 +342,9 @@ class SiteAuditEngine {
             );
         }
 
-        // Missing meta descriptions.
-        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- The appended noindex_exclusion_sql() fragment is fixed SQL that only names the postmeta table.
-        $missing_desc = $wpdb->get_results(
-            $wpdb->prepare(
-                "SELECT p.ID, p.post_title
-                 FROM {$wpdb->posts} p
-                 LEFT JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = '_statute_seo_meta_description'
-                 WHERE p.post_status = 'publish'
-                   AND p.post_type IN ($placeholders)
-                   AND (pm.meta_value IS NULL OR pm.meta_value = '')"
-                . $this->noindex_exclusion_sql(),
-                ...$post_types
-            )
-        );
-        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter
-        if ( ! empty( $missing_desc ) ) {
+        if ( ! empty( $rows['missing_description'] ) ) {
             $posts_list = array();
-            foreach ( $missing_desc as $row ) {
+            foreach ( $rows['missing_description'] as $row ) {
                 $posts_list[] = array(
                     'id'    => (int) $row->ID,
                     'title' => $row->post_title,
@@ -385,24 +360,9 @@ class SiteAuditEngine {
             );
         }
 
-        // Missing focus keywords.
-        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- The appended noindex_exclusion_sql() fragment is fixed SQL that only names the postmeta table.
-        $missing_focus = $wpdb->get_results(
-            $wpdb->prepare(
-                "SELECT p.ID, p.post_title
-                 FROM {$wpdb->posts} p
-                 LEFT JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = '_statute_seo_focus_keywords'
-                 WHERE p.post_status = 'publish'
-                   AND p.post_type IN ($placeholders)
-                   AND (pm.meta_value IS NULL OR pm.meta_value = '' OR pm.meta_value = 'a:0:{}')"
-                . $this->noindex_exclusion_sql(),
-                ...$post_types
-            )
-        );
-        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter
-        if ( ! empty( $missing_focus ) ) {
+        if ( ! empty( $rows['missing_focus'] ) ) {
             $posts_list = array();
-            foreach ( $missing_focus as $row ) {
+            foreach ( $rows['missing_focus'] as $row ) {
                 $posts_list[] = array(
                     'id'    => (int) $row->ID,
                     'title' => $row->post_title,
@@ -418,34 +378,15 @@ class SiteAuditEngine {
             );
         }
 
-        // Thin content (under 300 words) -- use CHAR_LENGTH heuristic to avoid loading full content.
-        // Average English word is ~5 chars + 1 space = ~6 chars, so 300 words ~ 1800 chars.
-        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- The appended noindex_exclusion_sql() fragment is fixed SQL that only names the postmeta table.
-        $thin_candidates = $wpdb->get_results(
-            $wpdb->prepare(
-                "SELECT p.ID, p.post_title
-                 FROM {$wpdb->posts} p
-                 WHERE p.post_status = 'publish'
-                   AND p.post_type IN ($placeholders)
-                   AND CHAR_LENGTH(p.post_content) < 1800"
-                . $this->noindex_exclusion_sql(),
-                ...$post_types
-            )
-        );
-        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter
         $thin_list = array();
-        foreach ( $thin_candidates as $row ) {
-            $content    = get_post_field( 'post_content', (int) $row->ID );
-            $word_count = str_word_count( wp_strip_all_tags( $content ) );
-            if ( $word_count < 300 ) {
-                $thin_list[] = array(
-                    'id'     => (int) $row->ID,
-                    'title'  => $row->post_title,
-                    'edit'   => get_edit_post_link( (int) $row->ID, 'raw' ),
-                    /* translators: %d is the word count of the thin post */
-                    'detail' => sprintf( __( '%d words', 'statute-seo' ), $word_count ),
-                );
-            }
+        foreach ( $rows['thin_content'] as $row ) {
+            $thin_list[] = array(
+                'id'     => (int) $row->ID,
+                'title'  => $row->post_title,
+                'edit'   => get_edit_post_link( (int) $row->ID, 'raw' ),
+                /* translators: %d is the word count of the thin post */
+                'detail' => sprintf( __( '%d words', 'statute-seo' ), $row->word_count ),
+            );
         }
         if ( ! empty( $thin_list ) ) {
             $issues['warning'][] = array(
@@ -457,34 +398,13 @@ class SiteAuditEngine {
             );
         }
 
-        // Missing alt text -- only load posts that contain <img tags.
-        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- The appended noindex_exclusion_sql() fragment is fixed SQL that only names the postmeta table.
-        $img_posts = $wpdb->get_results(
-            $wpdb->prepare(
-                "SELECT p.ID, p.post_title, p.post_content
-                 FROM {$wpdb->posts} p
-                 WHERE p.post_status = 'publish'
-                   AND p.post_type IN ($placeholders)
-                   AND p.post_content LIKE %s"
-                . $this->noindex_exclusion_sql(),
-                ...array_merge( $post_types, array( '%<img%' ) )
-            )
-        );
-        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter
         $missing_alt_list = array();
-        foreach ( $img_posts as $row ) {
-            if ( preg_match_all( '/<img\b[^>]*>/i', $row->post_content, $img_matches ) ) {
-                foreach ( $img_matches[0] as $img_tag ) {
-                    if ( ImageAltAttribute::is_missing( $img_tag ) ) {
-                        $missing_alt_list[] = array(
-                            'id'    => (int) $row->ID,
-                            'title' => $row->post_title,
-                            'edit'  => get_edit_post_link( (int) $row->ID, 'raw' ),
-                        );
-                        break;
-                    }
-                }
-            }
+        foreach ( $rows['missing_alt'] as $row ) {
+            $missing_alt_list[] = array(
+                'id'    => (int) $row->ID,
+                'title' => $row->post_title,
+                'edit'  => get_edit_post_link( (int) $row->ID, 'raw' ),
+            );
         }
         if ( ! empty( $missing_alt_list ) ) {
             $issues['warning'][] = array(
@@ -496,58 +416,14 @@ class SiteAuditEngine {
             );
         }
 
-        // Orphaned content -- posts not linked from any other post's content.
-        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared
-        $all_posts = $wpdb->get_results(
-            $wpdb->prepare(
-                "SELECT ID, post_title
-                 FROM {$wpdb->posts}
-                 WHERE post_status = 'publish'
-                   AND post_type IN ($placeholders)",
-                ...$post_types
-            )
-        );
-        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared
-        // Build a map of post ID => permalink for link matching.
-        $permalink_map = array();
-        foreach ( $all_posts as $row ) {
-            $permalink_map[ (int) $row->ID ] = get_permalink( (int) $row->ID );
-        }
-        // Gather all post_content in one pass to scan for internal links.
-        $linked_ids = array();
-        // phpcs:disable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared
-        $content_rows = $wpdb->get_results(
-            $wpdb->prepare(
-                "SELECT ID, post_content
-                 FROM {$wpdb->posts}
-                 WHERE post_status = 'publish'
-                   AND post_type IN ($placeholders)
-                   AND post_content LIKE %s",
-                ...array_merge( $post_types, array( '%href=%' ) )
-            )
-        );
-        // phpcs:enable WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared
-        foreach ( $content_rows as $row ) {
-            $source_id = (int) $row->ID;
-            foreach ( $permalink_map as $target_id => $url ) {
-                if ( $target_id === $source_id ) {
-                    continue;
-                }
-                if ( strpos( $row->post_content, $url ) !== false ) {
-                    $linked_ids[ $target_id ] = true;
-                }
-            }
-        }
         $orphan_list = array();
-        foreach ( $all_posts as $row ) {
-            $pid = (int) $row->ID;
-            if ( empty( $linked_ids[ $pid ] ) ) {
-                $orphan_list[] = array(
-                    'id'    => $pid,
-                    'title' => $row->post_title,
-                    'edit'  => get_edit_post_link( $pid, 'raw' ),
-                );
-            }
+        foreach ( $rows['orphans'] as $row ) {
+            $pid           = (int) $row->ID;
+            $orphan_list[] = array(
+                'id'    => $pid,
+                'title' => $row->post_title,
+                'edit'  => get_edit_post_link( $pid, 'raw' ),
+            );
         }
         if ( ! empty( $orphan_list ) ) {
             $issues['info'][] = array(
@@ -565,6 +441,196 @@ class SiteAuditEngine {
         $this->add_term_issues( $issues );
 
         return $issues;
+    }
+
+    /**
+     * Find the posts each post-level site check flags.
+     *
+     * Runs the post and post meta queries behind the site checks. The scans
+     * that read post content (thin content, image alt text and inbound links)
+     * are reduced to post rows here, so the cached result stays small. The
+     * result is cached until a post or post meta changes.
+     *
+     * @since 1.0.0
+     *
+     * @param array $post_types Post types to check.
+     *
+     * @return array{duplicate_titles: object[], missing_description: object[], missing_focus: object[], thin_content: object[], missing_alt: object[], orphans: object[]} Flagged rows per check; thin content rows also carry a word_count.
+     */
+    private function find_post_issues( array $post_types ): array {
+        $cache_key = QueryCache::key( 'site_audit_post_issues', array( QueryCache::POSTS ), $post_types );
+        $found     = wp_cache_get( $cache_key, QueryCache::GROUP );
+        if ( false !== $found ) {
+            return $found;
+        }
+
+        global $wpdb;
+        $placeholders = implode( ',', array_fill( 0, count( $post_types ), '%s' ) );
+
+        // Duplicate titles.
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared -- $placeholders contains only %s tokens built via array_fill; post types are sanitized settings values. Cached in the object cache.
+        $dup_titles = $wpdb->get_results(
+            $wpdb->prepare(
+                "SELECT pm.meta_value AS title, GROUP_CONCAT(pm.post_id) AS post_ids, COUNT(*) AS cnt
+                 FROM {$wpdb->postmeta} pm
+                 INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id
+                 WHERE pm.meta_key = '_statute_seo_title'
+                   AND pm.meta_value != ''
+                   AND p.post_status = 'publish'
+                   AND p.post_type IN ($placeholders)
+                 GROUP BY pm.meta_value
+                 HAVING cnt > 1",
+                ...$post_types
+            )
+        );
+        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared
+
+        // Missing meta descriptions.
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- The appended noindex_exclusion_sql() fragment is fixed SQL that only names the postmeta table. Cached in the object cache.
+        $missing_desc = $wpdb->get_results(
+            $wpdb->prepare(
+                "SELECT p.ID, p.post_title
+                 FROM {$wpdb->posts} p
+                 LEFT JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = '_statute_seo_meta_description'
+                 WHERE p.post_status = 'publish'
+                   AND p.post_type IN ($placeholders)
+                   AND (pm.meta_value IS NULL OR pm.meta_value = '')"
+                . $this->noindex_exclusion_sql(),
+                ...$post_types
+            )
+        );
+        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter
+
+        // Missing focus keywords.
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- The appended noindex_exclusion_sql() fragment is fixed SQL that only names the postmeta table. Cached in the object cache.
+        $missing_focus = $wpdb->get_results(
+            $wpdb->prepare(
+                "SELECT p.ID, p.post_title
+                 FROM {$wpdb->posts} p
+                 LEFT JOIN {$wpdb->postmeta} pm ON pm.post_id = p.ID AND pm.meta_key = '_statute_seo_focus_keywords'
+                 WHERE p.post_status = 'publish'
+                   AND p.post_type IN ($placeholders)
+                   AND (pm.meta_value IS NULL OR pm.meta_value = '' OR pm.meta_value = 'a:0:{}')"
+                . $this->noindex_exclusion_sql(),
+                ...$post_types
+            )
+        );
+        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter
+
+        // Thin content (under 300 words) -- use CHAR_LENGTH heuristic to avoid loading full content.
+        // Average English word is ~5 chars + 1 space = ~6 chars, so 300 words ~ 1800 chars.
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- The appended noindex_exclusion_sql() fragment is fixed SQL that only names the postmeta table. Cached in the object cache.
+        $thin_candidates = $wpdb->get_results(
+            $wpdb->prepare(
+                "SELECT p.ID, p.post_title
+                 FROM {$wpdb->posts} p
+                 WHERE p.post_status = 'publish'
+                   AND p.post_type IN ($placeholders)
+                   AND CHAR_LENGTH(p.post_content) < 1800"
+                . $this->noindex_exclusion_sql(),
+                ...$post_types
+            )
+        );
+        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter
+        $thin_content = array();
+        foreach ( $thin_candidates as $row ) {
+            $content    = get_post_field( 'post_content', (int) $row->ID );
+            $word_count = str_word_count( wp_strip_all_tags( $content ) );
+            if ( $word_count < 300 ) {
+                $row->word_count = $word_count;
+                $thin_content[]  = $row;
+            }
+        }
+
+        // Missing alt text -- only load posts that contain <img tags.
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter -- The appended noindex_exclusion_sql() fragment is fixed SQL that only names the postmeta table. Cached in the object cache.
+        $img_posts = $wpdb->get_results(
+            $wpdb->prepare(
+                "SELECT p.ID, p.post_title, p.post_content
+                 FROM {$wpdb->posts} p
+                 WHERE p.post_status = 'publish'
+                   AND p.post_type IN ($placeholders)
+                   AND p.post_content LIKE %s"
+                . $this->noindex_exclusion_sql(),
+                ...array_merge( $post_types, array( '%<img%' ) )
+            )
+        );
+        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared,PluginCheck.Security.DirectDB.UnescapedDBParameter
+        $missing_alt = array();
+        foreach ( $img_posts as $row ) {
+            if ( preg_match_all( '/<img\b[^>]*>/i', $row->post_content, $img_matches ) ) {
+                foreach ( $img_matches[0] as $img_tag ) {
+                    if ( ImageAltAttribute::is_missing( $img_tag ) ) {
+                        $missing_alt[] = (object) array(
+                            'ID'         => $row->ID,
+                            'post_title' => $row->post_title,
+                        );
+                        break;
+                    }
+                }
+            }
+        }
+
+        // Orphaned content -- posts not linked from any other post's content.
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared -- $placeholders contains only %s tokens built via array_fill. Cached in the object cache.
+        $all_posts = $wpdb->get_results(
+            $wpdb->prepare(
+                "SELECT ID, post_title
+                 FROM {$wpdb->posts}
+                 WHERE post_status = 'publish'
+                   AND post_type IN ($placeholders)",
+                ...$post_types
+            )
+        );
+        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared
+        // Build a map of post ID => permalink for link matching.
+        $permalink_map = array();
+        foreach ( $all_posts as $row ) {
+            $permalink_map[ (int) $row->ID ] = get_permalink( (int) $row->ID );
+        }
+        // Gather all post_content in one pass to scan for internal links.
+        $linked_ids = array();
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared -- $placeholders contains only %s tokens built via array_fill. Cached in the object cache.
+        $content_rows = $wpdb->get_results(
+            $wpdb->prepare(
+                "SELECT ID, post_content
+                 FROM {$wpdb->posts}
+                 WHERE post_status = 'publish'
+                   AND post_type IN ($placeholders)
+                   AND post_content LIKE %s",
+                ...array_merge( $post_types, array( '%href=%' ) )
+            )
+        );
+        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare,WordPress.DB.PreparedSQL.NotPrepared
+        foreach ( $content_rows as $row ) {
+            $source_id = (int) $row->ID;
+            foreach ( $permalink_map as $target_id => $url ) {
+                if ( $target_id === $source_id ) {
+                    continue;
+                }
+                if ( strpos( $row->post_content, $url ) !== false ) {
+                    $linked_ids[ $target_id ] = true;
+                }
+            }
+        }
+        $orphans = array();
+        foreach ( $all_posts as $row ) {
+            if ( empty( $linked_ids[ (int) $row->ID ] ) ) {
+                $orphans[] = $row;
+            }
+        }
+
+        $found = array(
+            'duplicate_titles'    => $dup_titles,
+            'missing_description' => $missing_desc,
+            'missing_focus'       => $missing_focus,
+            'thin_content'        => $thin_content,
+            'missing_alt'         => $missing_alt,
+            'orphans'             => $orphans,
+        );
+        wp_cache_set( $cache_key, $found, QueryCache::GROUP, QueryCache::TTL );
+
+        return $found;
     }
 
     /**

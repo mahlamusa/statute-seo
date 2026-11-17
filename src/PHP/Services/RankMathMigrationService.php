@@ -13,6 +13,7 @@ use StatuteSeo\RoleManager\CapabilityManager;
 use StatuteSeo\RoleManager\RoleManagerHelper;
 use StatuteSeo\Settings;
 use StatuteSeo\TrackedPostTypes;
+use StatuteSeo\Utils\QueryCache;
 use RankMath\Helper;
 
 defined( 'ABSPATH' ) || exit;
@@ -359,7 +360,7 @@ class RankMathMigrationService {
                OR meta_key LIKE 'rank_math_schema_%'
                OR meta_key LIKE 'rank_math_primary_%'
             ORDER BY post_id ASC";
-        $ids          = $wpdb->get_col( $wpdb->prepare( $query, $rm_keys ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+        $ids          = $wpdb->get_col( $wpdb->prepare( $query, $rm_keys ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-off import read of another plugin's data; runs once per migration, so caching would only hold stale data.
         $ids          = array_map( 'intval', array_filter( (array) $ids ) );
         $total        = count( $ids );
         $migrated     = 0;
@@ -477,6 +478,7 @@ class RankMathMigrationService {
      */
     private static function migrate_per_type_schemas( int $post_id ): bool {
         global $wpdb;
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-off import read of another plugin's data; runs once per migration, so caching would only hold stale data.
         $rows = $wpdb->get_results(
             $wpdb->prepare(
                 "SELECT meta_key, meta_value FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key LIKE %s",
@@ -514,6 +516,7 @@ class RankMathMigrationService {
      */
     private static function migrate_primary_terms( int $post_id ): bool {
         global $wpdb;
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-off import read of another plugin's data; runs once per migration, so caching would only hold stale data.
         $rows = $wpdb->get_results(
             $wpdb->prepare(
                 "SELECT meta_key, meta_value FROM {$wpdb->postmeta} WHERE post_id = %d AND meta_key LIKE %s",
@@ -579,7 +582,7 @@ class RankMathMigrationService {
         );
         $placeholders = implode( ',', array_fill( 0, count( $rm_keys ), '%s' ) );
         $query        = "SELECT term_id, meta_key, meta_value FROM {$wpdb->termmeta} WHERE meta_key IN ($placeholders)";
-        $rows         = $wpdb->get_results( $wpdb->prepare( $query, $rm_keys ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+        $rows         = $wpdb->get_results( $wpdb->prepare( $query, $rm_keys ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-off import read of another plugin's data; runs once per migration, so caching would only hold stale data.
         if ( ! is_array( $rows ) ) {
             return array(
                 'migrated' => 0,
@@ -688,6 +691,7 @@ class RankMathMigrationService {
                     if ( '' === $uri || Database::logs_404_uri_exists( $uri ) ) {
                         continue;
                     }
+                    // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- One-off import write into the plugin's 404 logs table; the cached reads of the table are invalidated below.
                     $wpdb->insert(
                         $target,
                         array(
@@ -702,6 +706,10 @@ class RankMathMigrationService {
                     ++$migrated;
                 }
             }
+        }
+
+        if ( $migrated > 0 ) {
+            QueryCache::invalidate( QueryCache::LOGS_404 );
         }
 
         return array(
@@ -724,7 +732,7 @@ class RankMathMigrationService {
         $our_keys     = array( '_statute_seo_title', '_statute_seo_meta_description', '_statute_seo_robots' );
         $placeholders = implode( ',', array_fill( 0, count( $rm_keys ), '%s' ) );
         $query        = "SELECT user_id, meta_key, meta_value FROM {$wpdb->usermeta} WHERE meta_key IN ($placeholders)";
-        $rows         = $wpdb->get_results( $wpdb->prepare( $query, $rm_keys ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared
+        $rows         = $wpdb->get_results( $wpdb->prepare( $query, $rm_keys ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- One-off import read of another plugin's data; runs once per migration, so caching would only hold stale data.
         if ( ! is_array( $rows ) ) {
             return array(
                 'migrated' => 0,

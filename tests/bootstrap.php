@@ -393,6 +393,15 @@ if ( ! class_exists( 'WP_Post' ) ) {
         public $post_author = 0;
 
         /**
+         * Post publish date in GMT.
+         *
+         * @since 1.0.0
+         *
+         * @var string
+         */
+        public $post_date_gmt = '0000-00-00 00:00:00';
+
+        /**
          * Last modified date in GMT.
          *
          * @since 1.0.0

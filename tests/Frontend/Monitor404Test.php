@@ -14,6 +14,8 @@ use PHPUnit\Framework\TestCase;
 use ReflectionProperty;
 use RuntimeException;
 use StatuteSeo\Frontend\Monitor404;
+use StatuteSeo\Tests\Support\ObjectCacheStub;
+use StatuteSeo\Utils\QueryCache;
 
 /**
  * Checks when 404s are logged and that a logged hit keeps the entry status.
@@ -23,6 +25,8 @@ use StatuteSeo\Frontend\Monitor404;
  * @covers \StatuteSeo\Frontend\Monitor404
  */
 class Monitor404Test extends TestCase {
+
+    use ObjectCacheStub;
 
     /**
      * The wpdb global before the test.
@@ -49,6 +53,7 @@ class Monitor404Test extends TestCase {
         parent::setUp();
         Monkey\setUp();
         Functions\stubTranslationFunctions();
+        $this->stub_object_cache();
         Functions\when( 'get_option' )->alias(
             static function ( $name, $fallback = false ) {
                 return 'statute_seo_settings' === $name ? array() : $fallback;
@@ -112,6 +117,32 @@ class Monitor404Test extends TestCase {
              */
             public function prepare( $sql, ...$args ) {
                 return vsprintf( str_replace( array( '%s', '%d', '%i' ), array( "'%s'", '%d', '`%s`' ), $sql ), $args );
+            }
+
+            /**
+             * Rows the redirect map query returns.
+             *
+             * @var array<int, array<string, mixed>>
+             */
+            public $redirect_rows = array();
+
+            /**
+             * Number of redirect map queries run.
+             *
+             * @var int
+             */
+            public $map_queries = 0;
+
+            /**
+             * Count a redirect map query and return its rows.
+             *
+             * @since 1.0.0
+             *
+             * @return array<int, array<string, mixed>>
+             */
+            public function get_results() {
+                ++$this->map_queries;
+                return $this->redirect_rows;
             }
 
             /**
@@ -232,5 +263,87 @@ class Monitor404Test extends TestCase {
 
         $this->assertSame( 4, $this->db->row['hits'] );
         $this->assertStringContainsString( "WHERE uri = '/old-page' AND status = 'redirected'", $this->db->queries[0] );
+    }
+
+    /**
+     * Logging a hit invalidates the cached reads of the 404 logs table.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_logged_hit_invalidates_cached_reads(): void {
+        Functions\when( 'is_404' )->justReturn( true );
+        $_SERVER['REQUEST_URI'] = '/old-page';
+        $key                    = QueryCache::key( '404_logs_stats', array( QueryCache::LOGS_404 ), array() );
+
+        ( new Monitor404() )->capture_404();
+
+        $this->assertNotSame( $key, QueryCache::key( '404_logs_stats', array( QueryCache::LOGS_404 ), array() ) );
+    }
+
+    /**
+     * The redirect map is read once, kept in the object cache, and read again
+     * after the redirect cache is cleared; counting a redirect hit invalidates
+     * the cached reads of the table but keeps the map.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_redirect_map_is_cached_until_cleared(): void {
+        $this->db->row['status'] = 'redirected';
+        $this->db->redirect_rows = array(
+            array(
+                'uri'           => '/old-page',
+                'redirect_to'   => 'https://example.test/',
+                'redirect_type' => 301,
+            ),
+        );
+        $_SERVER['REQUEST_URI']  = '/old-page';
+        $transients              = array();
+        Functions\when( 'is_admin' )->justReturn( false );
+        Functions\when( 'get_transient' )->alias(
+            static function ( $name ) use ( &$transients ) {
+                return $transients[ $name ] ?? false;
+            }
+        );
+        Functions\when( 'set_transient' )->alias(
+            static function ( $name, $value ) use ( &$transients ) {
+                $transients[ $name ] = $value;
+                return true;
+            }
+        );
+        Functions\when( 'delete_transient' )->alias(
+            static function ( $name ) use ( &$transients ) {
+                unset( $transients[ $name ] );
+                return true;
+            }
+        );
+        Functions\when( 'wp_safe_redirect' )->alias(
+            static function () {
+                throw new RuntimeException( 'redirected' );
+            }
+        );
+        $redirect = static function () {
+            try {
+                ( new Monitor404() )->execute_redirects();
+            } catch ( RuntimeException $e ) {
+                return $e->getMessage();
+            }
+            return 'not redirected';
+        };
+        $key      = QueryCache::key( '404_logs_stats', array( QueryCache::LOGS_404 ), array() );
+
+        $this->assertSame( 'redirected', $redirect() );
+        $this->assertSame( 'redirected', $redirect() );
+        $this->assertSame( 1, $this->db->map_queries, 'The second redirect must not query the redirect map.' );
+        $this->assertNotSame( $key, QueryCache::key( '404_logs_stats', array( QueryCache::LOGS_404 ), array() ) );
+
+        Monitor404::clear_redirect_cache();
+        $this->db->redirect_rows = array();
+
+        $this->assertSame( 'not redirected', $redirect() );
+        $this->assertSame( 2, $this->db->map_queries );
     }
 }

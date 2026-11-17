@@ -266,12 +266,12 @@ class MigrationService {
         }
         $placeholders = implode( ',', array_fill( 0, count( $meta_keys ), '%s' ) );
         $sql          = "SELECT COUNT(DISTINCT post_id) FROM {$wpdb->postmeta} WHERE meta_key IN ($placeholders)"; // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- $placeholders built locally from %s tokens; $meta_keys are the only replacements.
-        $count        = (int) $wpdb->get_var( $wpdb->prepare( $sql, $meta_keys ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
+        $count        = (int) $wpdb->get_var( $wpdb->prepare( $sql, $meta_keys ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Import detection reads another plugin's data once per migration screen check; not worth caching.
 
         // AIOSEO Lite stores data in its own table and may have no postmeta at all.
         if ( 'aio' === $plugin_key ) {
             $table = $wpdb->prefix . 'aioseo_posts';
-            $found = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) );
+            $found = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Table existence check for import detection; must reflect the live schema.
             if ( is_string( $found ) && $found === $table ) {
                 $table_count = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(DISTINCT post_id) FROM %i', $table ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
                 if ( $table_count > $count ) {
