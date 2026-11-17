@@ -176,7 +176,7 @@ Namespace: `statute-seo/v1`, under `/wp-json/statute-seo/v1/`. These routes serv
 | Role Manager | `/role-manager` |
 | Statute Cloud account and sync | `/cloud` |
 | AI tools | `/ai`, `/keyword-research`, `/content-brief`, `/rank-tracking`, and the internal link routes `/insert`, `/dismiss`, `/undo` |
-| Content AI writing | `/write`, `/chat`, `/voices`, `/voice-learn`, and the `/images` routes (not available yet) |
+| Content AI writing | `/write`, `/chat`, `/voices`, `/voice-learn`, and the `/images/generate` and `/images/sideload` routes |
 | Search Console | `/gsc` |
 | Broken links | `/broken-links` |
 

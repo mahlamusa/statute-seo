@@ -98,7 +98,7 @@ Columns: order · slug · title · plan · scope · covers · screens (A = admin
 | # | Slug | Title | Plan | Scope | Covers | Screens | WP |
 |---|---|---|---|---|---|---|---|
 | 1 | manage-modules | Turn modules on and off | free | Modules page, Enable all, Settings links, "Missing: X", menu items that appear. | F-1.4 | A `BASE/wp-admin/admin.php?page=statute-seo-modules` (card on/off, Missing badge) | WP1 |
-| 2 | module-reference | Every module at a glance | free | Table of all 16 modules: what each does, required plugin, where its settings live, link to its article. | F-2.1–F-2.16 | none | WP1 |
+| 2 | module-reference | Every module at a glance | free | Table of all 17 modules: what each does, required plugin, where its settings live, link to its article. | F-2.1–F-2.16 | none | WP1 |
 | 3 | image-seo | Add missing image alt and title text automatically | free | Image SEO module and format variables; difference from AI alt text. | F-2.6, F-3.8, F-5.8 | A `BASE/wp-admin/admin.php?page=statute-seo-settings#image_seo`; F view-source of `BASE/post-138/` (img alt) | WP1 |
 | 4 | link-counter | Count internal and external links | free | What the Link Counter stores and where it's used. | F-2.8 | A Modules card | WP1 |
 
