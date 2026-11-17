@@ -29,6 +29,7 @@ class UserSettingsController {
     private const EDITABLE_KEYS = array(
         '_statute_seo_title',
         '_statute_seo_meta_description',
+        '_statute_seo_canonical_url',
         '_statute_seo_robots',
     );
 

@@ -122,8 +122,8 @@ class MetaFieldsTest extends TestCase {
 
         MetaFields::register();
 
-        // 3 user meta keys.
-        $this->assertSame( 3, $user_meta_calls );
+        // 4 user meta keys: title, description, canonical URL and robots.
+        $this->assertSame( 4, $user_meta_calls );
     }
 
     /**

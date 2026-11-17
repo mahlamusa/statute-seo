@@ -299,8 +299,8 @@
                             style="flex-direction: column; align-items: stretch; gap: 6px;"
                         >
                             <div class="row" style="justify-content: space-between; gap: 8px;">
-                                <DotPill :tone="severityTone(p.severity)">
-                                    {{ severityLabel(p.severity) }}
+                                <DotPill :tone="readabilitySeverity(p.severity).tone">
+                                    {{ readabilitySeverity(p.severity).label }}
                                 </DotPill>
                                 <span class="dim" style="font-size: 11.5px;">¶ {{ p.index + 1 }}</span>
                             </div>
@@ -345,6 +345,7 @@ import { __, sprintf } from '@wordpress/i18n'
 import { useDrawerStore } from '../store'
 import { generateMeta, suggestKeywords, analyzeReadability, optimizePost, revertOptimization, fetchOptimizeStatus } from '../api'
 import { openOptimizeScope } from '../optimize/useOptimizeScope'
+import { readabilitySeverity } from '../readabilitySeverity'
 import { useContentAi } from '../useContentAi'
 import { contentAiOverrides } from '../useTemplateResolver'
 import { handleCloudError } from '@/js/cloud/handleCloudError'
@@ -649,23 +650,6 @@ function onOptimizeError(err) {
  */
 function reloadPage() {
     window.location.reload()
-}
-
-function severityTone(severity) {
-    if (severity === 'high' || severity === 'error') return 'red'
-    if (severity === 'medium' || severity === 'warn') return 'amber'
-    return 'neutral'
-}
-
-function severityLabel(severity) {
-    switch (severity) {
-        case 'high':   return __( 'High', 'statute-seo' )
-        case 'medium': return __( 'Medium', 'statute-seo' )
-        case 'low':    return __( 'Low', 'statute-seo' )
-        case 'error':  return __( 'Error', 'statute-seo' )
-        case 'warn':   return __( 'Warning', 'statute-seo' )
-        default:       return __( 'Info', 'statute-seo' )
-    }
 }
 
 /**

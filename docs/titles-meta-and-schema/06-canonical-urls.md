@@ -8,7 +8,7 @@ order: 6
 excerpt: How Statute SEO adds canonical tags automatically, when to override one for a single post or term, and how to check it in your page source.
 plan: free
 screenshots: []
-updated: 2026-11-14
+updated: 2026-11-17
 ---
 
 A canonical tag tells search engines which address is the main version of a page, so that copies (with tracking parameters, for example) do not compete with it. Statute SEO adds one for you. There is nothing to switch on.
@@ -24,7 +24,7 @@ Statute SEO replaces WordPress's own canonical tag with its own, so each page ha
 | Category, tag or other term archive | The term's archive address |
 | Author archive | The author's archive address |
 
-Page 2 and later of a category, tag or author archive point to themselves (for example `/category/garden/page/2/`), as Google recommends for paginated pages. A custom canonical you set on the term wins over this.
+Page 2 and later of a category, tag or author archive point to themselves (for example `/category/garden/page/2/`), as Google recommends for paginated pages. A custom canonical you set on the term or author wins over this.
 
 On AMP pages (with the AMP module), the canonical points to the normal version of the page, with the AMP parameters removed.
 

@@ -19,8 +19,11 @@ AI readability analysis goes further than the built-in readability checks. It po
 4. Read the result:
    - a **score** and band (for example **78 Good**),
    - a short summary of the post's readability,
-   - a list of findings. Each finding has a level label (such as **Info**), the paragraph number (¶), the issue (such as "sentence too long" or "passive voice"), the passage it found and, where possible, a **Try:** rewrite.
+   - a list of findings. Each finding has a level label, the paragraph number (¶), the issue (such as "sentence too long" or "passive voice"), the passage it found and, where possible, a **Try:** rewrite.
 
+   The level label shows how serious the AI rates the finding: **Critical** (red), **Warning** (gold) or **Info** (grey). Start with the Critical findings.
+
+<!-- RECHECK: retake this screenshot once the Critical, Warning and Info level pills are on the test site; the current shot shows every finding as Info. -->
 ![AI readability findings with suggested rewrites](../_media/ai-tools--readability-analysis--01-result.png)
 
 The paragraph number counts the blocks of your post from the top: each paragraph, heading and list item is one block. In the example, ¶ 10, 12, 13 and 14 are items in a packing list.

@@ -13,7 +13,7 @@ updated: 2026-11-17
 
 **Statute SEO > AI** ("Write, fix and optimize with AI.") is home for everything that runs on Statute Cloud.
 
-![The AI page when connected](../_media/statute-cloud-and-credits--ai-tools-page--01-overview.png)
+![The AI page when connected, on the Overview tab](../_media/statute-cloud-and-credits--ai-tools-page--01-overview.png)
 
 What you see depends on the connection:
 

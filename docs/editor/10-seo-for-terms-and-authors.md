@@ -8,7 +8,7 @@ order: 10
 excerpt: Give category, tag and author archive pages their own SEO title, description, social and robots settings with the same SEO drawer you use for posts.
 plan: free
 screenshots: [editor--seo-for-terms-and-authors--01-category-list-chip.png, editor--seo-for-terms-and-authors--02-term-drawer.png, editor--seo-for-terms-and-authors--03-users-list-chip.png]
-updated: 2026-11-14
+updated: 2026-11-17
 ---
 
 Category, tag and author archive pages can rank in search too. Statute SEO adds the SEO drawer to them, so you can set their title and description just like a post.
@@ -35,7 +35,7 @@ On **Social** you can set Open Graph and X values for the archive. On **Advanced
    ![The SEO column on the Users screen](../_media/editor--seo-for-terms-and-authors--03-users-list-chip.png)
 
 2. Fill in the **SEO title** and **Meta description** for the author archive (`/author/username/`).
-3. On **Advanced**, tick **noindex** if the author page should stay out of search results.
+3. On **Advanced**, tick **noindex** if the author page should stay out of search results, or set a **Canonical URL** if another page should rank instead of the author archive.
 4. Click **Save changes**.
 
 If an author has no SEO description, Statute SEO uses the **Author archive description** template from **Statute SEO > Settings > Titles & Meta > Archive pages**. See [Author, date, search and 404 page titles](../titles-meta-and-schema/05-archive-and-special-pages.md).

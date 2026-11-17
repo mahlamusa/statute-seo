@@ -21,7 +21,7 @@ Once your settings are how you want them, save a copy. You can restore it after 
 
 Your browser downloads a file named like `statute-seo-settings-2026-11-14.json`. Keep it somewhere safe.
 
-![Export Settings with every group ticked](../_media/settings-and-tools--import-export-settings--01-export.png)
+![Export Settings with every group ticked, including Images and AI templates](../_media/settings-and-tools--import-export-settings--01-export.png)
 
 The groups match the sections of **Statute SEO > Settings**, plus:
 

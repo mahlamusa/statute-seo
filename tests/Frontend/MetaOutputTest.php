@@ -746,21 +746,25 @@ class MetaOutputTest extends TestCase {
     }
 
     /**
-     * Page 2 of an author archive has a self-referencing canonical.
+     * Render the canonical link tag for an author archive page.
      *
-     * @runInSeparateProcess
-     * @preserveGlobalState disabled
+     * @since 1.0.0
      *
-     * @return void
+     * @param int    $paged  Current page number, 0 on page 1.
+     * @param string $custom Custom canonical URL stored on the author, or empty.
+     *
+     * @return string Printed canonical markup.
      */
-    public function test_paged_author_archive_canonical_points_at_itself(): void {
+    private function render_author_canonical( int $paged, string $custom = '' ): string {
         Functions\when( 'is_front_page' )->justReturn( false );
         foreach ( array( 'is_singular', 'is_category', 'is_tag', 'is_tax' ) as $tag ) {
             Functions\when( $tag )->justReturn( false );
         }
         Functions\when( 'is_author' )->justReturn( true );
-        Functions\when( 'is_paged' )->justReturn( true );
-        Functions\when( 'get_query_var' )->justReturn( 2 );
+        Functions\when( 'is_paged' )->justReturn( $paged > 1 );
+        Functions\when( 'get_query_var' )->justReturn( $paged );
+        Functions\when( 'get_queried_object_id' )->justReturn( 3 );
+        Functions\expect( 'get_user_meta' )->with( 3, '_statute_seo_canonical_url', true )->andReturn( $custom );
         Functions\when( 'get_author_posts_url' )->justReturn( 'https://example.com/author/ada/' );
         Functions\when( 'trailingslashit' )->alias(
             function ( $value ) {
@@ -785,7 +789,60 @@ class MetaOutputTest extends TestCase {
         ob_start();
         $method->invoke( new MetaOutput() );
 
-        $this->assertSame( '<link rel="canonical" href="https://example.com/author/ada/page/2/" />' . "\n", (string) ob_get_clean() );
+        return (string) ob_get_clean();
+    }
+
+    /**
+     * Page 2 of an author archive has a self-referencing canonical.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_paged_author_archive_canonical_points_at_itself(): void {
+        $this->assertSame(
+            '<link rel="canonical" href="https://example.com/author/ada/page/2/" />' . "\n",
+            $this->render_author_canonical( 2 )
+        );
+    }
+
+    /**
+     * Page 1 of an author archive without a custom canonical uses the author archive URL.
+     *
+     * @since 1.0.0
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_first_page_author_archive_canonical_is_author_link(): void {
+        $this->assertSame(
+            '<link rel="canonical" href="https://example.com/author/ada/" />' . "\n",
+            $this->render_author_canonical( 0 )
+        );
+    }
+
+    /**
+     * A custom canonical set in the author SEO drawer wins on every page of the archive.
+     *
+     * @since 1.0.0
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_author_archive_uses_custom_canonical(): void {
+        $this->assertSame(
+            '<link rel="canonical" href="https://example.com/about-ada/" />' . "\n",
+            $this->render_author_canonical( 0, 'https://example.com/about-ada/' )
+        );
+        $this->assertSame(
+            '<link rel="canonical" href="https://example.com/about-ada/" />' . "\n",
+            $this->render_author_canonical( 3, 'https://example.com/about-ada/' )
+        );
     }
 
     /**
