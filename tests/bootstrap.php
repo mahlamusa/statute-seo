@@ -393,6 +393,15 @@ if ( ! class_exists( 'WP_Post' ) ) {
         public $post_author = 0;
 
         /**
+         * Last modified date in GMT.
+         *
+         * @since 1.0.0
+         *
+         * @var string
+         */
+        public $post_modified_gmt = '';
+
+        /**
          * Copy the given object's fields onto the stub.
          *
          * @param object|null $post Source post fields.

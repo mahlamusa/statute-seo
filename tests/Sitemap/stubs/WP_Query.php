@@ -10,7 +10,7 @@
 
 if ( ! class_exists( 'WP_Query' ) ) {
     /**
-     * Records the query arguments and returns no posts.
+     * Records the query arguments and returns no posts unless a test sets a result handler.
      *
      * @since 1.0.0
      */
@@ -22,6 +22,17 @@ if ( ! class_exists( 'WP_Query' ) ) {
          * @var array<string, mixed>
          */
         public static $last_args = array();
+
+        /**
+         * Optional result handler: receives the query arguments and returns
+         * the posts, or an array with posts and found_posts keys. Null returns
+         * no posts. Tests that set it reset it in their tear down.
+         *
+         * @since 1.0.0
+         *
+         * @var callable|null
+         */
+        public static $handler = null;
 
         /**
          * Posts found by the query.
@@ -38,7 +49,7 @@ if ( ! class_exists( 'WP_Query' ) ) {
         public $found_posts = 0;
 
         /**
-         * Record the query arguments.
+         * Record the query arguments and, when a handler is set, load its result.
          *
          * @since 1.0.0
          *
@@ -46,6 +57,18 @@ if ( ! class_exists( 'WP_Query' ) ) {
          */
         public function __construct( $args = array() ) {
             self::$last_args = $args;
+            if ( null === self::$handler ) {
+                return;
+            }
+
+            $result = ( self::$handler )( $args );
+            if ( isset( $result['posts'] ) ) {
+                $this->posts       = $result['posts'];
+                $this->found_posts = (int) ( $result['found_posts'] ?? count( $result['posts'] ) );
+                return;
+            }
+            $this->posts       = $result;
+            $this->found_posts = count( $result );
         }
     }
 }

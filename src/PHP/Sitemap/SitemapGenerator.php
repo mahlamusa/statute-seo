@@ -2,6 +2,7 @@
 namespace StatuteSeo\Sitemap;
 
 use StatuteSeo\Settings;
+use StatuteSeo\Utils\ExcludedIds;
 use WP_Post;
 use WP_Query;
 
@@ -35,6 +36,7 @@ class SitemapGenerator {
      *
      * @param string $post_type Post type slug.
      * @param int    $page      Page number (1-based).
+     *
      * @return string XML string.
      */
     public function generate_post_type_sitemap( string $post_type, int $page ): string {
@@ -42,40 +44,55 @@ class SitemapGenerator {
         $exclude_posts  = $this->get_excluded_post_ids();
         $include_images = (bool) Settings::get( 'sitemap', 'include_images', false );
 
-        $args = array(
-            'post_type'      => $post_type,
-            'post_status'    => 'publish',
-            'posts_per_page' => $per_page,
-            'paged'          => $page,
-            'orderby'        => 'modified',
-            'order'          => 'DESC',
-            'no_found_rows'  => true,
-        );
+        $window = ExcludedIds::window( $page, $per_page, $exclude_posts );
 
-        if ( ! empty( $exclude_posts ) ) {
-            $args['post__not_in'] = $exclude_posts;
-        }
-
-        // Exclude noindex posts and posts flagged as excluded from the sitemap.
-        $args['meta_query'] = array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
-            'relation' => 'AND',
+        // Excluded posts are dropped in PHP, so the query reads IDs only.
+        $ids_query = new WP_Query(
             array(
-                'relation' => 'OR',
-                array(
-                    'key'     => '_statute_seo_robots',
-                    'compare' => 'NOT EXISTS',
+                'post_type'      => $post_type,
+                'post_status'    => 'publish',
+                'posts_per_page' => $window['limit'],
+                'offset'         => $window['offset'],
+                'orderby'        => 'modified',
+                'order'          => 'DESC',
+                'fields'         => 'ids',
+                'no_found_rows'  => true,
+                // Exclude noindex posts and posts flagged as excluded from the sitemap.
+                'meta_query'     => array( // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_query
+                    'relation' => 'AND',
+                    array(
+                        'relation' => 'OR',
+                        array(
+                            'key'     => '_statute_seo_robots',
+                            'compare' => 'NOT EXISTS',
+                        ),
+                        array(
+                            'key'     => '_statute_seo_robots',
+                            'value'   => 'noindex',
+                            'compare' => 'NOT LIKE',
+                        ),
+                    ),
+                    SitemapCache::get_exclude_flag_meta_query(),
                 ),
-                array(
-                    'key'     => '_statute_seo_robots',
-                    'value'   => 'noindex',
-                    'compare' => 'NOT LIKE',
-                ),
-            ),
-            SitemapCache::get_exclude_flag_meta_query(),
+            )
         );
 
-        $query = new WP_Query( $args );
-        $posts = $query->posts;
+        $post_ids = ExcludedIds::page( $ids_query->posts, $exclude_posts, $page, $per_page );
+        $posts    = array();
+        if ( ! empty( $post_ids ) ) {
+            $query = new WP_Query(
+                array(
+                    'post_type'           => $post_type,
+                    'post_status'         => 'publish',
+                    'post__in'            => $post_ids,
+                    'orderby'             => 'post__in',
+                    'posts_per_page'      => count( $post_ids ),
+                    'ignore_sticky_posts' => true,
+                    'no_found_rows'       => true,
+                )
+            );
+            $posts = $query->posts;
+        }
 
         $urls = array();
         foreach ( $posts as $post ) {
@@ -103,6 +120,7 @@ class SitemapGenerator {
      *
      * @param string $taxonomy Taxonomy slug.
      * @param int    $page     Page number (1-based).
+     *
      * @return string XML string.
      */
     public function generate_taxonomy_sitemap( string $taxonomy, int $page ): string {
@@ -110,24 +128,20 @@ class SitemapGenerator {
         $exclude_terms = $this->get_excluded_term_ids();
         $noindex_empty = (bool) Settings::get( 'titles', 'noindex_empty_taxonomies', false );
 
-        $args = array(
-            'taxonomy'   => $taxonomy,
-            'number'     => $per_page,
-            'offset'     => ( $page - 1 ) * $per_page,
-            'hide_empty' => $noindex_empty,
-            'orderby'    => 'count',
-            'order'      => 'DESC',
+        $window = ExcludedIds::window( $page, $per_page, $exclude_terms );
+        $terms  = get_terms(
+            array(
+                'taxonomy'   => $taxonomy,
+                'number'     => max( 0, $window['limit'] ),
+                'offset'     => $window['offset'],
+                'hide_empty' => $noindex_empty,
+                'orderby'    => 'count',
+                'order'      => 'DESC',
+            )
         );
 
-        if ( ! empty( $exclude_terms ) ) {
-            $args['exclude'] = $exclude_terms;
-        }
-
-        $terms = get_terms( $args );
-
-        if ( is_wp_error( $terms ) ) {
-            $terms = array();
-        }
+        // Excluded terms are dropped in PHP after the query.
+        $terms = is_wp_error( $terms ) ? array() : ExcludedIds::page( $terms, $exclude_terms, $page, $per_page );
 
         // Pre-fetch a single lastmod for the whole taxonomy to avoid per-term queries.
         $taxonomy_lastmod = $this->get_taxonomy_lastmod_bulk( $taxonomy );

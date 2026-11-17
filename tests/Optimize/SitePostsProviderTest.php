@@ -58,6 +58,8 @@ class SitePostsProviderTest extends TestCase {
     /**
      * Pillar content comes first and is left out of the newest-posts query.
      *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_lists_pillar_content_first(): void {
@@ -68,14 +70,40 @@ class SitePostsProviderTest extends TestCase {
         $this->assertSame( array( 3, 9, 8 ), array_column( $list, 'id' ) );
         $this->assertSame( '_statute_seo_pillar_content', $this->queries[0]['meta_key'] );
         $this->assertSame( '1', $this->queries[0]['meta_value'] );
-        $this->assertSame( array( 42 ), $this->queries[0]['exclude'] );
+        $this->assertArrayNotHasKey( 'exclude', $this->queries[0] );
+        $this->assertSame( SitePostsProvider::MAX + 1, $this->queries[0]['posts_per_page'] );
         $this->assertArrayNotHasKey( 'meta_key', $this->queries[1] );
-        $this->assertSame( array( 42, 3 ), $this->queries[1]['exclude'] );
-        $this->assertSame( SitePostsProvider::MAX - 1, $this->queries[1]['posts_per_page'] );
+        $this->assertArrayNotHasKey( 'exclude', $this->queries[1] );
+        $this->assertSame( SitePostsProvider::MAX - 1 + 2, $this->queries[1]['posts_per_page'] );
+    }
+
+    /**
+     * The post being optimized and the pillar posts are dropped in PHP, and the cap still holds.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_excluded_posts_are_dropped_and_cap_holds(): void {
+        $newest = array( $this->post( 42 ), $this->post( 3 ) );
+        for ( $id = 100; $id < 100 + SitePostsProvider::MAX; $id++ ) {
+            $newest[] = $this->post( $id );
+        }
+        $this->stub_posts( array( $this->post( 42 ), $this->post( 3 ) ), $newest );
+
+        $list = ( new SitePostsProvider() )->list( 42 );
+        $ids  = array_column( $list, 'id' );
+
+        $this->assertCount( SitePostsProvider::MAX, $list );
+        $this->assertNotContains( 42, $ids );
+        $this->assertSame( 1, count( array_keys( $ids, 3, true ) ) );
+        $this->assertSame( array( 3, 100, 101 ), array_slice( $ids, 0, 3 ) );
     }
 
     /**
      * Without pillar content the list is the newest posts up to the cap.
+     *
+     * @since 1.0.0
      *
      * @return void
      */
@@ -94,17 +122,19 @@ class SitePostsProviderTest extends TestCase {
             ),
             $list
         );
-        $this->assertSame( SitePostsProvider::MAX, $this->queries[1]['posts_per_page'] );
+        $this->assertSame( SitePostsProvider::MAX + 1, $this->queries[1]['posts_per_page'] );
     }
 
     /**
      * Pillar content filling the cap skips the newest-posts query.
      *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_pillar_content_filling_the_cap_skips_newest_posts(): void {
         $pillars = array();
-        for ( $id = 1; $id <= SitePostsProvider::MAX; $id++ ) {
+        for ( $id = 1000; $id < 1000 + SitePostsProvider::MAX; $id++ ) {
             $pillars[] = $this->post( $id );
         }
         $this->stub_posts( $pillars, array( $this->post( 999 ) ) );

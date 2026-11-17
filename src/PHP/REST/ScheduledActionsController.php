@@ -391,7 +391,8 @@ class ScheduledActionsController {
         try {
             switch ( $operation ) {
                 case 'run':
-                    do_action_ref_array( $action->get_hook(), $action->get_args() );
+                    // Every allowed hook starts with statute_seo_, so the name is rebuilt on that literal prefix.
+                    do_action_ref_array( 'statute_seo_' . substr( $action->get_hook(), strlen( 'statute_seo_' ) ), $action->get_args() );
                     $store->mark_complete( $action_id );
                     break;
                 case 'cancel':

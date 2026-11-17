@@ -51,10 +51,10 @@ class WpmlProvider extends AbstractProvider {
      *
      * @since 1.0.0
      *
-     * @return string
+     * @return string BCP-47 locale of the current request.
      */
     public function get_current_language(): string {
-        $code = (string) apply_filters( 'wpml_current_language', null );
+        $code = (string) apply_filters( 'wpml_current_language', null ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WPML public API filter, not a hook this plugin defines.
         if ( '' !== $code ) {
             $locale = $this->locale_for_code( $code );
             if ( '' !== $locale ) {
@@ -69,10 +69,10 @@ class WpmlProvider extends AbstractProvider {
      *
      * @since 1.0.0
      *
-     * @return string
+     * @return string BCP-47 locale of the site default language.
      */
     public function get_default_language(): string {
-        $code = (string) apply_filters( 'wpml_default_language', null );
+        $code = (string) apply_filters( 'wpml_default_language', null ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WPML public API filter, not a hook this plugin defines.
         if ( '' !== $code ) {
             $locale = $this->locale_for_code( $code );
             if ( '' !== $locale ) {
@@ -89,7 +89,7 @@ class WpmlProvider extends AbstractProvider {
      *
      * @param int $post_id Post ID.
      *
-     * @return array<string, array{id: int, url: string}>
+     * @return array<string, array{id: int, url: string}> Translations keyed by locale.
      */
     public function get_translations( int $post_id ): array {
         if ( $post_id <= 0 || ! $this->is_active() ) {
@@ -108,7 +108,7 @@ class WpmlProvider extends AbstractProvider {
 
         $result = array();
         foreach ( $languages as $code => $locale ) {
-            $translated_id = apply_filters( 'wpml_object_id', $post_id, $post_type, false, $code );
+            $translated_id = apply_filters( 'wpml_object_id', $post_id, $post_type, false, $code ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WPML public API filter, not a hook this plugin defines.
             if ( null === $translated_id || (int) $translated_id <= 0 ) {
                 continue;
             }
@@ -133,7 +133,7 @@ class WpmlProvider extends AbstractProvider {
      * @param int    $term_id  Term ID.
      * @param string $taxonomy Taxonomy slug — WPML needs this for object IDs.
      *
-     * @return array<string, array{id: int, url: string}>
+     * @return array<string, array{id: int, url: string}> Translations keyed by locale.
      */
     public function get_term_translations( int $term_id, string $taxonomy ): array {
         if ( $term_id <= 0 || '' === $taxonomy || ! $this->is_active() ) {
@@ -147,7 +147,7 @@ class WpmlProvider extends AbstractProvider {
 
         $result = array();
         foreach ( $languages as $code => $locale ) {
-            $translated_id = apply_filters( 'wpml_object_id', $term_id, $taxonomy, false, $code );
+            $translated_id = apply_filters( 'wpml_object_id', $term_id, $taxonomy, false, $code ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WPML public API filter, not a hook this plugin defines.
             if ( null === $translated_id || (int) $translated_id <= 0 ) {
                 continue;
             }
@@ -180,7 +180,7 @@ class WpmlProvider extends AbstractProvider {
             return $cache;
         }
 
-        $languages = apply_filters( 'wpml_active_languages', null, array( 'skip_missing' => 0 ) );
+        $languages = apply_filters( 'wpml_active_languages', null, array( 'skip_missing' => 0 ) ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WPML public API filter, not a hook this plugin defines.
         if ( ! is_array( $languages ) ) {
             $cache = array();
             return $cache;

@@ -29,42 +29,42 @@ if ( ! defined( 'ABSPATH' ) ) {
     exit;
 }
 
-$show_audit_score = ! empty( $settings['include_audit_score'] );
-$show_404         = ! empty( $settings['include_404_count'] );
-$show_top_pages   = ! empty( $settings['include_top_pages'] );
+$statute_seo_show_audit_score = ! empty( $settings['include_audit_score'] );
+$statute_seo_show_404         = ! empty( $settings['include_404_count'] );
+$statute_seo_show_top_pages   = ! empty( $settings['include_top_pages'] );
 
-$audit_score  = isset( $report['audit_score'] ) ? $report['audit_score'] : null;
-$score_diff   = isset( $report['audit_score_diff'] ) ? (int) $report['audit_score_diff'] : 0;
-$issues_count = isset( $report['issues_count'] ) ? (int) $report['issues_count'] : 0;
-$error_404    = isset( $report['error_404_count'] ) ? (int) $report['error_404_count'] : 0;
-$top_pages    = isset( $report['top_pages'] ) && is_array( $report['top_pages'] ) ? $report['top_pages'] : array();
-$top_issues   = isset( $report['issues'] ) && is_array( $report['issues'] ) ? $report['issues'] : array();
+$statute_seo_audit_score  = isset( $report['audit_score'] ) ? $report['audit_score'] : null;
+$statute_seo_score_diff   = isset( $report['audit_score_diff'] ) ? (int) $report['audit_score_diff'] : 0;
+$statute_seo_issues_count = isset( $report['issues_count'] ) ? (int) $report['issues_count'] : 0;
+$statute_seo_error_404    = isset( $report['error_404_count'] ) ? (int) $report['error_404_count'] : 0;
+$statute_seo_top_pages    = isset( $report['top_pages'] ) && is_array( $report['top_pages'] ) ? $report['top_pages'] : array();
+$statute_seo_top_issues   = isset( $report['issues'] ) && is_array( $report['issues'] ) ? $report['issues'] : array();
 
 // Score colour bands match the dashboard ring component.
-$score_color = '#2d6a4f';
-if ( null !== $audit_score ) {
-    if ( $audit_score < 50 ) {
-        $score_color = '#8b1a1a';
-    } elseif ( $audit_score < 75 ) {
-        $score_color = '#d4af37';
+$statute_seo_score_color = '#2d6a4f';
+if ( null !== $statute_seo_audit_score ) {
+    if ( $statute_seo_audit_score < 50 ) {
+        $statute_seo_score_color = '#8b1a1a';
+    } elseif ( $statute_seo_audit_score < 75 ) {
+        $statute_seo_score_color = '#d4af37';
     }
 }
-$score_pct = null !== $audit_score ? max( 0, min( 100, (int) $audit_score ) ) : 0;
+$statute_seo_score_pct = null !== $statute_seo_audit_score ? max( 0, min( 100, (int) $statute_seo_audit_score ) ) : 0;
 
-$diff_label = '';
-$diff_color = '#708090';
-$diff_bg    = '#ecebe5';
-if ( $score_diff > 0 ) {
-    $diff_label = '▲ ' . $score_diff;
-    $diff_color = '#2d6a4f';
-    $diff_bg    = '#d4e3d6';
-} elseif ( $score_diff < 0 ) {
-    $diff_label = '▼ ' . abs( $score_diff );
-    $diff_color = '#8b1a1a';
-    $diff_bg    = '#f1d5cf';
+$statute_seo_diff_label = '';
+$statute_seo_diff_color = '#708090';
+$statute_seo_diff_bg    = '#ecebe5';
+if ( $statute_seo_score_diff > 0 ) {
+    $statute_seo_diff_label = '▲ ' . $statute_seo_score_diff;
+    $statute_seo_diff_color = '#2d6a4f';
+    $statute_seo_diff_bg    = '#d4e3d6';
+} elseif ( $statute_seo_score_diff < 0 ) {
+    $statute_seo_diff_label = '▼ ' . abs( $statute_seo_score_diff );
+    $statute_seo_diff_color = '#8b1a1a';
+    $statute_seo_diff_bg    = '#f1d5cf';
 }
 
-$severity_palette = array(
+$statute_seo_severity_palette = array(
     'critical' => array(
         'badge_bg' => '#f1d5cf',
         'badge_fg' => '#8b1a1a',
@@ -86,13 +86,13 @@ $severity_palette = array(
 );
 
 // Reusable inline CSS fragments to keep the template scannable.
-$mono_font  = "'JetBrains Mono','SF Mono',ui-monospace,Consolas,Menlo,monospace";
-$serif_font = "'Playfair Display',Georgia,'Times New Roman',serif";
+$statute_seo_mono_font  = "'JetBrains Mono','SF Mono',ui-monospace,Consolas,Menlo,monospace";
+$statute_seo_serif_font = "'Playfair Display',Georgia,'Times New Roman',serif";
 
 do_action( 'statute_seo_email_report_before_body', $report, $settings );
 ?>
 
-<?php if ( $show_audit_score && null !== $audit_score ) : ?>
+<?php if ( $statute_seo_show_audit_score && null !== $statute_seo_audit_score ) : ?>
 <!-- Authority Score panel — mirrors the dashboard hero ring + value pairing -->
 <tr>
     <td class="hero-pad" style="padding:20px 36px 12px;">
@@ -105,15 +105,15 @@ do_action( 'statute_seo_email_report_before_body', $report, $settings );
                     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="margin-top:12px;">
                         <tr>
                             <td style="vertical-align:baseline;">
-                                <span class="score-num" style="font-family:<?php echo esc_attr( $mono_font ); ?>;font-size:64px;font-weight:600;color:<?php echo esc_attr( $score_color ); ?>;letter-spacing:-0.03em;line-height:1;font-variant-numeric:tabular-nums;">
-                                    <?php echo esc_html( (string) (int) $audit_score ); ?>
+                                <span class="score-num" style="font-family:<?php echo esc_attr( $statute_seo_mono_font ); ?>;font-size:64px;font-weight:600;color:<?php echo esc_attr( $statute_seo_score_color ); ?>;letter-spacing:-0.03em;line-height:1;font-variant-numeric:tabular-nums;">
+                                    <?php echo esc_html( (string) (int) $statute_seo_audit_score ); ?>
                                 </span>
-                                <span class="muted" style="font-family:<?php echo esc_attr( $mono_font ); ?>;font-size:18px;color:#708090;font-weight:500;letter-spacing:-0.02em;">/100</span>
+                                <span class="muted" style="font-family:<?php echo esc_attr( $statute_seo_mono_font ); ?>;font-size:18px;color:#708090;font-weight:500;letter-spacing:-0.02em;">/100</span>
                             </td>
                             <td align="right" style="vertical-align:baseline;">
-                                <?php if ( '' !== $diff_label ) : ?>
-                                <span style="display:inline-block;font-family:<?php echo esc_attr( $mono_font ); ?>;font-size:12px;font-weight:600;padding:5px 11px;border-radius:9999px;background-color:<?php echo esc_attr( $diff_bg ); ?>;color:<?php echo esc_attr( $diff_color ); ?>;letter-spacing:0.01em;">
-                                    <?php echo esc_html( $diff_label ); ?>
+                                <?php if ( '' !== $statute_seo_diff_label ) : ?>
+                                <span style="display:inline-block;font-family:<?php echo esc_attr( $statute_seo_mono_font ); ?>;font-size:12px;font-weight:600;padding:5px 11px;border-radius:9999px;background-color:<?php echo esc_attr( $statute_seo_diff_bg ); ?>;color:<?php echo esc_attr( $statute_seo_diff_color ); ?>;letter-spacing:0.01em;">
+                                    <?php echo esc_html( $statute_seo_diff_label ); ?>
                                 </span>
                                 <?php endif; ?>
                             </td>
@@ -124,7 +124,7 @@ do_action( 'statute_seo_email_report_before_body', $report, $settings );
             <tr>
                 <td style="padding:0 26px 22px;">
                     <div style="height:6px;background-color:#ffffff;border:1px solid #d8d4c8;border-radius:9999px;overflow:hidden;">
-                        <div style="height:6px;width:<?php echo esc_attr( (string) $score_pct ); ?>%;background-color:<?php echo esc_attr( $score_color ); ?>;border-radius:9999px;"></div>
+                        <div style="height:6px;width:<?php echo esc_attr( (string) $statute_seo_score_pct ); ?>%;background-color:<?php echo esc_attr( $statute_seo_score_color ); ?>;border-radius:9999px;"></div>
                     </div>
                 </td>
             </tr>
@@ -138,21 +138,21 @@ do_action( 'statute_seo_email_report_before_body', $report, $settings );
     <td class="section-pad" style="padding:8px 36px 8px;">
         <table role="presentation" class="stack" width="100%" cellpadding="0" cellspacing="0" border="0">
             <tr>
-                <td style="<?php echo $show_404 ? 'width:50%;' : 'width:100%;'; ?>padding:0 <?php echo $show_404 ? '6px 12px 0' : '0 12px 0'; ?>;vertical-align:top;">
+                <td style="<?php echo $statute_seo_show_404 ? 'width:50%;' : 'width:100%;'; ?>padding:0 <?php echo $statute_seo_show_404 ? '6px 12px 0' : '0 12px 0'; ?>;vertical-align:top;">
                     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="panel-inset" style="background-color:#ecebe5;border:1px solid #d8d4c8;border-radius:10px;">
                         <tr>
                             <td style="padding:16px 18px;">
                                 <div class="muted" style="font-size:11.5px;letter-spacing:0.18em;text-transform:uppercase;color:#708090;font-weight:700;line-height:1;">
                                     <?php esc_html_e( 'New issues', 'statute-seo' ); ?>
                                 </div>
-                                <div class="ink" style="font-family:<?php echo esc_attr( $mono_font ); ?>;font-size:28px;font-weight:600;color:#002147;margin-top:8px;letter-spacing:-0.03em;line-height:1.1;font-variant-numeric:tabular-nums;">
-                                    <?php echo esc_html( (string) $issues_count ); ?>
+                                <div class="ink" style="font-family:<?php echo esc_attr( $statute_seo_mono_font ); ?>;font-size:28px;font-weight:600;color:#002147;margin-top:8px;letter-spacing:-0.03em;line-height:1.1;font-variant-numeric:tabular-nums;">
+                                    <?php echo esc_html( (string) $statute_seo_issues_count ); ?>
                                 </div>
                             </td>
                         </tr>
                     </table>
                 </td>
-                <?php if ( $show_404 ) : ?>
+                <?php if ( $statute_seo_show_404 ) : ?>
                 <td style="width:50%;padding:0 0 12px 6px;vertical-align:top;">
                     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" class="panel-inset" style="background-color:#ecebe5;border:1px solid #d8d4c8;border-radius:10px;">
                         <tr>
@@ -160,8 +160,8 @@ do_action( 'statute_seo_email_report_before_body', $report, $settings );
                                 <div class="muted" style="font-size:11.5px;letter-spacing:0.18em;text-transform:uppercase;color:#708090;font-weight:700;line-height:1;">
                                     <?php esc_html_e( '404 errors', 'statute-seo' ); ?>
                                 </div>
-                                <div class="ink" style="font-family:<?php echo esc_attr( $mono_font ); ?>;font-size:28px;font-weight:600;color:#d4af37;margin-top:8px;letter-spacing:-0.03em;line-height:1.1;font-variant-numeric:tabular-nums;">
-                                    <?php echo esc_html( (string) $error_404 ); ?>
+                                <div class="ink" style="font-family:<?php echo esc_attr( $statute_seo_mono_font ); ?>;font-size:28px;font-weight:600;color:#d4af37;margin-top:8px;letter-spacing:-0.03em;line-height:1.1;font-variant-numeric:tabular-nums;">
+                                    <?php echo esc_html( (string) $statute_seo_error_404 ); ?>
                                 </div>
                             </td>
                         </tr>
@@ -173,7 +173,7 @@ do_action( 'statute_seo_email_report_before_body', $report, $settings );
     </td>
 </tr>
 
-<?php if ( $show_top_pages && ! empty( $top_pages ) ) : ?>
+<?php if ( $statute_seo_show_top_pages && ! empty( $statute_seo_top_pages ) ) : ?>
 <!-- Top performing pages — dashboard's audit-list / .issue treatment -->
 <tr>
     <td class="section-pad" style="padding:20px 36px 8px;">
@@ -182,43 +182,43 @@ do_action( 'statute_seo_email_report_before_body', $report, $settings );
         </div>
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#ffffff;border:1px solid #d8d4c8;border-radius:6px;overflow:hidden;">
             <?php
-            $rank      = 0;
-            $row_total = count( $top_pages );
-            foreach ( $top_pages as $top_page ) :
-                ++$rank;
-                $page_title = isset( $top_page['title'] ) ? (string) $top_page['title'] : '';
-                $page_url   = isset( $top_page['url'] ) ? (string) $top_page['url'] : '';
-                $page_score = isset( $top_page['score'] ) ? (int) $top_page['score'] : 0;
-                $row_border = $rank === $row_total ? '' : 'border-bottom:1px solid #d8d4c8;';
+            $statute_seo_rank      = 0;
+            $statute_seo_row_total = count( $statute_seo_top_pages );
+            foreach ( $statute_seo_top_pages as $statute_seo_top_page ) :
+                ++$statute_seo_rank;
+                $statute_seo_page_title = isset( $statute_seo_top_page['title'] ) ? (string) $statute_seo_top_page['title'] : '';
+                $statute_seo_page_url   = isset( $statute_seo_top_page['url'] ) ? (string) $statute_seo_top_page['url'] : '';
+                $statute_seo_page_score = isset( $statute_seo_top_page['score'] ) ? (int) $statute_seo_top_page['score'] : 0;
+                $statute_seo_row_border = $statute_seo_rank === $statute_seo_row_total ? '' : 'border-bottom:1px solid #d8d4c8;';
 
                 // Match dashboard ring colour bands for the per-page score chip.
-                $chip_bg = '#d4e3d6';
-                $chip_fg = '#1f4d3a';
-                if ( $page_score < 50 ) {
-                    $chip_bg = '#f1d5cf';
-                    $chip_fg = '#8b1a1a';
-                } elseif ( $page_score < 75 ) {
-                    $chip_bg = '#f3e6b8';
-                    $chip_fg = '#8a6a00';
+                $statute_seo_chip_bg = '#d4e3d6';
+                $statute_seo_chip_fg = '#1f4d3a';
+                if ( $statute_seo_page_score < 50 ) {
+                    $statute_seo_chip_bg = '#f1d5cf';
+                    $statute_seo_chip_fg = '#8b1a1a';
+                } elseif ( $statute_seo_page_score < 75 ) {
+                    $statute_seo_chip_bg = '#f3e6b8';
+                    $statute_seo_chip_fg = '#8a6a00';
                 }
                 ?>
             <tr>
-                <td class="divider" style="padding:14px 18px;<?php echo esc_attr( $row_border ); ?>">
+                <td class="divider" style="padding:14px 18px;<?php echo esc_attr( $statute_seo_row_border ); ?>">
                     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                         <tr>
                             <td style="vertical-align:middle;width:34px;">
-                                <span style="display:inline-block;width:28px;height:28px;line-height:28px;text-align:center;border-radius:9999px;background-color:#ecebe5;color:#708090;font-family:<?php echo esc_attr( $mono_font ); ?>;font-size:13px;font-weight:600;letter-spacing:-0.01em;font-variant-numeric:tabular-nums;">
-                                    <?php echo esc_html( (string) $rank ); ?>
+                                <span style="display:inline-block;width:28px;height:28px;line-height:28px;text-align:center;border-radius:9999px;background-color:#ecebe5;color:#708090;font-family:<?php echo esc_attr( $statute_seo_mono_font ); ?>;font-size:13px;font-weight:600;letter-spacing:-0.01em;font-variant-numeric:tabular-nums;">
+                                    <?php echo esc_html( (string) $statute_seo_rank ); ?>
                                 </span>
                             </td>
                             <td class="ink" style="vertical-align:middle;padding-left:12px;color:#002147;font-size:14.5px;line-height:1.4;">
-                                <a class="row-link" href="<?php echo esc_url( $page_url ); ?>" style="color:#002147;text-decoration:none;font-weight:600;">
-                                    <?php echo esc_html( $page_title ); ?>
+                                <a class="row-link" href="<?php echo esc_url( $statute_seo_page_url ); ?>" style="color:#002147;text-decoration:none;font-weight:600;">
+                                    <?php echo esc_html( $statute_seo_page_title ); ?>
                                 </a>
                             </td>
                             <td align="right" style="vertical-align:middle;">
-                                <span style="display:inline-block;font-family:<?php echo esc_attr( $mono_font ); ?>;padding:4px 12px;border-radius:9999px;background-color:<?php echo esc_attr( $chip_bg ); ?>;color:<?php echo esc_attr( $chip_fg ); ?>;font-size:12px;font-weight:600;letter-spacing:0.01em;font-variant-numeric:tabular-nums;">
-                                    <?php echo esc_html( (string) $page_score ); ?>
+                                <span style="display:inline-block;font-family:<?php echo esc_attr( $statute_seo_mono_font ); ?>;padding:4px 12px;border-radius:9999px;background-color:<?php echo esc_attr( $statute_seo_chip_bg ); ?>;color:<?php echo esc_attr( $statute_seo_chip_fg ); ?>;font-size:12px;font-weight:600;letter-spacing:0.01em;font-variant-numeric:tabular-nums;">
+                                    <?php echo esc_html( (string) $statute_seo_page_score ); ?>
                                 </span>
                             </td>
                         </tr>
@@ -231,7 +231,7 @@ do_action( 'statute_seo_email_report_before_body', $report, $settings );
 </tr>
 <?php endif; ?>
 
-<?php if ( ! empty( $top_issues ) ) : ?>
+<?php if ( ! empty( $statute_seo_top_issues ) ) : ?>
 <!-- Issues to address — dashboard's .issue list -->
 <tr>
     <td class="section-pad" style="padding:20px 36px 8px;">
@@ -240,33 +240,33 @@ do_action( 'statute_seo_email_report_before_body', $report, $settings );
         </div>
         <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0" style="background-color:#ffffff;border:1px solid #d8d4c8;border-radius:6px;overflow:hidden;">
             <?php
-            $issue_total = count( $top_issues );
-            $issue_idx   = 0;
-            foreach ( $top_issues as $issue ) :
-                ++$issue_idx;
-                $label      = isset( $issue['label'] ) ? (string) $issue['label'] : '';
-                $severity   = isset( $issue['severity'] ) ? (string) $issue['severity'] : 'info';
-                $count      = isset( $issue['count'] ) ? (int) $issue['count'] : 0;
-                $palette    = $severity_palette[ $severity ] ?? $severity_palette['info'];
-                $row_border = $issue_idx === $issue_total ? '' : 'border-bottom:1px solid #d8d4c8;';
+            $statute_seo_issue_total = count( $statute_seo_top_issues );
+            $statute_seo_issue_idx   = 0;
+            foreach ( $statute_seo_top_issues as $statute_seo_issue ) :
+                ++$statute_seo_issue_idx;
+                $statute_seo_label      = isset( $statute_seo_issue['label'] ) ? (string) $statute_seo_issue['label'] : '';
+                $statute_seo_severity   = isset( $statute_seo_issue['severity'] ) ? (string) $statute_seo_issue['severity'] : 'info';
+                $statute_seo_count      = isset( $statute_seo_issue['count'] ) ? (int) $statute_seo_issue['count'] : 0;
+                $statute_seo_palette    = $statute_seo_severity_palette[ $statute_seo_severity ] ?? $statute_seo_severity_palette['info'];
+                $statute_seo_row_border = $statute_seo_issue_idx === $statute_seo_issue_total ? '' : 'border-bottom:1px solid #d8d4c8;';
                 ?>
             <tr>
-                <td class="divider" style="padding:14px 18px;<?php echo esc_attr( $row_border ); ?>">
+                <td class="divider" style="padding:14px 18px;<?php echo esc_attr( $statute_seo_row_border ); ?>">
                     <table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">
                         <tr>
                             <td style="vertical-align:top;width:14px;padding-top:6px;">
-                                <span style="display:inline-block;width:10px;height:10px;border-radius:9999px;background-color:<?php echo esc_attr( $palette['dot'] ); ?>;"></span>
+                                <span style="display:inline-block;width:10px;height:10px;border-radius:9999px;background-color:<?php echo esc_attr( $statute_seo_palette['dot'] ); ?>;"></span>
                             </td>
                             <td style="vertical-align:top;padding-left:14px;">
                                 <div class="ink" style="font-size:14.5px;font-weight:600;color:#002147;line-height:1.45;">
-                                    <?php echo esc_html( $label ); ?>
+                                    <?php echo esc_html( $statute_seo_label ); ?>
                                 </div>
                                 <div class="muted" style="font-size:12.5px;color:#708090;margin-top:6px;line-height:1.5;">
-                                    <span style="display:inline-block;padding:3px 10px;border-radius:9999px;background-color:<?php echo esc_attr( $palette['badge_bg'] ); ?>;color:<?php echo esc_attr( $palette['badge_fg'] ); ?>;font-weight:700;font-size:11px;letter-spacing:0.04em;text-transform:uppercase;">
-                                        <?php echo esc_html( $palette['label'] ); ?>
+                                    <span style="display:inline-block;padding:3px 10px;border-radius:9999px;background-color:<?php echo esc_attr( $statute_seo_palette['badge_bg'] ); ?>;color:<?php echo esc_attr( $statute_seo_palette['badge_fg'] ); ?>;font-weight:700;font-size:11px;letter-spacing:0.04em;text-transform:uppercase;">
+                                        <?php echo esc_html( $statute_seo_palette['label'] ); ?>
                                     </span>
-                                    <?php if ( $count > 1 ) : ?>
-                                        &nbsp;<?php echo esc_html( sprintf( /* translators: %d: number of affected pages. */ _n( '%d page', '%d pages', $count, 'statute-seo' ), $count ) ); ?>
+                                    <?php if ( $statute_seo_count > 1 ) : ?>
+                                        &nbsp;<?php echo esc_html( sprintf( /* translators: %d: number of affected pages. */ _n( '%d page', '%d pages', $statute_seo_count, 'statute-seo' ), $statute_seo_count ) ); ?>
                                     <?php endif; ?>
                                 </div>
                             </td>

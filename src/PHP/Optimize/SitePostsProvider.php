@@ -8,6 +8,9 @@
 
 namespace StatuteSeo\Optimize;
 
+use StatuteSeo\Utils\ExcludedIds;
+use WP_Post;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -60,13 +63,12 @@ final class SitePostsProvider {
      */
     public function list( int $exclude_id ): array {
         $exclude = array( $exclude_id );
-        $pillars = get_posts(
-            array_merge(
-                $this->query_args( $exclude, self::MAX ),
-                array(
-                    'meta_key'   => self::PILLAR_META_KEY, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Pillar pages are few and the query is capped.
-                    'meta_value' => '1', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Pillar pages are few and the query is capped.
-                )
+        $pillars = $this->query(
+            $exclude,
+            self::MAX,
+            array(
+                'meta_key'   => self::PILLAR_META_KEY, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Pillar pages are few and the query is capped.
+                'meta_value' => '1', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Pillar pages are few and the query is capped.
             )
         );
 
@@ -76,7 +78,7 @@ final class SitePostsProvider {
             foreach ( $pillars as $pillar ) {
                 $exclude[] = (int) $pillar->ID;
             }
-            $posts = array_merge( $pillars, get_posts( $this->query_args( $exclude, $remaining ) ) );
+            $posts = array_merge( $pillars, $this->query( $exclude, $remaining, array() ) );
         }
 
         $list = array();
@@ -91,26 +93,37 @@ final class SitePostsProvider {
     }
 
     /**
-     * Query arguments for the candidate list.
+     * Published candidates, newest first, without the excluded posts.
+     *
+     * The excluded posts are dropped in PHP after the query, which reads
+     * enough extra rows to still return the limit.
      *
      * @since 1.0.0
      *
-     * @param int[] $exclude Posts to leave out.
-     * @param int   $limit   Maximum number of posts to return.
+     * @param int[]                $exclude Posts to leave out.
+     * @param int                  $limit   Maximum number of posts to return.
+     * @param array<string, mixed> $extra   Extra get_posts() arguments.
      *
-     * @return array<string, mixed> get_posts() arguments.
+     * @return WP_Post[] Posts.
      */
-    private function query_args( array $exclude, int $limit ): array {
-        return array(
-            'post_type'              => self::POST_TYPES,
-            'post_status'            => 'publish',
-            'posts_per_page'         => $limit,
-            'exclude'                => $exclude,
-            'orderby'                => 'date',
-            'order'                  => 'DESC',
-            'no_found_rows'          => true,
-            'update_post_meta_cache' => false,
-            'update_post_term_cache' => false,
+    private function query( array $exclude, int $limit, array $extra ): array {
+        $window = ExcludedIds::window( 1, $limit, $exclude );
+        $posts  = get_posts(
+            array_merge(
+                array(
+                    'post_type'              => self::POST_TYPES,
+                    'post_status'            => 'publish',
+                    'posts_per_page'         => $window['limit'],
+                    'orderby'                => 'date',
+                    'order'                  => 'DESC',
+                    'no_found_rows'          => true,
+                    'update_post_meta_cache' => false,
+                    'update_post_term_cache' => false,
+                ),
+                $extra
+            )
         );
+
+        return ExcludedIds::page( $posts, $exclude, 1, $limit );
     }
 }

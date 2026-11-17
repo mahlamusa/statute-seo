@@ -3,6 +3,7 @@ namespace StatuteSeo\Frontend;
 
 use StatuteSeo\Meta\RobotsDirectives;
 use StatuteSeo\Settings;
+use StatuteSeo\Utils\ExcludedIds;
 use StatuteSeo\Utils\TitleTemplate;
 use WP_Post;
 use WP_Query;
@@ -326,17 +327,29 @@ class LlmsTxtOutput {
     /**
      * Get formatted entries for a post type.
      *
-     * @param string     $post_type Post type slug.
-     * @param int        $max_posts Maximum number of posts.
+     * Excluded posts are dropped in PHP after the query, which reads enough
+     * extra rows to still fill the cap. A cap of 0 means the WordPress
+     * posts per page setting, as WP_Query reads it; a negative cap means all
+     * posts.
+     *
+     * @since 1.0.0
+     *
+     * @param string     $post_type      Post type slug.
+     * @param int        $max_posts      Maximum number of posts; 0 for the posts per page setting, below 0 for all.
      * @param array<int> $excluded_posts Post IDs to exclude.
-     * @param bool       $full Whether to include full content.
+     * @param bool       $full           Whether to include full content.
+     *
      * @return array<string> Formatted entry strings.
      */
     private function get_entries_for_post_type( string $post_type, int $max_posts, array $excluded_posts, bool $full ): array {
+        if ( 0 === $max_posts ) {
+            $max_posts = (int) get_option( 'posts_per_page' );
+        }
+        $window     = ExcludedIds::window( 1, $max_posts, $excluded_posts );
         $query_args = array(
             'post_type'      => $post_type,
             'post_status'    => 'publish',
-            'posts_per_page' => $max_posts,
+            'posts_per_page' => $window['limit'],
             'orderby'        => 'date',
             'order'          => 'DESC',
             'no_found_rows'  => true,
@@ -354,13 +367,10 @@ class LlmsTxtOutput {
             ),
         );
 
-        if ( ! empty( $excluded_posts ) ) {
-            $query_args['post__not_in'] = $excluded_posts; // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_post__not_in
-        }
         $query   = new WP_Query( $query_args );
         $entries = array();
 
-        foreach ( $query->posts as $post ) {
+        foreach ( ExcludedIds::page( $query->posts, $excluded_posts, 1, $max_posts ) as $post ) {
             $entries[] = $this->format_entry( $post, $full );
         }
 

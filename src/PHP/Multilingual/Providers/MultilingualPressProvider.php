@@ -71,14 +71,14 @@ class MultilingualPressProvider extends AbstractProvider {
      *
      * @param int $post_id Post ID.
      *
-     * @return array<string, array{id: int, url: string}>
+     * @return array<string, array{id: int, url: string}> Translations keyed by locale.
      */
     public function get_translations( int $post_id ): array {
         if ( $post_id <= 0 || ! $this->is_active() ) {
             return array();
         }
 
-        $urls = apply_filters( 'mlp_hreflang_urls', array(), $post_id );
+        $urls = apply_filters( 'mlp_hreflang_urls', array(), $post_id ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- MultilingualPress filter, not a hook this plugin defines.
         if ( ! is_array( $urls ) || empty( $urls ) ) {
             return array();
         }
