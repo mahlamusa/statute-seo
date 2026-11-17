@@ -8,7 +8,7 @@ order: 8
 excerpt: Every post, term and user meta key Statute SEO stores, which ones the REST API exposes, the option names and database tables it uses, and the route groups of its REST namespace.
 plan: free
 screenshots: []
-updated: 2026-11-16
+updated: 2026-11-17
 ---
 
 Use this page when you read Statute SEO data in your own code, migrate it, or clean it up. Every key starts with `_statute_seo_` (meta) or `statute_seo_` (options, transients, tables), so it is easy to find in the database.
@@ -55,10 +55,10 @@ All keys are registered for every post type with `register_post_meta()`, as sing
 | `_statute_seo_migrated_from` | string | no | Which SEO plugin the post's data was imported from. |
 | `_statute_seo_original_title` | string | no | The title the source plugin had, kept by the importer. |
 | `_statute_seo_original_description` | string | no | The description the source plugin had, kept by the importer. |
-| `_statute_seo_ai_generated` | integer | no | `1` on a Media Library image made with Content AI images. |
-| `_statute_seo_ai_prompt` | string | no | The prompt used to make the Content AI image: the prompt Statute Cloud wrote from the post and the description, or the user's own words when they were used exactly. |
 
 The product GTIN in Product schema comes from WooCommerce's own **GTIN, UPC, EAN, or ISBN** field, not from Statute SEO meta.
+
+Two more keys are saved on Media Library images made with Content AI images, without being registered: `_statute_seo_ai_generated` (`1` on such an image) and `_statute_seo_ai_prompt` (the prompt used to make it: the prompt Statute Cloud wrote from the post and the description, or the user's own words when they were used exactly).
 
 `_statute_seo_primary_term_{taxonomy}` holds the ID of a post's primary term in that taxonomy. `_statute_seo_primary_term_category` is set by the **Primary category** field in the SEO drawer's **Advanced** tab (shown when a post has two or more categories) and by the Yoast, Rank Math and SEOPress importers. The breadcrumb trail, the `%category%` permalink tag (through the core `post_link_category` filter) and the `%primary_category%` variable use it. A stored term that is no longer assigned to the post is ignored.
 
@@ -166,7 +166,7 @@ Namespace: `statute-seo/v1`, under `/wp-json/statute-seo/v1/`. These routes serv
 | Group | Paths start with |
 |---|---|
 | Settings, modules, onboarding, import and export of settings | `/settings`, `/modules` |
-| Dashboard data | `/dashboard`, `/posts`, `/checks` |
+| Dashboard data and the SEO drawer | `/dashboard`, `/posts`, `/terms`, `/users`, `/checks` |
 | Site audit and cloud audit | `/site-audit` |
 | Redirects and 404 Monitor | `/redirections`, `/404-monitor` |
 | Instant Indexing (IndexNow) | `/instant-indexing` |
@@ -176,7 +176,7 @@ Namespace: `statute-seo/v1`, under `/wp-json/statute-seo/v1/`. These routes serv
 | Role Manager | `/role-manager` |
 | Statute Cloud account and sync | `/cloud` |
 | AI tools | `/ai`, `/keyword-research`, `/content-brief`, `/rank-tracking`, and the internal link routes `/insert`, `/dismiss`, `/undo` |
-| Content AI writing | `/write/ticket`, `/write/complete`, `/write/job`, `/chat`, `/voices`, and the `/images` routes (not available yet) |
+| Content AI writing | `/write`, `/chat`, `/voices`, `/voice-learn`, and the `/images` routes (not available yet) |
 | Search Console | `/gsc` |
 | Broken links | `/broken-links` |
 

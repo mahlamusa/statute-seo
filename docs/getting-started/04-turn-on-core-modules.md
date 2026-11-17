@@ -8,7 +8,7 @@ order: 4
 excerpt: Statute SEO is split into modules you can switch on and off. Check the core modules every site should run, and add the extras your site needs.
 plan: free
 screenshots: [getting-started--turn-on-core-modules--01-built-in-modules.png]
-updated: 2026-11-15
+updated: 2026-11-17
 ---
 
 Statute SEO is built from modules: sitemaps, redirects, the 404 monitor, the site auditor and so on. Each one can be switched on or off in **Statute SEO > Modules**. A module you switch off disappears from the menu, stops its background jobs and stops changing your site's output, so you only run what you use.
@@ -26,7 +26,7 @@ Local SEO, Image SEO and Role Manager stay off until you switch them on: Local S
 3. Click a switch to change it. The change saves straight away; there is no Save button.
 4. Reload the page (or click any other admin link) to see new menu items, such as **Redirections**, appear in the Statute SEO menu.
 
-![The Built-in modules section as it looks on a new install, with seven of ten modules on](../_media/getting-started--turn-on-core-modules--01-built-in-modules.png)
+![The Built-in modules section as it looks on a new install, with seven of eleven modules on](../_media/getting-started--turn-on-core-modules--01-built-in-modules.png)
 
 ## The modules to start with
 
@@ -55,7 +55,7 @@ Integration modules show **Missing: …** in red when the plugin they work with 
 
 - **Enable all** and **Disable all** at the top of Built-in modules change every built-in module in one go. They leave the integration modules alone. Most sites are better off choosing modules one by one.
 - Switching a module off does not delete its data. Your redirects, 404 log and settings are still there when you switch it back on.
-- Each active module has a **Settings** link on its card that jumps to its section in **Statute SEO > Settings**.
+- An active module that has settings shows a **Settings** link on its card that jumps to its settings.
 
 ## Related
 

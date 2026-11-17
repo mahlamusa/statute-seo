@@ -179,7 +179,7 @@ class RobotsTxtEditor {
      *
      * @since 1.0.0
      *
-     * @return string
+     * @return string Suggested robots.txt content.
      */
     public static function get_default_content(): string {
         $public = (bool) get_option( 'blog_public' );
@@ -189,7 +189,7 @@ class RobotsTxtEditor {
 
         self::$bypass = true;
         /** This filter is documented in wp-includes/functions.php */
-        $output       = (string) apply_filters( 'robots_txt', $base, $public );
+        $output       = (string) apply_filters( 'robots_txt', $base, $public ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- Core robots.txt filter, applied to preview what core and other plugins add.
         self::$bypass = false;
 
         $output = str_replace( array( "\r\n", "\r" ), "\n", $output );

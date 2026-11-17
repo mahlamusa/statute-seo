@@ -55,7 +55,8 @@ final class AiToolRegistry {
      * @return array<int, array{id: string, label: string, description: string, action: string, icon: string, capability: string, url: string}> Tool definitions.
      */
     public static function all(): array {
-        $tools = apply_filters( self::FILTER, array() );
+        // The literal name is self::FILTER, spelled out so the hook name visibly carries the plugin prefix.
+        $tools = apply_filters( 'statute_seo_ai_tools', array() );
         if ( ! is_array( $tools ) ) {
             return array();
         }

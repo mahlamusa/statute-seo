@@ -8,7 +8,7 @@ order: 16
 excerpt: Every Statute SEO AI tool in one table, with where to find it, what it costs and which plan it needs.
 plan: statute-cloud
 screenshots: []
-updated: 2026-11-16
+updated: 2026-11-17
 ---
 
 All AI tools run on Statute Cloud, so your site must be connected (see [Connect your site to Statute Cloud](../statute-cloud-and-credits/02-connect-statute-cloud.md)). Every button shows its cost and your balance before it runs. Costs below were current when this page was written; **Statute SEO > AI > What each action costs** always has your account's prices.
@@ -24,7 +24,7 @@ All AI tools run on Statute Cloud, so your site must be connected (see [Connect 
 | [Keyword research](08-keyword-research.md) | Keyword ideas with volume, difficulty and intent | Drawer **AI** tab; AI page | 1 (AI estimates), 2 (live search data) | Solo for live search data |
 | [Content brief](09-content-brief.md) | Outline, questions, length and terms from the search results; create a draft | Drawer **AI** tab; AI page | 5 | Solo |
 | [Readability analysis](10-readability-analysis.md) | Paragraph-level readability findings with rewrites | Drawer **AI** tab | 2 | |
-| [FAQ generator](11-faq-generator.md) | Questions and answers inserted as a FAQ section with FAQPage schema | Drawer **AI** tab (block editor) | 2 | |
+| [FAQ generator](11-faq-generator.md) | Questions and answers inserted as a FAQ section with FAQPage schema | Drawer **AI** tab (block and classic editor) | 2 | |
 | [Social image](12-social-image-generator.md) | A 1200 × 630 sharing image, kept up to date when the title or featured image changes | Drawer **Social** tab; design on the AI page | Free (2 per image for an AI background, only when you make one) | |
 | [Internal link suggestions](13-internal-link-suggestions.md) | Links to your other posts, inserted one by one | Drawer **Links** tab; AI page | 2 | Solo |
 | [Image alt text](14-ai-image-alt-text.md) | Alt text for Media Library images | Media Library list view bulk action | 1 per image | |

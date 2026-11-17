@@ -8,7 +8,7 @@ order: 7
 excerpt: WordPress adds tags and scripts to every page that most sites never use. Remove them with Crawl Optimization to make pages lighter for visitors and crawlers.
 plan: free
 screenshots: [sitemaps-and-indexing--crawl-optimisation--01-settings.png]
-updated: 2026-11-14
+updated: 2026-11-17
 ---
 
 WordPress adds a number of links, tags and scripts to the `<head>` of every page: a shortlink, links for old blogging apps, the WordPress version, emoji scripts and more. Most sites never use them. Removing them makes each page a little smaller and gives search engines fewer extra URLs to follow.
@@ -43,7 +43,7 @@ All the options are off by default, so nothing changes until you choose.
 | Option | Removes | Risk |
 |---|---|---|
 | **Remove feed links** | The RSS and Atom feed links in the head. | Feed readers can no longer find your feed automatically. Only use it if you don't publish a feed. |
-| **Remove DNS prefetch for s.w.org** | The DNS prefetch hint for WordPress's emoji image server. | Low, but pointless unless you also remove emoji scripts. |
+| **Remove DNS prefetch for the emoji CDN** | The DNS prefetch hint for WordPress's emoji image server. | Low, but pointless unless you also remove emoji scripts. |
 | **Remove global styles inline CSS** | The inline global-styles CSS block themes print. | Can break the look of block themes. Only use it if your theme does not rely on it. |
 
 ## Check the result

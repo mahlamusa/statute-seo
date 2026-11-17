@@ -146,7 +146,7 @@ $statute_seo_uninstall_site = static function () {
 
     // Drop every custom table.
     foreach ( Database::tables() as $table ) {
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery,WordPress.DB.DirectDatabaseQuery.NoCaching,WordPress.DB.DirectDatabaseQuery.SchemaChange -- Uninstall drops the plugin tables only when Delete all data on uninstall is on.
         $wpdb->query( $wpdb->prepare( 'DROP TABLE IF EXISTS %i', $table ) );
     }
 

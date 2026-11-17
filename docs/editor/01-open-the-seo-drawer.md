@@ -8,7 +8,7 @@ order: 1
 excerpt: The SEO drawer is where you edit the SEO title, description, social, advanced and schema settings for any post, page, category, tag or author. Here is every way to open it.
 plan: free
 screenshots: [editor--open-the-seo-drawer--01-score-chip.png, editor--open-the-seo-drawer--02-drawer-general.png, editor--open-the-seo-drawer--03-list-row-chip.png]
-updated: 2026-11-14
+updated: 2026-11-17
 ---
 
 Statute SEO keeps all per-page SEO settings in one panel, the **SEO drawer**. It slides in from the right and works the same way for posts, pages, categories, tags and authors.
@@ -49,10 +49,12 @@ Tabs:
 |---|---|---|
 | **General** | everything | Search preview, SEO title, meta description, focus keywords and the "What needs work" checklist. |
 | **Social** | everything | Facebook and X previews, Open Graph and Twitter fields. |
-| **Advanced** | everything | Canonical URL, robots (noindex, nofollow) and, for posts, redirects to this page. |
+| **Advanced** | everything | Canonical URL, robots (noindex, nofollow), content signals and redirects to this page. |
 | **Schema** | posts and pages | The structured data type for this page. |
 | **Links** | posts and pages | Broken links found in this post and AI internal link suggestions. |
 | **AI** | posts and pages | AI tools (needs Statute Cloud). |
+| **Write** | posts and pages, while the **Content AI writer** module is on | The article wizard, writing tools and AI images (needs Statute Cloud). See [Use the writing tools](../content-ai/03-content-ai-writing-tools.md). |
+| **Chat** | posts and pages, while the **Content AI writer** module is on | Chat with AI about the post (needs Statute Cloud). See [Chat with AI about your post](../content-ai/06-content-ai-chat.md). |
 
 ## Save your changes
 

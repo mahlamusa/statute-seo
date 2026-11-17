@@ -8,7 +8,7 @@ order: 8
 excerpt: Statute SEO adds JSON-LD structured data to every page so search engines understand your site, your pages and your articles. See what it outputs and how to test it.
 plan: free
 screenshots: []
-updated: 2026-11-14
+updated: 2026-11-17
 ---
 
 Structured data is machine-readable information about a page, written in a format called JSON-LD. Search engines use it to understand who publishes a site, what a page is about and how it fits into the site, and to show rich results. Statute SEO adds it automatically to every page, as one block in the page head.
@@ -20,7 +20,7 @@ Structured data is machine-readable information about a page, written in a forma
 | **WebSite** | every page | Your site name and address. |
 | **Organization** or **Person** | every page | **Knowledge graph type** and **Website name** in Settings > Titles & Meta. An Organization uses your site icon as its logo, and lists your Facebook page and X profile from Settings > Social as `sameAs`. |
 | **WebPage** | posts, pages and other single items | The SEO title, meta description, canonical URL and dates. |
-| **Article** (or BlogPosting, NewsArticle, TechArticle) | posts | The SEO title as headline, description, dates, author, featured image and publisher. Always added to posts; the **Rich Snippet** module adds the choice of BlogPosting, NewsArticle or TechArticle, or none. |
+| **Article** (or BlogPosting, NewsArticle, TechArticle) | posts | The SEO title as headline, description, dates, author, featured image and publisher. Always added to posts; the **Rich Snippet** module adds the **Default article type** setting (BlogPosting, NewsArticle or TechArticle) and other schema types per post. |
 | **BreadcrumbList** | every page except the homepage, while **Breadcrumbs** is on in Settings > General | The breadcrumb trail (Home > Category > Post). See [Add breadcrumbs to your theme](11-breadcrumbs.md). |
 | **FAQPage** | posts with a FAQ section | The questions and answers in the FAQ section. See [FAQ rich results](10-faq-schema.md). |
 | Other types (HowTo, Recipe, Event and more) | chosen per post | The **Schema** tab. See [Choose a schema type for a post](09-schema-types-per-post.md). |
@@ -38,7 +38,9 @@ The **Rich Snippet** module is on by default on new installs. With it off, your 
 
 ## What you see on the front end
 
-View the source of a post and look for the `<!-- Statute SEO: JSON-LD Schema -->` comment. This is based on the demo post on our test site with the Rich Snippet module on (address replaced by `example.com`, site name by "Example Site", some items shortened). ```json
+View the source of a post and look for the `<!-- Statute SEO: JSON-LD Schema -->` comment. This is based on the demo post on our test site with the Rich Snippet module on (address replaced by `example.com`, site name by "Example Site", some items shortened).
+
+```json
 {
   "@context": "https://schema.org",
   "@graph": [

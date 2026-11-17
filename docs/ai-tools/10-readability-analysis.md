@@ -8,7 +8,7 @@ order: 10
 excerpt: Get a readability score and paragraph-by-paragraph findings, such as long sentences and passive voice, with suggested rewrites.
 plan: statute-cloud
 screenshots: [ai-tools--readability-analysis--01-result.png]
-updated: 2026-11-14
+updated: 2026-11-17
 ---
 
 AI readability analysis goes further than the built-in readability checks. It points to the exact passages that are hard to read and suggests how to rewrite them. It costs **2 credits**.
@@ -19,7 +19,7 @@ AI readability analysis goes further than the built-in readability checks. It po
 4. Read the result:
    - a **score** and band (for example **78 Good**),
    - a short summary of the post's readability,
-   - a list of findings. Each finding has a level (**Error**, **Warning** or **Info**), the paragraph number (¶), the issue (such as "sentence too long" or "passive voice"), the passage it found and, where possible, a **Try:** rewrite.
+   - a list of findings. Each finding has a level label (such as **Info**), the paragraph number (¶), the issue (such as "sentence too long" or "passive voice"), the passage it found and, where possible, a **Try:** rewrite.
 
 ![AI readability findings with suggested rewrites](../_media/ai-tools--readability-analysis--01-result.png)
 

@@ -8,7 +8,7 @@ order: 1
 excerpt: What each part of the Statute SEO dashboard tells you, from the site-wide score and content counts to action items, trends, AI shortcuts and your lowest-scoring pages.
 plan: free
 screenshots: [dashboard--dashboard-overview--01-full.png, dashboard--dashboard-overview--02-hero.png, dashboard--dashboard-overview--03-pages-table.png, dashboard--dashboard-overview--04-not-connected-ai-card.png]
-updated: 2026-11-15
+updated: 2026-11-17
 ---
 
 **Statute SEO > Dashboard** is your SEO overview. It answers three questions: how healthy is the site overall, what should I fix next, and is it getting better? Open it once a week.
@@ -52,7 +52,7 @@ These two cards are about Statute Cloud.
 
   ![The Connect Statute Cloud for free card on the Dashboard of a site that is not connected](../_media/dashboard--dashboard-overview--04-not-connected-ai-card.png)
 
-- **Connected:** the **Credits** card shows your balance, monthly allowance and renewal date, with **Top up** and **Upgrade plan**. The **Fix it with AI** card shows your plan and two one-click jobs:
+- **Connected:** the **Credits** card shows your balance, monthly allowance and renewal date, with **Top up** and **Upgrade plan** (**Subscribe** on an account without a subscription). The **Fix it with AI** card shows your plan and two one-click jobs:
   - **Write missing descriptions**: writes a meta description for each post that has none, at 1 credit a post. See [Write titles and descriptions in bulk](../ai-tools/05-bulk-titles-and-descriptions.md).
   - **Optimize low-score posts**: sends published posts scoring under 40 to AI Optimize, up to the 50 newest per run, at 2 to 10 credits a post. The button is greyed out when no post scores under 40. See [Optimize many posts at once](../ai-tools/03-bulk-optimize.md).
   - **All AI tools** opens **Statute SEO > AI**.

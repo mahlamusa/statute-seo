@@ -395,9 +395,20 @@ if ( ! class_exists( 'WP_Post' ) ) {
         /**
          * Post publish date in GMT.
          *
+         * @since 1.0.0
+         *
          * @var string
          */
         public $post_date_gmt = '0000-00-00 00:00:00';
+
+        /**
+         * Last modified date in GMT.
+         *
+         * @since 1.0.0
+         *
+         * @var string
+         */
+        public $post_modified_gmt = '';
 
         /**
          * Copy the given object's fields onto the stub.

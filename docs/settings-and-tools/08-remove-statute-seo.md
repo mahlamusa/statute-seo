@@ -8,7 +8,7 @@ order: 8
 excerpt: The difference between deactivating and deleting Statute SEO, what "Delete all data on uninstall" removes, and how to remove the plugin cleanly.
 plan: free
 screenshots: [settings-and-tools--remove-statute-seo--01-danger-zone.png]
-updated: 2026-11-14
+updated: 2026-11-17
 ---
 
 Whether you are troubleshooting, switching plugins or leaving for good, you can turn Statute SEO off without losing anything, or remove it together with its data. This article explains what each option keeps.
@@ -49,7 +49,8 @@ With this on, deleting the plugin also:
 - deletes all Statute SEO settings, including the encrypted Statute Cloud credentials,
 - deletes the SEO fields saved on every post, page, term and user (SEO titles, descriptions, focus keywords, scores, social and schema fields),
 - deletes Statute SEO's temporary cached data,
-- deletes all five Statute SEO database tables: the 404 Monitor log, your redirect rules and their hit records, the broken link records and the cached Search Console data.
+- deletes your Content AI custom templates,
+- deletes all eight Statute SEO database tables: the 404 Monitor log, your redirect rules and their hit records, the broken link records, the cached Search Console data, and your Content AI history and chats.
 
 If you want to keep your redirects, export them first (see [Import and export redirects](../redirects/05-import-export-redirects.md)).
 

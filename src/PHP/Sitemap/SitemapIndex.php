@@ -3,6 +3,7 @@ namespace StatuteSeo\Sitemap;
 
 use StatuteSeo\Settings;
 use StatuteSeo\TrackedPostTypes;
+use StatuteSeo\Utils\ExcludedIds;
 use WP_Post;
 use WP_Query;
 
@@ -92,11 +93,13 @@ class SitemapIndex {
     /**
      * Get published post count for a post type.
      *
-     * Leaves out noindex posts and posts flagged as excluded from the sitemap.
+     * Leaves out noindex posts, posts flagged as excluded from the sitemap
+     * and the excluded posts set in the sitemap settings.
      *
      * @since 1.0.0
      *
      * @param string $post_type Post type slug.
+     *
      * @return int Count.
      */
     private function get_post_type_count( string $post_type ): int {
@@ -124,13 +127,27 @@ class SitemapIndex {
             ),
         );
 
+        $query = new WP_Query( $args );
+        $total = (int) $query->found_posts;
+
+        // Excluded posts are subtracted in PHP: count the ones this query matches.
         $exclude_posts = $this->get_excluded_post_ids();
-        if ( ! empty( $exclude_posts ) ) {
-            $args['post__not_in'] = $exclude_posts;
+        if ( empty( $exclude_posts ) || 0 === $total ) {
+            return $total;
         }
 
-        $query = new WP_Query( $args );
-        return (int) $query->found_posts;
+        $excluded_query = new WP_Query(
+            array_merge(
+                $args,
+                array(
+                    'post__in'       => $exclude_posts,
+                    'posts_per_page' => count( $exclude_posts ),
+                    'no_found_rows'  => true,
+                )
+            )
+        );
+
+        return max( 0, $total - count( $excluded_query->posts ) );
     }
 
     /**
@@ -166,27 +183,27 @@ class SitemapIndex {
      * @since 1.0.0
      *
      * @param string $taxonomy Taxonomy slug.
+     *
      * @return int Count.
      */
     private function get_taxonomy_count( string $taxonomy ): int {
         $noindex_empty = (bool) Settings::get( 'titles', 'noindex_empty_taxonomies', false );
         $exclude_terms = $this->get_excluded_term_ids();
 
-        $args = array(
-            'taxonomy'   => $taxonomy,
-            'hide_empty' => $noindex_empty,
-            'fields'     => 'ids',
+        $terms = get_terms(
+            array(
+                'taxonomy'   => $taxonomy,
+                'hide_empty' => $noindex_empty,
+                'fields'     => 'ids',
+            )
         );
-
-        if ( ! empty( $exclude_terms ) ) {
-            $args['exclude'] = $exclude_terms;
-        }
-
-        $terms = get_terms( $args );
 
         if ( is_wp_error( $terms ) ) {
             return 0;
         }
+
+        // Excluded terms are dropped in PHP after the query.
+        $terms = ExcludedIds::remove( $terms, $exclude_terms );
 
         // Filter out noindex terms and terms flagged as excluded from the sitemap.
         $terms = array_filter(

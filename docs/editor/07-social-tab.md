@@ -8,7 +8,7 @@ order: 7
 excerpt: Use the Social tab to set the title, description and image that Facebook, LinkedIn and X show when someone shares your page, and preview the card first.
 plan: free
 screenshots: [editor--social-tab--01-preview.png, editor--social-tab--02-open-graph-fields.png, editor--social-tab--03-x-card.png]
-updated: 2026-11-16
+updated: 2026-11-17
 ---
 
 When someone shares your page on Facebook, LinkedIn or X, those sites build a card from tags in your page head: **Open Graph** tags for Facebook and LinkedIn, and **Twitter card** tags for X. Statute SEO writes these tags for every page. The **Social** tab lets you change them for one post.
@@ -18,7 +18,7 @@ You do not have to fill anything in. Each field falls back to your SEO title, me
 ## Preview the card
 
 1. Open the SEO drawer (see [Open the SEO drawer](01-open-the-seo-drawer.md)) and click the **Social** tab.
-2. The **Open graph preview** card shows the share card. Switch between **Facebook** and **X / Twitter** at the top right.
+2. The **Open Graph preview** card shows the share card. Switch between **Facebook** and **X / Twitter** at the top right.
 
 ![The Open Graph preview on the Social tab](../_media/editor--social-tab--01-preview.png)
 

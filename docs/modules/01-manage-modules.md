@@ -8,7 +8,7 @@ order: 1
 excerpt: How the Modules page works, what happens when you switch a module on or off, and what "Missing" means on an integration module.
 plan: free
 screenshots: [modules--manage-modules--01-module-cards.png, modules--manage-modules--02-integrations-missing.png]
-updated: 2026-11-14
+updated: 2026-11-17
 ---
 
 Statute SEO is split into modules, so you only run the features your site needs. You manage them all on one page: **Statute SEO > Modules** ("Pick your modules.").
@@ -18,7 +18,7 @@ Statute SEO is split into modules, so you only run the features your site needs.
 1. Go to **Statute SEO > Modules**.
 2. Find the module's card and click the switch at its top right.
 
-The change is saved straight away; there is no Save button. The card's label changes between **Active** (green) and **Off**, and the heading shows how many built-in modules are active, for example "7 of 10 active".
+The change is saved straight away; there is no Save button. The card's label changes between **Active** (green) and **Off**, and the heading shows how many built-in modules are active, for example "7 of 11 active".
 
 ![Module cards on the Modules page, some active and some off](../_media/modules--manage-modules--01-module-cards.png)
 
