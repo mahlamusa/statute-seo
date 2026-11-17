@@ -5,10 +5,10 @@ category: modules
 category_title: Modules
 tags: [modules, settings]
 order: 2
-excerpt: A reference table of all 16 Statute SEO modules, what each one does, the plugin it needs, where its settings live and where to read more.
+excerpt: A reference table of all 17 Statute SEO modules, what each one does, the plugin it needs, where its settings live and where to read more.
 plan: free
 screenshots: []
-updated: 2026-11-15
+updated: 2026-11-17
 ---
 
 All modules are free and are switched on and off in **Statute SEO > Modules**. See [Turn modules on and off](01-manage-modules.md) for how.
@@ -29,7 +29,7 @@ All modules are free and are switched on and off in **Statute SEO > Modules**. S
 | **Site Auditor** | Adds the **Site Auditor**, which audits every page at once. | **Status & Tools** | [Audit your whole site](../dashboard/04-site-auditor.md) |
 | **Sitemap** | Publishes XML sitemaps at `/sitemap_index.xml` and replaces the WordPress built-in sitemap. | **Settings > Sitemap** | [Set up XML sitemaps](../sitemaps-and-indexing/01-xml-sitemaps.md) |
 
-Posts get Article structured data whether or not Rich Snippet is on. With Rich Snippet off, every post uses the default Article type; with it on, you can pick another type, or none, for each post.
+Posts get Article structured data whether or not Rich Snippet is on. With Rich Snippet off, every post uses the default Article type; with it on, you can set the default article type and pick another type for each post.
 
 ## Integration modules
 

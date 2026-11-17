@@ -8,7 +8,7 @@ order: 5
 excerpt: All 42 checks behind the SEO score, grouped as in the drawer, with their weight, what passes, what warns and fails, and how to fix each one.
 plan: free
 screenshots: [editor--seo-checks-reference--01-checklist-sections.png]
-updated: 2026-11-14
+updated: 2026-11-17
 ---
 
 This is the full list of checks in the drawer's **What needs work** checklist. The number in brackets is the check's weight in the score (see [How the SEO score works](04-seo-score.md)). "Keyword" always means the **primary** (first) focus keyword.
@@ -37,7 +37,7 @@ If no focus keyword is set, the keyword checks show **Info** ("Set a Focus Keywo
 | Keyword in subheadings (5) | An H2, H3 or H4 contains the keyword. | Fail if none does. | Use the keyword in at least one subheading. |
 | Image alt with keyword (4) | An image in the content has the keyword in its alt text. | Warning if images have alt text without the keyword, fail if no image has alt text. | Add the keyword to a relevant image's alt text. |
 | Keyword density (6) | The keyword makes up 0.8–1.5% of the words. | Warning if it is used but outside that range, fail if it is not used at all. | Use the keyword a little more or less often. |
-| URL length (4) | The URL is 60 characters or fewer. | Warning if longer. | Use a shorter slug. |
+| URL length (4) | The post slug is 60 characters or fewer. | Warning if longer. | Use a shorter slug. |
 | External link (4) | The content links to another site. | Fail if not. | Link to a useful outside source. |
 | DoFollow external link (3) | At least one external link is not `nofollow`. | Fail if all are nofollow or there are none. | Keep at least one normal external link. |
 | Internal link (5) | The content links to another page on your site. | Fail if not. | Link to related posts or pages. |
@@ -70,7 +70,7 @@ Readability depends on your site language. See [Readability checks and supported
 
 ## Technical
 
-These checks load the **published** page from your site.
+The JSON-LD, canonical and hreflang checks load the **published** page from your site. The Open Graph and Twitter image checks load the image itself. The other checks read the saved post and its SEO settings.
 
 | Check | Passes when | Warning / fail | How to fix |
 |---|---|---|---|
@@ -79,7 +79,7 @@ These checks load the **published** page from your site.
 | Not noindex (9) | The page can be indexed. | Fail if it is set to noindex. | Untick **noindex** in the Advanced tab, unless you mean to hide the page. |
 | Hreflang (4) | There are no hreflang tags, or they use valid language codes. | Fail on an invalid code. | Fix the language settings in your translation plugin. |
 | Open Graph image (5) | An Open Graph image is set and loads. | Warning if it is larger than 2 MB, fail if it is missing or broken. | Set a featured image or an OG image in the [Social tab](07-social-tab.md). |
-| Twitter image (3) | A Twitter card image is set and loads. | Warning if it is larger than 2 MB, fail if it is missing or broken. | Same as above. The Twitter image falls back to the OG image. |
+| Twitter image (3) | A Twitter card image is set and loads. | Warning if it is larger than 2 MB, fail if it is missing or broken. | Set a Twitter image, an OG image or a featured image. The Twitter image falls back to the post's OG image, then its featured image, but not to the default OG image from Settings > Social. |
 | No H1 in content (6) | The content has no H1 (the post title is the H1). | Fail if the content contains H1 headings. | Change those headings to H2. |
 | Heading hierarchy (4) | No heading levels are skipped. | Warning for one skipped level, fail for more. | Do not jump from H2 straight to H4. |
 

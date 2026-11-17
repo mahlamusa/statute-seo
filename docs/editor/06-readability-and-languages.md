@@ -8,7 +8,7 @@ order: 6
 excerpt: Which readability checks Statute SEO runs, which languages each one supports, and what happens on sites in other languages.
 plan: free
 screenshots: [editor--readability-and-languages--01-content-readability.png]
-updated: 2026-11-14
+updated: 2026-11-17
 ---
 
 The **Content readability** and **Title readability** groups in the SEO checklist look at how easy your writing is to read. Some of these checks need word lists for your language, so they depend on your site language.
@@ -26,7 +26,7 @@ Statute SEO reads the language from your **site language** (Settings > General >
 | Transition words | Content readability | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | N/A |
 | Passive voice | Content readability | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | N/A |
 | Reading ease (Flesch) | Content readability | ✓ | ✓ | ✓ | ✓ | N/A | N/A | N/A |
-| Table of contents (heading text) | Content readability | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | TOC plugins still detected |
+| Table of contents (heading text) | Content readability | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | TOC plugins and English headings still detected |
 | Sentiment word | Title readability | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | N/A |
 | Power word | Title readability | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | N/A |
 | Short paragraphs, rich media, sentence length, sentence start variety, subheading distribution | Content readability | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ | ✓ |

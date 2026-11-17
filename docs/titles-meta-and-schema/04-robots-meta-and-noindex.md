@@ -8,7 +8,7 @@ order: 4
 excerpt: Control which pages search engines index, with site-wide robots rules, automatic noindex for search results, empty archives and paginated pages, and per-page overrides.
 plan: free
 screenshots: [titles-meta-and-schema--robots-meta-and-noindex--01-indexing-and-robots.png]
-updated: 2026-11-14
+updated: 2026-11-17
 ---
 
 The robots meta tag tells search engines whether to show a page in results (`index` or `noindex`) and whether to follow its links (`follow` or `nofollow`). Statute SEO sets it for you with sensible defaults. You can add site-wide rules and override single pages.
@@ -29,7 +29,7 @@ This is different from **robots.txt**, which controls crawling. See [Edit robots
 | **Advanced robots meta** | empty | Extra directives for every page, one per line, such as `max-snippet:-1` or `max-image-preview:large`. |
 | **Noindex empty taxonomies** | off | Adds `noindex` to category, tag and other term archives that have no posts. |
 | **Noindex search** | **on** | Adds `noindex` to your site's search results pages. |
-| **Noindex paginated pages** | off | Adds `noindex` to page 2 and beyond of archives and paginated posts. |
+| **Noindex paginated pages** | off | Adds `noindex` to page 2 and beyond of your blog page and archives. Posts split into several pages are not affected. |
 
 The card warns: "Misconfiguration here can hide the entire site from Google." Double-check **Default robots meta** before you save.
 

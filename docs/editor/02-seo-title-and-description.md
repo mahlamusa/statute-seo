@@ -8,7 +8,7 @@ order: 2
 excerpt: Set the title and description search engines show for a post or page, use variables such as the site name, and check the result in your page source.
 plan: free
 screenshots: [editor--seo-title-and-description--01-title-and-description.png, editor--seo-title-and-description--02-variable-picker.png]
-updated: 2026-11-14
+updated: 2026-11-17
 ---
 
 The SEO title is the blue headline in search results and the text in the browser tab. The meta description is the short text under it. You set both in the **General** tab of the SEO drawer.
@@ -55,6 +55,7 @@ The variable appears as a chip, such as **Separator** or **Site Name**. Click th
 | Tagline | `%sitedesc%` | Your site tagline |
 | Separator | `%sep%` | The title separator from Statute SEO > Settings > Titles & Meta |
 | Term Name | `%term_title%` | The category or tag name |
+| Primary Category | `%primary_category%` | The post's primary category, or its first category when none is chosen |
 
 For every variable, see [Template variables reference](../titles-meta-and-schema/02-template-variables.md).
 

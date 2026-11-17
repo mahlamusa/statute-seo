@@ -8,7 +8,7 @@ order: 8
 excerpt: Use the Advanced tab to set a canonical URL, hide a page from search engines with noindex or nofollow, and send old URLs to the page.
 plan: free
 screenshots: [editor--advanced-tab--01-indexing-and-content.png, editor--advanced-tab--02-redirects-card.png, editor--advanced-tab--03-primary-category.png]
-updated: 2026-11-14
+updated: 2026-11-17
 ---
 
 The **Advanced** tab of the SEO drawer controls how search engines treat one page. Most pages need nothing here. Use it when you want to hide a page, point search engines to another copy of the content, or redirect an old address.
@@ -62,7 +62,7 @@ For a post saved with two or more categories, the card also has a **Primary cate
 
 ## Redirects: send old URLs to this page
 
-For posts and pages, the **Redirects** card ("Send old URLs to this page") lists the redirects that already point here and lets you add one. It only appears when the **Redirections** module is on (**Statute SEO > Modules**) and you are an administrator.
+The **Redirects** card ("Send old URLs to this page") lists the redirects that already point here and lets you add one. It only appears when the **Redirections** module is on (**Statute SEO > Modules**) and you are an administrator.
 
 1. In **Old URL**, type a path on your site, such as `/old-path/`.
 2. Choose the **Redirect type**: **301 — Permanent** (the page has moved for good) or **302 — Temporary**.
