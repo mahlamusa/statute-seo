@@ -8,10 +8,10 @@ order: 7
 excerpt: Reference for the remaining Statute SEO hooks - hreflang and translation plugins, redirect matching, the Redirections screen JavaScript hooks, Statute Cloud, background jobs, email reports and the admin screens.
 plan: free
 screenshots: []
-updated: 2026-11-14
+updated: 2026-11-17
 ---
 
-This article covers every Statute SEO hook that is not about head output, schema, breadcrumbs, sitemaps or SEO checks. All of them are **Since: 1.0.0**.
+This article covers the Statute SEO hooks that are not about head output, schema, breadcrumbs, sitemaps or SEO checks. All of them are **Since: 1.0.0**.
 
 - [Multilingual and hreflang](#multilingual-and-hreflang)
 - [Content used for analysis](#content-used-for-analysis)

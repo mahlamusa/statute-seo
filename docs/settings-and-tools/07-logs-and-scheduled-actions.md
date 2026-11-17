@@ -8,7 +8,7 @@ order: 7
 excerpt: Use the Logs tab to see what Statute SEO did and when, and the Scheduled Actions tab to see, run or cancel its background jobs. Includes a list of every job and when it runs.
 plan: free
 screenshots: [settings-and-tools--logs-and-scheduled-actions--01-logs.png, settings-and-tools--logs-and-scheduled-actions--02-scheduled-actions.png]
-updated: 2026-11-14
+updated: 2026-11-17
 ---
 
 Much of Statute SEO's work happens in the background: auditing posts after you save them, checking links, sending reports, notifying search engines. Two tabs in **Statute SEO > Status & Tools** let you see that work: **Logs** for what has happened and **Scheduled Actions** for what is queued. You will mostly need them when something seems not to be happening.
@@ -70,6 +70,8 @@ Cancelling a recurring job (such as the daily score snapshot) stops it until Sta
 | `statute_seo_generate_meta_on_publish` | Writes a missing title and description with AI | When you publish, if that AI setting is on |
 | `statute_seo_image_alt_fill_content` | Copies new AI alt text into the posts that show the image | After a bulk AI alt text run, if you chose to |
 | `statute_seo_optimize_unapplied` | Refunds credits for AI Optimize edits that could not be applied | After an AI Optimize run |
+| `statute_seo_og_image_render` | Makes a post's free social image again | About 10 seconds after you update a published post that uses a generated social image, when its title or design changed |
+| `statute_seo_ai_history_prune` | Deletes Content AI history and chats older than the history setting | Daily |
 
 Jobs that fail are retried after 1, 5 and 15 minutes. Jobs that pay for a Statute Cloud run are not retried automatically, so you are never charged twice.
 

@@ -8,7 +8,7 @@ order: 1
 excerpt: Check the requirements, install Statute SEO from your WordPress dashboard and open it for the first time to start the setup wizard.
 plan: free
 screenshots: [getting-started--install-statute-seo--01-plugins-row.png]
-updated: 2026-11-14
+updated: 2026-11-17
 ---
 
 Statute SEO is a free WordPress plugin. Installing it takes a minute, and the first time you open it a short setup wizard helps you choose what to optimise.
@@ -47,7 +47,7 @@ On a new install, the core modules (for example sitemaps, redirects and the Site
 
 ## Troubleshooting
 
-- **"Statute SEO requires the Action Scheduler library, which is missing from vendor/."** The plugin files are incomplete. Delete the plugin and install it again from a fresh download.
+- **"Statute SEO requires the Action Scheduler library, which is missing from vendor/. Reinstall Composer dependencies."** The plugin files are incomplete. Delete the plugin and install it again from a fresh download.
 - **The Statute SEO menu is missing.** Check that the plugin is active in **Plugins > Installed Plugins**, and that you are logged in as an administrator. Some Statute SEO screens need administrator rights.
 - **You switched from another SEO plugin.** Keep the old plugin active until you have imported its data in the wizard's Migration step or in **Statute SEO > Status & Tools > Migrations**. See [Switch to Statute SEO from another SEO plugin](../switching-plugins/01-switching-overview.md).
 

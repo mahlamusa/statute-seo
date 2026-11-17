@@ -8,7 +8,7 @@ order: 3
 excerpt: Statute SEO checks the links in your posts when you save them and in a daily background scan. See broken links per post in the SEO drawer and across the site in the Site Auditor.
 plan: free
 screenshots: [settings-and-tools--broken-link-detection--01-settings.png, settings-and-tools--broken-link-detection--02-drawer-links-tab.png, dashboard--site-auditor--04-broken-links.png]
-updated: 2026-11-14
+updated: 2026-11-17
 ---
 
 Links that lead nowhere frustrate readers and waste the attention search engines give your site. Statute SEO checks the links inside your posts and pages and tells you which ones are broken. Broken link detection is on by default and needs no module.
@@ -75,7 +75,7 @@ If the broken link points to a page on your own site that you deleted or moved, 
 - Some sites block automated checks and answer with an error even though the page works in a browser. If a link opens fine for you, it is safe to leave it.
 - A site that is down for a few minutes when the check runs shows as broken until the next check. Use **Recheck** to confirm.
 - Links in menus, widgets and theme templates are not checked; only links in post content.
-- The editor's SEO checklist also has a "No broken internal links" check in its **Links** group.
+- The editor's SEO checklist also checks for broken links in its **Links** group: it says "All links are functional." or how many links return a 4xx/5xx error.
 
 ## Related
 
