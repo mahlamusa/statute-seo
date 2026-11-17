@@ -32,3 +32,34 @@ export function buildJsonLdPreview(store, resolveTemplate) {
     if (store.objectUrl) obj.url = store.objectUrl
     return obj
 }
+
+/**
+ * Turn JSON text into HTML with syntax-highlight spans for the preview.
+ *
+ * The text is HTML-escaped first, so markup saved in a schema value shows as
+ * text and never runs when the preview is rendered with v-html. Quotes are
+ * left as they are: the highlighter finds strings by them, and inside the
+ * preview's text they cannot open an attribute. Keys get .c-kw and string
+ * values get .c-str.
+ *
+ * @since 1.0.0
+ *
+ * @param {string} json JSON text, as JSON.stringify returns it.
+ * @returns {string} Escaped HTML with highlight spans.
+ */
+export function highlightJson(json) {
+    const escaped = json
+        .replace(/&/g, '&amp;')
+        .replace(/</g, '&lt;')
+        .replace(/>/g, '&gt;')
+
+    return escaped.replace(
+        /("(?:[^"\\]|\\.)*")(\s*:)?/g,
+        (match, str, colon) => {
+            if (colon) {
+                return `<span class="c-kw">${str}</span>${colon}`
+            }
+            return `<span class="c-str">${str}</span>`
+        },
+    )
+}

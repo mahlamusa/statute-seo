@@ -170,7 +170,7 @@ Each service below says what is sent and when.
 
 = Statute Cloud (statuteseo.com) =
 
-Operated by Statute SEO; runs the AI tools, Content AI, rank tracking and Search Console. Terms of service: https://statuteseo.com/terms/. Privacy policy: https://statuteseo.com/privacy-policy/.
+Operated by Statute SEO; runs the AI tools, Content AI, rank tracking and Search Console. Terms of service: https://statuteseo.com/terms/. Privacy policy: https://statuteseo.com/privacy/.
 
 * **Connecting** (connect.statuteseo.com): when an administrator clicks Connect, the browser goes to Statute Cloud to sign in or register with the site address, the return and results addresses and a one-time code, which the site exchanges for an access token it refreshes when it expires. On disconnect, or on deleting the plugin with **Delete all data on uninstall** on, the site stops rank tracking and asks Statute Cloud to revoke the token.
 * **AI tools** (api.statuteseo.com): when a user runs a tool; on publishing a post without a title and description, if **Generate a missing title and description on publish** is on (off by default); and, free, when a published post's generated social image needs a new title, background or design. Depending on the tool: the post ID, type, address, title, content, excerpt, SEO title and description, focus keywords and default voice profile; your other published posts' titles and addresses (internal links); the image file or address (alt text); the post ID, title, site name, colours, logo address and background image address (social image); the title, focus keyword, excerpt and post type (AI social image background); a seed keyword, country and language (keyword research and content briefs); or the site address (cloud audit). Results return to the site's REST API. A social image preview is shown from Statute Cloud and saved to the Media Library only if you use it.
@@ -200,7 +200,7 @@ For article wizard research and live keyword data in keyword research and conten
 
 = IndexNow (api.indexnow.org) =
 
-Nothing is sent until you turn on Instant Indexing in **Statute SEO > Modules**, which creates the site's IndexNow key and key file. While it and automatic submission are on, the plugin sends the host name, key, key file address and URLs about 30 seconds after an item of a chosen post type (posts, pages and Elementor landing pages by default) is published, updated or unpublished, and when you submit URLs by hand. IndexNow shares them with participating search engines. Turn the module off, or change its post types, to stop. Terms: https://www.indexnow.org/terms.
+Nothing is sent until you turn on Instant Indexing in **Statute SEO > Modules**, which creates the site's IndexNow key and key file. While it and automatic submission are on, the plugin sends the host name, key, key file address and URLs about 30 seconds after an item of a chosen post type (posts, pages and Elementor landing pages by default) is published, updated or unpublished, and when you submit URLs by hand. IndexNow shares them with participating search engines. Turn the module off, or change its post types, to stop. Terms: https://www.indexnow.org/terms. Privacy policy (Microsoft, which operates api.indexnow.org): https://privacy.microsoft.com/privacystatement.
 
 = Requests to your own site and to linked pages =
 

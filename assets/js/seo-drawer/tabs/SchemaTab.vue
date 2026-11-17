@@ -61,7 +61,7 @@ import { computed } from 'vue'
 import { __ } from '@wordpress/i18n'
 import { useDrawerStore } from '../store'
 import { jsonLdStatus } from '../schemaStatus'
-import { buildJsonLdPreview } from '../schemaPreview'
+import { buildJsonLdPreview, highlightJson } from '../schemaPreview'
 import { useTemplateResolver } from '../useTemplateResolver'
 import DotPill from '@/js/components/ui/DotPill.vue'
 import Field   from '@/js/components/ui/Field.vue'
@@ -90,23 +90,8 @@ const jsonLdObject = computed(() => buildJsonLdPreview(store, resolveTemplate))
 
 const rawJsonLd = computed(() => JSON.stringify(jsonLdObject.value, null, 2))
 
-/**
- * Produce HTML with syntax-highlight spans for the JSON-LD preview.
- * Keys get .c-kw, string values get .c-str.
- *
- * @returns {string}
- */
-const highlightedJsonLd = computed(() => {
-    return rawJsonLd.value.replace(
-        /("(?:[^"\\]|\\.)*")(\s*:)?/g,
-        (match, str, colon) => {
-            if (colon) {
-                return `<span class="c-kw">${str}</span>${colon}`
-            }
-            return `<span class="c-str">${str}</span>`
-        },
-    )
-})
+// Escaped and highlighted, so markup in a schema value shows as text.
+const highlightedJsonLd = computed(() => highlightJson(rawJsonLd.value))
 
 function copyJsonLd() {
     navigator.clipboard.writeText(rawJsonLd.value).catch(() => {})

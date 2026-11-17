@@ -133,8 +133,9 @@ final class CloudAuditHandler {
     /**
      * Write a non-fatal info / warning message to the PHP error log.
      *
-     * Wrapped so tests can stub the write and so future routing (e.g. a
-     * structured logger) only changes here.
+     * Only writes when WP_DEBUG is on, so a live site's log is not filled on
+     * every audit run. Wrapped so tests can stub the write and so future
+     * routing (e.g. a structured logger) only changes here.
      *
      * @since 1.0.0
      *
@@ -143,6 +144,9 @@ final class CloudAuditHandler {
      * @return void
      */
     private static function log( string $message ): void {
+        if ( ! defined( 'WP_DEBUG' ) || ! WP_DEBUG ) {
+            return;
+        }
         // phpcs:ignore WordPress.PHP.DevelopmentFunctions.error_log_error_log
         error_log( '[statute-seo][cloud_audit] ' . $message );
     }
