@@ -5,7 +5,7 @@ category: editor
 category_title: The SEO editor
 tags: [editor, titles, meta-description]
 order: 10
-excerpt: Give category, tag and author archive pages their own SEO title, description, social and robots settings with the same SEO drawer you use for posts.
+excerpt: Give category, tag and author archive pages their own SEO title, description and robots settings, and categories and tags their own social settings, with the same SEO drawer you use for posts.
 plan: free
 screenshots: [editor--seo-for-terms-and-authors--01-category-list-chip.png, editor--seo-for-terms-and-authors--02-term-drawer.png, editor--seo-for-terms-and-authors--03-users-list-chip.png]
 updated: 2026-11-17
@@ -34,11 +34,14 @@ On **Social** you can set Open Graph and X values for the archive. On **Advanced
 
    ![The SEO column on the Users screen](../_media/editor--seo-for-terms-and-authors--03-users-list-chip.png)
 
-2. Fill in the **SEO title** and **Meta description** for the author archive (`/author/username/`).
-3. On **Advanced**, tick **noindex** if the author page should stay out of search results, or set a **Canonical URL** if another page should rank instead of the author archive.
-4. Click **Save changes**.
+2. The drawer opens with two tabs: **General** and **Advanced**. Authors have no **Social** tab.
+3. Fill in the **SEO title** and **Meta description** for the author archive (`/author/username/`).
+4. On **Advanced**, tick **noindex** if the author page should stay out of search results, or set a **Canonical URL** if another page should rank instead of the author archive.
+5. Click **Save changes**.
 
 If an author has no SEO description, Statute SEO uses the **Author archive description** template from **Statute SEO > Settings > Titles & Meta > Archive pages**. See [Author, date, search and 404 page titles](../titles-meta-and-schema/05-archive-and-special-pages.md).
+
+When someone shares an author page, the Open Graph and X title is the author's display name, and the description is the author's **Meta description**, or their profile **Biographical Info** when that is empty.
 
 ## The SEO chip on terms and users
 

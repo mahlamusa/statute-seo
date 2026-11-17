@@ -13,7 +13,7 @@ Companion to `feature-inventory.md` (feature IDs `F-x.y`, known gaps in its §14
 3. Credits only, never money. Costs come from inventory §0.1.
 4. Names: Statute SEO, Statute Cloud, Hub. Never "Connect". Search Console data "goes through Statute Cloud".
 5. UK spelling in prose; UI labels quoted verbatim (they use US "Optimize").
-6. Every module article starts with "Statute SEO > Modules, switch on X" because **all modules are off on a fresh install**.
+6. A fresh install switches on Sitemap, Rich Snippet, Redirections, 404 Monitor, Site Auditor, Link Counter and Content AI writer. Local SEO, Image SEO, Role Manager and Instant Indexing stay off, and the integration modules (WooCommerce, ACF, AMP, bbPress, BuddyPress, Web Stories) are on while their partner plugin is active unless switched off. Module articles for a module that is off by default start with "Statute SEO > Modules, switch on X"; articles for a module that is on by default say so and how to switch it off.
 7. Menu paths as `Statute SEO > Settings > Titles & Meta`.
 8. Test site rules (from the brief): do not disconnect Statute Cloud, buy, top up or touch the Hub account. One credit-spending run per tool, WP3 only. Record settings before changing them and restore them. Modules on the test site today: `seo-analysis, sitemap, redirections`. Any writer may switch a module **on**; switch off only modules you switched on, when your package is done. Never switch off those three.
 9. **Cannot be captured on the test site** (use words, or the existing artwork noted):
