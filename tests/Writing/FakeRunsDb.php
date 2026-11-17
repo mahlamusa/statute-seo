@@ -25,6 +25,8 @@ use StatuteSeo\Tests\Cloud\FakeClaimDb;
  */
 class FakeRunsDb extends FakeClaimDb {
 
+    use InlinesIdentifiers;
+
     /**
      * Table prefix.
      *
@@ -70,6 +72,10 @@ class FakeRunsDb extends FakeClaimDb {
     /**
      * Keep a query and its arguments; a single array of arguments is spread, like core.
      *
+     * Table names passed as `%i` arguments are written into the SQL.
+     *
+     * @since 1.0.0
+     *
      * @param string $query   SQL.
      * @param mixed  ...$args Arguments.
      *
@@ -80,7 +86,7 @@ class FakeRunsDb extends FakeClaimDb {
             $args = array_values( $args[0] );
         }
 
-        return array( $query, $args );
+        return $this->inline_identifiers( $query, $args );
     }
 
     /**

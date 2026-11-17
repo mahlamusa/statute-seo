@@ -106,11 +106,11 @@ class Monitor404 {
 
         global $wpdb;
         $table = Database::get_404_logs_table();
-        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $table is from Database::get_404_logs_table() (internal). The URI passes through a %s placeholder. Custom table.
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- The URI passes through a %s placeholder. Custom table.
         $wpdb->query(
-            $wpdb->prepare( "UPDATE {$table} SET hits = hits + 1 WHERE uri = %s AND status = 'redirected'", $uri )
+            $wpdb->prepare( "UPDATE %i SET hits = hits + 1 WHERE uri = %s AND status = 'redirected'", $table, $uri )
         );
-        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching
 
         wp_safe_redirect( $redirect['redirect_to'], $status, 'Statute SEO 404 Redirect' );
         exit;
@@ -199,23 +199,24 @@ class Monitor404 {
         $mode      = $settings['mode'] ?? 'simple';
         $log_limit = (int) ( $settings['log_limit'] ?? 1000 );
 
-        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $table is from Database::get_404_logs_table() (internal). User values pass through %s/%d placeholders. Custom table.
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery -- User values pass through %s/%d placeholders. Custom table.
         $existing = $wpdb->get_row(
-            $wpdb->prepare( "SELECT id, hits FROM {$table} WHERE uri = %s", $uri ),
+            $wpdb->prepare( 'SELECT id, hits FROM %i WHERE uri = %s', $table, $uri ),
             ARRAY_A
         );
 
         if ( $existing ) {
             $wpdb->query(
                 $wpdb->prepare(
-                    "UPDATE {$table} SET hits = hits + 1 WHERE id = %d",
+                    'UPDATE %i SET hits = hits + 1 WHERE id = %d',
+                    $table,
                     (int) $existing['id']
                 )
             );
-            // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+            // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery
             return;
         }
-        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery
 
         $data = array(
             'uri'        => $uri,
@@ -228,29 +229,33 @@ class Monitor404 {
             $data['user_agent'] = isset( $_SERVER['HTTP_USER_AGENT'] ) ? sanitize_text_field( wp_unslash( $_SERVER['HTTP_USER_AGENT'] ) ) : null;
         }
 
-        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $table is internal; insert() uses WP's prepared-statement helper; the SELECT/DELETE below have no user input. Custom table.
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery -- insert() uses WP's prepared-statement helper; the SELECT/DELETE below have no user input. Custom table.
         $wpdb->insert( $table, $data );
 
         // Enforce log limit: delete oldest entries when exceeded.
         if ( $log_limit > 0 ) {
-            $count = (int) $wpdb->get_var( "SELECT COUNT(*) FROM {$table}" );
+            $count = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i', $table ) );
             if ( $count > $log_limit ) {
                 $excess = $count - $log_limit;
                 $wpdb->query(
                     $wpdb->prepare(
-                        "DELETE FROM {$table} WHERE status = 'active' ORDER BY created_at ASC LIMIT %d",
+                        "DELETE FROM %i WHERE status = 'active' ORDER BY created_at ASC LIMIT %d",
+                        $table,
                         $excess
                     )
                 );
             }
         }
-        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+        // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery
     }
 
     /**
      * Get redirect configuration for a URI.
      *
+     * @since 1.0.0
+     *
      * @param string $uri Request URI.
+     *
      * @return array|null Redirect data or null.
      */
     private function get_redirect_for_uri( string $uri ): ?array {
@@ -260,12 +265,12 @@ class Monitor404 {
             global $wpdb;
             $table = Database::get_404_logs_table();
 
-            // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- $table is internal; query has no user input. Results cached in a transient (see below).
+            // phpcs:disable WordPress.DB.DirectDatabaseQuery.DirectQuery -- Results cached in a transient (see below).
             $rows = $wpdb->get_results(
-                "SELECT uri, redirect_to, redirect_type FROM {$table} WHERE status = 'redirected' AND redirect_to IS NOT NULL AND redirect_to != ''",
+                $wpdb->prepare( "SELECT uri, redirect_to, redirect_type FROM %i WHERE status = 'redirected' AND redirect_to IS NOT NULL AND redirect_to != ''", $table ),
                 ARRAY_A
             );
-            // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared
+            // phpcs:enable WordPress.DB.DirectDatabaseQuery.DirectQuery
 
             $redirects = array();
             foreach ( $rows as $row ) {

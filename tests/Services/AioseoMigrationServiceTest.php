@@ -130,8 +130,10 @@ class AioseoMigrationServiceTest extends TestCase {
         $wpdb->termmeta = 'wp_termmeta';
         $wpdb->prefix   = 'wp_';
         $wpdb->shouldReceive( 'prepare' )->andReturnUsing(
-            static function ( $sql ) {
-                return $sql;
+            static function ( $sql, ...$args ) {
+                $args = is_array( $args[0] ?? null ) ? $args[0] : $args;
+
+                return false === strpos( $sql, '%i' ) ? $sql : str_replace( '%i', '`' . reset( $args ) . '`', $sql );
             }
         );
         // Three get_var calls used: in collect_post_ids_from_table (SHOW TABLES)

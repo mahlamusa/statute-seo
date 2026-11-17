@@ -133,8 +133,8 @@ class HubClientTest extends TestCase {
 
         if ( $table_exists ) {
             $wpdb->shouldReceive( 'prepare' )
-                ->with( Mockery::pattern( '/COUNT\(\*\)/' ), 0 )
-                ->andReturn( "SELECT COUNT(*) FROM {$table} WHERE is_resolved = 0" );
+                ->with( Mockery::pattern( '/COUNT\(\*\) FROM %i /' ), $table, 0 )
+                ->andReturn( "SELECT COUNT(*) FROM `{$table}` WHERE is_resolved = 0" );
 
             $wpdb->shouldReceive( 'get_var' )
                 ->with( Mockery::pattern( '/COUNT\(\*\)/' ) )

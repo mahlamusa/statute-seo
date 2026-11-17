@@ -148,10 +148,10 @@ class BrokenLinkScanJob extends AbstractJob implements RecurringJobInterface {
         $links_table = Database::get_broken_links_table();
         $posts_table = $wpdb->posts;
         $types_in    = implode( ',', array_fill( 0, count( $allowed_types ), '%s' ) );
-        $query_args  = array_merge( $allowed_types, array( $limit ) );
+        $query_args  = array_merge( array( $posts_table, $links_table ), $allowed_types, array( $limit ) );
 
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Tables from internal helpers; %s placeholders for post types resolve to $query_args via prepare().
-        $rows = (array) $wpdb->get_results( $wpdb->prepare( "SELECT p.ID, MAX(b.last_checked) AS last_checked FROM {$posts_table} p LEFT JOIN {$links_table} b ON b.post_id = p.ID WHERE p.post_status = 'publish' AND p.post_type IN ({$types_in}) GROUP BY p.ID ORDER BY (MAX(b.last_checked) IS NULL) DESC, MAX(b.last_checked) ASC, p.ID ASC LIMIT %d", $query_args ), ARRAY_A );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Custom table; the tables, the %s placeholders for post types and the limit resolve to $query_args via prepare().
+        $rows = (array) $wpdb->get_results( $wpdb->prepare( "SELECT p.ID, MAX(b.last_checked) AS last_checked FROM %i p LEFT JOIN %i b ON b.post_id = p.ID WHERE p.post_status = 'publish' AND p.post_type IN ({$types_in}) GROUP BY p.ID ORDER BY (MAX(b.last_checked) IS NULL) DESC, MAX(b.last_checked) ASC, p.ID ASC LIMIT %d", $query_args ), ARRAY_A );
 
         return array_map( static fn( $row ) => (int) $row['ID'], $rows );
     }

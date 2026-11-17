@@ -113,9 +113,9 @@ class HistoryRepository {
         }
 
         // VALUES() is what MariaDB supports; MySQL 8 deprecates it but still runs it.
-        $sql = "INSERT INTO {$table} (" . implode( ', ', $columns ) . ') VALUES (' . implode( ', ', $values ) . ') ON DUPLICATE KEY UPDATE ' . implode( ', ', $updates );
+        $sql = 'INSERT INTO %i (' . implode( ', ', $columns ) . ') VALUES (' . implode( ', ', $values ) . ') ON DUPLICATE KEY UPDATE ' . implode( ', ', $updates );
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared -- Custom table; column names are the sanitizer's fixed keys and every value is a placeholder.
-        $saved = $wpdb->query( $wpdb->prepare( $sql, array_values( $row ) ) );
+        $saved = $wpdb->query( $wpdb->prepare( $sql, array_merge( array( $table ), array_values( $row ) ) ) );
 
         return false === $saved ? 0 : (int) $wpdb->insert_id;
     }
@@ -134,8 +134,8 @@ class HistoryRepository {
         global $wpdb;
 
         $table = Database::get_ai_runs_table();
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table; name from an internal helper.
-        $row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE user_id = %d AND cloud_run_id = %s LIMIT 1", $user_id, $cloud_run_id ), ARRAY_A );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Custom table.
+        $row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE user_id = %d AND cloud_run_id = %s LIMIT 1', $table, $user_id, $cloud_run_id ), ARRAY_A );
 
         return is_array( $row ) ? $this->present( $row ) : null;
     }
@@ -153,8 +153,8 @@ class HistoryRepository {
         global $wpdb;
 
         $table = Database::get_ai_runs_table();
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table; name from an internal helper.
-        $row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d", $id ), ARRAY_A );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Custom table.
+        $row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE id = %d', $table, $id ), ARRAY_A );
 
         return is_array( $row ) ? $this->present( $row ) : null;
     }
@@ -181,13 +181,13 @@ class HistoryRepository {
         list( $where, $args ) = $filter->where();
 
         $columns = 'id, user_id, post_id, kind, tool, voice_id, language, tier, words, credits, status, cloud_run_id, created_at, SUBSTRING(output, 1, ' . self::EXCERPT_SOURCE . ') AS excerpt';
-        $sql     = "SELECT {$columns} FROM {$table} {$where} ORDER BY created_at DESC, id DESC LIMIT %d OFFSET %d";
+        $sql     = "SELECT {$columns} FROM %i {$where} ORDER BY created_at DESC, id DESC LIMIT %d OFFSET %d";
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared -- Custom table; the condition comes from HistoryFilter with every value a placeholder.
-        $rows = $wpdb->get_results( $wpdb->prepare( $sql, array_merge( $args, array( $per_page, max( 0, $page - 1 ) * $per_page ) ) ), ARRAY_A );
+        $rows = $wpdb->get_results( $wpdb->prepare( $sql, array_merge( array( $table ), $args, array( $per_page, max( 0, $page - 1 ) * $per_page ) ) ), ARRAY_A );
 
-        $count_sql = "SELECT COUNT(*) FROM {$table} {$where}";
+        $count_sql = "SELECT COUNT(*) FROM %i {$where}";
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.NotPrepared -- Custom table; the condition comes from HistoryFilter with every value a placeholder.
-        $total = array() === $args ? $wpdb->get_var( $count_sql ) : $wpdb->get_var( $wpdb->prepare( $count_sql, $args ) );
+        $total = $wpdb->get_var( $wpdb->prepare( $count_sql, array_merge( array( $table ), $args ) ) );
 
         return array(
             'items' => array_map( array( $this, 'summary' ), is_array( $rows ) ? $rows : array() ),
@@ -206,8 +206,8 @@ class HistoryRepository {
         global $wpdb;
 
         $table = Database::get_ai_runs_table();
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table; name from an internal helper.
-        $ids = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT user_id FROM {$table} ORDER BY user_id ASC LIMIT %d", self::FACET_MAX ) );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Custom table.
+        $ids = $wpdb->get_col( $wpdb->prepare( 'SELECT DISTINCT user_id FROM %i ORDER BY user_id ASC LIMIT %d', $table, self::FACET_MAX ) );
 
         return array_map( 'intval', is_array( $ids ) ? $ids : array() );
     }
@@ -226,11 +226,11 @@ class HistoryRepository {
 
         $table = Database::get_ai_runs_table();
         if ( $user_id > 0 ) {
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table; name from an internal helper.
-            $tools = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT tool FROM {$table} WHERE user_id = %d AND tool <> '' ORDER BY tool ASC LIMIT %d", $user_id, self::FACET_MAX ) );
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Custom table.
+            $tools = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT tool FROM %i WHERE user_id = %d AND tool <> '' ORDER BY tool ASC LIMIT %d", $table, $user_id, self::FACET_MAX ) );
         } else {
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table; name from an internal helper.
-            $tools = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT tool FROM {$table} WHERE tool <> '' ORDER BY tool ASC LIMIT %d", self::FACET_MAX ) );
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Custom table.
+            $tools = $wpdb->get_col( $wpdb->prepare( "SELECT DISTINCT tool FROM %i WHERE tool <> '' ORDER BY tool ASC LIMIT %d", $table, self::FACET_MAX ) );
         }
 
         return array_map( 'strval', is_array( $tools ) ? $tools : array() );
@@ -250,8 +250,8 @@ class HistoryRepository {
         global $wpdb;
 
         $table = Database::get_ai_runs_table();
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table; name from an internal helper.
-        $deleted = $wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE created_at < %s ORDER BY created_at ASC LIMIT %d", $before, $limit ) );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Custom table.
+        $deleted = $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE created_at < %s ORDER BY created_at ASC LIMIT %d', $table, $before, $limit ) );
 
         return is_numeric( $deleted ) ? (int) $deleted : 0;
     }
@@ -271,8 +271,8 @@ class HistoryRepository {
         global $wpdb;
 
         $table = Database::get_ai_runs_table();
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table; name from an internal helper.
-        $rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE user_id = %d ORDER BY id ASC LIMIT %d OFFSET %d", $user_id, $per_page, max( 0, $page - 1 ) * $per_page ), ARRAY_A );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Custom table.
+        $rows = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i WHERE user_id = %d ORDER BY id ASC LIMIT %d OFFSET %d', $table, $user_id, $per_page, max( 0, $page - 1 ) * $per_page ), ARRAY_A );
 
         return array_map( array( $this, 'present' ), is_array( $rows ) ? $rows : array() );
     }
@@ -291,8 +291,8 @@ class HistoryRepository {
         global $wpdb;
 
         $table = Database::get_ai_runs_table();
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table; name from an internal helper.
-        $deleted = $wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE user_id = %d ORDER BY id ASC LIMIT %d", $user_id, $limit ) );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Custom table.
+        $deleted = $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE user_id = %d ORDER BY id ASC LIMIT %d', $table, $user_id, $limit ) );
 
         return is_numeric( $deleted ) ? (int) $deleted : 0;
     }
