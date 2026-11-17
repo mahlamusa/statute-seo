@@ -97,7 +97,7 @@ class ProductSchemaFields {
                 continue;
             }
 
-            $value = wc_clean( wp_unslash( $_POST[ $key ] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing -- WooCommerce verified its nonce before this hook.
+            $value = wc_clean( wp_unslash( $_POST[ $key ] ) ); // phpcs:ignore WordPress.Security.NonceVerification.Missing, WordPress.Security.ValidatedSanitizedInput.InputNotSanitized -- WooCommerce verified its nonce before this hook; wc_clean() sanitises the value.
             if ( '' === $value ) {
                 $product->delete_meta_data( $key );
             } else {

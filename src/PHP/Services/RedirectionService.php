@@ -107,8 +107,7 @@ class RedirectionService {
             return;
         }
 
-        $raw_uri = isset( $_SERVER['REQUEST_URI'] ) ? wp_unslash( $_SERVER['REQUEST_URI'] ) : '';
-        $uri     = esc_url_raw( (string) $raw_uri );
+        $uri = isset( $_SERVER['REQUEST_URI'] ) ? esc_url_raw( wp_unslash( $_SERVER['REQUEST_URI'] ) ) : '';
 
         $path = (string) wp_parse_url( $uri, PHP_URL_PATH );
         if ( '' === $path ) {
@@ -602,11 +601,11 @@ class RedirectionService {
         $offset   = ( $page - 1 ) * $per_page;
 
         $count_args = array_merge( array( $table ), $args );
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table; WHERE clause and arg count are built dynamically from safe inputs.
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Custom table; WHERE clause is fixed column conditions with every value a placeholder.
         $total = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i {$where_sql}", $count_args ) );
 
         $row_args = array_merge( array( $table ), $args, array( $per_page, $offset ) );
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Custom table; WHERE clause and arg count are built dynamically from safe inputs.
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber, PluginCheck.Security.DirectDB.UnescapedDBParameter -- Custom table; WHERE clause is fixed column conditions with every value a placeholder.
         $rows = (array) $wpdb->get_results( $wpdb->prepare( "SELECT * FROM %i {$where_sql} ORDER BY position ASC, id DESC LIMIT %d OFFSET %d", $row_args ), ARRAY_A );
 
         return array(

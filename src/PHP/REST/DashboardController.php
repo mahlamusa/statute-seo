@@ -86,16 +86,16 @@ class DashboardController {
         $in_clause       = implode( ',', array_fill( 0, count( $post_types ), '%s' ) );
         $query_optimized = "SELECT COUNT(DISTINCT p.ID) FROM {$wpdb->posts} p
 			INNER JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id AND pm.meta_key = '_statute_seo_title' AND pm.meta_value != ''
-			WHERE p.post_type IN (" . $in_clause . ") AND p.post_status = 'publish'";
+			WHERE p.post_type IN ({$in_clause}) AND p.post_status = 'publish'";
         $optimized       = (int) $wpdb->get_var( $wpdb->prepare( $query_optimized, ...$post_types ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Dynamic IN.
 
         $query_total      = "SELECT COUNT(DISTINCT p.ID) FROM {$wpdb->posts} p
 			INNER JOIN {$wpdb->postmeta} pm ON p.ID = pm.post_id AND pm.meta_key = '_statute_seo_score'
-			WHERE p.post_type IN (" . $in_clause . ") AND p.post_status = 'publish'";
+			WHERE p.post_type IN ({$in_clause}) AND p.post_status = 'publish'";
         $total_with_score = (int) $wpdb->get_var( $wpdb->prepare( $query_total, ...$post_types ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Dynamic IN.
 
         $query_sum = "SELECT SUM(CAST(pm.meta_value AS UNSIGNED)) FROM {$wpdb->postmeta} pm
-			INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id AND p.post_status = 'publish' AND p.post_type IN (" . $in_clause . ")
+			INNER JOIN {$wpdb->posts} p ON p.ID = pm.post_id AND p.post_status = 'publish' AND p.post_type IN ({$in_clause})
 			WHERE pm.meta_key = '_statute_seo_score'";
         $sum_score = (int) $wpdb->get_var( $wpdb->prepare( $query_sum, ...$post_types ) ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared -- Dynamic IN.
         $avg_score = $total_with_score > 0 ? (int) round( $sum_score / $total_with_score ) : 0;
