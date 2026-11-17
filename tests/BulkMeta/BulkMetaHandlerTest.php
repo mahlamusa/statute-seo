@@ -204,4 +204,34 @@ class BulkMetaHandlerTest extends TestCase {
 
         $this->assertSame( $title, $this->meta['_statute_seo_title'] );
     }
+
+    /**
+     * Stored suggestions keep their backslashes, quotes and accents, also after one field is forgotten.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_suggestions_keep_backslashes_quotes_and_unicode(): void {
+        $title       = array(
+            'current' => 'Old C:\\Temp',
+            'options' => array( 'Say "hi" in C:\\Temp é' ),
+        );
+        $suggestions = new BulkMetaSuggestions();
+
+        $suggestions->save(
+            5,
+            array(
+                'title'       => $title,
+                'description' => array(
+                    'current' => '',
+                    'options' => array( 'A \\"quoted\\" café' ),
+                ),
+            )
+        );
+        $this->assertSame( $title, $suggestions->get( 5 )['fields']['title'] );
+
+        $suggestions->forget_fields( 5, array( 'description' ) );
+        $this->assertSame( array( 'title' => $title ), $suggestions->get( 5 )['fields'] );
+    }
 }

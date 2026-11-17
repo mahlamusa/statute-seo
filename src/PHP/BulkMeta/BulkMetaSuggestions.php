@@ -57,9 +57,11 @@ class BulkMetaSuggestions {
         update_post_meta(
             $post_id,
             self::META_KEY,
-            array(
-                'created_at' => time(),
-                'fields'     => array_merge( null !== $existing ? $existing['fields'] : array(), $fields ),
+            wp_slash(
+                array(
+                    'created_at' => time(),
+                    'fields'     => array_merge( null !== $existing ? $existing['fields'] : array(), $fields ),
+                )
             )
         );
     }
@@ -132,9 +134,11 @@ class BulkMetaSuggestions {
         update_post_meta(
             $post_id,
             self::META_KEY,
-            array(
-                'created_at' => $existing['created_at'],
-                'fields'     => $left,
+            wp_slash(
+                array(
+                    'created_at' => $existing['created_at'],
+                    'fields'     => $left,
+                )
             )
         );
     }

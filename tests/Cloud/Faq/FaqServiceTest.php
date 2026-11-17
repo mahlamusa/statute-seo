@@ -25,6 +25,7 @@ use StatuteSeo\Cloud\OAuthClient;
 use StatuteSeo\Cloud\PendingJobs;
 use StatuteSeo\Tests\Cloud\VoicePreferencesFixture;
 use StatuteSeo\Tests\Cloud\StubsPendingJobs;
+use StatuteSeo\Tests\Support\MetaSlashing;
 use WP_Error;
 use WP_Post;
 
@@ -38,9 +39,11 @@ use WP_Post;
  * @covers \StatuteSeo\Cloud\ApiClient::faq
  * @covers \StatuteSeo\Cloud\PendingJobs::outlived
  * @covers \StatuteSeo\Cloud\LatestPostJob
+ * @since 1.0.0
  */
 class FaqServiceTest extends TestCase {
 
+    use MetaSlashing;
     use StubsPendingJobs;
     use VoicePreferencesFixture;
 
@@ -54,6 +57,11 @@ class FaqServiceTest extends TestCase {
     /**
      * Set up Brain\Monkey and the meta stubs.
      *
+     * The update stub unslashes like WordPress, so a writer that forgets
+     * wp_slash() loses its backslashes here too.
+     *
+     * @since 1.0.0
+     *
      * @return void
      */
     protected function setUp(): void {
@@ -63,6 +71,7 @@ class FaqServiceTest extends TestCase {
         Functions\when( 'get_option' )->justReturn( '' );
 
         $this->meta = array();
+        $this->stub_wp_slash();
         Functions\when( '__' )->returnArg();
         Functions\when( 'wp_json_encode' )->alias( 'json_encode' );
         Functions\when( 'is_wp_error' )->alias(
@@ -72,7 +81,7 @@ class FaqServiceTest extends TestCase {
         );
         Functions\when( 'update_post_meta' )->alias(
             function ( $post_id, $key, $value ) {
-                $this->meta[ $post_id ][ $key ] = $value;
+                $this->meta[ $post_id ][ $key ] = self::meta_unslash( $value );
                 return true;
             }
         );
@@ -536,5 +545,27 @@ class FaqServiceTest extends TestCase {
         $status = FaqStatus::get( 3 );
         $this->assertSame( FaqStatus::COMPLETED, $status['status'] );
         $this->assertSame( $faqs, $status['faqs'] );
+    }
+
+    /**
+     * Generated questions, answers and the message keep their backslashes, quotes and accents.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_status_text_round_trips_with_backslashes(): void {
+        $faqs = array(
+            array(
+                'question' => 'Where is C:\\path\\to?',
+                'answer'   => 'Say \\"quoted\\" and "café".',
+            ),
+        );
+
+        FaqStatus::set( 3, FaqStatus::COMPLETED, $faqs, 'Done \\o/ café' );
+
+        $status = FaqStatus::get( 3 );
+        $this->assertSame( $faqs, $status['faqs'] );
+        $this->assertSame( 'Done \\o/ café', $status['message'] );
     }
 }

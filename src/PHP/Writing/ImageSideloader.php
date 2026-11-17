@@ -143,9 +143,9 @@ class ImageSideloader {
             return $attachment_id;
         }
 
-        update_post_meta( $attachment_id, '_wp_attachment_image_alt', $image['alt'] );
+        update_post_meta( $attachment_id, '_wp_attachment_image_alt', wp_slash( $image['alt'] ) );
         update_post_meta( $attachment_id, self::META_GENERATED, 1 );
-        update_post_meta( $attachment_id, self::META_PROMPT, $image['prompt'] );
+        update_post_meta( $attachment_id, self::META_PROMPT, wp_slash( $image['prompt'] ) );
 
         return (int) $attachment_id;
     }

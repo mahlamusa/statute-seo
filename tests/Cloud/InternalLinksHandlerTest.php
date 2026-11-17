@@ -12,13 +12,17 @@ use Brain\Monkey;
 use Brain\Monkey\Functions;
 use PHPUnit\Framework\TestCase;
 use StatuteSeo\Cloud\Jobs\InternalLinksHandler;
+use StatuteSeo\Tests\Support\MetaSlashing;
 
 /**
  * Covers storing, reading and dropping internal link suggestions, and that the webhook never edits the post.
  *
  * @covers \StatuteSeo\Cloud\Jobs\InternalLinksHandler
+ * @since 1.0.0
  */
 class InternalLinksHandlerTest extends TestCase {
+
+    use MetaSlashing;
 
     /**
      * Post meta, keyed by meta key.
@@ -30,12 +34,18 @@ class InternalLinksHandlerTest extends TestCase {
     /**
      * Set up Brain\Monkey and meta stubs.
      *
+     * The update stub unslashes like WordPress, so a writer that forgets
+     * wp_slash() loses its backslashes here too.
+     *
+     * @since 1.0.0
+     *
      * @return void
      */
     protected function setUp(): void {
         parent::setUp();
         Monkey\setUp();
         $this->meta = array( InternalLinksHandler::REQUESTED_META_KEY => 'hash1' );
+        $this->stub_wp_slash();
 
         Functions\when( 'get_post' )->justReturn( (object) array( 'ID' => 5 ) );
         Functions\when( 'current_time' )->justReturn( '2026-11-10 10:00:00' );
@@ -51,7 +61,7 @@ class InternalLinksHandlerTest extends TestCase {
         );
         Functions\when( 'update_post_meta' )->alias(
             function ( $post_id, $key, $value ) {
-                $this->meta[ $key ] = $value;
+                $this->meta[ $key ] = self::meta_unslash( $value );
                 return true;
             }
         );
@@ -272,5 +282,67 @@ class InternalLinksHandlerTest extends TestCase {
         );
 
         $this->assertSame( 'hash2', InternalLinksHandler::latest( 5 )['hash'] );
+    }
+
+    /**
+     * Suggestion text keeps its backslashes, quotes and accents when stored and after another suggestion is forgotten.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_suggestion_text_round_trips_with_backslashes(): void {
+        $anchor  = 'C:\\path\\to "quoted" café';
+        $excerpt = 'Say \\"quoted\\" in C:\\Temp';
+        InternalLinksHandler::handle(
+            5,
+            array(
+                'suggestions' => array(
+                    array(
+                        'target_post_id' => 7,
+                        'anchor_text'    => 'one',
+                    ),
+                    array(
+                        'target_post_id'  => 8,
+                        'anchor_text'     => $anchor,
+                        'context_excerpt' => $excerpt,
+                    ),
+                ),
+            ),
+            'hash1'
+        );
+
+        $stored = InternalLinksHandler::latest( 5 )['suggestions'][1];
+        $this->assertSame( $anchor, $stored['anchor_text'] );
+        $this->assertSame( $excerpt, $stored['context_excerpt'] );
+
+        InternalLinksHandler::forget( 5, 7 );
+        InternalLinksHandler::forget( 5, 9 );
+
+        $kept = InternalLinksHandler::latest( 5 )['suggestions'][0];
+        $this->assertSame( $anchor, $kept['anchor_text'] );
+        $this->assertSame( $excerpt, $kept['context_excerpt'] );
+    }
+
+    /**
+     * A failure message keeps its backslashes, quotes and accents.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_failure_message_round_trips_with_backslashes(): void {
+        $message = 'Could not read C:\\path\\to "quoted" café';
+        InternalLinksHandler::failed(
+            'job-1',
+            array(
+                'type'         => InternalLinksHandler::TYPE,
+                'post_id'      => 5,
+                'content_hash' => 'hash1',
+            ),
+            array( 'error' => array( 'message' => $message ) )
+        );
+
+        $this->assertSame( $message, InternalLinksHandler::failure( 5, 'hash1' ) );
     }
 }

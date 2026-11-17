@@ -73,14 +73,16 @@ final class KeywordResearchStore {
         update_user_meta(
             $user_id,
             self::META_KEY,
-            array(
-                'status'     => (string) ( $record['status'] ?? 'idle' ),
-                'source'     => (string) ( $record['source'] ?? '' ),
-                'seed'       => (string) ( $record['seed'] ?? '' ),
-                'job_id'     => (string) ( $record['job_id'] ?? '' ),
-                'keywords'   => isset( $record['keywords'] ) && is_array( $record['keywords'] ) ? array_values( $record['keywords'] ) : array(),
-                'message'    => (string) ( $record['message'] ?? '' ),
-                'updated_at' => time(),
+            wp_slash(
+                array(
+                    'status'     => (string) ( $record['status'] ?? 'idle' ),
+                    'source'     => (string) ( $record['source'] ?? '' ),
+                    'seed'       => (string) ( $record['seed'] ?? '' ),
+                    'job_id'     => (string) ( $record['job_id'] ?? '' ),
+                    'keywords'   => isset( $record['keywords'] ) && is_array( $record['keywords'] ) ? array_values( $record['keywords'] ) : array(),
+                    'message'    => (string) ( $record['message'] ?? '' ),
+                    'updated_at' => time(),
+                )
             )
         );
     }

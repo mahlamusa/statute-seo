@@ -81,12 +81,14 @@ final class FaqStatus {
         update_post_meta(
             $post_id,
             self::META_KEY,
-            array(
-                'status'     => $status,
-                'faqs'       => $faqs,
-                'message'    => $message,
-                'at'         => time(),
-                'connection' => ConnectionStamp::current(),
+            wp_slash(
+                array(
+                    'status'     => $status,
+                    'faqs'       => $faqs,
+                    'message'    => $message,
+                    'at'         => time(),
+                    'connection' => ConnectionStamp::current(),
+                )
             )
         );
     }

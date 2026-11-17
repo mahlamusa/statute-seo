@@ -76,15 +76,17 @@ final class ContentBriefStore {
         update_user_meta(
             $user_id,
             self::META_KEY,
-            array(
-                'status'        => (string) ( $record['status'] ?? 'idle' ),
-                'keyword'       => (string) ( $record['keyword'] ?? '' ),
-                'country'       => (string) ( $record['country'] ?? '' ),
-                'job_id'        => (string) ( $record['job_id'] ?? '' ),
-                'brief'         => isset( $record['brief'] ) && is_array( $record['brief'] ) ? $record['brief'] : array(),
-                'message'       => (string) ( $record['message'] ?? '' ),
-                'draft_post_id' => (int) ( $record['draft_post_id'] ?? 0 ),
-                'updated_at'    => time(),
+            wp_slash(
+                array(
+                    'status'        => (string) ( $record['status'] ?? 'idle' ),
+                    'keyword'       => (string) ( $record['keyword'] ?? '' ),
+                    'country'       => (string) ( $record['country'] ?? '' ),
+                    'job_id'        => (string) ( $record['job_id'] ?? '' ),
+                    'brief'         => isset( $record['brief'] ) && is_array( $record['brief'] ) ? $record['brief'] : array(),
+                    'message'       => (string) ( $record['message'] ?? '' ),
+                    'draft_post_id' => (int) ( $record['draft_post_id'] ?? 0 ),
+                    'updated_at'    => time(),
+                )
             )
         );
     }
