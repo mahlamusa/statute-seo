@@ -596,7 +596,7 @@ class SiteAuditEngine {
                 $url,
                 array(
                     'timeout'     => 8,
-                    'sslverify'   => false,
+                    'sslverify'   => apply_filters( 'statute_seo_sslverify', true ),
                     'redirection' => 3,
                 )
             );

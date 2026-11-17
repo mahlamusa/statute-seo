@@ -4,7 +4,7 @@
  * @since 1.0.0
  */
 import { describe, expect, it } from 'vitest'
-import { buildJsonLdPreview } from '@/js/seo-drawer/schemaPreview'
+import { buildJsonLdPreview, highlightJson } from '@/js/seo-drawer/schemaPreview'
 
 const VARS = { '%title%': 'Plan a Garden', '%sep%': '|', '%sitename%': 'Green Thumb', '%excerpt%': 'Grow food.' }
 
@@ -45,5 +45,26 @@ describe('buildJsonLdPreview', () => {
         expect(preview.description).toBe('')
         expect(preview['@type']).toBe('Article')
         expect(preview.url).toBeUndefined()
+    })
+})
+
+describe('highlightJson', () => {
+    it('escapes markup in a schema value before adding highlight spans', () => {
+        const json = JSON.stringify({ name: '</span><img src=x onerror=alert(1)> & co' }, null, 2)
+
+        const html = highlightJson(json)
+
+        expect(html).not.toContain('<img')
+        expect(html).not.toContain('</span><img')
+        expect(html).toContain('<span class="c-str">"&lt;/span&gt;&lt;img src=x onerror=alert(1)&gt; &amp; co"</span>')
+    })
+
+    it('wraps keys and string values in their spans and leaves numbers as text', () => {
+        const json = JSON.stringify({ '@type': 'Recipe', rating: 4.5 }, null, 2)
+
+        const html = highlightJson(json)
+
+        expect(html).toContain('<span class="c-kw">"@type"</span>: <span class="c-str">"Recipe"</span>')
+        expect(html).toContain('<span class="c-kw">"rating"</span>: 4.5')
     })
 })

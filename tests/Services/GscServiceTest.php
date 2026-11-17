@@ -346,6 +346,42 @@ class GscServiceTest extends TestCase {
     }
 
     /**
+     * Statute Cloud without Google settings gives a plain sentence and keeps the code and status.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_start_oauth_not_configured_returns_plain_message(): void {
+        $data = array(
+            'status' => 503,
+            'code'   => 'gsc_not_configured',
+        );
+        $this->api->shouldReceive( 'gsc_auth_url' )->once()->andReturn( new WP_Error( 'gsc_not_configured', 'Gsc Not Configured', $data ) );
+
+        $result = ( new GscService( $this->api ) )->start_oauth( 'https://example.com/wp-admin/' );
+
+        $this->assertInstanceOf( WP_Error::class, $result );
+        $this->assertSame( 'gsc_not_configured', $result->get_error_code() );
+        $this->assertSame( 'Search Console connections are not available on Statute Cloud right now. Try again later or contact Statute Cloud support.', $result->get_error_message() );
+        $this->assertSame( $data, $result->get_error_data() );
+    }
+
+    /**
+     * Other errors from the authorize URL request pass through unchanged.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_start_oauth_other_errors_pass_through(): void {
+        $error = $this->connect_error( 401, 'unauthorized' );
+        $this->api->shouldReceive( 'gsc_auth_url' )->once()->andReturn( $error );
+
+        $this->assertSame( $error, ( new GscService( $this->api ) )->start_oauth( 'https://example.com/wp-admin/' ) );
+    }
+
+    /**
      * The first property Connect flags as covering the site is picked, not the first in the list.
      *
      * @since 1.0.0

@@ -245,7 +245,7 @@ class AuditContext {
             $url,
             array(
                 'timeout'   => self::HTTP_TIMEOUT,
-                'sslverify' => false,
+                'sslverify' => apply_filters( 'statute_seo_sslverify', true ),
                 'headers'   => array( 'X-Statute-SEO-Audit' => '1' ),
             )
         );
@@ -295,7 +295,7 @@ class AuditContext {
             $url,
             array(
                 'timeout'   => self::HTTP_TIMEOUT,
-                'sslverify' => false,
+                'sslverify' => apply_filters( 'statute_seo_sslverify', true ),
                 'headers'   => array( 'X-Statute-SEO-Audit' => '1' ),
             )
         );

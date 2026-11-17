@@ -173,7 +173,9 @@ class GscService {
      *
      * Asks Connect for a Google consent URL the browser should be redirected
      * to. The supplied `$return_url` is where Connect bounces back after
-     * Google grants or denies consent.
+     * Google grants or denies consent. When Statute Cloud has no Google
+     * connection settings it answers `gsc_not_configured` without a message,
+     * so the error gets a plain sentence the user can act on.
      *
      * @since 1.0.0
      *
@@ -184,6 +186,13 @@ class GscService {
     public function start_oauth( string $return_url ): string|WP_Error {
         $result = $this->api->gsc_auth_url( $return_url );
         if ( is_wp_error( $result ) ) {
+            if ( 'gsc_not_configured' === self::error_code( $result ) ) {
+                return new WP_Error(
+                    'gsc_not_configured',
+                    __( 'Search Console connections are not available on Statute Cloud right now. Try again later or contact Statute Cloud support.', 'statute-seo' ),
+                    $result->get_error_data()
+                );
+            }
             return $result;
         }
         $authorize_url = isset( $result['authorize_url'] ) ? (string) $result['authorize_url'] : '';

@@ -108,6 +108,8 @@ class IndexNowService {
     /**
      * Check if the key verification file is accessible.
      *
+     * @since 1.0.0
+     *
      * @return array{status_code: int, url: string}
      */
     public function check_key_file(): array {
@@ -118,7 +120,7 @@ class IndexNowService {
             $url,
             array(
                 'timeout'   => 10,
-                'sslverify' => false,
+                'sslverify' => apply_filters( 'statute_seo_sslverify', true ),
             )
         );
         $status_code = is_wp_error( $response ) ? 0 : (int) wp_remote_retrieve_response_code( $response );
