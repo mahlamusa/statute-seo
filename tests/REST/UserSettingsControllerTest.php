@@ -153,6 +153,27 @@ class UserSettingsControllerTest extends TestCase {
     }
 
     /**
+     * The author canonical URL set in the drawer is saved and read back.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_canonical_url_round_trips(): void {
+        $controller = new UserSettingsController();
+        $controller->save_settings( $this->save_request( array( '_statute_seo_canonical_url' => 'https://example.test/about-ann/' ) ) );
+
+        $this->assertSame( 'https://example.test/about-ann/', $this->meta['_statute_seo_canonical_url'] );
+
+        $request = new WP_REST_Request();
+        $request->set_param( 'id', 5 );
+        $this->assertSame(
+            'https://example.test/about-ann/',
+            $controller->get_settings( $request )->get_data()['fields']['_statute_seo_canonical_url']
+        );
+    }
+
+    /**
      * Text with quotes, backslashes and non-ASCII characters is stored exactly as sent.
      *
      * @since 1.0.0

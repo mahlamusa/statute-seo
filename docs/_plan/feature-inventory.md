@@ -254,7 +254,7 @@ One option `statute_seo_settings` stored as `[group][key]` (`src/PHP/Settings.ph
 
 **F-4.12 Generate meta on publish** (setting, Cloud): fills a missing title/description when a post is published (`src/PHP/BulkMeta/GenerateMetaOnPublish.php`).
 
-**F-4.13 Meta keys** (`src/PHP/Meta/MetaFields.php`): post meta `_statute_seo_title`, `_meta_description`, `_focus_keywords`, `_h1_tag`, `_geo_target`, `_pillar_content`, `_canonical_url`, `_robots`, `_advanced_robots`, `_facebook_*`, `_twitter_*`, `_breadcrumb_title`, `_exclude_sitemap`, `_schema_type`, `_schema_data`, `_brand`, `_gtin`, `_mpn`, `_score`, `_audit_data` and others. Term meta: title, description, focus keywords, canonical, robots, social, breadcrumb title, exclude sitemap. User meta: title, description, robots.
+**F-4.13 Meta keys** (`src/PHP/Meta/MetaFields.php`): post meta `_statute_seo_title`, `_meta_description`, `_focus_keywords`, `_h1_tag`, `_geo_target`, `_pillar_content`, `_canonical_url`, `_robots`, `_advanced_robots`, `_facebook_*`, `_twitter_*`, `_breadcrumb_title`, `_exclude_sitemap`, `_schema_type`, `_schema_data`, `_brand`, `_gtin`, `_mpn`, `_score`, `_audit_data` and others. Term meta: title, description, focus keywords, canonical, robots, social, breadcrumb title, exclude sitemap. User meta: title, description, canonical, robots.
 
 ---
 

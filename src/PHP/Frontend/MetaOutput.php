@@ -550,7 +550,7 @@ class MetaOutput {
      * Output canonical URL tag.
      *
      * Page 2 and later of a term or author archive point at themselves rather
-     * than page 1, unless the term has a custom canonical URL.
+     * than page 1, unless the term or author has a custom canonical URL.
      *
      * @since 1.0.0
      *
@@ -600,9 +600,15 @@ class MetaOutput {
                 }
             }
         } elseif ( is_author() ) {
-            $canonical = get_author_posts_url( get_queried_object_id() );
-            if ( is_paged() ) {
-                $canonical = $this->get_paged_url( $canonical, (int) get_query_var( 'paged' ) );
+            $author_id = get_queried_object_id();
+            $custom    = get_user_meta( $author_id, '_statute_seo_canonical_url', true );
+            if ( is_string( $custom ) && '' !== $custom ) {
+                $canonical = $custom;
+            } else {
+                $canonical = get_author_posts_url( $author_id );
+                if ( is_paged() ) {
+                    $canonical = $this->get_paged_url( $canonical, (int) get_query_var( 'paged' ) );
+                }
             }
         }
 

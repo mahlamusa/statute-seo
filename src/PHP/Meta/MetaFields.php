@@ -264,7 +264,7 @@ class MetaFields {
         }
 
         self::register_term_meta( $string_sanitize, $textarea_sanitize, $url_sanitize, $array_sanitize, $bool_sanitize );
-        self::register_user_meta( $string_sanitize, $textarea_sanitize, $array_sanitize );
+        self::register_user_meta( $string_sanitize, $textarea_sanitize, $url_sanitize, $array_sanitize );
     }
 
     /**
@@ -368,13 +368,18 @@ class MetaFields {
     }
 
     /**
-     * Register user meta keys (title, meta_description, robots) for author archives.
+     * Register user meta keys (title, meta_description, canonical, robots) for author archives.
+     *
+     * @since 1.0.0
      *
      * @param callable $string_sanitize   String sanitizer.
      * @param callable $textarea_sanitize Textarea sanitizer.
-     * @param callable $array_sanitize   Array sanitizer.
+     * @param callable $url_sanitize      URL sanitizer.
+     * @param callable $array_sanitize    Array sanitizer.
+     *
+     * @return void
      */
-    private static function register_user_meta( $string_sanitize, $textarea_sanitize, $array_sanitize ): void {
+    private static function register_user_meta( $string_sanitize, $textarea_sanitize, $url_sanitize, $array_sanitize ): void {
         $user_keys = array(
             '_statute_seo_title'            => array(
                 'type'     => 'string',
@@ -383,6 +388,10 @@ class MetaFields {
             '_statute_seo_meta_description' => array(
                 'type'     => 'string',
                 'sanitize' => $textarea_sanitize,
+            ),
+            '_statute_seo_canonical_url'    => array(
+                'type'     => 'string',
+                'sanitize' => $url_sanitize,
             ),
             '_statute_seo_robots'           => array(
                 'type'     => 'array',
