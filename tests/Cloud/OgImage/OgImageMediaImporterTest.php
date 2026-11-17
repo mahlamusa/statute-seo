@@ -13,6 +13,7 @@ use Brain\Monkey\Functions;
 use Mockery;
 use PHPUnit\Framework\TestCase;
 use StatuteSeo\Cloud\OgImage\OgImageMediaImporter;
+use StatuteSeo\Tests\Support\MetaSlashing;
 use WP_Error;
 use WP_Post;
 
@@ -23,6 +24,8 @@ use WP_Post;
  * @since 1.0.0
  */
 class OgImageMediaImporterTest extends TestCase {
+
+    use MetaSlashing;
 
     /**
      * Set up Brain\Monkey.
@@ -178,5 +181,40 @@ class OgImageMediaImporterTest extends TestCase {
             ),
             ( new OgImageMediaImporter() )->import( 'https://cdn.example/a.png', $this->post() )
         );
+    }
+
+    /**
+     * The alt text keeps backslashes, quotes and accents from the post title.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_alt_text_round_trips_with_backslashes(): void {
+        $title = 'C:\\path\\to "quoted" Café';
+        $meta  = array();
+        $this->stub_wp_slash();
+        Functions\when( 'get_posts' )->justReturn( array() );
+        Functions\when( 'download_url' )->justReturn( '/tmp/social.tmp' );
+        Functions\when( 'wp_get_image_mime' )->justReturn( 'image/png' );
+        Functions\when( 'wp_strip_all_tags' )->alias( 'strip_tags' );
+        Functions\when( 'sanitize_file_name' )->returnArg();
+        Functions\when( 'media_handle_sideload' )->justReturn( 77 );
+        Functions\when( 'update_post_meta' )->alias(
+            static function ( $id, $key, $value ) use ( &$meta ) {
+                $meta[ $key ] = self::meta_unslash( $value );
+                return true;
+            }
+        );
+
+        $post = new WP_Post(
+            (object) array(
+                'ID'         => 5,
+                'post_title' => $title,
+            )
+        );
+        ( new OgImageMediaImporter() )->import( 'https://cdn.example/a.png', $post );
+
+        $this->assertSame( $title, $meta['_wp_attachment_image_alt'] );
     }
 }

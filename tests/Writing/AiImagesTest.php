@@ -13,6 +13,7 @@ use Mockery;
 use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\ApiUrl;
 use StatuteSeo\REST\AiImagesController;
+use StatuteSeo\Tests\Support\MetaSlashing;
 use StatuteSeo\Writing\HistoryRepository;
 use StatuteSeo\Writing\ImageContextBuilder;
 use StatuteSeo\Writing\ImageHouseStyle;
@@ -37,6 +38,8 @@ use WP_REST_Request;
  * @covers \StatuteSeo\Cloud\ApiUrl
  */
 class AiImagesTest extends WritingTestCase {
+
+    use MetaSlashing;
 
     /**
      * Statute Cloud API base URL in these tests.
@@ -200,7 +203,7 @@ class AiImagesTest extends WritingTestCase {
         );
         Functions\when( 'update_post_meta' )->alias(
             function ( $post_id, $key, $value ) {
-                $this->post_meta[ $post_id ][ $key ] = $value;
+                $this->post_meta[ $post_id ][ $key ] = self::meta_unslash( $value );
                 return true;
             }
         );
@@ -810,6 +813,36 @@ class AiImagesTest extends WritingTestCase {
             ),
             $this->post_meta[77]
         );
+    }
+
+    /**
+     * The alt text and prompt keep their backslashes, quotes and accents.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_sideload_keeps_backslashes_in_alt_and_prompt(): void {
+        $this->caps = array( 'edit_post' );
+        $this->stub_wp_slash();
+        $alt    = 'C:\\path\\to "quoted" café';
+        $prompt = 'A fox at \\"quoted\\" C:\\Temp, café';
+
+        $response = $this->controller()->sideload(
+            $this->request(
+                $this->sideload_body(
+                    array(
+                        'alt'     => $alt,
+                        'prompt'  => $prompt,
+                        'post_id' => 12,
+                    )
+                )
+            )
+        );
+
+        $this->assertSame( 201, $response->get_status() );
+        $this->assertSame( $alt, $this->post_meta[77]['_wp_attachment_image_alt'] );
+        $this->assertSame( $prompt, $this->post_meta[77]['_statute_seo_ai_prompt'] );
     }
 
     /**

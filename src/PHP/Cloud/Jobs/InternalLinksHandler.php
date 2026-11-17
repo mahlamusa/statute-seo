@@ -219,7 +219,7 @@ final class InternalLinksHandler extends AiCacheHandler {
                 }
             )
         );
-        update_post_meta( $post_id, self::META_KEY, $row );
+        update_post_meta( $post_id, self::META_KEY, wp_slash( $row ) );
     }
 
     /**
@@ -248,9 +248,11 @@ final class InternalLinksHandler extends AiCacheHandler {
         update_post_meta(
             $post_id,
             self::FAILED_META_KEY,
-            array(
-                'hash'    => $hash,
-                'message' => '' !== $message ? $message : __( 'Statute Cloud could not suggest internal links for this post.', 'statute-seo' ),
+            wp_slash(
+                array(
+                    'hash'    => $hash,
+                    'message' => '' !== $message ? $message : __( 'Statute Cloud could not suggest internal links for this post.', 'statute-seo' ),
+                )
             )
         );
     }

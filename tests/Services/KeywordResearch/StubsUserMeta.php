@@ -9,16 +9,24 @@
 namespace StatuteSeo\Tests\Services\KeywordResearch;
 
 use Brain\Monkey\Functions;
+use StatuteSeo\Tests\Support\MetaSlashing;
 
 /**
  * Stubs get_user_meta() and update_user_meta() so meta lives in `$user_meta`.
+ *
+ * The update stub unslashes the value like WordPress does, so a writer that
+ * forgets wp_slash() loses its backslashes here too.
  *
  * @since 1.0.0
  */
 trait StubsUserMeta {
 
+    use MetaSlashing;
+
     /**
      * Meta values keyed by user ID, then meta key.
+     *
+     * @since 1.0.0
      *
      * @var array<int, array<string, mixed>>
      */
@@ -41,7 +49,7 @@ trait StubsUserMeta {
         );
         Functions\when( 'update_user_meta' )->alias(
             function ( $user_id, $key, $value ) {
-                $this->user_meta[ $user_id ][ $key ] = $value;
+                $this->user_meta[ $user_id ][ $key ] = self::meta_unslash( $value );
                 return true;
             }
         );

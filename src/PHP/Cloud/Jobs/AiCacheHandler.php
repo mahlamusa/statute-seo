@@ -76,10 +76,12 @@ abstract class AiCacheHandler {
         update_post_meta(
             $post_id,
             static::META_KEY,
-            array(
-                'hash'         => $content_hash,
-                'data'         => $data,
-                'generated_at' => current_time( 'mysql' ),
+            wp_slash(
+                array(
+                    'hash'         => $content_hash,
+                    'data'         => $data,
+                    'generated_at' => current_time( 'mysql' ),
+                )
             )
         );
     }

@@ -160,7 +160,7 @@ class OgImageMediaImporter {
         }
 
         update_post_meta( $attachment_id, self::SOURCE_META, $url );
-        update_post_meta( $attachment_id, '_wp_attachment_image_alt', $title );
+        update_post_meta( $attachment_id, '_wp_attachment_image_alt', wp_slash( $title ) );
 
         return (int) $attachment_id;
     }
