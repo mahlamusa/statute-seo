@@ -101,13 +101,17 @@ class Monitor404Test extends TestCase {
             /**
              * Substitute placeholders without escaping, enough for assertions.
              *
+             * Identifiers are quoted with backticks, like core.
+             *
+             * @since 1.0.0
+             *
              * @param string $sql  SQL with placeholders.
              * @param mixed  ...$args Values.
              *
              * @return string
              */
             public function prepare( $sql, ...$args ) {
-                return vsprintf( str_replace( array( '%s', '%d' ), array( "'%s'", '%d' ), $sql ), $args );
+                return vsprintf( str_replace( array( '%s', '%d', '%i' ), array( "'%s'", '%d', '`%s`' ), $sql ), $args );
             }
 
             /**

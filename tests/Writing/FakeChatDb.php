@@ -20,6 +20,8 @@ namespace StatuteSeo\Tests\Writing;
  */
 class FakeChatDb {
 
+    use InlinesIdentifiers;
+
     /**
      * Table prefix.
      *
@@ -58,6 +60,10 @@ class FakeChatDb {
     /**
      * Keep a query and its arguments.
      *
+     * Table names passed as `%i` arguments are written into the SQL.
+     *
+     * @since 1.0.0
+     *
      * @param string $query   SQL.
      * @param mixed  ...$args Arguments; a single array argument is spread.
      *
@@ -68,7 +74,7 @@ class FakeChatDb {
             $args = $args[0];
         }
 
-        return array( $query, $args );
+        return $this->inline_identifiers( $query, $args );
     }
 
     /**

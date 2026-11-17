@@ -273,7 +273,7 @@ class MigrationService {
             $table = $wpdb->prefix . 'aioseo_posts';
             $found = $wpdb->get_var( $wpdb->prepare( 'SHOW TABLES LIKE %s', $table ) );
             if ( is_string( $found ) && $found === $table ) {
-                $table_count = (int) $wpdb->get_var( "SELECT COUNT(DISTINCT post_id) FROM `{$table}`" ); // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.DirectDatabaseQuery
+                $table_count = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(DISTINCT post_id) FROM %i', $table ) ); // phpcs:ignore WordPress.DB.DirectDatabaseQuery
                 if ( $table_count > $count ) {
                     $count = $table_count;
                 }

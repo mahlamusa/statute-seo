@@ -450,8 +450,8 @@ class GscService {
             return null;
         }
 
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table from internal helper; query is prepared.
-        $row = $wpdb->get_row( $wpdb->prepare( "SELECT payload, expires_at FROM {$table} WHERE cache_key = %s", $cache_key ), ARRAY_A );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table.
+        $row = $wpdb->get_row( $wpdb->prepare( 'SELECT payload, expires_at FROM %i WHERE cache_key = %s', $table, $cache_key ), ARRAY_A );
         if ( ! $row ) {
             return null;
         }
@@ -495,8 +495,8 @@ class GscService {
         );
         $format = array( '%s', '%s', '%s' );
 
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table from internal helper.
-        $existing = (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$table} WHERE cache_key = %s", $cache_key ) );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table.
+        $existing = (int) $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM %i WHERE cache_key = %s', $table, $cache_key ) );
 
         if ( $existing > 0 ) {
             // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- $wpdb->update is the higher-level safe wrapper.
@@ -580,8 +580,8 @@ class GscService {
             return 0;
         }
 
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table from internal helper.
-        return (int) $wpdb->query( "DELETE FROM {$table}" );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table.
+        return (int) $wpdb->query( $wpdb->prepare( 'DELETE FROM %i', $table ) );
     }
 
     /**

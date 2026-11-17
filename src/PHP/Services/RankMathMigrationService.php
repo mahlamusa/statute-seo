@@ -641,8 +641,8 @@ class RankMathMigrationService {
             );
         }
 
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table comes from $wpdb prefix.
-        $rows  = $wpdb->get_results( "SELECT sources, url_to, header_code FROM {$table} WHERE status = 'active'", ARRAY_A );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Rank Math table.
+        $rows  = $wpdb->get_results( $wpdb->prepare( "SELECT sources, url_to, header_code FROM %i WHERE status = 'active'", $table ), ARRAY_A );
         $rules = array();
         foreach ( (array) $rows as $row ) {
             $sources = maybe_unserialize( $row['sources'] );
@@ -679,8 +679,8 @@ class RankMathMigrationService {
 
         $rm_404s = $wpdb->prefix . 'rank_math_404_logs';
         if ( Database::table_exists( $rm_404s ) ) {
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table comes from $wpdb prefix.
-            $rows = $wpdb->get_results( "SELECT uri, times_accessed, referer, user_agent FROM {$rm_404s}", ARRAY_A );
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Rank Math table.
+            $rows = $wpdb->get_results( $wpdb->prepare( 'SELECT uri, times_accessed, referer, user_agent FROM %i', $rm_404s ), ARRAY_A );
             if ( is_array( $rows ) ) {
                 foreach ( $rows as $row ) {
                     ++$total;

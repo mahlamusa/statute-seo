@@ -103,8 +103,8 @@ class ConversationRepository {
         global $wpdb;
 
         $table = Database::get_ai_conversations_table();
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table; name from an internal helper.
-        $row = $wpdb->get_row( $wpdb->prepare( "SELECT * FROM {$table} WHERE id = %d AND user_id = %d LIMIT 1", $id, $user_id ), ARRAY_A );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Custom table.
+        $row = $wpdb->get_row( $wpdb->prepare( 'SELECT * FROM %i WHERE id = %d AND user_id = %d LIMIT 1', $table, $id, $user_id ), ARRAY_A );
 
         return is_array( $row ) ? $this->present_conversation( $row ) : null;
     }
@@ -123,8 +123,8 @@ class ConversationRepository {
         global $wpdb;
 
         $table = Database::get_ai_conversations_table();
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table; name from an internal helper.
-        $rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE user_id = %d AND post_id = %d ORDER BY updated_at DESC, id DESC LIMIT %d", $user_id, $post_id, self::LIST_MAX ), ARRAY_A );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Custom table.
+        $rows = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i WHERE user_id = %d AND post_id = %d ORDER BY updated_at DESC, id DESC LIMIT %d', $table, $user_id, $post_id, self::LIST_MAX ), ARRAY_A );
 
         return array_map( array( $this, 'present_conversation' ), is_array( $rows ) ? $rows : array() );
     }
@@ -146,8 +146,8 @@ class ConversationRepository {
         global $wpdb;
 
         $table = Database::get_ai_messages_table();
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table; name from an internal helper.
-        $rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE conversation_id = %d ORDER BY id DESC LIMIT %d", $conversation_id, $limit ), ARRAY_A );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Custom table.
+        $rows = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i WHERE conversation_id = %d ORDER BY id DESC LIMIT %d', $table, $conversation_id, $limit ), ARRAY_A );
 
         return array_reverse( array_map( array( $this, 'present_message' ), is_array( $rows ) ? $rows : array() ) );
     }
@@ -167,8 +167,8 @@ class ConversationRepository {
         global $wpdb;
 
         $table = Database::get_ai_conversations_table();
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table; name from an internal helper.
-        $rows = $wpdb->get_results( $wpdb->prepare( "SELECT * FROM {$table} WHERE user_id = %d ORDER BY id ASC LIMIT %d OFFSET %d", $user_id, $per_page, max( 0, $page - 1 ) * $per_page ), ARRAY_A );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Custom table.
+        $rows = $wpdb->get_results( $wpdb->prepare( 'SELECT * FROM %i WHERE user_id = %d ORDER BY id ASC LIMIT %d OFFSET %d', $table, $user_id, $per_page, max( 0, $page - 1 ) * $per_page ), ARRAY_A );
 
         return array_map( array( $this, 'present_conversation' ), is_array( $rows ) ? $rows : array() );
     }
@@ -188,17 +188,17 @@ class ConversationRepository {
 
         $conversations = Database::get_ai_conversations_table();
         $messages      = Database::get_ai_messages_table();
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table; name from an internal helper.
-        $ids = array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare( "SELECT id FROM {$conversations} WHERE user_id = %d ORDER BY id ASC LIMIT %d", $user_id, $limit ) ) );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Custom table.
+        $ids = array_map( 'intval', (array) $wpdb->get_col( $wpdb->prepare( 'SELECT id FROM %i WHERE user_id = %d ORDER BY id ASC LIMIT %d', $conversations, $user_id, $limit ) ) );
         if ( array() === $ids ) {
             return 0;
         }
 
         $placeholders = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Custom table; one %d placeholder per ID.
-        $wpdb->query( $wpdb->prepare( "DELETE FROM {$messages} WHERE conversation_id IN ({$placeholders})", $ids ) );
+        $wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE conversation_id IN ({$placeholders})", array_merge( array( $messages ), $ids ) ) );
         // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Custom table; one %d placeholder per ID.
-        $deleted = $wpdb->query( $wpdb->prepare( "DELETE FROM {$conversations} WHERE id IN ({$placeholders})", $ids ) );
+        $deleted = $wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE id IN ({$placeholders})", array_merge( array( $conversations ), $ids ) ) );
 
         return is_numeric( $deleted ) ? (int) $deleted : 0;
     }
@@ -217,8 +217,8 @@ class ConversationRepository {
         global $wpdb;
 
         $table = Database::get_ai_messages_table();
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table; name from an internal helper.
-        $deleted = $wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE created_at < %s ORDER BY id ASC LIMIT %d", $before, $limit ) );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Custom table.
+        $deleted = $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE created_at < %s ORDER BY id ASC LIMIT %d', $table, $before, $limit ) );
 
         return is_numeric( $deleted ) ? (int) $deleted : 0;
     }
@@ -240,8 +240,8 @@ class ConversationRepository {
         global $wpdb;
 
         $table = Database::get_ai_conversations_table();
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table; name from an internal helper.
-        $deleted = $wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE updated_at < %s ORDER BY id ASC LIMIT %d", $before, $limit ) );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery -- Custom table.
+        $deleted = $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE updated_at < %s ORDER BY id ASC LIMIT %d', $table, $before, $limit ) );
 
         return is_numeric( $deleted ) ? (int) $deleted : 0;
     }

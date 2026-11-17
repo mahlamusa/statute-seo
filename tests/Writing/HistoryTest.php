@@ -370,13 +370,15 @@ class HistoryTest extends WritingTestCase {
     /**
      * A run with a cloud run ID is saved in one upsert on the unique key, never adding a second row.
      *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_a_run_with_an_id_is_saved_with_one_upsert(): void {
         ( new HistoryRepository() )->save( $this->row( array( 'cloud_run_id' => 'run-1' ) ) );
 
         $sql = end( $this->db->queries )[0];
-        $this->assertStringStartsWith( 'INSERT INTO wp_statute_seo_ai_runs', $sql );
+        $this->assertStringStartsWith( 'INSERT INTO `wp_statute_seo_ai_runs`', $sql );
         $this->assertStringContainsString( 'ON DUPLICATE KEY UPDATE id = LAST_INSERT_ID(id)', $sql );
         $this->assertStringNotContainsString( 'created_at = VALUES', $sql );
         $this->assertStringNotContainsString( 'user_id = VALUES', $sql );

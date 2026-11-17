@@ -396,8 +396,8 @@ class BrokenLinkService {
             return array();
         }
 
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table from internal helper; query is prepared.
-        $rows = (array) $wpdb->get_results( $wpdb->prepare( "SELECT id, url_hash, first_detected FROM {$table} WHERE post_id = %d", $post_id ), ARRAY_A );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table.
+        $rows = (array) $wpdb->get_results( $wpdb->prepare( 'SELECT id, url_hash, first_detected FROM %i WHERE post_id = %d', $table, $post_id ), ARRAY_A );
 
         $by_hash = array();
         foreach ( $rows as $row ) {
@@ -437,10 +437,10 @@ class BrokenLinkService {
 
         $table        = Database::get_broken_links_table();
         $placeholders = implode( ',', array_fill( 0, count( $stale_ids ), '%d' ) );
-        $args         = array_merge( array( $post_id ), $stale_ids );
+        $args         = array_merge( array( $table, $post_id ), $stale_ids );
 
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table from internal helper; placeholders generated from integer-cast IDs.
-        $deleted = (int) $wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE post_id = %d AND id IN ({$placeholders})", $args ) );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Custom table; placeholders generated from integer-cast IDs, passed with the table and post ID in one array.
+        $deleted = (int) $wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE post_id = %d AND id IN ({$placeholders})", $args ) );
 
         return $deleted;
     }
@@ -462,8 +462,8 @@ class BrokenLinkService {
             return 0;
         }
 
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table from internal helper; query is prepared.
-        return (int) $wpdb->query( $wpdb->prepare( "DELETE FROM {$table} WHERE post_id = %d", $post_id ) );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table.
+        return (int) $wpdb->query( $wpdb->prepare( 'DELETE FROM %i WHERE post_id = %d', $table, $post_id ) );
     }
 
     /**
@@ -546,8 +546,8 @@ class BrokenLinkService {
             return 0;
         }
 
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table from internal helper; query is prepared.
-        return (int) $wpdb->get_var( $wpdb->prepare( "SELECT post_id FROM {$table} WHERE id = %d", $link_id ) );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table.
+        return (int) $wpdb->get_var( $wpdb->prepare( 'SELECT post_id FROM %i WHERE id = %d', $table, $link_id ) );
     }
 
     /**
@@ -567,8 +567,8 @@ class BrokenLinkService {
             return array();
         }
 
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table from internal helper; query is prepared.
-        $rows = (array) $wpdb->get_results( $wpdb->prepare( "SELECT id, post_id, url, status_code, error_message, first_detected, last_checked, is_resolved FROM {$table} WHERE post_id = %d AND is_resolved = 0 ORDER BY last_checked DESC, id DESC", $post_id ), ARRAY_A );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table.
+        $rows = (array) $wpdb->get_results( $wpdb->prepare( 'SELECT id, post_id, url, status_code, error_message, first_detected, last_checked, is_resolved FROM %i WHERE post_id = %d AND is_resolved = 0 ORDER BY last_checked DESC, id DESC', $table, $post_id ), ARRAY_A );
 
         return array_map(
             static function ( $row ) {
@@ -604,8 +604,8 @@ class BrokenLinkService {
             return 0;
         }
 
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table from internal helper; query is prepared.
-        return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE post_id = %d AND is_resolved = 0", $post_id ) );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table.
+        return (int) $wpdb->get_var( $wpdb->prepare( 'SELECT COUNT(*) FROM %i WHERE post_id = %d AND is_resolved = 0', $table, $post_id ) );
     }
 
     /**
@@ -629,8 +629,8 @@ class BrokenLinkService {
 
         $limit = max( 1, min( 100, $limit ) );
 
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table from internal helper; query is prepared.
-        $rows = (array) $wpdb->get_results( $wpdb->prepare( "SELECT post_id, COUNT(*) AS broken_count FROM {$table} WHERE is_resolved = 0 GROUP BY post_id ORDER BY broken_count DESC, post_id ASC LIMIT %d", $limit ), ARRAY_A );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table.
+        $rows = (array) $wpdb->get_results( $wpdb->prepare( 'SELECT post_id, COUNT(*) AS broken_count FROM %i WHERE is_resolved = 0 GROUP BY post_id ORDER BY broken_count DESC, post_id ASC LIMIT %d', $table, $limit ), ARRAY_A );
 
         $out = array();
         foreach ( $rows as $row ) {
@@ -672,8 +672,8 @@ class BrokenLinkService {
             return null;
         }
 
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table from internal helper; query is prepared.
-        $row = $wpdb->get_row( $wpdb->prepare( "SELECT id, post_id, url, url_hash FROM {$table} WHERE id = %d", $link_id ), ARRAY_A );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table.
+        $row = $wpdb->get_row( $wpdb->prepare( 'SELECT id, post_id, url, url_hash FROM %i WHERE id = %d', $table, $link_id ), ARRAY_A );
 
         if ( ! $row ) {
             return null;

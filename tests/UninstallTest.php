@@ -179,17 +179,17 @@ class UninstallTest extends TestCase {
             }
 
             /**
-             * Substitute quoted string placeholders.
+             * Substitute quoted string placeholders and backtick-quoted identifiers.
              *
              * @since 1.0.0
              *
-             * @param string $query   Query with %s placeholders.
+             * @param string $query   Query with %s and %i placeholders.
              * @param mixed  ...$args Placeholder values.
              *
              * @return string The prepared query.
              */
             public function prepare( $query, ...$args ) {
-                return vsprintf( str_replace( '%s', "'%s'", $query ), $args );
+                return vsprintf( str_replace( array( '%s', '%i' ), array( "'%s'", '`%s`' ), $query ), $args );
             }
 
             /**
@@ -338,7 +338,7 @@ class UninstallTest extends TestCase {
         $this->run_uninstall();
 
         foreach ( array( '404_logs', 'broken_links', 'gsc_cache', 'redirections', 'redirect_hits', 'ai_runs', 'ai_conversations', 'ai_messages' ) as $table ) {
-            $this->assertContains( 'DROP TABLE IF EXISTS wp_statute_seo_' . $table, $this->queries );
+            $this->assertContains( 'DROP TABLE IF EXISTS `wp_statute_seo_' . $table . '`', $this->queries );
         }
     }
 
@@ -462,7 +462,7 @@ class UninstallTest extends TestCase {
 
         $this->assertSame( array( 'to 1', 'back', 'to 2', 'back' ), $switches );
         $this->assertContains( "DELETE FROM wp_options WHERE option_name LIKE 'statute\\_seo\\_%'", $this->queries );
-        $this->assertContains( 'DROP TABLE IF EXISTS wp_statute_seo_404_logs', $this->queries );
+        $this->assertContains( 'DROP TABLE IF EXISTS `wp_statute_seo_404_logs`', $this->queries );
         foreach ( $this->queries as $query ) {
             $this->assertStringNotContainsString( 'wp_2_', $query, 'The second site did not choose data deletion.' );
         }

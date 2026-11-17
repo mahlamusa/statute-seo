@@ -103,8 +103,8 @@ class Database {
     private static function column_exists( string $table, string $column ): bool {
         global $wpdb;
 
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Schema check; table name from an internal helper.
-        return null !== $wpdb->get_var( $wpdb->prepare( "SHOW COLUMNS FROM {$table} LIKE %s", $column ) );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Schema check.
+        return null !== $wpdb->get_var( $wpdb->prepare( 'SHOW COLUMNS FROM %i LIKE %s', $table, $column ) );
     }
 
     /**
@@ -120,8 +120,8 @@ class Database {
     private static function index_exists( string $table, string $index ): bool {
         global $wpdb;
 
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Schema check; table name from an internal helper.
-        return null !== $wpdb->get_var( $wpdb->prepare( "SHOW INDEX FROM {$table} WHERE Key_name = %s", $index ) );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Schema check.
+        return null !== $wpdb->get_var( $wpdb->prepare( 'SHOW INDEX FROM %i WHERE Key_name = %s', $table, $index ) );
     }
 
     /**
@@ -452,10 +452,10 @@ class Database {
             return;
         }
 
-        // phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- One-time schema change; table name from an internal helper.
-        $wpdb->query( "ALTER TABLE {$table} MODIFY cloud_run_id varchar(64) DEFAULT NULL" );
-        $wpdb->query( "UPDATE {$table} SET cloud_run_id = NULL WHERE cloud_run_id = ''" );
-        $wpdb->query( "DELETE older FROM {$table} older JOIN {$table} newer ON older.user_id = newer.user_id AND older.cloud_run_id = newer.cloud_run_id AND older.id < newer.id" );
+        // phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange -- One-time schema change.
+        $wpdb->query( $wpdb->prepare( 'ALTER TABLE %i MODIFY cloud_run_id varchar(64) DEFAULT NULL', $table ) );
+        $wpdb->query( $wpdb->prepare( "UPDATE %i SET cloud_run_id = NULL WHERE cloud_run_id = ''", $table ) );
+        $wpdb->query( $wpdb->prepare( 'DELETE older FROM %i older JOIN %i newer ON older.user_id = newer.user_id AND older.cloud_run_id = newer.cloud_run_id AND older.id < newer.id', $table, $table ) );
         // phpcs:enable
     }
 
@@ -630,8 +630,8 @@ class Database {
 
         $placeholders = implode( ',', array_fill( 0, count( $ids ), '%d' ) );
 
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Table from internal helper; $placeholders is array_fill() of literal '%d' strings; $ids is an array of integers.
-        $rows = (array) $wpdb->get_results( $wpdb->prepare( "SELECT post_id, MAX(last_checked) AS last_checked FROM {$table} WHERE post_id IN ({$placeholders}) GROUP BY post_id", $ids ), ARRAY_A );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table; $placeholders is array_fill() of literal '%d' strings; $ids is an array of integers.
+        $rows = (array) $wpdb->get_results( $wpdb->prepare( "SELECT post_id, MAX(last_checked) AS last_checked FROM %i WHERE post_id IN ({$placeholders}) GROUP BY post_id", array_merge( array( $table ), $ids ) ), ARRAY_A );
 
         $out = array();
         foreach ( $rows as $row ) {
@@ -669,8 +669,8 @@ class Database {
     public static function logs_404_uri_exists( string $uri ): bool {
         global $wpdb;
         $table = self::get_404_logs_table();
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table from internal helper.
-        return (int) $wpdb->get_var( $wpdb->prepare( "SELECT id FROM {$table} WHERE uri = %s", $uri ) ) > 0;
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table.
+        return (int) $wpdb->get_var( $wpdb->prepare( 'SELECT id FROM %i WHERE uri = %s', $table, $uri ) ) > 0;
     }
 
     /**
@@ -693,7 +693,7 @@ class Database {
             return 0;
         }
         $since_sql = $since_ts > 0 ? gmdate( 'Y-m-d H:i:s', $since_ts ) : '1970-01-01 00:00:00';
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Table from internal helper; $since_sql is prepared.
-        return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM {$table} WHERE status = 'active' AND created_at > %s", $since_sql ) );
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching -- Custom table.
+        return (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i WHERE status = 'active' AND created_at > %s", $table, $since_sql ) );
     }
 }
