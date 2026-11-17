@@ -175,6 +175,8 @@ class OptimizeRequestBuilderTest extends TestCase {
     /**
      * Site posts are sent only when internal links fail.
      *
+     * @since 1.0.0
+     *
      * @return void
      */
     public function test_adds_site_posts_when_internal_links_fail(): void {
@@ -197,7 +199,7 @@ class OptimizeRequestBuilderTest extends TestCase {
             ->with(
                 Mockery::on(
                     static function ( $args ) {
-                        return ! isset( $args['meta_key'] ) && array( 42 ) === $args['exclude'] && 200 === $args['posts_per_page'] && 'publish' === $args['post_status'];
+                        return ! isset( $args['meta_key'] ) && ! isset( $args['exclude'] ) && 201 === $args['posts_per_page'] && 'publish' === $args['post_status'];
                     }
                 )
             )

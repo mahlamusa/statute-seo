@@ -422,7 +422,8 @@ class WooCommerce {
      *
      * @param int $post_id Product post ID.
      * @param int $limit   Max reviews to return.
-     * @return array
+     *
+     * @return array<int, array<string, mixed>> Review schema objects.
      */
     private function get_product_reviews( int $post_id, int $limit = 10 ): array {
         $reviews = array();
@@ -432,8 +433,8 @@ class WooCommerce {
             'status'       => 'approve',
             'type'         => 'review',
             'number'       => $limit,
-            'meta_key'     => 'rating',
-            'meta_value'   => 0,
+            'meta_key'     => 'rating', // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_key -- Product ratings live only in comment meta (no taxonomy); the query is scoped to one product by post ID and capped.
+            'meta_value'   => 0, // phpcs:ignore WordPress.DB.SlowDBQuery.slow_db_query_meta_value -- Product ratings live only in comment meta (no taxonomy); the query is scoped to one product by post ID and capped.
             'meta_compare' => '>',
         );
 
