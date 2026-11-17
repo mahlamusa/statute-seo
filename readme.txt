@@ -207,9 +207,35 @@ Nothing is sent until you turn on Instant Indexing in **Statute SEO > Modules**,
 * Broken link detection (on by default, in **Statute SEO > Settings**) sends a plain HEAD or GET request, with the user agent "Statute SEO Broken Link Checker", to each link in your content when a post is saved and in a daily scan, including other websites unless external link checking is off.
 * The SEO audit and Site Auditor load your pages, sitemap and images, including images hosted elsewhere.
 
-== Source code ==
+== Development and source code ==
 
-The scripts and styles in `assets/dist/` are built with Vite from the sources shipped in `assets/js/` and `assets/css/`. Each built script has a source map beside it. Rebuild with `npm ci` and `npm run build`. Bundled libraries are listed in the FAQ.
+The complete, human-readable source code for Statute SEO is in the public WordPress.org SVN repository for this plugin:
+
+* **Browse source:** https://plugins.trac.wordpress.org/browser/statute-seo/trunk/
+* **SVN checkout:** `svn checkout https://plugins.svn.wordpress.org/statute-seo/trunk/ statute-seo`
+
+The `trunk/` directory contains:
+
+* `src/PHP/`: the PHP code (PSR-4 autoloaded, plain readable PHP).
+* `assets/js/` and `assets/css/`: the Vue 3 and JavaScript sources for the admin screens, the SEO drawer and the writing tools, compiled into the minified files under `assets/dist/`.
+* `package.json`, `package-lock.json`, `vite.config.js` and `composer.json`: the build configuration needed to reproduce the `assets/dist/` files.
+* The current `assets/dist/` build, with a source map (`*.js.map`) beside every script.
+
+To rebuild `assets/dist/` from a `trunk/` checkout:
+
+1. Run `composer install --no-dev` to install the PHP dependencies (the autoloader and Action Scheduler).
+2. Run `npm ci` to install the JavaScript build dependencies pinned in `package-lock.json`.
+3. Run `npm run build` to regenerate `assets/dist/` from `assets/js/` and `assets/css/`. Run `npm run dev` for the Vite development server.
+
+= How files under `assets/dist/` map to readable source =
+
+Each minified script has a source map beside it (for example `assets/dist/js/dashboard.min.js` with `assets/dist/js/dashboard.min.js.map`), which browser developer tools use to show the original source line by line. The entry points are listed in `vite.config.js`:
+
+* `assets/dist/js/<entry>.min.js`: one admin screen or editor integration. Source: `assets/js/entries/<entry>.js` (for example `dashboard.min.js` comes from `assets/js/entries/dashboard.js`). Entries: `dashboard`, `site-auditor`, `status-tools`, `modules`, `ai`, `settings`, `onboarding`, `search-console`, `redirections`, `list-table-scores`, `media-alt-text`, `writing-block-editor`, `writing-classic`, `writing-elementor`, `writing-product`.
+* `assets/dist/js/statute-seo-drawer.min.js`: the SEO drawer. Source: `assets/js/seo-drawer/main.js`.
+* `assets/dist/js/writing-tinymce.min.js`: the Content AI button of the classic editor. Source: `assets/js/writing/classic/tinymcePlugin.js`.
+* `assets/dist/js/<name>-<hash>.min.js`: shared chunks that Vite splits out when two or more entry points import the same module. They hold only code from `assets/js/` and the bundled libraries listed in the FAQ (from `node_modules/`).
+* `assets/dist/css/<name>.min.css`: CSS compiled from `assets/css/design-system.css` and the styles in the Vue single-file components under `assets/js/`.
 
 == Screenshots ==
 
