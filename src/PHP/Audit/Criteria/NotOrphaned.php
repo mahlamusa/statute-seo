@@ -93,6 +93,7 @@ final class NotOrphaned extends AbstractCriterion {
             );
             wp_cache_set( $cache_key, $count, QueryCache::GROUP, QueryCache::TTL );
         }
+        $count = (int) $count;
 
         if ( $count >= 1 ) {
             return $this->pass( __( 'Post is linked from other content.', 'statute-seo' ) );

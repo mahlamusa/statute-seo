@@ -524,7 +524,7 @@ class Monitor404Controller {
 
         $table = Database::get_404_logs_table();
 
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Custom table, no cache.
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery.DirectQuery -- Custom table write; the cached reads of the table are invalidated below.
         $wpdb->query( $wpdb->prepare( 'TRUNCATE TABLE %i', $table ) );
 
         QueryCache::invalidate( QueryCache::LOGS_404 );

@@ -68,6 +68,7 @@ class SiteAuditEngine {
             );
             wp_cache_set( $cache_key, $total, QueryCache::GROUP, QueryCache::TTL );
         }
+        $total = (int) $total;
 
         if ( 0 === $total ) {
             return array(

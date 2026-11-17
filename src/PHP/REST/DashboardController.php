@@ -12,6 +12,8 @@ defined( 'ABSPATH' ) || exit;
 
 /**
  * REST endpoint for dashboard stats.
+ *
+ * @since 1.0.0
  */
 class DashboardController {
 

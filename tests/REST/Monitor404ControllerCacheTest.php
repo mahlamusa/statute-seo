@@ -12,9 +12,11 @@ use Brain\Monkey;
 use Brain\Monkey\Functions;
 use Mockery;
 use PHPUnit\Framework\TestCase;
+use StatuteSeo\Frontend\Monitor404;
 use StatuteSeo\REST\Monitor404Controller;
 use StatuteSeo\Tests\Support\CountingWpdb;
 use StatuteSeo\Tests\Support\ObjectCacheStub;
+use StatuteSeo\Utils\QueryCache;
 use WP_REST_Request;
 
 /**
@@ -177,7 +179,8 @@ class Monitor404ControllerCacheTest extends TestCase {
     }
 
     /**
-     * After a write the next reads query the database and return fresh data.
+     * After a write the cached redirect map is cleared and the next reads
+     * query the database and return fresh data.
      *
      * @since 1.0.0
      *
@@ -199,9 +202,11 @@ class Monitor404ControllerCacheTest extends TestCase {
 
         $controller->get_logs( $this->logs_request() );
         $controller->get_stats();
+        wp_cache_set( Monitor404::REDIRECTS_CACHE_KEY, array( '/a' => array() ), QueryCache::GROUP );
 
         $this->run_write( $controller, $write );
         $this->assertNotEmpty( $this->db->writes );
+        $this->assertFalse( wp_cache_get( Monitor404::REDIRECTS_CACHE_KEY, QueryCache::GROUP ), 'A write must clear the cached redirect map.' );
 
         $this->db->var     = 0;
         $this->db->results = array();
