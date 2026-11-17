@@ -8,7 +8,7 @@ order: 2
 excerpt: Every variable you can use in Statute SEO titles, descriptions and other templates, and what each one becomes on your site.
 plan: free
 screenshots: [titles-meta-and-schema--template-variables--01-variable-menu.png]
-updated: 2026-11-14
+updated: 2026-11-17
 ---
 
 Variables are placeholders written between percent signs, such as `%sitename%`. Statute SEO swaps them for real values when the page loads. In the SEO drawer and in **Settings > Titles & Meta** they appear as chips, and you insert them from a list instead of typing them:
@@ -29,15 +29,15 @@ Use these in post, page, homepage and archive titles and descriptions, and in th
 | `%sitename%` | Site name | The **Website name** from Titles & Meta, or your WordPress site title when that is empty. `%site_name%` works too. |
 | `%sitedesc%` | Tagline | Your WordPress tagline. `%tagline%` works too. |
 | `%sep%` | Separator | The **Title separator** from Titles & Meta (default `-`) |
-| `%page%` | | "Page 2", "Page 3" and so on, on paginated archives, or nothing on page 1 |
-| `%primary_category%` | | The post's primary category: the one chosen in **Primary category** on the drawer's Advanced tab, or its first category |
+| `%page%` | | "Page 2", "Page 3" and so on, on paginated archives, or nothing on page 1. Titles only. |
+| `%primary_category%` | Primary Category (SEO drawer) | The post's primary category: the one chosen in **Primary category** on the drawer's Advanced tab, or its first category |
 
 ## Archive and special page variables
 
 | Variable | Chip | Use in | Becomes |
 |---|---|---|---|
 | `%term_title%` | Term Name | Category, tag and other term titles and descriptions | The term name |
-| `%term_description%` | | Category, tag and other term titles and descriptions | The term's description, without HTML |
+| `%term_description%` | | Category, tag and other term descriptions | The term's description, without HTML |
 | `%user_name%` | Author name | Author archive title and description | The author's display name |
 | `%date%` | Date | Date archive title | The archive date, for example "November 2026" on `/2026/11/` or "2026" on `/2026/` |
 | `%search_query%` | Search query | Search title | What the visitor searched for. `%searchquery%` works too. |

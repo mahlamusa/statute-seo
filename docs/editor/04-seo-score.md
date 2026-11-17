@@ -8,7 +8,7 @@ order: 4
 excerpt: The SEO score is a number from 0 to 100 based on 42 weighted checks. Learn how it is worked out, what the bands mean and how to raise it.
 plan: free
 screenshots: [editor--seo-score--01-score-header.png, editor--seo-score--02-what-needs-work.png]
-updated: 2026-11-14
+updated: 2026-11-17
 ---
 
 Every post and page in an optimised post type gets an **SEO score** from 0 to 100. The score is free and is worked out on your own site. It does not use Statute Cloud.
@@ -51,7 +51,7 @@ The score is the weight you earned divided by the total weight of the checks tha
 
 ![The What needs work checklist, grouped by section](../_media/editor--seo-score--02-what-needs-work.png)
 
-The **Technical** checks (JSON-LD, canonical, noindex, hreflang, social images, H1 and headings) load the published page from your site, so they reflect the page as visitors see it. Publish or update the post before you expect them to change.
+Three **Technical** checks (JSON-LD, canonical and hreflang) load the published page from your site, so they reflect the page as visitors see it, and the Open Graph and Twitter image checks load the image itself. Publish or update the post before you expect them to change.
 
 ## Where scores appear
 
