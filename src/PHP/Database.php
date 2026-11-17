@@ -420,43 +420,8 @@ class Database {
             KEY created_at (created_at)
         ) $charset_collate;";
 
-        self::make_ai_run_ids_nullable( $table_name );
-
         require_once ABSPATH . 'wp-admin/includes/upgrade.php';
         dbDelta( $sql );
-    }
-
-    /**
-     * Let a 1.3 AI runs table take the unique run key.
-     *
-     * The 1.3 table stored a missing cloud run ID as an empty string in a
-     * NOT NULL column, and dbDelta() never changes a column's nullability.
-     * Makes the column nullable, stores a missing ID as NULL, and removes the
-     * older copy of a run saved twice, so dbDelta() can then add the unique
-     * key. Does nothing when the table does not exist or already has the
-     * key, so a step that failed is repeated on the next upgrade attempt.
-     *
-     * @since 1.0.0
-     *
-     * @param string $table AI runs table name.
-     *
-     * @return void
-     */
-    private static function make_ai_run_ids_nullable( string $table ): void {
-        global $wpdb;
-
-        if ( ! self::table_exists( $table ) ) {
-            return;
-        }
-        if ( self::index_exists( $table, 'user_run' ) ) {
-            return;
-        }
-
-        // phpcs:disable WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.DirectDatabaseQuery.SchemaChange -- One-time schema change.
-        $wpdb->query( $wpdb->prepare( 'ALTER TABLE %i MODIFY cloud_run_id varchar(64) DEFAULT NULL', $table ) );
-        $wpdb->query( $wpdb->prepare( "UPDATE %i SET cloud_run_id = NULL WHERE cloud_run_id = ''", $table ) );
-        $wpdb->query( $wpdb->prepare( 'DELETE older FROM %i older JOIN %i newer ON older.user_id = newer.user_id AND older.cloud_run_id = newer.cloud_run_id AND older.id < newer.id', $table, $table ) );
-        // phpcs:enable
     }
 
     /**
