@@ -327,8 +327,8 @@ class AioseoMigrationService {
         }
         $table        = $wpdb->prefix . 'aioseo_posts';
         $placeholders = implode( ',', array_fill( 0, count( $post_ids ), '%d' ) );
-        $sql          = "SELECT * FROM %i WHERE post_id IN ($placeholders)"; // phpcs:ignore WordPress.DB.PreparedSQL.InterpolatedNotPrepared,WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- $placeholders built locally from %d.
-        $rows         = $wpdb->get_results( $wpdb->prepare( $sql, array_merge( array( $table ), $post_ids ) ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery,WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber
+        $sql          = "SELECT * FROM %i WHERE post_id IN ($placeholders)";
+        $rows         = $wpdb->get_results( $wpdb->prepare( $sql, array_merge( array( $table ), $post_ids ) ), ARRAY_A ); // phpcs:ignore WordPress.DB.PreparedSQL.NotPrepared,WordPress.DB.DirectDatabaseQuery
         $by_id        = array();
         foreach ( (array) $rows as $row ) {
             $pid           = (int) ( $row['post_id'] ?? 0 );

@@ -602,11 +602,11 @@ class RedirectionService {
         $offset   = ( $page - 1 ) * $per_page;
 
         $count_args = array_merge( array( $table ), $args );
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Custom table; WHERE clause and arg count are built dynamically from safe inputs.
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table; WHERE clause and arg count are built dynamically from safe inputs.
         $total = (int) $wpdb->get_var( $wpdb->prepare( "SELECT COUNT(*) FROM %i {$where_sql}", $count_args ) );
 
         $row_args = array_merge( array( $table ), $args, array( $per_page, $offset ) );
-        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Custom table; WHERE clause and arg count are built dynamically from safe inputs.
+        // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.ReplacementsWrongNumber -- Custom table; WHERE clause and arg count are built dynamically from safe inputs.
         $rows = (array) $wpdb->get_results( $wpdb->prepare( "SELECT * FROM %i {$where_sql} ORDER BY position ASC, id DESC LIMIT %d OFFSET %d", $row_args ), ARRAY_A );
 
         return array(
@@ -673,10 +673,10 @@ class RedirectionService {
         if ( 'delete' === $action ) {
             $hits_table = Database::get_redirect_hits_table();
             if ( Database::table_exists( $hits_table ) ) {
-                // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Custom table; IN placeholders are generated dynamically from integer-cast IDs.
+                // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table; IN placeholders are generated dynamically from integer-cast IDs.
                 $wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE redirect_id IN ({$placeholders})", array_merge( array( $hits_table ), $ids ) ) );
             }
-            // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared, WordPress.DB.PreparedSQLPlaceholders.UnfinishedPrepare -- Custom table; IN placeholders are generated dynamically from integer-cast IDs.
+            // phpcs:ignore WordPress.DB.DirectDatabaseQuery, WordPress.DB.DirectDatabaseQuery.NoCaching, WordPress.DB.PreparedSQL.InterpolatedNotPrepared -- Custom table; IN placeholders are generated dynamically from integer-cast IDs.
             $affected = (int) $wpdb->query( $wpdb->prepare( "DELETE FROM %i WHERE id IN ({$placeholders})", array_merge( array( $table ), $ids ) ) );
         } else {
             $new_status = 'activate' === $action ? 'active' : 'inactive';
