@@ -8,7 +8,7 @@ order: 10
 excerpt: Get a readability score and paragraph-by-paragraph findings, such as long sentences and passive voice, with suggested rewrites.
 plan: statute-cloud
 screenshots: [ai-tools--readability-analysis--01-result.png]
-updated: 2026-11-17
+updated: 2026-11-18
 ---
 
 AI readability analysis goes further than the built-in readability checks. It points to the exact passages that are hard to read and suggests how to rewrite them. It costs **2 credits**.
@@ -23,10 +23,9 @@ AI readability analysis goes further than the built-in readability checks. It po
 
    The level label shows how serious the AI rates the finding: **Critical** (red), **Warning** (gold) or **Info** (grey). Start with the Critical findings.
 
-<!-- RECHECK: retake this screenshot once the Critical, Warning and Info level pills are on the test site; the current shot shows every finding as Info. -->
 ![AI readability findings with suggested rewrites](../_media/ai-tools--readability-analysis--01-result.png)
 
-The paragraph number counts the blocks of your post from the top: each paragraph, heading and list item is one block. In the example, ¶ 10, 12, 13 and 14 are items in a packing list.
+The paragraph number counts the blocks of your post from the top: each paragraph, heading and list item is one block. In the example, ¶ 10 and 12 are items in a packing list.
 
 The AI does not change your post. Copy the suggestions you like into the editor, then save. **Analyze again** runs a fresh analysis (2 credits).
 
