@@ -8,16 +8,20 @@
         <p v-if="error" class="ai-connect__error" role="alert">{{ error }}</p>
 
         <div class="ai-connect__actions">
-            <button
-                v-if="cloud.can_connect"
-                type="button"
-                class="btn btn--accent"
-                :disabled="connecting"
-                @click="connect"
-            >
-                <Icon :name="connecting ? 'refresh' : 'plug'" :size="13" :class="{ 'is-spinning': connecting }" />
-                {{ __( 'Connect Statute Cloud', 'statute-seo' ) }}
-            </button>
+            <template v-if="cloud.can_connect">
+                <button
+                    type="button"
+                    class="btn btn--accent"
+                    :disabled="connecting"
+                    @click="connect"
+                >
+                    <Icon :name="connecting ? 'refresh' : 'plug'" :size="13" :class="{ 'is-spinning': connecting }" />
+                    {{ __( 'Connect Statute Cloud', 'statute-seo' ) }}
+                </button>
+                <p class="dim ai-connect__sync-note">
+                    {{ __( 'While connected, the site also sends a daily site health summary (versions, SEO score and issue counts) to the Statute Hub.', 'statute-seo' ) }}
+                </p>
+            </template>
             <p v-else class="dim">{{ __( 'Ask a site administrator to connect Statute Cloud.', 'statute-seo' ) }}</p>
         </div>
 
@@ -102,6 +106,10 @@ async function connect() {
 }
 .ai-connect__actions {
     margin-bottom: 26px;
+}
+.ai-connect__sync-note {
+    margin: 8px 0 0;
+    font-size: 12.5px;
 }
 .ai-connect__error {
     margin: 0 0 14px;
