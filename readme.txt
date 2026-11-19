@@ -16,7 +16,7 @@ Statute SEO controls how every post, page, term and author appears in search and
 
 Everything works without an account except the optional AI tools, Content AI writing, rank tracking and Search Console reports, which need a free Statute Cloud connection (see External services).
 
-Most features are modules in **Statute SEO > Modules**. New installs start with Sitemap, Redirections, 404 Monitor, Rich Snippet, Site Auditor, Link Counter and Content AI writer on and Instant Indexing off. Integrations such as WooCommerce turn on while their plugin is active.
+Most features are modules in **Statute SEO > Modules** that you can turn on or off.
 
 = The SEO editor =
 
@@ -24,7 +24,7 @@ Most features are modules in **Statute SEO > Modules**. New installs start with 
 * SEO title and meta description with a live search preview and template variables.
 * Up to five focus keywords per post.
 * An SEO score from 0 to 100 from 42 checks: basic SEO, title and content readability, live page technical checks, media and links. Readability in English, Spanish, French, German, Italian and Portuguese.
-* Social tab (Open Graph and X titles, descriptions and images, with a preview), Advanced tab (canonical URL, noindex, nofollow, pillar content), Schema tab (per-post type and JSON-LD preview) and Links tab (broken links in the post).
+* Social, Advanced (canonical, noindex, nofollow), Schema and Links tabs.
 * SEO columns, score chips and filters on the posts, terms and users lists, and a Run SEO Audit bulk action.
 
 = Titles, meta and schema =
@@ -46,7 +46,7 @@ Most features are modules in **Statute SEO > Modules**. New installs start with 
 * robots.txt editor that adds your sitemap and llms.txt lines.
 * llms.txt and llms-full.txt for AI crawlers.
 * Instant Indexing with IndexNow: automatic submission on publish, update or unpublish, manual submission of up to 10,000 URLs, and a history.
-* Crawl optimisation: remove shortlinks, RSD, WLW manifest, generator, emoji, REST API, oEmbed, adjacent post and feed links and more from the head.
+* Crawl optimisation: remove unneeded links and tags from the head.
 
 = Redirects and 404s =
 
@@ -88,7 +88,7 @@ Connect to Statute Cloud to use the AI tools. Every AI action shows its credit c
 * Keyword suggestions, keyword research and content briefs.
 * Readability analysis.
 * FAQ generator.
-* Social image generator: a free branded 1200 × 630 image over the featured image, an AI background or your brand colours, previewed first and updated when the title or featured image changes.
+* Social image generator: a free branded 1200 × 630 image, updated when the title or featured image changes.
 * Internal link suggestions.
 * AI image alt text in bulk from the Media Library.
 * Cloud audit with authority and backlink data.
@@ -101,10 +101,10 @@ Write inside WordPress. Text streams in as it is written, and your post changes 
 
 * Inline commands in both editors: Improve, Rewrite in a tone, Shorten, Expand, Simplify, Continue writing, Fix grammar and spelling, Summarize, Turn into a list, Explain with an analogy and Translate.
 * 45 writing tools for blog posts, products, marketing, social posts, emails, business pages and video scripts, plus your own custom templates.
-* Article wizard: from a focus keyword to a researched, SEO-ready draft with live research, title, editable outline, SEO set-up, FAQ, AI images and internal links. It saves drafts and never publishes.
+* Article wizard: from a focus keyword to a researched, SEO-ready draft with an editable outline. It saves drafts and never publishes.
 * Chat about the post, with replies you can insert or use as the SEO title or description.
 * Voice profiles, including Learn from my posts, so the AI writes like you.
-* AI images from the post or your description, as a scene or title poster, with an editable prompt, a house style and alt text in the post language, added to the Media Library.
+* AI images from the post or your description, with alt text, added to the Media Library.
 * WooCommerce product descriptions and Elementor widgets.
 * A history of everything the AI wrote, stored on your site, with a retention setting and WordPress personal data export and erasure.
 
@@ -231,11 +231,11 @@ To rebuild `assets/dist/` from a `trunk/` checkout:
 
 Each minified script has a source map beside it (for example `assets/dist/js/dashboard.min.js` with `assets/dist/js/dashboard.min.js.map`), which browser developer tools use to show the original source line by line. The entry points are listed in `vite.config.js`:
 
-* `assets/dist/js/<entry>.min.js`: one admin screen or editor integration. Source: `assets/js/entries/<entry>.js` (for example `dashboard.min.js` comes from `assets/js/entries/dashboard.js`). Entries: `dashboard`, `site-auditor`, `status-tools`, `modules`, `ai`, `settings`, `onboarding`, `search-console`, `redirections`, `list-table-scores`, `media-alt-text`, `writing-block-editor`, `writing-classic`, `writing-elementor`, `writing-product`.
+* `assets/dist/js/{entry}.min.js`: one admin screen or editor integration. Source: `assets/js/entries/{entry}.js` (for example `dashboard.min.js` comes from `assets/js/entries/dashboard.js`). Entries: `dashboard`, `site-auditor`, `status-tools`, `modules`, `ai`, `settings`, `onboarding`, `search-console`, `redirections`, `list-table-scores`, `media-alt-text`, `writing-block-editor`, `writing-classic`, `writing-elementor`, `writing-product`.
 * `assets/dist/js/statute-seo-drawer.min.js`: the SEO drawer. Source: `assets/js/seo-drawer/main.js`.
 * `assets/dist/js/writing-tinymce.min.js`: the Content AI button of the classic editor. Source: `assets/js/writing/classic/tinymcePlugin.js`.
-* `assets/dist/js/<name>-<hash>.min.js`: shared chunks that Vite splits out when two or more entry points import the same module. They hold only code from `assets/js/` and the bundled libraries listed in the FAQ (from `node_modules/`).
-* `assets/dist/css/<name>.min.css`: CSS compiled from `assets/css/design-system.css` and the styles in the Vue single-file components under `assets/js/`.
+* `assets/dist/js/{name}-{hash}.min.js`: shared chunks that Vite splits out when two or more entry points import the same module. They hold only code from `assets/js/` and the bundled libraries listed in the FAQ (from `node_modules/`).
+* `assets/dist/css/{name}.min.css`: CSS compiled from `assets/css/design-system.css` and the styles in the Vue single-file components under `assets/js/`.
 
 == Screenshots ==
 
