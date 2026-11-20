@@ -3,6 +3,7 @@ namespace StatuteSeo\Frontend;
 
 use StatuteSeo\Meta\PrimaryTerm;
 use StatuteSeo\Services\ModuleRegistry;
+use StatuteSeo\Settings;
 use WP_Term;
 
 defined( 'ABSPATH' ) || exit;
@@ -70,6 +71,7 @@ class LicensioKb {
      * @return void
      */
     public function register_hooks(): void {
+        ( new LicensioKbBreadcrumbs() )->register_hooks();
     }
 
     /**
@@ -84,6 +86,24 @@ class LicensioKb {
             self::$enabled = ModuleRegistry::is_enabled( 'licensio-kb' ) && function_exists( 'licensio_kb' );
         }
         return self::$enabled;
+    }
+
+    /**
+     * Check if a post is a knowledge base article that gets the module's article schema.
+     *
+     * True for an article while the module is on and its schema setting is on.
+     * Its schema type then comes from {@see RichSnippet::get_schema_type()}.
+     *
+     * @since 1.0.0
+     *
+     * @param int $post_id Post ID.
+     *
+     * @return bool
+     */
+    public static function is_schema_article( $post_id ): bool {
+        return self::POST_TYPE === get_post_type( $post_id )
+            && self::is_module_enabled()
+            && (bool) Settings::get( 'licensio_kb', 'enable_schema', true );
     }
 
     /**
