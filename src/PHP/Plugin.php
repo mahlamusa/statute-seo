@@ -351,7 +351,7 @@ class Plugin {
             }
         }
 
-        if ( ModuleRegistry::is_enabled( 'licensio_kb' ) ) {
+        if ( ModuleRegistry::is_enabled( 'licensio-kb' ) ) {
             $licensio_kb = new LicensioKb();
             $licensio_kb->register_hooks();
         }

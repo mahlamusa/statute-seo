@@ -187,7 +187,7 @@ class Settings {
             'licensio_kb'        => array(
                 'nav_group'       => 'integrations',
                 'icon'            => 'log',
-                'gated_by_module' => 'licensio_kb',
+                'gated_by_module' => 'licensio-kb',
             ),
             'local_seo'          => array(
                 'nav_group' => 'integrations',

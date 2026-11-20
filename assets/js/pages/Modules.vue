@@ -42,7 +42,7 @@ const ICON_MAP = {
   'role-manager': 'shield',
   'seo-analysis': 'audit',
   'woocommerce': 'plug',
-  'licensio_kb': 'log',
+  'licensio-kb': 'log',
   'llms_txt': 'globe',
   'bbpress': 'log',
   'buddypress': 'home',

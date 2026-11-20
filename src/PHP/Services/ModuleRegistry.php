@@ -33,7 +33,7 @@ class ModuleRegistry {
         'content-writer'   => array(),
         'image-seo'        => array(),
         'instant-indexing' => array(),
-        'licensio_kb'      => array( 'Licensio Knowledge Base' => 'function:licensio_kb' ),
+        'licensio-kb'      => array( 'Licensio Knowledge Base' => 'function:licensio_kb' ),
         'link-counter'     => array(),
         'local-seo'        => array(),
         'rich-snippet'     => array(),
@@ -145,7 +145,7 @@ class ModuleRegistry {
                 'has_settings' => true,
                 'settings_url' => 'admin.php?page=statute-seo-status-tools&tab=instant-indexing',
             ),
-            'licensio_kb'      => array(
+            'licensio-kb'      => array(
                 'title'        => __( 'Licensio Knowledge Base', 'statute-seo' ),
                 'description'  => __( 'SEO for Licensio Knowledge Base articles, categories, tags, the article archive and search results.', 'statute-seo' ),
                 'icon'         => 'book',

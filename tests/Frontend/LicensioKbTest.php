@@ -13,6 +13,7 @@ use Brain\Monkey\Functions;
 use PHPUnit\Framework\TestCase;
 use ReflectionProperty;
 use StatuteSeo\Frontend\LicensioKb;
+use StatuteSeo\Meta\PrimaryTerm;
 use WP_Error;
 use WP_Term;
 
@@ -20,8 +21,9 @@ require_once dirname( __DIR__ ) . '/Multilingual/stubs/WP_Term.php';
 
 /**
  * The detection helpers recognise knowledge base pages only while the module
- * is on and Licensio KB is active, and the primary category is the deepest
- * assigned category with ties going to the lowest term ID.
+ * is on and Licensio KB is active, and the primary category is the one chosen
+ * through Statute SEO while it is assigned, otherwise the deepest assigned
+ * category with ties going to the lowest term ID.
  *
  * @since 1.0.0
  *
@@ -39,6 +41,15 @@ class LicensioKbTest extends TestCase {
     private $settings = array();
 
     /**
+     * Stored primary category term ID of the article, empty when none is chosen.
+     *
+     * @since 1.0.0
+     *
+     * @var int|string
+     */
+    private $primary_meta = '';
+
+    /**
      * Set up Brain Monkey, a fresh module state and the settings store.
      *
      * @since 1.0.0
@@ -54,6 +65,12 @@ class LicensioKbTest extends TestCase {
         Functions\when( 'get_option' )->alias(
             function () {
                 return $this->settings;
+            }
+        );
+        $this->primary_meta = '';
+        Functions\when( 'get_post_meta' )->alias(
+            function ( $post_id, $key ) {
+                return PrimaryTerm::META_PREFIX . LicensioKb::TAXONOMY_CATEGORY === $key ? $this->primary_meta : '';
             }
         );
         Functions\when( 'absint' )->alias(
@@ -164,7 +181,7 @@ class LicensioKbTest extends TestCase {
 
         $this->assertTrue( LicensioKb::is_module_enabled() );
 
-        $this->settings = array( 'modules' => array( 'disabled' => array( 'licensio_kb' ) ) );
+        $this->settings = array( 'modules' => array( 'disabled' => array( 'licensio-kb' ) ) );
         $this->assertTrue( LicensioKb::is_module_enabled(), 'The first answer is kept for the request.' );
     }
 
@@ -177,7 +194,7 @@ class LicensioKbTest extends TestCase {
      */
     public function test_switched_off_module_detects_nothing(): void {
         $this->activate_kb();
-        $this->settings = array( 'modules' => array( 'disabled' => array( 'licensio_kb' ) ) );
+        $this->settings = array( 'modules' => array( 'disabled' => array( 'licensio-kb' ) ) );
         Functions\when( 'get_post_type' )->justReturn( LicensioKb::POST_TYPE );
         Functions\when( 'is_tax' )->justReturn( true );
         Functions\when( 'is_post_type_archive' )->justReturn( true );
@@ -329,6 +346,47 @@ class LicensioKbTest extends TestCase {
 
         $this->assign( array( $this->term( 7 ), $this->term( 12 ) ), $ancestors );
         $this->assertSame( 7, LicensioKb::get_primary_category( 1 )->term_id );
+    }
+
+    /**
+     * A primary category chosen through Statute SEO wins over a deeper assigned category.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_chosen_primary_category_wins(): void {
+        $this->assign(
+            array( $this->term( 5 ), $this->term( 9 ), $this->term( 3 ) ),
+            array(
+                5 => array(),
+                9 => array( 5 ),
+                3 => array( 9, 5 ),
+            )
+        );
+        $this->primary_meta = '9';
+
+        $this->assertSame( 9, LicensioKb::get_primary_category( 1 )->term_id );
+    }
+
+    /**
+     * A chosen primary category that is no longer assigned is ignored, so the deepest category wins.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_unassigned_primary_category_is_ignored(): void {
+        $this->assign(
+            array( $this->term( 5 ), $this->term( 3 ) ),
+            array(
+                5 => array(),
+                3 => array( 9, 5 ),
+            )
+        );
+        $this->primary_meta = '9';
+
+        $this->assertSame( 3, LicensioKb::get_primary_category( 1 )->term_id );
     }
 
     /**

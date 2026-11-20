@@ -1,6 +1,7 @@
 <?php
 namespace StatuteSeo\Frontend;
 
+use StatuteSeo\Meta\PrimaryTerm;
 use StatuteSeo\Services\ModuleRegistry;
 use WP_Term;
 
@@ -80,7 +81,7 @@ class LicensioKb {
      */
     public static function is_module_enabled(): bool {
         if ( null === self::$enabled ) {
-            self::$enabled = ModuleRegistry::is_enabled( 'licensio_kb' ) && function_exists( 'licensio_kb' );
+            self::$enabled = ModuleRegistry::is_enabled( 'licensio-kb' ) && function_exists( 'licensio_kb' );
         }
         return self::$enabled;
     }
@@ -150,7 +151,8 @@ class LicensioKb {
     /**
      * Get the primary knowledge base category of an article.
      *
-     * Licensio KB has no primary category of its own, so it is derived: the
+     * The primary `licensio_category` chosen through Statute SEO's primary
+     * term meta wins while it is still assigned to the article. Otherwise the
      * deepest assigned `licensio_category` term wins, counting depth as the
      * number of ancestors. When two or more assigned terms are equally deep,
      * the one with the lowest term ID wins, so the result is stable however
@@ -168,7 +170,11 @@ class LicensioKb {
             return null;
         }
 
-        $primary       = null;
+        $primary = PrimaryTerm::find( $terms, (int) $post_id, self::TAXONOMY_CATEGORY );
+        if ( null !== $primary ) {
+            return $primary;
+        }
+
         $primary_depth = -1;
         foreach ( $terms as $term ) {
             if ( ! $term instanceof WP_Term ) {

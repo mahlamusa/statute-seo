@@ -184,6 +184,6 @@ class SettingsSelectOptionsTest extends TestCase {
         $metadata = Settings::get_nav_metadata()['licensio_kb'];
 
         $this->assertSame( 'integrations', $metadata['nav_group'] );
-        $this->assertSame( 'licensio_kb', $metadata['gated_by_module'] );
+        $this->assertSame( 'licensio-kb', $metadata['gated_by_module'] );
     }
 }

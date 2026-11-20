@@ -248,10 +248,10 @@ class ModuleRegistryTest extends TestCase {
         $this->use_settings_store( null );
         $definitions = ModuleRegistry::get_definitions();
 
-        $this->assertSame( array( 'Licensio Knowledge Base' => 'function:licensio_kb' ), $definitions['licensio_kb']['requires'] );
-        $this->assertTrue( $definitions['licensio_kb']['has_settings'] );
-        $this->assertSame( 'admin.php?page=statute-seo-settings#licensio_kb', $definitions['licensio_kb']['settings_url'] );
-        $this->assertTrue( ModuleRegistry::get_all()['licensio_kb']['is_integration'] );
+        $this->assertSame( array( 'Licensio Knowledge Base' => 'function:licensio_kb' ), $definitions['licensio-kb']['requires'] );
+        $this->assertTrue( $definitions['licensio-kb']['has_settings'] );
+        $this->assertSame( 'admin.php?page=statute-seo-settings#licensio_kb', $definitions['licensio-kb']['settings_url'] );
+        $this->assertTrue( ModuleRegistry::get_all()['licensio-kb']['is_integration'] );
     }
 
     /**
