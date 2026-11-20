@@ -503,7 +503,7 @@ function showBulkPollStopped() {
         if (!textEl.textContent.includes(note)) {
             textEl.textContent = `${textEl.textContent} · ${note}`;
         }
-        addReloadAction(el);
+        addReloadAction(el, true);
     });
 }
 
