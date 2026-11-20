@@ -81,7 +81,7 @@ class LicensioKb {
      */
     public static function is_module_enabled(): bool {
         if ( null === self::$enabled ) {
-            self::$enabled = ModuleRegistry::is_enabled( 'licensio-kb' ) && function_exists( 'licensio_kb' );
+            self::$enabled = function_exists( 'licensio_kb' ) && ModuleRegistry::is_enabled( 'licensio-kb' );
         }
         return self::$enabled;
     }

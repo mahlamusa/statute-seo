@@ -118,8 +118,9 @@ class RobotsOutput {
     /**
      * Build the robots directives for the current request
      *
-     * Not-found pages are always noindex. A noindex or nofollow removes the
-     * matching index or follow, so the output never carries both.
+     * Not-found pages are always noindex. Knowledge base search results are
+     * noindex, follow when their setting is on. A noindex or nofollow removes
+     * the matching index or follow, so the output never carries both.
      *
      * @since 1.0.0
      *
@@ -219,7 +220,13 @@ class RobotsOutput {
 
         // Conditional noindex rules.
         if ( ! $is_bp_virtual_page ) {
-            if ( is_search() && Settings::get( 'titles', 'noindex_search', true ) ) {
+            if ( LicensioKb::is_kb_search() ) {
+                // Knowledge base search follows its own setting, and keeps its links crawlable.
+                if ( Settings::get( 'licensio_kb', 'noindex_search', true ) ) {
+                    $directives[] = 'noindex';
+                    $directives[] = 'follow';
+                }
+            } elseif ( is_search() && Settings::get( 'titles', 'noindex_search', true ) ) {
                 $directives[] = 'noindex';
             }
 

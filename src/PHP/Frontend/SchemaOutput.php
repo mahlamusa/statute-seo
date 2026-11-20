@@ -79,7 +79,8 @@ class SchemaOutput {
      * Build the @graph array of schema entities.
      *
      * WebSite, the Organization or Person publisher, WebPage, BreadcrumbList and
-     * Article for posts are core output. The Rich Snippet module adds the per-post
+     * Article for posts are core output, plus CollectionPage on knowledge base
+     * category, tag and archive pages. The Rich Snippet module adds the per-post
      * schema type choice and the complex types through the graph filter.
      *
      * @since 1.0.0
@@ -125,6 +126,11 @@ class SchemaOutput {
                 } elseif ( 'post' === $post->post_type ) {
                     $graph[] = $this->get_article_schema( $post );
                 }
+            }
+        } elseif ( ( LicensioKb::is_kb_taxonomy() || LicensioKb::is_kb_archive() ) && Settings::get( 'licensio_kb', 'enable_schema', true ) ) {
+            $collection = LicensioKbCollection::get_schema();
+            if ( ! empty( $collection ) ) {
+                $graph[] = $collection;
             }
         }
 

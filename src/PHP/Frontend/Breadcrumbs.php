@@ -95,7 +95,8 @@ class Breadcrumbs {
      *
      * Posts use their primary category and other post types their primary
      * term, when one is chosen. Pages and other hierarchical post types list
-     * their parent posts.
+     * their parent posts. Knowledge base categories and tags sit under the
+     * knowledge base archive.
      *
      * @since 1.0.0
      *
@@ -164,13 +165,7 @@ class Breadcrumbs {
                     $items = self::add_parent_posts( $items, $post );
                 } else {
                     // CPT: Home > CPT Archive > Post.
-                    $post_type_obj = get_post_type_object( $post_type );
-                    if ( $post_type_obj && $post_type_obj->has_archive ) {
-                        $items[] = array(
-                            'name' => $post_type_obj->labels->name,
-                            'url'  => get_post_type_archive_link( $post_type ),
-                        );
-                    }
+                    $items = self::add_post_type_archive( $items, $post_type );
 
                     // Check for primary taxonomy.
                     $taxonomies = get_object_taxonomies( $post_type, 'objects' );
@@ -215,6 +210,11 @@ class Breadcrumbs {
         } elseif ( is_category() || is_tag() || is_tax() ) {
             $term = get_queried_object();
             if ( $term instanceof WP_Term ) {
+                // Knowledge base terms sit under the knowledge base archive.
+                if ( LicensioKb::is_kb_taxonomy() ) {
+                    $items = self::add_post_type_archive( $items, LicensioKb::POST_TYPE );
+                }
+
                 // Parent terms.
                 $ancestors = get_ancestors( $term->term_id, $term->taxonomy, 'taxonomy' );
                 $ancestors = array_reverse( $ancestors );
@@ -281,6 +281,28 @@ class Breadcrumbs {
 
         $cache = $items;
         return $cache;
+    }
+
+    /**
+     * Add a post type's archive to the trail when the post type has one.
+     *
+     * @since 1.0.0
+     *
+     * @param array<int, array{name: string, url: string}> $items     Trail so far.
+     * @param string                                       $post_type Post type slug.
+     *
+     * @return array<int, array{name: string, url: string}> Trail with the archive added.
+     */
+    private static function add_post_type_archive( array $items, string $post_type ): array {
+        $post_type_obj = get_post_type_object( $post_type );
+        if ( $post_type_obj && $post_type_obj->has_archive ) {
+            $items[] = array(
+                'name' => $post_type_obj->labels->name,
+                'url'  => get_post_type_archive_link( $post_type ),
+            );
+        }
+
+        return $items;
     }
 
     /**
