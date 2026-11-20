@@ -33,14 +33,47 @@ final class ArchiveCanonical {
      * @return string Canonical URL, or an empty string when the term has no link.
      */
     public static function term( WP_Term $term ) {
-        $custom = get_term_meta( $term->term_id, '_statute_seo_canonical_url', true );
-        if ( is_string( $custom ) && '' !== $custom ) {
+        $url = self::term_first_page( $term );
+
+        return '' === $url || '' !== self::term_custom( $term ) ? $url : self::paged( $url );
+    }
+
+    /**
+     * Get the canonical URL of page 1 of a term archive.
+     *
+     * A custom canonical URL stored on the term wins, whatever page the
+     * current request is on.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_Term $term Archive term.
+     *
+     * @return string Canonical URL, or an empty string when the term has no link.
+     */
+    public static function term_first_page( WP_Term $term ) {
+        $custom = self::term_custom( $term );
+        if ( '' !== $custom ) {
             return $custom;
         }
 
         $link = get_term_link( $term );
 
-        return is_string( $link ) ? self::paged( $link ) : '';
+        return is_string( $link ) ? $link : '';
+    }
+
+    /**
+     * Get the custom canonical URL stored on a term.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_Term $term Archive term.
+     *
+     * @return string Custom canonical URL, or an empty string when none is set.
+     */
+    private static function term_custom( WP_Term $term ) {
+        $custom = get_term_meta( $term->term_id, '_statute_seo_canonical_url', true );
+
+        return is_string( $custom ) ? $custom : '';
     }
 
     /**

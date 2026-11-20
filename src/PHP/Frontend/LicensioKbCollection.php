@@ -126,8 +126,8 @@ class LicensioKbCollection {
 
         $parts = array();
         foreach ( is_array( $terms ) ? $terms : array() as $term ) {
-            $link = $term instanceof WP_Term ? get_term_link( $term ) : '';
-            if ( ! is_string( $link ) || '' === $link ) {
+            $link = $term instanceof WP_Term ? ArchiveCanonical::term_first_page( $term ) : '';
+            if ( '' === $link ) {
                 continue;
             }
 

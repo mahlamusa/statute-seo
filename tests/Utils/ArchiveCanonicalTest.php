@@ -20,7 +20,7 @@ require_once dirname( __DIR__ ) . '/Multilingual/stubs/WP_Term.php';
 
 /**
  * Covers the cases the term and author canonical tests do not: plain
- * permalinks and a term without a link.
+ * permalinks, a term without a link and page 1 of a term from another page.
  *
  * @since 1.0.0
  *
@@ -86,5 +86,23 @@ class ArchiveCanonicalTest extends TestCase {
         Functions\when( 'get_term_link' )->justReturn( new WP_Error( 'invalid_term', 'Empty Term.' ) );
 
         $this->assertSame( '', ArchiveCanonical::term( new WP_Term() ) );
+    }
+
+    /**
+     * Page 1 of a term archive ignores the page of the current request, and a
+     * custom canonical on the term still wins.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_term_first_page_ignores_current_page(): void {
+        Functions\when( 'get_term_link' )->justReturn( 'https://example.test/kb/category/billing/' );
+
+        $this->assertSame( 'https://example.test/kb/category/billing/', ArchiveCanonical::term_first_page( new WP_Term() ) );
+
+        Functions\when( 'get_term_meta' )->justReturn( 'https://example.test/billing-hub/' );
+
+        $this->assertSame( 'https://example.test/billing-hub/', ArchiveCanonical::term_first_page( new WP_Term() ) );
     }
 }
