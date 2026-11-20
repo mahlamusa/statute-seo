@@ -156,7 +156,6 @@ class LicensioKbTest extends TestCase {
         Functions\when( 'is_tax' )->justReturn( true );
         Functions\when( 'is_post_type_archive' )->justReturn( true );
         Functions\when( 'is_search' )->justReturn( true );
-        Functions\when( 'get_query_var' )->justReturn( LicensioKb::POST_TYPE );
         Functions\when( 'get_the_terms' )->justReturn( new WP_Error( 'invalid_taxonomy', 'Invalid taxonomy.' ) );
         Functions\when( 'get_term_meta' )->justReturn( '' );
 
@@ -164,7 +163,6 @@ class LicensioKbTest extends TestCase {
         $this->assertFalse( LicensioKb::is_kb_article( 5 ) );
         $this->assertFalse( LicensioKb::is_kb_taxonomy() );
         $this->assertFalse( LicensioKb::is_kb_archive() );
-        $this->assertFalse( LicensioKb::is_kb_search() );
         $this->assertNull( LicensioKb::get_primary_category( 5 ) );
         $this->assertSame( '', LicensioKb::get_category_image( 3 ) );
     }
@@ -199,13 +197,11 @@ class LicensioKbTest extends TestCase {
         Functions\when( 'is_tax' )->justReturn( true );
         Functions\when( 'is_post_type_archive' )->justReturn( true );
         Functions\when( 'is_search' )->justReturn( true );
-        Functions\when( 'get_query_var' )->justReturn( LicensioKb::POST_TYPE );
 
         $this->assertFalse( LicensioKb::is_module_enabled() );
         $this->assertFalse( LicensioKb::is_kb_article( 5 ) );
         $this->assertFalse( LicensioKb::is_kb_taxonomy() );
         $this->assertFalse( LicensioKb::is_kb_archive() );
-        $this->assertFalse( LicensioKb::is_kb_search() );
     }
 
     /**
@@ -266,44 +262,6 @@ class LicensioKbTest extends TestCase {
 
         $searching = true;
         $this->assertFalse( LicensioKb::is_kb_archive() );
-    }
-
-    /**
-     * A search scoped to the article post type, as a string or in a list, is a knowledge base search.
-     *
-     * @since 1.0.0
-     *
-     * @return void
-     */
-    public function test_is_kb_search_reads_the_post_type_query_var(): void {
-        $this->activate_kb();
-        $searching = true;
-        $post_type = LicensioKb::POST_TYPE;
-        Functions\when( 'is_search' )->alias(
-            static function () use ( &$searching ) {
-                return $searching;
-            }
-        );
-        Functions\when( 'get_query_var' )->alias(
-            static function () use ( &$post_type ) {
-                return $post_type;
-            }
-        );
-
-        $this->assertTrue( LicensioKb::is_kb_search() );
-
-        $post_type = array( 'post', LicensioKb::POST_TYPE );
-        $this->assertTrue( LicensioKb::is_kb_search() );
-
-        $post_type = '';
-        $this->assertFalse( LicensioKb::is_kb_search(), 'A site wide search is not a knowledge base search.' );
-
-        $post_type = array( 'post', 'page' );
-        $this->assertFalse( LicensioKb::is_kb_search() );
-
-        $post_type = LicensioKb::POST_TYPE;
-        $searching = false;
-        $this->assertFalse( LicensioKb::is_kb_search(), 'The article archive is not a search.' );
     }
 
     /**

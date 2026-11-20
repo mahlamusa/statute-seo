@@ -95,7 +95,8 @@ class Breadcrumbs {
      *
      * Posts use their primary category and other post types their primary
      * term, when one is chosen. Pages and other hierarchical post types list
-     * their parent posts.
+     * their parent posts. Knowledge base categories and tags sit under the
+     * knowledge base archive.
      *
      * @since 1.0.0
      *
@@ -215,6 +216,15 @@ class Breadcrumbs {
         } elseif ( is_category() || is_tag() || is_tax() ) {
             $term = get_queried_object();
             if ( $term instanceof WP_Term ) {
+                // Knowledge base terms sit under the knowledge base archive.
+                $kb_archive = LicensioKb::is_kb_taxonomy() ? get_post_type_object( LicensioKb::POST_TYPE ) : null;
+                if ( $kb_archive && $kb_archive->has_archive ) {
+                    $items[] = array(
+                        'name' => $kb_archive->labels->name,
+                        'url'  => get_post_type_archive_link( LicensioKb::POST_TYPE ),
+                    );
+                }
+
                 // Parent terms.
                 $ancestors = get_ancestors( $term->term_id, $term->taxonomy, 'taxonomy' );
                 $ancestors = array_reverse( $ancestors );
