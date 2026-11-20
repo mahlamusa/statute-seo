@@ -266,7 +266,7 @@ class Plugin {
             ( new MediaAltTextScript( $asset_styles ) )->register_hooks();
             ( new ScriptTranslationPath( STATUTE_SEO_URL ) )->register_hooks();
             ( new ImageAltTool() )->register_hooks();
-            ( new LicensioKbAssets( $drawer, $asset_styles ) )->register_hooks();
+            ( new LicensioKbAssets( $drawer ) )->register_hooks();
         }
 
         // Licensio Knowledge Base apps. KB fires its registry hook on REST requests too, so this runs outside admin.

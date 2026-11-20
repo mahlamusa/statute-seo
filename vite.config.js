@@ -49,7 +49,6 @@ export default defineConfig({
         'list-table-scores': path.resolve(__dirname, 'assets/js/entries/list-table-scores.js'),
         'media-alt-text': path.resolve(__dirname, 'assets/js/entries/media-alt-text.js'),
         'statute-seo-drawer': path.resolve(__dirname, 'assets/js/seo-drawer/main.js'),
-        'licensio-kb': path.resolve(__dirname, 'assets/js/integrations/licensio-kb.js'),
         'writing-block-editor': path.resolve(__dirname, 'assets/js/entries/writing-block-editor.js'),
         'writing-classic': path.resolve(__dirname, 'assets/js/entries/writing-classic.js'),
         'writing-elementor': path.resolve(__dirname, 'assets/js/entries/writing-elementor.js'),

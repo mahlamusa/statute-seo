@@ -8,7 +8,6 @@
 
 namespace StatuteSeo\Integrations\LicensioKb;
 
-use StatuteSeo\Admin\AdminStyles;
 use StatuteSeo\Admin\DrawerAssets;
 use StatuteSeo\Utils\AssetVersion;
 
@@ -21,6 +20,11 @@ defined( 'ABSPATH' ) || exit;
  * Articles, Categories and Tags app screens. The script registers the Statute
  * SEO handlers on the KB extension registry, and the drawer it opens is the
  * one the core list screens load.
+ *
+ * KB runs extension scripts as classic scripts that depend on its registry
+ * script and register their handlers straight away, before its app modules
+ * render, so the extension script is built as an IIFE and loads without a
+ * module type, defer or async.
  *
  * @since 1.0.0
  */
@@ -36,22 +40,22 @@ final class LicensioKbAssets {
     public const HANDLE = 'statute-seo-licensio-kb';
 
     /**
-     * Built entry, relative to the build directory.
+     * Script handle of the KB extension registry the script registers on.
      *
      * @since 1.0.0
      *
      * @var string
      */
-    private const ENTRY = 'js/licensio-kb.min.js';
+    public const REGISTRY_HANDLE = 'licensio-kb-extensions';
 
     /**
-     * Built entry, relative to the plugin directory.
+     * Built script, relative to the plugin directory.
      *
      * @since 1.0.0
      *
      * @var string
      */
-    private const SCRIPT = 'assets/dist/' . self::ENTRY;
+    private const SCRIPT = 'assets/dist/js/licensio-kb.min.js';
 
     /**
      * Loader of the universal SEO drawer.
@@ -63,25 +67,14 @@ final class LicensioKbAssets {
     private $drawer;
 
     /**
-     * Stylesheet enqueuer for built entries.
-     *
-     * @since 1.0.0
-     *
-     * @var AdminStyles
-     */
-    private $styles;
-
-    /**
      * Create the loader.
      *
      * @since 1.0.0
      *
      * @param DrawerAssets $drawer Loader of the universal SEO drawer.
-     * @param AdminStyles  $styles Stylesheet enqueuer for built entries.
      */
-    public function __construct( DrawerAssets $drawer, AdminStyles $styles ) {
+    public function __construct( DrawerAssets $drawer ) {
         $this->drawer = $drawer;
-        $this->styles = $styles;
     }
 
     /**
@@ -93,7 +86,6 @@ final class LicensioKbAssets {
      */
     public function register_hooks(): void {
         add_action( 'licensio_kb_enqueue_app_extensions', array( $this, 'enqueue' ) );
-        add_filter( 'script_loader_tag', array( $this, 'module_type' ), 10, 2 );
     }
 
     /**
@@ -113,27 +105,7 @@ final class LicensioKbAssets {
 
         $this->drawer->enqueue();
 
-        $this->styles->enqueue_entry( self::ENTRY, array(), array( AdminStyles::SHARED_RESET_CSS ) );
-
-        wp_enqueue_script( self::HANDLE, STATUTE_SEO_URL . self::SCRIPT, array( 'wp-i18n' ), AssetVersion::of( self::SCRIPT ), true );
+        wp_enqueue_script( self::HANDLE, STATUTE_SEO_URL . self::SCRIPT, array( self::REGISTRY_HANDLE, 'wp-i18n' ), AssetVersion::of( self::SCRIPT ), true );
         wp_set_script_translations( self::HANDLE, 'statute-seo', STATUTE_SEO_DIR . '/languages' );
-    }
-
-    /**
-     * Load the extension script as a module, so its imports work.
-     *
-     * @since 1.0.0
-     *
-     * @param string $tag    Script tag.
-     * @param string $handle Script handle.
-     *
-     * @return string Script tag, with type="module" for the extension script.
-     */
-    public function module_type( string $tag, string $handle ): string {
-        if ( self::HANDLE !== $handle || false !== strpos( $tag, 'type="module"' ) ) {
-            return $tag;
-        }
-
-        return str_replace( '<script ', '<script type="module" ', $tag );
     }
 }
