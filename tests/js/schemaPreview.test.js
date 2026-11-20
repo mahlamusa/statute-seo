@@ -46,6 +46,21 @@ describe('buildJsonLdPreview', () => {
         expect(preview['@type']).toBe('Article')
         expect(preview.url).toBeUndefined()
     })
+
+    it('falls back to the default type the server resolves for the post', () => {
+        const preview = buildJsonLdPreview({ fields: {}, defaults: { _statute_seo_schema_type: 'TechArticle' } }, resolveTemplate)
+
+        expect(preview['@type']).toBe('TechArticle')
+    })
+
+    it('keeps the type picked on the post over the default type', () => {
+        const preview = buildJsonLdPreview({
+            fields: { _statute_seo_schema_type: 'BlogPosting' },
+            defaults: { _statute_seo_schema_type: 'TechArticle' },
+        }, resolveTemplate)
+
+        expect(preview['@type']).toBe('BlogPosting')
+    })
 })
 
 describe('highlightJson', () => {

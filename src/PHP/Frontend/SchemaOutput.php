@@ -111,10 +111,10 @@ class SchemaOutput {
                 if ( Settings::get( 'web_stories', 'enable_schema', true ) ) {
                     $graph[] = $this->get_article_schema( $post );
                 }
-            } elseif ( $post instanceof WP_Post && $post_id && LicensioKb::POST_TYPE === $post->post_type && LicensioKb::is_schema_enabled() ) {
-                // Knowledge base articles take the module's article type (TechArticle
-                // by default) unless the post picks its own schema type.
-                $schema_type = LicensioKb::get_article_schema_type( $post_id );
+            } elseif ( $post instanceof WP_Post && $post_id && LicensioKb::POST_TYPE === $post->post_type && LicensioKb::is_schema_article( $post_id ) ) {
+                // Knowledge base articles take the Licensio KB module's article type
+                // (TechArticle by default) even with the Rich Snippet module off.
+                $schema_type = RichSnippet::get_schema_type( $post_id );
                 if ( RichSnippet::is_article_type( $schema_type ) ) {
                     $graph[] = $this->get_article_schema( $post, $schema_type );
                 }

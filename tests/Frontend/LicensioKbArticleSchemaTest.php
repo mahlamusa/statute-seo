@@ -13,7 +13,9 @@ use Brain\Monkey\Functions;
 use Mockery;
 use PHPUnit\Framework\TestCase;
 use ReflectionProperty;
+use StatuteSeo\Admin\SchemaTypeLabel;
 use StatuteSeo\Frontend\LicensioKb;
+use StatuteSeo\Frontend\RichSnippet;
 use StatuteSeo\Frontend\SchemaOutput;
 use WP_Post;
 
@@ -26,8 +28,13 @@ use WP_Post;
  *
  * @since 1.0.0
  *
+ * The posts list schema type column and the drawer's JSON-LD preview read
+ * the same resolver, so they name the type the front end prints.
+ *
  * @covers \StatuteSeo\Frontend\SchemaOutput
  * @covers \StatuteSeo\Frontend\LicensioKb
+ * @covers \StatuteSeo\Frontend\RichSnippet
+ * @covers \StatuteSeo\Admin\SchemaTypeLabel
  */
 class LicensioKbArticleSchemaTest extends TestCase {
 
@@ -149,13 +156,12 @@ class LicensioKbArticleSchemaTest extends TestCase {
             )
         );
 
-        // Rich Snippet would give the article its default Article type.
-        $rich = Mockery::mock( 'alias:\StatuteSeo\Frontend\RichSnippet' );
-        $rich->shouldReceive( 'is_module_enabled' )->andReturn( $rich_snippet );
-        $rich->shouldReceive( 'get_schema_type' )->andReturn( 'Article' );
-        $rich->shouldReceive( 'is_article_type' )->andReturnUsing(
-            static function ( $type ) {
-                return in_array( $type, array( 'Article', 'BlogPosting', 'NewsArticle', 'TechArticle' ), true );
+        // The real RichSnippet resolves the type, so the front end, the posts
+        // list column and the drawer are checked against the one resolver.
+        Functions\when( 'get_post_type' )->justReturn( LicensioKb::POST_TYPE );
+        Mockery::mock( 'alias:\StatuteSeo\Services\ModuleRegistry' )->shouldReceive( 'is_enabled' )->andReturnUsing(
+            static function ( $module ) use ( $rich_snippet ) {
+                return 'rich-snippet' === $module ? $rich_snippet : true;
             }
         );
 
@@ -200,6 +206,21 @@ class LicensioKbArticleSchemaTest extends TestCase {
     }
 
     /**
+     * Assert that the posts list column and the drawer preview name the type the front end prints.
+     *
+     * @since 1.0.0
+     *
+     * @param string $column  Type the posts list column shows.
+     * @param string $preview Default type the drawer preview falls back to.
+     *
+     * @return void
+     */
+    private function assert_admin_agrees( string $column, string $preview ): void {
+        $this->assertSame( $column, SchemaTypeLabel::for_post( 9 ) );
+        $this->assertSame( $preview, RichSnippet::get_default_schema_type( 9 ) );
+    }
+
+    /**
      * A KB article is a TechArticle in the one graph with its BreadcrumbList, all references resolving.
      *
      * @runInSeparateProcess
@@ -218,6 +239,7 @@ class LicensioKbArticleSchemaTest extends TestCase {
         $this->assertArrayNotHasKey( 'Article', $graph );
         $this->assertArrayNotHasKey( 'AggregateRating', $graph );
         $this->assertArrayNotHasKey( 'Review', $graph );
+        $this->assert_admin_agrees( 'TechArticle', 'TechArticle' );
 
         $article = $graph['TechArticle'];
         $this->assertSame( self::URL . '#article', $article['@id'] );
@@ -256,6 +278,7 @@ class LicensioKbArticleSchemaTest extends TestCase {
 
         $this->assertArrayHasKey( 'NewsArticle', $graph );
         $this->assertArrayNotHasKey( 'TechArticle', $graph );
+        $this->assert_admin_agrees( 'NewsArticle', 'NewsArticle' );
     }
 
     /**
@@ -271,7 +294,11 @@ class LicensioKbArticleSchemaTest extends TestCase {
     public function test_article_is_tech_article_without_rich_snippet(): void {
         $this->stub_plugin( true, array(), 'BlogPosting', false );
 
-        $this->assertArrayHasKey( 'TechArticle', $this->graph( $this->render() ) );
+        $graph = $this->graph( $this->render() );
+
+        $this->assertArrayHasKey( 'TechArticle', $graph );
+        $this->assertArrayNotHasKey( 'BlogPosting', $graph );
+        $this->assert_admin_agrees( 'TechArticle', 'TechArticle' );
     }
 
     /**
@@ -291,6 +318,7 @@ class LicensioKbArticleSchemaTest extends TestCase {
 
         $this->assertArrayHasKey( 'BlogPosting', $graph );
         $this->assertArrayNotHasKey( 'TechArticle', $graph );
+        $this->assertSame( 'BlogPosting', SchemaTypeLabel::for_post( 9 ) );
     }
 
     /**
@@ -310,6 +338,7 @@ class LicensioKbArticleSchemaTest extends TestCase {
 
         $this->assertArrayNotHasKey( 'TechArticle', $graph );
         $this->assertArrayNotHasKey( 'Article', $graph );
+        $this->assertSame( 'None', SchemaTypeLabel::for_post( 9 ) );
     }
 
     /**
@@ -346,6 +375,10 @@ class LicensioKbArticleSchemaTest extends TestCase {
         $graph = $this->graph( $this->render() );
 
         $this->assertArrayNotHasKey( 'TechArticle', $graph );
+
+        // The article falls back to the Rich Snippet module's default type, as any other post.
+        $this->assertArrayHasKey( 'Article', $graph );
+        $this->assert_admin_agrees( 'Article', 'Article' );
     }
 
     /**
@@ -361,7 +394,6 @@ class LicensioKbArticleSchemaTest extends TestCase {
     public function test_kb_inactive_adds_nothing(): void {
         $this->stub_plugin( true );
         ( new ReflectionProperty( LicensioKb::class, 'enabled' ) )->setValue( null, null );
-        Mockery::mock( 'alias:\StatuteSeo\Services\ModuleRegistry' )->shouldReceive( 'is_enabled' )->andReturn( true );
 
         $graph = $this->graph( $this->render() );
 

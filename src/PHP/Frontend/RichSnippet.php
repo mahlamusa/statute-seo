@@ -343,20 +343,48 @@ class RichSnippet {
     /**
      * Get the schema type for a post, with auto-detection fallback.
      *
+     * The single source of the type the front end, the posts list column and
+     * the drawer show. The type picked on the post wins while this module is
+     * on; otherwise the post takes its default type.
+     *
+     * @since 1.0.0
+     *
      * @param int $post_id Post ID.
-     * @return string
+     *
+     * @return string Schema type, or `none` when the post outputs no schema type.
      */
     public static function get_schema_type( $post_id ): string {
-        $type = get_post_meta( $post_id, '_statute_seo_schema_type', true );
+        $type = self::is_module_enabled() ? get_post_meta( $post_id, '_statute_seo_schema_type', true ) : '';
         if ( is_string( $type ) && '' !== $type ) {
             return $type;
         }
 
+        return self::get_default_schema_type( $post_id );
+    }
+
+    /**
+     * Get the schema type a post takes when it picks none of its own.
+     *
+     * Products take none, knowledge base articles take the Licensio KB
+     * module's article type while its schema is on, and every other post
+     * takes this module's default article type.
+     *
+     * @since 1.0.0
+     *
+     * @param int $post_id Post ID.
+     *
+     * @return string Schema type, or `none` for products.
+     */
+    public static function get_default_schema_type( $post_id ): string {
         if ( 'product' === get_post_type( $post_id ) ) {
             return 'none';
         }
 
-        return Settings::get( 'rich_snippet', 'default_article_type', 'Article' );
+        if ( LicensioKb::is_schema_article( $post_id ) ) {
+            return (string) Settings::get( 'licensio_kb', 'default_article_type', 'TechArticle' );
+        }
+
+        return (string) Settings::get( 'rich_snippet', 'default_article_type', 'Article' );
     }
 
     /**

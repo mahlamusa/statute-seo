@@ -89,35 +89,21 @@ class LicensioKb {
     }
 
     /**
-     * Check if the module is on and its schema setting allows knowledge base schema.
+     * Check if a post is a knowledge base article that gets the module's article schema.
      *
-     * @since 1.0.0
-     *
-     * @return bool
-     */
-    public static function is_schema_enabled(): bool {
-        return self::is_module_enabled() && (bool) Settings::get( 'licensio_kb', 'enable_schema', true );
-    }
-
-    /**
-     * Get the schema type of a knowledge base article.
-     *
-     * A schema type picked on the post through the Rich Snippet module wins.
-     * Otherwise the article takes the module's default article type.
+     * True for an article while the module is on and its schema setting is on.
+     * Its schema type then comes from {@see RichSnippet::get_schema_type()}.
      *
      * @since 1.0.0
      *
      * @param int $post_id Post ID.
      *
-     * @return string Schema type, such as TechArticle, or `none` when the post turns schema off.
+     * @return bool
      */
-    public static function get_article_schema_type( $post_id ): string {
-        $type = RichSnippet::is_module_enabled() ? get_post_meta( (int) $post_id, '_statute_seo_schema_type', true ) : '';
-        if ( is_string( $type ) && '' !== $type ) {
-            return $type;
-        }
-
-        return (string) Settings::get( 'licensio_kb', 'default_article_type', 'TechArticle' );
+    public static function is_schema_article( $post_id ): bool {
+        return self::POST_TYPE === get_post_type( $post_id )
+            && self::is_module_enabled()
+            && (bool) Settings::get( 'licensio_kb', 'enable_schema', true );
     }
 
     /**

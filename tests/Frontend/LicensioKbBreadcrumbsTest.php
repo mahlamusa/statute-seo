@@ -271,6 +271,6 @@ class LicensioKbBreadcrumbsTest extends TestCase {
     public function test_module_registers_filter(): void {
         ( new LicensioKb() )->register_hooks();
 
-        $this->assertNotFalse( has_filter( 'statute_seo_breadcrumbs_items', 'StatuteSeo\Frontend\LicensioKbBreadcrumbs->filter_items()' ) );
+        $this->assertNotFalse( has_filter( 'statute_seo_breadcrumbs_items', LicensioKbBreadcrumbs::class . '->filter_items()' ) );
     }
 }
