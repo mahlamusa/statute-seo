@@ -63,7 +63,8 @@ const chipStyle = computed(() => ({
 </template>
 
 <style>
-.statute-seo-app-container .score-chip {
+.statute-seo-app-container .score-chip,
+:where(#statute-seo-drawer-root) .score-chip {
   display: inline-flex;
   align-items: center;
   gap: 6px;
@@ -76,16 +77,19 @@ const chipStyle = computed(() => ({
   white-space: nowrap;
   vertical-align: middle;
 }
-.statute-seo-app-container .score-chip__ring {
+.statute-seo-app-container .score-chip__ring,
+:where(#statute-seo-drawer-root) .score-chip__ring {
   display: inline-grid;
   place-items: center;
 }
-.statute-seo-app-container .score-chip__num {
+.statute-seo-app-container .score-chip__num,
+:where(#statute-seo-drawer-root) .score-chip__num {
   font-size: 11px;
   font-weight: 700;
   letter-spacing: -0.02em;
 }
-.statute-seo-app-container .score-chip__lbl {
+.statute-seo-app-container .score-chip__lbl,
+:where(#statute-seo-drawer-root) .score-chip__lbl {
   font-size: 11.5px;
   font-weight: 500;
   opacity: 0.92;
