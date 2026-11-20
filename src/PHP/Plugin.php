@@ -13,6 +13,7 @@ defined( 'ABSPATH' ) || exit;
 
 use StatuteSeo\Admin\AdminStyles;
 use StatuteSeo\Admin\BulkActions;
+use StatuteSeo\Admin\DrawerAssets;
 use StatuteSeo\Admin\MediaAltFilter;
 use StatuteSeo\Admin\MediaAltTextScript;
 use StatuteSeo\Admin\MediaBulkActions;
@@ -242,7 +243,9 @@ class Plugin {
      */
     public function register_hooks(): void {
         if ( is_admin() ) {
-            $admin = new Admin();
+            $asset_styles = new AdminStyles( new ViteManifest( STATUTE_SEO_DIR . '/assets/dist/manifest.json' ), STATUTE_SEO_DIR, STATUTE_SEO_URL );
+            $drawer       = new DrawerAssets( $asset_styles );
+            $admin        = new Admin( $drawer );
             $admin->register_hooks();
 
             $list_table_columns = new PostListTableColumns();
@@ -259,11 +262,10 @@ class Plugin {
             $bulk_actions->register_hooks();
             ( new MediaBulkActions() )->register_hooks();
             ( new MediaAltFilter() )->register_hooks();
-            $media_styles = new AdminStyles( new ViteManifest( STATUTE_SEO_DIR . '/assets/dist/manifest.json' ), STATUTE_SEO_DIR, STATUTE_SEO_URL );
-            ( new MediaAltTextScript( $media_styles ) )->register_hooks();
+            ( new MediaAltTextScript( $asset_styles ) )->register_hooks();
             ( new ScriptTranslationPath( STATUTE_SEO_URL ) )->register_hooks();
             ( new ImageAltTool() )->register_hooks();
-            ( new LicensioKbAssets( $admin, $media_styles ) )->register_hooks();
+            ( new LicensioKbAssets( $drawer, $asset_styles ) )->register_hooks();
         }
 
         // Licensio Knowledge Base apps. KB fires its registry hook on REST requests too, so this runs outside admin.

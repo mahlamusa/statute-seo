@@ -13,8 +13,8 @@ use Brain\Monkey\Filters;
 use Brain\Monkey\Functions;
 use Mockery;
 use Mockery\MockInterface;
-use StatuteSeo\Admin;
 use StatuteSeo\Admin\AdminStyles;
+use StatuteSeo\Admin\DrawerAssets;
 use StatuteSeo\Admin\ViteManifest;
 use StatuteSeo\Integrations\LicensioKb\LicensioKbAssets;
 use StatuteSeo\Integrations\LicensioKb\LicensioKbIntegration;
@@ -39,16 +39,16 @@ class LicensioKbAssetsTest extends LicensioKbTestCase {
     private string $created = '';
 
     /**
-     * Admin assets double.
+     * Drawer loader double.
      *
      * @since 1.0.0
      *
-     * @var Admin&MockInterface
+     * @var DrawerAssets&MockInterface
      */
-    private $admin;
+    private $drawer;
 
     /**
-     * Define the plugin constants and the Admin double.
+     * Define the plugin constants and the drawer double.
      *
      * @since 1.0.0
      *
@@ -65,7 +65,7 @@ class LicensioKbAssetsTest extends LicensioKbTestCase {
         if ( ! defined( 'STATUTE_SEO_VERSION' ) ) {
             define( 'STATUTE_SEO_VERSION', '1.0.0' );
         }
-        $this->admin = Mockery::mock( Admin::class );
+        $this->drawer = Mockery::mock( DrawerAssets::class );
     }
 
     /**
@@ -92,7 +92,7 @@ class LicensioKbAssetsTest extends LicensioKbTestCase {
     private function assets(): LicensioKbAssets {
         $styles = new AdminStyles( new ViteManifest( STATUTE_SEO_DIR . '/tests/missing-manifest.json' ), STATUTE_SEO_DIR, STATUTE_SEO_URL );
 
-        return new LicensioKbAssets( $this->admin, $styles );
+        return new LicensioKbAssets( $this->drawer, $styles );
     }
 
     /**
@@ -139,7 +139,7 @@ class LicensioKbAssetsTest extends LicensioKbTestCase {
     public function test_nothing_loads_when_inactive(): void {
         $this->built();
         $this->track( array( LicensioKbIntegration::POST_TYPE ) );
-        $this->admin->shouldNotReceive( 'enqueue_drawer_bundle' );
+        $this->drawer->shouldNotReceive( 'enqueue' );
         Functions\expect( 'wp_enqueue_script' )->never();
 
         $this->assets()->enqueue();
@@ -159,7 +159,7 @@ class LicensioKbAssetsTest extends LicensioKbTestCase {
         $this->define_api();
         $this->built();
         $this->track( array( 'post', 'page' ) );
-        $this->admin->shouldNotReceive( 'enqueue_drawer_bundle' );
+        $this->drawer->shouldNotReceive( 'enqueue' );
         Functions\expect( 'wp_enqueue_script' )->never();
 
         $this->assets()->enqueue();
@@ -179,7 +179,7 @@ class LicensioKbAssetsTest extends LicensioKbTestCase {
         $this->define_api();
         $this->built();
         $this->track( array( 'post', LicensioKbIntegration::POST_TYPE ) );
-        $this->admin->shouldReceive( 'enqueue_drawer_bundle' )->once();
+        $this->drawer->shouldReceive( 'enqueue' )->once();
         Functions\expect( 'wp_enqueue_script' )
             ->once()
             ->with( LicensioKbAssets::HANDLE, STATUTE_SEO_URL . 'assets/dist/js/licensio-kb.min.js', array( 'wp-i18n' ), Mockery::type( 'string' ), true );

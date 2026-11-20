@@ -62,9 +62,20 @@ describe('refreshOnSave', () => {
 
         saved(target, { id: 12, type: 'term' })
         saved(target, { type: 'post' })
+        saved(target, { id: 0, type: 'post' })
         target.dispatchEvent(new CustomEvent('statute-seo:saved'))
 
         expect(ctx.refresh).not.toHaveBeenCalled()
+    })
+
+    it('refreshes saves of any type on a screen it does not know', () => {
+        const target = new EventTarget()
+        const ctx = { screen: 'other', refresh: vi.fn() }
+        refreshOnSave(ctx, target)
+
+        saved(target, { id: 3, type: 'term' })
+
+        expect(ctx.refresh).toHaveBeenCalledWith([3])
     })
 
     it('stops listening when the returned function is called', () => {

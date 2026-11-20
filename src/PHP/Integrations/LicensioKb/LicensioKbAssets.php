@@ -8,8 +8,8 @@
 
 namespace StatuteSeo\Integrations\LicensioKb;
 
-use StatuteSeo\Admin;
 use StatuteSeo\Admin\AdminStyles;
+use StatuteSeo\Admin\DrawerAssets;
 use StatuteSeo\Utils\AssetVersion;
 
 defined( 'ABSPATH' ) || exit;
@@ -54,13 +54,13 @@ final class LicensioKbAssets {
     private const SCRIPT = 'assets/dist/' . self::ENTRY;
 
     /**
-     * Admin assets, which load the SEO drawer.
+     * Loader of the universal SEO drawer.
      *
      * @since 1.0.0
      *
-     * @var Admin
+     * @var DrawerAssets
      */
-    private $admin;
+    private $drawer;
 
     /**
      * Stylesheet enqueuer for built entries.
@@ -76,11 +76,11 @@ final class LicensioKbAssets {
      *
      * @since 1.0.0
      *
-     * @param Admin       $admin  Admin assets, which load the SEO drawer.
-     * @param AdminStyles $styles Stylesheet enqueuer for built entries.
+     * @param DrawerAssets $drawer Loader of the universal SEO drawer.
+     * @param AdminStyles  $styles Stylesheet enqueuer for built entries.
      */
-    public function __construct( Admin $admin, AdminStyles $styles ) {
-        $this->admin  = $admin;
+    public function __construct( DrawerAssets $drawer, AdminStyles $styles ) {
+        $this->drawer = $drawer;
         $this->styles = $styles;
     }
 
@@ -111,7 +111,7 @@ final class LicensioKbAssets {
             return;
         }
 
-        $this->admin->enqueue_drawer_bundle();
+        $this->drawer->enqueue();
 
         $this->styles->enqueue_entry( self::ENTRY, array(), array( AdminStyles::SHARED_RESET_CSS ) );
 
