@@ -10,7 +10,27 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Robots meta tag output via the wp_robots filter (WP 5.7+).
  */
+/**
+ * Robots meta output
+ *
+ * Builds the robots directives for the current request and hands them to
+ * WordPress core's wp_robots filter, or prints them directly on older cores.
+ *
+ * @since 1.0.0
+ */
 class RobotsOutput {
+
+    /**
+     * Restrictive directives mapped to the permissive directive each one cancels.
+     *
+     * @since 1.0.0
+     *
+     * @var array<string, string>
+     */
+    private const OVERRIDES = array(
+        'noindex'  => 'index',
+        'nofollow' => 'follow',
+    );
 
     /**
      * Register WordPress hooks for robots output.
@@ -32,6 +52,18 @@ class RobotsOutput {
      * @param array $robots Existing robots directives.
      * @return array
      */
+    /**
+     * Add the plugin robots directives to the core wp_robots array
+     *
+     * Keeps a single value per pair, so a noindex or nofollow from any source
+     * (settings, core, integrations) removes the matching index or follow.
+     *
+     * @since 1.0.0
+     *
+     * @param array $robots Robots directives keyed by name, from core.
+     *
+     * @return array Robots directives keyed by name.
+     */
     public function filter_wp_robots( $robots ) {
         $directives = $this->get_robots_directives();
 
@@ -46,6 +78,10 @@ class RobotsOutput {
             } elseif ( ( bp_is_group() || bp_is_group_home() ) && ! bp_is_groups_directory() && ! Settings::get( 'buddypress', 'noindex_groups', false ) ) {
                 unset( $robots['noindex'] );
             }
+        }
+
+        foreach ( $this->overridden( array_keys( array_filter( $robots ) ) ) as $name ) {
+            unset( $robots[ $name ] );
         }
 
         return $robots;
@@ -78,6 +114,16 @@ class RobotsOutput {
      * @since 1.0.0
      *
      * @return array<int, string>
+     */
+    /**
+     * Build the robots directives for the current request
+     *
+     * Not-found pages are always noindex. A noindex or nofollow removes the
+     * matching index or follow, so the output never carries both.
+     *
+     * @since 1.0.0
+     *
+     * @return string[] Robots directive names.
      */
     private function get_robots_directives() {
         $directives = array();
@@ -177,6 +223,10 @@ class RobotsOutput {
                 $directives[] = 'noindex';
             }
 
+            if ( is_404() ) {
+                $directives[] = 'noindex';
+            }
+
             if ( is_paged() && Settings::get( 'titles', 'noindex_paginated_pages', false ) ) {
                 $directives[] = 'noindex';
             }
@@ -185,6 +235,28 @@ class RobotsOutput {
         // Clean up: remove empty values and duplicates.
         $directives = array_unique( array_filter( array_map( 'trim', $directives ) ) );
 
-        return (array) apply_filters( 'statute_seo_robots_directives', array_values( $directives ) );
+        $directives = (array) apply_filters( 'statute_seo_robots_directives', array_values( $directives ) );
+
+        return array_values( array_diff( $directives, $this->overridden( $directives ) ) );
+    }
+
+    /**
+     * Permissive directives cancelled by a restrictive one in the list
+     *
+     * @since 1.0.0
+     *
+     * @param string[] $names Robots directive names.
+     *
+     * @return string[] Directive names to drop, such as index when noindex is present.
+     */
+    private function overridden( array $names ): array {
+        $drop = array();
+        foreach ( self::OVERRIDES as $restrictive => $permissive ) {
+            if ( in_array( $restrictive, $names, true ) ) {
+                $drop[] = $permissive;
+            }
+        }
+
+        return $drop;
     }
 }
