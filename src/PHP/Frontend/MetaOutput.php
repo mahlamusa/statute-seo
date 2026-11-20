@@ -6,6 +6,7 @@ use StatuteSeo\Frontend\BbPress;
 use StatuteSeo\Frontend\WebStories;
 use StatuteSeo\Frontend\WooCommerce;
 use StatuteSeo\Meta\PrimaryTerm;
+use StatuteSeo\Utils\ArchiveCanonical;
 use StatuteSeo\Utils\TitleTemplate;
 use WP_Post;
 use WP_Term;
@@ -550,7 +551,8 @@ class MetaOutput {
      * Output canonical URL tag.
      *
      * Page 2 and later of a term or author archive point at themselves rather
-     * than page 1, unless the term or author has a custom canonical URL.
+     * than page 1, unless the term or author has a custom canonical URL. Every
+     * page of the knowledge base archive points at page 1.
      *
      * @since 1.0.0
      *
@@ -589,26 +591,17 @@ class MetaOutput {
         } elseif ( is_category() || is_tag() || is_tax() ) {
             $term = get_queried_object();
             if ( $term instanceof WP_Term ) {
-                $custom = get_term_meta( $term->term_id, '_statute_seo_canonical_url', true );
-                if ( is_string( $custom ) && '' !== $custom ) {
-                    $canonical = $custom;
-                } else {
-                    $canonical = get_term_link( $term );
-                    if ( is_string( $canonical ) && is_paged() ) {
-                        $canonical = $this->get_paged_url( $canonical, (int) get_query_var( 'paged' ) );
-                    }
-                }
+                $canonical = ArchiveCanonical::term( $term );
             }
+        } elseif ( LicensioKb::is_kb_archive() ) {
+            $canonical = LicensioKbCollection::archive_url();
         } elseif ( is_author() ) {
             $author_id = get_queried_object_id();
             $custom    = get_user_meta( $author_id, '_statute_seo_canonical_url', true );
             if ( is_string( $custom ) && '' !== $custom ) {
                 $canonical = $custom;
             } else {
-                $canonical = get_author_posts_url( $author_id );
-                if ( is_paged() ) {
-                    $canonical = $this->get_paged_url( $canonical, (int) get_query_var( 'paged' ) );
-                }
+                $canonical = ArchiveCanonical::paged( get_author_posts_url( $author_id ) );
             }
         }
 
@@ -620,33 +613,6 @@ class MetaOutput {
             '<link rel="canonical" href="%s" />' . "\n",
             esc_url( $canonical )
         );
-    }
-
-    /**
-     * Build the URL of a page of a paginated archive.
-     *
-     * Built from the archive URL rather than the request URI so stray query
-     * arguments never end up in the canonical.
-     *
-     * @since 1.0.0
-     *
-     * @param string $url  Archive URL of page 1.
-     * @param int    $page Page number.
-     *
-     * @return string URL of the given page.
-     */
-    private function get_paged_url( $url, $page ) {
-        global $wp_rewrite;
-
-        if ( $page < 2 ) {
-            return $url;
-        }
-
-        if ( $wp_rewrite && $wp_rewrite->using_permalinks() ) {
-            return user_trailingslashit( trailingslashit( $url ) . $wp_rewrite->pagination_base . '/' . $page, 'paged' );
-        }
-
-        return add_query_arg( 'paged', $page, $url );
     }
 
     /**

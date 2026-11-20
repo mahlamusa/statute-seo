@@ -182,6 +182,32 @@ class RobotsOutputTest extends TestCase {
     }
 
     /**
+     * A knowledge base article's own robots replace the global index
+     *
+     * @since 1.0.0
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_knowledge_base_article_robots_apply(): void {
+        $this->stub_archive_context( false, false );
+        Functions\when( 'is_singular' )->justReturn( true );
+        Functions\when( 'get_queried_object_id' )->justReturn( 42 );
+        Functions\when( 'get_post_type' )->justReturn( 'licensio_article' );
+        Functions\when( 'get_post_meta' )->alias(
+            static function ( $post_id, $key ) {
+                return '_statute_seo_robots' === $key ? array( 'noindex' ) : '';
+            }
+        );
+
+        $directives = $this->directives( array( 'robots_global' => 'index, follow' ) );
+
+        $this->assertSame( array( 'follow', 'noindex' ), $directives );
+    }
+
+    /**
      * A noindex added by core drops the global index in wp_robots
      *
      * @since 1.0.0

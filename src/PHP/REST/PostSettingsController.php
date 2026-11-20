@@ -3,6 +3,7 @@ namespace StatuteSeo\REST;
 
 use StatuteSeo\Audit\AuditEngine;
 use StatuteSeo\Audit\AuditMetaStore;
+use StatuteSeo\Frontend\RichSnippet;
 use StatuteSeo\Frontend\TwitterCardType;
 use StatuteSeo\Meta\PrimaryTerm;
 use StatuteSeo\Meta\RobotsDirectives;
@@ -97,7 +98,10 @@ class PostSettingsController {
      * the resolved global title/description templates for placeholder display.
      *
      * The defaults also carry the site X (Twitter) card type, which the
-     * drawer shows as selected while the post has no card type of its own.
+     * drawer shows as selected while the post has no card type of its own,
+     * and the article type the post takes without a schema type of its own,
+     * which the JSON-LD preview shows (empty when that default is not an
+     * article type, such as a product's).
      * `categories` lists the saved categories the primary category can be
      * chosen from.
      *
@@ -123,6 +127,7 @@ class PostSettingsController {
 
         $thumbnail_id       = get_post_thumbnail_id( $post_id );
         $featured_image_url = $thumbnail_id ? wp_get_attachment_image_url( $thumbnail_id, 'full' ) : '';
+        $default_schema     = RichSnippet::get_default_schema_type( $post_id );
 
         return new WP_REST_Response(
             array(
@@ -134,6 +139,7 @@ class PostSettingsController {
                     '_statute_seo_meta_description' => TitleTemplate::resolve_description( $post ),
                     'featured_image'                => $featured_image_url ? $featured_image_url : '',
                     TwitterCardType::META_KEY       => TwitterCardType::site_default(),
+                    '_statute_seo_schema_type'      => RichSnippet::is_article_type( $default_schema ) ? $default_schema : '',
                 ),
                 'templates'  => array(
                     '_statute_seo_title'            => TitleTemplate::get_title_template( $post->post_type ),

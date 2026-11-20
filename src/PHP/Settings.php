@@ -184,6 +184,11 @@ class Settings {
                 'icon'            => 'plug',
                 'gated_by_module' => 'woocommerce',
             ),
+            'licensio_kb'        => array(
+                'nav_group'       => 'integrations',
+                'icon'            => 'log',
+                'gated_by_module' => 'licensio-kb',
+            ),
             'local_seo'          => array(
                 'nav_group' => 'integrations',
                 'icon'      => 'compass',
@@ -256,6 +261,7 @@ class Settings {
             'llms_txt'           => self::get_llms_txt_schema(),
             'image_seo'          => self::get_image_seo_schema(),
             'woocommerce'        => self::get_woocommerce_schema(),
+            'licensio_kb'        => self::get_licensio_kb_schema(),
             'rich_snippet'       => self::get_rich_snippet_schema(),
             'local_seo'          => self::get_local_seo_schema(),
             '404_monitor'        => self::get_404_monitor_schema(),
@@ -1287,24 +1293,60 @@ class Settings {
                     'help'    => __( 'The schema.org article subtype applied to posts by default. Choose BlogPosting for blogs, NewsArticle for news sites, or TechArticle for technical content.', 'statute-seo' ),
                     'type'    => 'select',
                     'default' => 'Article',
-                    'options' => array(
-                        array(
-                            'value' => 'Article',
-                            'label' => 'Article',
-                        ),
-                        array(
-                            'value' => 'BlogPosting',
-                            'label' => 'BlogPosting',
-                        ),
-                        array(
-                            'value' => 'NewsArticle',
-                            'label' => 'NewsArticle',
-                        ),
-                        array(
-                            'value' => 'TechArticle',
-                            'label' => 'TechArticle',
-                        ),
-                    ),
+                    'options' => self::get_article_type_options(),
+                ),
+            ),
+        );
+    }
+
+    /**
+     * The schema.org Article subtypes a default article type can be set to.
+     *
+     * @since 1.0.0
+     *
+     * @return array<int, array{value: string, label: string}>
+     */
+    private static function get_article_type_options() {
+        $options = array();
+        foreach ( array( 'Article', 'BlogPosting', 'NewsArticle', 'TechArticle' ) as $type ) {
+            $options[] = array(
+                'value' => $type,
+                'label' => $type,
+            );
+        }
+        return $options;
+    }
+
+    /**
+     * Licensio Knowledge Base group schema.
+     *
+     * @since 1.0.0
+     *
+     * @return array{label: string, description: string, fields: array}
+     */
+    private static function get_licensio_kb_schema() {
+        return array(
+            'label'       => __( 'Licensio Knowledge Base', 'statute-seo' ),
+            'description' => __( 'Control SEO output for Licensio Knowledge Base articles, categories, tags and archives.', 'statute-seo' ),
+            'fields'      => array(
+                'enable_og_article'    => array(
+                    'label'   => __( 'Enable article OG tags', 'statute-seo' ),
+                    'help'    => __( 'When on, knowledge base articles include Open Graph article tags (section, tags, published and modified times) for richer social media sharing cards.', 'statute-seo' ),
+                    'type'    => 'boolean',
+                    'default' => true,
+                ),
+                'enable_schema'        => array(
+                    'label'   => __( 'Enable article schema', 'statute-seo' ),
+                    'help'    => __( 'When on, knowledge base articles include Article and FAQ schema markup so search engines can show them as rich results. The breadcrumb trail follows the category hierarchy either way.', 'statute-seo' ),
+                    'type'    => 'boolean',
+                    'default' => true,
+                ),
+                'default_article_type' => array(
+                    'label'   => __( 'Default article type', 'statute-seo' ),
+                    'help'    => __( 'The schema.org article subtype applied to knowledge base articles. TechArticle suits documentation.', 'statute-seo' ),
+                    'type'    => 'select',
+                    'default' => 'TechArticle',
+                    'options' => self::get_article_type_options(),
                 ),
             ),
         );

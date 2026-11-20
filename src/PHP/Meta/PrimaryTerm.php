@@ -156,7 +156,7 @@ final class PrimaryTerm {
      *
      * @return WP_Term|null The primary term, or null when none is stored or it is not assigned.
      */
-    private static function find( array $terms, int $post_id, string $taxonomy ): ?WP_Term {
+    public static function find( array $terms, int $post_id, string $taxonomy ): ?WP_Term {
         $term_id = absint( get_post_meta( $post_id, self::META_PREFIX . $taxonomy, true ) );
         if ( 0 === $term_id ) {
             return null;

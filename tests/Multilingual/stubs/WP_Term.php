@@ -29,5 +29,14 @@ if ( ! class_exists( 'WP_Term' ) ) {
          * @var string
          */
         public $taxonomy = '';
+
+        /**
+         * Term name.
+         *
+         * @since 1.0.0
+         *
+         * @var string
+         */
+        public $name = '';
     }
 }
