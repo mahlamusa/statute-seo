@@ -170,6 +170,7 @@ async function hydrate() {
 const I18N = window.wp && window.wp.i18n ? window.wp.i18n : null;
 const __ = I18N ? I18N.__ : (text) => text;
 const sprintf = I18N && I18N.sprintf ? I18N.sprintf : null;
+const _n = I18N && I18N._n ? I18N._n : (single, plural, number) => (number === 1 ? single : plural);
 
 const BULK_POLL_MS = 3000;
 let bulkTimer = null;
@@ -208,6 +209,20 @@ function bulkText(total, completed, contentKept, failed, kind) {
         return `${base} · ${f}`;
     }
     return base;
+}
+
+/**
+ * Banner text for the posts whose titles or descriptions wait for review.
+ *
+ * @since 1.0.0
+ *
+ * @param {number} review Posts with suggestions waiting for review.
+ * @returns {string} Text, such as "10 posts waiting for your review".
+ */
+function reviewText(review) {
+    /* translators: %d: number of posts whose AI titles or descriptions wait for review */
+    const text = _n('%d post waiting for your review', '%d posts waiting for your review', review, 'statute-seo');
+    return sprintf ? sprintf(text, review) : text.replace('%d', String(review));
 }
 
 /**
@@ -293,14 +308,14 @@ function ensureBulkLine(banner, batchId) {
     return el;
 }
 
-function addReloadAction(el) {
+function addReloadAction(el, primary = true) {
     const row = el.querySelector('.statute-seo-bulk-progress__row');
     if (!row || row.querySelector('.statute-seo-bulk-progress__reload')) {
         return;
     }
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'button button-primary statute-seo-bulk-progress__reload';
+    btn.className = `button ${primary ? 'button-primary' : 'button-secondary'} statute-seo-bulk-progress__reload`;
     btn.textContent = __('Reload to see updated scores', 'statute-seo');
     btn.addEventListener('click', () => window.location.reload());
     row.appendChild(btn);
@@ -339,6 +354,8 @@ function renderBulk(el, status) {
     const failed = Number(status.failed || 0);
     const kind = status.kind || '';
     const isMeta = kind === KIND_META;
+    // Titles and descriptions batch only: done posts whose suggestions were not saved but wait for review.
+    const review = isMeta ? Math.min(completed, Number(status.review || 0)) : 0;
     const pct = total > 0 ? Math.min(100, Math.round(((completed + contentKept + failed) / total) * 100)) : 0;
 
     const titleEl = el.querySelector('.statute-seo-bulk-progress__title');
@@ -387,14 +404,23 @@ function renderBulk(el, status) {
         el.classList.remove('notice-info', 'notice-warning');
         el.classList.add('notice-success');
         fillEl.style.width = '100%';
-        titleEl.textContent = isMeta
-            ? __('Titles and descriptions ready', 'statute-seo')
-            : __('Optimization complete', 'statute-seo');
+        if (isMeta) {
+            titleEl.textContent = review > 0
+                ? __('Titles and descriptions ready for review', 'statute-seo')
+                : __('Titles and descriptions saved', 'statute-seo');
+        } else {
+            titleEl.textContent = __('Optimization complete', 'statute-seo');
+        }
     }
-    if (isMeta) {
+    if (review > 0) {
+        textEl.textContent = `${textEl.textContent} · ${reviewText(review)}`;
         addReviewAction(el);
     }
-    addReloadAction(el);
+    // Scores change only for posts whose new values were saved: optimized posts, or titles and descriptions not waiting for review.
+    const saved = isMeta ? completed - review : completed + contentKept;
+    if (saved > 0) {
+        addReloadAction(el, review === 0);
+    }
 }
 
 /**

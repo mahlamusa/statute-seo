@@ -123,11 +123,27 @@ class BulkMetaHandlerTest extends TestCase {
     }
 
     /**
-     * Without auto-apply the suggestions wait for review and nothing is written.
+     * With the setting never saved, auto-apply is on: empty fields are filled, nothing waits for review.
      *
      * @return void
      */
-    public function test_stores_suggestions_for_review_by_default(): void {
+    public function test_auto_apply_is_on_by_default(): void {
+        $this->assertTrue( BulkMetaHandler::handle( 5, $this->webhook_result(), array( 'fields' => array( 'title', 'description' ) ) ) );
+
+        $this->assertSame( str_pad( 'Good title', 55, '.' ), $this->meta['_statute_seo_title'] );
+        $this->assertSame( str_pad( 'Good description', 140, '.' ), $this->meta['_statute_seo_meta_description'] );
+        $this->assertArrayNotHasKey( BulkMetaSuggestions::META_KEY, $this->meta );
+        $this->assertSame( array( 'statute_seo_run_audit_post' ), $this->queued );
+    }
+
+    /**
+     * With auto-apply turned off the suggestions wait for review and nothing is written.
+     *
+     * @return void
+     */
+    public function test_stores_suggestions_for_review_when_auto_apply_is_off(): void {
+        $this->content_ai = array( BulkMetaHandler::AUTO_APPLY_SETTING => false );
+
         $this->assertTrue( BulkMetaHandler::handle( 5, $this->webhook_result(), array( 'fields' => array( 'title', 'description' ) ) ) );
 
         $this->assertArrayNotHasKey( '_statute_seo_title', $this->meta );
