@@ -147,4 +147,43 @@ class SettingsSelectOptionsTest extends TestCase {
             $fields['price_range']['options']
         );
     }
+
+    /**
+     * The Licensio KB section has its toggles on and defaults articles to TechArticle.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_licensio_kb_defaults(): void {
+        $fields = Settings::get_schema()['licensio_kb']['fields'];
+
+        $this->assertTrue( $fields['enable_og_article']['default'] );
+        $this->assertTrue( $fields['enable_schema']['default'] );
+        $this->assertTrue( $fields['noindex_search']['default'] );
+        $this->assertSame( 'TechArticle', $fields['default_article_type']['default'] );
+        $this->assertSame(
+            array( 'Article', 'BlogPosting', 'NewsArticle', 'TechArticle' ),
+            array_column( $fields['default_article_type']['options'], 'value' )
+        );
+        $this->assertSame(
+            $fields['default_article_type']['options'],
+            Settings::get_schema()['rich_snippet']['fields']['default_article_type']['options'],
+            'Both sections offer the same Article family.'
+        );
+    }
+
+    /**
+     * The Licensio KB section sits under integrations and follows its module.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_licensio_kb_section_is_gated_by_its_module(): void {
+        $metadata = Settings::get_nav_metadata()['licensio_kb'];
+
+        $this->assertSame( 'integrations', $metadata['nav_group'] );
+        $this->assertSame( 'licensio_kb', $metadata['gated_by_module'] );
+    }
 }

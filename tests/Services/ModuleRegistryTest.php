@@ -237,6 +237,24 @@ class ModuleRegistryTest extends TestCase {
     }
 
     /**
+     * The Licensio KB module is detected by the function Licensio KB 1.0.0
+     * defines, and its settings link opens the Licensio KB section.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_licensio_kb_module_definition(): void {
+        $this->use_settings_store( null );
+        $definitions = ModuleRegistry::get_definitions();
+
+        $this->assertSame( array( 'Licensio Knowledge Base' => 'function:licensio_kb' ), $definitions['licensio_kb']['requires'] );
+        $this->assertTrue( $definitions['licensio_kb']['has_settings'] );
+        $this->assertSame( 'admin.php?page=statute-seo-settings#licensio_kb', $definitions['licensio_kb']['settings_url'] );
+        $this->assertTrue( ModuleRegistry::get_all()['licensio_kb']['is_integration'] );
+    }
+
+    /**
      * Switching an integration module off is remembered, so it stays off
      * while the partner plugin is active, and switching it on clears that.
      *

@@ -123,6 +123,7 @@ use StatuteSeo\Frontend\BbPress;
 use StatuteSeo\Frontend\BuddyPress;
 use StatuteSeo\Frontend\WebStories;
 use StatuteSeo\Frontend\WooCommerce;
+use StatuteSeo\Frontend\LicensioKb;
 use StatuteSeo\Frontend\RichSnippet;
 use StatuteSeo\Frontend\LocalSeo;
 use StatuteSeo\Frontend\Monitor404;
@@ -348,6 +349,11 @@ class Plugin {
             if ( is_admin() ) {
                 ( new ProductSchemaFields() )->register_hooks();
             }
+        }
+
+        if ( ModuleRegistry::is_enabled( 'licensio_kb' ) ) {
+            $licensio_kb = new LicensioKb();
+            $licensio_kb->register_hooks();
         }
 
         if ( ModuleRegistry::is_enabled( 'rich-snippet' ) ) {
