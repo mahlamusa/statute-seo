@@ -127,7 +127,7 @@ class SchemaOutput {
                     $graph[] = $this->get_article_schema( $post );
                 }
             }
-        } elseif ( ( LicensioKb::is_kb_taxonomy() || LicensioKb::is_kb_archive() ) && LicensioKb::is_schema_enabled() ) {
+        } elseif ( ( LicensioKb::is_kb_taxonomy() || LicensioKb::is_kb_archive() ) && Settings::get( 'licensio_kb', 'enable_schema', true ) ) {
             $collection = LicensioKbCollection::get_schema();
             if ( ! empty( $collection ) ) {
                 $graph[] = $collection;
