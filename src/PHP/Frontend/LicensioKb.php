@@ -3,6 +3,7 @@ namespace StatuteSeo\Frontend;
 
 use StatuteSeo\Meta\PrimaryTerm;
 use StatuteSeo\Services\ModuleRegistry;
+use StatuteSeo\Settings;
 use WP_Term;
 
 defined( 'ABSPATH' ) || exit;
@@ -70,6 +71,8 @@ class LicensioKb {
      * @return void
      */
     public function register_hooks(): void {
+        ( new LicensioKbBreadcrumbs() )->register_hooks();
+        ( new LicensioKbFaqSchema( new LicensioKbFaqReader() ) )->register_hooks();
     }
 
     /**
@@ -84,6 +87,38 @@ class LicensioKb {
             self::$enabled = ModuleRegistry::is_enabled( 'licensio-kb' ) && function_exists( 'licensio_kb' );
         }
         return self::$enabled;
+    }
+
+    /**
+     * Check if the module is on and its schema setting allows knowledge base schema.
+     *
+     * @since 1.0.0
+     *
+     * @return bool
+     */
+    public static function is_schema_enabled(): bool {
+        return self::is_module_enabled() && (bool) Settings::get( 'licensio_kb', 'enable_schema', true );
+    }
+
+    /**
+     * Get the schema type of a knowledge base article.
+     *
+     * A schema type picked on the post through the Rich Snippet module wins.
+     * Otherwise the article takes the module's default article type.
+     *
+     * @since 1.0.0
+     *
+     * @param int $post_id Post ID.
+     *
+     * @return string Schema type, such as TechArticle, or `none` when the post turns schema off.
+     */
+    public static function get_article_schema_type( $post_id ): string {
+        $type = RichSnippet::is_module_enabled() ? get_post_meta( (int) $post_id, '_statute_seo_schema_type', true ) : '';
+        if ( is_string( $type ) && '' !== $type ) {
+            return $type;
+        }
+
+        return (string) Settings::get( 'licensio_kb', 'default_article_type', 'TechArticle' );
     }
 
     /**

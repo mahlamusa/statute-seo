@@ -325,10 +325,13 @@ class Breadcrumbs {
     /**
      * Get the breadcrumb display name for a term, using custom meta if set.
      *
+     * @since 1.0.0
+     *
      * @param WP_Term $term Term object.
+     *
      * @return string
      */
-    private static function get_term_breadcrumb_name( $term ) {
+    public static function get_term_breadcrumb_name( $term ) {
         $name = get_term_meta( $term->term_id, '_statute_seo_breadcrumb_title', true );
         if ( is_string( $name ) && '' !== $name ) {
             return $name;
