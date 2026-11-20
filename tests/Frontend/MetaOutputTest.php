@@ -430,6 +430,48 @@ class MetaOutputTest extends TestCase {
     }
 
     /**
+     * A knowledge base article gets its post type title and description templates and its own canonical.
+     *
+     * @since 1.0.0
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_knowledge_base_article_title_description_and_canonical(): void {
+        $this->stub_title_request(
+            array( 'is_singular' => true ),
+            array(
+                'licensio_article_title_template'       => '%title% %sep% %sitename%',
+                'licensio_article_description_template' => '%excerpt%',
+            )
+        );
+        $post = $this->make_post( 'licensio_article', 'Install on Ubuntu', 'Install the plugin on an Ubuntu server.' );
+        Functions\when( 'get_queried_object_id' )->justReturn( 42 );
+        Functions\when( 'get_queried_object' )->justReturn( $post );
+        Functions\when( 'get_post' )->justReturn( $post );
+        Functions\when( 'strip_shortcodes' )->returnArg();
+        Functions\when( 'wp_strip_all_tags' )->returnArg();
+        Functions\when( 'esc_attr' )->returnArg();
+        Functions\when( 'esc_url' )->returnArg();
+        Functions\when( 'wp_get_canonical_url' )->justReturn( 'https://example.com/docs/install-on-ubuntu/' );
+
+        $canonical = new ReflectionMethod( MetaOutput::class, 'output_canonical_url' );
+        $canonical->setAccessible( true );
+        ob_start();
+        $canonical->invoke( new MetaOutput() );
+        $canonical_html = (string) ob_get_clean();
+
+        $this->assertSame( 'Install on Ubuntu - Nimbly Mail', ( new MetaOutput() )->filter_pre_get_document_title( 'WordPress default' ) );
+        $this->assertSame(
+            '<meta name="description" content="Install the plugin on an Ubuntu server." />' . "\n",
+            $this->render_meta_description()
+        );
+        $this->assertSame( '<link rel="canonical" href="https://example.com/docs/install-on-ubuntu/" />' . "\n", $canonical_html );
+    }
+
+    /**
      * The search title resolves the %search_query% variable the settings UI offers.
      *
      * @runInSeparateProcess

@@ -8,7 +8,7 @@ order: 8
 excerpt: Every post, term and user meta key Statute SEO stores, which ones the REST API exposes, the option names and database tables it uses, and the route groups of its REST namespace.
 plan: free
 screenshots: []
-updated: 2026-11-17
+updated: 2026-11-20
 ---
 
 Use this page when you read Statute SEO data in your own code, migrate it, or clean it up. Every key starts with `_statute_seo_` (meta) or `statute_seo_` (options, transients, tables), so it is easy to find in the database.
@@ -114,7 +114,7 @@ The SEO keys are used on author archives; writing them needs `edit_user`. None i
 
 | Option | What it holds |
 |---|---|
-| `statute_seo_settings` | All settings, as `[ group ][ key ]`. Groups: `general`, `titles`, `optimization`, `social`, `sitemap`, `llms_txt`, `image_seo`, `rich_snippet`, `404_monitor`, `broken_links`, `search_console`, `instant_indexing`, `crawl_optimization`, `email_reports`, `redirections`, `woocommerce`, `local_seo`, `web_stories`, `acf`, `bbpress`, `buddypress`, `content_ai` (AI settings: creativity, suggestions per request, output length, emoji, generate on publish and `history_retention`, the days Content AI runs and chats are kept (`30`, `90`, `180`, `365` or `forever`); the voice lives in `statute_seo_voice_profiles`), `ai_images` (the house style of AI images: `default_style`, `style_notes` and `use_brand_colors`) and `modules` (`[ 'modules' ][ 'enabled' ]` lists the built-in modules that are on; `[ 'modules' ][ 'disabled' ]` lists modules the user switched off, so an integration module stays off when its partner plugin is reactivated). Only values that differ from the default are stored, so read settings with `StatuteSeo\Settings::get( $group, $key, $default )`, which falls back to the default, rather than reading the option directly. |
+| `statute_seo_settings` | All settings, as `[ group ][ key ]`. Groups: `general`, `titles`, `optimization`, `social`, `sitemap`, `llms_txt`, `image_seo`, `rich_snippet`, `404_monitor`, `broken_links`, `search_console`, `instant_indexing`, `crawl_optimization`, `email_reports`, `redirections`, `woocommerce`, `local_seo`, `web_stories`, `acf`, `bbpress`, `buddypress`, `licensio_kb` (Licensio Knowledge Base: `enable_og_article`, `enable_schema` and `default_article_type`), `content_ai` (AI settings: creativity, suggestions per request, output length, emoji, generate on publish and `history_retention`, the days Content AI runs and chats are kept (`30`, `90`, `180`, `365` or `forever`); the voice lives in `statute_seo_voice_profiles`), `ai_images` (the house style of AI images: `default_style`, `style_notes` and `use_brand_colors`) and `modules` (`[ 'modules' ][ 'enabled' ]` lists the built-in modules that are on; `[ 'modules' ][ 'disabled' ]` lists modules the user switched off, so an integration module stays off when its partner plugin is reactivated). Only values that differ from the default are stored, so read settings with `StatuteSeo\Settings::get( $group, $key, $default )`, which falls back to the default, rather than reading the option directly. |
 | `statute_seo_voice_profiles` | The voice profiles, a list of up to 20 (`id`, `name`, `tone`, `audience`, `style_notes`, `words_use`, `words_avoid`, `reading_level`, `sample`, `is_default`). Not autoloaded. The default profile is what the AI tools send as their voice. |
 | `statute_seo_onboarding_complete` | Set when the setup wizard is finished or skipped. |
 | `statute_seo_robots_txt_content` | Custom robots.txt from the robots.txt editor. |
