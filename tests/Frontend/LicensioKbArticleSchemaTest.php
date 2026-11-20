@@ -9,21 +9,18 @@
 namespace StatuteSeo\Tests\Frontend;
 
 use Brain\Monkey;
-use Brain\Monkey\Filters;
 use Brain\Monkey\Functions;
 use Mockery;
 use PHPUnit\Framework\TestCase;
 use ReflectionProperty;
 use StatuteSeo\Frontend\LicensioKb;
-use StatuteSeo\Frontend\LicensioKbFaqReader;
-use StatuteSeo\Frontend\LicensioKbFaqSchema;
 use StatuteSeo\Frontend\SchemaOutput;
 use WP_Post;
 
 /**
  * A knowledge base article gets the module's article type (TechArticle by
- * default) in the one JSON-LD graph, next to the BreadcrumbList and FAQPage,
- * with every `@id` reference pointing at a node of that graph. With the
+ * default) in the one JSON-LD graph, next to the BreadcrumbList, with every
+ * `@id` reference pointing at a node of that graph. With the
  * module off, Licensio KB inactive or the schema setting off, nothing
  * knowledge base specific is added.
  *
@@ -31,7 +28,6 @@ use WP_Post;
  *
  * @covers \StatuteSeo\Frontend\SchemaOutput
  * @covers \StatuteSeo\Frontend\LicensioKb
- * @covers \StatuteSeo\Frontend\LicensioKbFaqSchema
  */
 class LicensioKbArticleSchemaTest extends TestCase {
 
@@ -168,26 +164,6 @@ class LicensioKbArticleSchemaTest extends TestCase {
     }
 
     /**
-     * Run the module's graph filter on the graph SchemaOutput builds.
-     *
-     * @since 1.0.0
-     *
-     * @param array<int, array{question: string, answer: string}> $pairs FAQ pairs the reader finds.
-     *
-     * @return void
-     */
-    private function hook_faq( array $pairs ): void {
-        $reader = Mockery::mock( LicensioKbFaqReader::class );
-        $reader->shouldReceive( 'read' )->andReturn( $pairs );
-        $faq = new LicensioKbFaqSchema( $reader );
-        Filters\expectApplied( 'statute_seo_schema_graph' )->andReturnUsing(
-            static function ( $graph ) use ( $faq ) {
-                return $faq->add_schema_graph( $graph );
-            }
-        );
-    }
-
-    /**
      * Render the schema output and return the HTML.
      *
      * @since 1.0.0
@@ -224,7 +200,7 @@ class LicensioKbArticleSchemaTest extends TestCase {
     }
 
     /**
-     * A KB article is a TechArticle in the one graph with its BreadcrumbList and FAQPage, all references resolving.
+     * A KB article is a TechArticle in the one graph with its BreadcrumbList, all references resolving.
      *
      * @runInSeparateProcess
      * @preserveGlobalState disabled
@@ -235,18 +211,10 @@ class LicensioKbArticleSchemaTest extends TestCase {
      */
     public function test_article_is_tech_article_in_one_graph(): void {
         $this->stub_plugin( true );
-        $this->hook_faq(
-            array(
-                array(
-                    'question' => 'How do I install it?',
-                    'answer'   => 'Upload the zip.',
-                ),
-            )
-        );
 
         $graph = $this->graph( $this->render() );
 
-        $this->assertSame( array( 'WebSite', 'Organization', 'WebPage', 'TechArticle', 'BreadcrumbList', 'FAQPage' ), array_keys( $graph ) );
+        $this->assertSame( array( 'WebSite', 'Organization', 'WebPage', 'TechArticle', 'BreadcrumbList' ), array_keys( $graph ) );
         $this->assertArrayNotHasKey( 'Article', $graph );
         $this->assertArrayNotHasKey( 'AggregateRating', $graph );
         $this->assertArrayNotHasKey( 'Review', $graph );
@@ -256,10 +224,6 @@ class LicensioKbArticleSchemaTest extends TestCase {
         $this->assertSame( 'Install', $article['headline'] );
         $this->assertSame( self::URL . '#webpage', $article['isPartOf']['@id'] );
         $this->assertSame( 'https://example.test/#organization', $article['publisher']['@id'] );
-
-        $this->assertSame( self::URL . '#faq', $graph['FAQPage']['@id'] );
-        $this->assertSame( 'How do I install it?', $graph['FAQPage']['mainEntity'][0]['name'] );
-        $this->assertSame( 'Upload the zip.', $graph['FAQPage']['mainEntity'][0]['acceptedAnswer']['text'] );
 
         $this->assertSame( 'Getting started', $graph['BreadcrumbList']['itemListElement'][1]['name'] );
 
@@ -360,19 +324,10 @@ class LicensioKbArticleSchemaTest extends TestCase {
      */
     public function test_module_off_adds_nothing(): void {
         $this->stub_plugin( false );
-        $this->hook_faq(
-            array(
-                array(
-                    'question' => 'Q?',
-                    'answer'   => 'A.',
-                ),
-            )
-        );
 
         $graph = $this->graph( $this->render() );
 
         $this->assertArrayNotHasKey( 'TechArticle', $graph );
-        $this->assertArrayNotHasKey( 'FAQPage', $graph );
     }
 
     /**
@@ -387,19 +342,10 @@ class LicensioKbArticleSchemaTest extends TestCase {
      */
     public function test_schema_setting_off_adds_nothing(): void {
         $this->stub_plugin( true, array( 'enable_schema' => false ) );
-        $this->hook_faq(
-            array(
-                array(
-                    'question' => 'Q?',
-                    'answer'   => 'A.',
-                ),
-            )
-        );
 
         $graph = $this->graph( $this->render() );
 
         $this->assertArrayNotHasKey( 'TechArticle', $graph );
-        $this->assertArrayNotHasKey( 'FAQPage', $graph );
     }
 
     /**

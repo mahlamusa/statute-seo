@@ -260,4 +260,17 @@ class LicensioKbBreadcrumbsTest extends TestCase {
 
         $this->assertSame( self::core_trail(), ( new LicensioKbBreadcrumbs() )->filter_items( self::core_trail() ) );
     }
+
+    /**
+     * The module registers the breadcrumb filter.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_module_registers_filter(): void {
+        ( new LicensioKb() )->register_hooks();
+
+        $this->assertNotFalse( has_filter( 'statute_seo_breadcrumbs_items', 'StatuteSeo\Frontend\LicensioKbBreadcrumbs->filter_items()' ) );
+    }
 }

@@ -22,6 +22,10 @@ defined( 'ABSPATH' ) || exit;
  * BreadcrumbList schema built from it and the article section always name the
  * same category.
  *
+ * The trail is gated by the module alone, not by the module's schema setting:
+ * it is the visible trail too, so it must keep agreeing with the article
+ * section when the schema is off.
+ *
  * @since 1.0.0
  */
 final class LicensioKbBreadcrumbs {

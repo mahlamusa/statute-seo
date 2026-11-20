@@ -135,7 +135,7 @@ final class FaqSchema {
      *
      * @return bool True when an item's `@type` is or includes FAQPage.
      */
-    public static function has_faq_page( array $graph ): bool {
+    private static function has_faq_page( array $graph ): bool {
         foreach ( $graph as $item ) {
             $type = is_array( $item ) ? ( $item['@type'] ?? '' ) : '';
             if ( 'FAQPage' === $type || ( is_array( $type ) && in_array( 'FAQPage', $type, true ) ) ) {
