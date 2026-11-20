@@ -72,6 +72,16 @@ class BulkProgress {
     public const CONTENT_KEPT = 'content_kept';
 
     /**
+     * Post outcome after a bulk titles and descriptions result whose suggestions
+     * wait for review, because the field already had a value.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const REVIEW = 'review';
+
+    /**
      * Post outcome after an error webhook.
      *
      * @since 1.0.0
@@ -135,7 +145,7 @@ class BulkProgress {
      * @since 1.0.0
      *
      * @param array<string, mixed> $job     Pending job record.
-     * @param string               $outcome {@see self::COMPLETED}, {@see self::CONTENT_KEPT} or {@see self::FAILED}.
+     * @param string               $outcome {@see self::COMPLETED}, {@see self::CONTENT_KEPT}, {@see self::REVIEW} or {@see self::FAILED}.
      *
      * @return void
      */
@@ -170,7 +180,7 @@ class BulkProgress {
      *
      * @param int $user_id User ID.
      *
-     * @return array<int, array{batch_id: string, kind: string, active: bool, total: int, completed: int, content_kept: int, failed: int, cancelled: bool, cancel_message: string, post_statuses: array<int, string>}> Progress per batch, empty when none is recorded.
+     * @return array<int, array{batch_id: string, kind: string, active: bool, total: int, completed: int, content_kept: int, failed: int, review: int, cancelled: bool, cancel_message: string, post_statuses: array<int, string>}> Progress per batch, empty when none is recorded.
      */
     public function statuses( int $user_id ): array {
         $statuses = array();
@@ -254,7 +264,7 @@ class BulkProgress {
      *
      * @param array<string, mixed> $batch Batch record.
      *
-     * @return array{batch_id: string, kind: string, active: bool, total: int, completed: int, content_kept: int, failed: int, cancelled: bool, cancel_message: string, post_statuses: array<int, string>} Progress.
+     * @return array{batch_id: string, kind: string, active: bool, total: int, completed: int, content_kept: int, failed: int, review: int, cancelled: bool, cancel_message: string, post_statuses: array<int, string>} Progress.
      */
     private function progress( array $batch ): array {
         $post_ids = array_map( 'intval', (array) $batch['post_ids'] );
@@ -271,6 +281,7 @@ class BulkProgress {
 
         $completed    = count( array_keys( $statuses, self::COMPLETED, true ) );
         $content_kept = count( array_keys( $statuses, self::CONTENT_KEPT, true ) );
+        $review       = count( array_keys( $statuses, self::REVIEW, true ) );
         $failed       = count( array_keys( $statuses, self::FAILED, true ) );
         $total        = count( $post_ids );
         $cancelled    = ! empty( $batch['cancelled'] );
@@ -278,11 +289,12 @@ class BulkProgress {
         return array(
             'batch_id'       => (string) $batch['batch_id'],
             'kind'           => (string) $batch['kind'],
-            'active'         => ! $cancelled && ( $completed + $content_kept + $failed ) < $total,
+            'active'         => ! $cancelled && ( $completed + $content_kept + $review + $failed ) < $total,
             'total'          => $total,
             'completed'      => $completed,
             'content_kept'   => $content_kept,
             'failed'         => $failed,
+            'review'         => $review,
             'cancelled'      => $cancelled,
             'cancel_message' => (string) ( $batch['cancel_message'] ?? '' ),
             'post_statuses'  => $statuses,

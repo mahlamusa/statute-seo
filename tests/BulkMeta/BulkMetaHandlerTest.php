@@ -36,13 +36,6 @@ class BulkMetaHandlerTest extends TestCase {
     private array $meta = array();
 
     /**
-     * Stored content_ai settings.
-     *
-     * @var array<string, mixed>
-     */
-    private array $content_ai = array();
-
-    /**
      * Async actions queued.
      *
      * @var array<int, string>
@@ -50,7 +43,7 @@ class BulkMetaHandlerTest extends TestCase {
     private array $queued = array();
 
     /**
-     * Set up Brain Monkey and post meta, settings and scheduler stubs.
+     * Set up Brain Monkey and post meta, option and scheduler stubs.
      *
      * @return void
      */
@@ -60,9 +53,8 @@ class BulkMetaHandlerTest extends TestCase {
         Functions\stubTranslationFunctions();
         Functions\stubEscapeFunctions();
 
-        $this->meta       = array();
-        $this->content_ai = array();
-        $this->queued     = array();
+        $this->meta   = array();
+        $this->queued = array();
         $this->stub_wp_slash();
 
         Functions\when( 'sanitize_text_field' )->alias( 'trim' );
@@ -87,7 +79,7 @@ class BulkMetaHandlerTest extends TestCase {
         );
         Functions\when( 'get_option' )->alias(
             function ( $name, $fallback = false ) {
-                return 'statute_seo_settings' === $name ? array( 'content_ai' => $this->content_ai ) : $fallback;
+                return $fallback;
             }
         );
         Functions\when( 'as_has_scheduled_action' )->justReturn( false );
@@ -123,52 +115,71 @@ class BulkMetaHandlerTest extends TestCase {
     }
 
     /**
-     * Without auto-apply the suggestions wait for review and nothing is written.
+     * Empty fields are filled, the old stored audit is cleared, the post is
+     * re-audited and nothing waits for review.
      *
      * @return void
      */
-    public function test_stores_suggestions_for_review_by_default(): void {
-        $this->assertTrue( BulkMetaHandler::handle( 5, $this->webhook_result(), array( 'fields' => array( 'title', 'description' ) ) ) );
+    public function test_fills_empty_fields(): void {
+        $this->meta['_statute_seo_audit_data'] = '{"criteria":[]}';
+        $job                                   = array( 'fields' => array( 'title', 'description' ) );
 
-        $this->assertArrayNotHasKey( '_statute_seo_title', $this->meta );
-        $this->assertSame( array(), $this->queued );
-        $stored = $this->meta[ BulkMetaSuggestions::META_KEY ]['fields'];
-        $this->assertSame( array( str_pad( 'Good title', 55, '.' ) ), $stored['title']['options'] );
-        $this->assertSame( '', $stored['title']['current'] );
-        $this->assertCount( 1, $stored['description']['options'] );
+        $this->assertTrue( BulkMetaHandler::handle( 5, $this->webhook_result(), $job ) );
+
+        $this->assertSame( str_pad( 'Good title', 55, '.' ), $this->meta['_statute_seo_title'] );
+        $this->assertSame( str_pad( 'Good description', 140, '.' ), $this->meta['_statute_seo_meta_description'] );
+        $this->assertSame( array( 'statute_seo_run_audit_post' ), $this->queued );
+        $this->assertArrayNotHasKey( BulkMetaSuggestions::META_KEY, $this->meta );
+        $this->assertArrayNotHasKey( '_statute_seo_audit_data', $this->meta, 'The audit from before the new values is not kept.' );
+        $this->assertFalse( BulkMetaHandler::awaits_review( 5, $job ) );
     }
 
     /**
-     * With auto-apply an empty field is filled, the old stored audit is
-     * cleared and the post is re-audited.
+     * A field that already has a value is never overwritten; its suggestions wait for review.
      *
      * @return void
      */
-    public function test_auto_apply_fills_empty_fields(): void {
-        $this->content_ai                      = array( BulkMetaHandler::AUTO_APPLY_SETTING => true );
-        $this->meta['_statute_seo_audit_data'] = '{"criteria":[]}';
+    public function test_never_overwrites_a_set_value(): void {
+        $this->meta['_statute_seo_meta_description'] = 'Written by hand.';
+        $job = array( 'fields' => array( 'description' ) );
+
+        $this->assertTrue( BulkMetaHandler::handle( 5, $this->webhook_result(), $job ) );
+
+        $this->assertSame( 'Written by hand.', $this->meta['_statute_seo_meta_description'] );
+        $stored = $this->meta[ BulkMetaSuggestions::META_KEY ]['fields']['description'];
+        $this->assertSame( 'Written by hand.', $stored['current'] );
+        $this->assertSame( array( str_pad( 'Good description', 140, '.' ) ), $stored['options'] );
+        $this->assertSame( array(), $this->queued );
+        $this->assertTrue( BulkMetaHandler::awaits_review( 5, $job ) );
+    }
+
+    /**
+     * Filling an empty field drops an older suggestion for it, so the review list
+     * never offers a suggestion for a field that has since been filled.
+     *
+     * @return void
+     */
+    public function test_filling_a_field_drops_its_older_suggestion(): void {
+        $this->meta[ BulkMetaSuggestions::META_KEY ] = array(
+            'created_at' => 1,
+            'fields'     => array(
+                'title'       => array(
+                    'current' => '',
+                    'options' => array( 'An older AI title' ),
+                ),
+                'description' => array(
+                    'current' => 'Hand written',
+                    'options' => array( 'An older AI description' ),
+                ),
+            ),
+        );
 
         $this->assertTrue( BulkMetaHandler::handle( 5, $this->webhook_result(), array( 'fields' => array( 'title' ) ) ) );
 
         $this->assertSame( str_pad( 'Good title', 55, '.' ), $this->meta['_statute_seo_title'] );
-        $this->assertSame( array( 'statute_seo_run_audit_post' ), $this->queued );
-        $this->assertArrayNotHasKey( BulkMetaSuggestions::META_KEY, $this->meta );
-        $this->assertArrayNotHasKey( '_statute_seo_audit_data', $this->meta, 'The audit from before the new values is not kept.' );
-    }
-
-    /**
-     * With auto-apply a field that already has a value is never overwritten.
-     *
-     * @return void
-     */
-    public function test_auto_apply_never_overwrites_a_set_value(): void {
-        $this->content_ai                            = array( BulkMetaHandler::AUTO_APPLY_SETTING => true );
-        $this->meta['_statute_seo_meta_description'] = 'Written by hand.';
-
-        $this->assertTrue( BulkMetaHandler::handle( 5, $this->webhook_result(), array( 'fields' => array( 'description' ) ) ) );
-
-        $this->assertSame( 'Written by hand.', $this->meta['_statute_seo_meta_description'] );
-        $this->assertSame( 'Written by hand.', $this->meta[ BulkMetaSuggestions::META_KEY ]['fields']['description']['current'] );
+        $this->assertSame( array( 'description' ), array_keys( $this->meta[ BulkMetaSuggestions::META_KEY ]['fields'] ) );
+        // The description suggestion is from another run, not this job's field.
+        $this->assertFalse( BulkMetaHandler::awaits_review( 5, array( 'fields' => array( 'title' ) ) ) );
     }
 
     /**

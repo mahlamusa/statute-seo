@@ -214,6 +214,7 @@ class BulkProgressTest extends TestCase {
                     'completed'      => 0,
                     'content_kept'   => 0,
                     'failed'         => 0,
+                    'review'         => 0,
                     'cancelled'      => false,
                     'cancel_message' => '',
                     'post_statuses'  => array(),
@@ -243,6 +244,29 @@ class BulkProgressTest extends TestCase {
         $this->assertSame( 1, $status['completed'] );
         $this->assertSame( 1, $status['content_kept'] );
         $this->assertSame( 'content_kept', $status['post_statuses'][12] );
+    }
+
+    /**
+     * A titles and descriptions batch counts posts waiting for review apart from saved ones, and ends once every post has an outcome.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_meta_batch_counts_posts_waiting_for_review(): void {
+        $progress = $this->start( new BulkProgress(), 'm-1', array( 20, 21, 22 ), BulkProgress::KIND_META );
+        $this->record( $progress, 'm-1', 20 );
+        $this->record( $progress, 'm-1', 21, BulkProgress::REVIEW );
+
+        $status = $this->batch_status( $progress, 'm-1' );
+        $this->assertTrue( $status['active'] );
+        $this->assertSame( 1, $status['completed'] );
+        $this->assertSame( 1, $status['review'] );
+
+        $this->record( $progress, 'm-1', 22, BulkProgress::FAILED );
+        $status = $this->batch_status( $progress, 'm-1' );
+        $this->assertFalse( $status['active'] );
+        $this->assertSame( 'review', $status['post_statuses'][21] );
     }
 
     /**

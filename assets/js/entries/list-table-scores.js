@@ -170,6 +170,7 @@ async function hydrate() {
 const I18N = window.wp && window.wp.i18n ? window.wp.i18n : null;
 const __ = I18N ? I18N.__ : (text) => text;
 const sprintf = I18N && I18N.sprintf ? I18N.sprintf : null;
+const _n = I18N && I18N._n ? I18N._n : (single, plural, number) => (number === 1 ? single : plural);
 
 const BULK_POLL_MS = 3000;
 let bulkTimer = null;
@@ -184,13 +185,26 @@ const KIND_META = 'meta';
 const BULK_STARTED_EVENT = 'statute-seo:bulk-started';
 const BULK_META_REVIEW_EVENT = 'statute-seo:bulk-meta-review';
 
-function bulkText(total, completed, contentKept, failed, kind) {
+/**
+ * Progress text of one batch line.
+ *
+ * @since 1.0.0
+ *
+ * @param {number} total       Posts in the batch.
+ * @param {number} completed   Posts done and saved.
+ * @param {number} contentKept Optimized posts whose content was kept because they changed meanwhile.
+ * @param {number} failed      Posts that failed.
+ * @param {string} kind        Batch kind.
+ * @param {number} review      Titles and descriptions posts waiting for review.
+ * @returns {string} Text, such as "3 of 5 posts done · 1 failed".
+ */
+function bulkText(total, completed, contentKept, failed, kind, review) {
     let base;
     if (kind === KIND_META) {
         base = sprintf
             /* translators: 1: posts done so far, 2: posts in the batch */
-            ? sprintf(__('%1$d of %2$d posts done', 'statute-seo'), completed, total)
-            : `${completed} of ${total} posts done`;
+            ? sprintf(__('%1$d of %2$d posts done', 'statute-seo'), completed + review, total)
+            : `${completed + review} of ${total} posts done`;
     } else {
         base = sprintf
             /* translators: 1: posts optimized so far, 2: posts in the batch */
@@ -208,6 +222,20 @@ function bulkText(total, completed, contentKept, failed, kind) {
         return `${base} · ${f}`;
     }
     return base;
+}
+
+/**
+ * Banner text for the posts whose titles or descriptions wait for review.
+ *
+ * @since 1.0.0
+ *
+ * @param {number} review Posts with suggestions waiting for review.
+ * @returns {string} Text, such as "10 posts waiting for your review".
+ */
+function reviewText(review) {
+    /* translators: %d: number of posts whose AI titles or descriptions wait for review */
+    const text = _n('%d post waiting for your review', '%d posts waiting for your review', review, 'statute-seo');
+    return sprintf ? sprintf(text, review) : text.replace('%d', String(review));
 }
 
 /**
@@ -293,14 +321,23 @@ function ensureBulkLine(banner, batchId) {
     return el;
 }
 
-function addReloadAction(el) {
+/**
+ * Add the reload button that refreshes the score chips after a run saved something.
+ *
+ * @since 1.0.0
+ *
+ * @param {HTMLElement} el      The batch's line.
+ * @param {boolean}     primary Whether it is the main action of the line.
+ * @returns {void}
+ */
+function addReloadAction(el, primary) {
     const row = el.querySelector('.statute-seo-bulk-progress__row');
     if (!row || row.querySelector('.statute-seo-bulk-progress__reload')) {
         return;
     }
     const btn = document.createElement('button');
     btn.type = 'button';
-    btn.className = 'button button-primary statute-seo-bulk-progress__reload';
+    btn.className = `button ${primary ? 'button-primary' : 'button-secondary'} statute-seo-bulk-progress__reload`;
     btn.textContent = __('Reload to see updated scores', 'statute-seo');
     btn.addEventListener('click', () => window.location.reload());
     row.appendChild(btn);
@@ -339,7 +376,9 @@ function renderBulk(el, status) {
     const failed = Number(status.failed || 0);
     const kind = status.kind || '';
     const isMeta = kind === KIND_META;
-    const pct = total > 0 ? Math.min(100, Math.round(((completed + contentKept + failed) / total) * 100)) : 0;
+    // Titles and descriptions posts whose suggestions wait for review because the field already had a value.
+    const review = Number(status.review || 0);
+    const pct = total > 0 ? Math.min(100, Math.round(((completed + contentKept + review + failed) / total) * 100)) : 0;
 
     const titleEl = el.querySelector('.statute-seo-bulk-progress__title');
     const textEl = el.querySelector('.statute-seo-bulk-progress__text');
@@ -347,12 +386,12 @@ function renderBulk(el, status) {
     const cancelBtn = el.querySelector('.statute-seo-bulk-progress__cancel');
 
     fillEl.style.width = `${pct}%`;
-    textEl.textContent = bulkText(total, completed, contentKept, failed, kind);
+    textEl.textContent = bulkText(total, completed, contentKept, failed, kind, review);
 
     if (status.active) {
         const cancelError = cancelErrors.get(status.batch_id);
         if (cancelError) {
-            textEl.textContent = `${bulkText(total, completed, contentKept, failed, kind)} · ${cancelError}`;
+            textEl.textContent = `${bulkText(total, completed, contentKept, failed, kind, review)} · ${cancelError}`;
         }
         el.classList.remove('notice-success', 'notice-warning');
         el.classList.add('notice-info');
@@ -381,20 +420,29 @@ function renderBulk(el, status) {
             : __('Optimization cancelled', 'statute-seo');
         // The server tells what the cancel did: refunded queued posts, or a cancel on this site only.
         textEl.textContent = status.cancel_message
-            ? `${bulkText(total, completed, contentKept, failed, kind)} · ${status.cancel_message}`
-            : bulkText(total, completed, contentKept, failed, kind);
+            ? `${bulkText(total, completed, contentKept, failed, kind, review)} · ${status.cancel_message}`
+            : bulkText(total, completed, contentKept, failed, kind, review);
     } else {
         el.classList.remove('notice-info', 'notice-warning');
         el.classList.add('notice-success');
         fillEl.style.width = '100%';
-        titleEl.textContent = isMeta
-            ? __('Titles and descriptions ready', 'statute-seo')
-            : __('Optimization complete', 'statute-seo');
+        if (isMeta) {
+            titleEl.textContent = review > 0
+                ? __('Titles and descriptions ready for review', 'statute-seo')
+                : __('Titles and descriptions saved', 'statute-seo');
+        } else {
+            titleEl.textContent = __('Optimization complete', 'statute-seo');
+        }
     }
-    if (isMeta) {
+    if (review > 0) {
+        textEl.textContent = `${textEl.textContent} · ${reviewText(review)}`;
         addReviewAction(el);
     }
-    addReloadAction(el);
+    // Scores change only for posts whose new values were saved.
+    const saved = completed + contentKept;
+    if (saved > 0) {
+        addReloadAction(el, review === 0);
+    }
 }
 
 /**
@@ -455,7 +503,7 @@ function showBulkPollStopped() {
         if (!textEl.textContent.includes(note)) {
             textEl.textContent = `${textEl.textContent} · ${note}`;
         }
-        addReloadAction(el);
+        addReloadAction(el, true);
     });
 }
 

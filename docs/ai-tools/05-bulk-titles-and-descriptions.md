@@ -8,10 +8,10 @@ order: 5
 excerpt: Ask Statute Cloud for SEO titles and meta descriptions for many posts at once, then accept or reject each suggestion.
 plan: statute-cloud
 screenshots: [ai-tools--bulk-titles-and-descriptions--02-bulk-action.png, ai-tools--bulk-titles-and-descriptions--03-dialog.png, ai-tools--bulk-titles-and-descriptions--04-progress-banner.png, ai-tools--bulk-titles-and-descriptions--05-review.png, ai-tools--bulk-titles-and-descriptions--01-ai-page-tool.png]
-updated: 2026-11-14
+updated: 2026-11-20
 ---
 
-Bulk titles and descriptions fills in missing SEO titles and meta descriptions, or rewrites ones that fail the SEO audit, for up to 50 posts per run. It costs **1 credit per post**. You review the suggestions before they are saved, unless you turn on auto-apply for empty fields.
+Bulk titles and descriptions fills in missing SEO titles and meta descriptions, or rewrites ones that fail the SEO audit, for up to 50 posts per run. It costs **1 credit per post**. An empty field is filled as soon as its result arrives. A field that already has a value is never overwritten: its suggestion waits for your review.
 
 ## From the Posts list (selected posts)
 
@@ -28,11 +28,13 @@ Bulk titles and descriptions fills in missing SEO titles and meta descriptions, 
 
    ![The bulk titles and descriptions dialog for one post](../_media/ai-tools--bulk-titles-and-descriptions--03-dialog.png)
 
-A banner shows **Generating SEO titles and descriptions…** and the progress, then **Titles and descriptions ready**.
+A banner shows **Generating SEO titles and descriptions…** and the progress. When the run ends it shows **Titles and descriptions saved** with **Reload to see updated scores**, or, when some posts had a value already, **Titles and descriptions ready for review** with how many posts are waiting and **Review suggestions**.
 
-![The progress banner with Review suggestions](../_media/ai-tools--bulk-titles-and-descriptions--04-progress-banner.png)
+![The progress banner when a post waits for review](../_media/ai-tools--bulk-titles-and-descriptions--04-progress-banner.png)
 
 ## Review the suggestions
+
+Only fields that already had a value wait for review, so this applies when you chose **Also rewrite fields that fail the SEO audit**.
 
 1. Click **Review suggestions** in the banner.
 2. For each post you see the current value (**Now**) and a **New** suggestion. Open the drop-down to pick another option, or choose **Keep the current value**.
@@ -56,10 +58,6 @@ Suggestions wait until you review them, so you can also come back later from **S
 On a site with many posts, a batch can be 50 posts, so 50 credits. Check the estimate before you click.
 
 The **Write descriptions** button on the Dashboard's **Fix it with AI** card (under **Write missing descriptions**) opens this tool.
-
-## Apply without review
-
-Turn on **Apply bulk titles and descriptions without review** in **Statute SEO > AI > AI settings** to fill **empty** fields straight away. A field that already has a value is never overwritten; its suggestion still waits for your review.
 
 ## Cancelling
 
