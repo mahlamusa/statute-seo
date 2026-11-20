@@ -505,6 +505,21 @@ class Admin {
             return;
         }
 
+        $this->enqueue_drawer_bundle();
+    }
+
+    /**
+     * Enqueue the universal SEO drawer Vue app, its styles and its data.
+     *
+     * Loads on any screen without checking where it is. Screens outside
+     * the core ones gated by enqueue_drawer(), such as the Licensio
+     * Knowledge Base apps, call it directly.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function enqueue_drawer_bundle(): void {
         $script_path = STATUTE_SEO_DIR . '/assets/dist/js/statute-seo-drawer.min.js';
         if ( ! file_exists( $script_path ) ) {
             return;

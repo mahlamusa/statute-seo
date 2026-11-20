@@ -121,6 +121,8 @@ use StatuteSeo\Frontend\AcfIntegration;
 use StatuteSeo\Frontend\Amp;
 use StatuteSeo\Frontend\BbPress;
 use StatuteSeo\Frontend\BuddyPress;
+use StatuteSeo\Integrations\LicensioKb\LicensioKbAssets;
+use StatuteSeo\Integrations\LicensioKb\LicensioKbIntegration;
 use StatuteSeo\Frontend\WebStories;
 use StatuteSeo\Frontend\WooCommerce;
 use StatuteSeo\Frontend\RichSnippet;
@@ -261,7 +263,11 @@ class Plugin {
             ( new MediaAltTextScript( $media_styles ) )->register_hooks();
             ( new ScriptTranslationPath( STATUTE_SEO_URL ) )->register_hooks();
             ( new ImageAltTool() )->register_hooks();
+            ( new LicensioKbAssets( $admin, $media_styles ) )->register_hooks();
         }
+
+        // Licensio Knowledge Base apps. KB fires its registry hook on REST requests too, so this runs outside admin.
+        ( new LicensioKbIntegration() )->register_hooks();
 
         // Frontend meta output (runs on frontend, not just admin).
         $meta_output = new MetaOutput();
