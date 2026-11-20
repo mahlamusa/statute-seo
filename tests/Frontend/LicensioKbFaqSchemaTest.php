@@ -55,6 +55,7 @@ class LicensioKbFaqSchemaTest extends TestCase {
      * @return void
      */
     protected function tearDown(): void {
+        ( new ReflectionProperty( LicensioKb::class, 'enabled' ) )->setValue( null, null );
         Monkey\tearDown();
         Mockery::close();
         parent::tearDown();
