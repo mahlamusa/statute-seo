@@ -287,6 +287,8 @@ final class WebhookReceiver {
      *
      * An optimize that completed with a message kept the post content, because
      * the post changed while the AI worked, so it does not count as fully optimized.
+     * A titles and descriptions result that left suggestions for a field that
+     * already had a value waits for the user's review, so it is not counted as saved.
      *
      * @since 1.0.0
      *
@@ -298,6 +300,9 @@ final class WebhookReceiver {
     private function bulk_outcome( array $job, bool $failed ): string {
         if ( $failed ) {
             return BulkProgress::FAILED;
+        }
+        if ( BulkMetaHandler::TYPE === ( $job['type'] ?? '' ) && BulkMetaHandler::awaits_review( (int) ( $job['post_id'] ?? 0 ), $job ) ) {
+            return BulkProgress::REVIEW;
         }
         if ( 'optimize' === ( $job['type'] ?? '' ) ) {
             $status = OptimizeStatus::get( (int) ( $job['post_id'] ?? 0 ) );

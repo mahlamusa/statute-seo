@@ -11,7 +11,6 @@ namespace StatuteSeo\Tests\Optimize;
 use Brain\Monkey;
 use Brain\Monkey\Functions;
 use PHPUnit\Framework\TestCase;
-use StatuteSeo\BulkMeta\BulkMetaSuggestions;
 use StatuteSeo\Cloud\BatchReceipt;
 use StatuteSeo\Cloud\ConnectionStamp;
 use StatuteSeo\Cloud\PendingJobs;
@@ -36,13 +35,6 @@ class BulkProgressTest extends TestCase {
      * @var array<int, array<int, mixed>>
      */
     private array $meta = array();
-
-    /**
-     * Stored bulk titles and descriptions suggestions, keyed by post ID.
-     *
-     * @var array<int, array<string, mixed>>
-     */
-    private array $suggestions = array();
 
     /**
      * Set up Brain\Monkey and storage stubs.
@@ -79,12 +71,8 @@ class BulkProgressTest extends TestCase {
                 return true;
             }
         );
-        $this->suggestions = array();
         Functions\when( 'get_post_meta' )->alias(
-            function ( $id, $key = '' ) {
-                if ( BulkMetaSuggestions::META_KEY === $key ) {
-                    return $this->suggestions[ $id ] ?? '';
-                }
+            function ( $id ) {
                 return $this->meta[ $id ] ?? array();
             }
         );
@@ -259,7 +247,7 @@ class BulkProgressTest extends TestCase {
     }
 
     /**
-     * A titles and descriptions batch counts its done posts whose suggestions wait for review, live.
+     * A titles and descriptions batch counts posts waiting for review apart from saved ones, and ends once every post has an outcome.
      *
      * @since 1.0.0
      *
@@ -268,50 +256,17 @@ class BulkProgressTest extends TestCase {
     public function test_meta_batch_counts_posts_waiting_for_review(): void {
         $progress = $this->start( new BulkProgress(), 'm-1', array( 20, 21, 22 ), BulkProgress::KIND_META );
         $this->record( $progress, 'm-1', 20 );
-        $this->record( $progress, 'm-1', 21 );
-        $this->record( $progress, 'm-1', 22, BulkProgress::FAILED );
-        $this->suggestions[21] = array(
-            'created_at' => 1,
-            'fields'     => array(
-                'title' => array(
-                    'current' => 'Hand written',
-                    'options' => array( 'AI title' ),
-                ),
-            ),
-        );
-        // A failed post with an older suggestion is not part of this batch's review.
-        $this->suggestions[22] = $this->suggestions[21];
+        $this->record( $progress, 'm-1', 21, BulkProgress::REVIEW );
 
         $status = $this->batch_status( $progress, 'm-1' );
-        $this->assertSame( 2, $status['completed'] );
+        $this->assertTrue( $status['active'] );
+        $this->assertSame( 1, $status['completed'] );
         $this->assertSame( 1, $status['review'] );
 
-        // Accepting or rejecting the suggestion drops the count.
-        unset( $this->suggestions[21] );
-        $this->assertSame( 0, $this->batch_status( $progress, 'm-1' )['review'] );
-    }
-
-    /**
-     * An optimize batch never reports posts waiting for review.
-     *
-     * @since 1.0.0
-     *
-     * @return void
-     */
-    public function test_optimize_batch_reports_no_review(): void {
-        $progress = $this->started();
-        $this->record( $progress, 'b-1', 10 );
-        $this->suggestions[10] = array(
-            'created_at' => 1,
-            'fields'     => array(
-                'title' => array(
-                    'current' => '',
-                    'options' => array( 'AI title' ),
-                ),
-            ),
-        );
-
-        $this->assertSame( 0, $this->batch_status( $progress, 'b-1' )['review'] );
+        $this->record( $progress, 'm-1', 22, BulkProgress::FAILED );
+        $status = $this->batch_status( $progress, 'm-1' );
+        $this->assertFalse( $status['active'] );
+        $this->assertSame( 'review', $status['post_statuses'][21] );
     }
 
     /**

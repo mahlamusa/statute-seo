@@ -13,7 +13,7 @@
                 <div class="eyebrow">{{ __( 'AI titles and descriptions', 'statute-seo' ) }}</div>
                 <h2 id="statute-seo-bmd-title" class="bmd__title">{{ title }}</h2>
                 <p v-if="dialog.view === 'generate'" class="bmd__lead">
-                    {{ __( 'Statute Cloud writes SEO titles and meta descriptions that pass the length and focus keyword checks. You review them before they are saved, unless auto-apply is on for empty fields.', 'statute-seo' ) }}
+                    {{ __( 'Statute Cloud writes SEO titles and meta descriptions that pass the length and focus keyword checks. Empty fields are filled as soon as each result arrives; new values for fields that already have one wait for your review.', 'statute-seo' ) }}
                 </p>
             </header>
 

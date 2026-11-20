@@ -1608,12 +1608,6 @@ class Settings {
                     'type'    => 'boolean',
                     'default' => false,
                 ),
-                'bulk_meta_auto_apply'     => array(
-                    'label'   => __( 'Apply bulk titles and descriptions without review', 'statute-seo' ),
-                    'help'    => __( 'On by default: AI titles and descriptions from a bulk run or from publishing fill empty fields straight away. A field that already has a value is never overwritten; its suggestions wait for your review. Turn this off to review every suggestion first.', 'statute-seo' ),
-                    'type'    => 'boolean',
-                    'default' => true,
-                ),
                 'generate_meta_on_publish' => array(
                     'label'   => __( 'Generate a missing title and description on publish', 'statute-seo' ),
                     'help'    => __( 'When on, publishing a post without an SEO title or meta description asks Statute Cloud for them, using the credits it charges per post for titles and descriptions.', 'statute-seo' ),

@@ -214,11 +214,11 @@ One credit-spending run per tool, on post 244 unless stated.
 
 | # | Slug | Title | Plan | Scope | Covers | Screens | WP |
 |---|---|---|---|---|---|---|---|
-| 1 | ai-settings | Choose your AI settings | statute-cloud | AI settings: creativity, suggestions, length, emoji, auto-apply, generate on publish, history retention. Voice profiles moved to content-ai/content-ai-voice-profiles. | F-8.5 | A AI page Voices tab and AI settings card | WP3 |
+| 1 | ai-settings | Choose your AI settings | statute-cloud | AI settings: creativity, suggestions, length, emoji, generate on publish, history retention. Voice profiles moved to content-ai/content-ai-voice-profiles. | F-8.5 | A AI page Voices tab and AI settings card | WP3 |
 | 2 | optimize-a-post | Fix failing checks with AI Optimize | statute-cloud | Save first, scope modal, cost estimate, review, revert. | F-4.7 | A drawer AI tab; A scope modal; A result | WP3 |
 | 3 | bulk-optimize | Optimize many posts at once | statute-cloud | Posts list bulk action, Dashboard "Optimize low-score posts", AI page Optimize posts; 50 max; cancel. | F-4.10, F-8.11 | A `BASE/wp-admin/edit.php` bulk modal + banner | WP3 |
 | 4 | ai-titles-and-descriptions | Generate a title and description with AI | statute-cloud | General tab "Generate with AI" and AI tab Content AI; apply/undo. | F-4.2, F-4.7 | A suggestion picker | WP3 |
-| 5 | bulk-titles-and-descriptions | Write titles and descriptions in bulk | statute-cloud | Bulk dialog, which posts, review Accept/Reject, auto-apply, Dashboard "Write missing descriptions". | F-4.10, F-8.11 | A bulk meta dialog + review screen | WP3 |
+| 5 | bulk-titles-and-descriptions | Write titles and descriptions in bulk | statute-cloud | Bulk dialog, which posts, review Accept/Reject for fields that had a value, Dashboard "Write missing descriptions". | F-4.10, F-8.11 | A bulk meta dialog + review screen | WP3 |
 | 6 | generate-meta-on-publish | Fill missing meta automatically on publish | statute-cloud | Preference toggle, when it runs, cost. | F-4.12 | A preference toggle | WP3 |
 | 7 | keyword-suggestions | Get related and question keywords | statute-cloud | AI tab Keywords card; add as focus keyword. | F-4.7 | A Keywords card result | WP3 |
 | 8 | keyword-research | Research keywords | statute-cloud | AI page panel and drawer; AI estimates vs live data (Solo); add to focus keywords. | F-9.3 | A AI page Keyword research panel | WP3 |

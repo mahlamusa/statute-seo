@@ -8,7 +8,7 @@ order: 6
 excerpt: Have Statute Cloud write an SEO title and meta description whenever a post is published without them.
 plan: statute-cloud
 screenshots: [ai-tools--generate-meta-on-publish--01-preference.png]
-updated: 2026-11-17
+updated: 2026-11-20
 ---
 
 If you or your writers often publish without filling in the SEO title or meta description, Statute SEO can ask Statute Cloud for them automatically.
@@ -36,12 +36,9 @@ It runs in the background, as the user who published the post (for scheduled pos
 
 Each post uses the same credits as title and description suggestions: **1 credit per post**.
 
-## Review or auto-apply
+## What gets saved
 
-What happens to the suggestions depends on **Apply bulk titles and descriptions without review** (also in AI settings):
-
-- **Off** (default): suggestions wait for you in **Statute SEO > AI > Bulk titles and descriptions**, under **Waiting for review**.
-- **On**: the empty fields are filled straight away.
+The empty title and description are filled as soon as Statute Cloud answers. If you filled one of them yourself in the meantime, it is kept, and the suggestion waits for you in **Statute SEO > AI > Bulk titles and descriptions**, under **Waiting for review**.
 
 ## Related
 

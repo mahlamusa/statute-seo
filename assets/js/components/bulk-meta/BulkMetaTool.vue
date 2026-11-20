@@ -73,7 +73,7 @@ function refresh() {
 function onQueued(result) {
     const queued = Number((result && result.queued) || 0)
     /* translators: %d: number of posts queued */
-    queuedLabel.value = sprintf( _n( '%d post queued. Its suggestions appear below when Statute Cloud finishes; empty fields are filled straight away when auto-apply is on.', '%d posts queued. Their suggestions appear below as Statute Cloud finishes each one; empty fields are filled straight away when auto-apply is on.', queued, 'statute-seo' ), queued )
+    queuedLabel.value = sprintf( _n( '%d post queued. Its empty fields are filled when Statute Cloud finishes; new values for fields that already have one appear below for review.', '%d posts queued. Their empty fields are filled as Statute Cloud finishes each one; new values for fields that already have one appear below for review.', queued, 'statute-seo' ), queued )
 }
 
 onMounted(async () => {

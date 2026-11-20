@@ -8,7 +8,6 @@
 
 namespace StatuteSeo\Optimize;
 
-use StatuteSeo\BulkMeta\BulkMetaSuggestions;
 use StatuteSeo\Cloud\BatchReceipt;
 use StatuteSeo\Cloud\ConnectionStamp;
 use StatuteSeo\Cloud\PendingJobs;
@@ -71,6 +70,16 @@ class BulkProgress {
      * @var string
      */
     public const CONTENT_KEPT = 'content_kept';
+
+    /**
+     * Post outcome after a bulk titles and descriptions result whose suggestions
+     * wait for review, because the field already had a value.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    public const REVIEW = 'review';
 
     /**
      * Post outcome after an error webhook.
@@ -136,7 +145,7 @@ class BulkProgress {
      * @since 1.0.0
      *
      * @param array<string, mixed> $job     Pending job record.
-     * @param string               $outcome {@see self::COMPLETED}, {@see self::CONTENT_KEPT} or {@see self::FAILED}.
+     * @param string               $outcome {@see self::COMPLETED}, {@see self::CONTENT_KEPT}, {@see self::REVIEW} or {@see self::FAILED}.
      *
      * @return void
      */
@@ -272,15 +281,15 @@ class BulkProgress {
 
         $completed    = count( array_keys( $statuses, self::COMPLETED, true ) );
         $content_kept = count( array_keys( $statuses, self::CONTENT_KEPT, true ) );
+        $review       = count( array_keys( $statuses, self::REVIEW, true ) );
         $failed       = count( array_keys( $statuses, self::FAILED, true ) );
         $total        = count( $post_ids );
         $cancelled    = ! empty( $batch['cancelled'] );
-        $review       = self::KIND_META === ( $batch['kind'] ?? '' ) ? $this->awaiting_review( array_keys( $statuses, self::COMPLETED, true ) ) : 0;
 
         return array(
             'batch_id'       => (string) $batch['batch_id'],
             'kind'           => (string) $batch['kind'],
-            'active'         => ! $cancelled && ( $completed + $content_kept + $failed ) < $total,
+            'active'         => ! $cancelled && ( $completed + $content_kept + $review + $failed ) < $total,
             'total'          => $total,
             'completed'      => $completed,
             'content_kept'   => $content_kept,
@@ -290,28 +299,6 @@ class BulkProgress {
             'cancel_message' => (string) ( $batch['cancel_message'] ?? '' ),
             'post_statuses'  => $statuses,
         );
-    }
-
-    /**
-     * How many of a batch's completed posts still have titles or descriptions waiting for review.
-     *
-     * Read live, so the count drops as the user accepts or rejects suggestions.
-     *
-     * @since 1.0.0
-     *
-     * @param int[] $post_ids Completed post IDs of the batch.
-     *
-     * @return int Posts with suggestions waiting for review.
-     */
-    private function awaiting_review( array $post_ids ): int {
-        $suggestions = new BulkMetaSuggestions();
-        $count       = 0;
-        foreach ( $post_ids as $post_id ) {
-            if ( null !== $suggestions->get( (int) $post_id ) ) {
-                ++$count;
-            }
-        }
-        return $count;
     }
 
     /**

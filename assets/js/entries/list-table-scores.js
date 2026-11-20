@@ -185,13 +185,26 @@ const KIND_META = 'meta';
 const BULK_STARTED_EVENT = 'statute-seo:bulk-started';
 const BULK_META_REVIEW_EVENT = 'statute-seo:bulk-meta-review';
 
-function bulkText(total, completed, contentKept, failed, kind) {
+/**
+ * Progress text of one batch line.
+ *
+ * @since 1.0.0
+ *
+ * @param {number} total       Posts in the batch.
+ * @param {number} completed   Posts done and saved.
+ * @param {number} contentKept Optimized posts whose content was kept because they changed meanwhile.
+ * @param {number} failed      Posts that failed.
+ * @param {string} kind        Batch kind.
+ * @param {number} review      Titles and descriptions posts waiting for review.
+ * @returns {string} Text, such as "3 of 5 posts done · 1 failed".
+ */
+function bulkText(total, completed, contentKept, failed, kind, review) {
     let base;
     if (kind === KIND_META) {
         base = sprintf
             /* translators: 1: posts done so far, 2: posts in the batch */
-            ? sprintf(__('%1$d of %2$d posts done', 'statute-seo'), completed, total)
-            : `${completed} of ${total} posts done`;
+            ? sprintf(__('%1$d of %2$d posts done', 'statute-seo'), completed + review, total)
+            : `${completed + review} of ${total} posts done`;
     } else {
         base = sprintf
             /* translators: 1: posts optimized so far, 2: posts in the batch */
@@ -308,7 +321,16 @@ function ensureBulkLine(banner, batchId) {
     return el;
 }
 
-function addReloadAction(el, primary = true) {
+/**
+ * Add the reload button that refreshes the score chips after a run saved something.
+ *
+ * @since 1.0.0
+ *
+ * @param {HTMLElement} el      The batch's line.
+ * @param {boolean}     primary Whether it is the main action of the line.
+ * @returns {void}
+ */
+function addReloadAction(el, primary) {
     const row = el.querySelector('.statute-seo-bulk-progress__row');
     if (!row || row.querySelector('.statute-seo-bulk-progress__reload')) {
         return;
@@ -354,9 +376,9 @@ function renderBulk(el, status) {
     const failed = Number(status.failed || 0);
     const kind = status.kind || '';
     const isMeta = kind === KIND_META;
-    // Titles and descriptions batch only: done posts whose suggestions were not saved but wait for review.
-    const review = isMeta ? Math.min(completed, Number(status.review || 0)) : 0;
-    const pct = total > 0 ? Math.min(100, Math.round(((completed + contentKept + failed) / total) * 100)) : 0;
+    // Titles and descriptions posts whose suggestions wait for review because the field already had a value.
+    const review = Number(status.review || 0);
+    const pct = total > 0 ? Math.min(100, Math.round(((completed + contentKept + review + failed) / total) * 100)) : 0;
 
     const titleEl = el.querySelector('.statute-seo-bulk-progress__title');
     const textEl = el.querySelector('.statute-seo-bulk-progress__text');
@@ -364,12 +386,12 @@ function renderBulk(el, status) {
     const cancelBtn = el.querySelector('.statute-seo-bulk-progress__cancel');
 
     fillEl.style.width = `${pct}%`;
-    textEl.textContent = bulkText(total, completed, contentKept, failed, kind);
+    textEl.textContent = bulkText(total, completed, contentKept, failed, kind, review);
 
     if (status.active) {
         const cancelError = cancelErrors.get(status.batch_id);
         if (cancelError) {
-            textEl.textContent = `${bulkText(total, completed, contentKept, failed, kind)} · ${cancelError}`;
+            textEl.textContent = `${bulkText(total, completed, contentKept, failed, kind, review)} · ${cancelError}`;
         }
         el.classList.remove('notice-success', 'notice-warning');
         el.classList.add('notice-info');
@@ -398,8 +420,8 @@ function renderBulk(el, status) {
             : __('Optimization cancelled', 'statute-seo');
         // The server tells what the cancel did: refunded queued posts, or a cancel on this site only.
         textEl.textContent = status.cancel_message
-            ? `${bulkText(total, completed, contentKept, failed, kind)} · ${status.cancel_message}`
-            : bulkText(total, completed, contentKept, failed, kind);
+            ? `${bulkText(total, completed, contentKept, failed, kind, review)} · ${status.cancel_message}`
+            : bulkText(total, completed, contentKept, failed, kind, review);
     } else {
         el.classList.remove('notice-info', 'notice-warning');
         el.classList.add('notice-success');
@@ -416,8 +438,8 @@ function renderBulk(el, status) {
         textEl.textContent = `${textEl.textContent} · ${reviewText(review)}`;
         addReviewAction(el);
     }
-    // Scores change only for posts whose new values were saved: optimized posts, or titles and descriptions not waiting for review.
-    const saved = isMeta ? completed - review : completed + contentKept;
+    // Scores change only for posts whose new values were saved.
+    const saved = completed + contentKept;
     if (saved > 0) {
         addReloadAction(el, review === 0);
     }

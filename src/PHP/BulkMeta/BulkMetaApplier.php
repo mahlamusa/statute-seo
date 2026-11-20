@@ -21,8 +21,8 @@ defined( 'ABSPATH' ) || exit;
  * next bulk run never read the scores from before the new values until the
  * fresh audit lands.
  *
- * Used for values the user accepted on the review screen and for values the
- * auto-apply setting fills into empty fields.
+ * Used for values the user accepted on the review screen and for values a
+ * bulk run fills into empty fields.
  *
  * @since 1.0.0
  */

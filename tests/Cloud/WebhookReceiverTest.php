@@ -1270,4 +1270,45 @@ class WebhookReceiverTest extends TestCase {
 
         $this->assertFalse( get_transient( CloudContext::CACHE_TRANSIENT ) );
     }
+
+    /**
+     * A titles and descriptions post whose suggestions wait for review counts as review in its batch; one with nothing waiting counts as saved.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_bulk_meta_outcome_is_review_when_suggestions_wait(): void {
+        $receiver   = new WebhookReceiver( $this->createMock( CredentialStore::class ) );
+        $outcome    = new ReflectionMethod( WebhookReceiver::class, 'bulk_outcome' );
+        $job        = array(
+            'type'     => 'bulk_meta',
+            'post_id'  => 7,
+            'batch_id' => 'm1',
+            'fields'   => array( 'title', 'description' ),
+        );
+        $suggestion = array(
+            'created_at' => 1,
+            'fields'     => array(
+                'description' => array(
+                    'current' => 'Written by hand.',
+                    'options' => array( 'An AI description' ),
+                ),
+            ),
+        );
+        $stored     = $suggestion;
+        Functions\when( 'get_post_meta' )->alias(
+            static function () use ( &$stored ) {
+                return $stored;
+            }
+        );
+
+        $this->assertSame( 'review', $outcome->invoke( $receiver, $job, false ) );
+
+        $stored = '';
+        $this->assertSame( 'completed', $outcome->invoke( $receiver, $job, false ) );
+
+        $stored = $suggestion;
+        $this->assertSame( 'failed', $outcome->invoke( $receiver, $job, true ) );
+    }
 }
