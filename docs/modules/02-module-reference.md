@@ -5,10 +5,10 @@ category: modules
 category_title: Modules
 tags: [modules, settings]
 order: 2
-excerpt: A reference table of all 17 Statute SEO modules, what each one does, the plugin it needs, where its settings live and where to read more.
+excerpt: A reference table of all 18 Statute SEO modules, what each one does, the plugin it needs, where its settings live and where to read more.
 plan: free
 screenshots: []
-updated: 2026-11-17
+updated: 2026-11-20
 ---
 
 All modules are free and are switched on and off in **Statute SEO > Modules**. See [Turn modules on and off](01-manage-modules.md) for how.
@@ -41,6 +41,7 @@ Each one needs its partner plugin installed and active. Without it, the card sho
 | **AMP** | AMP | Adds Statute SEO's head tags to AMP pages in the classic Reader mode, with a single canonical link. | None | [AMP and ACF compatibility](../integrations/07-amp-and-acf.md) |
 | **bbPress** | bbPress | Forum SEO: noindex options for forums and QAPage structured data for topics. | **Settings > bbPress SEO** | [bbPress forum SEO](../integrations/04-bbpress-seo.md) |
 | **BuddyPress** | BuddyPress | Titles, descriptions, noindex options and structured data for member profiles and groups. | **Settings > BuddyPress SEO** | [BuddyPress SEO](../integrations/05-buddypress-seo.md) |
+| **Licensio Knowledge Base** | Licensio Knowledge Base | Knowledge base articles get the Open Graph type `article`, the section from the article's primary category, one tag per knowledge base tag, and the published and modified times. When an article has no featured image, its Open Graph and Twitter image is the first image in the article (when its address can be made a full http or https URL), then the image of its primary category, then your default image. TechArticle and breadcrumb structured data for articles. SEO for knowledge base category, tag, archive and search pages. | **Settings > Licensio Knowledge Base**: **Enable article OG tags**, **Enable article schema** and **Default article type** (TechArticle by default). Both switches are on by default. Knowledge base search results are always noindex, follow. | None yet |
 | **WooCommerce** | WooCommerce | Product, category and shop title formats, product Open Graph tags and Product structured data, and noindex for cart, checkout and account pages. | **Settings > WooCommerce SEO** | [WooCommerce SEO](../integrations/01-woocommerce-seo.md) |
 | **Web Stories** | Web Stories | Titles, descriptions and structured data for stories. | **Settings > Web Stories SEO** | [Web Stories SEO](../integrations/06-web-stories-seo.md) |
 

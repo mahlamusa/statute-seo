@@ -22,7 +22,8 @@ defined( 'ABSPATH' ) || exit;
  * are not post images). The `og_image_present` criterion also counts the
  * default image, because the Open Graph output uses it.
  *
- * Open Graph: Facebook image → featured image → Web Story poster.
+ * Open Graph: Facebook image → featured image → Web Story poster → knowledge
+ * base article content image and category image.
  * Twitter: Facebook chain when "use Facebook data" is on; otherwise Twitter
  * image → Open Graph chain.
  *
@@ -53,7 +54,11 @@ final class SocialImageSource {
             }
         }
 
-        return WebStories::is_web_story_post( $post_id ) ? WebStories::get_poster_url( $post_id ) : '';
+        if ( WebStories::is_web_story_post( $post_id ) ) {
+            return WebStories::get_poster_url( $post_id );
+        }
+
+        return LicensioKbSocial::is_article( $post_id ) ? LicensioKbSocial::image_url( $post_id ) : '';
     }
 
     /**
