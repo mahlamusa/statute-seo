@@ -12,7 +12,8 @@ defined( 'ABSPATH' ) || exit;
  * Checks that an Open Graph image is present and resolves successfully.
  *
  * Image source: {@see SocialImageSource::og_image_url()} (Facebook image →
- * featured image → Web Story poster), then the default image from
+ * featured image → Web Story poster → knowledge base article content and
+ * category image), then the default image from
  * Settings > Social, the same order the head output uses.
  * Uses a HEAD request to check image availability and Content-Length for size.
  *

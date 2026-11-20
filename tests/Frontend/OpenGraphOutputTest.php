@@ -67,6 +67,11 @@ class OpenGraphOutputTest extends TestCase {
                 return $default_value;
             }
         );
+        $settings->shouldReceive( 'get_raw' )->andReturnUsing(
+            static function ( $group, $key, $default_value ) {
+                return $default_value;
+            }
+        );
 
         $web_stories = Mockery::mock( 'alias:\StatuteSeo\Frontend\WebStories' );
         $web_stories->shouldReceive( 'is_web_story_post' )->andReturn( false );

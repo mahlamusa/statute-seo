@@ -12,7 +12,8 @@ defined( 'ABSPATH' ) || exit;
  * Checks that a Twitter/X Card image is present and resolves successfully.
  *
  * Image source: {@see SocialImageSource::twitter_image_url()} (Twitter image
- * → Facebook image → featured image → Web Story poster, or the Facebook chain
+ * → Facebook image → featured image → Web Story poster → knowledge base
+ * article content and category image, or the Facebook chain
  * when the post mirrors its Facebook data), the same one the head output uses.
  *
  * @since 1.0.0
