@@ -72,20 +72,24 @@ class OpenGraphOutput {
             } elseif ( 'og:description' === $property ) {
                 $content = TitleTemplate::resolve_description_template( $content, $context_object );
             }
-            printf(
-                '<meta property="%s" content="%s" />' . "\n",
-                esc_attr( $property ),
-                esc_attr( $content )
-            );
+            foreach ( (array) $content as $value ) {
+                printf(
+                    '<meta property="%s" content="%s" />' . "\n",
+                    esc_attr( $property ),
+                    esc_attr( $value )
+                );
+            }
         }
     }
 
     /**
      * Build the array of OG tags for the current page context.
      *
+     * A property with several values, such as `article:tag`, holds a list.
+     *
      * @since 1.0.0
      *
-     * @return array<string, string>
+     * @return array<string, string|string[]>
      */
     private function build_og_tags() {
         $tags = array();
@@ -184,7 +188,8 @@ class OpenGraphOutput {
                     $tags['product:brand'] = $brand;
                 }
             } else {
-                $tags['og:type']        = ( 'post' === $post->post_type || WebStories::is_web_story_post( $post_id ) ) ? 'article' : 'website';
+                $is_kb_article          = LicensioKbSocial::is_article( $post_id );
+                $tags['og:type']        = ( 'post' === $post->post_type || WebStories::is_web_story_post( $post_id ) || $is_kb_article ) ? 'article' : 'website';
                 $tags['og:title']       = $this->get_og_title( $post_id );
                 $tags['og:description'] = $this->get_og_description( $post_id );
                 $tags['og:url']         = $this->get_canonical_url( $post_id );
@@ -195,6 +200,11 @@ class OpenGraphOutput {
                     $tags['article:modified_time']  = get_the_modified_date( 'c', $post_id );
                     $tags['article:author']         = get_the_author_meta( 'display_name', $post->post_author );
                     $tags['article:publisher']      = SocialProfiles::facebook_url();
+                }
+
+                if ( $is_kb_article ) {
+                    $tags['article:section'] = LicensioKbSocial::section( $post_id );
+                    $tags['article:tag']     = LicensioKbSocial::tags( $post_id );
                 }
             }
 
@@ -328,7 +338,8 @@ class OpenGraphOutput {
 
     /**
      * Get OG image for a singular post with dimensions.
-     * Fallback: facebook_image -> featured image -> Web Story poster -> default image -> site icon.
+     * Fallback: facebook_image -> featured image -> Web Story poster -> knowledge base
+     * article content image and category image -> default image -> site icon.
      * Keep the post-image part of this order in step with SocialImageSource::og_image_url().
      *
      * @since 1.0.0
@@ -378,6 +389,16 @@ class OpenGraphOutput {
         if ( WebStories::is_web_story_post( $post_id ) ) {
             $image_url = WebStories::get_poster_url( $post_id );
             if ( $image_url ) {
+                $result['url']                    = $image_url;
+                self::$og_image_cache[ $post_id ] = $result;
+                return $result;
+            }
+        }
+
+        // Knowledge base article: first content image, then category image.
+        if ( LicensioKbSocial::is_article( $post_id ) ) {
+            $image_url = LicensioKbSocial::image_url( $post_id );
+            if ( '' !== $image_url ) {
                 $result['url']                    = $image_url;
                 self::$og_image_cache[ $post_id ] = $result;
                 return $result;

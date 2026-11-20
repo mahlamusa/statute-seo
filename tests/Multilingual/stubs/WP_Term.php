@@ -33,6 +33,8 @@ if ( ! class_exists( 'WP_Term' ) ) {
         /**
          * Term name.
          *
+         * @since 1.0.0
+         *
          * @var string
          */
         public $name = '';

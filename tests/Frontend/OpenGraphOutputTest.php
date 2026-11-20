@@ -53,6 +53,8 @@ class OpenGraphOutputTest extends TestCase {
     /**
      * Stub the plugin settings.
      *
+     * @since 1.0.0
+     *
      * @param array<string, string> $social Settings > Social values.
      *
      * @return void
@@ -64,6 +66,11 @@ class OpenGraphOutputTest extends TestCase {
                 if ( 'social' === $group && isset( $social[ $key ] ) ) {
                     return $social[ $key ];
                 }
+                return $default_value;
+            }
+        );
+        $settings->shouldReceive( 'get_raw' )->andReturnUsing(
+            static function ( $group, $key, $default_value ) {
                 return $default_value;
             }
         );
