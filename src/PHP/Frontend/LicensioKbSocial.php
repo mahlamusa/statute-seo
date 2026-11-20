@@ -8,7 +8,7 @@
 
 namespace StatuteSeo\Frontend;
 
-use StatuteSeo\Optimize\FeaturedImageFallback;
+use StatuteSeo\Optimize\Blocks\HtmlFragment;
 use StatuteSeo\Settings;
 use WP_Post;
 use WP_Term;
@@ -77,8 +77,9 @@ final class LicensioKbSocial {
     /**
      * Image of an article without a featured image.
      *
-     * The first media library image in the article content wins, then the
-     * image of the primary category.
+     * The source of the first image in the raw article content wins, then
+     * the image of the primary category. The content image needs no media
+     * library lookup, so it costs no queries.
      *
      * @since 1.0.0
      *
@@ -88,11 +89,10 @@ final class LicensioKbSocial {
      */
     public static function image_url( int $post_id ): string {
         $post = get_post( $post_id );
-        if ( $post instanceof WP_Post ) {
-            $attachment_id = ( new FeaturedImageFallback() )->first_attachment_id( (string) $post->post_content );
-            $url           = $attachment_id > 0 ? wp_get_attachment_url( $attachment_id ) : '';
-            if ( is_string( $url ) && '' !== $url ) {
-                return $url;
+        if ( $post instanceof WP_Post && '' !== trim( (string) $post->post_content ) ) {
+            $src = HtmlFragment::image( (string) $post->post_content )['src'];
+            if ( '' !== $src ) {
+                return $src;
             }
         }
 

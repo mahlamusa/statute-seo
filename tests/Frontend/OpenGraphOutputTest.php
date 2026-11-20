@@ -53,6 +53,8 @@ class OpenGraphOutputTest extends TestCase {
     /**
      * Stub the plugin settings.
      *
+     * @since 1.0.0
+     *
      * @param array<string, string> $social Settings > Social values.
      *
      * @return void

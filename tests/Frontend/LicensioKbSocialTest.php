@@ -114,6 +114,7 @@ class LicensioKbSocialTest extends TestCase {
         $this->post->ID           = self::ARTICLE_ID;
         $this->post->post_type    = LicensioKb::POST_TYPE;
         $this->post->post_author  = 1;
+        $this->post->post_excerpt = 'How to install the plugin on Ubuntu.';
         $this->post->post_content = '<!-- wp:image --><figure><img src="https://example.com/inline.png" class="wp-image-7" alt=""/></figure><!-- /wp:image -->';
 
         Functions\when( 'get_locale' )->justReturn( 'en_US' );
@@ -131,13 +132,13 @@ class LicensioKbSocialTest extends TestCase {
         Functions\when( 'get_the_modified_date' )->justReturn( '2026-11-02T10:00:00+00:00' );
         Functions\when( 'get_the_author_meta' )->justReturn( 'Ada' );
         Functions\when( 'esc_attr' )->returnArg();
+        Functions\when( 'wp_strip_all_tags' )->returnArg();
         Functions\when( 'get_option' )->justReturn( 0 );
         Functions\when( 'absint' )->alias(
             static function ( $value ) {
                 return abs( (int) $value );
             }
         );
-        Functions\when( 'wp_attachment_is_image' )->justReturn( true );
         Functions\when( 'wp_get_attachment_metadata' )->justReturn( array() );
         Functions\when( 'wp_get_attachment_url' )->alias(
             static function ( $id ) {
@@ -316,6 +317,12 @@ class LicensioKbSocialTest extends TestCase {
             $html
         );
         $this->assertStringContainsString( '<meta property="og:image" content="https://example.com/uploads/5.png" />', $html );
+
+        $twitter = $this->render_twitter();
+        $this->assertStringContainsString( '<meta name="twitter:card" content="summary_large_image" />', $twitter );
+        $this->assertStringContainsString( '<meta name="twitter:title" content="Install on Ubuntu" />', $twitter );
+        $this->assertStringContainsString( '<meta name="twitter:description" content="How to install the plugin on Ubuntu." />', $twitter );
+        $this->assertStringContainsString( '<meta name="twitter:image" content="https://example.com/uploads/5.png" />', $twitter );
     }
 
     /**
@@ -332,9 +339,28 @@ class LicensioKbSocialTest extends TestCase {
         $this->activate_kb();
         $this->category_image = 6;
 
-        $this->assertStringContainsString( '<meta property="og:image" content="https://example.com/uploads/7.png" />', $this->render_og() );
-        $this->assertSame( 'https://example.com/uploads/7.png', SocialImageSource::og_image_url( self::ARTICLE_ID ) );
-        $this->assertStringContainsString( '<meta name="twitter:image" content="https://example.com/uploads/7.png" />', $this->render_twitter() );
+        $this->assertStringContainsString( '<meta property="og:image" content="https://example.com/inline.png" />', $this->render_og() );
+        $this->assertSame( 'https://example.com/inline.png', SocialImageSource::og_image_url( self::ARTICLE_ID ) );
+        $this->assertStringContainsString( '<meta name="twitter:image" content="https://example.com/inline.png" />', $this->render_twitter() );
+    }
+
+    /**
+     * An external content image without a media library class is used as it is, without a lookup.
+     *
+     * @since 1.0.0
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_external_content_image_needs_no_lookup(): void {
+        $this->activate_kb();
+        $this->post->post_content = '<p>Intro</p><p><img src="https://cdn.example.net/diagram.png" alt="Diagram"></p>';
+        Functions\expect( 'attachment_url_to_postid' )->never();
+
+        $this->assertStringContainsString( '<meta property="og:image" content="https://cdn.example.net/diagram.png" />', $this->render_og() );
+        $this->assertStringContainsString( '<meta name="twitter:image" content="https://cdn.example.net/diagram.png" />', $this->render_twitter() );
     }
 
     /**
