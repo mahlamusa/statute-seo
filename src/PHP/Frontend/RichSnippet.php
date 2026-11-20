@@ -343,9 +343,10 @@ class RichSnippet {
     /**
      * Get the schema type for a post, with auto-detection fallback.
      *
-     * The single source of the type the front end, the posts list column and
-     * the drawer show. The type picked on the post wins while this module is
-     * on; otherwise the post takes its default type.
+     * The single source of the type the front end and the posts list column
+     * show; the drawer preview reads its default from
+     * {@see self::get_default_schema_type()}. The type picked on the post wins
+     * while this module is on; otherwise the post takes its default type.
      *
      * @since 1.0.0
      *
