@@ -249,7 +249,7 @@ class Settings {
                         'help'      => __( 'Which post types appear in the SEO optimization queue. Only selected types will be analyzed and scored.', 'statute-seo' ),
                         'type'      => 'multiselect',
                         'item_type' => 'post_type',
-                        'default'   => TrackedPostTypes::DEFAULTS,
+                        'default'   => TrackedPostTypes::defaults(),
                         'options'   => array(),
                     ),
                 ),

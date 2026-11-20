@@ -8,6 +8,8 @@
 
 namespace StatuteSeo;
 
+use StatuteSeo\Frontend\LicensioKb;
+
 defined( 'ABSPATH' ) || exit;
 
 /**
@@ -18,6 +20,9 @@ defined( 'ABSPATH' ) || exit;
  * list columns. Elementor landing pages are tracked by default like pages;
  * on sites without Elementor their post type is not registered, so it is
  * dropped wherever the list is read after post types are registered.
+ * Licensio Knowledge Base articles join the defaults while that plugin is
+ * active, so the audit, scores, Dashboard and list features cover them
+ * until the owner saves their own list.
  *
  * @since 1.0.0
  */
@@ -33,13 +38,38 @@ final class TrackedPostTypes {
     public const LANDING_PAGE = 'e-landing-page';
 
     /**
-     * Post types tracked until the owner saves their own list.
+     * Post types tracked by default on every site.
      *
      * @since 1.0.0
      *
      * @var array<int, string>
      */
     public const DEFAULTS = array( 'post', 'page', self::LANDING_PAGE );
+
+    /**
+     * Constant Licensio Knowledge Base defines as soon as its main file loads.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    private const KB_CONSTANT = 'LICENSIO_KB_VERSION';
+
+    /**
+     * Post types tracked until the owner saves their own list.
+     *
+     * The base defaults plus Licensio Knowledge Base articles while that
+     * plugin is active. KB defines its version constant when its main file
+     * loads, so the check gives the same answer before init (when list table
+     * hooks are named) as after it.
+     *
+     * @since 1.0.0
+     *
+     * @return array<int, string> Post type slugs.
+     */
+    public static function defaults(): array {
+        return defined( self::KB_CONSTANT ) ? array_merge( self::DEFAULTS, array( LicensioKb::POST_TYPE ) ) : self::DEFAULTS;
+    }
 
     /**
      * Tracked post types that are registered on this site.
@@ -51,9 +81,9 @@ final class TrackedPostTypes {
      * @return array<int, string> Post type slugs.
      */
     public static function get(): array {
-        $types = self::registered( self::normalize( Settings::get( 'optimization', 'post_types', self::DEFAULTS ) ) );
+        $types = self::registered( self::normalize( Settings::get( 'optimization', 'post_types', self::defaults() ) ) );
 
-        return ! empty( $types ) ? $types : self::registered( self::DEFAULTS );
+        return ! empty( $types ) ? $types : self::registered( self::defaults() );
     }
 
     /**
@@ -69,7 +99,7 @@ final class TrackedPostTypes {
      * @return array<int, string> Post type slugs.
      */
     public static function get_raw(): array {
-        return self::normalize( Settings::get_raw( 'optimization', 'post_types', self::DEFAULTS ) );
+        return self::normalize( Settings::get_raw( 'optimization', 'post_types', self::defaults() ) );
     }
 
     /**
@@ -97,6 +127,6 @@ final class TrackedPostTypes {
     private static function normalize( $types ): array {
         $types = is_array( $types ) ? array_values( array_filter( array_map( 'sanitize_key', $types ) ) ) : array();
 
-        return ! empty( $types ) ? $types : self::DEFAULTS;
+        return ! empty( $types ) ? $types : self::defaults();
     }
 }

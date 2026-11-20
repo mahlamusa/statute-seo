@@ -12,6 +12,7 @@ use Brain\Monkey;
 use Brain\Monkey\Functions;
 use PHPUnit\Framework\TestCase;
 use ReflectionProperty;
+use StatuteSeo\Frontend\LicensioKb;
 use StatuteSeo\Frontend\LlmsTxtOutput;
 use StatuteSeo\Settings;
 use StatuteSeo\Sitemap\SitemapCache;
@@ -19,7 +20,8 @@ use StatuteSeo\TrackedPostTypes;
 
 /**
  * Checks that Elementor landing pages are tracked by default, that sites
- * without Elementor see no unknown post type, and that a saved list wins.
+ * without Elementor see no unknown post type, that Licensio Knowledge Base
+ * articles join the defaults while KB is active, and that a saved list wins.
  *
  * @since 1.0.0
  *
@@ -79,7 +81,8 @@ class TrackedPostTypesTest extends TestCase {
         Functions\when( 'post_type_exists' )->alias(
             function ( $type ): bool {
                 return in_array( $type, array( 'post', 'page', 'product' ), true )
-                    || ( TrackedPostTypes::LANDING_PAGE === $type && $this->landing_pages );
+                    || ( TrackedPostTypes::LANDING_PAGE === $type && $this->landing_pages )
+                    || ( LicensioKb::POST_TYPE === $type && defined( 'LICENSIO_KB_VERSION' ) );
             }
         );
 
@@ -269,5 +272,87 @@ class TrackedPostTypesTest extends TestCase {
         $this->save( array( 'post', 'product', 'gone' ) );
 
         $this->assertSame( array( 'post', 'product' ), $this->options[ Settings::OPTION_KEY ]['optimization']['post_types'] );
+    }
+
+    /**
+     * Load Licensio Knowledge Base, which defines its version constant when its main file loads.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    private function activate_kb(): void {
+        define( 'LICENSIO_KB_VERSION', '1.0.0' );
+    }
+
+    /**
+     * With KB active and nothing saved, KB articles are tracked before and after init, and the setting defaults to them.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_kb_articles_join_the_defaults(): void {
+        $this->activate_kb();
+        $expected = array( 'post', 'page', 'e-landing-page', 'licensio_article' );
+
+        $this->assertSame( $expected, TrackedPostTypes::defaults() );
+        $this->assertSame( $expected, Settings::get_defaults()['optimization']['post_types'] );
+        $this->assertSame( $expected, TrackedPostTypes::get() );
+        $this->assertSame( $expected, TrackedPostTypes::get_raw() );
+        $this->assertSame( array( 'post', 'page', 'e-landing-page' ), Settings::get_defaults()['instant_indexing']['auto_submit_post_types'] );
+    }
+
+    /**
+     * Without KB the defaults leave KB articles out.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_no_kb_articles_without_kb(): void {
+        $this->assertSame( TrackedPostTypes::DEFAULTS, TrackedPostTypes::defaults() );
+    }
+
+    /**
+     * With KB active, a saved list without KB articles wins before and after init.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_saved_list_without_kb_articles_wins(): void {
+        $this->activate_kb();
+
+        $this->save( array( 'post', 'page', 'e-landing-page' ) );
+
+        $this->assertSame( array( 'e-landing-page', 'page', 'post' ), $this->options[ Settings::OPTION_KEY ]['optimization']['post_types'] );
+        $this->assertNotContains( 'licensio_article', TrackedPostTypes::get() );
+        $this->assertNotContains( 'licensio_article', TrackedPostTypes::get_raw() );
+    }
+
+    /**
+     * With KB active, saving the default list with KB articles keeps the default.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_saving_the_kb_default_keeps_the_default(): void {
+        $this->activate_kb();
+
+        $this->save( array( 'licensio_article', 'post', 'page', 'e-landing-page' ) );
+
+        $this->assertArrayNotHasKey( 'post_types', $this->options[ Settings::OPTION_KEY ]['optimization'] );
+        $this->assertContains( 'licensio_article', TrackedPostTypes::get() );
     }
 }

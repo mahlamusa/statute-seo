@@ -1,6 +1,7 @@
 <?php
 namespace StatuteSeo\Admin;
 
+use StatuteSeo\Services\SeoFilterQuery;
 use StatuteSeo\TrackedPostTypes;
 use WP_Query;
 
@@ -13,8 +14,8 @@ defined( 'ABSPATH' ) || exit;
  * to edit.php?post_type=X&seo_filter=<key>. This class:
  *
  * 1. Recognises the `seo_filter` query var on each tracked post type's
- *    list table and injects a meta_query that narrows the list down to
- *    just the offending posts.
+ *    list table and appends the {@see SeoFilterQuery} clause for it, so the
+ *    list narrows down to just the offending posts.
  * 2. Renders an admin notice above the list explaining the filter and
  *    offering a one-click way to clear it.
  *
@@ -120,68 +121,8 @@ class PostListFilters {
             return;
         }
 
-        $meta_query = (array) $query->get( 'meta_query' );
-
-        switch ( $filter ) {
-            case 'missing_focus_keyword':
-                $meta_query[] = array(
-                    'relation' => 'OR',
-                    array(
-                        'key'     => '_statute_seo_focus_keywords',
-                        'compare' => 'NOT EXISTS',
-                    ),
-                    array(
-                        'key'     => '_statute_seo_focus_keywords',
-                        'value'   => '',
-                        'compare' => '=',
-                    ),
-                    array(
-                        'key'     => '_statute_seo_focus_keywords',
-                        'value'   => 'a:0:{}',
-                        'compare' => '=',
-                    ),
-                );
-                break;
-
-            case 'missing_meta':
-                $meta_query[] = array(
-                    'relation' => 'OR',
-                    array(
-                        'key'     => '_statute_seo_meta_description',
-                        'compare' => 'NOT EXISTS',
-                    ),
-                    array(
-                        'key'     => '_statute_seo_meta_description',
-                        'value'   => '',
-                        'compare' => '=',
-                    ),
-                );
-                break;
-
-            case 'low_score':
-                $meta_query[] = array(
-                    'key'     => '_statute_seo_score',
-                    'value'   => 40,
-                    'type'    => 'NUMERIC',
-                    'compare' => '<',
-                );
-                break;
-
-            case 'not_optimised':
-                $meta_query[] = array(
-                    'relation' => 'OR',
-                    array(
-                        'key'     => '_statute_seo_title',
-                        'compare' => 'NOT EXISTS',
-                    ),
-                    array(
-                        'key'     => '_statute_seo_title',
-                        'value'   => '',
-                        'compare' => '=',
-                    ),
-                );
-                break;
-        }
+        $meta_query   = (array) $query->get( 'meta_query' );
+        $meta_query[] = SeoFilterQuery::clause( $filter );
 
         $query->set( 'meta_query', $meta_query );
     }
