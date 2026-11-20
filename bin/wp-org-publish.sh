@@ -24,7 +24,7 @@
 #      produce a pristine production vendor/. rsync the stage into trunk/.
 #      Sync .wordpress.org/ into assets/ (if present), except the src/ sources.
 #   5. svn cp trunk -> tags/<version>, then svn rm the build-time-only files
-#      from the tag (package*.json, vite.config.js, dist/*.map). Trunk keeps
+#      from the tag (package*.json, the vite configs, dist/*.map). Trunk keeps
 #      them so wp.org Trac stays browsable.
 #   6. Print `svn status` and the exact `svn ci` command. STOPS HERE — you run
 #      `svn commit` so the wp.org credential prompt is interactive.
@@ -52,6 +52,7 @@ TAG_STRIP_PATHS=(
     "package.json"
     "package-lock.json"
     "vite.config.js"
+    "vite.licensio-kb.config.js"
 )
 TAG_STRIP_SOURCEMAP_PATTERNS=( "*.js.map" "*.css.map" )
 

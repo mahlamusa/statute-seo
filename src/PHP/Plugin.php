@@ -13,6 +13,7 @@ defined( 'ABSPATH' ) || exit;
 
 use StatuteSeo\Admin\AdminStyles;
 use StatuteSeo\Admin\BulkActions;
+use StatuteSeo\Admin\DrawerAssets;
 use StatuteSeo\Admin\MediaAltFilter;
 use StatuteSeo\Admin\MediaAltTextScript;
 use StatuteSeo\Admin\MediaBulkActions;
@@ -121,6 +122,8 @@ use StatuteSeo\Frontend\AcfIntegration;
 use StatuteSeo\Frontend\Amp;
 use StatuteSeo\Frontend\BbPress;
 use StatuteSeo\Frontend\BuddyPress;
+use StatuteSeo\Integrations\LicensioKb\LicensioKbAssets;
+use StatuteSeo\Integrations\LicensioKb\LicensioKbIntegration;
 use StatuteSeo\Frontend\WebStories;
 use StatuteSeo\Frontend\WooCommerce;
 use StatuteSeo\Frontend\LicensioKb;
@@ -241,7 +244,9 @@ class Plugin {
      */
     public function register_hooks(): void {
         if ( is_admin() ) {
-            $admin = new Admin();
+            $asset_styles = new AdminStyles( new ViteManifest( STATUTE_SEO_DIR . '/assets/dist/manifest.json' ), STATUTE_SEO_DIR, STATUTE_SEO_URL );
+            $drawer       = new DrawerAssets( $asset_styles );
+            $admin        = new Admin( $drawer );
             $admin->register_hooks();
 
             $list_table_columns = new PostListTableColumns();
@@ -258,11 +263,14 @@ class Plugin {
             $bulk_actions->register_hooks();
             ( new MediaBulkActions() )->register_hooks();
             ( new MediaAltFilter() )->register_hooks();
-            $media_styles = new AdminStyles( new ViteManifest( STATUTE_SEO_DIR . '/assets/dist/manifest.json' ), STATUTE_SEO_DIR, STATUTE_SEO_URL );
-            ( new MediaAltTextScript( $media_styles ) )->register_hooks();
+            ( new MediaAltTextScript( $asset_styles ) )->register_hooks();
             ( new ScriptTranslationPath( STATUTE_SEO_URL ) )->register_hooks();
             ( new ImageAltTool() )->register_hooks();
+            ( new LicensioKbAssets( $drawer ) )->register_hooks();
         }
+
+        // Licensio Knowledge Base apps. KB fires its registry hook on REST requests too, so this runs outside admin.
+        ( new LicensioKbIntegration() )->register_hooks();
 
         // Frontend meta output (runs on frontend, not just admin).
         $meta_output = new MetaOutput();

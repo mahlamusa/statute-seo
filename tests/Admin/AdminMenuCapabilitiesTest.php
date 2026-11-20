@@ -13,6 +13,7 @@ use Brain\Monkey\Functions;
 use Mockery;
 use PHPUnit\Framework\TestCase;
 use StatuteSeo\Admin;
+use StatuteSeo\Admin\DrawerAssets;
 
 /**
  * The Role Manager assigns the Dashboard and Site Auditor capabilities, so the
@@ -87,7 +88,7 @@ class AdminMenuCapabilitiesTest extends TestCase {
             }
         );
 
-        ( new Admin() )->register_menu();
+        ( new Admin( Mockery::mock( DrawerAssets::class ) ) )->register_menu();
 
         return $caps;
     }

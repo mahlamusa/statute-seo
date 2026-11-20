@@ -13,6 +13,7 @@ use Brain\Monkey\Functions;
 use Mockery;
 use PHPUnit\Framework\TestCase;
 use StatuteSeo\Admin;
+use StatuteSeo\Admin\DrawerAssets;
 
 /**
  * The setup wizard is a hidden admin page, so WordPress finds no title for
@@ -77,7 +78,7 @@ class OnboardingTitleTest extends TestCase {
             }
         );
 
-        $admin = new Admin();
+        $admin = new Admin( Mockery::mock( DrawerAssets::class ) );
         $admin->register_menu();
 
         $this->assertNotFalse( has_action( 'load-admin_page_statute-seo-onboarding', array( $admin, 'set_onboarding_title' ) ) );
@@ -91,7 +92,7 @@ class OnboardingTitleTest extends TestCase {
      * @return void
      */
     public function test_sets_the_admin_title(): void {
-        ( new Admin() )->set_onboarding_title();
+        ( new Admin( Mockery::mock( DrawerAssets::class ) ) )->set_onboarding_title();
 
         $this->assertSame( 'Statute SEO Setup', $GLOBALS['title'] );
     }

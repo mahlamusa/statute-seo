@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "vite",
-    "build": "vite build",
+    "build": "vite build && vite build --config vite.licensio-kb.config.js",
     "preview": "vite preview",
     "test": "vitest run",
     "i18n:pot": "node bin/i18n.mjs pot",
