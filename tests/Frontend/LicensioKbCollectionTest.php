@@ -182,6 +182,7 @@ class LicensioKbCollectionTest extends TestCase {
                 return false;
             }
         );
+        Functions\when( 'get_post_type' )->justReturn( LicensioKb::POST_TYPE );
         Functions\when( 'get_the_title' )->alias(
             static function ( $post ) {
                 return $post->post_title;

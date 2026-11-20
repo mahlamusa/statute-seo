@@ -12,7 +12,7 @@ defined( 'ABSPATH' ) || exit;
  * Licensio Knowledge Base SEO integration.
  *
  * Holds the detection helpers the core output classes call for knowledge base
- * articles, categories, tags, the article archive and the search results page.
+ * articles, categories, tags and the article archive.
  *
  * @since 1.0.0
  */
@@ -134,8 +134,7 @@ class LicensioKb {
      * Check if the current page is the knowledge base article archive.
      *
      * A knowledge base search also queries the article post type, so WordPress
-     * flags it as the post type archive too. Search pages are left to
-     * {@see self::is_kb_search()}.
+     * flags it as the post type archive too. Search pages are left out.
      *
      * @since 1.0.0
      *
@@ -143,29 +142,6 @@ class LicensioKb {
      */
     public static function is_kb_archive(): bool {
         return self::is_module_enabled() && is_post_type_archive( self::POST_TYPE ) && ! is_search();
-    }
-
-    /**
-     * Check if the current page shows knowledge base search results.
-     *
-     * Licensio KB serves its results on the core search page, with the
-     * `post_type` query var set to the article post type (as a string or in an
-     * array), and ranks that main query itself.
-     *
-     * @since 1.0.0
-     *
-     * @return bool
-     */
-    public static function is_kb_search(): bool {
-        if ( ! self::is_module_enabled() || ! is_search() ) {
-            return false;
-        }
-
-        $post_type = get_query_var( 'post_type' );
-
-        return is_array( $post_type )
-            ? in_array( self::POST_TYPE, $post_type, true )
-            : self::POST_TYPE === $post_type;
     }
 
     /**

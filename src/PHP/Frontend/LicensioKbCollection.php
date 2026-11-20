@@ -1,7 +1,6 @@
 <?php
 namespace StatuteSeo\Frontend;
 
-use StatuteSeo\Settings;
 use StatuteSeo\Utils\ArchiveCanonical;
 use StatuteSeo\Utils\TitleTemplate;
 use WP_Post;
@@ -168,7 +167,7 @@ class LicensioKbCollection {
                 continue;
             }
 
-            $type = self::get_article_type( $post->ID );
+            $type = RichSnippet::get_schema_type( $post->ID );
             if ( ! RichSnippet::is_article_type( $type ) ) {
                 continue;
             }
@@ -182,28 +181,6 @@ class LicensioKbCollection {
         }
 
         return $parts;
-    }
-
-    /**
-     * Get the schema type of a knowledge base article's own entity.
-     *
-     * A schema type picked on the post through the Rich Snippet module wins.
-     * Otherwise the article takes the module's default article type, the same
-     * rule the article page applies.
-     *
-     * @since 1.0.0
-     *
-     * @param int $post_id Article post ID.
-     *
-     * @return string Schema type, such as TechArticle, or `none` when the post turns schema off.
-     */
-    private static function get_article_type( int $post_id ): string {
-        $type = RichSnippet::is_module_enabled() ? get_post_meta( $post_id, '_statute_seo_schema_type', true ) : '';
-        if ( is_string( $type ) && '' !== $type ) {
-            return $type;
-        }
-
-        return (string) Settings::get( 'licensio_kb', 'default_article_type', 'TechArticle' );
     }
 
     /**
