@@ -1337,7 +1337,7 @@ class Settings {
                 ),
                 'enable_schema'        => array(
                     'label'   => __( 'Enable article schema', 'statute-seo' ),
-                    'help'    => __( 'When on, knowledge base pages include Article, breadcrumb and FAQ schema markup so search engines can show them as rich results.', 'statute-seo' ),
+                    'help'    => __( 'When on, knowledge base articles include Article and FAQ schema markup so search engines can show them as rich results. The breadcrumb trail follows the category hierarchy either way.', 'statute-seo' ),
                     'type'    => 'boolean',
                     'default' => true,
                 ),
