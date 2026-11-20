@@ -1,7 +1,6 @@
 <?php
 namespace StatuteSeo\Frontend;
 
-use StatuteSeo\Settings;
 use StatuteSeo\Utils\ArchiveCanonical;
 use StatuteSeo\Utils\TitleTemplate;
 use WP_Post;
@@ -146,7 +145,10 @@ class LicensioKbCollection {
      * Reference the articles of the main query as parts of the collection.
      *
      * Reads the posts the main query already loaded, so classic and block
-     * themes describe the same articles without a second query.
+     * themes describe the same articles without a second query. Each
+     * reference carries the @id and @type of the article's own entity, and
+     * articles whose schema type is not an article type are left out since
+     * they have no article entity.
      *
      * @since 1.0.0
      *
@@ -159,20 +161,22 @@ class LicensioKbCollection {
             return array();
         }
 
-        $type = Settings::get( 'licensio_kb', 'default_article_type', 'TechArticle' );
-
         $parts = array();
         foreach ( $wp_query->posts as $post ) {
             if ( ! $post instanceof WP_Post || LicensioKb::POST_TYPE !== $post->post_type ) {
                 continue;
             }
 
-            $url     = get_permalink( $post );
+            $type = LicensioKb::get_article_schema_type( $post->ID );
+            if ( ! RichSnippet::is_article_type( $type ) ) {
+                continue;
+            }
+
             $parts[] = array(
-                '@type'    => is_string( $type ) && '' !== $type ? $type : 'TechArticle',
-                '@id'      => $url . '#article',
+                '@type'    => $type,
+                '@id'      => SchemaOutput::get_article_id( $post->ID ),
                 'headline' => SchemaOutput::plain_text( get_the_title( $post ) ),
-                'url'      => $url,
+                'url'      => SchemaOutput::get_post_canonical( $post->ID ),
             );
         }
 

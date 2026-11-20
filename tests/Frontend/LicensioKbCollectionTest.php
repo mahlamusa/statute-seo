@@ -64,6 +64,24 @@ class LicensioKbCollectionTest extends TestCase {
     private $paged = 0;
 
     /**
+     * Post meta keyed by post ID then meta key.
+     *
+     * @since 1.0.0
+     *
+     * @var array<int, array<string, string>>
+     */
+    private $post_meta = array();
+
+    /**
+     * Whether the Rich Snippet module is on.
+     *
+     * @since 1.0.0
+     *
+     * @var bool
+     */
+    private $rich_snippet = false;
+
+    /**
      * Set up Brain Monkey, the settings store and a knowledge base request.
      *
      * @since 1.0.0
@@ -77,11 +95,20 @@ class LicensioKbCollectionTest extends TestCase {
         $this->settings  = array();
         $this->term_meta = array();
         $this->paged     = 0;
+        $this->post_meta = array();
 
         $settings = Mockery::mock( 'alias:\StatuteSeo\Settings' );
         $settings->shouldReceive( 'get' )->andReturnUsing(
             function ( $group, $key, $default_value ) {
                 return $this->settings[ $group ][ $key ] ?? $default_value;
+            }
+        );
+
+        $this->rich_snippet = false;
+
+        Mockery::mock( 'alias:\StatuteSeo\Services\ModuleRegistry' )->shouldReceive( 'is_enabled' )->andReturnUsing(
+            function ( $module ) {
+                return 'rich-snippet' === $module && $this->rich_snippet;
             }
         );
 
@@ -138,9 +165,21 @@ class LicensioKbCollectionTest extends TestCase {
             }
         );
         Functions\when( 'get_post_type_archive_link' )->justReturn( 'https://example.test/kb/' );
+        Functions\when( 'get_post_meta' )->alias(
+            function ( $post_id, $key ) {
+                return $this->post_meta[ $post_id ][ $key ] ?? '';
+            }
+        );
+        Functions\when( 'wp_get_canonical_url' )->justReturn( false );
         Functions\when( 'get_permalink' )->alias(
-            static function ( $post ) {
-                return 'https://example.test/kb/' . $post->post_name . '/';
+            static function ( $post_id ) {
+                foreach ( $GLOBALS['wp_query']->posts as $post ) {
+                    if ( $post->ID === $post_id ) {
+                        return 'https://example.test/kb/' . $post->post_name . '/';
+                    }
+                }
+
+                return false;
             }
         );
         Functions\when( 'get_the_title' )->alias(
@@ -222,6 +261,7 @@ class LicensioKbCollectionTest extends TestCase {
         $posts = array();
         foreach ( $articles as $slug => $title ) {
             $post             = new WP_Post();
+            $post->ID         = count( $posts ) + 100;
             $post->post_type  = LicensioKb::POST_TYPE;
             $post->post_name  = $slug;
             $post->post_title = $title;
@@ -300,14 +340,14 @@ class LicensioKbCollectionTest extends TestCase {
      */
     public function test_tag_collection_page_falls_back_to_term_fields(): void {
         $this->query_term( LicensioKb::TAXONOMY_TAG, 'api', 'API', '<p>API guides.</p>' );
-        $this->settings['licensio_kb']['default_article_type'] = 'HowTo';
+        $this->settings['licensio_kb']['default_article_type'] = 'Article';
         $this->query_articles( array( 'keys' => 'API keys' ) );
 
         $schema = LicensioKbCollection::get_schema();
 
         $this->assertSame( 'API', $schema['name'] );
         $this->assertSame( 'API guides.', $schema['description'] );
-        $this->assertSame( 'HowTo', $schema['hasPart'][0]['@type'] );
+        $this->assertSame( 'Article', $schema['hasPart'][0]['@type'] );
         $this->assertArrayNotHasKey( 'image', $schema );
     }
 
@@ -425,6 +465,62 @@ class LicensioKbCollectionTest extends TestCase {
                 ),
             ),
             LicensioKbCollection::get_schema()
+        );
+    }
+
+    /**
+     * An article with a custom canonical is referenced by that canonical, the
+     * way its own Article entity names itself.
+     *
+     * @since 1.0.0
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_article_part_uses_custom_canonical(): void {
+        $this->query_term( LicensioKb::TAXONOMY_TAG, 'api', 'API' );
+        $this->query_articles( array( 'keys' => 'API keys' ) );
+        $this->post_meta[100]['_statute_seo_canonical_url'] = 'https://example.test/guides/keys/';
+
+        $part = LicensioKbCollection::get_schema()['hasPart'][0];
+
+        $this->assertSame( 'https://example.test/guides/keys/#article', $part['@id'] );
+        $this->assertSame( 'https://example.test/guides/keys/', $part['url'] );
+    }
+
+    /**
+     * A schema type picked on the article through the Rich Snippet module is
+     * the type of its reference, and an article whose type has no article
+     * entity is left out.
+     *
+     * @since 1.0.0
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_article_parts_follow_the_article_schema_type(): void {
+        $this->rich_snippet = true;
+        $this->query_term( LicensioKb::TAXONOMY_TAG, 'api', 'API' );
+        $this->query_articles(
+            array(
+                'keys'   => 'API keys',
+                'faq'    => 'API FAQ',
+                'limits' => 'Rate limits',
+            )
+        );
+        $this->post_meta[100]['_statute_seo_schema_type'] = 'NewsArticle';
+        $this->post_meta[101]['_statute_seo_schema_type'] = 'none';
+
+        $parts = LicensioKbCollection::get_schema()['hasPart'];
+
+        $this->assertSame( array( 'NewsArticle', 'TechArticle' ), array_column( $parts, '@type' ) );
+        $this->assertSame(
+            array( 'https://example.test/kb/keys/#article', 'https://example.test/kb/limits/#article' ),
+            array_column( $parts, '@id' )
         );
     }
 

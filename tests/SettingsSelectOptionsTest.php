@@ -160,7 +160,6 @@ class SettingsSelectOptionsTest extends TestCase {
 
         $this->assertTrue( $fields['enable_og_article']['default'] );
         $this->assertTrue( $fields['enable_schema']['default'] );
-        $this->assertTrue( $fields['noindex_search']['default'] );
         $this->assertSame( 'TechArticle', $fields['default_article_type']['default'] );
         $this->assertSame(
             array( 'Article', 'BlogPosting', 'NewsArticle', 'TechArticle' ),

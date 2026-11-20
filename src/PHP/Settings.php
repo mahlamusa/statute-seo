@@ -1327,7 +1327,7 @@ class Settings {
     private static function get_licensio_kb_schema() {
         return array(
             'label'       => __( 'Licensio Knowledge Base', 'statute-seo' ),
-            'description' => __( 'Control SEO output for Licensio Knowledge Base articles, categories, tags and search results.', 'statute-seo' ),
+            'description' => __( 'Control SEO output for Licensio Knowledge Base articles, categories, tags and archives.', 'statute-seo' ),
             'fields'      => array(
                 'enable_og_article'    => array(
                     'label'   => __( 'Enable article OG tags', 'statute-seo' ),
@@ -1347,12 +1347,6 @@ class Settings {
                     'type'    => 'select',
                     'default' => 'TechArticle',
                     'options' => self::get_article_type_options(),
-                ),
-                'noindex_search'       => array(
-                    'label'   => __( 'Noindex search results', 'statute-seo' ),
-                    'help'    => __( 'When on, knowledge base search result pages are marked noindex, follow so search engines do not index them.', 'statute-seo' ),
-                    'type'    => 'boolean',
-                    'default' => true,
                 ),
             ),
         );

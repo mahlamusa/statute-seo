@@ -127,7 +127,7 @@ class SchemaOutput {
                     $graph[] = $this->get_article_schema( $post );
                 }
             }
-        } elseif ( ( LicensioKb::is_kb_taxonomy() || LicensioKb::is_kb_archive() ) && Settings::get( 'licensio_kb', 'enable_schema', true ) ) {
+        } elseif ( ( LicensioKb::is_kb_taxonomy() || LicensioKb::is_kb_archive() ) && LicensioKb::is_schema_enabled() ) {
             $collection = LicensioKbCollection::get_schema();
             if ( ! empty( $collection ) ) {
                 $graph[] = $collection;
@@ -253,13 +253,7 @@ class SchemaOutput {
             $description = $post ? wp_strip_all_tags( $post->post_excerpt ) : '';
         }
 
-        $canonical = get_post_meta( $post_id, '_statute_seo_canonical_url', true );
-        if ( ! is_string( $canonical ) || '' === $canonical ) {
-            $canonical = wp_get_canonical_url( $post_id );
-            if ( ! is_string( $canonical ) ) {
-                $canonical = get_permalink( $post_id );
-            }
-        }
+        $canonical = self::get_post_canonical( $post_id );
 
         // BuddyPress overrides.
         if ( function_exists( 'is_buddypress' ) && is_buddypress() ) {
@@ -325,17 +319,11 @@ class SchemaOutput {
             $description = wp_strip_all_tags( $post->post_excerpt );
         }
 
-        $canonical = get_post_meta( $post->ID, '_statute_seo_canonical_url', true );
-        if ( ! is_string( $canonical ) || '' === $canonical ) {
-            $canonical = wp_get_canonical_url( $post->ID );
-            if ( ! is_string( $canonical ) ) {
-                $canonical = get_permalink( $post->ID );
-            }
-        }
+        $canonical = self::get_post_canonical( $post->ID );
 
         $schema = array(
             '@type'         => '' !== $type ? $type : 'Article',
-            '@id'           => $canonical . '#article',
+            '@id'           => self::get_article_id( $post->ID ),
             'headline'      => self::plain_text( $headline ),
             'description'   => self::plain_text( $description ),
             'datePublished' => get_the_date( 'c', $post->ID ),
@@ -421,6 +409,45 @@ class SchemaOutput {
             '@id'             => $this->get_current_url() . '#breadcrumb',
             'itemListElement' => $list_items,
         );
+    }
+
+    /**
+     * Get the canonical URL a post's structured data names.
+     *
+     * The post's custom canonical URL wins, then the core canonical URL, then
+     * the permalink.
+     *
+     * @since 1.0.0
+     *
+     * @param int $post_id Post ID.
+     *
+     * @return string Canonical URL.
+     */
+    public static function get_post_canonical( $post_id ) {
+        $canonical = get_post_meta( $post_id, '_statute_seo_canonical_url', true );
+        if ( is_string( $canonical ) && '' !== $canonical ) {
+            return $canonical;
+        }
+
+        $canonical = wp_get_canonical_url( $post_id );
+
+        return is_string( $canonical ) ? $canonical : (string) get_permalink( $post_id );
+    }
+
+    /**
+     * Get the @id of a post's article entity.
+     *
+     * Shared by the article entity and the collections that reference it, so
+     * both name the same node.
+     *
+     * @since 1.0.0
+     *
+     * @param int $post_id Post ID.
+     *
+     * @return string Article @id.
+     */
+    public static function get_article_id( $post_id ) {
+        return self::get_post_canonical( $post_id ) . '#article';
     }
 
     /**

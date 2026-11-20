@@ -203,21 +203,28 @@ class LicensioKbOutputTest extends TestCase {
     }
 
     /**
-     * Build the robots directives of the current request.
+     * Run the wp_robots filter on a search page as core builds it.
+     *
+     * Core's wp_robots_noindex_search adds noindex and, on a public site,
+     * follow to every search page before the plugin filter runs.
      *
      * @since 1.0.0
      *
-     * @return string[] Robots directive names.
+     * @return array Robots directives keyed by name.
      */
-    private function directives(): array {
-        $method = new ReflectionMethod( RobotsOutput::class, 'get_robots_directives' );
-        $method->setAccessible( true );
-
-        return $method->invoke( new RobotsOutput() );
+    private function search_robots(): array {
+        return ( new RobotsOutput() )->filter_wp_robots(
+            array(
+                'noindex'           => true,
+                'follow'            => true,
+                'max-image-preview' => 'large',
+            )
+        );
     }
 
     /**
-     * Knowledge base search is noindex, follow and drops the global index.
+     * Knowledge base search prints noindex, follow with one index value and
+     * one follow value, through the general search handling.
      *
      * @since 1.0.0
      *
@@ -230,11 +237,19 @@ class LicensioKbOutputTest extends TestCase {
         $this->query_kb_search();
         $this->settings['titles']['robots_global'] = 'index, follow';
 
-        $this->assertSame( array( 'follow', 'noindex' ), $this->directives() );
+        $this->assertSame(
+            array(
+                'noindex'           => true,
+                'follow'            => true,
+                'max-image-preview' => 'large',
+            ),
+            $this->search_robots()
+        );
     }
 
     /**
-     * Knowledge base search follows its own setting, not the general search setting.
+     * Knowledge base search stays noindex, follow with the general search
+     * setting off, since core noindexes every search page.
      *
      * @since 1.0.0
      *
@@ -243,20 +258,23 @@ class LicensioKbOutputTest extends TestCase {
      *
      * @return void
      */
-    public function test_kb_search_noindex_uses_kb_setting(): void {
+    public function test_kb_search_is_noindex_follow_with_search_setting_off(): void {
         $this->query_kb_search();
+        $this->settings['titles']['robots_global']  = 'index, follow';
         $this->settings['titles']['noindex_search'] = false;
 
-        $this->assertSame( array( 'noindex', 'follow' ), $this->directives() );
-
-        $this->settings['titles']['noindex_search']      = true;
-        $this->settings['licensio_kb']['noindex_search'] = false;
-
-        $this->assertSame( array(), $this->directives() );
+        $this->assertSame(
+            array(
+                'noindex'           => true,
+                'follow'            => true,
+                'max-image-preview' => 'large',
+            ),
+            $this->search_robots()
+        );
     }
 
     /**
-     * A global nofollow wins over the follow knowledge base search adds.
+     * A global nofollow wins over the follow core adds to knowledge base search.
      *
      * @since 1.0.0
      *
@@ -269,58 +287,14 @@ class LicensioKbOutputTest extends TestCase {
         $this->query_kb_search();
         $this->settings['titles']['robots_global'] = 'index, nofollow';
 
-        $this->assertSame( array( 'nofollow', 'noindex' ), $this->directives() );
-    }
-
-    /**
-     * The wp_robots filter prints one index value and one follow value on
-     * knowledge base search, given what core adds to a search page.
-     *
-     * @since 1.0.0
-     *
-     * @runInSeparateProcess
-     * @preserveGlobalState disabled
-     *
-     * @return void
-     */
-    public function test_kb_search_wp_robots_has_one_index_value(): void {
-        $this->query_kb_search();
-        $this->settings['titles']['robots_global'] = 'index, follow';
-
-        $robots = ( new RobotsOutput() )->filter_wp_robots(
-            array(
-                'noindex'           => true,
-                'follow'            => true,
-                'max-image-preview' => 'large',
-            )
-        );
-
         $this->assertSame(
             array(
                 'noindex'           => true,
-                'follow'            => true,
                 'max-image-preview' => 'large',
+                'nofollow'          => true,
             ),
-            $robots
+            $this->search_robots()
         );
-    }
-
-    /**
-     * With the module off, a knowledge base search follows the general search setting.
-     *
-     * @since 1.0.0
-     *
-     * @runInSeparateProcess
-     * @preserveGlobalState disabled
-     *
-     * @return void
-     */
-    public function test_module_disabled_search_uses_general_setting(): void {
-        $this->enable_module( false );
-        $this->query_kb_search();
-        $this->settings['titles']['noindex_search'] = false;
-
-        $this->assertSame( array(), $this->directives() );
     }
 
     /**
@@ -328,9 +302,11 @@ class LicensioKbOutputTest extends TestCase {
      *
      * @since 1.0.0
      *
+     * @param callable|null $is_tax Stand-in for is_tax(), or null for a knowledge base taxonomy.
+     *
      * @return array<int, array{name: string, url: string}> Trail items.
      */
-    private function category_trail(): array {
+    private function category_trail( ?callable $is_tax = null ): array {
         $parent           = new LicensioKb_Test_Term();
         $parent->term_id  = 3;
         $parent->taxonomy = LicensioKb::TAXONOMY_CATEGORY;
@@ -346,7 +322,7 @@ class LicensioKbOutputTest extends TestCase {
         $post_type->labels       = new stdClass();
         $post_type->labels->name = 'Knowledge Base';
 
-        Functions\when( 'is_tax' )->justReturn( true );
+        Functions\when( 'is_tax' )->alias( $is_tax ?? '__return_true' );
         Functions\when( 'get_queried_object' )->justReturn( $term );
         Functions\when( 'get_ancestors' )->justReturn( array( 3 ) );
         Functions\when( 'get_term' )->justReturn( $parent );
@@ -395,5 +371,26 @@ class LicensioKbOutputTest extends TestCase {
             array( 'Home', 'Billing', 'Refunds' ),
             array_column( $this->category_trail(), 'name' )
         );
+    }
+
+    /**
+     * With the module on, a term of any other taxonomy keeps its trail
+     * without the knowledge base archive.
+     *
+     * @since 1.0.0
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @return void
+     */
+    public function test_other_taxonomy_trail_has_no_kb_archive(): void {
+        $trail = $this->category_trail(
+            static function ( $taxonomy = '' ) {
+                return '' === $taxonomy;
+            }
+        );
+
+        $this->assertSame( array( 'Home', 'Billing', 'Refunds' ), array_column( $trail, 'name' ) );
     }
 }
