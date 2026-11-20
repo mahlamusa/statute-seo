@@ -77,9 +77,9 @@ final class LicensioKbSocial {
     /**
      * Image of an article without a featured image.
      *
-     * The source of the first image in the raw article content wins, then
-     * the image of the primary category. The content image needs no media
-     * library lookup, so it costs no queries.
+     * The source of the first image in the raw article content wins when it
+     * makes an absolute http(s) URL, then the image of the primary category.
+     * The content image needs no media library lookup, so it costs no queries.
      *
      * @since 1.0.0
      *
@@ -90,7 +90,7 @@ final class LicensioKbSocial {
     public static function image_url( int $post_id ): string {
         $post = get_post( $post_id );
         if ( $post instanceof WP_Post && '' !== trim( (string) $post->post_content ) ) {
-            $src = HtmlFragment::image( (string) $post->post_content )['src'];
+            $src = self::absolute_url( HtmlFragment::image( (string) $post->post_content )['src'] );
             if ( '' !== $src ) {
                 return $src;
             }
@@ -99,5 +99,36 @@ final class LicensioKbSocial {
         $category = LicensioKb::get_primary_category( $post_id );
 
         return null !== $category ? LicensioKb::get_category_image( $category ) : '';
+    }
+
+    /**
+     * Absolute http(s) URL of an image source taken from content.
+     *
+     * A protocol-relative source takes the scheme of the site URL, and a
+     * root-relative source its scheme and host. A path relative to the
+     * article page, or a source with another scheme such as `data:`, can't
+     * be a valid social image URL, so it gives an empty string.
+     *
+     * @since 1.0.0
+     *
+     * @param string $src Image source attribute.
+     *
+     * @return string Absolute URL, or an empty string when the source can't make one.
+     */
+    private static function absolute_url( string $src ): string {
+        $src = trim( $src );
+        if ( 0 === strpos( $src, '/' ) ) {
+            $site = wp_parse_url( home_url() );
+            $src  = 0 === strpos( $src, '//' )
+                ? $site['scheme'] . ':' . $src
+                : $site['scheme'] . '://' . $site['host'] . ( isset( $site['port'] ) ? ':' . $site['port'] : '' ) . $src;
+        }
+
+        $parts = wp_parse_url( $src );
+        if ( ! is_array( $parts ) || empty( $parts['host'] ) || ! in_array( strtolower( $parts['scheme'] ?? '' ), array( 'http', 'https' ), true ) ) {
+            return '';
+        }
+
+        return $src;
     }
 }

@@ -131,6 +131,8 @@ class LicensioKbSocialTest extends TestCase {
         Functions\when( 'get_the_date' )->justReturn( '2026-11-01T10:00:00+00:00' );
         Functions\when( 'get_the_modified_date' )->justReturn( '2026-11-02T10:00:00+00:00' );
         Functions\when( 'get_the_author_meta' )->justReturn( 'Ada' );
+        Functions\when( 'home_url' )->justReturn( 'https://example.com' );
+        Functions\when( 'wp_parse_url' )->alias( 'parse_url' );
         Functions\when( 'esc_attr' )->returnArg();
         Functions\when( 'wp_strip_all_tags' )->returnArg();
         Functions\when( 'get_option' )->justReturn( 0 );
@@ -361,6 +363,51 @@ class LicensioKbSocialTest extends TestCase {
 
         $this->assertStringContainsString( '<meta property="og:image" content="https://cdn.example.net/diagram.png" />', $this->render_og() );
         $this->assertStringContainsString( '<meta name="twitter:image" content="https://cdn.example.net/diagram.png" />', $this->render_twitter() );
+    }
+
+    /**
+     * Content image sources and the absolute URL each one gives.
+     *
+     * Sources that can't make an absolute http(s) URL fall through to the
+     * primary category image.
+     *
+     * @since 1.0.0
+     *
+     * @return array<string, array{0: string, 1: string}> Source and expected image URL.
+     */
+    public static function content_image_sources(): array {
+        return array(
+            'protocol-relative' => array( '//cdn.example.net/diagram.png', 'https://cdn.example.net/diagram.png' ),
+            'root-relative'     => array( '/wp-content/uploads/diagram.png', 'https://example.com/wp-content/uploads/diagram.png' ),
+            'page-relative'     => array( 'images/diagram.png', 'https://example.com/uploads/6.png' ),
+            'data URI'          => array( 'data:image/png;base64,iVBORw0KGgo=', 'https://example.com/uploads/6.png' ),
+            'script URI'        => array( 'javascript:alert(1)', 'https://example.com/uploads/6.png' ),
+            'empty'             => array( '', 'https://example.com/uploads/6.png' ),
+        );
+    }
+
+    /**
+     * A content image source is made absolute against the site URL, or skipped when it can't be.
+     *
+     * @since 1.0.0
+     *
+     * @dataProvider content_image_sources
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @param string $src      Image source in the content.
+     * @param string $expected Expected article image URL.
+     *
+     * @return void
+     */
+    public function test_content_image_source_is_made_absolute( string $src, string $expected ): void {
+        $this->activate_kb();
+        $this->category_image     = 6;
+        $this->post->post_content = '<p><img src="' . $src . '" alt=""></p>';
+
+        $this->assertStringContainsString( '<meta property="og:image" content="' . $expected . '" />', $this->render_og() );
+        $this->assertSame( $expected, SocialImageSource::og_image_url( self::ARTICLE_ID ) );
+        $this->assertStringContainsString( '<meta name="twitter:image" content="' . $expected . '" />', $this->render_twitter() );
     }
 
     /**
