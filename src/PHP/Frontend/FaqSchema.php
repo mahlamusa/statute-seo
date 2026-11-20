@@ -104,9 +104,41 @@ final class FaqSchema {
             return null;
         }
 
-        // The reader returns decoded plain text; SchemaOutput encodes it with
-        // JSON_HEX_TAG and JSON_HEX_AMP, so it needs no HTML sanitizing here
-        // (which would turn a literal "<" in a question into "&lt;").
+        return self::entity( $post, $pairs );
+    }
+
+    /**
+     * Build a FAQPage entity for a post from question and answer pairs.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_Post                                             $post  Post.
+     * @param array<int, array{question: string, answer: string}> $pairs Plain text pairs.
+     *
+     * @return array<string, mixed> FAQPage entity, identified by the post permalink and `#faq`.
+     */
+    public static function entity( WP_Post $post, array $pairs ): array {
+        return array(
+            '@type'      => 'FAQPage',
+            '@id'        => get_permalink( $post ) . '#faq',
+            'mainEntity' => self::questions( $pairs ),
+        );
+    }
+
+    /**
+     * Turn question and answer pairs into Question entities.
+     *
+     * The pairs are decoded plain text; SchemaOutput encodes them with
+     * JSON_HEX_TAG and JSON_HEX_AMP, so they need no HTML sanitizing here
+     * (which would turn a literal "<" in a question into "&lt;").
+     *
+     * @since 1.0.0
+     *
+     * @param array<int, array{question: string, answer: string}> $pairs Plain text pairs.
+     *
+     * @return array<int, array<string, mixed>> Question entities with their accepted answer.
+     */
+    public static function questions( array $pairs ): array {
         $questions = array();
         foreach ( $pairs as $pair ) {
             $questions[] = array(
@@ -119,11 +151,7 @@ final class FaqSchema {
             );
         }
 
-        return array(
-            '@type'      => 'FAQPage',
-            '@id'        => get_permalink( $post ) . '#faq',
-            'mainEntity' => $questions,
-        );
+        return $questions;
     }
 
     /**
@@ -136,12 +164,25 @@ final class FaqSchema {
      * @return bool True when an item's `@type` is or includes FAQPage.
      */
     private static function has_faq_page( array $graph ): bool {
-        foreach ( $graph as $item ) {
+        return null !== self::find_faq_page( $graph );
+    }
+
+    /**
+     * Find the FAQPage of a graph.
+     *
+     * @since 1.0.0
+     *
+     * @param array $graph Schema graph items.
+     *
+     * @return int|string|null Key of the first item whose `@type` is or includes FAQPage, or null when there is none.
+     */
+    public static function find_faq_page( array $graph ) {
+        foreach ( $graph as $key => $item ) {
             $type = is_array( $item ) ? ( $item['@type'] ?? '' ) : '';
             if ( 'FAQPage' === $type || ( is_array( $type ) && in_array( 'FAQPage', $type, true ) ) ) {
-                return true;
+                return $key;
             }
         }
-        return false;
+        return null;
     }
 }
