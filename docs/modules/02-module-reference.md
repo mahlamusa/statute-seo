@@ -5,10 +5,10 @@ category: modules
 category_title: Modules
 tags: [modules, settings]
 order: 2
-excerpt: A reference table of all 17 Statute SEO modules, what each one does, the plugin it needs, where its settings live and where to read more.
+excerpt: A reference table of all 18 Statute SEO modules, what each one does, the plugin it needs, where its settings live and where to read more.
 plan: free
 screenshots: []
-updated: 2026-11-17
+updated: 2026-11-20
 ---
 
 All modules are free and are switched on and off in **Statute SEO > Modules**. See [Turn modules on and off](01-manage-modules.md) for how.
@@ -41,6 +41,7 @@ Each one needs its partner plugin installed and active. Without it, the card sho
 | **AMP** | AMP | Adds Statute SEO's head tags to AMP pages in the classic Reader mode, with a single canonical link. | None | [AMP and ACF compatibility](../integrations/07-amp-and-acf.md) |
 | **bbPress** | bbPress | Forum SEO: noindex options for forums and QAPage structured data for topics. | **Settings > bbPress SEO** | [bbPress forum SEO](../integrations/04-bbpress-seo.md) |
 | **BuddyPress** | BuddyPress | Titles, descriptions, noindex options and structured data for member profiles and groups. | **Settings > BuddyPress SEO** | [BuddyPress SEO](../integrations/05-buddypress-seo.md) |
+| **Licensio Knowledge Base** | Licensio Knowledge Base | Knowledge base articles get Open Graph article tags: the section from the article's primary category, one tag per knowledge base tag, and the published and modified times. Their share image falls back from the featured image to the first image in the article, then the category image, then your default image. Article, breadcrumb and FAQ structured data for articles. Canonical URLs for categories, tags and the article archive, and noindex for knowledge base search results. | **Settings > Licensio Knowledge Base**: **Enable article OG tags**, **Enable article schema**, **Default article type** (TechArticle by default) and **Noindex search results**. The three switches are on by default. | None yet |
 | **WooCommerce** | WooCommerce | Product, category and shop title formats, product Open Graph tags and Product structured data, and noindex for cart, checkout and account pages. | **Settings > WooCommerce SEO** | [WooCommerce SEO](../integrations/01-woocommerce-seo.md) |
 | **Web Stories** | Web Stories | Titles, descriptions and structured data for stories. | **Settings > Web Stories SEO** | [Web Stories SEO](../integrations/06-web-stories-seo.md) |
 
