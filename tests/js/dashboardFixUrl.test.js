@@ -8,7 +8,7 @@ import { fixUrl } from '@/js/pages/dashboard/fixUrl'
 
 const listUrls = {
   post: { missing_meta: '/wp-admin/edit.php?post_type=post&seo_filter=missing_meta' },
-  licensio_article: { missing_meta: '/wp-admin/edit.php?post_type=licensio_article&action=statute_seo_filter&filter_action=1&seo_filter=missing_meta' },
+  licensio_article: { missing_meta: '/wp-admin/edit.php?post_type=licensio_article&seo_filter=missing_meta' },
 }
 
 describe('fixUrl', () => {

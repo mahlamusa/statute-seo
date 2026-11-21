@@ -13,12 +13,8 @@ use StatuteSeo\Integrations\LicensioKb\ListUrls;
 use StatuteSeo\Services\SeoFilterQuery;
 
 /**
- * KB articles link to the classic list with an action KB does not redirect without the KB
- * extension API and to the core list URL with it; other post types always
- * link to their core list.
- *
- * The test that defines the API constant runs in a separate process, so the
- * constant does not leak into other tests.
+ * Every post type, KB articles included, links to its core list with the
+ * SEO filter, whatever the KB version.
  *
  * @since 1.0.0
  *
@@ -68,32 +64,13 @@ class ListUrlsTest extends LicensioKbTestCase {
     }
 
     /**
-     * Without the KB extension API, KB articles link to the classic list KB does not redirect.
+     * KB articles link to their core list, which KB maps into its Articles app.
      *
      * @since 1.0.0
      *
      * @return void
      */
-    public function test_kb_articles_without_api_link_to_the_classic_list(): void {
-        $this->assertSame(
-            'https://example.test/wp-admin/edit.php?post_type=licensio_article&action=statute_seo_filter&filter_action=1&seo_filter=low_score',
-            ListUrls::url( 'licensio_article', 'low_score' )
-        );
-    }
-
-    /**
-     * With the KB extension API, KB articles link to the core list KB maps into its Articles app.
-     *
-     * @runInSeparateProcess
-     * @preserveGlobalState disabled
-     *
-     * @since 1.0.0
-     *
-     * @return void
-     */
-    public function test_kb_articles_with_api_link_to_the_core_list(): void {
-        $this->define_api();
-
+    public function test_kb_articles_link_to_their_core_list(): void {
         $this->assertSame(
             'https://example.test/wp-admin/edit.php?post_type=licensio_article&seo_filter=low_score',
             ListUrls::url( 'licensio_article', 'low_score' )
@@ -114,7 +91,7 @@ class ListUrlsTest extends LicensioKbTestCase {
         $this->assertSame( SeoFilterQuery::KEYS, array_keys( $urls['post'] ) );
         $this->assertSame( SeoFilterQuery::KEYS, array_keys( $urls['licensio_article'] ) );
         $this->assertSame(
-            'https://example.test/wp-admin/edit.php?post_type=licensio_article&action=statute_seo_filter&filter_action=1&seo_filter=not_optimised',
+            'https://example.test/wp-admin/edit.php?post_type=licensio_article&seo_filter=not_optimised',
             $urls['licensio_article']['not_optimised']
         );
     }

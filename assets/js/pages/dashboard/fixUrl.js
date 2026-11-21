@@ -2,9 +2,7 @@
  * Statute SEO - Pick the filtered post list a Dashboard Fix button opens.
  *
  * The server builds the list URL for every tracked post type and filter key
- * (`listUrls` in the admin config), because the target differs per type:
- * Licensio Knowledge Base articles may need the classic list. Used by the
- * Dashboard page.
+ * (`listUrls` in the admin config). Used by the Dashboard page.
  *
  * @since 1.0.0
  */
