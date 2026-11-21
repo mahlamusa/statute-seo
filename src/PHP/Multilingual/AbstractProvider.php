@@ -76,6 +76,11 @@ abstract class AbstractProvider implements ProviderInterface {
      *
      * WordPress uses `en_US`, BCP-47 wants `en-US`. Two-letter codes
      * (`fr`, `de`) pass through unchanged. Empty input returns `en`.
+     * A three-letter language with an ISO 639-1 equivalent prints the
+     * two-letter code (`bel` gives `be`), because Google supports only
+     * ISO 639-1 languages. The second subtag is kept only when it is a
+     * region or a script; a variant such as `valencia` in `ca_valencia`
+     * is dropped, as is anything after the second subtag.
      *
      * @since 1.0.0
      *
@@ -89,16 +94,17 @@ abstract class AbstractProvider implements ProviderInterface {
             return 'en';
         }
 
-        $locale = str_replace( '_', '-', $locale );
-
-        $parts = explode( '-', $locale );
-        if ( count( $parts ) === 1 ) {
-            return strtolower( $parts[0] );
+        $parts    = explode( '-', str_replace( '_', '-', $locale ) );
+        $language = strtolower( $parts[0] );
+        $two      = TwoLetterLanguage::for_code( $language );
+        if ( '' !== $two ) {
+            $language = $two;
         }
 
-        $parts[0] = strtolower( $parts[0] );
-        $parts[1] = strtoupper( $parts[1] );
+        if ( ! isset( $parts[1] ) || 1 !== preg_match( '/^([a-z]{2}|[0-9]{3}|[a-z]{4})$/iD', $parts[1] ) ) {
+            return $language;
+        }
 
-        return $parts[0] . '-' . $parts[1];
+        return $language . '-' . strtoupper( $parts[1] );
     }
 }

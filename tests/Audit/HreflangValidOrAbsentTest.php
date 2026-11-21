@@ -143,17 +143,46 @@ class HreflangValidOrAbsentTest extends TestCase {
     }
 
     /**
-     * A three-letter language fails with the Google reason.
+     * A three-letter language with no two-letter code warns with the Google reason.
      *
      * @since 1.0.0
      *
      * @return void
      */
-    public function test_three_letter_language_fails_with_reason(): void {
-        $result = $this->result_for( $this->links( array( 'fil' ) ) );
+    public function test_three_letter_only_language_warns_with_reason(): void {
+        $result = $this->result_for( $this->links( array( 'en', 'fil', 'x-default' ) ) );
+
+        $this->assertSame( 'warning', $result->status );
+        $this->assertStringContainsString( 'fil', $result->message );
+        $this->assertStringContainsString( 'Google ignores it', $result->message );
+    }
+
+    /**
+     * A three-letter language with a two-letter code fails and names that code.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_replaceable_language_fails_and_names_two_letter_code(): void {
+        $result = $this->result_for( $this->links( array( 'en', 'bel-BY' ) ) );
 
         $this->assertSame( 'fail', $result->status );
-        $this->assertStringContainsString( 'fil', $result->message );
-        $this->assertStringContainsString( 'ISO 639-1', $result->message );
+        $this->assertStringContainsString( 'bel-BY', $result->message );
+        $this->assertStringContainsString( 'Use the two-letter code be instead.', $result->message );
+    }
+
+    /**
+     * A failing code wins over an earlier three-letter warning.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_failure_wins_over_earlier_warning(): void {
+        $result = $this->result_for( $this->links( array( 'fil', 'en_GB' ) ) );
+
+        $this->assertSame( 'fail', $result->status );
+        $this->assertSame( 'Invalid hreflang language code: en_GB', $result->message );
     }
 }
