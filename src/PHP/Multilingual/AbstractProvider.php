@@ -72,10 +72,46 @@ abstract class AbstractProvider implements ProviderInterface {
     }
 
     /**
+     * Add one translation to a provider map keyed by hreflang code.
+     *
+     * Two languages can share an hreflang code, such as Catalan and
+     * Valencian (both `ca`) or German and formal German (both `de-DE`).
+     * The site default language always takes the shared code, so x-default
+     * and the shared code point at its URL. Otherwise the first language
+     * added keeps the code, so callers add languages in the provider's own
+     * language order.
+     *
+     * @since 1.0.0
+     *
+     * @param array<string, array{id: int, url: string}> $translations Map built so far.
+     * @param string                                     $code         Normalised hreflang code of the translation.
+     * @param int                                        $id           Local object ID, or 0 for another site.
+     * @param string                                     $url          Translation URL.
+     * @param bool                                       $is_default   Whether this is the site default language.
+     *
+     * @return array<string, array{id: int, url: string}> The map with the translation added.
+     */
+    protected function add_translation( array $translations, string $code, int $id, string $url, bool $is_default ): array {
+        if ( $is_default || ! isset( $translations[ $code ] ) ) {
+            $translations[ $code ] = array(
+                'id'  => $id,
+                'url' => $url,
+            );
+        }
+
+        return $translations;
+    }
+
+    /**
      * Convert any locale-like string to BCP-47 form.
      *
      * WordPress uses `en_US`, BCP-47 wants `en-US`. Two-letter codes
      * (`fr`, `de`) pass through unchanged. Empty input returns `en`.
+     * A three-letter language with an ISO 639-1 equivalent prints the
+     * two-letter code (`bel` gives `be`), because Google supports only
+     * ISO 639-1 languages. The second subtag is kept only when it is a
+     * region or a script; a variant such as `valencia` in `ca_valencia`
+     * is dropped, as is anything after the second subtag.
      *
      * @since 1.0.0
      *
@@ -89,16 +125,17 @@ abstract class AbstractProvider implements ProviderInterface {
             return 'en';
         }
 
-        $locale = str_replace( '_', '-', $locale );
-
-        $parts = explode( '-', $locale );
-        if ( count( $parts ) === 1 ) {
-            return strtolower( $parts[0] );
+        $parts    = explode( '-', str_replace( '_', '-', $locale ) );
+        $language = strtolower( $parts[0] );
+        $two      = TwoLetterLanguage::for_code( $language );
+        if ( '' !== $two ) {
+            $language = $two;
         }
 
-        $parts[0] = strtolower( $parts[0] );
-        $parts[1] = strtoupper( $parts[1] );
+        if ( ! isset( $parts[1] ) || 1 !== preg_match( '/^([a-z]{2}|[0-9]{3}|[a-z]{4})$/iD', $parts[1] ) ) {
+            return $language;
+        }
 
-        return $parts[0] . '-' . $parts[1];
+        return $language . '-' . strtoupper( $parts[1] );
     }
 }

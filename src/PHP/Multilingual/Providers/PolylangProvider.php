@@ -97,24 +97,7 @@ class PolylangProvider extends AbstractProvider {
             return array();
         }
 
-        $result = array();
-        foreach ( $map as $slug => $translated_id ) {
-            $translated_id = (int) $translated_id;
-            if ( $translated_id <= 0 ) {
-                continue;
-            }
-            $locale = $this->locale_for_slug( (string) $slug );
-            $url    = get_permalink( $translated_id );
-            if ( '' === $locale || ! is_string( $url ) || '' === $url ) {
-                continue;
-            }
-            $result[ $locale ] = array(
-                'id'  => $translated_id,
-                'url' => $url,
-            );
-        }
-
-        return $result;
+        return $this->translations_by_code( $map, 'get_permalink' );
     }
 
     /**
@@ -138,21 +121,40 @@ class PolylangProvider extends AbstractProvider {
             return array();
         }
 
+        return $this->translations_by_code( $map, 'get_term_link' );
+    }
+
+    /**
+     * Turn a Polylang translation map into a map keyed by hreflang code.
+     *
+     * Languages are added in Polylang's language order and the default
+     * language is flagged, so two languages that share an hreflang code
+     * resolve the same way on every page.
+     *
+     * @since 1.0.0
+     *
+     * @param array<string, int> $map     Polylang map of language slug to object ID.
+     * @param callable           $url_for Returns the URL for an object ID: `get_permalink` or `get_term_link`.
+     *
+     * @return array<string, array{id: int, url: string}>
+     */
+    private function translations_by_code( array $map, callable $url_for ): array {
+        $order   = function_exists( 'pll_languages_list' ) ? (array) pll_languages_list() : array();
+        $map     = array_replace( array_intersect_key( array_flip( $order ), $map ), $map );
+        $default = function_exists( 'pll_default_language' ) ? (string) pll_default_language() : '';
+
         $result = array();
         foreach ( $map as $slug => $translated_id ) {
             $translated_id = (int) $translated_id;
             if ( $translated_id <= 0 ) {
                 continue;
             }
-            $locale = $this->locale_for_slug( (string) $slug );
-            $link   = get_term_link( $translated_id );
-            if ( '' === $locale || ! is_string( $link ) || '' === $link ) {
+            $code = $this->locale_for_slug( (string) $slug );
+            $url  = $url_for( $translated_id );
+            if ( '' === $code || ! is_string( $url ) || '' === $url ) {
                 continue;
             }
-            $result[ $locale ] = array(
-                'id'  => $translated_id,
-                'url' => $link,
-            );
+            $result = $this->add_translation( $result, $code, $translated_id, $url, (string) $slug === $default );
         }
 
         return $result;
