@@ -368,21 +368,18 @@ Capabilities: `statute_seo_dashboard`, `statute_seo_optimizer` (Content Optimize
 
 ## 14. Do not document as working (known gaps, raise as issues)
 
+Gaps 2, 5, 11, 12 and 13 are fixed in the code and were removed; the other numbers are kept.
+
 | # | Gap | Source |
 |---|---|---|
 | 1 | Per-post schema type "LocalBusiness" outputs nothing (method name mismatch). Site-wide Local SEO is fine. | `src/PHP/Frontend/RichSnippet.php:418` |
-| 2 | ACF integration never runs: filter `statute_seo_post_content` is never fired. | `src/PHP/Frontend/AcfIntegration.php` |
 | 3 | Strip category base: links keep `/category/`; redirect only on 404. | `src/PHP/Frontend/CategoryBase.php` |
 | 4 | Settings no code reads: frontend_seo_score, homepage_custom_robots, url_author_base, disable_date_archives, html_sitemap, html_sitemap_display, rich_snippet.enable_product_schema, bbpress forum_title/topic_title. disable_author_archives only affects the sitemap. Yandex/Baidu/Pinterest verification not output. | `src/PHP/Settings.php`, `MetaOutput.php` |
-| 5 | Post/page title templates do not change the front-end `<title>` when no custom title is set (WordPress default is used); they drive the drawer preview, list columns, audit, OG/Twitter. | `src/PHP/Frontend/MetaOutput.php:146-170` |
 | 6 | Chips `%search_query%` and `%date%` are not replaced on the front end (resolver knows `%searchquery%`). | `MetaOutput.php:258-338` |
 | 7 | Email Reports frequency/send day selects likely save labels, not keys (monthly may not apply). | `Settings.php:1960-1985`, `Settings.vue:1113-1122` |
 | 8 | Text settings go through `sanitize_text_field`: RSS HTML stripped, 404 exclude patterns lose newlines. | `Settings.php:2341-2344` |
 | 9 | Drawer placeholders: Advanced tab Redirects block, Schema tab Article section/date/author; Twitter card type not saved; JSON-LD "Valid" pill always shown; focus keyword "Body" flag always on; list column "Schema: Article" hard-coded. | `assets/js/seo-drawer/tabs/*`, `PostListTableColumns.php` |
 | 10 | Title hint says 40–60 chars, audit passes only 50–60. | `GeneralTab.vue`, `Criteria` |
-| 11 | Rank Math and SureRank imports overwrite settings (UI says existing values are kept) and write redirects into the 404 Monitor table, not Redirections. | `RankMathMigrationService.php`, `SureRankMigrationService.php` |
-| 12 | Turning off Rich Snippet also removes Article schema. IndexNow auto-submit ignores the module toggle (checks only the setting). | `SchemaOutput.php`, `Plugin.php:822` |
-| 13 | Local SEO: "Accounting Firm" is not a valid schema type; price range options broken (`$$$` missing); Logo ID not settable in UI. | `Settings.php:1150-1167` |
 | 14 | ACF "Fields to analyze" shows post types as options. | `Settings.vue:591-594` |
 | 15 | Top bar global search is a "coming soon" placeholder. | `AppTopbar.vue` |
 

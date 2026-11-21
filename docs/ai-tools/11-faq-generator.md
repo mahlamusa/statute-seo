@@ -8,7 +8,7 @@ order: 11
 excerpt: Generate questions and answers from a post, edit them, insert them as a FAQ section, and get FAQPage structured data on the page automatically.
 plan: statute-cloud
 screenshots: [ai-tools--faq-generator--01-generated.png, ai-tools--faq-generator--02-inserted-notice.png, ai-tools--faq-generator--04-front-end-1280.png, ai-tools--faq-generator--05-front-end-390.png]
-updated: 2026-11-14
+updated: 2026-11-21
 ---
 
 The FAQ generator writes questions and answers from your post. You edit them, insert them into the post, and Statute SEO adds FAQPage structured data to the page. It costs **2 credits**.
@@ -65,7 +65,7 @@ Statute SEO reads the questions from the `statute-seo-faq` section and adds a `F
 }
 ```
 
-This works without the Rich Snippet module. If the post's schema type is already set to FAQ in the drawer's **Schema** tab, only one FAQPage is output. Check the result with Google's Rich Results Test.
+This works without the Rich Snippet module. If the post's schema type is already set to FAQ in the drawer's **Schema** tab, only one FAQPage is output.
 
 ## If it doesn't work
 
@@ -77,6 +77,6 @@ This works without the Rich Snippet module. If the post's schema type is already
 
 ## Related
 
-- [FAQ rich results](../titles-meta-and-schema/10-faq-schema.md)
+- [FAQ sections and FAQPage schema](../titles-meta-and-schema/10-faq-schema.md)
 - [Get related and question keywords](07-keyword-suggestions.md)
 - [Structured data Statute SEO adds](../titles-meta-and-schema/08-structured-data-overview.md)
