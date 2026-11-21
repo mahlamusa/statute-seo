@@ -4,6 +4,7 @@ namespace StatuteSeo\Frontend;
 use StatuteSeo\Settings;
 use StatuteSeo\Frontend\WebStories;
 use StatuteSeo\Frontend\WooCommerce;
+use StatuteSeo\Utils\ArchiveCanonical;
 use StatuteSeo\Utils\TitleTemplate;
 use WP_Term;
 use WP_User;
@@ -216,7 +217,7 @@ class OpenGraphOutput {
                 $tags['og:type']        = 'website';
                 $tags['og:title']       = $this->get_term_og_title( $term );
                 $tags['og:description'] = $this->get_term_og_description( $term );
-                $tags['og:url']         = get_term_link( $term );
+                $tags['og:url']         = ArchiveCanonical::term( $term );
 
                 $image_url = get_term_meta( $term->term_id, '_statute_seo_facebook_image', true );
                 if ( ! empty( $image_url ) ) {

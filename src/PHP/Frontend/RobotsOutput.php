@@ -227,7 +227,7 @@ class RobotsOutput {
                 $directives[] = 'noindex';
             }
 
-            if ( is_paged() && Settings::get( 'titles', 'noindex_paginated_pages', false ) ) {
+            if ( self::is_noindex_paged() ) {
                 $directives[] = 'noindex';
             }
         }
@@ -238,6 +238,17 @@ class RobotsOutput {
         $directives = (array) apply_filters( 'statute_seo_robots_directives', array_values( $directives ) );
 
         return array_values( array_diff( $directives, $this->overridden( $directives ) ) );
+    }
+
+    /**
+     * Whether the current page is page 2 or later of a list and the settings noindex those pages.
+     *
+     * @since 1.0.0
+     *
+     * @return bool
+     */
+    public static function is_noindex_paged(): bool {
+        return is_paged() && (bool) Settings::get( 'titles', 'noindex_paginated_pages', false );
     }
 
     /**
