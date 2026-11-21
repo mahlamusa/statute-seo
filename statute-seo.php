@@ -4,7 +4,7 @@
  * Plugin URI: https://statuteseo.com/
  * Description: Statute SEO — The Standard of Search. AI-powered SEO authority for WordPress.
  * Version: 1.0.0
- * Author: Statute SEO
+ * Author: Lindeni Mahlalela
  * License: GPL-2.0+
  * License URI: https://www.gnu.org/licenses/gpl-2.0.html
  * Text Domain: statute-seo
