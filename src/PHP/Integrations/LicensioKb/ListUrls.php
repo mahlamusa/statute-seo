@@ -15,7 +15,9 @@ defined( 'ABSPATH' ) || exit;
 /**
  * Builds the post list URL that shows a tracked post type filtered by an SEO problem.
  *
- * Every type links to its core list with the `seo_filter` query var. For
+ * Every type links to its core list with the `seo_filter` query var, on the
+ * status the Dashboard counts ({@see SeoFilterQuery::STATUS}), so the list
+ * shows the number the Dashboard showed. For
  * Licensio Knowledge Base articles this needs KB 1.1.0 or later: when the KB
  * content manager is on, KB redirects the core list to its Articles app and
  * maps the registered `seo_filter` query arg into the app's filter; when it
@@ -58,8 +60,9 @@ final class ListUrls {
      */
     public static function url( string $post_type, string $filter ): string {
         $args = array(
-            'post_type'  => $post_type,
-            'seo_filter' => $filter,
+            'post_type'               => $post_type,
+            'post_status'             => SeoFilterQuery::STATUS,
+            SeoFilterQuery::QUERY_ARG => $filter,
         );
 
         return add_query_arg( array_map( 'rawurlencode', $args ), admin_url( 'edit.php' ) );

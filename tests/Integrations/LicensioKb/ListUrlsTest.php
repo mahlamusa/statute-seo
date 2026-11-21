@@ -58,7 +58,7 @@ class ListUrlsTest extends LicensioKbTestCase {
      */
     public function test_other_types_link_to_their_core_list(): void {
         $this->assertSame(
-            'https://example.test/wp-admin/edit.php?post_type=page&seo_filter=missing_meta',
+            'https://example.test/wp-admin/edit.php?post_type=page&post_status=publish&seo_filter=missing_meta',
             ListUrls::url( 'page', 'missing_meta' )
         );
     }
@@ -72,7 +72,7 @@ class ListUrlsTest extends LicensioKbTestCase {
      */
     public function test_kb_articles_link_to_their_core_list(): void {
         $this->assertSame(
-            'https://example.test/wp-admin/edit.php?post_type=licensio_article&seo_filter=low_score',
+            'https://example.test/wp-admin/edit.php?post_type=licensio_article&post_status=publish&seo_filter=low_score',
             ListUrls::url( 'licensio_article', 'low_score' )
         );
     }
@@ -91,7 +91,7 @@ class ListUrlsTest extends LicensioKbTestCase {
         $this->assertSame( SeoFilterQuery::KEYS, array_keys( $urls['post'] ) );
         $this->assertSame( SeoFilterQuery::KEYS, array_keys( $urls['licensio_article'] ) );
         $this->assertSame(
-            'https://example.test/wp-admin/edit.php?post_type=licensio_article&seo_filter=not_optimised',
+            'https://example.test/wp-admin/edit.php?post_type=licensio_article&post_status=publish&seo_filter=not_optimised',
             $urls['licensio_article']['not_optimised']
         );
     }

@@ -1,4 +1,11 @@
 <?php
+/**
+ * SEO filters of the core post lists.
+ *
+ * @package StatuteSeo\Admin
+ * @since   1.0.0
+ */
+
 namespace StatuteSeo\Admin;
 
 use StatuteSeo\Services\SeoFilterQuery;
@@ -28,15 +35,6 @@ defined( 'ABSPATH' ) || exit;
  * @since 1.0.0
  */
 class PostListFilters {
-
-    /**
-     * Query var name accepted on edit.php URLs.
-     *
-     * @since 1.0.0
-     *
-     * @var string
-     */
-    private const QUERY_VAR = 'seo_filter';
 
     /**
      * Filter slug => translatable description used in the notice above the
@@ -97,7 +95,7 @@ class PostListFilters {
             return '';
         }
         // phpcs:ignore WordPress.Security.NonceVerification.Recommended -- Read-only filter param.
-        $raw = isset( $_GET[ self::QUERY_VAR ] ) ? sanitize_key( wp_unslash( $_GET[ self::QUERY_VAR ] ) ) : '';
+        $raw = isset( $_GET[ SeoFilterQuery::QUERY_ARG ] ) ? sanitize_key( wp_unslash( $_GET[ SeoFilterQuery::QUERY_ARG ] ) ) : '';
         return isset( $this->filter_labels()[ $raw ] ) ? $raw : '';
     }
 
@@ -143,7 +141,7 @@ class PostListFilters {
 
         $labels  = $this->filter_labels();
         $label   = $labels[ $filter ];
-        $clear   = remove_query_arg( self::QUERY_VAR );
+        $clear   = remove_query_arg( SeoFilterQuery::QUERY_ARG );
         $message = sprintf(
             /* translators: %s: human-readable filter description (e.g. "Posts missing a meta description") */
             __( 'SEO filter active: %s. Bulk-edit or fix items individually below.', 'statute-seo' ),

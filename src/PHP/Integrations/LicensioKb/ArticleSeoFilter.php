@@ -34,15 +34,6 @@ final class ArticleSeoFilter {
     public const KEY = 'statute-seo/seo';
 
     /**
-     * Query arg of the core posts list that KB maps into the app's filter.
-     *
-     * @since 1.0.0
-     *
-     * @var string
-     */
-    public const QUERY_ARG = 'seo_filter';
-
-    /**
      * Register hooks.
      *
      * @since 1.0.0
@@ -68,7 +59,7 @@ final class ArticleSeoFilter {
             self::KEY,
             array(
                 'label'     => __( 'SEO', 'statute-seo' ),
-                'query_arg' => self::QUERY_ARG,
+                'query_arg' => SeoFilterQuery::QUERY_ARG,
                 'options'   => $this->options(),
             )
         );

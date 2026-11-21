@@ -10,8 +10,11 @@ namespace StatuteSeo\Tests\Integrations\LicensioKb;
 
 use Brain\Monkey\Filters;
 use Mockery;
+use StatuteSeo\Integrations\LicensioKb\ArticleColumns;
+use StatuteSeo\Integrations\LicensioKb\ArticleScoreSort;
 use StatuteSeo\Integrations\LicensioKb\ArticleSeoFilter;
 use StatuteSeo\Services\SeoFilterQuery;
+use WP_REST_Request;
 
 /**
  * The SEO filter offers the core posts list's filter keys in the KB Articles
@@ -61,7 +64,7 @@ class ArticleSeoFilterTest extends LicensioKbTestCase {
         ( new ArticleSeoFilter() )->register( $registry );
 
         $this->assertSame( 'SEO', $declared['label'] );
-        $this->assertSame( 'seo_filter', $declared['query_arg'] );
+        $this->assertSame( SeoFilterQuery::QUERY_ARG, $declared['query_arg'] );
         $this->assertSame( SeoFilterQuery::KEYS, array_keys( $declared['options'] ) );
         $this->assertSame( 'Low SEO score (under 40)', $declared['options']['low_score'] );
     }
@@ -146,5 +149,47 @@ class ArticleSeoFilterTest extends LicensioKbTestCase {
 
         $this->assertSame( array( SeoFilterQuery::clause( 'not_optimised' ) ), $args['meta_query'] );
         $this->assertSame( 'ids', $args['fields'] );
+    }
+
+    /**
+     * With the score sort on, the filter clause and the sort clause are both required, whichever filter runs first.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_combines_with_the_score_sort_in_either_order(): void {
+        $request = new WP_REST_Request();
+        $request->set_param( 'orderby', ArticleColumns::SCORE );
+        $request->set_param( 'order', 'asc' );
+
+        $filters = array( ArticleSeoFilter::KEY => 'missing_meta' );
+        $filter  = new ArticleSeoFilter();
+        $sort    = new ArticleScoreSort();
+        $clause  = SeoFilterQuery::clause( 'missing_meta' );
+
+        $filter_first = $sort->sort( $filter->narrow( array(), $filters ), $filters, $request );
+        $score        = $sort->sort( array(), $filters, $request )['meta_query'];
+
+        $this->assertSame(
+            array(
+                'relation' => 'AND',
+                array( $clause ),
+                $score,
+            ),
+            $filter_first['meta_query']
+        );
+
+        $sort_first = $filter->narrow( $sort->sort( array(), $filters, $request ), $filters );
+
+        $this->assertSame(
+            array(
+                'relation' => 'AND',
+                $score,
+                $clause,
+            ),
+            $sort_first['meta_query']
+        );
+        $this->assertSame( $filter_first['orderby'], $sort_first['orderby'] );
     }
 }
