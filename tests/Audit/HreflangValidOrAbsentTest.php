@@ -155,20 +155,42 @@ class HreflangValidOrAbsentTest extends TestCase {
         $this->assertSame( 'warning', $result->status );
         $this->assertStringContainsString( 'fil', $result->message );
         $this->assertStringContainsString( 'Google ignores it', $result->message );
+        $this->assertStringContainsString( 'no two-letter ISO 639-1 code', $result->message );
     }
 
     /**
-     * A three-letter code outside the core map warns and says to use a two-letter code if one exists.
+     * Any ISO 639-2 code with a two-letter code fails and names that code.
      *
      * @since 1.0.0
      *
+     * @dataProvider replaceable_codes
+     *
+     * @param string $code Hreflang code.
+     * @param string $two  Expected two-letter code.
+     *
      * @return void
      */
-    public function test_unmapped_three_letter_language_warns_to_use_two_letter_code(): void {
-        $result = $this->result_for( $this->links( array( 'eng' ) ) );
+    public function test_iso_639_2_code_fails_and_names_two_letter_code( string $code, string $two ): void {
+        $result = $this->result_for( $this->links( array( $code ) ) );
 
-        $this->assertSame( 'warning', $result->status );
-        $this->assertStringContainsString( 'If the language has a two-letter ISO 639-1 code, use that instead', $result->message );
+        $this->assertSame( 'fail', $result->status );
+        $this->assertStringContainsString( 'Use the two-letter code ' . $two . ' instead.', $result->message );
+    }
+
+    /**
+     * Three-letter codes, terminology and bibliographic, with their two-letter code.
+     *
+     * @since 1.0.0
+     *
+     * @return array<string, array{0: string, 1: string}>
+     */
+    public static function replaceable_codes(): array {
+        return array(
+            'terminology code'           => array( 'eng', 'en' ),
+            'terminology code, region'   => array( 'fra-CA', 'fr' ),
+            'bibliographic code'         => array( 'fre', 'fr' ),
+            'bibliographic code, region' => array( 'GER-at', 'de' ),
+        );
     }
 
     /**

@@ -228,20 +228,60 @@ class HreflangLocaleTest extends TestCase {
     }
 
     /**
-     * Catalan and Valencian share the code ca, so only one of them is printed.
+     * Languages that share a code print it once, for the default language.
      *
-     * Hreflang has no code that tells them apart and that Google supports,
-     * so a site running both locales advertises the one listed last.
+     * Hreflang has no code Google supports that tells Catalan from
+     * Valencian, or German from formal German, so the shared code goes to
+     * the site default language wherever it sits in the language order.
+     *
+     * @since 1.0.0
+     *
+     * @dataProvider shared_code_defaults
+     *
+     * @param string[] $locales  Raw locales in language order.
+     * @param string   $default_language Raw site default locale.
+     * @param string   $code     Shared hreflang code.
+     * @param string   $expected Locale whose URL takes the shared code.
+     *
+     * @return void
+     */
+    public function test_shared_code_goes_to_default_language( array $locales, string $default_language, string $code, string $expected ): void {
+        $html = $this->capture_head( $locales, $default_language );
+
+        $this->assertSame( 1, substr_count( $html, 'hreflang="' . $code . '"' ) );
+        $this->assertStringContainsString( 'hreflang="' . $code . '" href="https://example.com/' . $expected . '/"', $html );
+        $this->assertStringContainsString( 'hreflang="x-default" href="https://example.com/' . $default_language . '/"', $html );
+    }
+
+    /**
+     * Shared-code language sets with a default language among them.
+     *
+     * @since 1.0.0
+     *
+     * @return array<string, array{0: string[], 1: string, 2: string, 3: string}>
+     */
+    public static function shared_code_defaults(): array {
+        return array(
+            'catalan default, listed first'      => array( array( 'ca', 'ca_valencia' ), 'ca', 'ca', 'ca' ),
+            'catalan default, listed last'       => array( array( 'ca_valencia', 'ca' ), 'ca', 'ca', 'ca' ),
+            'valencian default, listed last'     => array( array( 'ca', 'ca_valencia' ), 'ca_valencia', 'ca', 'ca_valencia' ),
+            'formal german default, listed last' => array( array( 'de_DE', 'de_DE_formal' ), 'de_DE_formal', 'de-DE', 'de_DE_formal' ),
+        );
+    }
+
+    /**
+     * Without the default language among them, the first listed keeps the shared code.
      *
      * @since 1.0.0
      *
      * @return void
      */
-    public function test_catalan_and_valencian_share_one_code(): void {
-        $html = $this->capture_head( array( 'ca', 'ca_valencia' ), 'ca' );
+    public function test_shared_code_goes_to_first_language_otherwise(): void {
+        $html = $this->capture_head( array( 'en_GB', 'ca_valencia', 'ca' ), 'en_GB' );
 
         $this->assertSame( 1, substr_count( $html, 'hreflang="ca"' ) );
         $this->assertStringContainsString( 'hreflang="ca" href="https://example.com/ca_valencia/"', $html );
+        $this->assertStringContainsString( 'hreflang="x-default" href="https://example.com/en_GB/"', $html );
     }
 
     /**
@@ -345,10 +385,7 @@ class HreflangLocaleTest extends TestCase {
             public function get_translations( int $post_id ): array {
                 $result = array();
                 foreach ( $this->locales as $locale ) {
-                    $result[ $this->normalize_locale( $locale ) ] = array(
-                        'id'  => $post_id,
-                        'url' => 'https://example.com/' . $locale . '/',
-                    );
+                    $result = $this->add_translation( $result, $this->normalize_locale( $locale ), $post_id, 'https://example.com/' . $locale . '/', get_locale() === $locale );
                 }
                 return $result;
             }

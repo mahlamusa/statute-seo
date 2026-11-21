@@ -91,7 +91,7 @@ final class HreflangValidOrAbsent extends AbstractCriterion {
         foreach ( $m[1] as $lang_code ) {
             $result = HreflangCode::check( $lang_code );
             if ( HreflangCode::THREE_LETTER_LANGUAGE === $result ) {
-                $warning = '' === $warning ? $this->three_letter_message( esc_html( $lang_code ) ) : $warning;
+                $warning = '' === $warning ? $this->three_letter_message( $lang_code ) : $warning;
                 continue;
             }
 
@@ -111,23 +111,21 @@ final class HreflangValidOrAbsent extends AbstractCriterion {
     /**
      * Explain that Google ignores a three-letter language code.
      *
-     * Some languages have no ISO 639-1 code, so their three-letter code is
+     * The code is used only for languages with no ISO 639-1 code, so it is
      * the right one to print. Google ignores it, but other search engines
-     * may use it, so this is a warning and not a failure. Only the WordPress
-     * core languages are known to have a two-letter code, so the message
-     * also tells the user to switch when their language has one.
+     * may use it, so this is a warning and not a failure.
      *
      * @since 1.0.0
      *
-     * @param string $code Escaped hreflang code.
+     * @param string $code Raw hreflang code.
      *
      * @return string The warning message.
      */
     private function three_letter_message( string $code ): string {
         return sprintf(
-            /* translators: %s is a hreflang code such as fil-PH */
-            __( 'Hreflang code %s uses a three-letter language code. Google ignores it. If the language has a two-letter ISO 639-1 code, use that instead; if it has none, the three-letter code is expected and other search engines may use it.', 'statute-seo' ),
-            $code
+            /* translators: %s is a hreflang code such as kab-DZ */
+            __( 'Hreflang code %s uses a three-letter language code because the language has no two-letter ISO 639-1 code. This is expected: Google ignores it, but other search engines may use it.', 'statute-seo' ),
+            esc_html( $code )
         );
     }
 

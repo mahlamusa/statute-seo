@@ -1,4 +1,11 @@
 <?php
+/**
+ * Hreflang code validation.
+ *
+ * @package StatuteSeo\Multilingual
+ * @since   1.0.0
+ */
+
 namespace StatuteSeo\Multilingual;
 
 defined( 'ABSPATH' ) || exit;

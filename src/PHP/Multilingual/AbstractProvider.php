@@ -72,6 +72,37 @@ abstract class AbstractProvider implements ProviderInterface {
     }
 
     /**
+     * Add one translation to a provider map keyed by hreflang code.
+     *
+     * Two languages can share an hreflang code, such as Catalan and
+     * Valencian (both `ca`) or German and formal German (both `de-DE`).
+     * The site default language always takes the shared code, so x-default
+     * and the shared code point at its URL. Otherwise the first language
+     * added keeps the code, so callers add languages in the provider's own
+     * language order.
+     *
+     * @since 1.0.0
+     *
+     * @param array<string, array{id: int, url: string}> $translations Map built so far.
+     * @param string                                     $code         Normalised hreflang code of the translation.
+     * @param int                                        $id           Local object ID, or 0 for another site.
+     * @param string                                     $url          Translation URL.
+     * @param bool                                       $is_default   Whether this is the site default language.
+     *
+     * @return array<string, array{id: int, url: string}> The map with the translation added.
+     */
+    protected function add_translation( array $translations, string $code, int $id, string $url, bool $is_default ): array {
+        if ( $is_default || ! isset( $translations[ $code ] ) ) {
+            $translations[ $code ] = array(
+                'id'  => $id,
+                'url' => $url,
+            );
+        }
+
+        return $translations;
+    }
+
+    /**
      * Convert any locale-like string to BCP-47 form.
      *
      * WordPress uses `en_US`, BCP-47 wants `en-US`. Two-letter codes
