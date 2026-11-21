@@ -710,6 +710,8 @@ class MultilingualServiceTest extends TestCase {
             /**
              * Post type archive URLs.
              *
+             * @since 1.0.0
+             *
              * @var array<string, array{id: int, url: string}>
              */
             private array $archive;
@@ -799,6 +801,8 @@ class MultilingualServiceTest extends TestCase {
 
             /**
              * Post type archive URLs.
+             *
+             * @since 1.0.0
              *
              * @param string $post_type Post type slug.
              *

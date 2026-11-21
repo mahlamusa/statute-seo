@@ -220,6 +220,8 @@ class OpenGraphOutputTest extends TestCase {
     /**
      * On page 2 of a term archive og:url names page 2, like the canonical.
      *
+     * @since 1.0.0
+     *
      * @runInSeparateProcess
      * @preserveGlobalState disabled
      *
