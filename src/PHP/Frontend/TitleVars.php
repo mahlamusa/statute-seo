@@ -61,7 +61,7 @@ final class TitleVars {
             '%search_query%' => is_search() ? get_search_query() : '',
             '%date%'         => is_date() ? self::archive_date() : '',
             '%user_name%'    => is_author() ? self::author_name() : '',
-            '%title%'        => get_the_title( $post_id ),
+            '%title%'        => $post_id ? self::post_title( $post_id ) : get_the_title( $post_id ),
             // Read only when the pattern uses it, and never for a password protected post.
             '%excerpt%'      => $post_id && false !== strpos( $pattern, '%excerpt%' ) && ! ProtectedPost::is_protected_id( $post_id ) ? get_the_excerpt( $post_id ) : '',
         );
@@ -130,6 +130,26 @@ final class TitleVars {
         }
 
         return str_replace( array_keys( $replacements ), array_values( $replacements ), $pattern );
+    }
+
+    /**
+     * Get the title of a post as stored.
+     *
+     * WordPress adds "Private:" or "Protected:" in get_the_title() only
+     * outside the admin, so that function would give the SEO audit a different title in an admin request,
+     * a REST request and a queued job. The stored title is the same
+     * everywhere, and matches the post type title template.
+     *
+     * @since 1.0.0
+     *
+     * @param int $post_id Post ID.
+     *
+     * @return string The post title, or an empty string when there is no post.
+     */
+    private static function post_title( int $post_id ): string {
+        $post = get_post( $post_id );
+
+        return $post instanceof WP_Post ? (string) $post->post_title : '';
     }
 
     /**

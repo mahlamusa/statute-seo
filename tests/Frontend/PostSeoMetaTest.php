@@ -326,6 +326,28 @@ class PostSeoMetaTest extends TestCase {
     }
 
     /**
+     * A custom title resolves %title% to the stored post title, without the
+     * Protected prefix WordPress adds outside the admin, so the audit scores
+     * the same title in every request.
+     *
+     * @runInSeparateProcess
+     * @preserveGlobalState disabled
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_custom_title_uses_the_stored_post_title(): void {
+        Functions\when( 'is_front_page' )->justReturn( false );
+        Functions\when( 'get_the_title' )->justReturn( 'Protected: Welcome' );
+        $this->post->post_password        = 'secret';
+        $this->meta['_statute_seo_title'] = '%title% %sep% %sitename%';
+
+        $this->assertSame( 'Welcome - KB site', PostSeoMeta::title( $this->post ) );
+        $this->assertSame( 'Welcome - KB site', $this->printed_title() );
+    }
+
+    /**
      * A page that is not the front page ignores the homepage title, even when page_on_front is left over.
      *
      * @runInSeparateProcess

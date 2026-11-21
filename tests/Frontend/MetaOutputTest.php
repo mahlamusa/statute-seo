@@ -472,7 +472,9 @@ class MetaOutputTest extends TestCase {
         $this->stub_title_request( array( 'is_singular' => true ), array( 'post_title_template' => '%title% %sep% %sitename%' ) );
         Functions\when( 'get_queried_object_id' )->justReturn( 42 );
         Functions\when( 'get_post_meta' )->justReturn( 'Hand written title' );
-        Functions\when( 'get_queried_object' )->justReturn( $this->make_post( 'post', 'Hello' ) );
+        $post = $this->make_post( 'post', 'Hello' );
+        Functions\when( 'get_queried_object' )->justReturn( $post );
+        Functions\when( 'get_post' )->justReturn( $post );
 
         $title = ( new MetaOutput() )->filter_pre_get_document_title( 'WordPress default' );
 
@@ -979,6 +981,7 @@ class MetaOutputTest extends TestCase {
         $post->ID = 7;
         Functions\when( 'get_queried_object' )->justReturn( $post );
         Functions\when( 'get_post_type' )->justReturn( $post->post_type );
+        Functions\when( 'get_post' )->justReturn( $post );
         Functions\when( 'bbp_get_forum_post_type' )->justReturn( 'forum' );
         Functions\when( 'bbp_get_topic_post_type' )->justReturn( 'topic' );
         Functions\when( 'get_post_meta' )->justReturn( '' );
