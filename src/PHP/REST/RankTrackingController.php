@@ -11,7 +11,9 @@ namespace StatuteSeo\REST;
 use StatuteSeo\Cloud\CloudErrorMapper;
 use StatuteSeo\Cloud\RankingsClient;
 use StatuteSeo\Plugin;
+use StatuteSeo\Services\PostAccess;
 use StatuteSeo\Services\RankTracking\FocusKeywordCandidates;
+use StatuteSeo\Services\RankTracking\KeywordAccess;
 use StatuteSeo\Services\RankTracking\RankTrackingLocale;
 use StatuteSeo\Services\RankTracking\RankTrackingService;
 use StatuteSeo\Services\RankTracking\RankTrackingStore;
@@ -35,7 +37,8 @@ defined( 'ABSPATH' ) || exit;
  * - `DELETE` `{ keyword }` stops tracking a keyword and returns the overview.
  * - `POST /locale` `{ country, language }` saves the country and language
  *   new keywords are checked for and returns the setting.
- * - `GET /candidates` lists focus keywords of published content not tracked yet.
+ * - `GET /candidates` lists focus keywords not tracked yet, of published
+ *   content the user may edit.
  * - `GET /posts/{id}` `?days=` returns a post's tracked keywords with their
  *   positions, for the editor drawer.
  *
@@ -179,7 +182,7 @@ class RankTrackingController {
      * @return bool True when the user may edit the post.
      */
     public function check_post_permission( WP_REST_Request $request ): bool {
-        return current_user_can( 'edit_post', (int) $request->get_param( 'id' ) );
+        return PostAccess::can_edit( (int) $request->get_param( 'id' ) );
     }
 
     /**
@@ -263,7 +266,7 @@ class RankTrackingController {
      */
     public function add_keywords( WP_REST_Request $request ): WP_REST_Response {
         $post_id = (int) $request->get_param( 'post_id' );
-        if ( $post_id > 0 && ! current_user_can( 'edit_post', $post_id ) ) {
+        if ( $post_id > 0 && ! PostAccess::can_edit( $post_id ) ) {
             return new WP_REST_Response(
                 array(
                     'code'    => 'invalid_post',
@@ -285,6 +288,9 @@ class RankTrackingController {
     /**
      * Stop tracking a keyword.
      *
+     * Who may remove which keyword is decided by {@see KeywordAccess}; a
+     * refusal comes before any request to Statute Cloud.
+     *
      * @since 1.0.0
      *
      * @param WP_REST_Request $request Request with `keyword` and `days`.
@@ -292,6 +298,16 @@ class RankTrackingController {
      * @return WP_REST_Response The overview, or the mapped error.
      */
     public function remove_keyword( WP_REST_Request $request ): WP_REST_Response {
+        if ( ! $this->can_remove( (string) $request->get_param( 'keyword' ) ) ) {
+            return new WP_REST_Response(
+                array(
+                    'code'    => 'invalid_post',
+                    'message' => __( 'You cannot stop tracking this keyword.', 'statute-seo' ),
+                ),
+                403
+            );
+        }
+
         $service = $this->service();
         $removed = $service->remove( (string) $request->get_param( 'keyword' ) );
         if ( is_wp_error( $removed ) ) {
@@ -331,6 +347,21 @@ class RankTrackingController {
             $this->service()->for_post( $post_id, is_array( $focus ) ? $focus : array(), (int) $request->get_param( 'days' ) ),
             200
         );
+    }
+
+    /**
+     * Whether the current user may stop tracking a keyword.
+     *
+     * A keyword missing from the local list counts as added for no post.
+     *
+     * @since 1.0.0
+     *
+     * @param string $keyword Keyword as sent.
+     *
+     * @return bool True when the user may remove the keyword.
+     */
+    private function can_remove( string $keyword ): bool {
+        return KeywordAccess::can_remove( RankTrackingStore::all()[ RankTrackingStore::normalise( $keyword ) ]['post_id'] ?? 0 );
     }
 
     /**

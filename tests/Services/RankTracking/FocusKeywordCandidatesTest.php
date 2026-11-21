@@ -12,6 +12,7 @@ use Brain\Monkey;
 use Brain\Monkey\Functions;
 use PHPUnit\Framework\TestCase;
 use StatuteSeo\Services\RankTracking\FocusKeywordCandidates;
+use WP_Post;
 
 /**
  * Covers listing focus keywords that are not tracked yet.
@@ -46,6 +47,17 @@ class FocusKeywordCandidatesTest extends TestCase {
                 return 'Post ' . $post_id;
             }
         );
+        // Every post is published and readable unless a test says otherwise.
+        Functions\when( 'get_post' )->alias(
+            static function ( $post_id ) {
+                $post              = new WP_Post();
+                $post->ID          = (int) $post_id;
+                $post->post_status = 'publish';
+                return $post;
+            }
+        );
+        Functions\when( 'is_post_type_viewable' )->justReturn( true );
+        Functions\when( 'current_user_can' )->justReturn( true );
     }
 
     /**
@@ -78,5 +90,26 @@ class FocusKeywordCandidatesTest extends TestCase {
      */
     public function test_stops_at_the_limit(): void {
         $this->assertCount( 2, ( new FocusKeywordCandidates() )->find( array(), 2 ) );
+    }
+
+    /**
+     * Posts the user may not edit, such as another user's published post, are
+     * skipped, since their keywords could not be tracked for them.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_skips_posts_the_user_may_not_edit(): void {
+        Functions\when( 'current_user_can' )->alias(
+            static function ( string $cap, $post_id = null ): bool {
+                return 'edit_post' === $cap && 12 === (int) $post_id;
+            }
+        );
+
+        $candidates = ( new FocusKeywordCandidates() )->find( array(), 10 );
+
+        $this->assertSame( array( 12 ), array_values( array_unique( array_column( $candidates, 'post_id' ) ) ) );
+        $this->assertSame( array( 'running shoes', 'hats', 'socks' ), array_column( $candidates, 'keyword' ) );
     }
 }

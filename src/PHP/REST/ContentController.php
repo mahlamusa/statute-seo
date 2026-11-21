@@ -7,6 +7,7 @@ use StatuteSeo\Utils\Logger;
 use StatuteSeo\TrackedPostTypes;
 use StatuteSeo\Audit\AuditEngine;
 use StatuteSeo\Services\LinkExtractor;
+use StatuteSeo\Services\PostAccess;
 use StatuteSeo\Services\ModuleRegistry;
 use WP_Post;
 use WP_Query;
@@ -27,6 +28,13 @@ class ContentController {
 
     /**
      * Register posts and post action routes.
+     *
+     * The routes for one post check access to that post: reading needs
+     * {@see check_read_permission()}, auditing {@see check_edit_permission()}.
+     *
+     * @since 1.0.0
+     *
+     * @return void
      */
     public function register_routes(): void {
         register_rest_route(
@@ -83,7 +91,7 @@ class ContentController {
             array(
                 'methods'             => WP_REST_Server::READABLE,
                 'callback'            => array( $this, 'get_post' ),
-                'permission_callback' => array( $this, 'check_permission' ),
+                'permission_callback' => array( $this, 'check_read_permission' ),
                 'args'                => array(
                     'id' => array(
                         'validate_callback' => function ( $v ) {
@@ -98,7 +106,7 @@ class ContentController {
             array(
                 'methods'             => WP_REST_Server::READABLE,
                 'callback'            => array( $this, 'get_seo_score' ),
-                'permission_callback' => array( $this, 'check_permission' ),
+                'permission_callback' => array( $this, 'check_read_permission' ),
             )
         );
         register_rest_route(
@@ -107,7 +115,7 @@ class ContentController {
             array(
                 'methods'             => WP_REST_Server::READABLE,
                 'callback'            => array( $this, 'get_audit_details' ),
-                'permission_callback' => array( $this, 'check_permission' ),
+                'permission_callback' => array( $this, 'check_read_permission' ),
             )
         );
         register_rest_route(
@@ -116,7 +124,7 @@ class ContentController {
             array(
                 'methods'             => WP_REST_Server::CREATABLE,
                 'callback'            => array( $this, 'audit_post' ),
-                'permission_callback' => array( $this, 'check_permission' ),
+                'permission_callback' => array( $this, 'check_edit_permission' ),
                 'args'                => array(
                     'async' => array(
                         'type'    => 'boolean',
@@ -131,7 +139,7 @@ class ContentController {
             array(
                 'methods'             => WP_REST_Server::CREATABLE,
                 'callback'            => array( $this, 'audit_preview' ),
-                'permission_callback' => array( $this, 'check_permission' ),
+                'permission_callback' => array( $this, 'check_edit_permission' ),
             )
         );
         register_rest_route(
@@ -140,7 +148,7 @@ class ContentController {
             array(
                 'methods'             => WP_REST_Server::READABLE,
                 'callback'            => array( $this, 'get_post_links' ),
-                'permission_callback' => array( $this, 'check_permission' ),
+                'permission_callback' => array( $this, 'check_read_permission' ),
             )
         );
         register_rest_route(
@@ -182,7 +190,14 @@ class ContentController {
     /**
      * List posts with SEO data (paginated, filterable, sortable).
      *
+     * Leaves out the posts whose SEO data the user may not read, in the
+     * query where it can so pages stay full. The answer has no total or
+     * page count.
+     *
+     * @since 1.0.0
+     *
      * @param WP_REST_Request $request Request with filter/sort params.
+     *
      * @return WP_REST_Response
      */
     public function get_posts( WP_REST_Request $request ) {
@@ -191,51 +206,44 @@ class ContentController {
         $query_args                   = $this->build_query_args( $request );
         $query_args['posts_per_page'] = 50;
         $query_args['paged']          = $page;
+        $query_args['no_found_rows']  = true;
 
         $query = new WP_Query( $query_args );
 
         $posts = array();
-        foreach ( $query->posts as $post ) {
+        foreach ( $this->readable( $query->posts ) as $post ) {
             $posts[] = $this->format_post( $post );
         }
 
-        return new WP_REST_Response(
-            array(
-                'posts' => $posts,
-                'total' => $query->found_posts,
-                'pages' => $query->max_num_pages,
-            ),
-            200
-        );
+        return new WP_REST_Response( array( 'posts' => $posts ), 200 );
     }
 
     /**
      * Get a single post with SEO data.
      *
+     * @since 1.0.0
+     *
      * @param WP_REST_Request $request Request with id param.
+     *
      * @return WP_REST_Response
      */
     public function get_post( WP_REST_Request $request ) {
         $post_id = (int) $request->get_param( 'id' );
-        $post    = get_post( $post_id );
-        if ( ! $post ) {
-            return new WP_REST_Response( array( 'error' => 'Post not found' ), 404 );
-        }
-        return new WP_REST_Response( $this->format_post( $post ), 200 );
+        return new WP_REST_Response( $this->format_post( get_post( $post_id ) ), 200 );
     }
 
     /**
      * Get detailed link counts and lists for a post.
      *
+     * @since 1.0.0
+     *
      * @param WP_REST_Request $request Request with id param.
+     *
      * @return WP_REST_Response
      */
     public function get_post_links( WP_REST_Request $request ) {
         $post_id = (int) $request->get_param( 'id' );
         $post    = get_post( $post_id );
-        if ( ! $post ) {
-            return new WP_REST_Response( array( 'error' => 'Post not found' ), 404 );
-        }
 
         if ( ! ModuleRegistry::is_enabled( 'link-counter' ) ) {
             return new WP_REST_Response(
@@ -342,14 +350,14 @@ class ContentController {
     /**
      * Get full audit details for a post (expandable row data).
      *
+     * @since 1.0.0
+     *
      * @param WP_REST_Request $request Request with id param.
+     *
      * @return WP_REST_Response
      */
     public function get_audit_details( WP_REST_Request $request ) {
         $post_id = (int) $request->get_param( 'id' );
-        if ( ! get_post( $post_id ) ) {
-            return new WP_REST_Response( array( 'error' => 'Post not found' ), 404 );
-        }
 
         $audit_data = get_post_meta( $post_id, '_statute_seo_audit_data', true );
         // Tolerate legacy JSON-encoded rows in dev installs that pre-date the cleanup routine.
@@ -399,24 +407,15 @@ class ContentController {
     /**
      * Run audit for a post and return findings.
      *
+     * @since 1.0.0
+     *
      * @param WP_REST_Request $request Request with id param.
+     *
      * @return WP_REST_Response
      */
     public function audit_post( WP_REST_Request $request ) {
         $post_id = (int) $request->get_param( 'id' );
         $async   = (bool) $request->get_param( 'async' );
-
-        if ( ! get_post( $post_id ) ) {
-            Logger::log(
-                'audit_request',
-                'error',
-                array(
-                    'post_id' => $post_id,
-                    'message' => 'Post not found',
-                )
-            );
-            return new WP_REST_Response( array( 'error' => 'Post not found' ), 404 );
-        }
 
         if ( $async ) {
             JobDispatcher::async( new RunAuditJob( $post_id ) );
@@ -461,13 +460,10 @@ class ContentController {
      *
      * @param WP_REST_Request $request Request with id param + JSON body.
      *
-     * @return WP_REST_Response Audit-data shape, or 404 if post not found.
+     * @return WP_REST_Response Audit-data shape.
      */
     public function audit_preview( WP_REST_Request $request ): WP_REST_Response {
         $post_id = (int) $request->get_param( 'id' );
-        if ( ! get_post( $post_id ) ) {
-            return new WP_REST_Response( array( 'error' => 'Post not found' ), 404 );
-        }
 
         $body      = $request->get_json_params();
         $overrides = is_array( $body ) && isset( $body['overrides'] ) && is_array( $body['overrides'] )
@@ -501,7 +497,12 @@ class ContentController {
     /**
      * Export filtered posts as JSON (client builds CSV).
      *
+     * Leaves out the posts whose SEO data the user may not read.
+     *
+     * @since 1.0.0
+     *
      * @param WP_REST_Request $request Request with filter params.
+     *
      * @return WP_REST_Response
      */
     public function export_posts( WP_REST_Request $request ) {
@@ -512,7 +513,7 @@ class ContentController {
         $query = new WP_Query( $query_args );
         $rows  = array();
 
-        foreach ( $query->posts as $post ) {
+        foreach ( $this->readable( $query->posts ) as $post ) {
             $raw_audit  = get_post_meta( $post->ID, '_statute_seo_audit_data', true );
             $audit_data = is_string( $raw_audit ) && '' !== $raw_audit
                 ? json_decode( $raw_audit, true )
@@ -577,6 +578,13 @@ class ContentController {
             'post_type'   => $post_types,
             'post_status' => 'publish',
         );
+
+        // Leave out password protected posts the user may not read in the
+        // query itself, so a page is not shorter for a post they cannot see.
+        $hidden = PostAccess::hidden_password_post_ids( $post_types );
+        if ( ! empty( $hidden ) ) {
+            $args['post__not_in'] = $hidden;
+        }
 
         // Search by title.
         $search = sanitize_text_field( $request->get_param( 'search' ) );
@@ -665,7 +673,7 @@ class ContentController {
      *
      * @param WP_Post $post Post object.
      *
-     * @return array<string, mixed>
+     * @return array<string, mixed> Post row; `canEdit` tells whether the user may edit the post.
      */
     private function format_post( $post ) {
         $raw_audit  = get_post_meta( $post->ID, '_statute_seo_audit_data', true );
@@ -698,17 +706,79 @@ class ContentController {
                 'internal' => (int) get_post_meta( $post->ID, '_statute_seo_internal_links', true ),
                 'external' => (int) get_post_meta( $post->ID, '_statute_seo_external_links', true ),
             ),
+            'canEdit'   => PostAccess::can_edit( $post->ID ),
+        );
+    }
+
+    /**
+     * The posts of a list whose SEO data the current user may read.
+     *
+     * The query already leaves out other users' password protected posts
+     * ({@see PostAccess::hidden_password_post_ids()}); this is the backstop,
+     * for example for a tracked post type the public cannot view.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_Post[] $posts Posts from the query.
+     *
+     * @return WP_Post[] Readable posts, in the same order.
+     */
+    private function readable( array $posts ): array {
+        return array_values(
+            array_filter(
+                $posts,
+                static function ( WP_Post $post ): bool {
+                    return PostAccess::can_read( $post->ID );
+                }
+            )
         );
     }
 
     /**
      * Permission callback; allows the granular Statute SEO optimizer cap or manage_options.
      *
+     * @since 1.0.0
+     *
      * @param WP_REST_Request $_request Request object (unused).
+     *
      * @return bool
      */
     public function check_permission( WP_REST_Request $_request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
         return current_user_can( 'statute_seo_optimizer' ) || current_user_can( 'manage_options' );
+    }
+
+    /**
+     * Permission callback for the routes that read the SEO data of one post.
+     *
+     * Needs the optimizer capability or manage_options, and read access to
+     * the post ({@see PostAccess::can_read()}). A post ID that does not exist
+     * is refused the same way as a post the user may not read.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_REST_Request $request Request with the post ID.
+     *
+     * @return bool True when the user may read the post's SEO data.
+     */
+    public function check_read_permission( WP_REST_Request $request ): bool {
+        return $this->check_permission( $request ) && PostAccess::can_read( (int) $request->get_param( 'id' ) );
+    }
+
+    /**
+     * Permission callback for the routes that audit one post.
+     *
+     * Needs the optimizer capability or manage_options, and `edit_post` on
+     * the post. A post ID that does not exist is refused the same way as a
+     * post the user may not edit.
+     *
+     * @since 1.0.0
+     *
+     * @param WP_REST_Request $request Request with the post ID.
+     *
+     * @return bool True when the user may audit the post.
+     */
+    public function check_edit_permission( WP_REST_Request $request ): bool {
+        return $this->check_permission( $request ) && PostAccess::can_edit( (int) $request->get_param( 'id' ) );
     }
 
     /**
