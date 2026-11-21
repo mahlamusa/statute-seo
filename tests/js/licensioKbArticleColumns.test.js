@@ -5,8 +5,8 @@
  *
  * @since 1.0.0
  */
-import { describe, expect, it, vi } from 'vitest'
-import { COLUMN_KEYS, articleColumns, scoreChip } from '@/js/integrations/articleColumns'
+import { afterEach, beforeEach, describe, expect, it, vi } from 'vitest'
+import { COLUMN_KEYS, HYDRATE_BATCH, articleColumns, scoreChip } from '@/js/integrations/articleColumns'
 
 /**
  * Build a row with SEO cell data.
@@ -162,5 +162,161 @@ describe('articleColumns', () => {
         articleColumns(target)
 
         expect(() => target.dispatchEvent(new CustomEvent('statute-seo:saved', { detail: { id: 13, type: 'post' } }))).not.toThrow()
+    })
+})
+
+describe('articleColumns score hydration', () => {
+    const UNSCORED = { score: null, label: 'No data', tone: 'grey', soft: 'white', can_edit: true, text: '—' }
+    let fetchMock
+
+    /**
+     * Answer every lazy checks request with a summary per asked ID.
+     *
+     * @param {function(number): Object} summary Summary of an ID.
+     * @returns {void}
+     */
+    function answer(summary) {
+        fetchMock.mockImplementation(async (url, init) => ({
+            ok: true,
+            json: async () => Object.fromEntries(JSON.parse(init.body).post_ids.map((id) => [id, summary(id)])),
+        }))
+    }
+
+    /**
+     * Let queued microtasks and the mocked request settle.
+     *
+     * @returns {Promise<void>}
+     */
+    const settle = () => new Promise((resolve) => setTimeout(resolve, 0))
+
+    /**
+     * Render an unscored score cell.
+     *
+     * @param {Object} columns Column handlers.
+     * @param {number} id Row ID.
+     * @param {Object} [data] Score cell data.
+     * @returns {{el: HTMLElement, cleanup: function|undefined}} The cell and its cleanup.
+     */
+    function scoreCell(columns, id, data = UNSCORED) {
+        const el = document.createElement('div')
+        const cleanup = columns[COLUMN_KEYS.score].render(el, row({ [COLUMN_KEYS.score]: data }, id), context())
+        return { el, cleanup }
+    }
+
+    beforeEach(() => {
+        window.statuteSeoDrawer = { restUrl: 'https://example.test/wp-json/statute-seo/v1/', nonce: 'n0nce' }
+        fetchMock = vi.fn()
+        vi.stubGlobal('fetch', fetchMock)
+        vi.spyOn(console, 'warn').mockImplementation(() => {})
+    })
+
+    afterEach(() => {
+        delete window.statuteSeoDrawer
+        vi.unstubAllGlobals()
+        vi.restoreAllMocks()
+    })
+
+    it('asks for every unscored cell of a render cycle in one request and fills the chips', async () => {
+        answer((id) => ({ score: id, label: 'Critical', can_edit: true }))
+        const columns = articleColumns(new EventTarget())
+
+        const first = scoreCell(columns, 21)
+        const second = scoreCell(columns, 22)
+        scoreCell(columns, 23, SCORED)
+        await settle()
+
+        expect(fetchMock).toHaveBeenCalledTimes(1)
+        const [url, init] = fetchMock.mock.calls[0]
+        expect(url).toBe('https://example.test/wp-json/statute-seo/v1/checks/page')
+        expect(init.method).toBe('POST')
+        expect(init.headers['X-WP-Nonce']).toBe('n0nce')
+        expect(JSON.parse(init.body)).toEqual({ post_ids: [21, 22] })
+        expect(first.el.querySelector('.statute-seo-score-chip__num').textContent).toBe('21')
+        expect(first.el.querySelector('.statute-seo-score-chip__lbl').textContent).toBe('Critical')
+        expect(first.el.querySelectorAll('.statute-seo-score-chip')).toHaveLength(1)
+        expect(second.el.querySelector('button.statute-seo-score-chip').getAttribute('aria-label')).toBe('SEO score 22. Open SEO drawer.')
+    })
+
+    it('colours the filled chip by its score band', async () => {
+        answer(() => ({ score: 95, label: 'Excellent', can_edit: true }))
+        const columns = articleColumns(new EventTarget())
+
+        const cell = scoreCell(columns, 21)
+        await settle()
+
+        expect(cell.el.querySelector('.statute-seo-score-chip').style.color).toBe('var(--green, #1f8a5b)')
+    })
+
+    it('does not ask again when the row renders again, and reuses the answer', async () => {
+        answer(() => ({ score: 64, label: 'Needs work', can_edit: true }))
+        const columns = articleColumns(new EventTarget())
+
+        scoreCell(columns, 21)
+        await settle()
+        const again = scoreCell(columns, 21)
+        await settle()
+
+        expect(fetchMock).toHaveBeenCalledTimes(1)
+        expect(again.cleanup).toBeUndefined()
+        expect(again.el.querySelector('.statute-seo-score-chip__num').textContent).toBe('64')
+    })
+
+    it('keeps a read-only chip read-only', async () => {
+        answer(() => ({ score: 64, label: 'Needs work', can_edit: false }))
+        const columns = articleColumns(new EventTarget())
+
+        const cell = scoreCell(columns, 21, { ...UNSCORED, can_edit: false })
+        await settle()
+
+        expect(cell.el.querySelector('button')).toBeNull()
+        expect(cell.el.querySelector('span.statute-seo-score-chip .statute-seo-score-chip__num').textContent).toBe('64')
+    })
+
+    it('leaves the chip as it was when the request fails, and does not retry', async () => {
+        fetchMock.mockResolvedValue({ ok: false, status: 403, json: async () => ({}) })
+        const columns = articleColumns(new EventTarget())
+
+        const cell = scoreCell(columns, 21)
+        await settle()
+        scoreCell(columns, 21)
+        await settle()
+
+        expect(fetchMock).toHaveBeenCalledTimes(1)
+        expect(cell.el.querySelector('.statute-seo-score-chip__num').textContent).toBe('—')
+        expect(console.warn).toHaveBeenCalled()
+    })
+
+    it('does not fill a cell torn down before the answer', async () => {
+        answer(() => ({ score: 64, label: 'Needs work', can_edit: true }))
+        const columns = articleColumns(new EventTarget())
+
+        const cell = scoreCell(columns, 21)
+        cell.cleanup()
+        await settle()
+
+        expect(cell.el.querySelector('.statute-seo-score-chip__num').textContent).toBe('—')
+    })
+
+    it('splits more articles than one request scores into several requests', async () => {
+        answer((id) => ({ score: 50, label: 'Needs work', can_edit: true, id }))
+        const columns = articleColumns(new EventTarget())
+
+        for (let id = 1; id <= HYDRATE_BATCH + 5; id++) scoreCell(columns, id)
+        await settle()
+        await settle()
+
+        expect(fetchMock).toHaveBeenCalledTimes(2)
+        expect(JSON.parse(fetchMock.mock.calls[0][1].body).post_ids).toHaveLength(HYDRATE_BATCH)
+        expect(JSON.parse(fetchMock.mock.calls[1][1].body).post_ids).toHaveLength(5)
+    })
+
+    it('does nothing without the drawer REST settings', async () => {
+        delete window.statuteSeoDrawer
+        const columns = articleColumns(new EventTarget())
+
+        scoreCell(columns, 21)
+        await settle()
+
+        expect(fetchMock).not.toHaveBeenCalled()
     })
 })

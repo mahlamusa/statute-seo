@@ -6,12 +6,15 @@
  * markup of the Posts list chip (ScoreChipRenderer), so the chip styles the
  * drawer bundle prints apply. A chip the user may use opens the SEO drawer
  * for its article; the first cell rendered starts refreshing the saved row
- * after each drawer save. Row data is user content, so every value goes in
- * as text, never as markup.
+ * after each drawer save. Articles without a stored score get it from the
+ * lazy checks endpoint the Posts list uses, in one request per render
+ * cycle. Row data is user content, so every value goes in as text, never as
+ * markup.
  *
  * @since 1.0.0
  */
 import { __, sprintf } from '@wordpress/i18n'
+import { scoreBand } from '../lib/scoreBands'
 import { openSeoDrawer, refreshOnSave } from './drawerBridge'
 
 /**
@@ -28,6 +31,13 @@ export const COLUMN_KEYS = Object.freeze({
 })
 
 const SVG_NS = 'http://www.w3.org/2000/svg'
+
+/**
+ * Most articles one lazy checks request scores; the endpoint drops the rest.
+ *
+ * @since 1.0.0
+ */
+export const HYDRATE_BATCH = 40
 
 /**
  * Build an element with a class and optional text.
@@ -153,11 +163,58 @@ export function detailsBlock(lines) {
 }
 
 /**
+ * The score cell data of a lazy checks summary.
+ *
+ * @since 1.0.0
+ *
+ * @param {Object} summary The summary: `score`, `label`, `can_edit`.
+ * @returns {Object} The score cell data, with the band colours.
+ */
+function summaryCell(summary) {
+    const band = scoreBand(summary.score)
+
+    return { ...band, score: summary.score, label: summary.label || band.label, can_edit: Boolean(summary.can_edit) }
+}
+
+/**
+ * Ask the lazy checks endpoint for the score summaries of some articles.
+ *
+ * Uses the REST URL and nonce the SEO drawer, which loads with the
+ * Articles app, is given.
+ *
+ * @since 1.0.0
+ *
+ * @param {number[]} ids Article IDs.
+ * @returns {Promise<Object<string, Object>>} Article ID to summary.
+ */
+async function fetchSummaries(ids) {
+    const config = window.statuteSeoDrawer || {}
+    if (!config.restUrl) throw new Error('Missing statuteSeoDrawer.restUrl')
+
+    const response = await fetch(`${config.restUrl}checks/page`, {
+        method: 'POST',
+        credentials: 'same-origin',
+        headers: { 'Content-Type': 'application/json', 'X-WP-Nonce': config.nonce || '' },
+        body: JSON.stringify({ post_ids: ids }),
+    })
+    if (!response.ok) throw new Error(`Lazy check request failed with HTTP ${response.status}`)
+
+    return response.json()
+}
+
+/**
  * Create the column handlers of the Articles app.
  *
  * The first render wires the drawer save refresh once, with the context
  * the app passes, and it stays wired for the page: it is not a cell
  * cleanup, so an unmounting cell never stops it.
+ *
+ * A score cell without a score is filled in from the lazy checks endpoint,
+ * as on the Posts list: the cells rendered in one cycle go in one request
+ * (chunked at HYDRATE_BATCH). Each article is asked for once per page, and
+ * the answer is reused when its row renders again, so a score that stays
+ * empty or a refused request never asks again. A cell torn down before the
+ * answer comes is left alone.
  *
  * @since 1.0.0
  *
@@ -166,6 +223,9 @@ export function detailsBlock(lines) {
  */
 export function articleColumns(target = window) {
     let wired = false
+    const waiting = new Map()
+    const answers = new Map()
+    let queued = []
 
     /**
      * Wire the drawer save refresh the first time a cell renders.
@@ -189,6 +249,52 @@ export function articleColumns(target = window) {
     const cell = (row, key) => (row && row.extensions && row.extensions[key]) || {}
 
     /**
+     * Ask for the queued articles' summaries and fill their waiting cells.
+     *
+     * @returns {Promise<void>}
+     */
+    const hydrate = async () => {
+        const ids = queued
+        queued = []
+
+        for (let i = 0; i < ids.length; i += HYDRATE_BATCH) {
+            const batch = ids.slice(i, i + HYDRATE_BATCH)
+            let summaries = {}
+            try {
+                summaries = (await fetchSummaries(batch)) || {}
+            } catch (error) {
+                console.warn('[statute-seo] lazy score hydration failed', error)
+            }
+
+            batch.forEach((id) => {
+                const summary = summaries[id] || null
+                answers.set(id, summary)
+                const cells = waiting.get(id) || new Set()
+                waiting.delete(id)
+                if (summary) cells.forEach((el) => el.replaceChildren(scoreChip(id, summaryCell(summary), target)))
+            })
+        }
+    }
+
+    /**
+     * Wait for an article's score, asking for it in this cycle's request.
+     *
+     * @param {number} id Article ID.
+     * @param {HTMLElement} el The cell.
+     * @returns {function} Stops waiting.
+     */
+    const awaitScore = (id, el) => {
+        if (!waiting.has(id)) {
+            waiting.set(id, new Set())
+            queued.push(id)
+            if (1 === queued.length) Promise.resolve().then(hydrate)
+        }
+        waiting.get(id).add(el)
+
+        return () => waiting.get(id)?.delete(el)
+    }
+
+    /**
      * A handler that shows the cell's text.
      *
      * @param {string} key The column key.
@@ -205,7 +311,16 @@ export function articleColumns(target = window) {
         [COLUMN_KEYS.score]: {
             render(el, row, ctx) {
                 wire(ctx)
-                el.appendChild(scoreChip(row.id, cell(row, COLUMN_KEYS.score), target))
+                const data = cell(row, COLUMN_KEYS.score)
+                if (Number.isInteger(data.score)) {
+                    el.appendChild(scoreChip(row.id, data, target))
+                    return undefined
+                }
+
+                const answer = answers.get(row.id)
+                el.appendChild(scoreChip(row.id, answer ? summaryCell(answer) : data, target))
+
+                return answers.has(row.id) ? undefined : awaitScore(row.id, el)
             },
         },
         [COLUMN_KEYS.title]: textColumn(COLUMN_KEYS.title),

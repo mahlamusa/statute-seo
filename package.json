@@ -42,7 +42,7 @@
     "@fontsource/playfair-display": "^5.2.8",
     "@vitejs/plugin-react": "^4.2.0",
     "@vitejs/plugin-vue": "^4.2.0",
-    "jsdom": "^25.0.1",
+    "jsdom": "25.0.1",
     "less": "^4.1.0",
     "vite": "^4.3.0",
     "vitest": "~4.0.18"

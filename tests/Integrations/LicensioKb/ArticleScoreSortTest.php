@@ -14,8 +14,9 @@ use StatuteSeo\Integrations\LicensioKb\ArticleScoreSort;
 use WP_REST_Request;
 
 /**
- * Sorting the KB Articles list by SEO Score uses the Posts list's score meta
- * sort, and leaves other sorts and the IDs query alone.
+ * Sorting the KB Articles list by SEO Score sorts by the score meta without
+ * dropping articles that have none, and leaves other sorts and the IDs query
+ * alone.
  *
  * @since 1.0.0
  *
@@ -70,35 +71,85 @@ class ArticleScoreSortTest extends LicensioKbTestCase {
     }
 
     /**
-     * A sort by SEO score becomes the numeric score meta sort, in the asked direction.
+     * The score meta clauses: the named NOT EXISTS clause the list sorts by, OR an EXISTS clause.
+     *
+     * @since 1.0.0
+     *
+     * @return array<int|string, mixed> The meta query group.
+     */
+    private function score_group(): array {
+        return array(
+            'relation'          => 'OR',
+            'statute_seo_score' => array(
+                'key'     => '_statute_seo_score',
+                'compare' => 'NOT EXISTS',
+                'type'    => 'NUMERIC',
+            ),
+            array(
+                'key'     => '_statute_seo_score',
+                'compare' => 'EXISTS',
+            ),
+        );
+    }
+
+    /**
+     * A sort by SEO score sorts by the score clause, in the asked direction, and keeps articles without a score.
      *
      * @since 1.0.0
      *
      * @return void
      */
-    public function test_sorts_by_the_score_meta(): void {
+    public function test_sorts_by_the_score_clause_keeping_unscored_articles(): void {
         $sort = new ArticleScoreSort();
 
         $desc = $sort->sort( self::ARGS, array(), $this->request( ArticleColumns::SCORE ) );
         $asc  = $sort->sort( self::ARGS, array(), $this->request( ArticleColumns::SCORE, 'asc' ) );
 
-        $this->assertSame( '_statute_seo_score', $desc['meta_key'] );
+        $this->assertArrayNotHasKey( 'meta_key', $desc, 'A top-level meta_key would drop articles without a score.' );
+        $this->assertSame( $this->score_group(), $desc['meta_query'] );
         $this->assertSame(
             array(
-                'meta_value_num' => 'DESC',
-                'ID'             => 'DESC',
+                'statute_seo_score' => 'DESC',
+                'ID'                => 'DESC',
             ),
             $desc['orderby']
         );
         $this->assertSame(
             array(
-                'meta_value_num' => 'ASC',
-                'ID'             => 'ASC',
+                'statute_seo_score' => 'ASC',
+                'ID'                => 'ASC',
             ),
             $asc['orderby']
         );
         $this->assertSame( 2, $desc['paged'] );
         $this->assertSame( 20, $desc['posts_per_page'] );
+    }
+
+    /**
+     * A meta filter another extension set stays, joined to the score clauses by AND.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_keeps_an_existing_meta_query(): void {
+        $filter = array(
+            array(
+                'key'     => '_statute_seo_focus_keywords',
+                'compare' => 'NOT EXISTS',
+            ),
+        );
+
+        $args = ( new ArticleScoreSort() )->sort( array_merge( self::ARGS, array( 'meta_query' => $filter ) ), array(), $this->request( ArticleColumns::SCORE ) );
+
+        $this->assertSame(
+            array(
+                'relation' => 'AND',
+                $filter,
+                $this->score_group(),
+            ),
+            $args['meta_query']
+        );
     }
 
     /**
