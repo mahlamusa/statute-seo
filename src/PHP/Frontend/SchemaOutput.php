@@ -413,9 +413,15 @@ class SchemaOutput {
             );
         }
 
+        // A search trail ends at the search crumb, whose URL names the search
+        // page; the request path would name the home page or the searched
+        // archive. A search the trail does not show keeps the request path.
+        $last     = end( $items );
+        $page_url = is_search() && Breadcrumbs::get_search_url() === $last['url'] ? $last['url'] : $this->get_current_url();
+
         return array(
             '@type'           => 'BreadcrumbList',
-            '@id'             => $this->get_current_url() . '#breadcrumb',
+            '@id'             => $page_url . '#breadcrumb',
             'itemListElement' => $list_items,
         );
     }
