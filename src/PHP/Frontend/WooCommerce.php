@@ -44,31 +44,8 @@ class WooCommerce {
      * @return void
      */
     public function register_hooks(): void {
-        // Suppress WooCommerce's built-in structured data output to avoid duplicates.
-        add_action( 'woocommerce_init', array( $this, 'remove_woocommerce_structured_data' ) );
-
         add_filter( 'statute_seo_schema_graph', array( $this, 'add_schema_graph' ) );
         add_filter( 'statute_seo_robots_directives', array( $this, 'filter_robots_directives' ) );
-    }
-
-    /**
-     * Remove the WooCommerce footer structured data.
-     *
-     * WooCommerce creates its structured data handler on `init`, after this
-     * class registers its hooks, so the footer output can only be unhooked once
-     * WooCommerce has initialised. Statute SEO prints the product graph instead,
-     * so WooCommerce's output is kept when the Product schema setting is off.
-     *
-     * @since 1.0.0
-     *
-     * @return void
-     */
-    public function remove_woocommerce_structured_data(): void {
-        if ( ! Settings::get( 'woocommerce', 'enable_product_schema', true ) ) {
-            return;
-        }
-
-        remove_action( 'wp_footer', array( WC()->structured_data, 'output_structured_data' ), 10 );
     }
 
     /**

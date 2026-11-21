@@ -144,7 +144,7 @@ On your own site, in your WordPress database: what was asked, what the AI wrote,
 
 = Does it work with WooCommerce? =
 
-Yes. The WooCommerce module turns on by itself while WooCommerce is active and adds product titles, Open Graph product tags and Product schema. Statute SEO replaces WooCommerce's own structured data so products are not marked up twice.
+Yes. The WooCommerce module turns on by itself while WooCommerce is active and adds product titles, Open Graph product tags and Product schema. Statute SEO replaces WooCommerce's own product markup so products are not marked up twice, and keeps the return policy markup WooCommerce prints on the refund and returns policy page.
 
 = What data does Statute SEO send to other services? =
 

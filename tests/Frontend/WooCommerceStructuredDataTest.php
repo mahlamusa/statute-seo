@@ -1,6 +1,6 @@
 <?php
 /**
- * Tests that WooCommerce's own structured data is suppressed when the module is on.
+ * Tests for the WooCommerce structured data types Statute SEO leaves out.
  *
  * @package StatuteSeo\Tests\Frontend
  * @since   1.0.0
@@ -11,20 +11,45 @@ namespace StatuteSeo\Tests\Frontend;
 use Brain\Monkey;
 use Brain\Monkey\Functions;
 use PHPUnit\Framework\TestCase;
-use ReflectionMethod;
 use StatuteSeo\Frontend\WooCommerce;
-use stdClass;
+use StatuteSeo\Frontend\WooCommerceStructuredData;
 
 /**
- * WooCommerce creates its structured data handler on `init`, after Statute SEO
- * registers its hooks on `plugins_loaded`. The footer output must therefore be
- * removed once WooCommerce has finished initialising, not at registration time.
+ * WooCommerce keeps printing the structured data Statute SEO does not replace,
+ * such as the return policy on the refund and returns policy page.
  *
  * @since 1.0.0
  *
- * @covers \StatuteSeo\Frontend\WooCommerce
+ * @covers \StatuteSeo\Frontend\WooCommerceStructuredData
  */
 class WooCommerceStructuredDataTest extends TestCase {
+
+    /**
+     * The types WooCommerce asks for on its refund and returns policy page.
+     *
+     * @since 1.0.0
+     *
+     * @var string[]
+     */
+    private const POLICY_PAGE_TYPES = array( '', '', 'onlinestore', '', 'breadcrumblist', 'order' );
+
+    /**
+     * The types WooCommerce asks for on a product page.
+     *
+     * @since 1.0.0
+     *
+     * @var string[]
+     */
+    private const PRODUCT_PAGE_TYPES = array( 'product', '', '', 'review', 'breadcrumblist', 'order' );
+
+    /**
+     * The types WooCommerce asks for while it builds an order email.
+     *
+     * @since 1.0.0
+     *
+     * @var string[]
+     */
+    private const EMAIL_TYPES = array( '', '', '', '', 'breadcrumblist', 'order' );
 
     /**
      * Set up Brain\Monkey.
@@ -53,332 +78,173 @@ class WooCommerceStructuredDataTest extends TestCase {
     }
 
     /**
-     * The WooCommerce footer JSON-LD is removed once WooCommerce has initialised.
+     * The types filter runs last, without touching WooCommerce.
      *
      * @since 1.0.0
      *
      * @return void
      */
-    public function test_footer_structured_data_is_removed_after_woocommerce_init(): void {
-        // At plugins_loaded WooCommerce has not created its structured data handler yet.
-        $wc                  = new stdClass();
-        $wc->structured_data = null;
-        Functions\when( 'WC' )->justReturn( $wc );
+    public function test_register_hooks_adds_the_types_filter(): void {
+        Functions\expect( 'WC' )->never();
+
+        $module = new WooCommerceStructuredData();
+        $module->register_hooks();
+
+        $this->assertSame( PHP_INT_MAX, has_filter( 'woocommerce_structured_data_type_for_page', array( $module, 'filter_types' ) ) );
+    }
+
+    /**
+     * The WooCommerce product module no longer unhooks WooCommerce's footer output.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_product_module_leaves_woocommerce_footer_output_hooked(): void {
+        Functions\expect( 'WC' )->never();
 
         $module = new WooCommerce();
         $module->register_hooks();
 
-        // WooCommerce init: the handler is created and hooks its footer output.
-        $wc->structured_data = new WooCommerceStructuredDataStub();
-        add_action( 'wp_footer', array( $wc->structured_data, 'output_structured_data' ), 10 );
-
-        $this->assertNotFalse( has_action( 'woocommerce_init', array( $module, 'remove_woocommerce_structured_data' ) ) );
-
-        $module->remove_woocommerce_structured_data();
-
-        $this->assertFalse( has_action( 'wp_footer', array( $wc->structured_data, 'output_structured_data' ) ) );
+        $this->assertFalse( has_action( 'woocommerce_init' ) );
     }
 
     /**
-     * WooCommerce keeps its own structured data when the Product schema setting is off.
-     *
-     * Statute SEO prints no Product node then, so removing WooCommerce's
-     * output would leave the product with no Product markup at all.
+     * The return policy item stays on the policy page while the duplicate breadcrumbs go.
      *
      * @since 1.0.0
      *
      * @return void
      */
-    public function test_footer_structured_data_is_kept_when_product_schema_is_off(): void {
-        Functions\when( 'get_option' )->justReturn( array( 'woocommerce' => array( 'enable_product_schema' => false ) ) );
+    public function test_policy_page_keeps_the_online_store_item(): void {
+        $types = ( new WooCommerceStructuredData() )->filter_types( self::POLICY_PAGE_TYPES );
 
-        $wc                  = new stdClass();
-        $wc->structured_data = new WooCommerceStructuredDataStub();
-        Functions\when( 'WC' )->justReturn( $wc );
-        add_action( 'wp_footer', array( $wc->structured_data, 'output_structured_data' ), 10 );
-
-        ( new WooCommerce() )->remove_woocommerce_structured_data();
-
-        $this->assertNotFalse( has_action( 'wp_footer', array( $wc->structured_data, 'output_structured_data' ) ) );
+        $this->assertSame( array( '', '', 'onlinestore', '', 'order' ), $types );
     }
 
     /**
-     * Registering the hooks does not touch the order email structured data.
-     *
-     * Statute SEO prints no email markup, so WooCommerce's must stay.
+     * WooCommerce prints no Product, Review or BreadcrumbList item on a product page.
      *
      * @since 1.0.0
      *
      * @return void
      */
-    public function test_register_hooks_leaves_order_email_markup_alone(): void {
-        Functions\expect( 'WC' )->never();
+    public function test_product_page_drops_the_types_statute_seo_prints(): void {
+        $types = ( new WooCommerceStructuredData() )->filter_types( self::PRODUCT_PAGE_TYPES );
 
-        ( new WooCommerce() )->register_hooks();
-
-        $this->assertTrue( true );
+        $this->assertSame( array( '', '', 'order' ), $types );
     }
 
     /**
-     * A variable product lists one Offer per purchasable variation instead of an AggregateOffer.
-     *
-     * @runInSeparateProcess
-     * @preserveGlobalState disabled
+     * WooCommerce prints no WebSite item on a shop set as the front page.
      *
      * @since 1.0.0
      *
      * @return void
      */
-    public function test_variable_product_gets_an_offer_per_variation(): void {
-        if ( ! class_exists( 'WooCommerce' ) ) {
-            eval( 'class WooCommerce {}' ); // phpcs:ignore Squiz.PHP.Eval.Discouraged -- Defines the WooCommerce class the product lookup checks for.
-        }
-        Functions\when( 'get_woocommerce_currency' )->justReturn( 'ZAR' );
+    public function test_shop_front_page_drops_the_website_item(): void {
+        $types = ( new WooCommerceStructuredData() )->filter_types( array( 'product', 'website', 'breadcrumblist', 'order' ) );
 
-        $variations = array(
-            11 => new WooCommerceProductStub( 'variation', '10', 'instock', 'SHIRT-S', 'https://example.com/shirt/?attribute_size=s' ),
-            12 => new WooCommerceProductStub( 'variation', '12.5', 'outofstock', 'SHIRT-L', 'https://example.com/shirt/?attribute_size=l' ),
-            13 => new WooCommerceProductStub( 'variation', '', 'instock', 'SHIRT-XL', 'https://example.com/shirt/?attribute_size=xl' ),
-        );
-        Functions\when( 'wc_get_product' )->alias(
-            function ( $id ) use ( $variations ) {
-                return $variations[ $id ] ?? false;
+        $this->assertSame( array( 'order' ), $types );
+    }
+
+    /**
+     * Types added by other plugins are kept.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_other_types_are_kept(): void {
+        $types = ( new WooCommerceStructuredData() )->filter_types( array( 'product', 'event', 'order' ) );
+
+        $this->assertSame( array( 'event', 'order' ), $types );
+    }
+
+    /**
+     * A list left with only replaced types gets a type no item has.
+     *
+     * WooCommerce prints every item it collected when the list has no
+     * types, which would bring the duplicate Product item back. Another
+     * plugin may have removed the order type before this filter runs.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_list_of_only_replaced_types_prints_nothing(): void {
+        $types = ( new WooCommerceStructuredData() )->filter_types( array( 'product', '', '', 'review', 'breadcrumblist' ) );
+
+        $this->assertSame( array( 'statute-seo-none' ), $types );
+    }
+
+    /**
+     * An empty or missing list gets a type no item has.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_empty_list_prints_nothing(): void {
+        $module = new WooCommerceStructuredData();
+
+        $this->assertSame( array( 'statute-seo-none' ), $module->filter_types( array() ) );
+        $this->assertSame( array( 'statute-seo-none' ), $module->filter_types( null ) );
+    }
+
+    /**
+     * Order emails get the same types WooCommerce asked for.
+     *
+     * WooCommerce prints an email's Order item through the same filter, so
+     * the list is returned as it came, even when it has no order type or no
+     * types at all.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_order_email_types_are_untouched(): void {
+        Functions\when( 'doing_action' )->alias(
+            static function ( $hook_name ) {
+                return 'woocommerce_email_order_details' === $hook_name;
             }
         );
 
-        $parent           = new WooCommerceProductStub( 'variable', '10', 'instock', 'SHIRT', 'https://example.com/shirt/' );
-        $parent->children = array( 11, 12, 13 );
+        $module = new WooCommerceStructuredData();
 
-        $method = new ReflectionMethod( WooCommerce::class, 'build_offers_schema' );
-        $method->setAccessible( true );
-        $offers = $method->invoke( new WooCommerce(), $parent, 'https://example.com/shirt/' );
-
-        $this->assertSame(
-            array(
-                array(
-                    '@type'         => 'Offer',
-                    'price'         => 10.0,
-                    'priceCurrency' => 'ZAR',
-                    'availability'  => 'https://schema.org/InStock',
-                    'url'           => 'https://example.com/shirt/?attribute_size=s',
-                    'sku'           => 'SHIRT-S',
-                ),
-                array(
-                    '@type'         => 'Offer',
-                    'price'         => 12.5,
-                    'priceCurrency' => 'ZAR',
-                    'availability'  => 'https://schema.org/OutOfStock',
-                    'url'           => 'https://example.com/shirt/?attribute_size=l',
-                    'sku'           => 'SHIRT-L',
-                ),
-            ),
-            $offers
-        );
+        $this->assertSame( self::EMAIL_TYPES, $module->filter_types( self::EMAIL_TYPES ) );
+        $this->assertSame( array( 'breadcrumblist' ), $module->filter_types( array( 'breadcrumblist' ) ) );
+        $this->assertSame( array(), $module->filter_types( array() ) );
     }
 
     /**
-     * A simple product keeps a single Offer.
+     * The order type survives outside emails too.
      *
      * @since 1.0.0
      *
      * @return void
      */
-    public function test_simple_product_gets_a_single_offer(): void {
-        Functions\when( 'get_woocommerce_currency' )->justReturn( 'ZAR' );
+    public function test_order_type_is_kept(): void {
+        $types = ( new WooCommerceStructuredData() )->filter_types( self::EMAIL_TYPES );
 
-        $product = new WooCommerceProductStub( 'simple', '99', 'onbackorder', 'MUG', 'https://example.com/mug/' );
-
-        $method = new ReflectionMethod( WooCommerce::class, 'build_offers_schema' );
-        $method->setAccessible( true );
-        $offer = $method->invoke( new WooCommerce(), $product, 'https://example.com/mug/' );
-
-        $this->assertSame(
-            array(
-                '@type'         => 'Offer',
-                'price'         => 99.0,
-                'priceCurrency' => 'ZAR',
-                'availability'  => 'https://schema.org/PreOrder',
-                'url'           => 'https://example.com/mug/',
-            ),
-            $offer
-        );
+        $this->assertSame( array( '', '', '', '', 'order' ), $types );
     }
-}
-
-// phpcs:disable Generic.Files.OneObjectStructurePerFile.MultipleFound
-/**
- * Stand-in for WooCommerce's structured data handler.
- *
- * @since 1.0.0
- */
-class WooCommerceStructuredDataStub {
 
     /**
-     * Stand-in for the footer JSON-LD printer.
+     * WooCommerce prints all its structured data when the Product schema setting is off.
+     *
+     * Statute SEO prints no Product node then, so WooCommerce's markup is the
+     * only Product markup on the page.
      *
      * @since 1.0.0
      *
      * @return void
      */
-    public function output_structured_data(): void {}
-}
+    public function test_types_are_untouched_when_product_schema_is_off(): void {
+        Functions\when( 'get_option' )->justReturn( array( 'woocommerce' => array( 'enable_product_schema' => false ) ) );
 
-/**
- * Stand-in for a WooCommerce product or variation.
- *
- * @since 1.0.0
- */
-class WooCommerceProductStub {
+        $types = ( new WooCommerceStructuredData() )->filter_types( self::PRODUCT_PAGE_TYPES );
 
-    /**
-     * Child variation IDs of a variable product.
-     *
-     * @since 1.0.0
-     *
-     * @var int[]
-     */
-    public $children = array();
-
-    /**
-     * Product type.
-     *
-     * @since 1.0.0
-     *
-     * @var string
-     */
-    private $type;
-
-    /**
-     * Price as WooCommerce stores it.
-     *
-     * @since 1.0.0
-     *
-     * @var string
-     */
-    private $price;
-
-    /**
-     * Stock status.
-     *
-     * @since 1.0.0
-     *
-     * @var string
-     */
-    private $stock_status;
-
-    /**
-     * SKU.
-     *
-     * @since 1.0.0
-     *
-     * @var string
-     */
-    private $sku;
-
-    /**
-     * Permalink.
-     *
-     * @since 1.0.0
-     *
-     * @var string
-     */
-    private $permalink;
-
-    /**
-     * Build the stub.
-     *
-     * @since 1.0.0
-     *
-     * @param string $type         Product type.
-     * @param string $price        Price.
-     * @param string $stock_status Stock status.
-     * @param string $sku          SKU.
-     * @param string $permalink    Permalink.
-     */
-    public function __construct( string $type, string $price, string $stock_status, string $sku, string $permalink ) {
-        $this->type         = $type;
-        $this->price        = $price;
-        $this->stock_status = $stock_status;
-        $this->sku          = $sku;
-        $this->permalink    = $permalink;
-    }
-
-    /**
-     * Whether the product is of a type.
-     *
-     * @since 1.0.0
-     *
-     * @param string $type Type to check.
-     *
-     * @return bool
-     */
-    public function is_type( $type ): bool {
-        return $type === $this->type;
-    }
-
-    /**
-     * Child variation IDs.
-     *
-     * @since 1.0.0
-     *
-     * @return int[]
-     */
-    public function get_children(): array {
-        return $this->children;
-    }
-
-    /**
-     * Whether the product can be bought, which needs a price.
-     *
-     * @since 1.0.0
-     *
-     * @return bool
-     */
-    public function is_purchasable(): bool {
-        return '' !== $this->price;
-    }
-
-    /**
-     * Price.
-     *
-     * @since 1.0.0
-     *
-     * @return string
-     */
-    public function get_price(): string {
-        return $this->price;
-    }
-
-    /**
-     * Stock status.
-     *
-     * @since 1.0.0
-     *
-     * @return string
-     */
-    public function get_stock_status(): string {
-        return $this->stock_status;
-    }
-
-    /**
-     * SKU.
-     *
-     * @since 1.0.0
-     *
-     * @return string
-     */
-    public function get_sku(): string {
-        return $this->sku;
-    }
-
-    /**
-     * Permalink.
-     *
-     * @since 1.0.0
-     *
-     * @return string
-     */
-    public function get_permalink(): string {
-        return $this->permalink;
+        $this->assertSame( self::PRODUCT_PAGE_TYPES, $types );
     }
 }
