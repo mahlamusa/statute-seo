@@ -2,6 +2,7 @@
 namespace StatuteSeo\REST;
 
 use StatuteSeo\Services\LazyEvaluationEngine;
+use StatuteSeo\TrackedPostTypes;
 use WP_Error;
 use WP_REST_Request;
 use WP_REST_Response;
@@ -102,9 +103,10 @@ class LazyChecksController {
     /**
      * Permission callback.
      *
-     * Needs a logged-in user only. The engine checks `edit_post` for each
-     * ID and leaves out the posts the user may not edit, so a role that can
-     * edit only some post types, such as KB articles, gets its own scores.
+     * Admits a user who may edit posts of at least one tracked post type,
+     * so a role that can edit only KB articles gets its own scores while a
+     * subscriber is refused. The engine then checks `edit_post` for each ID
+     * and leaves out the posts the user may not edit.
      *
      * @since 1.0.0
      *
@@ -113,6 +115,6 @@ class LazyChecksController {
      * @return bool
      */
     public function check_permission( WP_REST_Request $_request ) { // phpcs:ignore Generic.CodeAnalysis.UnusedFunctionParameter.Found -- REST API signature.
-        return is_user_logged_in();
+        return TrackedPostTypes::current_user_can_edit_any();
     }
 }

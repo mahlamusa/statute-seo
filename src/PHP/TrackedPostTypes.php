@@ -87,6 +87,27 @@ final class TrackedPostTypes {
     }
 
     /**
+     * Whether the current user may edit posts of at least one tracked post type.
+     *
+     * Checks each type's own `edit_posts` capability, so a role that can
+     * edit only KB articles passes through `edit_licensio_articles`.
+     * Call it on or after init, once post types are registered.
+     *
+     * @since 1.0.0
+     *
+     * @return bool True when the user may edit posts of a tracked post type.
+     */
+    public static function current_user_can_edit_any(): bool {
+        foreach ( self::get() as $type ) {
+            if ( current_user_can( get_post_type_object( $type )->cap->edit_posts ) ) {
+                return true;
+            }
+        }
+
+        return false;
+    }
+
+    /**
      * Tracked post types read straight from the stored option.
      *
      * Safe before init: it neither loads the settings schema nor checks

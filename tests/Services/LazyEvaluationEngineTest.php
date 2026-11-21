@@ -26,14 +26,39 @@ use StatuteSeo\Services\LazyEvaluationEngine;
 class LazyEvaluationEngineTest extends TestCase {
 
     /**
-     * Initialize Brain\Monkey and stub the few WP helpers used by ScoreBands::classify().
+     * Post types of the stubbed posts, by ID; any other ID is a post.
+     *
+     * @since 1.0.0
+     *
+     * @var array<int, string|false>
+     */
+    private array $post_types = array();
+
+    /**
+     * Initialize Brain\Monkey and stub the WP helpers used by ScoreBands::classify()
+     * and the tracked post types, which are posts, pages and KB articles.
      *
      * @return void
      */
     protected function setUp(): void {
         parent::setUp();
         Monkey\setUp();
+        $this->post_types = array();
+
         Functions\when( '__' )->returnArg();
+        Functions\when( 'sanitize_key' )->returnArg();
+        Functions\when( 'sanitize_text_field' )->returnArg();
+        Functions\when( 'sanitize_textarea_field' )->returnArg();
+        Functions\when( 'wp_kses_post' )->returnArg();
+        Functions\when( 'post_type_exists' )->justReturn( true );
+        Functions\when( 'get_option' )->justReturn(
+            array( 'optimization' => array( 'post_types' => array( 'post', 'page', 'licensio_article' ) ) )
+        );
+        Functions\when( 'get_post_type' )->alias(
+            function ( $post_id ) {
+                return array_key_exists( (int) $post_id, $this->post_types ) ? $this->post_types[ (int) $post_id ] : 'post';
+            }
+        );
     }
 
     /**
@@ -268,5 +293,28 @@ class LazyEvaluationEngineTest extends TestCase {
                 return '_statute_seo_audit_data' === $key ? $audit : '';
             }
         );
+    }
+
+    /**
+     * A revision, a reusable block, an untracked type and a missing post are
+     * left out, and their meta is never read. A revision's audit would be
+     * saved on its parent, over the parent's live audit.
+     *
+     * @return void
+     */
+    public function test_summarize_many_leaves_out_posts_of_untracked_types(): void {
+        $this->post_types = array(
+            21 => 'revision',
+            22 => 'wp_block',
+            23 => 'product',
+            24 => false,
+        );
+        Functions\when( 'current_user_can' )->justReturn( true );
+        $this->stub_cached_audits( array( 21, 22, 23, 24 ) );
+        Functions\expect( 'update_post_meta' )->never();
+
+        $out = ( new LazyEvaluationEngine() )->summarize_many( array( 21, 22, 23, 24, 25 ) );
+
+        $this->assertSame( array( 25 ), array_keys( $out ) );
     }
 }

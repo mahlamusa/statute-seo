@@ -147,27 +147,71 @@ class LazyChecksControllerTest extends TestCase {
     }
 
     /**
-     * Any logged-in user passes, without edit_posts; the engine checks each post.
+     * A role that can edit only KB articles passes, through the KB article type's own edit capability.
      *
      * @return void
      */
-    public function test_check_permission_allows_any_logged_in_user_without_edit_posts(): void {
-        Functions\expect( 'is_user_logged_in' )->once()->andReturn( true );
-        Functions\expect( 'current_user_can' )->never();
+    public function test_check_permission_allows_kb_only_role(): void {
+        $this->stub_tracked_types( array( 'edit_licensio_articles' ) );
 
         $controller = new LazyChecksController( Mockery::mock( LazyEvaluationEngine::class ) );
         $this->assertTrue( $controller->check_permission( Mockery::mock( 'WP_REST_Request' ) ) );
     }
 
     /**
-     * An anonymous user is refused, which WordPress turns into a 401.
+     * A user who can edit posts passes.
      *
      * @return void
      */
-    public function test_check_permission_denies_anonymous_user(): void {
-        Functions\expect( 'is_user_logged_in' )->once()->andReturn( false );
+    public function test_check_permission_allows_user_with_edit_posts(): void {
+        $this->stub_tracked_types( array( 'edit_posts' ) );
+
+        $controller = new LazyChecksController( Mockery::mock( LazyEvaluationEngine::class ) );
+        $this->assertTrue( $controller->check_permission( Mockery::mock( 'WP_REST_Request' ) ) );
+    }
+
+    /**
+     * A subscriber, or an anonymous user, who can edit no tracked post type is refused.
+     *
+     * @return void
+     */
+    public function test_check_permission_denies_user_who_can_edit_no_tracked_type(): void {
+        $this->stub_tracked_types( array( 'read' ) );
 
         $controller = new LazyChecksController( Mockery::mock( LazyEvaluationEngine::class ) );
         $this->assertFalse( $controller->check_permission( Mockery::mock( 'WP_REST_Request' ) ) );
+    }
+
+    /**
+     * Track posts, pages and KB articles, each with its own edit capability, and grant the given capabilities.
+     *
+     * @param string[] $caps Capabilities the current user has.
+     *
+     * @return void
+     */
+    private function stub_tracked_types( array $caps ): void {
+        $edit_caps = array(
+            'post'             => 'edit_posts',
+            'page'             => 'edit_pages',
+            'licensio_article' => 'edit_licensio_articles',
+        );
+        Functions\when( 'sanitize_key' )->returnArg();
+        Functions\when( 'sanitize_text_field' )->returnArg();
+        Functions\when( 'sanitize_textarea_field' )->returnArg();
+        Functions\when( 'wp_kses_post' )->returnArg();
+        Functions\when( 'post_type_exists' )->justReturn( true );
+        Functions\when( 'get_option' )->justReturn(
+            array( 'optimization' => array( 'post_types' => array_keys( $edit_caps ) ) )
+        );
+        Functions\when( 'get_post_type_object' )->alias(
+            static function ( $type ) use ( $edit_caps ) {
+                return (object) array( 'cap' => (object) array( 'edit_posts' => $edit_caps[ $type ] ) );
+            }
+        );
+        Functions\when( 'current_user_can' )->alias(
+            static function ( $cap ) use ( $caps ) {
+                return in_array( $cap, $caps, true );
+            }
+        );
     }
 }

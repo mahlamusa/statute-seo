@@ -353,6 +353,10 @@ class BulkActions {
     /**
      * Queue selected posts for SEO audit via the BulkAuditService.
      *
+     * Only the posts the current user may edit are queued. Core checks the
+     * nonce of the list screen but not the posts sent with a custom bulk
+     * action, so a crafted request could otherwise name any post.
+     *
      * @since 1.0.0
      *
      * @param string $redirect_to Redirect URL.
@@ -361,7 +365,14 @@ class BulkActions {
      * @return string Modified redirect URL with count param.
      */
     private function handle_audit( string $redirect_to, array $post_ids ): string {
-        return add_query_arg( 'statute_seo_audited', ( new BulkAuditService() )->queue( $post_ids ), $redirect_to );
+        $editable = array_filter(
+            $post_ids,
+            static function ( $post_id ): bool {
+                return current_user_can( 'edit_post', (int) $post_id );
+            }
+        );
+
+        return add_query_arg( 'statute_seo_audited', ( new BulkAuditService() )->queue( $editable ), $redirect_to );
     }
 
     /**

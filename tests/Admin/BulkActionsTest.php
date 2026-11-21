@@ -448,4 +448,40 @@ class BulkActionsTest extends TestCase {
         unset( $_REQUEST[ BulkActions::NOT_AUDITED_FIELD ] );
         $this->assertSame( 0, $method->invoke( new BulkActions() ) );
     }
+
+    /**
+     * The audit bulk action queues only the posts the user may edit, so a crafted request cannot name another user's post.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_audit_bulk_action_queues_only_editable_posts(): void {
+        Functions\when( 'current_user_can' )->alias(
+            static function ( $cap, $post_id = null ): bool {
+                return 'edit_post' === $cap && 6 === $post_id;
+            }
+        );
+        Functions\when( 'absint' )->alias(
+            static function ( $value ) {
+                return abs( (int) $value );
+            }
+        );
+        Functions\when( 'add_query_arg' )->alias(
+            static function ( $key, $value, $url ) {
+                return $url . '?' . $key . '=' . $value;
+            }
+        );
+        $queued = array();
+        Functions\when( 'as_enqueue_async_action' )->alias(
+            static function ( $hook, $args ) use ( &$queued ) {
+                $queued[] = $args[0];
+            }
+        );
+
+        $redirect = ( new BulkActions() )->handle_bulk_action( 'edit.php', BulkActions::ACTION_AUDIT, array( 4, 6 ) );
+
+        $this->assertSame( array( 6 ), $queued );
+        $this->assertSame( 'edit.php?statute_seo_audited=1', $redirect );
+    }
 }

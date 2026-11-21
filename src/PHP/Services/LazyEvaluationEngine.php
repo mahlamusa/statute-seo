@@ -3,6 +3,7 @@ namespace StatuteSeo\Services;
 
 use StatuteSeo\Audit\AuditMetaStore;
 use StatuteSeo\Plugin;
+use StatuteSeo\TrackedPostTypes;
 use StatuteSeo\Utils\Logger;
 use StatuteSeo\Utils\ScoreBands;
 use StatuteSeo\Utils\TitleTemplate;
@@ -93,9 +94,11 @@ class LazyEvaluationEngine {
      * rows are un-audited. Anything past the cap is silently dropped — the
      * frontend already chunks, so the cap is defense-in-depth.
      *
-     * Only posts the current user may edit are summarized. Any other ID,
-     * including one with no post, is left out of the result before its
-     * audit is read, run or saved, so the result never reveals it.
+     * Only posts of a tracked post type that the current user may edit are
+     * summarized. Any other ID, including one with no post, a revision or a
+     * reusable block, is left out of the result before its audit is read,
+     * run or saved, so the result never reveals it. A revision is refused
+     * because its audit would be saved on its parent, over the live audit.
      *
      * @since 1.0.0
      *
@@ -117,9 +120,10 @@ class LazyEvaluationEngine {
             $ids = array_slice( $ids, 0, $cap );
         }
 
-        $out = array();
+        $tracked = TrackedPostTypes::get();
+        $out     = array();
         foreach ( $ids as $id ) {
-            if ( ! current_user_can( 'edit_post', $id ) ) {
+            if ( ! in_array( get_post_type( $id ), $tracked, true ) || ! current_user_can( 'edit_post', $id ) ) {
                 continue;
             }
             $out[ $id ] = $this->summarize_for_post( $id );

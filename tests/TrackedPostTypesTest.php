@@ -144,6 +144,38 @@ class TrackedPostTypesTest extends TestCase {
     }
 
     /**
+     * A user passes when they hold the edit capability of any tracked type, and only a tracked one.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_current_user_can_edit_any_checks_each_tracked_type_capability(): void {
+        $caps = array();
+        Functions\when( 'get_post_type_object' )->alias(
+            static function ( $type ) {
+                return (object) array( 'cap' => (object) array( 'edit_posts' => 'post' === $type ? 'edit_posts' : 'edit_' . $type . 's' ) );
+            }
+        );
+        Functions\when( 'current_user_can' )->alias(
+            static function ( $cap ) use ( &$caps ): bool {
+                return in_array( $cap, $caps, true );
+            }
+        );
+
+        $this->assertFalse( TrackedPostTypes::current_user_can_edit_any(), 'A user with no edit capability is refused.' );
+
+        $caps = array( 'edit_products' );
+        $this->assertFalse( TrackedPostTypes::current_user_can_edit_any(), 'An untracked type does not count.' );
+
+        $this->save( array( 'post', 'product' ) );
+        $this->assertTrue( TrackedPostTypes::current_user_can_edit_any(), 'The edit capability of a tracked type counts without edit_posts.' );
+
+        $caps = array( 'edit_posts' );
+        $this->assertTrue( TrackedPostTypes::current_user_can_edit_any() );
+    }
+
+    /**
      * Without Elementor, the default drops the unregistered landing page type.
      *
      * @since 1.0.0
