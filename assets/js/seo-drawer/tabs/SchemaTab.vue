@@ -15,13 +15,16 @@
             >
                 <select
                     class="select"
-                    :value="store.fields._statute_seo_schema_type"
+                    :value="store.schemaTypeEditable ? store.fields._statute_seo_schema_type : ''"
+                    :disabled="!store.schemaTypeEditable"
                     @change="store.update('_statute_seo_schema_type', $event.target.value)"
                 >
-                    <option value="">{{ __( '— None —', 'statute-seo' ) }}</option>
-                    <option v-for="type in SCHEMA_TYPES" :key="type" :value="type">{{ type }}</option>
+                    <option v-for="option in typeOptions" :key="option.value" :value="option.value">{{ option.label }}</option>
                 </select>
             </Field>
+            <div v-if="!store.schemaTypeEditable" class="hint">
+                {{ __( 'Turn on the Rich Snippet module to pick a schema type for this post.', 'statute-seo' ) }}
+            </div>
             <div class="hint">
                 {{ __( 'Article and BlogPosting schema use the publish date and author of this post.', 'statute-seo' ) }}
             </div>
@@ -62,6 +65,7 @@ import { __ } from '@wordpress/i18n'
 import { useDrawerStore } from '../store'
 import { jsonLdStatus } from '../schemaStatus'
 import { buildJsonLdPreview, highlightJson } from '../schemaPreview'
+import { schemaTypeOptions } from '../schemaType'
 import { useTemplateResolver } from '../useTemplateResolver'
 import DotPill from '@/js/components/ui/DotPill.vue'
 import Field   from '@/js/components/ui/Field.vue'
@@ -72,17 +76,8 @@ const store = useDrawerStore()
 // Result of the page audit's JSON-LD check on the published page; hidden until there is one.
 const jsonLd = computed(() => jsonLdStatus(store.criteria))
 
-// Every type here has a schema builder: Article variants in SchemaOutput, the
-// others in RichSnippet. Product schema comes from the WooCommerce integration.
-const SCHEMA_TYPES = [
-    'Article',
-    'BlogPosting',
-    'FAQ',
-    'HowTo',
-    'Recipe',
-    'Event',
-    'LocalBusiness',
-]
+// The empty option names the type the post takes without one of its own.
+const typeOptions = computed(() => schemaTypeOptions(store))
 
 const { resolveTemplate } = useTemplateResolver()
 

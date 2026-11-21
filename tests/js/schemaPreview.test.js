@@ -21,6 +21,7 @@ function resolveTemplate(str) {
 describe('buildJsonLdPreview', () => {
     it('resolves variables in the SEO title and meta description', () => {
         const preview = buildJsonLdPreview({
+            schemaTypeEditable: true,
             fields: {
                 _statute_seo_schema_type: 'BlogPosting',
                 _statute_seo_title: '%title%: 7 Easy Steps %sep% %sitename%',
@@ -43,8 +44,13 @@ describe('buildJsonLdPreview', () => {
 
         expect(preview.name).toBe('Plan a Garden')
         expect(preview.description).toBe('')
-        expect(preview['@type']).toBe('Article')
         expect(preview.url).toBeUndefined()
+    })
+
+    it('leaves the type out when the post outputs no article schema', () => {
+        const preview = buildJsonLdPreview({ fields: {}, defaults: { _statute_seo_schema_type: '' } }, resolveTemplate)
+
+        expect(preview).not.toHaveProperty('@type')
     })
 
     it('falls back to the default type the server resolves for the post', () => {
@@ -55,11 +61,22 @@ describe('buildJsonLdPreview', () => {
 
     it('keeps the type picked on the post over the default type', () => {
         const preview = buildJsonLdPreview({
+            schemaTypeEditable: true,
             fields: { _statute_seo_schema_type: 'BlogPosting' },
             defaults: { _statute_seo_schema_type: 'TechArticle' },
         }, resolveTemplate)
 
         expect(preview['@type']).toBe('BlogPosting')
+    })
+
+    it('shows the default type when the type picked on the post is not output', () => {
+        const preview = buildJsonLdPreview({
+            schemaTypeEditable: false,
+            fields: { _statute_seo_schema_type: 'BlogPosting' },
+            defaults: { _statute_seo_schema_type: 'TechArticle' },
+        }, resolveTemplate)
+
+        expect(preview['@type']).toBe('TechArticle')
     })
 })
 
