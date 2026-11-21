@@ -13,6 +13,7 @@ use StatuteSeo\Cloud\RankingsClient;
 use StatuteSeo\Plugin;
 use StatuteSeo\Services\PostAccess;
 use StatuteSeo\Services\RankTracking\FocusKeywordCandidates;
+use StatuteSeo\Services\RankTracking\KeywordAccess;
 use StatuteSeo\Services\RankTracking\RankTrackingLocale;
 use StatuteSeo\Services\RankTracking\RankTrackingService;
 use StatuteSeo\Services\RankTracking\RankTrackingStore;
@@ -286,9 +287,8 @@ class RankTrackingController {
     /**
      * Stop tracking a keyword.
      *
-     * A keyword added for a post can be removed by a user who may edit that
-     * post or who has manage_options, the same rule as adding it. A keyword
-     * added for no post can be removed by anyone who may use rank tracking.
+     * Who may remove which keyword is decided by {@see KeywordAccess}; a
+     * refusal comes before any request to Statute Cloud.
      *
      * @since 1.0.0
      *
@@ -351,16 +351,16 @@ class RankTrackingController {
     /**
      * Whether the current user may stop tracking a keyword.
      *
+     * A keyword missing from the local list counts as added for no post.
+     *
      * @since 1.0.0
      *
      * @param string $keyword Keyword as sent.
      *
-     * @return bool True for manage_options, a keyword added for no post, or a post the user may edit.
+     * @return bool True when the user may remove the keyword.
      */
     private function can_remove( string $keyword ): bool {
-        $post_id = RankTrackingStore::all()[ RankTrackingStore::normalise( $keyword ) ]['post_id'] ?? 0;
-
-        return 0 === $post_id || current_user_can( 'manage_options' ) || PostAccess::can_edit( $post_id );
+        return KeywordAccess::can_remove( RankTrackingStore::all()[ RankTrackingStore::normalise( $keyword ) ]['post_id'] ?? 0 );
     }
 
     /**

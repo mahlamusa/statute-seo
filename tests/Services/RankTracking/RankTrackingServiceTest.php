@@ -437,7 +437,8 @@ class RankTrackingServiceTest extends TestCase {
 
     /**
      * A row names its post only when the user may read it, so another user's
-     * draft is neither named nor identified.
+     * draft is neither named nor identified, and offers removal only when
+     * the user may remove the keyword.
      *
      * @since 1.0.0
      *
@@ -446,6 +447,7 @@ class RankTrackingServiceTest extends TestCase {
     public function test_rows_hide_posts_the_user_may_not_read(): void {
         RankTrackingStore::add( array( 'shoes' ), 5, 2840, 'en' );
         RankTrackingStore::add( array( 'boots' ), 6, 2840, 'en' );
+        RankTrackingStore::add( array( 'socks' ), 0, 2840, 'en' );
         Functions\when( 'get_post' )->alias(
             static function ( $post_id ) {
                 $post              = new WP_Post();
@@ -464,8 +466,9 @@ class RankTrackingServiceTest extends TestCase {
 
         $rows = $this->service( $client )->overview( 30 )['keywords'];
 
-        $this->assertSame( array( 5, 0 ), array_column( $rows, 'post_id' ) );
-        $this->assertSame( array( 'Post 5', '' ), array_column( $rows, 'post_title' ) );
+        $this->assertSame( array( 5, 0, 0 ), array_column( $rows, 'post_id' ) );
+        $this->assertSame( array( 'Post 5', '', '' ), array_column( $rows, 'post_title' ) );
+        $this->assertSame( array( false, false, true ), array_column( $rows, 'can_remove' ) );
     }
 
     /**

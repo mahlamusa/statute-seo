@@ -134,7 +134,9 @@
                             <span v-else class="dim">—</span>
                         </td>
                         <td class="rank__action">
+                            <!-- The server refuses to remove keywords of posts the user may not edit, so the button is not offered. -->
                             <button
+                                v-if="row.can_remove"
                                 type="button"
                                 class="btn btn--sm btn--ghost"
                                 :disabled="busyKeyword !== ''"

@@ -20,8 +20,8 @@ use StatuteSeo\Optimize\OptimizeStatus;
 use StatuteSeo\Plugin;
 use StatuteSeo\Services\BulkCancelService;
 use StatuteSeo\Services\BulkOptimizeService;
+use StatuteSeo\Services\PostAccess;
 use WP_Error;
-use WP_Post;
 use WP_REST_Request;
 use WP_REST_Response;
 use WP_REST_Server;
@@ -158,13 +158,11 @@ class OptimizeController {
      * @return WP_REST_Response 202 when queued, 200 when there is nothing to optimize, error otherwise.
      */
     public function optimize_post( WP_REST_Request $request ): WP_REST_Response {
-        $post = get_post( (int) $request->get_param( 'id' ) );
-        if ( ! $post instanceof WP_Post ) {
-            return new WP_REST_Response( array( 'error' => __( 'Post not found.', 'statute-seo' ) ), 404 );
-        }
-        if ( ! current_user_can( 'edit_post', (int) $post->ID ) ) {
+        $post_id = (int) $request->get_param( 'id' );
+        if ( ! PostAccess::can_edit( $post_id ) ) {
             return $this->forbidden();
         }
+        $post = get_post( $post_id );
 
         $unreachable = $this->unreachable_response();
         if ( null !== $unreachable ) {
@@ -235,10 +233,7 @@ class OptimizeController {
      */
     public function revert_optimization( WP_REST_Request $request ): WP_REST_Response {
         $post_id = (int) $request->get_param( 'id' );
-        if ( ! get_post( $post_id ) ) {
-            return new WP_REST_Response( array( 'error' => __( 'Post not found.', 'statute-seo' ) ), 404 );
-        }
-        if ( ! current_user_can( 'edit_post', $post_id ) ) {
+        if ( ! PostAccess::can_edit( $post_id ) ) {
             return $this->forbidden();
         }
 

@@ -49,13 +49,6 @@ if ( ! class_exists( 'WP_Query' ) ) {
         public $found_posts = 0;
 
         /**
-         * Number of result pages.
-         *
-         * @var int
-         */
-        public $max_num_pages = 0;
-
-        /**
          * Record the query arguments and, when a handler is set, load its result.
          *
          * @since 1.0.0

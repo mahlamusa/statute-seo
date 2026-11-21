@@ -310,7 +310,9 @@ final class RankTrackingService {
      * One keyword row.
      *
      * The post is named only when the current user may read it; otherwise
-     * the row has no post, so it does not tell whether that post exists.
+     * the row has no post ID or title. `can_remove` tells whether the user
+     * may stop tracking the keyword ({@see KeywordAccess}); when it is false
+     * the keyword was added for a post, even if the row does not name it.
      *
      * @since 1.0.0
      *
@@ -318,7 +320,7 @@ final class RankTrackingService {
      * @param array{post_id: int, added_at: int, location_code: int, language_code: string} $entry    Stored entry.
      * @param mixed                                                                         $position Position data from the cloud.
      *
-     * @return array<string, mixed> Row: keyword, post, country and language checked, current and previous position, change, ranking URL and history.
+     * @return array<string, mixed> Row: keyword, post, country and language checked, current and previous position, change, ranking URL, history and whether the user may remove it.
      */
     private function row( string $keyword, array $entry, $position ): array {
         $position = is_array( $position ) ? $position : array();
@@ -345,6 +347,7 @@ final class RankTrackingService {
             'delta'             => isset( $position['delta'] ) ? (int) $position['delta'] : null,
             'url'               => isset( $position['url'] ) ? esc_url_raw( (string) $position['url'] ) : '',
             'history'           => $history,
+            'can_remove'        => KeywordAccess::can_remove( $entry['post_id'] ),
         );
     }
 

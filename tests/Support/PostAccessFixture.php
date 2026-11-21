@@ -41,6 +41,7 @@ trait PostAccessFixture {
         'other password'  => 16,
         'own published'   => 17,
         'other block'     => 18,
+        'other trashed'   => 19,
         'nonexistent'     => 999,
     );
 
@@ -62,6 +63,7 @@ trait PostAccessFixture {
             16 => array( 3, 'publish', 'secret' ),
             17 => array( 2, 'publish', '' ),
             18 => array( 3, 'publish', '', 'wp_block' ),
+            19 => array( 3, 'trash', '' ),
         );
         $posts = array();
         foreach ( $rows as $id => $row ) {

@@ -190,8 +190,8 @@ class ContentController {
     /**
      * List posts with SEO data (paginated, filterable, sortable).
      *
-     * Leaves out the posts whose SEO data the user may not read; `total` and
-     * `pages` still count them.
+     * Leaves out the posts whose SEO data the user may not read. The answer
+     * has no total or page count, which would count the posts left out.
      *
      * @since 1.0.0
      *
@@ -205,6 +205,7 @@ class ContentController {
         $query_args                   = $this->build_query_args( $request );
         $query_args['posts_per_page'] = 50;
         $query_args['paged']          = $page;
+        $query_args['no_found_rows']  = true;
 
         $query = new WP_Query( $query_args );
 
@@ -213,14 +214,7 @@ class ContentController {
             $posts[] = $this->format_post( $post );
         }
 
-        return new WP_REST_Response(
-            array(
-                'posts' => $posts,
-                'total' => $query->found_posts,
-                'pages' => $query->max_num_pages,
-            ),
-            200
-        );
+        return new WP_REST_Response( array( 'posts' => $posts ), 200 );
     }
 
     /**

@@ -212,6 +212,9 @@ class ContentControllerPostAccessTest extends TestCase {
 
         $this->assertSame( array( 13, 17 ), array_column( $data['posts'], 'id' ) );
         $this->assertSame( array( false, true ), array_column( $data['posts'], 'canEdit' ) );
+        // No total or page count, which would count the post left out.
+        $this->assertSame( array( 'posts' ), array_keys( $data ) );
+        $this->assertTrue( WP_Query::$last_args['no_found_rows'] );
     }
 
     /**

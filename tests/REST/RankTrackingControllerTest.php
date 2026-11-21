@@ -117,7 +117,8 @@ class RankTrackingControllerTest extends TestCase {
     /**
      * Track keywords in an in-memory store: shoes for the author's own draft,
      * boots for another author's draft, hats for another author's published
-     * post, socks for no post and gloves for a post that no longer exists.
+     * post, socks for no post, gloves for a post that no longer exists and
+     * scarves for another author's trashed post.
      *
      * @since 1.0.0
      *
@@ -142,6 +143,7 @@ class RankTrackingControllerTest extends TestCase {
         RankTrackingStore::add( array( 'hats' ), self::$post_ids['other published'], 2840, 'en' );
         RankTrackingStore::add( array( 'socks' ), 0, 2840, 'en' );
         RankTrackingStore::add( array( 'gloves' ), self::$post_ids['nonexistent'], 2840, 'en' );
+        RankTrackingStore::add( array( 'scarves' ), self::$post_ids['other trashed'], 2840, 'en' );
     }
 
     /**
@@ -163,6 +165,30 @@ class RankTrackingControllerTest extends TestCase {
         $this->assertSame( 403, $response->get_status() );
         $this->assertSame( 'invalid_post', $response->get_data()['code'] );
         $this->assertArrayHasKey( 'boots', RankTrackingStore::all() );
+    }
+
+    /**
+     * An author gets the same refusal for a keyword of a deleted post as for
+     * one of a post they may not edit, so it does not tell the post is gone.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_remove_refusal_is_the_same_for_a_deleted_post(): void {
+        Functions\when( '__' )->returnArg();
+        $this->store_keywords();
+        $this->act_as( 'author' );
+        $responses = array();
+        foreach ( array( 'boots', 'gloves' ) as $keyword ) {
+            $request = new WP_REST_Request();
+            $request->set_param( 'keyword', $keyword );
+            $response    = ( new RankTrackingController() )->remove_keyword( $request );
+            $responses[] = array( $response->get_status(), $response->get_data() );
+        }
+
+        $this->assertSame( 403, $responses[0][0] );
+        $this->assertSame( $responses[0], $responses[1] );
     }
 
     /**
@@ -201,9 +227,13 @@ class RankTrackingControllerTest extends TestCase {
             'author, other draft'            => array( 'author', 'boots', false ),
             'author, other published'        => array( 'author', 'hats', false ),
             'author, no post'                => array( 'author', 'socks', true ),
-            'author, not tracked here'       => array( 'author', 'scarves', true ),
+            'author, not tracked here'       => array( 'author', 'mittens', true ),
             'author, deleted post'           => array( 'author', 'gloves', false ),
+            'author, other trashed'          => array( 'author', 'scarves', false ),
             'editor, other draft'            => array( 'editor', 'boots', true ),
+            'editor, deleted post'           => array( 'editor', 'gloves', true ),
+            'editor, other trashed'          => array( 'editor', 'scarves', true ),
+            'subscriber, deleted post'       => array( 'subscriber', 'gloves', false ),
             'administrator, deleted post'    => array( 'administrator', 'gloves', true ),
             'administrator, other published' => array( 'administrator', 'hats', true ),
         );
