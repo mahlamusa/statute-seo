@@ -5,7 +5,7 @@ category: dashboard
 category_title: Dashboard and site audit
 tags: [dashboard, keywords, meta-description]
 order: 2
-excerpt: The Up next card on the dashboard lists your biggest content gaps in priority order. Each Fix button opens a filtered list of exactly the posts that need that fix.
+excerpt: The Up next card on the dashboard lists your biggest content gaps in priority order. Each Fix link opens a filtered list of exactly the posts that need that fix.
 plan: free
 screenshots: [dashboard--action-items--01-up-next.png, dashboard--action-items--02-filtered-post-list.png]
 updated: 2026-11-21
@@ -32,8 +32,8 @@ When nothing is left, the card shows "All clear: No action items right now. Grea
 
 ## Fix the posts in an item
 
-1. Click **Fix** next to an item.
-2. The posts list opens on its **Published** view, filtered to the affected posts, so it lists the posts the item counted. A notice at the top says which filter is on, for example "SEO filter active: Posts missing a meta description." If several post types are affected, the item counts them all and you land on the type with the most affected posts; switch to another type from the admin menu (the filter does not carry over).
+1. Click **Fix** next to an item. If the item affects more than one post type, it shows one link per type with that type's count instead, for example **Fix 3 Posts** and **Fix 5 Articles**; click the one you want to work on. The item's total is the sum of those counts.
+2. The list opens on its **Published** view, filtered to the affected posts, so it shows exactly the number on the link you clicked. A notice at the top says which filter is on, for example "SEO filter active: Posts missing a meta description." Knowledge Base articles open in the Articles app with its SEO filter applied.
 3. Work through the list:
    - Click the score chip in a row to open the SEO drawer and fix that post without leaving the list. See [Optimise your first post](../getting-started/06-optimise-your-first-post.md).
    - Or tick several posts and use a bulk action: **Run SEO Audit** re-scores them for free; with Statute Cloud, **Generate SEO titles and descriptions** and **Optimize SEO** fix them with AI.
