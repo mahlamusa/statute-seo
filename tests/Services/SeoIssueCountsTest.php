@@ -211,9 +211,10 @@ class SeoIssueCountsTest extends TestCase {
     /**
      * Every Dashboard card count equals the list its fix link opens, in the core list and in the KB Articles app.
      *
-     * The card shows the total over the tracked types, and the per type
-     * breakdown picks the list to open, so each type's count must equal that
-     * type's list, and the card must be their sum. The fourth card is the
+     * The card shows the total over the tracked types and, when several
+     * types have matches, one fix link per type labelled with that type's
+     * count, so each type's count must equal that type's list, and the card
+     * must be their sum. The fourth card is the
      * published total less the optimised posts, as the Dashboard works it out.
      *
      * @since 1.0.0

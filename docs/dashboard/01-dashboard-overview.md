@@ -63,7 +63,7 @@ Each button shows its cost in credits and your balance before you click.
 
 ## Up next: action items
 
-A short, prioritised list of content problems with a **Fix** button for each. **Fix** opens the matching list of posts so you can work through them. See [Work through action items](02-action-items.md).
+A short, prioritised list of content problems with a **Fix** button for each, or one **Fix** link per post type when an item affects several types. Each opens the matching list of posts so you can work through them. See [Work through action items](02-action-items.md).
 
 ## Trends: score and traffic
 
