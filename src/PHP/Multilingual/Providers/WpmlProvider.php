@@ -135,6 +135,42 @@ class WpmlProvider extends AbstractProvider {
     }
 
     /**
+     * Archive URLs of a post type in every active language.
+     *
+     * Only a post type WPML translates gets alternates. WPML converts the
+     * archive link to each language, including a translated archive slug.
+     *
+     * @since 1.0.0
+     *
+     * @param string $post_type Post type slug.
+     *
+     * @return array<string, array{id: int, url: string}> Archive URLs keyed by locale.
+     */
+    public function get_post_type_archive_translations( string $post_type ): array {
+        if ( '' === $post_type || ! $this->is_active() || ! apply_filters( 'wpml_is_translated_post_type', false, $post_type ) ) { // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WPML public API filter, not a hook this plugin defines.
+            return array();
+        }
+
+        $link = get_post_type_archive_link( $post_type );
+        if ( ! is_string( $link ) || '' === $link ) {
+            return array();
+        }
+
+        $default = (string) apply_filters( 'wpml_default_language', null ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WPML public API filter, not a hook this plugin defines.
+
+        $result = array();
+        foreach ( $this->get_active_languages() as $code => $locale ) {
+            $url = apply_filters( 'wpml_permalink', $link, $code, true ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WPML public API filter, not a hook this plugin defines.
+            if ( ! is_string( $url ) || '' === $url ) {
+                continue;
+            }
+            $result = $this->add_translation( $result, $locale, 0, $url, (string) $code === $default );
+        }
+
+        return $result;
+    }
+
+    /**
      * Look up an object in every active language, keyed by hreflang code.
      *
      * Languages are added in WPML's language order and the default language

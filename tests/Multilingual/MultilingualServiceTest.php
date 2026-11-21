@@ -11,14 +11,19 @@ namespace StatuteSeo\Tests\Multilingual;
 use Brain\Monkey;
 use Brain\Monkey\Filters;
 use Brain\Monkey\Functions;
+use Mockery;
 use PHPUnit\Framework\TestCase;
+use ReflectionProperty;
+use StatuteSeo\Frontend\LicensioKb;
 use StatuteSeo\Meta\RobotsDirectives;
 use StatuteSeo\Multilingual\MultilingualService;
 use StatuteSeo\Multilingual\ProviderInterface;
 use StatuteSeo\Multilingual\ProviderRegistry;
+use WP_Post_Type;
 use WP_Term;
 
 require_once __DIR__ . '/stubs/WP_Term.php';
+require_once __DIR__ . '/stubs/WP_Post_Type.php';
 
 /**
  * Checks that only published, indexable translations are advertised.
@@ -65,6 +70,13 @@ class MultilingualServiceTest extends TestCase {
     private ?array $map = null;
 
     /**
+     * Post type archive URLs the stub provider returns.
+     *
+     * @var array<string, array{id: int, url: string}>
+     */
+    private array $archive = array();
+
+    /**
      * Slug the stub provider reports.
      *
      * @var string
@@ -84,13 +96,18 @@ class MultilingualServiceTest extends TestCase {
         Functions\stubEscapeFunctions();
         ProviderRegistry::reset();
 
-        $this->map  = null;
-        $this->slug = 'stub';
+        $this->map     = null;
+        $this->archive = array();
+        $this->slug    = 'stub';
         Filters\expectApplied( 'statute_seo_multilingual_active_provider' )->andReturnUsing(
             function () {
-                return $this->stub_provider( $this->map, $this->slug );
+                return $this->stub_provider( $this->map, $this->slug, $this->archive );
             }
         );
+        Functions\when( 'is_post_type_archive' )->justReturn( false );
+        Functions\when( 'is_search' )->justReturn( false );
+        Functions\when( 'is_paged' )->justReturn( false );
+        ( new ReflectionProperty( LicensioKb::class, 'enabled' ) )->setValue( null, false );
 
         Functions\when( 'is_post_publicly_viewable' )->alias(
             static function ( $post_id ) {
@@ -113,7 +130,10 @@ class MultilingualServiceTest extends TestCase {
      */
     protected function tearDown(): void {
         ProviderRegistry::reset();
+        ( new ReflectionProperty( LicensioKb::class, 'enabled' ) )->setValue( null, null );
+        unset( $GLOBALS['wp_rewrite'] );
         Monkey\tearDown();
+        Mockery::close();
         parent::tearDown();
     }
 
@@ -380,6 +400,168 @@ class MultilingualServiceTest extends TestCase {
     }
 
     /**
+     * On page 2 of a term archive each alternate is page 2 of that translation.
+     *
+     * The set then matches the canonical, which points page 2 at itself.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_head_hreflang_on_paged_term_points_at_same_page(): void {
+        $this->map = array(
+            'en-US' => array(
+                'id'  => self::PUBLISHED,
+                'url' => 'https://example.com/category/news/',
+            ),
+            'fr-FR' => array(
+                'id'  => 0,
+                'url' => 'https://example.com/fr/category/actualites/',
+            ),
+        );
+        $this->view_term_page_two();
+
+        $this->assertSame(
+            '<link rel="alternate" hreflang="en-US" href="https://example.com/category/news/page/2/" />' . "\n"
+            . '<link rel="alternate" hreflang="fr-FR" href="https://example.com/fr/category/actualites/page/2/" />' . "\n"
+            . '<link rel="alternate" hreflang="x-default" href="https://example.com/category/news/page/2/" />' . "\n",
+            $this->capture_head()
+        );
+    }
+
+    /**
+     * Sitemap alternates stay on page 1 whatever page the request is on.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_sitemap_term_alternates_stay_on_first_page(): void {
+        $this->map = array(
+            'en-US' => array(
+                'id'  => self::PUBLISHED,
+                'url' => 'https://example.com/category/news/',
+            ),
+        );
+        $this->view_term_page_two();
+
+        $entry = ( new MultilingualService() )->annotate_sitemap_entry(
+            array( 'loc' => 'https://example.com/category/news/' ),
+            array(
+                'type'      => 'term',
+                'object_id' => self::PUBLISHED,
+                'taxonomy'  => 'category',
+            )
+        );
+
+        $this->assertSame( array( 'en-US' => 'https://example.com/category/news/' ), $entry['alternates'] );
+    }
+
+    /**
+     * A post type archive prints the archive in every language the provider maps.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_head_hreflang_on_post_type_archive(): void {
+        $this->archive = $this->archive_map();
+        $this->view_post_type_archive( 'docs' );
+
+        $this->assertSame(
+            '<link rel="alternate" hreflang="en-US" href="https://example.com/docs/" />' . "\n"
+            . '<link rel="alternate" hreflang="fr-FR" href="https://example.com/fr/docs/" />' . "\n"
+            . '<link rel="alternate" hreflang="x-default" href="https://example.com/docs/" />' . "\n",
+            $this->capture_head()
+        );
+    }
+
+    /**
+     * Page 2 of a post type archive points each alternate at page 2.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_head_hreflang_on_paged_post_type_archive_points_at_same_page(): void {
+        $this->archive = $this->archive_map();
+        $this->view_post_type_archive( 'docs' );
+        $this->stub_page_two();
+
+        $html = $this->capture_head();
+
+        $this->assertStringContainsString( 'hreflang="en-US" href="https://example.com/docs/page/2/"', $html );
+        $this->assertStringContainsString( 'hreflang="fr-FR" href="https://example.com/fr/docs/page/2/"', $html );
+    }
+
+    /**
+     * The knowledge base archive keeps its alternates on page 1, like its canonical.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_head_hreflang_on_paged_kb_archive_stays_on_first_page(): void {
+        ( new ReflectionProperty( LicensioKb::class, 'enabled' ) )->setValue( null, true );
+        $this->archive = $this->archive_map();
+        $this->view_post_type_archive( LicensioKb::POST_TYPE );
+        $this->stub_page_two();
+
+        $html = $this->capture_head();
+
+        $this->assertStringContainsString( 'hreflang="en-US" href="https://example.com/docs/"', $html );
+        $this->assertStringNotContainsString( 'page/2', $html );
+    }
+
+    /**
+     * A search on a post type gets no hreflang, even though WordPress flags it as the archive.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_head_hreflang_skips_post_type_search(): void {
+        $this->archive = $this->archive_map();
+        $this->view_post_type_archive( 'docs' );
+        Functions\when( 'is_search' )->justReturn( true );
+
+        $this->assertSame( '', $this->capture_head() );
+    }
+
+    /**
+     * Polylang's hreflang is emptied on a post type archive the provider maps.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_polylang_head_hreflang_is_suppressed_on_mapped_post_type_archive(): void {
+        $this->slug    = 'polylang';
+        $this->archive = $this->archive_map();
+        $this->view_post_type_archive( 'docs' );
+
+        $this->assertSame( array(), ( new MultilingualService() )->filter_polylang_hreflang( array( 'en' => 'https://example.com/docs/' ) ) );
+    }
+
+    /**
+     * Polylang keeps its hreflang on a post type archive the provider cannot map.
+     *
+     * We print none there, so removing Polylang's would leave the page without any.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_polylang_head_hreflang_is_kept_on_unmapped_post_type_archive(): void {
+        $this->slug = 'polylang';
+        $this->view_post_type_archive( 'docs' );
+
+        $hreflangs = array( 'en' => 'https://example.com/docs/' );
+        $this->assertSame( $hreflangs, ( new MultilingualService() )->filter_polylang_hreflang( $hreflangs ) );
+        $this->assertSame( '', $this->capture_head() );
+    }
+
+    /**
      * Run the head output and return what it printed.
      *
      * @since 1.0.0
@@ -393,16 +575,103 @@ class MultilingualServiceTest extends TestCase {
     }
 
     /**
+     * Archive URLs of the docs post type in English and French.
+     *
+     * @since 1.0.0
+     *
+     * @return array<string, array{id: int, url: string}>
+     */
+    private function archive_map(): array {
+        return array(
+            'en-US' => array(
+                'id'  => 0,
+                'url' => 'https://example.com/docs/',
+            ),
+            'fr-FR' => array(
+                'id'  => 0,
+                'url' => 'https://example.com/fr/docs/',
+            ),
+        );
+    }
+
+    /**
+     * Make the request the archive of a post type.
+     *
+     * @since 1.0.0
+     *
+     * @param string $post_type Post type key.
+     *
+     * @return void
+     */
+    private function view_post_type_archive( string $post_type ): void {
+        $object       = new WP_Post_Type();
+        $object->name = $post_type;
+
+        Functions\when( 'is_singular' )->justReturn( false );
+        Functions\when( 'is_category' )->justReturn( false );
+        Functions\when( 'is_tag' )->justReturn( false );
+        Functions\when( 'is_tax' )->justReturn( false );
+        Functions\when( 'is_post_type_archive' )->justReturn( true );
+        Functions\when( 'get_queried_object' )->justReturn( $object );
+    }
+
+    /**
+     * Make the request page 2 of a category archive.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    private function view_term_page_two(): void {
+        $term           = new WP_Term();
+        $term->term_id  = self::PUBLISHED;
+        $term->taxonomy = 'category';
+
+        Functions\when( 'is_singular' )->justReturn( false );
+        Functions\when( 'is_category' )->justReturn( true );
+        Functions\when( 'get_queried_object' )->justReturn( $term );
+        $this->stub_page_two();
+    }
+
+    /**
+     * Make the request page 2 under pretty permalinks.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    private function stub_page_two(): void {
+        $rewrite                  = Mockery::mock();
+        $rewrite->pagination_base = 'page';
+        $rewrite->shouldReceive( 'using_permalinks' )->andReturn( true );
+        $GLOBALS['wp_rewrite'] = $rewrite; // phpcs:ignore WordPress.WP.GlobalVariablesOverride.Prohibited -- Stands in for the rewrite object.
+
+        Functions\when( 'is_paged' )->justReturn( true );
+        Functions\when( 'get_query_var' )->justReturn( 2 );
+        Functions\when( 'trailingslashit' )->alias(
+            static function ( $url ) {
+                return rtrim( $url, '/' ) . '/';
+            }
+        );
+        Functions\when( 'user_trailingslashit' )->alias(
+            static function ( $url ) {
+                return rtrim( $url, '/' ) . '/';
+            }
+        );
+    }
+
+    /**
      * Build a provider returning a published, a draft, a private and a noindex translation.
      *
      * @since 1.0.0
      *
      * @param array<string, array{id: int, url: string}>|null $map  Translations to return, or null for the default set.
-     * @param string                                          $slug Slug the provider reports.
+     * @param string                                          $slug    Slug the provider reports.
+     * @param array<string, array{id: int, url: string}>      $archive Post type archive URLs to return.
      *
      * @return ProviderInterface
      */
-    private function stub_provider( ?array $map, string $slug ): ProviderInterface {
+    private function stub_provider( ?array $map, string $slug, array $archive ): ProviderInterface {
         $map = $map ?? array(
             'en-US' => array(
                 'id'  => self::PUBLISHED,
@@ -422,7 +691,7 @@ class MultilingualServiceTest extends TestCase {
             ),
         );
 
-        return new class( $map, $slug ) implements ProviderInterface {
+        return new class( $map, $slug, $archive ) implements ProviderInterface {
 
             /**
              * Translations returned for posts and terms.
@@ -439,14 +708,23 @@ class MultilingualServiceTest extends TestCase {
             private string $slug;
 
             /**
+             * Post type archive URLs.
+             *
+             * @var array<string, array{id: int, url: string}>
+             */
+            private array $archive;
+
+            /**
              * Store the translations map and slug.
              *
              * @param array<string, array{id: int, url: string}> $map  Translations map.
-             * @param string                                     $slug Provider slug.
+             * @param string                                     $slug    Provider slug.
+             * @param array<string, array{id: int, url: string}> $archive Post type archive URLs.
              */
-            public function __construct( array $map, string $slug ) {
-                $this->map  = $map;
-                $this->slug = $slug;
+            public function __construct( array $map, string $slug, array $archive ) {
+                $this->map     = $map;
+                $this->slug    = $slug;
+                $this->archive = $archive;
             }
 
             /**
@@ -517,6 +795,18 @@ class MultilingualServiceTest extends TestCase {
             public function get_term_translations( int $term_id, string $taxonomy ): array {
                 unset( $term_id, $taxonomy );
                 return $this->map;
+            }
+
+            /**
+             * Post type archive URLs.
+             *
+             * @param string $post_type Post type slug.
+             *
+             * @return array<string, array{id: int, url: string}>
+             */
+            public function get_post_type_archive_translations( string $post_type ): array {
+                unset( $post_type );
+                return $this->archive;
             }
         };
     }

@@ -31,7 +31,9 @@ Statute SEO recognises these plugins. If more than one is active, the first one 
 
 TranslatePress, Weglot, GTranslate and Linguise translate pages on the fly and print their own hreflang links, so Statute SEO leaves them in charge and adds nothing.
 
-With WPML and Polylang, Statute SEO removes the plugin's own hreflang links only on the pages it handles: single posts, pages and other single items, and category, tag or other term archives. Those pages carry at most one set, the one Statute SEO prints; a page that is `noindex` or has no indexable translation carries none. On other pages, such as date archives or a homepage that shows your latest posts, Statute SEO prints none and the translation plugin's own links stay.
+With WPML and Polylang, Statute SEO removes the plugin's own hreflang links only on the pages it handles: single posts, pages and other single items, category, tag or other term archives, and the archive of a translated post type, such as the knowledge base at `/docs/`. Those pages carry at most one set, the one Statute SEO prints; a page that is `noindex` or has no indexable translation carries none. On other pages, such as date archives or a homepage that shows your latest posts, Statute SEO prints none and the translation plugin's own links stay.
+
+With MultilingualPress, qTranslate-XT or Bogo, Statute SEO prints no hreflang links on post type archives.
 
 With MultilingualPress, qTranslate-XT or Bogo, Statute SEO does not remove anything the translation plugin prints. If that plugin also prints hreflang links, a page can carry two sets. View the page source to check, and turn off the plugin's own hreflang output if it has a setting for it.
 
@@ -39,7 +41,7 @@ With MultilingualPress, qTranslate-XT or Bogo, Statute SEO does not remove anyth
 
 With WPML, Polylang, MultilingualPress, qTranslate-XT or Bogo active:
 
-**In the page head** of each post, page and category or tag archive that has translations:
+**In the page head** of each post, page, category or tag archive and post type archive that has translations:
 
 ```html
 <link rel="alternate" hreflang="en-GB" href="https://example.com/about/" />
@@ -49,6 +51,8 @@ With WPML, Polylang, MultilingualPress, qTranslate-XT or Bogo active:
 
 - One link per language, including the page itself.
 - An `x-default` link that points at the version in your default language.
+- On page 2 and later of an archive, each link points at the same page in that language, matching the page's canonical. The knowledge base archive is the exception: its later pages show the same categories as page 1 and their canonical is page 1, so its links point at page 1.
+- On a post type archive, Polylang lists only the languages that have published posts of that type. WPML lists every active language.
 
 **In the XML sitemap**, each post and term entry lists its translations as `xhtml:link` alternates, so search engines can find every language version from the sitemap too. The Sitemap module must be on.
 

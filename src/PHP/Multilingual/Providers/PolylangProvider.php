@@ -125,6 +125,47 @@ class PolylangProvider extends AbstractProvider {
     }
 
     /**
+     * Archive URLs of a post type in every language that has posts of it.
+     *
+     * Follows Polylang's own rules for its hreflang links: the post type
+     * must be translated, and a language with no published posts of the
+     * type is left out because its archive is empty.
+     *
+     * @since 1.0.0
+     *
+     * @param string $post_type Post type slug.
+     *
+     * @return array<string, array{id: int, url: string}>
+     */
+    public function get_post_type_archive_translations( string $post_type ): array {
+        if ( '' === $post_type || ! function_exists( 'pll_is_translated_post_type' ) || ! pll_is_translated_post_type( $post_type ) || ! function_exists( 'pll_count_posts' ) || ! function_exists( 'PLL' ) ) {
+            return array();
+        }
+
+        $polylang = PLL();
+        $link     = get_post_type_archive_link( $post_type );
+        if ( ! isset( $polylang->links_model, $polylang->model ) || ! is_string( $link ) || '' === $link ) {
+            return array();
+        }
+
+        $default = function_exists( 'pll_default_language' ) ? (string) pll_default_language() : '';
+        $result  = array();
+        foreach ( $this->locales() as $slug => $code ) {
+            $language = $polylang->model->get_language( $slug );
+            if ( ! $language || pll_count_posts( $slug, array( 'post_type' => $post_type ) ) < 1 ) {
+                continue;
+            }
+            $url = $polylang->links_model->switch_language_in_link( $link, $language );
+            if ( ! is_string( $url ) || '' === $url ) {
+                continue;
+            }
+            $result = $this->add_translation( $result, $code, 0, $url, $slug === $default );
+        }
+
+        return $result;
+    }
+
+    /**
      * Turn a Polylang translation map into a map keyed by hreflang code.
      *
      * Languages are added in Polylang's language order and the default
@@ -139,58 +180,54 @@ class PolylangProvider extends AbstractProvider {
      * @return array<string, array{id: int, url: string}>
      */
     private function translations_by_code( array $map, callable $url_for ): array {
-        $order   = function_exists( 'pll_languages_list' ) ? (array) pll_languages_list() : array();
-        $map     = array_replace( array_intersect_key( array_flip( $order ), $map ), $map );
         $default = function_exists( 'pll_default_language' ) ? (string) pll_default_language() : '';
 
         $result = array();
-        foreach ( $map as $slug => $translated_id ) {
-            $translated_id = (int) $translated_id;
+        foreach ( $this->locales() as $slug => $code ) {
+            $translated_id = isset( $map[ $slug ] ) ? (int) $map[ $slug ] : 0;
             if ( $translated_id <= 0 ) {
                 continue;
             }
-            $code = $this->locale_for_slug( (string) $slug );
-            $url  = $url_for( $translated_id );
-            if ( '' === $code || ! is_string( $url ) || '' === $url ) {
+            $url = $url_for( $translated_id );
+            if ( ! is_string( $url ) || '' === $url ) {
                 continue;
             }
-            $result = $this->add_translation( $result, $code, $translated_id, $url, (string) $slug === $default );
+            $result = $this->add_translation( $result, $code, $translated_id, $url, $slug === $default );
         }
 
         return $result;
     }
 
     /**
-     * Resolve a Polylang language slug (e.g. `en`, `fr`) to a BCP-47 locale.
+     * Hreflang codes of every Polylang language, keyed by language slug.
      *
-     * Falls back to the raw slug normalised to lowercase when Polylang's
-     * locale lookup is unavailable.
+     * Read from the language list itself rather than the language switcher,
+     * which hides languages that have no content yet. Languages come in
+     * Polylang's language order.
      *
      * @since 1.0.0
      *
-     * @param string $slug Polylang language slug.
-     *
-     * @return string Normalised locale or empty string on miss.
+     * @return array<string, string> Map of language slug to normalised hreflang code.
      */
-    private function locale_for_slug( string $slug ): string {
-        if ( '' === $slug ) {
-            return '';
+    private function locales(): array {
+        if ( ! function_exists( 'pll_languages_list' ) ) {
+            return array();
         }
 
-        static $cache = array();
-        if ( isset( $cache[ $slug ] ) ) {
-            return $cache[ $slug ];
+        $slugs   = (array) pll_languages_list();
+        $locales = (array) pll_languages_list( array( 'fields' => 'locale' ) );
+        if ( count( $slugs ) !== count( $locales ) ) {
+            return array();
         }
 
-        $locale = '';
-        if ( function_exists( 'pll_the_languages' ) ) {
-            $languages = pll_the_languages( array( 'raw' => 1 ) );
-            if ( is_array( $languages ) && isset( $languages[ $slug ]['locale'] ) ) {
-                $locale = (string) $languages[ $slug ]['locale'];
+        $codes = array();
+        foreach ( array_combine( $slugs, $locales ) as $slug => $locale ) {
+            $locale = (string) $locale;
+            if ( '' !== $locale ) {
+                $codes[ (string) $slug ] = $this->normalize_locale( $locale );
             }
         }
 
-        $cache[ $slug ] = '' === $locale ? $this->normalize_locale( $slug ) : $this->normalize_locale( $locale );
-        return $cache[ $slug ];
+        return $codes;
     }
 }

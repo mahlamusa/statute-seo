@@ -102,10 +102,10 @@ $translations = apply_filters( 'statute_seo_hreflang_links', $translations, $con
 ```
 
 - **Parameters:**
-  - `$translations` (array) Map of `locale => URL` for the current post or term. Translations that are noindexed or not publicly viewable are already removed.
-  - `$context` (array) `object_id` (int), `object_type` (`post` or `term`) and `provider_slug` (string).
+  - `$translations` (array) Map of `locale => URL` for the current post, term or post type archive. Translations that are noindexed or not publicly viewable are already removed. On page 2 and later of an archive, each URL is already that page of the translation.
+  - `$context` (array) `object_id` (int, 0 on a post type archive), `object_type` (`post`, `term` or `post_type_archive`), `provider_slug` (string), and `post_type` (string) on a post type archive.
 - **Returns:** (array) The map. Return an empty array to print no hreflang links.
-- **Fires:** on `statute_seo_head` at priority 90, on singular pages and term archives, when a provider is active, does not print its own hreflang, and the page is not noindexed. Statute SEO then prints one `<link rel="alternate" hreflang>` per entry and an `x-default` link.
+- **Fires:** on `statute_seo_head` at priority 90, on singular pages, term archives and post type archives (post type archives with WPML and Polylang only), when a provider is active, does not print its own hreflang, and the page is not noindexed. Statute SEO then prints one `<link rel="alternate" hreflang>` per entry and an `x-default` link.
 
 This filter changes the head links only, not the sitemap alternates.
 

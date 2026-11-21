@@ -119,4 +119,21 @@ interface ProviderInterface {
      * @return array<string, array{id: int, url: string}> Map of `locale => { id, url }`.
      */
     public function get_term_translations( int $term_id, string $taxonomy ): array;
+
+    /**
+     * Archive URLs of a post type in every language, keyed by BCP-47 locale.
+     *
+     * Each entry is the URL of page 1 of the post type archive in that
+     * language, with `id` 0 because an archive is not a local object. An
+     * empty array means the provider cannot map the archive, so the
+     * orchestrator prints no hreflang there and leaves the translation
+     * plugin's own links in place.
+     *
+     * @since 1.0.0
+     *
+     * @param string $post_type Post type slug.
+     *
+     * @return array<string, array{id: int, url: string}> Map of `locale => { id, url }`.
+     */
+    public function get_post_type_archive_translations( string $post_type ): array;
 }
