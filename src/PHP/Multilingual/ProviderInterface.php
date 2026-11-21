@@ -142,4 +142,22 @@ interface ProviderInterface {
      * @return array<string, array{id: int, url: string}> Map of `locale => { id, url }`.
      */
     public function get_post_type_archive_translations( string $post_type, int $min_posts ): array;
+
+    /**
+     * Run a check in the language of one translation.
+     *
+     * Queries made by the check see the posts and terms of that language,
+     * as the translation's own page does. A provider that filters queries
+     * by the current language switches to the translation's language for
+     * the check and back afterwards. A provider that cannot tell which of
+     * its languages the locale is reports the check as failed.
+     *
+     * @since 1.0.0
+     *
+     * @param string   $locale BCP-47 locale of the translation, as keyed in a translations map.
+     * @param callable $check  Check to run; returns whether it holds.
+     *
+     * @return bool What the check returns.
+     */
+    public function in_language( string $locale, callable $check ): bool;
 }

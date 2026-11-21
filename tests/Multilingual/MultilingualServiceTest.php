@@ -95,6 +95,15 @@ class MultilingualServiceTest extends TestCase {
     public static int $min_posts = 0;
 
     /**
+     * Locales the service ran a page check in, in order.
+     *
+     * @since 1.0.0
+     *
+     * @var string[]
+     */
+    public static array $check_locales = array();
+
+    /**
      * Saved Statute SEO settings, as `get_option` returns them.
      *
      * @since 1.0.0
@@ -132,6 +141,7 @@ class MultilingualServiceTest extends TestCase {
         $this->settings            = array();
         $this->terms_with_page_two = array();
         self::$min_posts           = 0;
+        self::$check_locales       = array();
         WP_Query::$last_args       = array();
         WP_Query::$handler         = function ( array $args ): array {
             return in_array( $args['tax_query'][0]['terms'], $this->terms_with_page_two, true ) ? array( 99 ) : array();
@@ -503,7 +513,26 @@ class MultilingualServiceTest extends TestCase {
         $this->assertSame( 'publish', $args['post_status'] );
         $this->assertSame( '', $args['post_type'] );
         $this->assertSame( '', $args['lang'] );
-        $this->assertTrue( $args['suppress_filters'] );
+        $this->assertArrayNotHasKey( 'suppress_filters', $args );
+    }
+
+    /**
+     * Each translation's page check runs in that translation's language.
+     *
+     * The term being viewed is kept without a check.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_paged_term_check_runs_in_the_translation_language(): void {
+        $this->map                 = $this->term_map( 5 );
+        $this->terms_with_page_two = array( 5 );
+        $this->view_term_page_two();
+
+        $this->capture_head();
+
+        $this->assertSame( array( 'fr-FR' ), self::$check_locales );
     }
 
     /**
@@ -1060,6 +1089,21 @@ class MultilingualServiceTest extends TestCase {
                 unset( $post_type );
                 MultilingualServiceTest::$min_posts = $min_posts;
                 return $this->archive;
+            }
+
+            /**
+             * Run a check, recording the locale it runs in.
+             *
+             * @since 1.0.0
+             *
+             * @param string   $locale BCP-47 locale of the translation.
+             * @param callable $check  Check to run.
+             *
+             * @return bool What the check returns.
+             */
+            public function in_language( string $locale, callable $check ): bool {
+                MultilingualServiceTest::$check_locales[] = $locale;
+                return (bool) $check();
             }
         };
     }

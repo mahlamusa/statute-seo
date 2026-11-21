@@ -156,7 +156,7 @@ class MultilingualService {
             return;
         }
 
-        $translations = $this->public_urls( $this->existing_pages( $this->fetch_translations( $provider, $queried ), $queried ), $queried['type'] );
+        $translations = $this->public_urls( $this->existing_pages( $provider, $this->fetch_translations( $provider, $queried ), $queried ), $queried['type'] );
         if ( empty( $translations ) || ( $this->follows_page( $queried ) && ArchivePage::min_posts() > 1 && count( $translations ) < 2 ) ) {
             return;
         }
@@ -368,26 +368,33 @@ class MultilingualService {
      * itself is kept. A translation without a local term ID, such as one on
      * another site of a network, cannot be checked and is dropped. Post type
      * archives are checked by the provider, which counts each language's
-     * posts.
+     * posts. Each translation is checked in its own language.
      *
      * @since 1.0.0
      *
+     * @param ProviderInterface                             $provider     Active provider.
      * @param array<string, array{id: int, url: string}>    $translations Map of `locale => { id, url }`.
      * @param array{type: string, id: int, subtype: string} $queried      Resolved object struct.
      *
      * @return array<string, array{id: int, url: string}> The translations whose current page exists.
      */
-    private function existing_pages( array $translations, array $queried ): array {
+    private function existing_pages( ProviderInterface $provider, array $translations, array $queried ): array {
         if ( 'term' !== $queried['type'] || ArchivePage::min_posts() < 2 ) {
             return $translations;
         }
 
         return array_filter(
             $translations,
-            static function ( array $translation ) use ( $queried ): bool {
+            static function ( array $translation, string $locale ) use ( $provider, $queried ): bool {
                 return $translation['id'] === $queried['id']
-                    || ( $translation['id'] > 0 && ArchivePage::term_page_exists( $translation['id'], $queried['subtype'] ) );
-            }
+                    || ( $translation['id'] > 0 && $provider->in_language(
+                        $locale,
+                        static function () use ( $translation, $queried ): bool {
+                            return ArchivePage::term_page_exists( $translation['id'], $queried['subtype'] );
+                        }
+                    ) );
+            },
+            ARRAY_FILTER_USE_BOTH
         );
     }
 
