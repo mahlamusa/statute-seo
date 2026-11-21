@@ -174,6 +174,40 @@ class WpmlProvider extends AbstractProvider {
     }
 
     /**
+     * Run a check in the WPML language of one translation.
+     *
+     * WPML limits queries to the current language and adjusts term IDs to
+     * it, so the check runs with WPML switched to the translation's
+     * language and switched back afterwards, even when the check throws.
+     * When two languages share the locale, the site default language wins,
+     * otherwise the first in WPML's order, as in the translations map. A
+     * locale of no active language fails the check.
+     *
+     * @since 1.0.0
+     *
+     * @param string   $locale BCP-47 locale of the translation.
+     * @param callable $check  Check to run; returns whether it holds.
+     *
+     * @return bool What the check returns, or false for an unknown locale.
+     */
+    public function in_language( string $locale, callable $check ): bool {
+        $codes = array_map( 'strval', array_keys( $this->get_active_languages(), $locale, true ) );
+        if ( empty( $codes ) ) {
+            return false;
+        }
+
+        $default = (string) apply_filters( 'wpml_default_language', null ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WPML public API filter, not a hook this plugin defines.
+        $code    = in_array( $default, $codes, true ) ? $default : $codes[0];
+
+        do_action( 'wpml_switch_language', $code ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WPML public API action, not a hook this plugin defines.
+        try {
+            return (bool) $check();
+        } finally {
+            do_action( 'wpml_switch_language', null ); // phpcs:ignore WordPress.NamingConventions.PrefixAllGlobals.NonPrefixedHooknameFound -- WPML public API action, not a hook this plugin defines.
+        }
+    }
+
+    /**
      * Look up an object in every active language, keyed by hreflang code.
      *
      * Languages are added in WPML's language order and the default language

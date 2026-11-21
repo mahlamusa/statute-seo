@@ -9,9 +9,12 @@
 namespace StatuteSeo\Tests\Multilingual;
 
 use Brain\Monkey;
+use Brain\Monkey\Actions;
 use Brain\Monkey\Filters;
 use Brain\Monkey\Functions;
 use PHPUnit\Framework\TestCase;
+use RuntimeException;
+use stdClass;
 use StatuteSeo\Multilingual\Providers\WpmlProvider;
 
 /**
@@ -212,5 +215,101 @@ class WpmlProviderTest extends TestCase {
         Functions\when( 'get_post_type_archive_link' )->justReturn( 'https://example.com/docs/' );
 
         $this->assertSame( array(), ( new WpmlProvider() )->get_post_type_archive_translations( 'docs', 11 ) );
+    }
+
+    /**
+     * A check runs with WPML switched to the translation's language, then switched back.
+     *
+     * When two languages share the locale, the default language wins,
+     * otherwise the first in WPML's order.
+     *
+     * @since 1.0.0
+     *
+     * @dataProvider defaults
+     *
+     * @param string $default_language Default WPML language code.
+     * @param int    $expected         Object ID of the language that takes the shared code.
+     *
+     * @return void
+     */
+    public function test_check_runs_in_the_translation_language( string $default_language, int $expected ): void {
+        Filters\expectApplied( 'wpml_default_language' )->andReturn( $default_language );
+        $log = $this->log_switches();
+
+        $result = ( new WpmlProvider() )->in_language(
+            'de-DE',
+            static function () use ( $log ): bool {
+                $log->calls[] = 'check';
+                return true;
+            }
+        );
+
+        $this->assertTrue( $result );
+        $this->assertSame( array( array_search( $expected, self::OBJECTS, true ), 'check', null ), $log->calls );
+    }
+
+    /**
+     * WPML switches back to the language it had when the check throws.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_check_that_throws_still_switches_back(): void {
+        Filters\expectApplied( 'wpml_default_language' )->andReturn( 'en' );
+        $log = $this->log_switches();
+
+        try {
+            ( new WpmlProvider() )->in_language(
+                'en-US',
+                static function (): bool {
+                    throw new RuntimeException( 'Query failed.' );
+                }
+            );
+            $this->fail( 'The exception should reach the caller.' );
+        } catch ( RuntimeException $e ) {
+            $this->assertSame( array( 'en', null ), $log->calls );
+        }
+    }
+
+    /**
+     * A locale of no active language fails the check without running it or switching.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_unknown_locale_fails_the_check(): void {
+        $log = $this->log_switches();
+
+        $result = ( new WpmlProvider() )->in_language(
+            'fr-FR',
+            static function () use ( $log ): bool {
+                $log->calls[] = 'check';
+                return true;
+            }
+        );
+
+        $this->assertFalse( $result );
+        $this->assertSame( array(), $log->calls );
+    }
+
+    /**
+     * Record every WPML language switch in a shared log.
+     *
+     * @since 1.0.0
+     *
+     * @return object Log with a `calls` list of switched codes, null for switching back.
+     */
+    private function log_switches(): object {
+        $log        = new stdClass();
+        $log->calls = array();
+        Actions\expectDone( 'wpml_switch_language' )->zeroOrMoreTimes()->whenHappen(
+            static function ( $code ) use ( $log ): void {
+                $log->calls[] = $code;
+            }
+        );
+
+        return $log;
     }
 }

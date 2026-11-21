@@ -52,8 +52,9 @@ final class ArchivePage {
      * the current page. The term itself belongs to one language, so the
      * query must not be limited to the current one: an empty `lang` stops
      * Polylang from filtering by language or swapping the term for its
-     * current-language translation, and `suppress_filters` skips WPML's
-     * language filter.
+     * current-language translation. Providers that filter by the current
+     * language in other ways run this check in the term's language
+     * ({@see ProviderInterface::in_language()}).
      *
      * @since 1.0.0
      *
@@ -79,7 +80,6 @@ final class ArchivePage {
                 'no_found_rows'       => true,
                 'ignore_sticky_posts' => true,
                 'lang'                => '',
-                'suppress_filters'    => true,
             )
         );
 

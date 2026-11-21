@@ -581,9 +581,12 @@ class ContentController {
 
         // Leave out password protected posts the user may not read in the
         // query itself, so a page is not shorter for a post they cannot see.
+        // The list is built per post with the read capability check, which a
+        // password or author condition in SQL cannot match, and is only
+        // looked up for users who cannot edit others' posts, so it stays small.
         $hidden = PostAccess::hidden_password_post_ids( $post_types );
         if ( ! empty( $hidden ) ) {
-            $args['post__not_in'] = $hidden;
+            $args['post__not_in'] = $hidden; // phpcs:ignore WordPressVIPMinimum.Performance.WPQueryParams.PostNotIn_post__not_in -- Small per-user list that needs the per-post capability check above.
         }
 
         // Search by title.

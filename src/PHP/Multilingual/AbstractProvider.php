@@ -69,6 +69,23 @@ abstract class AbstractProvider implements ProviderInterface {
     }
 
     /**
+     * Default in_language runs the check as is.
+     *
+     * Providers that filter queries by the current language override this.
+     *
+     * @since 1.0.0
+     *
+     * @param string   $locale BCP-47 locale of the translation.
+     * @param callable $check  Check to run; returns whether it holds.
+     *
+     * @return bool What the check returns.
+     */
+    public function in_language( string $locale, callable $check ): bool {
+        unset( $locale );
+        return (bool) $check();
+    }
+
+    /**
      * Default language falls back to the WordPress site locale.
      *
      * @since 1.0.0
