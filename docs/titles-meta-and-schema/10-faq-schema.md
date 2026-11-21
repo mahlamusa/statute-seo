@@ -1,5 +1,5 @@
 ---
-title: FAQ rich results
+title: FAQ sections and FAQPage schema
 slug: faq-schema
 category: titles-meta-and-schema
 category_title: Titles, meta and schema
@@ -8,7 +8,7 @@ order: 10
 excerpt: Add a FAQ section to a post, by hand or with the AI FAQ generator, and Statute SEO turns it into FAQPage structured data automatically.
 plan: free
 screenshots: [titles-meta-and-schema--faq-schema--01-faq-front-end.png]
-updated: 2026-11-14
+updated: 2026-11-21
 ---
 
 A FAQ section answers common questions at the end of a post. Statute SEO reads the FAQ section from your content and adds **FAQPage** structured data for it, so search engines can see each question and answer. No setting or module is needed.
@@ -85,12 +85,10 @@ In the page source, Statute SEO adds a FAQPage item to the JSON-LD block. From t
 }
 ```
 
-Test it with Google's Rich Results Test.
-
 ## Tips
 
 - Only mark up questions and answers that visitors can see on the page. Hidden FAQ content can be treated as spam.
-- Google shows FAQ rich results only for a limited set of well-known sites. The structured data still helps search engines and AI tools understand your page.
+- Google stopped showing FAQ rich results in search in May 2026. Statute SEO still adds FAQPage structured data, and using structured data is good general SEO practice, but write the FAQ section for your readers, not for a search feature.
 - One FAQ section per post is enough. If a post has FAQ data imported from another plugin (schema type **FAQ**), that is used instead and the section is not read twice.
 
 ## Related

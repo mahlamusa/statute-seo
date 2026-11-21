@@ -8,7 +8,7 @@ order: 5
 excerpt: All 42 checks behind the SEO score, grouped as in the drawer, with their weight, what passes, what warns and fails, and how to fix each one.
 plan: free
 screenshots: [editor--seo-checks-reference--01-checklist-sections.png]
-updated: 2026-11-17
+updated: 2026-11-21
 ---
 
 This is the full list of checks in the drawer's **What needs work** checklist. The number in brackets is the check's weight in the score (see [How the SEO score works](04-seo-score.md)). "Keyword" always means the **primary** (first) focus keyword.
@@ -91,7 +91,7 @@ The JSON-LD, canonical and hreflang checks load the **published** page from your
 | Image alt text (6) | All images in the content have alt text. | Warning if one image has none, fail if several do. Info if there are no images. | Add alt text in the image block settings. |
 | Featured image (4) | A featured image is set. | Warning if the post type does not support featured images, fail if none is set. | Set a featured image. |
 
-An empty alt text (`alt=""`) on its own counts as missing. To mark an image as decorative so it does not fail the check, give it an empty alt and also `role="presentation"` (or `role="none"`) or `aria-hidden="true"`, for example in the block's **Edit as HTML** view. The Site Auditor counts images the same way, and copying AI alt text into your posts leaves decorative images alone.
+An empty alt text (`alt=""`) on its own counts as missing. To mark an image as decorative so it does not fail the check, give it an empty alt and also `role="presentation"` (or `role="none"`) or `aria-hidden="true"`. The easy way, from WordPress 7.1, is the Image block's **Mark as decorative** checkbox in the block settings: it saves an empty alt with `role="none"`. Without the checkbox, add the attributes in the block's **Edit as HTML** view. The Site Auditor counts images the same way, and copying AI alt text into your posts leaves decorative images alone.
 
 ## Links
 

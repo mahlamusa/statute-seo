@@ -8,7 +8,7 @@ order: 1
 excerpt: Give your WooCommerce products search-friendly titles and descriptions, Product structured data with price and stock, and product sharing tags.
 plan: free
 screenshots: [integrations--woocommerce-seo--01-modules-integrations.png, integrations--woocommerce-seo--02-settings.png, integrations--woocommerce-seo--03-product-schema.png, integrations--woocommerce-seo--04-product-meta-tags.png, integrations--woocommerce-seo--05-product-identifiers.png]
-updated: 2026-11-15
+updated: 2026-11-21
 ---
 
 The WooCommerce module adds product SEO to your shop: title and description templates for products, title templates for product categories and the shop page, Product structured data built from your WooCommerce data, and Open Graph product tags for sharing. It is part of the free plugin.
@@ -103,7 +103,7 @@ Open a product page and view its source (right-click > **View Page Source**).
 
 Statute SEO's Product item replaces WooCommerce's own product structured data, so search engines see one Product description of the page, not two.
 
-For a variable product, the `Product` item lists one `Offer` for each variation that can be bought (up to 50), each with its own price, stock status, link and, where set, SKU. This is the form Google recommends for product variants. Variations without a price are left out.
+For a variable product, the `Product` item lists one `Offer` for each variation that can be bought (up to 50), each with its own price, stock status, link and, where set, SKU. Variations without a price are left out. The variations are not output as separate `Product` items in a `ProductGroup`.
 
 The shop page and product category and tag pages get an `ItemList` of the first 10 products on the page.
 

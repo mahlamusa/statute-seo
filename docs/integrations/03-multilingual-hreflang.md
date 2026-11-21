@@ -8,7 +8,7 @@ order: 3
 excerpt: Statute SEO works with WPML, Polylang and other translation plugins, adding hreflang links to your pages and sitemaps so search engines show each visitor the right language.
 plan: free
 screenshots: []
-updated: 2026-11-14
+updated: 2026-11-21
 ---
 
 When your site is in more than one language, search engines need to know which pages are translations of each other. That is what `hreflang` links do. Statute SEO detects your translation plugin and adds these links for you. There is nothing to switch on and no setting to change.
@@ -19,8 +19,8 @@ Statute SEO recognises these plugins. If more than one is active, the first one 
 
 | Plugin | Who outputs the hreflang links |
 |---|---|
-| WPML | Statute SEO |
-| Polylang | Statute SEO (Polylang's own links are removed on pages Statute SEO handles, so there is one set) |
+| WPML | Statute SEO (WPML's own links are removed on pages Statute SEO handles, so there is never a second set) |
+| Polylang | Statute SEO (Polylang's own links are removed on pages Statute SEO handles, so there is never a second set) |
 | MultilingualPress | Statute SEO |
 | qTranslate-XT | Statute SEO |
 | Bogo | Statute SEO |
@@ -31,7 +31,9 @@ Statute SEO recognises these plugins. If more than one is active, the first one 
 
 TranslatePress, Weglot, GTranslate and Linguise translate pages on the fly and print their own hreflang links, so Statute SEO leaves them in charge and adds nothing.
 
-With WPML, as with Polylang, each page carries a single set of hreflang links, the one Statute SEO prints.
+With WPML and Polylang, Statute SEO removes the plugin's own hreflang links only on the pages it handles: single posts, pages and other single items, and category, tag or other term archives. Those pages carry at most one set, the one Statute SEO prints; a page that is `noindex` or has no indexable translation carries none. On other pages, such as date archives or a homepage that shows your latest posts, Statute SEO prints none and the translation plugin's own links stay.
+
+With MultilingualPress, qTranslate-XT or Bogo, Statute SEO does not remove anything the translation plugin prints. If that plugin also prints hreflang links, a page can carry two sets. View the page source to check, and turn off the plugin's own hreflang output if it has a setting for it.
 
 ## What Statute SEO adds
 
@@ -74,7 +76,7 @@ Statute SEO only advertises translations that search engines can actually index:
 ## Troubleshooting
 
 - **No hreflang links on a page.** Check that the page has a published translation that is not `noindex`, and that the page itself is not `noindex`.
-- **Two sets of hreflang links.** With TranslatePress, Weglot, GTranslate or Linguise, the links come from that plugin, not from Statute SEO. If you see duplicates with another plugin, check whether a second SEO or translation add-on is also printing them.
+- **Two sets of hreflang links.** With TranslatePress, Weglot, GTranslate or Linguise, the links come from that plugin, not from Statute SEO. With MultilingualPress, qTranslate-XT or Bogo, the second set may come from the translation plugin itself, which Statute SEO does not remove. Otherwise, check whether a second SEO or translation add-on is also printing them.
 
 ## Related
 

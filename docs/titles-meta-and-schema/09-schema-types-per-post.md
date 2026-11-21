@@ -47,7 +47,7 @@ The **JSON-LD preview** card below shows a simplified preview. To see the full o
 |---|---|
 | **— None —** | The default article type from Settings > Rich Snippet (posts only). |
 | **Article**, **BlogPosting** | That article type, with headline, description, dates, author, image and publisher taken from the post. Works on pages too. |
-| **FAQ** | A FAQPage from FAQ data imported from another SEO plugin. You do not need this type for a FAQ section in your content: that outputs FAQPage whatever type you choose. See [FAQ rich results](10-faq-schema.md). |
+| **FAQ** | A FAQPage from FAQ data imported from another SEO plugin. You do not need this type for a FAQ section in your content: that outputs FAQPage whatever type you choose. See [FAQ sections and FAQPage schema](10-faq-schema.md). |
 | **HowTo**, **Recipe**, **Event** | An item of that type named after the post, next to the Article. Steps, ingredients, dates and other details are only filled in when they were imported from another SEO plugin. The drawer has no fields for them. |
 | **LocalBusiness** | A LocalBusiness item named after the post, next to the Article. Address and phone are only filled in when they were imported from another SEO plugin. For your business's full details across the whole site, use the Local SEO module. See [Local business details and schema](../integrations/02-local-seo.md). |
 
@@ -66,5 +66,5 @@ There is no Product type in the drawer: WooCommerce products get Product schema 
 ## Related
 
 - [Structured data Statute SEO adds](08-structured-data-overview.md)
-- [FAQ rich results](10-faq-schema.md)
+- [FAQ sections and FAQPage schema](10-faq-schema.md)
 - [Turn modules on and off](../modules/01-manage-modules.md)

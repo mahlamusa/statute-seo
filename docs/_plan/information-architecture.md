@@ -145,7 +145,7 @@ Columns: order · slug · title · plan · scope · covers · screens (A = admin
 | 7 | social-defaults | Default social images and profiles | free | Default OG image, Facebook URL, Twitter username; fallbacks. Card type lives in Titles & Meta > Site identity (`twitter_card_type`). | F-3.5, F-5.4 | A `...settings#social` | WP2 |
 | 8 | structured-data-overview | Structured data Statute SEO adds | free | WebSite, Organization/Person, BreadcrumbList, WebPage, Article; knowledge graph type; test with Rich Results Test. | F-5.5, F-3.2 | F view-source `BASE/post-138/` (JSON-LD) | WP2 |
 | 9 | schema-types-per-post | Choose a schema type for a post | free | Rich Snippet module, default article type, drawer Schema tab, each type's output (LocalBusiness per post not supported). | F-2.10, F-3.9, F-4.5, F-5.5 | A `...settings#rich_snippet`; A drawer Schema tab | WP2 |
-| 10 | faq-schema | FAQ rich results | free | FAQ group with class `statute-seo-faq` → FAQPage; how to add it by hand or with the AI FAQ generator. | F-5.5 | F view-source of a post with FAQ (from WP3's FAQ run, or describe) | WP2 |
+| 10 | faq-schema | FAQ sections and FAQPage schema | free | FAQ group with class `statute-seo-faq` → FAQPage; how to add it by hand or with the AI FAQ generator. | F-5.5 | F view-source of a post with FAQ (from WP3's FAQ run, or describe) | WP2 |
 | 11 | breadcrumbs | Add breadcrumbs to your theme | free | Settings, shortcode, PHP template tag, per-item label, BreadcrumbList. | F-3.1, F-5.6, F-12.1 | A `...settings` General breadcrumbs fields; F `BASE/post-138/` breadcrumbs if theme shows them | WP2 |
 | 12 | webmaster-verification | Verify your site with Google and Bing | free | Verification fields; only Google and Bing tags are output. | F-3.1, F-5.2 | A General verification fields | WP2 |
 
@@ -406,7 +406,7 @@ Unmapped features: none.
 1. From zero to indexed: a new WordPress site's first hour with Statute SEO (wizard, modules, sitemap, Search Console, IndexNow).
 2. Switching from Rank Math or Yoast without losing rankings (import, compare, redirects, after-checklist).
 3. llms.txt explained: what it is, whether AI search tools use it, and how to set it up in WordPress.
-4. FAQ rich results end to end: generate with AI, edit, insert, validate FAQPage schema.
+4. FAQ sections end to end: generate with AI, edit, insert, check the FAQPage schema in the page source.
 5. Fixing a low-scoring archive in an afternoon: Dashboard "Optimize low-score posts", bulk titles and descriptions, review.
 6. Internal linking with AI: pillar pages, suggestions, and avoiding orphaned posts.
 7. Local SEO for a single-location business: Local SEO module, schema, opening hours, Search Console.
