@@ -12,6 +12,7 @@ use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\JobReceipt;
 use StatuteSeo\Cloud\Jobs\FaqJobHandler;
 use StatuteSeo\Cloud\LatestPostJob;
+use StatuteSeo\Cloud\ProtectedPostRefusal;
 use WP_Error;
 
 defined( 'ABSPATH' ) || exit;
@@ -67,7 +68,7 @@ final class FaqService {
      *
      * @param int $post_id Post ID.
      *
-     * @return JobReceipt|WP_Error Receipt (the running job's when one exists), or an error: `post_not_found` (404), `no_content` (422),
+     * @return JobReceipt|WP_Error Receipt (the running job's when one exists), or an error: `post_not_found` (404), `password_protected` (422), `no_content` (422),
      *                             `not_available` (501) when Statute Cloud has no FAQ endpoint yet,
      *                             or the cloud error from ApiClient.
      */
@@ -75,6 +76,10 @@ final class FaqService {
         $post = get_post( $post_id );
         if ( ! $post ) {
             return new WP_Error( 'post_not_found', __( 'Post not found.', 'statute-seo' ), array( 'status' => 404 ) );
+        }
+        $refusal = ProtectedPostRefusal::for_post( $post );
+        if ( null !== $refusal ) {
+            return $refusal;
         }
 
         $body = $this->builder->build( $post );

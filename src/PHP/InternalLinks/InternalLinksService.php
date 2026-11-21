@@ -11,6 +11,7 @@ namespace StatuteSeo\InternalLinks;
 use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\Jobs\InternalLinksHandler;
 use StatuteSeo\Cloud\LatestPostJob;
+use StatuteSeo\Cloud\ProtectedPostRefusal;
 use StatuteSeo\Optimize\SitePostsProvider;
 use StatuteSeo\Utils\Sanitizer;
 use StatuteSeo\Writing\VoicePreferences;
@@ -137,6 +138,10 @@ final class InternalLinksService {
         $post = get_post( $post_id );
         if ( ! $post instanceof WP_Post ) {
             return new WP_Error( 'post_not_found', __( 'Post not found.', 'statute-seo' ), array( 'status' => 404 ) );
+        }
+        $refusal = ProtectedPostRefusal::for_post( $post );
+        if ( null !== $refusal ) {
+            return $refusal;
         }
         $context = $this->context( $post );
         if ( '' === $context['content'] ) {

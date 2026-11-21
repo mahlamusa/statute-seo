@@ -13,6 +13,7 @@ use StatuteSeo\Cloud\ApiClient;
 use StatuteSeo\Cloud\JobReceipt;
 use StatuteSeo\Cloud\LatestPostJob;
 use StatuteSeo\Cloud\PendingJobs;
+use StatuteSeo\Cloud\ProtectedPostRefusal;
 use StatuteSeo\Cloud\Jobs\AiCacheHandler;
 use StatuteSeo\Cloud\Jobs\AnalyzeReadabilityHandler;
 use StatuteSeo\Cloud\Jobs\GenerateMetaHandler;
@@ -270,6 +271,11 @@ class ContentAiService {
         $post = get_post( $post_id );
         if ( ! $post ) {
             return new WP_Error( 'post_not_found', __( 'Post not found.', 'statute-seo' ), array( 'status' => 404 ) );
+        }
+        // Checked on the saved post, so draft content sent by the editor cannot get past it.
+        $refusal = ProtectedPostRefusal::for_post( $post );
+        if ( null !== $refusal ) {
+            return $refusal;
         }
 
         // The readability analysis reports findings per paragraph, so it gets

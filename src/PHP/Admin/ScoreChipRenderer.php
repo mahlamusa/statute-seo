@@ -35,7 +35,7 @@ class ScoreChipRenderer {
      *
      * @param int    $object_id Object ID (post, user, or term).
      * @param string $type      Object type ("post" | "user" | "term").
-     * @param bool   $can_edit  Whether the current user can edit; controls
+     * @param bool   $can_edit  Whether the current user may open the drawer; controls
      *                         whether the chip is a clickable trigger or a
      *                         read-only pill.
      *

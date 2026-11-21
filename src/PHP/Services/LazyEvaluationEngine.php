@@ -293,7 +293,7 @@ class LazyEvaluationEngine {
             'fairChecks' => $counts['fairChecks'],
             'badChecks'  => $counts['badChecks'],
             'audited_at' => is_string( $audited_at ) && '' !== $audited_at ? $audited_at : null,
-            'can_edit'   => current_user_can( 'edit_post', $post_id ),
+            'can_edit'   => DrawerAccess::can_open_post( $post_id ),
         );
     }
 }

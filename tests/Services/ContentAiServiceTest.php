@@ -696,6 +696,35 @@ class ContentAiServiceTest extends TestCase {
     }
 
     /**
+     * A password protected post is refused before anything is sent, even
+     * with draft content from the editor.
+     *
+     * @since 1.0.0
+     *
+     * @dataProvider endpoints
+     *
+     * @param string $service_method Service method.
+     * @param string $api_method     ApiClient method.
+     *
+     * @return void
+     */
+    public function test_protected_post_is_refused_without_a_cloud_call( string $service_method, string $api_method ): void {
+        $post                = $this->fake_post( 7, '<p>Secret body.</p>' );
+        $post->post_password = 'secret';
+        Functions\when( 'get_post' )->justReturn( $post );
+        Functions\when( 'get_post_meta' )->justReturn( '' );
+        Functions\when( 'get_option' )->justReturn( array() );
+
+        $api = Mockery::mock( ApiClient::class );
+        $api->shouldNotReceive( $api_method );
+
+        $result = ( new ContentAiService( $api ) )->{$service_method}( 7, array( 'post_content' => '<p>Secret draft.</p>' ) );
+
+        $this->assertInstanceOf( WP_Error::class, $result );
+        $this->assertSame( 'password_protected', $result->get_error_code() );
+    }
+
+    /**
      * A job whose pending record still exists is reported as queued.
      *
      * @since 1.0.0

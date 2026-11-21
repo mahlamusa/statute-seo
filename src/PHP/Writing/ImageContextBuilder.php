@@ -8,6 +8,7 @@
 
 namespace StatuteSeo\Writing;
 
+use StatuteSeo\Frontend\ProtectedPost;
 use StatuteSeo\Utils\Sanitizer;
 
 defined( 'ABSPATH' ) || exit;
@@ -23,6 +24,11 @@ defined( 'ABSPATH' ) || exit;
  * content; not for a section image), the post type and, for a WooCommerce
  * product, its name, categories and short description. A value from the
  * browser wins over the saved one.
+ *
+ * A password protected post sends no body text: the excerpt, the section
+ * heading and text and the product short description are left out, even
+ * when the browser sent them, so the image is drawn from the title, focus
+ * keyword, post type and product name and categories only.
  *
  * Every field is cleaned the way Statute Cloud reads it (tags stripped,
  * whitespace collapsed, cut to its limit, the excerpt to 120 words and the
@@ -136,11 +142,18 @@ class ImageContextBuilder {
 
         $post = $post_id > 0 ? get_post( $post_id ) : null;
         if ( $post ) {
+            $has_password = ProtectedPost::is_protected( $post );
+            if ( $has_password ) {
+                // Body text the browser sent stays on the site too.
+                $context['excerpt']         = '';
+                $context['section_heading'] = '';
+                $context['section_text']    = '';
+            }
             $saved = array(
                 'title'         => 'auto-draft' === $post->post_status ? '' : $post->post_title,
                 'focus_keyword' => $this->focus_keyword( $post_id ),
                 // A section image is about its section, not the whole article.
-                'excerpt'       => '' !== $context['section_heading'] ? '' : $this->excerpt( $post->post_excerpt, $post->post_content ),
+                'excerpt'       => '' !== $context['section_heading'] ? '' : $this->excerpt( ProtectedPost::excerpt( $post ), ProtectedPost::content( $post ) ),
             );
             foreach ( $saved as $key => $value ) {
                 if ( '' === $context[ $key ] ) {
@@ -148,7 +161,7 @@ class ImageContextBuilder {
                 }
             }
             $context['post_type'] = $this->post_type( (string) $post->post_type );
-            $context['product']   = 'product' === $context['post_type'] ? $this->product( $post_id ) : array();
+            $context['product']   = 'product' === $context['post_type'] ? $this->product( $post_id, $has_password ) : array();
         }
 
         return $this->fit( array_filter( $context ) );
@@ -315,11 +328,12 @@ class ImageContextBuilder {
      *
      * @since 1.0.0
      *
-     * @param int $post_id Product ID.
+     * @param int  $post_id      Product ID.
+     * @param bool $has_password Whether the product is password protected, which leaves out its short description.
      *
      * @return array<string, mixed> `name`, `categories` and `short_description` that are set; empty when it is not a product.
      */
-    private function product( int $post_id ): array {
+    private function product( int $post_id, bool $has_password ): array {
         $facts = $this->products->for_product( $post_id );
         if ( null === $facts ) {
             return array();
@@ -337,7 +351,7 @@ class ImageContextBuilder {
             array(
                 'name'              => $this->text( $facts['product_name'], self::PRODUCT_NAME_MAX ),
                 'categories'        => array_slice( $categories, 0, self::PRODUCT_CATEGORIES[0] ),
-                'short_description' => $this->text( $facts['short_description'], self::PRODUCT_DESCRIPTION_MAX ),
+                'short_description' => $has_password ? '' : $this->text( $facts['short_description'], self::PRODUCT_DESCRIPTION_MAX ),
             )
         );
     }

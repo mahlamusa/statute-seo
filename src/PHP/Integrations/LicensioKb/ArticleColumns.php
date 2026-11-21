@@ -17,8 +17,8 @@ defined( 'ABSPATH' ) || exit;
  * of the KB Articles app, the same columns the Posts list has.
  *
  * Every column shows by default, in a "Statute SEO" group of the column
- * picker, to everyone who may open the Articles app. Users who may not edit
- * an article still see its cells, read-only. Links is declared only while
+ * picker, to everyone who may open the Articles app. Users who may not open
+ * the SEO drawer for an article still see its cells, read-only. Links is declared only while
  * the Link Counter module is on, as on the Posts list.
  *
  * @since 1.0.0

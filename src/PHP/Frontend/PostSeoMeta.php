@@ -167,7 +167,8 @@ final class PostSeoMeta {
 
     /**
      * Get the WooCommerce product description: the product format, else the
-     * short description, else the start of the description.
+     * short description, else the start of the description. A password
+     * protected product gives neither description.
      *
      * @since 1.0.0
      *
@@ -185,7 +186,7 @@ final class PostSeoMeta {
         }
 
         $product = WooCommerce::get_product( $post_id );
-        if ( ! $product ) {
+        if ( ! $product || ProtectedPost::is_protected_id( $post_id ) ) {
             return '';
         }
 

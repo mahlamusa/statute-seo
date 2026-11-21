@@ -10,6 +10,7 @@ namespace StatuteSeo\Integrations\LicensioKb;
 
 use StatuteSeo\Admin\PostSeoColumnValues;
 use StatuteSeo\Admin\ScoreChipRenderer;
+use StatuteSeo\Services\DrawerAccess;
 use StatuteSeo\Utils\ScoreBands;
 use WP_Post;
 
@@ -179,7 +180,7 @@ final class ArticleExtensionData {
             'label'    => $band['label'],
             'tone'     => $band['tone'],
             'soft'     => $band['soft'],
-            'can_edit' => current_user_can( 'edit_post', $post_id ),
+            'can_edit' => DrawerAccess::can_open_post( $post_id ),
             'text'     => null === $score ? self::NONE : (string) $score,
         );
     }

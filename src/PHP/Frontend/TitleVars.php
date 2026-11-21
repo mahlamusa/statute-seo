@@ -33,7 +33,8 @@ final class TitleVars {
      * On term and author archives without an explicit post, %title% is the
      * term name or the author name rather than the title of a post. The
      * excerpt and the WooCommerce product are looked up only when the format
-     * uses them, so a site audit does not run the content filters of every post.
+     * uses them, so a site audit does not run the content filters of every
+     * post. A password protected post gives no excerpt or short description.
      *
      * @since 1.0.0
      *
@@ -61,7 +62,8 @@ final class TitleVars {
             '%date%'         => is_date() ? self::archive_date() : '',
             '%user_name%'    => is_author() ? self::author_name() : '',
             '%title%'        => get_the_title( $post_id ),
-            '%excerpt%'      => $post_id && false !== strpos( $pattern, '%excerpt%' ) ? get_the_excerpt( $post_id ) : '',
+            // Read only when the pattern uses it, and never for a password protected post.
+            '%excerpt%'      => $post_id && false !== strpos( $pattern, '%excerpt%' ) && ! ProtectedPost::is_protected_id( $post_id ) ? get_the_excerpt( $post_id ) : '',
         );
 
         if ( $queried instanceof WP_Term ) {
@@ -110,7 +112,7 @@ final class TitleVars {
                 $replacements['%product_name%']      = $product->get_name();
                 $replacements['%product_price%']     = WooCommerce::get_plain_price( $product );
                 $replacements['%product_sku%']       = $product->get_sku();
-                $replacements['%product_shortdesc%'] = wp_strip_all_tags( $product->get_short_description() );
+                $replacements['%product_shortdesc%'] = ProtectedPost::is_protected_id( $post_id ) ? '' : wp_strip_all_tags( $product->get_short_description() );
 
                 if ( function_exists( 'wc_get_product_category_list' ) ) {
                     $category_list                      = wc_get_product_category_list( $post_id, ', ' );

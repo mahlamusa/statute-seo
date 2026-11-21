@@ -703,6 +703,23 @@ class MetaBatchClientTest extends TestCase {
     }
 
     /**
+     * A password protected post is skipped: its text is never sent for a
+     * generated title or description, in a bulk run or on publish.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public function test_request_skips_a_password_protected_post(): void {
+        $this->stub_queueable_posts();
+        Functions\when( 'get_option' )->justReturn( array() );
+        $post                = get_post( 1 );
+        $post->post_password = 'secret';
+
+        $this->assertNull( ( new BulkMetaRequestBuilder() )->build( $post ) );
+    }
+
+    /**
      * Stub posts with text, and what queueing a batch needs.
      *
      * @since 1.0.0

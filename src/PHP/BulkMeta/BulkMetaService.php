@@ -102,9 +102,9 @@ class BulkMetaService {
      * @param string   $mode     {@see BulkMetaFields::MODE_EMPTY} or {@see BulkMetaFields::MODE_FAILING}.
      *
      * @return array{receipt: BatchReceipt, queued: int, skipped: int, in_progress: int, not_audited: int}|WP_Error Receipt
-     *         and counts (skipped: not editable, nothing to fill or no text; in_progress: a titles and descriptions job is
-     *         still running; not_audited: no stored audit yet, so filled-in fields were not checked and a background
-     *         audit was queued), or error.
+     *         and counts (skipped: not editable, nothing to fill, no text or password protected; in_progress: a titles
+     *         and descriptions job is still running; not_audited: no stored audit yet, so filled-in fields were not
+     *         checked and a background audit was queued), or error.
      */
     public function queue( array $post_ids, int $user_id, array $fields, string $mode ): array|WP_Error {
         $fields = BulkMetaFields::sanitize( $fields );
@@ -188,7 +188,7 @@ class BulkMetaService {
             }
             return new WP_Error(
                 'no_valid_posts',
-                __( 'Nothing to generate: the selected posts already have the chosen fields, or have no text to work from.', 'statute-seo' ),
+                __( 'Nothing to generate: the selected posts already have the chosen fields, have no text to work from, or are password protected.', 'statute-seo' ),
                 array( 'status' => 400 )
             );
         }
