@@ -141,11 +141,17 @@ class MetaOutputTest extends TestCase {
         $post                = new WP_Post();
         $post->ID            = 42;
         $post->post_password = $password;
+        $post->post_type     = $is_product ? 'product' : 'web-story';
+        $post->post_title    = 'Blue Mug';
+        $post->post_excerpt  = '';
+        $post->post_content  = '';
         Functions\when( 'get_post' )->justReturn( $post );
+        Functions\when( 'strip_shortcodes' )->returnArg();
+        Functions\when( 'wp_trim_words' )->returnArg();
         Functions\when( 'is_front_page' )->justReturn( false );
         Functions\when( 'is_singular' )->justReturn( true );
         Functions\when( 'get_queried_object_id' )->justReturn( 42 );
-        Functions\when( 'get_queried_object' )->justReturn( null );
+        Functions\when( 'get_queried_object' )->justReturn( $post );
         Functions\when( 'get_the_excerpt' )->justReturn( 'Story excerpt' );
         Functions\when( 'wp_strip_all_tags' )->returnArg();
         Functions\when( 'esc_attr' )->returnArg();
@@ -167,6 +173,7 @@ class MetaOutputTest extends TestCase {
                 return $default_value;
             }
         );
+        $settings->shouldReceive( 'get_group' )->andReturn( array() );
 
         $web_stories = Mockery::mock( 'alias:\StatuteSeo\Frontend\WebStories' );
         $web_stories->shouldReceive( 'is_web_story_post' )->andReturn( $is_web_story );
@@ -395,7 +402,9 @@ class MetaOutputTest extends TestCase {
             )
         );
         Functions\when( 'get_queried_object_id' )->justReturn( 42 );
-        Functions\when( 'get_post' )->justReturn( $this->make_post( 'page', 'About us' ) );
+        $post = $this->make_post( 'page', 'About us' );
+        Functions\when( 'get_post' )->justReturn( $post );
+        Functions\when( 'get_queried_object' )->justReturn( $post );
 
         $title = ( new MetaOutput() )->filter_pre_get_document_title( 'WordPress default' );
 
@@ -415,7 +424,9 @@ class MetaOutputTest extends TestCase {
     public function test_post_type_template_resolves_primary_category(): void {
         $this->stub_title_request( array( 'is_singular' => true ), array( 'post_title_template' => '%title% %sep% %primary_category%' ) );
         Functions\when( 'get_queried_object_id' )->justReturn( 42 );
-        Functions\when( 'get_post' )->justReturn( $this->make_post( 'post', 'Hello' ) );
+        $post = $this->make_post( 'post', 'Hello' );
+        Functions\when( 'get_post' )->justReturn( $post );
+        Functions\when( 'get_queried_object' )->justReturn( $post );
         $primary_term = Mockery::mock( 'alias:\StatuteSeo\Meta\PrimaryTerm' );
         $primary_term->shouldReceive( 'category_name' )->once()->andReturn( 'Guides' );
 
@@ -438,7 +449,9 @@ class MetaOutputTest extends TestCase {
         $this->stub_title_request( array( 'is_singular' => true ), array() );
         Functions\when( 'get_queried_object_id' )->justReturn( 42 );
         Functions\when( 'get_post_meta' )->justReturn( 'Hello in %primary_category%' );
-        Functions\when( 'get_post' )->justReturn( $this->make_post( 'post', 'Hello' ) );
+        $post = $this->make_post( 'post', 'Hello' );
+        Functions\when( 'get_post' )->justReturn( $post );
+        Functions\when( 'get_queried_object' )->justReturn( $post );
         $primary_term = Mockery::mock( 'alias:\StatuteSeo\Meta\PrimaryTerm' );
         $primary_term->shouldReceive( 'category_name' )->once()->andReturn( 'Guides' );
 
@@ -459,6 +472,9 @@ class MetaOutputTest extends TestCase {
         $this->stub_title_request( array( 'is_singular' => true ), array( 'post_title_template' => '%title% %sep% %sitename%' ) );
         Functions\when( 'get_queried_object_id' )->justReturn( 42 );
         Functions\when( 'get_post_meta' )->justReturn( 'Hand written title' );
+        $post = $this->make_post( 'post', 'Hello' );
+        Functions\when( 'get_queried_object' )->justReturn( $post );
+        Functions\when( 'get_post' )->justReturn( $post );
 
         $title = ( new MetaOutput() )->filter_pre_get_document_title( 'WordPress default' );
 
@@ -816,7 +832,9 @@ class MetaOutputTest extends TestCase {
             )
         );
         Functions\when( 'get_queried_object_id' )->justReturn( 42 );
-        Functions\when( 'get_post' )->justReturn( $this->make_post( 'post', 'hello big world' ) );
+        $post = $this->make_post( 'post', 'hello big world' );
+        Functions\when( 'get_post' )->justReturn( $post );
+        Functions\when( 'get_queried_object' )->justReturn( $post );
 
         $title = ( new MetaOutput() )->filter_pre_get_document_title( 'WordPress default' );
 
@@ -839,7 +857,9 @@ class MetaOutputTest extends TestCase {
             }
         );
         Functions\when( 'get_queried_object_id' )->justReturn( 42 );
-        Functions\when( 'get_post' )->justReturn( $this->make_post( 'post', 'Tags </title> & more' ) );
+        $post = $this->make_post( 'post', 'Tags </title> & more' );
+        Functions\when( 'get_post' )->justReturn( $post );
+        Functions\when( 'get_queried_object' )->justReturn( $post );
 
         $title = ( new MetaOutput() )->filter_pre_get_document_title( 'WordPress default' );
 
@@ -957,6 +977,13 @@ class MetaOutputTest extends TestCase {
         Functions\when( 'is_front_page' )->justReturn( false );
         Functions\when( 'is_singular' )->justReturn( true );
         Functions\when( 'get_queried_object_id' )->justReturn( 7 );
+        $post     = $this->make_post( $is_topic ? 'topic' : 'forum', 'Support' );
+        $post->ID = 7;
+        Functions\when( 'get_queried_object' )->justReturn( $post );
+        Functions\when( 'get_post_type' )->justReturn( $post->post_type );
+        Functions\when( 'get_post' )->justReturn( $post );
+        Functions\when( 'bbp_get_forum_post_type' )->justReturn( 'forum' );
+        Functions\when( 'bbp_get_topic_post_type' )->justReturn( 'topic' );
         Functions\when( 'get_post_meta' )->justReturn( '' );
         Functions\when( 'get_the_excerpt' )->justReturn( '' );
         Functions\when( 'is_bbpress' )->justReturn( true );

@@ -16,7 +16,7 @@ defined( 'ABSPATH' ) || exit;
  *      'score'           => 0-100 weighted score,
  *      'criteria'        => [ section => [ {id, label, status, message, weight}, ... ], ... ],
  *      'audited_at'      => unix timestamp,
- *      'engine_version' => '1.0.0',
+ *      'engine_version' => '1.0.1',
  *      'score_breakdown' => [
  *          'by_section'   => [ section => 0-100, ... ],
  *          'total_weight' => float,
@@ -35,9 +35,15 @@ final class AuditEngine {
     /**
      * Engine version, written into every audit-data row.
      *
+     * Raise it when a change makes stored audits score differently, so the
+     * post list re-audits each post with an older version the next time it
+     * shows the post.
+     *
+     * @since 1.0.0
+     *
      * @var string
      */
-    public const ENGINE_VERSION = '1.0.0';
+    public const ENGINE_VERSION = '1.0.1';
 
     /**
      * Default criterion class names (FQCN, used here only as registry keys; resolved with `use` imports).
@@ -117,21 +123,17 @@ final class AuditEngine {
      *
      * @since 1.0.0
      *
-     * @param int                  $post_id        Post ID to audit.
-     * @param array<string, mixed> $meta_overrides Optional. Meta values that
-     *                                             stand in for missing per-post
-     *                                             meta during scoring. Passed
-     *                                             straight to AuditContext.
+     * @param int $post_id Post ID to audit.
      *
      * @return array{error?: string, score?: int, criteria?: array, audited_at?: int, engine_version?: string, score_breakdown?: array} Audit result or error.
      */
-    public function run_quick_audit( int $post_id, array $meta_overrides = array() ): array {
+    public function run_quick_audit( int $post_id ): array {
         $post = get_post( $post_id );
         if ( ! $post instanceof WP_Post ) {
             return array( 'error' => 'Post not found' );
         }
 
-        $context = new AuditContext( $post, $meta_overrides );
+        $context = new AuditContext( $post );
         $results = array();
         foreach ( $this->resolve_criteria() as $criterion ) {
             $results[] = $criterion->evaluate( $post, $context );

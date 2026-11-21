@@ -24,6 +24,24 @@ defined( 'ABSPATH' ) || exit;
 class Activate {
 
     /**
+     * Option recording that the legacy audit data cleanup has run.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    const LEGACY_AUDIT_CLEANUP_OPTION = 'statute_seo_legacy_audit_cleanup';
+
+    /**
+     * Version of the legacy audit data cleanup stored in the option once it has run.
+     *
+     * @since 1.0.0
+     *
+     * @var string
+     */
+    const LEGACY_AUDIT_CLEANUP_VERSION = '1.0.0';
+
+    /**
      * Run activation tasks.
      *
      * @since 1.0.0
@@ -77,13 +95,33 @@ class Activate {
 
         flush_rewrite_rules();
 
+        self::maybe_cleanup_legacy_audit_data();
+    }
+
+    /**
+     * Run the legacy audit data cleanup once per site.
+     *
+     * The cleanup deletes every stored score, so running it on every
+     * activation would throw away valid audits each time the plugin is
+     * deactivated and activated again.
+     *
+     * @since 1.0.0
+     *
+     * @return void
+     */
+    public static function maybe_cleanup_legacy_audit_data(): void {
+        if ( self::LEGACY_AUDIT_CLEANUP_VERSION === get_option( self::LEGACY_AUDIT_CLEANUP_OPTION ) ) {
+            return;
+        }
+
         self::cleanup_legacy_audit_data();
+        update_option( self::LEGACY_AUDIT_CLEANUP_OPTION, self::LEGACY_AUDIT_CLEANUP_VERSION, false );
     }
 
     /**
      * Delete pre-redesign audit-related post meta so the new AuditEngine
      * doesn't read stale or wrong-shape data left over from earlier dev
-     * builds. Idempotent — safe to re-run on every activation.
+     * builds. Runs once per site through maybe_cleanup_legacy_audit_data().
      *
      * There are no public users to
      * migrate, so the cleanest path is to wipe legacy rows and force a

@@ -47,6 +47,9 @@ class ContentAiServiceTest extends TestCase {
         Functions\when( 'wp_strip_all_tags' )->alias( 'strip_tags' );
         Functions\when( 'sanitize_text_field' )->alias( 'trim' );
         Functions\when( 'update_post_meta' )->justReturn( true );
+        Functions\when( 'get_bloginfo' )->justReturn( 'Example site' );
+        Functions\when( 'strip_shortcodes' )->returnArg();
+        Functions\when( 'wp_trim_words' )->returnArg();
         $this->stub_pending_jobs();
     }
 
@@ -70,7 +73,7 @@ class ContentAiServiceTest extends TestCase {
      * @param string $content Post content.
      * @param string $title   Post title.
      *
-     * @return WP_Post Post with ID, title, content and an empty excerpt.
+     * @return WP_Post Post with ID, title, content, an empty excerpt and the post type.
      */
     private function fake_post( int $id, string $content, string $title = 'My post' ): WP_Post {
         $post               = new WP_Post();
@@ -78,6 +81,7 @@ class ContentAiServiceTest extends TestCase {
         $post->post_title   = $title;
         $post->post_content = $content;
         $post->post_excerpt = '';
+        $post->post_type    = 'post';
         return $post;
     }
 

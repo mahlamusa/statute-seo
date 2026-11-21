@@ -11,6 +11,7 @@ namespace StatuteSeo\Tests\Admin;
 use Brain\Monkey;
 use Brain\Monkey\Functions;
 use PHPUnit\Framework\TestCase;
+use StatuteSeo\Audit\AuditEngine;
 use StatuteSeo\Admin\PostListTableColumns;
 use WP_Post;
 
@@ -74,6 +75,10 @@ class PostListTableColumnsTest extends TestCase {
         $post->post_excerpt = 'The post excerpt.';
         $post->post_content = '';
         Functions\when( 'get_post' )->justReturn( $post );
+        Functions\when( 'get_the_title' )->justReturn( $post->post_title );
+        foreach ( array( 'is_paged', 'is_search', 'is_date', 'is_author' ) as $conditional ) {
+            Functions\when( $conditional )->justReturn( false );
+        }
     }
 
     /**
@@ -133,7 +138,8 @@ class PostListTableColumnsTest extends TestCase {
      */
     public function test_score_chip_opens_the_drawer_for_an_optimizer(): void {
         $this->can_edit_post( true );
-        $this->meta['_statute_seo_score'] = '72';
+        $this->meta['_statute_seo_score']      = '72';
+        $this->meta['_statute_seo_audit_data'] = '{"score":72,"engine_version":"' . AuditEngine::ENGINE_VERSION . '"}';
 
         $cell = $this->cell( PostListTableColumns::COL_SCORE );
 
@@ -150,7 +156,8 @@ class PostListTableColumnsTest extends TestCase {
      */
     public function test_score_chip_is_read_only_without_the_optimizer_capability(): void {
         $this->can_edit_post( false );
-        $this->meta['_statute_seo_score'] = '72';
+        $this->meta['_statute_seo_score']      = '72';
+        $this->meta['_statute_seo_audit_data'] = '{"score":72,"engine_version":"' . AuditEngine::ENGINE_VERSION . '"}';
 
         $cell = $this->cell( PostListTableColumns::COL_SCORE );
 
