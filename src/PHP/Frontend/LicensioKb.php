@@ -72,6 +72,7 @@ class LicensioKb {
      */
     public function register_hooks(): void {
         ( new LicensioKbBreadcrumbs() )->register_hooks();
+        ( new LicensioKbFaqSchema( new LicensioKbFaqEntries() ) )->register_hooks();
     }
 
     /**
